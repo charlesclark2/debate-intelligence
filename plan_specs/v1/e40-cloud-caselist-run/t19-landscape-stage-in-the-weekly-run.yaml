@@ -56,7 +56,7 @@ spec:
         only what the cache lacks, publishes the reports, and its skip reason, when skipped,
         is current.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

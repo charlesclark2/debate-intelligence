@@ -4102,7 +4102,10 @@ class CaselistSyncService:
         tally.record(
             SyncStage.LANDSCAPE,
             StageOutcome.PLANNED if self._landscape is not None else StageOutcome.SKIPPED,
-            "would regenerate the landscape reports" if self._landscape is not None else _NO_LANDSCAPE,
+            "would report each caselist this run parses to the end, place what the landscape cache lacks "
+            "with no model, and publish"
+            if self._landscape is not None
+            else self._no_landscape,
         )
         tally.record(
             SyncStage.REPORT,
@@ -5015,23 +5018,64 @@ class CaselistSyncService:
         tally.record(SyncStage.SEARCH_INDEX, report.outcome, report.reason)
 
     async def _landscape_stage(self, plan: SyncPlan, tally: _RunTally) -> None:
-        """Regenerate the landscape reports, when that service exists. It does not yet."""
+        """Report each caselist this run parsed to the end, and say why of every other (`v1-e40-t19`).
+
+        A caselist the parse stage did not take up had nothing new; one it took up and did not finish
+        is skipped too, since its report would count a half-parsed week. The stage itself skips, with
+        its own reason, a caselist on no topic or one with no taxonomy yet. A caselist's failure is the
+        stage's, reported with that caselist's code, and never the run's: the run-state bundle was saved
+        after the publish, before this stage began.
+        """
         if self._landscape is None:
-            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, _NO_LANDSCAPE)
+            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, self._no_landscape)
             return
-        if not tally.snapshots_imported:
-            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, "nothing new was imported")
-            return
-        try:
-            result = await self._landscape.regenerate(caselists=plan.caselists)
-        except (DomainError, OSError) as failed:
-            failure = self._failure(failed)
-            tally.fail(SyncStage.LANDSCAPE, failure.sentence, [failure])
-            return
-        tally.reports_written = result.reports_written
-        tally.record(
-            SyncStage.LANDSCAPE, StageOutcome.COMPLETED, f"{result.reports_written} report(s) written"
-        )
+        waiting: list[LandscapeCaselistReport] = []
+        ready: list[str] = []
+        for caselist in plan.caselists:
+            if caselist in tally.parse_completed:
+                ready.append(caselist)
+                continue
+            if self._parse is None:
+                reason = f"{caselist}: the parse stage is turned off, so this run parsed nothing to report"
+            elif caselist in tally.parse_taken_up:
+                reason = f"{caselist}'s parse did not finish in this run"
+            else:
+                reason = f"nothing new was imported for {caselist}"
+            waiting.append(
+                LandscapeCaselistReport(
+                    caselist=caselist, outcome=LandscapeCaselistOutcome.SKIPPED, reason=reason
+                )
+            )
+        reported: tuple[LandscapeCaselistReport, ...] = ()
+        if ready:
+            try:
+                result = await self._landscape.regenerate(caselists=ready)
+            except (DomainError, OSError) as failed:
+                failure = self._failure(failed)
+                tally.fail(SyncStage.LANDSCAPE, failure.sentence, [failure])
+                return
+            reported = result.caselists
+            tally.reports_written = result.reports_written
+        order = {caselist: number for number, caselist in enumerate(plan.caselists)}
+        reports = tuple(sorted((*waiting, *reported), key=lambda one: order.get(one.caselist, len(order))))
+        tally.landscape = reports
+        reasons = "; ".join(one.reason for one in reports) or "no caselist to report"
+        failures = [
+            self._failure(one.failure, about=one.caselist)
+            for one in reports
+            if one.outcome is LandscapeCaselistOutcome.FAILED and one.failure is not None
+        ]
+        if any(one.outcome is LandscapeCaselistOutcome.FAILED for one in reports):
+            tally.fail(
+                SyncStage.LANDSCAPE,
+                "; ".join([reasons, *(one.sentence for one in failures)]),
+                failures or [_StageFailure(reasons, (LANDSCAPE_REPORT_NOT_PUBLISHED,), _LANDSCAPE_FIX)],
+                fix=_LANDSCAPE_FIX,
+            )
+        elif any(one.outcome is not LandscapeCaselistOutcome.SKIPPED for one in reports):
+            tally.record(SyncStage.LANDSCAPE, StageOutcome.COMPLETED, reasons)
+        else:
+            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, reasons)
 
     async def _report_stage(self, tally: _RunTally) -> None:
         """Confirm in the bucket what this run says it published.
@@ -5874,7 +5918,7 @@ def _and_listed(names: Sequence[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-_NO_LANDSCAPE: Final = "no landscape service is installed (v1-e32-t05 has not shipped)"
+_NO_LANDSCAPE: Final = "no landscape stage is wired into this run"
 """The landscape stage's skip reason where the composition root gave no reason of its own."""
 
 LANDSCAPE_REPORT_NOT_PUBLISHED: Final = "LANDSCAPE_REPORT_NOT_PUBLISHED"

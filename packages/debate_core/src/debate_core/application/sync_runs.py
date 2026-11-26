@@ -1011,7 +1011,35 @@ def details_for_summary(summary: RunSummary, *, secrets: Sequence[str] = ()) -> 
 
 
 def _landscape_details(reports: Sequence[LandscapeCaselistReport]) -> LandscapeDetails | None:
-    return None
+    if not reports:
+        return None
+    return LandscapeDetails(
+        caselists=tuple(
+            LandscapeCaselistDetails(
+                caselist=one.caselist,
+                outcome=str(one.outcome),
+                snapshot=one.snapshot,
+                topic_id=one.topic_id,
+                taxonomy_version=one.taxonomy_version,
+                overrides_digest=one.overrides_digest,
+                cards=one.cards,
+                lookups=one.lookups,
+                hits=one.hits,
+                misses=one.misses,
+                cache_entries_restored=one.cache_entries_restored,
+                cache_entries_saved=one.cache_entries_saved,
+                cache_entries_replaced=one.cache_entries_replaced,
+                taxonomy_moves=one.taxonomy_moves,
+                review_queue_rows=one.review_queue_rows,
+                unaccepted_hits=one.unaccepted_hits,
+                files_uploaded=one.files_uploaded,
+                files_unchanged=one.files_unchanged,
+                model_calls=one.model_calls,
+                error_codes=(reported_error_code(one.failure),) if one.failure is not None else (),
+            )
+            for one in reports
+        )
+    )
 
 
 def details_for_failure(
@@ -1768,7 +1796,7 @@ def notifications_for(
         cloud_publish = only_publish and bucket is not None
         only_parse = set(failed) == {str(SyncStage.PARSE)}
         # A landscape stage's failure alone: the runbook reports the caselist by hand (`v1-e40-t19`).
-        only_landscape = False
+        only_landscape = set(failed) == {str(SyncStage.LANDSCAPE)}
         # And everything else a cloud run did not finish, beyond the parse alone, which has its own
         # cure and lost nothing it captured (`v1-e40-t28`).
         cloud_kept = bucket is not None and not only_parse
@@ -1814,7 +1842,7 @@ def notifications_for(
                 hint=" ".join(hints) or None,
             )
         )
-    if details.landscape is not None and (held := details.landscape.held()) and not held:
+    if details.landscape is not None and (held := details.landscape.held()):
         # A held publish says how many hits held it and where the runbook is, never a hit (`v1-e40-t19`).
         sent.append(
             Notification(

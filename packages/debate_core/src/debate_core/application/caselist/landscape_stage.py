@@ -26,6 +26,7 @@ nor the run its week: the pull's state was saved before this stage began.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -88,7 +89,17 @@ class WeeklyLandscapeStage:
         self._state = state
 
     async def regenerate(self, *, caselists: Sequence[str]) -> LandscapeStageResult:
-        return LandscapeStageResult()
+        if not await self._state.is_seeded():
+            reports = tuple(
+                LandscapeCaselistReport(
+                    caselist=one, outcome=LandscapeCaselistOutcome.SKIPPED, reason=not_seeded_reason(one)
+                )
+                for one in caselists
+            )
+            return LandscapeStageResult(caselists=reports)
+        reports = tuple([await self._one(caselist) for caselist in caselists])
+        written = sum(1 for one in reports if one.outcome is LandscapeCaselistOutcome.PUBLISHED)
+        return LandscapeStageResult(reports_written=written, caselists=reports)
 
     async def _one(self, caselist: str) -> LandscapeCaselistReport:
         try:
@@ -253,4 +264,21 @@ class HandReport:
         self.bucket_state: BucketStateUse | None = None
 
     async def run(self, request: LandscapeRunRequest) -> LandscapeRunResult:
-        return await self._runner.run(request)
+        if self._state is None:
+            return await self._runner.run(request)
+        if not await self._state.is_seeded():
+            self.bucket_state = BucketStateUse(seeded=False)
+            return await self._runner.run(request)
+        restored = await self._state.restore(request.caselist)
+        self.bucket_state = BucketStateUse(seeded=True, restored=restored)
+        try:
+            result = await self._runner.run(request)
+        except BaseException:
+            if not request.dry_run:
+                with contextlib.suppress(DomainError, OSError):
+                    await self._state.save(request.caselist, restored)
+            raise
+        if not request.dry_run:
+            saved = await self._state.save(request.caselist, restored)
+            self.bucket_state = BucketStateUse(seeded=True, restored=restored, saved=saved)
+        return result

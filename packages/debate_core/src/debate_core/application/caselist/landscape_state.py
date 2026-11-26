@@ -47,6 +47,8 @@ publish and the seed take it around these calls (`debate_cli.bucket_lock`).
 from __future__ import annotations
 
 import hashlib
+import json
+import tempfile
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -54,7 +56,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-from debate_core.application.errors import DomainError
+from debate_core.application.errors import DomainError, NotFound
 from debate_core.application.ports.classification_store import ClassificationStore
 from debate_core.application.ports.evidence_store import EvidenceObjectStore, ObjectKey, validate_object_key
 
@@ -221,6 +223,10 @@ class LandscapeBucketState:
         self._clock = clock
 
     async def is_seeded(self) -> bool:
+        try:
+            await self._bucket.head(SEEDED_MARKER_KEY)
+        except NotFound:
+            return False
         return True
 
     async def cache_counts(self, caselist: str) -> CacheCounts:
@@ -235,10 +241,55 @@ class LandscapeBucketState:
     # --------------------------------------------------------------------------------------------
 
     async def restore(self, caselist: str) -> RestoredLandscapeState:
-        return RestoredLandscapeState(caselist=caselist, cache=CacheCounts(), digests={})
+        """Put the bucket's cache and acceptances of `caselist` in the data directory.
+
+        Refused, before anything is written, when the bucket was never seeded. A piece the bucket
+        does not hold leaves the local file as it is: on a run's fresh volume that is no file, and
+        nothing here ever deletes one.
+        """
+        if not await self.is_seeded():
+            raise LandscapeStateNotSeeded
+        digests: dict[str, str] = {}
+        for name, local in self._restored_files(caselist):
+            key = landscape_state_key(caselist, name)
+            try:
+                await self._bucket.get_file(key, local)
+            except NotFound:
+                if local.is_file():
+                    digests[name] = _sha256(local)
+                continue
+            digests[name] = _sha256(local)
+        return RestoredLandscapeState(
+            caselist=caselist, cache=await self.cache_counts(caselist), digests=digests
+        )
 
     async def save(self, caselist: str, restored: RestoredLandscapeState) -> SavedLandscapeState:
-        return SavedLandscapeState(caselist, 0, 0, 0, (), 0)
+        """Save `caselist`'s state to the bucket, unless the cache would shrink (see the module)."""
+        now = await self.cache_counts(caselist)
+        moves, replaced, left = _taxonomy_moves(restored.cache, now)
+        lost = sum(
+            max(0, count - now.by_version.get(pair, 0))
+            for pair, count in restored.cache.by_version.items()
+            if pair not in left
+        )
+        if lost or (not moves and now.entries < restored.cache.entries):
+            raise LandscapeCacheWouldShrink(
+                caselist, restored=restored.cache.entries, saving=now.entries, replaced=replaced
+            )
+        saved = 0
+        for name, local in self._saved_files(caselist):
+            if restored.digests.get(name) == _sha256(local):
+                continue
+            await self._bucket.put_file(landscape_state_key(caselist, name), local)
+            saved += 1
+        return SavedLandscapeState(
+            caselist=caselist,
+            cache_entries_restored=restored.cache.entries,
+            cache_entries_saved=now.entries,
+            cache_entries_replaced=replaced,
+            taxonomy_moves=moves,
+            files_saved=saved,
+        )
 
     def _restored_files(self, caselist: str) -> tuple[tuple[str, Path], ...]:
         return (
@@ -262,13 +313,64 @@ class LandscapeBucketState:
     # --------------------------------------------------------------------------------------------
 
     async def plan_seed(self, caselists: Sequence[str]) -> SeedPlan:
-        return SeedPlan(caselists=(), already_seeded=False)
+        """What :meth:`seed` would copy up: each caselist with any landscape state on this machine."""
+        planned: list[SeededCaselist] = []
+        for caselist in caselists:
+            files = self._saved_files(caselist)
+            if not files:
+                continue
+            acceptances = self._layout.acceptances(caselist)
+            planned.append(
+                SeededCaselist(
+                    caselist=caselist,
+                    cache_entries=(await self.cache_counts(caselist)).entries,
+                    acceptances=len(acceptances.read_text(encoding="utf-8").splitlines())
+                    if acceptances.is_file()
+                    else 0,
+                    review_files=sum(1 for name, _ in files if name.startswith(f"{REVIEW_DIRECTORY_NAME}/")),
+                )
+            )
+        return SeedPlan(caselists=tuple(planned), already_seeded=await self.is_seeded())
 
     async def seed(self, caselists: Sequence[str], *, replace: bool) -> SeedPlan:
-        return SeedPlan(caselists=(), already_seeded=False)
+        """Copy this machine's state of `caselists` to the bucket, then write the marker.
+
+        Refused when the bucket was seeded already, unless `replace`. The marker goes last, so a seed
+        stopped part-way leaves a bucket no report restores from.
+        """
+        plan = await self.plan_seed(caselists)
+        if plan.already_seeded and not replace:
+            raise LandscapeStateAlreadySeeded
+        for one in plan.caselists:
+            for name, local in self._saved_files(one.caselist):
+                await self._bucket.put_file(landscape_state_key(one.caselist, name), local)
+        marker = {
+            "schema": 1,
+            "seeded_at": self._clock().isoformat(),
+            "replaced": plan.already_seeded,
+            "caselists": {one.caselist: one.cache_entries for one in plan.caselists},
+        }
+        with tempfile.TemporaryDirectory(prefix=".landscape-seed-") as scratch:
+            path = Path(scratch) / "seeded.json"
+            path.write_text(json.dumps(marker, sort_keys=True) + "\n", encoding="utf-8")
+            await self._bucket.put_file(SEEDED_MARKER_KEY, path)
+        return SeedPlan(caselists=plan.caselists, already_seeded=plan.already_seeded, written=True)
 
     async def fetch_review(self, caselist: str, into: Path) -> tuple[Path, ...]:
-        return ()
+        """Copy `caselist`'s review queue and placements listing from the bucket into `into`.
+
+        Reads only. A caselist with none saved yet copies nothing.
+        """
+        prefix = landscape_state_key(caselist, REVIEW_DIRECTORY_NAME) + "/"
+        fetched: list[Path] = []
+        for one in await self._bucket.list_objects(prefix):
+            name = one.key.removeprefix(prefix)
+            if "/" in name or not name.endswith(".csv"):
+                continue
+            destination = into / name
+            await self._bucket.get_file(one.key, destination)
+            fetched.append(destination)
+        return tuple(fetched)
 
 
 def _taxonomy_moves(

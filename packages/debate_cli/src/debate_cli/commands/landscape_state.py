@@ -159,7 +159,6 @@ def _bucket_mode_refusal(
 
 def _folder_refusal(folder: Path, settings: Settings) -> CommandFailure | None:
     """`--into` inside a checkout: the queue and the listing hold real headings, never committed."""
-    return None
     if find_repository_root(folder) is None:
         return None
     return CommandFailure(

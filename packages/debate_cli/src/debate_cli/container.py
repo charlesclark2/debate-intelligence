@@ -173,6 +173,9 @@ from debate_core.application.caselist.evidence_listing import (
 from debate_core.application.caselist.import_service import CaselistImportService, EarlierManifestDigests
 from debate_core.application.caselist.inbox_purge import CaselistInbox
 from debate_core.application.caselist.landscape_stage import (
+    LANDSCAPE_NEEDS_BUCKET_MODE,
+    LANDSCAPE_TURNED_OFF,
+    NO_LANDSCAPE_CONFIGURATION,
     HandReport,
     WeeklyLandscapeStage,
 )
@@ -1089,7 +1092,9 @@ class ServiceContainer:
                     max_items,
                     parsed_dir=cards_dir,
                 )
-            ),
+            )
+            if model_stage_allowed
+            else None,
             stale_after_days=settings.caselist.stale_after_days,
             backfile_caselists=settings.caselist.backfile_caselists,
             parser_version=None if restored_copy is None else DebateDocxParser().parser_version,
@@ -1168,11 +1173,22 @@ class ServiceContainer:
         runner = self.landscape_run(
             config_dir=config_dir, with_bucket=with_bucket, restored_copy=restored_copy
         )
-        return HandReport(runner=runner, state=None)
+        over_the_bucket = restored_copy is not None and self._in_bucket_mode
+        return HandReport(runner=runner, state=self.landscape_bucket_state() if over_the_bucket else None)
 
     def weekly_landscape_stage(self) -> tuple[WeeklyLandscapeStage | None, str | None]:
         """The weekly run's landscape stage, or why it has none (`v1-e40-t19`)."""
-        return None, None
+        from debate_cli.options.landscape_config import this_builds_landscape_config
+
+        if not self.settings.caselist.build_landscape_reports:
+            return None, LANDSCAPE_TURNED_OFF
+        if not self._in_bucket_mode:
+            return None, LANDSCAPE_NEEDS_BUCKET_MODE
+        config_dir = this_builds_landscape_config()
+        if config_dir is None:
+            return None, NO_LANDSCAPE_CONFIGURATION
+        runner = self.landscape_run(config_dir=config_dir, with_bucket=True, model_stage_allowed=False)
+        return WeeklyLandscapeStage(runner=runner, state=self.landscape_bucket_state()), None
 
     def landscape_model_stage(
         self,

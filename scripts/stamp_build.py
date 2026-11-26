@@ -95,6 +95,7 @@ REQUIRED_CLI_MEMBERS = (
     "debate_cli/_bundled_config/config/daily_presets.yaml",
     "debate_cli/_bundled_config/config/daily_templates.yaml",
     "debate_cli/_bundled_config/prompts/search/expand.md",
+    "debate_cli/_bundled_config/config/landscape/topics.yaml",
 )
 """Every wheel's fixed members; :func:`required_cli_members` adds the feed lists the checkout commits."""
 
@@ -221,7 +222,6 @@ def bundle_configuration(repository: Path) -> list[Path]:
 
 def _bundle_landscape(repository: Path) -> list[Path]:
     """Copy every `config/landscape/` YAML file at its place, but :data:`LANDSCAPE_NOT_BUNDLED`."""
-    return []
     source = repository / "config" / LANDSCAPE
     destination = repository / BUNDLED_CONFIG / "config" / LANDSCAPE
     files = sorted(

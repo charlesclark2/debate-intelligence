@@ -6,40 +6,55 @@
 | Spec | [`plan_specs/v1/e40-cloud-caselist-run/t19-landscape-stage-in-the-weekly-run.yaml`](../../plan_specs/v1/e40-cloud-caselist-run/t19-landscape-stage-in-the-weekly-run.yaml) |
 | Epic / release | `v1-e40-cloud-caselist-run` / `v1.8` |
 | Branch | `task/v1-e40-t19-landscape-stage-in-the-weekly-run` |
-| Session status | PARTIAL: ac1's counts and proposal are written; waiting on the operator's counts and the PM's ruling before any code <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built and tested as ruled; ac1's operator counts (the weeks after 2026-11-10, hsld26, the stage's time and memory) are still to be run <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-This session did ac1 and nothing else: counts and a proposal, read-only, with no code. The counts it
-could take came from the operator's dev data directory, read in place: hspolicy26's four local bundles,
-the classification cache and the cloud run's 2026-11-05 details. Those cover 2026-10-20 to 2026-11-10.
-The weeks after that, hsld26's counts and the stage's time and peak memory need a restore from the
-bucket, so they are an operator measurement (Operator follow-ups 1). That measurement must not run on a
-Wednesday, and today, 2026-11-25, is one. Two findings disagree with the brief. **Two topics have a
-taxonomy, not one:** `topics.yaml` gives hsld26's de-extinction topic (2026-11-06 to 2026-12-31)
-taxonomy `1.0.0`. And **v1-e32-t30's ruling keeps the text caches out of any bucket**, which decides part
-of where the state can live. The cost is small either way: under $1 a month for a stage of up to half an
-hour, and no model spend.
+**The weekly cloud run now builds the landscape reports.** In bucket mode the run's landscape stage takes
+each caselist the run parsed to the end, through these steps:
+1. It restores the caselist's classification cache and scan acceptances from the run's bucket.
+2. It fetches the raw sources the volume lacks.
+3. It runs `landscape report` under `--model-mode none`. The run is built with no model stage, so it
+   places only what the cache lacks.
+4. It publishes when every scan hit is accepted. Otherwise it holds the publish, and the run's details
+   and alert email give the count and the runbook, never a hit.
+5. It saves the state, the review queue and the placements listing back.
 
-**The PM should look first at** the proposal's first question, where the state lives, which needs a
-ruling whatever the operator's counts say.
+A save that would lose cache entries is refused unless a taxonomy move explains them, and the move's
+replaced entries are counted. Every skip has a current reason; the stale `v1-e32-t05` one is gone.
 
-The Goal stays **InProgress**. ac2 (the stage built as ruled) waits on the ruling, on v1-e32-t64's merge
-and on a `scripts/task sync`.
+**Around the stage:**
+* `landscape state seed` copies the Mac's state up once, and refuses a seeded bucket without `--replace`.
+* `landscape review fetch` copies the coach's files down, read-only.
+* A hand report from a restored copy restores the bucket's state and saves it back.
+* `scripts/stamp_build.py` bundles `config/landscape/` but `released.yaml`.
+* `caselist.build_landscape_reports` turns the stage off.
+
+**Testing.** Red first: 53 of the 64 new tests failed against a skeleton that refused nothing (`0635cb1`).
+21 planted breaks were all caught, among them a card classified twice, a model call and the stale reason
+restored.
+
+The Goal stays **InProgress**. The PM's ruling 8 asks for the operator's remaining counts before the
+report closes, and they need a restore from the bucket: Operator follow-ups 1, on a day that is not a
+Wednesday. The seed and the image deploy follow the merge, on days the PM names (follow-ups 2 and 3).
+
+**The PM should look first at** Decisions 1 and 2: the raw-source fetch, which the ruling did not name,
+and a hand dry run in bucket mode now signing in to read the bucket's state.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `landscape-stage-in-the-weekly-run` | In progress | ac1's counts and proposal written (below). Nothing built: the PM rules first, then t64 merges and the branch syncs |
+| `landscape-stage-in-the-weekly-run` | Built; its criterion passes | ac1's counts and proposal (2026-11-25), the PM's ruling the same day, the red run against `0635cb1`, the build in `bba24b6`, `387df16` and `30d56ab`, 21 planted breaks. ac1's operator counts are still open |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: counts first (cards a weekly stage would classify per caselist, their cost at the committed prices, what the image lacks, where the state would live), sent to the PM before building | PARTIAL | [Counts](#counts-ac1-2026-11-25), committed before any code. Measured: hspolicy26 2026-10-20 to 2026-11-10, the cache, the prices, the image, the state, the skip reasons. Not measured yet: hspolicy26 after 2026-11-10, hsld26 on its new topic, the stage's time and memory (Operator follow-ups 1) |
-| ac2: as ruled, by tests shown failing first: the stage runs in the weekly run, classifies only what the cache lacks, publishes the reports, and its skip reason when skipped is current | NOT RUN | Waits on the PM's ruling and t64's merge |
-| Node: Weekly landscape stage tests pass (`uv run pytest packages/debate_core/tests/application -k landscape`) | NOT RUN | No code yet |
+| ac1: counts first, sent to the PM before building | PARTIAL | [Counts](#counts-ac1-2026-11-25) and the proposal, committed in `db30fb6` before any code, and ruled on by the PM on 2026-11-25. Measured: hspolicy26 2026-10-20 to 2026-11-10, the cache, the prices, the image, the state, the skip reasons |
+| ac1: the operator's remaining counts (hspolicy26 2026-11-17 and 2026-11-24, hsld26 2026-11-10 to 2026-11-24, the stage's time and peak memory), recorded before the report closes (ruling 8) | NOT RUN | Needs a restore from the bucket, the operator's, not on a Wednesday: Operator follow-ups 1. Ruling 8's stops apply: a refill over 15 minutes, a stage over 30 minutes or a peak over 16 GB is reported, not resized |
+| ac2: as ruled, by tests shown failing first: the stage runs in the weekly run, classifies only what the cache lacks, publishes the reports, and its skip reason is current | PASS | Red: [Red run](#red-run), 53 of 64 failing against `0635cb1`, each for its reason. Green: the 67 new tests pass. In particular `test_the_cloud_run_publishes_the_report_and_keeps_the_landscape_state_in_the_bucket` and `test_a_second_cloud_week_places_only_what_the_bucket_cache_lacks` run through `caselist pull` on moto; `test_the_second_week_on_a_fresh_volume_places_nothing_the_cache_holds` gives `misses 0` on a fresh volume; the skip reasons each have a test; `test_no_run_gives_the_stale_reason_of_a_service_that_has_not_shipped`. Planted breaks: 21 of 21 caught ([Planted breaks](#planted-breaks)) |
+| Node: Weekly landscape stage tests pass (`uv run pytest packages/debate_core/tests/application -k landscape`) | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/application -k landscape` → `575 passed in 21.54s` |
 
 ## Counts (ac1, 2026-11-25)
 
@@ -267,50 +282,298 @@ second time" means the same cache key placed twice; a taxonomy bump's new keys a
 counted in the run's details. The layout row in `docs/architecture/evidence-store-layout.md` is an
 accepted Deviation.
 
+## What was built (ac2)
+
+### The stage, per caselist
+
+`debate_core.application.caselist.landscape_stage.WeeklyLandscapeStage`. `caselist pull` hands it the
+caselists its parse stage parsed to the end in this run. For each one, in turn:
+1. It restores the state from the bucket.
+2. It fetches the live, parsable raw sources the volume lacks (`fetch_raw_sources`).
+3. It runs the report.
+4. It saves the state.
+
+A caselist's failure is its own, and never the run's: the run-state bundle is saved after the publish
+stage, before parse and landscape begin (pinned by `test_the_run_state_bundle_is_saved_before_the_stage_begins`).
+Its stage line prints the taxonomy version and the first 12 characters of the overrides digest. The
+run's details keep both whole, under a new key, `landscape`, written only when the stage ran:
+* the snapshot, the topic, the counts and the cache's lookups, hits and misses;
+* the entries restored, saved and replaced, and the taxonomy moves;
+* the review queue's rows and the unaccepted hits;
+* the files uploaded and unchanged, the model calls, the sources fetched and the error codes.
+
+### Skip reasons, each current
+
+| Reason | When |
+|---|---|
+| `the landscape stage is turned off (caselist.build_landscape_reports, set by DEBATE_CASELIST__BUILD_LANDSCAPE_REPORTS in the run's environment)` | the setting off (ruling 7) |
+| `the landscape stage runs only in bucket mode, …; on this machine `landscape report` makes a report` | a local-mode pull |
+| `this build carries no landscape configuration (config/landscape/)` | a build without the bundle |
+| `<caselist>: the bucket holds no landscape state yet; seed it once from the Mac with `debate-research landscape state seed`` | before the seed |
+| `nothing new was imported for <caselist>` | per caselist |
+| `<caselist>'s parse did not finish in this run` | a parse that raised or passed its failure-rate threshold |
+| `<caselist>: the parse stage is turned off, so this run parsed nothing to report` | parse off |
+| `<caselist> on <date> is on no topic in topics.yaml` | hspf26 today |
+| `<caselist> on <date> is on <topic>, which has no taxonomy yet` | a topic with no taxonomy |
+| `<caselist>: the parsed store holds no source on its topic yet` | an empty topic |
+| `<caselist> is a backfile, which has no landscape report` | a guard; never in a weekly plan |
+| `no landscape stage is wired into this run` | the default when the composition root gives no reason (tests) |
+
+### The state in the bucket (ruling 1)
+
+The state lives under `reports/sync/landscape/`, which the run role already writes, so no Terraform
+change is needed. It holds `seeded.json` and, per caselist, `<caselist>/classifications.jsonl`,
+`<caselist>/scan-acceptances.jsonl` and `<caselist>/review/<topic>-review-queue.csv` and `-placements.csv`.
+It sits outside the run-state bundle. The keys name no environment, and the bucket is the one `DEBATE_ENV`
+names (`test_no_key_names_an_environment`). The three guards:
+
+* **The seed** refuses a bucket holding the marker unless given `--replace`, and writes the marker last.
+  A seed stopped part-way leaves a bucket no report restores from.
+* **The shrink guard** compares per topic and taxonomy version. A save is refused when any entry outside
+  a version the run moved off would be lost, so a move's new entries cannot hide another topic's loss.
+  The first test of it found that a count of totals would have let it through.
+* **The keys** are relative to the environment, as above.
+
+**The cache's fields**, read from the Mac's 151,684 lines (all with the same keys):
+* six fields: `item_fingerprint` (SHA-256), `override_digest`, `prompt_version`, `taxonomy_version`,
+  `topic_id` and `result`;
+* `result` holds `confidence`, `method`, `model_id`, `position_id`, `prompt_id`, `prompt_version`,
+  `rationale`, `role` and `taxonomy_version`.
+
+The rationales follow 307 templates. Every quoted string in them, 253 distinct, is a taxonomy alias or an
+override heading in the committed `config/landscape/`; the one apparent exception was the word "coach's"
+splitting a quote. So **the cache holds no evidence text, cite, school, team code or path**. The review
+queue and listing hold normalized headings with counts, as they did on the Mac.
+
+### The image (ruling 3)
+
+`scripts/stamp_build.py` copies every `config/landscape/**/*.yaml` at its place into the wheel, but
+`released.yaml`, and `check-wheels` requires `config/landscape/topics.yaml`. **Why `released.yaml` stays
+out:** it is the release record of each taxonomy's ids. It is read by `scripts/release_landscape_taxonomy.py`
+and `tests/config/test_landscape_released_ids.py` only, never by a report, so the run has no use for it.
+`this_builds_landscape_config()` gives the stage the bundled copy, or in a checkout the one beside the
+code. No `prompts/` is bundled for it.
+
+### A held publish (ruling 4)
+
+The details record `outcome: held` and `unaccepted_hits`. `notifications_for` sends a notice titled
+"caselist pull held a landscape report", with counts and `follow docs/runbooks/landscape-report-from-the-cloud-run.md`.
+A landscape-only failure's notice names the same runbook as its fix.
+
+### The coach's files and the hand path (rulings 5 and 6)
+
+* `landscape review fetch --caselist <c> --into <folder>` lists and gets only, and refuses a folder inside
+  a checkout (`REVIEW_FOLDER_REFUSED`, exit 2).
+* `landscape report --restored-copy` in bucket mode goes through `HandReport`. Once the bucket is seeded,
+  the report restores the bucket's state into the data directory first, and a publish saves it back
+  inside the run lock it already takes, even when the report raised after placing.
+* `--json` gains `bucket_state`.
+
+**apply-decisions** is unchanged. Its summary counts the newest weekly snapshot under its `--data-dir`,
+by default the Mac's dev data directory. On 2026-11-25 that directory's newest hspolicy26 manifest is
+2026-11-03, behind the bucket's weeks.
+
+## Red run
+
+The tests were committed with a skeleton (`0635cb1`) in which every new name existed and nothing was
+wired, guarded, saved or bundled. That meant:
+* the state's methods did nothing and refused nothing;
+* the stage returned no report;
+* the container wired no stage;
+* the stale reason stayed;
+* no details key or held notice was built;
+* `stamp_build` bundled nothing.
+
+`.venv/bin/python -m pytest <the eight new and changed files> -n 8 --tb=line` gave `53 failed, 220 passed,
+7 errors`. The 7 errors were `test_pull_stage_lines.py` losing its `world` fixture to
+`test_landscape_command.py`'s in one run, a known pitfall. Run apart, the bucket-mode files gave `14 failed,
+59 passed`.
+
+**Of the 64 new tests, 53 failed**, grouped by reason:
+* assertions on counts, keys, reasons and outcomes;
+* a skeleton stage returning no report (`not enough values to unpack`);
+* `bucket_state` `null`;
+* `DID NOT RAISE` for every guard.
+
+In `test_landscape_stage_in_the_pull.py` all six failed at their first line, the Mac's pull still printing
+the stale reason. The 3 changed stage-line pins failed too (26 lines, not 28).
+
+**The 11 that passed**, and why:
+* No-op cases a skeleton satisfies: a piece the bucket lacks leaves the local file; a fetch with nothing
+  saved copies nothing; no `landscape` key without a stage; no alert after a published week; `bucket_state`
+  null in local mode.
+* Orders and behaviour that already existed: the bundle saved before the stage, and a raising stage
+  failing only itself.
+* Refusals the skeleton kept: the commands' environment refusals and their two smoke checks.
+* The bundled-config smoke check, which in a source checkout reads the checkout's copy. It bites on
+  validate-dev's installed build.
+
+The three fetch tests came after the build. They are shown failing by planted breaks 19 to 21.
+
+## Planted breaks
+
+There were 21, each applied alone with its covering test files run, restored with `git checkout HEAD --`,
+and the tree checked clean after each. The harness is `scratchpad/mutants.py`, and no Hypothesis property
+is involved. Mutant 20 first printed MISSED because its expected test name was misspelt in the harness:
+the intended test had failed on the suppressed digest it asked for. It was run again under the right name.
+
+| # | Planted break | Caught by |
+|---|---|---|
+| 1 | **a card classified twice**: the restore skips the cache | `test_the_second_week_on_a_fresh_volume_places_nothing_the_cache_holds` |
+| 2 | **a model call**: the stage asks for `replay` | `test_the_stage_asks_for_no_model_and_reaches_none` (the run's sentinel: "the weekly stage asked for the model stage (replay, 2000)") |
+| 3 | a model stage wired into the stage's run | `test_the_stages_run_has_no_model_stage_and_refuses_a_model_mode` (the replay router's cassette lookup reached, not refused) |
+| 4 | **the stale reason restored** | `test_no_run_gives_the_stale_reason_of_a_service_that_has_not_shipped` |
+| 5 | the run-wide "nothing new was imported" restored | `test_a_caselist_with_nothing_new_is_not_handed_to_the_stage` |
+| 6 | a half-parsed caselist handed to the stage | `test_a_caselist_whose_parse_did_not_finish_is_skipped_saying_so` |
+| 7 | the shrink guard never refuses | `test_a_save_that_would_lose_cache_entries_is_refused_and_writes_nothing` |
+| 8 | a move excuses another topic's loss | `test_a_move_explains_only_the_entries_of_the_version_it_left` |
+| 9 | a second seed goes ahead | `test_a_second_seed_is_refused_and_writes_nothing` |
+| 10 | a restore from a bucket never seeded | `test_a_restore_from_a_bucket_never_seeded_is_refused_and_writes_nothing` |
+| 11 | the stage goes ahead on a bucket never seeded | `test_a_bucket_never_seeded_skips_every_caselist_naming_the_seed` |
+| 12 | the seed's marker written first | `test_a_seed_stopped_part_way_leaves_a_bucket_no_report_restores_from` |
+| 13 | a scan hit publishes anyway | `test_a_scan_hit_no_acceptance_covers_holds_the_publish_and_says_how_many` |
+| 14 | a held publish sends no alert | `test_a_held_publish_is_in_the_details_and_the_alert_with_counts_and_the_runbook` |
+| 15 | the hand report keeps the Mac's state only | `test_after_the_seed_a_publish_from_a_copy_restores_the_buckets_state_and_saves_it_back` |
+| 16 | the setting ignored | `test_with_the_setting_off_the_stage_is_skipped_naming_the_setting` |
+| 17 | `released.yaml` bundled | `test_stamp_bundles_the_landscape_configuration_at_its_place_but_not_released_yaml` |
+| 18 | an environment in the keys | `test_no_key_names_an_environment` |
+| 19 | the stage never fetches the raw sources | `test_the_raw_sources_are_fetched_before_the_report_and_counted` |
+| 20 | a suppressed source asked for | `test_fetch_raw_sources_asks_for_every_live_source_and_never_a_suppressed_one` |
+| 21 | the container wires no fetch | `test_the_stages_run_has_no_model_stage_and_refuses_a_model_mode` |
+
+## Checks run before the report
+
+* `uv run scripts/affected_tests.py` → 791 files. `settings.py` changed and the root conftest imports
+  it, so the selection is effectively whole, over two minutes. Under agreement 10 it is left to the pull
+  request's `ci`, with no hand-off.
+* Within the bound instead, all with `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest … -n 8`:
+  * `packages/debate_core/tests/application -k landscape` → `575 passed`;
+  * `packages/debate_core/tests/application/caselist` → `2004 passed in 80.05s`;
+  * the ten `test_caselist_sync*.py` and `test_sync_runs.py` files → `195 passed`, plus the optional-stages
+    test fixed in `30d56ab` (`test_caselist_sync.py` → `76 passed`);
+  * the always-run list (`tests/architecture`, `tests/specs`, `test_app.py`, `test_help_rendering.py`,
+    `test_container_factories.py`) with `tests/docs`, `tests/scripts/test_stamp_build.py` and
+    `tests/smoke/test_landscape_smoke.py` → `705 passed`;
+  * `packages/debate_cli/tests/commands` → `573 passed`;
+  * twelve CLI files pinning config, version, installation, failure codes, the run log and notifiers →
+    `175 passed`;
+  * `test_landscape_command.py` → `139 passed`;
+  * `packages/debate_core/tests/integrations/landscape` → `111 passed`;
+  * every `packages/debate_cli/tests/bucket_mode` file, in batches before the fetch commit → `88`, `87` and
+    `141 passed`;
+  * the four bucket-mode files the later commits reach, after them → `73 passed`.
+* No changed test file holds a slow test.
+* `uv run --frozen ruff format --check .` → `2176 files already formatted`; `ruff check .` → `All checks passed!`.
+* `.venv/bin/pyright packages/debate_core packages/debate_cli scripts/stamp_build.py tests/smoke/test_landscape_smoke.py
+  tests/scripts/test_stamp_build.py` → `0 errors`.
+* `uv run --frozen lint-imports` → `Contracts: 20 kept, 0 broken`. `scripts/check_thin_handlers.py` → `OK: 76
+  … within 25 statements`.
+* `scripts/check_command_blocks.py --base origin/dev` → `OK`; `scripts/check_links.py` → `OK: 3968`;
+  `docs_index.py --check-descriptions` → `All 73 … have a description`.
+* `uv run scripts/validate_specs.py` → `OK: 690 files, 41 epics, 627 tasks, 22 releases`.
+
 ## Files changed
 
-* `docs/session-reports/v1-e40-t19-landscape-stage-in-the-weekly-run.md`: this report (ac1's counts and
-  proposal). No code.
+* `debate_core/application/caselist/landscape_state.py` (new): the bucket state, the seed, the guards and
+  the fetch of the coach's files.
+* `debate_core/application/caselist/landscape_stage.py` (new): the stage, the raw-source fetch, the hand
+  report and the wiring reasons.
+* `debate_core/application/caselist_sync.py`: the per-caselist report types, the stage's eligibility and
+  reasons, the parse's per-caselist record, and `no_landscape`.
+* `debate_core/application/sync_runs.py`: the `landscape` details key, the held notice, and a
+  landscape-only failure's fix.
+* `debate_core/application/landscape_run.py`: `NoTopicMapping` carries its snapshot and topic.
+* `debate_core/application/settings.py`: `caselist.build_landscape_reports`.
+* `debate_core/integrations/landscape/classification_store.py`: `classification_cache_path` and
+  `review_directory`.
+* `debate_cli/container.py`: `landscape_bucket_state`, `landscape_hand_report`, `weekly_landscape_stage`,
+  `landscape_run(model_stage_allowed=)`, and the pull's wiring.
+* `debate_cli/commands/landscape_state.py` (new) and `command_registry.py`: `landscape state seed` and
+  `landscape review fetch`.
+* `debate_cli/commands/landscape.py`: the hand report and `bucket_state`.
+* `debate_cli/options/landscape_config.py`: `this_builds_landscape_config`.
+* `scripts/stamp_build.py`: bundles `config/landscape/` but `released.yaml`.
+* Tests:
+  * new: `test_landscape_state.py`, `test_landscape_stage.py`, `test_caselist_sync_landscape_stage.py`,
+    `bucket_mode/test_landscape_stage_in_the_pull.py` and `bucket_mode/test_landscape_state_commands.py`;
+  * added to: `test_landscape_command.py`, `test_stamp_build.py` and `tests/smoke/test_landscape_smoke.py`;
+  * changed pins: `bucket_mode/test_pull_stage_lines.py`, `bucket_mode/test_bucket_mode_lock.py`,
+    `test_container_factories.py`, `test_caselist_sync.py`, `caselist/test_pull_stage_lines.py` and
+    `caselist/test_pull_run_record_is_read_by_every_build.py`.
+* `docs/runbooks/landscape-report-from-the-cloud-run.md`: what lives in the bucket, the hand path over it,
+  the seed and the coach's fetch.
+* `docs/architecture/evidence-store-layout.md`: the `reports/sync/landscape/` row.
 
 ## Deviations from the spec
 
-1. **Two topics have a taxonomy.** The brief says only `policy-2026-27-nhi` has one, but `topics.yaml`
-   gives `ld-2026-nov-dec-de-extinction` taxonomy `1.0.0` from 2026-11-06. So hsld26 is counted, and the
-   stage would place hsld26 from its 2026-11-10 snapshot. The counts above report what the file says.
-2. **The budget.** The brief sets the cost against "dev's $50 monthly budget". That is the dev profile's
-   model-spend cap. ADR-0010's AWS budget for dev is $25. The cost is set against both.
-3. **ac1 is partial.** The counts after 2026-11-10, hsld26's counts and the stage's time need a restore
-   from the bucket, which is the operator's. They are Operator follow-ups 1, not run, because today is a
-   Wednesday.
+1. **Two topics have a taxonomy** (accepted, the PM's ruling of 2026-11-25). `ld-2026-nov-dec-de-extinction`
+   is at 1.0.0 beside `policy-2026-27-nhi`. The stage places both, and skips any caselist whose topic has
+   none with a current reason.
+2. **The budget** (accepted, the same ruling). Dev's AWS budget is ADR-0010's $25; the dev profile's $50
+   is the model-spend cap.
+3. **`docs/architecture/evidence-store-layout.md`** is outside `constraints.packages`. Its row for the new
+   keys is written as the PM's ruling of 2026-11-25 accepted, and the PM adds `docs/architecture` in the
+   next batch.
+4. **ac1 is partial.** The operator's remaining counts are Operator follow-ups 1 (ruling 8).
 
 ## Decisions and assumptions
 
-* **hspolicy26's weekly counts come from its published bundles,** whose headers state the snapshot,
-  taxonomy, parser, cards, counted cards and rounds. They are the runs as they happened, not a re-count.
-* **"New against the cache" is stated as the cache's own rule,** not measured for 2026-10-20 to
-  2026-11-10. Each published run wrote the cache, and the dry runs' lookups, hits and misses for those
-  weeks were not kept. Operator follow-ups 1 measures it for the weeks after.
-* **The stage's time is left as a table over measured prices,** not guessed. ADR-0020's Graviton factor
-  is marked as the estimate it is.
+1. **The stage fetches the raw sources its volume lacks.** The ruling did not name this; ac1's count
+   item 2 did ("the stage fetches the caselist's on-topic sources itself"). A cloud run's parse fetches only
+   what it parses. A report reads raw bytes on every run, for its quoted texts and for the two text caches,
+   which ruling 2 refills on each volume. Without the fetch the report would read an `unread` for every
+   older source, and lose CP texts, plans and aff assignments. So the stage fetches every live, parsable
+   source of the caselist with the parse's own `RunState.fetch_sources`, and never a source the suppression
+   list stops. The count goes in the details (`sources_fetched`).
+   In the bucket-mode test world the weekly archives are cumulative, so a volume holds every source after
+   its import and the end-to-end count is 0. The fetch is shown by the stage's tests and the container check.
+2. **A hand dry run over a copy, in bucket mode, now reads the bucket.** Once the bucket is seeded it
+   restores the bucket's state into the data directory, which is the mirror of the record, and saves
+   nothing back. Before the seed it reads the bucket's marker and goes on as before. So after this release
+   such a dry run needs a sign-in. The runbook's dry run (`--publish --dry-run`) already signs in.
+3. **Eligibility is "parsed to the end in this run".** That covers a caselist imported this run, one owed
+   a parse, and one re-parsed in full after a parser bump. A caselist over the failure-rate threshold is
+   not handed over: its report would count a half-parsed week.
+4. **The stage's outcome.** It is `failed` if any caselist failed, with each failure's code in the details
+   and `LANDSCAPE_REPORT_NOT_PUBLISHED` for a publish refused for a reason other than the scan. It is
+   `completed` if any caselist was published or held, or reports were written, and `skipped` otherwise.
+   Its failure is never in the run's `failure_codes`, so the run ends as it would have.
+5. **A held caselist's state is still saved**, so what it placed is not placed again. The acceptance the
+   operator records in the hand path is saved back, so the next weekly run publishes past those hits.
+6. **`this_builds_landscape_config` in a checkout reads the configuration beside the code**, from any
+   working directory, as `cut`'s prompts do.
+7. **The bucket-mode test world** now runs the stage in every bucket-mode pull: it is wired, the bucket is
+   not seeded, and it skips. Two stage-line pins gained its start and end lines, rather than turning the
+   stage off in the shared fixture.
+8. **Every Mac-side command keeps its guards**: not a Wednesday, no `DEBATE_` override, no running pull,
+   a dry run before an execute (agreement 11), and the lock for the seed.
 
 ## Operator follow-ups
 
-1. **ac1's remaining counts: hspolicy26 after 2026-11-10 and hsld26 on its new topic, with the time and
-   peak memory a stage would take.** These blocks are the runbook's steps 1, 2 and 5, unchanged, around
-   one new block that runs a timed dry run per snapshot. A dry run asks no model and needs no sign-in. It
-   writes only the dev data directory's plan-text and analytic-text caches, as the runbook's step 3 does
-   (v1-e32-t30), and nothing in any bucket. Run it on any day but Wednesday, not while a cloud run holds
-   the lock, and one caselist per pass in one terminal window. Expected runtime about 30 to 60 minutes
-   for both:
-   * the restores, 3 to 10 minutes each;
-   * the parses, none to about 20 minutes, depending on what the bucket holds at docx-9;
-   * the timed dry runs, about 5 to 12 minutes each for hspolicy26 and a few minutes each for hsld26;
-   * the deletes, about a minute each.
+1. **ac1's remaining counts (ruling 8), before the report closes.** These are hspolicy26's 2026-11-17 and
+   2026-11-24 and hsld26's 2026-11-10 to 2026-11-24, with the stage's time and peak memory. Run them with
+   the installed dev build you have, on any day but Wednesday, one caselist per pass, in one window. Expected
+   runtime is about 40 to 75 minutes for both caselists.
 
-   **The first pass: hspolicy26.** Pull the main checkout on `dev` first, as the runbook's
-   [Before you start](../runbooks/landscape-report-from-the-cloud-run.md#before-you-start) says. This
-   block is that section's check block with the snapshots added, so do not run the runbook's own block
-   as well:
+   Each pass:
+   * the setup block below;
+   * the runbook's [step 1](../runbooks/landscape-report-from-the-cloud-run.md#1-restore-the-copy-with-the-caselists-raw-sources)
+     and [step 2](../runbooks/landscape-report-from-the-cloud-run.md#2-parse-the-copy-with-this-build-into-the-copy)
+     as written;
+   * **the counts block**: a dry run per snapshot against your data directory's cache, giving the new keys
+     each week;
+   * **the cold block**: one dry run of the newest snapshot over the copy alone, with
+     `DEBATE_STORAGE__DATA_DIR` naming the copy for that one command, as step 2 does. It starts, as a cloud
+     volume does, with no text caches and no classification cache, so its seconds and peak memory are the
+     stage's measure. Everything it writes is in the copy;
+   * the runbook's [step 5](../runbooks/landscape-report-from-the-cloud-run.md#5-delete-the-copy) and the
+     cleanup block.
+
+   Stop and send me the lines if the cold run's `text_caches` reads take it over 15 minutes, its
+   `real_seconds` pass 1800, or its `max_rss_bytes` pass 16 GB (17179869184). Ruling 8 says to report
+   those, never to resize.
+
+   **The hspolicy26 pass.** Pull the main checkout on `dev` first. The setup:
 
    **Operator command** (expected runtime a few seconds)
    Where: your Mac, in a new terminal window
@@ -326,40 +589,40 @@ accepted Deviation.
    date +%A
    df -g "$HOME" | awk 'NR == 2 { print $4 " GB free" }'
    ```
-   Success is the runbook's: a dev tag, a count of 1 or more, `dev`, a count of 1 or more, a day that is
-   not Wednesday, and 15 GB free or more. Then run the runbook's
-   [step 1](../runbooks/landscape-report-from-the-cloud-run.md#1-restore-the-copy-with-the-caselists-raw-sources)
-   and [step 2](../runbooks/landscape-report-from-the-cloud-run.md#2-parse-the-copy-with-this-build-into-the-copy)
-   as written, in the same window, and stop where they say to stop. Then the timed dry runs:
+   Success looks like a dev tag, a count of 1 or more, `dev`, a count of 1, a day that is not Wednesday,
+   and 15 GB free or more. Then steps 1 and 2 of the runbook.
+
+   The counts, against your dev data directory's cache:
 
    **Operator command** (expected runtime about 5 to 12 minutes a snapshot)
    Where: your Mac, in the same window
    ```bash
-   if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ ! -d "$COPY" ]; then echo "STOP: no copy at ${COPY}"; elif [ ! -f "$CFG/topics.yaml" ]; then echo "STOP: no topics.yaml in ${CFG}"; else cd "$HOME" && for S in "${SNAPSHOTS[@]}"; do caffeinate -i /usr/bin/time -l -o "/tmp/landscape-time-${S}.txt" env DEBATE_ENV=dev debate-research --json landscape report --caselist "$CASELIST" --snapshot "$S" --restored-copy "$COPY" --config-dir "$CFG" --model-mode none --dry-run > "/tmp/landscape-count-${S}.json"; echo "snapshot ${S} exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); d = e.get("data") or (e.get("error") or {}).get("details") or {}; c = d.get("counts") or {}; k = (d.get("classification") or {}).get("cache") or {}; m = (d.get("classification") or {}).get("model") or {}; q = d.get("review_queue") or {}; t = d.get("text_caches") or {}; s = d.get("scan") or {}; w = open(sys.argv[2]).read().splitlines(); print("code", (e.get("error") or {}).get("code"), "snapshot", d.get("snapshot"), "parsed_version", d.get("parsed_version")); print("sources", c.get("sources"), "sections", c.get("sections"), "cards", c.get("cards"), "counted", c.get("cards_counted"), "rounds", c.get("rounds")); print("cache_lookups", k.get("lookups"), "hits", k.get("hits"), "misses", k.get("misses")); print("queue_rows", q.get("rows"), "queue_items", q.get("items")); print("text_caches", [((t.get(n) or {}).get("sources"), (t.get(n) or {}).get("cached"), (t.get(n) or {}).get("read")) for n in ("plan_texts", "analytic_texts")]); print("model_calls", d.get("model_calls"), "would_ask", m.get("would_ask")); print("scan_hits", len(s.get("hits") or []), "not_yet_accepted", s.get("not_yet_accepted")); print("real_seconds", [l.split()[0] for l in w if " real " in l][:1], "max_rss_bytes", [l.split()[0] for l in w if "maximum resident set size" in l][:1])' "/tmp/landscape-count-${S}.json" "/tmp/landscape-time-${S}.txt"; done; fi
+   if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ ! -d "$COPY" ]; then echo "STOP: no copy at ${COPY}"; elif [ ! -f "$CFG/topics.yaml" ]; then echo "STOP: no topics.yaml in ${CFG}"; else aws sso login --profile debate-dev-evidence && cd "$HOME" && for S in "${SNAPSHOTS[@]}"; do env DEBATE_ENV=dev debate-research --json landscape report --caselist "$CASELIST" --snapshot "$S" --restored-copy "$COPY" --config-dir "$CFG" --model-mode none --dry-run > "/tmp/landscape-count-${S}.json"; echo "snapshot ${S} exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); d = e.get("data") or (e.get("error") or {}).get("details") or {}; c = d.get("counts") or {}; k = (d.get("classification") or {}).get("cache") or {}; print("code", (e.get("error") or {}).get("code"), "snapshot", d.get("snapshot"), "parsed_version", d.get("parsed_version")); print("sources", c.get("sources"), "sections", c.get("sections"), "cards", c.get("cards"), "counted", c.get("cards_counted")); print("cache_lookups", k.get("lookups"), "hits", k.get("hits"), "misses", k.get("misses")); print("model_calls", d.get("model_calls"), "not_yet_accepted", (d.get("scan") or {}).get("not_yet_accepted"))' "/tmp/landscape-count-${S}.json"; done; fi
    ```
-   Success looks like, for each snapshot:
-   * `snapshot … exit 0` and `code None`;
-   * the snapshot named, and `parsed_version` starting `2026.11.03-docx-9`;
-   * `sources`, `cards`, `cache_lookups` and `real_seconds` above zero;
-   * `model_calls 0` and `would_ask 0`.
+   Success looks like, for each snapshot, `exit 0`, `code None`, `parsed_version` starting
+   `2026.11.03-docx-9`, `cache_lookups` above zero and `model_calls 0`. `UNKNOWN_SNAPSHOT` for a date
+   means the cloud run has not imported that week; send what the others printed.
 
-   `UNKNOWN_SNAPSHOT` for `2026-11-24` means the cloud run has not imported that week. Send what the other
-   snapshot printed. If the dry run stops on `topics.yaml` before reading anything, the installed build is
-   older than the configuration, as on 2026-11-06. Stop and tell me rather than switching to `uv run`.
-   Send me the lines each snapshot printed. They hold counts, versions, seconds and bytes only. Then
-   delete the copy with the runbook's
-   [step 5](../runbooks/landscape-report-from-the-cloud-run.md#5-delete-the-copy), and this block's own
-   files:
+   The cold run, the newest snapshot, over the copy alone:
+
+   **Operator command** (expected runtime about 10 to 25 minutes)
+   Where: your Mac, in the same window
+   ```bash
+   if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ ! -d "$COPY" ]; then echo "STOP: no copy at ${COPY}"; elif [ ! -f "$CFG/topics.yaml" ]; then echo "STOP: no topics.yaml in ${CFG}"; else cd "$HOME" && caffeinate -i /usr/bin/time -l -o /tmp/landscape-time-cold.txt env DEBATE_ENV=dev DEBATE_STORAGE__DATA_DIR="$COPY" debate-research --json landscape report --caselist "$CASELIST" --config-dir "$CFG" --model-mode none --dry-run > /tmp/landscape-count-cold.json; echo "cold exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); d = e.get("data") or (e.get("error") or {}).get("details") or {}; c = d.get("counts") or {}; k = (d.get("classification") or {}).get("cache") or {}; t = d.get("text_caches") or {}; w = open(sys.argv[2]).read().splitlines(); print("code", (e.get("error") or {}).get("code"), "snapshot", d.get("snapshot")); print("cards", c.get("cards"), "cache_lookups", k.get("lookups"), "misses", k.get("misses")); print("text_caches", [((t.get(n) or {}).get("sources"), (t.get(n) or {}).get("read")) for n in ("plan_texts", "analytic_texts")]); print("model_calls", d.get("model_calls")); print("real_seconds", [l.split()[0] for l in w if " real " in l][:1], "max_rss_bytes", [l.split()[0] for l in w if "maximum resident set size" in l][:1])' /tmp/landscape-count-cold.json /tmp/landscape-time-cold.txt; fi
+   ```
+   Success looks like `cold exit 0`, `code None`, the newest snapshot, `misses` equal to `cache_lookups`
+   (an empty cache), two `text_caches` pairs whose reads are above zero, `model_calls 0`, and a
+   `real_seconds` and `max_rss_bytes`. Send me every line the blocks printed. They hold counts, versions,
+   seconds and bytes only. Then step 5 of the runbook, and this cleanup:
 
    **Operator command** (expected runtime a second)
    Where: your Mac, in the same window
    ```bash
    find /tmp -maxdepth 1 -type f \( -name 'landscape-count-*.json' -o -name 'landscape-time-*.txt' \) -print -delete | awk '{ print } END { print "deleted: " NR }'
    ```
-   Success looks like `deleted:` followed by twice the number of snapshots.
+   Success looks like `deleted:` and a count above zero.
 
-   **The second pass: hsld26**, in a new window. The same blocks, starting with this one in place of the
-   first:
+   **The hsld26 pass**, in a new window: the same blocks after this setup, whose `topics.yaml` count is 3.
 
    **Operator command** (expected runtime a few seconds)
    Where: your Mac, in a new terminal window
@@ -375,15 +638,33 @@ accepted Deviation.
    date +%A
    df -g "$HOME" | awk 'NR == 2 { print $4 " GB free" }'
    ```
-   The `topics.yaml` count is 3 for hsld26, one for each of its topics.
-   hsld26 has no classification cache, so `misses` will equal `cache_lookups`. A week's new items are the
-   difference between one snapshot's lookups and the one before.
+   hsld26 has no classification cache on the Mac, so each snapshot's `misses` equals its `cache_lookups`.
+   A week's new keys are the difference between one snapshot's lookups and the one before.
+
+2. **After the merge and the dev release: the seed.** Run the runbook's
+   [Seed the bucket, once](../runbooks/landscape-report-from-the-cloud-run.md#seed-the-bucket-once): its
+   dry run, then, after the PM reads the counts, its execute. It goes after the last hand publish and before
+   the first weekly run whose image carries the stage, on a day that is not a Wednesday. Until it runs, that
+   weekly run skips every caselist, naming the seed.
+3. **The run's image.** The deploy of an image built from a release carrying this task is the operator's,
+   on a day the PM names, never a Wednesday. No Terraform change: the setting defaults on and the task
+   definition sets no new variable. After the first weekly run with it, read its `landscape` details
+   (`caselist runs`), which hold counts only.
+4. **For the coach:** the runbook's [The coach's review files](../runbooks/landscape-report-from-the-cloud-run.md#the-coachs-review-files)
+   after a weekly run.
 
 ## Follow-up work
 
-* **The review-order model does not stand.** It was trained under taxonomy 1.4.0, and the topic is now
-  1.5.1, so every run's queue is in today's order. Retraining it is E32's (`v1-e32-t26`'s operator steps),
-  not this task's. Until then the stage has nothing to carry for it.
+* **apply-decisions' summary counts the Mac's store** (ruling 5's question). Its counts come from the
+  newest snapshot under `--data-dir`, by default the dev data directory, whose newest hspolicy26 manifest is
+  2026-11-03. The proposal is that the runbook point `--data-dir` at a restored copy when the coach
+  decides. The option already exists, so this needs no code, only a step in the taxonomy guide. It belongs
+  to E32.
+* **The review-order model does not stand.** It was trained under 1.4.0, so every queue keeps today's
+  order. Retraining is E32's (`v1-e32-t26`).
+* **A removal and the landscape state.** The queue's and listing's counts include a removed source until
+  the next report rewrites them, as on the Mac. The bucket copy is rewritten every week. Whether
+  `caselist remove` should rewrite them at once is a question for E29/E32, not built here.
 
 ## PM review
 

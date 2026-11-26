@@ -226,6 +226,7 @@ def test_a_blocks_replay_reproduces_its_recording(
 
     assert (recorded.exit_code, replayed.exit_code) == (ExitCode.OK, ExitCode.OK), replayed.output
     assert payload(replayed) == payload(recorded)
+    assert (payload(replayed)["asked"], payload(replayed)["pipeline"]["correct"]) == (1, 2)
     assert stand_in.routers == 1, "a replay builds no real router"
 
 

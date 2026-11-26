@@ -6,58 +6,250 @@
 | Spec | [`plan_specs/v1/e32-argument-landscape/t66-a-block-is-classified-from-its-tags-in-order.yaml`](../../plan_specs/v1/e32-argument-landscape/t66-a-block-is-classified-from-its-tags-in-order.yaml) |
 | Epic / release | `v1-e32-argument-landscape` / `v1.2` |
 | Branch | `task/v1-e32-t66-a-block-is-classified-from-its-tags-in-order` |
-| Session status | PARTIAL: the proposal is measured and written, and the session has stopped for the PM's ruling (step 2 of the PM's rewritten premise of 2026-11-25). No code was written. The Goal stays InProgress <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the proposal was ruled on (2026-11-25) and step 3 is built: the block builder, the prompt, the key change and `--blocks`, with tests shown failing first and ten planted breaks caught. The session has stopped at the hand-off of round one's record block, which waits for the PM's authorization. The Goal stays InProgress <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-The PM's ruling of 2026-11-25 rewrote this task's premise (Deviation 1), and the session followed it to its
-stop line. The deliverable is the proposal below. It carries:
-* the block's definition, with counts;
-* the prompt, a new id `landscape.classify_block` 1.0.0, drafted in full;
-* the batch shape;
-* the cost of one first-sample record run at `config/model_pricing.yaml`'s prices;
-* how a block's answer is scored per card;
-* where `ClassificationKey` gains the model.
+The PM ruled on the proposal on 2026-11-25 ([quoted below](#the-pms-ruling-2026-11-25-as-received)), and this
+session built what one first-sample record run needs. Nothing is wired into `landscape report`.
 
-**The block is t65's deciding section**, measured with t65's own code. The count script imports
-`scripts/count_block_inheritance.py`'s `read_cards` and `block_members(level="nearest", placed="counted")`, and it
-reproduces t65's published totals exactly. Where no section over a card holds a placed card, the proposal
-falls back to the whole document. The first sample's 47 labelled cards come out as:
-* 4 placed by their headings;
-* 43 left for review, each in a block of its own: 30 with a deciding section, 13 with none.
+* **The block builder**, `debate_core.arguments.landscape.blocks`, as ruled:
+  * the block is the deciding section in file order (t65's `nearest`, counted), or the whole document where
+    nothing in the file is placed;
+  * a section split in the file is one block, with a visible break between its stretches;
+  * whole blocks go to a call, at most 20 cards asked per call, a larger block split across calls that each
+    show it whole.
+* **What a block sends:** only scrubbed tags and headings. A card in a block carries no cite, evidence or
+  placement at all, only two flags that are never sent.
+* **The prompt** `landscape.classify_block` 1.0.0, in 1.3.1's stanced schema, and its stage.
+* **The key:** `ClassificationKey` gains `prompt_id` and `model_id`, read from each cached result. Both stages
+  are looked up under the routing file's model for their route.
+* **The commands:** `landscape evaluate --blocks` (first sample only) and `--max-cost`.
 
-**Cost of one first-sample record run on `deep_audit` (Claude Sonnet 4.6):**
-* **Every card of each block that is left for review asked (recommended):** about **$2.47**, or $4.95 if every
-  call needed a repair. That is 43 blocks showing 998 cards, 693 cards asked, in 37 calls.
-* **Only the labelled cards asked:** about **$0.25**, in 3 calls.
+The builder reproduces every scratchpad count exactly (4,941 blocks, 19 in more than one stretch, the first
+sample's 43 blocks showing 998 cards). The tests failed against a refuse-nothing skeleton before passing (27
+failures), and ten planted breaks were each caught at an assertion, the PM's four among them.
 
-No model, network or AWS call was made. The holdout was not read: neither its labels nor its rows file was
-opened. Nothing was committed but this report. The relay prompt for the PM is at the end of
-[Decisions and assumptions](#the-relay-prompt-for-the-pm).
+**Two things for the PM before round one** ([the relay prompt](#the-relay-prompt-for-the-pm-round-one)):
+* **Round one does not fit dev's daily model budget.** That budget is $2.00, and round one is estimated at
+  $2.73 ($5.46 if every call were repaired). The record block below therefore sets
+  `models.budget_usd_daily` to $6 for its two commands only. That needs the PM's authorization.
+* **A card is asked about only in its own block**, so the first sample asks about 667 cards in 47 calls, not
+  the proposal's 693 in 37 (Deviation 8).
+
+No model, network or AWS call was made by the session. The holdout's labels and rows file were never opened.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-block-is-classified-from-its-tags-in-o` (Block classification) | NOT STARTED | Waiting for the PM's ruling on the proposal (ac1). The rewritten premise's step 3 builds only what one first-sample record run needs, after the ruling. |
+| `a-block-is-classified-from-its-tags-in-o` (Block classification) | BUILT, NOT SCORED | Step 3 of the PM's ruling: everything one first-sample record run needs. Its criterion passes. The Goal's ac2 waits on the operator's recordings. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal is ruled on by the PM before code | NOT RUN (waiting) | The proposal and the relay prompt are below. No code was written. |
-| ac2: the holdout's per-card score is recorded against 0.85, scans clean, on by default only if met | NOT RUN | Under the rewritten premise, the holdout is read only if a first-sample round reaches 0.85 (step 4). Nothing has been recorded yet. |
-| Node criterion: `uv run pytest packages/debate_core/tests -k "block and classif"` | NOT RUN | There are no tests yet: nothing is built before the ruling. |
+| ac1: the proposal is ruled on by the PM before code | PASS | The proposal was committed in `b96ed01` with no code. The PM's ruling of 2026-11-25 is quoted below. The first code commit (`b8ea913`) came after it. |
+| ac2: the holdout's per-card score is recorded against 0.85 with the input and cassette scans clean, and the stage on by default only if the bar is met | NOT RUN | It needs the operator's recordings, which no session can make. The rewritten premise reads the holdout only after a first-sample round reaches 0.85, and round one's record block waits for the PM's authorization. The stage is off: it is not wired into `landscape report`. |
+| Node criterion: `uv run pytest packages/debate_core/tests -k "block and classif"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests -k "block and classif" -q`: 21 passed in 14.27s (the two new block-classification files' 15 tests and 6 more the selection matches). |
 
-## Files changed
+## The PM's ruling (2026-11-25), as received
 
-* `docs/session-reports/v1-e32-t66-a-block-is-classified-from-its-tags-in-order.md`: this report, with the
-  proposal and its counts.
+```text
+PM ruling, v1-e32-t66, 2026-11-25.
 
-Nothing else. The draft prompt is quoted below rather than committed under `prompts/`, so no prompt file goes
-in before the ruling. The two measurement scripts are in the session's scratchpad (Deviation 3).
+1. Accepted: the block is the deciding section in file order (t65's nearest, counted). Where there is none, it's the whole document, in which nothing is placed. Not the card's own section. For the 19 deciding blocks in more than one stretch of the file, show both stretches in file order as one block, with a visible break between them, and count them in the report.
 
-## The measurement (2026-11-25, read-only, counts only)
+2. Accepted: its own prompt id, landscape.classify_block 1.0.0, in classify_position 1.3.1's stanced answer schema. It sends headings and tags in file order, with item labels on the cards asked. Never an excerpt, cite, school, team code, team name, debater name, file side or placement. No amendment to the draft from me, with one condition: the prompt keeps 1.3.1's way of declining. A card the block doesn't settle gets an answer under the threshold (to the queue), never a forced position. Say in the report where the draft does this.
+
+3. The run's shape: ask every card of each block that is left for review, whole blocks, up to 20 cards asked per call. A block asking more than 20 is split across calls, each showing the whole block. Budget: the operator's record block sets a cap of $5 per round and stops at it. At most three rounds, so no more than $15 in all before the PM rules again.
+
+4. Accepted: an analytic CP text is left out of round one, and a CP or plan text that is a tag is sent as a tag. Add the analytic text in a later round only if a round's score is within 0.05 of the bar, and ask the PM first.
+
+5. Yes: record per-card 1.3.1 at taxonomy 1.5.1 beside round one, on the same day and snapshot (about $0.21). The bar stays absolute: the go/no-go is 0.85 on the first sample for the block stage, whatever the per-card score. The per-card score is for comparison only.
+
+6. Accepted, and it lands in this task whatever the block score. ClassificationKey gains prompt_id and model_id (defaults "none"), derived from each cached result's own fields, with no field added to a cache line. Add a test that a deterministic entry's key and an existing MODEL line's key are unchanged, and that a routing-file model change misses the cache. debate_cli/src/debate_cli/container.py is allowed. So is debate_core.integrations if the store's key derivation needs it. Record both as Deviations citing this ruling.
+
+7. Accepted: a --blocks flag on landscape evaluate. debate_cli src (the command and the container) is allowed, with the handler kept thin (scripts/check_thin_handlers.py). Same Deviation.
+
+8. Cite the data-use policy's Model provider use section (conditions 1 and 2: only through the ModelRouter to Bedrock, with zero retention and no invocation logging). Version 1.22 covers what the session itself may see: tags, plan texts and CP texts. Drop 1.23, which is the per-school rounds view. The PM corrects the spec in the next batch.
+
+9. Accepted: reproduce the counts from the block builder after the build, and record them in the report beside the scratchpad counts. They must match. No count script is committed.
+
+10. Also: the input and cassette scans run on every recorded round before scoring. The holdout stays unread unless a round reaches 0.85 on the first sample. Hand the operator the record block for round one, and stop. The PM authorizes each round, never on a Wednesday.
+
+Now build only step 3: the block builder, the prompt, the key change, the --blocks flag and its tests shown failing first, and the planted breaks. At least these breaks: an evidence body or cite in the input; a placement sent; the deterministic key changed; the budget cap ignored.
+```
+
+## What was built (step 3)
+
+### The block builder: `debate_core.arguments.landscape.blocks`
+
+* **`read_block_cards`** places a source's cards with the matcher and keeps, per card, only what may be sent:
+  * the tag, scrubbed as the per-card stage scrubs tags (`card_tag`);
+  * one level per raw heading, normalized and scrubbed as the per-card stage sends headings
+    (`sent_headings`);
+  * two flags that are never sent: `counted` (placed at or above the threshold, which decides sections) and
+    `left_for_review`.
+
+  The card's cite and evidence are never read.
+* **`document_blocks`** builds the blocks:
+  * the deciding section is the longest prefix of the card's raw path that is a prefix of a counted card's
+    path in the same document, or the document itself;
+  * the block is every card under that prefix, in file order;
+  * `breaks` marks where a later stretch of the file begins;
+  * `asked` holds the cards whose block it is.
+* **`block_input`** renders one block for the prompt:
+  * the block's headings and answer flag;
+  * then, per card: its tag; its headings below the block's, with an answer flag, when they change; and an
+    item label when it is asked about;
+  * `{"break": ...}` between stretches.
+* **`block_calls`** packs whole blocks in file order, at most 20 cards asked per call, and splits a larger
+  block across calls that each show it whole.
+* **`block_card_fingerprint`** is what an answer is kept under: a digest of the card's fingerprint, its place
+  in the block and the block's input without labels. The same card read in another block, or after a
+  neighbour's tag changes, is another key.
+
+### The stage, the prompt, the evaluation, the command
+
+* **`BlockClassificationStage`** (`debate_core.application.landscape_block_stage`) reuses the per-card stage's
+  pieces:
+  * the guard, task class, policy and `filed_under`;
+  * `judge`, so an unknown id, no position, or a rationale repeating 12 or more words of any tag of the block
+    places nothing;
+  * the batch records and `ModelStageOutcome`.
+
+  A provider error stops it with what was answered. A budget refusal ends the run before the call is made.
+* **The prompt:** `prompts/landscape/classify_block.md` 1.0.0, released and locked in
+  `prompts/prompts.lock.json`. It is the accepted draft with five edits, all required by the rulings
+  (Deviation 6).
+* **The evaluation:**
+  * `ask_labelled_blocks` and `evaluate_labelled_blocks` score through the existing `score_labelled_answers`,
+    per card, with the pipeline, the stance and the own-side rule unchanged;
+  * the scans read the block prompt's inputs, its cassettes and its repair cassettes (`scanned_repairs` now
+    takes the prompt id);
+  * `LandscapeModelEvaluationService.evaluate_blocks` refuses a rows file marked holdout.
+* **The command:** `landscape evaluate --blocks`, with `data.blocks` giving the prompt id and the shape as
+  counts. It refuses `--breakdown`, `--check-sample`, `--holdout-scan-hits` and `--holdout-*`
+  (`BLOCKS_FIRST_SAMPLE_ALONE`). `--max-cost` holds any evaluation to a spend, as `search` does. The handler
+  holds 15 statements (`scripts/check_thin_handlers.py`).
+* **The container:**
+  * `landscape_block_stage` builds the block stage on the same guard as `landscape_model_stage`, through one
+    shared `_landscape_guard`: the same registry, router, budget run and usage log;
+  * `_landscape_model_id` gives both stages the routing file's model for the classify task class, or for the
+    `--route` standing in for it. The fake provider gets `none`.
+
+### Where the prompt declines (the PM's ruling 2)
+
+The prompt keeps 1.3.1's way of declining in two sentences, both carried from 1.3.1:
+* **"Answer null only when no listed position fits, or when nothing in the block says which position the card
+  serves. Never invent an id: use only the ids listed."** 1.3.1 has the same rule for one card. A null answer
+  is judged a `NO_POSITION` refusal, which places nothing, so the matcher's unplaced result stands and the card
+  stays in the review queue.
+* **"Give a confidence ... use less than 0.6 when you are choosing between positions or guessing."** An answer
+  under 0.6 is below the review threshold, so it is queued too.
+
+`test_a_card_the_block_does_not_settle_goes_to_the_review_queue_never_to_a_forced_position` pins both paths. As
+said before the build, the draft leaves out 1.3.1's "Never answer null for such a card" from the kritik and
+counterplan bullet, so such a card the block does not settle may also be declined. The PM accepted the draft
+unamended.
+
+### The key (the PM's ruling 6)
+
+* `ClassificationKey` gains `prompt_id` and `model_id`, each defaulting to `"none"` (`NO_MODEL`).
+* `CachedClassification.key` reads them from the result. No field is added to a cache line.
+* **Deterministic lines key exactly as before:** a hand-written line from before the change equals the
+  five-field key.
+* **An existing MODEL line keys under the prompt and model its result names.**
+* **The lookup:** the model stage looks a card up under its prompt id, prompt version and route's model
+  (`_model_key`). Pruning drops only its own prompt's lines under another version, and keeps every line
+  written before, byte for byte.
+* **A routing file naming another model** asks the model again about every card. No deterministic key moves:
+  stage one's lookups are all hits (`test_model_a_routing_file_naming_another_model_misses_every_model_result_and_no_deterministic_one`).
+* **A stage built without a model id** reuses no MODEL result, the fail-safe default. The report tests' stand-in
+  stage now names its scripted model, as the container names its route's.
+
+### The counts, reproduced from the builder (the PM's ruling 9)
+
+`counts/count_from_builder.py` in the session's scratchpad (not committed) read hspolicy26 at 2026-11-03 through
+the committed builder, in 61.2 s:
+
+| | Scratchpad (before the build) | The builder |
+|---|---|---|
+| Cards; left for review | 126,681; 57,132 | 126,681; 57,132 |
+| Blocks: deciding section, whole document, all | 3,962, 979, 4,941 | 3,962, 979, 4,941 |
+| Cards asked: deciding, whole document | 40,853, 16,279 | 40,853, 16,279 |
+| Cards shown, summed over blocks: deciding, whole document | 96,621, 17,855 | 96,621, 17,855 |
+| Cards per deciding block: mean, median, max | 24.4, 22, 139 | 24.4, 22, 139 |
+| Cards per whole-document block: mean, median, max | 18.2, 17, 78 | 18.2, 17, 78 |
+| Blocks in more than one stretch: deciding, whole document | 19, 0 | 19, 0 |
+| First sample: labelled cards asked in a block; blocks; cards shown | 43; 43; 998 | 43; 43; 998 |
+| First sample: blocks in more than one stretch | 0 | 0 |
+| First sample: cards asked | 693 (every card left for review in a labelled card's block) | **667** (each card in its own block only) |
+| First sample: blocks split across calls | 11 | **8** |
+| First sample: calls | 37 (packed largest first, estimated) | **47** (packed in file order, as built) |
+
+Every count matches. The last three rows differ by design (Deviation 8): those rows were estimates under a
+looser asking rule and a different packing, and the builder's are what a record run makes.
+
+**Round one's cost, from the builder's 47 calls:**
+* the calls' `blocks` inputs hold 178,966 characters;
+* at 0.2289 tokens a character plus 10,100 a call, that is 515,665 input tokens, and 667 answers at 118.2 are
+  78,839 output tokens;
+* so **$2.73**, or $5.46 if every call were repaired, at $0.003 and $0.015 per 1,000.
+
+The most answers in one call is 20, about 2,400 output tokens, inside `deep_audit`'s 16,384.
+
+**A replay over the real store**, with no cassette, as a probe of the path:
+`landscape evaluate --blocks --route deep_audit --snapshot 2026-11-03` read the store, built the first sample's
+blocks, and stopped at the first call with `MISSING_FIXTURE_ERROR`, in 25.5 s. Nothing was written: no
+`landscape.classify_block` cassette directory exists.
+
+### Tests, red first
+
+* **New test files:**
+  * `packages/debate_core/tests/arguments/landscape/test_block_classification_blocks.py`: 10 tests, every block,
+    input and call split written by hand;
+  * `packages/debate_core/tests/application/test_block_classification_stage.py`: 5;
+  * `packages/debate_cli/tests/test_landscape_evaluate_block_classification.py`: 9.
+* **Added to `test_position_classification.py`:** 3 key tests.
+* **The red run.** A refuse-nothing skeleton was appended to the seven changed source modules: blocks build
+  nothing, the stage asks nothing, the key and lookup are the pre-task ones, the container names no model,
+  `--max-cost` is not applied, and nothing is refused. The four test files then gave **27 failed, 56 passed**:
+  * the 26 new tests that test new behaviour failed;
+  * so did the existing `test_model_a_prompt_version_bump_asks_again_about_model_results_only`, under the old
+    lookup with the new pruning;
+  * the deterministic-line test passed, as it should: it pins behaviour that must not change.
+
+  A first red run had passed the replay test vacuously (an empty run replays as empty). That test now also
+  requires the one card asked, and it failed red the second time. The files were restored with
+  `git checkout HEAD --` and the same files went green: **83 passed**.
+* **The planted breaks** (`planted_breaks.py` in the scratchpad). Each break was applied to the committed file
+  and run against the test files that should catch it, then restored, with `__pycache__` cleared and
+  `PYTHONDONTWRITEBYTECODE=1`. The tree was clean after the run. Every break was caught, each at a test's
+  assertion:
+
+| Planted break | Caught by (failing tests) |
+|---|---|
+| A cite in the input: the short cite appended to each tag | 3: the source-reading test, the CLI recording's tag list, the CLI no-cite check |
+| An evidence body in the input: each card's stored evidence added to its tag | 2: the CLI recording's tag list, the CLI no-evidence check |
+| A placement sent: the matcher's position id appended to a placed card's tag | 2: the source-reading test's tags, the CLI recording's tag list |
+| A placement sent: each card entry says whether it was placed | 4: the split-block and headings inputs, the key-set test, the CLI check |
+| The deterministic key changed: a deterministic entry keyed under a prompt id | 12: every cache test, the deterministic-line test |
+| The deterministic key changed: stage one looks up under a model | 11: every cache test |
+| The budget cap ignored: `--max-cost` never applied | 1: the `--max-cost 0` test (status ok, the call made) |
+| The budget cap ignored: the landscape guard built without the per-run limit | 1: the same test |
+| The holdout read: the held-out rows file not refused | 1: the holdout refusal test |
+| The model ignored: the container gives the stages no model | 1: the container's model-id test |
+
+  The position-id break is caught by the exact-input assertions, not by the hyphenated-id check: the tag scrub
+  turns `spending-da` into `spending da`.
+* **The no-evidence test** plants a distinctive evidence body in every `neg-two` card of the synthetic store,
+  so a block that sent one would show it. The cites it checks are the planted cards' own.
+
+## Before the ruling: the measurement (2026-11-25, read-only, counts only)
+
+This section and the next are the proposal as the PM ruled on it, kept unchanged. The build's own counts are [above](#the-counts-reproduced-from-the-builder-the-pms-ruling-9).
 
 What was read: hspolicy26 at snapshot 2026-11-03 from this Mac's store, version directory
 `2026.10.27-docx-7`, taxonomy `policy-2026-27-nhi` 1.5.1, the coach's overrides, no cache and no model. That is
@@ -162,7 +354,7 @@ cache holds 332 CP texts.
 * **Calls:** blocks packed first-fit, largest first, to at most 20 cards asked per call. A block asking more
   than 20 is split across calls of up to 20 asked cards each, every call showing the whole block.
 
-## The proposal
+## Before the ruling: the proposal
 
 ### 1. The block
 
@@ -332,60 +524,125 @@ The blocks, as a JSON list. Each has its headings from outermost to innermost, w
 * **The key change** (point 5).
 * **Nothing wired into `landscape report`** before a round reaches 0.85 on the first sample.
 
+## Files changed
+
+* **`packages/debate_core/src/debate_core/arguments/landscape/blocks.py`** (new): the block builder, pure.
+* **`packages/debate_core/src/debate_core/application/landscape_block_stage.py`** (new): the block stage.
+* **`packages/debate_core/src/debate_core/application/landscape_model_evaluation.py`**: the block evaluation
+  (`ask_labelled_blocks`, `evaluate_labelled_blocks`, `BlockShape`, `BlockEvaluation`), the service's
+  `evaluate_blocks` with its holdout refusal, and the repair scan by prompt id.
+* **`packages/debate_core/src/debate_core/application/ports/classification_store.py`**: `ClassificationKey`
+  gains `prompt_id` and `model_id`, read from the result; `NO_MODEL`.
+* **`packages/debate_core/src/debate_core/application/position_classification.py`**: the lookup under the
+  stage's prompt and model (`_model_key`), pruning by prompt id, and written lines keyed by their own key.
+* **`packages/debate_core/src/debate_core/application/landscape_model_stage.py`**: the stage's `model_id`.
+* **`packages/debate_cli/src/debate_cli/container.py`**: `landscape_block_stage`, the shared
+  `_landscape_guard`, `_landscape_model_id`, and the evaluation's block stage and block cassettes.
+* **`packages/debate_cli/src/debate_cli/commands/landscape.py`**: `--blocks`, `--max-cost`,
+  `_evaluate_blocks`, and the single-sample tail moved into `_evaluate_first_sample` to keep the handler thin.
+  The module's documentation covers both options.
+* **`prompts/landscape/classify_block.md`** (new) and **`prompts/prompts.lock.json`** (its entry).
+* **Tests:**
+  * the three new files above;
+  * `test_position_classification.py`: the key tests, the shared `stage()` helper naming the scripted model,
+    and `AnsweringRouter` taking a model;
+  * `packages/debate_cli/tests/test_landscape_command.py`: its stand-in stage names its scripted model.
+* **`docs/data/landscape-model-evaluation.md`**: the block stage's setup, its counts, and round one's empty
+  row.
+* **This report.**
+
 ## Deviations from the spec
 
 1. **The premise is rewritten by the PM's ruling of 2026-11-25; the PM amends the spec in the next batch.**
    * The spec's first sentence, "Where v1-e32-t65's inheritance leaves a block unplaced", is void: t65 closed
      with no inheritance.
-   * The block is now the deciding section in file order, with a fallback proposed with counts.
-   * The go/no-go is on the first sample: at most three operator-recorded prompt rounds, each against 0.85.
-   * The holdout is read only if a round reaches the bar (step 4), and the stage is on by default only if the
-     holdout meets it.
+   * The block is the deciding section in file order, or the whole document (ruling 1).
+   * The go/no-go is on the first sample: at most three operator-recorded rounds, each against 0.85, and at
+     most $15 before the PM rules again.
+   * The holdout is read only if a round reaches the bar. The stage is on by default only if the holdout
+     meets it.
    * `ClassificationKey` gains the model.
 
-   This session did steps 1 and 2 and stopped. ac1 and ac2 stand as written. The node criterion's tests do not
-   exist yet.
+   ac1 and ac2 stand as written.
 2. **The counts were run by the session, not the operator.** They are read-only, counts only, and finished in
-   102 to 108 s, under the 115-second bound (working agreement 2). t65's runs were handed to the operator, at 61
-   to 93 s.
-3. **The measurement scripts are not committed.** They are in the session's scratchpad (`counts/count_blocks.py`,
-   `counts/calibrate_tokens.py`), because `scripts/` is outside the task's packages. After the ruling, the block
-   builder goes into `debate_core.arguments.landscape` with tests, and the counts can be reproduced from it.
-   If the PM wants the counts reproducible before that, committing the script under `scripts/` is the PM's to
-   allow.
-4. **The calibration read the holdout's cassettes' counts.** The cassette directories hold the holdout's 1.3.1
-   recordings (taxonomy 1.5.1) beside the first sample's. The calibration printed, for every cassette, its
-   number of answers, its characters and its tokens. That is no answer, label, row or text. The fit uses only the
-   first sample's own recordings, and nothing was tuned. A later session estimating cost should filter by
-   taxonomy version first.
-5. **The key change needs `packages/debate_cli/src/debate_cli/container.py`.** The stage has to know its route's
-   model id before its lookup. The container builds the stage from the routing file, which `debate_core.application`
-   cannot read. `debate_cli/src` is not in `constraints.packages` (its tests are), so this is the PM's to allow.
-6. **The record command needs `debate_cli/src` too**: a `--blocks` flag on `landscape evaluate` and its container
-   wiring. The alternative is a script under `scripts/`, which would rebuild the container's record, budget and
-   usage wiring by hand. Both are outside the packages, and the PM's context named this case.
-7. **The policy citation.** The PM's context and the spec cite policy 1.23 for sending a CP's text as written.
-   Version 1.23 is the per-school rounds view. The rules on CP and plan texts are version 1.13 (a report may
-   quote them) and version 1.22 (a session may see them). A model prompt is governed by Model provider use,
-   through the router. The per-card stage already sends tags and evidence excerpts, so this stage sends less.
-   The PM to confirm which version the spec should cite.
+   61 to 108 s, under the 115-second bound (working agreement 2). t65's were handed to the operator.
+3. **No count script is committed** (ruling 9). The scratchpad's `counts/count_blocks.py` (before the build)
+   and `counts/count_from_builder.py` (after) gave the same counts, recorded above.
+4. **The token calibration read the holdout's cassettes' counts.** Before the proposal, it printed every kept
+   classify cassette's number of answers, characters and tokens: no answer, label, row or text. Only the first
+   sample's own recordings were used for the fit. The holdout's cassettes sit in the same directories.
+5. **`packages/debate_cli/src` was changed, as the PM's rulings 6 and 7 allow:**
+   * `container.py`, for the stages' model id and the block stage;
+   * `commands/landscape.py`, for `--blocks` and `--max-cost`, with the handler kept thin.
+
+   No `debate_core.integrations` module needed a change: the store's key is derived in the port.
+6. **The prompt differs from the accepted draft in five places**, each needed by the rulings:
+   * `status` is `released`, and the version is locked;
+   * the changelog says what was ruled;
+   * one sentence on headings says each card's change of headings comes with whether one is an answer heading,
+     and what a break is (ruling 1's visible break);
+   * the answer-heading bullet reads "a block or a card", since a card's own headings below the block's can be
+     answer headings, as 1.3.1's per-card flag was;
+   * the user turn names the per-card answer flag and the break entry.
+
+   Every other line is the draft's.
+7. **`--max-cost` is new on `landscape evaluate`.** Ruling 3 sets a $5 cap per round in the operator's block,
+   and the evaluation had no option for one. It is the same option `search` and `daily` take, applied the same
+   way.
+8. **A card is asked about only in its own block.** Ruling 3 reads "ask every card of each block that is left
+   for review". The proposal's 693 counted every left-for-review card of a labelled card's block, including
+   cards whose own deciding section is deeper and which are asked about there. Asking each card once, in its
+   own block, gives each card one answer and one key. That is the only rule a landscape run could use without
+   two answers for one card. The first sample asks about 667 cards. Calls are packed in file order, so cassette
+   keys are stable: 47 calls, not the 37 of the proposal's largest-first estimate. The cost is $2.73, not
+   $2.47. The PM to confirm.
+9. **The policy citation, as ruled (8).** The code and the evaluation document cite nothing beyond the
+   per-card stage's existing gate (Model provider use, through the router). The PM corrects the spec's
+   citation.
+10. **Dev's daily model budget is below one round.** Dev is held to $2.00 a day by policy
+    (`DEV_DAILY_BUDGET_CAP_USD`). Round one is estimated at $2.73, and the budget guard holds each call's
+    ceiling, about $0.29 on `deep_audit`. So the record block sets `models.budget_usd_daily` to $6 for its two
+    commands only (`DEBATE_MODELS__BUDGET_USD_DAILY=6` on each command line). That is round one's $5 cap plus
+    the per-card run's $1. The PM to authorize, or rule otherwise (the relay's point 2).
 
 ## Decisions and assumptions
 
-* **The snapshot: 2026-11-03**, the one t65 and the holdout were read at, where all 47 labelled cards are found.
-  The first sample's own recordings were at 2026-10-20. The documents are the same, but their disclosing teams,
-  and so the scrub and the own-side rule, can differ.
-* **The deciding section counts only placements at or above the threshold** (`counted`), as t65's chosen rule
-  did. Counting keyword placements too would widen it.
-* **The route: `deep_audit`** (Claude Sonnet 4.6), the route of the 0.684 the hypothesis is measured against.
-* **The scrub** is the per-card stage's own, applied to every tag and heading of the block. A model prompt input
-  holds no evidence body, cite, school, team code, team name or debater name. The scans read the block prompt's
-  inputs and cassettes as they read the per-card stage's.
-* **Asking every card of a block that is left for review** is what the stage would do in a run, so the
-  evaluation measures the stage that would ship. The labelled card alone is cheaper, but it measures a call shape
-  no run makes.
+* **The snapshot: 2026-11-03**, as proposed: the snapshot of t65's counts and of the holdout. The per-card 1.3.1
+  run beside it uses the same snapshot (ruling 5). The holdout's own record run recorded the first sample at
+  2026-10-20, and those cassettes are not used.
+* **The route: `deep_audit`** (Claude Sonnet 4.6), through `--route deep_audit`, as the proposal said.
+* **A budget refusal ends the run;** it is not an interruption. The cassettes already recorded stay. A record
+  rerun asks about every card again, so a round stopped by the cap is the PM's to re-authorize.
+* **The echo check** reads every tag of the asked card's block. The model is sent no evidence, so the block's
+  tags are all of a card's text it could copy.
+* **The fake provider** gets the model id `none`, so nothing it answered is reused across runs. That costs
+  nothing.
+* **`--blocks` refuses `--breakdown`.** Ruling 3 builds only what one record run needs, so the round is
+  scored, not broken down card by card (follow-up 1).
 
-### The relay prompt for the PM
+### The relay prompt for the PM (round one)
+
+```text
+v1-e32-t66 (a block is classified from its tags in order): step 3 of your ruling of 2026-11-25 is built; stopped at round one's record block, for your authorization. No model, network or AWS call by the session; the holdout not read; counts only.
+
+Built (debate_core.arguments, application, prompts; debate_cli src as rulings 6 and 7 allow):
+- The block builder: the deciding section in file order (t65's nearest, counted), the whole document where nothing is placed, a break between the stretches of a split section, whole blocks to a call with at most 20 cards asked, a larger block split across calls that each show it whole. A block's cards hold only scrubbed tags and headings: no cite, evidence or placement is ever read into them.
+- landscape.classify_block 1.0.0, released and locked: your accepted draft plus five edits the rulings needed (the break, a per-card answer-heading flag in the system and user turns, "a block or a card" in the answer-heading bullet, the changelog, released status). It declines as 1.3.1 does: null ("nothing in the block says which position the card serves") goes to the queue as NO_POSITION, and under 0.6 is below the threshold.
+- ClassificationKey gains prompt_id and model_id, read from each result, no field added to a line. Tests: a hand-written deterministic line keys as the five-field key; an existing MODEL line keys under its prompt and model; a routing-file model change asks again about every card and moves no deterministic key. The stages are looked up under the routing file's model for their route.
+- landscape evaluate --blocks (first sample only; a holdout rows file refused) and --max-cost.
+- Red run: 27 failed against a refuse-nothing skeleton, then 83 passed. Ten planted breaks, all caught at assertions: cite in the input, evidence in the input, a placement sent (two ways), the deterministic key changed (two ways), the budget cap ignored (two ways), the holdout read, the model ignored.
+- Counts reproduced from the builder (ruling 9), all matching the scratchpad: 4,941 blocks (3,962 deciding, 979 whole-document), 57,132 cards asked, 19 deciding blocks in more than one stretch; first sample 43 blocks showing 998 cards.
+
+For your ruling:
+1. Authorize round one: --blocks on deep_audit at snapshot 2026-11-03, taxonomy 1.5.1, --max-cost 5, and per-card 1.3.1 beside it, same day and snapshot, --max-cost 1. Estimated $2.73 for the round (47 calls, 667 answers; $5.46 if every call were repaired) and about $0.21 for the per-card run. Not on a Wednesday; the block refuses one, and today, 2026-11-25, is one, so the earliest run is Thursday 2026-11-26.
+2. Dev's daily model budget is $2.00 by policy (DEV_DAILY_BUDGET_CAP_USD), under one round. The record block sets models.budget_usd_daily to $6 for its two commands only (DEBATE_MODELS__BUDGET_USD_DAILY=6 on each command line): authorize that, or rule otherwise. Without it the guard would stop the round at about two thirds. The alternative is a recording that resumes across days (follow-up 3), which does not exist yet.
+3. Confirm the asking rule: each card left for review is asked about once, in its own block. Your ruling 3's "every card of each block that is left for review" counted 693 in the proposal, including cards a deeper section decides, which are asked about in that block. As built: 667 asked, 8 blocks split across calls, 47 calls in file order.
+4. Before a second round, --blocks needs a breakdown of the first sample card by card to tune on, and a terminal listing of the block cassettes' scan hits. Neither is built (only what one record run needs). File them as this task's next step if round one misses the bar.
+
+The record block is in the report's Operator follow-ups, ready for the operator once you authorize it. After it runs, the session replays both recordings with no call and records the scores in docs/data/landscape-model-evaluation.md.
+```
+
+### The first relay prompt (the proposal, before the ruling)
 
 ```text
 v1-e32-t66 (a block is classified from its tags in order): steps 1-2 of your ruling of 2026-11-25 done; stopped for your ruling before code. No model, network or AWS call; the holdout not read; counts only.
@@ -413,30 +670,101 @@ Reply with: a ruling on 1 to 9 and any amendment to the draft prompt; then the s
 
 ## Checks run (2026-11-25)
 
-Only this report changed, besides the phase commit that started the task, so no code check applies (no ruff,
-pyright or import contract has anything new to read).
-* **The affected set:** `scripts/hard_stop.py 115 uv run scripts/affected_tests.py --run --slow` chose 49
-  of 786 test files, the always-run list for a report-only change. It stopped at its 115-second limit past 97%
-  with no failure printed: every progress mark was a pass. The machine's load average was about 13 at the
-  end. It is over two minutes, so it is left to the pull request's `ci` (agreement 10).
-* `uv run scripts/validate_specs.py`: OK, 690 files.
-* `uv run scripts/check_command_blocks.py --base origin/dev`: OK, 743 shell blocks, this report among them.
-* `uv run scripts/docs_index.py --check-descriptions`: OK, 73 documents.
-* **The spec against `origin/dev`:** it matches apart from the phase. This was the local ref, not fetched: the
-  session makes no network call.
+* **The node criterion:** `uv run pytest packages/debate_core/tests -k "block and classif"`, run as
+  `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests -k "block and classif"`:
+  21 passed.
+* **The changed test files:** the three new files and `test_position_classification.py`, 83 passed.
+  `test_landscape_command.py`: 135 passed, after its stand-in stage named its model. Before that fix, 3 cache
+  tests failed: they had reused results without a model id.
+* **The tests nearest the change:** the stage, the evaluation, stance and holdout reading, the arguments model
+  stage, the 1.3.1 prompt diff, the landscape command and evaluate tests, the container factories, help
+  rendering and the evaluate smoke test. All 15 files ran, 377 passed, and the 3 failures above were fixed.
+* **The always-run list and the CLI's wiring:** `tests/architecture`, `tests/specs`,
+  `test_container_factories.py`, `test_app.py` and `test_help_rendering.py`: 379 passed.
+* **The affected set.** `uv run scripts/affected_tests.py --run --slow`, bounded by `scripts/hard_stop.py 115`,
+  chose 319 files. It stopped at its limit past 54%, with one failure: `test_prompt_lock.py`, because the new
+  released prompt was not in the lock. `uv run scripts/lock_prompts.py` added it, and `--check` passed. Two
+  bounded reruns followed:
+  * the 84 landscape, classification, evaluation, model-stage, smoke and integration files reached about 95%
+    with no failure;
+  * the other 235 reached 71% with no failure.
+
+  The set is over two minutes, so it is left to the pull request's `ci` (agreement 10).
+* **The real-store probe:** `--blocks --route deep_audit` in replay stopped at the first call with
+  `MISSING_FIXTURE_ERROR`, as it should with no cassette, in 25.5 s, writing nothing.
+* **Linters and checks:**
+  * `ruff format --check packages prompts`: 1,218 files formatted;
+  * `ruff check packages`: clean;
+  * `pyright` (whole project): 0 errors;
+  * `lint-imports`: 20 kept, 0 broken;
+  * `scripts/check_thin_handlers.py`: OK, with `landscape evaluate` at 15 statements;
+  * `scripts/lock_prompts.py --check`: OK;
+  * `scripts/validate_specs.py`: OK, 690 files;
+  * `scripts/check_command_blocks.py --base origin/dev`: OK, 745 shell blocks, this report's among them;
+  * `scripts/docs_index.py --check-descriptions`: OK, 73 documents.
+* **The spec against `origin/dev`:** it matches apart from the phase. This was the local ref, not fetched.
 
 ## Operator follow-ups
 
-None yet. The first-sample record run's block comes after the PM's ruling and the build. The PM authorizes it,
-and it is never run on a Wednesday.
+**Round one, after the PM authorizes it** (expected runtime 15 to 25 minutes: 47 block calls and 3 to 5
+per-card calls on `deep_audit`). Not on a Wednesday: the block refuses one. This session ended on Wednesday
+2026-11-25, so the earliest run is Thursday 2026-11-26. Run it from this task's worktree,
+which holds the code until it merges. First go to it:
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e32-t66-a-block-is-classified-from-its-tags-in-order
+```
+
+The block stops before any model call if:
+* a `DEBATE_` variable is set, it is Wednesday, or a `caselist pull` is running;
+* the first sample's check fails, is marked holdout, or does not show the coach's labels of 2026-11-06 (by kind
+  advantage 16, aff 1, cp 7, da 5, k 9, none 2, t 7; by stance answers 9, reads 36);
+* the Bedrock profile is not logged in.
+
+Otherwise it records the block stage, capped at $5, then the per-card stage at 1.3.1 beside it, capped at $1.
+Each command line sets dev's daily limit to $6 for itself alone (Deviation 10). The cassettes go to
+`model-cassettes-deep_audit/`, under `landscape.classify_block/` and `landscape.classify_position/`. Nothing is
+published.
+
+```bash
+SAMPLE=~/Documents/debate/landscape-review/policy-2026-27-nhi-coach-sample-labelled.csv
+ROWS=~/.debate-research/dev/landscape/local-classifier/hspolicy26/policy-2026-27-nhi-coach-sample.jsonl
+if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset it and paste again"; elif [ "$(date +%u)" = "3" ]; then echo "STOP: it is Wednesday; the PM's rulings keep record runs off Wednesdays"; elif pgrep -f "caselist pull" >/dev/null; then echo "STOP: a caselist pull is running; wait for it to finish"; elif ! CHECK=$(uv run debate-research --json landscape evaluate --caselist hspolicy26 --snapshot 2026-11-03 --sample "$SAMPLE" --sample-rows "$ROWS" --check-sample); then echo "$CHECK"; echo "STOP: the sample check failed; paste its JSON and record nothing"; elif printf '%s\n' "$CHECK" | grep -qF '"holdout"'; then echo "STOP: that rows file is the holdout's; record nothing"; elif ! printf '%s\n' "$CHECK" | grep -qF '"by_label_kind": {"advantage": 16, "aff": 1, "cp": 7, "da": 5, "k": 9, "none": 2, "t": 7}' || ! printf '%s\n' "$CHECK" | grep -qF '"by_stance": {"answers": 9, "reads": 36}'; then echo "$CHECK"; echo "STOP: these are not the coach's labels of 2026-11-06; paste this JSON and nothing else"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock --no-cli-pager >/dev/null; then echo "STOP: the Bedrock profile is not logged in; log in and paste again"; else DEBATE_MODELS__BUDGET_USD_DAILY=6 uv run debate-research --json landscape evaluate --caselist hspolicy26 --snapshot 2026-11-03 --sample "$SAMPLE" --sample-rows "$ROWS" --blocks --model-mode record --route deep_audit --max-cost 5; DEBATE_MODELS__BUDGET_USD_DAILY=6 uv run debate-research --json landscape evaluate --caselist hspolicy26 --snapshot 2026-11-03 --sample "$SAMPLE" --sample-rows "$ROWS" --model-mode record --route deep_audit --max-cost 1; fi
+```
+
+**What to paste back: the two JSON objects, and nothing else.** They hold counts, ids and scores only.
+
+* **The block run:**
+  * `data.blocks` (or `error.details.blocks`): `blocks` 43, `cards_shown` 998, `cards_asked` 667,
+    `calls_planned` 47, `labelled_left_for_review` 43, `labelled_placed_by_headings` 4;
+  * `asked` 667, and `calls` 47 or more (repairs add calls);
+  * `pipeline.accuracy` against `target` 0.85 is the bar;
+  * the `scan` entries `prompt_inputs`, `cassettes` and `repair_cassettes` with `clean`.
+
+  Exit 0 means the bar is met and every scan is clean. Exit 1 `EVALUATION_BELOW_BAR` carries the same counts
+  in `error.details`.
+* **The per-card run:** `asked` 47, its `pipeline`, and its scans, for comparison only.
+* **A stop** before any answer (`MODEL_ACCESS_DENIED`), or partway (`BUDGET_EXCEEDED_ERROR`, the $5 cap):
+  paste it, and do not run the block again before the PM has read it.
+
+Then the session replays both recordings with no model call (`--blocks --route deep_audit`, and the per-card
+evaluation on `--route deep_audit`, both at 2026-11-03) and records the scores in
+`docs/data/landscape-model-evaluation.md`.
 
 ## Follow-up work
 
-* **The cache key and a routing model change** (point 5 above): today a MODEL result is reused under another
-  model. If the PM rules the key change out of this task, it belongs with `v1-e41-t20` (routes to the 5.x
-  models), before that task changes a model.
-* **A cost estimate filters cassettes by taxonomy first**: the holdout's cassettes sit beside the first sample's
-  (Deviation 4).
+1. **A breakdown for `--blocks`, before round two.** Tuning a second prompt round on the first sample needs
+   each labelled card's outcome, as `--breakdown` gives the per-card stage. `--blocks` refuses it today
+   (ruling 3: only what one record run needs). This belongs to this task's next step, if round one misses
+   the bar.
+2. **The scan's hit listing for block cassettes.** If a round's scan is unclean, the operator has no terminal
+   listing of the block cassettes' hits: `--breakdown` lists the per-card prompt's. This belongs with
+   follow-up 1.
+3. **A recording that resumes.** A record rerun asks about every card again. A round stopped by a budget limit
+   cannot be finished over two days without paying again. This is only needed if the PM keeps dev's daily cap
+   below one round (Deviation 10).
+4. **The routing change in `v1-e41-t20`.** That task moves the routes to the 5.x models, and with the new key
+   it misses every cached MODEL result once, by design. Its report should expect the re-asking.
 
 ## PM review
 

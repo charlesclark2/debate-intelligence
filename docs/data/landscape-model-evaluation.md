@@ -747,3 +747,48 @@ exit code reads the bar on the holdout:
 |---|---|---|---|---|
 | `deep_audit` (Claude Sonnet 4.6) | 1.3.1 | 2026-11-03, `2026.10.27-docx-7` | not yet recorded | 26 of 38, 0.684 |
 | `high_volume` (Claude Haiku 4.5) | 1.3.1 | 2026-11-03, `2026.10.27-docx-7` | not yet recorded | not recorded under 1.3.1 |
+
+## The block stage (`v1-e32-t66`, ruled 2026-11-25)
+
+`v1-e32-t65` found that a card's placed neighbours never give it the right position. This stage tests what
+that measurement left open: whether a model reading a card's block, its headings and tags in file order,
+can tell the card's argument where the per-card stage could not (1.3.1 on `deep_audit`: 26 of 38, 0.684, on
+the first sample). The PM's rulings of 2026-11-25 set it up as follows. Counts, ids and versions only.
+
+* **The block:** the cards in file order within the card's deciding section, the deepest section over it
+  holding a card placed at or above the threshold (t65's `nearest`, counted). Where no section over it
+  holds one, nothing in its file is placed, and the block is the whole document. A section split in the file
+  (a raw heading written alike twice) is one block, sent with a break between its stretches.
+* **What the model reads:** the block's headings, and each card's tag and its headings below the block's,
+  in file order, scrubbed as the per-card stage scrubs them. Never an evidence body, an excerpt, a cite, a
+  school, a team code, a team name, a debater name, a file side or a placement. A CP or plan text is sent
+  only when it is a card's tag; an analytic text is left out of round one.
+* **The prompt:** `landscape.classify_block` 1.0.0, in 1.3.1's stanced answer schema. A card the block
+  does not settle is answered null or under the threshold, and stays in the review queue.
+* **The calls:** each card left for review is asked about once, in its own block; whole blocks, at most 20
+  cards asked per call, a larger block split across calls that each show it whole.
+* **The scoring:** as `landscape evaluate` scores the pipeline. A card the headings place surely is
+  scored on that, every other on its block's answer for it, against the bar of 0.85 on the first sample.
+  The per-card stage's score at the same snapshot and taxonomy is recorded beside it, for comparison only.
+* **The stage is off:** not wired into `landscape report`. The holdout is not read unless a round reaches
+  0.85 on the first sample. At most three rounds, each recorded by the operator after the PM authorizes it,
+  never on a Wednesday, at most $5 a round (`--max-cost 5`).
+
+What the builder gives, measured on this Mac's store on 2026-11-25 (hspolicy26 at 2026-11-03,
+`2026.10.27-docx-7`, taxonomy 1.5.1), matching the proposal's counts:
+
+| | Blocks | Cards left for review asked | Cards per block: mean, median, max | In more than one stretch |
+|---|---|---|---|---|
+| Deciding section | 3,962 | 40,853 | 24.4, 22, 139 | 19 |
+| The whole document | 979 | 16,279 | 18.2, 17, 78 | 0 |
+| All | 4,941 | 57,132 | | 19 |
+
+On the first sample, the 47 labelled cards are all found. 4 are placed by their headings. The other 43 are
+each in a block of their own: 43 blocks showing 998 cards and asking about 667, in 47 calls, 8 blocks split
+across calls. One round costs about $2.73 on `deep_audit` at `config/model_pricing.yaml`'s prices, estimated
+from the first sample's own 1.3.1 recordings (0.2289 input tokens per character of the cards' JSON, about
+10,100 fixed tokens a call and 118 output tokens an answer).
+
+| Round | Prompt | Snapshot, taxonomy | First sample, pipeline (bar 0.85) | Per-card 1.3.1 beside it |
+|---|---|---|---|---|
+| 1 | `landscape.classify_block` 1.0.0 | 2026-11-03, 1.5.1 | not yet recorded | not yet recorded |

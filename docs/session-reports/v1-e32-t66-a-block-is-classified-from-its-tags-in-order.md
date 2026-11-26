@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e32-argument-landscape/t66-a-block-is-classified-from-its-tags-in-order.yaml`](../../plan_specs/v1/e32-argument-landscape/t66-a-block-is-classified-from-its-tags-in-order.yaml) |
 | Epic / release | `v1-e32-argument-landscape` / `v1.2` |
 | Branch | `task/v1-e32-t66-a-block-is-classified-from-its-tags-in-order` |
-| Session status | PARTIAL: the proposal was ruled on (2026-11-25) and step 3 is built: the block builder, the prompt, the key change and `--blocks`, with tests shown failing first and ten planted breaks caught. The session has stopped at the hand-off of round one's record block, which waits for the PM's authorization. The Goal stays InProgress <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the proposal was ruled on (2026-11-25) and step 3 is built: the block builder, the prompt, the key change and `--blocks`, with tests shown failing first and ten planted breaks caught. The PM authorized round one on 2026-11-26. The session has handed the operator its record block and waits for the recordings. The Goal stays InProgress <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -79,6 +79,25 @@ PM ruling, v1-e32-t66, 2026-11-25.
 10. Also: the input and cassette scans run on every recorded round before scoring. The holdout stays unread unless a round reaches 0.85 on the first sample. Hand the operator the record block for round one, and stop. The PM authorizes each round, never on a Wednesday.
 
 Now build only step 3: the block builder, the prompt, the key change, the --blocks flag and its tests shown failing first, and the planted breaks. At least these breaks: an evidence body or cite in the input; a placement sent; the deterministic key changed; the budget cap ignored.
+```
+
+## The PM's ruling on round one (2026-11-26), as received
+
+```text
+PM ruling, v1-e32-t66 round one, 2026-11-26.
+
+1. Authorized: round one as the report's record block gives it. --blocks on deep_audit at snapshot 2026-11-03, taxonomy 1.5.1, --max-cost 5, then per-card 1.3.1 beside it, same day and snapshot, --max-cost 1. Run from this task's worktree. The operator runs it after v1-e40-t19's timed dry runs have finished, never alongside them, because those runs measure their own time and peak memory.
+
+2. Authorized: DEBATE_MODELS__BUDGET_USD_DAILY=6 on those two command lines only, never in .env or the shell. Dev's $2/day is the PM's ruling of 2026-10-27, and this run is authorized above it. The monthly $50 ceiling stands, and --max-cost 5 and 1 are the binding caps. Record it as Deviation 10 citing this ruling. No resumable recording is built.
+
+3. Confirmed: each card left for review is asked about once, in its own block (the deepest deciding section, or the whole document), while every block is shown whole. That is classify-once. 667 asked in 47 calls, with 8 blocks split, is accepted. Record the 693 to 667 difference and why in the report.
+
+4. Rounds two and three are conditional:
+   - Round one at 0.85 or above on the first sample: no tuning. Wire the stage, then stop for the PM's authorization of the holdout's one record run.
+   - Round one at 0.70 or above but under 0.85: build, as this task's next step, the card-by-card breakdown of the first sample to tune on (counts, label and answer ids, and tags only; no evidence, cite, school or team) and the terminal listing of the block cassettes' scan hits (the operator's terminal only, never pasted). Then propose round two's prompt edits and stop for the PM.
+   - Round one under 0.70: no further rounds. The gap is too wide to close by tuning the prompt. Record both scores in docs/data/landscape-model-evaluation.md, leave the stage off by default and the holdout unread, and close the task on the record. ac2 is met by its "if none does" branch.
+
+After the run: replay both recordings with no call, check that every scan entry is clean before scoring, and record both scores, with the per-card one marked "for comparison". A BUDGET_EXCEEDED_ERROR or MODEL_ACCESS_DENIED comes back to the PM before anything is run again.
 ```
 
 ## What was built (step 3)
@@ -595,7 +614,14 @@ The blocks, as a JSON list. Each has its headings from outermost to innermost, w
    own block, gives each card one answer and one key. That is the only rule a landscape run could use without
    two answers for one card. The first sample asks about 667 cards. Calls are packed in file order, so cassette
    keys are stable: 47 calls, not the 37 of the proposal's largest-first estimate. The cost is $2.73, not
-   $2.47. The PM to confirm.
+   $2.47.
+
+   **Confirmed by the PM's ruling of 2026-11-26 (3):** classify-once. Each card left for review is asked
+   about once, in its own block: the deepest deciding section, or the whole document. Every block is shown
+   whole. The 693 to 667 difference is the 26 cards that sit in a labelled card's block but have a deeper
+   deciding section of their own. Each of them is shown in the wider block and asked about only in its own,
+   which a first-sample run asks only when a labelled card is in it. 667 asked in 47 calls, 8 blocks split,
+   is accepted.
 9. **The policy citation, as ruled (8).** The code and the evaluation document cite nothing beyond the
    per-card stage's existing gate (Model provider use, through the router). The PM corrects the spec's
    citation.
@@ -603,7 +629,13 @@ The blocks, as a JSON list. Each has its headings from outermost to innermost, w
     (`DEV_DAILY_BUDGET_CAP_USD`). Round one is estimated at $2.73, and the budget guard holds each call's
     ceiling, about $0.29 on `deep_audit`. So the record block sets `models.budget_usd_daily` to $6 for its two
     commands only (`DEBATE_MODELS__BUDGET_USD_DAILY=6` on each command line). That is round one's $5 cap plus
-    the per-card run's $1. The PM to authorize, or rule otherwise (the relay's point 2).
+    the per-card run's $1.
+
+    **Authorized by the PM's ruling of 2026-11-26 (2):**
+    * the override goes on those two command lines only, never in `.env` or the shell;
+    * dev's $2.00 a day is the PM's ruling of 2026-10-27, and this run is authorized above it;
+    * the monthly $50 ceiling stands, and `--max-cost 5` and `--max-cost 1` are the binding caps;
+    * no resumable recording is built (follow-up 3 is withdrawn).
 
 ## Decisions and assumptions
 
@@ -706,10 +738,13 @@ Reply with: a ruling on 1 to 9 and any amendment to the draft prompt; then the s
 
 ## Operator follow-ups
 
-**Round one, after the PM authorizes it** (expected runtime 15 to 25 minutes: 47 block calls and 3 to 5
-per-card calls on `deep_audit`). Not on a Wednesday: the block refuses one. This session ended on Wednesday
-2026-11-25, so the earliest run is Thursday 2026-11-26. Run it from this task's worktree,
-which holds the code until it merges. First go to it:
+**Round one, authorized by the PM's ruling of 2026-11-26 (1)** (expected runtime 15 to 25 minutes: 47 block
+calls and 3 to 5 per-card calls on `deep_audit`). Two conditions on when it runs:
+* **Only after `v1-e40-t19`'s timed dry runs have finished, and never alongside them:** those runs measure
+  their own time and peak memory.
+* **Not on a Wednesday:** the block refuses one.
+
+Run it from this task's worktree, which holds the code until it merges. First go to it:
 
 ```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e32-t66-a-block-is-classified-from-its-tags-in-order
@@ -748,8 +783,23 @@ if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset i
   paste it, and do not run the block again before the PM has read it.
 
 Then the session replays both recordings with no model call (`--blocks --route deep_audit`, and the per-card
-evaluation on `--route deep_audit`, both at 2026-11-03) and records the scores in
-`docs/data/landscape-model-evaluation.md`.
+evaluation on `--route deep_audit`, both at 2026-11-03). It checks that every scan entry is clean before
+scoring, and records both scores in `docs/data/landscape-model-evaluation.md`, the per-card one marked "for
+comparison". A `BUDGET_EXCEEDED_ERROR` or `MODEL_ACCESS_DENIED` goes back to the PM before anything is run
+again.
+
+**What follows, by the PM's ruling of 2026-11-26 (4),** read on round one's pipeline score on the first
+sample:
+* **0.85 or above:** no tuning. Wire the stage, then stop for the PM's authorization of the holdout's one record
+  run.
+* **0.70 or above, under 0.85:** as this task's next step, build two things, propose round two's prompt edits,
+  and stop for the PM:
+  * the card-by-card breakdown of the first sample to tune on: counts, label and answer ids, and tags only, no
+    evidence, cite, school or team;
+  * the terminal listing of the block cassettes' scan hits, for the operator's terminal only and never
+    pasted.
+* **Under 0.70:** no further rounds. Both scores are recorded, the stage stays off by default, the holdout stays
+  unread, and the task closes on the record: ac2 is met by its "if none does" branch.
 
 ## Follow-up work
 
@@ -760,9 +810,8 @@ evaluation on `--route deep_audit`, both at 2026-11-03) and records the scores i
 2. **The scan's hit listing for block cassettes.** If a round's scan is unclean, the operator has no terminal
    listing of the block cassettes' hits: `--breakdown` lists the per-card prompt's. This belongs with
    follow-up 1.
-3. **A recording that resumes.** A record rerun asks about every card again. A round stopped by a budget limit
-   cannot be finished over two days without paying again. This is only needed if the PM keeps dev's daily cap
-   below one round (Deviation 10).
+3. ~~A recording that resumes.~~ Withdrawn: the PM's ruling of 2026-11-26 (2) authorizes round one above dev's
+   daily cap, and builds no resumable recording.
 4. **The routing change in `v1-e41-t20`.** That task moves the routes to the 5.x models, and with the new key
    it misses every cached MODEL result once, by design. Its report should expect the re-asking.
 

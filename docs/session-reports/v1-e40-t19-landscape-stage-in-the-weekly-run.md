@@ -234,6 +234,39 @@ state could not be restored or saved, which is reported and does not fail the ru
 **Reply with:** `1 yes/no`, `2 a/b`, `3 wheel/bucket`, `4 a/b`, `5 yes/no`, `6 a/b`, `2 skip setting
 yes/no`, and whether to build before Operator follow-ups 1's counts or after.
 
+### The PM's ruling (2026-11-25), as relayed
+
+1. Yes. The state lives in the dev bucket under `reports/`, beside the run's state files and outside the
+   run-state bundle, restored and saved under the run lock. Three guards come with it:
+   * the seed from the Mac is one operator command, which refuses when the bucket already holds
+     landscape state unless an explicit replace flag is given;
+   * a save that would leave fewer cache entries than were restored is refused, unless the same run moved
+     to a new taxonomy version and says how many entries it replaced;
+   * the keys are relative to the run's environment.
+   The report lists the cache's fields and confirms they hold no evidence text, cite, school, team code
+   or path.
+2. (a). The text caches refill on the volume each run. A measured refill over 15 minutes is stopped and
+   reported.
+3. The wheel bundles `config/landscape/` without `released.yaml`, and the report says why. Every run
+   prints, and records in its details, the taxonomy version and overrides digest it placed with.
+4. (b). A held publish goes in the run's details and the run's alert email, both with counts only: the
+   number of unaccepted hits and the runbook to follow.
+5. Yes. `landscape review fetch` is read-only to the bucket, and writes the queue and the listing to a
+   local folder outside any checkout. apply-decisions is unchanged; the report says which snapshot its
+   summary counts.
+6. (a). The hand runbook stays for held weeks. Its report restores the bucket's state first and saves it
+   back under the same lock.
+7. Yes. A setting, on by default and read from the run's environment, turns the stage off. Skip reason 2
+   names it.
+8. Build now. The operator's remaining counts are recorded before the report closes. A stage over 30
+   minutes, or over 16 GB peak memory, is stopped and reported.
+
+Also ruled: a landscape failure must not cost the week's pull (the pull's state saves first; the failure
+goes in the details and the alert). A test pins that a model call from the stage fails. "Classified a
+second time" means the same cache key placed twice; a taxonomy bump's new keys are expected, and are
+counted in the run's details. The layout row in `docs/architecture/evidence-store-layout.md` is an
+accepted Deviation.
+
 ## Files changed
 
 * `docs/session-reports/v1-e40-t19-landscape-stage-in-the-weekly-run.md`: this report (ac1's counts and

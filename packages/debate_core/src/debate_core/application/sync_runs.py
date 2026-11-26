@@ -660,6 +660,8 @@ class LandscapeCaselistDetails(BaseModel):
     files_uploaded: int = Field(default=0, ge=0)
     files_unchanged: int = Field(default=0, ge=0)
     model_calls: int = Field(default=0, ge=0)
+    sources_fetched: int = Field(default=0, ge=0)
+    """Raw sources fetched from the bucket for the report, which the run's volume lacked."""
     error_codes: tuple[str, ...] = ()
 
 
@@ -1035,6 +1037,7 @@ def _landscape_details(reports: Sequence[LandscapeCaselistReport]) -> LandscapeD
                 files_uploaded=one.files_uploaded,
                 files_unchanged=one.files_unchanged,
                 model_calls=one.model_calls,
+                sources_fetched=one.sources_fetched,
                 error_codes=(reported_error_code(one.failure),) if one.failure is not None else (),
             )
             for one in reports

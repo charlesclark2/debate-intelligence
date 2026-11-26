@@ -13,22 +13,24 @@ skips with a current reason, makes no model call, and counts a taxonomy move's r
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from debate_core.application.caselist.evidence_listing import LocalEvidence
-from debate_core.application.caselist.landscape_stage import WeeklyLandscapeStage
+from debate_core.application.caselist.landscape_stage import WeeklyLandscapeStage, fetch_raw_sources
 from debate_core.application.caselist.landscape_state import (
     LANDSCAPE_STATE_PREFIX,
     LandscapeBucketState,
     LandscapeStateLayout,
     landscape_state_key,
 )
+from debate_core.application.caselist.parse_sources import EnumeratedSource, enumerate_sources
 from debate_core.application.caselist.suppression import RecordedSuppressionList
 from debate_core.application.caselist_sync import LandscapeCaselistOutcome, LandscapeCaselistReport
+from debate_core.application.errors import BlobIntegrityError
 from debate_core.application.landscape_run import (
     LandscapeModelMode,
     LandscapeRunRequest,
@@ -37,6 +39,7 @@ from debate_core.application.landscape_run import (
     UnknownCaselist,
 )
 from debate_core.application.landscape_scan import ScanAcceptanceLog
+from debate_core.application.ports.suppression import ReasonCode, SuppressionAction, SuppressionEntry
 from debate_core.integrations.landscape.classification_store import (
     LocalClassificationStore,
     classification_cache_path,
@@ -66,7 +69,11 @@ def _no_model_call(mode: LandscapeModelMode, max_items: int) -> object:
 
 
 def stage_over(
-    week: SyntheticRun, bucket: FsEvidenceObjectStore, *, backfiles: Sequence[str] = ()
+    week: SyntheticRun,
+    bucket: FsEvidenceObjectStore,
+    *,
+    backfiles: Sequence[str] = (),
+    fetch_sources: Callable[[str], Awaitable[int]] | None = None,
 ) -> tuple[WeeklyLandscapeStage, list[LandscapeRunRequest]]:
     """The stage over one week's volume, as the composition root wires it; and the requests it made."""
     volume = week.data_dir
@@ -108,7 +115,7 @@ def stage_over(
         classifications=LocalClassificationStore(volume),
         clock=lambda: SEEDED_AT,
     )
-    return WeeklyLandscapeStage(runner=Spy(), state=state), requests
+    return WeeklyLandscapeStage(runner=Spy(), state=state, fetch_sources=fetch_sources), requests
 
 
 @pytest.fixture
@@ -380,3 +387,85 @@ async def test_a_taxonomy_move_places_every_key_again_and_counts_the_entries_it_
     assert second.cache_entries_replaced == first.cache_entries_saved
     assert second.taxonomy_moves == (f"{SYNTHETIC_RUN_TOPIC}: 1.0.0 -> 1.1.0",)
     assert f"{first.cache_entries_saved} cache entries replaced" in second.reason
+
+
+# ------------------------------------------------------------------------------------------------
+# The raw sources a volume lacks are fetched first
+# ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_the_raw_sources_are_fetched_before_the_report_and_counted(
+    bucket: FsEvidenceObjectStore, tmp_path: Path
+) -> None:
+    await seed_empty(bucket, tmp_path)
+    order: list[str] = []
+
+    async def fetch(caselist: str) -> int:
+        order.append(f"fetch {caselist}")
+        return 3
+
+    stage, requests = stage_over(plant_synthetic_run(tmp_path / "week-1"), bucket, fetch_sources=fetch)
+
+    (report,) = (await stage.regenerate(caselists=[CASELIST])).caselists
+
+    assert order == [f"fetch {CASELIST}"]
+    assert len(requests) == 1
+    assert (report.outcome, report.sources_fetched) == (LandscapeCaselistOutcome.PUBLISHED, 3)
+
+
+@pytest.mark.anyio
+async def test_a_fetch_that_fails_is_the_caselists_failure_and_nothing_is_published(
+    bucket: FsEvidenceObjectStore, tmp_path: Path
+) -> None:
+    await seed_empty(bucket, tmp_path)
+
+    async def fetch(caselist: str) -> int:
+        raise BlobIntegrityError(f"raw/{caselist}/planted", "0" * 64)
+
+    stage, requests = stage_over(plant_synthetic_run(tmp_path / "week-1"), bucket, fetch_sources=fetch)
+
+    (report,) = (await stage.regenerate(caselists=[CASELIST])).caselists
+
+    assert report.outcome is LandscapeCaselistOutcome.FAILED
+    assert isinstance(report.failure, BlobIntegrityError)
+    assert requests == [], "no report from a volume missing its sources"
+    assert await keys(bucket, "reports/landscape/") == []
+
+
+@pytest.mark.anyio
+async def test_fetch_raw_sources_asks_for_every_live_source_and_never_a_suppressed_one(
+    tmp_path: Path,
+) -> None:
+    week = plant_synthetic_run(tmp_path / "week-1")
+    volume = week.data_dir
+    objects = FsEvidenceObjectStore(volume)
+    blobs = FsEvidenceObjectStore(volume, subdirectory=BLOB_DIRECTORY.parent)
+    local = LocalEvidence(
+        objects=objects, blobs=blobs, object_path_for=objects.path_for, blob_path_for=blobs.path_for
+    )
+    every = [one.sha256 for one in await enumerate_sources(local, CASELIST)]
+    removed = every[0]
+    listing = local_suppression_list_file(volume)
+    listing.path.parent.mkdir(parents=True, exist_ok=True)
+    entry = SuppressionEntry(
+        action=SuppressionAction.SUPPRESS,
+        sha256=removed,
+        recorded_at=SEEDED_AT,
+        reason=ReasonCode.REQUESTED_BY_TEAM,
+        request_id="RM-2026-01",
+    )
+    listing.path.write_text(entry.to_line() + "\n", encoding="utf-8")
+    asked: list[tuple[str, list[str]]] = []
+
+    async def fetch(caselist: str, sources: Sequence[EnumeratedSource]) -> int:
+        asked.append((caselist, [one.sha256 for one in sources]))
+        return len(sources)
+
+    fetched = await fetch_raw_sources(
+        CASELIST, local=local, suppression=RecordedSuppressionList(listing), fetch=fetch
+    )
+
+    assert len(every) == 4
+    assert asked == [(CASELIST, every[1:])]
+    assert fetched == 3

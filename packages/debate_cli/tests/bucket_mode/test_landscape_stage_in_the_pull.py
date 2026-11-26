@@ -193,6 +193,19 @@ def test_a_second_cloud_week_places_only_what_the_bucket_cache_lacks(
     assert second["hits"] == first["lookups"], "every key the first week placed comes from the cache"
     assert second["misses"] == second["lookups"] - first["lookups"]
     assert second["cache_entries_saved"] == first["cache_entries_saved"] + second["misses"]
+    _, probe = world.last_record()
+    blobs = world.data_dir / "blobs" / "sha256"
+    manifests = (world.data_dir / "objects" / "manifests" / CASELIST).glob("*.jsonl")
+    named = {
+        json.loads(line)["sha256"]
+        for manifest in manifests
+        for line in manifest.read_text(encoding="utf-8").splitlines()
+        if line.strip() and json.loads(line).get("sha256")
+    }
+    held = {path.name for path in blobs.rglob("*") if path.is_file()}
+    assert named and named <= held | unparsable(world), (
+        "every parsable source the report reads is on the volume"
+    )
 
 
 # ------------------------------------------------------------------------------------------------
@@ -208,7 +221,19 @@ def test_the_stages_run_has_no_model_stage_and_refuses_a_model_mode(
     stage, reason = ServiceContainer(settings_loader=settings_loader()).weekly_landscape_stage()
 
     assert isinstance(stage, WeeklyLandscapeStage) and reason is None
+    assert stage._fetch_sources is not None, "the raw sources a volume lacks are fetched"  # pyright: ignore[reportPrivateUsage]
     for mode in (LandscapeModelMode.REPLAY, LandscapeModelMode.LIVE):
         with pytest.raises(LandscapeRequestRefused, match="needs a model stage"):
             asyncio.run(stage._runner.run(LandscapeRunRequest(caselist=CASELIST, model_mode=mode)))  # pyright: ignore[reportPrivateUsage]
     assert world.object_keys("reports/landscape/") == set()
+
+
+def unparsable(world: World) -> set[str]:
+    """The digests of sources no report reads (the PDF and the `.doc`), which nothing fetches."""
+    found: set[str] = set()
+    for manifest in (world.data_dir / "objects" / "manifests" / CASELIST).glob("*.jsonl"):
+        for line in manifest.read_text(encoding="utf-8").splitlines():
+            row = json.loads(line) if line.strip() else {}
+            if row.get("sha256") and not str(row.get("path", "")).lower().endswith(".docx"):
+                found.add(row["sha256"])
+    return found

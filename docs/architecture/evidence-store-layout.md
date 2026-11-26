@@ -125,17 +125,18 @@ quarantine/wfb/01J9Z4K7QF3M2N                           an upload awaiting scann
 `manifests/_suppression/` is singled out in the IAM policies: it is the one place the takedown
 credential may write, because a suppression list that is appended to has to be read first.
 
-### The weekly run's state: `reports/sync/run-lock.json`, `reports/sync/state/` and `manifests/_run-state/`
+### The weekly run's state: `reports/sync/run-lock.json`, `reports/sync/state/`, `reports/sync/landscape/` and `manifests/_run-state/`
 
 In bucket mode (`caselist.run_state = "bucket"`, `v1-e40-t04`,
 [ADR-0020](../adr/0020-weekly-caselist-run-in-the-cloud.md) (3) and (4)) the evidence bucket of the
 run's home environment is the record of the weekly run's state, and a data directory is a working
-copy restored from it. Three keys or prefixes hold it.
+copy restored from it. Four keys or prefixes hold it.
 
 | Key or prefix | What is under it | Personal data | Written by | Deleted |
 |---|---|---|---|---|
 | `reports/sync/run-lock.json` | The run lock: which runner holds a lease to write to this bucket, until when, and whom it took over from | None: run ids, commands, times | `caselist seed-run-state` creates it; every bucket-writing command in bucket mode takes, renews and releases it, by S3 conditional writes only, which the bucket policy enforces: an unconditional `PutObject` of this key is refused (`v1-e40-t07`) | Never. Released by writing `state: free`; its history is its versions |
 | `reports/sync/state/` | The run log and its details, the download ledger, the OpenEv deliveries and the pending-work file, by their names in the data directory | None | A bucket-mode run, each as it is written (the ledger before each download); the seed | Never. A file the run removed is saved as an empty object |
+| `reports/sync/landscape/` | The landscape's state (`v1-e40-t19`, the PM's ruling of 2026-11-25): `seeded.json`, the marker the one seed writes last; and per caselist `<caselist>/classifications.jsonl` (the classification cache: topic, taxonomy version, override digest, prompt version, item fingerprint, and a result of ids, a confidence, a method, a role and a rationale quoting only taxonomy aliases and override headings), `<caselist>/scan-acceptances.jsonl` and `<caselist>/review/<topic>-review-queue.csv` and `-placements.csv` (normalized headings with counts). No environment in the keys: the bucket is the environment's | None: no evidence text, cite, school, team code or path | `landscape state seed` (once, then only with `--replace`); the weekly run's landscape stage; `landscape report --restored-copy --publish` after the seed. A save that would lose cache entries is refused unless a taxonomy move explains them | Never. The queue and the listing are rewritten by each report; the cache grows, or drops a topic's entries only when it moves to a new taxonomy version |
 | `manifests/_run-state/` | The run-state bundle, `run-state.tar.gz`: the data directory's manifests and a compacted copy of its SQLite database | **Yes**: the manifests' paths and the database's school and team codes | A bucket-mode run, only when every snapshot it records is confirmed in the bucket and none is withheld; the seed; a removal's rewrite | Only by `caselist remove`, under `EvidenceRemoval`, which purges its noncurrent versions after its rewrite is confirmed |
 
 `store sync` skips `manifests/_run-state/` either way and on either side, as it skips

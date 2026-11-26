@@ -178,6 +178,7 @@ from debate_core.application.caselist.landscape_stage import (
     NO_LANDSCAPE_CONFIGURATION,
     HandReport,
     WeeklyLandscapeStage,
+    fetch_raw_sources,
 )
 from debate_core.application.caselist.landscape_state import LandscapeBucketState, LandscapeStateLayout
 from debate_core.application.caselist.later_manifests import LaterManifests
@@ -1188,7 +1189,21 @@ class ServiceContainer:
         if config_dir is None:
             return None, NO_LANDSCAPE_CONFIGURATION
         runner = self.landscape_run(config_dir=config_dir, with_bucket=True, model_stage_allowed=False)
-        return WeeklyLandscapeStage(runner=runner, state=self.landscape_bucket_state()), None
+        local, suppression, run_state = (
+            self._local_evidence(),
+            self.local_suppression_list(),
+            self.run_state(),
+        )
+
+        async def fetch_sources(caselist: str) -> int:
+            return await fetch_raw_sources(
+                caselist, local=local, suppression=suppression, fetch=run_state.fetch_sources
+            )
+
+        stage = WeeklyLandscapeStage(
+            runner=runner, state=self.landscape_bucket_state(), fetch_sources=fetch_sources
+        )
+        return stage, None
 
     def landscape_model_stage(
         self,

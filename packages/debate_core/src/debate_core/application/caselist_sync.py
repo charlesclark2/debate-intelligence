@@ -1994,6 +1994,8 @@ class LandscapeCaselistReport:
     files_uploaded: int = 0
     files_unchanged: int = 0
     model_calls: int = 0
+    sources_fetched: int = 0
+    """Raw sources fetched from the bucket for the report: those the run's volume lacked."""
     failure: Exception | None = field(default=None, repr=False, compare=False)
 
 

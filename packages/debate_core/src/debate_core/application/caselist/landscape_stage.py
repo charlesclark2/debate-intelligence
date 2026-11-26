@@ -7,16 +7,20 @@ For each, in turn:
    (:class:`~debate_core.application.caselist.landscape_state.LandscapeBucketState`): the
    classification cache and the scan acceptances. A bucket never seeded skips every caselist, with
    the seed command as its reason: an empty cache would place again every card the Mac's holds.
-2. **Report** with `landscape report`'s own use case
+2. **Fetch the raw sources** the volume lacks (:func:`fetch_raw_sources`): every live, parsable source
+   of the caselist its manifests name. A cloud run's parse fetched only what it parsed, and a report
+   reads raw bytes on every run, for the quoted texts and the text caches it fills again on each
+   volume (`v1-e32-t30`'s ruling keeps those caches out of the bucket).
+3. **Report** with `landscape report`'s own use case
    (:class:`~debate_core.application.landscape_run.LandscapeRunService`), for the newest snapshot,
    publishing, under :attr:`~debate_core.application.landscape_run.LandscapeModelMode.NONE`: the
    deterministic matcher, the coach's overrides and the review queue, and no model. The composition
    root builds the run with no model stage at all, so a request for one is refused, not answered.
    The cache makes it classify-once: a key already cached is not placed again.
-3. **Publish or hold.** The run publishes only when every scan hit is accepted. Nobody reads a hit in
+4. **Publish or hold.** The run publishes only when every scan hit is accepted. Nobody reads a hit in
    an unattended run, so one no acceptance covers holds the publish: the report says how many, never
    a hit, and the run's alert names the runbook (the PM's ruling of 2026-11-25, 4).
-4. **Save** the state back, the review queue and placements listing with it, by the cache's guard.
+5. **Save** the state back, the review queue and placements listing with it, by the cache's guard.
 
 A caselist the run cannot report is **skipped with a current reason**: on no topic at its snapshot, on
 a topic with no taxonomy yet, with no parsed source on its topic, or a backfile. Every other error is
@@ -28,17 +32,24 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Final, Protocol
 
 from debate_core.application.caselist.backfiles import BackfileHasNoLandscape
+from debate_core.application.caselist.evidence_listing import LocalEvidence
 from debate_core.application.caselist.landscape_state import (
     LandscapeBucketState,
     LandscapeStateNotSeeded,
     RestoredLandscapeState,
     SavedLandscapeState,
 )
+from debate_core.application.caselist.parse_sources import (
+    EnumeratedSource,
+    enumerate_sources,
+    live_disclosures,
+)
+from debate_core.application.caselist.suppression import load_suppression_state
 from debate_core.application.caselist_sync import (
     LandscapeCaselistOutcome,
     LandscapeCaselistReport,
@@ -54,6 +65,7 @@ from debate_core.application.landscape_run import (
     NoTopicMapping,
     PublishRefusal,
 )
+from debate_core.application.ports.suppression import SuppressionList
 
 __all__ = [
     "LANDSCAPE_NEEDS_BUCKET_MODE",
@@ -63,6 +75,7 @@ __all__ = [
     "HandReport",
     "LandscapeRunner",
     "WeeklyLandscapeStage",
+    "fetch_raw_sources",
     "not_seeded_reason",
 ]
 
@@ -84,9 +97,16 @@ class WeeklyLandscapeStage:
     """Implements :class:`~debate_core.application.caselist_sync.LandscapeStage` over one runner and the
     bucket's state."""
 
-    def __init__(self, *, runner: LandscapeRunner, state: LandscapeBucketState) -> None:
+    def __init__(
+        self,
+        *,
+        runner: LandscapeRunner,
+        state: LandscapeBucketState,
+        fetch_sources: Callable[[str], Awaitable[int]] | None = None,
+    ) -> None:
         self._runner = runner
         self._state = state
+        self._fetch_sources = fetch_sources
 
     async def regenerate(self, *, caselists: Sequence[str]) -> LandscapeStageResult:
         if not await self._state.is_seeded():
@@ -106,6 +126,12 @@ class WeeklyLandscapeStage:
             restored = await self._state.restore(caselist)
         except (DomainError, OSError) as failed:
             return _failed(caselist, failed)
+        fetched = 0
+        if self._fetch_sources is not None:
+            try:
+                fetched = await self._fetch_sources(caselist)
+            except (DomainError, OSError) as failed:
+                return await self._saved(_failed(caselist, failed), restored)
         report: LandscapeCaselistReport
         try:
             result = await self._runner.run(
@@ -121,7 +147,7 @@ class WeeklyLandscapeStage:
             report = _failed(caselist, failed)
         else:
             report = _reported(result)
-        return await self._saved(report, restored)
+        return await self._saved(dataclasses.replace(report, sources_fetched=fetched), restored)
 
     async def _saved(
         self, report: LandscapeCaselistReport, restored: RestoredLandscapeState
@@ -136,6 +162,24 @@ class WeeklyLandscapeStage:
                 reason=f"{report.reason}; its landscape state was not saved",
             )
         return _with_saved(report, saved)
+
+
+async def fetch_raw_sources(
+    caselist: str,
+    *,
+    local: LocalEvidence,
+    suppression: SuppressionList,
+    fetch: Callable[[str, Sequence[EnumeratedSource]], Awaitable[int]],
+) -> int:
+    """Fetch every live, parsable source of `caselist` its manifests name and this volume lacks.
+
+    `fetch` is the run's :meth:`~debate_core.application.caselist.run_state.RunState.fetch_sources`, which
+    checks each against its digest and fetches only what is missing. A source the suppression list stops
+    in every disclosure is never asked for: a removal may have deleted its bytes.
+    """
+    state = await load_suppression_state(suppression)
+    sources = [one for one in await enumerate_sources(local, caselist) if live_disclosures(one, state)]
+    return await fetch(caselist, sources)
 
 
 def _no_topic_reason(caselist: str, refused: NoTopicMapping) -> str:

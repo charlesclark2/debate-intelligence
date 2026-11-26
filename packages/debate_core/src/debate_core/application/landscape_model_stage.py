@@ -59,6 +59,7 @@ from debate_core.application.errors import (
     error_code_of,
 )
 from debate_core.application.model_errors import ModelOutputError, OutputAttempt, ValidationPolicy
+from debate_core.application.ports.classification_store import NO_MODEL
 from debate_core.application.ports.parsed_store import ParsedStore
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.arguments.landscape.model_stage import (
@@ -269,6 +270,7 @@ class ModelClassificationStage:
         max_items: int = DEFAULT_MAX_MODEL_ITEMS,
         batch_size: int = DEFAULT_BATCH_SIZE,
         plan_only: bool = False,
+        model_id: str = NO_MODEL,
     ) -> None:
         if max_items < 0:
             raise ValueError(f"max_model_items is 0 or more; got {max_items}")
@@ -280,6 +282,10 @@ class ModelClassificationStage:
         self.max_items = max_items
         self._batch_size = batch_size
         self.plan_only = plan_only
+        self.model_id = model_id
+        """The model the stage's route answers with, which its cached results are looked up under
+        (`v1-e32-t66`). :data:`NO_MODEL` when it was built without one: then no cached MODEL result is
+        reused, and every card is asked about again."""
 
     @property
     def prompt_id(self) -> str:
@@ -294,6 +300,7 @@ class ModelClassificationStage:
             max_items=self.max_items,
             batch_size=self._batch_size,
             plan_only=True,
+            model_id=self.model_id,
         )
 
     async def run(

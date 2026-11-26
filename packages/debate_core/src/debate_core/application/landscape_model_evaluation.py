@@ -40,6 +40,7 @@ each at its own snapshot, refusing a pair that shares a card or a document.
 from __future__ import annotations
 
 import csv
+import dataclasses
 import json
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
@@ -49,6 +50,11 @@ from typing import Any, Final, TextIO, cast
 
 from debate_core.application.caselist.evidence_listing import LocalEvidence
 from debate_core.application.errors import DomainError, ProviderError
+from debate_core.application.landscape_block_stage import (
+    CLASSIFY_BLOCK_PROMPT_ID,
+    BlockClassificationStage,
+    block_candidate,
+)
 from debate_core.application.landscape_model_stage import (
     CLASSIFY_POSITION_PROMPT_ID,
     BatchRecord,
@@ -63,6 +69,14 @@ from debate_core.application.ports.parsed_store import ParsedStore
 from debate_core.application.ports.suppression import SuppressionList
 from debate_core.application.ports.taxonomy_repository import TaxonomyRepository
 from debate_core.application.position_classification import model_candidate
+from debate_core.arguments.landscape.blocks import (
+    BLOCK_BATCH_SIZE,
+    Block,
+    block_calls,
+    block_card_fingerprint,
+    document_blocks,
+    read_block_cards,
+)
 from debate_core.arguments.landscape.evaluation_breakdown import (
     ANSWERS_PREFIX,
     CardBreakdown,
@@ -119,6 +133,8 @@ __all__ = [
     "TARGET_ACCURACY",
     "UNSURE_LABEL",
     "BatchBreakdown",
+    "BlockEvaluation",
+    "BlockShape",
     "CoachLabel",
     "CoachSampleCheck",
     "EvaluationBreakdown",
@@ -130,11 +146,13 @@ __all__ = [
     "SampleFiles",
     "SampleSides",
     "SamplesBeside",
+    "ask_labelled_blocks",
     "ask_labelled_cards",
     "break_down_labelled_cards",
     "coach_label",
     "coach_sample_counts",
     "committed_positions",
+    "evaluate_labelled_blocks",
     "evaluate_labelled_cards",
     "labelled_card_breakdowns",
     "read_coach_sample",
@@ -538,9 +556,11 @@ def score_labelled_answers(
     cassettes: Iterable[str] = (),
     repair_cassettes: Iterable[str] = (),
     snapshot: date | None = None,
+    prompt_id: str = CLASSIFY_POSITION_PROMPT_ID,
 ) -> FormatEvaluation:
     """The evaluation's score of `asked`, and the scans of what was sent, of `cassettes` and of
-    `repair_cassettes`, each read as :func:`scanned_cassettes` and :func:`scanned_repairs` choose.
+    `repair_cassettes`, each read as :func:`scanned_cassettes` and :func:`scanned_repairs` choose: the repairs
+    of `prompt_id` at `prompt_version` (the block prompt's for the block stage, `v1-e32-t66`).
 
     A counted answer is right when it names the card's label or its second label (`v1-e32-t41`), each with
     its stance (`v1-e32-t46`): the counts are the cards' breakdowns' (:func:`labelled_card_breakdowns`). The
@@ -585,7 +605,7 @@ def score_labelled_answers(
             leave_out=(committed,),
         ),
         repair_cassettes=marked_scan(
-            scanned_repairs(repair_cassettes, reading.caselist, prompt_version),
+            scanned_repairs(repair_cassettes, reading.caselist, prompt_version, prompt_id=prompt_id),
             lambda text: repair_cassette_hits("repair cassette", text, names),
             reading.caselist_names,
             asked.tournaments,
@@ -895,13 +915,16 @@ def _document_of(cassette: str) -> dict[str, Any] | None:
     return cast(dict[str, Any], loaded) if isinstance(loaded, dict) else None
 
 
-def scanned_repairs(texts: Iterable[str], caselist: str, prompt_version: str) -> list[str]:
-    """The repair cassettes an evaluation scans: of the classify prompt at `prompt_version`, filed under
-    `caselist` (`v1-e32-t39` listed their hits; `v1-e32-t40` counts them in the evaluation's scan)."""
-    return [text for text in texts if _repairs(text, caselist, prompt_version)]
+def scanned_repairs(
+    texts: Iterable[str], caselist: str, prompt_version: str, *, prompt_id: str = CLASSIFY_POSITION_PROMPT_ID
+) -> list[str]:
+    """The repair cassettes an evaluation scans: of `prompt_id` (the classify prompt unless another is
+    named) at `prompt_version`, filed under `caselist` (`v1-e32-t39` listed their hits; `v1-e32-t40` counts
+    them in the evaluation's scan)."""
+    return [text for text in texts if _repairs(text, caselist, prompt_version, prompt_id)]
 
 
-def _repairs(cassette: str, caselist: str, prompt_version: str) -> bool:
+def _repairs(cassette: str, caselist: str, prompt_version: str, prompt_id: str) -> bool:
     """Whether `cassette` is a `model.repair` call for this prompt and version, filed under `caselist`."""
     document = _document_of(cassette)
     if document is None:
@@ -911,11 +934,145 @@ def _repairs(cassette: str, caselist: str, prompt_version: str) -> bool:
         failed = document["request"]["prompt"]["variables"]["failed_prompt"]
     except (KeyError, TypeError):
         return False
-    return (
-        isinstance(caselists, list)
-        and caselist in caselists
-        and failed == f"{CLASSIFY_POSITION_PROMPT_ID}@{prompt_version}"
+    return isinstance(caselists, list) and caselist in caselists and failed == f"{prompt_id}@{prompt_version}"
+
+
+@dataclass(frozen=True, slots=True)
+class BlockShape:
+    """What the block stage was given for the labelled cards (`v1-e32-t66`): counts only."""
+
+    labelled_left_for_review: int
+    """Labelled cards found that the matcher left for review: each is asked about in its own block."""
+    labelled_placed_by_headings: int
+    """Labelled cards found that the matcher placed surely, or the coach decided: scored so, never asked."""
+    blocks: int
+    cards_shown: int
+    cards_asked: int
+    """Every card the blocks ask about, labelled or not: each left for review, in its own block."""
+    calls_planned: int
+    blocks_split_across_calls: int
+    """Blocks asking more than one call's cards, each call showing the whole block."""
+    blocks_in_more_than_one_stretch: int
+    """Blocks whose section's cards lie in more than one stretch of the file, sent with a break between."""
+
+
+@dataclass(frozen=True, slots=True)
+class BlockEvaluation:
+    """The block stage's evaluation on the coach's labels, scored as the per-card stage is, and its shape."""
+
+    evaluation: FormatEvaluation
+    shape: BlockShape
+
+
+async def ask_labelled_blocks(
+    reading: SeedReading,
+    labelled: Iterable[LabelledCard],
+    stage: BlockClassificationStage,
+    taxonomy: Taxonomy,
+    *,
+    overrides: OverrideRules | None = None,
+    review_threshold: float = DEFAULT_REVIEW_THRESHOLD,
+) -> tuple[LabelledAnswers, BlockShape]:
+    """Ask `stage` about the block of every labelled card `reading` holds that the matcher left for review
+    (`v1-e32-t66`). Each block asks about every card whose block it is; a labelled card is scored on its own
+    block's answer for it, keyed by its place in that block. A labelled card the matcher placed surely is
+    asked nothing and is scored on its placement, as the pipeline scores it."""
+    chosen = list(labelled)
+    labels = {one.item_id: one.label for one in chosen}
+    rules = overrides if overrides is not None else OverrideRules(topic_id=taxonomy.topic_id)
+    matcher = PositionMatcher(taxonomy, rules)
+    names = CaselistNames(reading.caselist_names)
+    codes = code_words(reading.caselist_names)
+    disclosed = DisclosedNames.of_sources(reading.sources)
+    items: dict[str, MatchItem] = {}
+    blocks: list[Block] = []
+    tournaments: set[str] = set()
+    file_sides: dict[str, frozenset[str]] = {}
+    left = 0
+    for source in reading.sources:
+        tournaments |= {team.tournament for team in source.teams if team.tournament}
+        if not any(item_id.startswith(f"{source.sha256}:") for item_id in labels):
+            continue
+        file_sides[source.sha256] = frozenset(team.side.value for team in source.teams)
+        found = {
+            item.item_id: item
+            for item in read_items(source, names)
+            if item.kind is ItemKind.CARD and item.item_id in labels
+        }
+        items.update(found)
+        cards = read_block_cards(source, matcher, names, codes, disclosed, threshold=review_threshold)
+        for block in document_blocks(source.sha256, cards):
+            asked_here = [index for index in block.asked if block.cards[index].item_id in found]
+            if not asked_here:
+                continue
+            blocks.append(block)
+            for index in asked_here:
+                item_id = block.cards[index].item_id
+                items[item_id] = dataclasses.replace(
+                    found[item_id], fingerprint=block_card_fingerprint(block, index)
+                )
+                left += 1
+    candidates = {
+        candidate.fingerprint: candidate
+        for block in blocks
+        for candidate in (block_candidate(block, index) for index in block.asked)
+    }
+    outcome = await stage.run(blocks, taxonomy=taxonomy, caselist=reading.caselist)
+    calls = block_calls(blocks)
+    asked = LabelledAnswers(
+        labels=labels,
+        items=items,
+        candidates=candidates,
+        outcome=outcome,
+        names=names,
+        tournaments=frozenset(tournaments),
+        second_labels={one.item_id: one.also for one in chosen if one.also is not None},
+        labelled=tuple({one.item_id: one for one in chosen}.values()),
+        file_sides=file_sides,
     )
+    shape = BlockShape(
+        labelled_left_for_review=left,
+        labelled_placed_by_headings=len(items) - left,
+        blocks=len(blocks),
+        cards_shown=sum(len(block.cards) for block in blocks),
+        cards_asked=len(candidates),
+        calls_planned=len(calls),
+        blocks_split_across_calls=sum(len(block.asked) > BLOCK_BATCH_SIZE for block in blocks),
+        blocks_in_more_than_one_stretch=sum(bool(block.breaks) for block in blocks),
+    )
+    return asked, shape
+
+
+async def evaluate_labelled_blocks(
+    reading: SeedReading,
+    taxonomy: Taxonomy,
+    labelled: Iterable[LabelledCard],
+    stage: BlockClassificationStage,
+    *,
+    overrides: OverrideRules | None = None,
+    review_threshold: float = DEFAULT_REVIEW_THRESHOLD,
+    cassette_texts: Callable[[], Iterable[str]] = lambda: (),
+    repair_cassette_texts: Callable[[], Iterable[str]] = lambda: (),
+    snapshot: date | None = None,
+) -> BlockEvaluation:
+    """:func:`ask_labelled_blocks`, scored as :func:`score_labelled_answers` scores the per-card stage, with
+    the scans of what was sent, of the block prompt's cassettes and of its repairs, read after it ran."""
+    asked, shape = await ask_labelled_blocks(
+        reading, labelled, stage, taxonomy, overrides=overrides, review_threshold=review_threshold
+    )
+    evaluation = score_labelled_answers(
+        reading,
+        taxonomy,
+        asked,
+        prompt_version=stage.prompt_version,
+        overrides=overrides,
+        review_threshold=review_threshold,
+        cassettes=cassette_texts(),
+        repair_cassettes=repair_cassette_texts(),
+        snapshot=snapshot,
+        prompt_id=CLASSIFY_BLOCK_PROMPT_ID,
+    )
+    return BlockEvaluation(evaluation=evaluation, shape=shape)
 
 
 type EvaluationStageFactory = Callable[[int], ModelClassificationStage]
@@ -937,7 +1094,11 @@ class LandscapeModelEvaluationService:
         cassette_texts: Callable[[], Iterable[str]],
         repair_cassette_texts: Callable[[], Iterable[str]] = lambda: (),
         review_threshold: float = DEFAULT_REVIEW_THRESHOLD,
+        block_stage: Callable[[], BlockClassificationStage] | None = None,
+        block_cassette_texts: Callable[[], Iterable[str]] = lambda: (),
     ) -> None:
+        self._block_stage = block_stage
+        self._block_cassette_texts = block_cassette_texts
         self._taxonomies = taxonomies
         self._parsed = parsed_store
         self._local = local
@@ -960,6 +1121,34 @@ class LandscapeModelEvaluationService:
             overrides=self._taxonomies.overrides(prepared.reading.topic_id),
             review_threshold=self._threshold,
             cassette_texts=self._cassette_texts,
+            repair_cassette_texts=self._repair_cassette_texts,
+            snapshot=prepared.through,
+        )
+
+    async def evaluate_blocks(
+        self, caselist: str, sample: TextIO, rows: Iterable[str], *, snapshot: date | None = None
+    ) -> BlockEvaluation:
+        """The block stage on the coach's labels (`v1-e32-t66`), scored per card as :meth:`evaluate` scores.
+
+        Refused for a held-out sample: the PM's ruling of 2026-11-25 keeps the holdout unread until a round
+        of the block stage meets the bar on the first sample."""
+        lines = list(rows)
+        if holdout_header(lines) is not None:
+            raise EvaluationRefused(
+                "the rows file is the held-out sample's, and the block stage reads the first sample only "
+                "until a round of it meets the bar there"
+            )
+        if self._block_stage is None:
+            raise EvaluationRefused("this evaluation was built without a block stage")
+        prepared = await self._prepared(caselist, sample, lines, snapshot)
+        return await evaluate_labelled_blocks(
+            prepared.reading,
+            prepared.taxonomy,
+            prepared.labelled,
+            self._block_stage(),
+            overrides=self._taxonomies.overrides(prepared.reading.topic_id),
+            review_threshold=self._threshold,
+            cassette_texts=self._block_cassette_texts,
             repair_cassette_texts=self._repair_cassette_texts,
             snapshot=prepared.through,
         )

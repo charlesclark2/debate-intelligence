@@ -258,6 +258,7 @@ from debate_core.application.file_build_service import FileBuildService
 from debate_core.application.file_publish_service import FilePublishService
 from debate_core.application.file_quality_service import FileQualityService
 from debate_core.application.file_suggest_service import FileSuggestService
+from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID, BlockClassificationStage
 from debate_core.application.landscape_model_evaluation import LandscapeModelEvaluationService
 from debate_core.application.landscape_model_stage import (
     CLASSIFICATION_TASK_CLASS,
@@ -271,6 +272,7 @@ from debate_core.application.plan_texts import PlanTextService
 from debate_core.application.ports.archive import ArchiveEntry
 from debate_core.application.ports.caller_identity import CallerIdentity
 from debate_core.application.ports.card_edit_log import CardEditEntry
+from debate_core.application.ports.classification_store import NO_MODEL
 from debate_core.application.ports.evidence_store import EvidenceObjectStore, ObjectKey
 from debate_core.application.ports.model_router import ModelRouter, RoutingConfigError
 from debate_core.application.ports.notifier import Notifier, NullNotifier
@@ -1112,6 +1114,8 @@ class ServiceContainer:
             ),
             cassette_texts=lambda: _texts_under(cassettes / CLASSIFY_POSITION_PROMPT_ID),
             repair_cassette_texts=lambda: _texts_under(cassettes / REPAIR_PROMPT_ID),
+            block_stage=lambda: self.landscape_block_stage(mode, cassette_dir=cassettes, route=route),
+            block_cassette_texts=lambda: _texts_under(cassettes / CLASSIFY_BLOCK_PROMPT_ID),
         )
 
     def landscape_model_stage(
@@ -1136,6 +1140,29 @@ class ServiceContainer:
         prompts are read from this checkout's `prompts/`; an installed build has none, and is refused.
         """
         from debate_core.integrations.local.parsed_store import LocalParsedStore
+
+        return ModelClassificationStage(
+            self._landscape_guard(mode, cassette_dir=cassette_dir, route=route),
+            ParsedStoreCardTexts(LocalParsedStore(parsed_dir or self.settings.storage.data_dir)),
+            max_items=max_items,
+            model_id=self._landscape_model_id(route),
+        )
+
+    def landscape_block_stage(
+        self, mode: ModelMode, *, cassette_dir: Path | None = None, route: TaskClass | None = None
+    ) -> BlockClassificationStage:
+        """The landscape's block stage (`v1-e32-t66`): the same prompt registry, router, budget run and usage
+        log as :meth:`landscape_model_stage`, so `--max-cost` and the budget limits hold it alike. It reads no
+        card text: a block sends headings and tags only."""
+        return BlockClassificationStage(
+            self._landscape_guard(mode, cassette_dir=cassette_dir, route=route),
+            model_id=self._landscape_model_id(route),
+        )
+
+    def _landscape_guard(
+        self, mode: ModelMode, *, cassette_dir: Path | None, route: TaskClass | None
+    ) -> StructuredOutputGuard:
+        """The structured-output guard the landscape's stages ask through, over the router for `mode`."""
         from debate_core.integrations.models.factory import build_model_router
         from debate_core.integrations.models.model_mode import ModelMode
         from debate_core.integrations.models.prompt_registry import DEFAULT_PROMPT_DIRECTORY, PromptRegistry
@@ -1166,11 +1193,21 @@ class ServiceContainer:
             cassette_dir=cassette_dir or self._landscape_cassette_dir(route),
             stand_ins={CLASSIFICATION_TASK_CLASS: route} if route is not None else None,
         )
-        return ModelClassificationStage(
-            StructuredOutputGuard(router, registry),
-            ParsedStoreCardTexts(LocalParsedStore(parsed_dir or settings.storage.data_dir)),
-            max_items=max_items,
-        )
+        return StructuredOutputGuard(router, registry)
+
+    def _landscape_model_id(self, route: TaskClass | None) -> str:
+        """The model the landscape's stages are answered by: the routing file's model for the classify task
+        class, or for `route` standing in for it (`v1-e32-t66`). A stage's cached results are looked up
+        under it, so a routing file naming another model asks again. The fake provider reads no route, and
+        gets :data:`NO_MODEL`: nothing it answered is reused."""
+        from debate_core.integrations.models.routing_policy import RoutingPolicy
+
+        if self.settings.models.provider is ModelProvider.FAKE:
+            return NO_MODEL
+        policy = RoutingPolicy.from_settings(self.settings)
+        if route is not None:
+            policy = policy.standing_in(route, for_class=CLASSIFICATION_TASK_CLASS)
+        return policy.route_for(CLASSIFICATION_TASK_CLASS).model_id
 
     def landscape_cassettes(self, route: TaskClass | None = None) -> CassetteDirectory:
         """The landscape model cassettes on this machine, for `landscape cassettes` (`v1-e32-t34`).

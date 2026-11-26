@@ -212,6 +212,18 @@ budget guard alike, and the cassettes are recorded to and replayed and scanned f
 never replaces or is served as another's. `data.route` names the route that answered. `landscape
 cassettes --route` lists and deletes that directory's cassettes. A route that answers no prompt
 (`embeddings`, `rerank`) is refused, exit `2` (`ROUTE_NOT_GENERATIVE`).
+
+`--blocks` (`v1-e32-t66`) measures the block stage instead: each labelled card the matcher left for review is
+asked about in its block (the cards in file order within its deciding section, or the whole document where
+no section over it holds a placed card), by `landscape.classify_block`, from the block's headings and tags
+alone. Every card the block leaves for review is asked about in the same calls, whole blocks to a call, at
+most 20 cards a call. A labelled card the headings place surely is scored on that, as the pipeline scores it.
+The scores, scans and exit code are the evaluation's own; `data.blocks` adds the block prompt's id and what
+its stage was given, as counts. The cassettes are the block prompt's, beside the classify prompt's in the
+route's directory. It reads the first sample only: a rows file marked holdout is refused
+(`EVALUATION_REFUSED`), and so are `--breakdown`, `--check-sample`, `--holdout-scan-hits` and
+`--holdout-*` with it (`BLOCKS_FIRST_SAMPLE_ALONE`). `--max-cost <USD>` holds any evaluation's model spend to
+that much: a call that could take it past is refused before it is made, and the run ends there.
 """
 
 from __future__ import annotations
@@ -234,15 +246,18 @@ from debate_cli.bucket_lock import run_holding_the_bucket_lock
 from debate_cli.context import CliContext, cli_context, command_name
 from debate_cli.exit_codes import ExitCode
 from debate_cli.options.bucket_environment import CONFIRM_PROD_FLAG, SYNCABLE_ENVIRONMENTS
+from debate_cli.options.budget import MaxCost, with_max_cost
 from debate_cli.options.landscape_config import landscape_config_dir
 from debate_cli.options.snapshot_date import parse_snapshot_date
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, OutputMode
 from debate_core.application.analytic_texts import AnalyticTextCounts
 from debate_core.application.coach_sample_labels_file import read_labels_file
 from debate_core.application.errors import error_code_of
+from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID
 from debate_core.application.landscape_model_evaluation import (
     BAR_READS,
     TARGET_ACCURACY,
+    BlockShape,
     CoachSampleCheck,
     EvaluationBreakdown,
     FormatEvaluation,
@@ -548,6 +563,15 @@ def evaluate(
             "terminal only; no row, outcome or answer.",
         ),
     ] = False,
+    blocks: Annotated[
+        bool,
+        typer.Option(
+            "--blocks",
+            help="Measure the block stage (landscape.classify_block): each labelled card left for review is "
+            "asked about in its block, from its headings and tags in file order. The first sample only.",
+        ),
+    ] = False,
+    max_cost: MaxCost = None,
     json_output: Annotated[
         bool, typer.Option("--json", help="Write one machine-readable JSON object to stdout.")
     ] = False,
@@ -556,10 +580,23 @@ def evaluate(
     cli = cli_context(ctx)
     if json_output and not cli.output.is_json:
         cli.output = CliOutput(OutputMode.JSON, verbose=cli.output.verbose)
+    if max_cost is not None:
+        cli.services.override("settings", with_max_cost(cli.services.settings, max_cost))
     labels, holdout = (
         io.StringIO(read_labels_file(sample), newline=""),
         (holdout_sample, holdout_sample_rows, holdout_snapshot),
     )
+    if blocks:
+        return _evaluate_blocks(
+            cli,
+            ctx,
+            caselist,
+            (labels, sample_rows, snapshot),
+            config_dir,
+            route=route,
+            recording=model_mode is EvaluationMode.RECORD,
+            alone=not (breakdown or check_sample or holdout_scan_hits) and holdout == (None, None, None),
+        )
     if holdout_scan_hits:
         return _holdout_scan_hits(
             cli,
@@ -598,7 +635,31 @@ def evaluate(
             or _route_refusal(route),
             route=route,
         )
-    recording = model_mode is EvaluationMode.RECORD
+    _evaluate_first_sample(
+        cli,
+        ctx,
+        caselist,
+        (labels, sample_rows, snapshot),
+        config_dir,
+        route=route,
+        recording=model_mode is EvaluationMode.RECORD,
+        breakdown=breakdown,
+    )
+
+
+def _evaluate_first_sample(
+    cli: CliContext,
+    ctx: typer.Context,
+    caselist: str,
+    files: tuple[TextIO, Path, str | None],
+    config_dir: Path | None,
+    *,
+    route: TaskClass | None,
+    recording: bool,
+    breakdown: bool,
+) -> None:
+    """One sample evaluated, recorded or replayed, and broken down card by card with `--breakdown`."""
+    labels, sample_rows, snapshot = files
     refusal = (
         (_BREAKDOWN_RECORDS_NOTHING if breakdown and recording else None)
         or _route_refusal(route)
@@ -632,6 +693,70 @@ def evaluate(
         None
         if result.stopped is None and result.meets_target and result.scans_clean
         else _evaluation_failure(result, payload),
+    )
+
+
+_BLOCKS_FIRST_SAMPLE_ALONE: Final = CommandFailure(
+    code="BLOCKS_FIRST_SAMPLE_ALONE",
+    message="--blocks measures the block stage on one sample, the first, recorded or replayed; it takes no "
+    "--breakdown, no --check-sample, no --holdout-scan-hits and no --holdout-sample",
+    exit_code=ExitCode.USAGE_ERROR,
+    hint="Give the first sample as --sample and --sample-rows, with --blocks and, if needed, --route.",
+)
+
+
+def _evaluate_blocks(
+    cli: CliContext,
+    ctx: typer.Context,
+    caselist: str,
+    files: tuple[TextIO, Path, str | None],
+    config_dir: Path | None,
+    *,
+    route: TaskClass | None,
+    recording: bool,
+    alone: bool,
+) -> None:
+    """`--blocks` (`v1-e32-t66`): the block stage on the first sample, scored per card as the per-card
+    stage is, with its shape under `data.blocks`. Its exit code reads the same bar and scans."""
+    refusal = (
+        (None if alone else _BLOCKS_FIRST_SAMPLE_ALONE)
+        or _route_refusal(route)
+        or (_policy_refusal() if recording else None)
+    )
+    if refusal is not None:
+        _end(cli, ctx, refusal)
+    labels, sample_rows, snapshot = files
+    service = cli.services.landscape_evaluation(
+        config_dir=landscape_config_dir(config_dir), record=recording, route=route
+    )
+    through = parse_snapshot_date(snapshot) if snapshot else None
+    with sample_rows.open(encoding="utf-8") as rows:
+        found = asyncio.run(service.evaluate_blocks(caselist, labels, rows, snapshot=through))
+    result = found.evaluation
+    payload = evaluation_summary(result, route=route)
+    payload["blocks"] = block_shape_summary(found.shape)
+    _finish(
+        cli,
+        ctx,
+        payload,
+        "\n".join([_evaluation_display(result), _block_shape_line(found.shape)]),
+        None
+        if result.stopped is None and result.meets_target and result.scans_clean
+        else _evaluation_failure(result, payload),
+    )
+
+
+def block_shape_summary(shape: BlockShape) -> dict[str, JsonValue]:
+    """`data.blocks` of a `--blocks` evaluation: the block prompt and what its stage was given, as counts."""
+    return {"prompt_id": CLASSIFY_BLOCK_PROMPT_ID, **dataclasses.asdict(shape)}
+
+
+def _block_shape_line(shape: BlockShape) -> str:
+    return (
+        f"Blocks: {shape.blocks}, showing {shape.cards_shown} card(s) and asking about "
+        f"{shape.cards_asked} in {shape.calls_planned} call(s); {shape.labelled_left_for_review} labelled "
+        f"card(s) asked in their block, {shape.labelled_placed_by_headings} scored on their headings; "
+        f"{shape.blocks_in_more_than_one_stretch} block(s) in more than one stretch of the file."
     )
 
 

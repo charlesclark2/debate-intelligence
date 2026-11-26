@@ -5061,7 +5061,9 @@ class CaselistSyncService:
         order = {caselist: number for number, caselist in enumerate(plan.caselists)}
         reports = tuple(sorted((*waiting, *reported), key=lambda one: order.get(one.caselist, len(order))))
         tally.landscape = reports
-        reasons = "; ".join(one.reason for one in reports) or "no caselist to report"
+        reasons = "; ".join(one.reason for one in reports) or (
+            f"{tally.reports_written} report(s) written" if tally.reports_written else "no caselist to report"
+        )
         failures = [
             self._failure(one.failure, about=one.caselist)
             for one in reports
@@ -5074,7 +5076,9 @@ class CaselistSyncService:
                 failures or [_StageFailure(reasons, (LANDSCAPE_REPORT_NOT_PUBLISHED,), _LANDSCAPE_FIX)],
                 fix=_LANDSCAPE_FIX,
             )
-        elif any(one.outcome is not LandscapeCaselistOutcome.SKIPPED for one in reports):
+        elif tally.reports_written or any(
+            one.outcome is not LandscapeCaselistOutcome.SKIPPED for one in reports
+        ):
             tally.record(SyncStage.LANDSCAPE, StageOutcome.COMPLETED, reasons)
         else:
             tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, reasons)

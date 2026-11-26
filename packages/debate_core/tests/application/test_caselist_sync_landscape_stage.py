@@ -277,7 +277,7 @@ def test_a_dry_run_plans_the_stage_in_words_of_what_it_does(tmp_path: Path) -> N
     record = landscape_record(run(tmp_path, landscape=stage, parse=ParseStage(), dry_run=True))
 
     assert record.outcome is StageOutcome.PLANNED
-    assert "place what the landscape cache lacks with no model" in record.reason
+    assert "place what the landscape cache lacks with no model" in (record.reason or "")
     assert stage.calls == []
 
 
@@ -307,7 +307,9 @@ def test_a_caselist_parsed_to_the_end_is_reported_and_the_run_records_how(tmp_pa
     assert stage.calls == [(SYNTHETIC_CASELIST,)]
     record = landscape_record(summary)
     assert record.outcome is StageOutcome.COMPLETED
-    assert f"(taxonomy 1.5.1, overrides {DIGEST[:12]})" in record.reason, "the run prints what it placed with"
+    assert f"(taxonomy 1.5.1, overrides {DIGEST[:12]})" in (record.reason or ""), (
+        "the run prints its versions"
+    )
     assert summary.reports_written == 1
     details = details_for_summary(summary)
     assert details.landscape is not None

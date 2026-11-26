@@ -1664,7 +1664,7 @@ async def test_each_run_writes_a_json_summary_with_no_school_team_code_or_token(
 async def test_the_optional_stages_are_skipped_with_a_reason_when_they_are_not_installed(
     source: FakeCaselistSource, data_dir: Path, inbox: Path, archives: dict[date, Path]
 ) -> None:
-    """Parse turned off by its setting, and no landscape service yet: the run is a success."""
+    """Parse turned off by its setting, and no landscape stage wired in: the run is a success."""
     await import_first_week(data_dir, archives)
     service = build_service(source=source, data_dir=data_dir, inbox=inbox)
 
@@ -1676,7 +1676,8 @@ async def test_the_optional_stages_are_skipped_with_a_reason_when_they_are_not_i
     assert "caselist.parse_imported_sources" in (parse.reason or "")
     assert summary.parse is None
     assert landscape is not None and landscape.outcome is StageOutcome.SKIPPED
-    assert "v1-e32-t05" in (landscape.reason or "")
+    # Since `v1-e40-t19` the reason is current, never a task that has not shipped.
+    assert landscape.reason == "no landscape stage is wired into this run"
     assert summary.succeeded
     assert summary.snapshots_imported, "the bytes were still captured"
 
@@ -1720,7 +1721,14 @@ async def test_a_landscape_stage_that_fails_records_its_code_and_does_not_fail_t
     source: FakeCaselistSource, data_dir: Path, inbox: Path, archives: dict[date, Path]
 ) -> None:
     await import_first_week(data_dir, archives)
-    service = build_service(source=source, data_dir=data_dir, inbox=inbox, landscape=LandscapeThatFails())
+    # Since `v1-e40-t19` the stage is handed only the caselists this run parsed to the end.
+    service = build_service(
+        source=source,
+        data_dir=data_dir,
+        inbox=inbox,
+        parse=RecordingParseStage(),
+        landscape=LandscapeThatFails(),
+    )
 
     summary = await service.run([SYNTHETIC_CASELIST])
 

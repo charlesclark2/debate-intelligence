@@ -42,7 +42,7 @@ from debate_core.application.landscape_model_stage import (
     ModelClassificationStage,
 )
 from debate_core.application.landscape_seeding import SeedReading, read_seed_sources
-from debate_core.application.ports.classification_store import CachedClassification
+from debate_core.application.ports.classification_store import CachedClassification, ClassificationKey
 from debate_core.application.position_classification import (
     ClassificationRun,
     PositionClassificationService,
@@ -744,8 +744,10 @@ class AnsweringRouter(ScriptedModelRouter):
         self,
         answers: Mapping[str, tuple[str | None, float, str]] | None = None,
         responses: Sequence[ScriptedModelResponse] = (),
+        *,
+        model_id: str = MODEL_ID,
     ) -> None:
-        super().__init__(responses, model_id=MODEL_ID)
+        super().__init__(responses, model_id=model_id)
         self.answers = dict(ANSWERS if answers is None else answers)
         self.batches: list[list[dict[str, Any]]] = []
 
@@ -808,13 +810,17 @@ def stage(
     max_items: int = 100,
     batch_size: int = 20,
     prompt_version: str = CLASSIFY_POSITION_VERSION,
+    model_id: str = MODEL_ID,
 ) -> ModelClassificationStage:
+    """The model stage over `router`, looked up under `model_id`: the scripted routers' own model unless a
+    test names another (`v1-e32-t66`)."""
     return ModelClassificationStage(
         StructuredOutputGuard(router, registry),
         evidence or Evidence(),
         prompt_version=prompt_version,
         max_items=max_items,
         batch_size=batch_size,
+        model_id=model_id,
     )
 
 
@@ -1535,3 +1541,76 @@ def test_placement_override_naming_no_position_on_an_alias_heading_is_refused() 
     decisions = read_decisions_csv(io.StringIO("normalized_heading,decision\nspending da,medicaid-da\n"))
     with pytest.raises(ValueError, match="not a position"):
         apply_decisions(repo.overrides(TOPIC), decisions, repo.taxonomy(TOPIC), decided=date(2026, 11, 25))
+
+
+# ------------------------------------------------------------------------------------------------
+# The key gains the prompt and the model (`v1-e32-t66`, the PM's ruling 6 of 2026-11-25)
+# ------------------------------------------------------------------------------------------------
+
+DETERMINISTIC_LINE = (
+    '{"topic_id": "policy-sample-topic", "taxonomy_version": "1.0.0", "override_digest": "none", '
+    '"prompt_version": "none", "item_fingerprint": "' + "a" * 64 + '", "result": {"position_id": '
+    '"spending-da", "role": "READS", "confidence": 0.9, "rationale": "heading alias spending da", '
+    '"method": "ALIAS", "taxonomy_version": "1.0.0", "prompt_version": "none"}}'
+)
+"""A deterministic cache line as every run before `v1-e32-t66` wrote one, by hand."""
+
+MODEL_LINE = (
+    '{"topic_id": "policy-sample-topic", "taxonomy_version": "1.0.0", "override_digest": "none", '
+    '"prompt_version": "1.3.1", "item_fingerprint": "' + "b" * 64 + '", "result": {"position_id": '
+    '"states-cp", "role": "READS", "confidence": 0.8, "rationale": "a counterplan text", "method": "MODEL", '
+    '"taxonomy_version": "1.0.0", "prompt_id": "landscape.classify_position", "prompt_version": "1.3.1", '
+    '"model_id": "anthropic.claude-sonnet-4-6"}}'
+)
+"""A MODEL cache line as the per-card stage wrote one before `v1-e32-t66`, by hand."""
+
+
+def test_a_deterministic_lines_key_is_the_key_it_had_with_no_prompt_and_no_model() -> None:
+    entry = CachedClassification.model_validate_json(DETERMINISTIC_LINE)
+
+    assert entry.key == ClassificationKey("policy-sample-topic", "1.0.0", "none", "none", "a" * 64)
+    assert (entry.key.prompt_id, entry.key.model_id) == ("none", "none")
+    assert entry.key[:5] == ("policy-sample-topic", "1.0.0", "none", "none", "a" * 64)
+
+
+def test_an_existing_model_lines_key_names_the_prompt_and_model_its_result_names() -> None:
+    entry = CachedClassification.model_validate_json(MODEL_LINE)
+
+    assert entry.key == ClassificationKey(
+        "policy-sample-topic",
+        "1.0.0",
+        "none",
+        "1.3.1",
+        "b" * 64,
+        prompt_id="landscape.classify_position",
+        model_id="anthropic.claude-sonnet-4-6",
+    )
+
+
+def cache_lines(data_dir: Path) -> list[str]:
+    (found,) = (data_dir / "landscape" / "classifications").glob("*.jsonl")
+    return found.read_text(encoding="utf-8").splitlines()
+
+
+@pytest.mark.anyio
+async def test_model_a_routing_file_naming_another_model_misses_every_model_result_and_no_deterministic_one(
+    tmp_path: Path, prompts: PromptRegistry, placements: list[str]
+) -> None:
+    repo = repository(taxonomy())
+    await model_run(tmp_path, repo, stage(AnsweringRouter(), prompts), FIRST, SECOND, THIRD)
+    written = cache_lines(tmp_path)
+    same = ScriptedModelRouter()
+    again = await model_run(tmp_path, repo, stage(same, prompts), FIRST, SECOND, THIRD)
+    placements.clear()
+    other = AnsweringRouter(model_id="another-model")
+    changed = await model_run(
+        tmp_path, repo, stage(other, prompts, model_id="another-model"), FIRST, SECOND, THIRD
+    )
+
+    assert same.calls == [] and again.counts.cache_written is False
+    assert cache_lines(tmp_path) != written
+    assert set(written) <= set(cache_lines(tmp_path)), "every line written before is kept, byte for byte"
+    assert (changed.counts.model_hits, changed.counts.model_candidates) == (0, 5)
+    assert len(other.calls) == changed.counts.model_calls > 0
+    assert placements == [], "stage one's results are all hits: no deterministic key moved"
+    assert changed.counts.misses == 0 and changed.counts.hits == changed.counts.lookups

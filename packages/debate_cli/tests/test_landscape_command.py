@@ -384,6 +384,11 @@ def test_a_model_mode_the_command_does_not_offer_is_a_usage_error(world: Synthet
 # ------------------------------------------------------------------------------------------------
 
 
+SCRIPTED_MODEL = "fake-model"
+"""The model the scripted routers answer as: the stand-in stage is looked up under it, as the container's
+stage is looked up under its route's model (`v1-e32-t66`)."""
+
+
 class _PlacesEverything(ScriptedModelRouter):
     parsed_dirs: list[Path | None]
     """The parsed store each stage this router was built into reads card texts from (`v1-e40-t17`)."""
@@ -415,7 +420,7 @@ class _PlacesEverything(ScriptedModelRouter):
 
 @pytest.fixture
 def model_router(monkeypatch: pytest.MonkeyPatch) -> _PlacesEverything:
-    router = _PlacesEverything(model_id="fake-model")
+    router = _PlacesEverything(model_id=SCRIPTED_MODEL)
     _wire_model_stage(monkeypatch, router)
     return router
 
@@ -442,6 +447,7 @@ def _wire_model_stage(
             ParsedStoreCardTexts(LocalParsedStore(parsed_dir or self.settings.storage.data_dir)),
             max_items=max_items,
             batch_size=batch_size,
+            model_id=SCRIPTED_MODEL,
         )
 
     monkeypatch.setattr(container_module.ServiceContainer, "landscape_model_stage", stage)
@@ -538,7 +544,7 @@ class _StopsAfterTheFirstCall(_PlacesEverything):
 
 @pytest.fixture
 def stopping_router(monkeypatch: pytest.MonkeyPatch) -> _StopsAfterTheFirstCall:
-    router = _StopsAfterTheFirstCall(model_id="fake-model")
+    router = _StopsAfterTheFirstCall(model_id=SCRIPTED_MODEL)
     _wire_model_stage(monkeypatch, router, batch_size=1)
     return router
 

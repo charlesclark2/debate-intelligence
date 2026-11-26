@@ -267,7 +267,7 @@ def test_blocks_refuse_the_held_out_sample(
 
     result = evaluate(world, held_out, *RECORD)
 
-    assert json.loads(result.stdout)["error"]["code"] == "EVALUATION_REFUSED", result.stdout
+    assert (json.loads(result.stdout)["error"] or {}).get("code") == "EVALUATION_REFUSED", result.stdout
     assert stand_in.sent == [] and block_cassettes(world) == []
 
 

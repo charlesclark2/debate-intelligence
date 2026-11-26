@@ -273,3 +273,53 @@ def test_landscape_cassettes_for_removal_deletes_every_copy_with_its_own_code(
     assert len(files_under(planted_cassettes)) == 4
     again = json.loads(installed_cli.run(*base).stdout)["data"]["cassettes"]
     assert again == {"sole": 0, "shared": 0, "unattributed": 0, "other_caselists": 4}
+
+
+# ------------------------------------------------------------------------------------------------
+# The weekly run's landscape stage (`v1-e40-t19`): the configuration the build carries, the commands
+# ------------------------------------------------------------------------------------------------
+
+_WHICH_LANDSCAPE_CONFIG = (
+    "import json; from debate_cli.options.landscape_config import this_builds_landscape_config as found; "
+    "p = found(); print(json.dumps(None if p is None else {'topics': (p / 'topics.yaml').is_file(), "
+    "'released': (p / 'released.yaml').exists(), 'bundled': '_bundled_config' in str(p)}))"
+)
+
+
+def test_the_build_carries_the_landscape_configuration_the_weekly_stage_reads(
+    installed_cli: InstalledCli, tmp_path: Path
+) -> None:
+    """An installed build its bundled copy, without `released.yaml`; a checkout its own, from anywhere."""
+    run = installed_cli.run_program(
+        [str(installed_cli.build.interpreter), "-I", "-c", _WHICH_LANDSCAPE_CONFIG]
+    )
+
+    assert run.exit_code == 0, run.stderr
+    found = json.loads(run.stdout)
+    assert found is not None, "the weekly stage would skip: this build carries no landscape configuration"
+    assert found["topics"] is True
+    assert found["bundled"] is installed_cli.build.installed
+    if installed_cli.build.installed:
+        assert found["released"] is False, "released.yaml is the release script's, never bundled"
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ("landscape", "state", "seed"),
+        ("landscape", "review", "fetch", "--caselist", "synthetic26", "--into", "coach-review"),
+    ],
+    ids=["seed", "review fetch"],
+)
+def test_the_landscape_state_commands_refuse_an_environment_with_no_bucket(
+    installed_cli: InstalledCli, arguments: tuple[str, ...]
+) -> None:
+    """The test environment names no bucket: refused before anything is read or written."""
+    before = sorted(installed_cli.data_dir.rglob("*")) if installed_cli.data_dir.exists() else None
+
+    result = installed_cli.run("--json", *arguments, env={"DEBATE_ENV": "test"})
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.stdout + result.stderr
+    assert json.loads(result.stdout)["error"]["code"] == "EVIDENCE_STORE_NOT_CONFIGURED"
+    after = sorted(installed_cli.data_dir.rglob("*")) if installed_cli.data_dir.exists() else None
+    assert after == before

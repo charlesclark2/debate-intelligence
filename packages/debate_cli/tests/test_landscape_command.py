@@ -1387,6 +1387,87 @@ def test_publish_in_bucket_mode_takes_the_run_lock_and_releases_it(
     assert json.loads(buckets.get_object(Bucket=DEV_BUCKET, Key=RUN_LOCK)["Body"].read())["state"] == "free"
 
 
+BUCKET_CACHE_KEY = f"reports/sync/landscape/{CASELIST}/classifications.jsonl"
+SEEDED_MARKER = "reports/sync/landscape/seeded.json"
+
+
+def _cache_misses(result: Result) -> int:
+    return _data(result)["classification"]["cache"]["misses"]
+
+
+def test_before_the_landscape_seed_a_publish_from_a_copy_keeps_the_state_here_and_saves_none(
+    world: SyntheticRun, buckets: S3Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """`v1-e40-t19`, the PM's ruling 6: only the seed puts this machine's state in the bucket."""
+    monkeypatch.setenv("DEBATE_CASELIST__RUN_STATE", "bucket")
+    _place_the_lock(buckets, held_until=None)
+
+    result = landscape(
+        world, "--caselist", CASELIST, "--publish", "--restored-copy", str(_restored_copy(tmp_path / "c"))
+    )
+
+    assert result.exit_code == ExitCode.OK, result.stdout
+    assert _data(result)["bucket_state"] == {
+        "seeded": False,
+        "cache_entries_restored": None,
+        "cache_entries_saved": None,
+        "cache_entries_replaced": None,
+        "files_saved": None,
+    }
+    assert not [key for key in _keys(buckets, DEV_BUCKET) if key.startswith("reports/sync/landscape/")]
+
+
+def test_after_the_seed_a_publish_from_a_copy_restores_the_buckets_state_and_saves_it_back(
+    world: SyntheticRun, buckets: S3Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """One cache for the hand path and the weekly stage: a data directory that lost its cache places nothing
+    again, because the publish restored the bucket's first (`v1-e40-t19`, the PM's ruling 6)."""
+    monkeypatch.setenv("DEBATE_CASELIST__RUN_STATE", "bucket")
+    _place_the_lock(buckets, held_until=None)
+    buckets.put_object(Bucket=DEV_BUCKET, Key=SEEDED_MARKER, Body=b'{"schema": 1}\n')
+    publish = ("--caselist", CASELIST, "--publish", "--restored-copy")
+
+    first = landscape(world, *publish, str(_restored_copy(tmp_path / "first")))
+
+    assert first.exit_code == ExitCode.OK, first.stdout
+    saved = _data(first)["bucket_state"]
+    assert (saved["seeded"], saved["cache_entries_restored"]) == (True, 0)
+    assert saved["cache_entries_saved"] > 0 and saved["files_saved"] > 0
+    assert BUCKET_CACHE_KEY in _keys(buckets, DEV_BUCKET)
+    assert _cache_misses(first) > 0
+    (world.data_dir / "landscape" / "classifications" / f"{CASELIST}.jsonl").unlink()
+
+    second = landscape(world, *publish, str(_restored_copy(tmp_path / "second")))
+
+    assert second.exit_code == ExitCode.OK, second.stdout
+    assert _data(second)["bucket_state"]["cache_entries_restored"] == saved["cache_entries_saved"]
+    assert _cache_misses(second) == 0, "nothing the bucket's cache holds is placed again"
+
+
+def test_a_dry_run_from_a_copy_saves_nothing_back(
+    world: SyntheticRun, buckets: S3Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("DEBATE_CASELIST__RUN_STATE", "bucket")
+    _place_the_lock(buckets, held_until=None)
+    buckets.put_object(Bucket=DEV_BUCKET, Key=SEEDED_MARKER, Body=b'{"schema": 1}\n')
+    before = _keys(buckets, DEV_BUCKET)
+
+    result = landscape(
+        world, "--caselist", CASELIST, "--dry-run", "--restored-copy", str(_restored_copy(tmp_path / "c"))
+    )
+
+    assert result.exit_code == ExitCode.OK, result.stdout
+    assert _data(result)["bucket_state"]["files_saved"] is None
+    assert _keys(buckets, DEV_BUCKET) == before
+
+
+def test_a_report_in_local_mode_has_no_bucket_state(world: SyntheticRun) -> None:
+    result = landscape(world, "--caselist", CASELIST, "--dry-run")
+
+    assert result.exit_code == ExitCode.OK, result.stdout
+    assert _data(result)["bucket_state"] is None
+
+
 def test_publish_in_bucket_mode_is_refused_while_another_runner_holds_the_lock(
     world: SyntheticRun, buckets: S3Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

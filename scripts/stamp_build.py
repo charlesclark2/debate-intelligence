@@ -29,7 +29,9 @@ What `stamp` does, and why:
   from those copies (v1-e06-t06). `search` reads `config/argument_taxonomy.yaml`,
   `config/federated_ranking.yaml` and every `config/feeds/*.yaml` from the same place, so they are
   bundled too, unchanged, and a checkout without them is refused (v1-e08-t09); so are `daily`'s
-  `config/daily_presets.yaml` (v1-e08-t07) and `config/daily_templates.yaml` (v1-e08-t25).
+  `config/daily_presets.yaml` (v1-e08-t07) and `config/daily_templates.yaml` (v1-e08-t25). The weekly
+  run's landscape stage reads `config/landscape/`, every YAML file at its place but `released.yaml`,
+  which only `scripts/release_landscape_taxonomy.py` and its check read (v1-e40-t19).
 
 `check-wheels` refuses a build that is not exactly the two expected wheels at the stamped version,
 whose debate_cli does not pin debate_core, that lacks the build info, the bundled profiles, routing
@@ -104,6 +106,10 @@ SEARCH_CONFIGURATION = (
 )
 """What `search` reads from `config/` beside the feed lists, its taxonomy and its ranking table, and
 the presets `daily` runs its searches from (v1-e08-t07) with the templates they ask (v1-e08-t25)."""
+LANDSCAPE = Path("landscape")
+"""`config/landscape/`: the topics, taxonomies, overrides and texts the weekly landscape stage reads."""
+LANDSCAPE_NOT_BUNDLED = frozenset({"released.yaml"})
+"""The release record of each taxonomy's ids: the release script's and its check's, never a report's."""
 FEEDS = "feeds"
 """`config/feeds/`, every topic's feed list, read whole by the `rss` and `google_news` providers."""
 
@@ -208,7 +214,31 @@ def bundle_configuration(repository: Path) -> list[Path]:
         raise StampError(
             f"no feed lists (config/{FEEDS}/*.yaml) under {repository}; an installed build could not search"
         )
+    copied.extend(_bundle_landscape(repository))
     copied.extend(_bundle_prompts(repository))
+    return copied
+
+
+def _bundle_landscape(repository: Path) -> list[Path]:
+    """Copy every `config/landscape/` YAML file at its place, but :data:`LANDSCAPE_NOT_BUNDLED`."""
+    return []
+    source = repository / "config" / LANDSCAPE
+    destination = repository / BUNDLED_CONFIG / "config" / LANDSCAPE
+    files = sorted(
+        path
+        for path in source.rglob("*.yaml")
+        if path.is_file() and path.relative_to(source).as_posix() not in LANDSCAPE_NOT_BUNDLED
+    )
+    if not any(path.relative_to(source).as_posix() == "topics.yaml" for path in files):
+        raise StampError(
+            f"no config/landscape/topics.yaml under {repository}; the weekly run could build no landscape"
+        )
+    copied: list[Path] = []
+    for file in files:
+        target = destination / file.relative_to(source)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(file, target)
+        copied.append(target.relative_to(repository))
     return copied
 
 

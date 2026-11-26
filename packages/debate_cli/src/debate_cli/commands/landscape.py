@@ -251,6 +251,7 @@ from debate_cli.options.landscape_config import landscape_config_dir
 from debate_cli.options.snapshot_date import parse_snapshot_date
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, OutputMode
 from debate_core.application.analytic_texts import AnalyticTextCounts
+from debate_core.application.caselist.landscape_stage import BucketStateUse
 from debate_core.application.coach_sample_labels_file import read_labels_file
 from debate_core.application.errors import error_code_of
 from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID
@@ -462,7 +463,7 @@ def report(
         model_mode=model_mode,
         max_model_items=max_model_items,
     )
-    service = cli.services.landscape_run(
+    service = cli.services.landscape_hand_report(
         config_dir=landscape_config_dir(config_dir), with_bucket=publish, restored_copy=copy
     )
     try:
@@ -473,7 +474,9 @@ def report(
         )
     except LandscapeRequestRefused as refused:
         _end(cli, ctx, _usage_failure(refused))
-    payload = run_summary(result, settings, restored_copy=copy)
+    payload = run_summary(result, settings, restored_copy=copy) | {
+        "bucket_state": _bucket_state_json(service.bucket_state)
+    }
     failure = _publish_failure(result, payload, ctx)
     if failure is None or not cli.output.is_json:
         cli.output.success(command_name(ctx), payload, display=_display(result, settings))
@@ -1496,6 +1499,21 @@ def _copy_refusal(
         details={"environment": environment},
         hint=f"Restore a copy, parse it, and publish from it: {LANDSCAPE_RUNBOOK}.",
     )
+
+
+def _bucket_state_json(use: BucketStateUse | None) -> JsonValue:
+    """What a report from a restored copy in bucket mode did with the bucket's landscape state
+    (`v1-e40-t19`): `null` for any other report."""
+    if use is None:
+        return None
+    restored, saved = use.restored, use.saved
+    return {
+        "seeded": use.seeded,
+        "cache_entries_restored": restored.cache.entries if restored is not None else None,
+        "cache_entries_saved": saved.cache_entries_saved if saved is not None else None,
+        "cache_entries_replaced": saved.cache_entries_replaced if saved is not None else None,
+        "files_saved": saved.files_saved if saved is not None else None,
+    }
 
 
 def _usage_failure(refused: LandscapeRequestRefused) -> CommandFailure:

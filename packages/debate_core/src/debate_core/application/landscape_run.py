@@ -220,7 +220,19 @@ class UnknownSnapshot(LandscapeRequestRefused):
 
 
 class NoTopicMapping(LandscapeRequestRefused):
-    """`topics.yaml` puts the snapshot on no topic, or on a topic with no taxonomy yet."""
+    """`topics.yaml` puts the snapshot on no topic, or on a topic with no taxonomy yet.
+
+    :attr:`topic_id` is the topic with no taxonomy, or `None` when the snapshot is on no topic; with
+    :attr:`snapshot`, what the weekly stage words its skip reason from (`v1-e40-t19`), since the message
+    names the configuration's path.
+    """
+
+    def __init__(
+        self, message: str, *, file_to_edit: str, snapshot: date, topic_id: str | None = None
+    ) -> None:
+        super().__init__(message, file_to_edit=file_to_edit)
+        self.snapshot = snapshot
+        self.topic_id = topic_id
 
 
 class ParsedVersionNotInStore(LandscapeRequestRefused):
@@ -527,6 +539,7 @@ class LandscapeRunService:
                 f"{topics_file} puts {request.caselist} on {snapshot.isoformat()} on no topic; add a range "
                 "for it to a topic's caselists",
                 file_to_edit=topics_file,
+                snapshot=snapshot,
             )
         if resolved.taxonomy is None:
             raise NoTopicMapping(
@@ -534,6 +547,8 @@ class LandscapeRunService:
                 f"taxonomy yet; give it a taxonomy_version in {topics_file} and a file in "
                 f"{self._config_dir / 'taxonomies'}",
                 file_to_edit=topics_file,
+                snapshot=snapshot,
+                topic_id=resolved.topic.id,
             )
         taxonomy = resolved.taxonomy
         reading = await read_seed_sources(

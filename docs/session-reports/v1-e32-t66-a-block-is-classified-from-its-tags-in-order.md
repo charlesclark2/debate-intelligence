@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e32-argument-landscape/t66-a-block-is-classified-from-its-tags-in-order.yaml`](../../plan_specs/v1/e32-argument-landscape/t66-a-block-is-classified-from-its-tags-in-order.yaml) |
 | Epic / release | `v1-e32-argument-landscape` / `v1.2` |
 | Branch | `task/v1-e32-t66-a-block-is-classified-from-its-tags-in-order` |
-| Session status | PARTIAL: the proposal was ruled on (2026-11-25) and step 3 is built: the block builder, the prompt, the key change and `--blocks`, with tests shown failing first and ten planted breaks caught. The PM authorized round one on 2026-11-26. The session has handed the operator its record block and waits for the recordings. The Goal stays InProgress <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | BLOCKED: round one was recorded on 2026-11-26 and replayed on 2026-11-30, with no model call. The pipeline scored 0.512 on the block stage and 0.692 per card (for comparison), both under 0.70. The block cassettes' scan is not clean: one tournament-list word in one model rationale. The scores wait for the PM's ruling on it before they are recorded and the task closes. The Goal stays InProgress <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -99,6 +99,61 @@ PM ruling, v1-e32-t66 round one, 2026-11-26.
 
 After the run: replay both recordings with no call, check that every scan entry is clean before scoring, and record both scores, with the per-card one marked "for comparison". A BUDGET_EXCEEDED_ERROR or MODEL_ACCESS_DENIED comes back to the PM before anything is run again.
 ```
+
+## Round one: recorded 2026-11-26, replayed 2026-11-30
+
+The operator ran the record block on Thursday 2026-11-26 (block cassettes from 18:38Z), and pasted back the
+two JSON objects only. Neither run was stopped: no `BUDGET_EXCEEDED_ERROR`, no `MODEL_ACCESS_DENIED`, and
+`interrupted` is null in both. On 2026-11-30 the session replayed both with `--model-mode replay` (no
+model call, under `scripts/hard_stop.py 115`). Every count and score of each replay equals its recording's.
+
+| | Block stage, `landscape.classify_block` 1.0.0 | Per-card 1.3.1, for comparison |
+|---|---|---|
+| Labelled / found | 47 / 47 | 47 / 47 |
+| Cards asked / calls | 667 / 54 (47 planned, 7 repairs) | 47 / 4 |
+| Model alone: correct / counted | 17 / 37 = 0.459 | 27 / 39 = 0.692 |
+| **Pipeline: correct / counted (the bar, 0.85)** | **21 / 41 = 0.512** | **27 / 39 = 0.692** |
+| Pipeline coverage | 0.872 (4 by headings) | 0.830 (4 by headings) |
+| Labelled cards below 0.6 / refused / placed though labelled `none` | 4 / 1 / 1 | 6 / 2 / 2 |
+| Refused, of every card asked | `BATCH_REFUSED` 12, `ECHOES_EVIDENCE` 1, `NO_POSITION` 16 | `ECHOES_EVIDENCE` 1, `NO_POSITION` 1 |
+| Tokens in / out | 519,085 / 64,806 | 42,157 / 5,882 |
+| Cost at committed prices ($0.003 / $0.015 per 1k) | $2.53 (estimated $2.73) | $0.21 (estimated $0.21) |
+
+The block shape is the one proposed and built: 43 blocks, 998 cards shown, 667 asked, 47 calls planned,
+8 blocks split across calls, none in more than one stretch; 43 labelled cards left for review, 4 placed by the
+headings. Stderr printed `structured output failed validation` 8 times on the block run and once on the
+per-card run.
+
+**Ruling 4's band: under 0.70.** Both scores are under it. The per-card prompt also scores under it.
+
+### The scans: the block cassettes' scan is not clean
+
+| Scan | Block stage | Per-card 1.3.1 |
+|---|---|---|
+| Prompt inputs | 47 texts, no hit: clean | 3 texts, no hit: clean |
+| Cassettes | 47 texts, **not clean**: 39 set aside (151 hits: 41 JSON key, 110 taxonomy), 1 kept | 12 texts, clean (11 set aside) |
+| Repair cassettes | 7 texts, clean (226 hits set aside) | 5 texts, clean (5 set aside) |
+
+The PM's ruling has every scan entry checked clean before scoring, so this is stated before the scores are
+recorded anywhere else. The session found the kept hit with the scan's own listing
+(`scan_hits.cassette_hits`) in-process. It printed counts by field, kind and mark, then yes/no answers, and
+never the word:
+
+* **One hit, in one cassette**, in a **model rationale** (1 of that call's 20 answers). It is a word on the
+  **tournament** list and carries no mark: not a JSON key's name, not a taxonomy word, not a school or team code.
+* **One word**, written by the model with a leading capital (not in capitals, so not an acronym), more than
+  four letters.
+* **Not a lower-case dictionary word, not a capitalized dictionary entry** (`/usr/share/dict/words`), and not a
+  US state's name.
+* **Not in what the call sent:** absent from that cassette's `blocks` (the scrubbed tags and headings) and from
+  its `positions`, each compared as whole words after the scan's own normalization. The prompt-input scan agrees:
+  no input held a hit.
+
+So the model wrote a proper noun of its own that is also a disclosing team's tournament. The scorer never reads
+rationales, so the hit changes no score. The cassette is in the operator's local store
+(`~/.debate-research/dev/landscape/model-cassettes-deep_audit/landscape.classify_block/`), and nothing
+committed or published holds it. `docs/data/landscape-model-evaluation.md` waits for the PM's ruling on this
+before the scores go there ([relay](#the-relay-prompt-for-the-pm-round-ones-scan)).
 
 ## What was built (step 3)
 
@@ -651,6 +706,28 @@ The blocks, as a JSON list. Each has its headings from outermost to innermost, w
   nothing.
 * **`--blocks` refuses `--breakdown`.** Ruling 3 builds only what one record run needs, so the round is
   scored, not broken down card by card (follow-up 1).
+
+### The relay prompt for the PM (round one's scan)
+
+```text
+v1-e32-t66, round one, 2026-11-30: recorded 2026-11-26 by the operator, replayed by the session with no model call; every count and score of each replay equals its recording's. No budget stop, no access refusal. The holdout not read; counts only.
+
+Scores on the first sample (bar 0.85, pipeline):
+- Block stage, landscape.classify_block 1.0.0: 21/41 = 0.512 (model alone 17/37 = 0.459), coverage 0.872. 667 asked in 54 calls (47 planned + 7 repairs); refused of all asked: BATCH_REFUSED 12, NO_POSITION 16, ECHOES_EVIDENCE 1. $2.53 at committed prices.
+- Per-card 1.3.1, for comparison: 27/39 = 0.692, coverage 0.830. $0.21.
+Both under 0.70: your ruling 4's last band (no further rounds, stage off, holdout unread, close on the record).
+
+One stop before I record the scores: your ruling has every scan entry checked clean before scoring, and the block cassettes' scan is not clean. Every other scan entry is (block prompt inputs and repairs; all three per-card entries).
+- What keeps it: one hit, in one block cassette, in one model rationale (1 of that call's 20). A single word on the disclosing teams' tournament list, no mark (not a JSON key, not a taxonomy word).
+- Judged without printing it: written with a leading capital, more than four letters, not an acronym, not a dictionary word in either case, not a US state's name. Not in that call's sent tags and headings, nor in its positions text; the prompt-input scan saw no hit at all. So the model wrote a proper noun of its own that coincides with a tournament.
+- Where it is: the operator's local cassette store only. Nothing committed or published holds it. Rationales are never scored, so the score is the same whatever the word is.
+
+For your ruling:
+1. Recommended: record both scores in docs/data/landscape-model-evaluation.md with the block cassettes' scan stated as unclean (the counts above, and that the cards sent did not hold the word), and close the task by ruling 4's under-0.70 branch. Why: the hit cannot move a score, the stage stays off so nothing replays or ships that cassette, and the scan did its job by catching a word no input held.
+   Or: hold the record until the operator has judged the word in their terminal. That needs the block cassettes' terminal hit listing (follow-up 2), built first, for a task that is closing.
+   Or: the operator deletes that one cassette. Not recommended: the round could then not be replayed, and its record not reproduced.
+2. A finding for the epic, no action asked: a rationale can carry a name no card sent. Any stage that is wired and caches rationales would carry it too, and the scan catches it only where it runs.
+```
 
 ### The relay prompt for the PM (round one)
 

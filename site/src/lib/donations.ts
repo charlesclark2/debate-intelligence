@@ -134,10 +134,6 @@ function codeSpans(markdown: string): Set<string> {
   return new Set([...markdown.matchAll(/`([^`\n]+)`/g)].map((match) => match[1] ?? ''))
 }
 
-function escapeForPattern(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
 /** The policy's version, from the first row of its header table. */
 export function policyVersionOf(policy: string): string | null {
   return /^\|\s*Policy version\s*\|\s*([^|\s]+)\s*\|/m.exec(policy)?.[1] ?? null
@@ -150,8 +146,11 @@ export function policyVersionOf(policy: string): string | null {
  * the memo line and the address, as a code span in its District process section, and says the page
  * shows them "exactly as written above"; so each config value must be one of those code spans,
  * whole. A substring test would pass a memo line of "Deb", or a payee of "Whitefish Bay", both of
- * which are somewhere in the policy. The recipient is prose in the policy ("Mail to Whitefish Bay
- * High School's main office"), so it must appear in that section as whole words, not cut short.
+ * which are somewhere in the policy. The recipient is prose in the policy, on the line that gives
+ * the address: "Mail to Whitefish Bay High School's main office: `1200 East ...`". So the recipient
+ * must be the whole of the text between "Mail to" and an address in code, which a recipient cut
+ * short at either end is not. Should the policy reword that line, the build fails until this is
+ * updated: it fails closed.
  *
  * A payment URL, when there is one, must be recorded in the same section, as a code span, an
  * autolink or a link target, because that section is where the policy says a URL is recorded
@@ -189,13 +188,12 @@ export function configDisagreements(config: DonationConfig, policy: string): str
     }
   }
 
-  const wholeWords = new RegExp(
-    `(?<![\\w'’])${escapeForPattern(instructions.deliveryRecipient)}(?![\\w'’])`,
-  )
-  if (!wholeWords.test(section)) {
+  const deliveryLines = [...section.matchAll(/Mail to ([^`|\n]+?):\s*`[^`\n]+`/g)]
+  if (!deliveryLines.some((line) => line[1] === instructions.deliveryRecipient)) {
     problems.push(
-      `checkInstructions.deliveryRecipient "${instructions.deliveryRecipient}" is not written, ` +
-        'as whole words, in the District process section of docs/policies/donations.md.',
+      `checkInstructions.deliveryRecipient "${instructions.deliveryRecipient}" is not the whole ` +
+        'of what the District process section of docs/policies/donations.md says to mail the ' +
+        'check to ("Mail to <recipient>: `<address>`").',
     )
   }
 

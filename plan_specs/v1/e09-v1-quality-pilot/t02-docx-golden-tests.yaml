@@ -56,7 +56,7 @@ spec:
       description: >-
         The golden suite runs in the default CI job in under 60 seconds.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

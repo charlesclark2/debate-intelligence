@@ -1,4 +1,4 @@
-"""Semantic Scholar, scholarly discovery by relevance search (v1-e07-t04).
+"""Semantic Scholar, scholarly discovery by relevance search (v1-e07-t04, kept in v1-e07-t25).
 
 :class:`SemanticScholarProvider` asks the Academic Graph API's paper search for a query and maps each
 paper to a :class:`~debate_core.domain.discovery.CandidateResult`. It is a plain adapter: the registry
@@ -14,6 +14,17 @@ documentation says the search takes plain text only and that "hyphenated query t
 matches", so a hyphen is sent as a space (:func:`searchable_query`). This and the answer's shape
 (`total`, `offset`, `next`, `data`) are from the OpenAPI description behind
 api.semanticscholar.org/api-docs/graph, read 2026-11-09.
+
+**Relevance search, not bulk search** (the PM's ruling of 2026-12-03 on v1-e07-t25, on Semantic
+Scholar's documentation read 2026-12-02). The tutorial recommends `/paper/search/bulk` "in most cases"
+because relevance search is "more resource intensive" for Semantic Scholar. The adapter stays on
+relevance search for two reasons. First, bulk search returns papers "without search relevance": its
+only sorts are `paperId` (the default, an opaque id), `publicationDate` and `citationCount`. So the
+first `max_results` papers it hands the rank stage would be the newest or the most cited papers holding
+every term, not the most relevant. Second, a key's one request a second is "across all endpoints", so
+bulk search saves no request at this pace. Joining an expanded search's queries into one bulk request
+(its `|`) would change the ranking, and is not done. A keyed comparison of the two was refused by
+Semantic Scholar at its first request on 2026-12-03, so the ruling rests on the documentation.
 
 **The key.** When `providers.semantic_scholar_api_key` is set it is sent as the `x-api-key` header,
 never in a URL, so httpx's request log line never carries it. The constructor still registers it
@@ -40,11 +51,16 @@ first included, so it is not usable for the team. :func:`semantic_scholar_factor
 enabled it and the search did not name it, does not count it as partial (v1-e07-t15). The adapter
 itself still takes `api_key=None` and then sends no header, but no factory builds it so.
 
-**The pace** (PM ruling of 2026-11-09). Semantic Scholar's API page (semanticscholar.org/product/api,
-read by the PM 2026-11-09) gives a key 1 request a second on every endpoint, and keyless callers one
-shared pool of 1,000 a second among all of them, which may be throttled under heavy use; it
-publishes no stricter figure for one keyless caller. So the adapter keeps one request a second, one
-at a time, with a key and without (:data:`KEYED_PACE`, :data:`KEYLESS_PACE`), on the shared
+**The pace** (PM rulings of 2026-11-09 and, for its margin, 2026-12-03 on v1-e07-t25). Semantic
+Scholar's API page (semanticscholar.org/product/api, read by the PM 2026-11-09 and again 2026-12-02)
+gives a key 1 request a second on all endpoints, and keyless callers one shared pool of 1,000 a second
+among all of them, which may be throttled under heavy use; it publishes no stricter figure for one
+keyless caller. The pacer spaces sends on this machine's clock, so two requests sent exactly a second
+apart can reach Semantic Scholar less than a second apart when the first one's trip is the slower. On a
+key that is a 429 caused by timing alone, and the API licence (§5.1) allows a key that exceeds its rate
+to be suspended. So the adapter keeps one request every 1.1 seconds, one at a time, with a key and
+without (:data:`KEYED_PACE`, :data:`KEYLESS_PACE`): a tenth of a second of jitter is absorbed. It is
+never faster than one a second. The pace runs on the shared
 :class:`~debate_core.integrations.discovery.pace.Pacer` of v1-e07-t10. A query waits for its turn
 only while its answer could still come back within `providers.timeout_seconds` of when it was
 asked: until the timeout less the reserve, Crossref's rule
@@ -173,13 +189,19 @@ API_KEY_HEADER: Final = "x-api-key"
 SEMANTIC_SCHOLAR_KEY_VARIABLE: Final = "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY"
 """The environment variable that sets `providers.semantic_scholar_api_key`."""
 
-# semanticscholar.org/product/api, read by the PM 2026-11-09: an API key's introductory rate is 1
-# request a second on all endpoints; unauthenticated callers share 1,000 a second among all of them
-# and may be throttled further, with no stricter per-caller figure published (PM ruling 1).
-KEYED_PACE: Final = Pace(requests=1, interval_seconds=1.0, concurrency=1)
-"""One request a second, one at a time: the published rate of an API key."""
+# semanticscholar.org/product/api, read by the PM 2026-11-09 and again 2026-12-02: an API key's
+# introductory rate is 1 request a second on all endpoints; unauthenticated callers share 1,000 a
+# second among all of them and may be throttled further, with no stricter per-caller figure published
+# (PM ruling 1). The 0.1 s margin is the PM's ruling of 2026-12-03 on v1-e07-t25.
+KEYED_PACE: Final = Pace(requests=1, interval_seconds=1.1, concurrency=1)
+"""One request every 1.1 seconds, one at a time: a key's one a second, with a tenth of a second of margin.
 
-KEYLESS_PACE: Final = Pace(requests=1, interval_seconds=1.0, concurrency=1)
+The margin absorbs jitter between two sends, so they never reach Semantic Scholar inside one second.
+It composes with the wrapper's backoff unchanged: a 429's least hold, 2 s, is still longer than one
+spacing, so after a 429 the next query in line is refused at its turn (v1-e07-t22).
+"""
+
+KEYLESS_PACE: Final = Pace(requests=1, interval_seconds=1.1, concurrency=1)
 """The same without a key: the shared pool publishes no per-caller figure, so the keyed one is kept."""
 
 SOURCE_TYPE_BY_PUBLICATION_TYPE: Final[Mapping[str, SourceType]] = MappingProxyType(

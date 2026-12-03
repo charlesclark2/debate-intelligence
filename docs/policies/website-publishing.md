@@ -4,7 +4,7 @@
 | | |
 |---|---|
 | Policy version | 1.5 |
-| Status | **Version 1.5 awaits Charlie's approval.** Version 1.4, approved 2026-11-14, governs until the [Approval](#approval) table records version 1.5. |
+| Status | **Approved**, version 1.5, 2026-12-02. See [Approval](#approval). |
 | Owner | Charlie Clark (product owner and head coach) |
 | Written by | v1-e36-t01-publishing-policy implementation session, 2026-09-20 |
 | Applies to | Everything published on the public Whitefish Bay debate team website at `wfbdebate.org`, in the dev preview and in prod, and every source the site is built from |
@@ -709,7 +709,7 @@ policy without the answer; **open** means the answer is still needed before the 
 
 ## Approval
 
-**Version 1.4 of this policy is approved.** The core pages (`v1-e36-t04`), the first prod deploy
+**Version 1.5 of this policy is approved.** The core pages (`v1-e36-t04`), the first prod deploy
 (`v1-e36-t05`), announcements and the calendar (E37) and the donation page (E38) may proceed, each
 still subject to the [Pre-publication checklist](#pre-publication-checklist). **`v1-e36-t04` may
 include student photographs**, now that the district has confirmed its form covers website
@@ -719,16 +719,15 @@ pictured**. No open question gates publication; what gates it is the consent che
 The standing rule for every future version: until this table records an approval of that version,
 nothing this policy governs may be published under it.
 
-**Version 1.5 is written and awaits Charlie's approval**, together with version 1.0 of the
-[donations policy](donations.md). Until it is recorded below, version 1.4 governs.
+Version 1.5 was approved together with version 1.0 of the [donations policy](donations.md#approval).
 
 | Field | Value |
 |---|---|
-| Policy version | 1.4 |
+| Policy version | 1.5 |
 | Approved by | **Charlie Clark** |
 | Role | Product owner and head coach |
-| Approval date | **2026-11-14** for version 1.4; **2026-11-02** for version 1.3; **2026-10-27** for version 1.2; **2026-09-30** for version 1.1; **2026-09-20** for version 1.0 |
-| Changes in version 1.5 | **Two corrections for the donations policy. It loosens nothing.** (1) The donations policy exists: [Scope](#scope) and [References](#references) no longer call `docs/policies/donations.md` "not yet written" (the PM's review of `v1-e38-t01`, 2026-11-13). (2) The district has no online account for gifts, so there is no payment URL: [Donations](#donations) 2 and 3 and [Pre-publication checklist](#pre-publication-checklist) item 9 read "the approved payment URL or, where there is none, the approved check instructions". Every guard on a URL still applies to a URL, and the same guard now covers the check instructions. Ruled by the PM on 2026-12-02 in `v1-e38-t01`; written by that task's session. **Awaiting Charlie's approval** |
+| Approval date | **2026-12-02** for version 1.5; **2026-11-14** for version 1.4; **2026-11-02** for version 1.3; **2026-10-27** for version 1.2; **2026-09-30** for version 1.1; **2026-09-20** for version 1.0 |
+| Changes in version 1.5 | **Two corrections for the donations policy. It loosens nothing.** (1) The donations policy exists: [Scope](#scope) and [References](#references) no longer call `docs/policies/donations.md` "not yet written" (the PM's review of `v1-e38-t01`, 2026-11-13). (2) The district has no online account for gifts, so there is no payment URL: [Donations](#donations) 2 and 3 and [Pre-publication checklist](#pre-publication-checklist) item 9 read "the approved payment URL or, where there is none, the approved check instructions". Every guard on a URL still applies to a URL, and the same guard now covers the check instructions. Ruled by the PM on 2026-12-02 in `v1-e38-t01`, written by that task's session, and approved by Charlie on 2026-12-02 together with version 1.0 of the donations policy |
 | Changes in version 1.4 | **One rule loosened, with Charlie's approval.** [Results and awards](#results-and-awards) 1: a speaker award is an individual's award, so in a partner event it names the speaker alone, and its team-level form is "a Whitefish Bay debater". Charlie, 2026-11-14: "It is an individual award, so it should name the speaker alone." The site's results check refuses one partner named until `v1-e37-t17` builds the rule, and no speaker award in a partner event is published before it does. Recorded by the PM in the PM batch of 2026-11-14 |
 | Changes in version 1.3 | **A clarification, no rule loosened.** [The published-names allowlist](#the-published-names-allowlist) names where the list lives: the media-consent manifest's students and its reviewed phrases, with one-word entries refused unless on a short reviewed list, as `v1-e37-t03` built it. Approved by Charlie on 2026-11-02 in the PM's review of `v1-e37-t03`; recorded by the PM in the PM batch of 2026-11-02 (evening) |
 | Changes in version 1.2 | **One rule loosened, with Charlie's approval.** [Results and awards](#results-and-awards) 3: a state qualifying leg earned at a tournament is published as a result of that tournament ("State qualifying leg"), never numbered or counted, and never with the record that earned it. Charlie, 2026-10-27: qualifying legs are a big achievement for students and should be celebrated. Recorded by the PM in the PM batch of 2026-10-27 (w) |

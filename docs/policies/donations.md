@@ -4,11 +4,11 @@
 | | |
 |---|---|
 | Policy version | 1.0 |
-| Status | **Written, awaiting Charlie's approval.** The district answered on 2026-12-02 and its answers are recorded below. Nothing in this version is in force, and the donate page (`v1-e38-t02`) may not publish any giving instructions, until the [Approval](#approval) table records Charlie's approval of version 1.0 |
+| Status | **Approved**, version 1.0, 2026-12-02. See [Approval](#approval). The donate page (`v1-e38-t02`) uses the [District process](#district-process) exactly as written, and the thank-you section (`v1-e38-t03`) follows [Donor recognition](#donor-recognition) |
 | Owner | Charlie Clark (product owner and head coach) |
 | Written by | v1-e38-t01-district-donation-process implementation session, 2026-11-12 (version 0.1 skeleton) and 2026-12-02 (version 1.0) |
 | Applies to | Gifts from parents and supporters to the debate team's activity account held by the school district, and everything the public team website says or links to about them |
-| Approved by | Not yet approved |
+| Approved by | Charlie Clark, product owner and head coach, 2026-12-02 |
 | Next review | Start of the 2027-28 season, or sooner if the district changes its payment method, payee, memo line, delivery address, receipts or required wording, or opens an online account for gifts |
 
 This policy records how a gift reaches the Whitefish Bay debate team's activity account at the
@@ -264,22 +264,22 @@ student follows the website publishing policy, which this section cites rather t
 ## Open questions
 
 Every question below was **not asked** of the district. Each has a cautious default that the team
-follows until the district answers, and **none is a rule the district made**. At approval Charlie
-either accepts each as a known gap with its default, or asks the district before the page goes
-live.
+follows until the district answers, and **none is a rule the district made**. Status as recorded
+at the version 1.0 approval on 2026-12-02: **accepted as a known gap** means Charlie knowingly
+approved the policy without the district's answer, and the page follows the default.
 
 | # | Question | Status | Cautious default until answered | Who resolves it | What it blocks |
 |---|---|---|---|---|---|
-| 3 | How the district wants the account named | Open | The page says "the debate team's account with the Whitefish Bay School District", as the team's description, not an official name | Charlie, with the activities director | Nothing, while the default holds |
-| 4 | Other methods of giving | Open | Check only | Charlie, with the activities director | Nothing, while the default holds |
-| 6 | What the page may say about tax treatment | Open | Say nothing about tax treatment; a donor who needs documentation asks for the district's receipt | Charlie, with the district | Nothing, while the default holds. Any tax wording on the page waits for the district's own words in writing |
-| 7 | Required or prohibited wording | Open | No district-mandated wording beyond the payee and memo line | Charlie, with the district | Nothing, while the default holds |
-| 8 | Gifts earmarked for one student | Open | Gifts go to the team as a whole, never earmarked for a student | Charlie, with the district | Nothing, while the default holds |
-| 9 | Gift-acceptance thresholds | Open | No threshold stated on the page | Charlie, with the district | Nothing, while the default holds |
-| 10 | In-kind gifts | Open | Not offered or mentioned | Charlie, with the district | Nothing, while the default holds |
-| 11 | Employer matching | Open | Not offered or mentioned | Charlie, with the district | Nothing, while the default holds |
-| 12 | A parent booster group | Open | Not mentioned | Charlie, with the activities director | Nothing, while the default holds |
-| 14 | Who tells the team of a change | Open | The coach tells the PM if the payee, memo line or delivery address changes, and the change goes through [Review and change control](#review-and-change-control) | Charlie, with the activities director | Nothing, while the default holds |
+| 3 | How the district wants the account named | **Accepted as a known gap**, 2026-12-02 | The page says "the debate team's account with the Whitefish Bay School District", as the team's description, not an official name | Charlie, with the activities director | Nothing, while the default holds |
+| 4 | Other methods of giving | **Accepted as a known gap**, 2026-12-02 | Check only | Charlie, with the activities director | Nothing, while the default holds |
+| 6 | What the page may say about tax treatment | **Accepted as a known gap**, 2026-12-02 | Say nothing about tax treatment; a donor who needs documentation asks for the district's receipt | Charlie, with the district | Nothing, while the default holds. Any tax wording on the page waits for the district's own words in writing |
+| 7 | Required or prohibited wording | **Accepted as a known gap**, 2026-12-02 | No district-mandated wording beyond the payee and memo line | Charlie, with the district | Nothing, while the default holds |
+| 8 | Gifts earmarked for one student | **Accepted as a known gap**, 2026-12-02 | Gifts go to the team as a whole, never earmarked for a student | Charlie, with the district | Nothing, while the default holds |
+| 9 | Gift-acceptance thresholds | **Accepted as a known gap**, 2026-12-02 | No threshold stated on the page | Charlie, with the district | Nothing, while the default holds |
+| 10 | In-kind gifts | **Accepted as a known gap**, 2026-12-02 | Not offered or mentioned | Charlie, with the district | Nothing, while the default holds |
+| 11 | Employer matching | **Accepted as a known gap**, 2026-12-02 | Not offered or mentioned | Charlie, with the district | Nothing, while the default holds |
+| 12 | A parent booster group | **Accepted as a known gap**, 2026-12-02 | Not mentioned | Charlie, with the activities director | Nothing, while the default holds |
+| 14 | Who tells the team of a change | **Accepted as a known gap**, 2026-12-02 | The coach tells the PM if the payee, memo line or delivery address changes, and the change goes through [Review and change control](#review-and-change-control) | Charlie, with the activities director | Nothing, while the default holds |
 
 Questions 1, 2, 5, 13 and 15 are answered in the [Confirmation register](#confirmation-register).
 
@@ -304,16 +304,21 @@ Questions 1, 2, 5, 13 and 15 are answered in the [Confirmation register](#confir
 
 ## Approval
 
-**Version 1.0 is not yet approved.** Until the table below records Charlie's approval of a
-version, the donate page (`v1-e38-t02`) publishes no giving instructions and the thank-you section
-(`v1-e38-t03`) lists no donor.
+**Version 1.0 of this policy is approved.** The donate page (`v1-e38-t02`) may publish the check
+instructions in [District process](#district-process), exactly as written there, and the thank-you
+section (`v1-e38-t03`) may list donors under [Donor recognition](#donor-recognition), each still
+subject to the website publishing policy's
+[Pre-publication checklist](website-publishing.md#pre-publication-checklist).
 
-Version 1.0 goes to Charlie together with version 1.5 of the
+The standing rule for every future version: until the table below records Charlie's approval of a
+version, nothing that version changes is used on the site.
+
+Version 1.0 was approved together with version 1.5 of the
 [website publishing policy](website-publishing.md#approval), which stops calling this policy "not
 yet written" and lets its [Donations](website-publishing.md#donations) rules name check
 instructions where there is no payment URL. Each is recorded in its own policy's Approval table.
 
-What Charlie confirms in approving version 1.0:
+What Charlie confirmed in approving version 1.0:
 
 1. The [Confirmation register](#confirmation-register) matches the district's reply email of
    2026-12-02 and the in-person answer to question 15: the roles, the dates and the channels.
@@ -321,19 +326,18 @@ What Charlie confirms in approving version 1.0:
    [District process](#district-process) are exactly what the district wrote, and the mailing
    address is the one checks should go to.
 3. The district's written confirmation is filed outside this repository.
-4. Each [open question](#open-questions) is accepted as a known gap with its cautious default, or
-   is to be asked of the district before the page goes live.
+4. Each [open question](#open-questions) is accepted as a known gap with its cautious default.
 
 | Field | Value |
 |---|---|
 | Policy version | 1.0 |
-| Approved by | Not yet approved |
-| Role | |
-| Approval date | |
+| Approved by | **Charlie Clark** |
+| Role | Product owner and head coach |
+| Approval date | **2026-12-02** for version 1.0 |
 | Scope of approval | Every section of version 1.0, from [Scope](#scope) to [Review and change control](#review-and-change-control) |
 | Open questions resolved | 1 (no online account), 2 (payee, memo line, delivery), 5 (receipts), 13 (thanking donors), 15 (no approval needed before the page goes live) |
-| Open questions accepted as known gaps | Not yet decided |
-| Open questions left open | Not yet decided |
+| Open questions accepted as known gaps | **3, 4, 6, 7, 8, 9, 10, 11, 12 and 14**, each with the cautious default in [Open questions](#open-questions). None was asked of the district; none gates the page |
+| Open questions left open | None |
 
 A later version is approved by editing this table in a pull request, with the version bumped in
 the header.

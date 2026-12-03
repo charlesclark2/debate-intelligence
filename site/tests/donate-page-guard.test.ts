@@ -262,9 +262,15 @@ describe('the post-build check on the donate page', () => {
     ])
   })
 
+  /**
+   * The element by its tag and its position among that tag's elements, never its attributes: an
+   * address or an input's name is what somebody wrote, and this check prints in the build log
+   * (Students 10; v1-e37-t18).
+   */
   it('names the element and the rule in each finding', () => {
     const [finding] = checkDonatePage(fixturePage('refused-form'), todaysConfig)
     expect(finding?.rule).toBe('forbidden-element')
-    expect(finding?.detail).toContain('<form action="/donate/">')
+    expect(finding?.detail).toContain('the <form> element number 1 on the page')
+    expect(finding?.detail).not.toContain('/donate/')
   })
 })

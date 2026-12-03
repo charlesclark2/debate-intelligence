@@ -297,7 +297,7 @@ describe('the front matter', () => {
     ['a missing title', '---\ndate: 2026-10-20\n---\n\nBody.\n', /front matter title: must be text/],
     ['a date that does not exist', validAnnouncement({ date: '2026-02-30' }), /front matter date: must be a real date/],
     ['an expiry before the date', validAnnouncement({ expires: '2026-10-19' }), /front matter expires: is before date \(2026-10-20\)/],
-    ['a misspelt field', validAnnouncement({ expiry: '2026-11-01' }), /front matter field expiry is not a field an announcement has/],
+    ['a misspelt field', validAnnouncement({ expiry: '2026-11-01' }), /a front matter field at line 4 is not a field an announcement has/],
     ['a pin that is not true or false', validAnnouncement({ pinned: 'please' }), /front matter pinned: must be true or false/],
     ['an image with no alt text', validAnnouncement({ image: '/brand/wfb-mark-navy-transparent.png' }), /front matter alt: is required with image/],
     ['alt text with no image', validAnnouncement({ alt: 'The team mark' }), /front matter alt: goes with image/],
@@ -346,27 +346,32 @@ describe('the publishing-policy rules', () => {
       .map(describeFinding)
 
   it.each([
-    ['student-name.md', 'a student name with no consent entry', /names "Rowan Ellery", which has no entry in content\/media-consent\.yaml.*\(docs\/policies\/website-publishing\.md, Students 1 and 2\)$/],
-    ['email-address.md', 'an email address', /publishes the email address "travel\.volunteer@example\.com".*\(docs\/policies\/website-publishing\.md, Students 6\)$/],
-    ['phone-number.md', 'a phone number', /publishes what looks like a phone number \("414-555-0142"\).*\(docs\/policies\/website-publishing\.md, Students 6\)$/],
-    ['script.md', 'a script', /contains a script \(<script>.*\(docs\/policies\/website-publishing\.md, Analytics and third parties 1 and 5\)$/],
-    ['iframe.md', 'an iframe', /contains an embed \(<iframe src="https:\/\/calendar\.example\.com\/embed">.*\(docs\/policies\/website-publishing\.md, Analytics and third parties 4 and 6\)$/],
-    ['raw-html.md', 'any other HTML', /contains raw HTML \(<div class="banner">.*refused rather than stripped.*\(docs\/policies\/website-publishing\.md, Analytics and third parties 5 and 6\)$/],
-    ['script-link.md', 'a link that runs code', /links to "javascript:alert\(1\)".*\(docs\/policies\/website-publishing\.md, Analytics and third parties 1 and 5\)$/],
-    ['image-from-another-site.md', 'an image from another site', /shows the image "https:\/\/images\.example\.com\/trophy\.jpg" from another site.*\(docs\/policies\/website-publishing\.md, Analytics and third parties 5\)$/],
-    ['image-without-consent.md', 'an image with no media-consent entry', /references the image \/photos\/fixture-team-photo\.jpg, which has no entry in content\/media-consent\.yaml.*\(docs\/policies\/website-publishing\.md, Photos and media consent 4\)$/],
+    ['student-name.md', 'a student name with no consent entry', /names something at line 6, column 20 \(12 characters of capitalised words\) that has no entry in content\/media-consent\.yaml.*\(docs\/policies\/website-publishing\.md, Students 1 and 2\)$/],
+    ['email-address.md', 'an email address', /publishes an email address at line 6, column 10, which is not in the allowlist.*\(docs\/policies\/website-publishing\.md, Students 6\)$/],
+    ['phone-number.md', 'a phone number', /publishes what looks like a phone number at line 6, column 6\..*\(docs\/policies\/website-publishing\.md, Students 6\)$/],
+    ['script.md', 'a script', /contains a script at line 6, column 1\..*\(docs\/policies\/website-publishing\.md, Analytics and third parties 1 and 5\)$/],
+    ['iframe.md', 'an iframe', /contains an embed at line 6, column 1\..*\(docs\/policies\/website-publishing\.md, Analytics and third parties 4 and 6\)$/],
+    ['raw-html.md', 'any other HTML', /contains raw HTML at line 6, column 1\..*refused rather than stripped.*\(docs\/policies\/website-publishing\.md, Analytics and third parties 5 and 6\)$/],
+    ['script-link.md', 'a link that runs code', /links, at line 6, column 16, to something that is not a page here.*\(docs\/policies\/website-publishing\.md, Analytics and third parties 1 and 5\)$/],
+    ['image-from-another-site.md', 'an image from another site', /shows an image from another site at line 6, column 13\..*\(docs\/policies\/website-publishing\.md, Analytics and third parties 5\)$/],
+    ['image-without-consent.md', 'an image with no media-consent entry', /references an image at line 4, column 8, which has no entry in content\/media-consent\.yaml.*\(docs\/policies\/website-publishing\.md, Photos and media consent 4\)$/],
   ])('refuses %s: %s, naming the file and the rule', (file, _rule, reason) => {
     const printed = printedFor(file)
     expect(printed).toHaveLength(1)
     expect(printed[0]).toMatch(new RegExp(`^content/announcements/${file.replace('.', '\\.')}: `))
     expect(printed[0]).toMatch(reason)
+    // What was found is named by its place, never printed (Students 10; v1-e37-t18).
+    expect(printed[0]).not.toMatch(/Rowan|Ellery|travel\.volunteer|0142|<script|<iframe|calendar\.example|banner|javascript|trophy|fixture-team-photo/)
   })
 
-  it('refuses a name in an image alt text or caption with the message it gets in body copy', () => {
+  it('refuses a name in an image alt text or caption with the message it gets in body copy, but for its place', () => {
+    const withoutPlace = (message: string) => message.replace(/at line \d+, column \d+/, 'at PLACE')
     const inBody = check().problems.find((problem) => problem.location.endsWith('/student-name.md'))!
     for (const file of ['name-in-alt-text.md', 'name-in-caption.md']) {
       const found = check().problems.filter((problem) => problem.location.endsWith(`/${file}`))
-      expect(found.map((problem) => [problem.message, problem.rule])).toEqual([[inBody.message, inBody.rule]])
+      expect(found.map((problem) => [withoutPlace(problem.message), problem.rule])).toEqual([
+        [withoutPlace(inBody.message), inBody.rule],
+      ])
     }
   })
 
@@ -507,7 +512,7 @@ describe('names after the season rolls over', () => {
   it("refuses a name in last season's item when no consent stood that season", () => {
     expect(problemsFor(LAST_SEASON, `Well done ${named(joined)} on reaching quarterfinals.`)).toEqual([
       expect.stringMatching(
-        /^content\/announcements\/item\.md: names "Morgan Blake", whose consent entry is for season 2027-28, checked 2027-08-20\. The item is from season 2026-27, and the entry records no consent confirmed in that season\..*\(docs\/policies\/website-publishing\.md, Students 2; Consent renewal and the start-of-season check 1\)$/,
+        /^content\/announcements\/item\.md: names the student of consent entry MC-2027-040 at line \d+, column \d+, whose consent entry is for season 2027-28, checked 2027-08-20\. The item is from season 2026-27, and the entry records no consent confirmed in that season\..*\(docs\/policies\/website-publishing\.md, Students 2; Consent renewal and the start-of-season check 1\)$/,
       ),
     ])
   })
@@ -528,7 +533,7 @@ describe('names after the season rolls over', () => {
   it("lets Removal on request win: an entry deleted takes the name off last season's item too", () => {
     const others = Object.values(ROLLED_OVER).filter((student) => student !== graduated)
     expect(problemsFor(LAST_SEASON, `Well done ${named(graduated)} on reaching quarterfinals.`, others)).toEqual([
-      expect.stringMatching(/names "Sam Okafor", which has no entry in content\/media-consent\.yaml/),
+      expect.stringMatching(/names something at line \d+, column \d+ \(10 characters of capitalised words\) that has no entry in content\/media-consent\.yaml/),
     ])
   })
 
@@ -554,8 +559,9 @@ describe("an announcement's picture", () => {
       `nonPersonImages:\n  - path: ${path}\n    reason: A planted entry for a test, with nobody in it\n`,
     ),
   })
-  const refusal = (path: string) =>
-    `content/announcements/item.md: shows the image ${path}, which is not a file in site/public/. ` +
+  // Named by its place, never its path: a path is what somebody typed (v1-e37-t18).
+  const refusal = (place: string) =>
+    `content/announcements/item.md: shows an image at ${place}, which is not a file in site/public/. ` +
     'Correct the path, letter case included, in this file and in its entry in ' +
     'content/media-consent.yaml (docs/policies/website-publishing.md, Photos and media consent 4)'
 
@@ -566,17 +572,17 @@ describe("an announcement's picture", () => {
     ["outside the site's public folder", '/../package.json'],
   ] as const
 
-  it.each(MISSING)('refuses a front-matter image %s, naming the file and the path', (_case, path) => {
+  it.each(MISSING)('refuses a front-matter image %s, naming the file and the place', (_case, path) => {
     const item = validAnnouncement({ image: path, alt: "The team's mark in navy" })
     expect(checkAnnouncements(announcementsContent({ 'item.md': item }, planted(path))).problems.map(describeFinding)).toEqual([
-      refusal(path),
+      refusal('line 4, column 8'),
     ])
   })
 
-  it.each(MISSING)('refuses an image in the body %s, naming the file and the path', (_case, path) => {
+  it.each(MISSING)('refuses an image in the body %s, naming the file and the place', (_case, path) => {
     const item = validAnnouncement({}, `A picture from the weekend.\n\n![The team's mark in navy](${path})`)
     expect(checkAnnouncements(announcementsContent({ 'item.md': item }, planted(path))).problems.map(describeFinding)).toEqual([
-      refusal(path),
+      refusal('line 8, column 28'),
     ])
   })
 
@@ -591,7 +597,7 @@ describe("an announcement's picture", () => {
     }
     const item = validAnnouncement({ image: path, alt: 'Two team members at orientation' })
     expect(checkAnnouncements(announcementsContent({ 'item.md': item }, consented)).problems.map(describeFinding)).toEqual([
-      refusal(path),
+      refusal('line 4, column 8'),
     ])
     const publicDirectory = mkdtempSync(join(tmpdir(), 'site-public-'))
     mkdirSync(join(publicDirectory, 'photos'))
@@ -607,11 +613,11 @@ describe("an announcement's picture", () => {
     expect(checkAnnouncements(announcementsContent({ 'item.md': item })).problems).toEqual([])
   })
 
-  it('fails the build in every environment, naming the file and the path', () => {
+  it('fails the build in every environment, naming the file and the place', () => {
     const path = MISSING[0][1]
     const item = validAnnouncement({ image: path, alt: "The team's mark in navy" })
     expect(() => loadAnnouncements(announcementsContent({ 'item.md': item }, planted(path)))).toThrow(
-      `content/announcements: cannot be published:\n  ${refusal(path)}`,
+      `content/announcements: cannot be published:\n  ${refusal('line 4, column 8')}`,
     )
   })
 })
@@ -637,7 +643,7 @@ describe('a [[TBD]] marker in an announcement', () => {
     const content = directory()
     expect(() => enforcePublishingPolicy(guardInput(content), environment({ SITE_ENV: 'prod' }))).toThrow(PublishingPolicyError)
     expect(() => enforcePublishingPolicy(guardInput(content), environment({ SITE_ENV: 'prod' }))).toThrow(
-      /content\/announcements\/item\.md: still has an unfilled placeholder: room number/,
+      /content\/announcements\/item\.md: still has an unfilled placeholder: a \[\[TBD\]\] marker at line 6, column \d+/,
     )
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(() => enforcePublishingPolicy(guardInput(content), environment({ SITE_ENV: 'dev' }))).not.toThrow()

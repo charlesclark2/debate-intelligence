@@ -106,10 +106,10 @@ describe('the guard is handed the schedule and results field by field, counted o
   it('hands the guard every result, and the words around them', () => {
     expect(guarded.filter((path) => path.startsWith('content/results.yaml, ')).sort()).toEqual([
       'content/results.yaml, labels',
-      'content/results.yaml, result 1 (Birchwood Invitational, 2026-10-17)',
-      'content/results.yaml, result 2 (Birchwood Invitational, 2026-10-17)',
+      'content/results.yaml, result 1 (off the schedule, 2026-10-17)',
+      'content/results.yaml, result 2 (off the schedule, 2026-10-17)',
       'content/results.yaml, result 3 (lakeshore-2026)',
-      'content/results.yaml, result 4 (Ashford, 2026-10-03)',
+      'content/results.yaml, result 4 (off the schedule, 2026-10-03)',
       'content/results.yaml, result 5 (northwoods-2026)',
     ])
   })

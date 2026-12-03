@@ -342,18 +342,19 @@ describe('a navigation that does not match the content fails the build', () => {
     expect(fixtureNavigation.utility.map((link) => link.href)).toEqual(['/zulu/'])
   })
 
-  it('fails, naming the slug, when the navigation lists a page that is not published', () => {
+  // Named by position, never the slug, which is what somebody typed (v1-e37-t18).
+  it('fails, naming the entry, when the navigation lists a page that is not published', () => {
     expect(() => buildNavigation(fixture('navigation-unknown-page'))).toThrowError(
       ContentValidationError,
     )
     expect(() => buildNavigation(fixture('navigation-unknown-page'))).toThrowError(
-      /content\/site\.yaml: primaryNavigation lists "ghost", which is not a published page/,
+      /content\/site\.yaml: primaryNavigation entry 2 is not a published page/,
     )
   })
 
   it('fails when the same page is listed twice', () => {
     expect(() => buildNavigation(fixture('navigation-duplicate'))).toThrowError(
-      /content\/site\.yaml: primaryNavigation lists "alpha" twice/,
+      /content\/site\.yaml: primaryNavigation entry 2 repeats an earlier entry/,
     )
   })
 
@@ -363,24 +364,24 @@ describe('a navigation that does not match the content fails the build', () => {
     expect(fixtureNavigation.utility.map((link) => link.href)).toEqual(['/alpha/', '/zulu/'])
   })
 
-  it('fails, naming the slug, when alwaysInFooter lists a page that is not published', () => {
+  it('fails, naming the entry, when alwaysInFooter lists a page that is not published', () => {
     expect(() => buildNavigation(fixture('footer-unknown-page'))).toThrowError(
       ContentValidationError,
     )
     expect(() => buildNavigation(fixture('footer-unknown-page'))).toThrowError(
-      /content\/site\.yaml: alwaysInFooter lists "ghost", which is not a published page/,
+      /content\/site\.yaml: alwaysInFooter entry 1 is not a published page/,
     )
   })
 
   it('fails when alwaysInFooter lists the same page twice', () => {
     expect(() => buildNavigation(fixture('footer-duplicate'))).toThrowError(
-      /content\/site\.yaml: alwaysInFooter lists "alpha" twice/,
+      /content\/site\.yaml: alwaysInFooter entry 2 repeats an earlier entry/,
     )
   })
 
   it('fails when the navigation and the page itself disagree', () => {
     expect(() => buildNavigation(fixture('navigation-opted-out'))).toThrowError(
-      /primaryNavigation lists "alpha", but content\/pages\/alpha\.md sets excludeFromNavigation/,
+      /primaryNavigation entry 1 is content\/pages\/alpha\.md, which sets excludeFromNavigation/,
     )
   })
 

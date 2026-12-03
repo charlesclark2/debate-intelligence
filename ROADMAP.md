@@ -66,7 +66,7 @@ v2.3's extension work.
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 27 | 22 | 131 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 56 | 40 | 172 |
 | [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 7 | 3 | 66 |
-| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 33 | 24 | 172 |
+| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 33 | 25 | 172 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 32 | 25 | 102 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 80 | 52 | 145 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
@@ -603,7 +603,7 @@ Whitefish Bay Debate has a public, mobile-friendly team website: team informatio
 | [A consent entry checked after its season ends is stale to the build, for names and images](plan_specs/v1/e37-calendar-and-announcements/t13-consent-checked-after-the-season-is-stale.yaml) `v1-e37-t13-consent-checked-after-the-season-is-stale` | Succeeded | 1 | 1.0 |
 | [A check dated after the season says so, and the schedule and results use one season end](plan_specs/v1/e37-calendar-and-announcements/t14-season-end-warning-and-one-definition.yaml) `v1-e37-t14-season-end-warning-and-one-definition` | Pending | 1 | 1.0 |
 | [News is in the header navigation and stays in the footer](plan_specs/v1/e37-calendar-and-announcements/t15-news-in-the-header-and-the-footer.yaml) `v1-e37-t15-news-in-the-header-and-the-footer` | Succeeded | 2 | 1.0 |
-| [Announcement guard follow-ups: a name's published form in free text, an image that exists, and names after the season rolls over](plan_specs/v1/e37-calendar-and-announcements/t16-announcement-guard-follow-ups.yaml) `v1-e37-t16-announcement-guard-follow-ups` | InProgress | 2 | 2.0 |
+| [Announcement guard follow-ups: a name's published form in free text, an image that exists, and names after the season rolls over](plan_specs/v1/e37-calendar-and-announcements/t16-announcement-guard-follow-ups.yaml) `v1-e37-t16-announcement-guard-follow-ups` | Succeeded | 2 | 2.0 |
 | [A speaker award in a partner event names the speaker alone](plan_specs/v1/e37-calendar-and-announcements/t17-a-speaker-award-names-the-speaker-alone.yaml) `v1-e37-t17-a-speaker-award-names-the-speaker-alone` | Succeeded | 1 | 1.0 |
 | [The consent guard's messages name no student, so a public build log carries none](plan_specs/v1/e37-calendar-and-announcements/t18-the-consent-guard-names-no-student-in-a-build-log.yaml) `v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log` | Pending | 1 | 2.0 |
 

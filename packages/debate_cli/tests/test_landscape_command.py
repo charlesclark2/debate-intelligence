@@ -1837,11 +1837,11 @@ def test_a_copy_without_the_marker_is_refused_with_exit_2_before_it_is_read(
 
     result = landscape(stale_world, "--caselist", CASELIST, *arguments, "--restored-copy", str(copy))
 
+    assert built == [], "refused before the copy or the bucket is read"
     assert result.exit_code == ExitCode.USAGE_ERROR, result.output
     error = _error(result)
     assert error["code"] == "RESTORED_COPY_UNMARKED"
     assert "caselist restore-run-state" in error["hint"]
-    assert built == [], "refused before the copy or the bucket is read"
     assert _nothing_written(stale_world.data_dir)
     assert not (copy / "landscape").exists() and not (copy / "reports").exists()
     assert _keys(buckets, DEV_BUCKET) == before, "no bucket write"

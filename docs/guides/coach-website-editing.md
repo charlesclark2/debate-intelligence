@@ -31,7 +31,9 @@ no exceptions.
   handle, home address or bus route for any student.
 - **No student names in the tournament schedule, at all.** Write "the Public Forum teams", not
   names. An announcement can name a student only if their family's media-consent form for this
-  season is on file and Charlie has checked it.
+  season is on file and Charlie has checked it, and then only in the published form: the name
+  exactly as `site/content/media-consent.yaml` writes it, then the graduation year in brackets,
+  such as "Jordan Rivera (2028)", every time the name appears.
 - **No photos.** Photos go through Charlie, who checks consent for every person in the picture.
 - **Never place a named student at a time and place.** "The bus leaves at 6:30 AM" is fine.
   "Jordan rides with Mr. Smith" is not, and neither is a hotel room list or a roster.
@@ -811,6 +813,13 @@ Send the picture to Charlie, who strips its location and camera data, puts it in
 (under `images` for a picture of people, `nonPersonImages` for one with nobody in it). The build
 refuses an image with no entry, or one whose consent is for another season or not yet confirmed.
 
+The path in `image`, and in a picture in the text, is the file's path under `site/public/`,
+starting with `/` and spelled exactly as the file is named, **capital letters included**:
+`/photos/Orientation.jpg` is not `/photos/orientation.jpg`. A Mac finds the file either way, but
+the public site does not, so the build checks the spelling itself and refuses a path that is not
+a file there. The entry in `site/content/media-consent.yaml` carries the same path, so correct a
+mistyped path in both places.
+
 The `alt` text is published too: a screen reader reads it aloud, and a browser shows it when the
 picture does not load. So is a caption written `![alt text](/photos/name.jpg "caption")`. Both are
 held to the same rules as the text of the announcement. "Two debaters at the podium" is the default;
@@ -822,6 +831,12 @@ Everything in [Never post these about students](#never-post-these-about-students
 announcement, its title, its picture's alt text and its file name. In short: no student contact
 details, no student named without a current consent entry (and never an opponent), no named student
 placed at a time and place, nothing sensitive, no photo without consent, and no HTML or embed.
+
+**A student is named in the published form, every time.** That is the name exactly as
+`site/content/media-consent.yaml` writes it, then a space and the graduation year in brackets:
+"Congratulations to Jordan Rivera (2028)", the same form the results page prints. Write it that way
+on the second mention too, or write "she", "he" or "they" instead. A student whose family asked for
+the first name only is named by the first name alone, or not at all.
 
 ### What the build refuses
 
@@ -838,7 +853,11 @@ policy it breaks. It refuses:
 - an email address that is not the coach's, any phone number, and a capitalised name nobody has
   reviewed, in the title, the text, the alt text or a caption;
 - a picture with no media-consent entry, or one for another season;
+- a picture whose path is not a file in `site/public/`, spelled letter for letter;
 - a student named whose consent entry is for another season or was not checked this season;
+- a student named without the published form, "Jordan Rivera (2028)", wherever the name appears:
+  the year left off, another year, or the year written another way. The message names the consent
+  entry, never the student. A student whose entry allows the first name only, named in full;
 - a file name that comes to the same address as another's, a file name with a consented student's
   name in it, and any file in the folder that is not a `.md` file.
 

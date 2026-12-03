@@ -243,3 +243,14 @@ the PM in the next batch, with the policy text ruling A needs, so the Goal stays
   `ci`. **Merge on a green `ci`.**
 
 `scripts/task pr --partial`
+
+## Operator records (recorded by the PM, 2026-12-03)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+**ac2 passes.** The coach's ruling on names after the season rolls over is recorded: Charlie ruled
+**A** ("as of the item's date") on 2026-12-03, when the session put the choice to him. It is built,
+as the review of 2026-12-03 accepted. The policy text it needed is website publishing policy 1.6
+(Deviation 5's sentences, reworded so that rule 1 no longer contradicts them), approved by Charlie on
+2026-12-03 and merged in the PM batch of that day. The Goal is `Succeeded`. The follow-up on build
+logs is `v1-e37-t18`.

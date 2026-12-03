@@ -502,9 +502,49 @@ Reply with: Q1 A/B/C, Q2 yes/no (and any change to points 1-3), Q3 file/not now.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted. ac1 (on the documentation, by the PM's ruling of 2026-12-03, Q2), ac2 and the node pass, and
+the Goal is `Succeeded`.
+
+* **ac1 on the documentation is right.** The comparison was refused at its first request twice, with
+  nothing more sent either time, exactly as the block promised. The documentation, read 2026-12-02 and
+  quoted page by page with the date, settles both points without the measurement:
+  * bulk search has no relevance order, and draws on the same one request a second per key, so
+    relevance search stays;
+  * the licence allows a key over its rate to be suspended, so a margin is owed.
+* **Built as ruled.** `Pace(1, 1.1 s)` for both paces, one at a time, and v1-e07-t22's backoff and hold
+  unchanged (its times don't move, only the turns). The footer comes from the existing phrase function.
+  Relevance search stays, with the reason in the docstring.
+* **The corrected cost is welcome.** At the default 10 s timeout the margin costs an expanded search no
+  query (nine sent either way, pinned by the new eleven-query test). The first proposal's "at most one"
+  was wrong, and the report says so.
+* **The evidence.**
+  * Red: 9 failed at assertions against the unchanged adapter.
+  * Four mutants were caught, including a pace faster than one a second, which is now a test as well as
+    a constant.
+  * The offline check of the comparison's request against the adapter's was thorough: the same key
+    bytes, header, endpoint and fields. The two differences, `limit` and the User-Agent's version word,
+    are stated plainly.
+* **Deviations 1 to 3 are accepted.** Deviation 2, the `doctor --providers` row, was right to change:
+  the guide quotes it word for word, and a stale rate there is what the ruling ruled out. The PM amends
+  ac1's text in the next batch.
+* **`scripts/compare_semantic_scholar_searches.py` is accepted without a test file,** as a guarded
+  one-off measurement script beside the other `compare_*` scripts. It refuses Wednesday, `DEBATE_*`
+  variables, a key from anywhere but the per-user file, and the HTTP opt-in, and it stops at the first
+  non-200.
+* **Keyed HTTPS.** Two refusals on 2026-12-03, a day after the keyed smoke passed. Whether Semantic
+  Scholar is refusing the key again depends on the PM's keyed search, which the PM records from the
+  operator. Until then `v1-e07-t26` stays Blocked. In dev nothing breaks: a refused provider is reported
+  in the footer, and the search goes on.
+* **The checks.** The affected set stopped at its bound with no failure, so it goes to the pull
+  request's `ci`. 973 tests in the neighbourhood, pyright, the import contracts and the doc checks are
+  clean. **Merge on a green `ci`.**
+* **Follow-up:** a pace shared across one person's processes is on the PM's V1.x list (Q3).
+
+`scripts/task pr`

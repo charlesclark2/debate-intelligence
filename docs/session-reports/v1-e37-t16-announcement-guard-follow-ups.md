@@ -201,9 +201,45 @@ Deviation 3 the coach's first announcement passes `pnpm --dir site test`.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted for a partial merge. ac1 and the node pass, and the coach's ruling A is built. ac2 is recorded by
+the PM in the next batch, with the policy text ruling A needs, so the Goal stays `InProgress`.
+
+* **(1) The published form, with one definition.** `publishedNameOf` is shared by the results and the
+  free-text guard, never copied. A consented name is refused in any spelling but the published form, on
+  every page, title and alt text included, and each message names the consent entry, never the student.
+  Deviation 1 (every page, not only announcements) is a tightening and is welcome.
+* **(2) Images that exist, letter case included.** The lookup reads each folder's names, so a path that a
+  Mac's disk forgives but the bucket does not is caught.
+* **(3) Ruling A, as the coach chose it on 2026-12-03.** An item keeps the names its own season's consent
+  allowed, and a new item needs current consent. Removal on request reaches every season's items at once
+  through one entry with `earlierSeasons`. The simulated 2027-28 rollover of the real content shows both
+  halves: the graduate's old item builds, and a new item naming him is refused. Photographs still need a
+  current form.
+* **The evidence.**
+  * Red: 21 failed, then 13 failed for ruling A, all at assertions.
+  * The planted breaks were broad, and two that survived (the first-name-only year, and the 1 August
+    boundary) were closed with new tests, not explained away.
+  * The whole site suite (1,335) and the prod export checks pass.
+* **Deviation 3 is a real find.** Your first real announcement would have failed the site tests before
+  publishing (t03's ac5). It is fixed inside `site/tests`. Accepted.
+* **Deviations 1, 2 and 4 are accepted.** **Deviation 5, the policy:** ruling A loosens Consent renewal
+  rules 1 and 3, Students 2 and checklist item 17. The PM puts the proposed sentences to the coach as
+  website publishing policy 1.6 in the next batch, for his approval. Until 1 August 2027 no item is from
+  an earlier season, so nothing published today relies on A before 1.6 is approved.
+* **Follow-ups, into the PM's batch:**
+  * **The stale-consent and no-entry errors print a student's name in the build log.** In a public
+    repository, CI's site job logs are public, so this is filed at p2 (E37): the error names the consent
+    entry, as the published-form error now does.
+  * A name split across Markdown lines (fails safe), pictures on ordinary pages and manifest paths, and
+    the coach's question on a returning student not yet renewed are noted. The last is the coach's call.
+* **The checks.** The affected set stopped at its bound with no failure, so it goes to the pull request's
+  `ci`. **Merge on a green `ci`.**
+
+`scripts/task pr --partial`

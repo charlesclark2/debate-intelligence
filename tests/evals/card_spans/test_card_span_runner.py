@@ -27,6 +27,7 @@ from tests.evals.card_spans.invented_corpus import (
     InventedWorld,
     build_invented_world,
 )
+from tests.evals.card_spans.metrics import snapshots
 
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -220,12 +221,34 @@ def test_one_changed_evidence_character_reports_unsupported_text_and_exits_non_z
 # --------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("option", ["--cassettes", "--snapshots", "--detail"])
-def test_a_local_folder_inside_a_checkout_is_refused(world: InventedWorld, option: str) -> None:
+@pytest.mark.parametrize("option", ["--cassettes", "--snapshots"])
+def test_a_local_folder_inside_this_checkout_is_refused(
+    world: InventedWorld, option: str, capsys: pytest.CaptureFixture[str]
+) -> None:
     arguments = world.cli_arguments("--split", "all")
     arguments[arguments.index(option) + 1] = str(REPO_ROOT / "tests" / "fixtures" / "golden_cards")
     assert harness.main(arguments) == 2
+    assert "inside a checkout" in capsys.readouterr().err
     assert not world.reports.exists()
+
+
+@pytest.mark.parametrize(
+    ("option", "folder"), [("--cassettes", "cassettes"), ("--snapshots", "snapshots"), ("--detail", "detail")]
+)
+def test_a_folder_that_would_work_is_refused_when_it_lies_inside_a_checkout(
+    world: InventedWorld,
+    option: str,
+    folder: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The world's own folder, which runs cleanly, is made a checkout: only the refusal can stop the run."""
+    checkout = getattr(world, folder).resolve()
+    monkeypatch.setattr(snapshots, "_checkouts", lambda repository: [repository.resolve(), checkout])
+    assert harness.main(world.cli_arguments("--split", "all")) == 2
+    assert f"the {folder.removesuffix('s')} folder {checkout} is inside a checkout" in capsys.readouterr().err
+    assert not world.reports.exists()
+    assert not world.detail.exists()
 
 
 def test_a_missing_snapshot_stops_the_run(world: InventedWorld) -> None:
@@ -263,6 +286,16 @@ def test_a_recording_needs_a_cost_cap(world: InventedWorld) -> None:
 def test_the_other_route_replays_from_its_own_cassette_folder(world: InventedWorld) -> None:
     """Cassette keys do not name the route, so each route has a folder; deep_audit has none here."""
     assert harness.main(world.cli_arguments("--route", "deep_audit")) == 2
+
+
+def test_cassettes_another_model_answered_are_not_scored_as_this_routes(
+    world: InventedWorld, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Haiku's answers filed under deep_audit would be scored as Sonnet's: the run stops instead."""
+    shutil.copytree(world.cassettes / "complex_reasoning", world.cassettes / "deep_audit")
+    assert harness.main(world.cli_arguments("--route", "deep_audit")) == 2
+    assert "not by the route's model anthropic.claude-sonnet-4-6" in capsys.readouterr().err
+    assert not world.reports.exists()
 
 
 # --------------------------------------------------------------------------------------------

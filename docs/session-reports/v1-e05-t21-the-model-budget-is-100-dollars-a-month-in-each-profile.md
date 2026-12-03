@@ -391,9 +391,52 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted for a partial merge. ac1 and the node pass. ac2's Terraform and its module test pass, and
+its last part (the operator's org-root plan, read by the PM, then the apply) follows the merge, so the
+Goal stays `InProgress`.
+
+* **The coach's decision is built exactly.**
+  * The constant is 100.0, documented as the ceiling in each profile.
+  * Both committed profiles and the built-in ones hold $100 a month.
+  * Prod's day is $3.00 and dev's stays $2.00.
+  * The module holds $200, with notices at $100, $160 and $200 actual and $200 forecast.
+  * The usage log's refusal logic is untouched.
+* **The old-figures sweep is thorough and honest about what it left.** `test_budget.py`'s
+  boundary amounts, the synthetic `prod.toml` in `test_config_command.py`, and the per-environment
+  account budgets each have a sound reason to stay.
+* **The evidence.**
+  * Red: 14 failed plus the smoke pin, every one an assertion on a value.
+  * Green: 204.
+  * `terraform test` was red at 2 of 4, then green at 4 of 4. `fmt`, `validate` and `tflint` are clean.
+  * Four planted breaks were each caught.
+* **Decision 2, the rule test for prod's day,** is a good addition: it explains the 3.0 pin and
+  catches a day that drifts from its month.
+* **Decisions 1, 3 to 6 are accepted.** The plan check refusing the old $100 shape by name, and the
+  added `= 200` line in the worktree block, both stop a plan from a stale worktree.
+* **Deviation 1 is accepted.** `tests/smoke` and `tests/docs` had to change with the figures. The PM
+  adds both to the packages in the next batch.
+* **Deviation 2 is accepted.** The affected set is the whole selection through `settings.py`, so it
+  is the pull request's `ci` (agreement 10).
+* **One note for the operator's run, not a change here.** The worktree block's
+  `cd "$WT" || echo "STOP ..."` goes on to `git switch --detach` in whatever folder the shell is in
+  if the `cd` fails. It is copied from the runbook, and the block before it makes the worktree, so the
+  `cd` should not fail. Even so, the PM hands the operator a guarded form when the plan runs.
+* **After the merge:**
+  1. the operator's plan, from a detached worktree at `origin/dev`, never on a Wednesday;
+  2. the three plan lines and the `PLAN OK` line to the PM;
+  3. the apply, only on the PM's word;
+  4. the budget's reading the next day.
+
+  The PM then records ac2 and sets the Goal. Prod's new day and month reach prod with the next
+  promotion.
+
+**Merge on a green `ci`.**
+
+`scripts/task pr --partial`

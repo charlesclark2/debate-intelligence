@@ -308,6 +308,11 @@ Questions 1, 2, 5, 13 and 15 are answered in the [Confirmation register](#confir
 version, the donate page (`v1-e38-t02`) publishes no giving instructions and the thank-you section
 (`v1-e38-t03`) lists no donor.
 
+Version 1.0 goes to Charlie together with version 1.5 of the
+[website publishing policy](website-publishing.md#approval), which stops calling this policy "not
+yet written" and lets its [Donations](website-publishing.md#donations) rules name check
+instructions where there is no payment URL. Each is recorded in its own policy's Approval table.
+
 What Charlie confirms in approving version 1.0:
 
 1. The [Confirmation register](#confirmation-register) matches the district's reply email of

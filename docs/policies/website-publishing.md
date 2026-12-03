@@ -3,8 +3,8 @@
 
 | | |
 |---|---|
-| Policy version | 1.4 |
-| Status | **Approved**, version 1.4, 2026-11-14. See [Approval](#approval). |
+| Policy version | 1.5 |
+| Status | **Version 1.5 awaits Charlie's approval.** Version 1.4, approved 2026-11-14, governs until the [Approval](#approval) table records version 1.5. |
 | Owner | Charlie Clark (product owner and head coach) |
 | Written by | v1-e36-t01-publishing-policy implementation session, 2026-09-20 |
 | Applies to | Everything published on the public Whitefish Bay debate team website at `wfbdebate.org`, in the dev preview and in prod, and every source the site is built from |
@@ -46,7 +46,7 @@ rule below touches one of them, the other document governs its own subject.
 | Subject | Where it lives |
 |---|---|
 | Disclosed evidence, OpenCaselist and OpenEv camp files | [`docs/policies/caselist-data-use.md`](caselist-data-use.md) |
-| The district's donation process, the approved payment destination, receipts and donor opt-in wording | `docs/policies/donations.md` (`v1-e38-t01`), not yet written |
+| The district's donation process, the approved payment destination, receipts and donor opt-in wording | [`docs/policies/donations.md`](donations.md) (`v1-e38-t01`) |
 | The V2 authenticated application in `web/`, its accounts, uploads and the debate tub | Architecture proposal §14, [ADR-0013](../adr/0013-two-environments-and-dev-main-promotion.md), and the `v2-e35` gates in [caselist-data-use.md](caselist-data-use.md#v2-e35--debate-tub-v21). When the V2 app mounts under the same domain, this policy still governs the public pages beside it |
 | Hosting, TLS, security headers, deploys and cache invalidation mechanics | `v1-e36-t02`, `v1-e36-t05`, ADR-0012 |
 | The district's own website, the school's social media accounts, and anything a tournament, Tabroom or the National Speech and Debate Association publishes | Not ours. This policy cannot reach them, and [Removal on request](#removal-on-request) says so to requesters |
@@ -500,12 +500,14 @@ section covers only what the **website** may do. **It is not legal or tax advice
 1. **The site never handles money.** No payment form, no card or bank field, no payment iframe, no
    payment-provider script, no wallet button, no `cc-*` autocomplete attribute, and no code that
    resolves to a payment application.
-2. **The donate page explains the need and links out** to the single destination approved in the
-   donations policy. The link is visibly labeled as leaving the team site.
-3. **The approved destination lives in a reviewed configuration file, not in editable copy**
+2. **The donate page explains the need and sends donors to the approved payment URL or, where
+   there is none, the approved check instructions**, as recorded in the donations policy. A
+   payment link, where there is one, is visibly labeled as leaving the team site.
+3. **The approved payment URL or, where there is none, the approved check instructions live in a
+   reviewed configuration file, not in editable copy**
    (`site/config/donations.json`, `v1-e38-t02`). A build fails if any donation link differs from
-   it, or if the URL is not the one recorded in the donations policy. **A coach editing page copy
-   cannot change where money goes.**
+   it, or if the URL or the check instructions in it are not the ones recorded in the donations
+   policy. **A coach editing page copy cannot change where money goes.**
 4. **No donor personal data on the platform, in any environment.** No name, email address, postal
    address, phone number or gift amount is collected, logged, proxied or stored by the site, this
    repository, continuous integration or AWS.
@@ -638,8 +640,9 @@ is fixed; there is no "publish and fix it after".
    social widget, remote font, remote stylesheet or remote image, and no cookie or browser
    storage. Every asset the browser loads is served from the team's own distribution.
    ([Analytics and third parties](#analytics-and-third-parties) 1-8)
-9. **Outbound links.** Every link leaving the team site is labeled as doing so, and any donation
-   link is exactly the approved URL from the reviewed configuration file.
+9. **Outbound links.** Every link leaving the team site is labeled as doing so, and the donate page
+   gives exactly the approved payment URL or, where there is none, the approved check
+   instructions from the reviewed configuration file.
    ([Donations](#donations) 2, 3)
 10. **Money.** The change contains no form, input, payment field, payment iframe or payment script,
     and collects no donor data. ([Donations](#donations) 1, 4)
@@ -716,12 +719,16 @@ pictured**. No open question gates publication; what gates it is the consent che
 The standing rule for every future version: until this table records an approval of that version,
 nothing this policy governs may be published under it.
 
+**Version 1.5 is written and awaits Charlie's approval**, together with version 1.0 of the
+[donations policy](donations.md). Until it is recorded below, version 1.4 governs.
+
 | Field | Value |
 |---|---|
 | Policy version | 1.4 |
 | Approved by | **Charlie Clark** |
 | Role | Product owner and head coach |
 | Approval date | **2026-11-14** for version 1.4; **2026-11-02** for version 1.3; **2026-10-27** for version 1.2; **2026-09-30** for version 1.1; **2026-09-20** for version 1.0 |
+| Changes in version 1.5 | **Two corrections for the donations policy. It loosens nothing.** (1) The donations policy exists: [Scope](#scope) and [References](#references) no longer call `docs/policies/donations.md` "not yet written" (the PM's review of `v1-e38-t01`, 2026-11-13). (2) The district has no online account for gifts, so there is no payment URL: [Donations](#donations) 2 and 3 and [Pre-publication checklist](#pre-publication-checklist) item 9 read "the approved payment URL or, where there is none, the approved check instructions". Every guard on a URL still applies to a URL, and the same guard now covers the check instructions. Ruled by the PM on 2026-12-02 in `v1-e38-t01`; written by that task's session. **Awaiting Charlie's approval** |
 | Changes in version 1.4 | **One rule loosened, with Charlie's approval.** [Results and awards](#results-and-awards) 1: a speaker award is an individual's award, so in a partner event it names the speaker alone, and its team-level form is "a Whitefish Bay debater". Charlie, 2026-11-14: "It is an individual award, so it should name the speaker alone." The site's results check refuses one partner named until `v1-e37-t17` builds the rule, and no speaker award in a partner event is published before it does. Recorded by the PM in the PM batch of 2026-11-14 |
 | Changes in version 1.3 | **A clarification, no rule loosened.** [The published-names allowlist](#the-published-names-allowlist) names where the list lives: the media-consent manifest's students and its reviewed phrases, with one-word entries refused unless on a short reviewed list, as `v1-e37-t03` built it. Approved by Charlie on 2026-11-02 in the PM's review of `v1-e37-t03`; recorded by the PM in the PM batch of 2026-11-02 (evening) |
 | Changes in version 1.2 | **One rule loosened, with Charlie's approval.** [Results and awards](#results-and-awards) 3: a state qualifying leg earned at a tournament is published as a result of that tournament ("State qualifying leg"), never numbered or counted, and never with the record that earned it. Charlie, 2026-10-27: qualifying legs are a big achievement for students and should be celebrated. Recorded by the PM in the PM batch of 2026-10-27 (w) |
@@ -738,7 +745,7 @@ the header and in [Review and change control](#review-and-change-control).
 
 - [docs/policies/caselist-data-use.md](caselist-data-use.md) — disclosed evidence and OpenEv camp
   files, and the removal clock this policy matches.
-- `docs/policies/donations.md` (`v1-e38-t01`, not yet written) — the district's donation process
+- [docs/policies/donations.md](donations.md) (`v1-e38-t01`) — the district's donation process
   and the approved payment destination.
 - [ADR-0013: Two environments and dev to main promotion](../adr/0013-two-environments-and-dev-main-promotion.md)
   — why a dev preview exists and why it must never be indexed.

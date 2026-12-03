@@ -10,49 +10,222 @@
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+**IN PROGRESS: waiting on the operator's keyed comparison (ac1), then the PM's ruling. No adapter
+code has changed.** The documentation for both endpoints and the rate rule was read on 2026-12-02
+(below). The comparison is a committed measurement script, `scripts/compare_semantic_scholar_searches.py`
+(`7fbe22f`). It sends seven keyed requests, two seconds apart after each answer, and prints counts,
+ranks, seconds and bytes only. It refuses to start on a Wednesday, and 2026-12-02 is one, so the
+operator runs it on another day. The numbered proposal (bulk or relevance, and the pace margin)
+follows from its output.
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `semantic-scholar-bulk-search-weighed-and` (Bulk and margin) | Not started | Waits on ac1: the operator's comparison, then the PM's ruling. |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: the proposal, with the operator's measured comparison, is ruled on by the PM before any code | IN PROGRESS | Documentation read (below); the comparison block is handed over (Operator follow-ups); the proposal follows its output. |
+| ac2: what the ruling asks for holds, by tests on virtual time and recorded-shape fixtures shown failing first | NOT RUN | Waits on the ruling. |
+| Node: `uv run pytest packages/debate_core/tests/integrations/discovery -k semantic` | NOT RUN | Waits on the ruling. |
+
+## Semantic Scholar's documentation, read 2026-12-02
+
+Read by this session through a web fetcher. These were documentation pages only, and no search
+endpoint was asked. Quotes are verbatim. The fetcher returned the first ~40,000 characters of each page
+verbatim and summarised the rest; the items marked *summary* below come from those summaries.
+
+**The OpenAPI description, `https://api.semanticscholar.org/graph/v1/swagger.json`** (`info.title`
+"Academic Graph API", `info.version` "1.0"):
+
+* *Keys:* "If you are using an API key, it must be set in the header <code>x-api-key</code>
+  (case-sensitive)." No rate limit is stated anywhere in the document.
+* *`GET /paper/search`, "Paper relevance search":*
+  * "Can only return up to 1,000 relevance-ranked results. For larger queries, see "/search/bulk" or
+    the Datasets API." "Can only return up to 10 MB of data at a time."
+  * `query`: "A plain-text search query string." "No special query syntax is supported." "Hyphenated
+    query terms yield no matches (replace it with space to find matches)".
+  * Pagination is by `offset` (default 0) and `limit` (default 100, "Must be <= 100"). There is no
+    `sort` or `token`.
+  * The response's `next` is "Starting position of the next batch. Absent if no more data exists"
+    (*summary*).
+* *`GET /paper/search/bulk`, "Paper bulk search":*
+  * "Behaves similarly to <code>/paper/search</code>, but is intended for bulk retrieval of basic
+    paper data without search relevance". "Up to 1,000 papers will be returned in each call." "If
+    there are more matching papers, a continuation "token" will be present." "Nested paper data, such
+    as citations, references, etc, is not available via this method." "Up to 10,000,000 papers can
+    be fetched via this method."
+  * `query`: "Text query that will be matched against the paper's title and abstract. All terms are
+    stemmed in English." "By default all terms in the query must be present in the paper." Its
+    syntax: `+` (AND), `|` (OR), `-` (negates a term), quotes (phrase), `*` (prefix), parentheses,
+    and `~N` (edit distance after a word, terms apart after a phrase). A hyphen is therefore an
+    operator here: the adapter's hyphen-to-space rule (`searchable_query`) matters as much on bulk.
+    The description calls the query optional, while the parameter is marked required.
+  * `sort`: one of `paperId`, `publicationDate` or `citationCount`, written as `field:order`. "The
+    default field is paperId and the default order is asc." "Ties are broken by paperId." Records
+    without the sort field come last (*summary*). There is no relevance sort.
+  * `token`: "This string token is provided when the original query returns, and is used to fetch
+    the next batch of papers. Each call will return a new token." There is no `limit` and no
+    `offset`. In the response, the token is "Present only when more results can be fetched"
+    (*summary*).
+  * The filters (`publicationDateOrYear`, `year`, `publicationTypes`, `openAccessPdf`,
+    `minCitationCount`, `venue`, `fieldsOfStudy`) are the same as relevance search's.
+
+**The tutorial, `https://www.semanticscholar.org/product/api/tutorial`:**
+
+* "Paper bulk search should be used in most cases because paper relevance search is more resource
+  intensive." "The paper relevance search endpoint is able to return more detailed information about
+  each paper's authors, its referenced papers, and the papers that cite it." "The paper bulk search
+  supports sorting and special syntax in the query parameter."
+* Pagination: the bulk search's token is "returned in the response to the original request, then
+  included in subsequent requests". Its example loops while `"token"` is in the response.
+* Rate: "using an individual API key automatically gives a user a 1 request per second rate across
+  all endpoints." "In some cases, users may be granted a slightly higher rate following a review." "Users
+  without API keys are affected by the traffic from all other unauthenticated users, who share a
+  single API key." "**429, Too Many Requests.** You've hit the rate limit, slow down your requests."
+* The page gives no advice on pacing, backoff or `Retry-After`, and no example sleeps or retries.
+
+**The API page, `https://www.semanticscholar.org/product/api`, and its licence,
+`https://www.semanticscholar.org/product/api/license`:**
+
+* "The introductory rate limit for an API key is 1 RPS on all endpoints." Keyless callers are
+  "rate-limited to 1000 requests per second shared among all unauthenticated users. Requests may also
+  be further throttled during periods of heavy use."
+* Licence §5.1, "Rate Limits": "If you exceed the Rate Limits or AI2 reasonably believes that you
+  have attempted to circumvent Rate Limits …, then AI2 may temporarily suspend or permanently disable
+  your use of the API."
+* None of these pages names a header for the key, gives advice on 429s or retries, or recommends one
+  search endpoint over the other.
+
+**What the documentation already settles.**
+
+* **The rate is per key and across endpoints.** Bulk and relevance search draw on the same one
+  request a second, so moving to bulk search saves nothing against our own pace. The tutorial's reason
+  for bulk is Semantic Scholar's cost ("more resource intensive"), not the caller's allowance.
+* **Bulk search has no relevance order.** Its default order is `paperId`, an opaque id, so its
+  first page of up to 1,000 is arbitrary with respect to the query. The adapter keeps the first
+  `max_results` (20 by default). Bulk would only be usable with `citationCount:desc` or
+  `publicationDate:desc`. Either one hands the rank stage a different set: the most-cited or the
+  newest papers containing every term, not the most relevant. The comparison measures how different.
+* **Bulk search matches every term** by default, in the title and abstract. A template query of five
+  or six words may match far fewer papers than relevance search finds.
+* **Exceeding the rate risks the key itself** (licence §5.1). That is the reason for a margin.
+
+## The pace margin, before the measurement
+
+The pacer spaces **sends** on our clock (`Pace.spacing`), one at a time. At exactly 1.0 s, two
+consecutive requests can arrive at Semantic Scholar less than a second apart whenever the first one's
+trip is slower than the second's: connection reuse, TLS, Wi-Fi and the server's own clock all add
+jitter. On a 1 RPS key, that is a 429 caused by timing alone. A 1.1 s spacing tolerates 100 ms of
+jitter between two sends.
+
+**How it composes with v1-e07-t22.** The margin lengthens the spacing, nothing else. The 429 hold
+(2 s base, doubling to a 60 s cap, jitter up to half) is still longer than one spacing, so after a 429
+the next queued query is still refused at its turn. `RATE_LIMIT_HOLD_BASE_SECONDS`'s reason ("longer
+than the spacing of every pace an adapter keeps") still holds at 1.1 s. The breaker and the turn-time
+check are unchanged.
+
+**What it costs an expanded search**, worked from `pace.py` with the default `providers.timeout_seconds`
+of 10 s (neither profile sets it). Every query arrives at 0 s. One is sent while
+`k × spacing < timeout − reserve`. The reserve is 2 s before any answer, then the median answer time,
+clamped to 1–5 s:
+
+| Reserve | Sends at 1.0 s | Sends at 1.1 s |
+|---|---|---|
+| 2 s (no answer seen yet) | 8 | 8 |
+| 1.5 s | 9 | 8 |
+| 1 s (answers under a second) | 9 | 9 |
+
+So the margin costs an expanded search **at most one query**. A 42-query politics link search already
+leaves about 33 queries `not asked` either way. The measured answer times will show which row is real.
+
+**What the margin does not cover.** Two processes on one key (two terminals, or a search while a
+digest runs) each keep their own pacer. They can together exceed one a second whatever the spacing.
+That needs a pace shared across processes, which is outside this task (Follow-up work 1).
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* `scripts/compare_semantic_scholar_searches.py` (new, `7fbe22f`): the operator's keyed comparison.
+  It reuses the adapter's own `paper_search_parameters`, `searchable_query` and `REQUESTED_FIELDS`, so
+  the relevance requests are exactly what the adapter sends, with `limit=100`.
 
 ## Deviations from the spec
 
-None.
+None so far.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+1. **The comparison is a committed script, not an inline block.** It is about 330 lines, guards
+   included. Committed, the PM can read exactly what runs, and a second measurement after the ruling
+   runs the same code. It sits with the other one-off measurement scripts (`compare_*`, `count_*`).
+   It has no test file: `tests/scripts` is outside this task's packages. It was checked offline instead
+   (2 below).
+2. **Checked offline before the hand-off.** A scratch harness ran `run()` over an `httpx.MockTransport`
+   with synthetic papers whose titles, ids and key were sentinels. Results:
+   * exactly 7 requests, all HTTPS, with `[2.0] × 6` waits between them;
+   * the key only in `x-api-key`, never in a URL;
+   * no sentinel in the output;
+   * a 429 on the second request stopped the run after 2 requests, with `stopped after 2 of 7 requests`;
+   * the ranks and overlaps came out as written by hand: relevance's first five papers at bulk ranks
+     31–35.
+
+   The start guards were checked too:
+   * a Wednesday is refused;
+   * `DEBATE_ENV` set is refused;
+   * a key from a CLI override is refused ("the key came from cli");
+   * no key is refused;
+   * the HTTP opt-in is refused.
+
+   Finally, `load_settings(environment="dev")` ran with `HOME` pointing at a scratch folder holding a
+   fake `dev.env`. It found the fake key with the source `user-env:~/.debate-research/dev.env`. The
+   operator's own file was never read by the session.
+3. **What is compared.** Three queries:
+   * a typed query, `carbon capture subsidies`, the one t20's keyed diagnostic asked;
+   * an impact template, `economic decline causes war`, any age;
+   * a link-shaped template with a five-year window, `national health insurance cost economy`.
+
+   Each goes to relevance search (`limit=100`) and to bulk search sorted `citationCount:desc`. The
+   default `paperId` order is arbitrary by the documentation, so it is not worth a request. The
+   seventh request joins all three with `|` in one bulk request. It shows what one request for a whole
+   expanded search would bring back, which is the only way bulk could change an expanded search's
+   `not asked` count. That join loses per-query date windows, because a request carries one
+   `publicationDateOrYear`.
+4. **The pace in the comparison is slower than the adapter's**: 2 s after each answer, not 1 s between
+   sends, as the PM allowed ("at the current pace or slower").
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+**The keyed comparison** (about 20 seconds; **not on a Wednesday**, so not 2026-12-02). Where: your Mac,
+in this task's worktree. The script reads the key from `~/.debate-research/dev.env` through the dev
+settings, and never prints it. It refuses to start on a Wednesday, with any `DEBATE_*` variable set,
+when the key comes from anywhere but that file, or with the HTTP opt-in on. It sends seven requests,
+each two seconds after the previous answer, and stops at the first answer that is not 200. It prints
+counts, ranks, seconds and bytes only: no title, author or paper id.
 
-None.
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e07-t25-semantic-scholar-bulk-search-weighed-and-a-pace-margin
+git log -1 --format=%h
+.venv/bin/python scripts/compare_semantic_scholar_searches.py
+```
+
+Success looks like this:
+* the commit hash (`7fbe22f` or a later one of this branch's, if only the report has moved);
+* `key: set, from user-env:~/.debate-research/dev.env`;
+* seven request entries, each `HTTP 200` with a total, a count and a `papers with:` line;
+* three `compare, query …` sections and three `joined bulk's …` lines;
+* `requests sent: 7`.
+
+Paste the whole output back. If it prints `STOP:`, `refused:` or `stopped after`, paste that and send
+nothing more; the PM decides what happens next.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+1. **A pace shared across processes on one key.** Every pacer is per process. Two of one person's
+   processes asking Semantic Scholar at once can exceed the key's one a second together, whatever the
+   margin. That is E07 or E41 upkeep, if the PM wants it.
 
 ## PM review
 

@@ -6,45 +6,57 @@
 | Spec | [`plan_specs/v1/e08-research-workflows/t23-politics-da-links-pair-the-agenda-item-with-the-plans-mechanism.yaml`](../../plan_specs/v1/e08-research-workflows/t23-politics-da-links-pair-the-agenda-item-with-the-plans-mechanism.yaml) |
 | Epic / release | `v1-e08-research-workflows` / `v1.4` |
 | Branch | `task/v1-e08-t23-politics-da-links-pair-the-agenda-item-with-the-plans-mechanism` |
-| Session status | IN PROGRESS: ruled by the PM; the agenda-item template waits for the coach's review; no code yet <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: built after the PM's ruling and the coach's review. The Goal stays InProgress, because ac3 is the operator's after the merge. <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The PM ruled on 2026-12-02 ([the ruling](#the-pms-ruling-2026-12-02)), taking every
-recommendation.** The agenda-item template is now with the coach
-([review sheet](#review-sheet-for-the-coach)). The build starts on his answer. No code has been
-written.
+**A politics DA's link search now takes its agenda item, and pairs it with the plan's mechanisms.**
+- **Ruling and review.** The PM ruled on 2026-12-02 ([the ruling](#the-pms-ruling-2026-12-02)),
+  taking every recommendation. The coach chose the template offered first, `{query} costs political
+  capital {bill}` ([his answer](#the-coachs-answer-2026-12-02)). The build follows both.
+- **The tests came first.** They failed against a skeleton that crosses, refuses and flags nothing:
+  44 failed, all at assertions ([red run](#red-run-tests-written-first)).
+- **25 planted breaks were all caught at assertions,** including the PM's five
+  ([planted breaks](#planted-breaks)).
 
-What was ruled:
-- **A new option, `--agenda "<bill>"`.** It sets the taxonomy's existing `{bill}` variable, the same
-  one `--var bill=` sets today. Only an argument whose templates name `{bill}` takes it, which today
-  means only the politics DA. A topic preset may not name a default agenda item.
-- **One new agenda-item template,** crossed with the same five subjects as v1-e08-t16's crossing.
-  Its five queries are asked right after the coach's seven reviewed queries.
-- **The count stays under the cap of 42.** The NHI politics DA link search asks 42 queries with an
-  agenda item and 37 without. Both are two OpenAlex requests a page.
-- **A search with no agenda item says so.** The footer says its link queries are generic, and the
-  JSON carries `"generic_links": true`.
+What a debater sees:
+- **`--agenda "<bill>"`** sets the taxonomy's `{bill}`, as `--var bill=` does. Giving both exits 2,
+  and so does `--agenda` on an argument whose templates never name `{bill}`, which today is every
+  argument but the politics DA.
+- **On the NHI topic,** the agenda item is asked on the resolution's words and each of the four
+  mechanisms, as five queries right after the coach's seven reviewed ones: 42 queries, under the cap of
+  42. Without an agenda item the search is t16's 37 queries in t16's order. The new template is a new
+  preset list, `agenda_link_templates`, in taxonomy 1.7.0, and no reviewed template changed.
+- **A politics DA link search none of whose queries names an agenda item says so:** a footer line
+  says its link queries are generic, and the JSON carries `"generic_links": true` in `expansion`. The
+  key is left out when false, so every other stored search is unchanged.
+- **The loader refuses** a preset that sets `bill`, and an agenda-item template that breaks a rule:
+  one of a DA that takes no agenda item, one that names no subject or no bill, one listed twice, one on a
+  topic with no mechanisms, or one that takes a search over 42.
 
-**The spec points are settled by the ruling**, and the PM amends the spec in the next batch
-([Deviations](#deviations-from-the-spec)):
-- ac2 covers the agenda-item queries, not every link query (ruling 7).
-- ac3 is recorded against t16's 11 of 19 first, then t14's 6 of 19 (ruling 8).
+**Open for the PM:**
+- **ac3 is the operator's, after the merge.** The blocks use the coach's `government shutdown`
+  ([operator follow-ups](#operator-follow-ups)). The PM records against t16's 11 of 19 first, then
+  t14's 6 of 19.
+- **The spec amendments of rulings 7 and 8** ([Deviations](#deviations-from-the-spec)).
+- **The affected set is all 791 test files,** because `domain/search.py` reaches the root conftest. I
+  left it to the PR's CI and ran the 1,190 tests that name what changed
+  ([final checks](#final-checks)).
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `politics-da-links-pair-the-agenda-item-w`: Agenda item in the link | Not started | Proposal (`5e69c3b`) ruled by the PM on 2026-12-02; the review sheet is with the coach |
+| `politics-da-links-pair-the-agenda-item-w`: Agenda item in the link | Done | Proposal `5e69c3b`, ruled by the PM on 2026-12-02. The coach's choice is `36ffcac`, the tests first are `a646780` and `2d83a42`, and the build is `4d435e3` through `f69fd94`. The node's command passes. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal is ruled on by the PM and the coach has reviewed the new templates (operator) before they are used | NOT RUN | The proposal (`5e69c3b`, no code) was ruled on by the PM on 2026-12-02. The coach's review of the template is open. |
-| ac2: with an agenda item every politics DA link query carries it and the plan's mechanism, and without one the search says its link queries are generic, by tests on fixtures shown failing first | NOT RUN | After the coach's review. The wording is ruling 7's. |
-| ac3: the operator repeats the Policy search with a real agenda item and the coach labels it blind; the PM records nDCG@10 and the relevant count against v1-e08-t14's (6 of 19) (operator) | NOT RUN | After the merge. The draft blocks are under [Operator follow-ups](#operator-follow-ups). |
-| Node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "politics or agenda"` | NOT RUN | After the ruling |
+| ac1: the proposal is ruled on by the PM and the coach has reviewed the new templates (operator) before they are used | PASS | The proposal (`5e69c3b`, no code) was ruled on by the PM on 2026-12-02 (`fb02b6f`). The coach chose the template offered first on 2026-12-02, recorded in `36ffcac` before any code used it. The template is committed under `coach_reviewed` in taxonomy 1.7.0. |
+| ac2: with an agenda item every politics DA link query carries it and the plan's mechanism, and without one the search says its link queries are generic, by tests on fixtures shown failing first | PASS | Tested against ruling 7's wording. Red first, on `a646780` plus `2d83a42` against a skeleton: 44 failed, 271 passed, every failure at an assertion. Green: `test_query_expansion.py` and `test_search_command.py` pass (315 tests), and so does `tests/smoke/test_search_smoke.py` (9). The tests pin three things: the 42 queries with the agenda item at places 8 to 12, each naming it and a subject; the 37 without one, in t16's order; and the generic line and key in 12 expansion cases and 7 CLI cases. All 25 planted breaks were caught ([planted breaks](#planted-breaks)). |
+| ac3: the operator repeats the Policy search with a real agenda item and the coach labels it blind; the PM records nDCG@10 and the relevant count against v1-e08-t14's (6 of 19) (operator) | NOT RUN | The operator's, after the merge, with the coach's `government shutdown`. The blocks are under [Operator follow-ups](#operator-follow-ups). The baselines are ruling 8's. |
+| Node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "politics or agenda"` | PASS | 96 passed in 42.67 s, under `scripts/hard_stop.py 115` |
 
 ## Proposal for the PM's ruling
 
@@ -474,7 +486,108 @@ follows.
 
 ## Files changed
 
-None yet: the proposal only.
+**The code:**
+- `packages/debate_core/src/debate_core/domain/argument_taxonomy.py`:
+  - `AGENDA_VARIABLE` and `AgendaLinkTemplate`;
+  - `TopicPreset.agenda_link_templates`;
+  - the loader's refusals, and the 42 cap counted over agenda-item templates too
+    (`_check_link_search_sizes`);
+  - `takes_agenda_item` and `agenda_link_templates`;
+  - `MAX_QUERIES_PER_SEARCH`'s docstring restated (ruling 6).
+- `packages/debate_core/src/debate_core/domain/search.py`: `SearchExpansion.generic_links`, left out
+  when false.
+- `packages/debate_core/src/debate_core/application/query_expansion.py`:
+  - `AgendaItemNotTaken`;
+  - the agenda crossing before t16's, through one `_crossed_queries`;
+  - the agenda ids skipped without a bill;
+  - the generic flag.
+- `packages/debate_cli/src/debate_cli/commands/search.py`: `--agenda`, and its three refusals.
+- `packages/debate_cli/src/debate_cli/presenters/search_presenter.py`: `generic_links_line`, with three
+  wordings, printed under "Expanded for".
+
+**The configuration:** `config/argument_taxonomy.yaml` is now 1.7.0, and the NHI preset's
+`agenda_link_templates` holds the coach's template. No argument entry changed.
+
+**The tests:**
+- `packages/debate_core/tests/application/test_query_expansion.py`;
+- `packages/debate_cli/tests/test_search_command.py`;
+- `tests/smoke/test_search_smoke.py`.
+
+**The documents:**
+- `docs/guides/landscape-taxonomy.md`;
+- `packages/debate_cli/README.md`'s `search` section;
+- `packages/debate_core/README.md`'s two module rows;
+- `packages/debate_core/schemas/search.schema.json`, regenerated;
+- this report and the spec's phase.
+
+## Red run: tests written first
+
+`a646780` committed the tests with a skeleton:
+- `AgendaLinkTemplate` and the preset list existed;
+- `takes_agenda_item` answered False, and `agenda_link_templates` answered nothing;
+- the loader checked nothing new;
+- the search never set `generic_links`;
+- `--agenda` was accepted and dropped.
+
+**The first red run had three test mistakes,** found when the build went green. They were corrected
+in `2d83a42` before the implementation was reviewed:
+- a fixture template, `"{bill} versus {topic}"`, named no `{query}`;
+- the asked-alone case used a balanced parenthesis, which t20's rule joins;
+- the "45-character" act's name was 44 characters.
+
+**The red run was then redone** on `2d83a42`'s tests against the skeleton's source, with
+`test_query_expansion.py` and `test_search_command.py`: 44 failed, 271 passed in 9.16 s.
+Every failure was an `AssertionError`, `assert` or `DID NOT RAISE`; none was an error or a
+`KeyError`. The 271 passes are the older tests, and the new cases whose right answer is the
+skeleton's too:
+- the cases where `generic_links` is false;
+- each DA asking only its own agenda-item templates;
+- `--var bill=` giving the same queries as `--agenda`;
+- the CLI's cases with no footer line.
+
+A planted break below proves each of them.
+
+## Planted breaks
+
+Each break was committed to a scratch copy, run against the tests that pin it, and restored with
+`git checkout HEAD --`. A break counts as caught only when a test fails at an assertion. The harness
+flags any failure whose first line is not `AssertionError`, `assert` or `Failed: DID NOT RAISE`.
+
+| Break | Failed | Caught by |
+|---|---|---|
+| **A reviewed template changed** (template 3, "unpopular with voters" → "unpopular with Senate voters") | 19 | both reviewed-template guards, and the query pins |
+| **The agenda queries placed after t16's crossing** | 11, smoke 1 | the order pins, and the CLI's OpenAlex requests |
+| **A preset that sets `bill` accepted** | 1 | the loader refusal |
+| **`--agenda` accepted on an argument that never names `{bill}`** | 5 | the four `AgendaItemNotTaken` cases, and the CLI's exit 2 |
+| **The generic statement never set** | 15, smoke 1 | the expansion, CLI and stored-search pins |
+| The generic footer line dropped | 4 | the CLI footer cases |
+| Generic set for any need, not only the link | 2 | the cases of other needs |
+| Generic set without reading the queries | 8 | the agenda-item cases |
+| Every argument takes an agenda item | 10 | the refusals, and the generic cases of other arguments |
+| The skipped agenda ids not recorded | 3 | the skipped-template pins |
+| The agenda ids numbered from 0 | 6 | the id pins |
+| Every DA's agenda-item templates asked | 1 | the per-DA test |
+| An entry naming an argument that isn't a DA accepted | 1 | the loader refusal |
+| An entry of a DA that takes no agenda item accepted | 1 | the loader refusal |
+| An entry that names no `{query}` accepted | 1 | the loader refusal |
+| An entry naming another variable accepted | 1 | the loader refusal |
+| An entry listed twice accepted | 1 | the loader refusal |
+| Entries on a topic with no mechanisms accepted | 1 | the loader refusal |
+| The cap not counting agenda-item templates | 1 | the refusal one query over 42 |
+| The resolution's words not crossed with the agenda item | 12 | the 42-query pins |
+| The agenda queries not naming the country | 11 | the query pins |
+| `--agenda` beside `--var bill=` accepted | 1 | the CLI refusal |
+| `--agenda` without an argument ignored | 1 | the CLI refusal |
+| The footer's no-topic wording lost | 2 | the CLI footer cases |
+| The coach's template changed in the YAML | 10 | the committed preset's pin, and the query pins |
+
+The PM's five are in bold.
+- **The first reviewed-template break was a crash, not a catch.** It changed template 2, which t16's
+  check also reads, so the taxonomy failed to load and 69 tests errored. It was redone on template 3,
+  and the table shows that run.
+- **The smoke catch of "never set" was first a `KeyError`.** The test now reads
+  `expansion.get("generic_links")`, and the CLI and stored-search tests do too (`6f09ad5`,
+  `cf9d450`). Run again, the break failed at the assertion.
 
 ## Deviations from the spec
 
@@ -506,13 +619,39 @@ None yet: the proposal only.
    the polite pool). Nothing in Crossref has changed since.
 3. **"Generic" means no query of the link search names the agenda item.** It is not that one was
    left out, so a search without `--topic` says it too.
+4. **Two corrections to the proposal's figures, found while testing.** The proposal and the ruling
+   are left as recorded.
+   - **The "long act" is 44 characters, not 45.** Its split is 21 and 21 queries a page.
+   - **A balanced parenthesis is joined, not asked alone,** under t20's rule. Only an unbalanced
+     parenthesis, an odd number of double quotes or an upper-case AND, OR or NOT is asked alone. The
+     cost of ruling 4 is five requests a page for such an agenda item, as tested: `[24, 13, 1, 1, 1,
+     1, 1]`.
+5. **The agenda-item ids are `politics-da/link/policy-2026-27-nhi-agenda-<n>/<subject>`,** numbered
+   from 1 within the topic, as ruling 2 names them. The CLI's summary line reads them by the
+   `-agenda-` in them.
+6. **An empty or blank `--agenda` exits 2.** It is not dropped, because a blank bill would otherwise
+   quietly make the search generic.
+7. **The footer has three wordings:** no agenda item; no topic; or a topic with no agenda-item
+   template. Only the first tells the debater to give `--agenda`, because in the other two it would not
+   help.
 
 ## Operator follow-ups
 
-**ac3: after the merge, on an installed dev build that carries it.** These are drafts for option A,
-and I rewrite them after the PM's ruling if it differs. I ran command 3's summary line on an invented
-42-query envelope in the session scratchpad, and it printed the six success lines below. They make
-the same live calls as t16's ac3:
+**ac3: after the merge, on an installed dev build that carries it.** The agenda item is the coach's
+of 2026-12-02: the government shutdown fight over the continuing resolution, searched as
+`government shutdown`. His alternative, the congressional stock trading ban, is for a second
+labelled search if he wants one later; it is not part of ac3.
+
+**What the session checked offline.** It expanded this search with the real expansion, and split it
+with the real `works_requests`. No request was sent.
+- **The queries.** There are 42. The eighth is `national health insurance costs political capital
+  government shutdown United States`.
+- **OpenAlex.** 22 and 20 queries a page, with a first request of 1,437 characters. The alternative
+  (31 characters) splits the same way at 1,497 characters.
+- **Command 3's summary line.** It printed the six success lines below when run on an invented
+  42-query envelope in the session scratchpad.
+
+The commands make the same live calls as t16's ac3:
 - OpenAlex: two joined requests a page, so four;
 - the publisher feeds;
 - Crossref, which sends only some of the 42 queries;
@@ -523,10 +662,9 @@ counts and template ids, never the bill or a title. No model is called. Each com
 minute, then the coach's time.
 
 **Operator command 1: the coach's agenda item** (seconds)
-Where: your Mac, a new terminal. Put the bill the coach names between the quotes, spelled as he
-spells it: a bill's public name or number, nothing else.
+Where: your Mac, a new terminal
 ```bash
-AGENDA_ITEM='<the bill the coach names>'
+AGENDA_ITEM='government shutdown'
 ```
 
 **Operator command 2: check the installed build** (seconds)
@@ -580,7 +718,34 @@ Success looks like one line naming the labels file, with between 10 and 20 rows,
 
 ## Follow-up work
 
-None yet.
+- **The second labelled search, if the coach wants it.** It would be the congressional stock trading
+  ban, with commands 1, 3 and 4 above under new file names. It is not filed, and it is the coach's call.
+- **No other preset has an agenda-item template.** A new topic's preset gets one only through the
+  coach's review, as a new entry.
+
+## Final checks
+
+All run on `f69fd94` plus this report, with the load average between 12 and 41.
+- **The task spec against `origin/dev`:** only the phase differs (InProgress here), so the PM has not
+  amended it. Dev's three new commits touch only the site's donation page, so no sync was needed.
+- **`uv run --frozen ruff format --check .`:** 2183 files already formatted.
+- **`uv run --frozen ruff check .`:** all checks passed.
+- **`uv run --frozen pyright`,** the whole project as CI runs it: 0 errors, 0 warnings.
+- **`uv run --frozen lint-imports`:** 20 kept, 0 broken.
+- **`scripts/check_thin_handlers.py`:** 74 handlers within 25 statements.
+- **`scripts/export_schemas.py --check`:** 10 schemas up to date.
+- **`scripts/check_command_blocks.py --base origin/dev`:** no `#` comments in 751 blocks.
+- **`scripts/check_links.py`:** 4027 links and anchors OK.
+- **`scripts/docs_index.py --check-descriptions`:** all 73 indexed documents described.
+- **`scripts/affected_tests.py --base origin/dev`:** 791 of 791 test files, because
+  `domain/search.py` reaches the root conftest. That is the whole suite and over two minutes, so it is
+  left to the PR's CI.
+  - **What I ran in its place:** every test file that names the changed modules (expansion, daily
+    presets, digests, ranking reads, the search domain and schemas, the government providers, the
+    `search` command and its presenters, and the search smoke test), plus the always-run list. The
+    result is 1190 passed in 52.43 s, under `hard_stop.py 115`.
+- **The node's command:** 96 passed in 42.67 s.
+- **`uv run scripts/validate_specs.py`:** OK, 692 files, 41 epics, 629 tasks, 22 releases.
 
 ## PM review
 

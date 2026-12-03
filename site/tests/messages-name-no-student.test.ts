@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { describe, expect, it } from 'vitest'
 
+import { loadDonateCopy } from '@/app/donate/donate-copy'
 import { checkAnnouncements } from '@/lib/announcements'
 import {
   buildNavigation,
@@ -475,6 +476,13 @@ describe('the donate page (src/lib/donations.ts, scripts/check-donate-page.ts)',
     for (const detail of details) {
       expectNoTrace(detail)
     }
+  })
+
+  it("names a donate page front matter YAML cannot read by its line and column, never the line's words", () => {
+    const directory = contentWith({ 'pages/donate.md': (source) => source.replace('---\n', `---\nnote: ${NAME}: our treasurer\n`) })
+    const message = thrown(() => loadDonateCopy(directory))
+    expectNoTrace(message)
+    expect(message).toMatch(/^content\/pages\/donate\.md: cannot be read: the YAML is not valid at line 2, column \d+\./)
   })
 
   it('names a config field it does not have without the key', () => {

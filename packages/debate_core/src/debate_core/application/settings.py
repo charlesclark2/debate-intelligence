@@ -259,14 +259,15 @@ operator can still set a lower value, or a higher one through `DEBATE_MODELS__BU
 their own machine, and `config show` names where it came from.
 """
 
-MONTHLY_MODEL_BUDGET_CEILING_USD: Final = 50.0
-"""The coach's ceiling on model spend, in USD a calendar month, across dev and prod (2026-10-27).
+MONTHLY_MODEL_BUDGET_CEILING_USD: Final = 100.0
+"""The coach's ceiling on model spend in each profile, in USD a calendar month (2026-12-03).
 
 `models.budget_usd_monthly` holds a month to it, in America/Chicago (v1-e05-t15). Both bundled
-profiles set exactly this until the promotion, because only one environment calls models today, and
-prod's daily limit is it over thirty days, rounded down to $1.50. No committed profile sets a model
-budget above it, which `test_settings_environments.py` checks. The AWS Budgets alarm
-(v1-e05-t16) watches the account's real total, which no one machine's usage log can see.
+profiles, dev and prod, set exactly this (v1-e05-t21), and prod's daily limit is it over thirty
+days, rounded down to the half dollar: $3. No committed profile sets a model budget above it, which
+`test_settings_environments.py` checks. The account's total is two profiles' worth, $200, and that
+is what the AWS Budgets alarm (v1-e05-t16) watches: what AWS bills, which no one machine's usage log
+can see.
 """
 
 RESERVED_SETTING_PATTERNS: Final = ("providers.*_api_key", "providers.*_token")
@@ -1292,8 +1293,8 @@ class ModelSettings(SettingsGroup):
         description=(
             "Ceiling on model spend per local day, across every run on this machine, in USD; unset is "
             "no limit. Enforced by the BudgetGuard (debate_core.application.budget, v1-e05-t07) "
-            "against the day's usage log. Dev's is $2, the capped sample's allowance; prod's $1.50, "
-            "the coach's $50 a month over thirty days (v1-e05-t15). With a limit, a model with no "
+            "against the day's usage log. Dev's is $2, the capped sample's allowance; prod's $3, "
+            "the coach's $100 a month over thirty days (v1-e05-t21). With a limit, a model with no "
             "price in config/model_pricing.yaml is refused rather than treated as free."
         ),
     )
@@ -1622,7 +1623,7 @@ def _builtin_profiles() -> dict[Environment, dict[str, Any]]:
             },
             "models": {
                 "routing_file": Path("config/model_routing.prod.yaml"),
-                "budget_usd_daily": 1.5,
+                "budget_usd_daily": 3.0,
                 "budget_usd_monthly": MONTHLY_MODEL_BUDGET_CEILING_USD,
             },
         },

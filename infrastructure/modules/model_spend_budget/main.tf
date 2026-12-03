@@ -1,9 +1,10 @@
 # The account's model spend, held to the coach's ceiling (v1-e05-t16-bedrock-budget-alarm).
 #
-# The ceiling is $100 a month across dev and prod, $50 in each profile, on the condition that model
-# work is never duplicated between them (the PM's amendment of 2026-10-27). The budget's notices are
-# in dollars, as the coach gave them: $50 (the coach's first preference), $80 and $100 of actual
-# spend, and $100 of forecast spend, which is the one that arrives in time to act on.
+# The coach's ceiling is $100 a month in each profile, dev and prod (the coach's decision of
+# 2026-12-03, v1-e05-t21), so the account's total is two profiles' worth: $200 a month. The budget's
+# notices are in dollars: $100 (one profile's month), $160 and $200 of actual spend, and $200 of
+# forecast spend, which is the one that arrives in time to act on. From v1-e05-t16 until v1-e05-t21
+# it was $100 with notices at $50, $80 and $100, when each profile's month was $50.
 #
 # AWS Budgets notifies; it never stops spend. What refuses a call is the usage log's monthly limit,
 # `models.budget_usd_monthly` (v1-e05-t15). This budget watches what AWS actually bills, including
@@ -12,9 +13,9 @@
 locals {
   budget_name = "${var.name_prefix}-shared-bedrock-monthly"
 
-  monthly_limit_usd   = 100
-  actual_notices_usd  = [50, 80, 100]
-  forecast_notice_usd = 100
+  monthly_limit_usd   = 200
+  actual_notices_usd  = [100, 160, 200]
+  forecast_notice_usd = 200
 
   # What this project's model calls are billed under, read from Cost Explorer by the operator on
   # 2026-10-29 (the session report's Counts). Claude and Cohere models bill as AWS Marketplace

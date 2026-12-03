@@ -1,7 +1,9 @@
 # `model_spend_budget` module
 
 The account's model spend budget, `debate-shared-bedrock-monthly`, held to the coach's ceiling. Spec:
-[`v1-e05-t16-bedrock-budget-alarm`](../../../plan_specs/v1/e05-model-router/t16-bedrock-budget-alarm.yaml).
+[`v1-e05-t16-bedrock-budget-alarm`](../../../plan_specs/v1/e05-model-router/t16-bedrock-budget-alarm.yaml);
+its figures since
+[`v1-e05-t21`](../../../plan_specs/v1/e05-model-router/t21-the-model-budget-is-100-dollars-a-month-in-each-profile.yaml).
 Operator steps: [docs/runbooks/aws-account-baseline.md](../../../docs/runbooks/aws-account-baseline.md#the-model-spend-budget).
 
 Called once, from [`bootstrap/organization`](../../bootstrap/organization/budgets.tf): AWS Budgets
@@ -15,8 +17,8 @@ holds that.
 
 | | |
 |---|---|
-| Limit | 100 USD a month: the ceiling across dev and prod, $50 in each profile, on the condition that model work is never duplicated between them |
-| Notices | Actual spend above $50, $80 and $100; forecast spend above $100. In dollars, by email to `notification_emails` (the coach's address, from the root's gitignored `terraform.tfvars`) |
+| Limit | 200 USD a month: two profiles' worth of the coach's ceiling, which is $100 a month in each profile, dev and prod (`MONTHLY_MODEL_BUDGET_CEILING_USD`, the coach's decision of 2026-12-03) |
+| Notices | Actual spend above $100 (one profile's month), $160 and $200; forecast spend above $200. In dollars, by email to `notification_emails` (the coach's address, from the root's gitignored `terraform.tfvars`) |
 | Filter | Service AND usage type, below |
 
 AWS Budgets notifies; it never stops spend. What refuses a call is `models.budget_usd_monthly`

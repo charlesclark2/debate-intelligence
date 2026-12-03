@@ -393,8 +393,8 @@ is sized correctly.
 ## The model spend budget
 
 `debate-shared-bedrock-monthly` holds the account's model spend to the coach's ceiling: $100 a month
-across dev and prod, $50 in each profile, on the condition that model work is never duplicated
-between them. It sends notices at $50, $80 and $100 of actual spend and $100 of forecast spend, by
+in each profile, dev and prod (the coach's decision of 2026-12-03, `v1-e05-t21`), so $200 a month for
+the account. It sends notices at $100, $160 and $200 of actual spend and $200 of forecast spend, by
 email to `model_budget_notification_emails` (the coach's address, in this root's gitignored
 `terraform.tfvars`). It is [`modules/model_spend_budget`](../../infrastructure/modules/model_spend_budget/),
 called from `budgets.tf`. Spec:
@@ -581,7 +581,7 @@ usage_types = [
     "USE1-MP:USE1_search_units-Units",
     "USE1-TitanEmbeddingV2-Text-input-tokens",
 ]
-notices = sorted([("ACTUAL", 50.0), ("ACTUAL", 80.0), ("ACTUAL", 100.0), ("FORECASTED", 100.0)])
+notices = sorted([("ACTUAL", 100.0), ("ACTUAL", 160.0), ("ACTUAL", 200.0), ("FORECASTED", 200.0)])
 changes = [c for c in plan.get("resource_changes", []) if c["change"]["actions"] not in (["no-op"], ["read"])]
 grants = sum(1 for c in changes if c["type"].startswith("aws_ssoadmin_"))
 problems = []
@@ -608,8 +608,8 @@ else:
         limit = float(after.get("limit_amount"))
     except (TypeError, ValueError):
         limit = None
-    if limit != 100.0:
-        problems.append("the limit is " + str(after.get("limit_amount")) + ", not 100")
+    if limit != 200.0:
+        problems.append("the limit is " + str(after.get("limit_amount")) + ", not 200")
     filters = {f.get("name"): sorted(f.get("values") or []) for f in after.get("cost_filter") or []}
     if filters != {"Service": sorted(services), "UsageType": sorted(usage_types)}:
         problems.append("the filter is " + json.dumps(filters, sort_keys=True))
@@ -627,7 +627,7 @@ if problems:
     print("PLAN NOT OK: " + " | ".join(problems) + " | permission set or assignment changes: %d" % grants)
 else:
     moved = "moved from " + moved_from if budget[0].get("previous_address") == moved_from else "already in the module"
-    print("PLAN OK: one change, %s updated in place (%s); 100 USD a month; notices at 50, 80 and 100 actual and 100 forecast, to %d address(es); filter of %d services and %d usage types; permission set or assignment changes: %d" % (address, moved, len(min(recipients)), len(services), len(usage_types), grants))
+    print("PLAN OK: one change, %s updated in place (%s); 200 USD a month; notices at 100, 160 and 200 actual and 200 forecast, to %d address(es); filter of %d services and %d usage types; permission set or assignment changes: %d" % (address, moved, len(min(recipients)), len(services), len(usage_types), grants))
 MODELBUDGETPLAN
 ```
 Success looks like one line, `PLAN OK: one change, module.model_spend_budget.aws_budgets_budget.model_spend
@@ -675,8 +675,8 @@ echo "== Cost Explorer, this month so far, under the budget's filter (USD)"
 aws ce get-cost-and-usage --profile debate-admin --time-period Start=$(date -v1d +%F),End=$(date +%F) --granularity MONTHLY --metrics UnblendedCost --filter '{"And":[{"Dimensions":{"Key":"SERVICE","Values":["Amazon Bedrock","Claude Haiku 4.5 (Amazon Bedrock Edition)","Claude Sonnet 4.6 (Amazon Bedrock Edition)","Cohere Rerank v3.5 (Amazon Bedrock Edition)"]}},{"Dimensions":{"Key":"USAGE_TYPE","Values":["USE1-MP:USE1_InputTokenCount-Units","USE1-MP:USE1_OutputTokenCount-Units","USE1-MP:USE1_search_units-Units","USE1-TitanEmbeddingV2-Text-input-tokens"]}}]}' --query 'ResultsByTime[0].Total.UnblendedCost.Amount' --output text
 unset ACCOUNT_ID
 ```
-Success looks like a limit of `100.0`; four notices, `ACTUAL GREATER_THAN 50.0 ABSOLUTE_VALUE`, the
-same at `80.0` and `100.0`, and `FORECASTED GREATER_THAN 100.0 ABSOLUTE_VALUE`; and an actual spend
+Success looks like a limit of `200.0`; four notices, `ACTUAL GREATER_THAN 100.0 ABSOLUTE_VALUE`, the
+same at `160.0` and `200.0`, and `FORECASTED GREATER_THAN 200.0 ABSOLUTE_VALUE`; and an actual spend
 **above zero** that agrees with Cost Explorer's figure to the cent (the budget's may run a little
 ahead, since it can include part of today). An actual spend of `0.0` while Cost Explorer's figure is
 above zero means AWS Budgets does not match the filter the way Cost Explorer does: stop and send the

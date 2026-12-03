@@ -27,15 +27,17 @@ import {
 import {
   PublishingPolicyError,
   checkPublishingPolicy,
+  describeFinding,
   enforcePublishingPolicy,
   referencedImages,
   resetPolicyReporting,
   unreviewedNames,
 } from '@/lib/publishing-policy'
-import { announcementsGuardedContent } from '@/lib/announcements'
+import { announcementsGuardedContent, checkAnnouncements } from '@/lib/announcements'
 import { resultsGuardedContent } from '@/lib/results'
 import { loadSchedule, scheduleGuardedContent } from '@/lib/tournaments'
 
+import { announcementsContent } from './announcements-fixture'
 import { ROLLED_OVER, STUDENTS, contentWith, replaceOnce, rolledOver, shippedContentWith, withConsent } from './content-fixture'
 
 /**
@@ -1226,5 +1228,124 @@ describe('the reviewed-phrase allowlist', () => {
     for (const word of REVIEWED_SINGLE_WORDS) {
       expect(word.trim().split(/\s+/)).toHaveLength(1)
     }
+  })
+})
+
+/**
+ * The consent messages name no student (v1-e37-t18). This repository is public, so CI's site job
+ * logs are public, and docs/policies/website-publishing.md, Students 10, says a build log carries
+ * no student name. A name with no consent entry is named by where it starts in its file and how
+ * long it is; a name whose entry is for another season, by the entry's consent reference and the
+ * same place. Each is checked for a page, an announcement and a result, and every name here is
+ * invented: Quinn Halvorsen has no entry, and Riley Moss (STUDENTS.lapsed) has one for 2025-26.
+ */
+describe('the consent messages name no student, for a page, an announcement and a result', () => {
+  const NO_ENTRY = 'Quinn Halvorsen'
+  const { lapsed } = STUDENTS
+
+  /** No word of the name appears in the message, in any letter case or as a slug writes it. */
+  function expectNoWordOf(name: string, message: string): void {
+    for (const word of name.split(/\s+/)) {
+      expect(message, 'the message names the student').not.toMatch(new RegExp(`(?<![a-z])${word}(?![a-z])`, 'i'))
+    }
+  }
+
+  const noEntryMessage = (place: string) =>
+    `names something at ${place} (15 characters of capitalised words) that has no entry in ` +
+    'content/media-consent.yaml. If it is a student, add a consent entry confirmed with the activities ' +
+    'office for season 2026-27. If it is not a person, add the whole phrase to permittedNamePhrases.'
+
+  const staleMessage = (place: string) =>
+    `names the student of consent entry MC-2025-003 at ${place}, whose consent entry is for season ` +
+    '2025-26, checked 2025-09-12. Consent does not carry over between seasons.'
+
+  const fixtureConsent = () => loadMediaConsent(contentWith())
+
+  function pageErrors(markdown: string) {
+    return checkPublishingPolicy({ pages: [pageFrom(markdown)], settings, consent: fixtureConsent() }).errors
+  }
+
+  function announcementErrors(body: string) {
+    const item = ['---', 'title: Practice is on as usual', 'date: 2026-10-20', '---', '', body, ''].join('\n')
+    return checkAnnouncements(announcementsContent({ 'item.md': item })).problems
+  }
+
+  function resultErrors(emptyLabel: string) {
+    const directory = contentWith({
+      'results.yaml': replaceOnce(
+        '  empty: No results have been posted for this season yet.',
+        `  empty: ${emptyLabel}`,
+      ),
+    })
+    return checkPublishingPolicy({
+      pages: resultsGuardedContent(directory),
+      settings,
+      consent: loadMediaConsent(directory),
+    }).errors
+  }
+
+  describe('a name with no consent entry names the file, the line and column, and the length', () => {
+    it('on a page', () => {
+      const errors = pageErrors(`Congratulations to ${NO_ENTRY}.`)
+      expect(errors.map(describeFinding)).toEqual([
+        `content/pages/example.md: ${noEntryMessage('line 6, column 20')} (docs/policies/website-publishing.md, Students 1 and 2)`,
+      ])
+      expectNoWordOf(NO_ENTRY, errors.map(describeFinding).join('\n'))
+    })
+
+    it('in an announcement', () => {
+      const errors = announcementErrors(`Congratulations to ${NO_ENTRY}.`)
+      expect(errors.map(describeFinding)).toEqual([
+        `content/announcements/item.md: ${noEntryMessage('line 6, column 20')} (docs/policies/website-publishing.md, Students 1 and 2)`,
+      ])
+      expectNoWordOf(NO_ENTRY, errors.map(describeFinding).join('\n'))
+    })
+
+    it('in a result', () => {
+      const errors = resultErrors(`No results from ${NO_ENTRY} yet.`)
+      expect(errors.map(describeFinding)).toEqual([
+        `content/results.yaml, labels: ${noEntryMessage('line 18, column 26')} (docs/policies/website-publishing.md, Students 1 and 2)`,
+      ])
+      expectNoWordOf(NO_ENTRY, errors.map(describeFinding).join('\n'))
+    })
+  })
+
+  describe("a name whose consent is for another season names the entry's consent reference and the place", () => {
+    it('on a page', () => {
+      const errors = pageErrors(`Congratulations to ${lapsed.publishedName} (2027).`)
+      expect(errors.map((error) => error.message)).toEqual([staleMessage('line 6, column 20')])
+      expectNoWordOf(lapsed.publishedName, errors.map(describeFinding).join('\n'))
+    })
+
+    it('in an announcement', () => {
+      const errors = announcementErrors(`Congratulations to ${lapsed.publishedName} (2027).`)
+      expect(errors.map((error) => error.message)).toEqual([staleMessage('line 6, column 20')])
+      expectNoWordOf(lapsed.publishedName, errors.map(describeFinding).join('\n'))
+    })
+
+    it('in a result', () => {
+      const errors = resultErrors(`No results from ${lapsed.publishedName} (2027) yet.`)
+      expect(errors.map((error) => error.message)).toEqual([staleMessage('line 18, column 26')])
+      expectNoWordOf(lapsed.publishedName, errors.map(describeFinding).join('\n'))
+    })
+  })
+
+  it('places a name the renderer has changed: split over two lines, in bold, or with an apostrophe written as an entity', () => {
+    const lines = (markdown: string) => pageErrors(markdown).map((error) => error.message).join('\n')
+    expect(lines(`Our thanks go\nto Quinn\nHalvorsen.`)).toContain('at line 7, column 4 (15 characters')
+    expect(lines(`Thanks to **Quinn** Halvorsen.`)).toContain('at line 6, column 13 (15 characters')
+    expect(lines(`Thanks to Rowan O&#39;Neill.`)).toContain('at line 6, column 11 (13 characters')
+  })
+
+  it('names a built page by the line and column of its HTML', () => {
+    const { errors } = checkPublishingPolicy({
+      pages: [],
+      settings,
+      consent: fixtureConsent(),
+      builtPages: [{ location: '/news/example/', html: `<main>\n<p>Thanks to <strong>${NO_ENTRY}</strong>.</p>\n</main>` }],
+    })
+    expect(errors.map((error) => error.message)).toEqual([
+      noEntryMessage('line 2, column 22 of the built page'),
+    ])
   })
 })

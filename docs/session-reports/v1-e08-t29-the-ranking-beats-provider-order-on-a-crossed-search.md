@@ -6,20 +6,31 @@
 | Spec | [`plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml`](../../plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml) |
 | Epic / release | `v1-e08-research-workflows` / `v1.4` |
 | Branch | `task/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search` |
-| Session status | IN PROGRESS: waiting for the operator's positions block (ac1, step 1) <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: waiting for the operator's replay (ac1, step 3) <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-This task is proposal first, and no code has changed. **Where it stands:** the positions block for
-all three labelled searches is with the operator
-([Operator follow-ups](#operator-follow-ups)). When its output is back I will say which features put
-rows the coach marked not relevant above relevant ones on the two crossed searches (t14, t16), and
-whether t05 behaves differently. Then I will propose a change with an offline replay block, and stop
-for the PM's ruling.
+This task is proposal first, and no code has changed. **Where it stands:** the operator's positions
+block ran on 2026-12-02 and reproduced every recorded figure on all three searches. The offline
+replay of the proposal is with the operator ([Operator follow-ups](#operator-follow-ups)). When its
+figures are back I will put a numbered proposal to the PM and stop for the ruling.
 
-The block reads the three saved searches, the three sheets and keys, and the dev store, and writes
-nothing. It prints positions, template ids, provider names, feature values and the coach's marks,
-and never a title, URL, snippet or label text. The session never opens a sheet or the store.
+What the positions show ([details](#what-the-positions-show)):
+* **BM25 puts the not-relevant rows on top on all three searches.** It holds the largest lead in
+  10 of 11 such pairs on t05, 16 of 23 on t14 and 41 of 47 on t16.
+* **It separates the coach's rows only on t05.** BM25 averages 0.745 on t05's relevant rows against
+  0.491 on the rest. On the crossed searches it is 0.595 against 0.536 (t14) and 0.594 against
+  0.576 (t16).
+* **What the crossed searches' provider order has, and the ranking lacks, is OpenAlex's own
+  order.** There OpenAlex answered the whole search in one joined request, one relevance order
+  over every query. Its first fifteen hold 7 of t16's relevant rows, which the ranking puts at 2, 3,
+  56, 88, 98, 169 and 185.
+* **t05 behaves the other way.** It was asked one query per request, before v1-e08-t10. Its
+  provider-order top ten all come from its first query's answer, and none of them is relevant.
+
+The provisional proposal is an eighth feature: a result's position in OpenAlex's one relevance order
+over the search, counted only where the search was asked in a joined request
+([The proposal to be replayed](#the-proposal-to-be-replayed)).
 
 ## Before the positions
 
@@ -82,6 +93,128 @@ lower bound.
 whether they agree with the record; if not, it uses the record as t24 did, after checking those
 three positions against the saved file.
 
+## What the positions show
+
+The positions block ran on 2026-12-02. Its whole output, positions, features and marks only, is
+under [Operator commands that ran](#operator-commands-that-ran).
+
+### Every record reproduced
+
+| Search | Labelled rows, relevant | As labelled | Today's code | Provider order | How it was read |
+|---|---|---|---|---|---|
+| t05 | 20, 3 | 0.746 | 0.767 (1 unseen row in its top ten) | 0.000 | the 200 saved results; labels from the PM's record (no sheet on the Desktop), provider positions checked |
+| t14 | 19, 6 | 0.438 | 0.459 (3 unseen) | 0.746 | the stored record, 2,758 merged results; with recency counted, the rebuild puts all 200 saved results at their saved ranks |
+| t16 | 19, 11 | 0.568 | 0.568 (0 unseen) | 0.679 | the stored record, 2,607 merged results; today's code puts all 200 at their saved ranks with the same features |
+
+Each line ends `REPRODUCED` for every recorded figure. t14's rebuild with recency counted gives the
+same ranks with the same features for 89 of the 200. The other 111 differ in a feature value but
+not in rank. v1-e08-t21's DOI rule (2026-11-12) merged after t14's search, and is the likely cause.
+t16's own record has 5 providers answering, OpenAlex in two joined requests (24 and 13 queries,
+v1-e08-t20's split), Crossref rate limited on 35 of 37 queries and the Federal Register on 4.
+
+### Which features put not-relevant rows above relevant ones
+
+These are the pairs where a row the coach marked not relevant ranks above one marked relevant, in
+today's order. "Largest lead" counts the pairs in which that feature's contribution gives the
+not-relevant row its biggest advantage.
+
+| Feature | t05: pairs it favours / largest lead (of 11) | t14 (of 23) | t16 (of 47) |
+|---|---|---|---|
+| BM25 | 11 / 10 | 19 / 16 | 47 / 41 |
+| Open access | 0 / 0 | 7 / 4 | 8 / 3 |
+| Citations | 4 / 1 | 7 / 2 | 20 / 3 |
+| Provider agreement | 0 / 0 | 4 / 1 | 0 / 0 |
+| Recency, source type, peer review | none | none | none |
+
+1. **BM25 leads everywhere, but discriminates only on t05.** Its mean over relevant and
+   not-relevant rows: t05 0.745 against 0.491, t14 0.595 against 0.536, t16 0.594 against 0.576.
+   On a crossed search the not-relevant rows match the 26 or 27 query words as well as the relevant
+   ones do. Scored one query at a time it does no better: the best single query's coverage is 0.33
+   to 1.00 for relevant rows and 0.43 to 0.88 for the rest on t16.
+2. **Open access, second.** On both crossed searches the relevant rows are the closed ones:
+   1 of t14's 6 and 3 of t16's 11 (its ranks 4, 5 and 56), against none of the not-relevant rows
+   that report one. It costs each 0.05. On t05 every labelled row is open.
+3. **Citations** favour a not-relevant row in 20 of t16's 47 pairs, by little (0.460 in all,
+   largest lead in 3).
+4. **Recency no longer moves anything.** v1-e08-t24's rule makes it unknown on all three searches.
+5. **The same row is first on both crossed searches.** It is Crossref-only, with identical feature
+   values and title and snippet lengths on both (BM25 1.000 on title and snippet alike), so it is
+   very likely one work. The coach marked it not relevant both times.
+6. **Every row of every top ten has a snippet**, though only 974 of t14's 2,758 results and 847 of
+   t16's 2,607 do. The relevant rows the ranking buries have snippets too, so the missing snippets
+   are not what separates them.
+
+### What provider order has that the ranking lacks
+
+Provider order is OpenAlex's order on all three searches: the first call is query 1's OpenAlex call.
+* **On the crossed searches that order is one relevance order over the whole search.** Since
+  v1-e08-t10, OpenAlex is asked every query in one joined `search=`. On t14 that is 12 queries in one
+  request; on t16, 37 queries in two. OpenAlex sorts the joined answer by its own relevance score,
+  and every query's record keeps that order.
+  * t16: of the labelled rows at OpenAlex's first fifteen positions (in either of its two joined
+    requests), 7 are relevant and 5 not. The
+    ranking holds the relevant ones at 3 (OpenAlex's 2nd), 56 (1st), 185 (4th), 88 (7th), 169
+    (9th), 98 (12th) and 2 (14th).
+  * t14: OpenAlex's 1st, 2nd, 4th and 12th are relevant. The ranking holds them at 2, 76, 52 and 12.
+* **On t05 it is seven separate orders, one per query.** t05 ran on 2026-11-02, before the join. Its
+  provider-order top ten is query 1's OpenAlex positions 1 to 16, and all ten are not relevant
+  (today's ranks 67 to 168). Its relevant rows are 17th in query 2's answer, 41st in query 5's and 57th in
+  query 3's. A first place in one query's answer and a first place in another's are ranked against
+  different words, so a per-query position says nothing across a search.
+
+So on t05 the ranking's BM25 rescues relevant rows from a per-query provider order. On the crossed
+searches it buries the ones a joined provider order had near the top.
+
+## The proposal to be replayed
+
+**An eighth feature, OpenAlex's relevance position.** The feature is a result's position in
+OpenAlex's relevance order over the search, scored 1 / log2(1 + position). It counts only when
+OpenAlex answered the search's queries in a joined request, so that its order ranks the whole
+search. A result OpenAlex did not return, and every result of a search asked one query per request,
+has it unknown. Unknown is not 0, as for the other features, so a Crossref-only, government or feed
+result is not marked down for it.
+
+Why this and not another change:
+* **It adds the one signal provider order has and the ranking lacks on the crossed searches.** It
+  leaves BM25, which carries t05, where it is.
+* **It does not count a per-query order.** A per-query position cannot be compared across queries.
+  That is why t24's version, the position in the first call that returned a result, lowered t05 at
+  weights 0.10 and above.
+* **Every search today joins.** Since v1-e08-t10, every expanded search asks OpenAlex in joined
+  requests, so the rule applies to every such search. A typed search of one query is its own
+  "joined" request: its order ranks the whole search too.
+
+**What the replay scores** (no provider call, no model, writes nothing):
+* the feature at weights 0.05, 0.10, 0.15, 0.20 and 0.30, with two decays: 1 / log2(1 + p), and
+  10 / (9 + p), which falls more slowly over the first ten;
+* each one twice:
+  * "joined", the proposal. t05 does not change, by construction.
+  * "every", counting t05's per-query positions as well. That shows what the feature would do
+    to a per-query order, and is t24's measure again with today's recency rule.
+* open access at weight 0, alone and with the joined feature, because relevant rows are the closed
+  ones on both crossed searches. It is measured, not proposed: open access is there because an open
+  copy can be cut.
+
+Each search is replayed as the positions block read it:
+* t05 over its 200 saved results, its OpenAlex position from the call that first returned each;
+* t14 and t16 over every merged result of their stored records, each result's OpenAlex position
+  being the best it holds in any OpenAlex record of the search.
+
+A row the coach never saw that enters a top ten counts as not relevant, so a score with unseen rows
+is a lower bound. The feature will lift some of OpenAlex's first works that the labelled ranking
+left out of its top 200, and the replay counts them.
+
+**What I will not claim.** Two crossed searches on one topic are the evidence, and the grid is
+coarse on purpose. A weight is chosen only from figures that hold on both crossed searches and leave
+t05 where it is.
+
+**How it would be built, after a ruling.** These are the plans, not code:
+* the fan-out already knows which providers it asked in one call (`MultiQuerySearchProvider`) and
+  would hand that to the rank stage;
+* the table would gain the weight and name the providers whose joined answer is a relevance order,
+  `openalex` only (the feeds are joined too, but their order is the feeds', not a relevance order);
+* the explanation would read, for example, "OpenAlex's 2nd".
+
 ## Plan nodes
 
 | Node | Status | Notes |
@@ -92,7 +225,7 @@ three positions against the saved file.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the operator's positions block has run on the three labelled searches, and the PM has ruled on the proposal before any code | NOT RUN | The positions block is with the operator. |
+| ac1: the operator's positions block has run on the three labelled searches, and the PM has ruled on the proposal before any code | NOT RUN | The positions block ran on 2026-12-02 and reproduced every record ([What the positions show](#what-the-positions-show)). The replay is with the operator; the PM has not ruled. |
 | ac2: the ruled change holds by tests on fixtures shown failing first, and all three searches' replayed nDCG@10 are recorded beside today's (operator) | NOT RUN | Waits for ac1. |
 | Node: `uv run pytest packages/debate_core/tests/application -k ranking` | NOT RUN | Waits for ac1. |
 
@@ -131,24 +264,432 @@ None.
     worktree stayed clean.
 
   The block holds no `#` and no `!` (zsh history expansion), and only ASCII.
+* **The replay block was tested the same way.** Its `today` line reproduced the positions block's
+  figures on the synthetic world (0.651, 0.450 and 0.452). It reads only what the positions block
+  reads, and nothing under the synthetic `HOME` changed.
 
 ## Operator follow-ups
 
-**Operator command: positions of the labelled rows, all three searches** (seconds; no network, no
-model, no provider call, writes nothing)
+**Operator command: the replay of the proposal, all three searches** (seconds; no network, no model,
+no provider call, writes nothing)
 
-Where: your Mac, any terminal; the block changes into this task's worktree itself. It reads:
-* the three saved searches on your Desktop: `search-policy-nhi.json` (t05),
-  `search-policy-nhi-mechanisms.json` (t14) and `search-policy-nhi-crossing-dev445.json` (t16);
-* their sheets and keys: `labels-policy-nhi.csv` and `key-policy-nhi.csv` if they are there (t05's
-  labels otherwise come from the PM's record), `labels-policy-nhi-mechanisms.csv` and
-  `key-policy-nhi-mechanisms.csv`, `labels-policy-nhi-crossing-dev445-filled.csv` and
-  `key-policy-nhi-crossing-dev445.csv`;
-* the dev store `~/.debate-research/dev/debate.sqlite3`.
+Where: your Mac, any terminal; the block changes into this task's worktree itself. It reads the same
+files as the positions block: the three saved searches, the t14 and t16 sheets and keys (t05's labels
+come from the PM's record, as before), and the dev store, read-only.
 
-If a saved search or a t14 or t16 sheet has another name, the block stops and lists the Desktop's
-`search-`, `labels-` and `key-policy-nhi` file names. Change the name in the command and paste it
-again.
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search
+if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif pgrep -f 'debate-research ' > /dev/null; then echo "STOP: a debate-research command is running; let it finish first"; else .venv/bin/python -I -B - "$HOME/.debate-research/dev" "$HOME/Desktop/search-policy-nhi.json" "$HOME/Desktop/labels-policy-nhi.csv" "$HOME/Desktop/key-policy-nhi.csv" "$HOME/Desktop/search-policy-nhi-mechanisms.json" "$HOME/Desktop/labels-policy-nhi-mechanisms.csv" "$HOME/Desktop/key-policy-nhi-mechanisms.csv" "$HOME/Desktop/search-policy-nhi-crossing-dev445.json" "$HOME/Desktop/labels-policy-nhi-crossing-dev445-filled.csv" "$HOME/Desktop/key-policy-nhi-crossing-dev445.csv" <<'EOF'
+import csv
+import json
+import math
+import sqlite3
+import sys
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+RECORDED = {
+    "t05": {"relevant": 3, "rows": 20, "labelled": 0.746, "provider": 0.000, "today": 0.767, "marked": {1: 117, 9: 441, 10: 257}},
+    "t14": {"relevant": 6, "rows": 19, "labelled": 0.438, "provider": 0.746, "today": 0.459},
+    "t16": {"relevant": 11, "rows": 19, "labelled": 0.568, "provider": 0.679, "today": 0.568},
+}
+FEATURES = ("bm25", "recency", "source_type", "peer_reviewed", "open_access", "citations", "provider_agreement")
+SHORT = ("bm25", "rec", "src", "peer", "oa", "cite", "agree")
+PROVIDER_SHORT = {"openalex": "OA", "crossref": "CR", "federal_register": "FR", "govinfo": "GI", "rss": "RS", "semantic_scholar": "SS"}
+
+
+class Stop(Exception):
+    pass
+
+
+class Unbounded:
+    def __init__(self, filters):
+        self.source_types = filters.source_types
+        self.since = filters.since
+        self.until = filters.until
+        self.max_results = 10**9
+
+
+def num(value, places=3):
+    return "-" if value is None else f"{value:.{places}f}"
+
+
+def ndcg_at_10(positions, relevant_count):
+    if relevant_count == 0:
+        return None
+    dcg = sum(1 / math.log2(p + 1) for p in positions if p is not None and p <= 10)
+    ideal = sum(1 / math.log2(i + 2) for i in range(min(relevant_count, 10)))
+    return dcg / ideal
+
+
+def parse_time(text):
+    return None if text is None else datetime.fromisoformat(text)
+
+
+def saved_search(path):
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if "results" not in document:
+        document = document.get("data") or (document.get("error") or {}).get("details") or {}
+    if not document.get("results") or not document.get("search_id"):
+        raise Stop(f"{path.name} holds no saved search with results")
+    return document
+
+
+def read_rows(path):
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        names = [(name or "").strip().lstrip(chr(0xFEFF)).strip().lower() for name in reader.fieldnames or []]
+        reader.fieldnames = names
+        return names, list(reader)
+
+
+def relevance(text):
+    word = (text or "").strip().lower()
+    if word in ("y", "yes", "1", "true", "x"):
+        return True
+    if word in ("n", "no", "0", "false"):
+        return False
+    return None
+
+
+def labelled_rows(labels_path, key_path, results_by_rank):
+    names, rows = read_rows(labels_path)
+    if "relevant" not in names:
+        raise Stop(f"{labels_path.name} has no relevant column")
+    if "rank" in names:
+        keyed = {index: (int(row["rank"]), None) for index, row in enumerate(rows)}
+        note = "rank column in the sheet"
+    elif "item" in names:
+        if key_path is None or not key_path.is_file():
+            raise Stop(f"{labels_path.name} numbers its rows by item and its key file is missing")
+        key_names, key_rows = read_rows(key_path)
+        if not {"item", "rank", "provider_order"} <= set(key_names):
+            raise Stop(f"{key_path.name} lacks item, rank or provider_order")
+        by_item = {row["item"].strip(): (int(row["rank"]), int(row["provider_order"])) for row in key_rows}
+        keyed = {}
+        for index, row in enumerate(rows):
+            item = (row.get("item") or "").strip()
+            if item not in by_item:
+                raise Stop(f"{labels_path.name}: an item the key does not hold (row {index + 1})")
+            keyed[index] = by_item[item]
+        note = f"items joined to {key_path.name}"
+    else:
+        raise Stop(f"{labels_path.name} has neither an item nor a rank column")
+    out = []
+    url_mismatch = 0
+    order_mismatch = 0
+    for index, row in enumerate(rows):
+        rank, key_order = keyed[index]
+        result = results_by_rank.get(rank)
+        if result is None:
+            raise Stop(f"{labels_path.name}: a row names rank {rank}, which the saved search lacks")
+        sheet_url = (row.get("url") or "").strip()
+        if sheet_url and sheet_url not in (result.get("url"), result.get("canonical_url")):
+            url_mismatch += 1
+        if key_order is not None and not key_order == result.get("provider_order"):
+            order_mismatch += 1
+        out.append((rank, relevance(row.get("relevant"))))
+    note += f"; urls differing from the saved result {url_mismatch}; provider_order differing from the key {order_mismatch}"
+    return out, note
+
+
+def check_marked(name, results):
+    marked = RECORDED[name].get("marked") or {}
+    by_rank = {result["rank"]: result for result in results}
+    for rank, order in marked.items():
+        if by_rank.get(rank, {}).get("provider_order") is None or not by_rank[rank]["provider_order"] == order:
+            raise Stop(f"the saved {name} search is not the one recorded: rank {rank} is not at provider position {order}")
+    return marked
+
+
+def recorded_rows(name, results):
+    marked = RECORDED[name].get("marked")
+    if not marked:
+        raise Stop(f"{name}'s sheet is missing and no record gives its labels")
+    check_marked(name, results)
+    top = {x["rank"] for x in sorted(results, key=lambda x: x["rank"])[:10]} | {
+        x["rank"] for x in sorted(results, key=lambda x: x["provider_order"])[:10]
+    }
+    rows = [(rank, rank in marked) for rank in sorted(top)]
+    return rows, "no sheet: rows rebuilt from the saved search, labels from the PM's record (provider positions checked)"
+
+
+def candidate_key(candidate):
+    return (candidate.provider, candidate.provider_record_id, str(candidate.url), candidate.title)
+
+
+def order_key(entry):
+    published = entry["published"]
+    return (-entry["total"], published is None, -published.timestamp() if published is not None else 0.0, entry["url"])
+
+
+def load_store(data_dir, search_id):
+    database = data_dir / "debate.sqlite3"
+    wal = data_dir / "debate.sqlite3-wal"
+    if not database.is_file():
+        return None, None, "no store file"
+    if wal.is_file() and wal.stat().st_size > 0:
+        raise Stop("the store has an unmerged write-ahead log; close every debate-research and rerun")
+    connection = sqlite3.connect(database.as_uri() + "?mode=ro&immutable=1", uri=True)
+    try:
+        search_row = connection.execute("SELECT document FROM searches WHERE search_id = ?", (search_id,)).fetchone()
+        status_rows = connection.execute(
+            "SELECT document FROM search_provider_statuses WHERE search_id = ? ORDER BY position", (search_id,)
+        ).fetchall()
+    finally:
+        connection.close()
+    if search_row is None or not status_rows:
+        return None, None, "the store holds no record of this search"
+    return search_row[0], [row[0] for row in status_rows], "stored"
+
+
+JOINED = {"t05": False, "t14": True, "t16": True}
+JOINED_WHY = {
+    "t05": "asked one query per request (2026-11-02, before v1-e08-t10 joined them)",
+    "t14": "asked in one joined request (v1-e08-t10)",
+    "t16": "asked in joined requests (v1-e08-t10, split by v1-e08-t20)",
+}
+
+
+def log_decay(p):
+    return 1 / math.log2(1 + p)
+
+
+def reciprocal_decay(p):
+    return 10 / (9 + p)
+
+
+def universe(name, data_dir, search_path, labels_path, key_path):
+    from debate_core.application.federated_dedupe import merge_candidates
+    from debate_core.application.federated_ranking import (
+        FEDERATED_RANKING_CONFIG_PATH,
+        load_federated_ranking_config,
+        rank_merged_candidates,
+        recency_counts,
+    )
+    from debate_core.domain import Search, SearchFilters
+    from debate_core.domain.discovery import ProviderOutcome, ProviderStatus
+    from debate_core.domain.search import SearchExpansion
+
+    saved = saved_search(search_path)
+    results = saved["results"]
+    results_by_rank = {result["rank"]: result for result in results}
+    if labels_path is not None and labels_path.is_file():
+        rows, label_note = labelled_rows(labels_path, key_path, results_by_rank)
+    else:
+        rows, label_note = recorded_rows(name, results)
+    config = load_federated_ranking_config(FEDERATED_RANKING_CONFIG_PATH)
+    weights = {f: config.weights.weight_of(f) for f in FEATURES}
+
+    def url_key(item):
+        return item.get("canonical_url") or item.get("url")
+
+    labels = {url_key(results_by_rank[rank]): relevant for rank, relevant in rows}
+    place_by_key = {
+        url_key(r): place
+        for place, r in enumerate(sorted(results, key=lambda r: (r.get("provider_order") is None, r.get("provider_order") or 0)), start=1)
+    }
+    calls = saved.get("provider_calls") or []
+    query_texts = list(dict.fromkeys(call["query"] for call in calls))
+    entries = []
+    notes = []
+    search_doc, status_docs, store_note = load_store(data_dir, saved["search_id"])
+    if search_doc is not None:
+        search = Search.model_validate_json(search_doc)
+        statuses = [ProviderStatus.model_validate_json(doc) for doc in status_docs]
+        candidates = []
+        openalex_position = {}
+        firsts = set()
+        for status in statuses:
+            if status.response is None:
+                continue
+            for position, candidate in enumerate(status.response.results, start=1):
+                candidates.append(candidate)
+                if status.provider == "openalex":
+                    key = candidate_key(candidate)
+                    if key not in openalex_position or position < openalex_position[key]:
+                        openalex_position[key] = position
+                    if position == 1:
+                        firsts.add(key)
+        merged = merge_candidates(candidates)
+        answered = len({status.provider for status in statuses if status.outcome is ProviderOutcome.OK})
+        ranked = rank_merged_candidates(
+            merged,
+            queries=query_texts,
+            filters=Unbounded(search.filters),
+            answered_providers=answered,
+            now=search.created_at,
+            config=config,
+            expansion=search.expansion,
+        )
+        for entry in ranked:
+            c = entry.candidate
+            positions = [openalex_position[candidate_key(m)] for m in c.members if candidate_key(m) in openalex_position]
+            entries.append(
+                {
+                    "key": c.canonical_url or c.url,
+                    "url": c.canonical_url or c.url,
+                    "total": entry.total_score,
+                    "contributions": dict(entry.contributions),
+                    "published": c.published_at,
+                    "openalex": min(positions) if positions else None,
+                }
+            )
+        openalex_records = sum(1 for s in statuses if s.provider == "openalex" and s.response is not None and s.response.results)
+        notes.append(f"universe: every merged result of the stored search ({len(entries)})")
+        notes.append(f"OpenAlex records with results {openalex_records}, distinct first results among them {len(firsts)}")
+    else:
+        expansion_json = saved.get("expansion") or {}
+        expansion = SearchExpansion.model_validate(expansion_json) if expansion_json else None
+        filters = SearchFilters.model_validate(saved.get("filters") or {})
+        counts = recency_counts(expansion, filters, counts_within_days=config.recency.counts_within_days)
+        bounds = []
+        total_results = 0
+        for call in calls:
+            count = int(call.get("results") or 0)
+            bounds.append((total_results, total_results + count, call["provider"]))
+            total_results += count
+        for r in results:
+            features = dict(r.get("features") or {})
+            if not counts:
+                features["recency"] = None
+            contributions = {f: weights[f] * features[f] if features.get(f) is not None else 0.0 for f in FEATURES}
+            openalex = None
+            porder = r.get("provider_order")
+            if porder is not None:
+                for start, end, provider in bounds:
+                    if start < porder <= end:
+                        openalex = porder - start if provider == "openalex" else None
+                        break
+            entries.append(
+                {
+                    "key": url_key(r),
+                    "url": url_key(r) or "",
+                    "total": sum(contributions.values()),
+                    "contributions": contributions,
+                    "published": parse_time(r.get("published_at")),
+                    "openalex": openalex,
+                }
+            )
+        notes.append(f"universe: the {len(results)} saved results ({store_note}); OpenAlex position from the call that first returned each")
+    notes.append(f"labels: {len(rows)} rows ({label_note})")
+    notes.append(f"OpenAlex {JOINED_WHY[name]}")
+    return {"entries": entries, "labels": labels, "place": place_by_key, "notes": notes}
+
+
+def score(world, total_of):
+    labels = world["labels"]
+    order = sorted(world["entries"], key=lambda e: order_key({"total": total_of(e), "published": e["published"], "url": e["url"]}))
+    relevant_count = sum(1 for v in labels.values() if v)
+    positions = [i for i, e in enumerate(order, start=1) if labels.get(e["key"])]
+    value = ndcg_at_10(positions, relevant_count)
+    top = sum(1 for p in positions if p <= 10)
+    unseen = sum(1 for e in order[:10] if e["key"] not in labels)
+    return value, top, unseen, positions
+
+
+def main():
+    data_dir = Path(sys.argv[1]).expanduser()
+    names = ("t05", "t14", "t16")
+    paths = sys.argv[2:]
+    if not len(paths) == 9:
+        raise Stop("expected three paths per search")
+    needed = [Path(p) for i, p in enumerate(paths) if i % 3 == 0 or (i % 3 == 1 and i > 2)]
+    missing = [p.name for p in needed if not p.is_file()]
+    if missing:
+        raise Stop(f"missing {missing}")
+    worlds = {}
+    for index, name in enumerate(names):
+        search_path, labels_path, key_path = (Path(p) for p in paths[index * 3 : index * 3 + 3])
+        worlds[name] = universe(name, data_dir, search_path, labels_path, key_path if key_path.is_file() else None)
+        print(f"=== {name} ===")
+        for note in worlds[name]["notes"]:
+            print("  " + note)
+        labels = worlds[name]["labels"]
+        place = worlds[name]["place"]
+        relevant_count = sum(1 for v in labels.values() if v)
+        provider = ndcg_at_10([place[k] for k, v in labels.items() if v], relevant_count)
+        worlds[name]["provider"] = provider
+        print(f"  provider order nDCG@10 {num(provider)}")
+
+    def variant(decay=None, weight=0.0, joined_only=True, open_access=True):
+        def total_for(name):
+            def total(e):
+                value = e["total"]
+                if not open_access:
+                    value -= e["contributions"]["open_access"]
+                if weight and e["openalex"] is not None and (JOINED[name] or not joined_only):
+                    value += weight * decay(e["openalex"])
+                return value
+
+            return total
+
+        return total_for
+
+    variants = [("today", variant())]
+    for scope, joined_only in (("joined", True), ("every", False)):
+        for decay_name, decay in (("log", log_decay), ("recip", reciprocal_decay)):
+            for weight in (0.05, 0.10, 0.15, 0.20, 0.30):
+                variants.append((f"openalex position, {scope}, {decay_name}, {weight:.2f}", variant(decay, weight, joined_only)))
+    variants.append(("open access weight 0", variant(open_access=False)))
+    for weight in (0.15, 0.20):
+        variants.append((f"open access 0 + openalex position, joined, log, {weight:.2f}", variant(log_decay, weight, True, False)))
+
+    print()
+    print("nDCG@10 (relevant in top ten / unseen rows in top ten); * = above provider order; - = below today")
+    print(f"{'variant':<56} {'t05':>18} {'t14':>18} {'t16':>18}")
+    baseline = {}
+    details = {}
+    for label, make in variants:
+        cells = []
+        for name in names:
+            value, top, unseen, positions = score(worlds[name], make(name))
+            if label == "today":
+                baseline[name] = value
+            flag = ("*" if value > worlds[name]["provider"] + 1e-9 else " ") + ("-" if value < baseline[name] - 1e-9 else " ")
+            cells.append(f"{num(value)} ({top}/{unseen}){flag}")
+            details[(label, name)] = positions
+        print(f"{label:<56} " + " ".join(f"{c:>18}" for c in cells))
+    print()
+    print("relevant rows' positions, today and the joined log variants")
+    for label, _ in variants:
+        if label == "today" or (label.startswith("openalex position, joined, log")):
+            print(f"  {label}: " + "; ".join(f"{name} " + ",".join(str(p) for p in details[(label, name)]) for name in names))
+
+
+try:
+    main()
+except Stop as stop:
+    print("STOP:", stop)
+    sys.exit(1)
+except Exception as failure:
+    frames = traceback.extract_tb(failure.__traceback__)
+    own = [frame for frame in frames if frame.filename == "<stdin>"]
+    where = own[-1] if own else frames[-1]
+    print("FAILED:", type(failure).__name__, "at block line", where.lineno, "in", where.name)
+    sys.exit(2)
+EOF
+fi
+```
+
+**What success looks like:** three short sections, `=== t05`, `=== t14` and `=== t16`, each
+ending with its provider-order nDCG@10 (0.000, 0.746 and 0.679). For t14 and t16 a line `OpenAlex
+records with results …, distinct first results among them …` shows whether the records share one
+joined order: I expect 12 records and 1 distinct first result on t14, and 37 and 2 (one per joined
+request) on t16. A different count is still worth pasting: a query's record holds only the works
+attributed to it. Then a table of
+nDCG@10 per variant and search, whose first line, `today`, should read 0.767, 0.459 and 0.568. Last
+come the relevant rows' positions for today and the joined variants.
+
+**Paste back everything it prints.** It holds scores, counts and positions only.
+
+## Operator commands that ran
+
+### The positions block (2026-12-02)
+
+**Operator command: positions of the labelled rows, all three searches.** It took seconds, and
+was run as written here.
 
 ```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search
@@ -703,15 +1244,352 @@ EOF
 fi
 ```
 
-**What success looks like:** three sections, `=== t05`, `=== t14` and `=== t16`. In each:
-* `labels:` with 20, 19 and 19 rows, and `urls differing from the saved result 0` for a sheet;
-* for t14 and t16, two `rebuild` lines; one of them should read the same rank for every saved
-  result (t14: `recency counted`, t16: `today`). For t05, `rebuild: not possible`, which is expected;
-* the tables, the four `nDCG@10` lines, and a `recorded … REPRODUCED` line.
+Its output, as the operator pasted it:
 
-A `DIFFERS`, a `STOP:` or a `FAILED:` line is still worth pasting back exactly as printed. **Paste
-back everything the block prints.** It holds positions, counts, feature values, template ids,
-provider names and search ids, and no title, URL, snippet, publisher or label text.
+```text
+=== t05: search-policy-nhi.json ===
+search 01M6FK1EQGZXEX494EZYC29W4M created not in the store status PARTIAL
+expansion taxonomy 1.2.0 argument politics-da need link topic policy-2026-27-nhi queries 7
+  q1: politics-da/link/1 window 1826
+  q2: politics-da/link/2 window 1826
+  q3: politics-da/link/3 window 1826
+  q4: politics-da/link/4 window 1826
+  q5: politics-da/link/5 window 1826
+  q6: politics-da/link/6 window 1826
+  q7: politics-da/link/7 window 1826
+providers [('openalex', 'ok', 7, 0, 700), ('rss', 'partial', 7, 0, 0)]
+universe: the 200 saved results (the store holds no record of this search); distinct query terms 14
+rebuild: not possible (the store holds no record of this search); today's features are the saved ones, recency unknown (v1-e08-t24)
+labels: 20 rows (no sheet: rows rebuilt from the saved search, labels from the PM's record (provider positions checked))
+-- positions and provenance (one row per labelled row, plus unseen rows in today's top ten) --
+today labelled pplace porder first       providers      type        in-call positions        found by (query numbers)  mark
+    1        1     80    117 q2/OA       OA             scholarly   OA17                     not stored                y
+    2        2     85    125 q2/OA       OA             scholarly   OA25                     not stored                n
+    3        3    190    501 q6/OA       OA             scholarly   OA1                      not stored                n
+    4        6    154    319 q4/OA       OA             scholarly   OA19                     not stored                n
+    5        5     72    108 q2/OA       OA             scholarly   OA8                      not stored                n
+    6        7    179    436 q5/OA       OA             scholarly   OA36                     not stored                n
+    7        9    183    441 q5/OA       OA             scholarly   OA41                     not stored                y
+    8        8     77    113 q2/OA       OA             scholarly   OA13                     not stored                n
+    9       10    135    257 q3/OA       OA             scholarly   OA57                     not stored                y
+   10        -    128    246 q3/OA       OA             scholarly   OA46                     not stored                unseen
+   24        4     70    103 q2/OA       OA             scholarly   OA3                      not stored                n
+   67       80      1      1 q1/OA       OA             scholarly   OA1                      not stored                n
+   75       90      3      4 q1/OA       OA             scholarly   OA4                      not stored                n
+   85      100      9     15 q1/OA       OA             scholarly   OA15                     not stored                n
+   87      101      7     11 q1/OA       OA             scholarly   OA11                     not stored                n
+   90      105      8     13 q1/OA       OA             scholarly   OA13                     not stored                n
+   98      113      2      3 q1/OA       OA             scholarly   OA3                      not stored                n
+  112      126     10     16 q1/OA       OA             scholarly   OA16                     not stored                n
+  125      142      5      7 q1/OA       OA             scholarly   OA7                      not stored                n
+  134      153      6     10 q1/OA       OA             scholarly   OA10                     not stored                n
+  168      188      4      6 q1/OA       OA             scholarly   OA6                      not stored                n
+-- today's features and contributions --
+today   bm25    rec    src   peer     oa   cite  agree | c. bm25 c.  rec c.  src c. peer c.   oa c. cite c.agree |  total  mark
+    1  0.949      -  1.000      -  1.000  0.519  0.000 |   0.427   0.000   0.100   0.000   0.050   0.052   0.000 |  0.629  y
+    2  1.000      -  1.000      -  1.000  0.100  0.000 |   0.450   0.000   0.100   0.000   0.050   0.010   0.000 |  0.610  n
+    3  0.863      -  1.000      -  1.000  0.347  0.000 |   0.388   0.000   0.100   0.000   0.050   0.035   0.000 |  0.573  n
+    4  0.757      -  1.000      -  1.000  0.233  0.000 |   0.340   0.000   0.100   0.000   0.050   0.023   0.000 |  0.514  n
+    5  0.748      -  1.000      -  1.000  0.233  0.000 |   0.337   0.000   0.100   0.000   0.050   0.023   0.000 |  0.510  n
+    6  0.722      -  1.000      -  1.000  0.201  0.000 |   0.325   0.000   0.100   0.000   0.050   0.020   0.000 |  0.495  n
+    7  0.699      -  1.000      -  1.000  0.100  0.000 |   0.315   0.000   0.100   0.000   0.050   0.010   0.000 |  0.475  y
+    8  0.722      -  1.000      -  1.000  0.000  0.000 |   0.325   0.000   0.100   0.000   0.050   0.000   0.000 |  0.475  n
+    9  0.587      -  1.000      -  1.000  0.347  0.000 |   0.264   0.000   0.100   0.000   0.050   0.035   0.000 |  0.449  y
+   10  0.577      -  1.000      -  1.000  0.371  0.000 |   0.260   0.000   0.100   0.000   0.050   0.037   0.000 |  0.447  unseen
+   24  0.543      -  1.000      -  1.000  0.000  0.000 |   0.244   0.000   0.100   0.000   0.050   0.000   0.000 |  0.394  n
+   67  0.304      -  1.000      -  1.000  0.487  0.000 |   0.137   0.000   0.100   0.000   0.050   0.049   0.000 |  0.335  n
+   75  0.302      -  1.000      -  1.000  0.434  0.000 |   0.136   0.000   0.100   0.000   0.050   0.043   0.000 |  0.329  n
+   85  0.288      -  1.000      -  1.000  0.447  0.000 |   0.130   0.000   0.100   0.000   0.050   0.045   0.000 |  0.325  n
+   87  0.296      -  1.000      -  1.000  0.410  0.000 |   0.133   0.000   0.100   0.000   0.050   0.041   0.000 |  0.324  n
+   90  0.331      -  1.000      -  1.000  0.233  0.000 |   0.149   0.000   0.100   0.000   0.050   0.023   0.000 |  0.322  n
+   98  0.373      -  1.000      -  1.000  0.000  0.000 |   0.168   0.000   0.100   0.000   0.050   0.000   0.000 |  0.318  n
+  112  0.299      -  1.000      -  1.000  0.259  0.000 |   0.134   0.000   0.100   0.000   0.050   0.026   0.000 |  0.310  n
+  125  0.266      -  1.000      -  1.000  0.333  0.000 |   0.120   0.000   0.100   0.000   0.050   0.033   0.000 |  0.303  n
+  134  0.236      -  1.000      -  1.000  0.426  0.000 |   0.106   0.000   0.100   0.000   0.050   0.043   0.000 |  0.299  n
+  168  0.302      -  1.000      -  1.000  0.000  0.000 |   0.136   0.000   0.100   0.000   0.050   0.000   0.000 |  0.286  n
+relevant 3 of 20 rows, unanswered 0
+nDCG@10 as labelled: 0.746 (relevant in top ten 3; relevant at 1,9,10)
+nDCG@10 today's code: 0.767 (relevant in top ten 3; relevant at 1,7,9)
+nDCG@10 provider order (place among saved results): 0.000 (relevant in top ten 0; relevant at 80,135,183)
+nDCG@10 provider order (raw provider_order): 0.000 (relevant in top ten 0; relevant at 117,257,441)
+unseen rows in today's top ten: 1 (counted not relevant, so today's figure is a lower bound when above 0)
+recorded 3 of 20, 0.746 as labelled against 0.000: REPRODUCED; today's code recorded 0.767: REPRODUCED
+-- which features put a labelled not-relevant row above a relevant one, today --
+pairs (not relevant above relevant): 11
+feature  favours_the_not_relevant  sum_of_its_lead  decisive  removing_it_alone_flips
+bm25                           11            0.845        10                       6
+rec                             0            0.000         0                       0
+src                             0            0.000         0                       0
+peer                            0            0.000         0                       0
+oa                              0            0.000         0                       0
+cite                            4            0.061         1                       0
+agree                           0            0.000         0                       0
+unseen rows above a relevant row (summed over relevant rows): 0
+-- mean feature value, labelled relevant against labelled not relevant, today --
+bm25   relevant 0.745 (known 3 of 3)   not relevant 0.491 (known 17 of 17)
+rec    relevant - (known 0 of 3)       not relevant - (known 0 of 17)
+src    relevant 1.000 (known 3 of 3)   not relevant 1.000 (known 17 of 17)
+peer   relevant - (known 0 of 3)       not relevant - (known 0 of 17)
+oa     relevant 1.000 (known 3 of 3)   not relevant 1.000 (known 17 of 17)
+cite   relevant 0.322 (known 3 of 3)   not relevant 0.244 (known 17 of 17)
+agree  relevant 0.000 (known 3 of 3)   not relevant 0.000 (known 17 of 17)
+
+=== t14: search-policy-nhi-mechanisms.json ===
+search 01M6WWSETYS7GRSQCPJH413CTG created 2026-11-08 06:16 status COMPLETE
+expansion taxonomy 1.5.0 argument politics-da need link topic policy-2026-27-nhi queries 12
+  q1: politics-da/link/1 window 1826
+  q2: politics-da/link/2 window 1826
+  q3: politics-da/link/3 window 1826
+  q4: politics-da/link/4 window 1826
+  q5: politics-da/link/5 window 1826
+  q6: politics-da/link/6 window 1826
+  q7: politics-da/link/7 window 1826
+  q8: politics-da/link/1/resolution window 1826
+  q9: politics-da/link/1/single-payer-aff window 1826
+  q10: politics-da/link/1/medicare-for-all-aff window 1826
+  q11: politics-da/link/1/public-option-aff window 1826
+  q12: politics-da/link/1/aca-reform-aff window 1826
+providers [('openalex', 'ok', 12, 0, 2400), ('crossref', 'ok', 12, 0, 2400), ('rss', 'ok', 12, 0, 0), ('federal_register', 'ok', 12, 0, 961), ('govinfo', 'ok', 12, 0, 2075)]
+universe: every merged result of the stored search (2758); candidates 7836; answered providers 5; distinct query terms 26
+rebuild, today: same rank for 3 of 200 saved results, same features for 0
+rebuild, recency counted: same rank for 200 of 200 saved results, same features for 89
+labels: 19 rows (items joined to key-policy-nhi-mechanisms.csv; urls differing from the saved result 0; provider_order differing from the key 0)
+-- positions and provenance (one row per labelled row, plus unseen rows in today's top ten) --
+today labelled pplace porder first       providers      type        in-call positions        found by (query numbers)  mark
+    1        1     65    222 q1/CR       CR             scholarly   CR4                      9/12                      n
+    2        2      1      1 q1/OA       OA+CR          scholarly   CR2 OA1                  12/12                     y
+    3        3     40    114 q1/OA       OA             scholarly   OA114                    12/12                     y
+    4        5    153   5937 q10/CR      CR             scholarly   CR188                    1/12: q10                 n
+    5        8    191   7339 q12/CR      CR             scholarly   CR100                    1/12: q12                 y
+    6       10     15     41 q1/OA       OA             scholarly   OA41                     12/12                     n
+    7        -     60    188 q1/OA       OA             scholarly   OA188                    12/12                     unseen
+    8        -    133   4427 q8/CR       CR             scholarly   CR127                    1/12: q8                  unseen
+    9        -     39    112 q1/OA       OA             scholarly   OA112                    12/12                     unseen
+   10        4    161   6507 q11/CR      CR             scholarly   CR68                     1/12: q11                 n
+   12       25      7     12 q1/OA       OA+CR          scholarly   CR191 OA12               12/12                     y
+   16       33      6     10 q1/OA       OA             scholarly   OA10                     12/12                     n
+   44       45      4      5 q1/OA       OA+CR          scholarly   CR160 OA5                12/12                     n
+   48       90     10     20 q1/OA       OA+CR          scholarly   CR10 OA20                12/12                     n
+   52       39      3      4 q1/OA       OA             scholarly   OA4                      12/12                     y
+   59      107      8     14 q1/OA       OA             scholarly   OA14                     12/12                     n
+   76      137      2      2 q1/OA       OA             scholarly   OA2                      12/12                     y
+   91      150      9     16 q1/OA       OA+CR          other       CR63 OA16                12/12                     n
+  102      166      5      9 q1/OA       OA             scholarly   OA9                      12/12                     n
+  108        6     71    284 q1/CR       CR             scholarly   CR84                     1/12: q1                  n
+  114        7    142   5181 q9/CR       CR             scholarly   CR82                     1/12: q9                  n
+  163        9     77    363 q1/CR       CR             scholarly   CR114                    7/12                      n
+-- today's features and contributions --
+today   bm25    rec    src   peer     oa   cite  agree | c. bm25 c.  rec c.  src c. peer c.   oa c. cite c.agree |  total  mark
+    1  1.000      -  1.000      -  1.000  0.201  0.000 |   0.450   0.000   0.100   0.000   0.050   0.020   0.000 |  0.620  n
+    2  0.800      -  1.000      -  1.000  0.100  0.250 |   0.360   0.000   0.100   0.000   0.050   0.010   0.013 |  0.532  y
+    3  0.757      -  1.000      -  1.000  0.333  0.000 |   0.341   0.000   0.100   0.000   0.050   0.033   0.000 |  0.524  y
+    4  0.848      -  1.000      -      -  0.000  0.000 |   0.382   0.000   0.100   0.000   0.000   0.000   0.000 |  0.482  n
+    5  0.600      -  1.000      -  1.000  0.497  0.000 |   0.270   0.000   0.100   0.000   0.050   0.050   0.000 |  0.470  y
+    6  0.676      -  1.000      -  1.000  0.100  0.000 |   0.304   0.000   0.100   0.000   0.050   0.010   0.000 |  0.464  n
+    7  0.608      -  1.000      -  1.000  0.282  0.000 |   0.274   0.000   0.100   0.000   0.050   0.028   0.000 |  0.452  unseen
+    8  0.587      -  1.000      -  1.000  0.318  0.000 |   0.264   0.000   0.100   0.000   0.050   0.032   0.000 |  0.446  unseen
+    9  0.587      -  1.000      -  1.000  0.282  0.000 |   0.264   0.000   0.100   0.000   0.050   0.028   0.000 |  0.443  unseen
+   10  0.645      -  1.000      -  1.000  0.000  0.000 |   0.290   0.000   0.100   0.000   0.050   0.000   0.000 |  0.440  n
+   12  0.513      -  1.000      -  1.000  0.301  0.250 |   0.231   0.000   0.100   0.000   0.050   0.030   0.013 |  0.423  y
+   16  0.485      -  1.000      -  1.000  0.441  0.000 |   0.218   0.000   0.100   0.000   0.050   0.044   0.000 |  0.412  n
+   44  0.455      -  1.000      -  1.000  0.000  0.250 |   0.205   0.000   0.100   0.000   0.050   0.000   0.013 |  0.367  n
+   48  0.322      -  1.000      -  1.000  0.560  0.250 |   0.145   0.000   0.100   0.000   0.050   0.056   0.013 |  0.363  n
+   52  0.460      -  1.000      -  1.000  0.000  0.000 |   0.207   0.000   0.100   0.000   0.050   0.000   0.000 |  0.357  y
+   59  0.339      -  1.000      -  1.000  0.506  0.000 |   0.153   0.000   0.100   0.000   0.050   0.051   0.000 |  0.353  n
+   76  0.438      -  1.000      -  0.000  0.477  0.000 |   0.197   0.000   0.100   0.000   0.000   0.048   0.000 |  0.345  y
+   91  0.528      -  0.400      -  1.000      -  0.250 |   0.238   0.000   0.040   0.000   0.050   0.000   0.013 |  0.340  n
+  102  0.362      -  1.000      -  1.000  0.233  0.000 |   0.163   0.000   0.100   0.000   0.050   0.023   0.000 |  0.336  n
+  108  0.522      -  1.000      -      -  0.000  0.000 |   0.235   0.000   0.100   0.000   0.000   0.000   0.000 |  0.335  n
+  114  0.408      -  1.000      -  1.000  0.000  0.000 |   0.184   0.000   0.100   0.000   0.050   0.000   0.000 |  0.334  n
+  163  0.375      -  1.000      -  1.000  0.000  0.000 |   0.169   0.000   0.100   0.000   0.050   0.000   0.000 |  0.319  n
+-- what BM25 read (title and snippet scored apart over the same results, each scaled to its best) --
+today title_words snippet_words snippet_from  title_bm25 snippet_bm25 terms_in_title terms_in_snippet best_query_cover full_queries  mark
+    1           7           189 crossref           0.916        1.000         4/26            11/26   q3 0.67                     0  n
+    2          13           180 openalex           0.622        0.797         5/26            12/26   q8 0.71                     0  y
+    3          12           178 openalex           0.564        0.651         3/26             8/26   q10 0.57                    0  y
+    4           9           180 crossref           0.567        0.802         3/26            13/26   q10 0.86                    0  n
+    5          11           171 crossref           0.383        0.570         3/26             9/26   q12 0.57                    0  y
+    6          19           154 openalex           0.164        0.665         1/26            12/26   q11 0.83                    0  n
+    7           7           187 openalex           0.266        0.634         2/26            10/26   q1 0.80                     0  unseen
+    8          12           289 crossref           0.392        0.633         4/26            10/26   q10 0.71                    0  unseen
+    9           4           182 openalex           0.279        0.596         1/26             6/26   q3 0.33                     0  unseen
+   10          16           149 crossref           0.601        0.573         5/26             9/26   q11 0.67                    0  n
+   12          13           206 openalex           0.420        0.539         4/26             9/26   q11 0.83                    0  y
+   16          17            92 openalex           0.335        0.502         4/26             8/26   q8 0.57                     0  n
+   44           6           168 openalex           0.190        0.505         1/26             8/26   q8 0.71                     0  n
+   48          10           337 openalex           0.496        0.303         4/26             7/26   q1 0.80                     0  n
+   52          16           221 openalex           0.331        0.478         3/26            10/26   q8 0.71                     0  y
+   59          24           361 openalex           0.249        0.347         3/26             9/26   q8 0.71                     0  n
+   76          14           187 openalex           0.446        0.441         3/26             7/26   q8 0.57                     0  y
+   91          17            90 openalex           0.335        0.546         4/26             9/26   q8 0.57                     0  n
+  102           9           236 openalex           0.401        0.408         3/26             5/26   q3 0.50                     0  n
+  108          10           188 crossref           0.236        0.541         2/26             9/26   q4 0.67                     0  n
+  114          23             0 -                  0.416        0.000         4/26             0/26   q9 0.50                     0  n
+  163          14             0 -                  0.526        0.000         5/26             0/26   q1 0.60                     0  n
+results with a snippet: 974 of 2758; in today's top ten: 10
+relevant 6 of 19 rows, unanswered 0
+nDCG@10 as labelled: 0.438 (relevant in top ten 3; relevant at 2,3,8,25,39,137)
+nDCG@10 today's code: 0.459 (relevant in top ten 3; relevant at 2,3,5,12,52,76)
+nDCG@10 provider order (place among saved results): 0.746 (relevant in top ten 4; relevant at 1,2,3,7,40,191)
+nDCG@10 provider order (raw provider_order): 0.624 (relevant in top ten 3; relevant at 1,2,4,12,114,7339)
+unseen rows in today's top ten: 3 (counted not relevant, so today's figure is a lower bound when above 0)
+recorded 6 of 19, 0.438 as labelled against 0.746: REPRODUCED; today's code recorded 0.459: REPRODUCED
+-- which features put a labelled not-relevant row above a relevant one, today --
+pairs (not relevant above relevant): 23
+feature  favours_the_not_relevant  sum_of_its_lead  decisive  removing_it_alone_flips
+bm25                           19            2.271        16                      10
+rec                             0            0.000         0                       0
+src                             0            0.000         0                       0
+peer                            0            0.000         0                       0
+oa                              7            0.350         4                       3
+cite                            7            0.151         2                       1
+agree                           4            0.050         1                       2
+unseen rows above a relevant row (summed over relevant rows): 106
+-- mean feature value, labelled relevant against labelled not relevant, today --
+bm25   relevant 0.595 (known 6 of 6)   not relevant 0.536 (known 13 of 13)
+rec    relevant - (known 0 of 6)       not relevant - (known 0 of 13)
+src    relevant 1.000 (known 6 of 6)   not relevant 0.954 (known 13 of 13)
+peer   relevant - (known 0 of 6)       not relevant - (known 0 of 13)
+oa     relevant 0.833 (known 6 of 6)   not relevant 1.000 (known 11 of 13)
+cite   relevant 0.285 (known 6 of 6)   not relevant 0.170 (known 12 of 13)
+agree  relevant 0.083 (known 6 of 6)   not relevant 0.058 (known 13 of 13)
+
+=== t16: search-policy-nhi-crossing-dev445.json ===
+search 01M7V9070C5JDNBEP264MY3Q6E created 2026-11-20 01:26 status PARTIAL
+expansion taxonomy 1.6.0 argument politics-da need link topic policy-2026-27-nhi queries 37
+  q1: politics-da/link/1 window 1826
+  q2: politics-da/link/2 window 1826
+  q3: politics-da/link/3 window 1826
+  q4: politics-da/link/4 window 1826
+  q5: politics-da/link/5 window 1826
+  q6: politics-da/link/6 window 1826
+  q7: politics-da/link/7 window 1826
+  q8: politics-da/link/policy-2026-27-nhi-1/resolution window 1826
+  q9: politics-da/link/policy-2026-27-nhi-1/single-payer-aff window 1826
+  q10: politics-da/link/policy-2026-27-nhi-1/medicare-for-all-aff window 1826
+  q11: politics-da/link/policy-2026-27-nhi-1/public-option-aff window 1826
+  q12: politics-da/link/policy-2026-27-nhi-1/aca-reform-aff window 1826
+  q13: politics-da/link/2/resolution window 1826
+  q14: politics-da/link/2/single-payer-aff window 1826
+  q15: politics-da/link/2/medicare-for-all-aff window 1826
+  q16: politics-da/link/2/public-option-aff window 1826
+  q17: politics-da/link/2/aca-reform-aff window 1826
+  q18: politics-da/link/4/resolution window 1826
+  q19: politics-da/link/4/single-payer-aff window 1826
+  q20: politics-da/link/4/medicare-for-all-aff window 1826
+  q21: politics-da/link/4/public-option-aff window 1826
+  q22: politics-da/link/4/aca-reform-aff window 1826
+  q23: politics-da/link/5/resolution window 1826
+  q24: politics-da/link/5/single-payer-aff window 1826
+  q25: politics-da/link/5/medicare-for-all-aff window 1826
+  q26: politics-da/link/5/public-option-aff window 1826
+  q27: politics-da/link/5/aca-reform-aff window 1826
+  q28: politics-da/link/6/resolution window 1826
+  q29: politics-da/link/6/single-payer-aff window 1826
+  q30: politics-da/link/6/medicare-for-all-aff window 1826
+  q31: politics-da/link/6/public-option-aff window 1826
+  q32: politics-da/link/6/aca-reform-aff window 1826
+  q33: politics-da/link/7/resolution window 1826
+  q34: politics-da/link/7/single-payer-aff window 1826
+  q35: politics-da/link/7/medicare-for-all-aff window 1826
+  q36: politics-da/link/7/public-option-aff window 1826
+  q37: politics-da/link/7/aca-reform-aff window 1826
+providers [('openalex', 'ok', 37, 0, 7355), ('crossref', 'rate limited', 37, 35, 400), ('rss', 'ok', 37, 0, 0), ('federal_register', 'rate limited', 37, 4, 999), ('govinfo', 'ok', 37, 0, 5754)]
+universe: every merged result of the stored search (2607); candidates 14508; answered providers 5; distinct query terms 27
+rebuild, today: same rank for 200 of 200 saved results, same features for 200
+rebuild, recency counted: same rank for 4 of 200 saved results, same features for 0
+labels: 19 rows (items joined to key-policy-nhi-crossing-dev445.csv; urls differing from the saved result 0; provider_order differing from the key 0)
+-- positions and provenance (one row per labelled row, plus unseen rows in today's top ten) --
+today labelled pplace porder first       providers      type        in-call positions        found by (query numbers)  mark
+    1        1     91    221 q1/CR       CR             scholarly   CR14                     2/37: q1,q2               n
+    2        2     20     35 q1/OA       OA             scholarly   OA14                     37/37                     y
+    3        3      2      2 q1/OA       OA             scholarly   OA2                      24/37                     y
+    4        4    145   2438 q6/OA       OA             scholarly   OA24                     5/37                      y
+    5        5    170  10351 q25/OA      OA             scholarly   OA89                     13/37                     y
+    6        6     76    168 q1/OA       OA             scholarly   OA102                    37/37                     n
+    7        7     14     21 q1/OA       OA             scholarly   OA21                     24/37                     y
+    8        8     11     15 q1/OA       OA             scholarly   OA15                     37/37                     n
+    9        9     24     46 q1/OA       OA             scholarly   OA46                     24/37                     y
+   10       10     27     50 q1/OA       OA             scholarly   OA50                     24/37                     n
+   16       16      6      9 q1/OA       OA             scholarly   OA9                      24/37                     n
+   29       29      3      3 q1/OA       OA             scholarly   OA2                      37/37                     n
+   56       56      1      1 q1/OA       OA             scholarly   OA1                      37/37                     y
+   66       66      8     11 q1/OA       OA             scholarly   OA11                     24/37                     n
+   85       85     10     13 q1/OA       OA             scholarly   OA13                     24/37                     n
+   88       88      5      7 q1/OA       OA             scholarly   OA7                      37/37                     y
+   98       98      9     12 q1/OA       OA             scholarly   OA12                     24/37                     y
+  169      169      7     10 q1/OA       OA             scholarly   OA9                      37/37                     y
+  185      185      4      4 q1/OA       OA             scholarly   OA4                      24/37                     y
+-- today's features and contributions --
+today   bm25    rec    src   peer     oa   cite  agree | c. bm25 c.  rec c.  src c. peer c.   oa c. cite c.agree |  total  mark
+    1  1.000      -  1.000      -  1.000  0.201  0.000 |   0.450   0.000   0.100   0.000   0.050   0.020   0.000 |  0.620  n
+    2  0.946      -  1.000      -  1.000  0.301  0.000 |   0.426   0.000   0.100   0.000   0.050   0.030   0.000 |  0.606  y
+    3  0.887      -  1.000      -  1.000  0.100  0.000 |   0.399   0.000   0.100   0.000   0.050   0.010   0.000 |  0.559  y
+    4  0.883      -  1.000      -  0.000  0.282  0.000 |   0.398   0.000   0.100   0.000   0.000   0.028   0.000 |  0.526  y
+    5  0.843      -  1.000      -  0.000  0.233  0.000 |   0.379   0.000   0.100   0.000   0.000   0.023   0.000 |  0.502  y
+    6  0.644      -  1.000      -  1.000  0.418  0.000 |   0.290   0.000   0.100   0.000   0.050   0.042   0.000 |  0.482  n
+    7  0.591      -  1.000      -  1.000  0.566  0.000 |   0.266   0.000   0.100   0.000   0.050   0.057   0.000 |  0.473  y
+    8  0.684      -  1.000      -  1.000  0.100  0.000 |   0.308   0.000   0.100   0.000   0.050   0.010   0.000 |  0.468  n
+    9  0.620      -  1.000      -  1.000  0.159  0.000 |   0.279   0.000   0.100   0.000   0.050   0.016   0.000 |  0.445  y
+   10  0.481      -  1.000      -  1.000  0.767  0.000 |   0.217   0.000   0.100   0.000   0.050   0.077   0.000 |  0.443  n
+   16  0.494      -  1.000      -  1.000  0.282  0.000 |   0.222   0.000   0.100   0.000   0.050   0.028   0.000 |  0.401  n
+   29  0.509      -  1.000      -  1.000  0.000  0.000 |   0.229   0.000   0.100   0.000   0.050   0.000   0.000 |  0.379  n
+   56  0.459      -  1.000      -  0.000  0.487  0.000 |   0.206   0.000   0.100   0.000   0.000   0.049   0.000 |  0.355  y
+   66  0.386      -  1.000      -  1.000  0.233  0.000 |   0.174   0.000   0.100   0.000   0.050   0.023   0.000 |  0.347  n
+   85  0.411      -  1.000      -  1.000  0.000  0.000 |   0.185   0.000   0.100   0.000   0.050   0.000   0.000 |  0.335  n
+   88  0.361      -  1.000      -  1.000  0.201  0.000 |   0.162   0.000   0.100   0.000   0.050   0.020   0.000 |  0.332  y
+   98  0.366      -  1.000      -  1.000  0.159  0.000 |   0.165   0.000   0.100   0.000   0.050   0.016   0.000 |  0.331  y
+  169  0.318      -  1.000      -  1.000  0.100  0.000 |   0.143   0.000   0.100   0.000   0.050   0.010   0.000 |  0.303  y
+  185  0.257      -  1.000      -  1.000  0.333  0.000 |   0.116   0.000   0.100   0.000   0.050   0.033   0.000 |  0.299  y
+-- what BM25 read (title and snippet scored apart over the same results, each scaled to its best) --
+today title_words snippet_words snippet_from  title_bm25 snippet_bm25 terms_in_title terms_in_snippet best_query_cover full_queries  mark
+    1           7           189 crossref           1.000        1.000         4/27            11/27   q3 0.67                     0  n
+    2          12            97 openalex           0.975        0.850         4/27            11/27   q4 0.67                     0  y
+    3          13           180 openalex           0.759        0.856         5/27            13/27   q18 0.75                    0  y
+    4           7          3950 openalex           0.589        0.904         3/27            20/27   q6 1.00                     5  y
+    5           8           195 openalex           0.603        0.838         2/27            13/27   q18 0.88                    0  y
+    6          12           178 openalex           0.566        0.551         3/27             8/27   q30 0.75                    0  n
+    7           8           182 openalex           0.398        0.487         3/27             7/27   q13 0.62                    0  y
+    8          19           154 openalex           0.138        0.685         1/27            13/27   q11 0.88                    0  n
+    9          13           197 openalex           0.338        0.585         2/27             9/27   q9 0.88                     0  y
+   10          13           272 openalex           0.337        0.463         3/27            10/27   q18 0.75                    0  n
+   16           4           182 openalex           0.228        0.493         1/27             6/27   q21 0.43                    0  n
+   29          16           197 openalex           0.446        0.469         4/27            11/27   q3 0.67                     0  n
+   56          14           187 openalex           0.465        0.454         3/27             7/27   q13 0.50                    0  y
+   66           9           236 openalex           0.456        0.441         3/27             5/27   q3 0.50                     0  n
+   85          13           285 openalex           0.530        0.333         3/27             7/27   q15 0.50                    0  n
+   88          11           162 openalex           0.357        0.333         3/27             6/27   q18 0.62                    0  y
+   98          13           193 openalex           0.249        0.379         2/27             7/27   q22 0.50                    0  y
+  169          12           211 openalex           0.122        0.319         1/27             7/27   q16 0.43                    0  y
+  185           8           148 openalex           0.194        0.270         1/27             4/27   q2 0.33                     0  y
+results with a snippet: 847 of 2607; in today's top ten: 10
+relevant 11 of 19 rows, unanswered 0
+nDCG@10 as labelled: 0.568 (relevant in top ten 6; relevant at 2,3,4,5,7,9,56,88,98,169,185)
+nDCG@10 today's code: 0.568 (relevant in top ten 6; relevant at 2,3,4,5,7,9,56,88,98,169,185)
+nDCG@10 provider order (place among saved results): 0.679 (relevant in top ten 6; relevant at 1,2,4,5,7,9,14,20,24,145,170)
+nDCG@10 provider order (raw provider_order): 0.591 (relevant in top ten 5; relevant at 1,2,4,7,10,12,21,35,46,2438,10351)
+unseen rows in today's top ten: 0 (counted not relevant, so today's figure is a lower bound when above 0)
+recorded 11 of 19, 0.568 as labelled against 0.679: REPRODUCED; today's code recorded 0.568: REPRODUCED
+-- which features put a labelled not-relevant row above a relevant one, today --
+pairs (not relevant above relevant): 47
+feature  favours_the_not_relevant  sum_of_its_lead  decisive  removing_it_alone_flips
+bm25                           47            4.703        41                      19
+rec                             0            0.000         0                       0
+src                             0            0.000         0                       0
+peer                            0            0.000         0                       0
+oa                              8            0.400         3                       2
+cite                           20            0.460         3                       0
+agree                           0            0.000         0                       0
+unseen rows above a relevant row (summed over relevant rows): 513
+-- mean feature value, labelled relevant against labelled not relevant, today --
+bm25   relevant 0.594 (known 11 of 11) not relevant 0.576 (known 8 of 8)
+rec    relevant - (known 0 of 11)      not relevant - (known 0 of 8)
+src    relevant 1.000 (known 11 of 11) not relevant 1.000 (known 8 of 8)
+peer   relevant - (known 0 of 11)      not relevant - (known 0 of 8)
+oa     relevant 0.727 (known 11 of 11) not relevant 1.000 (known 8 of 8)
+cite   relevant 0.266 (known 11 of 11) not relevant 0.250 (known 8 of 8)
+agree  relevant 0.000 (known 11 of 11) not relevant 0.000 (known 8 of 8)
+```
 
 ## Follow-up work
 

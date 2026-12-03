@@ -68,11 +68,26 @@ it does not label. An ID in an earlier report therefore always names the card it
 
 `expected.docx` carries the verifier's real verdict. The cite is the team's, typed by hand, so no
 citation field is verified and every render is UNVERIFIED (`CITATION_UNVERIFIED`) with its banner.
-Nothing sets VERIFIED by hand. If citations are later harvested from the snapshots, the renders are
-regenerated with `label_golden_card.py --render-expected`, never edited. CI checks the
-structure (`tests/golden/test_corpus_structure.py`) and the scrub
-(`tests/golden/test_fixture_scrubbed.py`); only the operator's `import_golden_card.py check
---snapshots` can check the offsets against the snapshots.
+Nothing sets VERIFIED by hand. A render is never edited by hand. It is regenerated, in one of two
+ways (`v1-e09-t02-docx-golden-tests`, the PM's ruling of 2026-12-02):
+
+* **after a change upstream of the renderer** (the labels, the card model, the verdict, citations
+  harvested from the snapshots): the operator runs `label_golden_card.py --render-expected` over the
+  snapshots, then `--check`;
+* **after an intended change to the renderer:** `uv run pytest tests/golden --update-goldens`
+  renders each case's recorded card again, with no snapshot, and is refused when `CI` is set. The
+  coach reviews every rewritten `expected.docx` in the pull request.
+
+CI checks, with no snapshot:
+
+* the structure (`tests/golden/test_corpus_structure.py`);
+* the scrub (`tests/golden/test_fixture_scrubbed.py`);
+* each `expected.docx` against today's renderer, by replaying the card it records, and that card
+  against `expected.json` and `case.json` in offsets (`tests/golden/test_docx_goldens.py`).
+
+Only the operator's checks read the snapshots. `import_golden_card.py check --snapshots` checks the
+offsets against them, and `label_golden_card.py --render-expected --check` checks every render
+against them, comparing structure, not bytes. `tests/golden/README.md` says what each check catches.
 
 `v1-e04-t06`'s rule that every fixture is synthetic, and `v1-e04-t07`'s prohibition on committing
 a real page, hold here as everywhere.

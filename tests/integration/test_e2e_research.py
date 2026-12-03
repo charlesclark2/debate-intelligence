@@ -1,4 +1,4 @@
-"""search → `--auto-cut 3` → DOCX bundle → `verify bundle.docx`, end to end on recordings (`v1-e09-t05` ac1).
+"""search → `--auto-cut` → DOCX bundle → `verify bundle.docx`, end to end on recordings (`v1-e09-t05` ac1).
 
 One student's research run through the CLI's own entry point: OpenAlex answers with v1-e08-t06's six
 recorded works, whose landing pages are the HTTP cassettes; each page is fetched through the real
@@ -14,21 +14,27 @@ Expected values are written by hand from the fixtures (working agreement 6):
   Harbor Review page paywalled; the government press release names no author, so its card is
   UNVERIFIED with `CITATION_UNVERIFIED`);
 * which pages are cut: since v1-e08-t24 the politics DA's link queries, which all ask five years,
-  rank with no recency, so the press release (term match 0.2365) comes fifth, before the news
-  article (0.0346), and `--auto-cut 3` cuts it before its third VERIFIED card. Its card is kept in
-  the bundle's own section under "UNVERIFIED — not finished cards", never counted toward the three
-  (v1-e08-t26);
+  rank with no recency. Since v1-e08-t29 OpenAlex, asked its seven queries in one joined request,
+  also lends each result its best place across them (`provider_relevance`, 1/log2(1+place), weight
+  0.30). That lifts the news article, OpenAlex's 1st (0.0346×0.45 + 0.10 + 0.0100 + 0.30 = 0.4256),
+  above the open-access PDF (2nd: 0.1012 + 0.10 + 0.0201 + 0.1893 = 0.4106) and the press release
+  (3rd: 0.1064 + 0.04 + 0.15 = 0.2964). Below the two skipped pages the order is the think-tank
+  report (2nd: 0.2533 + 0.04 + 0.1893 = 0.4825), the news article, the PDF, the press release. So
+  `--auto-cut 3` fills before the press release, and only `--auto-cut 4` reaches it: three VERIFIED
+  cards, then its card in the bundle's own section under "UNVERIFIED — not finished cards", never
+  counted toward the four (v1-e08-t26). That run ends CANDIDATES_EXHAUSTED, exit 8 AUTO_CUT_SHORT,
+  the truth on this fixture (the PM's ruling of 2026-12-03);
 * each card's evidence: EveryPageRouter selects paragraph 2 whole, so it is the second paragraph of
   t04's hand-written `tests/fixtures/extraction/<sample>.expected.json`, and it starts two characters
   (one blank line) after the first paragraph ends, as the stored snapshot document's `text` joins
   paragraphs (`docs/evidence/snapshot-text-format.md`);
 * each raw snapshot is the recorded page: its bytes are the cassette's body.
 
-`--auto-cut 2` on the same search is the clean bundle (v1-e08-t28, the architecture's §11 criterion
-2): the two VERIFIED pages ranked above the press release, the think-tank report (3rd, 0.2933) and
-the open-access PDF (4th, 0.2213, against the press release's 0.1464; v1-e08-t26's report has the
-scores), fill it before the press release is reached, so its bundle holds VERIFIED cards only and
-`verify` exits 0.
+`--auto-cut 3` on the same search is the clean bundle (v1-e08-t28, the architecture's §11 criterion
+2; `--auto-cut 2` until v1-e08-t29): the three VERIFIED pages ranked above the press release, the
+think-tank report, the news article and the open-access PDF, fill it before the press release is
+reached, so its bundle holds VERIFIED cards only and `verify` exits 0. It still reaches the journal
+DOI, so the slow job's planted Crossref break (below) still fails it.
 
 A test added here or renamed changes a pin elsewhere: the slow job's planted-break test
 (`tests/scripts/test_ci_slow_tests_the_affected_set_reaches.py`, v1-e41-t29) counts this file's
@@ -91,9 +97,19 @@ SKIPPED: Final = {
 
 BEFORE_THE_PRESS_RELEASE: Final = (
     "https://www.harwell-institute.example/research/opportunity-cost-of-de-extinction",
+    "https://www.dailymeridian.example/science/2026/09/14/mammoth-revival-years-away",
     "https://journal.synthetic-conservation.example/doi/pdf/10.5555/jscs.2026.0012",
 )
-"""The two verifying pages ranked above the press release, in rank order: `--auto-cut 2`'s cards."""
+"""The three verifying pages ranked above the press release, in rank order, by their articles'
+canonical URLs: `--auto-cut 3`'s cards."""
+
+REPORTED_BEFORE_THE_PRESS_RELEASE: Final = (
+    "https://www.harwell-institute.example/research/opportunity-cost-of-de-extinction",
+    "https://www.dailymeridian.example/science/2026/09/14/mammoth-revival-years-away?utm_source=newsletter",
+    "https://journal.synthetic-conservation.example/doi/pdf/10.5555/jscs.2026.0012",
+)
+"""The same three pages as `bundle.report.json` names them: by the result's URL, and OpenAlex's record
+of the news article keeps its tracking query, which its canonical URL drops."""
 
 SNAPSHOT_CHECKS: Final = {
     "snapshot_integrity",
@@ -121,7 +137,8 @@ def blob(data_dir: Path, key: str) -> bytes:
     return body
 
 
-def auto_cut_3(cli: Cli, out: Path) -> Result:
+def auto_cut_4(cli: Cli, out: Path) -> Result:
+    """The search cut to four VERIFIED cards: it reaches the press release, and ends short of four."""
     out.parent.mkdir()
     return cli.run(
         "search",
@@ -133,14 +150,14 @@ def auto_cut_3(cli: Cli, out: Path) -> Result:
         "--providers",
         "openalex",
         "--auto-cut",
-        "3",
+        "4",
         "--output",
         str(out),
     )
 
 
 def auto_cut(cli: Cli, out: Path, size: int) -> Result:
-    """The same search as :func:`auto_cut_3`, cut to `size` VERIFIED cards."""
+    """The same search as :func:`auto_cut_4`, cut to `size` VERIFIED cards."""
     out.parent.mkdir()
     return cli.run(
         "search",
@@ -158,19 +175,33 @@ def auto_cut(cli: Cli, out: Path, size: int) -> Result:
     )
 
 
-def test_search_auto_cut_3_writes_three_verified_cards_and_a_bannered_unverified_one_and_verify_agrees(
+def test_search_auto_cut_4_ends_short_with_three_verified_cards_and_a_bannered_one_and_verify_agrees(
     cli: Cli, boundaries: Boundaries, cli_environment: Path, tmp_path: Path
 ) -> None:
     """Each of the four cards is cut from its stored snapshot; verify passes the three VERIFIED ones
-    and names the bannered one's CITATION_UNVERIFIED (until v1-e08-t26 the name ended
-    `..._cut_from_their_snapshots_and_verify_passes_the_bundle`, when the bundle held three cards)."""
+    and names the bannered one's CITATION_UNVERIFIED. Until v1-e08-t29 this was `--auto-cut 3`
+    (`test_search_auto_cut_3_writes_three_verified_cards_and_a_bannered_unverified_one_and_verify_agrees`),
+    which reached the press release before its third VERIFIED card and ended COMPLETE; the press
+    release now ranks last, so the run that reaches it asks for four and ends short, exit 8."""
     out = tmp_path / "research" / "bundle.docx"
 
-    searched = auto_cut_3(cli, out)
+    searched = auto_cut_4(cli, out)
 
-    assert searched.exit_code == ExitCode.OK, searched.output
+    assert searched.exit_code == ExitCode.AUTO_CUT_SHORT == 8, searched.output
     report = json.loads((out.parent / "bundle.report.json").read_text(encoding="utf-8"))
-    assert (report["wanted"], report["verified"], report["stop_reason"]) == (3, 3, "COMPLETE")
+    # Every entry's verdict first, by page, so a card that changes verdict is named with its reasons.
+    verdicts = {entry["url"]: (entry["status"], entry["reasons"]) for entry in report["entries"]}
+    assert verdicts == {
+        **{url: ("SKIPPED", ["SOURCE_NOT_ACCESSIBLE"]) for url in SKIPPED},
+        **{url: ("VERIFIED", []) for url in REPORTED_BEFORE_THE_PRESS_RELEASE},
+        PRESS_RELEASE: ("UNVERIFIED", ["CITATION_UNVERIFIED"]),
+    }, verdicts
+    assert [entry["url"] for entry in report["entries"]] == [
+        *SKIPPED,
+        *REPORTED_BEFORE_THE_PRESS_RELEASE,
+        PRESS_RELEASE,
+    ]
+    assert (report["wanted"], report["verified"], report["stop_reason"]) == (4, 3, "CANDIDATES_EXHAUSTED")
     assert report["unverified"] == 1
     skipped = {
         entry["url"]: entry["access_status"] for entry in report["entries"] if entry["status"] == "SKIPPED"
@@ -232,18 +263,21 @@ def test_search_auto_cut_3_writes_three_verified_cards_and_a_bannered_unverified
     ]
 
 
-def test_search_auto_cut_2_stops_before_the_press_release_and_verify_passes_the_whole_bundle(
+def test_search_auto_cut_3_stops_before_the_press_release_and_verify_passes_the_whole_bundle(
     cli: Cli, boundaries: Boundaries, cli_environment: Path, tmp_path: Path
 ) -> None:
-    """A whole auto-cut bundle verifies with exit 0 (§11 criterion 2): both cards are VERIFIED, each
-    is cut from its stored snapshot, and verify reads each against that snapshot and passes it."""
+    """A whole auto-cut bundle verifies with exit 0 (§11 criterion 2): all three cards are VERIFIED,
+    each is cut from its stored snapshot, and verify reads each against that snapshot and passes it.
+    Until v1-e08-t29 this was `--auto-cut 2`
+    (`test_search_auto_cut_2_stops_before_the_press_release_and_verify_passes_the_whole_bundle`), whose
+    two cards are now the think-tank report and the news article, short of the journal DOI."""
     out = tmp_path / "research" / "bundle.docx"
 
-    searched = auto_cut(cli, out, 2)
+    searched = auto_cut(cli, out, 3)
 
     assert searched.exit_code == ExitCode.OK, searched.output
     report = json.loads((out.parent / "bundle.report.json").read_text(encoding="utf-8"))
-    assert (report["wanted"], report["verified"], report["stop_reason"]) == (2, 2, "COMPLETE")
+    assert (report["wanted"], report["verified"], report["stop_reason"]) == (3, 3, "COMPLETE")
     # By page and reason first, so a card that stops verifying is named with its reason codes.
     unverified = {
         entry["url"]: (entry["section"], entry["reasons"])
@@ -257,13 +291,13 @@ def test_search_auto_cut_2_stops_before_the_press_release_and_verify_passes_the_
     }
     assert skipped == SKIPPED
     # The search stops before the press release: it is not fetched, cut or reported.
-    assert [entry["url"] for entry in report["entries"]] == [*SKIPPED, *BEFORE_THE_PRESS_RELEASE]
-    assert [entry["status"] for entry in report["entries"]] == ["SKIPPED"] * 2 + ["VERIFIED"] * 2
+    assert [entry["url"] for entry in report["entries"]] == [*SKIPPED, *REPORTED_BEFORE_THE_PRESS_RELEASE]
+    assert [entry["status"] for entry in report["entries"]] == ["SKIPPED"] * 2 + ["VERIFIED"] * 3
 
     manifest_bytes = (out.parent / "bundle.manifest.json").read_bytes()
     assert read_embedded_manifest_bytes(out) == manifest_bytes
     cards = json.loads(manifest_bytes)["cards"]
-    assert [card["verification_status"] for card in cards] == ["VERIFIED"] * 2
+    assert [card["verification_status"] for card in cards] == ["VERIFIED"] * 3
     body = [paragraph.text for paragraph in docx.Document(io.BytesIO(out.read_bytes())).paragraphs]
     assert body[0] == BLOCK
     assert UNVERIFIED_SECTION not in body
@@ -297,7 +331,7 @@ def test_search_auto_cut_2_stops_before_the_press_release_and_verify_passes_the_
     assert verified.exit_code == ExitCode.OK == 0, verified.output
     assert (envelope["status"], envelope["error"]) == ("ok", None)
     result = envelope["data"]
-    assert (result["total"], result["verified"], result["unverified"]) == (2, 2, 0)
+    assert (result["total"], result["verified"], result["unverified"]) == (3, 3, 0)
     assert [
         (verdict["card_id"], verdict["snapshot_id"], verdict["status"], verdict["reason_codes"])
         for verdict in result["cards"]
@@ -305,18 +339,20 @@ def test_search_auto_cut_2_stops_before_the_press_release_and_verify_passes_the_
     # verify read each card against its stored snapshot, not only its citation.
     for verdict in result["cards"]:
         assert set(verdict["checks_run"]) >= SNAPSHOT_CHECKS, verdict["checks_run"]
-    assert (result["document"]["body_cards"], result["document"]["unclaimed_body_cards"]) == (2, [])
+    assert (result["document"]["body_cards"], result["document"]["unclaimed_body_cards"]) == (3, [])
 
 
 def test_the_bundle_does_not_verify_where_its_snapshots_are_not_stored(
     cli: Cli, boundaries: Boundaries, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The same bundle, read on a machine whose data directory never stored its sources (§11.3).
+    """The `--auto-cut 4` bundle, read on a machine whose data directory never stored its sources
+    (§11.3; `--auto-cut 3` until v1-e08-t29, the same four cards in another order).
 
     The bannered press release card keeps its own reason as well: verify checks the citation before
     it looks for the snapshot."""
     out = tmp_path / "research" / "bundle.docx"
-    assert auto_cut_3(cli, out).exit_code == ExitCode.OK
+    cut = auto_cut_4(cli, out)
+    assert cut.exit_code == ExitCode.AUTO_CUT_SHORT == 8, cut.output
     monkeypatch.setenv("DEBATE_STORAGE__DATA_DIR", str(tmp_path / "another-machine"))
 
     result, envelope = cli.envelope("verify", str(out))

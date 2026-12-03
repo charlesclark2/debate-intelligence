@@ -417,19 +417,23 @@ def failure_texts(junit: Path) -> dict[str, str]:
     }
 
 
-#: Under the plant, by hand: what each e2e research test's failure names. The two `--auto-cut 3`
-#: scenarios end SHORT, two VERIFIED cards of three; the clean `--auto-cut 2` bundle (v1-e08-t28)
-#: still fills from the news article, so it fails naming the journal article's page and its reason.
+#: Under the plant, by hand: what each e2e research test's failure names. Since v1-e08-t29 (the PM's
+#: ruling of 2026-12-03) the order below the two skipped pages is the think-tank report, the news
+#: article, the journal article, the press release, and the plant makes the journal article's card
+#: UNVERIFIED. The clean `--auto-cut 3` bundle (v1-e08-t28) reaches it and ends SHORT, two VERIFIED
+#: cards of three. The `--auto-cut 4` run ends exit 8 either way, so it fails at its verdicts by page,
+#: naming the journal article and its reason. The snapshot-missing test reads the same bundle, whose
+#: third card now carries CITATION_UNVERIFIED before SNAPSHOT_MISSING.
 JOURNAL_ARTICLE = "https://journal.synthetic-conservation.example/doi/pdf/10.5555/jscs.2026.0012"
 SHORT = ("AUTO_CUT_SHORT", "SHORT: 2 of 3 cards VERIFIED")
 PLANTED_FAILURES = {
-    (
-        "test_search_auto_cut_3_writes_three_verified_cards_and_a_bannered_unverified_one_and_verify_agrees"
-    ): SHORT,
-    "test_the_bundle_does_not_verify_where_its_snapshots_are_not_stored": SHORT,
-    "test_search_auto_cut_2_stops_before_the_press_release_and_verify_passes_the_whole_bundle": (
-        f"'{JOURNAL_ARTICLE}': ('unverified', ['CITATION_UNVERIFIED'])",
+    "test_search_auto_cut_4_ends_short_with_three_verified_cards_and_a_bannered_one_and_verify_agrees": (
+        f"'{JOURNAL_ARTICLE}': ('UNVERIFIED', ['CITATION_UNVERIFIED'])",
     ),
+    "test_the_bundle_does_not_verify_where_its_snapshots_are_not_stored": (
+        "At index 2 diff: ('UNVERIFIED', ['CITATION_UNVERIFIED', 'SNAPSHOT_MISSING'])",
+    ),
+    "test_search_auto_cut_3_stops_before_the_press_release_and_verify_passes_the_whole_bundle": SHORT,
 }
 
 

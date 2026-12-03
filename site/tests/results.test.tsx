@@ -165,6 +165,16 @@ describe('who a result names', () => {
     )
   })
 
+  /**
+   * The schema lets a first-name-only entry carry a graduation year, and then only the published
+   * form's own rule keeps the full name off: the missing year cannot (v1-e37-t16's planted break).
+   */
+  it('prints the team-level form for a first-name-only entry that carries a graduation year', () => {
+    const reducedWithYear = { ...STUDENTS.reduced, graduationYear: 2028 }
+    const [group] = loadResults(resultsContent(oneResult({ students: '[Casey Park]' }), [reducedWithYear])).groups
+    expect(resultLine(group!.results[0]!)).toBe('First place, Varsity Lincoln-Douglas: a Whitefish Bay debater')
+  })
+
   it('prints the team-level form for a partnership when either partner may not be named', () => {
     expect(
       onlyLine(oneResult({ event: 'policy', placing: 'octofinalist', students: '[Jordan Rivera, Riley Moss]' })),

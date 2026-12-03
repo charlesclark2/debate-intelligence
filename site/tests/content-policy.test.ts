@@ -379,22 +379,30 @@ describe('named students', () => {
     ])
   })
 
+  const reduced = {
+    publishedName: 'Casey Park',
+    publishedForm: 'first-name-only' as const,
+    consentReference: 'MC-2026-052',
+    season: CASE_SEASON,
+    dateChecked: '2026-09-18',
+  }
+  const firstNameOnly = {
+    location: 'content/pages/example.md',
+    message:
+      'names the student of consent entry MC-2026-052 in full, and the entry allows the first ' +
+      'name only. Write the first name alone, or name nobody',
+    rule: 'Students 1 and 4',
+  }
+
   it('fails when a student whose entry allows the first name only is named in full', () => {
-    const reduced = {
-      publishedName: 'Casey Park',
-      publishedForm: 'first-name-only' as const,
-      consentReference: 'MC-2026-052',
-      season: CASE_SEASON,
-      dateChecked: '2026-09-18',
-    }
-    expect(check('Casey Park helped.', { season: CASE_SEASON, students: [reduced] }).errors).toEqual([
-      {
-        location: 'content/pages/example.md',
-        message:
-          'names the student of consent entry MC-2026-052 in full, and the entry allows the first ' +
-          'name only. Write the first name alone, or name nobody',
-        rule: 'Students 1 and 4',
-      },
+    expect(check('Casey Park helped.', { season: CASE_SEASON, students: [reduced] }).errors).toEqual([firstNameOnly])
+  })
+
+  /** The year on its own cannot keep the name off: the form's own rule has to (a planted break). */
+  it('fails the same way when that entry carries a graduation year, even written in the full form', () => {
+    const withYear = { ...reduced, graduationYear: 2028 }
+    expect(check('Casey Park (2028) helped.', { season: CASE_SEASON, students: [withYear] }).errors).toEqual([
+      firstNameOnly,
     ])
   })
 

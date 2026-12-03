@@ -6,31 +6,29 @@
 | Spec | [`plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml`](../../plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml) |
 | Epic / release | `v1-e08-research-workflows` / `v1.4` |
 | Branch | `task/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search` |
-| Session status | IN PROGRESS: waiting for the operator's replay (ac1, step 3) <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: waiting for the PM's ruling (ac1) <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-This task is proposal first, and no code has changed. **Where it stands:** the operator's positions
-block ran on 2026-12-02 and reproduced every recorded figure on all three searches. The offline
-replay of the proposal is with the operator ([Operator follow-ups](#operator-follow-ups)). When its
-figures are back I will put a numbered proposal to the PM and stop for the ruling.
+This task is proposal first, and no code has changed. **Where it stands:** the positions block and
+the replay have both run (2026-12-02), and the proposal is with the PM
+([Questions for the PM](#questions-for-the-pm)). I stop here for the ruling.
 
-What the positions show ([details](#what-the-positions-show)):
-* **BM25 puts the not-relevant rows on top on all three searches.** It holds the largest lead in
-  10 of 11 such pairs on t05, 16 of 23 on t14 and 41 of 47 on t16.
-* **It separates the coach's rows only on t05.** BM25 averages 0.745 on t05's relevant rows against
-  0.491 on the rest. On the crossed searches it is 0.595 against 0.536 (t14) and 0.594 against
-  0.576 (t16).
-* **What the crossed searches' provider order has, and the ranking lacks, is OpenAlex's own
-  order.** There OpenAlex answered the whole search in one joined request, one relevance order
-  over every query. Its first fifteen hold 7 of t16's relevant rows, which the ranking puts at 2, 3,
-  56, 88, 98, 169 and 185.
-* **t05 behaves the other way.** It was asked one query per request, before v1-e08-t10. Its
-  provider-order top ten all come from its first query's answer, and none of them is relevant.
-
-The provisional proposal is an eighth feature: a result's position in OpenAlex's one relevance order
-over the search, counted only where the search was asked in a joined request
-([The proposal to be replayed](#the-proposal-to-be-replayed)).
+* **The positions reproduced every record.** BM25 gives the not-relevant row its largest lead in
+  10 of 11 such pairs on t05, 16 of 23 on t14 and 41 of 47 on t16. But it separates the coach's rows
+  only on t05 ([What the positions show](#what-the-positions-show)).
+* **What the crossed searches' provider order has, and the ranking lacks, is OpenAlex's own order.**
+  Since v1-e08-t10, OpenAlex answers a search's queries in one joined request, so that order is
+  one relevance order over the whole search. t05 was asked one query per request, and its per-query
+  order holds no relevant row in its top ten.
+* **The proposal:** an eighth feature, OpenAlex's relevance position (1 / log2(1 + position)). It
+  counts only where OpenAlex answered a search of several queries in joined requests.
+* **The replay** ([Replayed figures](#replayed-figures-2026-12-02)): at weight 0.30, t14 goes from 0.459
+  to 0.779 against provider order's 0.746, and t16 from 0.568 to 0.691 against 0.679. Both are lower
+  bounds, with 2 and 1 unseen rows. t05 is unchanged at 0.767, which the gate guarantees.
+* **What I recommend first** is a finer replay around 0.30, choosing the weight by a plateau rule
+  fixed in advance. 0.30 is the edge of the grid, the only weight that beats provider order on both
+  searches, and t14 jumps there.
 
 ## Before the positions
 
@@ -215,6 +213,158 @@ t05 where it is.
   `openalex` only (the feeds are joined too, but their order is the feeds', not a relevance order);
 * the explanation would read, for example, "OpenAlex's 2nd".
 
+## Replayed figures (2026-12-02)
+
+The operator's replay ran with no provider call. Its `today` line reproduces today's code on all
+three searches: 0.767, 0.459 and 0.568. The records check came back as expected for t14 (12
+OpenAlex records, 1 distinct first result). For t16 it was 37 records and 1 distinct first result
+where I expected 2: both joined requests have the same work first. Either way every record keeps one
+joined order. The whole output is under [Operator commands that ran](#operator-commands-that-ran).
+
+nDCG@10, relevant rows in the top ten, and unseen rows in the top ten. Bold marks a figure above
+that search's provider order (t05 0.000, t14 0.746, t16 0.679). A figure with unseen rows is a lower
+bound.
+
+| Variant | t05 | t14 | t16 |
+|---|---|---|---|
+| Today | **0.767** (3, 1) | 0.459 (3, 3) | 0.568 (6, 0) |
+| OpenAlex position, joined, log, 0.05 | **0.767** (3, 1) | 0.450 (3, 3) | 0.568 (6, 0) |
+| … 0.10 | **0.767** (3, 1) | 0.653 (4, 3) | 0.679 (6, 0), equal |
+| … 0.15 | **0.767** (3, 1) | 0.646 (4, 2) | **0.687** (6, 0) |
+| … 0.20 | **0.767** (3, 1) | 0.646 (4, 2) | **0.687** (6, 0) |
+| … 0.30 | **0.767** (3, 1) | **0.779** (5, 2) | **0.691** (6, 1) |
+| OpenAlex position, joined, 10 / (9 + p), 0.05 | **0.767** (3, 1) | 0.545 (4, 3) | 0.655 (6, 0) |
+| … 0.10 | **0.767** (3, 1) | 0.663 (4, 2) | 0.612 (5, 1) |
+| … 0.15 | **0.767** (3, 1) | **0.767** (5, 0) | 0.665 (6, 1) |
+| … 0.20 | **0.767** (3, 1) | **0.802** (5, 0) | 0.657 (6, 1) |
+| … 0.30 | **0.767** (3, 1) | **0.781** (5, 1) | 0.609 (5, 1) |
+| OpenAlex position on every search, log, 0.05 / 0.10 / 0.15 / 0.20 / 0.30 | 0.759 / 0.580 / 0.444 / 0.432 / 0.296 | as joined | as joined |
+| OpenAlex position on every search, 10 / (9 + p), same weights | 0.753 / 0.437 / 0.432 / 0.296 / 0.296 | as joined | as joined |
+| Open access weight 0 | **0.767** (3, 1) | 0.438 (3, 3) | 0.568 (6, 0) |
+| Open access 0 + joined log 0.15 | **0.767** (3, 1) | 0.745 (5, 2) | **0.691** (6, 0) |
+| Open access 0 + joined log 0.20 | **0.767** (3, 1) | 0.666 (4, 2) | **0.687** (6, 0) |
+| Provider order (recorded) | 0.000 | 0.746 | 0.679 |
+
+Where the relevant rows land under the joined log decay:
+* today: t14 2, 3, 5, 12, 52, 76; t16 2, 3, 4, 5, 7, 9, 56, 88, 98, 169, 185;
+* 0.10: t14 1, 3, 6, 9, 22, 30; t16 1, 2, 4, 5, 7, 9, 11, 57, 69, 93, 117;
+* 0.20: t14 1, 3, 7, 9, 11, 14; t16 1, 2, 4, 5, 6, 8, 12, 44, 56, 57, 77;
+* 0.30: t14 1, 3, 4, 6, 10, 13; t16 1, 2, 3, 5, 7, 10, 12, 33, 37, 49, 66.
+
+t05's are at 1, 7 and 9 in every joined variant.
+
+**What the figures say:**
+1. **The joined feature with the log decay, at 0.30, is the only variant that puts both crossed
+   searches above provider order:** t14 0.459 → 0.779 (lower bound, 2 unseen rows) against 0.746, and
+   t16 0.568 → 0.691 (lower bound, 1 unseen row) against 0.679. t05 stays at 0.767.
+2. **It is the edge of the grid, and t14 jumps there.** t14 is 0.646 at 0.15 and 0.20, and 0.779 at
+   0.30. One or two rows change places to make that jump. I have not seen 0.25 or anything above
+   0.30, so I cannot tell a plateau from a spike.
+3. **The two decays disagree.** 10 / (9 + p) takes t14 to 0.802 but never puts t16 above 0.679. The
+   log decay gives the first places most of the weight: OpenAlex's 1st gets the full weight, its
+   10th 0.29 of it. On t16 the first places are where OpenAlex's relevant rows are.
+4. **The gate on joined requests is what keeps t05.** The same feature on every search lowers t05
+   at every weight, from 0.759 at 0.05 to 0.296 at 0.30. That is t24's finding again: a per-query
+   position does not compare across queries.
+5. **Open access at weight 0 helps neither search on its own** (t14 falls to 0.438). With the joined
+   feature at 0.15 it lifts t14 to 0.745, a hair under provider order. It is not proposed.
+
+## The proposal for the PM's ruling
+
+**The change:** an eighth feature, OpenAlex's relevance position, scored 1 / log2(1 + position). It
+counts only on a search whose several queries OpenAlex answered in joined requests, and it is unknown
+otherwise. Its weight would be 0.30, or whatever the finer replay below supports.
+
+**Which searches it changes.** The rule applies wherever OpenAlex ranks the whole of a search of
+several queries.
+* **Changed:** every search expanded by `--argument` and `--need` into more than one query, OpenAlex
+  answering. That includes `daily`, whose searches expand by argument and need too. Only the
+  politics DA's link search on NHI is measured.
+* **Unchanged:** a typed search of one query, an expanded search of one query, and every result
+  OpenAlex did not return (Crossref, the government providers, the feeds).
+
+**What the build would touch.**
+* **The fan-out says which providers it asked in one call.** It already knows
+  (`MultiQuerySearchProvider`) and would hand that to the rank stage in the search state.
+* **The table names the providers whose joined answer is a relevance order:** `openalex` only. The
+  feeds are joined too, but their order is the feeds', not a relevance order. It also gets the new
+  weight, with its reason in a comment.
+* **The explanation names the place,** for example "OpenAlex's 2nd".
+* **`features` and `contributions` gain an eighth key** in the stored result and the JSON. Tests that
+  pin those dicts whole move with it, and so do the fixture searches that rank by argument and need:
+  * the CLI's `search --argument politics-da --need link` tests, including t24's Deviations 3 auto-cut
+    budget tests;
+  * `tests/integration/test_e2e_research.py`, which v1-e08-t26 (p1, InProgress) is re-pinning to
+    t24's ranking.
+
+  Neither directory is in this task's `constraints.packages`. Each moved expectation would be worked
+  out again by hand and listed in Deviations.
+
+### Questions for the PM
+
+````text
+PM questions from v1-e08-t29 (ranking against provider order on a crossed search), 2026-12-02. Four.
+Details: docs/session-reports/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search.md,
+"What the positions show", "Replayed figures" and "The proposal for the PM's ruling".
+
+Background. The positions block reproduced every record (t05 0.746/0.767 today vs 0.000; t14
+0.438/0.459 vs 0.746; t16 0.568 vs 0.679). BM25 gives the not-relevant row its largest lead in 10/11,
+16/23 and 41/47 of the pairs, but separates relevant rows only on t05 (mean 0.745 vs 0.491; t14 0.595
+vs 0.536; t16 0.594 vs 0.576). The crossed searches' provider order is OpenAlex's ONE joined relevance
+order over the whole search (v1-e08-t10); its top holds relevant rows the ranking buries (t16:
+OpenAlex's 1st, 4th, 7th, 9th, 12th at ranks 56, 185, 88, 169, 98). t05 was asked per query before the
+join; its provider top ten (query 1's answer) has no relevant row.
+
+Replay (no provider call), feature = 1/log2(1 + OpenAlex position), only where OpenAlex answered a
+multi-query search in joined requests:
+  weight  t05    t14 (provider 0.746)  t16 (provider 0.679)
+  0.10    0.767  0.653                 0.679
+  0.15    0.767  0.646                 0.687
+  0.20    0.767  0.646                 0.687
+  0.30    0.767  0.779 (2 unseen)      0.691 (1 unseen)
+Only 0.30 beats provider order on both. The same feature on every search, t05's per-query positions
+included, lowers t05 at every weight (0.759 at 0.05 to 0.296 at 0.30): the joined gate is what keeps
+t05. A 10/(9+p) decay lifts t14 to 0.802 but never t16 above 0.679.
+
+1. Which change?
+   (a) Build the joined feature at 0.30 now.
+   (b) First one more operator replay (seconds; block in the report): log decay, joined, weights
+       0.20, 0.25, 0.30, 0.35, 0.40, 0.50. Choose the weight by a rule fixed now: the smallest weight
+       w such that w and the next weight up both put t14 and t16 above provider order, with t05
+       unchanged; if none qualifies, back to the PM. Then build it.
+   (c) Build nothing; file the finding.
+   Recommendation: (b). 0.30 is the edge of the grid and t14 jumps there (0.646 at 0.20, 0.779 at
+   0.30), which is one or two rows changing places; a weight picked there without its neighbours is
+   fit to two searches. The rule chooses for a plateau, not a peak, and costs one paste.
+
+2. Which searches does it apply to?
+   (a) Every search expanded into more than one query whose OpenAlex answer came from joined
+       requests: every --argument/--need search and daily (only the politics DA link on NHI is
+       measured). Typed one-query searches unchanged.
+   (b) Every search OpenAlex answered, typed ones too.
+   Recommendation: (a). The argument for the feature is that one joined order ranks a whole search of
+   several queries; a one-query search's BM25 has no such problem, and nobody measured it.
+
+3. Unseen rows: at 0.30, 2 rows the coach never saw enter t14's top ten and 1 enters t16's. Label them?
+   (a) No; record lower bounds, as for t24.
+   (b) Yes, a 3-row blind sheet.
+   Recommendation: (a). Counting them not relevant already makes both figures conservative, and
+   both still beat provider order.
+
+4. Scope, for the build: the feature moves the CLI's argument-and-need fixture searches
+   (packages/debate_cli/tests, incl. t24's four auto-cut budget tests) and
+   tests/integration/test_e2e_research.py, which v1-e08-t26 (p1, InProgress) is re-pinning; and it adds
+   an eighth key to features/contributions in the JSON and the stored result.
+   (a) Add packages/debate_cli/tests and tests/integration to constraints.packages. I re-derive every
+       moved expectation by hand and list each in Deviations. If t26 merges first, I sync onto it and
+       re-derive its pins too.
+   (b) Hold this build until t26 merges.
+   Recommendation: (a), with the sync rule. t26 pins the order of today's ranking, and this changes
+   it; whichever lands second has to re-derive, and doing it here keeps t26 unblocked.
+
+Reply with: 1(a|b|c), 2(a|b), 3(a|b), 4(a|b), plus any change to the weights or the rule.
+````
+
 ## Plan nodes
 
 | Node | Status | Notes |
@@ -225,7 +375,7 @@ t05 where it is.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the operator's positions block has run on the three labelled searches, and the PM has ruled on the proposal before any code | NOT RUN | The positions block ran on 2026-12-02 and reproduced every record ([What the positions show](#what-the-positions-show)). The replay is with the operator; the PM has not ruled. |
+| ac1: the operator's positions block has run on the three labelled searches, and the PM has ruled on the proposal before any code | NOT RUN | The positions block ran on 2026-12-02 and reproduced every record ([What the positions show](#what-the-positions-show)). The replay ran the same day ([Replayed figures](#replayed-figures-2026-12-02)); the proposal is with the PM, who has not ruled. |
 | ac2: the ruled change holds by tests on fixtures shown failing first, and all three searches' replayed nDCG@10 are recorded beside today's (operator) | NOT RUN | Waits for ac1. |
 | Node: `uv run pytest packages/debate_core/tests/application -k ranking` | NOT RUN | Waits for ac1. |
 
@@ -270,12 +420,11 @@ None.
 
 ## Operator follow-ups
 
-**Operator command: the replay of the proposal, all three searches** (seconds; no network, no model,
-no provider call, writes nothing)
+**Only if the PM rules 1(b).** The finer replay: the joined feature with the log decay at weights 0.20,
+0.25, 0.30, 0.35, 0.40 and 0.50. It takes seconds, makes no network or model call, and writes
+nothing. It reads the same files as the replay that ran.
 
-Where: your Mac, any terminal; the block changes into this task's worktree itself. It reads the same
-files as the positions block: the three saved searches, the t14 and t16 sheets and keys (t05's labels
-come from the PM's record, as before), and the dev store, read-only.
+Where: your Mac, any terminal. The block changes into this task's worktree itself.
 
 ```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search
@@ -628,13 +777,8 @@ def main():
         return total_for
 
     variants = [("today", variant())]
-    for scope, joined_only in (("joined", True), ("every", False)):
-        for decay_name, decay in (("log", log_decay), ("recip", reciprocal_decay)):
-            for weight in (0.05, 0.10, 0.15, 0.20, 0.30):
-                variants.append((f"openalex position, {scope}, {decay_name}, {weight:.2f}", variant(decay, weight, joined_only)))
-    variants.append(("open access weight 0", variant(open_access=False)))
-    for weight in (0.15, 0.20):
-        variants.append((f"open access 0 + openalex position, joined, log, {weight:.2f}", variant(log_decay, weight, True, False)))
+    for weight in (0.20, 0.25, 0.30, 0.35, 0.40, 0.50):
+        variants.append((f"openalex position, joined, log, {weight:.2f}", variant(log_decay, weight, True)))
 
     print()
     print("nDCG@10 (relevant in top ten / unseen rows in top ten); * = above provider order; - = below today")
@@ -673,16 +817,9 @@ EOF
 fi
 ```
 
-**What success looks like:** three short sections, `=== t05`, `=== t14` and `=== t16`, each
-ending with its provider-order nDCG@10 (0.000, 0.746 and 0.679). For t14 and t16 a line `OpenAlex
-records with results …, distinct first results among them …` shows whether the records share one
-joined order: I expect 12 records and 1 distinct first result on t14, and 37 and 2 (one per joined
-request) on t16. A different count is still worth pasting: a query's record holds only the works
-attributed to it. Then a table of
-nDCG@10 per variant and search, whose first line, `today`, should read 0.767, 0.459 and 0.568. Last
-come the relevant rows' positions for today and the joined variants.
-
-**Paste back everything it prints.** It holds scores, counts and positions only.
+**What success looks like:** the same three short sections as the first replay, then a table whose
+`today` line reads 0.767, 0.459 and 0.568 and whose 0.20 and 0.30 lines match the first replay (t14
+0.646 and 0.779, t16 0.687 and 0.691). Paste back everything it prints.
 
 ## Operator commands that ran
 
@@ -1589,6 +1726,464 @@ peer   relevant - (known 0 of 11)      not relevant - (known 0 of 8)
 oa     relevant 0.727 (known 11 of 11) not relevant 1.000 (known 8 of 8)
 cite   relevant 0.266 (known 11 of 11) not relevant 0.250 (known 8 of 8)
 agree  relevant 0.000 (known 11 of 11) not relevant 0.000 (known 8 of 8)
+```
+
+### The replay (2026-12-02)
+
+**Operator command: the replay of the proposal, all three searches.** It took seconds, and was run as
+written here.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search
+if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif pgrep -f 'debate-research ' > /dev/null; then echo "STOP: a debate-research command is running; let it finish first"; else .venv/bin/python -I -B - "$HOME/.debate-research/dev" "$HOME/Desktop/search-policy-nhi.json" "$HOME/Desktop/labels-policy-nhi.csv" "$HOME/Desktop/key-policy-nhi.csv" "$HOME/Desktop/search-policy-nhi-mechanisms.json" "$HOME/Desktop/labels-policy-nhi-mechanisms.csv" "$HOME/Desktop/key-policy-nhi-mechanisms.csv" "$HOME/Desktop/search-policy-nhi-crossing-dev445.json" "$HOME/Desktop/labels-policy-nhi-crossing-dev445-filled.csv" "$HOME/Desktop/key-policy-nhi-crossing-dev445.csv" <<'EOF'
+import csv
+import json
+import math
+import sqlite3
+import sys
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+RECORDED = {
+    "t05": {"relevant": 3, "rows": 20, "labelled": 0.746, "provider": 0.000, "today": 0.767, "marked": {1: 117, 9: 441, 10: 257}},
+    "t14": {"relevant": 6, "rows": 19, "labelled": 0.438, "provider": 0.746, "today": 0.459},
+    "t16": {"relevant": 11, "rows": 19, "labelled": 0.568, "provider": 0.679, "today": 0.568},
+}
+FEATURES = ("bm25", "recency", "source_type", "peer_reviewed", "open_access", "citations", "provider_agreement")
+SHORT = ("bm25", "rec", "src", "peer", "oa", "cite", "agree")
+PROVIDER_SHORT = {"openalex": "OA", "crossref": "CR", "federal_register": "FR", "govinfo": "GI", "rss": "RS", "semantic_scholar": "SS"}
+
+
+class Stop(Exception):
+    pass
+
+
+class Unbounded:
+    def __init__(self, filters):
+        self.source_types = filters.source_types
+        self.since = filters.since
+        self.until = filters.until
+        self.max_results = 10**9
+
+
+def num(value, places=3):
+    return "-" if value is None else f"{value:.{places}f}"
+
+
+def ndcg_at_10(positions, relevant_count):
+    if relevant_count == 0:
+        return None
+    dcg = sum(1 / math.log2(p + 1) for p in positions if p is not None and p <= 10)
+    ideal = sum(1 / math.log2(i + 2) for i in range(min(relevant_count, 10)))
+    return dcg / ideal
+
+
+def parse_time(text):
+    return None if text is None else datetime.fromisoformat(text)
+
+
+def saved_search(path):
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if "results" not in document:
+        document = document.get("data") or (document.get("error") or {}).get("details") or {}
+    if not document.get("results") or not document.get("search_id"):
+        raise Stop(f"{path.name} holds no saved search with results")
+    return document
+
+
+def read_rows(path):
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        names = [(name or "").strip().lstrip(chr(0xFEFF)).strip().lower() for name in reader.fieldnames or []]
+        reader.fieldnames = names
+        return names, list(reader)
+
+
+def relevance(text):
+    word = (text or "").strip().lower()
+    if word in ("y", "yes", "1", "true", "x"):
+        return True
+    if word in ("n", "no", "0", "false"):
+        return False
+    return None
+
+
+def labelled_rows(labels_path, key_path, results_by_rank):
+    names, rows = read_rows(labels_path)
+    if "relevant" not in names:
+        raise Stop(f"{labels_path.name} has no relevant column")
+    if "rank" in names:
+        keyed = {index: (int(row["rank"]), None) for index, row in enumerate(rows)}
+        note = "rank column in the sheet"
+    elif "item" in names:
+        if key_path is None or not key_path.is_file():
+            raise Stop(f"{labels_path.name} numbers its rows by item and its key file is missing")
+        key_names, key_rows = read_rows(key_path)
+        if not {"item", "rank", "provider_order"} <= set(key_names):
+            raise Stop(f"{key_path.name} lacks item, rank or provider_order")
+        by_item = {row["item"].strip(): (int(row["rank"]), int(row["provider_order"])) for row in key_rows}
+        keyed = {}
+        for index, row in enumerate(rows):
+            item = (row.get("item") or "").strip()
+            if item not in by_item:
+                raise Stop(f"{labels_path.name}: an item the key does not hold (row {index + 1})")
+            keyed[index] = by_item[item]
+        note = f"items joined to {key_path.name}"
+    else:
+        raise Stop(f"{labels_path.name} has neither an item nor a rank column")
+    out = []
+    url_mismatch = 0
+    order_mismatch = 0
+    for index, row in enumerate(rows):
+        rank, key_order = keyed[index]
+        result = results_by_rank.get(rank)
+        if result is None:
+            raise Stop(f"{labels_path.name}: a row names rank {rank}, which the saved search lacks")
+        sheet_url = (row.get("url") or "").strip()
+        if sheet_url and sheet_url not in (result.get("url"), result.get("canonical_url")):
+            url_mismatch += 1
+        if key_order is not None and not key_order == result.get("provider_order"):
+            order_mismatch += 1
+        out.append((rank, relevance(row.get("relevant"))))
+    note += f"; urls differing from the saved result {url_mismatch}; provider_order differing from the key {order_mismatch}"
+    return out, note
+
+
+def check_marked(name, results):
+    marked = RECORDED[name].get("marked") or {}
+    by_rank = {result["rank"]: result for result in results}
+    for rank, order in marked.items():
+        if by_rank.get(rank, {}).get("provider_order") is None or not by_rank[rank]["provider_order"] == order:
+            raise Stop(f"the saved {name} search is not the one recorded: rank {rank} is not at provider position {order}")
+    return marked
+
+
+def recorded_rows(name, results):
+    marked = RECORDED[name].get("marked")
+    if not marked:
+        raise Stop(f"{name}'s sheet is missing and no record gives its labels")
+    check_marked(name, results)
+    top = {x["rank"] for x in sorted(results, key=lambda x: x["rank"])[:10]} | {
+        x["rank"] for x in sorted(results, key=lambda x: x["provider_order"])[:10]
+    }
+    rows = [(rank, rank in marked) for rank in sorted(top)]
+    return rows, "no sheet: rows rebuilt from the saved search, labels from the PM's record (provider positions checked)"
+
+
+def candidate_key(candidate):
+    return (candidate.provider, candidate.provider_record_id, str(candidate.url), candidate.title)
+
+
+def order_key(entry):
+    published = entry["published"]
+    return (-entry["total"], published is None, -published.timestamp() if published is not None else 0.0, entry["url"])
+
+
+def load_store(data_dir, search_id):
+    database = data_dir / "debate.sqlite3"
+    wal = data_dir / "debate.sqlite3-wal"
+    if not database.is_file():
+        return None, None, "no store file"
+    if wal.is_file() and wal.stat().st_size > 0:
+        raise Stop("the store has an unmerged write-ahead log; close every debate-research and rerun")
+    connection = sqlite3.connect(database.as_uri() + "?mode=ro&immutable=1", uri=True)
+    try:
+        search_row = connection.execute("SELECT document FROM searches WHERE search_id = ?", (search_id,)).fetchone()
+        status_rows = connection.execute(
+            "SELECT document FROM search_provider_statuses WHERE search_id = ? ORDER BY position", (search_id,)
+        ).fetchall()
+    finally:
+        connection.close()
+    if search_row is None or not status_rows:
+        return None, None, "the store holds no record of this search"
+    return search_row[0], [row[0] for row in status_rows], "stored"
+
+
+JOINED = {"t05": False, "t14": True, "t16": True}
+JOINED_WHY = {
+    "t05": "asked one query per request (2026-11-02, before v1-e08-t10 joined them)",
+    "t14": "asked in one joined request (v1-e08-t10)",
+    "t16": "asked in joined requests (v1-e08-t10, split by v1-e08-t20)",
+}
+
+
+def log_decay(p):
+    return 1 / math.log2(1 + p)
+
+
+def reciprocal_decay(p):
+    return 10 / (9 + p)
+
+
+def universe(name, data_dir, search_path, labels_path, key_path):
+    from debate_core.application.federated_dedupe import merge_candidates
+    from debate_core.application.federated_ranking import (
+        FEDERATED_RANKING_CONFIG_PATH,
+        load_federated_ranking_config,
+        rank_merged_candidates,
+        recency_counts,
+    )
+    from debate_core.domain import Search, SearchFilters
+    from debate_core.domain.discovery import ProviderOutcome, ProviderStatus
+    from debate_core.domain.search import SearchExpansion
+
+    saved = saved_search(search_path)
+    results = saved["results"]
+    results_by_rank = {result["rank"]: result for result in results}
+    if labels_path is not None and labels_path.is_file():
+        rows, label_note = labelled_rows(labels_path, key_path, results_by_rank)
+    else:
+        rows, label_note = recorded_rows(name, results)
+    config = load_federated_ranking_config(FEDERATED_RANKING_CONFIG_PATH)
+    weights = {f: config.weights.weight_of(f) for f in FEATURES}
+
+    def url_key(item):
+        return item.get("canonical_url") or item.get("url")
+
+    labels = {url_key(results_by_rank[rank]): relevant for rank, relevant in rows}
+    place_by_key = {
+        url_key(r): place
+        for place, r in enumerate(sorted(results, key=lambda r: (r.get("provider_order") is None, r.get("provider_order") or 0)), start=1)
+    }
+    calls = saved.get("provider_calls") or []
+    query_texts = list(dict.fromkeys(call["query"] for call in calls))
+    entries = []
+    notes = []
+    search_doc, status_docs, store_note = load_store(data_dir, saved["search_id"])
+    if search_doc is not None:
+        search = Search.model_validate_json(search_doc)
+        statuses = [ProviderStatus.model_validate_json(doc) for doc in status_docs]
+        candidates = []
+        openalex_position = {}
+        firsts = set()
+        for status in statuses:
+            if status.response is None:
+                continue
+            for position, candidate in enumerate(status.response.results, start=1):
+                candidates.append(candidate)
+                if status.provider == "openalex":
+                    key = candidate_key(candidate)
+                    if key not in openalex_position or position < openalex_position[key]:
+                        openalex_position[key] = position
+                    if position == 1:
+                        firsts.add(key)
+        merged = merge_candidates(candidates)
+        answered = len({status.provider for status in statuses if status.outcome is ProviderOutcome.OK})
+        ranked = rank_merged_candidates(
+            merged,
+            queries=query_texts,
+            filters=Unbounded(search.filters),
+            answered_providers=answered,
+            now=search.created_at,
+            config=config,
+            expansion=search.expansion,
+        )
+        for entry in ranked:
+            c = entry.candidate
+            positions = [openalex_position[candidate_key(m)] for m in c.members if candidate_key(m) in openalex_position]
+            entries.append(
+                {
+                    "key": c.canonical_url or c.url,
+                    "url": c.canonical_url or c.url,
+                    "total": entry.total_score,
+                    "contributions": dict(entry.contributions),
+                    "published": c.published_at,
+                    "openalex": min(positions) if positions else None,
+                }
+            )
+        openalex_records = sum(1 for s in statuses if s.provider == "openalex" and s.response is not None and s.response.results)
+        notes.append(f"universe: every merged result of the stored search ({len(entries)})")
+        notes.append(f"OpenAlex records with results {openalex_records}, distinct first results among them {len(firsts)}")
+    else:
+        expansion_json = saved.get("expansion") or {}
+        expansion = SearchExpansion.model_validate(expansion_json) if expansion_json else None
+        filters = SearchFilters.model_validate(saved.get("filters") or {})
+        counts = recency_counts(expansion, filters, counts_within_days=config.recency.counts_within_days)
+        bounds = []
+        total_results = 0
+        for call in calls:
+            count = int(call.get("results") or 0)
+            bounds.append((total_results, total_results + count, call["provider"]))
+            total_results += count
+        for r in results:
+            features = dict(r.get("features") or {})
+            if not counts:
+                features["recency"] = None
+            contributions = {f: weights[f] * features[f] if features.get(f) is not None else 0.0 for f in FEATURES}
+            openalex = None
+            porder = r.get("provider_order")
+            if porder is not None:
+                for start, end, provider in bounds:
+                    if start < porder <= end:
+                        openalex = porder - start if provider == "openalex" else None
+                        break
+            entries.append(
+                {
+                    "key": url_key(r),
+                    "url": url_key(r) or "",
+                    "total": sum(contributions.values()),
+                    "contributions": contributions,
+                    "published": parse_time(r.get("published_at")),
+                    "openalex": openalex,
+                }
+            )
+        notes.append(f"universe: the {len(results)} saved results ({store_note}); OpenAlex position from the call that first returned each")
+    notes.append(f"labels: {len(rows)} rows ({label_note})")
+    notes.append(f"OpenAlex {JOINED_WHY[name]}")
+    return {"entries": entries, "labels": labels, "place": place_by_key, "notes": notes}
+
+
+def score(world, total_of):
+    labels = world["labels"]
+    order = sorted(world["entries"], key=lambda e: order_key({"total": total_of(e), "published": e["published"], "url": e["url"]}))
+    relevant_count = sum(1 for v in labels.values() if v)
+    positions = [i for i, e in enumerate(order, start=1) if labels.get(e["key"])]
+    value = ndcg_at_10(positions, relevant_count)
+    top = sum(1 for p in positions if p <= 10)
+    unseen = sum(1 for e in order[:10] if e["key"] not in labels)
+    return value, top, unseen, positions
+
+
+def main():
+    data_dir = Path(sys.argv[1]).expanduser()
+    names = ("t05", "t14", "t16")
+    paths = sys.argv[2:]
+    if not len(paths) == 9:
+        raise Stop("expected three paths per search")
+    needed = [Path(p) for i, p in enumerate(paths) if i % 3 == 0 or (i % 3 == 1 and i > 2)]
+    missing = [p.name for p in needed if not p.is_file()]
+    if missing:
+        raise Stop(f"missing {missing}")
+    worlds = {}
+    for index, name in enumerate(names):
+        search_path, labels_path, key_path = (Path(p) for p in paths[index * 3 : index * 3 + 3])
+        worlds[name] = universe(name, data_dir, search_path, labels_path, key_path if key_path.is_file() else None)
+        print(f"=== {name} ===")
+        for note in worlds[name]["notes"]:
+            print("  " + note)
+        labels = worlds[name]["labels"]
+        place = worlds[name]["place"]
+        relevant_count = sum(1 for v in labels.values() if v)
+        provider = ndcg_at_10([place[k] for k, v in labels.items() if v], relevant_count)
+        worlds[name]["provider"] = provider
+        print(f"  provider order nDCG@10 {num(provider)}")
+
+    def variant(decay=None, weight=0.0, joined_only=True, open_access=True):
+        def total_for(name):
+            def total(e):
+                value = e["total"]
+                if not open_access:
+                    value -= e["contributions"]["open_access"]
+                if weight and e["openalex"] is not None and (JOINED[name] or not joined_only):
+                    value += weight * decay(e["openalex"])
+                return value
+
+            return total
+
+        return total_for
+
+    variants = [("today", variant())]
+    for scope, joined_only in (("joined", True), ("every", False)):
+        for decay_name, decay in (("log", log_decay), ("recip", reciprocal_decay)):
+            for weight in (0.05, 0.10, 0.15, 0.20, 0.30):
+                variants.append((f"openalex position, {scope}, {decay_name}, {weight:.2f}", variant(decay, weight, joined_only)))
+    variants.append(("open access weight 0", variant(open_access=False)))
+    for weight in (0.15, 0.20):
+        variants.append((f"open access 0 + openalex position, joined, log, {weight:.2f}", variant(log_decay, weight, True, False)))
+
+    print()
+    print("nDCG@10 (relevant in top ten / unseen rows in top ten); * = above provider order; - = below today")
+    print(f"{'variant':<56} {'t05':>18} {'t14':>18} {'t16':>18}")
+    baseline = {}
+    details = {}
+    for label, make in variants:
+        cells = []
+        for name in names:
+            value, top, unseen, positions = score(worlds[name], make(name))
+            if label == "today":
+                baseline[name] = value
+            flag = ("*" if value > worlds[name]["provider"] + 1e-9 else " ") + ("-" if value < baseline[name] - 1e-9 else " ")
+            cells.append(f"{num(value)} ({top}/{unseen}){flag}")
+            details[(label, name)] = positions
+        print(f"{label:<56} " + " ".join(f"{c:>18}" for c in cells))
+    print()
+    print("relevant rows' positions, today and the joined log variants")
+    for label, _ in variants:
+        if label == "today" or (label.startswith("openalex position, joined, log")):
+            print(f"  {label}: " + "; ".join(f"{name} " + ",".join(str(p) for p in details[(label, name)]) for name in names))
+
+
+try:
+    main()
+except Stop as stop:
+    print("STOP:", stop)
+    sys.exit(1)
+except Exception as failure:
+    frames = traceback.extract_tb(failure.__traceback__)
+    own = [frame for frame in frames if frame.filename == "<stdin>"]
+    where = own[-1] if own else frames[-1]
+    print("FAILED:", type(failure).__name__, "at block line", where.lineno, "in", where.name)
+    sys.exit(2)
+EOF
+fi
+```
+
+Its output, as the operator pasted it:
+
+```text
+=== t05 ===
+  universe: the 200 saved results (the store holds no record of this search); OpenAlex position from the call that first returned each
+  labels: 20 rows (no sheet: rows rebuilt from the saved search, labels from the PM's record (provider positions checked))
+  OpenAlex asked one query per request (2026-11-02, before v1-e08-t10 joined them)
+  provider order nDCG@10 0.000
+=== t14 ===
+  universe: every merged result of the stored search (2758)
+  OpenAlex records with results 12, distinct first results among them 1
+  labels: 19 rows (items joined to key-policy-nhi-mechanisms.csv; urls differing from the saved result 0; provider_order differing from the key 0)
+  OpenAlex asked in one joined request (v1-e08-t10)
+  provider order nDCG@10 0.746
+=== t16 ===
+  universe: every merged result of the stored search (2607)
+  OpenAlex records with results 37, distinct first results among them 1
+  labels: 19 rows (items joined to key-policy-nhi-crossing-dev445.csv; urls differing from the saved result 0; provider_order differing from the key 0)
+  OpenAlex asked in joined requests (v1-e08-t10, split by v1-e08-t20)
+  provider order nDCG@10 0.679
+
+nDCG@10 (relevant in top ten / unseen rows in top ten); * = above provider order; - = below today
+variant                                                                 t05                t14                t16
+today                                                         0.767 (3/1)*       0.459 (3/3)        0.568 (6/0)
+openalex position, joined, log, 0.05                          0.767 (3/1)*       0.450 (3/3) -      0.568 (6/0)
+openalex position, joined, log, 0.10                          0.767 (3/1)*       0.653 (4/3)        0.679 (6/0)
+openalex position, joined, log, 0.15                          0.767 (3/1)*       0.646 (4/2)        0.687 (6/0)*
+openalex position, joined, log, 0.20                          0.767 (3/1)*       0.646 (4/2)        0.687 (6/0)*
+openalex position, joined, log, 0.30                          0.767 (3/1)*       0.779 (5/2)*       0.691 (6/1)*
+openalex position, joined, recip, 0.05                        0.767 (3/1)*       0.545 (4/3)        0.655 (6/0)
+openalex position, joined, recip, 0.10                        0.767 (3/1)*       0.663 (4/2)        0.612 (5/1)
+openalex position, joined, recip, 0.15                        0.767 (3/1)*       0.767 (5/0)*       0.665 (6/1)
+openalex position, joined, recip, 0.20                        0.767 (3/1)*       0.802 (5/0)*       0.657 (6/1)
+openalex position, joined, recip, 0.30                        0.767 (3/1)*       0.781 (5/1)*       0.609 (5/1)
+openalex position, every, log, 0.05                           0.759 (3/1)*-      0.450 (3/3) -      0.568 (6/0)
+openalex position, every, log, 0.10                           0.580 (3/1)*-      0.653 (4/3)        0.679 (6/0)
+openalex position, every, log, 0.15                           0.444 (2/1)*-      0.646 (4/2)        0.687 (6/0)*
+openalex position, every, log, 0.20                           0.432 (2/1)*-      0.646 (4/2)        0.687 (6/0)*
+openalex position, every, log, 0.30                           0.296 (1/2)*-      0.779 (5/2)*       0.691 (6/1)*
+openalex position, every, recip, 0.05                         0.753 (3/1)*-      0.545 (4/3)        0.655 (6/0)
+openalex position, every, recip, 0.10                         0.437 (2/1)*-      0.663 (4/2)        0.612 (5/1)
+openalex position, every, recip, 0.15                         0.432 (2/1)*-      0.767 (5/0)*       0.665 (6/1)
+openalex position, every, recip, 0.20                         0.296 (1/1)*-      0.802 (5/0)*       0.657 (6/1)
+openalex position, every, recip, 0.30                         0.296 (1/2)*-      0.781 (5/1)*       0.609 (5/1)
+open access weight 0                                          0.767 (3/1)*       0.438 (3/3) -      0.568 (6/0)
+open access 0 + openalex position, joined, log, 0.15          0.767 (3/1)*       0.745 (5/2)        0.691 (6/0)*
+open access 0 + openalex position, joined, log, 0.20          0.767 (3/1)*       0.666 (4/2)        0.687 (6/0)*
+
+relevant rows' positions, today and the joined log variants
+  today: t05 1,7,9; t14 2,3,5,12,52,76; t16 2,3,4,5,7,9,56,88,98,169,185
+  openalex position, joined, log, 0.05: t05 1,7,9; t14 2,3,6,11,40,42; t16 2,3,4,5,7,9,21,71,78,137,141
+  openalex position, joined, log, 0.10: t05 1,7,9; t14 1,3,6,9,22,30; t16 1,2,4,5,7,9,11,57,69,93,117
+  openalex position, joined, log, 0.15: t05 1,7,9; t14 1,3,7,9,13,19; t16 1,2,4,5,6,8,11,50,61,69,95
+  openalex position, joined, log, 0.20: t05 1,7,9; t14 1,3,7,9,11,14; t16 1,2,4,5,6,8,12,44,56,57,77
+  openalex position, joined, log, 0.30: t05 1,7,9; t14 1,3,4,6,10,13; t16 1,2,3,5,7,10,12,33,37,49,66
 ```
 
 ## Follow-up work

@@ -81,7 +81,7 @@ export class DonationConfigError extends Error {
 
   constructor(problems: string[]) {
     super(
-      `${DONATION_CONFIG_PATH} cannot be used (docs/policies/donations.md, District process; ` +
+      `site/${DONATION_CONFIG_PATH} cannot be used (docs/policies/donations.md, District process; ` +
         `docs/policies/website-publishing.md, Donations 3):\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
     )
     this.name = 'DonationConfigError'

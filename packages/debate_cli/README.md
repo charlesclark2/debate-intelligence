@@ -671,7 +671,7 @@ A person sees a table of rank, title, publisher or venue, date, source type, acc
 explanation, then the expansion's line and a footer with one line per provider: `openalex: ok, 12
 results`, `rss: partial, 4 results: 1 of 6 feeds failed: …`, `openalex: timeout: no answer within 10s`.
 `--format json` (or `--json`) prints one envelope whose search object carries, for each result, its
-rank, score, seven features and their contributions, explanation, identifiers, the providers that found
+rank, score, eight features and their contributions, explanation, identifiers, the providers that found
 it and its Article id and access status. Neither surface prints a snippet or an abstract: search
 returns sources, not cards, and access stays `UNKNOWN` until `fetch` or `cut` reads the page.
 `--save PATH` writes the same search object to a file. `--expand-llm` also asks a model for up to three

@@ -755,9 +755,45 @@ All run on `f69fd94` plus this report, with the load average between 12 and 41.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-02
 
 **Notes:**
+
+Accepted for a partial merge. ac1, ac2 (as amended by ruling 7) and the node pass. ac3, the coach's blind
+labels on a real agenda item, is the operator's after the merge, so the Goal stays `InProgress`.
+
+* **The order was kept.** The proposal had no code. The PM's ruling and the coach's choice of the
+  template offered first (`{query} costs political capital {bill}`) were both committed before any code
+  used them.
+* **Built as ruled, 1 to 8.**
+  * `--agenda` sets `{bill}`, with three refusals at exit 2, plus a blank agenda item refused.
+  * One agenda-item template, crossed on the five subjects, sits at places 8 to 12: 42 queries with an
+    agenda item, t16's 37 in t16's order without one.
+  * The generic statement comes in three honest wordings, and `generic_links` is stored only when true.
+  * No reviewed template or argument entry changed, and the cap's docstring is restated.
+* **The evidence is strong.**
+  * Red: 44 failed at assertions, after three test mistakes were found, fixed in their own commit, and
+    the red run redone. That was the right way to handle them.
+  * 25 planted breaks were all caught at assertions, the PM's five among them. The first
+    reviewed-template break crashed instead of failing, so it was redone on a template t16 does not
+    read. The smoke test's `KeyError` was turned into an assertion. Both are stated honestly.
+  * Two corrections to the proposal's own figures (a 44-character name, and balanced parentheses being
+    joined) are recorded rather than hidden.
+* **Deviations 1 to 4 are accepted as ruled.** The PM amends ac2 and ac3 in the next batch.
+* **The checks.** The affected set is the whole suite, so it is left to the pull request's `ci`. 1,190
+  tests over every module that names the change, pyright, the import contracts, the schema export check
+  and the doc checks are clean. **Merge on a green `ci`.** `v1-e08-t29` also regenerates
+  `search.schema.json`, so it syncs and regenerates after this merges, as its ruling says.
+* **ac3, one change to the operator's block, by the PM.** `v1-e07-t20` enables Semantic Scholar on the
+  dev profile, and the operator has a key. So the closing search must ask t16's providers only, or its
+  relevant count is not comparable with t16's 11 of 19. Command 3 adds
+  `--providers openalex,crossref,federal_register,govinfo,rss` after `--agenda "$AGENDA_ITEM"`. The PM
+  hands the operator that block, and states it in the record, with the build tag and whether the build
+  carries `v1-e08-t29` (ruling 8).
+* **Follow-up:** a second labelled search on the congressional stock trading ban is the coach's call.
+  Nothing is filed.
+
+`scripts/task pr --partial`

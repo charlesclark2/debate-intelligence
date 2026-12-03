@@ -114,9 +114,9 @@ __all__ = [
 RATE_LIMIT_HOLD_BASE_SECONDS: Final = 2.0
 """The hold after the first 429 in a row that names no `Retry-After`.
 
-Two seconds is longer than the spacing of every pace an adapter keeps (one second for Semantic
-Scholar and Crossref's public pool, a third of one on Crossref's polite pool), so after a 429 the
-call next in line is never sent on the very next turn. A 429 refuses every query of the search
+Two seconds is longer than the spacing of every pace an adapter keeps (1.1 seconds for Semantic
+Scholar since v1-e07-t25, one second on Crossref's public pool, a third of one on its polite pool), so
+after a 429 the call next in line is never sent on the very next turn. A 429 refuses every query of the search
 still waiting for its turn, so the base is kept short: a search asked a few seconds after one 429
 from a busy shared pool is sent again.
 """

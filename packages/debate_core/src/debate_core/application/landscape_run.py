@@ -726,7 +726,7 @@ class LandscapeRunService:
             cards=cards,
             bundle_files={name: bundle.files[name] for name in BUNDLE_FILES},
             pages=pages,
-            seconds=None,
+            seconds=LandscapeRunSeconds(placement=placement, text_caches=text_caches, publish=publishing),
         )
 
     async def _late_disclosures(self, caselist: str, snapshot: date, version: str) -> LateDisclosures | None:

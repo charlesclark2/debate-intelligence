@@ -1022,7 +1022,7 @@ def details_for_summary(summary: RunSummary, *, secrets: Sequence[str] = ()) -> 
 
 def _seconds(value: float | None) -> float | None:
     """A phase's seconds as the details keep them: to the hundredth, never below zero."""
-    return None
+    return None if value is None else round(max(value, 0.0), 2)
 
 
 def _landscape_details(reports: Sequence[LandscapeCaselistReport]) -> LandscapeDetails | None:

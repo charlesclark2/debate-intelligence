@@ -133,7 +133,7 @@ class WeeklyLandscapeStage:
     async def _one(self, caselist: str) -> LandscapeCaselistReport:
         started = self._timer()
         report = await self._reported_and_saved(caselist)
-        return report
+        return dataclasses.replace(report, total_seconds=self._timer() - started)
 
     async def _reported_and_saved(self, caselist: str) -> LandscapeCaselistReport:
         try:
@@ -148,7 +148,7 @@ class WeeklyLandscapeStage:
                 fetched = await self._fetch_sources(caselist)
             except (DomainError, OSError) as failed:
                 return await self._saved(
-                    _failed(caselist, failed),
+                    dataclasses.replace(_failed(caselist, failed), fetch_seconds=self._timer() - started),
                     restored,
                 )
             fetching = self._timer() - started
@@ -168,7 +168,7 @@ class WeeklyLandscapeStage:
         else:
             report = _reported(result)
         return await self._saved(
-            dataclasses.replace(report, sources_fetched=fetched), restored
+            dataclasses.replace(report, sources_fetched=fetched, fetch_seconds=fetching), restored
         )
 
     async def _saved(

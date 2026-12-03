@@ -84,11 +84,12 @@ def test_highlights_separated_by_an_unhighlighted_word_are_two_read_stretches() 
 
 
 def test_read_stretches_come_out_in_order_whatever_order_the_spans_came_in() -> None:
-    assert read_stretches(WORDS, [(8, 13), (0, 3), (4, 7)]) == ((0, 7), (8, 13))
+    """ "one" and "two" join across a space; "four" is a stretch of its own, "three" lying between."""
+    assert read_stretches(WORDS, [(14, 18), (0, 3), (4, 7)]) == ((0, 7), (14, 18))
 
 
 def test_a_stretch_is_covered_at_eighty_percent_and_not_below() -> None:
-    """"abcde" is 5 scored characters: 4 underlined is 80%, covered; 3 is 60%, not."""
+    """ "abcde" is 5 scored characters: 4 underlined is 80%, covered; 3 is 60%, not."""
     assert is_covered("abcde", (0, 5), frozenset({0, 1, 2, 3}))
     assert not is_covered("abcde", (0, 5), frozenset({0, 1, 2}))
 
@@ -160,7 +161,9 @@ def test_the_read_stretch_is_covered_when_the_model_underlines_it_and_direct_cou
 
 def test_a_refused_case_scores_zero_on_every_metric_and_is_counted_as_refused() -> None:
     counts = count_case(TEXT, COACH, None)
-    assert counts == CaseCounts(selection_coach=20, underline_coach=9, highlight_coach=5, read_stretches=1, refused=True)
+    assert counts == CaseCounts(
+        selection_coach=20, underline_coach=9, highlight_coach=5, read_stretches=1, refused=True
+    )
     assert set(case_scores(counts).values()) == {0.0}
 
 
@@ -187,7 +190,10 @@ PASSAGES: Final = ((0, 5), (25, 32))
 
 
 def test_evidence_that_is_the_snapshot_at_the_model_offsets_has_no_problem() -> None:
-    assert evidence_problems(TEXT, PASSAGES, "AlphaEpsilon", [(0, 5)], ["CITATION_UNVERIFIED"], refused=False) == ()
+    assert (
+        evidence_problems(TEXT, PASSAGES, "AlphaEpsilon", [(0, 5)], ["CITATION_UNVERIFIED"], refused=False)
+        == ()
+    )
 
 
 def test_one_changed_character_is_unsupported_text() -> None:

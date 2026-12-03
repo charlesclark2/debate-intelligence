@@ -1,19 +1,402 @@
 #!/usr/bin/env python3
-"""SKELETON: the card span evaluation's entry point, for the red run (v1-e09-t03)."""
+"""The card selection and underlining evaluation over the golden corpus (v1-e09-t03).
+
+    uv run scripts/run_card_span_eval.py
+    uv run scripts/run_card_span_eval.py --split all
+    uv run scripts/run_card_span_eval.py --split all --model-mode record --max-cost 2
+    uv run scripts/run_card_span_eval.py --split all --route deep_audit
+
+Each distinct golden card (`tests/fixtures/golden_cards/`, `v1-e09-t01`) is cut as `debate-research
+cut` cuts one, by the platform's own `CardService` over in-memory stores, and its selection and
+underlining are scored against the coach's in scored characters (`tests/evals/card_spans/metrics.py`;
+the definitions are the PM's ruling of 2026-12-02). A pair of cases on one snapshot and one need is
+one card, cut once and counted once.
+
+**Folders.** The snapshots (`--snapshots`), the cassettes (`--cassettes`) and the detail
+(`--detail`) stay on this machine, outside every checkout: each is refused when it lies inside one,
+since the repository is public. The cassettes of one route are in `<cassettes>/<route>/`, because a
+cassette's key does not name the route. The report (`--reports`, `tests/evals/baselines/card_spans/`
+by default) is committed: it holds counts, scores, prompt versions, the route and the cost, never a
+tag, a rationale, an offset, a URL or a word of text.
+
+**Splits.** `--split dev` (the default), `held-out` or `all`, from `split.json` beside the harness.
+No prompt is tuned on held-out results.
+
+**Modes.** Replay (the default) reads the cassettes and calls nothing; a call nobody recorded stops
+the run. Record calls the model through the dev settings' Bedrock router, behind the usage log and the
+budget, and needs `--max-cost`, the binding cap on the whole run; `--route deep_audit` sends
+`card.select` and `card.markup` on that route of the routing file (the candidate model). A recording
+writes its report into the detail folder only; the committed report is always the replay's, and a
+replay compares itself with that recording and exits 2 unless it reproduces it.
+
+**Exit status.** 0: scored, and no card quotes text its snapshot does not hold at the model's offsets.
+1: scored, and `unsupported_text_rate` is above 0 (ac3). 2: stopped before scoring, with no report
+written: a folder inside a checkout, a missing snapshot or a changed digest, a corpus case the split
+does not name, an unrecorded call, a recording with no `--max-cost`, a model refused by the budget or
+by access, or a replay that does not reproduce its recording.
+
+The local detail folder (`<detail>/<report stem>/`) holds `detail.json`, the model's offsets, tags
+and rationales per card, and `lowest-f1/`, the five cards with the lowest selection F1 rendered as
+DOCX beside the case's `expected.docx`: how the coach reviews the worst cases.
+"""
 
 from __future__ import annotations
 
+import argparse
+import asyncio
+import json
+import shutil
+import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT))
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tests.evals.card_spans import split as splits  # noqa: E402
+from tests.evals.card_spans.corpus import (  # noqa: E402
+    DEFAULT_CASSETTES,
+    DEFAULT_DETAIL,
+    DEFAULT_SNAPSHOTS,
+    EXPECTED_DOCX_NAME,
+    FIXTURES_DIR,
+    GoldenCase,
+    SetupError,
+    group_cases,
+    outside_checkout,
+    read_corpus,
+)
+from tests.evals.card_spans.report import (  # noqa: E402
+    RunInfo,
+    build_report,
+    exit_status,
+    measurements,
+    render_markdown,
+    report_stem,
+)
+from tests.evals.card_spans.runner import CardRun, CardSeam, run_groups, select_groups  # noqa: E402
+
+from debate_core.application.errors import DomainError  # noqa: E402
+from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
+from debate_core.domain.model_contracts import TaskClass  # noqa: E402
+from debate_core.evidence.card_rendering import CardToRender, CiteText, RenderRefused  # noqa: E402
+from debate_core.evidence.docx_renderer import render_cards_docx  # noqa: E402
+from debate_core.evidence.format_profile import load_format_profile  # noqa: E402
+from debate_core.evidence.manifest import MANIFEST_VERSION, CardManifest, SnapshotReference  # noqa: E402
+from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
+from debate_core.integrations.models.prompt_registry import PromptRegistry  # noqa: E402
+from debate_core.integrations.models.record_replay import RecordReplayModelRouter  # noqa: E402
+from debate_core.integrations.models.routing_policy import ModelRoute, RoutingPolicy  # noqa: E402
+from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing  # noqa: E402
+
+__all__ = ["main"]
+
+PROMPT_IDS: Final = ("card.select", "card.markup")
+"""The two calls a cut makes, in order; the report and its file name carry their versions."""
+ROUTES: Final = {"complex_reasoning": TaskClass.COMPLEX_REASONING, "deep_audit": TaskClass.DEEP_AUDIT}
+"""The routes a card's calls may go on: the one the prompts declare, or the candidate standing in."""
+DEFAULT_ROUTE: Final = "complex_reasoning"
+DEFAULT_ROUTING_FILE: Final = REPO_ROOT / "config" / "model_routing.dev.yaml"
+DEFAULT_REPORTS: Final = REPO_ROOT / "tests" / "evals" / "baselines" / "card_spans"
+FORMAT_PROFILES_DIR: Final = REPO_ROOT / "config" / "format_profiles"
+LOWEST: Final = 5
+"""How many of the lowest-scoring cards the detail renders for the coach."""
+DETAIL_NAME: Final = "detail.json"
+RECORD_REPORT_NAME: Final = "record-report.json"
+LOWEST_FOLDER: Final = "lowest-f1"
 
 
-def main(argv: Sequence[str] | None = None, *, card_seam: Callable[[Any, Any], Any] | None = None) -> int:
-    return 0
+def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0] if __doc__ else None)
+    parser.add_argument("--split", choices=splits.SPLITS, default=splits.DEFAULT_SPLIT)
+    parser.add_argument("--model-mode", choices=("replay", "record"), default="replay")
+    parser.add_argument("--max-cost", type=float, metavar="USD", help="record: the cap on the whole run")
+    parser.add_argument("--route", choices=tuple(ROUTES), default=DEFAULT_ROUTE)
+    parser.add_argument("--routing-file", type=Path, default=DEFAULT_ROUTING_FILE)
+    parser.add_argument("--environment", default="dev", help="record: the settings profile (dev)")
+    parser.add_argument("--fixtures", type=Path, default=FIXTURES_DIR)
+    parser.add_argument("--split-file", type=Path, default=splits.SPLIT_FILE)
+    parser.add_argument("--snapshots", type=Path, default=DEFAULT_SNAPSHOTS)
+    parser.add_argument("--cassettes", type=Path, default=DEFAULT_CASSETTES)
+    parser.add_argument("--reports", type=Path, default=DEFAULT_REPORTS)
+    parser.add_argument("--detail", type=Path, default=DEFAULT_DETAIL)
+    return parser.parse_args(argv)
+
+
+# --------------------------------------------------------------------------------------------
+# The run's setup: prompts, route, router
+# --------------------------------------------------------------------------------------------
+
+
+def _prompts(registry: PromptRegistry) -> list[dict[str, str]]:
+    prompts = []
+    for prompt_id in PROMPT_IDS:
+        prompt = registry.get(prompt_id)
+        prompts.append(
+            {
+                "prompt_id": prompt.spec.prompt_id,
+                "version": prompt.spec.version,
+                "body_sha256": prompt.body_sha256,
+            }
+        )
+    return prompts
+
+
+def _policy(routing_file: Path, route_name: str) -> RoutingPolicy:
+    policy = RoutingPolicy.load(routing_file)
+    if route_name != DEFAULT_ROUTE:
+        policy = policy.standing_in(ROUTES[route_name], for_class=TaskClass.COMPLEX_REASONING)
+    return policy
+
+
+def _route(route: ModelRoute) -> dict[str, Any]:
+    return {
+        "model_id": route.model_id,
+        "inference_profile": route.inference_profile,
+        "region": route.region,
+        "max_tokens": route.max_tokens,
+        "temperature": route.temperature,
+    }
+
+
+def _recording_router(
+    arguments: argparse.Namespace, registry: PromptRegistry, cassettes: Path
+) -> ModelRouter:
+    """The dev settings' Bedrock router behind the usage log and the budget, `--max-cost` the run's cap."""
+    from debate_core.application.settings import load_settings
+    from debate_core.integrations.bedrock import bedrock_router_factory
+    from debate_core.integrations.models.factory import build_model_router
+
+    settings = load_settings(
+        environment=arguments.environment,
+        overrides={
+            "models": {
+                "routing_file": arguments.routing_file.resolve(),
+                "budget_usd_per_run": arguments.max_cost,
+            }
+        },
+    )
+    stand_ins = (
+        {TaskClass.COMPLEX_REASONING: ROUTES[arguments.route]} if arguments.route != DEFAULT_ROUTE else None
+    )
+    return build_model_router(
+        settings,
+        mode=ModelMode.RECORD,
+        real_router=bedrock_router_factory(registry),
+        cassette_dir=cassettes,
+        stand_ins=stand_ins,
+    )
+
+
+def _commit() -> str:
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return completed.stdout.strip()
+
+
+# --------------------------------------------------------------------------------------------
+# The local detail: never committed
+# --------------------------------------------------------------------------------------------
+
+
+def _detail_row(run: CardRun, scores: Mapping[str, Any]) -> dict[str, Any]:
+    answer = run.answer
+    return {
+        "case_ids": list(run.group.case_ids),
+        "split": run.result.split,
+        "scores": dict(scores),
+        "refused": list(run.result.refused),
+        "unsupported": list(run.result.unsupported),
+        "verifier_codes": list(run.verifier_codes),
+        "model": {
+            "passages": [list(part) for part in answer.passages],
+            "underline": [list(span) for span in answer.underline],
+            "highlight": [list(span) for span in answer.highlight],
+            "tag": answer.tag,
+            "argument_role": answer.argument_role,
+            "need_alignment": answer.need_alignment,
+            "select_rationale": answer.select_rationale,
+            "markup_rationale": answer.markup_rationale,
+        },
+    }
+
+
+def _cite_text(case: GoldenCase) -> CiteText:
+    full = str(case.cite.get("full_cite") or case.case_id)
+    short = str(case.cite.get("short_cite") or full.split("[", 1)[0].strip() or case.case_id)
+    return CiteText(short_cite=short, full_cite=full if full.startswith(short) else f"{short} {full}")
+
+
+def _render(run: CardRun) -> bytes:
+    card = run.card
+    manifest = CardManifest(
+        manifest_version=MANIFEST_VERSION,
+        generated_at=card.updated_at,
+        cards=(card,),
+        snapshots=(SnapshotReference.of(run.snapshot),),
+    )
+    profile = load_format_profile(card.format_profile, FORMAT_PROFILES_DIR)
+    reasons = tuple(dict.fromkeys(run.verifier_codes))
+    return render_cards_docx(manifest, [CardToRender(card, _cite_text(run.group.first), reasons)], profile)
+
+
+def _lowest(runs: Sequence[CardRun], scores: Sequence[Mapping[str, Any]]) -> list[CardRun]:
+    ranked = sorted(
+        zip(runs, scores, strict=True),
+        key=lambda pair: (pair[1]["selection_f1"] or 0.0, pair[0].group.first.case_id),
+    )
+    return [run for run, _ in ranked[:LOWEST]]
+
+
+def _write_detail(folder: Path, runs: Sequence[CardRun], report: Mapping[str, Any]) -> list[str]:
+    """`detail.json` and the lowest-scoring cards as DOCX; the cards that could not be rendered."""
+    folder.mkdir(parents=True, exist_ok=True)
+    scores = [row["scores"] for row in report["cards"]]
+    detail = {
+        "format": "card-span-eval-detail/1",
+        "report": f"{folder.name}.json",
+        "cards": [_detail_row(run, score) for run, score in zip(runs, scores, strict=True)],
+    }
+    (folder / DETAIL_NAME).write_text(
+        json.dumps(detail, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    lowest = folder / LOWEST_FOLDER
+    if lowest.exists():
+        shutil.rmtree(lowest)
+    lowest.mkdir()
+    not_rendered = []
+    for rank, run in enumerate(_lowest(runs, scores), start=1):
+        case = run.group.first
+        stem = f"{rank}-{case.case_id}"
+        try:
+            (lowest / f"{stem}.model.docx").write_bytes(_render(run))
+        except RenderRefused:
+            not_rendered.append(case.case_id)
+        expected = case.folder / EXPECTED_DOCX_NAME
+        if expected.is_file():
+            shutil.copyfile(expected, lowest / f"{stem}.expected.docx")
+    return not_rendered
+
+
+# --------------------------------------------------------------------------------------------
+# The run
+# --------------------------------------------------------------------------------------------
+
+
+def _check_answered_by(answered_by: Sequence[str], route: ModelRoute) -> None:
+    others = [model for model in answered_by if model != route.model_id]
+    if others:
+        raise SetupError(
+            f"the cassettes were answered by {', '.join(others)}, not by the route's model {route.model_id}: "
+            "they are another route's recording"
+        )
+
+
+def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
+    recording = arguments.model_mode == "record"
+    if recording and arguments.max_cost is None:
+        raise SetupError("a recording needs --max-cost, the cap on the whole run, in USD")
+    snapshot_folder = outside_checkout(arguments.snapshots, "snapshot")
+    cassette_root = outside_checkout(arguments.cassettes, "cassette")
+    detail_root = outside_checkout(arguments.detail, "detail")
+    cassettes = cassette_root / arguments.route
+
+    cases = read_corpus(arguments.fixtures)
+    assignments = splits.read_split(arguments.split_file)
+    splits.check_covers(assignments, [case.case_id for case in cases])
+    groups = select_groups(group_cases(cases), assignments, arguments.split)
+    if not groups:
+        raise SetupError(f"the {arguments.split} split holds no case")
+
+    registry = PromptRegistry.load(REPO_ROOT / "prompts")
+    prompts = _prompts(registry)
+    route = _policy(arguments.routing_file, arguments.route).route_for(TaskClass.COMPLEX_REASONING)
+    pricing = ModelPricing.load(arguments.routing_file.parent / PRICING_FILE_NAME)
+    if recording:
+        router = _recording_router(arguments, registry, cassettes)
+    else:
+        if not cassettes.is_dir():
+            raise SetupError(
+                f"no cassettes for the {arguments.route} route under {cassette_root}: record them first"
+            )
+        router = RecordReplayModelRouter(None, mode=ModelMode.REPLAY, cassette_dir=cassettes)
+
+    runs, calls = asyncio.run(
+        run_groups(
+            groups,
+            assignments,
+            router=router,
+            registry=registry,
+            snapshot_folder=snapshot_folder,
+            pricing=pricing,
+            card_seam=card_seam,
+        )
+    )
+    answered_by = sorted({call.model_id for call in calls if call.model_id})
+    _check_answered_by(answered_by, route)
+
+    info = RunInfo(
+        mode=arguments.model_mode,
+        split=arguments.split,
+        split_digest=splits.split_digest(arguments.split_file),
+        route_name=arguments.route,
+        route=_route(route),
+        prompts=prompts,
+        answered_by=answered_by,
+        date=datetime.now(UTC).date().isoformat(),
+        commit=_commit(),
+    )
+    report = build_report([run.result for run in runs], info)
+    stem = report_stem(prompts, route.model_id, arguments.split)
+    detail = detail_root / stem
+    recorded = detail / RECORD_REPORT_NAME
+
+    if not recording and recorded.is_file():
+        recording_report = json.loads(recorded.read_text(encoding="utf-8"))
+        if measurements(recording_report) != measurements(report):
+            print(f"{stem}: this replay does not reproduce the recording in {recorded}; no report written")
+            return 2
+        print(f"{stem}: this replay reproduces the recording")
+
+    text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    if recording:
+        detail.mkdir(parents=True, exist_ok=True)
+        recorded.write_text(text, encoding="utf-8")
+    else:
+        arguments.reports.mkdir(parents=True, exist_ok=True)
+        (arguments.reports / f"{stem}.json").write_text(text, encoding="utf-8")
+        (arguments.reports / f"{stem}.md").write_text(render_markdown(report), encoding="utf-8")
+    not_rendered = _write_detail(detail, runs, report)
+
+    totals = report["totals"]
+    print(
+        f"{stem}: {totals['cards']} cards ({totals['cases']} cases), {totals['calls']} calls, "
+        f"{totals['repairs']} repairs, unsupported_text_rate {report['unsupported_text_rate']:.3f}"
+    )
+    if not_rendered:
+        print(f"not rendered for the coach: {', '.join(not_rendered)}")
+    return exit_status(report)
+
+
+def main(argv: Sequence[str] | None = None, *, card_seam: CardSeam | None = None) -> int:
+    """Run the evaluation; 0, 1 (unsupported text) or 2 (stopped before scoring, no report)."""
+    arguments = _arguments(argv)
+    try:
+        return _run(arguments, card_seam)
+    except (SetupError, splits.SplitError) as error:
+        print(f"stopped: {error}", file=sys.stderr)
+    except DomainError as error:
+        code = getattr(error, "code", None)
+        print(f"stopped: {type(error).__name__}{f' ({code})' if code else ''}: {error}", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

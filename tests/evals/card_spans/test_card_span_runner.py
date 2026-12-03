@@ -143,7 +143,9 @@ def test_the_duplicate_pair_is_cut_once_and_counted_as_one_card(world: InventedW
     assert (report["totals"]["cards"], report["totals"]["cases"], report["totals"]["calls"]) == (3, 4, 6)
 
 
-def test_the_default_run_is_the_dev_split_and_asks_nothing_about_a_held_out_card(world: InventedWorld) -> None:
+def test_the_default_run_is_the_dev_split_and_asks_nothing_about_a_held_out_card(
+    world: InventedWorld,
+) -> None:
     assert harness.main(world.cli_arguments()) == 0
     report = _report(world, f"{STEM}__dev")
     assert [row["case_ids"] for row in report["cards"]] == [["ld-901"], ["pf-901"]]
@@ -180,9 +182,7 @@ def test_the_report_holds_no_invented_page_text(world: InventedWorld) -> None:
 
 def test_a_refused_selection_scores_zero_is_counted_and_does_not_fail_the_run(tmp_path: Path) -> None:
     refusing = PF_CARD.__class__(**{**PF_CARD.__dict__, "refuse_selection": True})
-    world = build_invented_world(
-        tmp_path, (LD_CARD, refusing), {"ld-901": "dev", "pf-901": "dev"}
-    )
+    world = build_invented_world(tmp_path, (LD_CARD, refusing), {"ld-901": "dev", "pf-901": "dev"})
     assert harness.main(world.cli_arguments()) == 0
     report = _report(world, f"{STEM}__dev")
     row = _rows(report)["pf-901"]
@@ -274,7 +274,11 @@ def test_the_detail_folder_holds_the_lowest_scoring_cards_as_docx(world: Invente
     assert harness.main(world.cli_arguments("--split", "all")) == 0
     folder = world.detail / STEM
     detail = json.loads((folder / "detail.json").read_text(encoding="utf-8"))
-    assert [card["case_ids"] for card in detail["cards"]] == [["ld-901"], ["pf-901"], ["policy-901", "policy-902"]]
+    assert [card["case_ids"] for card in detail["cards"]] == [
+        ["ld-901"],
+        ["pf-901"],
+        ["policy-901", "policy-902"],
+    ]
     assert sorted(path.name for path in (folder / "lowest-f1").iterdir()) == [
         "1-policy-901.model.docx",
         "2-pf-901.model.docx",

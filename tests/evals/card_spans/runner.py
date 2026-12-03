@@ -1,39 +1,381 @@
-"""SKELETON: the eval runner, for the red run (v1-e09-t03)."""
+"""Cutting each golden card with the platform's own `CardService` and scoring it (v1-e09-t03).
+
+Each distinct card (:class:`~tests.evals.card_spans.corpus.CardGroup`) is cut as `debate-research cut`
+cuts one: the production `CardSelector` behind the fail-closed structured-output guard asks
+`card.select` and `card.markup`, `CardService` extracts the evidence from the snapshot at the model's
+offsets, maps the marks onto the card and verifies it. The stores are in memory, filled from the case's
+local snapshot copy after its digests are checked, so nothing is written to any data directory.
+
+Then the harness checks the card itself, apart from the code that cut it: the evidence must be the
+snapshot's characters at the model's offsets, code point for code point, every span must lie inside
+it, and a fresh verification may give no reason but the team's unverified cite
+(:func:`~tests.evals.card_spans.metrics.evidence_problems`). `card_seam` is the test seam for ac3: it
+may change the card after the cut and before these checks.
+
+The router is given whole: replay over the local cassette folder, or the recording router the entry
+script builds. Every call it answers is counted, with its tokens, and priced from
+`config/model_pricing.yaml` when the model has a price.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
-from tests.evals.card_spans.corpus import CardGroup
+from pydantic import BaseModel
+from tests.evals.card_spans.corpus import CardGroup, GoldenCase, load_text
+from tests.evals.card_spans.metrics import ModelMarks, Range, count_case, evidence_problems, snapshots
 from tests.evals.card_spans.report import CardResult
+from tests.evals.card_spans.split import in_split
 
-CardSeam = Callable[[CardGroup, Any], Any]
+from debate_core.application.card_selection import CardSelector
+from debate_core.application.card_service import CardService
+from debate_core.application.card_types import CardFailureReason, CutRequest
+from debate_core.application.citation_service import CitationService
+from debate_core.application.errors import InvalidModelOutput
+from debate_core.application.evidence_verifier import EvidenceVerifier
+from debate_core.application.ports.model_router import ModelRouter
+from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
+from debate_core.application.structured_output import REPAIR_PROMPT_ID, StructuredOutputGuard
+from debate_core.domain import AccessStatus, Article, Card, ProvenanceMode, SourceSnapshot, SpanStyle
+from debate_core.domain.model_contracts import (
+    EmbeddingResponse,
+    ModelParams,
+    ModelPrompt,
+    ModelResponse,
+    RerankResponse,
+    TaskClass,
+)
+from debate_core.evidence.numbered_snapshot import NumberedSnapshot
+from debate_core.evidence.selection_contract import GeneratedCardMarkup, GeneratedCardSelection
+from debate_core.integrations.models.prompt_registry import PromptRegistry
+from debate_core.integrations.models.usage import ModelPricing
+from debate_core.testing.fakes.card_edit_log import InMemoryCardEditLog
+from debate_core.testing.fakes.clock_and_ids import FixedClock, SequentialIdGenerator
+from debate_core.testing.fakes.persistence import (
+    InMemoryArticleRepository,
+    InMemoryCardRepository,
+    InMemorySnapshotStore,
+)
+
+__all__ = ["CardRun", "CardSeam", "CountingRouter", "ModelAnswer", "run_groups", "select_groups"]
+
+CardSeam = Callable[[CardGroup, Card], Card]
+"""Changes a cut card before the harness checks it: the test seam ac3's injected fixture goes through."""
+
+OWNER_ID: Final = "00000000000000000000000001"
+"""The owner every golden card is cut for: the CLI's one local owner (`LOCAL_OWNER_ID`)."""
+
+_REFUSALS: Final = frozenset({CardFailureReason.MODEL_OUTPUT_INVALID})
+
+
+@dataclass(frozen=True)
+class CallRecord:
+    """One call the router answered: its prompt, the model that answered, and the tokens."""
+
+    prompt_id: str
+    model_id: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+
+
+class CountingRouter:
+    """Passes every call to `inner` and records it, a refused answer's included."""
+
+    def __init__(self, inner: ModelRouter) -> None:
+        self.inner = inner
+        self.calls: list[CallRecord] = []
+
+    async def generate_structured[OutputT: BaseModel](
+        self,
+        task_class: TaskClass,
+        prompt: ModelPrompt,
+        schema: type[OutputT],
+        params: ModelParams | None = None,
+    ) -> ModelResponse[OutputT]:
+        try:
+            response = await self.inner.generate_structured(task_class, prompt, schema, params)
+        except InvalidModelOutput as refused:
+            usage = refused.usage
+            self.calls.append(
+                CallRecord(
+                    prompt.prompt_id,
+                    refused.model_id,
+                    usage.input_tokens if usage is not None else None,
+                    usage.output_tokens if usage is not None else None,
+                )
+            )
+            raise
+        self.calls.append(
+            CallRecord(
+                prompt.prompt_id,
+                response.route.model_id,
+                response.usage.input_tokens,
+                response.usage.output_tokens,
+            )
+        )
+        return response
+
+    async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
+        return await self.inner.embed(texts)
+
+    async def rerank(self, query: str, documents: Sequence[str]) -> RerankResponse:
+        return await self.inner.rerank(query, documents)
+
+
+class _RecordingSelector:
+    """The production selector, keeping its answers so the harness can score them."""
+
+    def __init__(self, inner: CardSelector) -> None:
+        self.inner = inner
+        self.selected: GeneratedCardSelection | None = None
+        self.marked: GeneratedCardMarkup | None = None
+
+    async def select(self, loaded: LoadedSnapshot, research_need: str) -> GeneratedCardSelection:
+        self.selected = await self.inner.select(loaded, research_need)
+        return self.selected
+
+    async def mark_up(
+        self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
+    ) -> GeneratedCardMarkup:
+        self.marked = await self.inner.mark_up(loaded, selected, research_need)
+        return self.marked
+
+
+@dataclass(frozen=True)
+class ModelAnswer:
+    """What the model said, for the local detail file only: offsets and its own words. Never committed."""
+
+    passages: tuple[Range, ...] = ()
+    underline: tuple[Range, ...] = ()
+    highlight: tuple[Range, ...] = ()
+    tag: str | None = None
+    argument_role: str | None = None
+    need_alignment: str | None = None
+    select_rationale: str | None = None
+    markup_rationale: str | None = None
 
 
 @dataclass
 class CardRun:
+    """One card's run: its result for the report, and what the detail folder and the coach's DOCX need."""
+
     group: CardGroup
     result: CardResult
-    answer: Any
-    card: Any
-    snapshot: Any
+    answer: ModelAnswer
+    card: Card
+    snapshot: SourceSnapshot
+    verifier_codes: tuple[str, ...] = field(default=())
 
 
 def select_groups(groups: Sequence[CardGroup], splits: Mapping[str, str], chosen: str) -> list[CardGroup]:
-    return list(groups)
+    """The cards `chosen` (`dev`, `held-out` or `all`) runs; a card's split is its first case's."""
+    return [group for group in groups if in_split(splits[group.first.case_id], chosen)]
+
+
+def _moment(case: GoldenCase) -> datetime:
+    return datetime.fromisoformat(case.record.fetched_on).replace(tzinfo=UTC)
+
+
+def _snapshot_record(case: GoldenCase, number: int) -> SourceSnapshot:
+    record = case.record
+    moment = _moment(case)
+    return SourceSnapshot(
+        snapshot_id=SequentialIdGenerator("SNAP", start=number).new_id(),
+        owner_id=None,
+        organization_id=None,
+        article_id=SequentialIdGenerator("ART", start=number).new_id(),
+        canonical_url=record.canonical_url,
+        retrieved_at=moment,
+        access_status=AccessStatus(record.access_status),
+        provenance_mode=ProvenanceMode(record.provenance_mode),
+        raw_blob_key=record.raw_sha256,
+        normalized_blob_key=record.normalized_document_sha256,
+        sha256=record.raw_sha256,
+        normalized_text_hash=record.normalized_text_sha256,
+        extractor_version=record.extractor_version,
+        normalizer_version=record.normalizer_version,
+        content_type=record.content_type,
+        byte_size=record.raw_byte_size,
+        created_at=moment,
+        updated_at=moment,
+    )
+
+
+def _answer(
+    text: Any, selected: GeneratedCardSelection | None, marked: GeneratedCardMarkup | None
+) -> ModelAnswer:
+    if selected is None:
+        return ModelAnswer()
+    numbered = NumberedSnapshot(text)
+    selection = selected.selection
+    passages = tuple((part.start, part.end) for part in numbered.evidence_selection(selection).parts)
+    underline: tuple[Range, ...] = ()
+    highlight: tuple[Range, ...] = ()
+    if marked is not None:
+        spans = numbered.markup_spans(marked.markup)
+        underline = tuple((span.start, span.end) for span in spans if span.style is SpanStyle.UNDERLINE)
+        highlight = tuple((span.start, span.end) for span in spans if span.style is SpanStyle.HIGHLIGHT)
+    return ModelAnswer(
+        passages=passages,
+        underline=underline,
+        highlight=highlight,
+        tag=selection.tag.text,
+        argument_role=selection.tag.argument_role.value,
+        need_alignment=selection.tag.need_alignment.value,
+        select_rationale=selection.rationale,
+        markup_rationale=marked.markup.rationale if marked is not None else None,
+    )
+
+
+def _known_sum(values: Sequence[int | None]) -> int | None:
+    return None if any(value is None for value in values) else sum(value or 0 for value in values)
+
+
+def _cost(calls: Sequence[CallRecord], pricing: ModelPricing | None) -> float | None:
+    total = 0.0
+    for call in calls:
+        price = pricing.price_for(call.model_id) if pricing is not None and call.model_id else None
+        if (
+            price is None
+            or price.input_usd_per_1k_tokens is None
+            or price.output_usd_per_1k_tokens is None
+            or call.input_tokens is None
+            or call.output_tokens is None
+        ):
+            return None
+        total += (
+            call.input_tokens * price.input_usd_per_1k_tokens
+            + call.output_tokens * price.output_usd_per_1k_tokens
+        ) / 1000
+    return total
+
+
+async def _cut(
+    group: CardGroup,
+    number: int,
+    split: str,
+    *,
+    router: CountingRouter,
+    registry: PromptRegistry,
+    snapshot_folder: Path,
+    pricing: ModelPricing | None,
+    card_seam: CardSeam | None,
+) -> CardRun:
+    case = group.first
+    text = load_text(case, snapshot_folder)
+    folder = snapshot_folder / case.case_id
+    snapshot = _snapshot_record(case, number)
+    articles = InMemoryArticleRepository()
+    blobs = InMemorySnapshotStore()
+    await articles.save(
+        Article(article_id=snapshot.article_id, canonical_url=case.record.canonical_url, title=case.case_id)
+    )
+    await articles.save_snapshot(snapshot)
+    await blobs.put((folder / snapshots.RAW_NAME).read_bytes())
+    await blobs.put((folder / snapshots.NORMALIZED_NAME).read_bytes())
+    clock = FixedClock(_moment(case))
+    ids = SequentialIdGenerator("CARD", start=number * 1000)
+    snapshot_service = SnapshotService(blobs=blobs, clock=clock, id_generator=ids)
+    verifier = EvidenceVerifier(articles=articles, snapshots=snapshot_service, clock=clock)
+    selector = _RecordingSelector(CardSelector(StructuredOutputGuard(router, registry)))
+    service = CardService(
+        articles=articles,
+        snapshots=snapshot_service,
+        selector=selector,
+        citations=CitationService(
+            articles=articles, snapshots=snapshot_service, edit_log=InMemoryCardEditLog()
+        ),
+        verifier=verifier,
+        cards=InMemoryCardRepository(),
+        clock=clock,
+        id_generator=ids,
+    )
+    first_call = len(router.calls)
+    cut = await service.cut_card(
+        CutRequest(snapshot_id=snapshot.snapshot_id, need=case.research_need, owner_id=OWNER_ID)
+    )
+    calls = router.calls[first_call:]
+    card = card_seam(group, cut.card) if card_seam is not None else cut.card
+    verification = await verifier.verify(card)
+    verifier_codes = tuple(reason.code.value for reason in verification.reasons)
+    refused = tuple(
+        dict.fromkeys(
+            failure.reason.value
+            for failure in cut.reasons
+            if failure.reason in _REFUSALS
+            or (failure.reason is CardFailureReason.SPAN_MISMATCH and failure.verifier_code is None)
+        )
+    )
+    answer = _answer(text, selector.selected, selector.marked)
+    marks = (
+        None
+        if refused or selector.selected is None or selector.marked is None
+        else ModelMarks(answer.passages, answer.underline, answer.highlight, answer.need_alignment or "")
+    )
+    problems = evidence_problems(
+        text.text,
+        answer.passages,
+        card.evidence_text,
+        [(span.start_offset, span.end_offset) for span in card.spans],
+        verifier_codes,
+        refused=bool(refused),
+    )
+    result = CardResult(
+        case_ids=group.case_ids,
+        event=case.event,
+        source_type=case.source_type,
+        split=split,
+        counts=count_case(text.text, case.coach, marks),
+        refused=refused,
+        unsupported=problems,
+        evidence_characters=len(card.evidence_text),
+        need_alignment=answer.need_alignment,
+        calls=len(calls),
+        repairs=sum(1 for call in calls if call.prompt_id == REPAIR_PROMPT_ID),
+        input_tokens=_known_sum([call.input_tokens for call in calls]),
+        output_tokens=_known_sum([call.output_tokens for call in calls]),
+        cost_usd=_cost(calls, pricing),
+    )
+    return CardRun(
+        group=group, result=result, answer=answer, card=card, snapshot=snapshot, verifier_codes=verifier_codes
+    )
 
 
 async def run_groups(
     groups: Sequence[CardGroup],
     splits: Mapping[str, str],
     *,
-    router: Any,
-    registry: Any,
+    router: ModelRouter,
+    registry: PromptRegistry,
     snapshot_folder: Path,
-    pricing: Any = None,
+    pricing: ModelPricing | None = None,
     card_seam: CardSeam | None = None,
-) -> list[CardRun]:
-    return []
+) -> tuple[list[CardRun], list[CallRecord]]:
+    """Cut and score every card in `groups`, one at a time; the runs, and every call made.
+
+    Raises :class:`~tests.evals.card_spans.corpus.SetupError` for a snapshot that is missing or whose
+    digests differ, and lets the router's own errors through (an unrecorded call in replay, a budget
+    refusal in record): the caller stops the run before any scoring is written.
+    """
+    for group in groups:
+        load_text(group.first, snapshot_folder)
+    counting = CountingRouter(router)
+    runs = []
+    for number, group in enumerate(groups, start=1):
+        runs.append(
+            await _cut(
+                group,
+                number,
+                splits[group.first.case_id],
+                router=counting,
+                registry=registry,
+                snapshot_folder=snapshot_folder,
+                pricing=pricing,
+                card_seam=card_seam,
+            )
+        )
+    return runs, counting.calls

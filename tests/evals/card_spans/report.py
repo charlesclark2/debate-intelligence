@@ -1,18 +1,63 @@
-"""SKELETON: the eval report's API, for the red run (v1-e09-t03)."""
+"""The card span eval report: per-card rows, aggregates and the unsupported-text verdict (v1-e09-t03).
+
+What a report holds is the PM's ruling of 2026-12-02 (item 2): metrics, IDs, versions, the model and
+counts. Never a tag, a rationale, an offset, a URL or any text, so a report may be committed to the
+public repository. The model's own words and offsets go to the local detail folder instead.
+
+* **Cards, not cases.** A duplicate pair (the same snapshot, need and labels under two case IDs) is cut
+  once and is one row and one card in every aggregate; `n` counts distinct cards (item 3).
+* **Macro is the headline**, the mean of the per-card scores, with micro (pooled characters, pooled
+  stretches) beside it (item 4). Read-text completeness's ruled aggregate is the pooled one (item 1).
+* **Any unsupported text fails the run**: `unsupported_text_rate` is the share of the cards that quote
+  evidence whose evidence is not the snapshot's, and above 0 the run exits 1. A refusal scores 0 and is
+  counted, and fails nothing.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from statistics import fmean
 from typing import Any, Final
 
-from tests.evals.card_spans.metrics import CaseCounts
+from tests.evals.card_spans.metrics import METRICS, CaseCounts, case_scores, f1, ratio
+from tests.evals.card_spans.split import DEV, HELD_OUT
+
+__all__ = [
+    "REPORT_FORMAT",
+    "CardResult",
+    "RunInfo",
+    "aggregate",
+    "build_report",
+    "exit_status",
+    "measurements",
+    "render_markdown",
+    "report_stem",
+]
 
 REPORT_FORMAT: Final = "card-span-eval-report/1"
+EVENT_ORDER: Final = ("Policy", "LD", "PF")
+SOURCE_TYPE_ORDER: Final = ("news", "think tank", "government", "journal", "unknown")
+HEADLINE: Final = (
+    ("selection_precision", "Selection P"),
+    ("selection_recall", "Selection R"),
+    ("selection_f1", "Selection F1"),
+    ("underline_precision", "Underline P"),
+    ("underline_recall", "Underline R"),
+    ("read_text_completeness", "Read-text completeness"),
+    ("need_alignment_direct", "Need direct"),
+)
+DIAGNOSTICS: Final = (
+    ("underline_recall_within_selection", "Underline R within selection"),
+    ("highlight_precision", "Highlight P"),
+    ("highlight_recall", "Highlight R"),
+)
 
 
 @dataclass(frozen=True)
 class CardResult:
+    """One distinct card's outcome: what a report row and the aggregates are made of. Never text."""
+
     case_ids: tuple[str, ...]
     event: str
     source_type: str
@@ -31,6 +76,8 @@ class CardResult:
 
 @dataclass(frozen=True)
 class RunInfo:
+    """How the run was made: mode, split, the route and its model, the prompts, the date and commit."""
+
     mode: str
     split: str
     split_digest: str
@@ -42,25 +89,257 @@ class RunInfo:
     commit: str
 
 
+def _mean(values: Sequence[float | None]) -> float | None:
+    present = [value for value in values if value is not None]
+    return fmean(present) if present else None
+
+
+def _micro(results: Sequence[CardResult]) -> dict[str, float | None]:
+    counts = [result.counts for result in results]
+
+    def total(name: str, chosen: Sequence[CaseCounts] = counts) -> int:
+        return sum(getattr(one, name) for one in chosen)
+
+    highlighted = [one for one in counts if one.highlight_coach]
+    precision = ratio(total("selection_both"), total("selection_model"))
+    recall = ratio(total("selection_both"), total("selection_coach"))
+    stretches = total("read_stretches")
+    in_selection = total("underline_coach_in_selection")
+    return {
+        "selection_precision": precision,
+        "selection_recall": recall,
+        "selection_f1": f1(precision, recall),
+        "underline_precision": ratio(total("underline_both"), total("underline_model")),
+        "underline_recall": ratio(total("underline_both"), total("underline_coach")),
+        "read_text_completeness": ratio(total("read_stretches_covered"), stretches) if stretches else None,
+        "need_alignment_direct": ratio(sum(1 for one in counts if one.need_alignment_direct), len(counts)),
+        "underline_recall_within_selection": (
+            ratio(total("underline_both"), in_selection) if in_selection else None
+        ),
+        "highlight_precision": (
+            ratio(total("highlight_both", highlighted), total("highlight_model", highlighted))
+            if highlighted
+            else None
+        ),
+        "highlight_recall": (
+            ratio(total("highlight_both", highlighted), total("highlight_coach", highlighted))
+            if highlighted
+            else None
+        ),
+    }
+
+
 def aggregate(results: Sequence[CardResult]) -> dict[str, Any]:
-    return {}
+    """One table cell: `n` distinct cards, refusals, unsupported cards, and every metric, macro and micro."""
+    scores = [case_scores(result.counts) for result in results]
+    return {
+        "n": len(results),
+        "refused": sum(1 for result in results if result.refused),
+        "unsupported": sum(1 for result in results if result.unsupported),
+        "read_text_cards": sum(1 for result in results if result.counts.read_stretches),
+        "read_stretches": sum(result.counts.read_stretches for result in results),
+        "macro": {metric: _mean([score[metric] for score in scores]) for metric in METRICS},
+        "micro": _micro(results) if results else dict.fromkeys(METRICS),
+    }
+
+
+def _ordered(values: set[str], order: Sequence[str]) -> list[str]:
+    return [value for value in order if value in values] + sorted(values - set(order))
+
+
+def _breakdown(results: Sequence[CardResult]) -> dict[str, Any]:
+    events = _ordered({result.event for result in results}, EVENT_ORDER)
+    sources = _ordered({result.source_type for result in results}, SOURCE_TYPE_ORDER)
+    return {
+        "overall": aggregate(results),
+        "by_event": {event: aggregate([r for r in results if r.event == event]) for event in events},
+        "by_source_type": {
+            source: aggregate([r for r in results if r.source_type == source]) for source in sources
+        },
+    }
+
+
+def _known_sum[NumberT: (int, float)](values: Sequence[NumberT | None]) -> NumberT | None:
+    if any(value is None for value in values):
+        return None
+    return sum(value for value in values if value is not None)  # type: ignore[return-value]
+
+
+def _row(result: CardResult) -> dict[str, Any]:
+    return {
+        "case_ids": list(result.case_ids),
+        "duplicate": len(result.case_ids) > 1,
+        "event": result.event,
+        "source_type": result.source_type,
+        "split": result.split,
+        "refused": list(result.refused),
+        "unsupported": list(result.unsupported),
+        "need_alignment": result.need_alignment,
+        "counts": asdict(result.counts),
+        "scores": case_scores(result.counts),
+        "calls": result.calls,
+        "repairs": result.repairs,
+        "input_tokens": result.input_tokens,
+        "output_tokens": result.output_tokens,
+        "cost_usd": result.cost_usd,
+    }
 
 
 def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
-    return {"unsupported_text_rate": 0.0}
-
-
-def render_markdown(report: Mapping[str, Any]) -> str:
-    return ""
+    """The report of one run: run details, prompts and route, the verdict, totals, aggregates, rows."""
+    quoting = [result for result in results if result.evidence_characters]
+    unsupported = [result for result in quoting if result.unsupported]
+    evidence_characters = sum(result.evidence_characters for result in quoting)
+    unsupported_characters = sum(result.evidence_characters for result in unsupported)
+    aggregates = {"all": _breakdown(results)}
+    for split in (DEV, HELD_OUT):
+        chosen = [result for result in results if result.split == split]
+        if chosen:
+            aggregates[split] = _breakdown(chosen)
+    return {
+        "format": REPORT_FORMAT,
+        "run": {
+            "mode": run.mode,
+            "split": run.split,
+            "split_digest": run.split_digest,
+            "route_name": run.route_name,
+            "date": run.date,
+            "commit": run.commit,
+        },
+        "prompts": [dict(prompt) for prompt in run.prompts],
+        "route": dict(run.route),
+        "answered_by": list(run.answered_by),
+        "unsupported_text_rate": ratio(len(unsupported), len(quoting)),
+        "unsupported": {
+            "cards": len(unsupported),
+            "cards_with_evidence": len(quoting),
+            "characters": unsupported_characters,
+            "evidence_characters": evidence_characters,
+            "character_rate": ratio(unsupported_characters, evidence_characters),
+        },
+        "totals": {
+            "cards": len(results),
+            "cases": sum(len(result.case_ids) for result in results),
+            "calls": sum(result.calls for result in results),
+            "repairs": sum(result.repairs for result in results),
+            "input_tokens": _known_sum([result.input_tokens for result in results]),
+            "output_tokens": _known_sum([result.output_tokens for result in results]),
+            "cost_usd": _known_sum([result.cost_usd for result in results]),
+        },
+        "aggregates": aggregates,
+        "cards": [_row(result) for result in results],
+    }
 
 
 def exit_status(report: Mapping[str, Any]) -> int:
-    return 0
+    """1 when any card quotes evidence its snapshot does not hold at the model's offsets; else 0."""
+    return 1 if report["unsupported_text_rate"] > 0 or report["unsupported"]["cards"] > 0 else 0
 
 
 def report_stem(prompts: Sequence[Mapping[str, str]], model_id: str, split: str) -> str:
-    return ""
+    """`<prompt-versions>__<model>`, with `__<split>` unless the run was the whole corpus."""
+    versions = "+".join(f"{prompt['prompt_id']}-{prompt['version']}" for prompt in prompts)
+    model = model_id.replace(":", "-").replace("/", "-")
+    return f"{versions}__{model}" + ("" if split == "all" else f"__{split}")
 
 
 def measurements(report: Mapping[str, Any]) -> dict[str, Any]:
-    return dict(report)
+    """Everything but the run's own details: what a replay must reproduce of its recording."""
+    return {key: value for key, value in report.items() if key != "run"}
+
+
+# --------------------------------------------------------------------------------------------
+# Markdown
+# --------------------------------------------------------------------------------------------
+
+
+def _number(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.3f}"
+
+
+def _rate(value: float) -> str:
+    return "0" if value == 0 else f"{value:.4f}"
+
+
+def _table(rows: Sequence[tuple[str, Mapping[str, Any]]], kind: str, label: str) -> list[str]:
+    columns = (*HEADLINE, *DIAGNOSTICS)
+    lines = [
+        f"| {label} | n | Refused | Unsupported | " + " | ".join(title for _, title in columns) + " |",
+        "|---|---|---|---|" + "---|" * len(columns),
+    ]
+    for name, cell in rows:
+        values = " | ".join(_number(cell[kind][metric]) for metric, _ in columns)
+        lines.append(f"| {name} | {cell['n']} | {cell['refused']} | {cell['unsupported']} | {values} |")
+    return lines
+
+
+def render_markdown(report: Mapping[str, Any]) -> str:
+    """The report for a reader: headline by split, then by event and source type, then every card."""
+    route = report["route"]
+    run = report["run"]
+    prompts = ", ".join(f"{prompt['prompt_id']} {prompt['version']}" for prompt in report["prompts"])
+    temperature = "the route's default" if route.get("temperature") is None else route["temperature"]
+    unsupported = report["unsupported"]
+    aggregates = report["aggregates"]
+    lines = [
+        "# Card span evaluation",
+        "",
+        f"{prompts} on `{route.get('model_id')}` (route `{run['route_name']}`, max_tokens "
+        f"{route.get('max_tokens')}, temperature {temperature}). Split `{run['split']}`, mode "
+        f"`{run['mode']}`, {run['date']}, commit `{run['commit'][:12]}`. Written by "
+        "`scripts/run_card_span_eval.py` (v1-e09-t03); metrics, IDs and counts only.",
+        "",
+        f"unsupported_text_rate: {_rate(report['unsupported_text_rate'])} ({unsupported['cards']} of "
+        f"{unsupported['cards_with_evidence']} cards with evidence; {unsupported['characters']} of "
+        f"{unsupported['evidence_characters']} evidence characters)",
+        "",
+        "Every value counts scored characters (no spaces, newlines or pilcrows). `n` counts distinct "
+        "cards: a duplicate pair is one. A refusal scores 0. The headline is macro, the mean per card; "
+        "micro pools the characters (and, for read-text completeness, the stretches, which is its "
+        "ruled aggregate).",
+        "",
+        "## Headline (macro)",
+        "",
+        *_table([(split, cell["overall"]) for split, cell in aggregates.items()], "macro", "Split"),
+        "",
+        "## Pooled (micro)",
+        "",
+        *_table([(split, cell["overall"]) for split, cell in aggregates.items()], "micro", "Split"),
+    ]
+    for split, cell in aggregates.items():
+        lines += ["", f"## By event and source type: {split} (macro)", ""]
+        lines += _table(list(cell["by_event"].items()), "macro", "Event")
+        lines += [""]
+        lines += _table(list(cell["by_source_type"].items()), "macro", "Source type")
+    totals = report["totals"]
+    lines += [
+        "",
+        "## Cards",
+        "",
+        f"{totals['cards']} cards ({totals['cases']} cases), {totals['calls']} calls, {totals['repairs']} "
+        f"repairs, tokens {totals['input_tokens']} in and {totals['output_tokens']} out, cost "
+        f"{totals['cost_usd']} USD.",
+        "",
+        "| Cases | Event | Source type | Split | Selection P | Selection R | Selection F1 | Underline P "
+        "| Underline R | Read-text completeness | Need | Refused | Unsupported |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for row in report["cards"]:
+        scores = row["scores"]
+        lines.append(
+            f"| {', '.join(row['case_ids'])} | {row['event']} | {row['source_type']} | {row['split']} | "
+            + " | ".join(
+                _number(scores[metric])
+                for metric in (
+                    "selection_precision",
+                    "selection_recall",
+                    "selection_f1",
+                    "underline_precision",
+                    "underline_recall",
+                    "read_text_completeness",
+                )
+            )
+            + f" | {row['need_alignment'] or 'n/a'} | {', '.join(row['refused']) or '-'} | "
+            f"{', '.join(row['unsupported']) or '-'} |"
+        )
+    return "\n".join(lines) + "\n"

@@ -94,7 +94,9 @@ class InventedCard:
     def select_answer(self) -> dict[str, Any]:
         first, last = self.model_paragraphs
         return {
-            "passages": [{"first_paragraph": first, "last_paragraph": last, "start_offset": 0, "end_offset": None}],
+            "passages": [
+                {"first_paragraph": first, "last_paragraph": last, "start_offset": 0, "end_offset": None}
+            ],
             "tag": {
                 "text": self.tag,
                 "argument_role": "link",
@@ -107,7 +109,9 @@ class InventedCard:
 
     def refused_select_answer(self) -> dict[str, Any]:
         answer = self.select_answer()
-        answer["passages"] = [{"first_paragraph": 9, "last_paragraph": 9, "start_offset": 0, "end_offset": None}]
+        answer["passages"] = [
+            {"first_paragraph": 9, "last_paragraph": 9, "start_offset": 0, "end_offset": None}
+        ]
         return answer
 
     def markup_answer(self) -> dict[str, Any]:
@@ -116,7 +120,13 @@ class InventedCard:
             for number, phrase in marks:
                 start, end = at(self.paragraphs[number - 1], phrase)
                 spans.append(
-                    {"paragraph": number, "start_offset": start, "end_offset": end, "style": style, "purpose": None}
+                    {
+                        "paragraph": number,
+                        "start_offset": start,
+                        "end_offset": end,
+                        "style": style,
+                        "purpose": None,
+                    }
                 )
         return {"spans": spans, "rationale": self.markup_rationale}
 
@@ -245,7 +255,9 @@ def _expected(card: InventedCard) -> dict[str, Any]:
 
 def _store(card: InventedCard, number: int) -> tuple[SnapshotService, Any]:
     service = SnapshotService(
-        blobs=InMemorySnapshotStore(), clock=FixedClock(FETCHED_AT), id_generator=SequentialIdGenerator(f"S{number}")
+        blobs=InMemorySnapshotStore(),
+        clock=FixedClock(FETCHED_AT),
+        id_generator=SequentialIdGenerator(f"S{number}"),
     )
     page = "".join(f"<p>{paragraph}</p>" for paragraph in card.paragraphs)
     snapshot = run(

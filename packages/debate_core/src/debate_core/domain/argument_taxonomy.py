@@ -429,6 +429,11 @@ class ArgumentTaxonomy(DomainModel):
         for argument in self.arguments:
             self._check_templates(argument, self._family_of_kind(argument))
         for topic in self.topics:
+            if AGENDA_VARIABLE in topic.variables:
+                raise ValueError(
+                    f"topic {topic.id} sets {AGENDA_VARIABLE}; the agenda item is the request's alone "
+                    "(--agenda)"
+                )
             unknown = sorted(set(topic.variables) - set(self.variables))
             if unknown or "query" in topic.variables:
                 raise ValueError(
@@ -437,6 +442,8 @@ class ArgumentTaxonomy(DomainModel):
                 )
             _check_mechanisms(topic)
             self._check_mechanism_links(topic)
+            self._check_agenda_links(topic)
+            self._check_link_search_sizes(topic)
         return self
 
     def _check_variables(self) -> None:
@@ -567,7 +574,7 @@ class ArgumentTaxonomy(DomainModel):
 
     def _check_mechanism_links(self, topic: TopicPreset) -> None:
         """Every crossed template is a DA's link template as written, or the preset's own, naming only
-        {query} and {topic}, none twice; and no DA's link search on the topic passes the maximum."""
+        {query} and {topic}, none twice."""
         if topic.mechanism_link_templates and not topic.mechanisms:
             raise ValueError(f"topic {topic.id} names mechanism link templates but no plan mechanisms")
         seen: set[tuple[str, str]] = set()
@@ -579,14 +586,46 @@ class ArgumentTaxonomy(DomainModel):
                     f"topic {topic.id} crosses {entry.argument_id}'s template {entry.text!r} twice"
                 )
             seen.add(key)
+
+    def _check_agenda_links(self, topic: TopicPreset) -> None:
+        """Every agenda-item template belongs to a DA that takes an agenda item, names {query} and {bill}
+        and nothing but {topic} besides, and is listed once, on a preset with plan mechanisms."""
+        if topic.agenda_link_templates and not topic.mechanisms:
+            raise ValueError(f"topic {topic.id} names agenda link templates but no plan mechanisms")
+        where = f"topic {topic.id}: the agenda link template"
+        allowed = ALWAYS_GIVEN_VARIABLES | {AGENDA_VARIABLE}
+        seen: set[tuple[str, str]] = set()
+        for entry in topic.agenda_link_templates:
+            argument = self._da(entry.argument)
+            if argument is None:
+                raise ValueError(f"{where} {entry.text!r} names {entry.argument}, which is not a DA's id")
+            if not self.takes_agenda_item(argument):
+                raise ValueError(f"{where} {entry.text!r} names {entry.argument}, which takes no agenda item")
+            variables = template_variables(entry.text)
+            if not {"query", AGENDA_VARIABLE} <= variables <= allowed:
+                raise ValueError(
+                    f"{where} {entry.text!r} names {', '.join(sorted(variables)) or 'no variable'}; "
+                    f"an agenda link template names {AGENDA_VARIABLE} and query, and may name topic"
+                )
+            key = (entry.argument, " ".join(entry.text.casefold().split()))
+            if key in seen:
+                raise ValueError(
+                    f"topic {topic.id} lists {entry.argument}'s agenda link template {entry.text!r} twice"
+                )
+            seen.add(key)
+
+    def _check_link_search_sizes(self, topic: TopicPreset) -> None:
+        """No DA's link search on the topic asks more than the maximum: its link templates, and its crossed
+        and agenda-item templates on the resolution's words and each mechanism."""
         if not topic.mechanisms:
             return
         for argument in self.arguments:
             if argument.kind is not ArgumentKind.DA or MECHANISM_NEED not in argument.templates:
                 continue
-            asked = len(argument.templates[MECHANISM_NEED]) + len(
-                self.mechanism_link_templates(topic, argument)
-            ) * (1 + len(topic.mechanisms))
+            crossed = len(self.mechanism_link_templates(topic, argument)) + len(
+                self.agenda_link_templates(topic, argument)
+            )
+            asked = len(argument.templates[MECHANISM_NEED]) + crossed * (1 + len(topic.mechanisms))
             if asked > MAX_QUERIES_PER_SEARCH:
                 raise ValueError(
                     f"topic {topic.id}: {argument.id}'s link search would ask {asked} queries; a search asks "
@@ -640,14 +679,25 @@ class ArgumentTaxonomy(DomainModel):
 
     def takes_agenda_item(self, argument: Argument) -> bool:
         """Whether `argument` takes an agenda item: whether any of its templates names {bill}."""
-        return False
+        return any(
+            AGENDA_VARIABLE in template.variables
+            for templates in argument.templates.values()
+            for template in templates
+        )
 
     def agenda_link_templates(
         self, topic: TopicPreset, argument: Argument
     ) -> tuple[tuple[str, QueryTemplate], ...]:
         """The agenda-item templates `argument`'s link search on `topic` crosses, each with its template id
-        (`<argument>/link/<topic>-agenda-<n>`), in order (v1-e08-t23)."""
-        return ()
+        (`<argument>/link/<topic>-agenda-<n>`), in order (v1-e08-t23).
+
+        Only the preset's entries for `argument`; a DA it lists none for has none.
+        """
+        entries = [entry for entry in topic.agenda_link_templates if entry.argument == argument.id]
+        return tuple(
+            (f"{argument.id}/{MECHANISM_NEED}/{topic.id}-agenda-{number}", QueryTemplate(text=entry.text))
+            for number, entry in enumerate(entries, start=1)
+        )
 
     def find_topic(self, topic_id: str) -> TopicPreset | None:
         """The topic preset with this id."""

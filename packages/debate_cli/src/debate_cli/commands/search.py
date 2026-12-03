@@ -27,7 +27,16 @@ From :mod:`debate_cli.exit_codes` (:func:`~debate_cli.exit_codes.exit_code_for_s
   footer does (`v1-e07-t23`).
 * `2`: the command line was wrong: an unknown `--argument`, `--need`, `--topic` or `--var` (the
   message lists the valid ones), `--since` after `--until`, a provider this build does not have,
-  or `--need` without `--argument`. Nothing is searched.
+  `--need` without `--argument`, or `--agenda` for an argument that takes no agenda item (only the
+  politics DA takes one) or beside `--var bill=`. Nothing is searched.
+
+## `--agenda`
+
+The politics DA's agenda item, a bill's name or number as the debater types it (v1-e08-t23). It
+fills the taxonomy's `{bill}`, as `--var bill=` does. On a topic whose preset pairs it with the plan's
+mechanisms (`policy-2026-27-nhi`), the link search asks that pairing right after the reviewed link
+queries. A politics DA link search none of whose queries names an agenda item says, below the table
+and as `expansion.generic_links` in the JSON, that its link queries are generic.
 * `3`: no provider answered: each failed, timed out, was rate-limited or had its breaker open.
 * `6`: partial: results from the providers that answered, and the footer names each one that did
   not, with its reason.
@@ -141,7 +150,7 @@ def search(
         typer.Option(
             "--agenda",
             metavar="BILL",
-            help='The politics DA\'s agenda item: a bill\'s name or number, e.g. "H.R. 1234". With --topic, '
+            help="The politics DA's agenda item: a bill's name or number, e.g. \"H.R. 1234\". With --topic, "
             "its link queries pair it with the plan's mechanisms. Sets {bill}, as --var bill= does.",
         ),
     ] = None,
@@ -340,6 +349,8 @@ def _expansion(
     """
     if argument is None or need is None:
         given = ["--var"] if variables else []
+        if agenda is not None:
+            given.append("--agenda")
         if use_model:
             given.append("--expand-llm")
         if argument is not None:
@@ -363,6 +374,15 @@ def _expansion(
             raise typer.BadParameter(f"{item!r} is not NAME=VALUE, e.g. bill=...", param_hint="--var")
         values[name.strip()] = value.strip()
     if agenda is not None:
+        if AGENDA_VARIABLE in values:
+            raise typer.BadParameter(
+                f"--agenda and --var {AGENDA_VARIABLE}= both name the agenda item; give one",
+                param_hint="--agenda",
+            )
+        if not agenda.strip():
+            raise typer.BadParameter(
+                "--agenda is a bill's name or number, and was given empty", param_hint="--agenda"
+            )
         values[AGENDA_VARIABLE] = agenda.strip()
     try:
         return ExpansionRequest(

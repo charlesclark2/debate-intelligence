@@ -69,7 +69,9 @@ from debate_core.application.federated_search_types import SearchOutcome
 from debate_core.application.provider_credentials import OverHttpNotice
 from debate_core.application.search_narrowing import narrowing_for
 from debate_core.domain import AccessStatus, Article, SearchStatus
+from debate_core.domain.argument_taxonomy import AGENDA_VARIABLE
 from debate_core.domain.discovery import CandidateResult, DatePrecision, ProviderOutcome, ProviderStatus
+from debate_core.domain.search import SearchExpansion
 
 __all__ = [
     "NO_PROVIDER_ASKED",
@@ -81,6 +83,7 @@ __all__ = [
     "SearchProgress",
     "display_date",
     "footer_lines",
+    "generic_links_line",
     "no_provider_asked_message",
     "outcome_failure",
     "over_http_json",
@@ -367,6 +370,24 @@ def search_payload(
     }
 
 
+def generic_links_line(expansion: SearchExpansion) -> str | None:
+    """The line saying a politics DA link search's queries are generic, and why; None when they are not
+    (v1-e08-t23)."""
+    if not expansion.generic_links:
+        return None
+    if AGENDA_VARIABLE not in expansion.variables:
+        return (
+            "Link queries are generic: no agenda item. Name the bill with --agenda to pair it with the "
+            "plan's mechanisms."
+        )
+    if expansion.topic_id is None:
+        return (
+            "Link queries are generic: the agenda item is paired with a topic's plan mechanisms, and no "
+            "--topic was given."
+        )
+    return f"Link queries are generic: topic {expansion.topic_id} has no agenda-item link template."
+
+
 def results_table(outcome: SearchOutcome, *, command_line: SearchCommandLine | None = None) -> TableSpec:
     """The ranked rows, then the expansion's line, the provider status footer and the narrowing lines."""
     articles = _articles_by_rank(outcome)
@@ -394,6 +415,9 @@ def results_table(outcome: SearchOutcome, *, command_line: SearchCommandLine | N
             f"Expanded for {expansion.argument} / {expansion.need} (taxonomy {expansion.taxonomy_version}): "
             f"{len(expansion.queries)} queries" + (f", {suggested} from a model" if suggested else "")
         )
+        generic = generic_links_line(expansion)
+        if generic is not None:
+            below.append(generic)
     below.extend(footer_lines(outcome))
     below.extend(narrowing_lines(outcome, narrowing_for(outcome), command_line or SearchCommandLine()))
     return TableSpec(

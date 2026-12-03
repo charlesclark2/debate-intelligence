@@ -43,6 +43,21 @@ for one of the preset's own crossing-only templates). The preset may not take an
 past :data:`~debate_core.domain.argument_taxonomy.MAX_QUERIES_PER_SEARCH`. Every other search is
 unchanged.
 
+## A politics DA's agenda item
+
+Each politics DA turns on its own agenda item, a bill the debater names (`--agenda`, which fills
+`{bill}`; v1-e08-t23). The coach's criterion: a politics DA link card is relevant only when it ties
+the plan's mechanism to the political fight over a specific bill. So on a topic preset that lists
+agenda-item templates for the DA
+(:meth:`~debate_core.domain.argument_taxonomy.ArgumentTaxonomy.agenda_link_templates`), a link search
+with an agenda item asks them, crossed with the same subjects, right after the DA's link templates
+and before the crossed templates, recorded as `politics-da/link/policy-2026-27-nhi-agenda-1/<subject>`.
+Without an agenda item they are skipped and recorded in `skipped_templates`.
+
+A link search of an argument that takes an agenda item (any of whose templates names `{bill}`) none
+of whose queries names one is generic, and its expansion says so (`generic_links`). An agenda item
+given for an argument that takes none is refused with :class:`AgendaItemNotTaken`.
+
 ## A model's extra queries (`--expand-llm`)
 
 Off unless the request asks for it (`ExpansionRequest.use_model`), and never needed. When asked, the
@@ -80,6 +95,7 @@ from debate_core.application.ports.providers import Clock
 from debate_core.application.settings import ConfigurationError
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain.argument_taxonomy import (
+    AGENDA_VARIABLE,
     MECHANISM_NEED,
     Argument,
     ArgumentKind,
@@ -88,6 +104,7 @@ from debate_core.domain.argument_taxonomy import (
     QueryTemplate,
     RecencyDays,
     TopicPreset,
+    template_variables,
 )
 from debate_core.domain.base import DomainModel, NonEmptyText
 from debate_core.domain.discovery import ProviderQuery
@@ -269,6 +286,9 @@ def _resolve(
         if name not in taxonomy.variables:
             settable = [variable for variable in taxonomy.variables if variable != "query"]
             raise UnknownExpansionChoice("variable", name, settable)
+    if AGENDA_VARIABLE in wanted.variables and not taxonomy.takes_agenda_item(argument):
+        takers = [entry.id for entry in taxonomy.arguments if taxonomy.takes_agenda_item(entry)]
+        raise AgendaItemNotTaken(argument.id, wanted.variables[AGENDA_VARIABLE], takers)
     values.update(wanted.variables)
     values.setdefault("topic", query)
     return argument, need, topic, values
@@ -334,30 +354,37 @@ def _naming(text: str, country: str) -> str:
     return f"{text} {country}"
 
 
-def _mechanism_queries(
-    taxonomy: ArgumentTaxonomy,
-    argument: Argument,
+def _crossed_queries(
+    templates: Sequence[tuple[str, QueryTemplate]],
     need: Need,
     topic: TopicPreset,
     filters: SearchFilters,
     now: datetime,
+    *,
+    agenda: dict[str, str],
 ) -> list[ExpandedQuery]:
-    """A DA's link queries crossing its chosen templates with the resolution's words and each of the
-    topic's plan mechanisms, template-major."""
+    """A DA's link queries crossing `templates` with the resolution's words and each of the topic's plan
+    mechanisms, template-major; `agenda` fills {bill} in an agenda-item template."""
     subjects = [("resolution", topic.variables["topic"])]
     subjects += [(mechanism.landscape_id, mechanism.phrase) for mechanism in topic.mechanisms]
     return [
         _template_query(
-            _naming(template.render({"query": subject, "topic": subject}), topic.variables["country"]),
+            _naming(
+                template.render({"query": subject, "topic": subject, **agenda}), topic.variables["country"]
+            ),
             template,
             f"{template_id}/{suffix}",
             need,
             filters,
             now,
         )
-        for template_id, template in taxonomy.mechanism_link_templates(topic, argument)
+        for template_id, template in templates
         for suffix, subject in subjects
     ]
+
+
+def _names_the_agenda_item(query: ExpandedQuery) -> bool:
+    return query.template is not None and AGENDA_VARIABLE in template_variables(query.template)
 
 
 def expand_with_templates(
@@ -388,13 +415,26 @@ def expand_with_templates(
         and argument.kind is ArgumentKind.DA
         and need.id == MECHANISM_NEED
     ):
-        candidates += _mechanism_queries(taxonomy, argument, need, topic, request.filters, now)
+        filters = request.filters
+        paired = taxonomy.agenda_link_templates(topic, argument)
+        if AGENDA_VARIABLE in values:
+            agenda = {AGENDA_VARIABLE: values[AGENDA_VARIABLE]}
+            candidates += _crossed_queries(paired, need, topic, filters, now, agenda=agenda)
+        else:
+            skipped += [template_id for template_id, _ in paired]
+        crossed = taxonomy.mechanism_link_templates(topic, argument)
+        candidates += _crossed_queries(crossed, need, topic, filters, now, agenda={})
     queries: list[ExpandedQuery] = []
     seen: set[str] = set()
     for candidate in candidates:
         if _same_query(candidate.query) not in seen:
             seen.add(_same_query(candidate.query))
             queries.append(candidate)
+    generic = (
+        need.id == MECHANISM_NEED
+        and taxonomy.takes_agenda_item(argument)
+        and not any(_names_the_agenda_item(query) for query in queries)
+    )
     return SearchExpansion(
         taxonomy_version=taxonomy.taxonomy_version,
         argument=argument.id,
@@ -404,6 +444,7 @@ def expand_with_templates(
         queries=tuple(queries),
         skipped_templates=tuple(skipped),
         model_requested=wanted.use_model,
+        generic_links=generic,
     )
 
 

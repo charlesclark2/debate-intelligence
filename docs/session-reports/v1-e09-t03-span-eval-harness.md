@@ -330,7 +330,22 @@ with `--max-cost 5` resolve to per-run $5, daily $2 and monthly $50; with
 `DEBATE_MODELS__BUDGET_USD_DAILY=6`, the daily limit is $6. The candidate route resolves to
 `anthropic.claude-sonnet-4-6`. No AWS client was built.
 
-**Checks before this report:** see the last section of *Operator follow-ups*.
+**Checks before this report**, run at `33ff0d5`'s tree (the code and tests unchanged since
+`31efb99`), from the worktree:
+
+| Check | Result |
+|---|---|
+| `uv run --frozen ruff check .` | All checks passed |
+| `uv run --frozen ruff format --check .` | 2180 files already formatted |
+| `uv run --frozen pyright` (whole project, after the last format) | 0 errors, 0 warnings, 0 informations |
+| `uv run --frozen lint-imports` | Contracts: 20 kept, 0 broken |
+| `uv run --frozen python scripts/check_thin_handlers.py` | OK: 74 CLI command and API route handlers within 25 statements |
+| `uv run scripts/validate_specs.py` | OK: 692 files, 41 epics, 629 tasks, 22 releases |
+| `uv run --frozen python scripts/docs_index.py --check-descriptions` | All 73 indexed documents under docs/ have a description |
+| `uv run --frozen python scripts/check_links.py` | OK: 3963 relative links and anchors in 685 Markdown files |
+| `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | OK: no `#` comments in 746 shell code blocks in 263 Markdown files |
+| `pytest tests/evals/card_spans -n 0` | 72 passed in about 2.7 s |
+| `uv run scripts/affected_tests.py --run --slow` under `hard_stop.py 115` | 74 of 790 test files chosen. Stopped at the 115-second limit about 95% of the way through (exit 124), with no failure or error mark before the cut. The PR's CI runs the whole set. |
 
 ## Files changed
 
@@ -419,7 +434,10 @@ All of these follow the PM's ruling of 2026-12-02. The PM amends the spec in the
 
 ## Operator follow-ups
 
-Not on a Wednesday. Both recordings are authorized by the PM's ruling of 2026-12-02 (item 5).
+Not on a Wednesday. Both recordings are authorized by the PM's ruling of 2026-12-02 (item 5), and
+again in the PM's review of the build (2026-12-02). Run them only after v1-e40-t19's timed runs have
+finished, never alongside them. The blocks cannot check that, so it is yours to confirm before
+pasting.
 Each block stops before any call:
 * if a `DEBATE_` variable is set;
 * if it is a Wednesday;
@@ -460,16 +478,8 @@ split first, with held-out beside it (ruling 5).
 open ~/.debate-intelligence/golden-eval/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0/lowest-f1 ~/.debate-intelligence/golden-eval/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6/lowest-f1
 ```
 
-**Checks run in this session:**
-* `ruff format --check` and `ruff check`;
-* pyright on the whole project after the last format;
-* lint-imports and `check_thin_handlers.py`;
-* `validate_specs.py`;
-* `check_command_blocks.py --base` and `check_links.py`.
-
-The results are in the session's closing message. The affected set is 74 of 790 files, run once
-with `--run --slow` under the 115-second hard stop. It was cut at about 95% with no failure mark;
-the PR's CI runs it whole.
+The session's check results are recorded under *Acceptance criteria*, in *Checks before this
+report*.
 
 ## Follow-up work
 
@@ -479,8 +489,9 @@ the PR's CI runs it whole.
   outputs and the baseline artifact (see *Deviations*). It also covers the Goal's wording,
   "warrant completeness" → read-text completeness.
 * **The routing decision.** Prod's routing file reserves a decision for this task: whether
-  `complex_reasoning` moves to Sonnet 4.6 before the student release. That is the PM's call, once
-  both replay reports are in.
+  `complex_reasoning` moves to Sonnet 4.6 before the student release. That decision is not the
+  session's. The PM puts the two reports' dev-split comparison to the product owner (PM review of
+  the build, 2026-12-02).
 
 ## PM review
 

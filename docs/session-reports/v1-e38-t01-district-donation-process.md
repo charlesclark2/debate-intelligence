@@ -271,9 +271,9 @@ who answered and the date, never their name.
 
 | | |
 |---|---|
-| Session status | PARTIAL: waiting on the coach's approval of version 1.0 (ac6) |
+| Session status | COMPLETE: both policies approved by the coach on 2026-12-02; Goal `Succeeded` |
 | Resumed from | origin/dev at `0b3a357`, worktree recreated by `scripts/task resume` |
-| Commits | `4a82249` (the policy), and this report |
+| Commits | `4a82249` (donations policy 1.0), `f39cb22` and `368a798` (this report), `ad8e0f6` (website publishing 1.5), `5627302` (both approvals), the Goal's phase, and this report's last update |
 
 ### Summary
 
@@ -401,7 +401,8 @@ set.
 ### Files changed
 
 - `docs/policies/donations.md`: version 1.0, the district's answers and every section.
-- `docs/policies/website-publishing.md`: version 1.5, awaiting approval (PM ruling 2 below).
+- `docs/policies/website-publishing.md`: version 1.5, approved 2026-12-02 (PM ruling 2 below).
+- `plan_specs/v1/e38-donations/t01-district-donation-process.yaml`: Goal phase `Succeeded`.
 - `docs/session-reports/v1-e38-t01-district-donation-process.md`: this section.
 
 ### PM rulings of 2026-12-02, and what this session did with them
@@ -444,6 +445,57 @@ publishing 1.5, each recorded in its own policy's table.
   page") assume a URL today.
 - The earlier follow-up (the website publishing policy's "not yet written") is done in version 1.5,
   pending the coach's approval.
+
+### The coach's approval (2026-12-02), and the final state
+
+The coach approved both policies on 2026-12-02, in this session: "I've approved both." Recorded in
+`5627302`:
+
+- **Donations policy 1.0**: header Approved; the [Approval](../policies/donations.md#approval) table
+  records Charlie Clark, product owner and head coach, 2026-12-02, version 1.0. Open questions 3, 4,
+  6 to 12 and 14 are "Accepted as a known gap, 2026-12-02", each with its cautious default; none is
+  left open.
+- **Website publishing policy 1.5**: header Approved; its
+  [Approval](../policies/website-publishing.md#approval) table records version 1.5, 2026-12-02, and
+  the version note says it was approved together with donations 1.0.
+
+**One reading for the PM to check.** The coach's message approved both policies without a word on
+the open questions. The approval checklist offered "accept each as a known gap with its default, or
+ask the district before the page goes live", and the coach asked for nothing to be put to the
+district, so the session recorded all ten as accepted known gaps. If the coach meant to ask the
+district any of them first, that row becomes "Open" and blocks the page, in a version 1.1.
+
+Then `uv run scripts/task_helper.py set-phase v1-e38-t01-district-donation-process Succeeded`.
+
+### Acceptance criteria, final
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1 — answers with role, date, channel; written confirmation kept outside; unconfirmed answers open | PASS | The register as above; the coach confirmed it matches the district's email at approval (checklist item 1) and that the email is filed outside the repository (item 3) |
+| ac2 — District process exactly as confirmed, and the account name | PASS | Payee, memo line and address confirmed by the coach at approval (item 2); the account name is the accepted default of question 3, written as the team's description |
+| ac3 — Receipts section; "not legal or tax advice" near the top | PASS | As above |
+| ac4 — Required wording, Restrictions, Platform boundaries | PASS | As above |
+| ac5 — Donor recognition rules | PASS | As above |
+| ac6 — the coach's approval recorded; linked from docs/README.md; change control | PASS | Approval table: Charlie Clark, product owner and head coach, 2026-12-02, version 1.0. `grep -c "policies/donations.md" docs/README.md` → `1`. [Review and change control](../policies/donations.md#review-and-change-control): a new URL, payee, memo line, address or wording is a version bump and re-approval, with t02's config in the same pull request |
+| `district-conversation`: District confirmation recorded (custom) | PASS | The coach approved the policy, whose checklist items 1 to 3 are this criterion; question 15 in person and the coach's two instructions accepted by the PM's ruling 3 |
+| `approval`: the coach approves the policy (custom) | PASS | Approved 2026-12-02, recorded in the Approval table |
+| Goal `Succeeded` | PASS | `uv run scripts/validate_specs.py --require-succeeded v1-e38-t01-district-donation-process` → `v1-e38-t01-district-donation-process: Succeeded` |
+
+### Final checks
+
+Run on the final tree after the approvals and the phase change.
+
+| Command | Result |
+|---|---|
+| `uv run scripts/validate_specs.py` | `OK: 692 files, 41 epics, 629 tasks, 22 releases` (warnings only, as before) |
+| `uv run scripts/check_links.py` | `OK: 4015 relative links and anchors in 686 Markdown files` |
+| `uv run scripts/docs_index.py --check-descriptions` | `All 73 indexed documents under docs/ have a description` |
+| `uv run scripts/check_command_blocks.py --base origin/dev` | `OK: no # comments in 743 shell code blocks in 264 Markdown files (1 session reports changed since origin/dev)` |
+| `uv run ruff check` / `uv run ruff format --check` | `All checks passed!` / `2175 files already formatted` |
+| `uv run lint-imports` | `Contracts: 20 kept, 0 broken.` |
+| pyright | Not run: no Python changed |
+| `.venv/bin/python scripts/hard_stop.py 115 uv run scripts/affected_tests.py --run` | **Stopped at its 115-second limit at 93%, no failure printed before the stop.** 51 test files, reached as in the first session through the task spec, this report and the documentation checks; load average 6.9 at the start. Under the PM's ruling of 2026-10-19 the rest is left to the pull request's CI, with no operator hand-off |
+| `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -q tests/docs/test_check_links.py tests/scripts/test_docs_index.py tests/scripts/test_check_command_blocks.py tests/architecture/test_single_interpreter_source.py tests/specs/test_validate_specs.py tests/specs/test_spec_index.py tests/scripts/test_validate_specs_prerequisites.py` | `330 passed in 7.42s`: the tests that read the two policies, this report and the spec |
 
 ## PM review
 

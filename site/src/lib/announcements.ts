@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import matter from 'gray-matter'
@@ -13,6 +13,7 @@ import {
   NEWS_SLUG,
   assertAcronymsAreExpanded,
   defaultContentDirectory,
+  defaultPublicDirectory,
   findPlaceholders,
   formatIssues,
   loadSiteSettings,
@@ -21,7 +22,7 @@ import {
 } from './content'
 import type { ContentPage } from './content'
 import { loadMediaConsent } from './media-consent'
-import { checkPublishingPolicy, describeFinding, visibleText } from './publishing-policy'
+import { checkPublishingPolicy, describeFinding, referencedImages, visibleText } from './publishing-policy'
 import type { PolicyFinding } from './publishing-policy'
 import { isCalendarDate, readYaml } from './tournaments'
 
@@ -485,6 +486,54 @@ function announcementFiles(directory: string): { files: string[]; problems: Poli
 }
 
 /**
+ * True when a site path such as /brand/mark.png is a file in the public folder, spelled exactly as
+ * the file is named. The bucket and the CDN match a path letter for letter, so /Brand/mark.png is a
+ * broken image in prod even where a Mac's disk, which ignores case, finds the file; each part of
+ * the path is therefore looked up among its folder's names rather than opened. A path that steps
+ * out of the folder, or names a folder, is never one.
+ */
+export function isPublicFile(publicDirectory: string, sitePath: string): boolean {
+  let parts: string[]
+  try {
+    parts = sitePath
+      .split('/')
+      .filter((part) => part !== '')
+      .map((part) => decodeURIComponent(part))
+  } catch {
+    return false
+  }
+  if (parts.length === 0 || parts.some((part) => part === '.' || part === '..' || /[/\\]/.test(part))) {
+    return false
+  }
+  let path = publicDirectory
+  for (const part of parts) {
+    if (!existsSync(path) || !statSync(path).isDirectory() || !readdirSync(path).includes(part)) {
+      return false
+    }
+    path = join(path, part)
+  }
+  return statSync(path).isFile()
+}
+
+/**
+ * The pictures an announcement shows that are not files the site serves (v1-e37-t16). The guard
+ * finds an image's media-consent entry by its path, so a path mistyped alike in the file and in
+ * the entry passed it and published a broken image; this looks for the file itself.
+ */
+function missingPictures(location: string, announcement: Announcement, publicDirectory: string): PolicyFinding[] {
+  return [...new Set(referencedImages(guardedHtml(announcement)))]
+    .filter((path) => !isPublicFile(publicDirectory, path))
+    .map((path) =>
+      finding(
+        location,
+        `shows the image ${path}, which is not a file in site/public/. Correct the path, letter ` +
+          'case included, in this file and in its entry in content/media-consent.yaml',
+        'Photos and media consent 4',
+      ),
+    )
+}
+
+/**
  * True when the slug carries a consented student's whole name, hyphenated as a slug writes it.
  * Only names the manifest knows can be recognised; the guide asks for none in a file name at all.
  */
@@ -495,8 +544,12 @@ function slugNamesStudent(slug: string, studentNames: readonly string[]): boolea
 /**
  * Every announcement file checked, without throwing: the ones that pass, newest first, and every
  * problem with the others. loadAnnouncements is the build's use of it; tests read both halves.
+ * Pictures are looked for in `publicDirectory`, site/public/ unless a test gives another.
  */
-export function checkAnnouncements(contentDirectory: string = defaultContentDirectory()): AnnouncementsCheck {
+export function checkAnnouncements(
+  contentDirectory: string = defaultContentDirectory(),
+  publicDirectory: string = defaultPublicDirectory(),
+): AnnouncementsCheck {
   const directory = join(contentDirectory, 'announcements')
   const { files, problems } = announcementFiles(directory)
   const settings = loadSiteSettings(contentDirectory)
@@ -545,6 +598,12 @@ export function checkAnnouncements(contentDirectory: string = defaultContentDire
       }
       return
     }
+    // Once the guard has found the picture's consent entry, the file has to be there too.
+    const missing = missingPictures(outcome.filePath, outcome, publicDirectory)
+    if (missing.length > 0) {
+      problems.push(...missing)
+      return
+    }
     read.push(outcome)
   })
 
@@ -590,8 +649,11 @@ export class AnnouncementsError extends ContentValidationError {
  * Every announcement file, checked. Any problem with any file fails the build, in every
  * environment, naming each file and rule; published or not, every file is held to the same rules.
  */
-export function loadAnnouncements(contentDirectory: string = defaultContentDirectory()): Announcement[] {
-  const { announcements, problems } = checkAnnouncements(contentDirectory)
+export function loadAnnouncements(
+  contentDirectory: string = defaultContentDirectory(),
+  publicDirectory: string = defaultPublicDirectory(),
+): Announcement[] {
+  const { announcements, problems } = checkAnnouncements(contentDirectory, publicDirectory)
   if (problems.length > 0) {
     throw new AnnouncementsError(problems)
   }

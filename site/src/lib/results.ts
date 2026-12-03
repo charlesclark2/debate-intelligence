@@ -13,8 +13,8 @@ import {
   loadPage,
 } from './content'
 import type { ContentPage } from './content'
-import { SEASON_PATTERN, isStale, loadMediaConsent, seasonStart } from './media-consent'
-import type { ConsentedStudent, MediaConsent } from './media-consent'
+import { SEASON_PATTERN, loadMediaConsent, publishedNameOf, seasonStart } from './media-consent'
+import type { MediaConsent } from './media-consent'
 import { contactDetails, unreviewedNames } from './publishing-policy'
 import { isCalendarDate, loadSchedule, readYaml } from './tournaments'
 import type { Tournament } from './tournaments'
@@ -296,15 +296,6 @@ export function placingProblem(placing: string): string | null {
   )
 }
 
-/** A student's entry is good for printing their full name this season. */
-function canBeNamed(entry: ConsentedStudent, consent: MediaConsent): boolean {
-  return (
-    !isStale(entry, consent.season) &&
-    entry.publishedForm === 'full-name-and-class-year' &&
-    entry.graduationYear !== undefined
-  )
-}
-
 /** The checks that apply to every free-text field a result publishes. */
 function checkPublishedText(
   entry: string,
@@ -429,16 +420,12 @@ function whoPlaced(
     return found
   })
 
-  const teamLevel = { who: partnership ? labels.partners : labels.individual, named: false }
-  if (entries.length === 0 || !entries.every((student) => canBeNamed(student, consent))) {
-    return teamLevel
+  // The published form is publishedNameOf's, the same one the guard holds free text to.
+  const names = entries.map((student) => publishedNameOf(student, consent.season))
+  if (names.length === 0 || names.some((name) => name === null)) {
+    return { who: partnership ? labels.partners : labels.individual, named: false }
   }
-  return {
-    who: entries
-      .map((student) => `${student.publishedName} (${student.graduationYear})`)
-      .join(` ${labels.partnersJoinedBy} `),
-    named: true,
-  }
+  return { who: names.join(` ${labels.partnersJoinedBy} `), named: true }
 }
 
 function capitalise(phrase: string): string {

@@ -461,6 +461,11 @@ export function defaultContentDirectory(): string {
   return join(process.cwd(), 'content')
 }
 
+/** site/public/: the files the site serves at their own paths, /brand/... from public/brand/. */
+export function defaultPublicDirectory(): string {
+  return join(process.cwd(), 'public')
+}
+
 function pagesDirectory(contentDirectory: string): string {
   return join(contentDirectory, 'pages')
 }

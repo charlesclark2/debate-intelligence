@@ -1,6 +1,6 @@
 import type { AnnouncementField, ContentPage, SiteSettings } from './content'
 import type { MediaConsent } from './media-consent'
-import { isReferenceToCome, isStale } from './media-consent'
+import { isReferenceToCome, isStale, publishedNameOf } from './media-consent'
 import { readSiteEnvironment } from './site-settings'
 
 /**
@@ -215,12 +215,31 @@ function isCoveredByPhrases(words: string[], permitted: ReadonlySet<string>, lon
  * order they were reviewed in, so the list can grow without the guard weakening.
  */
 export function unreviewedNames(text: string, permittedPhrases: readonly string[]): string[] {
+  return [...new Set(uncoveredRuns(visibleText(text), permittedPhrases).map((run) => run.name))]
+}
+
+/** One run of capitals the reviewed phrases do not cover, and where it starts in the visible text. */
+interface UncoveredRun {
+  name: string
+  index: number
+}
+
+function uncoveredRuns(visible: string, permittedPhrases: readonly string[]): UncoveredRun[] {
   const permitted = new Set(permittedPhrases.map(fold))
   const longest = Math.max(1, ...permittedPhrases.map((phrase) => phrase.trim().split(/\s+/).length))
-  const found = collect(visibleText(text), CAPITALISED_PHRASE).filter(
-    (phrase) => !isCoveredByPhrases(fold(phrase).split(/\s+/), permitted, longest),
-  )
-  return [...new Set(found)]
+  return [...visible.matchAll(CAPITALISED_PHRASE)]
+    .filter((match) => !isCoveredByPhrases(fold(match[0]).split(/\s+/), permitted, longest))
+    .map((match) => ({ name: match[0], index: match.index }))
+}
+
+/**
+ * True when the visible text, from where a name starts, reads as the published form: the name,
+ * then " (2028)". Whitespace counts as one space, as a browser shows it, so a name and its year on
+ * two lines of a Markdown paragraph still read as one.
+ */
+function readsAsPublishedForm(visible: string, start: number, published: string): boolean {
+  const from = visible.slice(start, start + published.length * 2).replace(/\s+/g, ' ')
+  return fold(from).startsWith(fold(published))
 }
 
 /** Every image path a page references, normalised to the site-relative path it will be served at. */
@@ -356,7 +375,9 @@ export function checkPublishingPolicy({
       }
     }
 
-    for (const name of unreviewedNames(text, consent.permittedNamePhrases)) {
+    const visible = visibleText(text)
+    const runs = uncoveredRuns(visible, consent.permittedNamePhrases)
+    for (const name of new Set(runs.map((run) => run.name))) {
       const entry = consentedNames.get(name.toLowerCase())
       if (!entry) {
         errors.push({
@@ -376,6 +397,29 @@ export function checkPublishingPolicy({
             `${entry.dateChecked}. Consent does not carry over between seasons.`,
           rule: 'Students 2; Consent renewal and the start-of-season check 1',
         })
+      } else {
+        // A current entry: the name is printed only in the published form, the one a result's line
+        // prints, every time it appears (Students 1; v1-e37-t16). Named by the consent reference,
+        // never by the name, because a build log carries none (Students 10).
+        const published = publishedNameOf(entry, consent.season)
+        if (published === null) {
+          errors.push({
+            location,
+            message:
+              `names the student of consent entry ${entry.consentReference} in full, and the entry ` +
+              'allows the first name only. Write the first name alone, or name nobody',
+            rule: 'Students 1 and 4',
+          })
+        } else if (runs.some((run) => run.name === name && !readsAsPublishedForm(visible, run.index, published))) {
+          errors.push({
+            location,
+            message:
+              `names the student of consent entry ${entry.consentReference} without the published ` +
+              'form of the name: the name exactly as content/media-consent.yaml writes it, then ' +
+              `"${published.slice(entry.publishedName.length)}", every time it appears`,
+            rule: 'Students 1',
+          })
+        }
       }
     }
 

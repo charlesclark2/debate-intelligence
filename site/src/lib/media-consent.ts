@@ -173,6 +173,25 @@ export function isStale(entry: { season: string; dateChecked: string }, currentS
   )
 }
 
+/**
+ * A student's name as the site prints it this season, "Jordan Rivera (2028)", or null when the
+ * entry allows no full name: consent for another season or not confirmed in this one (isStale), or
+ * a family's request for the first name only (docs/policies/website-publishing.md, Students 1, 2
+ * and 4). The one definition of the published form: a result's line is built from it
+ * (src/lib/results.ts), and the guard holds every other page and announcement to it
+ * (src/lib/publishing-policy.ts, v1-e37-t16), so the two can never disagree.
+ */
+export function publishedNameOf(entry: ConsentedStudent, currentSeason: string): string | null {
+  if (
+    isStale(entry, currentSeason) ||
+    entry.publishedForm !== 'full-name-and-class-year' ||
+    entry.graduationYear === undefined
+  ) {
+    return null
+  }
+  return `${entry.publishedName} (${entry.graduationYear})`
+}
+
 export function loadMediaConsent(contentDirectory: string = defaultContentDirectory()): MediaConsent {
   const absolutePath = join(contentDirectory, 'media-consent.yaml')
   if (!existsSync(absolutePath)) {

@@ -954,9 +954,44 @@ sample:
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-02
 
 **Notes:**
+
+Accepted. ac1, ac2 (by its "if none does" branch) and the node criterion pass, and the Goal is `Succeeded`.
+
+* **The order was kept.** The proposal was committed with no code (`45bdc8b`), ruled on 2026-11-25, and the
+  first code commit follows it. Round one was recorded only after the PM's authorization of 2026-11-26,
+  after `v1-e40-t19`'s timed runs, under its caps: $2.74 in all.
+* **The result is a clean no-go, and it is informative.**
+  * Block context scored 21/41 = 0.512, below the per-card prompt's 27/39 = 0.692 on the same sample, day
+    and taxonomy.
+  * Most of the gap is declining, not wrong answers: 12 `BATCH_REFUSED` and 16 `NO_POSITION`.
+  * Both are under 0.70, so ruling 4 ends the rounds. The holdout was never opened, and the stage stays off.
+    V1's landscape ships deterministic.
+* **The evidence.**
+  * Red: 27 failed against a refuse-nothing skeleton. The deterministic-line test passed red, as a pin on
+    unchanged behaviour should. The vacuous replay test was caught and tightened.
+  * Ten planted breaks, the PM's four among them, were each caught at an assertion.
+  * The builder reproduces every scratchpad count. The three rows that differ are explained by the
+    classify-once rule the PM confirmed.
+  * Both replays equal their recordings, count for count.
+* **The scan departure is handled as ruled.** One hit sits in one rationale. It was judged by counts and
+  yes/no answers without ever printing the word, and the cassette stays local (Deviation 11). The rule for
+  any future model stage is written into the data document, and the PM carries it into E32's notes.
+* **Deviations 1 to 11 are accepted.**
+  * Deviation 4 (the token calibration read the holdout cassettes' counts) is acceptable: it read counts
+    only, no answer, label or text, and the fit used the first sample's recordings alone.
+  * Deviation 2 (the session ran its own read-only counts within the bound) is accepted.
+* **The key change (ruling 6) stays.** Deterministic lines key exactly as before, and a routing-file model
+  change misses every MODEL result by design. Follow-up 4 rightly tells `v1-e41-t20` to expect the
+  re-asking.
+* **The checks.** The affected set is left to the pull request's `ci` (agreement 10), with the prompt lock
+  fixed and `--check` passing. **Merge on a green `ci`.**
+* **The PM's batch:** `v1-e05-t14` loses its premise (no model stage in V1's landscape), and is cancelled
+  or moved to V1.x. E32's notes gain the rationale-scan rule.
+
+`scripts/task pr`

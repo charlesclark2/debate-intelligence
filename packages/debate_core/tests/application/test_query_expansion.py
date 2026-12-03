@@ -2427,7 +2427,7 @@ def test_template_agenda_item_queries_and_generic_links_are_recorded_on_the_stor
     assert stored_generic.expansion is not None
     assert (stored_paired.expansion.generic_links, stored_generic.expansion.generic_links) == (False, True)
     assert "generic_links" not in stored_paired.model_dump(mode="json")["expansion"]
-    assert stored_generic.model_dump(mode="json")["expansion"]["generic_links"] is True
+    assert stored_generic.model_dump(mode="json")["expansion"].get("generic_links") is True
 
 
 # =============================================================================================

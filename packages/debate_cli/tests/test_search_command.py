@@ -1092,7 +1092,7 @@ def test_a_politics_link_search_that_names_no_agenda_item_says_its_links_are_gen
     else:
         assert said in shown
         assert shown.count(GENERIC_WORDS) == 1
-        assert expansion["generic_links"] is True
+        assert expansion.get("generic_links") is True
     expanded = shown.index("Expanded for ")
     assert shown.index("Providers:") > expanded
     if said is not None:

@@ -58,7 +58,7 @@ spec:
         $200 forecast, its module test passes, and the operator's org-root plan, read by the PM,
         changes that budget alone, in place, before its apply (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -2998,9 +2998,35 @@ expectation. This e2e file and its pin in `tests/scripts` broke this way under v
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted, the CI fix after the PR opened. The verdict of 2026-12-02 stands. This review covers the
+appended section only.
+
+* **Built as ruled (2026-12-03, 1(a)).** All three e2e scenarios are kept, by size:
+  * the clean bundle (`v1-e08-t28`) at `--auto-cut 3`: three VERIFIED cards, verify exit 0;
+  * the bannered-card test at `--auto-cut 4`, pinned to the truth on this fixture: exit 8,
+    CANDIDATES_EXHAUSTED, every verdict by page, the press release UNVERIFIED;
+  * the snapshot-missing test on the size-4 bundle.
+* **The order is derived by hand from the built table,** each score matching what the built code
+  printed. The planted Crossref 404 still reaches all three scenarios, with each marker re-derived.
+* **The pins hang on the ruled change, and the session proved it.** With the weight set to 0, the size-4
+  and size-3 tests fail at their assertions.
+* **The evidence.**
+  * Both e2e files ran in full: 11 passed.
+  * The pin file passed (39), and its planted-break test showed all 3 failures with their markers.
+  * Most important, the affected set's slow tier ran the way CI's `slow-tests` job runs it: 12 passed.
+    That is the run whose absence let this through.
+* **The packages.** The session is right, and the PM's ruling was wrong: `tests/scripts` was already in
+  `constraints.packages` from the PM's batch of 2026-11-25. No spec edit was needed or made.
+* **The lesson is recorded and adopted as practice.** A ranking or search change runs the slow tier of
+  the files it reaches before its report.
+
+**Merge on a green `ci`.**
+
+`scripts/task pr`

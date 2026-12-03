@@ -277,10 +277,12 @@ With `--providers` it also reports the per-user credentials file, `~/.debate-res
 (read, not there, or not read in the test environment), and one row for each enabled discovery
 provider: whether its key or the contact email is set and which source set it, never its value, or
 what a search does without it, for example `Crossref | no contact email: Crossref's public pool` and
-`GovInfo | no GovInfo key: GovInfo not asked` (`v1-e41-t22`). A blank value counts as missing. With
-Semantic Scholar's HTTP opt-in on and Semantic Scholar enabled with its key, one more row reads
-`Warning | Semantic Scholar asked over HTTP: the key is sent unencrypted`, and the JSON's
-`providers.asked_over_http` carries it (`v1-e07-t20`). It never fails on a row; a per-user file that is refused stops it as it stops every command that loads
+`GovInfo | no GovInfo key: GovInfo not asked` (`v1-e41-t22`). A blank value counts as missing. On the
+dev profile, Semantic Scholar without its key reads `no Semantic Scholar key: Semantic Scholar not
+asked`, with the cure. With Semantic Scholar's HTTP opt-in on and Semantic Scholar enabled with its key,
+one more row reads `Warning | Semantic Scholar asked over HTTP: the key is sent unencrypted`, and the
+JSON's `providers.asked_over_http` carries it (`v1-e07-t20`); the opt-in no longer works and should be
+removed from the per-user file. It never fails on a row; a per-user file that is refused stops it as it stops every command that loads
 settings. Plain `doctor` loads no settings and reads no per-user file.
 
 Without the options it fails on two checks only, the ones it can state precisely:
@@ -543,11 +545,12 @@ at once and ranks what they find. `FederatedSearchService` in `debate_core` does
 `providers.search_deadline_seconds`, merges what comes back into distinct sources (`v1-e08-t02`), ranks
 them by seven explainable features (`config/federated_ranking.yaml`, `v1-e08-t03`), matches each to an
 Article without fetching it, and stores the search. The providers are the ones `providers.enabled`
-names that this build has adapters for: `openalex`, `crossref`, `rss` (the publisher feeds in
-`config/feeds/`), `google_news`, and the government sources `federal_register` and `govinfo`. The
-committed dev and prod profiles enable `openalex`, `crossref`, `rss`, `federal_register` and `govinfo`,
-the providers whose live smoke has passed on the operator's machine (`v1-e07-t13`). The words are
-`debate_cli.presenters.search_presenter`'s.
+names that this build has adapters for: `openalex`, `crossref`, `semantic_scholar`, `rss` (the
+publisher feeds in `config/feeds/`), `google_news`, and the government sources `federal_register` and
+`govinfo`. The committed dev and prod profiles enable `openalex`, `crossref`, `rss`, `federal_register`
+and `govinfo`, the providers whose live smoke has passed on the operator's machine (`v1-e07-t13`), and
+the dev profile `semantic_scholar` too, since its keyed smoke passed on 2026-12-02 (`v1-e07-t20`; prod
+with `v1-e07-t26`). The words are `debate_cli.presenters.search_presenter`'s.
 
 **Without a contact email or a key** a search still runs, and its footer says what is missing. Neither
 goes in a profile. Each machine keeps its own in the per-user file `~/.debate-research/<env>.env`
@@ -555,7 +558,8 @@ goes in a profile. Each machine keeps its own in the per-user file `~/.debate-re
 (`v1-e41-t22`): [docs/guides/provider-credentials.md](../../docs/guides/provider-credentials.md) says
 how to write it. It holds only `DEBATE_PROVIDERS__CONTACT_EMAIL`, `DEBATE_PROVIDERS__OPENALEX_API_KEY`,
 `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY`, `DEBATE_PROVIDERS__API_DATA_GOV_KEY` and Semantic
-Scholar's HTTP opt-in, `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP` (below), and it is
+Scholar's HTTP opt-in, `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP` (below, which no longer works),
+and it is
 refused unless only its owner can read it (`chmod 600`). An exported variable, or a `.env` in the
 checkout or folder a command runs in, still wins over it. `debate-research config show` names where
 each credential came from, with its value masked, and `debate-research doctor --providers` says, for
@@ -577,20 +581,26 @@ each enabled provider, whether its key or the email is set and what a search doe
   queries; the results from every other provider are complete.
 * GovInfo without `DEBATE_PROVIDERS__API_DATA_GOV_KEY` is `not configured` on a topic that lists it,
   as below. The footer names it with its cure, and it does not make the search partial.
+* Semantic Scholar without `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY` is `not configured` on every
+  search that does not leave it out with `--providers`: Semantic Scholar throttles keyless requests (`429`, "apply for a
+  key"), so each student needs their own. The footer says `semantic_scholar: not configured: not
+  counted as partial: no Semantic Scholar key (DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY); request one
+  through the form on Semantic Scholar's API page, semanticscholar.org/product/api`, and the search is
+  complete without it. With a key it is asked over HTTPS at one request a second, so an expanded
+  search's later queries can come back `not asked: the pace is 1 query a second`, and the search is then
+  partial and exits `6`.
 
-**Semantic Scholar over HTTP, the operator's choice for their own key** (`v1-e07-t20`). Semantic
-Scholar is not configured without a key, and no profile enables it yet. On 2026-11-12 its HTTPS address
-answered every keyed request with the keyless `429`, while plain HTTP answered the same request with
-results. Until Semantic Scholar fixes HTTPS, a person may write
-`DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP=true` in their own per-user file, beside their key;
-no committed profile sets it. Semantic Scholar alone is then asked at `http://api.semanticscholar.org`,
-and its key is sent unencrypted, still only in its header. Every other provider stays on HTTPS. No
-redirect is followed: one to HTTPS reads `semantic_scholar: error: HTTP 301: redirected to HTTPS at
-api.semanticscholar.org, not followed`. A search that asked Semantic Scholar says so under its footer
-line, `Semantic Scholar asked over HTTP: the key is sent unencrypted`, and its JSON's `asked_over_http`
-gives the provider and the sentence (an empty list otherwise). The setting comes out in one change when
-HTTPS works (`v1-e07-t26`).
-[docs/guides/provider-credentials.md](../../docs/guides/provider-credentials.md#semantic-scholar-over-http-your-choice-for-your-own-key)
+**Semantic Scholar's HTTP opt-in no longer works: do not set it** (`v1-e07-t20`). On 2026-11-12
+Semantic Scholar's HTTPS address refused keyed requests while plain HTTP answered them, so
+`DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP=true` asks Semantic Scholar alone at
+`http://api.semanticscholar.org`. Since 2026-12-02 HTTPS answers keyed requests and plain HTTP redirects
+to HTTPS. No redirect is followed, so with the opt-in set the key is still sent unencrypted and the
+search reads `semantic_scholar: error: HTTP 301: redirected to HTTPS at api.semanticscholar.org, not
+followed`. A search that asked Semantic Scholar over HTTP says so under its footer line, `Semantic
+Scholar asked over HTTP: the key is sent unencrypted`, and its JSON's `asked_over_http` gives the
+provider and the sentence (an empty list otherwise). No committed profile sets it. The setting comes out
+in one change (`v1-e07-t26`).
+[docs/guides/provider-credentials.md](../../docs/guides/provider-credentials.md#semantic-scholar-over-http-no-longer-works-do-not-set-it)
 says more.
 
 **A provider that answers `429` is held** (`v1-e07-t22`). It is asking us to slow down, so a search

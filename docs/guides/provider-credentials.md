@@ -9,8 +9,8 @@ of them work better, or at all, with a credential of your own:
 | `DEBATE_PROVIDERS__CONTACT_EMAIL` | Crossref serves you from its public pool, one query a second instead of three, so a long search can leave some of its Crossref queries unasked. |
 | `DEBATE_PROVIDERS__OPENALEX_API_KEY` | OpenAlex answers keyless, with a lower daily allowance. |
 | `DEBATE_PROVIDERS__API_DATA_GOV_KEY` | GovInfo is not asked. The key is free from api.data.gov. |
-| `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY` | Semantic Scholar is not asked. A search that has it enabled names it `not configured` with the cure, request a key through the form on Semantic Scholar's API page (semanticscholar.org/product/api), and does not count it as partial. A search that names it with `--providers` gives the same cure and is partial; one that has no other provider to ask exits `1`, and its message names Semantic Scholar with the cure too (`v1-e07-t23`). The shared keyless pool refused every request in the operator's smoke of 2026-11-11 (`v1-e07-t20`). No profile enables Semantic Scholar yet. |
-| `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP` | Not a credential, and off unless you set it: Semantic Scholar is asked over HTTPS, like every other provider. See [Semantic Scholar over HTTP](#semantic-scholar-over-http-your-choice-for-your-own-key). |
+| `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY` | Semantic Scholar is not asked. Each student needs a key of their own, because Semantic Scholar throttles requests without one. The dev profile enables Semantic Scholar, so without a key a dev search names it `not configured` with the cure, request a key through the form on Semantic Scholar's API page (semanticscholar.org/product/api), and does not count it as partial. A search that names it with `--providers` gives the same cure and is partial; one that has no other provider to ask exits `1`, and its message names Semantic Scholar with the cure too (`v1-e07-t23`). See [Semantic Scholar: your own key](#semantic-scholar-your-own-key). |
+| `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP` | Do not set it. It no longer works: Semantic Scholar now redirects plain HTTP to HTTPS, so with it set your key is sent unencrypted and nothing comes back. See [Semantic Scholar over HTTP](#semantic-scholar-over-http-no-longer-works-do-not-set-it). |
 
 **When a provider is held.** A provider that answers `429` is asking us to slow down, and a search
 then holds it back (`v1-e07-t22`): its queries still waiting are skipped, never sent, the footer
@@ -26,7 +26,8 @@ now, `~/Documents/debate/crossref-smoke`). No command writes it: you do, with th
 
 ## The rules the file follows
 
-* **Those names only:** the four credentials and Semantic Scholar's HTTP opt-in. Any other line is refused, by the file's name and the line's number,
+* **Those names only:** the four credentials and Semantic Scholar's HTTP opt-in, which no longer works and
+  should not be set ([below](#semantic-scholar-over-http-no-longer-works-do-not-set-it)). Any other line is refused, by the file's name and the line's number,
   and the command stops until it is fixed. That includes `DEBATE_ENV` and the OpenCaselist token:
   the token is kept by `debate-research caselist auth login`, never in this file. A line with no
   `=`, or whose name is not a setting name, is named by its line number alone, because it could be a
@@ -46,37 +47,63 @@ now, `~/Documents/debate/crossref-smoke`). No command writes it: you do, with th
   empty also wins, which is how to force Crossref's public pool for one command.
 * **The `test` environment never reads it.**
 
-## Semantic Scholar over HTTP: your choice for your own key
+## Semantic Scholar: your own key
 
-On 2026-11-12 Semantic Scholar's HTTPS address answered every request carrying a valid key as if it
-carried none (`429`, "apply for a key"), while its plain-HTTP address answered the same request, key
-and minute with results. The operator has reported it to Semantic Scholar. Until they fix it, a person
-who wants their own key to work can add this line to their own per-user file:
+The dev profile enables Semantic Scholar since its keyed smoke passed on 2026-12-02 (`v1-e07-t20`);
+prod follows with `v1-e07-t26`. It is asked only with a key, and each student needs their own:
 
-```text
-DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP=true
-```
+* **Without a key, Semantic Scholar refuses.** A request with no key comes from the pool every keyless
+  caller shares, and on 2026-12-02 it was answered `429`, "Too Many Requests. Please wait and try again
+  or apply for a key for higher rate limits", as every keyless request was in the operator's smoke of
+  2026-11-11. So this tool does not ask Semantic Scholar without a key. A search says so in its footer
+  and goes on with the other providers, complete:
 
-What it does (`v1-e07-t20`):
+  ```text
+  semantic_scholar: not configured: not counted as partial: no Semantic Scholar key (DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY); request one through the form on Semantic Scholar's API page, semanticscholar.org/product/api
+  ```
 
-* **Semantic Scholar alone is asked at `http://api.semanticscholar.org`**, so your key crosses the
-  network unencrypted, readable by anyone on the path between you and Semantic Scholar. It is still sent
-  only in its header, never in an address, a log line or any output. Every other provider is still asked
-  over HTTPS.
-* **No redirect is followed.** If Semantic Scholar starts sending HTTP requests to HTTPS, the search
-  names it `error: HTTP 301: redirected to HTTPS at api.semanticscholar.org, not followed`, and nothing
-  more is sent.
-* **It is said wherever it applies.** `doctor --providers` adds a row, `Warning | Semantic Scholar asked
-  over HTTP: the key is sent unencrypted`, and a search that asked Semantic Scholar prints the same
-  sentence in its footer, under Semantic Scholar's line. With `--json`, both carry it as
-  `asked_over_http`, the provider and the sentence; it is an empty list otherwise. Without a key,
-  Semantic Scholar is not asked at all, so the line does not appear.
-* **It is the operator's choice, for the operator's key.** It is the one name in the per-user file that
-  is not a credential: it decides only how your own key is sent, and writing it is your consent to that,
-  so it lives beside the key. No committed profile sets it, and a test fails if one does.
-* **It comes out when HTTPS works.** Once Semantic Scholar answers keyed requests over HTTPS, the setting
-  is removed in one change (`v1-e07-t26`), and a file that still sets it is refused by name, so you know to
-  delete the line.
+  `doctor --providers` says the same on Semantic Scholar's row: `no Semantic Scholar key: Semantic
+  Scholar not asked`, with the cure.
+* **Apply for a key** through the form on Semantic Scholar's API page,
+  [semanticscholar.org/product/api](https://www.semanticscholar.org/product/api). Semantic Scholar
+  sends the key by email.
+* **Put it in your per-user file**, never in a committed file or on a command line: one line in
+  `~/.debate-research/dev.env` (and `prod.env` once prod enables Semantic Scholar), written as in
+  [On a machine that has no keys yet](#on-a-machine-that-has-no-keys-yet):
+
+  ```text
+  DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY=<your key>
+  ```
+
+  Then `doctor --providers`, run as in [Checking which credentials are used](#checking-which-credentials-are-used),
+  reads `Semantic Scholar | API key set (user-env:~/.debate-research/dev.env): asked at one request a
+  second`.
+* **What a key gives: one request a second.** That is the rate Semantic Scholar publishes for a key, and
+  this tool keeps to it, one query at a time, over HTTPS. A search of one query is asked at once. An
+  expanded search asks its queries one a second, and any it cannot send before its timeout come
+  back not asked: the footer then names Semantic Scholar `partial`, with `not asked: the pace is 1 query
+  a second`, and the search exits `6`. Those are the expanded search's later queries; what Semantic
+  Scholar answered for the earlier ones is kept. A `429` with a key is held, as above.
+
+## Semantic Scholar over HTTP: no longer works, do not set it
+
+On 2026-11-12 Semantic Scholar's HTTPS address answered requests carrying a valid key as if they carried
+none, while plain HTTP answered them, so `v1-e07-t20` added an opt-in,
+`DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP=true`, that asked Semantic Scholar alone over plain
+HTTP. Both have changed since. On 2026-12-02 HTTPS answered a keyed request with results, and plain HTTP
+answered `301`, a redirect to HTTPS. The tool follows no redirect, so with the opt-in set:
+
+* **your key is still sent unencrypted**, in each plain-HTTP request a search makes, readable by
+  anyone on the path between you and Semantic Scholar;
+* **and nothing comes back**: the search names it `semantic_scholar: error: HTTP 301: redirected to HTTPS
+  at api.semanticscholar.org, not followed`.
+
+So do not set it, and if your per-user file has the line, delete it. While it is set, `doctor
+--providers` shows a row, `Warning | Semantic Scholar asked over HTTP: the key is sent unencrypted`, and a
+search that asked Semantic Scholar prints the same sentence in its footer (`asked_over_http` with
+`--json`). No committed profile sets it, and a test fails if one does. The setting itself is removed in
+one change (`v1-e07-t26`), after which a file that still sets it is refused by name, so you know to delete
+the line.
 
 ## On a machine that has no keys yet
 
@@ -95,6 +122,7 @@ these placeholders are, then save and quit (Ctrl-O, Enter, Ctrl-X):
 ```text
 DEBATE_PROVIDERS__CONTACT_EMAIL=you@example.org
 DEBATE_PROVIDERS__OPENALEX_API_KEY=<your key>
+DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY=<your key>
 DEBATE_PROVIDERS__API_DATA_GOV_KEY=<your key>
 ```
 
@@ -144,8 +172,11 @@ Each credential you wrote should show `***` and the source `user-env:~/.debate-r
 and the `Credentials file` row should say `~/.debate-research/dev.env: read`. A provider without
 its credential says what a search does without it, for example `Crossref | no contact email:
 Crossref's public pool` or `GovInfo | no GovInfo key: GovInfo not asked`; `doctor --providers`
-never fails for that. If you set Semantic Scholar's HTTP opt-in and its key, a `Warning` row says the key
-is sent unencrypted. If a command stops instead, its message names the file, the line and the fix.
+never fails for that. In dev, Semantic Scholar's row without a key reads `Semantic Scholar | no Semantic
+Scholar key: Semantic Scholar not asked`, with the cure. A `Warning` row saying the key is sent
+unencrypted means your file still sets Semantic Scholar's HTTP opt-in: delete that line
+([why](#semantic-scholar-over-http-no-longer-works-do-not-set-it)). If a command stops instead, its message
+names the file, the line and the fix.
 
 To check prod's file, put `DEBATE_ENV=prod` in front of each command: `DEBATE_ENV=prod
 debate-research doctor --providers`.

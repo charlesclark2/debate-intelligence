@@ -193,6 +193,7 @@ def arguments(tmp_path: Path) -> dict[str, tuple[object, ...]]:
         "cassette_dir: Path | None": (None, tmp_path / "cassettes"),
         "parsed_dir: Path | None": (None, tmp_path / "restored-copy"),
         "restored_copy: Path | None": (None, tmp_path / "restored-copy"),
+        "model_stage_allowed: bool": (True, False),
         "blob_prefix: str | None": (None,),
         "key: ObjectKey": ("manifests/planted.json",),
         "profile: ConfiguredProfile": (ConfiguredProfile("storage.s3.aws_profile", EVERYDAY_PROFILE),),

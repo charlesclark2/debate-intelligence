@@ -345,7 +345,10 @@ async def test_a_landscape_stage_logs_its_start_and_end_only_when_one_is_install
     source = FakeSource(installation.archives, weeks=[WEEK_1])
     await installation.sync(source).run([CASELIST], on_line=without.append)
     source.weeks = [WEEK_1, WEEK_2]
-    await installation.sync(source, landscape=WritesTwoReports()).run([CASELIST], on_line=with_one.append)
+    # Since `v1-e40-t19` the stage is handed only the caselists this run parsed to the end.
+    await installation.sync(source, parse=parse_stage(installation), landscape=WritesTwoReports()).run(
+        [CASELIST], on_line=with_one.append
+    )
 
     assert "landscape" not in {step for _, step in without.events()}
     assert [pair for pair in with_one.events() if pair[1] == "landscape"] == start_and_end("landscape")

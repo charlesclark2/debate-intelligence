@@ -41,8 +41,10 @@ __all__ = [
     "REVIEW_DIRECTORY",
     "LocalClassificationStore",
     "LocalQueueOrderModelStore",
+    "classification_cache_path",
     "placements_path",
     "queue_order_model_path",
+    "review_directory",
     "review_queue_path",
 ]
 
@@ -54,6 +56,16 @@ LOCAL_CLASSIFIER_DIRECTORY: Final = "local-classifier"
 review-order model."""
 _ROLE: Final = "the landscape classification cache"
 _MODEL_ROLE: Final = "the review-order model"
+
+
+def classification_cache_path(data_dir: Path, caselist: str) -> Path:
+    """`<data_dir>/landscape/classifications/<caselist>.jsonl`."""
+    return data_dir / LANDSCAPE_DIRECTORY / CLASSIFICATIONS_DIRECTORY / f"{caselist}.jsonl"
+
+
+def review_directory(data_dir: Path, caselist: str) -> Path:
+    """`<data_dir>/landscape/review/<caselist>/`: its queue and placements listing for each topic."""
+    return data_dir / LANDSCAPE_DIRECTORY / REVIEW_DIRECTORY / caselist
 
 
 def review_queue_path(data_dir: Path, caselist: str, topic_id: str) -> Path:
@@ -85,7 +97,7 @@ class LocalClassificationStore:
         self._data_dir = data_dir
 
     def _cache_path(self, caselist: str) -> Path:
-        return self._root / CLASSIFICATIONS_DIRECTORY / f"{caselist}.jsonl"
+        return classification_cache_path(self._data_dir, caselist)
 
     async def read(self, caselist: str) -> tuple[CachedClassification, ...]:
         path = self._cache_path(caselist)

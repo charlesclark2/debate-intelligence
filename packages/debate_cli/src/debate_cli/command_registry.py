@@ -72,6 +72,7 @@ from debate_cli.commands import (
     files,
     landscape,
     landscape_cassettes,
+    landscape_state,
     search,
     store,
     tub_index,
@@ -132,6 +133,13 @@ def register_commands(app: typer.Typer) -> None:
     argument_landscape.command("report")(landscape.report)
     argument_landscape.command("evaluate")(landscape.evaluate)
     argument_landscape.command("cassettes")(landscape_cassettes.cassettes)
+    # The landscape's state in the run's bucket (v1-e40-t19): the seed, and the coach's review files.
+    landscape_state_group = command_group("state", "The landscape's state in the run's bucket.")
+    landscape_state_group.command("seed")(landscape_state.seed)
+    argument_landscape.add_typer(landscape_state_group)
+    landscape_review_group = command_group("review", "The coach's review files in the run's bucket.")
+    landscape_review_group.command("fetch")(landscape_state.review_fetch)
+    argument_landscape.add_typer(landscape_review_group)
     app.add_typer(argument_landscape)
 
     evidence_files = command_group(

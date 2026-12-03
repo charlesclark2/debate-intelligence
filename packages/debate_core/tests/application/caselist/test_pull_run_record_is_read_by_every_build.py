@@ -331,11 +331,16 @@ def stored_bucket_objects(name: str) -> dict[str, str]:
 
 
 WORDS_THIS_BUILD_KEEPS: Final = {
-    "[redacted] lists the evidence profiles": "docs/runbooks/evidence-store.md lists the evidence profiles"
+    "[redacted] lists the evidence profiles": "docs/runbooks/evidence-store.md lists the evidence profiles",
+    "no landscape service is installed (v1-e32-t05 has not shipped)": (
+        "no landscape stage is wired into this run"
+    ),
 }
 """What the start commit's redaction took and this build's keeps (`v1-e34-t23`): the runbook the
-refusal's message points at. The stored files stay as that build wrote them; the comparison reads
-them with these words in place of those, and with nothing else changed."""
+refusal's message points at. And the landscape stage's skip reason, current since `v1-e40-t19`: a
+run built with no landscape stage, as these scenarios are, says so, never that a task has not shipped.
+The stored files stay as that build wrote them; the comparison reads them with these words in place of
+those, and with nothing else changed."""
 
 
 def as_this_build_words_it(text: str) -> str:

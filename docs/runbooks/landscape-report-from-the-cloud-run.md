@@ -15,11 +15,21 @@ publishes a caselist's landscape report from the newest week (`v1-e40-t17`, the 
 
 **What lives where.** `landscape report --restored-copy <copy>` reads the caselist's cards from the
 copy: its manifests, its parsed store, its suppression list, the cloud run's log and the raw sources.
-Everything the landscape keeps stays in your dev data directory, where deleting the copy cannot touch
-it: the classification cache, the review queue, the plan-text and analytic-text caches, the scan hits
-you have accepted, the model cassettes, the model usage log that dev's budget is counted from, and the
-bundle under `reports/landscape/`. So a card classified once is never classified again because a copy
-went away.
+Since `v1-e40-t19` the weekly cloud run builds the reports itself, and the landscape's state is the dev
+bucket's: each caselist's classification cache, scan acceptances, review queue and placements listing,
+under `reports/sync/landscape/` (the PM's ruling of 2026-11-25). Once the bucket is seeded (see
+[The weekly stage and its state](#the-weekly-stage-and-its-state)), a report from a copy restores that
+state into your dev data directory first, and a publish saves it back under the run lock, so the hand
+path and the weekly run keep one cache. Before the seed it reads and writes your data directory's state
+alone, as it always has, and saves none to the bucket: only the seed does that. Everything else stays in
+your dev data directory: the plan-text and analytic-text caches, the model cassettes, the model usage
+log that dev's budget is counted from, and the bundle under `reports/landscape/`. So a card classified
+once is never classified again because a copy went away. `--json` says what the report did with the
+bucket's state in `bucket_state`: `seeded`, the cache entries restored and saved, and the files saved.
+
+**This runbook is now for a week the weekly stage did not publish**: one it held for scan hits no
+acceptance covers, one it failed, or one it skipped. The run's details and its alert email say which,
+with counts only.
 
 **When.** Never on a Wednesday, the cloud run's day, and never while the run lock is held: the restore
 and the publish both take the dev run lock, and stop with `RUN_LOCK_HELD` while a run holds it. Every
@@ -278,3 +288,126 @@ copy (its name starts `landscape-copy-`) is deleted by setting `COPY` to it and 
 again; any other with the deleting block of the runbook that restored it, as the annual purge's step 1
 says. The hspolicy26 copy restored on dev.200, before the marker, is listed under **restored before the
 marker** until it is deleted.
+
+## The weekly stage and its state
+
+The weekly cloud run's landscape stage (`v1-e40-t19`) reports each caselist the run parsed to the end,
+in bucket mode: it restores the caselist's state from the bucket, places with the deterministic matcher
+and the coach's overrides only what the cache lacks, with no model, publishes the report when every scan
+hit is accepted, and saves the state, the review queue and the placements listing back. It reads the
+landscape configuration the run's image carries (`config/landscape/` but `released.yaml`), so the
+coach's decisions and a taxonomy change reach it with the next image. `caselist runs` and the run's
+details give each caselist's outcome, the taxonomy version and overrides digest it placed with, and its
+counts.
+
+It skips a caselist, with a reason, when nothing new was imported for it, when its parse did not finish
+in the run, when `topics.yaml` puts its snapshot on no topic or on a topic with no taxonomy yet, and
+every caselist until the bucket is seeded. `caselist.build_landscape_reports`, set by
+`DEBATE_CASELIST__BUILD_LANDSCAPE_REPORTS` in the run task's environment, turns the stage off; that is
+a Terraform change, on a day the PM names, never a Wednesday.
+
+**A held week.** The alert says how many scan hits held the report, never a hit. Run steps 1 to 5
+above for that caselist. Step 3's dry run lists the hits in your terminal; the publish with the digest
+records the acceptance, and the save puts it in the bucket, so the next weekly run publishes past those
+hits by itself.
+
+### A week's phase seconds
+
+Every cloud run starts on a fresh volume, so every week's stage reads its caselists' plan texts and
+analytic texts again into empty caches (the PM's ruling of 2026-11-25, 2 (a)). A weekly stage is
+therefore that full refill, the raw-source fetch, and the placement of the week's new keys. The run's
+details keep, for each caselist, the seconds of each phase and the total from restoring its state to
+saving it, beside its counts:
+
+| Field | What it times |
+|---|---|
+| `fetch_seconds` | Fetching the raw sources the volume lacks |
+| `text_caches_seconds` | The plan-text and analytic-text refill: ruling 2's 15-minute bound |
+| `placement_seconds` | Classifying every key; `misses` are the keys placed in the run |
+| `publish_seconds` | Publishing the bundle, or holding it |
+| `total_seconds` | The caselist, from restore to save |
+
+A **cold** run, after a taxonomy move or a cache purge, shows as `misses` near `lookups`, with its time.
+Only the run's 6-hour deadline bounds one (the PM's ruling of 2026-12-03). Ruling 8's 30 minutes covers
+the weekly stage.
+
+Read them after a weekly run, with a Mac build carrying `v1-e40-t19`. An earlier build passes over the
+`landscape` key and prints `no landscape details`. A read, on a day that is not a Wednesday:
+
+**Operator command** (expected runtime ~1 min)
+Where: your Mac, a build with `v1-e40-t19`
+```bash
+if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; else aws sso login --profile debate-dev-evidence && cd "$HOME" && env DEBATE_ENV=dev debate-research --json caselist runs --remote --last 1 > /tmp/landscape-phase-seconds-weekly.json; echo "exit $?"; python3 -I - /tmp/landscape-phase-seconds-weekly.json <<'PHASES'
+import json, sys
+from datetime import datetime
+for run in json.load(open(sys.argv[1]))["data"]["runs"]:
+    details = run["details"] or {}
+    print(run["run_id"], run["outcome"])
+    for one in details.get("stage_times", []):
+        if one["stage"] == "landscape":
+            took = datetime.fromisoformat(one["finished_at"]) - datetime.fromisoformat(one["started_at"])
+            print("  landscape stage seconds", round(took.total_seconds(), 1), "over 1800" if took.total_seconds() > 1800 else "")
+    caselists = (details.get("landscape") or {}).get("caselists")
+    if caselists is None:
+        print("  no landscape details")
+    for one in caselists or []:
+        refill = one.get("text_caches_seconds")
+        print(" ", one["caselist"], one["outcome"], "taxonomy", one.get("taxonomy_version"), "lookups", one["lookups"], "misses", one["misses"], "sources_fetched", one["sources_fetched"])
+        print("    fetch", one.get("fetch_seconds"), "refill", refill, "placement", one.get("placement_seconds"), "publish", one.get("publish_seconds"), "total", one.get("total_seconds"), "refill over 900" if refill is not None and refill > 900 else "")
+PHASES
+rm -f /tmp/landscape-phase-seconds-weekly.json; fi
+```
+Success looks like `exit 0`, the run's id and outcome, a `landscape stage seconds` line, and two lines
+for each caselist the stage reported, with counts and seconds only. Send the PM every line it printed.
+`refill over 900` on a caselist means its text-cache refill passed ruling 2's 15 minutes. The PM then
+opens a follow-up task for ruling 2 (b), which saves the text caches with the state.
+`over 1800` means the weekly stage passed ruling 8's 30 minutes. The PM is told, and
+`caselist.build_landscape_reports` (ruling 7) remains available to turn the stage off.
+
+### Seed the bucket, once
+
+The bucket holds no landscape state until this seed copies your dev data directory's up: until then
+the weekly stage skips every caselist, naming this command. Run it once, with a dev release carrying
+`v1-e40-t19`, after the last hand publish and before the first weekly run whose image carries the
+stage, on a day that is not a Wednesday. First its dry run, which writes nothing:
+
+**Operator command** (expected runtime a few seconds)
+Where: your Mac, in a new terminal window
+```bash
+if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif pgrep -fl 'debate-research( --json)? caselist pull'; then echo "STOP: a caselist pull is running (above)"; else aws sso login --profile debate-dev-evidence && cd "$HOME" && env DEBATE_ENV=dev debate-research --json landscape state seed > /tmp/landscape-seed.json; echo "exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); d = e.get("data") or {}; print("code", (e.get("error") or {}).get("code"), "written", d.get("written"), "already_seeded", d.get("already_seeded")); [print(one["caselist"], "cache_entries", one["cache_entries"], "acceptances", one["acceptances"], "review_files", one["review_files"]) for one in d.get("caselists") or []]' /tmp/landscape-seed.json; fi
+```
+Success looks like `exit 0`, `code None written False already_seeded False`, and a line for
+`hspolicy26` with `cache_entries` above zero (151,684 on 2026-11-25). Send the PM these lines. **Stop**
+on `already_seeded True`: the bucket was seeded before, and a second seed replaces its state with this
+Mac's, which may be older. Ask the PM before running anything with `--replace`.
+
+Then the seed, holding the dev run lock while it writes:
+
+**Operator command** (expected runtime under a minute)
+Where: your Mac, in the same window
+```bash
+if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif pgrep -fl 'debate-research( --json)? caselist pull'; then echo "STOP: a caselist pull is running (above)"; else aws sso login --profile debate-dev-evidence && cd "$HOME" && env DEBATE_ENV=dev debate-research --json landscape state seed --execute > /tmp/landscape-seed.json; echo "exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); d = e.get("data") or {}; print("code", (e.get("error") or {}).get("code"), "written", d.get("written")); [print(one["caselist"], "cache_entries", one["cache_entries"]) for one in d.get("caselists") or []]' /tmp/landscape-seed.json; rm -f /tmp/landscape-seed.json; fi
+```
+Success looks like `exit 0`, `code None written True`, and the dry run's `cache_entries`, above zero.
+`LANDSCAPE_STATE_ALREADY_SEEDED` (exit `1`) means another seed ran between the two blocks: nothing was
+written; tell the PM. `RUN_LOCK_HELD`: a run holds the lock; wait for it to record and run the block again.
+
+### The coach's review files
+
+The weekly stage saves each caselist's review queue and placements listing in the bucket. This copies
+them to a folder for the coach, outside any checkout (they hold real headings). It reads the bucket and
+writes nothing to it, so it needs no lock; it signs in to read:
+
+**Operator command** (expected runtime a few seconds)
+Where: your Mac, in a new terminal window
+```bash
+CASELIST=hspolicy26
+REVIEW="$HOME/Documents/landscape-review/${CASELIST}"
+if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; else mkdir -p "$REVIEW" && aws sso login --profile debate-dev-evidence && cd "$HOME" && env DEBATE_ENV=dev debate-research landscape review fetch --caselist "$CASELIST" --into "$REVIEW"; echo "exit $?"; fi
+```
+Success looks like `exit 0` and a table naming the topic's `-review-queue.csv` and `-placements.csv`.
+"The bucket holds no review file of this caselist yet" means no weekly run has reported it. The coach
+decides in those files, and `scripts/classify_landscape_positions.py apply-decisions` turns the
+decisions into the checkout's overrides as before
+([landscape taxonomy guide](../guides/landscape-taxonomy.md)). Its summary counts the cards each decision
+moves from the parsed store in your dev data directory, which may lag the bucket's newest week.

@@ -73,6 +73,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import os
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -146,6 +147,7 @@ __all__ = [
     "LandscapeRequestRefused",
     "LandscapeRunRequest",
     "LandscapeRunResult",
+    "LandscapeRunSeconds",
     "LandscapeRunService",
     "ModelBudgetExceeded",
     "ModelStageFactory",
@@ -220,7 +222,19 @@ class UnknownSnapshot(LandscapeRequestRefused):
 
 
 class NoTopicMapping(LandscapeRequestRefused):
-    """`topics.yaml` puts the snapshot on no topic, or on a topic with no taxonomy yet."""
+    """`topics.yaml` puts the snapshot on no topic, or on a topic with no taxonomy yet.
+
+    :attr:`topic_id` is the topic with no taxonomy, or `None` when the snapshot is on no topic; with
+    :attr:`snapshot`, what the weekly stage words its skip reason from (`v1-e40-t19`), since the message
+    names the configuration's path.
+    """
+
+    def __init__(
+        self, message: str, *, file_to_edit: str, snapshot: date, topic_id: str | None = None
+    ) -> None:
+        super().__init__(message, file_to_edit=file_to_edit)
+        self.snapshot = snapshot
+        self.topic_id = topic_id
 
 
 class ParsedVersionNotInStore(LandscapeRequestRefused):
@@ -371,6 +385,24 @@ class PublishOutcome:
 
 
 @dataclass(frozen=True, slots=True)
+class LandscapeRunSeconds:
+    """How long a run's phases took, in seconds (`v1-e40-t19`, the PM's ruling of 2026-12-03).
+
+    The weekly stage keeps them in the run's details, so a cloud week shows its text-cache refill
+    (ruling 2's bound) apart from the rest. The rest of the run, reading the parsed store and building
+    and scanning the bundle, is what the stage's total leaves.
+    """
+
+    placement: float
+    """Classifying every key: the cache read, and the matcher on each key the cache lacked."""
+    text_caches: float | None = None
+    """Reading the plan texts and the analytic texts, parsing into their caches those not cached: the
+    refill on a fresh volume. None when the run was wired with neither."""
+    publish: float | None = None
+    """Planning and uploading the bundle, or holding it; None when no publish was asked for."""
+
+
+@dataclass(frozen=True, slots=True)
 class LandscapeRunResult:
     caselist: str
     snapshot: date
@@ -413,6 +445,8 @@ class LandscapeRunResult:
     bundle_files: Mapping[str, str] = field(default_factory=dict[str, str], repr=False)
     """The bundle's files as rendered, by name: what the scan read, in memory, written or not. A dry run's
     scan is counted by section from them (`v1-e32-t16`); they are never logged."""
+    seconds: LandscapeRunSeconds | None = None
+    """How long its phases took (`v1-e40-t19`); None only from a result built by hand."""
 
     @property
     def model_calls(self) -> int:
@@ -460,6 +494,7 @@ class LandscapeRunService:
         parser_version: str | None = None,
         queue_order: ReviewQueueOrdering | None = None,
         page_budget: int | None = None,
+        timer: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._taxonomies = taxonomies
         # Never classified, never a per-school view (data-use policy 1.17, `v1-e34-t34`).
@@ -486,6 +521,7 @@ class LandscapeRunService:
         self._queue_order = queue_order
         # ADR-0019's budget unless a test asks for another: the check names pages against it.
         self._page_budget = page_budget
+        self._timer = timer
 
     def _classifier_for(self, store: ClassificationStore, request: LandscapeRunRequest) -> PositionClassifier:
         """The classifier for `request`: stage one alone under `none`, with the model stage otherwise."""
@@ -527,6 +563,7 @@ class LandscapeRunService:
                 f"{topics_file} puts {request.caselist} on {snapshot.isoformat()} on no topic; add a range "
                 "for it to a topic's caselists",
                 file_to_edit=topics_file,
+                snapshot=snapshot,
             )
         if resolved.taxonomy is None:
             raise NoTopicMapping(
@@ -534,6 +571,8 @@ class LandscapeRunService:
                 f"taxonomy yet; give it a taxonomy_version in {topics_file} and a file in "
                 f"{self._config_dir / 'taxonomies'}",
                 file_to_edit=topics_file,
+                snapshot=snapshot,
+                topic_id=resolved.topic.id,
             )
         taxonomy = resolved.taxonomy
         reading = await read_seed_sources(
@@ -551,7 +590,9 @@ class LandscapeRunService:
                 f"{snapshot.isoformat()}; parse the caselist first (`caselist parse`)"
             )
         store = _ReadOnlyClassifications(self._classifications) if request.dry_run else self._classifications
+        started = self._timer()
         classified = await self._classifier_for(store, request).classify(reading)
+        placement = self._timer() - started
         if request.dry_run:
             # The read-only view dropped the cache write, so the counts must not report one.
             classified = dataclasses.replace(
@@ -568,6 +609,7 @@ class LandscapeRunService:
         if counts.model_items > allowed or (counts.model_held_back and not request.dry_run):
             raise ModelBudgetExceeded(counts.model_items, allowed, counts.model_held_back)
         # The two text caches are written in a dry run too, and nothing else is (`v1-e32-t30`).
+        started = self._timer()
         affs = (
             await self._aff.assignments(
                 reading=reading,
@@ -593,6 +635,7 @@ class LandscapeRunService:
             if self._texts is not None
             else None
         )
+        text_caches = self._timer() - started if self._aff is not None or self._texts is not None else None
         staleness = await LandscapeStalenessCheck(
             objects=self._objects, run_log=self._run_log, stale_after_days=self._stale_after_days
         ).check(request.caselist, report_date=self._today())
@@ -647,8 +690,11 @@ class LandscapeRunService:
         if not request.dry_run:
             _write_bundle(directory, contents)
         publish: PublishOutcome | None = None
+        publishing: float | None = None
         if request.publish:
+            started = self._timer()
             publish, scan = await self._publish(request, snapshot, directory, contents, scan)
+            publishing = self._timer() - started
         elif request.dry_run:
             publish = PublishOutcome(planned=_plan(request.caselist, snapshot, contents, None))
         return LandscapeRunResult(
@@ -680,6 +726,7 @@ class LandscapeRunService:
             cards=cards,
             bundle_files={name: bundle.files[name] for name in BUNDLE_FILES},
             pages=pages,
+            seconds=LandscapeRunSeconds(placement=placement, text_caches=text_caches, publish=publishing),
         )
 
     async def _late_disclosures(self, caselist: str, snapshot: date, version: str) -> LateDisclosures | None:

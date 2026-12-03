@@ -45,6 +45,7 @@ from debate_core.domain.model_contracts import (
     TaskClass,
 )
 from debate_core.integrations.discovery.feed_config import load_feed_directory
+from debate_core.integrations.landscape.yaml_taxonomy_repository import YamlTaxonomyRepository
 from debate_core.integrations.models import RoutingPolicy, build_model_router
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 
@@ -147,7 +148,9 @@ def test_stamp_bundles_the_committed_profiles_and_routing_files(checkout: Path, 
     assert sorted(
         path.relative_to(bundled).as_posix()
         for path in bundled.rglob("*")
-        if path.is_file() and path.parent.name != "feeds"
+        if path.is_file()
+        and path.parent.name != "feeds"
+        and path.relative_to(bundled).parts[0] != "landscape"
     ) == [
         "argument_taxonomy.yaml",
         "daily_presets.yaml",
@@ -287,6 +290,51 @@ def test_the_bundled_prompts_load_as_the_checkouts_registry(checkout: Path, tmp_
     assert {"card.select@1.0.0", "card.markup@1.0.0"} <= {prompt.label for prompt in bundled}
 
 
+def test_stamp_bundles_the_landscape_configuration_at_its_place_but_not_released_yaml(
+    checkout: Path, tmp_path: Path
+) -> None:
+    """The weekly run's landscape stage reads this copy (v1-e40-t19). The expected list is read from the
+    committed `config/landscape/`, so a new taxonomy or overrides file is bundled without editing this."""
+    sb.stamp(checkout, info(), tmp_path / "dist")
+
+    committed = REPO_ROOT / "config" / "landscape"
+    assert (committed / "released.yaml").is_file(), "the release record this test expects left out has gone"
+    expected = sorted(
+        path.relative_to(committed).as_posix()
+        for path in committed.rglob("*.yaml")
+        if path.is_file() and path.name != "released.yaml"
+    )
+    assert {"topics.yaml", "taxonomies/policy-2026-27-nhi.yaml", "overrides/policy-2026-27-nhi.yaml"} <= set(
+        expected
+    )
+
+    bundled = checkout / sb.BUNDLED_CONFIG / "config" / "landscape"
+    assert (
+        sorted(path.relative_to(bundled).as_posix() for path in bundled.rglob("*") if path.is_file())
+        == expected
+    )
+    for relative in expected:
+        assert (bundled / relative).read_bytes() == (committed / relative).read_bytes(), relative
+
+
+def test_the_bundled_landscape_configuration_loads_as_the_checkouts(checkout: Path, tmp_path: Path) -> None:
+    sb.stamp(checkout, info(), tmp_path / "dist")
+
+    bundled = YamlTaxonomyRepository.load(checkout / sb.BUNDLED_CONFIG / "config" / "landscape")
+    committed = YamlTaxonomyRepository.load(REPO_ROOT / "config" / "landscape")
+    assert bundled.topic_map() == committed.topic_map()
+    for topic in committed.topic_map().topics:
+        if topic.taxonomy_version is not None:
+            assert bundled.taxonomy(topic.id) == committed.taxonomy(topic.id), topic.id
+
+
+def test_stamp_refuses_a_checkout_with_no_landscape_topics(checkout: Path, tmp_path: Path) -> None:
+    (checkout / "config" / "landscape" / "topics.yaml").unlink()
+
+    with pytest.raises(sb.StampError, match="no config/landscape/topics.yaml"):
+        sb.stamp(checkout, info(), tmp_path / "dist")
+
+
 def test_stamp_refuses_a_checkout_with_no_prompts(checkout: Path, tmp_path: Path) -> None:
     shutil.rmtree(checkout / "prompts")
 
@@ -414,6 +462,17 @@ def test_a_wheel_without_cuts_prompts_or_its_default_format_profile_is_refused(
 )
 def test_a_wheel_without_what_search_reads_is_refused(member: str, tmp_path: Path) -> None:
     """The taxonomy, the ranking table, each committed feed list and `--expand-llm`'s prompt (v1-e08-t09)."""
+    dist = good_dist(tmp_path / "dist")
+    members = cli_members()
+    del members[member]
+    write_wheel(dist, "debate_cli", VERSION, members, [f"debate-core=={VERSION}"])
+
+    assert sb.check_wheels(dist, VERSION) == [f"debate_cli-{VERSION}-py3-none-any.whl: missing {member}"]
+
+
+def test_a_wheel_without_the_landscape_topics_is_refused(tmp_path: Path) -> None:
+    """The weekly run's landscape stage reads them from the build (v1-e40-t19)."""
+    member = "debate_cli/_bundled_config/config/landscape/topics.yaml"
     dist = good_dist(tmp_path / "dist")
     members = cli_members()
     del members[member]

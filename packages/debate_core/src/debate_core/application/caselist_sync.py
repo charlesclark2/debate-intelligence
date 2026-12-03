@@ -689,6 +689,7 @@ from debate_core.application.errors import (
     reported_error_code,
     reported_error_message,
 )
+from debate_core.application.landscape_restored_copy import LANDSCAPE_RUNBOOK
 from debate_core.application.ports.archive import ArchiveEntry, ArchiveMember
 from debate_core.application.ports.caselist_session import KeychainFailure
 from debate_core.application.ports.caselist_source import (
@@ -1951,11 +1952,69 @@ class SearchIndexStage(Protocol):
         ...
 
 
+class LandscapeCaselistOutcome(StrEnum):
+    """How the landscape stage ended for one caselist (`v1-e40-t19`)."""
+
+    PUBLISHED = "published"
+    HELD = "held"
+    """Written, and not published: the scan found hits no acceptance covers."""
+    SKIPPED = "skipped"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True, slots=True)
+class LandscapeCaselistReport:
+    """One caselist's landscape report in the weekly run: counts, versions and codes, never a path.
+
+    What the run's details keep of it (:class:`~debate_core.application.sync_runs.LandscapeDetails`),
+    and the held publish's alert reads. :attr:`failure` is the error itself, for the run to word as it
+    words every stage's failure; it is never kept.
+    """
+
+    caselist: str
+    outcome: LandscapeCaselistOutcome
+    reason: str
+    snapshot: date | None = None
+    topic_id: str | None = None
+    taxonomy_version: str | None = None
+    overrides_digest: str | None = None
+    cards: int = 0
+    lookups: int = 0
+    hits: int = 0
+    misses: int = 0
+    """Keys the matcher placed in this run: not cached, or cached under an id that is gone."""
+    cache_entries_restored: int = 0
+    cache_entries_saved: int = 0
+    cache_entries_replaced: int = 0
+    """Entries of a taxonomy version the run moved off, placed again under the new one: never a second
+    placement of the same key."""
+    taxonomy_moves: tuple[str, ...] = ()
+    review_queue_rows: int = 0
+    unaccepted_hits: int = 0
+    files_uploaded: int = 0
+    files_unchanged: int = 0
+    model_calls: int = 0
+    sources_fetched: int = 0
+    """Raw sources fetched from the bucket for the report: those the run's volume lacked."""
+    fetch_seconds: float | None = None
+    """Seconds fetching those sources; None when the stage fetches none (the PM's ruling of 2026-12-03)."""
+    text_caches_seconds: float | None = None
+    """Seconds reading the plan and analytic texts, the refill on a fresh volume (ruling 2's bound)."""
+    placement_seconds: float | None = None
+    """Seconds classifying every key, the cache read and each key placed (:attr:`misses`)."""
+    publish_seconds: float | None = None
+    """Seconds publishing the bundle or holding it."""
+    total_seconds: float | None = None
+    """Seconds for the caselist from its state's restore to its save, every phase above included."""
+    failure: Exception | None = field(default=None, repr=False, compare=False)
+
+
 @dataclass(frozen=True, slots=True)
 class LandscapeStageResult:
-    """What regenerating the argument-landscape reports did (`v1-e32-t05`)."""
+    """What regenerating the argument-landscape reports did (`v1-e32-t05`), by caselist (`v1-e40-t19`)."""
 
     reports_written: int = 0
+    caselists: tuple[LandscapeCaselistReport, ...] = ()
 
 
 class CaselistParseStage(Protocol):
@@ -1985,7 +2044,12 @@ class CaselistParseStage(Protocol):
 
 
 class LandscapeStage(Protocol):
-    """Landscape regeneration, as this run needs it. Implemented by `v1-e32-t05` when it ships."""
+    """Landscape regeneration, as this run needs it (`v1-e40-t19`).
+
+    Implemented by :class:`~debate_core.application.caselist.landscape_stage.WeeklyLandscapeStage`.
+    It is given only the caselists this run parsed to the end, and reports every outcome, failures
+    included, rather than raising one.
+    """
 
     async def regenerate(self, *, caselists: Sequence[str]) -> LandscapeStageResult: ...
 
@@ -2857,6 +2921,9 @@ class RunSummary:
     """Of those, the manifests (`v1-e34-t28`): every one of a republish that uploaded a manifest alone."""
 
     reports_written: int = 0
+    landscape: tuple[LandscapeCaselistReport, ...] = ()
+    """The landscape stage's report of each caselist it considered (`v1-e40-t19`); empty when it did not
+    run. The run's details keep it; the summary's JSON does not, so its keys stay as they were."""
     snapshots_imported: tuple[str, ...] = ()
     pending_publish: tuple[str, ...] = ()
     bulk_downloads_allowed: int = 0
@@ -3079,6 +3146,12 @@ class _RunTally:
     objects_published: int = 0
     manifests_published: int = 0
     reports_written: int = 0
+    landscape: tuple[LandscapeCaselistReport, ...] = ()
+    parse_taken_up: list[str] = field(default_factory=lambda: list[str]())
+    """The caselists the parse stage set out to parse in this run (`v1-e40-t19`)."""
+    parse_completed: list[str] = field(default_factory=lambda: list[str]())
+    """Of those, the ones it parsed to the end, under the failure-rate threshold: what the landscape
+    stage reports (`v1-e40-t19`)."""
     snapshots_imported: list[str] = field(default_factory=lambda: list[str]())
     publish_targets: list[PendingSnapshot] = field(default_factory=lambda: list[PendingSnapshot]())
     published: list[PendingSnapshot] = field(default_factory=lambda: list[PendingSnapshot]())
@@ -3261,7 +3334,9 @@ class CaselistSyncService:
         search_index: The search index stage (`v1-e39-t09`), or `None` where none is wired in.
         search_index_turned_off: `caselist.refresh_search_index` is off. The stage is then skipped
             with that setting's name as the reason, and never left out of the run.
-        landscape: Landscape regeneration (`v1-e32-t05`), or `None` — the normal case today.
+        landscape: The weekly landscape stage (`v1-e40-t19`), or `None` where none is wired in.
+        no_landscape: Why none is wired in, the stage's skip reason then: the setting that turned it
+            off, a run outside bucket mode, or a build with no landscape configuration.
         openev_event: The event to file OpenEv files under when their own tags do not say.
         openev_year: The OpenEv release year to list, or `None` for the API's current year.
         bulk_downloads_per_day: The upstream ceiling; never raised above
@@ -3319,6 +3394,7 @@ class CaselistSyncService:
         search_index: SearchIndexStage | None = None,
         search_index_turned_off: bool = False,
         landscape: LandscapeStage | None = None,
+        no_landscape: str | None = None,
         openev_event: Event | None = None,
         openev_year: int | None = None,
         bulk_downloads_per_day: int = DEFAULT_BULK_DOWNLOADS_PER_DAY,
@@ -3369,6 +3445,7 @@ class CaselistSyncService:
         self._search_index = search_index
         self._no_search_index = _SEARCH_INDEX_TURNED_OFF if search_index_turned_off else _NO_SEARCH_INDEX
         self._landscape = landscape
+        self._no_landscape = no_landscape or _NO_LANDSCAPE
         self._openev_event = openev_event
         self._openev_year = openev_year
         self._clock = clock
@@ -4037,7 +4114,10 @@ class CaselistSyncService:
         tally.record(
             SyncStage.LANDSCAPE,
             StageOutcome.PLANNED if self._landscape is not None else StageOutcome.SKIPPED,
-            "would regenerate the landscape reports" if self._landscape is not None else _NO_LANDSCAPE,
+            "would report each caselist this run parses to the end, place what the landscape cache lacks "
+            "with no model, and publish"
+            if self._landscape is not None
+            else self._no_landscape,
         )
         tally.record(
             SyncStage.REPORT,
@@ -4798,6 +4878,7 @@ class CaselistSyncService:
             publish_only = rebuilt_from_every_copy and self._working_copy_outlives_the_run
             owed.append(ParsedStoreOwed(caselist=caselist, publish_only=publish_only))
 
+        tally.parse_taken_up.extend(caselists)
         for number, caselist in enumerate(caselists):
             fallbacks = self._suppression_fallbacks()
             # Counts only, never the caselist's name (`v1-e40-t43`).
@@ -4817,6 +4898,8 @@ class CaselistSyncService:
                 continue
             every_copy = self._suppression_fallbacks() == fallbacks
             parsed_caselists.append(parsed)
+            if not parsed.failure_rate_exceeded:
+                tally.parse_completed.append(caselist)
             if parsed.failure_rate_exceeded:
                 failures.append(
                     _StageFailure(
@@ -4947,23 +5030,68 @@ class CaselistSyncService:
         tally.record(SyncStage.SEARCH_INDEX, report.outcome, report.reason)
 
     async def _landscape_stage(self, plan: SyncPlan, tally: _RunTally) -> None:
-        """Regenerate the landscape reports, when that service exists. It does not yet."""
+        """Report each caselist this run parsed to the end, and say why of every other (`v1-e40-t19`).
+
+        A caselist the parse stage did not take up had nothing new; one it took up and did not finish
+        is skipped too, since its report would count a half-parsed week. The stage itself skips, with
+        its own reason, a caselist on no topic or one with no taxonomy yet. A caselist's failure is the
+        stage's, reported with that caselist's code, and never the run's: the run-state bundle was saved
+        after the publish, before this stage began.
+        """
         if self._landscape is None:
-            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, _NO_LANDSCAPE)
+            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, self._no_landscape)
             return
-        if not tally.snapshots_imported:
-            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, "nothing new was imported")
-            return
-        try:
-            result = await self._landscape.regenerate(caselists=plan.caselists)
-        except (DomainError, OSError) as failed:
-            failure = self._failure(failed)
-            tally.fail(SyncStage.LANDSCAPE, failure.sentence, [failure])
-            return
-        tally.reports_written = result.reports_written
-        tally.record(
-            SyncStage.LANDSCAPE, StageOutcome.COMPLETED, f"{result.reports_written} report(s) written"
+        waiting: list[LandscapeCaselistReport] = []
+        ready: list[str] = []
+        for caselist in plan.caselists:
+            if caselist in tally.parse_completed:
+                ready.append(caselist)
+                continue
+            if self._parse is None:
+                reason = f"{caselist}: the parse stage is turned off, so this run parsed nothing to report"
+            elif caselist in tally.parse_taken_up:
+                reason = f"{caselist}'s parse did not finish in this run"
+            else:
+                reason = f"nothing new was imported for {caselist}"
+            waiting.append(
+                LandscapeCaselistReport(
+                    caselist=caselist, outcome=LandscapeCaselistOutcome.SKIPPED, reason=reason
+                )
+            )
+        reported: tuple[LandscapeCaselistReport, ...] = ()
+        if ready:
+            try:
+                result = await self._landscape.regenerate(caselists=ready)
+            except (DomainError, OSError) as failed:
+                failure = self._failure(failed)
+                tally.fail(SyncStage.LANDSCAPE, failure.sentence, [failure])
+                return
+            reported = result.caselists
+            tally.reports_written = result.reports_written
+        order = {caselist: number for number, caselist in enumerate(plan.caselists)}
+        reports = tuple(sorted((*waiting, *reported), key=lambda one: order.get(one.caselist, len(order))))
+        tally.landscape = reports
+        reasons = "; ".join(one.reason for one in reports) or (
+            f"{tally.reports_written} report(s) written" if tally.reports_written else "no caselist to report"
         )
+        failures = [
+            self._failure(one.failure, about=one.caselist)
+            for one in reports
+            if one.outcome is LandscapeCaselistOutcome.FAILED and one.failure is not None
+        ]
+        if any(one.outcome is LandscapeCaselistOutcome.FAILED for one in reports):
+            tally.fail(
+                SyncStage.LANDSCAPE,
+                "; ".join([reasons, *(one.sentence for one in failures)]),
+                failures or [_StageFailure(reasons, (LANDSCAPE_REPORT_NOT_PUBLISHED,), _LANDSCAPE_FIX)],
+                fix=_LANDSCAPE_FIX,
+            )
+        elif tally.reports_written or any(
+            one.outcome is not LandscapeCaselistOutcome.SKIPPED for one in reports
+        ):
+            tally.record(SyncStage.LANDSCAPE, StageOutcome.COMPLETED, reasons)
+        else:
+            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, reasons)
 
     async def _report_stage(self, tally: _RunTally) -> None:
         """Confirm in the bucket what this run says it published.
@@ -5471,6 +5599,7 @@ class CaselistSyncService:
             objects_published=tally.objects_published,
             manifests_published=tally.manifests_published,
             reports_written=tally.reports_written,
+            landscape=tally.landscape,
             snapshots_imported=tuple(tally.snapshots_imported),
             pending_publish=tuple(f"{one.caselist} {one.snapshot}" for one in tally.pending_publish),
             bulk_downloads_allowed=tally.bulk_downloads_allowed,
@@ -5805,7 +5934,17 @@ def _and_listed(names: Sequence[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-_NO_LANDSCAPE: Final = "no landscape service is installed (v1-e32-t05 has not shipped)"
+_NO_LANDSCAPE: Final = "no landscape stage is wired into this run"
+"""The landscape stage's skip reason where the composition root gave no reason of its own."""
+
+LANDSCAPE_REPORT_NOT_PUBLISHED: Final = "LANDSCAPE_REPORT_NOT_PUBLISHED"
+"""The code of a caselist whose report was written and not published for a reason other than the scan."""
+
+_LANDSCAPE_FIX: Final = (
+    "Read the run's landscape lines in `caselist runs`, then report the caselist by hand with "
+    + LANDSCAPE_RUNBOOK
+)
+
 _NO_SEARCH_INDEX: Final = (
     "no search index stage is wired in: an environment that names no evidence bucket has none"
 )

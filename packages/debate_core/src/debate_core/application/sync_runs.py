@@ -133,7 +133,7 @@ import re
 import tempfile
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
@@ -152,6 +152,7 @@ from debate_core.application.caselist_sync import (
     REQUIRED_STAGES,
     TOKEN_UNREADABLE_CODE,
     DriftKind,
+    LandscapeCaselistReport,
     PendingSnapshot,
     RunSummary,
     StageOutcome,
@@ -176,6 +177,7 @@ from debate_core.application.errors import (
     error_code_of_class,
     reported_error_code,
 )
+from debate_core.application.landscape_restored_copy import LANDSCAPE_RUNBOOK
 from debate_core.application.ports.caselist_source import CaselistAuthExpired, CaselistTokenMissing
 from debate_core.application.ports.evidence_store import EvidenceObjectStore, validate_object_key
 from debate_core.application.ports.notifier import Notification, Notifier
@@ -628,6 +630,60 @@ class BucketRunDetails(BaseModel):
     """What became of the run-state bundle at the run's last save: saved, or why not."""
 
 
+class LandscapeCaselistDetails(BaseModel):
+    """One caselist's landscape report in a run (`v1-e40-t19`): counts, versions and codes only.
+
+    The taxonomy version and overrides digest are what its cards were placed with. `misses` are the
+    keys placed in this run, `cache_entries_replaced` those a taxonomy move placed again under its new
+    version: a key is never placed twice under one version.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    caselist: str
+    outcome: str
+    snapshot: date | None = None
+    topic_id: str | None = None
+    taxonomy_version: str | None = None
+    overrides_digest: str | None = None
+    cards: int = Field(default=0, ge=0)
+    lookups: int = Field(default=0, ge=0)
+    hits: int = Field(default=0, ge=0)
+    misses: int = Field(default=0, ge=0)
+    cache_entries_restored: int = Field(default=0, ge=0)
+    cache_entries_saved: int = Field(default=0, ge=0)
+    cache_entries_replaced: int = Field(default=0, ge=0)
+    taxonomy_moves: tuple[str, ...] = ()
+    review_queue_rows: int = Field(default=0, ge=0)
+    unaccepted_hits: int = Field(default=0, ge=0)
+    """Scan hits no acceptance covered, which held the publish: a count, never a hit."""
+    files_uploaded: int = Field(default=0, ge=0)
+    files_unchanged: int = Field(default=0, ge=0)
+    model_calls: int = Field(default=0, ge=0)
+    sources_fetched: int = Field(default=0, ge=0)
+    """Raw sources fetched from the bucket for the report, which the run's volume lacked."""
+    fetch_seconds: float | None = Field(default=None, ge=0)
+    text_caches_seconds: float | None = Field(default=None, ge=0)
+    """The plan-text and analytic-text refill, which every cloud run does on its fresh volume."""
+    placement_seconds: float | None = Field(default=None, ge=0)
+    publish_seconds: float | None = Field(default=None, ge=0)
+    total_seconds: float | None = Field(default=None, ge=0)
+    """From the restore of the caselist's state to its save. A cold run (after a taxonomy move or a
+    cache purge) shows as `misses` near `lookups`, with this its time (the PM's ruling of 2026-12-03)."""
+    error_codes: tuple[str, ...] = ()
+
+
+class LandscapeDetails(BaseModel):
+    """The landscape stage's caselists, in the run's order (`v1-e40-t19`)."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    caselists: tuple[LandscapeCaselistDetails, ...] = ()
+
+    def held(self) -> tuple[LandscapeCaselistDetails, ...]:
+        return tuple(one for one in self.caselists if one.outcome == "held")
+
+
 class SyncRunDetails(BaseModel):
     """What one run has to say that its :class:`SyncRunRecord` cannot hold, keyed by its run id.
 
@@ -700,6 +756,11 @@ class SyncRunDetails(BaseModel):
     a closed set an earlier build validates, and `skipped` there would be a record those builds refuse.
     This key is where a run is recorded as skipped, and it is written only when set, so every other
     run's details are byte for byte what they were. A build from before it passes over it."""
+
+    landscape: LandscapeDetails | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The landscape stage's report of each caselist (`v1-e40-t19`), or `None` when the stage did not run.
+    Written only when set, so a run without the stage writes its details as before; a build from before
+    it passes over the key."""
 
     def stage(self, name: str) -> StageDetails | None:
         return next((one for one in self.stages if one.stage == name), None)
@@ -955,6 +1016,50 @@ def details_for_summary(summary: RunSummary, *, secrets: Sequence[str] = ()) -> 
         data_volume=DataVolume.model_validate(summary.data_volume.as_json())
         if summary.data_volume is not None
         else None,
+        landscape=_landscape_details(summary.landscape),
+    )
+
+
+def _seconds(value: float | None) -> float | None:
+    """A phase's seconds as the details keep them: to the hundredth, never below zero."""
+    return None if value is None else round(max(value, 0.0), 2)
+
+
+def _landscape_details(reports: Sequence[LandscapeCaselistReport]) -> LandscapeDetails | None:
+    if not reports:
+        return None
+    return LandscapeDetails(
+        caselists=tuple(
+            LandscapeCaselistDetails(
+                caselist=one.caselist,
+                outcome=str(one.outcome),
+                snapshot=one.snapshot,
+                topic_id=one.topic_id,
+                taxonomy_version=one.taxonomy_version,
+                overrides_digest=one.overrides_digest,
+                cards=one.cards,
+                lookups=one.lookups,
+                hits=one.hits,
+                misses=one.misses,
+                cache_entries_restored=one.cache_entries_restored,
+                cache_entries_saved=one.cache_entries_saved,
+                cache_entries_replaced=one.cache_entries_replaced,
+                taxonomy_moves=one.taxonomy_moves,
+                review_queue_rows=one.review_queue_rows,
+                unaccepted_hits=one.unaccepted_hits,
+                files_uploaded=one.files_uploaded,
+                files_unchanged=one.files_unchanged,
+                model_calls=one.model_calls,
+                sources_fetched=one.sources_fetched,
+                fetch_seconds=_seconds(one.fetch_seconds),
+                text_caches_seconds=_seconds(one.text_caches_seconds),
+                placement_seconds=_seconds(one.placement_seconds),
+                publish_seconds=_seconds(one.publish_seconds),
+                total_seconds=_seconds(one.total_seconds),
+                error_codes=(reported_error_code(one.failure),) if one.failure is not None else (),
+            )
+            for one in reports
+        )
     )
 
 
@@ -1151,6 +1256,21 @@ RUN_LOCK_LOST: Final = (
     "run that took over records and announces its own outcome."
 )
 """A bucket-mode run whose lease was taken (`v1-e40-t04`, ADR-0020 (4) 4 and (6))."""
+
+LANDSCAPE_HELD_TITLE: Final = "caselist pull held a landscape report"
+"""A landscape report written and not published, for scan hits no acceptance covers (`v1-e40-t19`)."""
+
+LANDSCAPE_HELD_FIX: Final = f"follow {LANDSCAPE_RUNBOOK}"
+"""Where the operator reads the hits, in a terminal, and publishes: never a hit in the notice itself."""
+
+
+def _held_report(one: LandscapeCaselistDetails) -> str:
+    snapshot = f" of {one.snapshot.isoformat()}" if one.snapshot is not None else ""
+    return (
+        f"{one.caselist}'s landscape report{snapshot} found {one.unaccepted_hits} scan hit(s) no "
+        "acceptance covers, so it was written and not published"
+    )
+
 
 TOOK_OVER_THE_LOCK_TITLE: Final = "caselist pull took over an expired run lock"
 TOOK_OVER_THE_LOCK: Final = (
@@ -1696,6 +1816,8 @@ def notifications_for(
         # A cloud run's failed publish: the next cloud run takes it up (`v1-e40-t25`).
         cloud_publish = only_publish and bucket is not None
         only_parse = set(failed) == {str(SyncStage.PARSE)}
+        # A landscape stage's failure alone: the runbook reports the caselist by hand (`v1-e40-t19`).
+        only_landscape = set(failed) == {str(SyncStage.LANDSCAPE)}
         # And everything else a cloud run did not finish, beyond the parse alone, which has its own
         # cure and lost nothing it captured (`v1-e40-t28`).
         cloud_kept = bucket is not None and not only_parse
@@ -1733,10 +1855,21 @@ def notifications_for(
                 if only_publish
                 else parse_commands(details)
                 if only_parse
+                else LANDSCAPE_HELD_FIX
+                if only_landscape
                 else CLOUD_UNFINISHED_RUN_CURE
                 if bucket is not None
                 else PULL_COMMAND,
                 hint=" ".join(hints) or None,
+            )
+        )
+    if details.landscape is not None and (held := details.landscape.held()):
+        # A held publish says how many hits held it and where the runbook is, never a hit (`v1-e40-t19`).
+        sent.append(
+            Notification(
+                title=LANDSCAPE_HELD_TITLE,
+                message=f"{where}: " + "; ".join(_held_report(one) for one in held) + ".",
+                fix_command=LANDSCAPE_HELD_FIX,
             )
         )
     if bucket is not None and bucket.took_over is not None:

@@ -32,7 +32,12 @@ spec:
     no inheritance. Two topics have a taxonomy (policy-2026-27-nhi and hsld26's de-extinction
     topic). Dev's AWS budget is ADR-0010's $25 a month; the $50 is the profile's model-spend
     cap. The landscape's state lives in the dev bucket under reports/, restored and saved by
-    the stage under the run lock, as the ruling says.
+    the stage under the run lock, as the ruling says. (PM amendment 2026-12-03, the ruling of the
+    same day.) The stage keeps, per caselist, the seconds of its raw-source fetch, text-cache
+    refill, placement and publish or hold, and its total, in the run's details, counts and
+    seconds only. Ruling 8's 30 minutes covers the weekly stage; a cold run, after a taxonomy move
+    or a cache purge, is bounded by the run's 6-hour deadline and shows in the details as the
+    keys it placed and its time.
   priority: 2
   constraints:
     packages: [debate_core.application, debate_core.integrations, debate_cli, scripts, ops, packages/debate_core/tests, packages/debate_cli/tests, tests/scripts, tests/smoke, docs/runbooks, docs/architecture]
@@ -49,14 +54,19 @@ spec:
       description: >-
         Counts first: cards a weekly stage would classify per caselist, their cost at the
         committed prices, what the image lacks and where the state would live, sent to the
-        PM before building.
+        PM before building. (PM amendment 2026-12-03.) Ruling 2's 15-minute bound on
+        hspolicy26's text-cache refill is recorded from the first dev cloud week that runs the
+        stage after the seed, from the phase seconds in that run's details: a refill over 15
+        minutes there has the PM open a follow-up task for ruling 2 (b), saving the text caches
+        with the state; a weekly stage over 30 minutes is reported to the PM, with ruling 7's
+        setting available.
     - id: ac2
       description: >-
         As ruled, by tests shown failing first: the stage runs in the weekly run, classifies
         only what the cache lacks, publishes the reports, and its skip reason, when skipped,
         is current.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

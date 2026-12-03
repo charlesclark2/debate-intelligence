@@ -205,6 +205,7 @@ BUCKET_WRITING: Final = {
     "caselist move-run-home",
     "caselist reimport-openev-metadata",
     "landscape report",
+    "landscape state seed",
     "tub index publish",
     "tub index prune",
     "store sync",
@@ -236,6 +237,7 @@ NEVER_WRITE_A_BUCKET: Final = {
     "files suggest",
     "landscape cassettes",
     "landscape evaluate",
+    "landscape review fetch",
     "store ls",
     "store get",
     "tub index build",
@@ -365,6 +367,7 @@ COMMANDS: Final[dict[str, Callable[[World], Command]]] = {
     "caselist restore-run-state": restore_run_state,
     "caselist reimport-openev-metadata": reimport_openev_metadata,
     "files publish": files_publish,
+    "landscape state seed": running("landscape", "state", "seed", "--execute"),
 }
 """Each bucket-writing command but the pull and the seed, by the name it takes the lock under: its setup,
 then the command. `landscape report --publish` has its own world (`test_landscape_command.py`)."""

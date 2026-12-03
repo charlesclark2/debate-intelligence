@@ -204,11 +204,12 @@ A_BUCKET_MODE_RUN: Final = [
     ("parse_progress", "parse"),
     ("parse_progress", "parse"),
     ("step_ended", "parse"),
-    *start_and_end("search_index", "report", "retention", "save_bundle", "save_state_files"),
+    *start_and_end("search_index", "landscape", "report", "retention", "save_bundle", "save_state_files"),
 ]
-"""Week three's run: the restore, the stages in order (no landscape service is installed), the
-bundle's save after the publish and after the run, and the state files' save at its end. The
-parse's two progress lines are its one caselist's start (0 done of 1) and its end (1 done)."""
+"""Week three's run: the restore, the stages in order, the bundle's save after the publish and after
+the run, and the state files' save at its end. The parse's two progress lines are its one caselist's
+start (0 done of 1) and its end (1 done). The landscape stage is wired in bucket mode since
+`v1-e40-t19` and logs its start and end; with the bucket never seeded it skips."""
 
 
 def test_each_step_of_a_bucket_mode_run_logs_its_start_and_its_end_in_order(world: World) -> None:

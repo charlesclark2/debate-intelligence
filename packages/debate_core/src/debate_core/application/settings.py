@@ -1012,6 +1012,20 @@ class CaselistSettings(SettingsGroup):
             "reason; `tub index build` and `tub index publish` do the same work by hand."
         ),
     )
+
+    # --- The weekly landscape stage (v1-e40-t19-landscape-stage-in-the-weekly-run) ---------------
+
+    build_landscape_reports: bool = Field(
+        default=True,
+        description=(
+            "Whether a bucket-mode `caselist pull` reports each caselist it parsed to the end: the "
+            "deterministic matcher over the landscape cache kept in the run's bucket, no model, and a "
+            "publish when every scan hit is accepted (v1-e40-t19). On by default. Off, the stage is "
+            "still in the run summary, skipped with this setting's name as the reason. The cloud run "
+            "reads it from its task's environment, DEBATE_CASELIST__BUILD_LANDSCAPE_REPORTS, so turning "
+            "it off is a Terraform change."
+        ),
+    )
     search_index_minimum_share_percent: int = Field(
         default=90,
         ge=0,

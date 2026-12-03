@@ -172,6 +172,15 @@ from debate_core.application.caselist.evidence_listing import (
 )
 from debate_core.application.caselist.import_service import CaselistImportService, EarlierManifestDigests
 from debate_core.application.caselist.inbox_purge import CaselistInbox
+from debate_core.application.caselist.landscape_stage import (
+    LANDSCAPE_NEEDS_BUCKET_MODE,
+    LANDSCAPE_TURNED_OFF,
+    NO_LANDSCAPE_CONFIGURATION,
+    HandReport,
+    WeeklyLandscapeStage,
+    fetch_raw_sources,
+)
+from debate_core.application.caselist.landscape_state import LandscapeBucketState, LandscapeStateLayout
 from debate_core.application.caselist.later_manifests import LaterManifests
 from debate_core.application.caselist.openev_import_service import OpenEvImportService
 from debate_core.application.caselist.parse_workers import ProcessPoolParseRunner
@@ -980,7 +989,12 @@ class ServiceContainer:
         )
 
     def landscape_run(
-        self, *, config_dir: Path, with_bucket: bool, restored_copy: Path | None = None
+        self,
+        *,
+        config_dir: Path,
+        with_bucket: bool,
+        restored_copy: Path | None = None,
+        model_stage_allowed: bool = True,
     ) -> LandscapeRunService:
         """Build one caselist's landscape report over this machine's stores (`v1-e32-t05`).
 
@@ -1010,6 +1024,10 @@ class ServiceContainer:
         **The review queue's order** (`v1-e32-t26`): the queue is ordered by the local proxy model kept
         under the data directory beside `v1-e32-t21`'s feature table, checked against the parsed store
         and suppression list the run reads, and in today's order when there is none that stands.
+
+        **No model stage** (`v1-e40-t19`): with `model_stage_allowed` False the run is built with none,
+        so a request for `replay` or `live` is refused before anything is read. The weekly run's stage is
+        built so, and asks for `none`.
         """
         from debate_core.integrations.docx_parser import DebateDocxParser
         from debate_core.integrations.landscape.analytic_text_store import LocalAnalyticTextStore
@@ -1069,11 +1087,15 @@ class ServiceContainer:
             bucket=self._evidence_bucket if with_bucket else None,
             aff_assignments=affs,
             analytic_texts=texts,
-            model_stage=lambda mode, max_items: self.landscape_model_stage(
-                ModelMode.REPLAY if mode is LandscapeModelMode.REPLAY else ModelMode.LIVE,
-                max_items,
-                parsed_dir=cards_dir,
-            ),
+            model_stage=(
+                lambda mode, max_items: self.landscape_model_stage(
+                    ModelMode.REPLAY if mode is LandscapeModelMode.REPLAY else ModelMode.LIVE,
+                    max_items,
+                    parsed_dir=cards_dir,
+                )
+            )
+            if model_stage_allowed
+            else None,
             stale_after_days=settings.caselist.stale_after_days,
             backfile_caselists=settings.caselist.backfile_caselists,
             parser_version=None if restored_copy is None else DebateDocxParser().parser_version,
@@ -1117,6 +1139,71 @@ class ServiceContainer:
             block_stage=lambda: self.landscape_block_stage(mode, cassette_dir=cassettes, route=route),
             block_cassette_texts=lambda: _texts_under(cassettes / CLASSIFY_BLOCK_PROMPT_ID),
         )
+
+    def landscape_bucket_state(self) -> LandscapeBucketState:
+        """The landscape's state in this environment's bucket, mirrored to the data directory (`v1-e40-t19`).
+
+        The bucket is the one `DEBATE_ENV` names, so the keys, which name no environment, are the run's
+        environment's. The data directory's paths are the landscape stores' own.
+        """
+        from debate_core.integrations.landscape.classification_store import (
+            LANDSCAPE_DIRECTORY,
+            LocalClassificationStore,
+            classification_cache_path,
+            review_directory,
+        )
+
+        data_dir = self.settings.storage.data_dir
+        acceptances = ScanAcceptanceLog(data_dir / LANDSCAPE_DIRECTORY / SCAN_ACCEPTANCES_DIRECTORY)
+        return LandscapeBucketState(
+            bucket=self._evidence_bucket(),
+            layout=LandscapeStateLayout(
+                cache=lambda caselist: classification_cache_path(data_dir, caselist),
+                acceptances=acceptances.path,
+                review=lambda caselist: review_directory(data_dir, caselist),
+            ),
+            classifications=LocalClassificationStore(data_dir),
+            clock=self.clock(),
+        )
+
+    def landscape_hand_report(
+        self, *, config_dir: Path, with_bucket: bool, restored_copy: Path | None = None
+    ) -> HandReport:
+        """`landscape report`'s run: over the bucket's landscape state when it reads a restored copy in
+        bucket mode (the PM's ruling of 2026-11-25, 6), and otherwise :meth:`landscape_run` alone."""
+        runner = self.landscape_run(
+            config_dir=config_dir, with_bucket=with_bucket, restored_copy=restored_copy
+        )
+        over_the_bucket = restored_copy is not None and self._in_bucket_mode
+        return HandReport(runner=runner, state=self.landscape_bucket_state() if over_the_bucket else None)
+
+    def weekly_landscape_stage(self) -> tuple[WeeklyLandscapeStage | None, str | None]:
+        """The weekly run's landscape stage, or why it has none (`v1-e40-t19`)."""
+        from debate_cli.options.landscape_config import this_builds_landscape_config
+
+        if not self.settings.caselist.build_landscape_reports:
+            return None, LANDSCAPE_TURNED_OFF
+        if not self._in_bucket_mode:
+            return None, LANDSCAPE_NEEDS_BUCKET_MODE
+        config_dir = this_builds_landscape_config()
+        if config_dir is None:
+            return None, NO_LANDSCAPE_CONFIGURATION
+        runner = self.landscape_run(config_dir=config_dir, with_bucket=True, model_stage_allowed=False)
+        local, suppression, run_state = (
+            self._local_evidence(),
+            self.local_suppression_list(),
+            self.run_state(),
+        )
+
+        async def fetch_sources(caselist: str) -> int:
+            return await fetch_raw_sources(
+                caselist, local=local, suppression=suppression, fetch=run_state.fetch_sources
+            )
+
+        stage = WeeklyLandscapeStage(
+            runner=runner, state=self.landscape_bucket_state(), fetch_sources=fetch_sources
+        )
+        return stage, None
 
     def landscape_model_stage(
         self,
@@ -2795,7 +2882,8 @@ class ServiceContainer:
         The parse stage (`v1-e34-t17`) is the pipeline `caselist parse` runs, built over the pull's
         own suppression list and, with a bucket, the parsed store's publisher. It is `None` when
         `caselist.parse_imported_sources` is off, and the run then records the stage as skipped
-        with that setting's name. Landscape (`v1-e32-t05`) is `None` because it does not exist yet.
+        with that setting's name. The landscape stage (`v1-e40-t19`) is wired in bucket mode, unless
+        `caselist.build_landscape_reports` is off or the build carries no landscape configuration.
 
         The search index stage (`v1-e39-t09`) is `tub index build` and `tub index publish` over this
         environment's bucket, with the suppression list's two copies to reconcile first. It is wired
@@ -2838,6 +2926,7 @@ class ServiceContainer:
             suppression = LocalFallbackSuppressionList(
                 self.suppression_list(), local=self.local_suppression_list()
             )
+        landscape, no_landscape = self.weekly_landscape_stage()
         parse_stage = (
             PullParseStage(
                 parse=self._build_caselist_parse(suppression),
@@ -2880,6 +2969,10 @@ class ServiceContainer:
             is None
             else None,
             search_index_turned_off=not caselist.refresh_search_index,
+            # The weekly landscape stage (`v1-e40-t19`): bucket mode, the setting on, and a build that
+            # carries the landscape's configuration; otherwise skipped, and the reason says which.
+            landscape=landscape,
+            no_landscape=no_landscape,
             openev_event=caselist.openev_event,
             openev_year=caselist.openev_year,
             bulk_downloads_per_day=caselist.bulk_downloads_per_day,

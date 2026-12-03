@@ -670,10 +670,13 @@ AGENDA_ITEM='government shutdown'
 **Operator command 2: check the installed build** (seconds)
 Where: the same terminal
 ```bash
-debate-research --json --version | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["data"]["tag"])'
+debate-research --json --version | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["data"]["tag"])'; debate-research search --help | grep -q -- '--agenda' && echo "carries --agenda" || echo "STOP: this build predates v1-e08-t23"
 ```
-Success looks like the tag of a dev pre-release built after this merge. Command 3 proves the build
-carries the change.
+Success looks like the tag of a dev pre-release built after this merge, then `carries --agenda`.
+If it prints `STOP`, don't run command 3: install a dev build that carries the merge, then run
+command 2 again. A build without the option exits 2 at command 3 and writes no JSON. On
+2026-12-02 the operator's installed `v1.1.0-dev.445` (built 2026-11-15) was such a build. Command 3
+proves the build carries the change.
 
 **Operator command 3: the Policy NHI search, politics DA link, with the agenda item** (under a minute)
 Where: the same terminal

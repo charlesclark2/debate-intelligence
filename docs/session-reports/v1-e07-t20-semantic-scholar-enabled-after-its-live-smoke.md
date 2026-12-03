@@ -1161,9 +1161,38 @@ None. No live provider call was made or is needed. The operator removed the opt-
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-02
 
 **Notes:**
+
+Accepted. ac1 (by the PM's ruling of 2026-12-02), ac2 as narrowed, ac3, ac4 and the node pass, and the
+Goal is `Succeeded`.
+
+* **ac1 is recorded as ruled.** The keyed smoke passed over HTTPS on `v1.1.0-dev.445`. The keyless 429
+  is the reason keyless use stays unbuilt, and the HTTP 301 is recorded too. The build is the operator's
+  printed tag.
+* **ac2 is built and nothing more.** Dev enables `semantic_scholar`, last, so a keyless search's
+  providers and order are unchanged. Prod is untouched until `v1-e07-t26`.
+* **The evidence.** Red: 7 failed, every one a dev case at an assertion, and the 13 prod cases held. The
+  eighth red failure was the session's own fixture slip, fixed before the red commit and stated
+  honestly. Green: 327 in the neighbourhood. The planted prod-enables-early break failed 6 prod cases.
+  For a one-line profile change, the red run and that plant are the whole check.
+* **The guides are right.**
+  * Each student needs their own key, because keyless is throttled.
+  * The key goes in the per-user file.
+  * The HTTP opt-in no longer works, and the line should be deleted. That is advice only: the setting
+    stays for `v1-e07-t26` to remove.
+  * Nothing unrecorded is claimed (whether a key is free, how fast it arrives).
+* **Deviations 1 to 4 are accepted.** The PM amends ac1 ("the keyed smoke passes, and the keyless one is
+  recorded") and ac2 ("the dev profile", not "both profiles") in the next batch. The smoke check outside
+  the packages follows agreement 5, as on 2026-11-12.
+* **The checks.** The affected set (223 files) stopped at its bound with no failure, so it goes to the
+  pull request's `ci`. 1,225 tests in the neighbourhood, pyright, the import contracts and the doc checks
+  are clean. **Merge on a green `ci`.**
+* **Follow-ups, into the PM's batch:** `v1-e07-t26` from Blocked to Pending. `.env.example`'s comment and
+  Semantic Scholar in a daily preset are noted, with nothing filed now.
+
+`scripts/task pr`

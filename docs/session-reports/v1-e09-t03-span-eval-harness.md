@@ -10,11 +10,20 @@
 
 ## Summary
 
-**Proposal first (PM brief, 2026-12-02): no code is written.** The session read the spec, the epic,
-`plan_specs/README.md`, the corpus README and `INDEX.md`, and v1-e09-t01's report. It measured the
-31 local snapshots and the committed labels, printing counts and case IDs only. Both prerequisites
-are `Succeeded` (`validate_specs.py --require-succeeded`). The proposal is under *Questions for the
-PM*, below, and the session waits for the ruling.
+**Built (PM ruling of 2026-12-02, items 1 to 6).** The card span evaluation is in
+`tests/evals/card_spans/` and `scripts/run_card_span_eval.py`, the parser evaluation's layout. Each
+distinct golden card is cut by the platform's own `CardService`, over in-memory stores and the
+production `CardSelector`. The harness scores selection and underlining in scored characters, plus
+read-text completeness, need alignment and `unsupported_text_rate`, by event, by source type and by
+split. It writes a JSON and a Markdown report keyed by prompt versions and model. Tests: 72 pass,
+on an invented four-case corpus with every count worked out by hand. Before the code they ran red
+(63 failed, 6 passed at `ecc58c1`). 14 planted breaks were each caught on an assertion, the PM's
+five included.
+
+**Waiting on the operator.** Nothing has been recorded. Today is a Wednesday, and recording is the
+operator's. The two record-and-replay blocks are under *Operator follow-ups*. The baseline node, ac1
+on the real corpus and the coach's review of the five lowest-F1 cards are NOT RUN, so the Goal stays
+`InProgress`.
 
 ## Questions for the PM
 
@@ -267,45 +276,211 @@ duplicate pair is kept (recommended) or `policy-016` is retired. For 5, say "no 
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `metrics` | Done | `tests/evals/card_spans/metrics.py`; 23 unit tests on invented text, every count by hand. |
+| `runner` | Done, except its real-corpus run | `tests/evals/card_spans/runner.py`, `corpus.py`, `split.py`, `split.json` and `scripts/run_card_span_eval.py`. Replay of the golden corpus waits for the operator's cassettes. |
+| `reports` | Done | `tests/evals/card_spans/report.py`; 19 tests, the unsupported-text failure included. |
+| `baseline` | Not started | The operator's two recordings, their replays, and the coach's review. |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1 | NOT RUN (golden corpus) | Needs the operator's cassettes. `uv run scripts/run_card_span_eval.py` on the real corpus today → exit 2, "no cassettes for the complex_reasoning route", no report (as designed). The same path over the invented corpus → `test_card_span_runner.py` writes `<prompt-versions>__<model>.json` and `.md` with per-card and aggregate metrics: PASS. |
+| ac2 | PASS | Selection P/R/F1, underline P/R, read-text completeness (in place of warrant completeness, ruling 1) and `unsupported_text_rate`, each by event (Policy, LD, PF) and source type: `test_span_report.py` (19 passed). |
+| ac3 | PASS | `test_one_changed_evidence_character_reports_unsupported_text_and_exits_non_zero`: one evidence character changed on `ld-901` → exit 1, `unsupported_text_rate` 1/3, `EVIDENCE_NOT_SNAPSHOT_TEXT`. |
+| ac4 | PASS | The report records the split and `split.json`'s SHA-256, prompt ids, versions and body digests, `model_id`, `max_tokens` and `temperature`: `test_the_report_records_versions_route_and_split_and_has_markdown_beside_it`, `test_span_report.py`. |
+| metrics: metric unit tests pass | PASS | `pytest tests/evals/card_spans/test_span_metrics.py` → 23 passed (spec path `evals/tests/…`, see Deviations). |
+| runner: eval runs offline on replay cassettes | NOT RUN (golden corpus) | Golden corpus: waits for cassettes. Invented corpus offline: `test_card_span_runner.py` → 21 passed. |
+| reports: report tests pass | PASS | `pytest tests/evals/card_spans/test_span_report.py` → 19 passed. |
+| baseline: operator records baseline cassettes | NOT RUN | Operator follow-ups 1 and 2. |
+| baseline: baseline report committed | NOT RUN | Comes from the replays: `tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json` and `card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json`. |
+| baseline: coach reviews worst-scoring cases | NOT RUN | Operator follow-up 3, after the recordings. |
+
+**Red run.** `ecc58c1` committed the tests with a skeleton that refuses nothing: 63 failed, 6
+passed. A few failed on a KeyError or a missing file, because the skeleton returned empty structures
+and wrote no report. Green at `3e4d6d2`: 69 passed. Then `31efb99` strengthened two tests: 72
+passed.
+
+**Planted breaks**, each applied alone to the committed code, the four test files run, then the
+file restored from HEAD. All 14 were caught on an assertion; none crashed.
+
+| Planted break | Caught by |
+|---|---|
+| Word breaks scored (a span counted across a word break) | 8 tests, e.g. `test_a_selection_that_runs_on_over_a_paragraph_break_loses_no_precision`, and the runner's hand counts |
+| Read stretches not joined across a word break | `test_highlights_separated_only_by_a_word_break_are_one_read_stretch`, the order test, and the LD hand counts |
+| The duplicate pair scored twice (no grouping) | `test_the_duplicate_pair_is_cut_once_and_counted_as_one_card`, ac3's rate (1/4, not 1/3), the detail test |
+| A held-out case in the default dev run | `test_the_default_run_is_the_dev_split_and_asks_nothing_about_a_held_out_card`, `test_split.py` |
+| Unsupported text not failing the run | ac3's runner test (exit 0, not 1), `test_one_unsupported_card_reports_a_rate_above_zero_and_exits_one` |
+| A cassette folder inside a checkout accepted | Both checkout tests' `--cassettes` cases (message, then exit 0 not 2) |
+| A snapshot folder inside a checkout accepted | Both checkout tests' `--snapshots` cases |
+| A detail folder inside a checkout accepted | `test_a_folder_that_would_work_is_refused_when_it_lies_inside_a_checkout[--detail-detail]` |
+| Evidence compared in the matching form (case folded) | `test_a_difference_the_matching_form_would_forgive_is_still_unsupported` |
+| Coverage threshold 60%, not 80% | `test_a_stretch_is_covered_at_eighty_percent_and_not_below`, `test_coverage_counts_scored_characters_only` |
+| A refusal not recognised | `test_a_refused_selection_scores_zero_is_counted_and_does_not_fail_the_run` |
+| The replay not compared with its recording | `test_a_replay_says_whether_it_reproduces_the_recording` |
+| Another model's cassettes accepted on a route | `test_cassettes_another_model_answered_are_not_scored_as_this_routes` |
+| `CARD_INCOMPLETE` allowed on a card nothing refused | `test_an_incomplete_card_is_a_problem_unless_a_model_answer_was_refused` |
+
+**Real corpus, counts only.** `split.json` covers the 31 cases exactly. The harness groups them
+into 30 cards, the one pair being `policy-002` and `policy-016`. dev is 20 cards (20 cases);
+held-out is 10 cards (11 cases). All 30 snapshots load with every digest checked. The dev settings
+with `--max-cost 5` resolve to per-run $5, daily $2 and monthly $50; with
+`DEBATE_MODELS__BUDGET_USD_DAILY=6`, the daily limit is $6. The candidate route resolves to
+`anthropic.claude-sonnet-4-6`. No AWS client was built.
+
+**Checks before this report:** see the last section of *Operator follow-ups*.
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* `tests/evals/card_spans/`: the harness:
+  * `metrics.py`, the scoring;
+  * `split.py` and `split.json`, the fixed split;
+  * `corpus.py`, reading the corpus and refusing folders inside a checkout;
+  * `runner.py`, the cut through `CardService` and the counting router;
+  * `report.py`, the report and its Markdown;
+  * `invented_corpus.py` and four test files.
+* `scripts/run_card_span_eval.py`: the entry point. It handles options, replay and record routers,
+  the report, the local detail, the DOCX for the coach, and the comparison of a replay with its
+  recording.
+* `docs/session-reports/v1-e09-t03-span-eval-harness.md`: this report.
+* `plan_specs/v1/e09-v1-quality-pilot/t03-span-eval-harness.yaml`: the status, `InProgress`.
 
 ## Deviations from the spec
 
-None.
+All of these follow the PM's ruling of 2026-12-02. The PM amends the spec in the next batch
+(ruling 6): `constraints.packages`, ac1's command, the nodes' outputs and the baseline artifact.
+
+* **Packages (ruling 6).** `tests/evals` and `scripts`, not `evals` and `debate_core.evidence`.
+  Nothing in `debate_core.evidence` changed.
+* **Paths (ruling 6).**
+
+  | Spec | Built |
+  |---|---|
+  | `evals/card_spans/metrics.py` | `tests/evals/card_spans/metrics.py` |
+  | `evals/card_spans/__main__.py` | `scripts/run_card_span_eval.py` |
+  | `evals/card_spans/split.json` | `tests/evals/card_spans/split.json` |
+  | `evals/card_spans/report.py` | `tests/evals/card_spans/report.py` |
+  | `evals/tests/test_span_metrics.py` | `tests/evals/card_spans/test_span_metrics.py` |
+  | `evals/tests/test_span_report.py` | `tests/evals/card_spans/test_span_report.py` |
+  | ac1: `uv run python -m evals.card_spans --split all --model-mode replay` | `uv run scripts/run_card_span_eval.py --split all` (replay is the default) |
+  | `evals/reports/<prompt-versions>__<model>.json` | `tests/evals/baselines/card_spans/<prompt-versions>__<model>[__<split>].json` |
+  | baseline artifact `evals/reports/baseline.json` | One replay report per model in `tests/evals/baselines/card_spans/` (ruling 5: keyed by model) |
+
+* **Cassettes (ruling 2).** They go in `~/.debate-intelligence/golden-cassettes/<route>/`, never
+  `tests/fixtures/model_cassettes/card/`, which is dropped. The harness refuses any cassette,
+  snapshot or detail folder inside a checkout.
+* **Warrant completeness becomes read-text completeness (ruling 1).** A coach read stretch is
+  covered when at least 80% of its scored characters are inside the model's underlining. The
+  report pools this over the stretches (the ruled aggregate) and also shows the per-card mean.
+  `ld-007` and `pf-024` are n/a.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **What counts as a refusal.** An answer refused after its repair (`MODEL_OUTPUT_INVALID`, or a
+  `SPAN_MISMATCH` with no verifier code) counts as a refusal. That card scores 0 on every metric
+  that applies and is counted in `refused`. A refused markup makes the whole card refused, since the
+  card has no marks to score.
+* **Allowed verifier codes.** The fresh verification may give `CITATION_UNVERIFIED` on every card,
+  because the cite is the team's. It may give `CARD_INCOMPLETE` only where an answer was refused.
+  Any other code counts as unsupported text, and so does a span outside the evidence. A card that
+  quotes nothing holds no unsupported text.
+* **Where ac3's seam sits.** The injection seam (`card_seam`) changes the cut card after
+  `CardService` and before the harness's own checks. The checks recompute the evidence from the
+  snapshot at the model's offsets, so they never trust the cut.
+* **One cassette folder per route.** Cassette keys do not name the route, so each route gets its
+  own folder. A replay also stops (exit 2) when its cassettes were answered by a model other than
+  the route's. Without that check, Haiku's answers filed under `deep_audit` would be reported as
+  Sonnet's.
+* **What a recording writes.** A recording writes its report only to the local detail folder, as
+  `record-report.json`. The replay compares its measurements (everything but run date, mode and
+  commit) with that file. If they differ, it exits 2 and writes no report. So the committed report
+  is always the replay's (ruling 2).
+* **The record router.** It is built from the `dev` settings with the routing file set to
+  `config/model_routing.dev.yaml` and `--max-cost` as the per-run limit. The candidate goes on the
+  `deep_audit` route by `stand_ins`, as v1-e32-t43 built it. Only the daily limit is lifted, and
+  only on that command line.
+* **The local detail** is in `~/.debate-intelligence/golden-eval/<stem>/`:
+  * `detail.json` holds the model's offsets, tag, role, alignment and rationales per card.
+  * `lowest-f1/` holds the five lowest-selection-F1 cards, ties broken by case ID. Each is rendered
+    by the platform's renderer as `<rank>-<case>.model.docx`, beside a copy of that case's
+    `expected.docx`.
+  * A card the renderer refuses (for example, a refused one with no evidence) is listed on the
+    console as not rendered.
+* **The invented corpus** lives in a Python module and is written to the folder format under
+  `tmp_path` at test time. Its cassettes are recorded there through the production `CardSelector`
+  from hand-written answers. Nothing invented is committed as a snapshot or cassette file.
+* **Two tests added after green (`31efb99`).** The first checkout test passed the golden fixtures
+  folder. That folder has no cassettes or snapshots, so the run would have stopped even with the
+  refusal removed. A new test marks the world's own working folders as a checkout, so only the
+  refusal can stop the run. Both tests also check the message. The second new test covers a replay
+  of another model's cassettes. The planted breaks above show both failing.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+Not on a Wednesday. Both recordings are authorized by the PM's ruling of 2026-12-02 (item 5).
+Each block stops before any call:
+* if a `DEBATE_` variable is set;
+* if it is a Wednesday;
+* if the `debate-dev-bedrock` profile is not logged in.
 
-None.
+Each records, then replays with no call. The replay must print "reproduces the recording". It writes
+the report into `tests/evals/baselines/card_spans/`, and the next session commits it. A
+`BUDGET_EXCEEDED_ERROR` or `MODEL_ACCESS_DENIED` goes back to the PM. Paste each block's console
+lines and `git status`; they hold counts and the report's file name, no article text.
+
+**1. The baseline as routed: `complex_reasoning` on Haiku 4.5.** It makes about 60 calls, sequential,
+and should take roughly 5 to 15 minutes. The estimate is about $0.68, or about $1.37 if every call
+is repaired once. `--max-cost 2` is the binding cap. No override is needed.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t03-span-eval-harness
+if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset it and paste again"; elif [ "$(date +%u)" = "3" ]; then echo "STOP: it is Wednesday; the PM's ruling keeps the record run off Wednesdays"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null; then echo "STOP: the Bedrock profile is not logged in; log in and paste again"; else uv run scripts/run_card_span_eval.py --split all --model-mode record --max-cost 2; R=$?; if [ "$R" = "2" ]; then echo "STOP: the recording stopped before scoring; paste the lines above"; else uv run scripts/run_card_span_eval.py --split all; git status --short; fi; fi
+```
+
+**2. The candidate: `card.select` and `card.markup` on the `deep_audit` route (Sonnet 4.6).** It
+makes about 60 calls, roughly 10 to 25 minutes. The estimate at the committed prices
+($0.003 / $0.015 per 1k tokens) is about $2.05, or about $4.1 if every call is repaired once. That
+does not fit dev's $2 daily budget, so `DEBATE_MODELS__BUDGET_USD_DAILY=6` is set on the record
+command line only (authorized). The guard's largest single-call reservation is pf-014's select, at
+about $0.66. `--max-cost 5` is the binding cap, and the monthly ceiling stands.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t03-span-eval-harness
+if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset it and paste again"; elif [ "$(date +%u)" = "3" ]; then echo "STOP: it is Wednesday; the PM's ruling keeps the record run off Wednesdays"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null; then echo "STOP: the Bedrock profile is not logged in; log in and paste again"; else DEBATE_MODELS__BUDGET_USD_DAILY=6 uv run scripts/run_card_span_eval.py --split all --model-mode record --route deep_audit --max-cost 5; R=$?; if [ "$R" = "2" ]; then echo "STOP: the recording stopped before scoring; paste the lines above"; else uv run scripts/run_card_span_eval.py --split all --route deep_audit; git status --short; fi; fi
+```
+
+**3. The coach's review, after 1 and 2.** This opens the five lowest-F1 cards for each model, each
+beside its `expected.docx`. For each case, the coach says whether it is a labelling error (fix the
+label) or a genuine model miss (keep, and note it in the report). The comparison is read on the dev
+split first, with held-out beside it (ruling 5).
+
+```bash
+open ~/.debate-intelligence/golden-eval/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0/lowest-f1 ~/.debate-intelligence/golden-eval/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6/lowest-f1
+```
+
+**Checks run in this session:**
+* `ruff format --check` and `ruff check`;
+* pyright on the whole project after the last format;
+* lint-imports and `check_thin_handlers.py`;
+* `validate_specs.py`;
+* `check_command_blocks.py --base` and `check_links.py`.
+
+The results are in the session's closing message. The affected set is 74 of 790 files, run once
+with `--run --slow` under the 115-second hard stop. It was cut at about 95% with no failure mark;
+the PR's CI runs it whole.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **F3, the markup prompt's read-text guidance (ruling 1).** This is for a later `card.markup`
+  version, tuned on the dev split only.
+* **The spec amendment of ruling 6.** It covers `constraints.packages`, ac1's command, the nodes'
+  outputs and the baseline artifact (see *Deviations*). It also covers the Goal's wording,
+  "warrant completeness" → read-text completeness.
+* **The routing decision.** Prod's routing file reserves a decision for this task: whether
+  `complex_reasoning` moves to Sonnet 4.6 before the student release. That is the PM's call, once
+  both replay reports are in.
 
 ## PM review
 

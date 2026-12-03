@@ -1,4 +1,4 @@
-"""The model spend budget's plan check, run on synthetic plans (`v1-e05-t16`).
+"""The model spend budget's plan check, run on synthetic plans (`v1-e05-t16`; $200 since `v1-e05-t21`).
 
 `docs/runbooks/aws-account-baseline.md` checks the organization root's plan in `terraform show
 -json`'s shape before the PM reads it: `MODELBUDGETPLAN` prints `PLAN OK` only for one change, the
@@ -73,7 +73,7 @@ def budget_after() -> dict[str, object]:
     return {
         "name": "debate-shared-bedrock-monthly",
         "budget_type": "COST",
-        "limit_amount": "100",
+        "limit_amount": "200",
         "limit_unit": "USD",
         "time_unit": "MONTHLY",
         "cost_filter": [
@@ -97,10 +97,10 @@ def budget_after() -> dict[str, object]:
             },
         ],
         "notification": [
-            notice("ACTUAL", 50),
-            notice("ACTUAL", 80),
             notice("ACTUAL", 100),
-            notice("FORECASTED", 100),
+            notice("ACTUAL", 160),
+            notice("ACTUAL", 200),
+            notice("FORECASTED", 200),
         ],
     }
 
@@ -154,8 +154,8 @@ def edit_after(edit: Callable[[dict[str, Any]], None]) -> Callable[[Plan], None]
 def test_the_first_apply_s_plan_is_ok(tmp_path: Path) -> None:
     assert run_check(first_apply_plan(), tmp_path) == (
         "PLAN OK: one change, module.model_spend_budget.aws_budgets_budget.model_spend updated in place"
-        " (moved from aws_budgets_budget.bedrock_monthly); 100 USD a month; notices at 50, 80 and 100"
-        " actual and 100 forecast, to 1 address(es); filter of 4 services and 4 usage types;"
+        " (moved from aws_budgets_budget.bedrock_monthly); 200 USD a month; notices at 100, 160 and 200"
+        " actual and 200 forecast, to 1 address(es); filter of 4 services and 4 usage types;"
         " permission set or assignment changes: 0"
     )
 
@@ -172,7 +172,7 @@ def test_a_later_plan_with_the_budget_already_in_the_module_is_ok(tmp_path: Path
 def test_amounts_aws_writes_as_decimals_are_the_same_amounts(tmp_path: Path) -> None:
     plan = first_apply_plan()
     after = budget_change(plan)["change"]["after"]
-    after["limit_amount"] = "100.0"
+    after["limit_amount"] = "200.0"
     for planned in after["notification"]:
         planned["threshold"] = float(planned["threshold"])
 
@@ -219,6 +219,12 @@ def moved_from_elsewhere(plan: Plan) -> None:
 
 def drop_forecast(after: dict[str, Any]) -> None:
     after["notification"] = [n for n in after["notification"] if n["notification_type"] != "FORECASTED"]
+
+
+def the_old_notices(after: dict[str, Any]) -> None:
+    """The $100 budget's notices (v1-e05-t16): $50, $80 and $100 actual, $100 forecast."""
+    for planned, value in zip(after["notification"], (50, 80, 100, 100), strict=True):
+        planned["threshold"] = value
 
 
 def threshold(index: int, value: float) -> Callable[[dict[str, Any]], None]:
@@ -297,10 +303,12 @@ REFUSED: Final[dict[str, tuple[Callable[[Plan], None], str]]] = {
         "the budget is named ",
     ),
     "a daily budget": (edit_after(set_key("time_unit", "DAILY")), "not a monthly cost budget"),
-    "the old $40 limit": (edit_after(set_key("limit_amount", "40")), "the limit is 40, not 100"),
+    "the old $40 limit": (edit_after(set_key("limit_amount", "40")), "the limit is 40, not 200"),
+    "the old $100 limit": (edit_after(set_key("limit_amount", "100")), "the limit is 100, not 200"),
+    "the old notices at $50, $80 and $100": (edit_after(the_old_notices), "the notices are "),
     "the forecast notice dropped": (edit_after(drop_forecast), "the notices are "),
-    "the $80 notice at $90": (edit_after(threshold(1, 90)), "the notices are "),
-    "the forecast at $80": (edit_after(threshold(3, 80)), "the notices are "),
+    "the $160 notice at $150": (edit_after(threshold(1, 150)), "the notices are "),
+    "the forecast at $160": (edit_after(threshold(3, 160)), "the notices are "),
     "notices as percentages": (edit_after(as_percentages), "the notices are "),
     "a model service missing": (
         edit_after(filter_values("Service", lambda values: values[:-1])),

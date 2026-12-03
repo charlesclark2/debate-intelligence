@@ -49,13 +49,14 @@ request_timeout_seconds = 30.0
 
 [models]
 routing_file = "config/model_routing.prod.yaml"
-# Production spend ceiling per day, enforced by the E05 BudgetGuard: the coach's $50 a month over
-# thirty days, rounded down (v1-e05-t15).
-budget_usd_daily = 1.5
-# The coach's ceiling: $50 of model spend a calendar month in America/Chicago, across dev and prod.
-# The same $50 as dev's until the promotion, because only one environment calls models today; the
-# AWS Budgets alarm (v1-e05-t16) watches the account's real total.
-budget_usd_monthly = 50.0
+# Production spend ceiling per day, enforced by the E05 BudgetGuard: the coach's $100 a month over
+# thirty days, rounded down to the half dollar (v1-e05-t21; $1.50 from $50 before it).
+budget_usd_daily = 3.0
+# The coach's ceiling: $100 of model spend a calendar month in America/Chicago, in each profile
+# (the coach's decision of 2026-12-03, v1-e05-t21). The account's total is two profiles' worth, $200,
+# which the AWS Budgets alarm (v1-e05-t16) watches. Raising it above 100.0 fails
+# test_settings_environments.py.
+budget_usd_monthly = 100.0
 # The AWS profile every Bedrock call is signed with, never AWS_PROFILE (v1-e05-t08): the SSO profile
 # of DebateProdBedrockInvoker, as `terraform -chdir=infrastructure/envs/prod output bedrock_profile_name`
 # reports it, written here for the same reason as storage.s3.aws_profile. A name, not a secret.

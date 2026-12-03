@@ -561,7 +561,8 @@ export function loadResults(contentDirectory: string = defaultContentDirectory()
       throw entryError(
         entry,
         'event',
-        `is not an event in content/events.yaml, whose events are ${[...events.keys()].join(', ')}`,
+        // The ids are not listed: they are text somebody typed too (v1-e37-t18).
+        "is not an event in content/events.yaml. Use an event's id exactly as that file writes it",
       )
     }
     const partnerEvent = PARTNER_EVENTS.includes(value.event)

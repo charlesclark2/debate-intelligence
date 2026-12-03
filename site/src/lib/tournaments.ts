@@ -544,7 +544,8 @@ export function loadSchedule(contentDirectory: string = defaultContentDirectory(
           throw entryError(
             entry,
             value.byEvent ? `byEvent.${groupIndex}.events` : 'events',
-            `names an event that is not in content/events.yaml, whose events are ${eventOrder.join(', ')}`,
+            // The ids are not listed: they are text somebody typed too (v1-e37-t18).
+            "names an event that is not in content/events.yaml. Use an event's id exactly as that file writes it",
           )
         }
       }

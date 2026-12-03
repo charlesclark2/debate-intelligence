@@ -399,6 +399,7 @@ describe('results (src/lib/results.ts)', () => {
   it("names an event it does not know without listing content/events.yaml's ids", () => {
     const message = resultsError(oneResult({ event: 'lincoln-douglas' }), {
       'events.yaml': replaceOnce('  - id: lincoln-douglas\n', '  - id: quinn-halvorsen-lincoln-douglas\n'),
+      'tournaments.yaml': (source) => source.replace(/(events: \[[^\]]*)\blincoln-douglas\b/g, '$1quinn-halvorsen-lincoln-douglas'),
     })
     expectNoTrace(message)
     expect(message).toMatch(/field event: is not an event in content\/events\.yaml\. Use an event's id exactly as that file writes it/)

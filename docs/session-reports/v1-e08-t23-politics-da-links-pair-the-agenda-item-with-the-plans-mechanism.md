@@ -466,6 +466,12 @@ Repair Act":
 - or your own wording. It may use `{query}` and `{bill}` and nothing else, and it must not name a
   current event: the bill is always the debater's.
 
+## The coach's answer (2026-12-02)
+
+Given by the operator in the session: **the template offered first**, `{query} costs political capital
+{bill}`. The NHI preset is committed with it as `coach_reviewed` in taxonomy 1.7.0, and the build
+follows.
+
 ## Files changed
 
 None yet: the proposal only.

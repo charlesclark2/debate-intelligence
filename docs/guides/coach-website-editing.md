@@ -183,7 +183,41 @@ so changing one of them alone fails. In the same edit:
   [start-of-season check](../policies/website-publishing.md#consent-renewal-and-the-start-of-season-check)
   and brings each entry up to date before the change is published; until then the site's tests
   fail on every entry not yet brought up to date, and a prod build refuses every student the site
-  names and every photograph it shows whose entry is not.
+  names in a new item, and every photograph it shows, whose entry is not.
+
+**Names in last season's items stay** (the coach's ruling of 2026-12-03). An announcement or a
+result published during a season keeps the names that season's consent allowed: the build checks
+each one against consent as of its own date, and a new item needs consent for the new season. So
+at the start-of-season check, Charlie keeps each student's entry and its last-season record:
+
+- **A student whose form is renewed:** move the entry's `season`, `consentReference` and
+  `dateChecked` into a list under it called `earlierSeasons`, then write the new season's in their
+  place. The entry then names the student on new items and keeps last season's items as they were:
+
+  ```yaml
+  - publishedName: Jordan Rivera
+    publishedForm: full-name-and-class-year
+    graduationYear: 2028
+    consentReference: MC-2027-014
+    season: '2027-28'
+    dateChecked: 2027-08-20
+    earlierSeasons:
+      - season: '2026-27'
+        consentReference: MC-2026-014
+        dateChecked: 2026-09-18
+  ```
+- **A student who has graduated:** leave the entry as it is while last season's items name them.
+  The build knows a graduate from the graduation year, so it does not warn about the entry, and no
+  new item can name them.
+- **A returning student whose form has not arrived:** leave the entry as it is. Last season's items
+  keep the name, a new item cannot name them, and the build and the tests flag the entry until the
+  form arrives and it is renewed as above.
+
+**Removal on request still wins, at once.** Deleting a student's entry, or changing it to
+`first-name-only`, takes the full name off every season's items in one edit: any item still naming
+them fails the build, naming the file, until it is edited. That is the
+[Removal on request](../policies/website-publishing.md#removal-on-request) clock, and it does not
+wait for an item's expiry.
 
 The build refuses a date outside the season, which is what catches a typed year left over from
 last season.
@@ -783,9 +817,11 @@ Tuesday is shown through Tuesday and disappears from the first site built on Wed
 nothing is deployed that week, it stays up. When it has to be gone on a particular day, deploy that
 day. The build decides "today" in Wisconsin time (America/Chicago), whatever computer runs it.
 
-An expired file can stay in the folder. Delete expired files at the end of the season: the build
-checks every file, expired or not, so a file naming a student whose consent has lapsed fails the
-build even when nobody can see it.
+An expired file can stay in the folder. The build checks every file, expired or not, so delete
+expired files at the end of the season. A file from last season that names a student still passes
+while that student's entry keeps last season's record (the start-of-season steps under
+[Events](#events-the-tournament-schedule-file)); once the entry is deleted or
+changed to the first name only, the file fails the build even when nobody can see it.
 
 ### Take an announcement down
 

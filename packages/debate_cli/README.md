@@ -572,13 +572,15 @@ each enabled provider, whether its key or the email is set and what a search doe
   allows 1 query a second; set a contact email for the polite pool`, and the search exits `6`.
 * **A long expanded search is partial on Crossref even with an email** (`v1-e08-t16`). Crossref is the
   one enabled provider that cannot reach every query of a long search. OpenAlex is asked every query in
-  one joined request, the feeds are read once, and the Federal Register and GovInfo are asked every query
-  at once. Crossref's pace sends a query only while its answer can still come back in time. The NHI
-  politics DA link search (`--argument politics-da --need link --topic policy-2026-27-nhi`) asks 37
-  queries. On the polite pool Crossref sends at most 28 of them (18 when it answers in 1.5 seconds), and
-  on the public pool at most 9. That search is therefore partial and exits `6`. Its footer names
-  Crossref and says the rest were not asked. The queries Crossref skips are the last ones, the mechanism
-  queries; the results from every other provider are complete.
+  joined requests (two a page for the NHI link search, `v1-e08-t20`), the feeds are read once, and the
+  Federal Register and GovInfo are asked every query at once. Crossref's pace sends a query only while
+  its answer can still come back in time. The NHI politics DA link search (`--argument politics-da
+  --need link --topic policy-2026-27-nhi`) asks 37 queries, 42 with `--agenda`. On the polite pool
+  Crossref sends at most 28 of them (18 when it answers in 1.5 seconds), and on the public pool at most
+  9. That search is therefore partial and exits `6`. Its footer names Crossref and says the rest were not
+  asked. The queries Crossref skips are the last ones, the crossed mechanism queries. The agenda item's
+  five queries come eighth to twelfth, so the polite pool asks them. The results from every other
+  provider are complete.
 * GovInfo without `DEBATE_PROVIDERS__API_DATA_GOV_KEY` is `not configured` on a topic that lists it,
   as below. The footer names it with its cure, and it does not make the search partial.
 * Semantic Scholar without `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY` is `not configured` on every
@@ -627,9 +629,26 @@ missing answer, with the same cure: `govinfo: not configured: no api.data.gov ke
 search exits `6` (`v1-e07-t23`). A provider named with `--providers` that `providers.enabled` does not
 list reads `not configured: not enabled in settings (providers.enabled); enable it in
 providers.enabled`, and also makes the search partial. GovInfo and the Federal Register are each asked
-once per query, so the 37-query NHI politics link search sends each 37 requests. api.data.gov allows a
-key 1,000 requests an hour, which is about 27 such searches an hour, and then answers `429` for the
-rest of the hour; the footer says so.
+once per query, so the 37-query NHI politics link search sends each 37 requests, and 42 with
+`--agenda`. api.data.gov allows a key 1,000 requests an hour, which is about 27 such searches an hour
+(23 with `--agenda`), and then answers `429` for the rest of the hour; the footer says so.
+
+**A politics DA's agenda item: `--agenda`** (`v1-e08-t23`). Each politics DA turns on its own agenda
+item, and the coach counts a politics DA link card as relevant only when it ties the plan's mechanism
+to the political fight over a specific bill. `--agenda "<bill>"` names the bill, as you would search it.
+It fills the taxonomy's `{bill}`, as `--var bill=` does, and giving both exits `2`.
+- **On a topic that pairs it,** the link search asks the pairing right after the seven reviewed link
+  queries. Today that is `--topic policy-2026-27-nhi`, with the coach's `{query} costs political capital
+  {bill}` on the resolution's words and each of the four mechanisms, for example `single payer costs
+  political capital H.R. 1234 United States`.
+- **A politics DA link search none of whose queries names an agenda item says so** below the table:
+  `Link queries are generic: no agenda item. Name the bill with --agenda to pair it with the plan's
+  mechanisms.` The JSON carries `"generic_links": true` in `expansion`.
+- **Only an argument whose templates name `{bill}` takes an agenda item,** which today is only the
+  politics DA. `--agenda` on any other argument exits `2`.
+- **An agenda item with an unbalanced parenthesis, a lone double quote or an upper-case AND, OR or NOT**
+  is asked of OpenAlex alone, five requests a page more (`v1-e08-t20`'s rule).
+- **No topic preset names an agenda item:** it is always the debater's.
 
 **A search of many queries, and the ranking.** BM25, the ranking's term-match feature, scores each result
 against the distinct words of every query the search asked. Crossing a DA's link templates with the
@@ -643,6 +662,7 @@ ranks, compare a result's `rank` with its `provider_order` in `--format json`.
 $ uv run debate-research search "midterm elections" --since 2026-09-14 --max-results 20
 $ uv run debate-research search "national health insurance" --argument politics-da --need link --topic policy-2026-27-nhi
 $ uv run debate-research search "de-extinction" --format json | jq '.data // .error.details | .results[] | [.rank, .title, .explanation]'
+$ uv run debate-research search "national health insurance" --argument politics-da --need link --topic policy-2026-27-nhi --agenda "H.R. 1234"
 $ uv run debate-research search "health insurance" --argument ptx --need uq --var bill=reconciliation --expand-llm
 $ uv run debate-research search "marketplace enrollment" --topic policy-2026-27-nhi --since 2025-01-01
 ```
@@ -699,7 +719,7 @@ json` and `--save` carry the same suggestions as `narrowing`, each with its `sub
 |---|---|
 | `0` | Every provider asked answered in full, with results. One enabled without its key is named, not counted. |
 | `1` | No provider was asked: each one selected is not configured, not enabled or without its key (`NO_PROVIDER_ENABLED`). The message names each on a line of its own, as the footer does, with its cure. |
-| `2` | A usage error: an unknown `--argument`, `--need`, `--topic` or `--var` (the valid ones are listed), `--since` after `--until`, a provider this build does not have. Nothing is searched. |
+| `2` | A usage error: an unknown `--argument`, `--need`, `--topic` or `--var` (the valid ones are listed), `--since` after `--until`, a provider this build does not have, or `--agenda` for an argument that takes no agenda item or beside `--var bill=`. Nothing is searched. |
 | `3` | No provider answered (`SEARCH_FAILED`). |
 | `6` | Partial (`SEARCH_PARTIAL`): results from the providers that answered, and the footer names each one that did not. |
 | `7` | Every provider asked answered, and nothing matched (`NO_RESULTS`). |

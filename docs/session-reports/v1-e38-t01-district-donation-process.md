@@ -266,3 +266,151 @@ gifts go to the team as a whole; it does not mention a booster group. Question 1
 before the page goes live) was not in the email; the coach will ask it in person. The page does not
 go live before it is answered. The resumed session records each answer with the role of the person
 who answered and the date, never their name.
+
+## Resumed 2026-12-02: the district's answers recorded, policy version 1.0 awaiting the coach's approval
+
+| | |
+|---|---|
+| Session status | PARTIAL: waiting on the coach's approval of version 1.0 (ac6) |
+| Resumed from | origin/dev at `0b3a357`, worktree recreated by `scripts/task resume` |
+| Commits | `4a82249` (the policy), and this report |
+
+### Summary
+
+The district answered on 2026-12-02 (PM, from the coach). This session recorded each answer in
+[`docs/policies/donations.md`](../policies/donations.md) with the answerer's role, the date and the
+channel, never a name, and wrote every section that was empty: District process, Receipts and tax
+acknowledgments, Required wording, Restrictions, Platform boundaries, Donor recognition, Open
+questions, Review and change control, and an Approval table. The policy is now **version 1.0,
+awaiting the coach's approval**. In short: there is no online account, so there is **no payment
+URL** and the page offers checks only, payable to "Whitefish Bay School District" with "Debate" in
+the memo line, mailed to the high school's main office. Receipts come only from the district.
+Donors are thanked only with written opt-in, in their chosen form, never with an amount. The ten
+questions not asked (3, 4, 6 to 12, 14) stay open with the PM's cautious defaults. **The Goal stays
+`InProgress`** until the coach approves; ac6 and both custom criteria are NOT RUN.
+
+### Plan nodes
+
+| Node | Status | Notes |
+|---|---|---|
+| `questions-and-skeleton` | Done (2026-11-12) | Question 15, added by the PM's review, is now in the list |
+| `district-conversation` | Written; custom criterion waits for the coach | Register filled from the PM's record of the answers |
+| `policy-sections` | Done | All five sections written |
+| `approval` | Written; waits for the coach | Open questions, change control and the Approval table are in place; the approval itself is the coach's |
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1 — answers with role, date, channel; written confirmation kept outside the repository; unconfirmed answers open | PASS, pending the coach's check of the register | [Confirmation register](../policies/donations.md#confirmation-register): questions 1, 2, 5 and 13 from the activities director by email, 15 in person, all 2026-12-02; the delivery address and the receipt request routes on rows of their own from the head coach. Its introduction says the coach keeps the reply email outside the repository. Questions 3, 4, 6 to 12 and 14 are "Open: not asked" and in [Open questions](../policies/donations.md#open-questions) |
+| ac2 — District process: approved method exactly as confirmed, and the account name | PASS, pending the coach's check | Payee `Whitefish Bay School District`, memo `Debate`, mailing address, "no approved payment URL". The account name is unanswered (question 3); the section gives the PM's default as the team's own description, not as a name the district gave |
+| ac3 — Receipts section; "not legal or tax advice" near the top | PASS | `grep -n "not legal or tax advice" docs/policies/donations.md` → line 18 (the opening paragraphs) and the Receipts section |
+| ac4 — Required wording, Restrictions, Platform boundaries | PASS | Required wording: payee and memo verbatim, no other district wording (question 7 default). Restrictions: 8 to 12, each marked as the team's default. Platform boundaries: link-out only, nothing to link to today, check instructions only, no form or card field, no donor data stored |
+| ac5 — Donor recognition rules | PASS | Six rules: written opt-in, the donor's chosen form, no amounts ever, no student in a display name, withdrawal on request, opaque reference with the opt-in kept outside the platform; the district's answer to 13 quoted as the basis |
+| ac6 — the coach's approval recorded; linked from docs/README.md; change control | NOT RUN | Needs the coach's approval. `grep -c "policies/donations.md" docs/README.md` → `1` (the refresh workflow added the row after the partial merge). Change control: a new URL, payee, memo line, address or wording is a version bump plus re-approval, with t02's config in the same pull request |
+| `questions-and-skeleton`: not legal or tax advice | PASS | `grep -c "not legal or tax advice" docs/policies/donations.md` → `2` |
+| `district-conversation`: District process section present | PASS | `grep -c "## District process" docs/policies/donations.md` → `1`, and the section is filled |
+| `district-conversation`: District confirmation recorded (custom) | NOT RUN | The coach confirms the register matches the reply email, and that the email is filed outside the repository: item 1 to 3 of the policy's [Approval](../policies/donations.md#approval) checklist |
+| `policy-sections`: Receipts, Platform boundaries, Donor recognition present | PASS | `grep -c` for each heading → `1`, `1`, `1` |
+| `approval`: linked from docs index; Approval section present | PASS | `grep -c "policies/donations.md" docs/README.md` → `1`; `grep -c "## Approval" docs/policies/donations.md` → `1` |
+| `approval`: the coach approves the policy (custom) | NOT RUN | Waiting for the coach's sign-off |
+
+### Checks run
+
+| Command | Result |
+|---|---|
+| `uv run scripts/check_links.py` | `OK: 3993 relative links and anchors in 686 Markdown files` |
+| `uv run scripts/docs_index.py --check-descriptions` | `All 73 indexed documents under docs/ have a description` |
+| `uv run scripts/check_command_blocks.py` | `OK: no # comments in 743 shell code blocks in 263 Markdown files` |
+| `uv run scripts/validate_specs.py` | `OK: 692 files, 41 epics, 629 tasks, 22 releases` (warnings only; the two for this spec are its boundary mentions of t02 and t03, which are downstream tasks, not prerequisites) |
+| `grep -nP '[^\x00-\x7F]' docs/policies/donations.md` | Only the `§14` in References, carried from version 0.1 |
+| `grep -n "@" docs/policies/donations.md` | Nothing: no email address in the policy |
+
+### Deviations from the spec
+
+- **The delivery address and the receipt request routes come from the coach, not from the district
+  in writing.** The district's email confirms the payee, the memo line, that the high school accepts
+  checks, and that the district gives receipts. The mailing address and the two ways to ask for a
+  receipt are the coach's instruction (PM, 2026-12-02). They are not a payment URL or district
+  wording, so the forbidden entry does not reach them, but ac2 says "exactly as confirmed": the
+  register gives each its own row with "Head coach" as the source, so nothing presents the coach's
+  instruction as the district's answer.
+- **Question 15 was answered in person, not in writing.** The `district-conversation` custom
+  criterion speaks of written answers. The register records the channel as "In person". It is not
+  a payment detail or wording; the coach decides at approval whether a written line is wanted.
+- **No business-office answer.** The spec names the business office and the activities director as
+  the people consulted. Every district answer came from the activities director; the business
+  office was not consulted separately. The register records who actually answered.
+- **The account name is the PM's default, not the district's.** ac2 asks for the name "as the
+  district wants it shown", and the forbidden list bars recording wording the district has not
+  confirmed. The policy gives "the debate team's account with the Whitefish Bay School District"
+  as the team's plain description, says the page must not present it as an official name, and keeps
+  question 3 open.
+
+### Decisions and assumptions
+
+- **Version 1.0, not 0.2.** The header and the Approval table say version 1.0 is written and not
+  approved; the standing rule in the Approval section keeps the donate page from publishing
+  anything until the table records an approval.
+- **No example donor name.** The t03 spec's example "The Nguyen family" is written as "The [family
+  name] family", so the policy carries no surname a reader could take for a real donor.
+- **No coach email address in the policy.** Withdrawal points at the website publishing policy's
+  Removal on request, which holds the address.
+- **"The platform never receives a list of donors from the district"** is in Platform boundaries 3.
+  It follows from "no donor personal data stored" rather than from any district answer.
+
+### Questions for the PM
+
+Paste-ready for the PM:
+
+```text
+v1-e38-t01 (donations policy 1.0, awaiting the coach's approval): three points for you.
+
+1. t02's spec assumes a URL. ac2 and ac3 of v1-e38-t02 require site/config/donations.json to hold
+   approvedUrl and approvedHost, and the build to fail when approvedUrl is not in donations.md.
+   The district has no online account, so there is no URL. Options: (a) amend t02 so the config
+   holds the check instructions (payee, memo line, address) and the build fails when any of them
+   is not verbatim in donations.md, with approvedUrl optional and absent today; (b) leave t02
+   Pending until the district opens an online account. Recommendation: (a). Parents can give by
+   check today, and the same guard protects the payee and address that it would have protected
+   for a URL.
+
+2. website-publishing.md Donations 2 and 3 and checklist item 9 speak of "the single destination"
+   and "the approved URL". With check instructions only, the donate page links out to nothing.
+   Options: (a) a version 1.5 of that policy that reads "the approved payment URL or, where there
+   is none, the approved check instructions"; (b) leave the wording, reading "no URL" as "no link
+   to check". Recommendation: (a), done with the coach's approval in the same pull request as the
+   "not yet written" correction your review of 2026-11-13 assigned to this task's approval node.
+   It loosens nothing.
+
+3. The register records the delivery address and the receipt request routes as the head coach's
+   instruction, and question 15 as answered in person. Accept, or ask the coach for the district's
+   written line on either before approval? Recommendation: accept. None is a payment URL or
+   district wording.
+```
+
+### Operator follow-ups
+
+Nothing to run.
+
+**Coach action: approve version 1.0 of the donations policy**, or say what to change. The session
+then records the approval (name, role, date, version), corrects the website publishing policy's
+"not yet written" (and, if the PM agrees, its URL wording) as its version 1.5 with the same
+approval, sets the Goal `Succeeded`, and re-runs the checks.
+
+### Files changed
+
+- `docs/policies/donations.md`: version 1.0, the district's answers and every section.
+- `docs/session-reports/v1-e38-t01-district-donation-process.md`: this section.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

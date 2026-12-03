@@ -339,9 +339,45 @@ fi
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted for a full merge. ac1 and the node pass, and the Goal is `Succeeded`.
+
+* **Built as the spec and the PM's context asked.**
+  * The opt-in is gone, and the adapter asks HTTPS only.
+  * A redirect to plain HTTP is refused, never followed, so the key never goes over plain HTTP.
+  * Prod enables `semantic_scholar`, last, as dev does. Without a key it is not configured and not
+    counted as partial.
+  * The guides drop every HTTP sentence.
+* **Decision 1 is the right mechanism.** It reuses `extra="forbid"`'s refusal and v1-e41-t01's hint
+  channel, with one `REMOVED_SETTINGS` map, so a future removed setting gets its cure the same way.
+  * The cure fits where the value came from: a variable, the `.env`, a profile or the per-user file.
+  * No refusal quotes a value.
+  * Refusing `false` too (Decision 2) is right.
+* **Decision 3 is accepted.** Removing the unencrypted-provider path, and the JSON key
+  `asked_over_http`, is a shape change no client reads. The tests now pin it absent.
+* **The evidence.**
+  * Red: 30 failed, every one at an assertion.
+  * The tests that passed red are named, with why.
+  * Seven planted breaks were each caught, the PM's four among them.
+  * The smoke check was shown red against the pre-task code, then restored clean.
+* **Deviations 1 to 3 are accepted.** The smoke check and the comparison script changed only as far
+  as removing the setting forced (agreement 5, as on 2026-11-12). The CLI README is inside
+  `debate_cli`. The PM adds `tests/smoke` and `scripts` to the packages in the next batch.
+* **The PM checked the diff.** Only the two deviation files sit outside the packages, and no key or
+  key-shaped value appears.
+* **Prod.** With the next promotion, prod lists Semantic Scholar. A prod user with no key sees it as
+  not configured, with the cure. The operator's opt-in was only ever in `dev.env`, and it is deleted.
+* **The operator's optional block** is accepted as written. An installed dev build with `DEBATE_ENV`
+  unset runs as dev, so the scratch home's `dev.env` is the one read. The PM records its lines after
+  a dev build carrying this is installed.
+* **The checks.** The affected set is the whole selection through `settings.py`, so it goes to the
+  pull request's `ci` (agreement 10). **Merge on a green `ci`.**
+* **Follow-ups:** none filed. `.env.example`'s comment is still true.
+
+`scripts/task pr`

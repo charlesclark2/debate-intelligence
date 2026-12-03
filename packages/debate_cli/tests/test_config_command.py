@@ -383,26 +383,42 @@ SMOKE_PASSED_PROVIDERS = ["openalex", "crossref", "rss", "federal_register", "go
 feeds from the start, Crossref (v1-e07-t03's operator record) and the Federal Register and GovInfo
 (v1-e07-t07's), all on 2026-11-02."""
 
+ENABLED_BY_THE_COMMITTED_PROFILE = {
+    "dev": [*SMOKE_PASSED_PROVIDERS, "semantic_scholar"],
+    "prod": SMOKE_PASSED_PROVIDERS,
+}
+"""Dev adds Semantic Scholar, whose keyed smoke the PM recorded as passed on 2026-12-02 (v1-e07-t20 ac1,
+on v1.1.0-dev.445, over HTTPS). Prod waits for v1-e07-t26 (the PM's amendment of 2026-11-12)."""
+
 
 @pytest.mark.parametrize("environment", ["dev", "prod"])
 def test_the_committed_profiles_enable_the_providers_whose_smoke_passed_and_set_no_credential(
     environment: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """v1-e07-t13 ac1: the five are enabled by the profile itself, and the contact email and the
-    api.data.gov key each machine sets come from nowhere in it: with neither in the environment, both
-    are unset, from their defaults."""
+    """v1-e07-t13 ac1: the providers are enabled by the profile itself, and the contact email and the
+    keys each machine sets come from nowhere in it: with none in the environment, each is unset, from its
+    default. Semantic Scholar's key and its HTTP opt-in are among them (v1-e07-t20)."""
     from debate_core.application.settings import find_repository_root
 
     root = find_repository_root(Path(__file__).parent)
     assert root is not None
     monkeypatch.delenv("DEBATE_PROFILE_DIR")
     monkeypatch.delenv("DEBATE_PROVIDERS__CONTACT_EMAIL")
+    monkeypatch.delenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY")
     monkeypatch.chdir(root)
     monkeypatch.setenv("DEBATE_ENV", environment)
 
     data = envelope_of(runner.invoke(create_app(), ["--json", "config", "show"]))["data"]
 
-    assert data["settings"]["providers.enabled"] == SMOKE_PASSED_PROVIDERS
+    assert data["settings"]["providers.enabled"] == ENABLED_BY_THE_COMMITTED_PROFILE[environment]
     assert data["sources"]["providers.enabled"] == f"profile:config/profiles/{environment}.toml"
-    for credential in ("providers.contact_email", "providers.api_data_gov_key"):
+    for credential in (
+        "providers.contact_email",
+        "providers.api_data_gov_key",
+        "providers.semantic_scholar_api_key",
+    ):
         assert (data["settings"][credential], data["sources"][credential]) == (None, "default")
+    assert (
+        data["settings"]["providers.semantic_scholar_insecure_http"],
+        data["sources"]["providers.semantic_scholar_insecure_http"],
+    ) == (False, "default")

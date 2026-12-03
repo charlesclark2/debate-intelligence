@@ -3,17 +3,17 @@
 
 | | |
 |---|---|
-| Policy version | 0.1 (draft) |
-| Status | **Draft, not approved.** The questions below have not yet been answered by the district. Nothing in this document is a rule yet, no payment destination is recorded, and the donate page (`v1-e38-t02`) may not link to anything until the [district's answers](#confirmation-register) are recorded and Charlie has approved a version of this policy |
+| Policy version | 1.0 |
+| Status | **Written, awaiting Charlie's approval.** The district answered on 2026-12-02 and its answers are recorded below. Nothing in this version is in force, and the donate page (`v1-e38-t02`) may not publish any giving instructions, until the [Approval](#approval) table records Charlie's approval of version 1.0 |
 | Owner | Charlie Clark (product owner and head coach) |
-| Written by | v1-e38-t01-district-donation-process implementation session, 2026-11-12 |
+| Written by | v1-e38-t01-district-donation-process implementation session, 2026-11-12 (version 0.1 skeleton) and 2026-12-02 (version 1.0) |
 | Applies to | Gifts from parents and supporters to the debate team's activity account held by the school district, and everything the public team website says or links to about them |
 | Approved by | Not yet approved |
-| Next review | Start of the 2027-28 season, or sooner if the district changes its payment method, account, receipts or required wording |
+| Next review | Start of the 2027-28 season, or sooner if the district changes its payment method, payee, memo line, delivery address, receipts or required wording, or opens an online account for gifts |
 
 This policy records how a gift reaches the Whitefish Bay debate team's activity account at the
-school district, **exactly as the district's business office and the activities director confirm
-it in writing**, and the rules the team website follows when it asks for one.
+school district, **exactly as the district confirmed it**, and the rules the team website follows
+when it asks for one.
 
 **It is not legal or tax advice.** Nothing here says how a gift is treated for tax purposes, and
 nothing here speaks for the district on that question. Receipts and tax acknowledgments are the
@@ -21,17 +21,22 @@ district's to issue and to word; where the district has not answered a question,
 records it as open rather than guessing.
 
 The district owns the account and the rules for giving to it. This policy repeats what the
-district said; it never infers, extends or softens it. An answer that has not been confirmed in
-writing is an [open question](#open-questions), not a rule.
+district said; it never infers, extends or softens it. An answer the district has not given is an
+[open question](#open-questions), not a rule. Where this policy sets a cautious default for one,
+the default is the team's own choice, and it says so.
+
+**In short:** a gift is a check made payable to "Whitefish Bay School District", with "Debate" in
+the memo line, mailed to the high school's main office. There is no online way to give, so the
+donate page links to no payment site. Receipts come only from the district. A donor is thanked on
+the site only with their written opt-in, in the form they choose, and never with an amount.
 
 ## Scope
 
 **In scope**
 
-- Gifts to the debate team's activity account held by the school district: how a donor gives
-  (online payment portal and/or check), how the gift is designated to the debate team, who issues
-  receipts and tax acknowledgments, the wording the district requires or prohibits, and the
-  district's restrictions on gifts.
+- Gifts to the debate team's activity account held by the school district: how a donor gives, how
+  the gift is designated to the debate team, who issues receipts and tax acknowledgments, the
+  wording the district requires or prohibits, and the district's restrictions on gifts.
 - What the public team website at `wfbdebate.org` says about giving and where it links: the donate
   page (`v1-e38-t02`) and opt-in donor recognition (`v1-e38-t03`), in the dev preview and in prod.
 
@@ -39,16 +44,19 @@ writing is an [open question](#open-questions), not a rule.
 
 | Subject | Where it lives |
 |---|---|
-| Fundraising by a parent booster group, its accounts and its own receipts | Not covered, unless the district's answer to [question 12](#questions-for-the-district) brings it in. The site does not raise money for a booster group under this policy |
+| Fundraising by a parent booster group, its accounts and its own receipts | Not covered. The district was not asked about a booster group ([open question 12](#open-questions)), so the site does not mention one and does not raise money for one under this policy |
 | What the website may publish about students, and the website side of donations (no payment forms, no donor data, no gift amounts) | [`docs/policies/website-publishing.md`](website-publishing.md), including its [Donations](website-publishing.md#donations) section. This policy cites it rather than copying it |
-| The donate page's code and its build-time link check | `v1-e38-t02` |
+| The donate page's code and its build-time checks | `v1-e38-t02` |
 | The donor recognition section and its opt-in validation | `v1-e38-t03` |
 
 ## Questions for the district
 
-Charlie sends these to the district business office and the activities director, from his own
-account, and asks for the answers in writing. Each one is open until a written answer is entered
-in the [Confirmation register](#confirmation-register).
+These are the questions drafted for the district business office and the activities director.
+On 2026-11-14 Charlie sent a shortened email asking questions 1, 2, 5 and 13, so as not to
+overwhelm the district, with an offer to meet; he asked question 15 in person. The others were not
+asked. Each question not answered by the district stays open in the
+[Confirmation register](#confirmation-register) and in [Open questions](#open-questions), with the
+team's cautious default.
 
 **Payment method**
 
@@ -90,66 +98,246 @@ in the [Confirmation register](#confirmation-register).
 12. **Booster group.** How gifts to the district account relate to any parent booster group, and
     whether the website should mention a booster group or keep the two separate.
 
-**Recognition and changes**
+**Recognition, changes and approval**
 
 13. **Thanking donors publicly.** Any district rule about naming or thanking donors publicly.
 14. **Changes.** Who will tell the team if the portal link, payee or required wording changes.
+15. **Approval before the page goes live.** Whether the team needs any approval before the page
+    goes live, for example a fundraising approval form, or a review of the page by the district's
+    communications office.
 
 ## Confirmation register
 
-Each row records a district answer: the question, the answer as the district gave it, the role of
-the person who answered, the date and the channel. **The written confirmation itself (the reply
-email or letter) is kept by Charlie outside this repository.** No district email address, account
-number or donor name is ever entered here.
+Each row records an answer: the question, the answer as given, the role of the person who answered,
+the date and the channel. **The written confirmation itself (the district's reply email of
+2026-12-02) is kept by Charlie outside this repository**, and is not quoted here. No district
+email address, account number or donor name is ever entered here.
+
+Two details come from the head coach rather than the district: the high school's mailing address
+for checks (question 2) and the routes by which a donor asks for a receipt (question 5). Each has
+its own row, so the register never presents the coach's instruction as the district's answer.
 
 | # | Question | Answer | Answered by (role) | Date | Channel |
 |---|---|---|---|---|---|
-| 1 | Online giving | Open: not yet answered | | | |
-| 2 | Giving by check | Open: not yet answered | | | |
-| 3 | Account name | Open: not yet answered | | | |
-| 4 | Other methods | Open: not yet answered | | | |
-| 5 | Receipts | Open: not yet answered | | | |
-| 6 | Tax wording | Open: not yet answered | | | |
-| 7 | Required or prohibited wording | Open: not yet answered | | | |
-| 8 | Gifts for one student | Open: not yet answered | | | |
-| 9 | Gift-acceptance thresholds | Open: not yet answered | | | |
-| 10 | In-kind gifts | Open: not yet answered | | | |
-| 11 | Employer matching | Open: not yet answered | | | |
-| 12 | Booster group | Open: not yet answered | | | |
-| 13 | Thanking donors publicly | Open: not yet answered | | | |
-| 14 | Changes | Open: not yet answered | | | |
+| 1 | Online giving | The district has no online account for gifts or donations. There is no payment portal and no payment URL | Activities director | 2026-12-02 | Email |
+| 2 | Giving by check | Checks are made payable to "Whitefish Bay School District", with "Debate" in the memo line. The high school accepts them and deposits them into the debate team's account | Activities director | 2026-12-02 | Email |
+| 2 | Giving by check: delivery | A check is mailed to Whitefish Bay High School's main office, 1200 East Fairmount Avenue, Whitefish Bay, WI 53217 | Head coach | 2026-12-02 | Coach's instruction, recorded by the PM |
+| 3 | Account name | Open: not asked. Cautious default in [Open questions](#open-questions) | | | |
+| 4 | Other methods | Open: not asked. Cautious default in [Open questions](#open-questions) | | | |
+| 5 | Receipts | The district can give a receipt when a donor needs that documentation | Activities director | 2026-12-02 | Email |
+| 5 | Receipts: how a donor asks | From the high school's main office directly, or by asking the coach, who passes the request to the district. The receipt always comes from the district | Head coach | 2026-12-02 | Coach's instruction, recorded by the PM |
+| 6 | Tax wording | Open: not asked. Cautious default in [Open questions](#open-questions) | | | |
+| 7 | Required or prohibited wording | Open: not asked. Cautious default in [Open questions](#open-questions) | | | |
+| 8 | Gifts for one student | Open: not asked. Cautious default in [Open questions](#open-questions) | | | |
+| 9 | Gift-acceptance thresholds | Open: not asked. Cautious default in [Open questions](#open-questions) | | | |
+| 10 | In-kind gifts | Open: not asked. Cautious default in [Open questions](#open-questions) | | | |
+| 11 | Employer matching | Open: not asked. Cautious default in [Open questions](#open-questions) | | | |
+| 12 | Booster group | Open: not asked. Cautious default in [Open questions](#open-questions) | | | |
+| 13 | Thanking donors publicly | Donors may choose to be acknowledged or to stay private | Activities director | 2026-12-02 | Email |
+| 14 | Changes | Open: not asked. Cautious default in [Open questions](#open-questions) | | | |
+| 15 | Approval before the page goes live | No approval form and no review by the district's office is needed | Activities director | 2026-12-02 | In person |
 
 ## District process
 
-Not yet confirmed. **No payment URL, payee, memo line or delivery instruction is recorded until
-the district has confirmed it in writing** ([questions 1 to 4](#questions-for-the-district)). When
-it has, this section gives it exactly as the district sent it, and it is the only source the
-donate page's configuration (`v1-e38-t02`) may use.
+This is the only source the donate page's configuration (`v1-e38-t02`) may use. It is copied
+exactly from the [Confirmation register](#confirmation-register).
+
+**There is no online way to give.** The district has no online account for gifts or donations
+(question 1), so there is **no approved payment URL**, and the donate page links to no payment
+site, portal or crowdfunding page.
+
+**A gift is given by check** (question 2):
+
+| | |
+|---|---|
+| Payee | `Whitefish Bay School District` |
+| Memo line | `Debate` |
+| Delivery | Mail to Whitefish Bay High School's main office: `1200 East Fairmount Avenue, Whitefish Bay, WI 53217` |
+| Where it goes | The high school accepts the check and deposits it into the debate team's account with the district |
+
+The payee and the memo line are the district's own words, confirmed in writing, and the page shows
+them exactly as written above. The delivery address is the head coach's instruction.
+
+**How the page names the account.** The district was not asked how it wants the account named
+(question 3). Until it answers, the page describes it in these words, which are the team's own
+plain description and not a name the district gave: **"the debate team's account with the
+Whitefish Bay School District"**. The page does not present them as the account's official name.
+
+**Other methods.** The district was not asked about other methods (question 4). The page offers a
+check only: no cash, no card, no bank transfer and no online payment.
 
 ## Receipts and tax acknowledgments
 
-Not yet confirmed ([questions 5 and 6](#questions-for-the-district)). Whatever the district
-answers, coaches and the platform never issue a receipt or a tax acknowledgment.
+**Only the district issues a receipt.** The district can give a receipt when a donor needs that
+documentation (question 5). A donor asks for one in either of two ways:
+
+- from Whitefish Bay High School's main office directly, or
+- by asking the coach, who passes the request to the district.
+
+Either way **the receipt always comes from the district.** Coaches, the team and the platform never
+issue a receipt or a tax acknowledgment, never draft one for the district, and never say on the
+district's behalf that a gift has been received or how much it was.
+
+**Nothing about tax treatment.** The district was not asked what the site may say about tax
+(question 6). The page therefore says nothing about whether a gift is tax-deductible or how it is
+treated for tax purposes. A donor who needs documentation asks for the district's receipt, as
+above. This policy is not legal or tax advice, and the page gives none.
 
 ## Required wording
 
-Not yet confirmed ([questions 6 and 7](#questions-for-the-district)). The district's wording is
-recorded here verbatim once it is confirmed in writing.
+The district was not asked for required or prohibited wording (question 7), so **no wording is
+mandated beyond the payee and the memo line**. Those two are confirmed in writing and are shown
+verbatim:
+
+- Payee: `Whitefish Bay School District`
+- Memo line: `Debate`
+
+No other sentence on the donate page is the district's wording, and the page does not present any
+as if it were. If the district later supplies wording, it is added here verbatim under
+[Review and change control](#review-and-change-control) before the page uses it.
+
+The page's own copy also follows the [Receipts and tax acknowledgments](#receipts-and-tax-acknowledgments)
+section above: no claim about tax treatment, and no suggestion that the team issues a receipt.
 
 ## Restrictions
 
-Not yet confirmed ([questions 8 to 12](#questions-for-the-district)).
+None of these was asked of the district. Each line below is the **team's cautious default**, not a
+district rule, and each stays an [open question](#open-questions) until the district answers it.
+
+| # | Subject | What the page does |
+|---|---|---|
+| 8 | Gifts for one student | Gifts go to the team as a whole. The page never offers to set a gift aside for an individual student, never names a student as a beneficiary, and never invites a donor to write a student's name on the memo line |
+| 9 | Gift-acceptance thresholds | No threshold is stated. The page mentions no amount above which approval is needed, and suggests no gift amounts |
+| 10 | In-kind gifts | Not offered or mentioned. The page asks only for checks |
+| 11 | Employer matching | Not offered or mentioned |
+| 12 | Booster group | Not mentioned. The page raises money only for the district account |
+
+## Platform boundaries
+
+These hold in every environment: the dev preview, prod, this repository, continuous integration and
+AWS. They match the website publishing policy's [Donations](website-publishing.md#donations)
+section, which governs the site's side of them.
+
+1. **Link-out only, and today there is nothing to link to.** The platform never handles money. If
+   the district ever opens an online account, the donate page may link to its single approved URL
+   and nothing else, after that URL is recorded in [District process](#district-process) under
+   [Review and change control](#review-and-change-control). **Today the district has no online
+   account, so the donate page shows check instructions only**: the payee, the memo line and the
+   mailing address from [District process](#district-process), exactly as written there.
+2. **No payment form and no card field.** The donate page has no form, input, card or bank field,
+   payment iframe, payment-provider script, wallet button or `cc-*` autocomplete attribute, and no
+   crowdfunding or fundraising-platform embed.
+3. **No donor personal data stored.** No donor's name, email address, postal address, phone number,
+   gift amount, check image or opt-in document is collected, logged, proxied or stored by the site,
+   this repository, continuous integration or AWS. A donor's check goes to the district; the
+   platform never sees it, and never receives a list of donors from the district.
+4. **The check instructions live in a reviewed configuration file**, built by `v1-e38-t02` from this
+   section, not in copy a coach edits, so editing page copy cannot change where money goes. A change
+   to the payee, memo line or address is a change to this policy first.
+
+## Donor recognition
+
+The district's answer (question 13): **donors may choose to be acknowledged or to stay private.**
+The rules below are the ones the thank-you section (`v1-e38-t03`) implements. Anything touching a
+student follows the website publishing policy, which this section cites rather than copies.
+
+1. **Written opt-in, or no listing.** A donor is listed only after giving the coach a written opt-in
+   (an email or a signed note is enough). A donor who has not opted in, or who chose to stay
+   private, is not listed and is not mentioned. Silence is never consent.
+2. **In the form the donor chooses.** The display name is exactly the form the donor wrote, for
+   example "The [family name] family" or "Anonymous", with an optional season. The coach does not
+   shorten, expand or correct it.
+3. **No gift amounts, ever.** This policy does not allow them: no amount, no range, no tier by
+   amount, no ranking of donors and no named thermometer. The same holds in the website publishing
+   policy's [Donations](website-publishing.md#donations) 7.
+4. **No student in a display name.** A display name never names a student or describes a family in
+   a way that identifies one ([Donations](website-publishing.md#donations) 6). If a donor's chosen
+   form would, the coach asks the donor for another form rather than publishing it.
+5. **Withdrawal on request.** A donor may withdraw at any time, with no reason needed. The entry is
+   deleted and the site republished, under the website publishing policy's
+   [Removal on request](website-publishing.md#removal-on-request).
+6. **The opt-in record stays outside the platform.** The coach keeps each written opt-in outside
+   the platform and this repository. The site holds only an **opaque opt-in reference** (for
+   example `OPT-2026-007`) that points to it, never the opt-in itself, the donor's contact details
+   or the gift.
 
 ## Open questions
 
-Every question in [Questions for the district](#questions-for-the-district) is open until its row in
-the [Confirmation register](#confirmation-register) records a written answer. Until then each one
-blocks the donate page (`v1-e38-t02`) from linking to any payment destination.
+Every question below was **not asked** of the district. Each has a cautious default that the team
+follows until the district answers, and **none is a rule the district made**. At approval Charlie
+either accepts each as a known gap with its default, or asks the district before the page goes
+live.
+
+| # | Question | Status | Cautious default until answered | Who resolves it | What it blocks |
+|---|---|---|---|---|---|
+| 3 | How the district wants the account named | Open | The page says "the debate team's account with the Whitefish Bay School District", as the team's description, not an official name | Charlie, with the activities director | Nothing, while the default holds |
+| 4 | Other methods of giving | Open | Check only | Charlie, with the activities director | Nothing, while the default holds |
+| 6 | What the page may say about tax treatment | Open | Say nothing about tax treatment; a donor who needs documentation asks for the district's receipt | Charlie, with the district | Nothing, while the default holds. Any tax wording on the page waits for the district's own words in writing |
+| 7 | Required or prohibited wording | Open | No district-mandated wording beyond the payee and memo line | Charlie, with the district | Nothing, while the default holds |
+| 8 | Gifts earmarked for one student | Open | Gifts go to the team as a whole, never earmarked for a student | Charlie, with the district | Nothing, while the default holds |
+| 9 | Gift-acceptance thresholds | Open | No threshold stated on the page | Charlie, with the district | Nothing, while the default holds |
+| 10 | In-kind gifts | Open | Not offered or mentioned | Charlie, with the district | Nothing, while the default holds |
+| 11 | Employer matching | Open | Not offered or mentioned | Charlie, with the district | Nothing, while the default holds |
+| 12 | A parent booster group | Open | Not mentioned | Charlie, with the activities director | Nothing, while the default holds |
+| 14 | Who tells the team of a change | Open | The coach tells the PM if the payee, memo line or delivery address changes, and the change goes through [Review and change control](#review-and-change-control) | Charlie, with the activities director | Nothing, while the default holds |
+
+Questions 1, 2, 5, 13 and 15 are answered in the [Confirmation register](#confirmation-register).
+
+## Review and change control
+
+- This policy is reviewed at the start of each season, and immediately whenever the district
+  changes its payment method, payee, memo line, delivery address, receipts or required wording, or
+  opens an online account for gifts.
+- Changes are made by pull request against this file, with the version bumped in the header and the
+  [Approval](#approval) section re-recorded.
+- **A new payment URL, payee, memo line, delivery address or district wording is a version bump
+  and needs Charlie's re-approval before the page uses it.** The donate page's configuration
+  (`v1-e38-t02`) is updated in the same pull request, so the page and this policy never disagree. A
+  payment URL is recorded only once the district has confirmed it in writing.
+- An answer from the district to an [open question](#open-questions) is recorded in the
+  [Confirmation register](#confirmation-register) with the answerer's role, the date and the
+  channel, and the default it replaces is removed in the same version.
+- Any other change that loosens a rule needs Charlie's approval before it takes effect; a change
+  that tightens one takes effect on merge.
+- Downstream specs cite this file by path rather than copying its rules, so there is one source of
+  truth.
+
+## Approval
+
+**Version 1.0 is not yet approved.** Until the table below records Charlie's approval of a
+version, the donate page (`v1-e38-t02`) publishes no giving instructions and the thank-you section
+(`v1-e38-t03`) lists no donor.
+
+What Charlie confirms in approving version 1.0:
+
+1. The [Confirmation register](#confirmation-register) matches the district's reply email of
+   2026-12-02 and the in-person answer to question 15: the roles, the dates and the channels.
+2. The payee (`Whitefish Bay School District`) and memo line (`Debate`) in
+   [District process](#district-process) are exactly what the district wrote, and the mailing
+   address is the one checks should go to.
+3. The district's written confirmation is filed outside this repository.
+4. Each [open question](#open-questions) is accepted as a known gap with its cautious default, or
+   is to be asked of the district before the page goes live.
+
+| Field | Value |
+|---|---|
+| Policy version | 1.0 |
+| Approved by | Not yet approved |
+| Role | |
+| Approval date | |
+| Scope of approval | Every section of version 1.0, from [Scope](#scope) to [Review and change control](#review-and-change-control) |
+| Open questions resolved | 1 (no online account), 2 (payee, memo line, delivery), 5 (receipts), 13 (thanking donors), 15 (no approval needed before the page goes live) |
+| Open questions accepted as known gaps | Not yet decided |
+| Open questions left open | Not yet decided |
+
+A later version is approved by editing this table in a pull request, with the version bumped in
+the header.
 
 ## References
 
-- [docs/policies/website-publishing.md](website-publishing.md): what the website may publish, and
-  its [Donations](website-publishing.md#donations) section on what the site may do.
+- [docs/policies/website-publishing.md](website-publishing.md): what the website may publish, its
+  [Donations](website-publishing.md#donations) section on what the site may do, and
+  [Removal on request](website-publishing.md#removal-on-request).
 - [docs/policies/caselist-data-use.md](caselist-data-use.md): the style this policy follows.
 - Architecture proposal
   [§14 Security, Privacy, and Student Safety](../architecture/architecture_proposal.md#14-security-privacy-and-student-safety).

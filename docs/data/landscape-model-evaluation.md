@@ -791,4 +791,39 @@ from the first sample's own 1.3.1 recordings (0.2289 input tokens per character 
 
 | Round | Prompt | Snapshot, taxonomy | First sample, pipeline (bar 0.85) | Per-card 1.3.1 beside it |
 |---|---|---|---|---|
-| 1 | `landscape.classify_block` 1.0.0 | 2026-11-03, 1.5.1 | not yet recorded | not yet recorded |
+| 1 | `landscape.classify_block` 1.0.0 | 2026-11-03, 1.5.1 | 21 / 41 = 0.512 | 27 / 39 = 0.692, for comparison |
+
+**Round one, recorded by the operator on 2026-11-26 on `deep_audit` and replayed with no model call on
+2026-11-30.** Each replay's counts and scores equal its recording's. Neither run was stopped by the budget or
+refused access.
+
+| | Block stage, `landscape.classify_block` 1.0.0 | Per-card 1.3.1, for comparison |
+|---|---|---|
+| Pipeline: correct / counted (the bar, 0.85) | 21 / 41 = 0.512 | 27 / 39 = 0.692 |
+| Model alone: correct / counted | 17 / 37 = 0.459 | 27 / 39 = 0.692 |
+| Coverage (4 cards placed by headings in each) | 0.872 | 0.830 |
+| Cards asked / calls | 667 / 54 (47 planned, 7 repairs) | 47 / 4 |
+| Refused, of every card asked | `BATCH_REFUSED` 12, `NO_POSITION` 16, `ECHOES_EVIDENCE` 1 | `NO_POSITION` 1, `ECHOES_EVIDENCE` 1 |
+| Tokens in / out | 519,085 / 64,806 | 42,157 / 5,882 |
+| Cost at committed prices | $2.53 | $0.21 |
+
+**The result: no-go.** By the PM's ruling of 2026-11-26 (4), a round under 0.70 on the first sample ends the
+rounds: the gap is too wide to close by tuning the prompt. The block stage reads worse than the per-card
+prompt beside it (0.512 against 0.692), so reading a card's block in order does not supply what its
+headings lack. Rounds two and three are not run. The stage stays off by default and is not wired into
+`landscape report`. The holdout is not read. The cache key change of the same task (`ClassificationKey`
+names the prompt and the model) stands whatever the score.
+
+**The scans.** The prompt inputs and the repair cassettes of both runs, and the per-card run's cassettes, are
+clean. **The block cassettes' scan is not clean**, by one hit: one model rationale, in one call, holds one word on
+the disclosing teams' tournament list that no tag, heading or positions text the call sent held. The
+prompt-input scan saw no hit at all. The model wrote that word on its own. This departs from the ruling of
+2026-11-25 (10) that every scan is clean before scoring. The PM accepted the departure on 2026-12-02: the
+record holds counts only, rationales are never scored, and the stage stays off, so that cassette is never
+replayed in a run or shipped. It stays in the operator's local cassette store, so the round can be
+reproduced, and falls under the purge runbook like any cassette. Nothing from it is committed, pasted or
+published.
+
+**A rule for any future model stage (PM, 2026-12-02).** A model rationale can carry a name no card sent. So
+before a model stage is turned on, the name scan runs over every cached rationale and every cassette it
+would read, not only its inputs, and a hit blocks the stage.

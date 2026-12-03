@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e32-argument-landscape/t66-a-block-is-classified-from-its-tags-in-order.yaml`](../../plan_specs/v1/e32-argument-landscape/t66-a-block-is-classified-from-its-tags-in-order.yaml) |
 | Epic / release | `v1-e32-argument-landscape` / `v1.2` |
 | Branch | `task/v1-e32-t66-a-block-is-classified-from-its-tags-in-order` |
-| Session status | BLOCKED: round one was recorded on 2026-11-26 and replayed on 2026-11-30, with no model call. The pipeline scored 0.512 on the block stage and 0.692 per card (for comparison), both under 0.70. The block cassettes' scan is not clean: one tournament-list word in one model rationale. The scores wait for the PM's ruling on it before they are recorded and the task closes. The Goal stays InProgress <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: round one scored 0.512 on the first sample (per-card 1.3.1 beside it, for comparison: 0.692), under 0.70. By the PM's rulings of 2026-11-26 (4) and 2026-12-02 the rounds end, the stage stays off, the holdout stays unread, and the scores are recorded with the block cassettes' unclean scan stated (Deviation 11). The Goal is Succeeded, ac2 by its "if none does" branch <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -30,27 +30,34 @@ The builder reproduces every scratchpad count exactly (4,941 blocks, 19 in more 
 sample's 43 blocks showing 998 cards). The tests failed against a refuse-nothing skeleton before passing (27
 failures), and ten planted breaks were each caught at an assertion, the PM's four among them.
 
-**Two things for the PM before round one** ([the relay prompt](#the-relay-prompt-for-the-pm-round-one)):
-* **Round one does not fit dev's daily model budget.** That budget is $2.00, and round one is estimated at
-  $2.73 ($5.46 if every call were repaired). The record block below therefore sets
-  `models.budget_usd_daily` to $6 for its two commands only. That needs the PM's authorization.
-* **A card is asked about only in its own block**, so the first sample asks about 667 cards in 47 calls, not
-  the proposal's 693 in 37 (Deviation 8).
+**Round one: no-go** ([recorded below](#round-one-recorded-2026-11-26-replayed-2026-11-30)). The operator recorded
+it on 2026-11-26, as authorized, and the session replayed both runs with no model call: every count and score
+equals the recording's.
+* **The block stage scored 21 of 41, 0.512,** against the bar of 0.85 ($2.53). The per-card 1.3.1 prompt
+  beside it, for comparison, scored 27 of 39, 0.692 ($0.21).
+* **Under 0.70, so no further rounds** (ruling 4): both scores are recorded in
+  `docs/data/landscape-model-evaluation.md`, the stage stays off by default, and the holdout stays unread.
+* **The block cassettes' scan is not clean, by one hit:** a word on the tournament list in one model rationale,
+  which nothing the call sent held. The PM accepted recording the scores with it stated (2026-12-02,
+  Deviation 11), and set a rule for any future model stage: scan every cached rationale and cassette, and let a
+  hit block the stage.
+* **The key change stays,** whatever the score (ruling 6).
 
-No model, network or AWS call was made by the session. The holdout's labels and rows file were never opened.
+No model, network or AWS call was made by the session; the round's calls are the operator's recording. The
+holdout's labels and rows file were never opened.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-block-is-classified-from-its-tags-in-o` (Block classification) | BUILT, NOT SCORED | Step 3 of the PM's ruling: everything one first-sample record run needs. Its criterion passes. The Goal's ac2 waits on the operator's recordings. |
+| `a-block-is-classified-from-its-tags-in-o` (Block classification) | DONE | Step 3 of the PM's ruling: everything one first-sample record run needs. Its criterion passes (rerun after the sync onto `f9e8513`: 21 passed). Round one was recorded and scored; no further round is built (ruling 4). |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal is ruled on by the PM before code | PASS | The proposal was committed in `b96ed01` with no code. The PM's ruling of 2026-11-25 is quoted below. The first code commit (`b8ea913`) came after it. |
-| ac2: the holdout's per-card score is recorded against 0.85 with the input and cassette scans clean, and the stage on by default only if the bar is met | NOT RUN | It needs the operator's recordings, which no session can make. The rewritten premise reads the holdout only after a first-sample round reaches 0.85, and round one's record block waits for the PM's authorization. The stage is off: it is not wired into `landscape report`. |
+| ac1: the proposal is ruled on by the PM before code | PASS | The proposal was committed in `45bdc8b` with no code. The PM's ruling of 2026-11-25 is quoted below. The first code commit (`a126121`) came after it. (Ids after the sync onto dev's `f9e8513`.) |
+| ac2 (as amended 2026-11-25): replayed from the operator's recordings, with the input and cassette scans clean, the first sample's per-card score is recorded for each prompt round; if none meets 0.85, the holdout is not read and the stage stays off | PASS, by its "if none does" branch (PM, 2026-12-02) | Round one was replayed with `--model-mode replay` and no model call, and equals the recording: 21 / 41 = 0.512, per-card 1.3.1 beside it 27 / 39 = 0.692. Both are recorded in `docs/data/landscape-model-evaluation.md`, and ruling 4 ends the rounds under 0.70. The holdout is not read, and the stage is not wired into `landscape report`. Every scan is clean but the block cassettes', which keeps one hit in a model rationale. The PM accepted that departure on 2026-12-02 (Deviation 11). |
 | Node criterion: `uv run pytest packages/debate_core/tests -k "block and classif"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests -k "block and classif" -q`: 21 passed in 14.27s (the two new block-classification files' 15 tests and 6 more the selection matches). |
 
 ## The PM's ruling (2026-11-25), as received
@@ -98,6 +105,25 @@ PM ruling, v1-e32-t66 round one, 2026-11-26.
    - Round one under 0.70: no further rounds. The gap is too wide to close by tuning the prompt. Record both scores in docs/data/landscape-model-evaluation.md, leave the stage off by default and the holdout unread, and close the task on the record. ac2 is met by its "if none does" branch.
 
 After the run: replay both recordings with no call, check that every scan entry is clean before scoring, and record both scores, with the per-card one marked "for comparison". A BUDGET_EXCEEDED_ERROR or MODEL_ACCESS_DENIED comes back to the PM before anything is run again.
+```
+
+## The PM's ruling on round one's scan (2026-12-02), as received
+
+```text
+PM ruling, v1-e32-t66 round one, 2026-12-02.
+
+1. Option 1. Record both scores in docs/data/landscape-model-evaluation.md and close the task by ruling 4's under-0.70 branch:
+   - the block stage, landscape.classify_block 1.0.0: 21/41 = 0.512 (model alone 17/37), coverage 0.872, refusals by code, 54 calls, $2.53;
+   - per-card 1.3.1 at taxonomy 1.5.1, marked "for comparison": 27/39 = 0.692, coverage 0.830, $0.21.
+   State the block cassettes' scan as unclean: one hit, in one model rationale of one call, a word on the tournament list that no sent tag, heading or position text held, and the prompt-input scan clean. This departs from ruling 10's "clean before scoring". The departure is accepted because the record holds counts only, rationales are never scored, and the stage stays off, so that cassette is never replayed or shipped. Record it as a Deviation citing this ruling.
+   The cassette stays in the operator's local store, so the round can be reproduced. It falls under the purge runbook like any cassette. Nothing from it is committed, pasted or published.
+
+2. Finding accepted. A model rationale can carry a name that no card sent. Write it in the data document's record as a rule for any future model stage: before a stage is turned on, the scan runs over every cached rationale and cassette, not only the inputs, and a hit blocks the stage. The PM carries it into E32's notes in the next batch. Nothing to build here.
+
+Close-out:
+- The stage stays off by default, and the holdout stays unread.
+- Ruling 6's key change (prompt_id and model_id in ClassificationKey) stays merged, whatever the score.
+- Set the Goal Succeeded, mark ac2 PASS by its "if none does" branch, complete the report, and stop for the PM's review.
 ```
 
 ## Round one: recorded 2026-11-26, replayed 2026-11-30
@@ -152,8 +178,9 @@ never the word:
 So the model wrote a proper noun of its own that is also a disclosing team's tournament. The scorer never reads
 rationales, so the hit changes no score. The cassette is in the operator's local store
 (`~/.debate-research/dev/landscape/model-cassettes-deep_audit/landscape.classify_block/`), and nothing
-committed or published holds it. `docs/data/landscape-model-evaluation.md` waits for the PM's ruling on this
-before the scores go there ([relay](#the-relay-prompt-for-the-pm-round-ones-scan)).
+committed or published holds it. The PM ruled on 2026-12-02 to record the scores with this stated (Deviation
+11). The cassette stays in the store so the round can be reproduced, under the purge runbook like any
+cassette.
 
 ## What was built (step 3)
 
@@ -621,8 +648,9 @@ The blocks, as a JSON list. Each has its headings from outermost to innermost, w
   * `test_position_classification.py`: the key tests, the shared `stage()` helper naming the scripted model,
     and `AnsweringRouter` taking a model;
   * `packages/debate_cli/tests/test_landscape_command.py`: its stand-in stage names its scripted model.
-* **`docs/data/landscape-model-evaluation.md`**: the block stage's setup, its counts, and round one's empty
-  row.
+* **`docs/data/landscape-model-evaluation.md`**: the block stage's setup and counts, round one's scores (the
+  per-card one for comparison), the no-go, the block cassettes' unclean scan as the PM accepted it, and the
+  PM's rule for any future model stage.
 * **This report.**
 
 ## Deviations from the spec
@@ -637,7 +665,8 @@ The blocks, as a JSON list. Each has its headings from outermost to innermost, w
      meets it.
    * `ClassificationKey` gains the model.
 
-   ac1 and ac2 stand as written.
+   ac1 and ac2 stand as written. **The PM amended the spec on dev in `f9e8513`** (PM batch 2026-11-25): the
+   description and ac2 now say this. The branch was synced onto it with `scripts/task sync` on 2026-12-02.
 2. **The counts were run by the session, not the operator.** They are read-only, counts only, and finished in
    61 to 108 s, under the 115-second bound (working agreement 2). t65's were handed to the operator.
 3. **No count script is committed** (ruling 9). The scratchpad's `counts/count_blocks.py` (before the build)
@@ -691,6 +720,15 @@ The blocks, as a JSON list. Each has its headings from outermost to innermost, w
     * dev's $2.00 a day is the PM's ruling of 2026-10-27, and this run is authorized above it;
     * the monthly $50 ceiling stands, and `--max-cost 5` and `--max-cost 1` are the binding caps;
     * no resumable recording is built (follow-up 3 is withdrawn).
+
+    The round cost $2.74 in all ($2.53 and $0.21), under both caps.
+11. **The block cassettes' scan is not clean, and the scores are recorded.** Ruling 10 (2026-11-25) and ac2
+    ask for every scan clean before scoring. One block cassette keeps one hit: a word on the disclosing teams'
+    tournament list, in one model rationale, which no tag, heading or positions text the call sent held. The
+    prompt-input scan is clean. **Accepted by the PM's ruling of 2026-12-02 (1):** the record holds counts
+    only, rationales are never scored, and the stage stays off, so that cassette is never replayed in a run or
+    shipped. It stays in the operator's local store, so the round can be reproduced, and falls under the purge
+    runbook. Nothing from it is committed, pasted or published.
 
 ## Decisions and assumptions
 
@@ -777,6 +815,22 @@ Recommendations, each for your ruling:
 Reply with: a ruling on 1 to 9 and any amendment to the draft prompt; then the session builds only step 3 and hands the operator the record block, for you to authorize (not on a Wednesday).
 ```
 
+## Checks run (2026-11-30 to 2026-12-02)
+
+* **The replays** (2026-11-30): both runs with `--model-mode replay --route deep_audit` at 2026-11-03, under
+  `scripts/hard_stop.py 115`, with no model call. Each JSON equals the operator's recording, count for count.
+* **The kept hit** (2026-11-30): the scan's own `cassette_hits`, run in-process over the replay with a
+  scratchpad script, printed counts by field, kind and mark, then yes/no answers only. No word was printed,
+  written or kept.
+* **The sync** (2026-12-02): `scripts/task sync` rebased the branch onto `origin/dev` `f9e8513` with no
+  conflict. Dev's commit changed specs and documents only, not code.
+* **After the sync:** the node criterion (21 passed) and the task's four test files (83 passed). No code has
+  changed since the affected set, linters and pyright below, so they were not rerun. The affected set stays
+  with the pull request's `ci`.
+* **The close-out, with the Goal Succeeded:** `scripts/validate_specs.py` OK, 692 files;
+  `tests/specs` 82 passed; `scripts/check_command_blocks.py --base origin/dev` OK, 745 shell blocks;
+  `scripts/docs_index.py --check-descriptions` OK, 73 documents.
+
 ## Checks run (2026-11-25)
 
 * **The node criterion:** `uv run pytest packages/debate_core/tests -k "block and classif"`, run as
@@ -814,6 +868,9 @@ Reply with: a ruling on 1 to 9 and any amendment to the draft prompt; then the s
 * **The spec against `origin/dev`:** it matches apart from the phase. This was the local ref, not fetched.
 
 ## Operator follow-ups
+
+**Done: the operator ran this on 2026-11-26.** Nothing more is asked of the operator. It is kept as the record
+of what ran.
 
 **Round one, authorized by the PM's ruling of 2026-11-26 (1)** (expected runtime 15 to 25 minutes: 47 block
 calls and 3 to 5 per-card calls on `deep_audit`). Two conditions on when it runs:
@@ -880,17 +937,17 @@ sample:
 
 ## Follow-up work
 
-1. **A breakdown for `--blocks`, before round two.** Tuning a second prompt round on the first sample needs
-   each labelled card's outcome, as `--breakdown` gives the per-card stage. `--blocks` refuses it today
-   (ruling 3: only what one record run needs). This belongs to this task's next step, if round one misses
-   the bar.
-2. **The scan's hit listing for block cassettes.** If a round's scan is unclean, the operator has no terminal
-   listing of the block cassettes' hits: `--breakdown` lists the per-card prompt's. This belongs with
-   follow-up 1.
+1. ~~A breakdown for `--blocks`, before round two.~~ Not needed: round one scored under 0.70, so no round
+   two (ruling 4).
+2. ~~The scan's hit listing for block cassettes.~~ Not needed, for the same reason. The one kept hit was
+   judged by counts and yes/no answers (Deviation 11).
 3. ~~A recording that resumes.~~ Withdrawn: the PM's ruling of 2026-11-26 (2) authorizes round one above dev's
    daily cap, and builds no resumable recording.
 4. **The routing change in `v1-e41-t20`.** That task moves the routes to the 5.x models, and with the new key
    it misses every cached MODEL result once, by design. Its report should expect the re-asking.
+5. **The PM's rule for any future model stage (2026-12-02):** before a stage is turned on, the name scan runs
+   over every cached rationale and cassette, not only the inputs, and a hit blocks the stage. It is written in
+   `docs/data/landscape-model-evaluation.md`. The PM carries it into E32's notes; nothing is built here.
 
 ## PM review
 

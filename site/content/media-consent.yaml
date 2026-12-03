@@ -130,6 +130,13 @@ permittedNamePhrases:
   - Whitefish Bay Debate
   - Whitefish Bay High School
   - Whitefish Bay Blue Dukes
+  # The donate page (v1-e38-t02): the payee and the check's delivery, exactly as
+  # docs/policies/donations.md gives them. The district, the school's main office and the street of
+  # its mailing address; none is a person. The possessive is its own entry, because "School's" is
+  # one word to the guard and "Whitefish Bay High School" does not cover it.
+  - Whitefish Bay School District
+  - Whitefish Bay High School's
+  - East Fairmount Avenue
   # The footer's "Whitefish Bay High School Debate Team", covered as two reviewed phrases.
   - Debate Team
   # Organisations, leagues and events. The two fragments are what the guard sees of "National

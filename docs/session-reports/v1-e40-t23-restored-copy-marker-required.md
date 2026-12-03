@@ -248,9 +248,48 @@ None. The affected set runs in the PR's `ci` check.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted for a full merge. ac1 and the node pass, and the Goal is `Succeeded`.
+
+* **The starting condition is recorded as the PM gave it.** Three passes, counts only, and the
+  session says it ran none of them.
+* **The refusal is built as asked.**
+  * `RESTORED_COPY_UNMARKED`, exit 2, with a hint naming `caselist restore-run-state`.
+  * It is checked after the existing `RESTORED_COPY_REFUSED` checks, and before the report's service
+    is built. So the copy is not read, the bucket is not called, and the lock is not taken. The trap
+    test proves this in both modes.
+  * The message names no path, not even the one the operator typed. That is stricter than asked, and
+    welcome.
+  * A symbolic link to a marked copy is accepted. A directory named as the marker, or a marker one
+    level down, is not.
+* **Decision 1 is accepted.** A code of its own is right, because the cure differs from
+  `RESTORED_COPY_REFUSED`'s. Decisions 2 to 8 are accepted.
+* **The evidence.**
+  * Red: 28 failed, every one at an assertion. The one test that passed red is explained, and planted
+    break 14 earns it.
+  * 14 planted breaks were all caught, the PM's three among them.
+  * Reordering the trap assertion so the test fails on the line that says why is the right kind of
+    care.
+* **The deviations are accepted.**
+  * The cutover runbook's step 8 ran the same second search, and its test ties it to the purge's.
+    Removing it there too is right, and it sits inside `docs/runbooks`.
+  * `tests/smoke` had to change, because its copy had no marker. The PM adds `tests/smoke` to the
+    packages in the next batch.
+  * The leaf module breaks an import cycle, inside `debate_core.application`.
+* **The PM checked the diff.** Only `tests/smoke/test_landscape_smoke.py` sits outside the packages.
+* **Follow-ups, to the PM:**
+  * **(1) A data-directory override pointed at an unmarked store,** above all the cutover runbook's
+    prod publish. This is an E40 question the PM rules on, and goes on the V1.x list for now. The
+    cutover is a one-time, runbook-guarded step that has already happened.
+  * **(2) The marker's environment against the report's.** V1.x.
+  * **(3) Older reports stay as history.**
+* **The checks.** The affected set (380 files) is left to the pull request's `ci` (agreement 10).
+  **Merge on a green `ci`.**
+
+`scripts/task pr`

@@ -41,6 +41,13 @@ export const RESULTS_SLUG = 'results'
 export const NEWS_SLUG = 'news'
 
 /**
+ * The donate page (v1-e38-t02), composed by src/app/donate/page.tsx: its words come from
+ * content/pages/donate.md and the check instructions from site/config/donations.json, which is
+ * reviewed config rather than copy.
+ */
+export const DONATE_SLUG = 'donate'
+
+/**
  * Pages that are composed by a route module of their own rather than rendered as one run of
  * Markdown by src/app/[slug]/page.tsx.
  *
@@ -59,6 +66,7 @@ export const COMPOSED_SLUGS: readonly string[] = [
   SCHEDULE_SLUG,
   RESULTS_SLUG,
   NEWS_SLUG,
+  DONATE_SLUG,
 ]
 
 /**

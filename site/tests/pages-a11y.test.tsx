@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import ContentPageRoute from '@/app/[slug]/page'
+import DonatePage from '@/app/donate/page'
 import EventsPage from '@/app/events/page'
 import FaqPage from '@/app/faq/page'
 import NewsRoute from '@/app/news/[[...slug]]/page'
@@ -12,6 +13,7 @@ import HomePage from '@/app/page'
 import { Prose } from '@/components/Prose'
 import { SiteFrame } from '@/components/SiteFrame'
 import {
+  DONATE_SLUG,
   EVENTS_SLUG,
   FAQ_SLUG,
   HOME_SLUG,
@@ -92,6 +94,9 @@ async function routeFor(slug: string): Promise<ReactNode> {
   }
   if (slug === NEWS_SLUG) {
     return NewsRoute({ params: Promise.resolve({}) })
+  }
+  if (slug === DONATE_SLUG) {
+    return <DonatePage />
   }
   return ContentPageRoute({ params: Promise.resolve({ slug }) })
 }

@@ -252,8 +252,6 @@ class RecordedProviders:
     any_feed_url: bool = False
     """Serve the Courier feed for every non-OpenAlex URL: the committed `config/feeds/` lists."""
     timeout_seconds: float = 10.0
-    semantic_scholar_to_https: bool = False
-    """Answer a plain-HTTP Semantic Scholar request with a 301 to HTTPS (v1-e07-t20)."""
     requests: list[httpx.Request] = field(default_factory=list[httpx.Request])
     unrecorded: list[str] = field(default_factory=list[str])
     transport: CountingTransport = field(init=False)
@@ -273,8 +271,6 @@ class RecordedProviders:
         if request.url.host == CROSSREF_HOST and request.url.path == "/works":
             return httpx.Response(200, json=CROSSREF_WORKS)
         if request.url.host == SEMANTIC_SCHOLAR_HOST and request.url.path == "/graph/v1/paper/search":
-            if self.semantic_scholar_to_https and request.url.scheme == "http":
-                return httpx.Response(301, headers={"location": str(request.url.copy_with(scheme="https"))})
             return httpx.Response(200, json=SEMANTIC_SCHOLAR_PAPERS)
         if request.url.host == FEDERAL_REGISTER_HOST and request.url.path == "/api/v1/documents.json":
             return httpx.Response(200, json=FEDERAL_REGISTER_DOCUMENTS)
@@ -1283,19 +1279,6 @@ def test_semantic_scholar_s_key_reaches_no_output_and_no_log_line(
     assert all(SEMANTIC_SCHOLAR_KEY not in record.getMessage() for record in caplog.records)
 
 
-OVER_HTTP_WARNING: Final = "Semantic Scholar asked over HTTP: the key is sent unencrypted"
-"""What the footer says, and the JSON's `asked_over_http` carries, when Semantic Scholar's HTTP opt-in is on
-and Semantic Scholar was built and asked (the PM's amendment of 2026-11-12 on v1-e07-t20)."""
-
-
-def opt_in_over_http(monkeypatch: pytest.MonkeyPatch, *, key: bool = True) -> None:
-    """OpenAlex, Crossref and Semantic Scholar enabled, Semantic Scholar's HTTP opt-in on, and its key."""
-    monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["openalex", "crossref", "semantic_scholar"]')
-    monkeypatch.setenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP", "true")
-    if key:
-        monkeypatch.setenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY", SEMANTIC_SCHOLAR_KEY)
-
-
 def schemes_asked(seams: Seams) -> dict[str, set[str]]:
     asked: dict[str, set[str]] = {}
     for request in seams.providers.requests:
@@ -1303,48 +1286,23 @@ def schemes_asked(seams: Seams) -> dict[str, set[str]]:
     return asked
 
 
-def test_with_the_http_opt_in_semantic_scholar_alone_is_asked_over_http_and_the_footer_says_so(
+def test_with_a_key_semantic_scholar_is_asked_over_https_and_the_search_says_nothing_of_http(
     seams: Seams, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """v1-e07-t26: Semantic Scholar is asked over HTTPS only, like every provider. The footer's warning and
+    the JSON's `asked_over_http` (v1-e07-t20) are gone with the opt-in."""
     seams.registry_override = False
-    opt_in_over_http(monkeypatch)
+    monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["openalex", "crossref", "semantic_scholar"]')
+    monkeypatch.setenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY", SEMANTIC_SCHOLAR_KEY)
 
     result = search("carbon-capture subsidies")
     as_json = search("carbon-capture subsidies", "--format", "json")
 
     assert result.exit_code == ExitCode.OK, result.output
-    lines = footer(result)
-    assert lines[0] == "Providers: COMPLETE"
-    assert "  semantic_scholar: ok, 1 result" in lines
-    after = lines.index("  semantic_scholar: ok, 1 result") + 1
-    assert lines[after : after + 1] == [f"  {OVER_HTTP_WARNING}"]
-    assert lines.count(f"  {OVER_HTTP_WARNING}") == 1
-    assert envelope(as_json)["data"].get("asked_over_http") == [
-        {"provider": "semantic_scholar", "warning": OVER_HTTP_WARNING}
-    ]
-    assert schemes_asked(seams) == {
-        OPENALEX_HOST: {"https"},
-        CROSSREF_HOST: {"https"},
-        SEMANTIC_SCHOLAR_HOST: {"http"},
-    }
-    sent = [request for request in seams.providers.requests if request.url.host == SEMANTIC_SCHOLAR_HOST]
-    assert {request.headers["x-api-key"] for request in sent} == {SEMANTIC_SCHOLAR_KEY}
-
-
-def test_with_the_http_opt_in_unset_every_provider_is_asked_over_https_and_nothing_is_said(
-    seams: Seams, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    seams.registry_override = False
-    opt_in_over_http(monkeypatch)
-    monkeypatch.delenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP")
-
-    result = search("carbon-capture subsidies")
-    as_json = search("carbon-capture subsidies", "--format", "json")
-
-    assert result.exit_code == ExitCode.OK, result.output
+    assert footer(result)[0] == "Providers: COMPLETE"
     assert "  semantic_scholar: ok, 1 result" in footer(result)
     assert not [line for line in result.stdout.splitlines() if "HTTP" in line or "unencrypted" in line]
-    assert envelope(as_json)["data"].get("asked_over_http") == []
+    assert "asked_over_http" not in envelope(as_json)["data"]
     assert schemes_asked(seams) == {
         OPENALEX_HOST: {"https"},
         CROSSREF_HOST: {"https"},
@@ -1352,74 +1310,32 @@ def test_with_the_http_opt_in_unset_every_provider_is_asked_over_https_and_nothi
     }
 
 
-def test_with_the_http_opt_in_and_no_key_semantic_scholar_is_not_built_and_nothing_is_said(
-    seams: Seams, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("value", ["true", "false"])
+def test_semantic_scholar_insecure_http_still_set_stops_a_search_before_any_provider_is_asked(
+    seams: Seams, monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
+    """The removed opt-in is refused at load (v1-e07-t26), naming it and the cure, and nothing is asked."""
     seams.registry_override = False
-    opt_in_over_http(monkeypatch, key=False)
+    monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["openalex", "semantic_scholar"]')
+    monkeypatch.setenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY", SEMANTIC_SCHOLAR_KEY)
+    monkeypatch.setenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP", value)
 
     result = search("carbon-capture subsidies", "--format", "json")
 
-    assert result.exit_code == ExitCode.OK, result.output
-    assert envelope(result)["data"].get("asked_over_http") == []
-    assert SEMANTIC_SCHOLAR_HOST not in schemes_asked(seams)
-
-
-def test_with_the_http_opt_in_a_search_that_does_not_ask_semantic_scholar_says_nothing_of_http(
-    seams: Seams, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Built, but not among this search's providers: its key went nowhere, so there is nothing to say."""
-    seams.registry_override = False
-    opt_in_over_http(monkeypatch)
-
-    result = search("carbon-capture subsidies", "--providers", "openalex,crossref")
-    as_json = search("carbon-capture subsidies", "--providers", "openalex,crossref", "--format", "json")
-
-    assert result.exit_code == ExitCode.OK, result.output
-    assert f"  {OVER_HTTP_WARNING}" not in footer(result)
-    assert envelope(as_json)["data"].get("asked_over_http") == []
-    assert SEMANTIC_SCHOLAR_HOST not in schemes_asked(seams)
-
-
-def test_over_http_a_redirect_to_https_is_named_in_the_footer_and_never_followed(
-    seams: Seams, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    seams.registry_override = False
-    seams.providers.semantic_scholar_to_https = True
-    opt_in_over_http(monkeypatch)
-
-    result = search("carbon-capture subsidies")
-
-    assert result.exit_code == ExitCode.SEARCH_PARTIAL, result.output
-    assert footer(result)[0] == "Providers: PARTIAL, results may be missing"
-    assert (
-        "  semantic_scholar: error: HTTP 301: redirected to HTTPS at api.semanticscholar.org, not followed"
-        in footer(result)
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert error["message"] == (
+        "invalid configuration: providers.semantic_scholar_insecure_http "
+        "(from env:DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP): no longer a setting"
     )
-    sent = [request for request in seams.providers.requests if request.url.host == SEMANTIC_SCHOLAR_HOST]
-    assert [request.url.scheme for request in sent] == ["http"]
-
-
-def test_over_http_semantic_scholar_s_key_reaches_no_output_and_no_log_line(
-    seams: Seams, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    """The redaction check above, with the opt-in on: the key travels in the header over HTTP, and still
-    no output and no log record at DEBUG carries it."""
-    seams.registry_override = False
-    opt_in_over_http(monkeypatch)
-
-    with caplog.at_level(logging.DEBUG):
-        searched = search("carbon-capture subsidies", "--format", "json")
-        shown = search("carbon-capture subsidies")
-        doctored = runner.invoke(create_app(), ["doctor", "--providers"])
-
-    assert searched.exit_code == ExitCode.OK, searched.output
-    assert any(request.url.scheme == "http" for request in seams.providers.requests)
-    written = "".join(run.stdout + run.stderr for run in (searched, shown, doctored))
-    assert OVER_HTTP_WARNING in written
-    assert SEMANTIC_SCHOLAR_KEY not in written
-    assert any("http://api.semanticscholar.org" in record.getMessage() for record in caplog.records)
-    assert all(SEMANTIC_SCHOLAR_KEY not in record.getMessage() for record in caplog.records)
+    assert error["hint"] == (
+        "providers.semantic_scholar_insecure_http was removed: Semantic Scholar is asked over HTTPS only. "
+        "Unset DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP in this shell, and delete the line that "
+        "exports it if a startup file has one."
+    )
+    assert seams.providers.requests == []
+    assert SEMANTIC_SCHOLAR_KEY not in result.stdout + result.stderr
 
 
 def test_the_federal_register_is_asked_only_by_a_search_on_a_topic_that_lists_it(
@@ -1584,18 +1500,6 @@ def committed_profile(
     return seams
 
 
-SEMANTIC_SCHOLAR_ON_THE_COMMITTED_PROFILE: Final = {"dev": [SEMANTIC_SCHOLAR_NOT_COUNTED], "prod": []}
-"""What a student without a Semantic Scholar key sees under each committed profile on a search that does
-not name its providers (v1-e07-t20 ac2). Dev enables Semantic Scholar since its keyed smoke passed
-(2026-12-02), so without a key the footer names it with its cure and does not count it. Prod waits for
-v1-e07-t26 and says nothing of it."""
-
-
-def semantic_scholar_lines() -> list[str]:
-    """The committed profile's Semantic Scholar footer lines without a key, for the environment under test."""
-    return SEMANTIC_SCHOLAR_ON_THE_COMMITTED_PROFILE[os.environ["DEBATE_ENV"]]
-
-
 def hosts_asked(seams: Seams) -> dict[str, int]:
     counts: dict[str, int] = {}
     for request in seams.providers.requests:
@@ -1614,7 +1518,7 @@ def test_on_the_committed_profile_a_search_with_no_topic_asks_crossref_publicly_
         "  openalex: ok, 3 results",
         "  crossref: ok, 1 result",
         "  rss: ok, 2 results",
-        *semantic_scholar_lines(),
+        SEMANTIC_SCHOLAR_NOT_COUNTED,
     ]
     [request] = [r for r in committed_profile.providers.requests if r.url.host == CROSSREF_HOST]
     assert "mailto" not in request.url.params
@@ -1655,7 +1559,7 @@ def test_on_the_committed_profile_an_nhi_search_without_a_key_names_govinfo_not_
         "  rss: ok, 2 results",
         "  federal_register: ok, 1 result",
         GOVINFO_NOT_COUNTED,
-        *semantic_scholar_lines(),
+        SEMANTIC_SCHOLAR_NOT_COUNTED,
     ]
     assert hosts_asked(committed_profile)[FEDERAL_REGISTER_HOST] == 1
     assert GOVINFO_HOST not in hosts_asked(committed_profile)
@@ -1677,17 +1581,16 @@ def test_on_the_committed_profile_a_search_on_the_nhi_topic_with_a_key_asks_govi
         "  rss: ok, 2 results",
         "  federal_register: ok, 1 result",
         "  govinfo: ok, 1 result",
-        *semantic_scholar_lines(),
+        SEMANTIC_SCHOLAR_NOT_COUNTED,
     ]
     assert DATA_GOV_KEY not in result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("committed_profile", ["dev"], indirect=True)
-def test_on_the_committed_dev_profile_semantic_scholar_with_a_key_is_asked_over_https_key_never_printed(
+def test_on_the_committed_profile_semantic_scholar_with_a_key_is_asked_over_https_key_never_printed(
     committed_profile: Seams, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """v1-e07-t20 ac2: a student who has written their key gets Semantic Scholar on every search, over
-    HTTPS (no committed profile sets the HTTP opt-in), the key in its header alone."""
+    """A student who has written their key gets Semantic Scholar on every search, over HTTPS, the key in its
+    header alone: on dev since v1-e07-t20 ac2, and on prod since v1-e07-t26."""
     monkeypatch.setenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY", SEMANTIC_SCHOLAR_KEY)
 
     result = search("carbon-capture subsidies")
@@ -1702,20 +1605,6 @@ def test_on_the_committed_dev_profile_semantic_scholar_with_a_key_is_asked_over_
     assert request.headers["x-api-key"] == SEMANTIC_SCHOLAR_KEY
     assert SEMANTIC_SCHOLAR_KEY not in str(request.url)
     assert SEMANTIC_SCHOLAR_KEY not in result.stdout + result.stderr
-
-
-@pytest.mark.parametrize("committed_profile", ["prod"], indirect=True)
-def test_on_the_committed_prod_profile_semantic_scholar_is_not_asked_even_with_a_key(
-    committed_profile: Seams, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Prod enables Semantic Scholar with v1-e07-t26, not before (the PM's amendment of 2026-11-12)."""
-    monkeypatch.setenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY", SEMANTIC_SCHOLAR_KEY)
-
-    result = search("carbon-capture subsidies")
-
-    assert result.exit_code == ExitCode.OK, result.output
-    assert not [line for line in footer(result) if "semantic_scholar" in line]
-    assert SEMANTIC_SCHOLAR_HOST not in hosts_asked(committed_profile)
 
 
 class PacerTime:

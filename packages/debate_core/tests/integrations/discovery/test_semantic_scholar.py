@@ -14,6 +14,7 @@ exact.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 from collections.abc import Awaitable, Callable, Coroutine, Iterator
@@ -42,6 +43,7 @@ from debate_core.domain.discovery import (
 )
 from debate_core.domain.enums import SourceType
 from debate_core.domain.search import SearchFilters
+from debate_core.integrations.discovery import semantic_scholar as semantic_scholar_module
 from debate_core.integrations.discovery.pace import Pace
 from debate_core.integrations.discovery.redaction import PROTECTED_LOGGERS, logger
 from debate_core.integrations.discovery.registry import (
@@ -1511,91 +1513,64 @@ def test_every_recorded_request_carries_its_key_only_in_the_header() -> None:
 
 
 # --------------------------------------------------------------------------------------------
-# Over HTTP, by the person's own opt-in (v1-e07-t20, the PM's amendment of 2026-11-12)
+# HTTPS only (v1-e07-t26): the HTTP opt-in of v1-e07-t20 is gone
 # --------------------------------------------------------------------------------------------
 
-OVER_HTTP_URL: Final = (
-    "http://api.semanticscholar.org/graph/v1/paper/search?query=carbon+capture+subsidies"
-    "&publicationDateOrYear=2020-01-01%3A2024-12-31&limit=6"
-    "&fields=title%2Cauthors%2Cyear%2CpublicationDate%2Cvenue%2CexternalIds%2CcitationCount"
-    "%2CinfluentialCitationCount%2CisOpenAccess%2CopenAccessPdf%2CpublicationTypes%2Cabstract"
-)
-"""The carbon capture search over plain HTTP: the same request, `http://` in place of `https://`."""
+
+def test_semantic_scholar_has_no_https_opt_out_setting() -> None:
+    """`providers.semantic_scholar_insecure_http` is removed: no setting can ask Semantic Scholar over HTTP.
+    A file still setting it is refused at load: `test_settings_semantic_scholar_insecure_http_removed.py`."""
+    assert "semantic_scholar_insecure_http" not in ProviderSettings.model_fields
 
 
-async def test_with_the_opt_in_unset_semantic_scholar_is_asked_over_https_only() -> None:
+def test_the_semantic_scholar_adapter_takes_no_switch_away_from_https() -> None:
+    assert "insecure_http" not in inspect.signature(SemanticScholarProvider).parameters
+
+
+def test_the_semantic_scholar_module_holds_no_plain_http_url_only_its_https_endpoint() -> None:
+    """No code path can build an `http://` URL for Semantic Scholar from a constant of its module."""
+    urls = {name: value for name, value in vars(semantic_scholar_module).items() if isinstance(value, str)}
+
+    assert PAPER_SEARCH_URL == "https://api.semanticscholar.org/graph/v1/paper/search"
+    assert not [name for name, value in urls.items() if value.startswith("http://")]
+
+
+async def test_semantic_scholar_is_asked_over_https_with_its_key_in_the_header() -> None:
     transport, sent = counting_transport()
     provider = the_factory(transport)(provider_settings())
     await provider.search(CARBON_CAPTURE)
     await provider.search(CARBON_CAPTURE)
 
-    assert ProviderSettings().semantic_scholar_insecure_http is False
     assert [str(request.url) for request in sent] == [CARBON_CAPTURE_URL, CARBON_CAPTURE_URL]
-
-
-async def test_with_the_opt_in_semantic_scholar_is_asked_over_http_with_its_key_in_the_header() -> None:
-    transport, sent = counting_transport()
-    provider = the_factory(transport)(provider_settings(semantic_scholar_insecure_http=True))
-    await provider.search(CARBON_CAPTURE)
-    await provider.search(CARBON_CAPTURE)
-
-    assert [str(request.url) for request in sent] == [OVER_HTTP_URL, OVER_HTTP_URL]
+    assert [request.url.scheme for request in sent] == ["https", "https"]
     assert [request.headers.get_list("x-api-key") for request in sent] == [[API_KEY], [API_KEY]]
-    assert all(API_KEY not in str(request.url) for request in sent)
-
-
-async def test_with_the_opt_in_off_explicitly_semantic_scholar_stays_on_https() -> None:
-    transport, sent = counting_transport()
-    await the_factory(transport)(provider_settings(semantic_scholar_insecure_http=False)).search(
-        CARBON_CAPTURE
-    )
-
-    assert [str(request.url) for request in sent] == [CARBON_CAPTURE_URL]
 
 
 @pytest.mark.parametrize("status", [301, 302, 307, 308])
-async def test_over_http_a_redirect_to_https_is_a_failure_named_as_such_and_never_followed(
+async def test_a_redirect_from_https_to_plain_http_is_refused_and_the_key_never_sent_over_http(
     status: int,
 ) -> None:
-    """Semantic Scholar may one day send HTTP to HTTPS. Following it would ask the HTTPS endpoint the
-    opt-in is there to avoid; it is a refusal that says where it pointed, by scheme and host only."""
+    """The key is never sent over plain HTTP (the spec's forbidden list): a redirect is never followed, so
+    one that points at `http://` is the plain redirect refusal, named by its host only."""
     sent: list[httpx.Request] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
         sent.append(request)
-        location = f"https://api.semanticscholar.org/graph/v1/paper/search?query=x&key={API_KEY}"
+        location = "http://api.semanticscholar.org/graph/v1/paper/search?query=carbon+capture+subsidies"
         return httpx.Response(status, headers={"location": location})
 
-    provider = the_factory(httpx.MockTransport(answer))(
-        provider_settings(semantic_scholar_insecure_http=True)
-    )
+    provider = the_factory(httpx.MockTransport(answer))(provider_settings())
     with pytest.raises(ProviderUnavailable) as caught:
         await provider.search(CARBON_CAPTURE)
 
-    assert str(caught.value) == (
-        f"semantic_scholar: HTTP {status}: redirected to HTTPS at api.semanticscholar.org, not followed"
-    )
-    assert [str(request.url) for request in sent] == [OVER_HTTP_URL]
+    assert str(caught.value) == f"semantic_scholar: HTTP {status}: redirected to api.semanticscholar.org"
+    assert [str(request.url) for request in sent] == [CARBON_CAPTURE_URL]
     assert API_KEY not in str(caught.value)
 
 
-async def test_over_http_a_redirect_elsewhere_is_named_by_its_host_as_before() -> None:
-    def answer(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(302, headers={"location": "http://elsewhere.example.org/search"})
-
-    provider = the_factory(httpx.MockTransport(answer))(
-        provider_settings(semantic_scholar_insecure_http=True)
-    )
-    with pytest.raises(ProviderUnavailable) as caught:
-        await provider.search(CARBON_CAPTURE)
-
-    assert str(caught.value) == "semantic_scholar: HTTP 302: redirected to elsewhere.example.org"
-
-
 @pytest.mark.usefixtures("bare_protected_loggers")
-@pytest.mark.parametrize("opted_in", [False, True], ids=["https", "http"])
-async def test_in_either_mode_the_key_reaches_no_url_log_line_error_or_health_snapshot(
-    opted_in: bool, caplog: pytest.LogCaptureFixture
+async def test_over_https_the_key_reaches_no_url_log_line_error_or_health_snapshot(
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Through the registry and the wrapper, as a search asks it: an answer, then a 403 whose body quotes
     the key, then a transport failure whose message does."""
@@ -1621,9 +1596,7 @@ async def test_in_either_mode_the_key_reaches_no_url_log_line_error_or_health_sn
         transport=httpx.MockTransport(answer),
     )
     registry = ProviderRegistry.from_settings(
-        provider_settings(semantic_scholar_insecure_http=opted_in),
-        {SearchProviderName.SEMANTIC_SCHOLAR: factory},
-        clock=clock,
+        provider_settings(), {SearchProviderName.SEMANTIC_SCHOLAR: factory}, clock=clock
     )
     provider = registry.get("semantic_scholar")
     surfaces = [repr(registry), repr(provider)]
@@ -1641,13 +1614,11 @@ async def test_in_either_mode_the_key_reaches_no_url_log_line_error_or_health_sn
     surfaces += [snapshot.model_dump_json() for snapshot in registry.health()]
     surfaces += [str(request.url) for request in sent]
     surfaces += [record.getMessage() for record in caplog.records]
-    scheme = "http" if opted_in else "https"
 
     assert len(answered.results) == 1
-    assert {request.url.scheme for request in sent} == {scheme}
+    assert {request.url.scheme for request in sent} == {"https"}
     assert any(
-        f"HTTP Request: GET {scheme}://api.semanticscholar.org/graph/v1/paper/search" in text
-        for text in surfaces
+        "HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search" in text for text in surfaces
     )
     assert any("refused for x-api-key: ***" in text for text in surfaces)
     assert not [text for text in surfaces if API_KEY in text]

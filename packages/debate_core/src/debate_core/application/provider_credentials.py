@@ -147,7 +147,7 @@ _WORDS: Final[dict[SearchProviderName, _Words]] = {
     SearchProviderName.SEMANTIC_SCHOLAR: _Words(
         "Semantic Scholar",
         "semantic_scholar_api_key",
-        "API key set ({source}): asked at one request a second",
+        "API key set ({source}): asked at one request every 1.1 seconds",
         f"no Semantic Scholar key: Semantic Scholar not asked; {_SEMANTIC_SCHOLAR_CURE}",
         _SEMANTIC_SCHOLAR_CURE,
     ),

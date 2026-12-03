@@ -588,9 +588,10 @@ each enabled provider, whether its key or the email is set and what a search doe
   key"), so each student needs their own. The footer says `semantic_scholar: not configured: not
   counted as partial: no Semantic Scholar key (DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY); request one
   through the form on Semantic Scholar's API page, semanticscholar.org/product/api`, and the search is
-  complete without it. With a key it is asked over HTTPS at one request a second, so an expanded
-  search's later queries can come back `not asked: the pace is 1 query a second`, and the search is then
-  partial and exits `6`.
+  complete without it. With a key it is asked over HTTPS at one request every 1.1 seconds, a tenth of a
+  second under the key's published one a second (`v1-e07-t25`), so an expanded search's later queries can
+  come back `not asked: the pace is 1 query every 1.1 seconds`, and the search is then partial and exits
+  `6`.
 
 **Semantic Scholar's HTTP opt-in no longer works: do not set it** (`v1-e07-t20`). On 2026-11-12
 Semantic Scholar's HTTPS address refused keyed requests while plain HTTP answered them, so

@@ -76,14 +76,17 @@ prod follows with `v1-e07-t26`. It is asked only with a key, and each student ne
   ```
 
   Then `doctor --providers`, run as in [Checking which credentials are used](#checking-which-credentials-are-used),
-  reads `Semantic Scholar | API key set (user-env:~/.debate-research/dev.env): asked at one request a
-  second`.
-* **What a key gives: one request a second.** That is the rate Semantic Scholar publishes for a key, and
-  this tool keeps to it, one query at a time, over HTTPS. A search of one query is asked at once. An
-  expanded search asks its queries one a second, and any it cannot send before its timeout come
-  back not asked: the footer then names Semantic Scholar `partial`, with `not asked: the pace is 1 query
-  a second`, and the search exits `6`. Those are the expanded search's later queries; what Semantic
-  Scholar answered for the earlier ones is kept. A `429` with a key is held, as above.
+  reads `Semantic Scholar | API key set (user-env:~/.debate-research/dev.env): asked at one request
+  every 1.1 seconds`.
+* **What a key gives: one request a second, asked a little under it.** One request a second, across all
+  of Semantic Scholar's endpoints, is the rate it publishes for a key. Going over it can get a key
+  suspended, so this tool asks one query every 1.1 seconds, one at a time, over HTTPS (`v1-e07-t25`). The
+  tenth of a second keeps two requests from reaching Semantic Scholar inside one second when the network
+  delays the first. A search of one query is asked at once. An expanded search asks its queries 1.1
+  seconds apart, and any it cannot send before its timeout come back not asked: the footer then names
+  Semantic Scholar `partial`, with `not asked: the pace is 1 query every 1.1 seconds`, and the search
+  exits `6`. Those are the expanded search's later queries; what Semantic Scholar answered for the
+  earlier ones is kept. A `429` with a key is held, as above.
 
 ## Semantic Scholar over HTTP: no longer works, do not set it
 

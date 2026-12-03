@@ -323,25 +323,37 @@ export function checkPublishingPolicy({
   // in every build, and a build log carries no student name (Students 10). A graduate's entry is
   // kept only for earlier seasons' items, with no form to come, so it is not a check still owed
   // (the coach's ruling of 2026-12-03, v1-e37-t16).
-  for (const student of consent.students) {
+  //
+  // An image's entry is named the same way, with its position, never its path, which a person
+  // named; an entry whose reference is still to come by its position alone, never the note in the
+  // marker (v1-e37-t18).
+  const lapsedEntry = (reference: string, kind: 'student' | 'image', index: number): string =>
+    isReferenceToCome(reference)
+      ? `consent for ${kind} entry ${index + 1}, whose reference is still to come,`
+      : kind === 'student'
+        ? `consent ${reference}`
+        : `consent ${reference}, for image entry ${index + 1},`
+  for (const [index, student] of consent.students.entries()) {
     if (isStale(student, consent.season) && !hasGraduated(student, consent.season)) {
       warnings.push({
         location: 'content/media-consent.yaml',
         message:
-          `consent ${student.consentReference} was last checked ${student.dateChecked} for ` +
-          `season ${student.season}; the start-of-season check for ${consent.season} has not ` +
-          'been recorded. Confirm it with the activities office and update dateChecked.',
+          `${lapsedEntry(student.consentReference, 'student', index)} was last checked ` +
+          `${student.dateChecked} for season ${student.season}; the start-of-season check for ` +
+          `${consent.season} has not been recorded. Confirm it with the activities office and ` +
+          'update dateChecked.',
       })
     }
   }
-  for (const image of consent.images) {
+  for (const [index, image] of consent.images.entries()) {
     if (isStale(image, consent.season)) {
       warnings.push({
         location: 'content/media-consent.yaml',
         message:
-          `consent for image ${image.path} was last checked ${image.dateChecked} for season ` +
-          `${image.season}; the start-of-season check for ${consent.season} has not been ` +
-          'recorded. Confirm it with the activities office and update dateChecked.',
+          `${lapsedEntry(image.consentReference, 'image', index)} was last checked ` +
+          `${image.dateChecked} for season ${image.season}; the start-of-season check for ` +
+          `${consent.season} has not been recorded. Confirm it with the activities office and ` +
+          'update dateChecked.',
       })
     }
   }

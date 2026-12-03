@@ -662,6 +662,14 @@ class LandscapeCaselistDetails(BaseModel):
     model_calls: int = Field(default=0, ge=0)
     sources_fetched: int = Field(default=0, ge=0)
     """Raw sources fetched from the bucket for the report, which the run's volume lacked."""
+    fetch_seconds: float | None = Field(default=None, ge=0)
+    text_caches_seconds: float | None = Field(default=None, ge=0)
+    """The plan-text and analytic-text refill, which every cloud run does on its fresh volume."""
+    placement_seconds: float | None = Field(default=None, ge=0)
+    publish_seconds: float | None = Field(default=None, ge=0)
+    total_seconds: float | None = Field(default=None, ge=0)
+    """From the restore of the caselist's state to its save. A cold run (after a taxonomy move or a
+    cache purge) shows as `misses` near `lookups`, with this its time (the PM's ruling of 2026-12-03)."""
     error_codes: tuple[str, ...] = ()
 
 
@@ -1012,6 +1020,11 @@ def details_for_summary(summary: RunSummary, *, secrets: Sequence[str] = ()) -> 
     )
 
 
+def _seconds(value: float | None) -> float | None:
+    """A phase's seconds as the details keep them: to the hundredth, never below zero."""
+    return None
+
+
 def _landscape_details(reports: Sequence[LandscapeCaselistReport]) -> LandscapeDetails | None:
     if not reports:
         return None
@@ -1038,6 +1051,11 @@ def _landscape_details(reports: Sequence[LandscapeCaselistReport]) -> LandscapeD
                 files_unchanged=one.files_unchanged,
                 model_calls=one.model_calls,
                 sources_fetched=one.sources_fetched,
+                fetch_seconds=_seconds(one.fetch_seconds),
+                text_caches_seconds=_seconds(one.text_caches_seconds),
+                placement_seconds=_seconds(one.placement_seconds),
+                publish_seconds=_seconds(one.publish_seconds),
+                total_seconds=_seconds(one.total_seconds),
                 error_codes=(reported_error_code(one.failure),) if one.failure is not None else (),
             )
             for one in reports

@@ -208,6 +208,34 @@ def test_a_second_cloud_week_places_only_what_the_bucket_cache_lacks(
     )
 
 
+def test_every_cloud_week_refills_the_text_caches_and_records_each_phases_seconds(
+    world: World, tmp_path: Path, landscape_config: Path
+) -> None:
+    """The PM's ruling of 2026-12-03: each fresh volume refills the text caches (ruling 2 (a)), and the
+    run's details keep that refill's seconds apart from the fetch, the placement and the publish, so the
+    first dev week after the seed records ruling 2's bound. A cold week shows as every key placed."""
+    week_one_on_the_mac_then_seeded(world)
+    assert world.run("landscape", "state", "seed", "--execute")["exit_code"] == ExitCode.OK
+    phases = ("fetch_seconds", "text_caches_seconds", "placement_seconds", "publish_seconds")
+
+    weeks: list[dict[str, Any]] = []
+    for name, listed in (("cloud-1", (WEEK_1, WEEK_2)), ("cloud-2", (WEEK_1, WEEK_2, WEEK_3))):
+        volume = tmp_path / name
+        assert not (volume / "landscape" / "plan_texts").exists(), "a fresh volume has no text caches"
+        a_cloud_run(world, tmp_path, name, *listed)
+        (one,) = landscape_details(world)
+        weeks.append(one)
+
+    for one in weeks:
+        assert one["outcome"] == "published", one
+        assert all(isinstance(one[phase], float) for phase in phases), one
+        assert one["text_caches_seconds"] > 0, "the refill is timed on every fresh volume"
+        assert one["total_seconds"] >= sum(one[phase] for phase in phases) - 0.05, one
+    cold, warm = weeks
+    assert cold["misses"] == cold["lookups"] > 0, "the first week after an empty seed places every key"
+    assert warm["misses"] < warm["lookups"]
+
+
 # ------------------------------------------------------------------------------------------------
 # No model stage
 # ------------------------------------------------------------------------------------------------

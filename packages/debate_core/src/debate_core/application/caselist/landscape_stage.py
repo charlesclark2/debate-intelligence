@@ -22,6 +22,12 @@ For each, in turn:
    a hit, and the run's alert names the runbook (the PM's ruling of 2026-11-25, 4).
 5. **Save** the state back, the review queue and placements listing with it, by the cache's guard.
 
+Each caselist's details keep, besides its counts, the **seconds** of its phases: the raw-source fetch,
+the text-cache refill, the placement and the publish or hold, and its total from restore to save (the
+PM's ruling of 2026-12-03). Every cloud run starts on a fresh volume, so every week refills the text
+caches (ruling 2 (a)): a week is that refill, the fetch, and the placement of the week's new keys. A
+cold run, after a taxonomy move or a cache purge, shows as `misses` near `lookups`, with its time.
+
 A caselist the run cannot report is **skipped with a current reason**: on no topic at its snapshot, on
 a topic with no taxonomy yet, with no parsed source on its topic, or a backfile. Every other error is
 that caselist's failure, reported and never raised, so one caselist cannot cost another its report,
@@ -32,6 +38,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Final, Protocol
@@ -103,10 +110,12 @@ class WeeklyLandscapeStage:
         runner: LandscapeRunner,
         state: LandscapeBucketState,
         fetch_sources: Callable[[str], Awaitable[int]] | None = None,
+        timer: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._runner = runner
         self._state = state
         self._fetch_sources = fetch_sources
+        self._timer = timer
 
     async def regenerate(self, *, caselists: Sequence[str]) -> LandscapeStageResult:
         if not await self._state.is_seeded():
@@ -122,16 +131,27 @@ class WeeklyLandscapeStage:
         return LandscapeStageResult(reports_written=written, caselists=reports)
 
     async def _one(self, caselist: str) -> LandscapeCaselistReport:
+        started = self._timer()
+        report = await self._reported_and_saved(caselist)
+        return report
+
+    async def _reported_and_saved(self, caselist: str) -> LandscapeCaselistReport:
         try:
             restored = await self._state.restore(caselist)
         except (DomainError, OSError) as failed:
             return _failed(caselist, failed)
         fetched = 0
+        fetching: float | None = None
         if self._fetch_sources is not None:
+            started = self._timer()
             try:
                 fetched = await self._fetch_sources(caselist)
             except (DomainError, OSError) as failed:
-                return await self._saved(_failed(caselist, failed), restored)
+                return await self._saved(
+                    _failed(caselist, failed),
+                    restored,
+                )
+            fetching = self._timer() - started
         report: LandscapeCaselistReport
         try:
             result = await self._runner.run(
@@ -147,7 +167,9 @@ class WeeklyLandscapeStage:
             report = _failed(caselist, failed)
         else:
             report = _reported(result)
-        return await self._saved(dataclasses.replace(report, sources_fetched=fetched), restored)
+        return await self._saved(
+            dataclasses.replace(report, sources_fetched=fetched), restored
+        )
 
     async def _saved(
         self, report: LandscapeCaselistReport, restored: RestoredLandscapeState
@@ -243,6 +265,9 @@ def _reported(result: LandscapeRunResult) -> LandscapeCaselistReport:
         files_uploaded=len(publish.uploaded) if publish is not None else 0,
         files_unchanged=len(publish.unchanged) if publish is not None else 0,
         model_calls=result.model_calls,
+        text_caches_seconds=result.seconds.text_caches if result.seconds is not None else None,
+        placement_seconds=result.seconds.placement if result.seconds is not None else None,
+        publish_seconds=result.seconds.publish if result.seconds is not None else None,
     )
 
 

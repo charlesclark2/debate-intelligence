@@ -1996,6 +1996,16 @@ class LandscapeCaselistReport:
     model_calls: int = 0
     sources_fetched: int = 0
     """Raw sources fetched from the bucket for the report: those the run's volume lacked."""
+    fetch_seconds: float | None = None
+    """Seconds fetching those sources; None when the stage fetches none (the PM's ruling of 2026-12-03)."""
+    text_caches_seconds: float | None = None
+    """Seconds reading the plan and analytic texts, the refill on a fresh volume (ruling 2's bound)."""
+    placement_seconds: float | None = None
+    """Seconds classifying every key, the cache read and each key placed (:attr:`misses`)."""
+    publish_seconds: float | None = None
+    """Seconds publishing the bundle or holding it."""
+    total_seconds: float | None = None
+    """Seconds for the caselist from its state's restore to its save, every phase above included."""
     failure: Exception | None = field(default=None, repr=False, compare=False)
 
 

@@ -191,6 +191,11 @@ class RecordingLandscape:
             unaccepted_hits=2 if held else 0,
             files_uploaded=0 if held or failed else 8,
             failure=UnknownCaselist("no weekly manifest of it") if failed else None,
+            fetch_seconds=12.3456,
+            text_caches_seconds=None if failed else 601.004,
+            placement_seconds=None if failed else 88.5,
+            publish_seconds=None if failed else 4.0,
+            total_seconds=706.2549,
         )
 
 
@@ -328,6 +333,36 @@ def test_a_caselist_parsed_to_the_end_is_reported_and_the_run_records_how(tmp_pa
         23,
     )
     assert details.model_dump(mode="json")["landscape"]["caselists"][0]["snapshot"] == "2026-09-08"
+
+
+def test_the_details_keep_each_phases_seconds_to_the_hundredth(tmp_path: Path) -> None:
+    """The PM's ruling of 2026-12-03: a cloud week's refill is read from its details, apart from the rest."""
+    summary = run(tmp_path, landscape=RecordingLandscape(), parse=ParseStage())
+
+    details = details_for_summary(summary)
+
+    assert details.landscape is not None
+    (one,) = details.landscape.caselists
+    assert (
+        one.fetch_seconds,
+        one.text_caches_seconds,
+        one.placement_seconds,
+        one.publish_seconds,
+        one.total_seconds,
+    ) == (12.35, 601.0, 88.5, 4.0, 706.25)
+    kept = json.loads(details.model_dump_json())["landscape"]["caselists"][0]
+    assert kept["text_caches_seconds"] == 601.0, "kept as a number in the run's record"
+
+
+def test_a_failed_caselist_keeps_the_seconds_it_spent_and_no_phase_it_never_reached(tmp_path: Path) -> None:
+    summary = run(tmp_path, landscape=RecordingLandscape(LandscapeCaselistOutcome.FAILED), parse=ParseStage())
+
+    details = details_for_summary(summary)
+
+    assert details.landscape is not None
+    (one,) = details.landscape.caselists
+    assert (one.fetch_seconds, one.total_seconds) == (12.35, 706.25)
+    assert (one.text_caches_seconds, one.placement_seconds, one.publish_seconds) == (None, None, None)
 
 
 def test_a_caselist_whose_parse_did_not_finish_is_skipped_saying_so(tmp_path: Path) -> None:

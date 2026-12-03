@@ -14,11 +14,12 @@ skips with a current reason, makes no model call, and counts a taxonomy move's r
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 
+from debate_core.application.aff_assignment import AffAssignmentsForReport
 from debate_core.application.caselist.evidence_listing import LocalEvidence
 from debate_core.application.caselist.landscape_stage import WeeklyLandscapeStage, fetch_raw_sources
 from debate_core.application.caselist.landscape_state import (
@@ -39,7 +40,13 @@ from debate_core.application.landscape_run import (
     UnknownCaselist,
 )
 from debate_core.application.landscape_scan import ScanAcceptanceLog
+from debate_core.application.landscape_seeding import SeedReading
+from debate_core.application.ports.classification_store import CachedClassification
 from debate_core.application.ports.suppression import ReasonCode, SuppressionAction, SuppressionEntry
+from debate_core.arguments.landscape.placements import PlacementRow
+from debate_core.arguments.landscape.review_queue import ReviewRow
+from debate_core.domain.landscape import Taxonomy
+from debate_core.domain.landscape_classification import PositionClassification
 from debate_core.integrations.landscape.classification_store import (
     LocalClassificationStore,
     classification_cache_path,
@@ -64,6 +71,60 @@ REPORT_PREFIX = f"reports/landscape/{CASELIST}/2026-09-15/"
 SEEDED_AT = datetime(2026, 9, 16, tzinfo=UTC)
 
 
+class Clock:
+    """A timer that moves only when a phase's stand-in moves it, so each phase's seconds are its own."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class SlowCache:
+    """The classification cache, whose read takes `seconds`: the placement phase reads it."""
+
+    def __init__(self, inner: LocalClassificationStore, clock: Clock, seconds: float) -> None:
+        self._inner = inner
+        self._clock = clock
+        self._seconds = seconds
+
+    async def read(self, caselist: str) -> tuple[CachedClassification, ...]:
+        self._clock.now += self._seconds
+        return await self._inner.read(caselist)
+
+    async def replace(self, caselist: str, entries: Sequence[CachedClassification]) -> None:
+        await self._inner.replace(caselist, entries)
+
+    async def write_review_queue(
+        self, caselist: str, topic_id: str, rows: Sequence[ReviewRow], *, suggestions: bool = False
+    ) -> str:
+        return await self._inner.write_review_queue(caselist, topic_id, rows, suggestions=suggestions)
+
+    async def write_placements(self, caselist: str, topic_id: str, rows: Sequence[PlacementRow]) -> str:
+        return await self._inner.write_placements(caselist, topic_id, rows)
+
+
+class SlowTexts:
+    """The plan texts' reader, taking `seconds` as a refill on an empty volume would: no aff assigned."""
+
+    def __init__(self, clock: Clock, seconds: float) -> None:
+        self._clock = clock
+        self._seconds = seconds
+
+    async def assignments(
+        self,
+        *,
+        reading: SeedReading,
+        through: date,
+        classifications: Sequence[PositionClassification],
+        taxonomy: Taxonomy,
+        writes: bool,
+    ) -> AffAssignmentsForReport:
+        self._clock.now += self._seconds
+        return AffAssignmentsForReport(assignments=())
+
+
 def _no_model_call(mode: LandscapeModelMode, max_items: int) -> object:
     raise AssertionError(f"the weekly stage asked for the model stage ({mode.value}, {max_items})")
 
@@ -74,8 +135,12 @@ def stage_over(
     *,
     backfiles: Sequence[str] = (),
     fetch_sources: Callable[[str], Awaitable[int]] | None = None,
+    clock: Clock | None = None,
 ) -> tuple[WeeklyLandscapeStage, list[LandscapeRunRequest]]:
-    """The stage over one week's volume, as the composition root wires it; and the requests it made."""
+    """The stage over one week's volume, as the composition root wires it; and the requests it made.
+
+    With a `clock`, the cache's read takes 5 s, the plan texts 7 s and reaching the bucket to publish 2 s.
+    """
     volume = week.data_dir
     objects = FsEvidenceObjectStore(volume)
     blobs = FsEvidenceObjectStore(volume, subdirectory=BLOB_DIRECTORY.parent)
@@ -88,15 +153,21 @@ def stage_over(
             objects=objects, blobs=blobs, object_path_for=objects.path_for, blob_path_for=blobs.path_for
         ),
         suppression=RecordedSuppressionList(local_suppression_list_file(volume)),
-        classifications=LocalClassificationStore(volume),
+        classifications=(
+            LocalClassificationStore(volume)
+            if clock is None
+            else SlowCache(LocalClassificationStore(volume), clock, 5.0)
+        ),
         objects=objects,
         run_log=None,
         reports_dir=volume / "reports" / "landscape",
         acceptances=acceptances,
         today=lambda: SYNTHETIC_RUN_TODAY,
-        bucket=lambda: bucket,
+        bucket=lambda: bucket if clock is None else _slow_bucket(bucket, clock),
         model_stage=_no_model_call,  # pyright: ignore[reportArgumentType]
         backfile_caselists=backfiles,
+        aff_assignments=None if clock is None else SlowTexts(clock, 7.0),
+        **({} if clock is None else {"timer": clock}),
     )
     requests: list[LandscapeRunRequest] = []
 
@@ -115,7 +186,17 @@ def stage_over(
         classifications=LocalClassificationStore(volume),
         clock=lambda: SEEDED_AT,
     )
-    return WeeklyLandscapeStage(runner=Spy(), state=state, fetch_sources=fetch_sources), requests
+    stage = (
+        WeeklyLandscapeStage(runner=Spy(), state=state, fetch_sources=fetch_sources)
+        if clock is None
+        else WeeklyLandscapeStage(runner=Spy(), state=state, fetch_sources=fetch_sources, timer=clock)
+    )
+    return stage, requests
+
+
+def _slow_bucket(bucket: FsEvidenceObjectStore, clock: Clock) -> FsEvidenceObjectStore:
+    clock.now += 2.0
+    return bucket
 
 
 @pytest.fixture
@@ -431,6 +512,72 @@ async def test_a_fetch_that_fails_is_the_caselists_failure_and_nothing_is_publis
     assert isinstance(report.failure, BlobIntegrityError)
     assert requests == [], "no report from a volume missing its sources"
     assert await keys(bucket, "reports/landscape/") == []
+
+
+# ------------------------------------------------------------------------------------------------
+# Each phase's seconds (the PM's ruling of 2026-12-03)
+# ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_each_phase_records_the_seconds_it_took_and_the_total_holds_them_all(
+    bucket: FsEvidenceObjectStore, tmp_path: Path
+) -> None:
+    await seed_empty(bucket, tmp_path)
+    clock = Clock()
+
+    async def fetch(caselist: str) -> int:
+        clock.now += 3.0
+        return 1
+
+    stage, _ = stage_over(plant_synthetic_run(tmp_path / "week-1"), bucket, fetch_sources=fetch, clock=clock)
+
+    (report,) = (await stage.regenerate(caselists=[CASELIST])).caselists
+
+    assert report.outcome is LandscapeCaselistOutcome.PUBLISHED, report.reason
+    assert (
+        report.fetch_seconds,
+        report.text_caches_seconds,
+        report.placement_seconds,
+        report.publish_seconds,
+        report.total_seconds,
+    ) == (3.0, 7.0, 5.0, 2.0, 17.0)
+
+
+@pytest.mark.anyio
+async def test_a_held_publish_records_its_seconds_as_the_publish_phase(
+    bucket: FsEvidenceObjectStore, tmp_path: Path
+) -> None:
+    await seed_empty(bucket, tmp_path)
+    clock = Clock()
+    week = plant_synthetic_run(tmp_path / "week-1", planted_tags=TOURNAMENT_IN_A_TAG)
+    stage, _ = stage_over(week, bucket, clock=clock)
+
+    (report,) = (await stage.regenerate(caselists=[CASELIST])).caselists
+
+    assert report.outcome is LandscapeCaselistOutcome.HELD
+    assert (report.publish_seconds, report.fetch_seconds, report.total_seconds) == (2.0, None, 14.0)
+
+
+@pytest.mark.anyio
+async def test_a_failed_fetch_keeps_its_seconds_and_the_caselists_total(
+    bucket: FsEvidenceObjectStore, tmp_path: Path
+) -> None:
+    await seed_empty(bucket, tmp_path)
+    clock = Clock()
+
+    async def fetch(caselist: str) -> int:
+        clock.now += 4.0
+        raise BlobIntegrityError(f"raw/{caselist}/planted", "0" * 64)
+
+    stage, _ = stage_over(plant_synthetic_run(tmp_path / "week-1"), bucket, fetch_sources=fetch, clock=clock)
+
+    (report,) = (await stage.regenerate(caselists=[CASELIST])).caselists
+
+    assert report.outcome is LandscapeCaselistOutcome.FAILED
+    assert (report.fetch_seconds, report.total_seconds) == (4.0, 4.0)
+    never_reached = (report.text_caches_seconds, report.placement_seconds, report.publish_seconds)
+    assert never_reached == (None, None, None)
 
 
 @pytest.mark.anyio

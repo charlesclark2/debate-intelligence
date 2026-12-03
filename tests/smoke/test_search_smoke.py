@@ -115,7 +115,7 @@ def test_search_runs_offline_and_names_the_provider_it_could_not_ask(installed_c
         "link",
         False,
     )
-    assert expansion["generic_links"] is True
+    assert expansion.get("generic_links") is True
 
 
 def test_an_agenda_item_pairs_the_politics_links_with_the_bundled_nhi_template(

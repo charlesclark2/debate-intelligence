@@ -15,7 +15,7 @@ import {
   parsePage,
 } from '@/lib/content'
 import type { DonationConfig } from '@/lib/donations'
-import { loadDonationConfig } from '@/lib/donations'
+import { loadDonationConfig, parseDonationConfig } from '@/lib/donations'
 import { consentPlaceholders, loadMediaConsent } from '@/lib/media-consent'
 import type { MediaConsent } from '@/lib/media-consent'
 import { checkPublishingPolicy, describeFinding } from '@/lib/publishing-policy'
@@ -475,6 +475,15 @@ describe('the donate page (src/lib/donations.ts, scripts/check-donate-page.ts)',
     for (const detail of details) {
       expectNoTrace(detail)
     }
+  })
+
+  it('names a config field it does not have without the key', () => {
+    const config = loadDonationConfig()
+    const message = thrown(() =>
+      parseDonationConfig({ ...config, checkInstructions: { ...config.checkInstructions, [NAME]: 'x' } }),
+    )
+    expectNoTrace(message)
+    expect(message).toMatch(/  - checkInstructions: has a field it does not have$/m)
   })
 
   /**

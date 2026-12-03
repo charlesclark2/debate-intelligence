@@ -29,8 +29,8 @@ import type { Results } from '@/lib/results'
 import { loadSchedule } from '@/lib/tournaments'
 
 import { describeViolations, findAccessibilityViolations } from './axe'
-import { FIXTURE_SEASON, STUDENTS, contentWith, replaceOnce } from './content-fixture'
-import { SEASON_FIXTURE, oneResult, resultsContent, resultsSiteRoot } from './results-fixture'
+import { FIXTURE_SEASON, NEXT_SEASON, STUDENTS, contentWith, replaceOnce, rolledOver } from './content-fixture'
+import { SEASON_FIXTURE, oneResult, resultsContent, resultsSiteRoot, withResults } from './results-fixture'
 
 /**
  * The season's results (v1-e37-t06): content/results.yaml, the /results/ page and the three
@@ -135,6 +135,55 @@ describe('content/results.yaml, loaded', () => {
  * whenever a named student's entry does not allow the full name this season, the result is
  * printed in team-level form with nothing changed in content/results.yaml. Both directions.
  */
+/**
+ * Names after the season rolls over: the coach's ruling of 2026-12-03 (v1-e37-t16, option A), for
+ * results as for announcements. A season's results keep their names while that season's consent
+ * stood, checked as of the results file's own season, and a new season's results need current
+ * consent. The manifest is ROLLED_OVER, moved to 2027-28; every name is invented.
+ */
+describe('who a result names after the season rolls over', () => {
+  const rolled = { 'media-consent.yaml': rolledOver() }
+  function onlyLine(yaml: string, more: Record<string, (source: string) => string> = {}): string {
+    const [group] = loadResults(resultsContent(yaml, [], { ...rolled, ...more })).groups
+    return resultLine(group!.results[0]!)
+  }
+
+  it("keeps last season's names on last season's results: a graduate, a renewed student and one not yet renewed", () => {
+    expect(onlyLine(oneResult({ students: '[Sam Okafor]' }))).toBe('First place, Varsity Lincoln-Douglas: Sam Okafor (2027)')
+    expect(onlyLine(oneResult({ students: '[Jordan Rivera]' }))).toBe('First place, Varsity Lincoln-Douglas: Jordan Rivera (2028)')
+    expect(onlyLine(oneResult({ students: '[Avery Chen]' }))).toBe('First place, Varsity Lincoln-Douglas: Avery Chen (2029)')
+  })
+
+  it("prints the team-level form on last season's results for a student with no consent that season", () => {
+    expect(onlyLine(oneResult({ students: '[Morgan Blake]' }))).toBe(
+      'First place, Varsity Lincoln-Douglas: a Whitefish Bay debater',
+    )
+  })
+
+  it("passes the guard in the words the page prints, against last season's consent", () => {
+    const directory = resultsContent(oneResult({ students: '[Sam Okafor]' }), [], rolled)
+    const { errors } = checkPublishingPolicy({
+      pages: resultsGuardedContent(directory),
+      settings: loadSiteSettings(),
+      consent: loadMediaConsent(directory),
+    })
+    expect(errors).toEqual([])
+  })
+
+  it("needs current consent for the new season's results", () => {
+    const line = (students: string) => {
+      const yaml = oneResult({ date: '2027-10-16', students })
+      const newSeason = (source: string) =>
+        replaceOnce(`season: '${FIXTURE_SEASON}'`, `season: '${NEXT_SEASON}'`)(withResults(yaml)(source))
+      return onlyLine(yaml, { 'results.yaml': newSeason })
+    }
+    expect(line('[Sam Okafor]')).toBe('First place, Varsity Lincoln-Douglas: a Whitefish Bay debater')
+    expect(line('[Avery Chen]')).toBe('First place, Varsity Lincoln-Douglas: a Whitefish Bay debater')
+    expect(line('[Jordan Rivera]')).toBe('First place, Varsity Lincoln-Douglas: Jordan Rivera (2028)')
+    expect(line('[Morgan Blake]')).toBe('First place, Varsity Lincoln-Douglas: Morgan Blake (2028)')
+  })
+})
+
 describe('who a result names', () => {
   function onlyLine(yaml: string): string {
     const [group] = loadResults(resultsContent(yaml)).groups

@@ -48,6 +48,8 @@ export interface FixtureStudent {
   publishedForm?: 'full-name-and-class-year' | 'first-name-only'
   season?: string
   dateChecked?: string
+  /** Consent records for seasons before `season`, kept for those seasons' items (v1-e37-t16). */
+  earlierSeasons?: ReadonlyArray<{ season: string; consentReference: string; dateChecked: string }>
 }
 
 /** Four students with current-season consent, and two whose entries do not allow a full name. */
@@ -80,8 +82,57 @@ function consentEntry(student: FixtureStudent): string {
     `    consentReference: ${student.consentReference}`,
     `    season: '${student.season ?? FIXTURE_SEASON}'`,
     `    dateChecked: ${student.dateChecked ?? '2026-09-18'}`,
+    ...(student.earlierSeasons === undefined || student.earlierSeasons.length === 0
+      ? []
+      : [
+          '    earlierSeasons:',
+          ...student.earlierSeasons.flatMap((record) => [
+            `      - season: '${record.season}'`,
+            `        consentReference: ${record.consentReference}`,
+            `        dateChecked: ${record.dateChecked}`,
+          ]),
+        ]),
     '',
   ].join('\n')
+}
+
+/** The season after FIXTURE_SEASON, for the rollover tests. */
+export const NEXT_SEASON = '2027-28'
+
+/**
+ * The fixture manifest after the 2027-28 start-of-season check, as the coach's ruling of
+ * 2026-12-03 has it kept (v1-e37-t16): an item published in a season keeps its names while that
+ * season's consent stood, and a new item needs current consent.
+ */
+export const ROLLED_OVER = {
+  /** Graduated in 2027. Kept for 2026-27's items, with no consent for 2027-28 and none to come. */
+  graduated: { publishedName: 'Sam Okafor', graduationYear: 2027, consentReference: 'MC-2026-021' },
+  /** Renewed for 2027-28, with the 2026-27 record kept beside the new one. */
+  renewed: {
+    publishedName: 'Jordan Rivera',
+    graduationYear: 2028,
+    consentReference: 'MC-2027-014',
+    season: NEXT_SEASON,
+    dateChecked: '2027-08-20',
+    earlierSeasons: [{ season: FIXTURE_SEASON, consentReference: 'MC-2026-014', dateChecked: '2026-09-18' }],
+  },
+  /** A returning student whose 2027-28 form has not arrived. */
+  notRenewed: { publishedName: 'Avery Chen', graduationYear: 2029, consentReference: 'MC-2026-033' },
+  /** Joined in 2027-28: no consent for 2026-27 at all. */
+  joined: {
+    publishedName: 'Morgan Blake',
+    graduationYear: 2028,
+    consentReference: 'MC-2027-040',
+    season: NEXT_SEASON,
+    dateChecked: '2027-08-20',
+  },
+} as const satisfies Record<string, FixtureStudent>
+
+/** The manifest moved to NEXT_SEASON with these students: the rollover's start-of-season check. */
+export function rolledOver(
+  students: readonly FixtureStudent[] = Object.values(ROLLED_OVER),
+): (source: string) => string {
+  return (source) => replaceOnce(`\nseason: '${FIXTURE_SEASON}'\n`, `\nseason: '${NEXT_SEASON}'\n`)(withConsent(students)(source))
 }
 
 /**

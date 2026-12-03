@@ -37,7 +37,8 @@ import {
 
 import { announcementsContent, announcementsSiteRoot, validAnnouncement } from './announcements-fixture'
 import { describeViolations, findAccessibilityViolations } from './axe'
-import { STUDENTS, replaceOnce } from './content-fixture'
+import { ROLLED_OVER, STUDENTS, replaceOnce, rolledOver } from './content-fixture'
+import type { FixtureStudent } from './content-fixture'
 import { TEST_BUILD_DATE } from './build-date'
 
 /**
@@ -471,6 +472,72 @@ describe("a consented student's name in an announcement", () => {
     expect(named.who).toBe('Jordan Rivera (2028)')
     const item = validAnnouncement({}, `Congratulations to ${named.who} on the result.`)
     expect(checkAnnouncements(announcementsContent({ 'item.md': item })).problems).toEqual([])
+  })
+})
+
+/**
+ * Names after the season rolls over: the coach's ruling of 2026-12-03 (v1-e37-t16, option A). An
+ * item published during a season keeps its names while that season's consent stood: the guard
+ * checks consent as of the item's own date, and a new item needs current consent. The item still
+ * leaves by its own expiry, and Removal on request still takes a name down at once. Until then a
+ * file naming last season's student failed the build from the start-of-season check on. The
+ * manifest here is ROLLED_OVER, moved to 2027-28; every name is invented.
+ */
+describe('names after the season rolls over', () => {
+  const { graduated, renewed, notRenewed, joined } = ROLLED_OVER
+  const named = (student: { publishedName: string; graduationYear: number }) =>
+    `${student.publishedName} (${student.graduationYear})`
+  const problemsFor = (date: string, body: string, students?: FixtureStudent[]) =>
+    checkAnnouncements(
+      announcementsContent({ 'item.md': validAnnouncement({ date }, body) }, { 'media-consent.yaml': rolledOver(students) }),
+    ).problems.map(describeFinding)
+
+  const LAST_SEASON = '2026-10-20'
+  const THIS_SEASON = '2027-09-14'
+
+  it("keeps last season's names in last season's item, against the consent that stood on its date", () => {
+    expect(
+      problemsFor(
+        LAST_SEASON,
+        `Well done ${named(graduated)}, ${named(renewed)} and ${named(notRenewed)} on reaching quarterfinals.`,
+      ),
+    ).toEqual([])
+  })
+
+  it("refuses a name in last season's item when no consent stood that season", () => {
+    expect(problemsFor(LAST_SEASON, `Well done ${named(joined)} on reaching quarterfinals.`)).toEqual([
+      expect.stringMatching(
+        /^content\/announcements\/item\.md: names "Morgan Blake", whose consent entry is for season 2027-28, checked 2027-08-20\. The item is from season 2026-27, and the entry records no consent confirmed in that season\..*\(docs\/policies\/website-publishing\.md, Students 2; Consent renewal and the start-of-season check 1\)$/,
+      ),
+    ])
+  })
+
+  it.each([
+    ['who has graduated', graduated],
+    ['whose form for the new season has not arrived', notRenewed],
+  ])('needs current consent for a new item: refuses a student %s', (_case, student) => {
+    expect(problemsFor(THIS_SEASON, `Well done ${named(student)} on reaching quarterfinals.`)).toEqual([
+      expect.stringMatching(/whose consent entry is for season 2026-27, checked 2026-09-18\. Consent does not carry over between seasons/),
+    ])
+  })
+
+  it('names a renewed or a new student in a new item', () => {
+    expect(problemsFor(THIS_SEASON, `Well done ${named(renewed)} and ${named(joined)} on reaching quarterfinals.`)).toEqual([])
+  })
+
+  it("lets Removal on request win: an entry deleted takes the name off last season's item too", () => {
+    const others = Object.values(ROLLED_OVER).filter((student) => student !== graduated)
+    expect(problemsFor(LAST_SEASON, `Well done ${named(graduated)} on reaching quarterfinals.`, others)).toEqual([
+      expect.stringMatching(/names "Sam Okafor", which has no entry in content\/media-consent\.yaml/),
+    ])
+  })
+
+  it("lets Removal on request win: a first-name-only request reaches last season's item too", () => {
+    const reduced = { ...renewed, publishedForm: 'first-name-only' as const }
+    const students = Object.values(ROLLED_OVER).map((student) => (student === renewed ? reduced : student))
+    expect(problemsFor(LAST_SEASON, `Well done ${named(renewed)} on reaching quarterfinals.`, students)).toEqual([
+      expect.stringMatching(/names the student of consent entry MC-2027-014 in full, and the entry allows the first name only/),
+    ])
   })
 })
 

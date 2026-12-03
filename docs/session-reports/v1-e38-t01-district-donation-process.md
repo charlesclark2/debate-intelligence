@@ -393,15 +393,57 @@ v1-e38-t01 (donations policy 1.0, awaiting the coach's approval): three points f
 
 Nothing to run.
 
-**Coach action: approve version 1.0 of the donations policy**, or say what to change. The session
-then records the approval (name, role, date, version), corrects the website publishing policy's
-"not yet written" (and, if the PM agrees, its URL wording) as its version 1.5 with the same
-approval, sets the Goal `Succeeded`, and re-runs the checks.
+**Coach action: approve version 1.0 of the donations policy and version 1.5 of the website
+publishing policy together**, or say what to change. The session then records both approvals
+(name, role, date, version), sets the Goal `Succeeded`, and re-runs the checks and the affected
+set.
 
 ### Files changed
 
 - `docs/policies/donations.md`: version 1.0, the district's answers and every section.
+- `docs/policies/website-publishing.md`: version 1.5, awaiting approval (PM ruling 2 below).
 - `docs/session-reports/v1-e38-t01-district-donation-process.md`: this section.
+
+### PM rulings of 2026-12-02, and what this session did with them
+
+The PM answered the three questions above the same day.
+
+1. **t02 holds check instructions (option a).** The PM amends `v1-e38-t02` in the next batch. This
+   task does not edit t02's spec; the need is under [Follow-up work](#follow-up-work-2026-12-02).
+2. **Website publishing policy version 1.5 (option a), in this pull request.** Written in
+   `ad8e0f6`: [Donations](../policies/website-publishing.md#donations) 2 and 3 and
+   [Pre-publication checklist](../policies/website-publishing.md#pre-publication-checklist) item 9
+   now read "the approved payment URL or, where there is none, the approved check instructions";
+   Scope and References link `donations.md` instead of calling it "not yet written". The version
+   note says it loosens nothing. The header says version 1.4 governs until the Approval table
+   records 1.5, so a merge before the coach's approval would not trip that policy's standing rule.
+   The site code cites these rules by number only (`git grep website-publishing` over `site/`), and
+   no number changed.
+3. **Accepted.** The register already records the delivery address and both receipt routes as the
+   head coach's instruction of 2026-12-02, and question 15 as answered in person by the activities
+   director on 2026-12-02. No change was needed. The deviations above about these stand as
+   recorded and are settled by this ruling.
+
+The donations policy's Approval section now says that version 1.0 goes to the coach with website
+publishing 1.5, each recorded in its own policy's table.
+
+| Command (after `ad8e0f6`) | Result |
+|---|---|
+| `uv run scripts/check_links.py` | `OK: 4006 relative links and anchors in 686 Markdown files` |
+| `uv run scripts/docs_index.py --check-descriptions` | `All 73 indexed documents under docs/ have a description` |
+| `uv run scripts/check_command_blocks.py` | `OK: no # comments in 743 shell code blocks in 263 Markdown files` |
+
+### Follow-up work (2026-12-02)
+
+- **`v1-e38-t02` needs the PM's amendment before it starts** (ruling 1): `site/config/donations.json`
+  holds the check instructions: payee `Whitefish Bay School District`, memo line `Debate`, and the
+  high school main office's mailing address. The build fails when any of them is not verbatim in
+  `docs/policies/donations.md`. `approvedUrl` and `approvedHost` become optional and absent today,
+  and keep their guard (verbatim in `donations.md`, host allowlisted) for the day the district
+  opens an online account. Its ac2, ac3 and ac4 ("leaving the team site for the district's payment
+  page") assume a URL today.
+- The earlier follow-up (the website publishing policy's "not yet written") is done in version 1.5,
+  pending the coach's approval.
 
 ## PM review
 

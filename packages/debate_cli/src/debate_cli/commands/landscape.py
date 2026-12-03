@@ -97,10 +97,13 @@ state stays in the data directory, where a deleted copy cannot take it: the clas
 review queue, the plan-text and analytic-text caches, the scan acceptances, the model cassettes and
 usage log, and the bundle. `--json`'s `restored_copy` names the copy, `null` without one. Refused, exit
 `2`, for the data directory, a directory inside it or holding it, one inside a checkout, one that is no
-directory, a copy holding no weekly manifest of the caselist, and a copy whose newest parsed directory of
-it is not this build's parser version. In bucket mode `--publish` without it is refused, exit `1`, with
-the runbook in the hint (`docs/runbooks/landscape-report-from-the-cloud-run.md`): the data directory's
-newest snapshot is not the newest week. A dry run, and a report kept on this machine, need no copy.
+directory, a directory with no `debate-research-restored-copy.json` at its root (`RESTORED_COPY_UNMARKED`,
+`v1-e40-t23`: the marker every copy the restore makes holds, checked before the copy is read, the bucket
+asked or the run lock taken), a copy holding no weekly manifest of the caselist, and a copy whose newest
+parsed directory of it is not this build's parser version. In bucket mode `--publish` without it is
+refused, exit `1`, with the runbook in the hint (`docs/runbooks/landscape-report-from-the-cloud-run.md`):
+the data directory's newest snapshot is not the newest week. A dry run, and a report kept on this machine,
+need no copy.
 
 ## Exit codes
 
@@ -434,8 +437,8 @@ def report(
             RESTORED_COPY_FLAG,
             file_okay=False,
             help="Read the caselist's cards from this copy restored from the bucket "
-            "(`caselist restore-run-state --with-sources`); the landscape's own state stays in the data "
-            "directory. Required to publish in bucket mode.",
+            "(`caselist restore-run-state --with-sources`), which holds the restore's marker; the "
+            "landscape's own state stays in the data directory. Required to publish in bucket mode.",
         ),
     ] = None,
     json_output: Annotated[

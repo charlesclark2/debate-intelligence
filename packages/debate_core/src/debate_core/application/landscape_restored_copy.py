@@ -74,11 +74,17 @@ def restored_copy_refusal(copy: Path, *, data_dir: Path) -> str | None:
 def unmarked_copy_refusal(copy: Path) -> str | None:
     """Why `copy` is no copy `caselist restore-run-state` made, or `None` when its root holds the marker.
 
-    Skeleton for the red run (`v1-e40-t23`): refuses nothing, whatever the copy holds.
+    Asks only whether the marker is a file at the copy's root: nothing of the copy is read, the marker's
+    contents included, so this runs before the copy, the bucket or the run lock is touched
+    (`v1-e40-t23`). A copy restored by a build before `v1-e40-t21` holds none and is refused; it is
+    restored again.
     """
-    assert RESTORED_COPY_MARKER
-    del copy
-    return None
+    if (copy.expanduser().resolve() / RESTORED_COPY_MARKER).is_file():
+        return None
+    return (
+        f"it holds no {RESTORED_COPY_MARKER} at its root, which every copy `caselist restore-run-state` "
+        "makes holds"
+    )
 
 
 def publish_refusal(

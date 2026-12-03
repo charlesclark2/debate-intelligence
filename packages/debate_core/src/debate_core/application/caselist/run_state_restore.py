@@ -88,7 +88,6 @@ RESTORE_COMMAND: Final = "caselist restore-run-state"
 """The command the lock's holder names while the restore holds it."""
 
 
-
 class RestoreTargetRefused(DomainError):
     """The directory named is one a restore must not write into. Nothing was taken or written."""
 

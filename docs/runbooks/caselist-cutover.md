@@ -1419,10 +1419,9 @@ case "$COPY" in "$HOME/.debate-research/prod-publish-2"*) rm -rf "$COPY" && echo
 rm -f /tmp/prod-publish-restore.json /tmp/prod-publish-plan-*.json /tmp/prod-publish-hsld26.json /tmp/prod-publish-hspolicy26.json /tmp/prod-publish-hspf26.json /tmp/prod-publish-openev.json /tmp/prod-publish-parsed-*.json /tmp/prod-publish-index.json
 ls -d "$HOME"/.debate-research/prod-publish-* 2>/dev/null | wc -l
 find -H "$HOME" /tmp \( -path "$HOME/Library" -o -path "$HOME/.Trash" \) -prune -o -type f -name debate-research-restored-copy.json -print 2>/dev/null | sed 's|/debate-research-restored-copy.json$||' | grep -vxF -e "$HOME/.debate-research/dev" -e "$HOME/.debate-research/prod" | awk '{ print } END { print "restored copies: " NR }'
-find -H "$HOME" /tmp -maxdepth 3 \( -path "$HOME/Library" -o -path "$HOME/.Trash" \) -prune -o -name debate.sqlite3 -print 2>/dev/null | sed 's|/debate.sqlite3$||' | grep -vxF -e "$HOME/.debate-research/dev" -e "$HOME/.debate-research/prod" | while IFS= read -r FOUND; do [ -f "$FOUND/debate-research-restored-copy.json" ] || echo "$FOUND"; done | awk '{ print } END { print "restored before the marker: " NR }'
 ```
-Success looks like `removed …`, `0`, then `restored copies: 0` and `restored before the marker: 0`. A
-directory listed above a count is a copy left behind. A `prod-publish-` copy is deleted by setting
+Success looks like `removed …`, `0`, then `restored copies: 0`. A directory listed above the count is
+a copy left behind. A `prod-publish-` copy is deleted by setting
 `WEEK` to its date and running this block again. Any other copy is deleted with the deleting block of
 the runbook that restored it, as the annual purge's step 1 says.
 

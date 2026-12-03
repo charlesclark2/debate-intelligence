@@ -218,6 +218,18 @@ describe('the pages and the other content files (src/lib/content.ts)', () => {
     expect(message).toMatch(/^content\/email-updates\.json: is not valid JSON/)
   })
 
+  /** Where Node's message gives the place, without quoting the file, the message gives it too. */
+  it('names a JSON file that cannot be read by the line and column the parser gives', () => {
+    const directory = contentWith({
+      'email-updates.json': replaceOnce('"Stay in touch",', `"Stay in touch, ${NAME}"`),
+    })
+    const message = thrown(() => loadEmailUpdatesContent(directory))
+    expectNoTrace(message)
+    expect(message).toMatch(
+      /^content\/email-updates\.json: is not valid JSON at line \d+, column 3\. Look for a missing comma or quote, or a comma after the last item$/,
+    )
+  })
+
   it('names a field the file does not have by its line, never the key', () => {
     const directory = contentWith({ 'email-updates.json': replaceOnce('  "eyebrow"', `  "${NAME}": "x",\n  "eyebrow"`) })
     const message = thrown(() => loadEmailUpdatesContent(directory))
@@ -425,17 +437,24 @@ describe('the donate page (src/lib/donations.ts, scripts/check-donate-page.ts)',
     }
   })
 
-  it('names a config JSON cannot read without quoting it', () => {
+  /**
+   * Node quotes the file when the mistake is a stray word, and gives the place without quoting it
+   * when the mistake is a missing comma: the first is named without a place, the second at it.
+   */
+  it.each([
+    ['a stray word', `{"memoLine": ${NAME}}`, /it is not valid JSON\.$/],
+    ['a missing comma', `{\n  "memoLine": "${NAME}"\n  "payee": "x"\n}`, /it is not valid JSON at line 3, column 3\.$/],
+  ])('names a config JSON cannot read without quoting it: %s', (_case, json, expected) => {
     const root = mkdtempSync(join(tmpdir(), 'donate-site-'))
     try {
       const site = join(root, 'site')
       mkdirSync(join(site, 'config'), { recursive: true })
       mkdirSync(join(root, 'docs', 'policies'), { recursive: true })
-      writeFileSync(join(site, 'config', 'donations.json'), `{"memoLine": ${NAME}}`)
+      writeFileSync(join(site, 'config', 'donations.json'), json)
       writeFileSync(join(root, 'docs', 'policies', 'donations.md'), '# Donations\n')
       const message = thrown(() => loadDonationConfig(site))
       expectNoTrace(message)
-      expect(message).toMatch(/is not valid JSON/)
+      expect(message).toMatch(expected)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

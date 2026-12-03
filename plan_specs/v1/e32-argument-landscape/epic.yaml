@@ -30,6 +30,11 @@ spec:
     v1-e32-t02); the model stage for what headings cannot place is v1-e32-t07, which waits on
     E05 and the data-use policy's E32 gate. The first reports show the unclassified share
     honestly rather than waiting for the model.
+    (PM amendment 2026-12-03.) V1 ships the deterministic landscape: v1-e32-t07 is cancelled
+    and v1-e32-t66's block stage closed below the bar, so no model stage is on. The rule for
+    any future model stage, from v1-e32-t66's ruling of 2026-12-02: a model rationale can
+    carry a name no card sent, so before a stage is turned on the scan runs over every cached
+    rationale and every cassette, not only the prompt inputs, and a hit blocks the stage.
   priority: 1
   constraints:
     majorVersion: v1

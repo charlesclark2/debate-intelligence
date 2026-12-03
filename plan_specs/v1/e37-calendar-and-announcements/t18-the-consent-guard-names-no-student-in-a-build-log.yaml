@@ -1,0 +1,85 @@
+# TASK v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log - The consent guard's messages name no student, so a public build log carries none
+# Epic: E37 — Calendar & Announcements (Coach-Editable) | Release: v1.6 (Public team website) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.6
+    debate/epic: v1-e37-calendar-and-announcements
+  annotations:
+    debate/title: "The consent guard's messages name no student, so a public build log carries none"
+spec:
+  # Filed by the PM, 2026-12-03, from v1-e37-t16's review.
+  description: >-
+    Publishing policy Students 10 says build logs and continuous-integration output carry no
+    student name, and this repository is public, so CI's site job logs are public. Two of the
+    guard's messages in site/src/lib/publishing-policy.ts still print the name they found: a
+    name with no entry in content/media-consent.yaml ("names <name>, which has no entry"), and a
+    name whose consent entry is for another season ("names <name>, whose consent entry is for
+    season ..."). v1-e37-t16 already names the consent entry, never the student, for the
+    published-form rule. Make both the same: the stale-season message names the consent entry by
+    its reference; the no-entry message, which has no entry to name, names the file, the line
+    and column where the run starts, and its length in characters, never its text. Then sweep
+    every other message the site's build, guards and scripts can print (site/src, site/scripts)
+    for one that interpolates text from content, and either show it cannot hold a name or make
+    it name a location instead. Update the coach's editing guide where it says what a message
+    names. Tests use invented names only.
+  priority: 2
+  constraints:
+    packages: [site/src, site/scripts, site/tests, docs/guides]
+    forbidden:
+      - A real student's name in a test, fixture, commit message or report
+      - A guard loosened to keep a message
+      - An update of pnpm or of the site's lockfile
+  context:
+    - kind: TaskRef
+      name: v1-e37-t16-announcement-guard-follow-ups
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Neither consent message prints the name it found, for an announcement, a page or a result,
+        and each names a reference or a location instead, by tests shown failing first in which
+        an invented name never appears in any message.
+    - id: ac2
+      description: >-
+        Every other message that interpolates content text is listed in the report, with why it
+        cannot hold a name or the change that makes it name a location.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.6
+    debate/epic: v1-e37-calendar-and-announcements
+spec:
+  description: >-
+    The consent guard's messages name no student, so a public build log carries none.
+  goalRef:
+    name: v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log
+  graph:
+    nodes:
+      - id: the-consent-guard-names-no-student-in-a
+        kind: Task
+        name: Consent messages name no student
+        description: >-
+          The consent guard's messages name no student, so a public build log carries none.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Consent messages name no student tests pass
+            command: pnpm
+            args: [--dir, site, exec, vitest, run, tests/content-policy.test.ts]
+status:
+  phase: Pending

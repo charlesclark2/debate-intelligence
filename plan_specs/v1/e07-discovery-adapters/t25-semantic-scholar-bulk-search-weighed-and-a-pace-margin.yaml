@@ -39,7 +39,9 @@ spec:
     - id: ac1
       description: >-
         The proposal, with the operator's measured comparison, is ruled on by the PM before
-        any code.
+        any code; where Semantic Scholar refuses the comparison, it is ruled on the
+        documentation, read and dated in the report (PM amendment 2026-12-03, from Q2 of the
+        same day).
     - id: ac2
       description: >-
         What the ruling asks for holds, by tests on virtual time and recorded-shape fixtures

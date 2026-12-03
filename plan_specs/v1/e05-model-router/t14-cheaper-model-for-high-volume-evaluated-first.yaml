@@ -14,6 +14,11 @@ metadata:
   annotations:
     debate/title: "A cheaper model for the high-volume route, chosen by the coach-labelled evaluation"
 spec:
+  # Cancelled by the PM, 2026-12-03. Its 2026-11-14 amendment made its evaluation
+  # v1-e32-t66's block classification. t66 closed on 2026-12-02 with a no-go (0.512 on the first
+  # sample against the per-card prompt's 0.692, both under 0.70), so V1's landscape ships
+  # deterministic, with no model stage whose cost a cheaper model would cut. A cheaper model
+  # for high_volume is a V1.x question, for whenever a model stage meets the bar.
   # Filed by the PM, 2026-10-27, from the operator's question of 2026-10-27 (why only Haiku and Sonnet).
   description: >-
     Every route names a Claude model, and the prompts, the structured-output probes
@@ -64,7 +69,7 @@ spec:
         For the approved candidates, the evaluation's scores, repair rate, refusals and cost
         per card beside the current model, recorded in docs/data as counts only (operator).
 status:
-  phase: Pending
+  phase: Cancelled
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

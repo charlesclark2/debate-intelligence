@@ -499,5 +499,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e05-t20-prod-routes-on-the-4x-models
+    - id: t21
+      kind: Task
+      name: 'The model budget is $100 a month in each profile, and the account alarm watches $200'
+      description: >-
+        The model budget is $100 a month in each profile, and the account alarm watches $200.
+      inputs:
+        specRef: plan_specs/v1/e05-model-router/t21-the-model-budget-is-100-dollars-a-month-in-each-profile.yaml
+        goalRef: v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile
+      dependsOn:
+      - t15
+      - t16
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile
 status:
   phase: Pending

@@ -29,6 +29,12 @@ spec:
     stay in a local folder outside the repository, which is public. The golden evaluation this task
     builds runs on the operator's machine against that folder, as the parser evaluation does, and CI
     runs only what needs no snapshot.
+    (PM amendment 2026-12-03, from the rulings of 2026-12-02, items 1 to 6 and (e) A.) CI does
+    not render from the snapshots: it replays the card each expected.docx records in its
+    embedded manifest, and compares the render with expected.docx structurally. The chain
+    upstream of the renderer stays the operator's local --check over the snapshot folder. No
+    structure JSON is written or committed: the canonical form is built in memory for the
+    comparison, and a failure prints ids, indexes, ranges, properties and lengths, never text.
   priority: 1
   constraints:
     packages: [tests/golden, scripts]
@@ -51,7 +57,8 @@ spec:
         the case, paragraph index and run range.
     - id: ac3
       description: >-
-        `uv run pytest tests/golden --update-goldens` rewrites expected files locally and refuses when CI=true.
+        `uv run pytest tests/golden --update-goldens` rewrites expected.docx locally by replay, with no
+        snapshot, and refuses when CI is set (PM amendment 2026-12-03).
     - id: ac4
       description: >-
         The golden suite runs in the default CI job in under 60 seconds.
@@ -104,8 +111,9 @@ spec:
         kind: Task
         name: --update-goldens option
         description: >-
-          Add a pytest option regenerating expected.docx/structure JSON locally, blocked when CI=true, and
-          document the review expectation in tests/golden/README.md.
+          Add a pytest option regenerating expected.docx locally by replay (no structure JSON, PM
+          amendment 2026-12-03), blocked when CI is set, and document the review expectation in
+          tests/golden/README.md.
         dependsOn: [golden-comparison]
         outputs: [tests/golden/conftest.py, tests/golden/README.md]
         estimatedEffort: 1h

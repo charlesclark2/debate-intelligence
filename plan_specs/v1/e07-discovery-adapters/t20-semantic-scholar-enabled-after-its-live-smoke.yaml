@@ -66,12 +66,14 @@ spec:
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The operator's live smokes, keyless and (if a key exists) keyed, have passed and are
-        recorded by the PM (operator).
+        The operator's keyed live smoke has passed and is recorded by the PM, and the keyless
+        one is recorded, whatever it answers (operator; PM amendment 2026-12-03, from ruling 1
+        of 2026-12-02).
     - id: ac2
       description: >-
-        Both profiles enable semantic_scholar and the guides say what a student without a
-        key sees, by tests on the committed profiles shown failing first.
+        The dev profile enables semantic_scholar, prod's waits for v1-e07-t26, and the guides
+        say what a student without a key sees, by tests on the committed profiles shown failing
+        first (PM amendment 2026-12-03).
     - id: ac3
       description: >-
         (PM amendment 2026-11-11) Without a key Semantic Scholar is not configured, named

@@ -447,5 +447,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e37-t17-a-speaker-award-names-the-speaker-alone
+    - id: t18
+      kind: Task
+      name: 'The consent guard''s messages name no student, so a public build log carries none'
+      description: >-
+        The consent guard's messages name no student, so a public build log carries none.
+      inputs:
+        specRef: plan_specs/v1/e37-calendar-and-announcements/t18-the-consent-guard-names-no-student-in-a-build-log.yaml
+        goalRef: v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log
+      dependsOn:
+      - t16
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log
 status:
   phase: Pending

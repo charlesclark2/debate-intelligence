@@ -32,6 +32,13 @@ spec:
     site's accessibility bar. Boundaries: the district process and approved URL are t01; the opt-in donor
     thank-you section is t03; hosting, security headers and deploys are v1-e36-t02/t05; the page layout
     and footer components come from v1-e36-t03/t04.
+    (PM amendment 2026-12-03, from the PM's ruling 1 on v1-e38-t01 of 2026-12-02.) The district
+    has no online account, so there is no payment URL. site/config/donations.json holds
+    policyVersion and checkInstructions (payee, memo line, delivery recipient and address),
+    each verbatim from docs/policies/donations.md; approvedUrl and approvedHost are optional and
+    absent, and their guard stays, tested against a fixture policy for the day the district has
+    a URL. The page shows the instructions in a block marked data-donate-instructions. The
+    site's own paths are under site/src (v1-e36-t03's scaffold).
   priority: 1
   constraints:
     packages: [site/app, site/content, site/config, site/scripts, site/tests]
@@ -62,21 +69,26 @@ spec:
         required district wording, receipts note) comes from site/content, with no invented amounts.
     - id: ac2
       description: >-
-        site/config/donations.json holds approvedUrl, approvedHost and policyVersion, and the build fails
-        when approvedUrl does not appear verbatim in docs/policies/donations.md.
+        site/config/donations.json holds policyVersion and checkInstructions, and approvedUrl and
+        approvedHost only when the policy records a URL; the build fails when any of them does not
+        appear verbatim in docs/policies/donations.md (PM amendment 2026-12-03).
     - id: ac3
       description: >-
         The build-time check fails on any form, input, select, textarea, iframe, third-party script or
         cc-* autocomplete attribute in the donate page, and on any outbound link to approvedHost (or
-        marked as the donate link) whose href is not exactly approvedUrl; fixtures prove each failure.
+        marked as the donate link) whose href is not exactly approvedUrl, on any data-donate-link or
+        payment-provider link while there is no URL, and on a data-donate-instructions block that
+        does not show every check instruction verbatim (PM amendment 2026-12-03); fixtures prove
+        each failure.
     - id: ac4
       description: >-
-        The home page and the site footer link to /donate, and the outbound link is visibly labeled as
-        leaving the team site for the district's payment page.
+        The home page and the site footer link to /donate, and the outbound link, when the policy
+        records a URL, is visibly labeled as leaving the team site for the district's payment page
+        (PM amendment 2026-12-03).
     - id: ac5
       description: >-
         The page passes the site's automated accessibility check (WCAG 2.1 AA), and Charlie approves the
-        rendered copy on the dev preview against the approved policy.
+        rendered copy and check instructions on the dev preview against the approved policy.
 status:
   phase: InProgress
 ---
@@ -132,7 +144,7 @@ spec:
           - type: artifact_exists
             name: Donate page exported
             path: site/out/donate/index.html
-            contentMatch: "data-donate-link"
+            contentMatch: "data-donate-instructions"
       - id: build-guard
         kind: Task
         name: Build-time payment-safety and link check
@@ -191,8 +203,8 @@ spec:
           - type: custom
             name: Charlie approves the donate page on the dev preview
             description: >-
-              Charlie opens /donate on the dev preview, follows the link to confirm it reaches the
-              district's approved payment page, and approves the copy and required wording as matching
-              docs/policies/donations.md before the page is promoted to prod.
+              Charlie opens /donate on the dev preview and approves the copy, the check instructions
+              and the required wording as matching docs/policies/donations.md before the page is
+              promoted to prod (PM amendment 2026-12-03: there is no link to follow).
 status:
   phase: Pending

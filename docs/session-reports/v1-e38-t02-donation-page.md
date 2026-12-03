@@ -284,9 +284,47 @@ Run on the final tree, with this report written.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-02
 
 **Notes:**
+
+Accepted for a partial merge. ac1 to ac4, the config, page, guard and navigation nodes, and lint and axe
+all pass. Two items stay open, so the Goal stays `InProgress`: the coach's review on the dev preview
+(ac5), and the whole offline site suite.
+
+* **Built to the PM's amendment (ruling 1 on `v1-e38-t01`).**
+  * The page holds check instructions only: payee, memo line, recipient and address, each refused by
+    the build unless it is a whole code span of the approved policy.
+  * The URL path is kept and tested against a fixture policy, for the day the district has one.
+  * The post-build guard runs on every build path (`postbuild`), dev and prod.
+* **The evidence is strong.**
+  * Red: 19 failed against a guard that refused nothing. The red run itself exposed a weak recipient
+    rule, and the session replaced it with a stricter one that fails closed.
+  * Planted breaks were run on the real build: a payee change, a memo change in the policy, an `input`,
+    a `data-donate-link`, and the name phrase removed from the consent guard. Each failed the build.
+  * The donate fixtures each fail for their one rule alone.
+* **The copy is within the coach's words.** No amount, nothing about tax, receipts from the district by
+  either route, no student name, no recognition promise, camp scholarships left out. "Hotels on
+  overnight trips" is the spec's phrase, and it is flagged for the coach's review.
+* **Deviations 1 to 7 are accepted.** The `site/src` paths are the scaffold's. `content.ts`,
+  `package.json` (the postbuild) and the README are each needed and small. The footer link comes from
+  `donate.md` by the existing footer rule. The `.tsx` test respects `v1-e36-t10`'s no-`out/` rule. The
+  extra refusals only tighten the guard. The delivery split into recipient and address is accepted.
+  The three name phrases in `media-consent.yaml` are load-bearing, as the planted break shows.
+* **The whole site suite** was refused to the session by its tool permissions. It ran the 16 files and
+  540 tests the change reaches, plus the export checks. The pull request's `ci` site job runs the whole
+  suite, so **merge only on a green `ci`**. Operator follow-up 1 is then optional.
+* **Next: after the merge,** the operator deploys the dev preview from `dev` through the runbook's
+  normal path, on Thursday 2026-12-03 or Friday 2026-12-04 (never a Wednesday), and the coach reviews
+  `/donate/` against `donations.md`. The PM records ac5 and sets the Goal. The page reaches prod only
+  with the coach's approval: with the 2026-12-07 promotion if he has approved by then, otherwise the
+  next one.
+* **Follow-ups, into the PM's batch:** `docs/policies/donations.md` in CI's `site` path filter (E41,
+  p3); a donate smoke check in `site_smoke.py` (p3); the coach's editing guide on `donate.md` and the
+  config (a PM doc edit). The FAQ's camp-scholarship line and a link to `/donate/` are the coach's call
+  at his review.
+
+`scripts/task pr --partial`

@@ -254,6 +254,45 @@ describe('the consent manifest (src/lib/media-consent.ts)', () => {
     expect(message).toMatch(/permittedNamePhrases\.0: is a single word/)
   })
 
+  /**
+   * The start-of-season warnings print in every build, prod included. An image's entry is named by
+   * its consent reference and position, never its path, which a person named; an entry whose
+   * reference is still to come by its position, never the note in the marker.
+   */
+  it('warns of a lapsed entry by its consent reference or its position, never a path or a note', () => {
+    const consent = loadMediaConsent()
+    const lapsed = { season: '2025-26', dateChecked: '2025-09-12' }
+    const warnings = checkPublishingPolicy({
+      pages: [],
+      settings: loadSiteSettings(),
+      consent: {
+        ...consent,
+        season: '2026-27',
+        students: [
+          { ...jordan, publishedForm: 'full-name-and-class-year', consentReference: `[[TBD: form from ${NAME}'s family]]`, ...lapsed },
+        ],
+        images: [
+          { path: '/photos/quinn-halvorsen-at-state.jpg', consentReference: 'MC-PLANT-001', depicts: '1 team member', ...lapsed },
+          { path: '/photos/orientation.jpg', consentReference: `[[TBD: ask ${NAME}]]`, depicts: '1 team member', ...lapsed },
+        ],
+      },
+    }).warnings.map((warning) => warning.message)
+    expect(warnings).toEqual([
+      'consent for student entry 1, whose reference is still to come, was last checked 2025-09-12 for season ' +
+        '2025-26; the start-of-season check for 2026-27 has not been recorded. Confirm it with the activities ' +
+        'office and update dateChecked.',
+      'consent MC-PLANT-001, for image entry 1, was last checked 2025-09-12 for season 2025-26; the ' +
+        'start-of-season check for 2026-27 has not been recorded. Confirm it with the activities office and ' +
+        'update dateChecked.',
+      'consent for image entry 2, whose reference is still to come, was last checked 2025-09-12 for season ' +
+        '2025-26; the start-of-season check for 2026-27 has not been recorded. Confirm it with the activities ' +
+        'office and update dateChecked.',
+    ])
+    for (const warning of warnings) {
+      expectNoTrace(warning)
+    }
+  })
+
   it("names a manifest YAML cannot read by its line and column, never the line's words", () => {
     const directory = contentWith({ 'media-consent.yaml': (source) => `${source}\nnote: ${NAME}: our captain\n` })
     const message = thrown(() => loadMediaConsent(directory))

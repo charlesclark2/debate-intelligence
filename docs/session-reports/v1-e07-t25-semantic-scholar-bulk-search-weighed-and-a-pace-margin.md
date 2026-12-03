@@ -6,36 +6,131 @@
 | Spec | [`plan_specs/v1/e07-discovery-adapters/t25-semantic-scholar-bulk-search-weighed-and-a-pace-margin.yaml`](../../plan_specs/v1/e07-discovery-adapters/t25-semantic-scholar-bulk-search-weighed-and-a-pace-margin.yaml) |
 | Epic / release | `v1-e07-discovery-adapters` / `v1.4` |
 | Branch | `task/v1-e07-t25-semantic-scholar-bulk-search-weighed-and-a-pace-margin` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE |
 
 ## Summary
 
-**IN PROGRESS: waiting on the PM's keyed HTTPS search, then, if it passes, the comparison once more.
-No adapter code has changed.** The documentation for both endpoints and the rate rule was read on
-2026-12-02 (below). On 2026-12-03 the comparison (`scripts/compare_semantic_scholar_searches.py`, at
-`e56037f`) was refused at its first request with `HTTP 429`, in Semantic Scholar's keyless wording. The PM
-ruled the same day (recorded below):
-* the PM's keyed HTTPS search of 2026-12-02 is repeated, at least an hour after the refusal;
-* if it passes, the comparison runs once more;
-* if it is refused, or the comparison is refused again, ac1 is ruled on the documentation. Its three
-  points are stay on relevance search, `Pace(1, 1.1 s)`, and the footer and both guides updated.
+**COMPLETE. The Goal is `Succeeded`.** ac1 is ruled on Semantic Scholar's documentation, read
+2026-12-02, under the PM's ruling of 2026-12-03 (Q2). The keyed comparison
+(`scripts/compare_semantic_scholar_searches.py`) was refused at its first request with HTTP 429 twice:
+on 2026-12-03 at `e56037f`, and again after the PM's corrected Q1 at `ef04a1e`. Either branch of
+Q1 then puts ac1 on the documentation. What was built, as ruled:
+1. **Relevance search stays.** The adapter's docstring says why, from the documentation.
+2. **The pace is `Pace(1, 1.1 s)`**, one at a time, for `KEYED_PACE` and `KEYLESS_PACE`. It composes
+   with v1-e07-t22's backoff and hold unchanged.
+3. **The footer reads `not asked: the pace is 1 query every 1.1 seconds`**, through the existing phrase
+   function. `provider-credentials.md` and the CLI README's search section say so (Deviation 1).
 
-The offline check the ruling asked for is done. The comparison's request matches the adapter's except
-for the limit and the User-Agent's version word. The key's bytes are identical.
+The tests were written by hand on virtual time and shown failing first: 9 red at the adapter, all
+green after. Four planted mutants are caught: a pace faster than one a second, a keyless pace left at
+1.0 s, bulk search's URL, and bulk search's sort.
+
+**Look first at:**
+* **Deviation 2.** `doctor --providers`'s row now reads "asked at one request every 1.1 seconds". It
+  lives in `application/provider_credentials.py`, outside the task's packages. The guide quotes it, so
+  leaving it would have left the guide quoting a stale rate.
+* **The corrected cost of the margin.** At the default 10 s timeout it costs an expanded search no
+  query, not "at most one" as first estimated (the margin section below).
+* **The PM's keyed HTTPS search** of the second attempt was not pasted into this session, so its output
+  is the PM's to record (Operator follow-ups).
+
+The affected set (144 files) ran past two minutes and is left to the pull request's `ci`.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `semantic-scholar-bulk-search-weighed-and` (Bulk and margin) | Not started | Waits on ac1: the operator's comparison, then the PM's ruling. |
+| `semantic-scholar-bulk-search-weighed-and` (Bulk and margin) | Done | Comparison script `7fbe22f`. Red `6ac4a3c`, pace `cfbbea7`, doctor red `6422437`, doctor, guide and README `4451f24`. `-k semantic`: `205 passed`. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, with the operator's measured comparison, is ruled on by the PM before any code | IN PROGRESS | Documentation read (below). The comparison was refused at its first request on 2026-12-03 (Operator follow-ups). The PM's ruling of 2026-12-03 (below) decides whether ac1 rests on a measurement or on the documentation, after the PM's keyed HTTPS search. |
-| ac2: what the ruling asks for holds, by tests on virtual time and recorded-shape fixtures shown failing first | NOT RUN | Waits on the ruling. |
-| Node: `uv run pytest packages/debate_core/tests/integrations/discovery -k semantic` | NOT RUN | Waits on the ruling. |
+| ac1: the proposal, with the operator's measured comparison, is ruled on by the PM before any code | PASS (the PM's ruling of 2026-12-03, Q2: on the documentation) | The documentation was read 2026-12-02 (below). The proposal went to the PM as a relay block before any adapter code. The comparison was refused at its first request on both attempts (Operator follow-ups), so under Q2 ac1 is ruled on the documentation, with the ruling's three points. No adapter code changed before the ruling: the first code commit after it is `6ac4a3c`. |
+| ac2: what the ruling asks for holds, by tests on virtual time and recorded-shape fixtures shown failing first | PASS | Red, green and the mutants below. Ruling point 1 is held by the recorded-fixture URL and the request-parameter test, which the bulk mutants break. |
+| Node: `uv run pytest packages/debate_core/tests/integrations/discovery -k semantic` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run --frozen pytest packages/debate_core/tests/integrations/discovery -k semantic -p no:cacheprovider -q` → `205 passed in 2.53s`. `--frozen` only keeps uv from touching the lock file. |
+
+### ac2: red, then green
+
+**The tests**, in `packages/debate_core/tests/integrations/discovery/test_semantic_scholar.py`. Every
+expected value was written by hand:
+* `test_the_pace_with_a_key_and_without_one_keeps_a_margin_under_the_published_one_a_second` checks
+  three things. `KEYED_PACE` and `KEYLESS_PACE` are `Pace(1, 1.1 s, concurrency=1)`. The adapter keeps
+  that pace with a key and without. Each spacing is over a second, which is the spec's forbidden pace
+  as a test.
+* `test_queries_with_a_key_or_without_are_sent_1_1_seconds_apart_and_one_at_a_time`: four quick
+  queries go at 0, 1.1, 2.2 and 3.3 s; slow ones stay one at a time, at 0, 1.5, 3 and 4.5 s.
+* `test_eleven_quick_queries_send_nine_1_1_seconds_apart_and_answer_two_not_asked` (new). With
+  answers of 0.2 s, nine queries go at 0 to 8.8 s, 1.1 s apart. The tenth and eleventh come back
+  `not asked: the pace is 1 query every 1.1 seconds` at 9 s, the timeout less the 1 s reserve.
+* The footer's wording, `NOT_ASKED_WITH_A_KEY` and `NOT_ASKED_WITHOUT_A_KEY`, through the existing
+  eleven-query fan-out test.
+* v1-e07-t22's three tests on the night's case, with their times moved to the new spacing:
+  * every answer a 429: the seven queued queries are refused at 1.1 s;
+  * every answer a 503: requests at 0, 1.1 and 2.2 s, the breaker open at 2.45 s, the rest refused at
+    3.3 s;
+  * `Retry-After: 30`: the queue is refused at 1.1 s.
+
+  The hold's own times (2.75 s, 3 s, 8 s) are unchanged: the margin moves the turns, not the backoff.
+
+**Red**, against the unchanged adapter (`6ac4a3c`):
+
+```text
+.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/integrations/discovery/test_semantic_scholar.py -n 0 -q --tb=line -p no:cacheprovider
+9 failed, 196 passed in 1.12s
+```
+
+Every failure was at an assertion:
+* the pace (`Pace(...interval_seconds=1.0...) == Pace(...1.1...)`);
+* the send times (`[... 3.0] == [... 3.3]`, `[0.0, 1.0, 2.0] == [0.0, 1.1, 2.2]`);
+* the refusal times (`('ProviderRateLimited', 1.0) != ('ProviderRateLimited', 1.1)`);
+* the footer's wording (the eleven-query test).
+
+**Green**, after `cfbbea7`:
+* the same command → `205 passed in 0.35s`;
+* the whole discovery directory, `-n 0` → `1200 passed in 10.36s`;
+* `packages/debate_cli/tests/test_search_command.py`, `tests/smoke/test_search_smoke.py`,
+  `packages/debate_core/tests/application/test_not_configured_is_not_partial.py` and
+  `packages/debate_core/tests/integrations/discovery/test_registry.py`, `-n 6` → `182 passed in 11.75s`.
+
+**`doctor --providers`'s row (Deviation 2).** Red: the two pins in
+`packages/debate_cli/tests/commands/test_doctor_providers.py` now expect `asked at one request every 1.1
+seconds`. Against the unchanged row they gave `2 failed, 16 passed`, both at assertions (`6422437`). Green,
+after `4451f24`: `test_doctor_providers.py`, `test_doctor.py` and `test_settings_user_credentials.py`
+gave `102 passed in 6.40s`.
+
+**Planted mutants**, each in `semantic_scholar.py` at `cfbbea7`, run against
+`test_semantic_scholar.py`. Bytecode was removed before each run (`PYTHONDONTWRITEBYTECODE=1`, and
+`__pycache__` deleted). Each was restored with `git checkout HEAD --` and the tree checked clean. These
+tests hold no property tests, so no Hypothesis database was involved.
+
+| Mutant | Result |
+|---|---|
+| `KEYED_PACE` at 0.9 s, faster than one a second | caught: 4 failed, 201 passed |
+| `KEYLESS_PACE` left at 1.0 s | caught: 6 failed, 199 passed |
+| `PAPER_SEARCH_URL` set to `/paper/search/bulk` | caught: 35 failed, 170 passed |
+| `sort=citationCount:desc` added to the parameters | caught: 47 failed, 158 passed |
+
+The red run is the mutant "both paces left at 1.0 s".
+
+### Checks before the report
+
+| Check | Result |
+|---|---|
+| `uv run scripts/affected_tests.py` | 144 of 791 test files (18.2%) from 10 changed files |
+| `.venv/bin/python scripts/hard_stop.py 115 uv run scripts/affected_tests.py --run --slow` | **stopped at its 115-second limit at 57%**, no failure printed before the stop, no pytest process left (load about 13). Over two minutes, so it is left to the pull request's `ci` (agreement 10). |
+| Within two minutes instead: `tests/architecture`, `tests/specs`, `test_app.py`, `test_help_rendering.py`, `test_container_factories.py`, `packages/debate_cli/tests/commands`, `tests/smoke/test_cli_smoke.py`, `-m "not slow and not live" -n 6` | `973 passed in 91.08s` |
+| The changed test files with `-m slow` | `223 deselected`: they hold no slow tests |
+| `uv run --frozen ruff format --check .` | `2187 files already formatted` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen pyright` (the whole project) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports` | `Contracts: 20 kept, 0 broken.` |
+| `uv run scripts/check_thin_handlers.py` | `OK: 74 CLI command and API route handlers within 25 statements` |
+| `uv run scripts/validate_specs.py` | `OK: 692 files, 41 epics, 629 tasks, 22 releases` |
+| `uv run scripts/docs_index.py --check-descriptions` | `All 73 indexed documents under docs/ have a description` |
+| `uv run scripts/check_links.py` | `OK: 4037 relative links and anchors in 692 Markdown files` |
+| `uv run scripts/check_command_blocks.py --base origin/dev` | `OK: no # comments in 748 shell code blocks in 267 Markdown files` |
+| The spec against `origin/dev` | the same but for the phase this session set: no PM amendment while it ran |
 
 ## Semantic Scholar's documentation, read 2026-12-02
 
@@ -119,7 +214,7 @@ verbatim and summarised the rest; the items marked *summary* below come from tho
   or six words may match far fewer papers than relevance search finds.
 * **Exceeding the rate risks the key itself** (licence §5.1). That is the reason for a margin.
 
-## The pace margin, before the measurement
+## The pace margin
 
 The pacer spaces **sends** on our clock (`Pace.spacing`), one at a time. At exactly 1.0 s, two
 consecutive requests can arrive at Semantic Scholar less than a second apart whenever the first one's
@@ -130,40 +225,65 @@ jitter between two sends.
 **How it composes with v1-e07-t22.** The margin lengthens the spacing, nothing else. The 429 hold
 (2 s base, doubling to a 60 s cap, jitter up to half) is still longer than one spacing, so after a 429
 the next queued query is still refused at its turn. `RATE_LIMIT_HOLD_BASE_SECONDS`'s reason ("longer
-than the spacing of every pace an adapter keeps") still holds at 1.1 s. The breaker and the turn-time
-check are unchanged.
+than the spacing of every pace an adapter keeps") still holds at 1.1 s; its docstring now names 1.1 s
+for Semantic Scholar. The breaker and the turn-time check are unchanged. The night's-case tests show it:
+the refusals move from 1 s to 1.1 s, and the holds do not move.
 
-**What it costs an expanded search**, worked from `pace.py` with the default `providers.timeout_seconds`
-of 10 s (neither profile sets it). Every query arrives at 0 s. One is sent while
-`k × spacing < timeout − reserve`. The reserve is 2 s before any answer, then the median answer time,
-clamped to 1–5 s:
+**What it costs an expanded search: no query at the default timeout.** This corrects the table in
+the first proposal, which paired spacing with reserves they never meet. Worked from `pace.py` with the
+default `providers.timeout_seconds` of 10 s (neither profile sets it). Every query arrives at 0 s, and
+one is sent while `k × spacing < timeout − reserve`. The reserve is the median answer time, clamped to
+1–5 s, and 2 s only before the first answer.
+* **Answers under 1.1 s:** the spacing sets the sends, and the reserve is its least, 1 s. Nine are sent
+  at either pace: 0 to 8 s, or 0 to 8.8 s. The new eleven-query test pins the 1.1 s case.
+* **Answers of 1.1 s or more:** one at a time sets the sends, whatever the spacing, so the margin
+  changes nothing. The existing eleven-query test, with 1.5 s answers, sends six, as before.
 
-| Reserve | Sends at 1.0 s | Sends at 1.1 s |
-|---|---|---|
-| 2 s (no answer seen yet) | 8 | 8 |
-| 1.5 s | 9 | 8 |
-| 1 s (answers under a second) | 9 | 9 |
-
-So the margin costs an expanded search **at most one query**. A 42-query politics link search already
-leaves about 33 queries `not asked` either way. The measured answer times will show which row is real.
+A 42-query politics link search still leaves about 33 queries `not asked`, as it did.
 
 **What the margin does not cover.** Two processes on one key (two terminals, or a search while a
 digest runs) each keep their own pacer. They can together exceed one a second whatever the spacing.
-That needs a pace shared across processes, which is outside this task (Follow-up work 1).
+That is the PM's V1.x list (Follow-up work 1).
 
 ## Files changed
 
-* `scripts/compare_semantic_scholar_searches.py` (new, `7fbe22f`): the operator's keyed comparison.
-  It reuses the adapter's own `paper_search_parameters`, `searchable_query` and `REQUESTED_FIELDS`, so
-  the relevance requests are exactly what the adapter sends, with `limit=100`.
+* `packages/debate_core/src/debate_core/integrations/discovery/semantic_scholar.py`: `KEYED_PACE` and
+  `KEYLESS_PACE` are `Pace(1, 1.1 s, concurrency=1)`, with the margin's reason. The module docstring
+  says why relevance search stays, and why the pace keeps a margin.
+* `packages/debate_core/src/debate_core/integrations/discovery/resilience.py`: the backoff base's
+  docstring names Semantic Scholar's 1.1 s spacing. Docstring only.
+* `packages/debate_core/tests/integrations/discovery/test_semantic_scholar.py`: the tests above.
+* `packages/debate_core/src/debate_core/application/provider_credentials.py` and
+  `packages/debate_cli/tests/commands/test_doctor_providers.py`: `doctor --providers`'s Semantic Scholar
+  row (Deviation 2).
+* `docs/guides/provider-credentials.md`: "What a key gives" now says one request every 1.1 seconds and
+  why, quotes the new footer and doctor row, and says what a key's rate risks.
+* `packages/debate_cli/README.md`: the search section's Semantic Scholar sentence (Deviation 1).
+* `scripts/compare_semantic_scholar_searches.py` (new): the operator's keyed comparison, refused twice.
+  It is kept, because a later measurement, if the PM wants one, runs the same code.
+* The task spec's Goal phase, now `Succeeded`, and this report.
 
 ## Deviations from the spec
 
-None so far.
+1. **`packages/debate_cli/README.md` is outside `constraints.packages`.** The PM's ruling of 2026-12-03
+   (Q2, point 3) asked for its Semantic Scholar sentence to be updated, "as a Deviation citing this
+   ruling". It is one sentence, and no CLI code changed.
+2. **`doctor --providers`'s row, outside the packages and not named in the ruling.** The row said
+   "asked at one request a second". That stopped being true, and `provider-credentials.md` quotes it
+   word for word. Leaving it would have made the guide quote a stale rate, which the ruling's "Don't
+   leave it stale" rules out for the README. So:
+   * `application/provider_credentials.py`'s string now says "asked at one request every 1.1 seconds";
+   * its two pins in `packages/debate_cli/tests/commands/test_doctor_providers.py` were changed first,
+     shown red, then green.
+
+   If the PM would rather keep the row as it was, revert `4451f24`'s one line in
+   `provider_credentials.py` and `6422437`, and put the guide's quote back.
+3. **ac1's text asks for "the operator's measured comparison".** It was refused twice. The PM's ruling of
+   2026-12-03 (Q2) rules ac1 on the documentation in that case. The spec's text is the PM's to amend.
 
 ## Decisions and assumptions
 
-1. **The comparison is a committed script, not an inline block.** It is about 330 lines, guards
+1. **The comparison is a committed script, not an inline block.** It is 347 lines, guards
    included. Committed, the PM can read exactly what runs, and a second measurement after the ruling
    runs the same code. It sits with the other one-off measurement scripts (`compare_*`, `count_*`).
    It has no test file: `tests/scripts` is outside this task's packages. It was checked offline instead
@@ -200,6 +320,16 @@ None so far.
    `publicationDateOrYear`.
 4. **The pace in the comparison is slower than the adapter's**: 2 s after each answer, not 1 s between
    sends, as the PM allowed ("at the current pace or slower").
+5. **The footer's wording comes from the existing phrase function**, as ruled. `_rate_phrase` writes
+   the interval with `:g`, so `Pace(1, 1.1)` reads `1 query every 1.1 seconds`. No new code was needed.
+6. **"Never faster than one a second" is a test, not only a constant.** The pace test asserts that each
+   pace's spacing is over a second, so a later edit to either constant that crosses the line fails
+   (the 0.9 s mutant).
+7. **The keyless pace moves with the keyed one**, as ruled, although no factory builds the adapter
+   without a key (v1-e07-t20). The adapter still accepts `api_key=None`, and its tests run both ways.
+8. **No smoke check was added or changed.** No smoke check pins the pace or the doctor row. The offline
+   search smoke runs one query, which the margin does not move. What changed is when requests are sent,
+   which the virtual-time tests pin.
 
 ## Operator follow-ups
 
@@ -238,6 +368,25 @@ stopped after 1 of 7 requests: nothing more was sent
 
 One request went out, and nothing followed it. No `Retry-After` and no `x-ratelimit-*` header came
 back: the script prints any it sees.
+
+**The second attempt, 2026-12-03, at `ef04a1e`**, after the PM's ruling. The output, whole:
+
+```text
+ef04a1e
+key: set, from user-env:~/.debate-research/dev.env
+query 1 relevance: HTTP 429, 0.15 s, 174 bytes
+  refused: Too Many Requests. Please wait and try again or apply for a key for higher rate limits. https://www.semanticscholar.org/product/api#api-key-form
+stopped after 1 of 7 requests: nothing more was sent
+```
+
+The PM's keyed HTTPS search, which the ruling put first, was not pasted into this session. Its output,
+and how long before this run it ran, are the PM's to record. Either way, Q2 applies:
+* if it was refused, keyed HTTPS is refusing again;
+* if it passed, the comparison was refused after it.
+
+**If it passed**, the refusal points at the comparison's own request: its `limit=100` or its
+User-Agent (the offline check below). A `--max-results 100` search would then ask what the comparison
+asked. That would be worth one more look, not in this task.
 
 **What it does and does not show.**
 * **The key was loaded and sent.** The source line names the per-user file. The script sends the key
@@ -343,6 +492,10 @@ Reply with: Q1 A/B/C, Q2 yes/no (and any change to points 1-3), Q3 file/not now.
    processes asking Semantic Scholar at once can exceed the key's one a second together, whatever the
    margin. The PM's ruling of 2026-12-03 (Q3) puts it on the PM's V1.x list, not filed now: each student
    uses their own key and runs one search at a time.
+2. **Keyed HTTPS was refused twice on 2026-12-03**, the day after the keyed smoke passed. Whether
+   that is Semantic Scholar's state, the key's, or the comparison's `limit=100` depends on the PM's
+   keyed search of the second attempt, which this session did not see. It matters for v1-e07-t26,
+   which the PM keeps Blocked.
 
 ## PM review
 

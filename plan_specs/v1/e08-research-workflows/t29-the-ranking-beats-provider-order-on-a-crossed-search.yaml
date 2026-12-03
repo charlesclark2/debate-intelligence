@@ -31,7 +31,8 @@ spec:
     and record all three replayed scores beside today's.
   priority: 2
   constraints:
-    packages: [debate_core.application, debate_core.domain, config, scripts, packages/debate_core/tests, packages/debate_cli/tests, tests/scripts, docs/data]
+    # PM ruling 2026-12-02 (4a): tests/integration joins, for v1-e08-t26's moved pins.
+    packages: [debate_core.application, debate_core.domain, config, scripts, packages/debate_core/tests, packages/debate_cli/tests, tests/integration, tests/scripts, docs/data]
     forbidden:
       - A title, URL or label from a coach's sheet in a report, a commit or a fixture
       - A live provider call by a session or in a test

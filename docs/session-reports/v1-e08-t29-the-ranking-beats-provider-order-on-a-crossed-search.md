@@ -6,13 +6,15 @@
 | Spec | [`plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml`](../../plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml) |
 | Epic / release | `v1-e08-research-workflows` / `v1.4` |
 | Branch | `task/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search` |
-| Session status | IN PROGRESS: waiting for the PM's ruling (ac1) <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: the PM has ruled; waiting for the finer replay's weight (ac2) <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
 This task is proposal first, and no code has changed. **Where it stands:** the positions block and
-the replay have both run (2026-12-02), and the proposal is with the PM
-([Questions for the PM](#questions-for-the-pm)). I stop here for the ruling.
+the replay have both run (2026-12-02). The PM ruled the same day
+([The PM's ruling](#the-pms-ruling-2026-12-02)): a finer replay first, with the weight chosen by a
+rule fixed in advance, then the build. The finer replay block is with the operator, and the build
+waits for the weight it picks.
 
 * **The positions reproduced every record.** BM25 gives the not-relevant row its largest lead in
   10 of 11 such pairs on t05, 16 of 23 on t14 and 41 of 47 on t16. But it separates the coach's rows
@@ -365,6 +367,38 @@ t05. A 10/(9+p) decay lifts t14 to 0.802 but never t16 above 0.679.
 Reply with: 1(a|b|c), 2(a|b), 3(a|b), 4(a|b), plus any change to the weights or the rule.
 ````
 
+## The PM's ruling (2026-12-02)
+
+1. **(b), with the rule fixed now.** One more operator replay: log decay, joined only, weights 0.20,
+   0.25, 0.30, 0.35, 0.40 and 0.50. The weight is the smallest w where both w and the next weight up
+   put t14 and t16 above their provider order, with t05 unchanged. If the rule picks a weight above
+   0.40, or none qualifies, I stop and go back to the PM: a weight that large means following
+   OpenAlex's order almost outright, which is a different proposal. The unseen rows in each top ten
+   at the chosen weight are reported.
+2. **(a).** The feature applies only to searches expanded into more than one query whose OpenAlex
+   answer came from joined requests: every `--argument`/`--need` search, and daily. Typed one-query
+   searches are unchanged.
+3. **(a).** Lower bounds, with unseen rows counted as not relevant, as t24 did, and their count
+   beside each figure.
+4. **(a), with the sync rule.** `packages/debate_cli/tests` and `tests/integration` join the
+   packages. Every moved expectation is re-derived by hand and listed in Deviations. v1-e08-t26's
+   pins are already on dev (its partial merge), so I re-derive them as they stand. The eighth
+   feature key in the JSON and the stored result is accepted. If the change touches
+   `packages/debate_core/schemas/search.schema.json`, which v1-e08-t23 also regenerates, whichever
+   task merges second syncs and regenerates it, and nobody hand-merges a generated schema.
+
+The PM also asked for the build's tests to be shown failing first, and for planted breaks that
+include at least: the feature applied to a typed one-query search, applied to t05's per-query
+positions, and the weight read from anywhere but `config/federated_ranking.yaml`.
+
+**The finer replay applies the rule itself.** It prints each weight's pass or fail and then the
+chosen weight with each search's figure, its count of relevant rows in the top ten and its count of
+unseen rows. If no weight qualifies, it prints that the question goes back to the PM. 0.50 has no
+weight above it, so it can never be chosen. A weight above 0.40 therefore never comes out of this
+grid, and that case shows up as "none qualifies". I tested both outcomes on the made-up data: as
+pasted, it reported that no weight qualifies; with the provider comparison disabled in a scratch
+copy, it chose 0.20.
+
 ## Plan nodes
 
 | Node | Status | Notes |
@@ -375,17 +409,27 @@ Reply with: 1(a|b|c), 2(a|b), 3(a|b), 4(a|b), plus any change to the weights or 
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the operator's positions block has run on the three labelled searches, and the PM has ruled on the proposal before any code | NOT RUN | The positions block ran on 2026-12-02 and reproduced every record ([What the positions show](#what-the-positions-show)). The replay ran the same day ([Replayed figures](#replayed-figures-2026-12-02)); the proposal is with the PM, who has not ruled. |
-| ac2: the ruled change holds by tests on fixtures shown failing first, and all three searches' replayed nDCG@10 are recorded beside today's (operator) | NOT RUN | Waits for ac1. |
-| Node: `uv run pytest packages/debate_core/tests/application -k ranking` | NOT RUN | Waits for ac1. |
+| ac1: the operator's positions block has run on the three labelled searches, and the PM has ruled on the proposal before any code | PASS | The positions block ran on 2026-12-02 and reproduced every record ([What the positions show](#what-the-positions-show)). The replay ran the same day ([Replayed figures](#replayed-figures-2026-12-02)). The PM ruled before any code ([The PM's ruling](#the-pms-ruling-2026-12-02)). |
+| ac2: the ruled change holds by tests on fixtures shown failing first, and all three searches' replayed nDCG@10 are recorded beside today's (operator) | NOT RUN | Waits for the finer replay's weight. |
+| Node: `uv run pytest packages/debate_core/tests/application -k ranking` | NOT RUN | Waits for the build. |
 
 ## Files changed
 
 * `docs/session-reports/v1-e08-t29-…md`: this report.
+* `plan_specs/v1/e08-research-workflows/t29-…yaml`: `tests/integration` joins `constraints.packages` (the PM's ruling, 4(a)).
 
 ## Deviations from the spec
 
-None.
+1. **`tests/integration` joins `constraints.packages`** (the PM's ruling of 2026-12-02, 4(a)).
+   `packages/debate_cli/tests` was already listed. The build moves the CLI's argument-and-need
+   fixture searches and `tests/integration/test_e2e_research.py`, which v1-e08-t26 re-pinned.
+   Every moved expectation will be listed here once it is re-derived.
+2. **No generated schema changes, as far as I can see.** The ruling covers
+   `packages/debate_core/schemas/search.schema.json` in case the change touches it. The stored
+   result keeps its features in `source_quality_features`, a free-form name-to-value dict in
+   `search_result.schema.json`, so an eighth key needs no schema change. `search.schema.json` holds
+   no ranking feature. If the build turns out to need a regenerated schema, it will be listed here,
+   with the ruling's sync rule.
 
 ## Decisions and assumptions
 
@@ -420,9 +464,9 @@ None.
 
 ## Operator follow-ups
 
-**Only if the PM rules 1(b).** The finer replay: the joined feature with the log decay at weights 0.20,
-0.25, 0.30, 0.35, 0.40 and 0.50. It takes seconds, makes no network or model call, and writes
-nothing. It reads the same files as the replay that ran.
+**The finer replay** (the PM's ruling 1(b)): the joined feature with the log decay at weights 0.20,
+0.25, 0.30, 0.35, 0.40 and 0.50, and the ruling's rule applied to them. It takes seconds, makes no
+network or model call, and writes nothing. It reads the same files as the replay that ran.
 
 Where: your Mac, any terminal. The block changes into this task's worktree itself.
 
@@ -801,6 +845,31 @@ def main():
         if label == "today" or (label.startswith("openalex position, joined, log")):
             print(f"  {label}: " + "; ".join(f"{name} " + ",".join(str(p) for p in details[(label, name)]) for name in names))
 
+    print()
+    print("PM rule (2026-12-02): smallest w where w and the next weight up both put t14 and t16 above provider order, t05 unchanged")
+    grid = [(weight, make) for weight, (_, make) in zip((0.20, 0.25, 0.30, 0.35, 0.40, 0.50), variants[1:], strict=True)]
+    passes = {}
+    for weight, make in grid:
+        scored = {name: score(worlds[name], make(name)) for name in names}
+        ok_t05 = abs(scored["t05"][0] - baseline["t05"]) <= 1e-9
+        ok_crossed = all(scored[name][0] > worlds[name]["provider"] + 1e-9 for name in ("t14", "t16"))
+        passes[weight] = (ok_t05 and ok_crossed, scored)
+        print(f"  {weight:.2f}: t05 unchanged {'yes' if ok_t05 else 'no'}; t14 and t16 above provider order {'yes' if ok_crossed else 'no'}")
+    chosen = None
+    for (weight, _), (upper, _) in zip(grid, grid[1:]):
+        if passes[weight][0] and passes[upper][0]:
+            chosen = weight
+            break
+    if chosen is None:
+        print("RULE: no weight qualifies; back to the PM")
+    elif chosen > 0.40:
+        print(f"RULE: {chosen:.2f} is above 0.40; back to the PM")
+    else:
+        print(f"RULE: chosen weight {chosen:.2f}")
+        for name in names:
+            value, top, unseen, _ = passes[chosen][1][name]
+            print(f"  {name}: nDCG@10 {num(value)} (today {num(baseline[name])}, provider order {num(worlds[name]['provider'])}); relevant in top ten {top}; unseen rows in top ten {unseen}")
+
 
 try:
     main()
@@ -816,10 +885,6 @@ except Exception as failure:
 EOF
 fi
 ```
-
-**What success looks like:** the same three short sections as the first replay, then a table whose
-`today` line reads 0.767, 0.459 and 0.568 and whose 0.20 and 0.30 lines match the first replay (t14
-0.646 and 0.779, t16 0.687 and 0.691). Paste back everything it prints.
 
 ## Operator commands that ran
 

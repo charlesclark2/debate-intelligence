@@ -109,6 +109,7 @@ __all__ = [
     "EXPAND_PROMPT_VERSION",
     "MAX_MODEL_QUERY_WORDS",
     "MECHANISM_NEED",
+    "AgendaItemNotTaken",
     "InvalidArgumentTaxonomy",
     "QueryExpansion",
     "QueryExpansionStage",
@@ -160,20 +161,48 @@ class UnknownExpansionChoice(DomainError):
     Carries the valid choices, so the CLI can print them rather than a bare refusal.
     """
 
-    def __init__(self, kind: str, value: str, choices: Sequence[str], *, argument: str | None = None) -> None:
+    def __init__(
+        self,
+        kind: str,
+        value: str,
+        choices: Sequence[str],
+        *,
+        argument: str | None = None,
+        message: str | None = None,
+    ) -> None:
         self.kind = kind
-        """`argument`, `need`, `topic` or `variable`."""
+        """`argument`, `need`, `topic`, `variable` or `agenda item`."""
         self.value = value
         """What the search named, as given."""
         self.choices = tuple(choices)
         """Every valid id, in the taxonomy's order: for a need, the needs of the argument's family."""
         self.argument = argument
         """For a need, the argument whose needs `choices` are; otherwise None."""
-        if argument is None:
+        if message is None and argument is None:
             message = f"unknown {kind} {value!r}; the {kind}s are: {', '.join(self.choices)}"
-        else:
+        elif message is None:
             message = f"{argument} has no {kind} {value!r}; its {kind}s are: {', '.join(self.choices)}"
         super().__init__(message)
+
+
+class AgendaItemNotTaken(UnknownExpansionChoice):
+    """A search gave an agenda item (`--agenda`, or `--var bill=`) for an argument whose templates never
+    name {bill} (v1-e08-t23). Only the politics DA takes one today.
+
+    Its choices are the arguments that take one, so the CLI exits 2 listing them.
+    """
+
+    def __init__(self, argument: str, value: str, takers: Sequence[str]) -> None:
+        super().__init__(
+            "agenda item",
+            value,
+            takers,
+            argument=argument,
+            message=(
+                f"{argument} takes no agenda item; only an argument whose templates name {{bill}} does: "
+                f"{', '.join(takers)}"
+            ),
+        )
 
 
 # ---------------------------------------------------------------------------------------------

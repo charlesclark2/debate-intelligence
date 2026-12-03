@@ -78,6 +78,7 @@ from debate_cli.search_auto_cut import (
 from debate_core.application.federated_search_types import ExpansionRequest, SearchOutcome, SearchRequest
 from debate_core.application.settings import SearchProviderName
 from debate_core.domain import SearchFilters
+from debate_core.domain.argument_taxonomy import AGENDA_VARIABLE
 
 __all__ = ["OutputFormat", "search"]
 
@@ -133,6 +134,15 @@ def search(
             "--var",
             metavar="NAME=VALUE",
             help="A value for the expansion's templates, e.g. bill=... or impact=war. Repeatable.",
+        ),
+    ] = None,
+    agenda: Annotated[
+        str | None,
+        typer.Option(
+            "--agenda",
+            metavar="BILL",
+            help='The politics DA\'s agenda item: a bill\'s name or number, e.g. "H.R. 1234". With --topic, '
+            "its link queries pair it with the plan's mechanisms. Sets {bill}, as --var bill= does.",
         ),
     ] = None,
     providers: Annotated[
@@ -246,7 +256,7 @@ def search(
         query=query,
         filters=_filters(since, until, max_results),
         providers=_providers(providers),
-        expansion=_expansion(argument, need, topic, variables or [], expand_llm),
+        expansion=_expansion(argument, need, topic, variables or [], agenda, expand_llm),
         topic_id=topic,
     )
     if save is not None and not save.parent.is_dir():
@@ -314,7 +324,12 @@ def _providers(value: str | None) -> tuple[str, ...] | None:
 
 
 def _expansion(
-    argument: str | None, need: str | None, topic: str | None, variables: list[str], use_model: bool
+    argument: str | None,
+    need: str | None,
+    topic: str | None,
+    variables: list[str],
+    agenda: str | None,
+    use_model: bool,
 ) -> ExpansionRequest | None:
     """`--argument` and `--need` with what goes with them, or None; a usage error for half of a pair.
 
@@ -347,6 +362,8 @@ def _expansion(
         if not separator or not name.strip() or not value.strip():
             raise typer.BadParameter(f"{item!r} is not NAME=VALUE, e.g. bill=...", param_hint="--var")
         values[name.strip()] = value.strip()
+    if agenda is not None:
+        values[AGENDA_VARIABLE] = agenda.strip()
     try:
         return ExpansionRequest(
             argument=argument, need=need, topic_id=topic, variables=values, use_model=use_model

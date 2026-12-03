@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e40-cloud-caselist-run/t19-landscape-stage-in-the-weekly-run.yaml`](../../plan_specs/v1/e40-cloud-caselist-run/t19-landscape-stage-in-the-weekly-run.yaml) |
 | Epic / release | `v1-e40-cloud-caselist-run` / `v1.8` |
 | Branch | `task/v1-e40-t19-landscape-stage-in-the-weekly-run` |
-| Session status | BLOCKED: built and tested as ruled, and every operator count is in. Ruling 2's 15-minute bound on hspolicy26's text-cache refill cannot be shown from them, so this stops for the PM <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: built and tested as ruled, every operator count recorded, and the PM's 2026-12-03 phase-seconds addition built; ruling 2's bound for hspolicy26 is recorded from the first dev cloud week, as ac1 now says <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -29,10 +29,13 @@ replaced entries are counted. Every skip has a current reason; the stale `v1-e32
 * A hand report from a restored copy restores the bucket's state and saves it back.
 * `scripts/stamp_build.py` bundles `config/landscape/` but `released.yaml`.
 * `caselist.build_landscape_reports` turns the stage off.
+* Each caselist's run details keep the seconds of its raw-source fetch, text-cache refill, placement and
+  publish or hold, and its total (the PM's ruling of 2026-12-03), so a cloud week shows its refill.
 
-**Testing.** Red first: 53 of the 64 new tests failed against a skeleton that refused nothing (`d96685e`).
-21 planted breaks were all caught, among them a card classified twice, a model call and the stale reason
-restored.
+**Testing.** Red first: 53 of the 64 new tests failed against a skeleton that refused nothing (`d96685e`),
+and the 6 phase-seconds tests all failed against a skeleton that recorded no seconds (`f62c8f6`). 27
+planted breaks were all caught, among them a card classified twice, a model call, the stale reason
+restored and the refill timed over the wrong span.
 
 **The operator's counts are all in** (2026-11-30 and 2026-12-03, [below](#operator-counts-ruling-8-as-they-come-in)).
 * **Ruling 8's stops held.** On the Mac, a cold hspolicy26 run took 22.2 minutes at a 1.58 GiB peak, and
@@ -41,13 +44,20 @@ restored.
   * hspolicy26: 10,005, 23,835 and about 4,296 new keys for 2026-11-17, 11-24 and 12-01;
   * hsld26: 15,076 in its first week, then 2,019, 14,564 and 604.
 
-**The Goal stays InProgress, for the PM.** Ruling 2's 15-minute bound on the text-cache refill holds
-for hsld26 (about 92 s). For hspolicy26 it cannot be shown. Nothing timed the refill apart from the
-rest of the run, and the evidence puts it between about 7 and 22 minutes. The Fargate estimate for a
-cold hspolicy26 run is 22 to 45 minutes, with its middle (34 to 37) past ruling 8's 30. Both are
-[judged below](#judged-against-the-rulings).
+**The Goal is Succeeded**, under ac1 as the PM amended it on 2026-12-03.
+* **Ruling 2's refill bound.** It holds for hsld26 (about 92 s). For hspolicy26 the Mac's evidence put
+  it between about 7 and 22 minutes, so the PM moved the measurement to the first dev cloud week that
+  runs the stage after the seed. That week's details now hold the refill's seconds, and the runbook reads
+  them.
+* **Ruling 8's 30 minutes covers the weekly stage only.** A cold run is bounded by the run's 6-hour
+  deadline. The cold Fargate estimate for hspolicy26, 22 to 45 minutes, is recorded as an estimate, not a
+  stop. Every weekly run refills the text caches, so a weekly run's time is close to the cold run's, not
+  below it ([judged below](#judged-against-the-rulings)).
+* **hsld26's first LD report is published** (the operator, 2026-12-03, snapshot 2026-12-01), and both
+  restored copies are deleted.
 
-The seed and the image deploy follow the merge, on days the PM names (follow-ups 2 and 3).
+The seed and the image deploy follow the merge, on days the PM names, and the first cloud week's phase
+seconds are read after them (Operator follow-ups 2 to 4).
 
 **The PM should look first at** Decisions 1 and 2: the raw-source fetch, which the ruling did not name,
 and a hand dry run in bucket mode now signing in to read the bucket's state.
@@ -56,16 +66,16 @@ and a hand dry run in bucket mode now signing in to read the bucket's state.
 
 | Node | Status | Notes |
 |---|---|---|
-| `landscape-stage-in-the-weekly-run` | Built; its criterion passes | ac1's counts and proposal (2026-11-25), the PM's ruling the same day, the red run against `d96685e`, the build in `3765dc4`, `9b95785` and `f08e7c1`, 21 planted breaks. ac1's operator counts are in (2026-11-30, 2026-12-03); ruling 2's refill bound for hspolicy26 is with the PM |
+| `landscape-stage-in-the-weekly-run` | Built; its criterion passes | ac1's counts and proposal (2026-11-25), the PM's ruling the same day, the red run against `d96685e`, the build in `3765dc4`, `9b95785` and `f08e7c1`, 21 planted breaks; ac1's operator counts (2026-11-30, 2026-12-03); the phase seconds, red against `f62c8f6`, built in `d5169ab`, 6 planted breaks |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: counts first, sent to the PM before building | PARTIAL | [Counts](#counts-ac1-2026-11-25) and the proposal, committed in `a2b6da1` before any code, and ruled on by the PM on 2026-11-25. Measured: hspolicy26 2026-10-20 to 2026-11-10, the cache, the prices, the image, the state, the skip reasons |
-| ac1: the operator's remaining counts (hspolicy26 2026-11-17 and 2026-11-24, hsld26 2026-11-10 to 2026-11-24, the stage's time and peak memory), recorded before the report closes (ruling 8) | PARTIAL | Run by the operator on 2026-11-30 and 2026-12-03 and recorded in [Operator counts](#operator-counts-ruling-8-as-they-come-in). Ruling 8's stops are not passed: 1,335 s and 1.58 GiB for hspolicy26, 196 s and 0.64 GiB for hsld26. Ruling 2's 15-minute refill bound is met for hsld26 (about 92 s), but for hspolicy26 it cannot be shown (between about 7 and 22 minutes), so it goes to the PM. The Fargate estimate for a cold hspolicy26 run is 22 to 45 minutes |
-| ac2: as ruled, by tests shown failing first: the stage runs in the weekly run, classifies only what the cache lacks, publishes the reports, and its skip reason is current | PASS | Red: [Red run](#red-run), 53 of 64 failing against `d96685e`, each for its reason. Green: the 67 new tests pass. In particular `test_the_cloud_run_publishes_the_report_and_keeps_the_landscape_state_in_the_bucket` and `test_a_second_cloud_week_places_only_what_the_bucket_cache_lacks` run through `caselist pull` on moto; `test_the_second_week_on_a_fresh_volume_places_nothing_the_cache_holds` gives `misses 0` on a fresh volume; the skip reasons each have a test; `test_no_run_gives_the_stale_reason_of_a_service_that_has_not_shipped`. Planted breaks: 21 of 21 caught ([Planted breaks](#planted-breaks)) |
-| Node: Weekly landscape stage tests pass (`uv run pytest packages/debate_core/tests/application -k landscape`) | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/application -k landscape` → `575 passed in 21.54s` |
+| ac1: the operator's remaining counts (hspolicy26 2026-11-17 and 2026-11-24, hsld26 2026-11-10 to 2026-11-24, the stage's time and peak memory), recorded before the report closes (ruling 8) | PASS (as amended 2026-12-03) | Run by the operator on 2026-11-30 and 2026-12-03 and recorded in [Operator counts](#operator-counts-ruling-8-as-they-come-in). Ruling 8's stops are not passed: 1,335 s and 1.58 GiB for hspolicy26, 196 s and 0.64 GiB for hsld26. Ruling 2's refill bound is met for hsld26 (about 92 s). For hspolicy26, ac1 as amended records it from the first dev cloud week after the seed: the stage keeps each phase's seconds in the run's details (`d5169ab`), and Operator follow-ups 2 reads them. The cold Fargate estimate, 22 to 45 minutes, is an estimate, not a stop |
+| ac2: as ruled, by tests shown failing first: the stage runs in the weekly run, classifies only what the cache lacks, publishes the reports, and its skip reason is current | PASS | Red: [Red run](#red-run), 53 of 64 failing against `d96685e`, each for its reason. Green: the 73 new tests pass, the 6 phase-seconds tests among them (red against `f62c8f6`, [Red run](#red-run)). In particular `test_the_cloud_run_publishes_the_report_and_keeps_the_landscape_state_in_the_bucket` and `test_a_second_cloud_week_places_only_what_the_bucket_cache_lacks` run through `caselist pull` on moto; `test_the_second_week_on_a_fresh_volume_places_nothing_the_cache_holds` gives `misses 0` on a fresh volume; the skip reasons each have a test; `test_no_run_gives_the_stale_reason_of_a_service_that_has_not_shipped`. Planted breaks: 21 of 21 caught ([Planted breaks](#planted-breaks)) |
+| Node: Weekly landscape stage tests pass (`uv run pytest packages/debate_core/tests/application -k landscape`) | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/application -k landscape` → `580 passed in 15.98s` (after the phase seconds; `575 passed` before them) |
 
 ## Counts (ac1, 2026-11-25)
 
@@ -384,6 +394,21 @@ A landscape-only failure's notice names the same runbook as its fix.
 by default the Mac's dev data directory. On 2026-11-25 that directory's newest hspolicy26 manifest is
 2026-11-03, behind the bucket's weeks.
 
+### Each phase's seconds (the PM's ruling of 2026-12-03)
+
+* **The runner times its phases.** `LandscapeRunService` times the placement (the classifier, its cache
+  read included), the text caches (the plan texts through the aff assignments, and the analytic texts)
+  and the publish or hold, with an injectable timer (`time.perf_counter` by default). It returns them as
+  `LandscapeRunResult.seconds`, a `LandscapeRunSeconds`.
+* **The stage times the rest.** It times the raw-source fetch, and the caselist's total from its state's
+  restore to its save. A failed fetch keeps its seconds and the total. A phase never reached is `None`.
+* **The details keep them.** `LandscapeCaselistDetails` gains `fetch_seconds`, `text_caches_seconds`,
+  `placement_seconds`, `publish_seconds` and `total_seconds`, rounded to the hundredth. These are seconds
+  and counts, never a path or a name. Older builds read details with `extra="ignore"` and pass over them.
+* **A cold run is visible** as `misses` equal or near to `lookups`, with its `total_seconds`.
+* **The runbook reads them.** Its new section, [A week's phase seconds](../runbooks/landscape-report-from-the-cloud-run.md#a-weeks-phase-seconds),
+  has a read-only block that flags a refill over 900 s and a landscape stage over 1,800 s.
+
 ## Red run
 
 The tests were committed with a skeleton (`d96685e`) in which every new name existed and nothing was
@@ -421,6 +446,19 @@ the stale reason. The 3 changed stage-line pins failed too (26 lines, not 28).
 
 The three fetch tests came after the build. They are shown failing by planted breaks 19 to 21.
 
+**The phase seconds (2026-12-03).** The 6 new tests were committed over a skeleton, `f62c8f6`, that took
+the timer and carried the new fields but recorded no seconds: the runner's `seconds` None, no fetch or
+total in the stage, and the details' rounding answering None. All 6 failed, each at its assertion with
+`None` where seconds belong:
+* `test_each_phase_records_the_seconds_it_took_and_the_total_holds_them_all`: `(None, None, None, None, None) == (3.0, 7.0, 5.0, 2.0, 17.0)`;
+* `test_a_held_publish_records_its_seconds_as_the_publish_phase`: `(None, None, None) == (2.0, None, 14.0)`;
+* `test_a_failed_fetch_keeps_its_seconds_and_the_caselists_total`: `(None, None) == (4.0, 4.0)`;
+* `test_the_details_keep_each_phases_seconds_to_the_hundredth`: `(None, …) == (12.35, 601.0, 88.5, 4.0, 706.25)`;
+* `test_a_failed_caselist_keeps_the_seconds_it_spent_and_no_phase_it_never_reached`: `(None, None) == (12.35, 706.25)`;
+* `test_every_cloud_week_refills_the_text_caches_and_records_each_phases_seconds`: the phases not floats.
+
+The skeleton's unused timings also gave pyright errors, as a skeleton does; the build, `d5169ab`, has none.
+
 ## Planted breaks
 
 There were 21, each applied alone with its covering test files run, restored with `git checkout HEAD --`,
@@ -451,8 +489,32 @@ the intended test had failed on the suppressed digest it asked for. It was run a
 | 19 | the stage never fetches the raw sources | `test_the_raw_sources_are_fetched_before_the_report_and_counted` |
 | 20 | a suppressed source asked for | `test_fetch_raw_sources_asks_for_every_live_source_and_never_a_suppressed_one` |
 | 21 | the container wires no fetch | `test_the_stages_run_has_no_model_stage_and_refuses_a_model_mode` |
+| 22 | the refill timer started after the plan texts | `test_each_phase_records_the_seconds_it_took_and_the_total_holds_them_all` (`7.0` read `0.0`) |
+| 23 | placement and publish swapped in the stage's report | the same (`5.0` read `2.0`) |
+| 24 | the total only the runner's phases, not restore to save | the same (`17.0` read `14.0`) |
+| 25 | a failed fetch drops its seconds | `test_a_failed_fetch_keeps_its_seconds_and_the_caselists_total` |
+| 26 | the details keep seconds unrounded | `test_the_details_keep_each_phases_seconds_to_the_hundredth` |
+| 27 | a publish's seconds never measured | `test_each_phase_records_the_seconds_it_took_and_the_total_holds_them_all` (`2.0` read `None`) |
+
+Breaks 22 to 27 were run on 2026-12-03 against `d5169ab`, each restored from `HEAD` after its run. Each
+failed at an assertion, never a crash.
 
 ## Checks run before the report
+
+**After the phase seconds (2026-12-03, through `be2450c`)**, each with `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest …`:
+* `packages/debate_core/tests/application -k landscape` → `580 passed`;
+* `packages/debate_core/tests/application/caselist` with the ten `test_caselist_sync*.py` and
+  `test_sync_runs*.py` files → `2205 passed`;
+* `packages/debate_cli/tests/commands`, `test_container_factories.py`, `test_stamp_build.py`,
+  `test_landscape_smoke.py`, the always-run list and `tests/docs` → `1280 passed`;
+* the 56 `packages/debate_cli/tests/test_*.py` files → `1205 passed`;
+* all 22 `packages/debate_cli/tests/bucket_mode` files, in three batches → `149`, `78` and `113 passed`;
+* `ruff check`, `ruff format --check` (2199 files), `lint-imports` (20 kept), `check_thin_handlers.py`,
+  `check_command_blocks.py --base origin/dev`, `check_links.py` → clean; `pyright` over the whole project →
+  `0 errors` (it first found 8 in the new test helper's `**{"timer": …}`, now passed by keyword);
+* `affected_tests.py` → 796 files, effectively the whole suite through `settings.py` and `sync_runs.py`,
+  so left to the pull request's `ci` (agreement 10);
+* the runbook's new block: `zsh -n` passes, and its reader, run on a made-up record, printed both flags.
 
 **After the sync onto `dev` at `11948d7` (2026-12-03)**, the commit ids in this report are the rebased ones.
 The checks were run again, each with `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest …`:
@@ -530,6 +592,12 @@ The checks were run again, each with `.venv/bin/python scripts/hard_stop.py 115 
 * `docs/runbooks/landscape-report-from-the-cloud-run.md`: what lives in the bucket, the hand path over it,
   the seed and the coach's fetch.
 * `docs/architecture/evidence-store-layout.md`: the `reports/sync/landscape/` row.
+* The phase seconds (2026-12-03): `landscape_run.py` (`LandscapeRunSeconds`, the timer),
+  `caselist/landscape_stage.py`, `caselist_sync.py` and `sync_runs.py` (the five seconds fields); tests
+  added to `test_landscape_stage.py`, `test_caselist_sync_landscape_stage.py` and
+  `bucket_mode/test_landscape_stage_in_the_pull.py`; the runbook's "A week's phase seconds".
+* `plan_specs/v1/e40-cloud-caselist-run/t19-landscape-stage-in-the-weekly-run.yaml`: the PM's 2026-12-03
+  amendment of the description and ac1, written as ruled.
 
 ## Deviations from the spec
 
@@ -538,10 +606,13 @@ The checks were run again, each with `.venv/bin/python scripts/hard_stop.py 115 
    none with a current reason.
 2. **The budget** (accepted, the same ruling). Dev's AWS budget is ADR-0010's $25; the dev profile's $50
    is the model-spend cap.
-3. **`docs/architecture/evidence-store-layout.md`** is outside `constraints.packages`. Its row for the new
-   keys is written as the PM's ruling of 2026-11-25 accepted, and the PM adds `docs/architecture` in the
-   next batch.
-4. **ac1 is partial.** The operator's remaining counts are Operator follow-ups 1 (ruling 8).
+3. **`docs/architecture/evidence-store-layout.md`** was outside `constraints.packages`. Its row for the new
+   keys was written as the PM's ruling of 2026-11-25 accepted. The PM's amendment on dev added
+   `docs/architecture`, and the branch carries it since the 2026-12-03 sync.
+4. **ac1's measurement of ruling 2's bound for hspolicy26 moved** to the first dev cloud week after the
+   seed (the PM's ruling of 2026-12-03). The session wrote the amendment into the spec's description and
+   ac1, as the ruling directed (`be2450c`).
+5. **The phase seconds** are scope the PM added on 2026-12-03 (Question 1, C), built in `d5169ab`.
 
 ## Decisions and assumptions
 
@@ -716,21 +787,68 @@ restore. What there is:
   * With the CPU-work refill estimate, it is **37.3 minutes**.
   * That is **$0.14 to $0.28 a run**.
 * **Both caselists:** **27 to 50 minutes** a run, **$0.17 to $0.32** a run, **$0.75 to $1.35 a month**.
-* **What these figures cover.** They are cold runs, in which every key is placed. A weekly run restores the
-  cache and places 0.6 to 34 thousand keys rather than 190 thousand. How much of the single-core time is
-  placing keys rather than building the report is not measured, so a weekly run takes these times or
-  less, by an unmeasured amount.
-* **Against ruling 8.** The middle estimates for a cold hspolicy26 run on Fargate pass its 30 minutes,
-  though the measured Mac runs did not. This goes to the PM with the refill question.
+* **What these figures cover, corrected on 2026-12-03.** They are cold runs, in which every key is
+  placed. As sent to the PM they said a weekly run takes these times or less. That was wrong. Under
+  ruling 2 (a) every cloud run starts on a fresh volume and refills the text caches in full, so a weekly
+  run is:
+  * the whole refill, the same as the cold run's;
+  * plus the raw-source fetch, which the cold runs on the Mac did not do (in-region time not measured);
+  * plus the placement of that week's new keys (0.6 to 34 thousand, against 190 thousand cold);
+  * plus the report's build and scan, the same as the cold run's.
+
+  The only saving is placing the cached keys, whose share of the single-core time was not measured. So
+  a weekly hspolicy26 stage on Fargate is estimated near the cold range, **22 to 45 minutes**, and the
+  first dev cloud week's phase seconds will measure it.
+* **Against ruling 8, as ruled on 2026-12-03.** Its 30 minutes covers the weekly stage only. A cold run,
+  after a taxonomy move or a cache purge, is bounded by the run's 6-hour deadline, and the pull's state
+  is saved before the stage. The cold Fargate estimate, **22 to 45 minutes**, is an estimate, not a stop.
 * **Memory** is no concern: a 1.58 GiB peak in a 32 GiB task. With the 87-minute run of 2026-11-05, both
   caselists stay far inside the 6-hour deadline.
 
+### The PM's ruling (2026-12-03), as relayed
+
+**The hsld26 publish and delete.** The operator published hsld26's first LD landscape report from the
+restored copy (runbook steps 3 and 4):
+* snapshot 2026-12-01, taxonomy 1.0.0;
+* `exit 0`, 0 model calls, 8 files uploaded, 0 unchanged, nothing refused;
+* one scan hit, accepted by its digest after the coach read it;
+* no page over budget; the largest was a position page at 38,336 bytes.
+
+`released.yaml` was not modified; the PM writes the LD 1.0.0 lock in the next PM batch. Step 5 removed
+the copy and the runbook's files: restored copies 0, restored before the marker 0.
+
+**Question 1 (the hspolicy26 refill): C.** Option B was moot, the hsld26 copy being deleted.
+* **The scope addition.** Per caselist, the run details keep the seconds of the text-cache refill, the
+  raw-source fetch, the placement and the publish or hold, and the total, as counts and seconds only.
+  Tests cover them, including one that pins the refill seconds present when the caches were empty.
+  Built: [Each phase's seconds](#each-phases-seconds-the-pms-ruling-of-2026-12-03).
+* **The report's weekly claim is corrected.** A weekly run is the full refill, the fetch and that week's
+  new keys ([above](#judged-against-the-rulings)).
+* **ac1 is amended.** Ruling 2's bound for hspolicy26 is recorded from the first dev cloud week that runs
+  the stage, after the seed, and the stop moves to that record:
+  * a refill over 15 minutes there has the PM open a follow-up task for ruling 2 (b), which saves the
+    text caches with the state;
+  * a weekly stage over 30 minutes is reported to the PM, with ruling 7's setting available.
+
+  Written into the spec's ac1 and description (`be2450c`).
+* **A new operator follow-up** reads the phase seconds from that week's details (Operator follow-ups 2).
+* **Every block left for the operator** puts the caselist in its time files' names.
+
+**Question 2: ruling 8's 30 minutes covers the weekly stage only.** A cold run, after a taxonomy move or
+a cache purge, is bounded by the run's 6-hour deadline, and the pull's state saves first. The stage's
+details show a cold run as the keys it placed (`misses` near `lookups`) and its `total_seconds`. The cold
+Fargate estimate of 22 to 45 minutes is recorded as an estimate, not a stop.
+
 ## Operator follow-ups
 
-1. **Done 2026-11-30 and 2026-12-03, except the hsld26 delete.** The counts are recorded
-   [above](#operator-counts-ruling-8-as-they-come-in). Two steps are left, both after the operator's hsld26
-   LD publish: the hsld26 copy's step 5, and the cleanup block below (now `find -H`), which also takes
-   the count and time files the 2026-12-03 run left in `/tmp`. The blocks stay as run, for the record.
+1. **Done 2026-11-30 and 2026-12-03.** The counts are recorded
+   [above](#operator-counts-ruling-8-as-they-come-in), the hsld26 LD report is published, and both copies
+   and the runbook's files are deleted. Nothing here is to run again. The blocks below are kept for the
+   record, with two changes made after they ran:
+   * the cleanup block's `find -H`;
+   * the caselist in every output file's name (`landscape-count-${CASELIST}-…`,
+     `landscape-time-cold-${CASELIST}.txt`), as the PM ruled on 2026-12-03. Without it, hsld26's cold run
+     overwrote hspolicy26's time file.
 
    **ac1's remaining counts (ruling 8), before the report closes.** These are hspolicy26's 2026-11-17 and
    2026-11-24 and hsld26's 2026-11-10 to 2026-11-24, with the stage's time and peak memory. Run them with
@@ -779,7 +897,7 @@ restore. What there is:
    **Operator command** (expected runtime about 5 to 12 minutes a snapshot)
    Where: your Mac, in the same window
    ```bash
-   if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ ! -d "$COPY" ]; then echo "STOP: no copy at ${COPY}"; elif [ ! -f "$CFG/topics.yaml" ]; then echo "STOP: no topics.yaml in ${CFG}"; else aws sso login --profile debate-dev-evidence && cd "$HOME" && for S in "${SNAPSHOTS[@]}"; do env DEBATE_ENV=dev debate-research --json landscape report --caselist "$CASELIST" --snapshot "$S" --restored-copy "$COPY" --config-dir "$CFG" --model-mode none --dry-run > "/tmp/landscape-count-${S}.json"; echo "snapshot ${S} exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); d = e.get("data") or (e.get("error") or {}).get("details") or {}; c = d.get("counts") or {}; k = (d.get("classification") or {}).get("cache") or {}; print("code", (e.get("error") or {}).get("code"), "snapshot", d.get("snapshot"), "parsed_version", d.get("parsed_version")); print("sources", c.get("sources"), "sections", c.get("sections"), "cards", c.get("cards"), "counted", c.get("cards_counted")); print("cache_lookups", k.get("lookups"), "hits", k.get("hits"), "misses", k.get("misses")); print("model_calls", d.get("model_calls"), "not_yet_accepted", (d.get("scan") or {}).get("not_yet_accepted"))' "/tmp/landscape-count-${S}.json"; done; fi
+   if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ ! -d "$COPY" ]; then echo "STOP: no copy at ${COPY}"; elif [ ! -f "$CFG/topics.yaml" ]; then echo "STOP: no topics.yaml in ${CFG}"; else aws sso login --profile debate-dev-evidence && cd "$HOME" && for S in "${SNAPSHOTS[@]}"; do env DEBATE_ENV=dev debate-research --json landscape report --caselist "$CASELIST" --snapshot "$S" --restored-copy "$COPY" --config-dir "$CFG" --model-mode none --dry-run > "/tmp/landscape-count-${CASELIST}-${S}.json"; echo "snapshot ${S} exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); d = e.get("data") or (e.get("error") or {}).get("details") or {}; c = d.get("counts") or {}; k = (d.get("classification") or {}).get("cache") or {}; print("code", (e.get("error") or {}).get("code"), "snapshot", d.get("snapshot"), "parsed_version", d.get("parsed_version")); print("sources", c.get("sources"), "sections", c.get("sections"), "cards", c.get("cards"), "counted", c.get("cards_counted")); print("cache_lookups", k.get("lookups"), "hits", k.get("hits"), "misses", k.get("misses")); print("model_calls", d.get("model_calls"), "not_yet_accepted", (d.get("scan") or {}).get("not_yet_accepted"))' "/tmp/landscape-count-${CASELIST}-${S}.json"; done; fi
    ```
    Success looks like, for each snapshot, `exit 0`, `code None`, `parsed_version` starting
    `2026.11.03-docx-9`, `cache_lookups` above zero and `model_calls 0`. `UNKNOWN_SNAPSHOT` for a date
@@ -790,7 +908,7 @@ restore. What there is:
    **Operator command** (expected runtime about 10 to 25 minutes)
    Where: your Mac, in the same window
    ```bash
-   if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ ! -d "$COPY" ]; then echo "STOP: no copy at ${COPY}"; elif [ ! -f "$CFG/topics.yaml" ]; then echo "STOP: no topics.yaml in ${CFG}"; else cd "$HOME" && caffeinate -i /usr/bin/time -l -o /tmp/landscape-time-cold.txt env DEBATE_ENV=dev DEBATE_STORAGE__DATA_DIR="$COPY" debate-research --json landscape report --caselist "$CASELIST" --config-dir "$CFG" --model-mode none --dry-run > /tmp/landscape-count-cold.json; echo "cold exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); d = e.get("data") or (e.get("error") or {}).get("details") or {}; c = d.get("counts") or {}; k = (d.get("classification") or {}).get("cache") or {}; t = d.get("text_caches") or {}; w = open(sys.argv[2]).read().splitlines(); print("code", (e.get("error") or {}).get("code"), "snapshot", d.get("snapshot")); print("cards", c.get("cards"), "cache_lookups", k.get("lookups"), "misses", k.get("misses")); print("text_caches", [((t.get(n) or {}).get("sources"), (t.get(n) or {}).get("read")) for n in ("plan_texts", "analytic_texts")]); print("model_calls", d.get("model_calls")); print("real_seconds", [l.split()[0] for l in w if " real " in l][:1], "max_rss_bytes", [l.split()[0] for l in w if "maximum resident set size" in l][:1])' /tmp/landscape-count-cold.json /tmp/landscape-time-cold.txt; fi
+   if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ ! -d "$COPY" ]; then echo "STOP: no copy at ${COPY}"; elif [ ! -f "$CFG/topics.yaml" ]; then echo "STOP: no topics.yaml in ${CFG}"; else cd "$HOME" && caffeinate -i /usr/bin/time -l -o /tmp/landscape-time-cold-${CASELIST}.txt env DEBATE_ENV=dev DEBATE_STORAGE__DATA_DIR="$COPY" debate-research --json landscape report --caselist "$CASELIST" --config-dir "$CFG" --model-mode none --dry-run > /tmp/landscape-count-cold-${CASELIST}.json; echo "cold exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); d = e.get("data") or (e.get("error") or {}).get("details") or {}; c = d.get("counts") or {}; k = (d.get("classification") or {}).get("cache") or {}; t = d.get("text_caches") or {}; w = open(sys.argv[2]).read().splitlines(); print("code", (e.get("error") or {}).get("code"), "snapshot", d.get("snapshot")); print("cards", c.get("cards"), "cache_lookups", k.get("lookups"), "misses", k.get("misses")); print("text_caches", [((t.get(n) or {}).get("sources"), (t.get(n) or {}).get("read")) for n in ("plan_texts", "analytic_texts")]); print("model_calls", d.get("model_calls")); print("real_seconds", [l.split()[0] for l in w if " real " in l][:1], "max_rss_bytes", [l.split()[0] for l in w if "maximum resident set size" in l][:1])' /tmp/landscape-count-cold-${CASELIST}.json /tmp/landscape-time-cold-${CASELIST}.txt; fi
    ```
    Success looks like `cold exit 0`, `code None`, the newest snapshot, `misses` equal to `cache_lookups`
    (an empty cache), two `text_caches` pairs whose reads are above zero, `model_calls 0`, and a
@@ -829,16 +947,24 @@ restore. What there is:
    A week's new keys are the difference between one snapshot's lookups and the one before.
    `UNKNOWN_SNAPSHOT` for 2026-12-01 means the 2026-12-02 run did not import that week.
 
-2. **After the merge and the dev release: the seed.** Run the runbook's
+2. **After the first dev cloud week that runs the stage, after the seed: read its phase seconds**
+   (ac1 as amended on 2026-12-03). Run the runbook's [A week's phase seconds](../runbooks/landscape-report-from-the-cloud-run.md#a-weeks-phase-seconds)
+   block, with a Mac build carrying this task, on a day that is not a Wednesday, and send the PM every
+   line. hspolicy26's `refill` is ruling 2's measure:
+   * `refill over 900` has the PM open the ruling 2 (b) follow-up task;
+   * `over 1800` on the landscape stage is reported to the PM, with ruling 7's setting available.
+
+   A week whose details hold `no landscape details` ran an image without the stage: read the next one.
+3. **After the merge and the dev release: the seed.** Run the runbook's
    [Seed the bucket, once](../runbooks/landscape-report-from-the-cloud-run.md#seed-the-bucket-once): its
    dry run, then, after the PM reads the counts, its execute. It goes after the last hand publish and before
    the first weekly run whose image carries the stage, on a day that is not a Wednesday. Until it runs, that
    weekly run skips every caselist, naming the seed.
-3. **The run's image.** The deploy of an image built from a release carrying this task is the operator's,
+4. **The run's image.** The deploy of an image built from a release carrying this task is the operator's,
    on a day the PM names, never a Wednesday. No Terraform change: the setting defaults on and the task
-   definition sets no new variable. After the first weekly run with it, read its `landscape` details
-   (`caselist runs`), which hold counts only.
-4. **For the coach:** the runbook's [The coach's review files](../runbooks/landscape-report-from-the-cloud-run.md#the-coachs-review-files)
+   definition sets no new variable. After the first weekly run with it, follow-up 2 reads its `landscape`
+   details, which hold counts and seconds only.
+5. **For the coach:** the runbook's [The coach's review files](../runbooks/landscape-report-from-the-cloud-run.md#the-coachs-review-files)
    after a weekly run.
 
 ## Follow-up work

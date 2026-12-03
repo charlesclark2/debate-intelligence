@@ -452,9 +452,9 @@ describe("consent as of an item's own season", () => {
   })
 
   it('holds a page from a season after the current one to current consent', () => {
-    expect(errorText({ pages: [{ ...pageFrom(NAMED), consentSeason: '2028-29' }] })).toMatch(STALE)
     const renewedNamed = { ...pageFrom('Jordan Rivera (2028) reached quarterfinals.'), consentSeason: '2028-29' }
     expect(guard({ pages: [renewedNamed] }).errors).toEqual([])
+    expect(errorText({ pages: [{ ...pageFrom(NAMED), consentSeason: '2028-29' }] })).toMatch(STALE)
   })
 
   it('reads the season of a date from 1 August to 31 July', () => {

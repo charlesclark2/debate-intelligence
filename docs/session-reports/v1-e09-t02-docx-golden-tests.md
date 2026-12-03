@@ -208,9 +208,39 @@ needs a run for this task.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-02
 
 **Notes:**
+
+Accepted. ac1 to ac4 and all three nodes pass, and the Goal is `Succeeded`.
+
+* **Built as ruled.**
+  * CI replays the card each `expected.docx` records, with no snapshot. The consistency check ties that
+    card to `expected.json` and `case.json`.
+  * The local `--check` keeps the snapshot chain, now structural through the same extractor and diff.
+  * `--update-goldens` rewrites by replay only, and refuses when `CI` is set.
+  * There is no structure JSON. Every failure prints ids, indexes, ranges, properties and lengths,
+    never text, which matters because CI logs are public.
+* **The evidence is strong.**
+  * Red: 47 failed against a do-nothing skeleton. The 62 vacuous passes are named, and the mutants show
+    they bite.
+  * 12 planted breaks, the PM's five among them, were all caught at assertions.
+  * The extractor-drops-highlight mutant passed every replay and was caught by the extractor's own
+    tests and the corpus-rule test. That is exactly the masking the ruling foresaw, and the reason
+    those tests exist.
+  * ac2 was proven both ways, 31 of 31 cases on each path, with identical diff lines.
+  * ac4: 117 tests in 3.24 s, far under 60 s.
+* **The trailing-space finding is handled right.** Four team tags end in a space. The check compares
+  through the domain's own `NonEmptyText` rule rather than a local `strip()`, and t01's files are left
+  untouched.
+* **The affected set ran in full.** The bounded run stopped at 95% twice under load. The same 66 files
+  then ran directly in two runs, 2,839 passed, and the slow tier exited 0. That is complete evidence.
+* **Deviations 1 to 4 are accepted.** The PM amends the description, ac3 and the update-flow node in the
+  next batch (ruling (e) A). The fixtures README paragraph was allowed by the ruling.
+* **Follow-up:** goldens for the paths the corpus never reaches stay with `test_docx_renderer.py` until a
+  card or renderer task wants them. Nothing is filed now.
+
+`scripts/task pr`

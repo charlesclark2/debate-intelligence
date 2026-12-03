@@ -21,6 +21,7 @@ import {
   isStale,
   loadMediaConsent,
   seasonEnd,
+  seasonOf,
   seasonStart,
 } from '@/lib/media-consent'
 import {
@@ -452,6 +453,16 @@ describe("consent as of an item's own season", () => {
 
   it('holds a page from a season after the current one to current consent', () => {
     expect(errorText({ pages: [{ ...pageFrom(NAMED), consentSeason: '2028-29' }] })).toMatch(STALE)
+    const renewedNamed = { ...pageFrom('Jordan Rivera (2028) reached quarterfinals.'), consentSeason: '2028-29' }
+    expect(guard({ pages: [renewedNamed] }).errors).toEqual([])
+  })
+
+  it('reads the season of a date from 1 August to 31 July', () => {
+    expect(seasonOf('2026-07-31')).toBe('2025-26')
+    expect(seasonOf('2026-08-01')).toBe('2026-27')
+    expect(seasonOf('2026-12-31')).toBe('2026-27')
+    expect(seasonOf('2027-01-01')).toBe('2026-27')
+    expect(seasonOf('2099-08-01')).toBe('2099-00')
   })
 
   it('accepts a name on a built page against any season the page shows, and only those', () => {

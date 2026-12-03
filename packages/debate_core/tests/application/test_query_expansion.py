@@ -2028,12 +2028,19 @@ def test_template_an_agenda_item_for_an_argument_that_never_names_bill_is_refuse
     assert isinstance(refused.value, UnknownExpansionChoice)
 
 
-def test_template_an_agenda_item_with_a_parenthesis_is_asked_alone_not_refused(
-    committed: ArgumentTaxonomy,
+@pytest.mark.parametrize(
+    "agenda",
+    [
+        pytest.param("H.R. 1 (Sample Act", id="an unbalanced parenthesis"),
+        pytest.param('"Sample Act', id="a lone double quote"),
+        pytest.param("Sample AND Repair Act", id="an upper-case AND"),
+    ],
+)
+def test_template_an_agenda_item_that_could_reach_outside_its_group_is_asked_alone_not_refused(
+    committed: ArgumentTaxonomy, agenda: str
 ) -> None:
     """The PM's ruling 4: t20's rule sends each agenda-item query alone, as typed; the rest are joined as
     before (24 and 13)."""
-    agenda = "H.R. 1 (Sample Act)"
     filters = SearchFilters(max_results=200)
     expansion = expand(nhi_link(variables={"bill": agenda}, filters=filters), committed)
     assert [query.query for query in expansion.queries[7:12]] == [
@@ -2057,7 +2064,7 @@ def test_template_an_agenda_item_with_a_parenthesis_is_asked_alone_not_refused(
         pytest.param("H.R. 1234", [23, 19], id="a bill number, 9 characters"),
         pytest.param("Sample Clinic Repair Act", [22, 20], id="a short act, 24 characters"),
         pytest.param(
-            "Sample Highways Workforce Reauthorization Act", [21, 21], id="a long act, 45 characters"
+            "Sample Highway Workforce Reauthorization Act", [21, 21], id="a long act, 44 characters"
         ),
     ],
 )
@@ -2065,7 +2072,7 @@ def test_the_nhi_politics_link_search_with_an_agenda_item_is_two_openalex_reques
     committed: ArgumentTaxonomy, agenda: str, carried: list[int]
 ) -> None:
     """The PM's ruling 3: the cap stays 42, and at t20's 1,500-character limit the 42 queries are two
-    requests a page for an agenda item up to 45 characters (measured in the proposal)."""
+    requests a page for an agenda item up to 44 characters (measured in the proposal)."""
     filters = SearchFilters(max_results=200)
     expansion = expand(nhi_link(variables={"bill": agenda}, filters=filters), committed)
     requests = works_requests(provider_queries(expansion, filters))
@@ -2094,7 +2101,7 @@ def agenda_taxonomy(entries: list[dict[str, Any]] | None = None, **topic: Any) -
     document["topics"][0]["agenda_link_templates"] = (
         [
             {"argument": "test-da", "text": "{query} agenda {bill}"},
-            {"argument": "test-da", "text": "{bill} versus {topic}"},
+            {"argument": "test-da", "text": "{bill} versus {query}"},
         ]
         if entries is None
         else entries
@@ -2142,17 +2149,17 @@ def test_template_agenda_item_templates_follow_the_reviewed_queries_template_maj
         at_need(
             "the bill versus preset subject Testland",
             "test-da/link/test-topic-agenda-2/resolution",
-            "{bill} versus {topic}",
+            "{bill} versus {query}",
         ),
         at_need(
             "the bill versus alpha plan Testland",
             "test-da/link/test-topic-agenda-2/alpha-aff",
-            "{bill} versus {topic}",
+            "{bill} versus {query}",
         ),
         at_need(
             "the bill versus beta plan in Testland",
             "test-da/link/test-topic-agenda-2/beta-aff",
-            "{bill} versus {topic}",
+            "{bill} versus {query}",
         ),
         *(
             (query.query, query.template_id, query.template, query.since)

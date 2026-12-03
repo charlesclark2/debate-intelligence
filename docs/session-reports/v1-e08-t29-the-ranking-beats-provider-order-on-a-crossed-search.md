@@ -6,13 +6,13 @@
 | Spec | [`plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml`](../../plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml) |
 | Epic / release | `v1-e08-research-workflows` / `v1.4` |
 | Branch | `task/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search` |
-| Session status | IN PROGRESS: built and tested; waiting for the operator's replay of the built code (ac2) <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Where it stands:** the change the PM ruled is built and tested, and the scores are recorded in
-`docs/data/federated-ranking-labelled-searches.md`. The last step of ac2 is the operator's replay of
-the three searches through the built code ([Operator follow-ups](#operator-follow-ups)).
+**Where it stands:** complete. The change the PM ruled is built and tested. The operator replayed
+the three searches through the built code on 2026-12-02, and it gave the finer replay's figures
+exactly. They are recorded in `docs/data/federated-ranking-labelled-searches.md`.
 
 * **The finding** ([What the positions show](#what-the-positions-show)). On the crossed searches,
   BM25 over the union of every query's words barely tells the coach's relevant rows from the rest.
@@ -508,7 +508,7 @@ The planted breaks earn them.
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the operator's positions block has run on the three labelled searches, and the PM has ruled on the proposal before any code | PASS | The positions block ran on 2026-12-02 and reproduced every record ([What the positions show](#what-the-positions-show)). The replay ran the same day ([Replayed figures](#replayed-figures-2026-12-02)). The PM ruled before any code ([The PM's ruling](#the-pms-ruling-2026-12-02)). |
-| ac2: the ruled change holds by tests on fixtures shown failing first, and all three searches' replayed nDCG@10 are recorded beside today's (operator) | NOT RUN | Built and tested: 27 tests red against the skeleton, then green; 11 planted breaks caught ([The build](#the-build)). The finer replay's figures are recorded in the data doc. The operator's replay of the built code has not run yet ([Operator follow-ups](#operator-follow-ups)). |
+| ac2: the ruled change holds by tests on fixtures shown failing first, and all three searches' replayed nDCG@10 are recorded beside today's (operator) | PASS | 27 tests red against the skeleton, then green; 11 planted breaks caught ([The build](#the-build)). The operator's replay of the built code (2026-12-02): t05 0.767 (today 0.767), t14 0.779 (today 0.459, provider order 0.746, 2 unseen), t16 0.691 (today 0.568, provider order 0.679, 1 unseen), recorded beside today's in the data doc ([Operator commands that ran](#the-replay-of-the-built-code-2026-12-02)). |
 | Node: `uv run pytest packages/debate_core/tests/application -k ranking` | PASS | 192 passed. |
 
 ## Files changed
@@ -618,331 +618,7 @@ The planted breaks earn them.
 
 ## Operator follow-ups
 
-**The replay of the built code** (ac2). It replays the three labelled searches through the code this
-branch holds:
-* t14 and t16 are rebuilt from their stored records through `relevance_places` and
-  `rank_merged_candidates`;
-* t05, which has only its saved file, is scored with the built table's eight weights.
-
-It prints provider order, today and the built ranking for each search, with the relevant and unseen
-rows in each top ten, and says whether t05 fell or a crossed search failed to beat provider order. It
-takes seconds, makes no network or model call, writes nothing, and reads the same files as the blocks
-that ran. Expected: t05 0.767, t14 0.779 and t16 0.691, as the finer replay gave.
-
-Where: your Mac, any terminal. The block changes into this task's worktree itself.
-
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search
-if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif pgrep -f 'debate-research ' > /dev/null; then echo "STOP: a debate-research command is running; let it finish first"; else .venv/bin/python -I -B - "$HOME/.debate-research/dev" "$HOME/Desktop/search-policy-nhi.json" "$HOME/Desktop/labels-policy-nhi.csv" "$HOME/Desktop/key-policy-nhi.csv" "$HOME/Desktop/search-policy-nhi-mechanisms.json" "$HOME/Desktop/labels-policy-nhi-mechanisms.csv" "$HOME/Desktop/key-policy-nhi-mechanisms.csv" "$HOME/Desktop/search-policy-nhi-crossing-dev445.json" "$HOME/Desktop/labels-policy-nhi-crossing-dev445-filled.csv" "$HOME/Desktop/key-policy-nhi-crossing-dev445.csv" <<'EOF'
-import csv
-import json
-import math
-import sqlite3
-import sys
-import traceback
-from datetime import datetime
-from pathlib import Path
-
-RECORDED = {
-    "t05": {"relevant": 3, "rows": 20, "labelled": 0.746, "provider": 0.000, "today": 0.767, "marked": {1: 117, 9: 441, 10: 257}},
-    "t14": {"relevant": 6, "rows": 19, "labelled": 0.438, "provider": 0.746, "today": 0.459},
-    "t16": {"relevant": 11, "rows": 19, "labelled": 0.568, "provider": 0.679, "today": 0.568},
-}
-FEATURES = ("bm25", "recency", "source_type", "peer_reviewed", "open_access", "citations", "provider_agreement")
-SHORT = ("bm25", "rec", "src", "peer", "oa", "cite", "agree")
-PROVIDER_SHORT = {"openalex": "OA", "crossref": "CR", "federal_register": "FR", "govinfo": "GI", "rss": "RS", "semantic_scholar": "SS"}
-
-
-class Stop(Exception):
-    pass
-
-
-class Unbounded:
-    def __init__(self, filters):
-        self.source_types = filters.source_types
-        self.since = filters.since
-        self.until = filters.until
-        self.max_results = 10**9
-
-
-def num(value, places=3):
-    return "-" if value is None else f"{value:.{places}f}"
-
-
-def ndcg_at_10(positions, relevant_count):
-    if relevant_count == 0:
-        return None
-    dcg = sum(1 / math.log2(p + 1) for p in positions if p is not None and p <= 10)
-    ideal = sum(1 / math.log2(i + 2) for i in range(min(relevant_count, 10)))
-    return dcg / ideal
-
-
-def parse_time(text):
-    return None if text is None else datetime.fromisoformat(text)
-
-
-def saved_search(path):
-    document = json.loads(path.read_text(encoding="utf-8"))
-    if "results" not in document:
-        document = document.get("data") or (document.get("error") or {}).get("details") or {}
-    if not document.get("results") or not document.get("search_id"):
-        raise Stop(f"{path.name} holds no saved search with results")
-    return document
-
-
-def read_rows(path):
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        names = [(name or "").strip().lstrip(chr(0xFEFF)).strip().lower() for name in reader.fieldnames or []]
-        reader.fieldnames = names
-        return names, list(reader)
-
-
-def relevance(text):
-    word = (text or "").strip().lower()
-    if word in ("y", "yes", "1", "true", "x"):
-        return True
-    if word in ("n", "no", "0", "false"):
-        return False
-    return None
-
-
-def labelled_rows(labels_path, key_path, results_by_rank):
-    names, rows = read_rows(labels_path)
-    if "relevant" not in names:
-        raise Stop(f"{labels_path.name} has no relevant column")
-    if "rank" in names:
-        keyed = {index: (int(row["rank"]), None) for index, row in enumerate(rows)}
-        note = "rank column in the sheet"
-    elif "item" in names:
-        if key_path is None or not key_path.is_file():
-            raise Stop(f"{labels_path.name} numbers its rows by item and its key file is missing")
-        key_names, key_rows = read_rows(key_path)
-        if not {"item", "rank", "provider_order"} <= set(key_names):
-            raise Stop(f"{key_path.name} lacks item, rank or provider_order")
-        by_item = {row["item"].strip(): (int(row["rank"]), int(row["provider_order"])) for row in key_rows}
-        keyed = {}
-        for index, row in enumerate(rows):
-            item = (row.get("item") or "").strip()
-            if item not in by_item:
-                raise Stop(f"{labels_path.name}: an item the key does not hold (row {index + 1})")
-            keyed[index] = by_item[item]
-        note = f"items joined to {key_path.name}"
-    else:
-        raise Stop(f"{labels_path.name} has neither an item nor a rank column")
-    out = []
-    url_mismatch = 0
-    order_mismatch = 0
-    for index, row in enumerate(rows):
-        rank, key_order = keyed[index]
-        result = results_by_rank.get(rank)
-        if result is None:
-            raise Stop(f"{labels_path.name}: a row names rank {rank}, which the saved search lacks")
-        sheet_url = (row.get("url") or "").strip()
-        if sheet_url and sheet_url not in (result.get("url"), result.get("canonical_url")):
-            url_mismatch += 1
-        if key_order is not None and not key_order == result.get("provider_order"):
-            order_mismatch += 1
-        out.append((rank, relevance(row.get("relevant"))))
-    note += f"; urls differing from the saved result {url_mismatch}; provider_order differing from the key {order_mismatch}"
-    return out, note
-
-
-def check_marked(name, results):
-    marked = RECORDED[name].get("marked") or {}
-    by_rank = {result["rank"]: result for result in results}
-    for rank, order in marked.items():
-        if by_rank.get(rank, {}).get("provider_order") is None or not by_rank[rank]["provider_order"] == order:
-            raise Stop(f"the saved {name} search is not the one recorded: rank {rank} is not at provider position {order}")
-    return marked
-
-
-def recorded_rows(name, results):
-    marked = RECORDED[name].get("marked")
-    if not marked:
-        raise Stop(f"{name}'s sheet is missing and no record gives its labels")
-    check_marked(name, results)
-    top = {x["rank"] for x in sorted(results, key=lambda x: x["rank"])[:10]} | {
-        x["rank"] for x in sorted(results, key=lambda x: x["provider_order"])[:10]
-    }
-    rows = [(rank, rank in marked) for rank in sorted(top)]
-    return rows, "no sheet: rows rebuilt from the saved search, labels from the PM's record (provider positions checked)"
-
-
-def candidate_key(candidate):
-    return (candidate.provider, candidate.provider_record_id, str(candidate.url), candidate.title)
-
-
-def order_key(entry):
-    published = entry["published"]
-    return (-entry["total"], published is None, -published.timestamp() if published is not None else 0.0, entry["url"])
-
-
-def load_store(data_dir, search_id):
-    database = data_dir / "debate.sqlite3"
-    wal = data_dir / "debate.sqlite3-wal"
-    if not database.is_file():
-        return None, None, "no store file"
-    if wal.is_file() and wal.stat().st_size > 0:
-        raise Stop("the store has an unmerged write-ahead log; close every debate-research and rerun")
-    connection = sqlite3.connect(database.as_uri() + "?mode=ro&immutable=1", uri=True)
-    try:
-        search_row = connection.execute("SELECT document FROM searches WHERE search_id = ?", (search_id,)).fetchone()
-        status_rows = connection.execute(
-            "SELECT document FROM search_provider_statuses WHERE search_id = ? ORDER BY position", (search_id,)
-        ).fetchall()
-    finally:
-        connection.close()
-    if search_row is None or not status_rows:
-        return None, None, "the store holds no record of this search"
-    return search_row[0], [row[0] for row in status_rows], "stored"
-
-
-ASKED_TOGETHER = {"t05": frozenset(), "t14": frozenset({"openalex"}), "t16": frozenset({"openalex"})}
-ASKED_WHY = {
-    "t05": "OpenAlex asked one query per request (2026-11-02, before v1-e08-t10): nothing asked together",
-    "t14": "OpenAlex asked its 12 queries in one joined request (v1-e08-t10): asked together",
-    "t16": "OpenAlex asked its queries in joined requests (v1-e08-t10, split by v1-e08-t20): asked together",
-}
-
-
-def universe(name, data_dir, search_path, labels_path, key_path):
-    from debate_core.application.federated_dedupe import merge_candidates
-    from debate_core.application.federated_ranking import (
-        FEDERATED_RANKING_CONFIG_PATH,
-        load_federated_ranking_config,
-        rank_merged_candidates,
-        recency_counts,
-    )
-    from debate_core.application.federated_ranking_features import FEATURE_NAMES, relevance_places
-    from debate_core.domain import Search, SearchFilters
-    from debate_core.domain.discovery import ProviderOutcome, ProviderStatus
-    from debate_core.domain.search import SearchExpansion
-
-    saved = saved_search(search_path)
-    results = saved["results"]
-    results_by_rank = {result["rank"]: result for result in results}
-    if labels_path is not None and labels_path.is_file():
-        rows, label_note = labelled_rows(labels_path, key_path, results_by_rank)
-    else:
-        rows, label_note = recorded_rows(name, results)
-    config = load_federated_ranking_config(FEDERATED_RANKING_CONFIG_PATH)
-    notes = [f"table: provider_relevance weight {config.weights.provider_relevance:.2f}, providers {list(config.provider_relevance.providers)}"]
-
-    def url_key(item):
-        return item.get("canonical_url") or item.get("url")
-
-    labels = {url_key(results_by_rank[rank]): relevant for rank, relevant in rows}
-    place_by_key = {
-        url_key(r): place
-        for place, r in enumerate(sorted(results, key=lambda r: (r.get("provider_order") is None, r.get("provider_order") or 0)), start=1)
-    }
-    calls = saved.get("provider_calls") or []
-    query_texts = list(dict.fromkeys(call["query"] for call in calls))
-    orders = {}
-    search_doc, status_docs, store_note = load_store(data_dir, saved["search_id"])
-    if search_doc is not None:
-        search = Search.model_validate_json(search_doc)
-        statuses = [ProviderStatus.model_validate_json(doc) for doc in status_docs]
-        candidates = [c for s in statuses if s.response is not None for c in s.response.results]
-        merged = merge_candidates(candidates)
-        answered = len({status.provider for status in statuses if status.outcome is ProviderOutcome.OK})
-        together = ASKED_TOGETHER[name] if len(query_texts) > 1 else frozenset()
-        places = relevance_places(statuses, providers=set(config.provider_relevance.providers) & together)
-        for label, given in (("today", None), ("built", places)):
-            ranked = rank_merged_candidates(
-                merged,
-                queries=query_texts,
-                filters=Unbounded(search.filters),
-                answered_providers=answered,
-                now=search.created_at,
-                config=config,
-                expansion=search.expansion,
-                places=given,
-            )
-            orders[label] = [(entry.candidate.canonical_url or entry.candidate.url) for entry in ranked]
-        known = sum(1 for entry in ranked if entry.features["provider_relevance"] is not None)
-        notes.append(f"universe: every merged result of the stored search ({len(merged)})")
-        notes.append(f"OpenAlex records placed {len(places)}; results with provider relevance known {known}")
-    else:
-        expansion_json = saved.get("expansion") or {}
-        expansion = SearchExpansion.model_validate(expansion_json) if expansion_json else None
-        filters = SearchFilters.model_validate(saved.get("filters") or {})
-        counts = recency_counts(expansion, filters, counts_within_days=config.recency.counts_within_days)
-        totals = []
-        for r in results:
-            features = dict(r.get("features") or {})
-            if not counts:
-                features["recency"] = None
-            features.setdefault("provider_relevance", None)
-            total = sum(config.weights.weight_of(f) * features[f] for f in FEATURE_NAMES if features.get(f) is not None)
-            totals.append({"total": total, "published": parse_time(r.get("published_at")), "url": url_key(r) or ""})
-        order = [e["url"] for e in sorted(totals, key=order_key)]
-        orders = {"today": order, "built": order}
-        notes.append(f"universe: the {len(results)} saved results ({store_note}); scored with the built table's {len(FEATURE_NAMES)} weights, provider relevance unknown")
-    notes.append(f"labels: {len(rows)} rows ({label_note})")
-    notes.append(ASKED_WHY[name])
-    return {"orders": orders, "labels": labels, "place": place_by_key, "notes": notes}
-
-
-def score(world, order):
-    labels = world["labels"]
-    relevant_count = sum(1 for v in labels.values() if v)
-    positions = [i for i, key in enumerate(order, start=1) if labels.get(key)]
-    value = ndcg_at_10(positions, relevant_count)
-    top = sum(1 for p in positions if p <= 10)
-    unseen = sum(1 for key in order[:10] if key not in labels)
-    return value, top, unseen, positions
-
-
-def main():
-    data_dir = Path(sys.argv[1]).expanduser()
-    names = ("t05", "t14", "t16")
-    paths = sys.argv[2:]
-    if not len(paths) == 9:
-        raise Stop("expected three paths per search")
-    needed = [Path(p) for i, p in enumerate(paths) if i % 3 == 0 or (i % 3 == 1 and i > 2)]
-    missing = [p.name for p in needed if not p.is_file()]
-    if missing:
-        raise Stop(f"missing {missing}")
-    rows = []
-    for index, name in enumerate(names):
-        search_path, labels_path, key_path = (Path(p) for p in paths[index * 3 : index * 3 + 3])
-        world = universe(name, data_dir, search_path, labels_path, key_path if key_path.is_file() else None)
-        print(f"=== {name} ===")
-        for note in world["notes"]:
-            print("  " + note)
-        labels = world["labels"]
-        relevant_count = sum(1 for v in labels.values() if v)
-        provider = ndcg_at_10([world["place"][k] for k, v in labels.items() if v], relevant_count)
-        today = score(world, world["orders"]["today"])
-        built = score(world, world["orders"]["built"])
-        print(f"  relevant rows' positions: today {','.join(map(str, today[3]))}; built {','.join(map(str, built[3]))}")
-        rows.append((name, provider, today, built))
-    print()
-    print("nDCG@10 (relevant in top ten / unseen rows in top ten)")
-    print(f"{'search':<8} {'provider order':>16} {'today':>16} {'built':>16}")
-    for name, provider, today, built in rows:
-        print(f"{name:<8} {num(provider):>16} {num(today[0]) + f' ({today[1]}/{today[2]})':>16} {num(built[0]) + f' ({built[1]}/{built[2]})':>16}")
-    worse = [name for name, _, today, built in rows if built[0] < today[0] - 1e-9]
-    below = [name for name, provider, _, built in rows if name in ("t14", "t16") and not built[0] > provider + 1e-9]
-    print("t05 below today: " + ("yes" if "t05" in worse else "no") + "; crossed searches not above provider order: " + (", ".join(below) if below else "none"))
-
-
-try:
-    main()
-except Stop as stop:
-    print("STOP:", stop)
-    sys.exit(1)
-except Exception as failure:
-    frames = traceback.extract_tb(failure.__traceback__)
-    own = [frame for frame in frames if frame.filename == "<stdin>"]
-    where = own[-1] if own else frames[-1]
-    print("FAILED:", type(failure).__name__, "at block line", where.lineno, "in", where.name)
-    sys.exit(2)
-EOF
-fi
-```
+None.
 
 ## Operator commands that ran
 
@@ -2780,6 +2456,361 @@ RULE: chosen weight 0.30
   t05: nDCG@10 0.767 (today 0.767, provider order 0.000); relevant in top ten 3; unseen rows in top ten 1
   t14: nDCG@10 0.779 (today 0.459, provider order 0.746); relevant in top ten 5; unseen rows in top ten 2
   t16: nDCG@10 0.691 (today 0.568, provider order 0.679); relevant in top ten 6; unseen rows in top ten 1
+```
+
+### The replay of the built code (2026-12-02)
+
+It replays the three labelled searches through the code this branch holds:
+* t14 and t16 are rebuilt from their stored records through `relevance_places` and
+  `rank_merged_candidates`;
+* t05, which has only its saved file, is scored with the built table's eight weights.
+
+It gave the finer replay's 0.30 figures and relevant positions exactly. The block, as the operator
+ran it:
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search
+if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif pgrep -f 'debate-research ' > /dev/null; then echo "STOP: a debate-research command is running; let it finish first"; else .venv/bin/python -I -B - "$HOME/.debate-research/dev" "$HOME/Desktop/search-policy-nhi.json" "$HOME/Desktop/labels-policy-nhi.csv" "$HOME/Desktop/key-policy-nhi.csv" "$HOME/Desktop/search-policy-nhi-mechanisms.json" "$HOME/Desktop/labels-policy-nhi-mechanisms.csv" "$HOME/Desktop/key-policy-nhi-mechanisms.csv" "$HOME/Desktop/search-policy-nhi-crossing-dev445.json" "$HOME/Desktop/labels-policy-nhi-crossing-dev445-filled.csv" "$HOME/Desktop/key-policy-nhi-crossing-dev445.csv" <<'EOF'
+import csv
+import json
+import math
+import sqlite3
+import sys
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+RECORDED = {
+    "t05": {"relevant": 3, "rows": 20, "labelled": 0.746, "provider": 0.000, "today": 0.767, "marked": {1: 117, 9: 441, 10: 257}},
+    "t14": {"relevant": 6, "rows": 19, "labelled": 0.438, "provider": 0.746, "today": 0.459},
+    "t16": {"relevant": 11, "rows": 19, "labelled": 0.568, "provider": 0.679, "today": 0.568},
+}
+FEATURES = ("bm25", "recency", "source_type", "peer_reviewed", "open_access", "citations", "provider_agreement")
+SHORT = ("bm25", "rec", "src", "peer", "oa", "cite", "agree")
+PROVIDER_SHORT = {"openalex": "OA", "crossref": "CR", "federal_register": "FR", "govinfo": "GI", "rss": "RS", "semantic_scholar": "SS"}
+
+
+class Stop(Exception):
+    pass
+
+
+class Unbounded:
+    def __init__(self, filters):
+        self.source_types = filters.source_types
+        self.since = filters.since
+        self.until = filters.until
+        self.max_results = 10**9
+
+
+def num(value, places=3):
+    return "-" if value is None else f"{value:.{places}f}"
+
+
+def ndcg_at_10(positions, relevant_count):
+    if relevant_count == 0:
+        return None
+    dcg = sum(1 / math.log2(p + 1) for p in positions if p is not None and p <= 10)
+    ideal = sum(1 / math.log2(i + 2) for i in range(min(relevant_count, 10)))
+    return dcg / ideal
+
+
+def parse_time(text):
+    return None if text is None else datetime.fromisoformat(text)
+
+
+def saved_search(path):
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if "results" not in document:
+        document = document.get("data") or (document.get("error") or {}).get("details") or {}
+    if not document.get("results") or not document.get("search_id"):
+        raise Stop(f"{path.name} holds no saved search with results")
+    return document
+
+
+def read_rows(path):
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        names = [(name or "").strip().lstrip(chr(0xFEFF)).strip().lower() for name in reader.fieldnames or []]
+        reader.fieldnames = names
+        return names, list(reader)
+
+
+def relevance(text):
+    word = (text or "").strip().lower()
+    if word in ("y", "yes", "1", "true", "x"):
+        return True
+    if word in ("n", "no", "0", "false"):
+        return False
+    return None
+
+
+def labelled_rows(labels_path, key_path, results_by_rank):
+    names, rows = read_rows(labels_path)
+    if "relevant" not in names:
+        raise Stop(f"{labels_path.name} has no relevant column")
+    if "rank" in names:
+        keyed = {index: (int(row["rank"]), None) for index, row in enumerate(rows)}
+        note = "rank column in the sheet"
+    elif "item" in names:
+        if key_path is None or not key_path.is_file():
+            raise Stop(f"{labels_path.name} numbers its rows by item and its key file is missing")
+        key_names, key_rows = read_rows(key_path)
+        if not {"item", "rank", "provider_order"} <= set(key_names):
+            raise Stop(f"{key_path.name} lacks item, rank or provider_order")
+        by_item = {row["item"].strip(): (int(row["rank"]), int(row["provider_order"])) for row in key_rows}
+        keyed = {}
+        for index, row in enumerate(rows):
+            item = (row.get("item") or "").strip()
+            if item not in by_item:
+                raise Stop(f"{labels_path.name}: an item the key does not hold (row {index + 1})")
+            keyed[index] = by_item[item]
+        note = f"items joined to {key_path.name}"
+    else:
+        raise Stop(f"{labels_path.name} has neither an item nor a rank column")
+    out = []
+    url_mismatch = 0
+    order_mismatch = 0
+    for index, row in enumerate(rows):
+        rank, key_order = keyed[index]
+        result = results_by_rank.get(rank)
+        if result is None:
+            raise Stop(f"{labels_path.name}: a row names rank {rank}, which the saved search lacks")
+        sheet_url = (row.get("url") or "").strip()
+        if sheet_url and sheet_url not in (result.get("url"), result.get("canonical_url")):
+            url_mismatch += 1
+        if key_order is not None and not key_order == result.get("provider_order"):
+            order_mismatch += 1
+        out.append((rank, relevance(row.get("relevant"))))
+    note += f"; urls differing from the saved result {url_mismatch}; provider_order differing from the key {order_mismatch}"
+    return out, note
+
+
+def check_marked(name, results):
+    marked = RECORDED[name].get("marked") or {}
+    by_rank = {result["rank"]: result for result in results}
+    for rank, order in marked.items():
+        if by_rank.get(rank, {}).get("provider_order") is None or not by_rank[rank]["provider_order"] == order:
+            raise Stop(f"the saved {name} search is not the one recorded: rank {rank} is not at provider position {order}")
+    return marked
+
+
+def recorded_rows(name, results):
+    marked = RECORDED[name].get("marked")
+    if not marked:
+        raise Stop(f"{name}'s sheet is missing and no record gives its labels")
+    check_marked(name, results)
+    top = {x["rank"] for x in sorted(results, key=lambda x: x["rank"])[:10]} | {
+        x["rank"] for x in sorted(results, key=lambda x: x["provider_order"])[:10]
+    }
+    rows = [(rank, rank in marked) for rank in sorted(top)]
+    return rows, "no sheet: rows rebuilt from the saved search, labels from the PM's record (provider positions checked)"
+
+
+def candidate_key(candidate):
+    return (candidate.provider, candidate.provider_record_id, str(candidate.url), candidate.title)
+
+
+def order_key(entry):
+    published = entry["published"]
+    return (-entry["total"], published is None, -published.timestamp() if published is not None else 0.0, entry["url"])
+
+
+def load_store(data_dir, search_id):
+    database = data_dir / "debate.sqlite3"
+    wal = data_dir / "debate.sqlite3-wal"
+    if not database.is_file():
+        return None, None, "no store file"
+    if wal.is_file() and wal.stat().st_size > 0:
+        raise Stop("the store has an unmerged write-ahead log; close every debate-research and rerun")
+    connection = sqlite3.connect(database.as_uri() + "?mode=ro&immutable=1", uri=True)
+    try:
+        search_row = connection.execute("SELECT document FROM searches WHERE search_id = ?", (search_id,)).fetchone()
+        status_rows = connection.execute(
+            "SELECT document FROM search_provider_statuses WHERE search_id = ? ORDER BY position", (search_id,)
+        ).fetchall()
+    finally:
+        connection.close()
+    if search_row is None or not status_rows:
+        return None, None, "the store holds no record of this search"
+    return search_row[0], [row[0] for row in status_rows], "stored"
+
+
+ASKED_TOGETHER = {"t05": frozenset(), "t14": frozenset({"openalex"}), "t16": frozenset({"openalex"})}
+ASKED_WHY = {
+    "t05": "OpenAlex asked one query per request (2026-11-02, before v1-e08-t10): nothing asked together",
+    "t14": "OpenAlex asked its 12 queries in one joined request (v1-e08-t10): asked together",
+    "t16": "OpenAlex asked its queries in joined requests (v1-e08-t10, split by v1-e08-t20): asked together",
+}
+
+
+def universe(name, data_dir, search_path, labels_path, key_path):
+    from debate_core.application.federated_dedupe import merge_candidates
+    from debate_core.application.federated_ranking import (
+        FEDERATED_RANKING_CONFIG_PATH,
+        load_federated_ranking_config,
+        rank_merged_candidates,
+        recency_counts,
+    )
+    from debate_core.application.federated_ranking_features import FEATURE_NAMES, relevance_places
+    from debate_core.domain import Search, SearchFilters
+    from debate_core.domain.discovery import ProviderOutcome, ProviderStatus
+    from debate_core.domain.search import SearchExpansion
+
+    saved = saved_search(search_path)
+    results = saved["results"]
+    results_by_rank = {result["rank"]: result for result in results}
+    if labels_path is not None and labels_path.is_file():
+        rows, label_note = labelled_rows(labels_path, key_path, results_by_rank)
+    else:
+        rows, label_note = recorded_rows(name, results)
+    config = load_federated_ranking_config(FEDERATED_RANKING_CONFIG_PATH)
+    notes = [f"table: provider_relevance weight {config.weights.provider_relevance:.2f}, providers {list(config.provider_relevance.providers)}"]
+
+    def url_key(item):
+        return item.get("canonical_url") or item.get("url")
+
+    labels = {url_key(results_by_rank[rank]): relevant for rank, relevant in rows}
+    place_by_key = {
+        url_key(r): place
+        for place, r in enumerate(sorted(results, key=lambda r: (r.get("provider_order") is None, r.get("provider_order") or 0)), start=1)
+    }
+    calls = saved.get("provider_calls") or []
+    query_texts = list(dict.fromkeys(call["query"] for call in calls))
+    orders = {}
+    search_doc, status_docs, store_note = load_store(data_dir, saved["search_id"])
+    if search_doc is not None:
+        search = Search.model_validate_json(search_doc)
+        statuses = [ProviderStatus.model_validate_json(doc) for doc in status_docs]
+        candidates = [c for s in statuses if s.response is not None for c in s.response.results]
+        merged = merge_candidates(candidates)
+        answered = len({status.provider for status in statuses if status.outcome is ProviderOutcome.OK})
+        together = ASKED_TOGETHER[name] if len(query_texts) > 1 else frozenset()
+        places = relevance_places(statuses, providers=set(config.provider_relevance.providers) & together)
+        for label, given in (("today", None), ("built", places)):
+            ranked = rank_merged_candidates(
+                merged,
+                queries=query_texts,
+                filters=Unbounded(search.filters),
+                answered_providers=answered,
+                now=search.created_at,
+                config=config,
+                expansion=search.expansion,
+                places=given,
+            )
+            orders[label] = [(entry.candidate.canonical_url or entry.candidate.url) for entry in ranked]
+        known = sum(1 for entry in ranked if entry.features["provider_relevance"] is not None)
+        notes.append(f"universe: every merged result of the stored search ({len(merged)})")
+        notes.append(f"OpenAlex records placed {len(places)}; results with provider relevance known {known}")
+    else:
+        expansion_json = saved.get("expansion") or {}
+        expansion = SearchExpansion.model_validate(expansion_json) if expansion_json else None
+        filters = SearchFilters.model_validate(saved.get("filters") or {})
+        counts = recency_counts(expansion, filters, counts_within_days=config.recency.counts_within_days)
+        totals = []
+        for r in results:
+            features = dict(r.get("features") or {})
+            if not counts:
+                features["recency"] = None
+            features.setdefault("provider_relevance", None)
+            total = sum(config.weights.weight_of(f) * features[f] for f in FEATURE_NAMES if features.get(f) is not None)
+            totals.append({"total": total, "published": parse_time(r.get("published_at")), "url": url_key(r) or ""})
+        order = [e["url"] for e in sorted(totals, key=order_key)]
+        orders = {"today": order, "built": order}
+        notes.append(f"universe: the {len(results)} saved results ({store_note}); scored with the built table's {len(FEATURE_NAMES)} weights, provider relevance unknown")
+    notes.append(f"labels: {len(rows)} rows ({label_note})")
+    notes.append(ASKED_WHY[name])
+    return {"orders": orders, "labels": labels, "place": place_by_key, "notes": notes}
+
+
+def score(world, order):
+    labels = world["labels"]
+    relevant_count = sum(1 for v in labels.values() if v)
+    positions = [i for i, key in enumerate(order, start=1) if labels.get(key)]
+    value = ndcg_at_10(positions, relevant_count)
+    top = sum(1 for p in positions if p <= 10)
+    unseen = sum(1 for key in order[:10] if key not in labels)
+    return value, top, unseen, positions
+
+
+def main():
+    data_dir = Path(sys.argv[1]).expanduser()
+    names = ("t05", "t14", "t16")
+    paths = sys.argv[2:]
+    if not len(paths) == 9:
+        raise Stop("expected three paths per search")
+    needed = [Path(p) for i, p in enumerate(paths) if i % 3 == 0 or (i % 3 == 1 and i > 2)]
+    missing = [p.name for p in needed if not p.is_file()]
+    if missing:
+        raise Stop(f"missing {missing}")
+    rows = []
+    for index, name in enumerate(names):
+        search_path, labels_path, key_path = (Path(p) for p in paths[index * 3 : index * 3 + 3])
+        world = universe(name, data_dir, search_path, labels_path, key_path if key_path.is_file() else None)
+        print(f"=== {name} ===")
+        for note in world["notes"]:
+            print("  " + note)
+        labels = world["labels"]
+        relevant_count = sum(1 for v in labels.values() if v)
+        provider = ndcg_at_10([world["place"][k] for k, v in labels.items() if v], relevant_count)
+        today = score(world, world["orders"]["today"])
+        built = score(world, world["orders"]["built"])
+        print(f"  relevant rows' positions: today {','.join(map(str, today[3]))}; built {','.join(map(str, built[3]))}")
+        rows.append((name, provider, today, built))
+    print()
+    print("nDCG@10 (relevant in top ten / unseen rows in top ten)")
+    print(f"{'search':<8} {'provider order':>16} {'today':>16} {'built':>16}")
+    for name, provider, today, built in rows:
+        print(f"{name:<8} {num(provider):>16} {num(today[0]) + f' ({today[1]}/{today[2]})':>16} {num(built[0]) + f' ({built[1]}/{built[2]})':>16}")
+    worse = [name for name, _, today, built in rows if built[0] < today[0] - 1e-9]
+    below = [name for name, provider, _, built in rows if name in ("t14", "t16") and not built[0] > provider + 1e-9]
+    print("t05 below today: " + ("yes" if "t05" in worse else "no") + "; crossed searches not above provider order: " + (", ".join(below) if below else "none"))
+
+
+try:
+    main()
+except Stop as stop:
+    print("STOP:", stop)
+    sys.exit(1)
+except Exception as failure:
+    frames = traceback.extract_tb(failure.__traceback__)
+    own = [frame for frame in frames if frame.filename == "<stdin>"]
+    where = own[-1] if own else frames[-1]
+    print("FAILED:", type(failure).__name__, "at block line", where.lineno, "in", where.name)
+    sys.exit(2)
+EOF
+fi
+```
+
+Its output:
+
+```text
+=== t05 ===
+  table: provider_relevance weight 0.30, providers ['openalex']
+  universe: the 200 saved results (the store holds no record of this search); scored with the built table's 8 weights, provider relevance unknown
+  labels: 20 rows (no sheet: rows rebuilt from the saved search, labels from the PM's record (provider positions checked))
+  OpenAlex asked one query per request (2026-11-02, before v1-e08-t10): nothing asked together
+  relevant rows' positions: today 1,7,9; built 1,7,9
+=== t14 ===
+  table: provider_relevance weight 0.30, providers ['openalex']
+  universe: every merged result of the stored search (2758)
+  OpenAlex records placed 200; results with provider relevance known 200
+  labels: 19 rows (items joined to key-policy-nhi-mechanisms.csv; urls differing from the saved result 0; provider_order differing from the key 0)
+  OpenAlex asked its 12 queries in one joined request (v1-e08-t10): asked together
+  relevant rows' positions: today 2,3,5,12,52,76; built 1,3,4,6,10,13
+=== t16 ===
+  table: provider_relevance weight 0.30, providers ['openalex']
+  universe: every merged result of the stored search (2607)
+  OpenAlex records placed 338; results with provider relevance known 338
+  labels: 19 rows (items joined to key-policy-nhi-crossing-dev445.csv; urls differing from the saved result 0; provider_order differing from the key 0)
+  OpenAlex asked its queries in joined requests (v1-e08-t10, split by v1-e08-t20): asked together
+  relevant rows' positions: today 2,3,4,5,7,9,56,88,98,169,185; built 1,2,3,5,7,10,12,33,37,49,66
+
+nDCG@10 (relevant in top ten / unseen rows in top ten)
+search     provider order            today            built
+t05                 0.000      0.767 (3/1)      0.767 (3/1)
+t14                 0.746      0.459 (3/3)      0.779 (5/2)
+t16                 0.679      0.568 (6/0)      0.691 (6/1)
+t05 below today: no; crossed searches not above provider order: none
 ```
 
 ## Follow-up work

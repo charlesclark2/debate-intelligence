@@ -77,6 +77,10 @@ unseen rows is a lower bound.
 | Provider order | at labelling | 0.000 (0 relevant) | 0.746 (4 relevant) | 0.679 (6 relevant) |
 | v1-e08-t24's ranking, as before this change | replayed by the operator, 2026-12-02 | 0.767 (3 relevant, 1 unseen) | 0.459 (3 relevant, 3 unseen) | 0.568 (6 relevant, 0 unseen) |
 | OpenAlex's own order where it answered the queries together, weight 0.30 (v1-e08-t29) | replayed by the operator, 2026-12-02 | **0.767** (3 relevant, 1 unseen) | **0.779** (5 relevant, 2 unseen) | **0.691** (6 relevant, 1 unseen) |
+| The same, as built (`provider_relevance` in `config/federated_ranking.yaml`) | the built code, run by the operator over the same records, 2026-12-02 | **0.767** (3 relevant, 1 unseen) | **0.779** (5 relevant, 2 unseen) | **0.691** (6 relevant, 1 unseen) |
+
+The built code gives the replay's figures and positions exactly. It placed 200 OpenAlex records on
+t14 and 338 on t16, and none on t05, whose queries OpenAlex was asked one at a time.
 
 After the change the relevant rows sit:
 * on t05 at 1, 7 and 9, as before;

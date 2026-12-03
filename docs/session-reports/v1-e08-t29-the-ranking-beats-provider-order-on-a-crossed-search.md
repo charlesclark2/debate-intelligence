@@ -2822,9 +2822,41 @@ None yet.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-02
 
 **Notes:**
+
+Accepted. ac1, ac2 and the node pass, and the Goal is `Succeeded`.
+
+* **Measured first, and every record reproduced.** The positions block rebuilt all three labelled
+  searches and their recorded figures before any proposal. The finding is clear: on a crossed search,
+  BM25 over the union of every query's words barely separates relevant rows, while OpenAlex's single
+  joined order holds them.
+* **The rule chose the weight, not the PM or the session.** 0.30 is the smallest weight where it and the
+  next weight up (0.35) both put t14 and t16 above provider order, with t05 unchanged at every weight. The
+  replay of the built code reproduced it exactly: t05 0.767 (unchanged), t14 0.459 to 0.779 (2 unseen
+  rows), t16 0.568 to 0.691 (1 unseen row), all lower bounds.
+* **The window is narrow, and the record says so.** At 0.40 and above, t16 falls just under its provider
+  order. t16's gain is small (0.691 against 0.679), and t14's is large. Three labelled searches cannot
+  settle more than that. e08-t23's closing search, labelled blind on a build carrying this change, is the
+  next independent check, and the PM records it with the build tag.
+* **The gate is as ruled.** The feature counts only for providers that the table lists and that were
+  asked several queries in one call: a typed one-query search, t05-style per-query answers and the feeds
+  get nothing. The weight and provider list live only in `config/federated_ranking.yaml`, refused when
+  missing.
+* **The evidence.**
+  * Red: 27 failed at assertions against a skeleton. The "unknown here" tests that pass on it are named,
+    and the planted breaks earn them.
+  * 11 planted breaks were caught, the PM's three among them.
+* **The moved expectations are re-derived and explained.** The auto-cut fixture now makes three cuts for
+  three verified cards instead of four, because OpenAlex's top journal article rises above an unverifiable
+  grant notice. That is the change doing its job. Nothing in `tests/integration` moved, and no generated
+  schema changed, so there is no collision with `v1-e08-t23`.
+* **The affected set.** One `F` at the hard stop came from a killed worker. The `--maxfail=1` rerun passed
+  3,539 tests with no failure. The rest goes to the pull request's `ci`. **Merge on a green `ci`.**
+* **Deviations 1 to 4 are accepted.**
+
+`scripts/task pr`

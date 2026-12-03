@@ -502,9 +502,36 @@ Run on the final tree after the approvals and the phase change.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-02
 
 **Notes:**
+
+Accepted. ac1 to ac6 and every node pass, and the Goal is `Succeeded`.
+
+* **The answers are recorded as ruled.** Each register row gives the answerer's role, the date and the
+  channel, never a name. The delivery address and the two receipt routes are on rows of their own,
+  sourced to the head coach, so nothing presents his instruction as the district's answer (ruling 3).
+* **The policy is complete and conservative.**
+  * Check only, with the payee and memo line verbatim, and no payment URL.
+  * Receipts come only from the district.
+  * Recognition only by written opt-in, in the donor's chosen form, never with an amount.
+  * The ten questions not asked carry their cautious defaults.
+  * The account name is presented as the team's own description, never as an official name.
+* **The session's one reading is right.** The coach approved both policies without asking for any open
+  question to go to the district, so the ten are accepted known gaps with their defaults. Asking one
+  later is a version 1.1.
+* **Website publishing 1.5 is as ruled.** "The approved payment URL or, where there is none, the
+  approved check instructions" in Donations 2 and 3 and checklist item 9, and the "not yet written"
+  correction. It loosens nothing, no rule number changed, and it was approved with donations 1.0.
+* **The deviations (no business-office answer, Q15 in person, the account name as a default) are
+  settled by the rulings and the coach's approval.**
+* **The checks.** The doc checks and the 330 tests that read the two policies pass. The affected set
+  stopped at 93% of its bound with no failure, so it is left to the pull request's `ci`. **Merge on a
+  green `ci`.**
+* **Next:** the PM amends `v1-e38-t02` for check instructions. Its context prompt carries the
+  amendment, so it can start as soon as this merges.
+
+`scripts/task pr`

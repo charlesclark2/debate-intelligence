@@ -311,6 +311,59 @@ above for that caselist. Step 3's dry run lists the hits in your terminal; the p
 records the acceptance, and the save puts it in the bucket, so the next weekly run publishes past those
 hits by itself.
 
+### A week's phase seconds
+
+Every cloud run starts on a fresh volume, so every week's stage reads its caselists' plan texts and
+analytic texts again into empty caches (the PM's ruling of 2026-11-25, 2 (a)). A weekly stage is
+therefore that full refill, the raw-source fetch, and the placement of the week's new keys. The run's
+details keep, for each caselist, the seconds of each phase and the total from restoring its state to
+saving it, beside its counts:
+
+| Field | What it times |
+|---|---|
+| `fetch_seconds` | Fetching the raw sources the volume lacks |
+| `text_caches_seconds` | The plan-text and analytic-text refill: ruling 2's 15-minute bound |
+| `placement_seconds` | Classifying every key; `misses` are the keys placed in the run |
+| `publish_seconds` | Publishing the bundle, or holding it |
+| `total_seconds` | The caselist, from restore to save |
+
+A **cold** run, after a taxonomy move or a cache purge, shows as `misses` near `lookups`, with its time.
+Only the run's 6-hour deadline bounds one (the PM's ruling of 2026-12-03). Ruling 8's 30 minutes covers
+the weekly stage.
+
+Read them after a weekly run, with a Mac build carrying `v1-e40-t19`. An earlier build passes over the
+`landscape` key and prints `no landscape details`. A read, on a day that is not a Wednesday:
+
+**Operator command** (expected runtime ~1 min)
+Where: your Mac, a build with `v1-e40-t19`
+```bash
+if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; else aws sso login --profile debate-dev-evidence && cd "$HOME" && env DEBATE_ENV=dev debate-research --json caselist runs --remote --last 1 > /tmp/landscape-phase-seconds-weekly.json; echo "exit $?"; python3 -I - /tmp/landscape-phase-seconds-weekly.json <<'PHASES'
+import json, sys
+from datetime import datetime
+for run in json.load(open(sys.argv[1]))["data"]["runs"]:
+    details = run["details"] or {}
+    print(run["run_id"], run["outcome"])
+    for one in details.get("stage_times", []):
+        if one["stage"] == "landscape":
+            took = datetime.fromisoformat(one["finished_at"]) - datetime.fromisoformat(one["started_at"])
+            print("  landscape stage seconds", round(took.total_seconds(), 1), "over 1800" if took.total_seconds() > 1800 else "")
+    caselists = (details.get("landscape") or {}).get("caselists")
+    if caselists is None:
+        print("  no landscape details")
+    for one in caselists or []:
+        refill = one.get("text_caches_seconds")
+        print(" ", one["caselist"], one["outcome"], "taxonomy", one.get("taxonomy_version"), "lookups", one["lookups"], "misses", one["misses"], "sources_fetched", one["sources_fetched"])
+        print("    fetch", one.get("fetch_seconds"), "refill", refill, "placement", one.get("placement_seconds"), "publish", one.get("publish_seconds"), "total", one.get("total_seconds"), "refill over 900" if refill is not None and refill > 900 else "")
+PHASES
+rm -f /tmp/landscape-phase-seconds-weekly.json; fi
+```
+Success looks like `exit 0`, the run's id and outcome, a `landscape stage seconds` line, and two lines
+for each caselist the stage reported, with counts and seconds only. Send the PM every line it printed.
+`refill over 900` on a caselist means its text-cache refill passed ruling 2's 15 minutes. The PM then
+opens a follow-up task for ruling 2 (b), which saves the text caches with the state.
+`over 1800` means the weekly stage passed ruling 8's 30 minutes. The PM is told, and
+`caselist.build_landscape_reports` (ruling 7) remains available to turn the stage off.
+
 ### Seed the bucket, once
 
 The bucket holds no landscape state until this seed copies your dev data directory's up: until then

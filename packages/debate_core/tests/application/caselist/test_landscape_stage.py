@@ -13,6 +13,7 @@ skips with a current reason, makes no model call, and counts a taxonomy move's r
 
 from __future__ import annotations
 
+import time
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -167,7 +168,7 @@ def stage_over(
         model_stage=_no_model_call,  # pyright: ignore[reportArgumentType]
         backfile_caselists=backfiles,
         aff_assignments=None if clock is None else SlowTexts(clock, 7.0),
-        **({} if clock is None else {"timer": clock}),
+        timer=time.perf_counter if clock is None else clock,
     )
     requests: list[LandscapeRunRequest] = []
 
@@ -186,10 +187,11 @@ def stage_over(
         classifications=LocalClassificationStore(volume),
         clock=lambda: SEEDED_AT,
     )
-    stage = (
-        WeeklyLandscapeStage(runner=Spy(), state=state, fetch_sources=fetch_sources)
-        if clock is None
-        else WeeklyLandscapeStage(runner=Spy(), state=state, fetch_sources=fetch_sources, timer=clock)
+    stage = WeeklyLandscapeStage(
+        runner=Spy(),
+        state=state,
+        fetch_sources=fetch_sources,
+        timer=time.perf_counter if clock is None else clock,
     )
     return stage, requests
 

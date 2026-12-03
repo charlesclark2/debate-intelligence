@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e40-cloud-caselist-run/t19-landscape-stage-in-the-weekly-run.yaml`](../../plan_specs/v1/e40-cloud-caselist-run/t19-landscape-stage-in-the-weekly-run.yaml) |
 | Epic / release | `v1-e40-cloud-caselist-run` / `v1.8` |
 | Branch | `task/v1-e40-t19-landscape-stage-in-the-weekly-run` |
-| Session status | PARTIAL: built and tested as ruled; ac1's operator counts (the weeks after 2026-11-10, hsld26, the stage's time and memory) are still to be run <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | BLOCKED: built and tested as ruled, and every operator count is in. Ruling 2's 15-minute bound on hspolicy26's text-cache refill cannot be shown from them, so this stops for the PM <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -30,13 +30,24 @@ replaced entries are counted. Every skip has a current reason; the stale `v1-e32
 * `scripts/stamp_build.py` bundles `config/landscape/` but `released.yaml`.
 * `caselist.build_landscape_reports` turns the stage off.
 
-**Testing.** Red first: 53 of the 64 new tests failed against a skeleton that refused nothing (`0635cb1`).
+**Testing.** Red first: 53 of the 64 new tests failed against a skeleton that refused nothing (`d96685e`).
 21 planted breaks were all caught, among them a card classified twice, a model call and the stale reason
 restored.
 
-The Goal stays **InProgress**. The PM's ruling 8 asks for the operator's remaining counts before the
-report closes, and they need a restore from the bucket: Operator follow-ups 1, on a day that is not a
-Wednesday. The seed and the image deploy follow the merge, on days the PM names (follow-ups 2 and 3).
+**The operator's counts are all in** (2026-11-30 and 2026-12-03, [below](#operator-counts-ruling-8-as-they-come-in)).
+* **Ruling 8's stops held.** On the Mac, a cold hspolicy26 run took 22.2 minutes at a 1.58 GiB peak, and
+  hsld26 took 3.3 minutes at 0.64 GiB.
+* **The weekly placement load:**
+  * hspolicy26: 10,005, 23,835 and about 4,296 new keys for 2026-11-17, 11-24 and 12-01;
+  * hsld26: 15,076 in its first week, then 2,019, 14,564 and 604.
+
+**The Goal stays InProgress, for the PM.** Ruling 2's 15-minute bound on the text-cache refill holds
+for hsld26 (about 92 s). For hspolicy26 it cannot be shown. Nothing timed the refill apart from the
+rest of the run, and the evidence puts it between about 7 and 22 minutes. The Fargate estimate for a
+cold hspolicy26 run is 22 to 45 minutes, with its middle (34 to 37) past ruling 8's 30. Both are
+[judged below](#judged-against-the-rulings).
+
+The seed and the image deploy follow the merge, on days the PM names (follow-ups 2 and 3).
 
 **The PM should look first at** Decisions 1 and 2: the raw-source fetch, which the ruling did not name,
 and a hand dry run in bucket mode now signing in to read the bucket's state.
@@ -45,15 +56,15 @@ and a hand dry run in bucket mode now signing in to read the bucket's state.
 
 | Node | Status | Notes |
 |---|---|---|
-| `landscape-stage-in-the-weekly-run` | Built; its criterion passes | ac1's counts and proposal (2026-11-25), the PM's ruling the same day, the red run against `0635cb1`, the build in `bba24b6`, `387df16` and `30d56ab`, 21 planted breaks. ac1's operator counts are still open |
+| `landscape-stage-in-the-weekly-run` | Built; its criterion passes | ac1's counts and proposal (2026-11-25), the PM's ruling the same day, the red run against `d96685e`, the build in `3765dc4`, `9b95785` and `f08e7c1`, 21 planted breaks. ac1's operator counts are in (2026-11-30, 2026-12-03); ruling 2's refill bound for hspolicy26 is with the PM |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: counts first, sent to the PM before building | PARTIAL | [Counts](#counts-ac1-2026-11-25) and the proposal, committed in `db30fb6` before any code, and ruled on by the PM on 2026-11-25. Measured: hspolicy26 2026-10-20 to 2026-11-10, the cache, the prices, the image, the state, the skip reasons |
-| ac1: the operator's remaining counts (hspolicy26 2026-11-17 and 2026-11-24, hsld26 2026-11-10 to 2026-11-24, the stage's time and peak memory), recorded before the report closes (ruling 8) | NOT RUN | Needs a restore from the bucket, the operator's, not on a Wednesday: Operator follow-ups 1. Ruling 8's stops apply: a refill over 15 minutes, a stage over 30 minutes or a peak over 16 GB is reported, not resized |
-| ac2: as ruled, by tests shown failing first: the stage runs in the weekly run, classifies only what the cache lacks, publishes the reports, and its skip reason is current | PASS | Red: [Red run](#red-run), 53 of 64 failing against `0635cb1`, each for its reason. Green: the 67 new tests pass. In particular `test_the_cloud_run_publishes_the_report_and_keeps_the_landscape_state_in_the_bucket` and `test_a_second_cloud_week_places_only_what_the_bucket_cache_lacks` run through `caselist pull` on moto; `test_the_second_week_on_a_fresh_volume_places_nothing_the_cache_holds` gives `misses 0` on a fresh volume; the skip reasons each have a test; `test_no_run_gives_the_stale_reason_of_a_service_that_has_not_shipped`. Planted breaks: 21 of 21 caught ([Planted breaks](#planted-breaks)) |
+| ac1: counts first, sent to the PM before building | PARTIAL | [Counts](#counts-ac1-2026-11-25) and the proposal, committed in `a2b6da1` before any code, and ruled on by the PM on 2026-11-25. Measured: hspolicy26 2026-10-20 to 2026-11-10, the cache, the prices, the image, the state, the skip reasons |
+| ac1: the operator's remaining counts (hspolicy26 2026-11-17 and 2026-11-24, hsld26 2026-11-10 to 2026-11-24, the stage's time and peak memory), recorded before the report closes (ruling 8) | PARTIAL | Run by the operator on 2026-11-30 and 2026-12-03 and recorded in [Operator counts](#operator-counts-ruling-8-as-they-come-in). Ruling 8's stops are not passed: 1,335 s and 1.58 GiB for hspolicy26, 196 s and 0.64 GiB for hsld26. Ruling 2's 15-minute refill bound is met for hsld26 (about 92 s), but for hspolicy26 it cannot be shown (between about 7 and 22 minutes), so it goes to the PM. The Fargate estimate for a cold hspolicy26 run is 22 to 45 minutes |
+| ac2: as ruled, by tests shown failing first: the stage runs in the weekly run, classifies only what the cache lacks, publishes the reports, and its skip reason is current | PASS | Red: [Red run](#red-run), 53 of 64 failing against `d96685e`, each for its reason. Green: the 67 new tests pass. In particular `test_the_cloud_run_publishes_the_report_and_keeps_the_landscape_state_in_the_bucket` and `test_a_second_cloud_week_places_only_what_the_bucket_cache_lacks` run through `caselist pull` on moto; `test_the_second_week_on_a_fresh_volume_places_nothing_the_cache_holds` gives `misses 0` on a fresh volume; the skip reasons each have a test; `test_no_run_gives_the_stale_reason_of_a_service_that_has_not_shipped`. Planted breaks: 21 of 21 caught ([Planted breaks](#planted-breaks)) |
 | Node: Weekly landscape stage tests pass (`uv run pytest packages/debate_core/tests/application -k landscape`) | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/application -k landscape` → `575 passed in 21.54s` |
 
 ## Counts (ac1, 2026-11-25)
@@ -375,7 +386,7 @@ by default the Mac's dev data directory. On 2026-11-25 that directory's newest h
 
 ## Red run
 
-The tests were committed with a skeleton (`0635cb1`) in which every new name existed and nothing was
+The tests were committed with a skeleton (`d96685e`) in which every new name existed and nothing was
 wired, guarded, saved or bundled. That meant:
 * the state's methods did nothing and refused nothing;
 * the stage returned no report;
@@ -443,6 +454,22 @@ the intended test had failed on the suppressed digest it asked for. It was run a
 
 ## Checks run before the report
 
+**After the sync onto `dev` at `11948d7` (2026-12-03)**, the commit ids in this report are the rebased ones.
+The checks were run again, each with `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest …`:
+* `packages/debate_core/tests/application -k landscape` → `575 passed`;
+* `packages/debate_core/tests/application/caselist`, `test_caselist_sync.py` and
+  `test_caselist_sync_landscape_stage.py` → `2093 passed`;
+* `packages/debate_cli/tests/commands`, `test_container_factories.py`, `tests/scripts/test_stamp_build.py` and
+  `tests/smoke/test_landscape_smoke.py` → `661 passed`;
+* the always-run list with `tests/docs` → `619 passed`;
+* the bucket-mode files `test_landscape_stage_in_the_pull.py` → `6`, `test_landscape_state_commands.py` →
+  `6`, and `test_pull_stage_lines.py` with `test_bucket_mode_lock.py` → `61 passed`;
+* `ruff check` and `ruff format --check` → clean (2199 files); `lint-imports` → `20 kept, 0 broken`;
+  `check_thin_handlers.py` → `OK: 76`; `pyright` over the whole project → `0 errors`;
+* `affected_tests.py` → 796 files, still left to the pull request's `ci`.
+
+**Before the sync:**
+
 * `uv run scripts/affected_tests.py` → 791 files. `settings.py` changed and the root conftest imports
   it, so the selection is effectively whole, over two minutes. Under agreement 10 it is left to the pull
   request's `ci`, with no hand-off.
@@ -450,7 +477,7 @@ the intended test had failed on the suppressed digest it asked for. It was run a
   * `packages/debate_core/tests/application -k landscape` → `575 passed`;
   * `packages/debate_core/tests/application/caselist` → `2004 passed in 80.05s`;
   * the ten `test_caselist_sync*.py` and `test_sync_runs.py` files → `195 passed`, plus the optional-stages
-    test fixed in `30d56ab` (`test_caselist_sync.py` → `76 passed`);
+    test fixed in `f08e7c1` (`test_caselist_sync.py` → `76 passed`);
   * the always-run list (`tests/architecture`, `tests/specs`, `test_app.py`, `test_help_rendering.py`,
     `test_container_factories.py`) with `tests/docs`, `tests/scripts/test_stamp_build.py` and
     `tests/smoke/test_landscape_smoke.py` → `705 passed`;
@@ -572,7 +599,7 @@ under taxonomy 1.5.1). Model mode was `none`, and both runs were dry runs:
 * **59 cached entries go unused by both weeks.** The save guard keeps them.
 * **Nothing would be held.** Neither week has a scan hit waiting for acceptance.
 
-**Cold run:** still to run. The guard stopped it on Wednesday 2026-12-02, before anything ran.
+**Wednesday 2026-12-02.** The guard stopped the cold run before anything ran.
 
 **The PM's ruling, 2026-12-02, as relayed.** The Wednesday stop needed no ruling. For hsld26:
 * **The 2026-12-01 week is measured if that night's run imports it.** It goes into the warm counts after
@@ -584,9 +611,128 @@ under taxonomy 1.5.1). Model mode was `none`, and both runs were dry runs:
   delete block until the operator says the publish is done.
 * **The stop rules and closing steps stand as ruled.**
 
+**Thursday 2026-12-03, installed build `v1.1.0-dev.445`.** The operator's lines, as the PM relayed them,
+counts only. The scan's hits stayed in the operator's terminal.
+
+**hspolicy26:**
+* **Restore (runbook step 1).** `exit 0`; 23 manifests; `parsed_version` `2026.11.03-docx-9`; 7,184 parsed
+  objects; 7,070 sources named and fetched, 1,968,204,199 bytes, none suppressed. A leftover copy from
+  2026-11-30 was found and deleted first, and no other restored copy was on the Mac.
+* **Parse dry run.** 7,070 sources, all skipped, `to_parse 0`, so no parse ran.
+* **Cold run** (the newest snapshot, over the copy alone, with empty caches):
+  * `exit 0`, `code None`, snapshot 2026-12-01;
+  * 231,609 cards; 189,761 lookups, all misses;
+  * text caches: plan texts 3,159 sources, all read; analytic texts 6,983, all read;
+  * 0 model calls;
+  * **1,334.99 s real (22.2 minutes)**, **1,700,216,832 bytes peak (1.58 GiB)**.
+* **The copy deleted (step 5).** Restored copies 0.
+
+**hsld26** (with 2026-12-01 added to the snapshots, as ruled on 2026-12-02):
+* **Restore.** `exit 0`; 24 manifests; `2026.11.03-docx-9`; 10,008 parsed objects; 9,894 sources named and
+  fetched, 1,296,658,522 bytes, none suppressed.
+* **Parse dry run.** 9,894 sources, all skipped, `to_parse 0`.
+* **Warm counts** against the dev data directory. hsld26 has no cache there, so every lookup misses. Each
+  run gave `exit 0`, `code None`, `2026.11.03-docx-9` and 0 model calls.
+
+  | Snapshot | Sources | Sections | Cards (counted) | Lookups = misses | Scan hits not accepted |
+  |---|---|---|---|---|---|
+  | 2026-11-10 | 1,386 | 5,883 | 20,871 (479) | 15,076 | 12 |
+  | 2026-11-17 | 1,613 | 6,882 | 23,643 (520) | 17,095 | 2 |
+  | 2026-11-24 | 2,911 | 12,720 | 45,277 (973) | 31,659 | 2 |
+  | 2026-12-01 | 2,957 | 12,953 | 46,132 (989) | 32,263 | 1 |
+
+  hsld26's report would be held each week until its hits are accepted. Ruling 4 covers this: the hold
+  appears in the run's details and alert email, with counts only.
+* **Cold run.** `exit 0`, `code None`, snapshot 2026-12-01; 46,132 cards; 32,263 lookups, all misses; text
+  caches: plan texts 1,311 sources, all read; analytic texts 2,957, all read; 0 model calls;
+  **195.54 s real (3.3 minutes)**, **686,587,904 bytes peak (0.64 GiB)**.
+* **The copy is kept** for the operator's LD publish (runbook steps 3 and 4). Its delete block waits until
+  the operator says the publish is done.
+
+### Each week's placement load
+
+How many keys each week adds, which is what a weekly stage with the bucket's cache would place:
+
+| Week | hspolicy26 | hsld26 |
+|---|---:|---:|
+| 2026-11-10 | the cache before: 151,684 entries | 15,076 (its first week, with no cache) |
+| 2026-11-17 | 10,005 | 2,019 |
+| 2026-11-24 | 23,835 | 14,564 |
+| 2026-12-01 | about 4,296 | 604 |
+
+The hspolicy26 figures for 11-17 and 11-24 are cache misses. The others are differences between one
+week's lookups and the week before. On hspolicy26 those two measures agreed exactly for 11-24. The
+hspolicy26 figure for 12-01 comes from the cold run's 189,761 lookups against 11-24's 185,465, so it is
+a difference, not a miss count.
+
+### Judged against the rulings
+
+**Ruling 8's stops: neither run passed them.**
+
+| Caselist | Time (stop: 1,800 s) | Peak memory (stop: 16 GiB) |
+|---|---|---|
+| hspolicy26 | 1,335 s | 1.70 GB (1.58 GiB) |
+| hsld26 | 196 s | 0.69 GB (0.64 GiB) |
+
+**Ruling 2's 15-minute bound on the text-cache refill: met for hsld26; for hspolicy26 it cannot be shown
+from this evidence. This is a stop for the PM.** I did not switch to (b), and I asked for no further
+restore. What there is:
+* **Nothing splits the refill from the rest of the run.**
+  * The report's JSON has counts and no times.
+  * No CLI log covers a landscape run.
+  * hspolicy26's `/usr/bin/time` file was overwritten by hsld26's cold run, which used the same name, so
+    its CPU time is lost.
+* **hsld26's time file survives** on this Mac. Read for numbers only, it gives 195.54 s real, 652.89 s
+  user and 10.21 s sys.
+  * Assume the text caches fill on 6 processes and the rest runs on one core. The Mac's
+    `parse.workers` default is 11 cores minus one, capped at 6.
+  * Then real = W/6 + S and user = W + S, where W is the work done on the 6 processes and S is the
+    single-core time. That gives W ≈ 549 s and S ≈ 104 s, so the refill took about **92 s** of the
+    run's 196.
+  * Even taking the whole run as refill, hsld26 is under 15 minutes.
+* **For hspolicy26, two readings disagree:**
+  * **By CPU work, about 7 minutes.** v1-e32-t11 measured about 980 s of CPU work across its workers
+    for 3,825 analytic sources, which is 0.256 s a source. hsld26's split gives 0.129 s for each source
+    read. hspolicy26's sources are 2.1 times larger on average (278 KB against 131 KB), so the two rates
+    agree. hspolicy26 reads 6,983 sources for the analytic texts and 3,159 for the plan texts, which
+    comes to about 2,600 s of CPU work. Spread perfectly over 6 processes, that is **7.2 minutes**.
+  * **By measured time, 14 to 17 minutes.** The analytic texts alone took 551.1 s (2026-10-24) and
+    458.9 s (2026-10-25) for 3,825 sources, on a Mac other work was loading. Scaled to 6,983 sources,
+    that is **14.0 to 16.8 minutes** before the plan texts.
+* **What this leaves.** The whole cold run, 22.2 minutes, caps the refill, but nothing measured sets a
+  floor under the rest of the run. Even hsld26's split depends on its parallelism: anywhere from 3.3
+  processes, where S is 0, to 6, where S is 104 s. So hspolicy26's refill is somewhere between about 7
+  and 22 minutes, and "under 15" cannot be shown.
+
+**On Fargate (estimates, ADR-0020 (2)).**
+* **The assumption.** A Graviton vCPU does about half an M3 Pro core's work, so the task's 8 parse
+  processes do about what the Mac's 6 do. The pooled refill would therefore take about as long as on
+  the Mac, and the single-core part about twice as long. The cost is $0.3818 an hour, at 4.3 runs a
+  month.
+* **hsld26:** 92 s + 2 × 104 s, about **5.0 minutes**, **$0.032 a run**.
+* **hspolicy26:** its split is not known, so the bounds are 22.2 minutes (if all of it were pooled) and
+  44.5 minutes (if all of it were single-core).
+  * With hsld26's single-core share (53%), it is **34.1 minutes**.
+  * With the CPU-work refill estimate, it is **37.3 minutes**.
+  * That is **$0.14 to $0.28 a run**.
+* **Both caselists:** **27 to 50 minutes** a run, **$0.17 to $0.32** a run, **$0.75 to $1.35 a month**.
+* **What these figures cover.** They are cold runs, in which every key is placed. A weekly run restores the
+  cache and places 0.6 to 34 thousand keys rather than 190 thousand. How much of the single-core time is
+  placing keys rather than building the report is not measured, so a weekly run takes these times or
+  less, by an unmeasured amount.
+* **Against ruling 8.** The middle estimates for a cold hspolicy26 run on Fargate pass its 30 minutes,
+  though the measured Mac runs did not. This goes to the PM with the refill question.
+* **Memory** is no concern: a 1.58 GiB peak in a 32 GiB task. With the 87-minute run of 2026-11-05, both
+  caselists stay far inside the 6-hour deadline.
+
 ## Operator follow-ups
 
-1. **ac1's remaining counts (ruling 8), before the report closes.** These are hspolicy26's 2026-11-17 and
+1. **Done 2026-11-30 and 2026-12-03, except the hsld26 delete.** The counts are recorded
+   [above](#operator-counts-ruling-8-as-they-come-in). Two steps are left, both after the operator's hsld26
+   LD publish: the hsld26 copy's step 5, and the cleanup block below (now `find -H`), which also takes
+   the count and time files the 2026-12-03 run left in `/tmp`. The blocks stay as run, for the record.
+
+   **ac1's remaining counts (ruling 8), before the report closes.** These are hspolicy26's 2026-11-17 and
    2026-11-24 and hsld26's 2026-11-10 to 2026-11-24, with the stage's time and peak memory. Run them with
    the installed dev build you have, on any day but Wednesday, one caselist per pass, in one window. Expected
    runtime is about 40 to 75 minutes for both caselists.
@@ -654,9 +800,12 @@ under taxonomy 1.5.1). Model mode was `none`, and both runs were dry runs:
    **Operator command** (expected runtime a second)
    Where: your Mac, in the same window
    ```bash
-   find /tmp -maxdepth 1 -type f \( -name 'landscape-count-*.json' -o -name 'landscape-time-*.txt' \) -print -delete | awk '{ print } END { print "deleted: " NR }'
+   find -H /tmp -maxdepth 1 -type f \( -name 'landscape-count-*.json' -o -name 'landscape-time-*.txt' \) -print -delete | awk '{ print } END { print "deleted: " NR }'
    ```
-   Success looks like `deleted:` and a count above zero.
+   Success looks like `deleted:` and a count above zero. On macOS `/tmp` is a link to `/private/tmp`,
+   and `find` follows a link given as its starting point only with `-H`. Without it, the block printed
+   `deleted: 0` on 2026-12-03 and left the files in place. Fixed here. The runbook's own step 5 already
+   used `find -H` and named its files to `rm -f`, so it needed no change.
 
    **The hsld26 pass**, in a new window: the same blocks after this setup, whose `topics.yaml` count is 3.
    As the PM ruled on 2026-12-02, the order is the counts, then the cold run, then the operator's publish

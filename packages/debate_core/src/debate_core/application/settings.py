@@ -147,6 +147,7 @@ __all__ = [
     "ENV_PREFIX",
     "PROFILE_DIRECTORY_VARIABLE",
     "PROFILE_SUBDIRECTORY",
+    "REMOVED_SETTINGS",
     "RESERVED_SETTING_PATTERNS",
     "SECRET_PLACEHOLDER",
     "MISSING_WORKING_FOLDER_WARNING",
@@ -220,7 +221,6 @@ USER_CREDENTIAL_VARIABLES: Final[tuple[str, ...]] = (
     "DEBATE_PROVIDERS__CONTACT_EMAIL",
     "DEBATE_PROVIDERS__OPENALEX_API_KEY",
     "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY",
-    "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP",
     "DEBATE_PROVIDERS__API_DATA_GOV_KEY",
 )
 """The only names the per-user credentials file may set (the PM's ruling on `v1-e41-t22`, Q2).
@@ -230,10 +230,8 @@ that changes what a command does or where it writes. Written out, so that adding
 reviewer sees; `test_settings_user_credentials.py` fails when a new secret provider setting is
 neither here nor in :data:`USER_CREDENTIAL_EXCLUSIONS`.
 
-`DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP` is the one name here that is not a credential (the
-PM's ruling of 2026-11-12 on v1-e07-t20). It governs only how the person's own Semantic Scholar key is
-sent, over HTTP and so unencrypted, and setting it is that person's consent to that, so it lives beside
-the key. No committed profile sets it (`test_settings.py` pins every one)."""
+Semantic Scholar's HTTP opt-in, `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP`, was a name here from
+v1-e07-t20 until v1-e07-t26 removed it: the file refuses it now, with the cure (:data:`REMOVED_SETTINGS`)."""
 
 USER_CREDENTIAL_EXCLUSIONS: Final[Mapping[str, str]] = {
     "DEBATE_PROVIDERS__CASELIST_TOKEN": (
@@ -281,6 +279,23 @@ and `caselist_token`: credentials are what a `.env` carries (they are never comm
 and a `.env` is read from the folder a command runs in, so it is where a newer checkout's setting
 reaches an older installed build. Few and written out, so that adding one is a decision a reviewer
 sees, and so that a typo elsewhere is never told an upgrade would fix it.
+"""
+
+REMOVED_SETTINGS: Final[Mapping[str, str]] = {
+    "providers.semantic_scholar_insecure_http": "Semantic Scholar is asked over HTTPS only",
+}
+"""Settings this build has removed, by dotted path, each with why it went (`v1-e07-t26`).
+
+A removed name is refused like any name this build does not know, wherever it is set: `extra="forbid"`
+refuses it from a variable, the `.env` or a profile, and the per-user file refuses any name outside
+:data:`USER_CREDENTIAL_VARIABLES`. What a removed name gets beyond an unknown one is the cure. The
+refusal says the setting was removed and why, and which line to delete or which variable to unset, naming
+the file when it came from one; an unknown name gets only Pydantic's sentence, and the per-user file's
+"put it in a .env" would send a removed name somewhere it is refused again.
+
+`providers.semantic_scholar_insecure_http` asked Semantic Scholar over plain HTTP, sending the person's key
+unencrypted, while Semantic Scholar's HTTPS endpoint refused keys (v1-e07-t20). HTTPS answered keys again
+on 2026-12-02, so the opt-in went. Written out, so that removing a setting is a decision a reviewer sees.
 """
 
 type SourceLabeller = Callable[[str], str]
@@ -659,15 +674,6 @@ class ProviderSettings(SettingsGroup):
     )
     semantic_scholar_api_key: SecretStr | None = Field(
         default=None, description="Semantic Scholar API key, if the account has one."
-    )
-    semantic_scholar_insecure_http: bool = Field(
-        default=False,
-        description=(
-            "Ask Semantic Scholar over plain HTTP, so its key is sent unencrypted (v1-e07-t20). Off unless "
-            "a person sets it for their own key, in their own credentials file, while Semantic Scholar's "
-            "HTTPS endpoint refuses keyed requests; never in a committed profile. It comes out when HTTPS "
-            "works (v1-e07-t26)."
-        ),
     )
     api_data_gov_key: SecretStr | None = Field(
         default=None,
@@ -2107,6 +2113,10 @@ def _user_credentials_from_text(text: str, shown: str, label: str) -> dict[str, 
             problems.append(f"{shown} line {number}: its name is not a setting name.")
             continue
         variable = name.upper()
+        removed = REMOVED_SETTINGS.get(variable[len(ENV_PREFIX) :].lower().replace(ENV_NESTED_DELIMITER, "."))
+        if variable.startswith(ENV_PREFIX) and removed is not None:
+            problems.append(f"{shown} line {number}: {variable} was removed: {removed}. Delete the line.")
+            continue
         if variable in USER_CREDENTIAL_EXCLUSIONS:
             problems.append(
                 f"{shown} line {number}: {variable} is not read from this file. "
@@ -2221,21 +2231,54 @@ def _configuration_error(error: ValidationError, sources: Mapping[str, str]) -> 
     """
     problems: list[str] = []
     reserved: list[tuple[str, str]] = []
+    removed: list[tuple[str, str]] = []
     first_field: str | None = None
     for detail in error.errors():
         field = ".".join(str(part) for part in detail["loc"])
         first_field = first_field or field
         origin = sources.get(field, "default")
-        problems.append(f"{field} (from {origin}): {detail['msg']}")
-        if detail["type"] == _UNKNOWN_SETTING and _reserved_pattern_of(field) is not None:
+        is_removed = detail["type"] == _UNKNOWN_SETTING and field in REMOVED_SETTINGS
+        problems.append(f"{field} (from {origin}): {'no longer a setting' if is_removed else detail['msg']}")
+        if is_removed:
+            removed.append((field, origin))
+        elif detail["type"] == _UNKNOWN_SETTING and _reserved_pattern_of(field) is not None:
             reserved.append((field, origin))
     joined = "; ".join(problems)
+    hints = [hint for hint in (_removed_setting_hint(removed), _newer_build_hint(reserved)) if hint]
     return ConfigurationError(
         f"invalid configuration: {joined}",
         field=first_field,
         source=sources.get(first_field or "", None),
-        hint=_newer_build_hint(reserved),
+        hint=" ".join(hints) or None,
     )
+
+
+def _removed_setting_hint(removed: Sequence[tuple[str, str]]) -> str | None:
+    """For each removed setting, why it went and how to stop setting it where it came from; `None` for none.
+
+    Names and sources only, never a value (:data:`REMOVED_SETTINGS`).
+    """
+    if not removed:
+        return None
+    return " ".join(
+        f"{field} was removed: {REMOVED_SETTINGS[field]}. {_way_to_remove(field, origin)}"
+        for field, origin in removed
+    )
+
+
+def _way_to_remove(field: str, origin: str) -> str:
+    """The line to delete, or the variable to unset, for a removed `field` set in `origin`, a source label."""
+    kind, _, where = origin.partition(":")
+    variable = f"{ENV_PREFIX}{field.upper().replace('.', ENV_NESTED_DELIMITER)}"
+    if kind == "env":
+        return (
+            f"Unset {variable} in this shell, and delete the line that exports it if a startup file has one."
+        )
+    if kind == "dotenv":
+        return f"Delete the {variable} line from {where}."
+    if kind == "profile":
+        return f"Delete the {field.rpartition('.')[2]} line from the profile file {where}."
+    return f"Remove it from {origin}."
 
 
 def _reserved_pattern_of(field: str) -> str | None:

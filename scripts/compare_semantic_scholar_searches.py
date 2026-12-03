@@ -126,9 +126,8 @@ def refusal_to_start(now: datetime, environ: Mapping[str, str]) -> str | None:
 
 
 def key_from_per_user_file(settings: Settings) -> tuple[str | None, str]:
-    """The dev key, if the per-user file set it and the HTTP opt-in is off; otherwise why not."""
-    if settings.providers.semantic_scholar_insecure_http:
-        return None, "STOP: the HTTP opt-in is on; delete its line from ~/.debate-research/dev.env first"
+    """The dev key, if the per-user file set it; otherwise why not. A file that still sets the removed HTTP
+    opt-in never gets here: loading the settings refuses it, with the cure (v1-e07-t26)."""
     source = settings.field_sources.get("providers.semantic_scholar_api_key", "default")
     secret = settings.providers.semantic_scholar_api_key
     key = secret.get_secret_value().strip() if secret is not None else ""

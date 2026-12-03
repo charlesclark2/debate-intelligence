@@ -540,7 +540,9 @@ def test_fan_out_names_each_provider_it_asked_several_queries_in_one_call() -> N
     crossref = FakeSearchProvider("crossref", default_results=(METHANE_FROM_CROSSREF,))
 
     together = asked_together(
-        lambda kept: service_over(ProvidersOnHand(openalex, feeds, crossref), expand=ThreeQueries(), rank=kept)
+        lambda kept: service_over(
+            ProvidersOnHand(openalex, feeds, crossref), expand=ThreeQueries(), rank=kept
+        )
     )
 
     assert together == frozenset({"openalex", "rss"})

@@ -314,6 +314,7 @@ class FanOutStage:
         topic_id = state.request.topic_id
         names = self.selection(state.request)
         calls = [(query, name) for query in state.queries for name in names]
+        together: set[str] = set()
         finished: dict[int, ProviderStatus] = {}
         started = self._clock.now()
         deadline = asyncio.timeout(self._deadline_seconds)
@@ -331,6 +332,8 @@ class FanOutStage:
                         for index in indices:
                             finished[index] = self._not_configured(name, calls[index][0], reason)
                     elif isinstance(provider, MultiQuerySearchProvider):
+                        if len(indices) > 1:
+                            together.add(name)
                         group.create_task(self._record_each(finished, indices, provider, calls))
                     else:
                         for index in indices:
@@ -348,7 +351,9 @@ class FanOutStage:
             if status.response is not None
             for candidate in status.response.results
         )
-        return state.evolve(provider_statuses=statuses, candidates=candidates)
+        return state.evolve(
+            provider_statuses=statuses, asked_together=frozenset(together), candidates=candidates
+        )
 
     async def _record(
         self,

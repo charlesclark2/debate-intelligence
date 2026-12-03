@@ -1579,7 +1579,9 @@ def test_feature_relevance_places_leave_out_every_provider_not_named() -> None:
 
 
 @pytest.mark.parametrize(("place", "expected"), [(1, 1.0), (3, 0.5), (7, 1 / 3), (15, 0.25)])
-def test_feature_provider_relevance_is_one_over_log2_of_one_plus_the_place(place: int, expected: float) -> None:
+def test_feature_provider_relevance_is_one_over_log2_of_one_plus_the_place(
+    place: int, expected: float
+) -> None:
     value, best = provider_relevance(merged(FIRST), {key(FIRST): place})
 
     assert value == pytest.approx(expected)
@@ -1622,7 +1624,7 @@ def test_score_provider_relevance_adds_its_weight_times_its_value() -> None:
 
 
 def test_score_reads_the_provider_relevance_weight_from_the_table() -> None:
-    weights = {**TEST_CONFIG.weights.model_dump(), "provider_relevance": 0.07}
+    weights: dict[str, object] = {**TEST_CONFIG.weights.model_dump(), "provider_relevance": 0.07}
 
     (entry,) = rank([merged(FIRST)], places={key(FIRST): 3}, config=config_with(weights=weights))
 
@@ -1632,7 +1634,9 @@ def test_score_reads_the_provider_relevance_weight_from_the_table() -> None:
 def test_score_a_providers_first_place_lifts_a_source_above_a_better_term_match() -> None:
     """bm25 0.5 and provider relevance 0.6, nothing else: the term match alone scores 0.5, OpenAlex's
     first result with none of the query's words 0.6. Without the places the term match leads."""
-    matching = merged(record(provider="crossref", title="Carbon tax and emissions", url="https://doi.org/10.1/a"))
+    matching = merged(
+        record(provider="crossref", title="Carbon tax and emissions", url="https://doi.org/10.1/a")
+    )
     placed = merged(record(provider="openalex", title="Wind power subsidies", url="https://openalex.org/W9"))
     config = config_with(
         weights={**dict.fromkeys(FEATURE_NAMES, 0.0), "bm25": 0.5, "provider_relevance": 0.6}
@@ -1728,7 +1732,9 @@ def test_the_rank_stage_reads_the_providers_to_count_from_the_table() -> None:
     state = joined_state(asked_together=frozenset({"openalex", "rss"}), statuses=JOINED_ANSWERS)
 
     after = asyncio.run(FederatedRankStage(feeds_count, clock=FixedClock(NOW)).run(state))
-    relevance = {entry.candidate.title: entry.features["provider_relevance"] for entry in after.ranked_candidates}
+    relevance = {
+        entry.candidate.title: entry.features["provider_relevance"] for entry in after.ranked_candidates
+    }
 
     assert relevance == {
         "Hospital mergers": None,
@@ -1760,6 +1766,11 @@ class AnswersTogether:
         return tuple(self._answer(query) for query in queries)
 
 
+PRICES_FROM_CROSSREF = record(
+    provider="crossref", title="Hospital prices", url="https://doi.org/10.1000/prices"
+)
+
+
 class AsksTwoQueries:
     """An expand stage that asks the request's query and one more, as `--argument`/`--need` does."""
 
@@ -1769,7 +1780,7 @@ class AsksTwoQueries:
 
 def searched(*, expand: AsksTwoQueries | None) -> dict[str, float | None]:
     openalex = AnswersTogether("openalex", {MERGERS: (FIRST, THIRD), MARKETS: (SECOND, THIRD)})
-    crossref = FakeSearchProvider("crossref", default_results=(FROM_CROSSREF,))
+    crossref = FakeSearchProvider("crossref", default_results=(PRICES_FROM_CROSSREF,))
     rank_stage = Recording(FederatedRankStage(TEST_CONFIG, clock=FixedClock(NOW)))
     service = FederatedSearchService(
         ProvidersOnHand(openalex, crossref),
@@ -1790,6 +1801,7 @@ def test_ranking_counts_openalexs_order_on_a_search_of_several_queries_asked_tog
         "Hospital mergers": pytest.approx(1.0),
         "Insurance markets": pytest.approx(1.0),
         "Medicaid expansion": pytest.approx(1 / math.log2(3)),
+        "Hospital prices": None,
     }
 
 

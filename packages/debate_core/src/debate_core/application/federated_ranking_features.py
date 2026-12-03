@@ -292,7 +292,14 @@ def relevance_places(
     own order; a record in several of them takes its best (smallest) place. A failed call answers
     nothing. Records of any other provider are left out.
     """
-    return {}
+    places: dict[RecordKey, int] = {}
+    for status in statuses:
+        if status.provider not in providers or status.response is None:
+            continue
+        for place, record in enumerate(status.response.results, start=1):
+            key = _record_key(record)
+            places[key] = min(place, places.get(key, place))
+    return places
 
 
 def provider_relevance(
@@ -300,5 +307,12 @@ def provider_relevance(
 ) -> tuple[float | None, tuple[str, int] | None]:
     """`1 / log2(1 + p)` for the best place p any of the candidate's records holds in `places`, and
     which provider gave it at that place; unknown, and None, when none of them holds one."""
-    return None, None
-
+    held = [
+        (places[key], record.provider)
+        for record in candidate.members
+        if (key := _record_key(record)) in places
+    ]
+    if not held:
+        return None, None
+    place, provider = min(held)
+    return 1 / math.log2(1 + place), (provider, place)

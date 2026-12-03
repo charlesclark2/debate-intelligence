@@ -11,11 +11,11 @@ function of what the providers returned, the query and the weight table.
 `config/federated_ranking.yaml` (:data:`FEDERATED_RANKING_CONFIG_PATH`), loaded by
 :func:`load_federated_ranking_config`. Every number that decides an order is in it: the eight
 weights, BM25's `k1` and `b`, the recency half-life, the citation saturation, the value of each
-source type, the providers whose own order counts as relevance and the explanation's two settings. The table names categories of source, never an
-outlet, and there is no list of publishers: the only thing that removes a result is the user's own
-filter. A table that is missing a key, has one it does not know, or holds a value the ranking
-cannot use (a negative weight, `b` above 1, every weight 0) is refused when it is loaded, naming
-the key.
+source type, the providers whose own order counts as relevance and the explanation's two settings.
+The table names categories of source, never an outlet, and there is no list of publishers: the only
+thing that removes a result is the user's own filter. A table that is missing a key, has one it
+does not know, or holds a value the ranking cannot use (a negative weight, `b` above 1, every
+weight 0) is refused when it is loaded, naming the key.
 
 ## The score
 
@@ -543,6 +543,9 @@ class FederatedRankStage:
             now=self._clock.now(),
             config=self._config,
             expansion=state.expansion,
-            places=None,
+            places=relevance_places(
+                state.provider_statuses,
+                providers=set(self._config.provider_relevance.providers) & state.asked_together,
+            ),
         )
         return state.evolve(ranked_candidates=ranked)

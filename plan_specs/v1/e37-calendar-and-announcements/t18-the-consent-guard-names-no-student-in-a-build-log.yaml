@@ -51,7 +51,7 @@ spec:
         Every other message that interpolates content text is listed in the report, with why it
         cannot hold a name or the change that makes it name a location.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

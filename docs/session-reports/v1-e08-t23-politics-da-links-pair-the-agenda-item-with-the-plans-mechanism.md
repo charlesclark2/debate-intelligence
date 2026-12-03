@@ -6,15 +6,16 @@
 | Spec | [`plan_specs/v1/e08-research-workflows/t23-politics-da-links-pair-the-agenda-item-with-the-plans-mechanism.yaml`](../../plan_specs/v1/e08-research-workflows/t23-politics-da-links-pair-the-agenda-item-with-the-plans-mechanism.yaml) |
 | Epic / release | `v1-e08-research-workflows` / `v1.4` |
 | Branch | `task/v1-e08-t23-politics-da-links-pair-the-agenda-item-with-the-plans-mechanism` |
-| Session status | IN PROGRESS: the proposal waits for the PM's ruling; no code yet <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: ruled by the PM; the agenda-item template waits for the coach's review; no code yet <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Waiting for the PM's ruling (ac1).** The proposal is below and the questions are in
-[Questions for the PM](#questions-for-the-pm). No code has been written. The coach's template review
-follows the ruling.
+**The PM ruled on 2026-12-02 ([the ruling](#the-pms-ruling-2026-12-02)), taking every
+recommendation.** The agenda-item template is now with the coach
+([review sheet](#review-sheet-for-the-coach)). The build starts on his answer. No code has been
+written.
 
-What the proposal recommends:
+What was ruled:
 - **A new option, `--agenda "<bill>"`.** It sets the taxonomy's existing `{bill}` variable, the same
   one `--var bill=` sets today. Only an argument whose templates name `{bill}` takes it, which today
   means only the politics DA. A topic preset may not name a default agenda item.
@@ -25,24 +26,23 @@ What the proposal recommends:
 - **A search with no agenda item says so.** The footer says its link queries are generic, and the
   JSON carries `"generic_links": true`.
 
-**Two things in the spec need the PM's word:**
-- ac2 says "every politics DA link query carries" the agenda item. Under this design only the five
-  agenda-item queries do (question 7).
-- ac3 compares against v1-e08-t14's 6 of 19. The brief compares against v1-e08-t16's 11 of 19
-  (question 8).
+**The spec points are settled by the ruling**, and the PM amends the spec in the next batch
+([Deviations](#deviations-from-the-spec)):
+- ac2 covers the agenda-item queries, not every link query (ruling 7).
+- ac3 is recorded against t16's 11 of 19 first, then t14's 6 of 19 (ruling 8).
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `politics-da-links-pair-the-agenda-item-w`: Agenda item in the link | Not started | Proposal committed; waiting for the PM's ruling, then the coach's template review |
+| `politics-da-links-pair-the-agenda-item-w`: Agenda item in the link | Not started | Proposal (`5e69c3b`) ruled by the PM on 2026-12-02; the review sheet is with the coach |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal is ruled on by the PM and the coach has reviewed the new templates (operator) before they are used | NOT RUN | The proposal is below, with no code. It waits for the ruling, then the coach's review. |
-| ac2: with an agenda item every politics DA link query carries it and the plan's mechanism, and without one the search says its link queries are generic, by tests on fixtures shown failing first | NOT RUN | After the ruling. See question 7 on the wording. |
+| ac1: the proposal is ruled on by the PM and the coach has reviewed the new templates (operator) before they are used | NOT RUN | The proposal (`5e69c3b`, no code) was ruled on by the PM on 2026-12-02. The coach's review of the template is open. |
+| ac2: with an agenda item every politics DA link query carries it and the plan's mechanism, and without one the search says its link queries are generic, by tests on fixtures shown failing first | NOT RUN | After the coach's review. The wording is ruling 7's. |
 | ac3: the operator repeats the Policy search with a real agenda item and the coach labels it blind; the PM records nDCG@10 and the relevant count against v1-e08-t14's (6 of 19) (operator) | NOT RUN | After the merge. The draft blocks are under [Operator follow-ups](#operator-follow-ups). |
 | Node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "politics or agenda"` | NOT RUN | After the ruling |
 
@@ -372,13 +372,123 @@ search today (37 queries with or without it; checked).
 Reply with: e.g. "1A 2A 3 stay 42 4 accept 5 yes 6 yes 7 amend 8 both", or your changes.
 ```
 
+## The PM's ruling (2026-12-02)
+
+The proposal and its questions above are kept as written. The ruling, summarised:
+
+1. **A.**
+   - `--agenda "<bill name or number>"` sets `{bill}`, and `--agenda` together with `--var bill=`
+     exits 2.
+   - An argument whose templates never name `{bill}` refuses an agenda item with exit 2.
+   - **No preset default:** the loader refuses a preset that sets `bill`.
+   - **Without an agenda item,** an argument that takes one says its links are generic. That is a
+     footer line, and `expansion.generic_links: true` stored on `SearchExpansion`, left out when
+     false.
+   - **The downgrade cost is accepted:** an older build refuses the key when it reads the local store.
+     The report states it.
+2. **A.**
+   - A new preset list, `agenda_link_templates`, with one template for the NHI politics DA.
+   - It is crossed with t16's five subjects, with "United States" added, under the ids
+     `politics-da/link/policy-2026-27-nhi-agenda-1/<subject>`.
+   - Its 5 queries come right after the coach's 7 reviewed queries and before t16's 30: 42 queries
+     with an agenda item, and today's 37 in today's order without one.
+   - No argument entry or reviewed template changes.
+   - **The text is the coach's choice.** It is offered first as `{query} costs political capital
+     {bill}`, with the two alternatives beside it.
+3. **The cap stays at 42.**
+4. **Accepted as written.** An agenda item with a parenthesis, a double quote or an upper-case AND,
+   OR or NOT is asked alone under t20's rule, not refused. `daily` is unchanged.
+5. **Yes to all four files outside the packages:**
+   - `search.schema.json`;
+   - the CLI README's search section;
+   - `tests/smoke/test_search_smoke.py`;
+   - the core README's module rows.
+
+   They are recorded as a Deviation citing this ruling.
+6. **Yes.** `MAX_QUERIES_PER_SEARCH`'s docstring is restated: a cap on queries, about two OpenAlex
+   requests a page at t20's 1,500-character limit, and what fills it now.
+7. **ac2 is amended** to: "with an agenda item, every agenda-item link query carries the agenda item
+   and either the resolution's words or a mechanism, and those queries come right after the coach's
+   reviewed queries". The PM amends the spec in the next batch, and it is recorded as a Deviation.
+8. **Both baselines:** ac3 is recorded against t16's 11 of 19 (0.568 ranked, 0.679 in provider
+   order) first, then t14's 6 of 19.
+   - **The relevant count is the primary comparison,** because it measures the queries.
+   - **The nDCG figures depend on the ranking,** which v1-e08-t29 may change before the closing
+     search. So the closing record states the build tag it ran on, and whether that build carries
+     t29.
+   - The PM amends ac3 to name both baselines.
+
+**Next, as the PM ordered:**
+1. The coach reviews the template (the sheet below).
+2. Then the build, with its tests shown failing first.
+3. Then planted breaks, including at least:
+   - a reviewed template changed;
+   - the agenda queries placed after t16's crossing;
+   - a preset that sets `bill` accepted;
+   - `--agenda` accepted on an argument that never names `{bill}`;
+   - the generic statement missing when no agenda item is given.
+
+## Review sheet for the coach
+
+**What changes.** When you name the bill a politics DA is about, the search pairs it with the plan's
+mechanism.
+- **Your link templates are untouched.** Your seven politics DA link queries are still asked first,
+  exactly as you reviewed them. The 30 crossed queries you chose on 2026-11-11 follow them, unchanged.
+- **A debater names the bill with `--agenda`,** for example `--agenda "H.R. 1234"`. The search then
+  asks one new template on the resolution's words and on each of the four mechanisms (single payer,
+  Medicare for All, public option, Affordable Care Act). Those five queries come right after your
+  seven and end with "United States", as the crossed queries do.
+- **Without `--agenda`, the search says its link queries are generic** and asks today's 37.
+
+There is room for **one** template: 42 queries is the most a search asks.
+
+**The three choices,** each shown for single payer, with an invented bill name, "Sample Highway
+Repair Act":
+
+| | Template | How it reads for single payer |
+|---|---|---|
+| **Offered first** | `{query} costs political capital {bill}` | `single payer costs political capital Sample Highway Repair Act United States` |
+| Alternative 1 | `{query} partisan fight {bill}` | `single payer partisan fight Sample Highway Repair Act United States` |
+| Alternative 2 | `{query} trades off with {bill}` | `single payer trades off with Sample Highway Repair Act United States` |
+
+- **The first is your own wording,** `{query} costs political capital Congress`, with the bill in
+  place of "Congress".
+- **Alternative 1** is your "partisan fight Congress" template, with the bill in place of "Congress".
+- **Alternative 2** is the politics DA's trade-off link.
+
+`{query}` is the resolution's words or a mechanism, and `{bill}` is what the debater gives
+`--agenda`.
+
+**One question:** which template should the search ask?
+- the one offered first;
+- alternative 1;
+- alternative 2;
+- or your own wording. It may use `{query}` and `{bill}` and nothing else, and it must not name a
+  current event: the bill is always the debater's.
+
 ## Files changed
 
 None yet: the proposal only.
 
 ## Deviations from the spec
 
-None yet. Questions 5, 7 and 8 above are the spec points the PM's ruling settles.
+1. **Files outside `constraints.packages`, accepted by the PM's ruling 5 (2026-12-02):**
+   - `packages/debate_core/schemas/search.schema.json`, regenerated for `generic_links`;
+   - `packages/debate_cli/README.md`'s `search` section;
+   - `tests/smoke/test_search_smoke.py`: `--agenda` in the installed help, and the offline search
+     with and without it;
+   - `packages/debate_core/README.md`'s module rows.
+2. **ac2's wording, amended by the PM's ruling 7 (2026-12-02):** "with an agenda item, every
+   agenda-item link query carries the agenda item and either the resolution's words or a mechanism,
+   and those queries come right after the coach's reviewed queries". ac2 is tested against this
+   wording. The PM amends the spec in the next batch.
+3. **ac3's baselines, by the PM's ruling 8 (2026-12-02):** t16's 11 of 19 first, then t14's 6 of 19.
+   The relevant count is the primary comparison. The record states the build tag and whether it
+   carries v1-e08-t29. The PM amends the spec.
+4. **The downgrade cost of `generic_links`, accepted by the PM's ruling 1:** a search this build
+   stores with `generic_links` is refused by an older build reading the same local store, because
+   `DomainModel` is `extra="forbid"`. Every other search's record is unchanged, because the key is
+   left out when false.
 
 ## Decisions and assumptions
 
@@ -456,9 +566,11 @@ Success looks like one line naming the labels file, with between 10 and 20 rows,
   criterion of 2026-11-08: a politics DA link card is relevant only when it ties the plan's mechanism
   to the political fight over a specific bill.
 - **The key stays with you** until he has answered.
-- **Then the filled labels file, the key and the saved search file go to the PM.** The PM records the
-  relevant count, nDCG@10 ranked and nDCG@10 in provider order. The comparison is with t16's 11 of 19
-  (0.568 ranked, 0.679 in provider order) and t14's 6 of 19 (question 8).
+- **Then the filled labels file, the key and the saved search file go to the PM,** with command 2's
+  tag. The PM records the relevant count first, then nDCG@10 ranked and nDCG@10 in provider order,
+  against t16's 11 of 19 (0.568 ranked, 0.679 in provider order) and then t14's 6 of 19.
+- **The record states the build tag, and whether that build carries v1-e08-t29** (ruling 8). The nDCG
+  figures depend on the ranking, which t29 may change.
 
 ## Follow-up work
 

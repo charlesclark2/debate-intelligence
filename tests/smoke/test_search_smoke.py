@@ -5,7 +5,8 @@ a check fails on any attempt even when the command carried on. So the end-to-end
 the `dev` profile does not enable, or one it cannot configure on this machine (GovInfo, with no
 api.data.gov key in the run's environment). The build then does everything a search does but call a
 provider: it loads the dev profile's providers (since v1-e07-t13 OpenAlex, Crossref, the feeds over the
-bundled `config/feeds/`, the Federal Register and GovInfo), expands the query with the bundled
+bundled `config/feeds/`, the Federal Register and GovInfo, and since v1-e07-t20 Semantic Scholar, which
+has no key in the run's environment either), expands the query with the bundled
 `config/argument_taxonomy.yaml`, loads the bundled ranking table, fans out to nothing, stores the
 search, and reports the provider it could not ask. A build whose
 profile enables a provider it has no adapter for stops earlier, with a configuration error, which is
@@ -78,6 +79,8 @@ def test_an_installed_build_carries_the_taxonomy_ranking_table_and_feed_lists_it
 
 
 def test_search_runs_offline_and_names_the_provider_it_could_not_ask(installed_cli: InstalledCli) -> None:
+    """Since v1-e07-t20 the dev profile enables Semantic Scholar, and the run's environment has no key for
+    it, so the reason is the missing key with its cure, not "not enabled in settings"."""
     run = installed_cli.run(
         "--json",
         "search",
@@ -98,8 +101,12 @@ def test_search_runs_offline_and_names_the_provider_it_could_not_ask(installed_c
     assert isinstance(details, dict)
     assert details["results"] == []
     assert details["narrowing"] == []
-    assert [(entry["provider"], entry["outcome"]) for entry in details["providers"]] == [
-        ("semantic_scholar", "not configured")
+    semantic_scholar = (
+        "no Semantic Scholar key (DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY); request one through the "
+        "form on Semantic Scholar's API page, semanticscholar.org/product/api"
+    )
+    assert [(entry["provider"], entry["outcome"], entry["reasons"]) for entry in details["providers"]] == [
+        ("semantic_scholar", "not configured", [semantic_scholar])
     ]
     expansion = details["expansion"]
     assert (expansion["argument"], expansion["need"], expansion["model_requested"]) == (

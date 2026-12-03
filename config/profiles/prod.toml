@@ -35,10 +35,12 @@ aws_profile = "debate-prod-evidence"
 [providers]
 # The same providers as dev, for the same reasons (v1-e07-t13): an adapter in this build and a live
 # smoke passed on the operator's machine, Crossref, the Federal Register and GovInfo on 2026-11-02.
-# dev.toml's [providers] comment says what a machine without a contact email or an api.data.gov key
-# sees. Neither belongs in this file: each machine sets its own in the environment or an
-# uncommitted .env. The government providers are still asked only on a topic whose feed file lists
-# them.
+# All but Semantic Scholar, which dev enables since its keyed smoke passed (2026-12-02, v1-e07-t20)
+# and prod enables with v1-e07-t26.
+# dev.toml's [providers] comment says what a machine without a contact email or a key sees. None
+# belongs in this file: each machine sets its own in the per-user file ~/.debate-research/prod.env,
+# the environment or an uncommitted .env. The government providers are still asked only on a topic
+# whose feed file lists them.
 enabled = ["openalex", "crossref", "rss", "federal_register", "govinfo"]
 
 [http]

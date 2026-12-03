@@ -1419,6 +1419,18 @@ def committed_profile(
     return seams
 
 
+SEMANTIC_SCHOLAR_ON_THE_COMMITTED_PROFILE: Final = {"dev": [SEMANTIC_SCHOLAR_NOT_COUNTED], "prod": []}
+"""What a student without a Semantic Scholar key sees under each committed profile on a search that does
+not name its providers (v1-e07-t20 ac2). Dev enables Semantic Scholar since its keyed smoke passed
+(2026-12-02), so without a key the footer names it with its cure and does not count it. Prod waits for
+v1-e07-t26 and says nothing of it."""
+
+
+def semantic_scholar_lines() -> list[str]:
+    """The committed profile's Semantic Scholar footer lines without a key, for the environment under test."""
+    return SEMANTIC_SCHOLAR_ON_THE_COMMITTED_PROFILE[os.environ["DEBATE_ENV"]]
+
+
 def hosts_asked(seams: Seams) -> dict[str, int]:
     counts: dict[str, int] = {}
     for request in seams.providers.requests:
@@ -1437,12 +1449,14 @@ def test_on_the_committed_profile_a_search_with_no_topic_asks_crossref_publicly_
         "  openalex: ok, 3 results",
         "  crossref: ok, 1 result",
         "  rss: ok, 2 results",
+        *semantic_scholar_lines(),
     ]
     [request] = [r for r in committed_profile.providers.requests if r.url.host == CROSSREF_HOST]
     assert "mailto" not in request.url.params
     assert "mailto" not in request.headers["user-agent"]
     assert FEDERAL_REGISTER_HOST not in hosts_asked(committed_profile)
     assert GOVINFO_HOST not in hosts_asked(committed_profile)
+    assert SEMANTIC_SCHOLAR_HOST not in hosts_asked(committed_profile)
 
 
 def test_on_the_committed_profile_a_contact_email_puts_crossref_in_the_polite_pool_and_is_never_printed(
@@ -1476,9 +1490,11 @@ def test_on_the_committed_profile_an_nhi_search_without_a_key_names_govinfo_not_
         "  rss: ok, 2 results",
         "  federal_register: ok, 1 result",
         GOVINFO_NOT_COUNTED,
+        *semantic_scholar_lines(),
     ]
     assert hosts_asked(committed_profile)[FEDERAL_REGISTER_HOST] == 1
     assert GOVINFO_HOST not in hosts_asked(committed_profile)
+    assert SEMANTIC_SCHOLAR_HOST not in hosts_asked(committed_profile)
 
 
 def test_on_the_committed_profile_a_search_on_the_nhi_topic_with_a_key_asks_govinfo_and_is_complete(
@@ -1489,9 +1505,52 @@ def test_on_the_committed_profile_a_search_on_the_nhi_topic_with_a_key_asks_govi
     result = search("health insurance", "--topic", "policy-2026-27-nhi")
 
     assert result.exit_code == ExitCode.OK, result.output
-    assert footer(result)[0] == "Providers: COMPLETE"
-    assert footer(result)[-2:] == ["  federal_register: ok, 1 result", "  govinfo: ok, 1 result"]
+    assert footer(result) == [
+        "Providers: COMPLETE",
+        "  openalex: ok, 3 results",
+        "  crossref: ok, 1 result",
+        "  rss: ok, 2 results",
+        "  federal_register: ok, 1 result",
+        "  govinfo: ok, 1 result",
+        *semantic_scholar_lines(),
+    ]
     assert DATA_GOV_KEY not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("committed_profile", ["dev"], indirect=True)
+def test_on_the_committed_dev_profile_semantic_scholar_with_a_key_is_asked_over_https_key_never_printed(
+    committed_profile: Seams, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1-e07-t20 ac2: a student who has written their key gets Semantic Scholar on every search, over
+    HTTPS (no committed profile sets the HTTP opt-in), the key in its header alone."""
+    monkeypatch.setenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY", SEMANTIC_SCHOLAR_KEY)
+
+    result = search("carbon-capture subsidies")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert footer(result)[0] == "Providers: COMPLETE"
+    assert [line for line in footer(result) if "semantic_scholar" in line] == [
+        "  semantic_scholar: ok, 1 result"
+    ]
+    [request] = [r for r in committed_profile.providers.requests if r.url.host == SEMANTIC_SCHOLAR_HOST]
+    assert request.url.scheme == "https"
+    assert request.headers["x-api-key"] == SEMANTIC_SCHOLAR_KEY
+    assert SEMANTIC_SCHOLAR_KEY not in str(request.url)
+    assert SEMANTIC_SCHOLAR_KEY not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("committed_profile", ["prod"], indirect=True)
+def test_on_the_committed_prod_profile_semantic_scholar_is_not_asked_even_with_a_key(
+    committed_profile: Seams, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Prod enables Semantic Scholar with v1-e07-t26, not before (the PM's amendment of 2026-11-12)."""
+    monkeypatch.setenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY", SEMANTIC_SCHOLAR_KEY)
+
+    result = search("carbon-capture subsidies")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert not [line for line in footer(result) if "semantic_scholar" in line]
+    assert SEMANTIC_SCHOLAR_HOST not in hosts_asked(committed_profile)
 
 
 class PacerTime:

@@ -177,6 +177,37 @@ def test_providers_this_build_has_no_adapter_for_say_so_and_keyless_ones_need_no
     ]
 
 
+@pytest.mark.parametrize(
+    ("environment", "semantic_scholar"),
+    [("dev", [SEMANTIC_SCHOLAR_WITHOUT_A_KEY]), ("prod", [])],
+    ids=["dev", "prod"],
+)
+def test_on_the_committed_profile_a_student_without_keys_sees_each_provider_and_what_a_search_does(
+    monkeypatch: pytest.MonkeyPatch, environment: str, semantic_scholar: list[str]
+) -> None:
+    """v1-e07-t20 ac2: the committed dev profile enables Semantic Scholar, so a student without its key
+    sees it named not asked, with the cure. Prod waits for v1-e07-t26 and has no Semantic Scholar row."""
+    from debate_core.application.settings import find_repository_root
+
+    root = find_repository_root(Path(__file__).parent)
+    assert root is not None
+    monkeypatch.setenv("DEBATE_PROFILE_DIR", str(root / "config" / "profiles"))
+    monkeypatch.setenv("DEBATE_ENV", environment)
+
+    exit_code, rows, _ = provider_rows()
+
+    assert exit_code == ExitCode.OK
+    assert rows == [
+        f"Credentials file ~/.debate-research/{environment}.env: not there",
+        "OpenAlex no OpenAlex key: keyless (a lower daily allowance)",
+        "Crossref no contact email: Crossref's public pool",
+        *semantic_scholar,
+        "RSS feeds no key needed",
+        "Federal Register no key needed",
+        "GovInfo no GovInfo key: GovInfo not asked",
+    ]
+
+
 def test_a_semantic_scholar_key_is_named_by_its_source_and_a_blank_one_counts_as_missing(
     installation: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

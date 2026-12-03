@@ -43,11 +43,13 @@ aws_profile = "debate-dev-evidence"
 [providers]
 # Only providers this build has an adapter for and whose live smoke has passed on the operator's
 # machine (v1-e07-t13): the registry refuses to build any search while a name it cannot build is
-# enabled (v1-e07-t01). Crossref, the Federal Register and GovInfo passed theirs on 2026-11-02.
-# Semantic Scholar and GDELT have no adapter in this build, and Google News is not enabled.
+# enabled (v1-e07-t01). Crossref, the Federal Register and GovInfo passed theirs on 2026-11-02, and
+# Semantic Scholar its keyed smoke, over HTTPS, on 2026-12-02 (v1-e07-t20). GDELT has no adapter in
+# this build, and Google News is not enabled.
 #
 # None of them needs anything in this file, and nothing secret may go here. Each machine sets its
-# own in the environment or an uncommitted .env (.env.example):
+# own in the per-user file ~/.debate-research/dev.env, the environment or an uncommitted .env
+# (docs/guides/provider-credentials.md):
 # * crossref: DEBATE_PROVIDERS__CONTACT_EMAIL puts it in Crossref's polite pool, 3 queries a
 #   second. Without one it uses the public pool, 1 query a second; an expanded search's last
 #   queries can then come back "not asked: the public pool allows 1 query a second", which the
@@ -55,8 +57,15 @@ aws_profile = "debate-dev-evidence"
 # * federal_register and govinfo are asked only by a search whose --topic lists them under
 #   government_providers in config/feeds/ (today the NHI Policy topic); enabling them here does not
 #   widen that. The Federal Register takes no key. GovInfo needs DEBATE_PROVIDERS__API_DATA_GOV_KEY;
-#   without one a search on such a topic reports "govinfo: not configured" and is partial.
-enabled = ["openalex", "crossref", "rss", "federal_register", "govinfo"]
+#   without one a search on such a topic names "govinfo: not configured" with its cure and does not
+#   count it as partial.
+# * semantic_scholar needs each student's own DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY: Semantic
+#   Scholar throttles keyless requests (HTTP 429, "apply for a key"), so without a key it is not
+#   asked. Every search then names "semantic_scholar: not configured" with its cure, a key through
+#   the form on semanticscholar.org/product/api, and does not count it as partial. Prod enables it
+#   with v1-e07-t26. Its HTTP opt-in, providers.semantic_scholar_insecure_http, never goes in a
+#   profile, and no longer works: Semantic Scholar now redirects plain HTTP to HTTPS.
+enabled = ["openalex", "crossref", "rss", "federal_register", "govinfo", "semantic_scholar"]
 
 [http]
 # Slower than prod on purpose: dev is where a new adapter's first, wrong version runs.

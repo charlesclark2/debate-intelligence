@@ -66,7 +66,7 @@ v2.3's extension work.
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 27 | 22 | 131 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 56 | 36 | 172 |
 | [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 7 | 3 | 66 |
-| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 32 | 23 | 170 |
+| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 32 | 24 | 170 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 32 | 25 | 102 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 80 | 51 | 145 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
@@ -609,7 +609,7 @@ Whitefish Bay Debate has a public, mobile-friendly team website: team informatio
 
 | Task | Status | Prereqs | Est. hours |
 |---|---|---|---|
-| [District donation process](plan_specs/v1/e38-donations/t01-district-donation-process.yaml) `v1-e38-t01-district-donation-process` | InProgress | 1 | 6.0 |
+| [District donation process](plan_specs/v1/e38-donations/t01-district-donation-process.yaml) `v1-e38-t01-district-donation-process` | Succeeded | 1 | 6.0 |
 | [Donation page](plan_specs/v1/e38-donations/t02-donation-page.yaml) `v1-e38-t02-donation-page` | Pending | 4 | 9.0 |
 | [Opt-in donor recognition](plan_specs/v1/e38-donations/t03-donor-recognition.yaml) `v1-e38-t03-donor-recognition` | Pending | 3 | 6.0 |
 

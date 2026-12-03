@@ -985,9 +985,62 @@ Fargate estimate of 22 to 45 minutes is recorded as an estimate, not a stop.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted for a full merge. The node passes, ac2 passes, and ac1 passes as amended on 2026-12-03. The
+Goal is `Succeeded`.
+
+* **The stage, as ruled on 2026-11-25.** It restores the state from the bucket, fetches what the volume
+  lacks, places with no model, publishes or holds, and saves back. A landscape failure never costs the
+  week's pull: the run-state bundle saves first, and a caselist's failure is its own. The three bucket
+  guards (the seed marker written last, the per-version shrink guard, and keys with no environment) are
+  each shown by a planted break. The first shrink-guard test catching a totals-only comparison is the
+  kind of find planted breaks are for.
+* **The PM's 2026-12-03 rulings are built as written.**
+  * The five phase fields are in the details, rounded, counts and seconds only, and red against a
+    skeleton first.
+  * The empty-cache refill is pinned.
+  * The weekly estimate is corrected: a weekly run is the full refill plus the fetch plus the week's new
+    keys, so it is near the cold range, not below it.
+  * ac1 and the description are amended as ruled.
+  * The runbook's reader flags a refill over 900 s and a stage over 1,800 s. I checked its keys against
+    `LandscapeCaselistDetails` and `caselist runs --remote`.
+* **The cache holds no evidence text.** The six fields and the rationale audit (307 templates, 253 quoted
+  strings, all of them taxonomy aliases or override headings) settle ruling 1's condition.
+* **Decision 1, the raw-source fetch, is accepted.** Without it a report on a fresh volume would read
+  `unread` for every older source. It never asks for a suppressed source (planted break 20). It costs
+  about 2 GB of in-region reads a week for hspolicy26, inside the task's 100 GiB volume, and its seconds
+  are now measured.
+* **Decision 2 is accepted.** A bucket-mode hand dry run now signs in, and the runbook's dry run already
+  does.
+* **Decisions 3 to 8 are accepted.**
+* **Deviations 1 to 5 are accepted.** Deviation 3 is resolved by the PM's amendment on `dev`.
+* **The operator counts are recorded faithfully.** The hsld26 refill split (about 92 s) is honest about
+  its assumption. The hspolicy26 bound, between about 7 and 22 minutes, is why the measurement moved to
+  the first cloud week.
+* **Two reporting nits, not blocking.**
+  * Planted breaks' opening line still says "There were 21", and ac2's row says 21 of 21, while the
+    table holds 27, all caught.
+  * ac1's first row still reads PARTIAL. ac1 is met as a whole by its second row, as amended.
+* **Into the PM's batch:**
+  * the LD 1.0.0 lock in `released.yaml`;
+  * the follow-up work (apply-decisions' `--data-dir` step to E32; `caselist remove` and the landscape
+    files to E29/E32).
+  * When the first cloud week reports, the PM records ruling 2's hspolicy26 refill. A refill over 900 s
+    opens the ruling 2 (b) task.
+* **The operator's order after the merge:**
+  1. the dev release;
+  2. the image deploy, on a day the PM names;
+  3. the seed's dry run, then its execute after the PM reads the counts;
+  4. the first Wednesday;
+  5. follow-up 2's read.
+  None of these on a Wednesday.
+* **The checks.** The affected set is effectively the whole suite through `settings.py`, so it goes to
+  the pull request's `ci`, per agreement 10. **Merge on a green `ci`.**
+
+`scripts/task pr`

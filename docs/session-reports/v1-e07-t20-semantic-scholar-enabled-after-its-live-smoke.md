@@ -939,3 +939,231 @@ Accepted for a second partial merge (`scripts/task pr --partial`). ac4 passes. T
 * **The affected set** is the whole selection (`settings.py`), so it goes to `ci` under agreement 10.
 
 `scripts/task pr --partial`
+
+## Resumed 2026-12-02: the dev profile enables Semantic Scholar, and the guides
+
+### Summary
+
+**COMPLETE. The Goal is `Succeeded`.** ac1 passes on the PM's ruling of 2026-12-02: the keyed smoke
+passed over HTTPS on `v1.1.0-dev.445`, and the keyless request (b) is recorded as the reason keyless use
+stays unbuilt. ac2 passes as narrowed on 2026-11-12. `config/profiles/dev.toml` enables
+`semantic_scholar`, and its comment says what a student without a key sees. `prod.toml` leaves it out
+and says it waits for v1-e07-t26. The tests on the committed profiles were shown failing first. Without
+a key, a dev search names Semantic Scholar `not configured` with its cure and does not count it, and
+`doctor --providers` shows the same row. With a key, Semantic Scholar is asked over HTTPS. The node's
+`-k profile` criterion passes. The guides now say:
+* each student needs their own key, because keyless requests are throttled;
+* how to apply for a key and where it goes;
+* what a key gives;
+* that the HTTP opt-in no longer works and must not be set.
+
+The setting itself stays, for v1-e07-t26 to remove.
+
+**Look first at** Deviation 1 (ac1's spec text, which the PM amends in the next batch) and Decision 2:
+the guide now tells a person with the opt-in line to delete it. That is advice only, and the setting
+stays.
+
+### Plan nodes
+
+| Node | Status | Notes |
+|---|---|---|
+| `semantic-scholar-enabled-after-its-live` (Semantic Scholar enabled) | Done | Red `1c6cd6c`, profiles `5e6e7b8`, guides `1d196c1`. `-k profile`: `106 passed`. |
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the operator's live smokes have passed and are recorded by the PM | PASS (the PM's ruling 1 of 2026-12-02) | The PM's record, from the operator, counts only, on `v1.1.0-dev.445` (the operator's printed tag). (a) Keyed, over HTTPS, no opt-in: asked over HTTP none, `status: COMPLETE`, `semantic_scholar: ok, 1 queries, 0 failed, 20 results`, all 20 with an S2 id, breaker closed, errors 0. (b) Keyless, one curl request over HTTPS with no key: HTTP 429, "Too Many Requests. Please wait and try again or apply for a key for higher rate limits", papers 0. The ruling records (b) as the reason keyless use stays unbuilt, not as a failure (Deviation 1). Also recorded: (a) over plain HTTP with the opt-in set answered HTTP 301 to HTTPS, not followed, as built. The operator then removed the opt-in line from `~/.debate-research/dev.env`. |
+| ac2: the dev profile enables semantic_scholar (narrowed 2026-11-12) and the guides say what a student without a key sees, by tests on the committed profiles shown failing first | PASS | Red, green and the planted prod profile below. |
+| ac3: without a key, not configured, named with its cure and not counted; with one, built and asked | PASS (unchanged) | Merged earlier. Its tests ran green again inside `test_search_command.py` and `test_doctor_providers.py` below. |
+| ac4: the HTTP opt-in, HTTPS by default, no redirect followed, named in doctor and the footer, in no committed profile | PASS (unchanged) | Merged earlier. `test_no_committed_profile_sets_semantic_scholar_s_http_opt_in` ran green in `test_settings.py` below. The config-show test now also pins the opt-in at `False`, from `default`, on both profiles. |
+| Node: `uv run pytest packages/debate_cli/tests -k profile` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run --frozen pytest packages/debate_cli/tests -k profile -p no:cacheprovider -q` → `106 passed in 19.10s`. `--frozen` only stops uv from touching the lock file. The selection is the same. |
+
+### ac2: red, then green
+
+**The tests.** All of them read the committed `config/profiles/`:
+* `test_config_command.py`: `config show` on each profile. Dev enables the five and `semantic_scholar`,
+  and prod the five (`ENABLED_BY_THE_COMMITTED_PROFILE`). The provider settings stay at their defaults
+  on both: no Semantic Scholar key, and the HTTP opt-in `False`.
+* `test_search_command.py`: the existing committed-profile searches now expect, on dev, the line
+  `semantic_scholar: not configured: not counted as partial: no Semantic Scholar key
+  (DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY); request one through the form on Semantic Scholar's API
+  page, semanticscholar.org/product/api` at the end of the footer, with the search still `COMPLETE` and
+  Semantic Scholar's host never asked. On prod they expect no such line. The GovInfo-with-a-key test now
+  checks the whole footer, where before it checked only the last two lines. There are two new tests:
+  * on dev with a key, Semantic Scholar is `ok, 1 result`, asked over `https`, with the key in the
+    `x-api-key` header and nowhere in the URL or the output;
+  * on prod with a key, Semantic Scholar is not named and not asked.
+* `test_doctor_providers.py`: `doctor --providers` on each committed profile with no keys, every row
+  written out by hand. On dev, Semantic Scholar's row is `no Semantic Scholar key: Semantic Scholar not
+  asked; request one through the form …`. On prod there is no Semantic Scholar row.
+* `tests/smoke/test_search_smoke.py`: the offline search smoke now checks Semantic Scholar's reason as
+  well as its outcome. On the build's own dev profile the reason is the missing key with its cure, not
+  "not enabled in settings" (Deviation 3).
+
+**Red, at the unchanged profiles** (`1c6cd6c`):
+
+```text
+.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_cli/tests/test_config_command.py packages/debate_cli/tests/test_search_command.py packages/debate_cli/tests/commands/test_doctor_providers.py tests/smoke/test_search_smoke.py -k "committed or could_not_ask" -n 4 -q --tb=line -p no:cacheprovider
+7 failed, 13 passed in 7.46s
+```
+
+All seven failures are dev cases, and each one failed at an assertion:
+* `config show`: `providers.enabled` was the five, where six were expected;
+* three committed-profile search footers had no Semantic Scholar line (no topic, NHI without a key,
+  NHI with a key);
+* the keyed dev search: `assert [] == ['  semantic_scholar: ok, 1 result']`;
+* the dev doctor rows: `RSS feeds no key needed` came where Semantic Scholar's row was expected;
+* the smoke check: the reason was `not enabled in settings (providers.enabled); enable it in
+  providers.enabled`, not the missing key with its cure.
+
+The 13 that passed are the prod cases, which this change must leave as they were, and the
+committed-profile tests it does not touch.
+
+My first red run had an eighth failure, the prod `config show` case. It failed for a reason of my own:
+`('***', 'env:…SEMANTIC_SCHOLAR_API_KEY') == (None, 'default')`. That file's autouse fixture sets a
+sentinel Semantic Scholar key for every test, and my test did not remove it, as it already removes the
+contact email. I added the `delenv` before committing the red tests and ran them again. The 7 above
+come from that second run.
+
+**Green**, after `dev.toml` (`5e6e7b8`). The same command gives `20 passed in 7.21s`. Then the four
+files whole, with their neighbours:
+
+```text
+.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_cli/tests/test_config_command.py packages/debate_cli/tests/test_search_command.py packages/debate_cli/tests/commands/test_doctor_providers.py tests/smoke/test_search_smoke.py tests/smoke/test_cli_smoke.py packages/debate_core/tests/application/test_settings.py packages/debate_core/tests/application/test_settings_environments.py packages/debate_cli/tests/test_version.py -m "not slow and not live" -n 6 -q --tb=short -p no:cacheprovider
+327 passed in 65.97s
+```
+
+**Planted: prod enables Semantic Scholar early.** I added `semantic_scholar` to `prod.toml`'s `enabled`,
+ran `-k committed` over the three CLI files, and restored the file from a copy, checked with `cmp`. The
+tree was clean afterwards. Result: `6 failed, 12 passed`. Every prod case failed at an assertion:
+* `config show`;
+* the three footers, each with an extra line;
+* `assert not ['  semantic_scholar: ok, 1 result']`;
+* the doctor rows.
+
+No mutation run beyond this. The change is one list in a profile, and the red run is the other half of
+the same check (dev not enabling it).
+
+### Checks before the report
+
+* **Dev** moved only by the generated-files refresh (`54f328b`). The spec on `origin/dev` is the same as
+  on the branch except for the phase this session set. No sync was needed.
+* **Affected set:** `uv run scripts/affected_tests.py` chose **223 of 791 test files** (28.2%) from 8
+  changed files. Run once as `.venv/bin/python scripts/hard_stop.py 115 uv run scripts/affected_tests.py
+  --run --slow`: **it stopped at its 115-second limit at 29%, with no failure printed before the stop**,
+  and no pytest process was left. The selection itself took 22 seconds. The set is over two minutes, so
+  under agreement 10 it is left to the pull request's `ci`.
+* **Within two minutes instead:** `tests/architecture`, `tests/specs`, the CLI's always-run files
+  (`test_app.py`, `test_help_rendering.py`, `test_container_factories.py`),
+  `packages/debate_cli/tests/commands`, `test_config_command.py`, `test_search_command.py`,
+  `test_version.py`, `test_settings.py`, `tests/smoke/test_search_smoke.py` and
+  `tests/smoke/test_cli_smoke.py`, with `-m "not slow and not live" -n 6` → `1225 passed in 74.37s`.
+  The four changed test files with `-m slow` → `no tests ran`, because they hold no slow tests.
+* **Whole-repo checks:**
+  * `uv run --frozen ruff format --check .` → `2185 files already formatted`
+  * `uv run --frozen ruff check .` → `All checks passed!`
+  * `uv run --frozen pyright` (the whole project, as CI runs it) → `0 errors, 0 warnings, 0 informations`
+  * `uv run --frozen lint-imports` → `Contracts: 20 kept, 0 broken.`
+  * `uv run scripts/check_thin_handlers.py` → `OK: 74 CLI command and API route handlers within 25 statements`
+  * `uv run scripts/validate_specs.py` → `OK: 692 files, 41 epics, 629 tasks, 22 releases`
+  * `uv run scripts/docs_index.py --check-descriptions` → `All 73 indexed documents under docs/ have a description`
+  * `uv run scripts/check_links.py` → `OK: 4036 relative links and anchors in 691 Markdown files`
+  * `uv run scripts/check_command_blocks.py --base origin/dev` → `OK: no # comments in 747 shell code
+    blocks in 266 Markdown files` (run before this report; run again with it below)
+
+### Files changed
+
+* `config/profiles/dev.toml`:
+  * `enabled` gains `semantic_scholar`, last, so the order of the five is unchanged.
+  * The `[providers]` comment says Semantic Scholar's keyed smoke passed over HTTPS on 2026-12-02, and
+    says what a student without a key sees and why.
+  * It says prod follows with v1-e07-t26.
+  * It says the HTTP opt-in never goes in a profile and no longer works.
+  * It drops "Semantic Scholar … no adapter in this build", which was stale since v1-e07-t04.
+  * It points to the per-user file (Decision 1).
+* `config/profiles/prod.toml`: the `[providers]` comment says Semantic Scholar is dev's alone until
+  v1-e07-t26, and points to the per-user file. `enabled` is unchanged.
+* Tests: `packages/debate_cli/tests/test_config_command.py`, `packages/debate_cli/tests/test_search_command.py`,
+  `packages/debate_cli/tests/commands/test_doctor_providers.py`, `tests/smoke/test_search_smoke.py` (as
+  above).
+* `docs/guides/provider-credentials.md`:
+  * the two Semantic Scholar table rows;
+  * a new section, "Semantic Scholar: your own key". It covers why a key is needed (the 429 of
+    2026-12-02), what a search and doctor say without one, how to apply, where the key goes, how doctor
+    confirms it, and what a key gives (one request a second, an expanded search's later queries
+    `not asked: the pace is 1 query a second`, exit `6`);
+  * the HTTP section, now "Semantic Scholar over HTTP: no longer works, do not set it";
+  * the key's line in the sample file;
+  * the file-rules bullet and the checking section.
+* `packages/debate_cli/README.md` (the search guide, Deviation 4):
+  * the adapter list gains `semantic_scholar`, and dev's profile list names it;
+  * a bullet on Semantic Scholar without a key;
+  * the HTTP paragraph says the opt-in no longer works;
+  * the doctor section gains the dev row, and says the opt-in should be removed.
+* The spec's phase, now `Succeeded`, and this report.
+
+### Deviations from the spec
+
+1. **ac1 passes on the keyed smoke alone (the PM's ruling 1 of 2026-12-02).** ac1's text asks that the
+   keyless and the keyed smokes "have passed". The keyless request (b) answered HTTP 429. The PM ruled
+   ac1 PASS on the keyed smoke, with the keyless 429 recorded as the reason keyless use stays unbuilt
+   (the factory builds nothing without a key), not as a failure. The PM amends ac1 in the next batch to
+   "the keyed smoke passes, and the keyless one is recorded". I did not edit the spec's text.
+2. **ac2's text still says "both profiles".** The PM's amendment of 2026-11-12, in the description,
+   narrowed it to the dev profile, with prod waiting for HTTPS (v1-e07-t26, whose ac1 enables prod).
+   ruling 2 of 2026-12-02 repeats that. I built dev only. The spec's ac2 line is the PM's to reword.
+3. **A smoke check outside the task's packages.** `tests/smoke/test_search_smoke.py` is not in
+   `constraints.packages`. Agreement 5 asks for one when a user-facing surface changes, and the build's
+   dev profile now gives a different reason for Semantic Scholar. The check reaches no network. The PM
+   accepted the same deviation for `test_cli_smoke.py` on 2026-11-12.
+4. **The search guide is the CLI README's search section**, as before: there is no search guide under
+   `docs/guides/`.
+
+### Decisions and assumptions
+
+1. **Both profiles' comments now name the per-user file** as where a machine's keys go. They used to
+   name only the environment and an uncommitted `.env`, which predates v1-e41-t22. In `dev.toml` I also
+   corrected GovInfo's sentence, "is partial", to "does not count it as partial". That changed with
+   v1-e07-t15, and it sits in the comment I was rewriting.
+2. **The guides tell a person with the opt-in line to delete it.** The PM's ruling 3 says the opt-in
+   "must not be set". With it set, each search still sends the key over plain HTTP, gets a 301, and
+   follows nothing. So the advice is to delete the line, and the `Warning` row is how to tell it is
+   still there. The setting itself stays, so loading a file that still has the line still works, and
+   v1-e07-t26 removes it.
+3. **`semantic_scholar` is last in dev's `enabled`.** It is not built without a key, so a keyless
+   search's providers and their order are what they were. The not-configured line comes last in the
+   footer, after GovInfo's. I did not touch ranking (v1-e08-t29) or the query templates and taxonomy
+   (v1-e08-t23).
+4. **The guide's line on keys says only what the records show.** Semantic Scholar sends the key by
+   email (the operator's records of 2026-11-12). I left out whether a key is free and how soon it
+   starts working: neither is recorded.
+
+### Operator follow-ups
+
+None. No live provider call was made or is needed. The operator removed the opt-in line from
+`~/.debate-research/dev.env` on 2026-12-02 (the PM's record).
+
+### Follow-up work
+
+1. **v1-e07-t26** (unblocked, PM batch): it removes the opt-in setting and the code behind it, enables
+   prod, and drops the guides' HTTP sentences. Its spec still says it is blocked "until Semantic Scholar
+   confirms keyed HTTPS works". The keyed HTTPS smoke of 2026-12-02 is that evidence, and the PM is
+   setting it to Pending.
+2. **`.env.example`'s Semantic Scholar comment** says "API key, if the account has one". It is outside
+   this task's packages, and it is still true. A later edit could say that without a key Semantic
+   Scholar is not asked.
+3. **Daily presets.** None asks Semantic Scholar, so a `daily` digest on dev is unchanged by this
+   profile. Adding it to a preset is a ranking and preset decision, not this task's.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

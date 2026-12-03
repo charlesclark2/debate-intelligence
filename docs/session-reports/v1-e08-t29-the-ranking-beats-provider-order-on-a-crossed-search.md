@@ -2860,3 +2860,147 @@ Accepted. ac1, ac2 and the node pass, and the Goal is `Succeeded`.
 * **Deviations 1 to 4 are accepted.**
 
 `scripts/task pr`
+
+## CI fix after the PR opened (2026-12-03)
+
+Appended after the PM's review, as the PM's ruling of 2026-12-03 directs. Nothing above this section
+has changed.
+
+### What CI found
+
+Four tests failed on PR 960's `ci` (run 47045888110), all for one reason:
+
+* **Three e2e research tests failed in the `slow-tests` job.** These were
+  `test_search_auto_cut_3_writes_three_verified_cards_and_a_bannered_unverified_one_and_verify_agrees`
+  (`unverified` 0 where 1 was pinned), `test_search_auto_cut_2_stops_before_the_press_release_and_verify_passes_the_whole_bundle`
+  (the bundle held the news article where the PDF was pinned), and
+  `test_the_bundle_does_not_verify_where_its_snapshots_are_not_stored` (three verdicts where four
+  were pinned). All three are in `tests/integration/test_e2e_research.py`.
+* **One test failed in part 6:**
+  `tests/scripts/test_ci_slow_tests_the_affected_set_reaches.py::test_a_planted_break_only_a_slow_test_sees_passes_the_parts_and_fails_the_slow_job`.
+  It runs that e2e file without its plant and needs it to pass.
+
+**The reason.** The e2e search is `--argument politics-da --need link --providers openalex`.
+OpenAlex is asked its seven queries in one joined request, so `provider_relevance` applies. OpenAlex
+places the news article 1st, and that lifts it from last to 4th, above the open-access PDF and the
+government press release. `--auto-cut 3` then fills with three VERIFIED cards before it reaches the
+press release.
+
+**Why the session missed it.** The e2e tests are marked `slow`. The local affected-set run uses the
+parts' markers, `not slow and not live`, so it never selected them, and the report left the slow
+tests to CI. They take about a second. The accepted review's line "Nothing in `tests/integration`
+moved" was true only of what the session had run.
+
+### Deviation 5: the re-derived expectations (the PM's ruling of 2026-12-03, 1(a))
+
+**The order, by hand from the built table.** The weights are bm25 0.45, source type 0.10,
+citations 0.10 and provider relevance 0.30. A place p is worth 1/log2(1+p). The other features are
+unknown or 0 on all six results. The two skipped pages, Closed Stacks (0.7074) and Harbor Review
+(0.5076), stay 1st and 2nd.
+
+| Rank | Page | bm25 × 0.45 | source type | citations | OpenAlex place → × 0.30 | Score |
+|---|---|---|---|---|---|---|
+| 3 | think-tank report | 0.5628 → 0.2533 | 0.04 | — | 2nd, 0.6309 → 0.1893 | 0.4825 |
+| 4 | news article | 0.0346 → 0.0156 | 0.10 | 0.0100 | 1st, 1.0 → 0.3000 | 0.4256 |
+| 5 | open-access PDF | 0.2250 → 0.1012 | 0.10 | 0.0201 | 2nd, 0.6309 → 0.1893 | 0.4106 |
+| 6 | press release | 0.2365 → 0.1064 | 0.04 | — | 3rd, 0.5 → 0.1500 | 0.2964 |
+
+Each sum equals the score the built code printed for that result. Before this task the order below
+the skipped pages was the think-tank report, the PDF, the press release, then the news article.
+
+**Each moved expectation, in `tests/integration/test_e2e_research.py`:**
+
+* **The bannered-card test moves from `--auto-cut 3` to `--auto-cut 4`.** It is renamed
+  `test_search_auto_cut_4_ends_short_with_three_verified_cards_and_a_bannered_one_and_verify_agrees`.
+  It cuts the same four cards in the new order.
+  * Exit 0 becomes exit 8 (`AUTO_CUT_SHORT`).
+  * `(wanted, verified, stop_reason)` goes from `(3, 3, COMPLETE)` to `(4, 3, CANDIDATES_EXHAUSTED)`.
+  * A new first assertion pins every entry's verdict by page: two SKIPPED with
+    `SOURCE_NOT_ACCESSIBLE`, three VERIFIED, and the press release UNVERIFIED with
+    `CITATION_UNVERIFIED`.
+  * The entries' order is Closed Stacks, Harbor Review, think-tank, news, PDF, press release.
+  * Unchanged: `unverified` 1, the cards (three VERIFIED, then the bannered one), and `verify`'s
+    verdicts with exit 1.
+* **The clean bundle (v1-e08-t28) moves from `--auto-cut 2` to `--auto-cut 3`.** It is renamed
+  `test_search_auto_cut_3_stops_before_the_press_release_and_verify_passes_the_whole_bundle`.
+  * `BEFORE_THE_PRESS_RELEASE` becomes the think-tank report, the news article and the PDF, by
+    canonical URL.
+  * New: `REPORTED_BEFORE_THE_PRESS_RELEASE` lists the same pages as the report names them. The news
+    article's result URL keeps `?utm_source=newsletter`.
+  * `(wanted, verified, stop_reason)` becomes `(3, 3, COMPLETE)`.
+  * The statuses are two SKIPPED and three VERIFIED, with three cards in the bundle.
+  * `verify` gives `(total, verified, unverified)` = `(3, 3, 0)`, with `body_cards` 3 and exit 0.
+* **The snapshot-missing test now reads the `--auto-cut 4` bundle.** It asserts that run's exit 8.
+  Its verdicts are unchanged: three `SNAPSHOT_MISSING`, then the bannered card's
+  `CITATION_UNVERIFIED` and `SNAPSHOT_MISSING`. Its name still says what it shows, so it is kept.
+* **The module docstring and the helpers follow.** `auto_cut_3` becomes `auto_cut_4`, and the old
+  scores (0.2933 and 0.2213) give way to the table above.
+
+**In `tests/scripts/test_ci_slow_tests_the_affected_set_reaches.py`.** The pin takes the new names, and
+its planted failure markers are re-derived by hand from the new order under the planted Crossref 404
+for the journal DOI. The count stays at three, because the plant reaches all three scenarios.
+
+| Test | Size | Under the plant | Marker |
+|---|---|---|---|
+| bannered-card test | 4 | exit 8 either way; fails at its verdicts by page | `'<journal URL>': ('UNVERIFIED', ['CITATION_UNVERIFIED'])` |
+| clean-bundle test | 3 | ends 2 of 3, CANDIDATES_EXHAUSTED, exit 8 | `AUTO_CUT_SHORT` or `SHORT: 2 of 3 cards VERIFIED` |
+| snapshot-missing test | 4 | the PDF's card carries `CITATION_UNVERIFIED` | `At index 2 diff: ('UNVERIFIED', ['CITATION_UNVERIFIED', 'SNAPSHOT_MISSING'])` |
+
+**In `tests/integration/ACCEPTANCE.md`,** the rows name the new tests and sizes.
+
+### The packages
+
+`tests/scripts` has been in `constraints.packages` since the spec was written: the PM's batch of
+2026-11-25 (`f9e8513`) put it there. The relay of 2026-12-02 said otherwise, and that was the
+session's error. So the ruling's item 2 needed no spec edit, and none was made. `tests/integration`
+joined under the ruling of 2026-12-02 (4a). All four changed files are inside the packages.
+
+### Evidence
+
+All runs are at `e3ec0e9` unless noted. No live provider call was made.
+
+* **Both e2e files in full.** `tests/integration/test_e2e_research.py` and `test_e2e_failures.py`, run
+  with `-m "slow or not slow"`: 11 passed.
+* **Without the plant.** The pin file passed, 39 tests. Its planted-break test runs the e2e file
+  without the plant (3 passed), then with it (3 failures, each showing its marker).
+* **With the plant applied directly** (`-p planted_crossref_has_no_record_of_the_journal`): all
+  three e2e research tests failed at assertions, with the messages in the table above. None crashed.
+* **The pins hang on the ruled change.** With `weights.provider_relevance` set to 0.0 in
+  `config/federated_ranking.yaml` (restored from `HEAD` after), the size-4 test fails: index 3 is the
+  PDF where the news article is pinned. The clean size-3 test fails too: it reaches the press
+  release, which comes out UNVERIFIED with `CITATION_UNVERIFIED`. The snapshot-missing test passes.
+  At weight 0, size 4 cuts the same four cards with three VERIFIED, and its verdict list does not
+  depend on rank order.
+* **The sizes, measured before the ruling** (scratch tests, removed):
+
+  | `--auto-cut` | Without the plant | With the plant |
+  |---|---|---|
+  | 2 | think-tank, news; COMPLETE, exit 0 | the same, exit 0: the plant never reaches it |
+  | 3 | think-tank, news, PDF; COMPLETE, exit 0 | 2 of 3, PDF UNVERIFIED; CANDIDATES_EXHAUSTED, exit 8 |
+  | 4 | 3 VERIFIED, then press release UNVERIFIED; CANDIDATES_EXHAUSTED, exit 8 | 2 of 4; CANDIDATES_EXHAUSTED, exit 8 |
+
+* **The affected set's slow tier, as CI's `slow-tests` job runs it.** The set is
+  `scripts/affected_tests.py --base origin/dev`: 318 of 791 files. Then
+  `scripts/ci_slow_tests.py --test-files <that list>`: 12 passed in 32.30 s, with the four tests
+  ruled to validate-dev left out.
+* **Lint and types.** `ruff format` and `ruff check` are clean on both changed test files.
+  `pyright` over the whole project reports 0 errors.
+
+### The lesson
+
+Before any future report on a ranking or search change, run the slow tier of the files the change
+reaches: `scripts/ci_slow_tests.py --test-files <the affected set>`, as CI's `slow-tests` job does.
+The parts' markers skip slow tests, so a local affected-set run alone cannot show a moved e2e
+expectation. This e2e file and its pin in `tests/scripts` broke this way under v1-e08-t24 as well.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

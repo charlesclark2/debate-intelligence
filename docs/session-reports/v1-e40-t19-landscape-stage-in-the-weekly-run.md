@@ -548,6 +548,32 @@ the intended test had failed on the suppressed digest it asked for. It was run a
 8. **Every Mac-side command keeps its guards**: not a Wednesday, no `DEBATE_` override, no running pull,
    a dry run before an execute (agreement 11), and the lock for the seed.
 
+## Operator counts (ruling 8), as they come in
+
+These are recorded here so the report keeps them; each block's command is in follow-up 1 below.
+
+**hspolicy26, 2026-11-30 (a Monday).** Installed build `v1.1.0-dev.445`. Runbook step 1 fetched 6,923 raw
+sources (1,929,118,365 bytes), the ones the 22 restored manifests name, with none suppressed. Step 2's dry
+run found all 6,923 already parsed by `2026.11.03-docx-9` (`to_parse 0`), so the parse was skipped.
+
+The counts block ran against the Mac's dev cache, which the 2026-11-10 republish last wrote (151,684 entries
+under taxonomy 1.5.1). Model mode was `none`, and both runs were dry runs:
+
+| Snapshot | Sources | Sections | Cards (counted) | Lookups | Hits | Misses | Model calls | Scan hits not accepted |
+|---|---|---|---|---|---|---|---|---|
+| 2026-11-17 | 5,987 | 74,942 | 195,758 (98,869) | 161,630 | 151,625 | 10,005 | 0 | 0 |
+| 2026-11-24 | 6,840 | 87,001 | 225,464 (112,386) | 185,465 | 151,625 | 33,840 | 0 | 0 |
+
+* **The 2026-11-17 week adds 10,005 keys** to the 2026-11-10 cache.
+* **The 2026-11-24 week adds 23,835 more.** That week's extra misses equal its extra lookups, so every key
+  the 2026-11-17 week placed comes back the next week. This is the reuse the bucket's cache gives the
+  weekly stage.
+* **Both weeks have the same hits.** This confirms the dry run saved nothing to the cache.
+* **59 cached entries go unused by both weeks.** The save guard keeps them.
+* **Nothing would be held.** Neither week has a scan hit waiting for acceptance.
+
+**Cold run:** still to run. The guard stopped it on Wednesday 2026-12-02, before anything ran.
+
 ## Operator follow-ups
 
 1. **ac1's remaining counts (ruling 8), before the report closes.** These are hspolicy26's 2026-11-17 and

@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -213,6 +213,15 @@ export function contentWith(edits: Record<string, (source: string) => string> = 
   const directory = shippedCopy()
   for (const file of ['tournaments.yaml', 'results.yaml']) {
     cpSync(join(FIXTURE_SEASON_DIRECTORY, file), join(directory, file))
+  }
+  // No shipped announcement either: the coach adds and expires them, and one naming a student has
+  // no entry among the invented students below. Until v1-e37-t16 the copy kept them, so the first
+  // real announcement would have failed the home page's and the sitemap's tests. A test that wants
+  // announcements writes its own (tests/announcements-fixture.ts).
+  for (const entry of readdirSync(join(directory, 'announcements'))) {
+    if (entry !== 'README.md') {
+      rmSync(join(directory, 'announcements', entry), { recursive: true, force: true })
+    }
   }
   const consentPath = join(directory, 'media-consent.yaml')
   writeFileSync(consentPath, fixtureConsent(readFileSync(consentPath, 'utf8')))

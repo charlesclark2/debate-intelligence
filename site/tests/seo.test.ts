@@ -66,7 +66,13 @@ describe('sitemap.xml', () => {
     const routes = sitemap().map((entry) => entry.url)
     const expected = loadPages().map((page) => `${PROD_URL}${page.route}`)
 
-    expect(routes).toEqual(expected)
+    // The pages, then any published announcement's own page: the coach adds and expires those, so
+    // this test leaves them to tests/announcements.test.tsx's sitemap test, whose expected list is
+    // written by hand from its fixtures (v1-e37-t16).
+    expect(routes.slice(0, expected.length)).toEqual(expected)
+    for (const url of routes.slice(expected.length)) {
+      expect(url.startsWith(`${PROD_URL}/news/`) && /^[a-z0-9-]+\/$/.test(url.slice(`${PROD_URL}/news/`.length))).toBe(true)
+    }
     expect(routes).toContain(`${PROD_URL}/`)
     expect(routes.length).toBeGreaterThan(1)
     for (const url of routes) {

@@ -14,17 +14,20 @@ import {
   assertAcronymsAreExpanded,
   defaultContentDirectory,
   defaultPublicDirectory,
-  findPlaceholders,
   formatIssues,
   loadSiteSettings,
+  placeholderPlaces,
   quoteBareDates,
   renderMarkdown,
+  unreadableYaml,
 } from './content'
 import type { ContentPage } from './content'
-import { loadMediaConsent, seasonOf } from './media-consent'
+import { identifierNamesStudent, loadMediaConsent, seasonOf, slugOf } from './media-consent'
+import type { MediaConsent } from './media-consent'
 import { checkPublishingPolicy, describeFinding, referencedImages, visibleText } from './publishing-policy'
 import type { PolicyFinding } from './publishing-policy'
-import { isCalendarDate, readYaml } from './tournaments'
+import { describePlace, offsetOfText, placeAt, placeOfKey, placeOfText } from './source-position'
+import { isCalendarDate, readYamlFile } from './tournaments'
 
 export { NEWS_SLUG }
 
@@ -58,7 +61,12 @@ export { NEWS_SLUG }
  *     address, a phone number, a capitalised name nobody has reviewed (in the title, the body, the
  *     alt text or a caption), and an image without a current media-consent entry. A file name
  *     carrying a consented student's name is refused too, without repeating it, since the file
- *     name is the item's web address.
+ *     name is the item's web address. It is refused before anything else is checked, so no other
+ *     message about that file prints its name either (v1-e37-t18).
+ *
+ * No message repeats what a file says (v1-e37-t18): a tag, a link, a picture's path, a field it
+ * does not know or a YAML mistake is named by its line and column, because a build log carries no
+ * student name (docs/policies/website-publishing.md, Students 10).
  * A [[TBD]] marker shows as the gap badge and fails a prod build, as on any page: that is the
  * layout's guard, reading announcementsGuardedContent().
  * ---------------------------------------------------------------------------------------------
@@ -136,6 +144,8 @@ export interface Announcement {
   route: string
   /** Path relative to site/, used in every message. */
   filePath: string
+  /** The file's text, as read, so a finding can give a line and column instead of quoting it. */
+  source: string
   title: string
   /** The publish date, 2026-11-03. */
   date: string
@@ -228,23 +238,11 @@ export function homeAnnouncements(published: readonly Announcement[], count = 3)
 
 /** A file name as the address publishes it. */
 export function slugFor(fileName: string): string {
-  return fileName
-    .replace(/\.md$/i, '')
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+  return slugOf(fileName.replace(/\.md$/i, ''))
 }
 
 function finding(location: string, message: string, rule?: string): PolicyFinding {
   return rule === undefined ? { location, message } : { location, message, rule }
-}
-
-/** The tag as the message quotes it: enough to find it in the file. */
-function quoteTag(raw: string): string {
-  const tag = raw.trim().replace(/\s+/g, ' ')
-  return tag.length > 60 ? `${tag.slice(0, 57)}...` : tag
 }
 
 /** A link target that is a place, not a program: this site, another page, or an address. */
@@ -252,19 +250,33 @@ const SAFE_LINK = /^(?:\/(?!\/)|#|https?:\/\/|mailto:)/i
 
 /**
  * Everything in a body the Markdown-only rule refuses, by walking the tokens the renderer itself
- * reads, so nothing is judged on a reading of the text that differs from what would render.
+ * reads, so nothing is judged on a reading of the text that differs from what would render. Each
+ * problem is named by where it is in `source`, the whole file, never by its text: a tag's
+ * attributes, a link's target and a picture's address are whatever a person typed (v1-e37-t18).
+ * Each token is looked for after the one before it, so two alike are each placed.
  */
-function bodyProblems(location: string, tokens: Token[]): PolicyFinding[] {
+function bodyProblems(location: string, tokens: Token[], source: string, bodyStart: number): PolicyFinding[] {
   const problems: PolicyFinding[] = []
+  let next = bodyStart
+  const at = (text: string): string => {
+    let offset = offsetOfText(source, text.trim(), next)
+    if (offset < 0) {
+      offset = offsetOfText(source, text.trim())
+    }
+    if (offset < 0) {
+      return 'somewhere in the file'
+    }
+    next = offset + text.trim().length
+    return `at ${describePlace(placeAt(source, offset))}`
+  }
   marked.walkTokens(tokens, (token) => {
     if (token.type === 'html') {
       const raw = (token as Tokens.HTML).raw
-      const tag = quoteTag(raw)
       if (/<\s*script\b/i.test(raw)) {
         problems.push(
           finding(
             location,
-            `contains a script (${tag}). An announcement is Markdown only, and the site runs no code from a content file`,
+            `contains a script ${at(raw)}. An announcement is Markdown only, and the site runs no code from a content file`,
             'Analytics and third parties 1 and 5',
           ),
         )
@@ -272,7 +284,7 @@ function bodyProblems(location: string, tokens: Token[]): PolicyFinding[] {
         problems.push(
           finding(
             location,
-            `contains an embed (${tag}). Nothing is embedded from another site: link to it instead, ` +
+            `contains an embed ${at(raw)}. Nothing is embedded from another site: link to it instead, ` +
               'with an ordinary Markdown link',
             'Analytics and third parties 4 and 6',
           ),
@@ -281,7 +293,7 @@ function bodyProblems(location: string, tokens: Token[]): PolicyFinding[] {
         problems.push(
           finding(
             location,
-            `contains raw HTML (${tag}). An announcement is Markdown only: HTML is refused rather ` +
+            `contains raw HTML ${at(raw)}. An announcement is Markdown only: HTML is refused rather ` +
               'than stripped, so what publishes is what the file says. Write it in Markdown: ' +
               '**bold**, *italic*, [a link](/schedule/), a list',
             'Analytics and third parties 5 and 6',
@@ -292,8 +304,9 @@ function bodyProblems(location: string, tokens: Token[]): PolicyFinding[] {
       problems.push(
         finding(
           location,
-          `links to "${quoteTag((token as Tokens.Link).href)}". A link goes to a page on this site, ` +
-            'an https:// address or a mailto: address; anything else can run code in the browser',
+          `links, ${at((token as Tokens.Link).href)}, to something that is not a page here, an ` +
+            'https:// address or a mailto: address. A link goes to one of those; anything else can ' +
+            'run code in the browser',
           'Analytics and third parties 1 and 5',
         ),
       )
@@ -301,8 +314,8 @@ function bodyProblems(location: string, tokens: Token[]): PolicyFinding[] {
       problems.push(
         finding(
           location,
-          `shows the image "${quoteTag((token as Tokens.Image).href)}" from another site. Every ` +
-            'image is served from this site, from a path starting with "/", with its media-consent entry',
+          `shows an image from another site ${at((token as Tokens.Image).href)}. Every image is ` +
+            'served from this site, from a path starting with "/", with its media-consent entry',
           'Analytics and third parties 5',
         ),
       )
@@ -355,6 +368,7 @@ export function announcementAsPage(announcement: Announcement): ContentPage {
     slug: `announcement-${announcement.slug}`,
     route: announcement.route,
     filePath: announcement.filePath,
+    source: announcement.source,
     title: announcement.title,
     description: announcement.summary,
     navLabel: announcement.title,
@@ -394,21 +408,27 @@ function readAnnouncement(fileName: string, source: string): Announcement | Poli
     // moving (quoteBareDates in src/lib/content.ts). The body is left exactly as written.
     frontMatter = matter(`---\n${quoteBareDates(document.matter)}\n---\n`, {}).data
   } catch (error) {
-    return [finding(filePath, `has front matter that cannot be read (${(error as Error).message})`)]
+    // By place, never the parser's message, which repeats the line (v1-e37-t18).
+    return [finding(filePath, `has front matter that ${unreadableYaml(error, source, 1)}`)]
   }
   const result = announcementFrontMatterSchema.safeParse(frontMatter)
   if (!result.success) {
     const issue = result.error.issues[0]!
     if (issue.code === 'unrecognized_keys') {
+      // By the line its key is on, never the key, which is whatever a person typed (v1-e37-t18).
+      const lines = issue.keys.map((key) => placeOfKey(source, key)?.line)
+      const placed = lines.every((line) => line !== undefined)
       return [
         finding(
           filePath,
-          `front matter field ${issue.keys.join(', ')} is not a field an announcement has. The ` +
-            'fields are title, date, expires, pinned, image and alt',
+          (lines.length === 1
+            ? `a front matter field${placed ? ` at line ${lines[0]}` : ''} is not a field an announcement has`
+            : `front matter fields${placed ? ` at lines ${lines.join(' and ')}` : ''} are not fields an announcement has`) +
+            '. The fields are title, date, expires, pinned, image and alt',
         ),
       ]
     }
-    return [finding(filePath, `front matter ${formatIssues(result.error)}`)]
+    return [finding(filePath, `front matter ${formatIssues(result.error, source)}`)]
   }
   const front = result.data
   if (body.trim() === '') {
@@ -438,7 +458,7 @@ function readAnnouncement(fileName: string, source: string): Announcement | Poli
     }
     problems.push(finding(filePath, error.message.slice(`${filePath}: `.length)))
   }
-  problems.push(...bodyProblems(filePath, marked.lexer(body)))
+  problems.push(...bodyProblems(filePath, marked.lexer(body), source, Math.max(0, source.length - body.length)))
   if (problems.length > 0) {
     return problems
   }
@@ -448,6 +468,7 @@ function readAnnouncement(fileName: string, source: string): Announcement | Poli
     slug,
     route: `/${NEWS_SLUG}/${slug}/`,
     filePath,
+    source,
     title: front.title,
     date: front.date,
     expires: front.expires ?? null,
@@ -455,21 +476,37 @@ function readAnnouncement(fileName: string, source: string): Announcement | Poli
     image: front.image !== undefined && front.alt !== undefined ? { path: front.image, alt: front.alt } : null,
     html,
     summary: summaryOf(html),
-    placeholders: findPlaceholders([front.title, front.alt ?? '', body].join('\n')),
+    placeholders: placeholderPlaces([front.title, front.alt ?? '', body].join('\n'), source),
   }
 }
 
-/** The announcement files in the folder, sorted, with anything that is not one refused. */
-function announcementFiles(directory: string): { files: string[]; problems: PolicyFinding[] } {
+/**
+ * The announcement files in the folder, sorted, with anything that is not one refused. A file whose
+ * name carries a consented student's name is refused first, by its position in the folder, before
+ * any other check could print its name: the name is the item's web address, and a build log
+ * carries none (docs/policies/website-publishing.md, Students 10; v1-e37-t18). The position counts
+ * every file in the folder in alphabetical order, README.md and hidden files left out.
+ */
+function announcementFiles(directory: string, consent: MediaConsent): { files: string[]; problems: PolicyFinding[] } {
   if (!existsSync(directory)) {
     return { files: [], problems: [] }
   }
   const files: string[] = []
   const problems: PolicyFinding[] = []
-  for (const entry of readdirSync(directory, { withFileTypes: true }).sort((left, right) =>
-    left.name.localeCompare(right.name),
-  )) {
-    if (entry.name === ANNOUNCEMENTS_README || entry.name.startsWith('.')) {
+  const entries = readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.name !== ANNOUNCEMENTS_README && !entry.name.startsWith('.'))
+    .sort((left, right) => left.name.localeCompare(right.name))
+  for (const [index, entry] of entries.entries()) {
+    if (identifierNamesStudent(entry.name.replace(/\.md$/i, ''), consent)) {
+      problems.push(
+        finding(
+          `${ANNOUNCEMENTS_DIRECTORY}, file ${index + 1} in alphabetical order`,
+          "has a file name containing a student's name from content/media-consent.yaml. The file " +
+            "name is the announcement's web address, and carries no name: rename it for what it " +
+            'announces',
+          'Students 10',
+        ),
+      )
       continue
     }
     if (!entry.isFile() || !entry.name.endsWith('.md')) {
@@ -523,22 +560,17 @@ export function isPublicFile(publicDirectory: string, sitePath: string): boolean
 function missingPictures(location: string, announcement: Announcement, publicDirectory: string): PolicyFinding[] {
   return [...new Set(referencedImages(guardedHtml(announcement)))]
     .filter((path) => !isPublicFile(publicDirectory, path))
-    .map((path) =>
-      finding(
+    .map((path) => {
+      // By its place, never its path, which a person named (v1-e37-t18).
+      const place = placeOfText(announcement.source, path)
+      return finding(
         location,
-        `shows the image ${path}, which is not a file in site/public/. Correct the path, letter ` +
-          'case included, in this file and in its entry in content/media-consent.yaml',
+        `shows an image ${place === null ? 'somewhere in the file' : `at ${describePlace(place)}`}, which ` +
+          'is not a file in site/public/. Correct the path, letter case included, in this file and ' +
+          'in its entry in content/media-consent.yaml',
         'Photos and media consent 4',
-      ),
-    )
-}
-
-/**
- * True when the slug carries a consented student's whole name, hyphenated as a slug writes it.
- * Only names the manifest knows can be recognised; the guide asks for none in a file name at all.
- */
-function slugNamesStudent(slug: string, studentNames: readonly string[]): boolean {
-  return studentNames.some((name) => `-${slug}-`.includes(`-${slugFor(name)}-`))
+      )
+    })
 }
 
 /**
@@ -551,32 +583,15 @@ export function checkAnnouncements(
   publicDirectory: string = defaultPublicDirectory(),
 ): AnnouncementsCheck {
   const directory = join(contentDirectory, 'announcements')
-  const { files, problems } = announcementFiles(directory)
   const settings = loadSiteSettings(contentDirectory)
   const consent = loadMediaConsent(contentDirectory)
-  const studentNames = consent.students
-    .map((student) => student.publishedName)
-    .filter((name) => name.trim().split(/\s+/).length > 1)
+  const { files, problems } = announcementFiles(directory, consent)
 
   const read: Announcement[] = []
-  files.forEach((fileName, index) => {
+  files.forEach((fileName) => {
     const outcome = readAnnouncement(fileName, readFileSync(join(directory, fileName), 'utf8'))
     if (Array.isArray(outcome)) {
       problems.push(...outcome)
-      return
-    }
-    if (slugNamesStudent(outcome.slug, studentNames)) {
-      // Named by position, not by file name: the file name is the student's name, and a build log
-      // carries none (docs/policies/website-publishing.md, Students 10).
-      problems.push(
-        finding(
-          `${ANNOUNCEMENTS_DIRECTORY}, file ${index + 1} in alphabetical order`,
-          "has a file name containing a student's name from content/media-consent.yaml. The file " +
-            'name is the announcement\'s web address, and carries no name: rename it for what it ' +
-            'announces',
-          'Students 10',
-        ),
-      )
       return
     }
     // The guard every page goes through, with this file's own copy. [[TBD]] markers are left to
@@ -661,9 +676,10 @@ export function loadAnnouncements(
 }
 
 export function loadNewsLabels(contentDirectory: string = defaultContentDirectory()): NewsLabels {
-  const result = newsContentSchema.safeParse(readYaml(contentDirectory, 'news.yaml', NEWS_CONTENT_FILE))
+  const { data, source } = readYamlFile(contentDirectory, 'news.yaml', NEWS_CONTENT_FILE)
+  const result = newsContentSchema.safeParse(data)
   if (!result.success) {
-    throw new ContentValidationError(NEWS_CONTENT_FILE, `invalid news labels (${formatIssues(result.error)})`)
+    throw new ContentValidationError(NEWS_CONTENT_FILE, `invalid news labels (${formatIssues(result.error, source)})`)
   }
   const { labels } = result.data
   const strings = Object.values(labels)
@@ -690,11 +706,13 @@ export function loadPublishedAnnouncements(
  */
 export function announcementsGuardedContent(contentDirectory: string = defaultContentDirectory()): ContentPage[] {
   const labels = Object.values(loadNewsLabels(contentDirectory)).join('\n\n')
+  const source = readFileSync(join(contentDirectory, 'news.yaml'), 'utf8')
   return [
     {
       slug: 'news-labels',
       route: `/${NEWS_SLUG}/`,
       filePath: NEWS_CONTENT_FILE,
+      source,
       title: NEWS_CONTENT_FILE,
       description: NEWS_CONTENT_FILE,
       navLabel: NEWS_CONTENT_FILE,
@@ -703,7 +721,7 @@ export function announcementsGuardedContent(contentDirectory: string = defaultCo
       draft: false,
       html: labels,
       guardedHtml: labels,
-      placeholders: findPlaceholders(labels),
+      placeholders: placeholderPlaces(labels, source),
     },
     ...loadAnnouncements(contentDirectory).map(announcementAsPage),
   ]

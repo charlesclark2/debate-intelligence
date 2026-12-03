@@ -13,10 +13,18 @@ import {
   loadPage,
 } from './content'
 import type { ContentPage } from './content'
-import { SEASON_PATTERN, consentSeasonFor, loadMediaConsent, publishedNameOf, seasonStart } from './media-consent'
+import {
+  SEASON_PATTERN,
+  consentSeasonFor,
+  identifierNamesStudent,
+  loadMediaConsent,
+  publishedNameOf,
+  seasonStart,
+} from './media-consent'
 import type { MediaConsent } from './media-consent'
 import { contactDetails, unreviewedNames } from './publishing-policy'
-import { isCalendarDate, loadSchedule, readYaml } from './tournaments'
+import { placeOfKey } from './source-position'
+import { isCalendarDate, loadSchedule, readYamlFile } from './tournaments'
 import type { Tournament } from './tournaments'
 
 export { RESULTS_SLUG }
@@ -43,9 +51,12 @@ export { RESULTS_SLUG }
  *   - Nobody else. A capitalised name in a free-text field is an opponent student as far as the
  *     build can tell (rule 5), and so is an address or a phone number (Students 6).
  *
- * Every refusal names the entry by its position and its tournament, the field and the rule, in
- * every environment: the dev preview is public too. It never repeats a student's name, because
- * a build log carries none (Students 10).
+ * Every refusal names the entry by its position, the field and the rule, in every environment: the
+ * dev preview is public too. It never repeats what the entry says (v1-e37-t18): not a student's
+ * name, because a build log carries none (Students 10), and not a tournament's name, a placing or
+ * a field as typed, because any of those can hold one. A scheduled tournament is named by its id,
+ * once the id is on the schedule and carries no consented student's name; one off the schedule,
+ * by its date.
  * ---------------------------------------------------------------------------------------------
  */
 
@@ -236,22 +247,48 @@ export interface Results {
   groups: ResultGroup[]
 }
 
-/** How an error names an entry: its position, and its tournament when that is readable. */
-function describeEntry(raw: unknown, index: number): string {
-  const value = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
-  const named =
-    typeof value.scheduleId === 'string'
-      ? value.scheduleId
-      : typeof value.tournament === 'string'
-        ? [value.tournament, typeof value.date === 'string' ? value.date : null]
-            .filter(Boolean)
-            .join(', ')
-        : null
-  return named ? `result ${index + 1} (${named})` : `result ${index + 1}`
+/**
+ * How an error names an entry: its position, with the scheduled tournament's id when the id is on
+ * the schedule and carries no consented student's whole name, or the date of a tournament off the
+ * schedule. Never the tournament's name or anything else the entry says: any of it can hold a
+ * name, and a build log carries none (Students 10; v1-e37-t18).
+ */
+export function describeResultEntry(
+  position: number,
+  scheduleId: unknown,
+  date: unknown,
+  scheduled: ReadonlySet<string>,
+  consent: MediaConsent,
+): string {
+  if (typeof scheduleId === 'string') {
+    return scheduled.has(scheduleId) && !identifierNamesStudent(scheduleId, consent)
+      ? `result ${position} (${scheduleId})`
+      : `result ${position}`
+  }
+  return typeof date === 'string' && isCalendarDate(date)
+    ? `result ${position} (off the schedule, ${date})`
+    : `result ${position}`
 }
 
 function entryError(entry: string, field: string, message: string): ContentValidationError {
   return new ContentValidationError(RESULTS_FILE, `${entry}, field ${field}: ${message}`)
+}
+
+/** A field an entry does not have, named by the line its key is on, never by the key. */
+function unknownFieldError(entry: string, keys: readonly string[], source: string): ContentValidationError {
+  const lines = keys.map((key) => placeOfKey(source, key)?.line)
+  const where = lines.every((line) => line !== undefined)
+    ? lines.length === 1
+      ? `a field at line ${lines[0]}`
+      : `fields at lines ${lines.join(' and ')}`
+    : keys.length === 1
+      ? 'a field'
+      : 'fields'
+  return new ContentValidationError(
+    RESULTS_FILE,
+    `${entry}, ${where}: ${keys.length === 1 ? 'is not a field' : 'are not fields'} a result has. Check ` +
+      'the spelling against the list at the top of the file.',
+  )
 }
 
 function rule(section: string): string {
@@ -270,7 +307,9 @@ function anchorFor(name: string, start: string): string {
 
 /**
  * Why a placing is refused, in the policy's words, or null for one the site publishes. A loss is
- * named before a record, so "lost 2-1" is called the loss it is.
+ * named before a record, so "lost 2-1" is called the loss it is. The placing is not quoted: it is
+ * free text, a name in lower case would pass the name rule, and a build log carries none
+ * (Students 10; v1-e37-t18). The message's field names where it is.
  */
 export function placingProblem(placing: string): string | null {
   const written = placing.trim().toLowerCase()
@@ -279,19 +318,19 @@ export function placingProblem(placing: string): string | null {
   }
   if (LOSS_SHAPE.test(written)) {
     return (
-      `"${placing}" describes a loss. The site publishes a student's result only where they ` +
+      "describes a loss. The site publishes a student's result only where they " +
       `placed or advanced, never a loss ${rule('Results and awards 4')}.`
     )
   }
   if (RECORD_SHAPE.test(written)) {
     return (
-      `"${placing}" is a record, not a placing. A result is a single placing at one ` +
+      'is a record, not a placing. A result is a single placing at one ' +
       'tournament, never a win-loss line, a points total or a ranking across tournaments ' +
       `${rule('Results and awards 3')}.`
     )
   }
   return (
-    `"${placing}" is not a placing this site publishes. Write one of: ${PLACINGS.join(', ')} ` +
+    `is not a placing this site publishes. Write one of: ${PLACINGS.join(', ')} ` +
     `${rule('Results and awards 3 and 4')}.`
   )
 }
@@ -451,10 +490,10 @@ function compareNewestFirst(left: ResultTournament, right: ResultTournament): nu
  * the field and the rule.
  */
 export function loadResults(contentDirectory: string = defaultContentDirectory()): Results {
-  const raw = readYaml(contentDirectory, 'results.yaml', RESULTS_FILE)
+  const { data: raw, source } = readYamlFile(contentDirectory, 'results.yaml', RESULTS_FILE)
   const file = resultsFileSchema.safeParse(raw)
   if (!file.success) {
-    throw new ContentValidationError(RESULTS_FILE, `invalid results file (${formatIssues(file.error)})`)
+    throw new ContentValidationError(RESULTS_FILE, `invalid results file (${formatIssues(file.error, source)})`)
   }
   const { labels, season } = file.data
 
@@ -470,20 +509,17 @@ export function loadResults(contentDirectory: string = defaultContentDirectory()
   const firstDay = seasonStart(season).toISOString().slice(0, 10)
   const lastDay = `${Number(firstDay.slice(0, 4)) + 1}-07-31`
 
+  const scheduled = new Set(schedule.keys())
   const published = file.data.results.map((rawEntry, index): PublishedResult => {
-    const entry = describeEntry(rawEntry, index)
+    const fields = typeof rawEntry === 'object' && rawEntry !== null ? (rawEntry as Record<string, unknown>) : {}
+    const entry = describeResultEntry(index + 1, fields.scheduleId, fields.date, scheduled, consent)
     const parsed = resultEntrySchema.safeParse(rawEntry)
     if (!parsed.success) {
       const issue = parsed.error.issues[0]!
-      const unknownKeys = issue.code === 'unrecognized_keys' ? issue.keys : []
-      const where = [...issue.path, ...(unknownKeys.length > 0 ? [unknownKeys.join(', ')] : [])]
-      throw entryError(
-        entry,
-        where.length > 0 ? where.join('.') : '(the entry)',
-        unknownKeys.length > 0
-          ? 'is not a field a result has. Check the spelling against the list at the top of the file.'
-          : issue.message,
-      )
+      if (issue.code === 'unrecognized_keys') {
+        throw unknownFieldError(entry, issue.keys, source)
+      }
+      throw entryError(entry, issue.path.length > 0 ? issue.path.join('.') : '(the entry)', issue.message)
     }
     const value = parsed.data
 
@@ -494,7 +530,7 @@ export function loadResults(contentDirectory: string = defaultContentDirectory()
         throw entryError(
           entry,
           'scheduleId',
-          `"${value.scheduleId}" is not a tournament in content/tournaments.yaml. A tournament ` +
+          'is not a tournament in content/tournaments.yaml. A tournament ' +
             'that has come off the schedule is written with `tournament` and `date` instead.',
         )
       }
@@ -525,7 +561,8 @@ export function loadResults(contentDirectory: string = defaultContentDirectory()
       throw entryError(
         entry,
         'event',
-        `"${value.event}" is not an event in content/events.yaml (${[...events.keys()].join(', ')})`,
+        // The ids are not listed: they are text somebody typed too (v1-e37-t18).
+        "is not an event in content/events.yaml. Use an event's id exactly as that file writes it",
       )
     }
     const partnerEvent = PARTNER_EVENTS.includes(value.event)
@@ -533,7 +570,7 @@ export function loadResults(contentDirectory: string = defaultContentDirectory()
       throw entryError(
         entry,
         'event',
-        `"${value.event}" is not known to be an individual or a partner event, which decides ` +
+        'is not known to be an individual or a partner event, which decides ' +
           `who a result may name ${rule('Results and awards 1')}. Add it to src/lib/results.ts.`,
       )
     }
@@ -629,11 +666,19 @@ function resultsCopy(results: Results): string[] {
   ]
 }
 
-function guardedPage(slug: string, filePath: string, title: string, copy: string, season: string): ContentPage {
+function guardedPage(
+  slug: string,
+  filePath: string,
+  source: string,
+  title: string,
+  copy: string,
+  season: string,
+): ContentPage {
   return {
     slug,
     route: `/${RESULTS_SLUG}/`,
     filePath,
+    source,
     title,
     description: title,
     navLabel: title,
@@ -656,13 +701,17 @@ export function resultsGuardedContent(
   contentDirectory: string = defaultContentDirectory(),
 ): ContentPage[] {
   const results = loadResults(contentDirectory)
+  const { source } = readYamlFile(contentDirectory, 'results.yaml', RESULTS_FILE)
+  const consent = loadMediaConsent(contentDirectory)
+  const scheduled = new Set(loadSchedule(contentDirectory).tournaments.map((tournament) => tournament.id))
   return [
-    guardedPage('results-labels', `${RESULTS_FILE}, labels`, results.labels.seasonTitle, labelStrings(results.labels).join('\n\n'), results.season),
+    guardedPage('results-labels', `${RESULTS_FILE}, labels`, source, results.labels.seasonTitle, labelStrings(results.labels).join('\n\n'), results.season),
     ...results.groups.flatMap((group) =>
       group.results.map((result) =>
         guardedPage(
           `result-${result.position}`,
-          `${RESULTS_FILE}, result ${result.position} (${group.tournament.scheduleId ?? `${group.tournament.name}, ${group.tournament.start}`})`,
+          `${RESULTS_FILE}, ${describeResultEntry(result.position, group.tournament.scheduleId ?? undefined, group.tournament.start, scheduled, consent)}`,
+          source,
           group.tournament.name,
           [group.tournament.name, resultLine(result)].join('\n\n'),
           results.season,

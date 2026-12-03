@@ -1,15 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import matter from 'gray-matter'
 import { z } from 'zod'
 
 import {
   ContentValidationError,
   PLACEHOLDER_PATTERN,
   defaultContentDirectory,
-  findPlaceholders,
-  quoteBareDates,
+  parseYamlFile,
 } from './content'
 import type { ContentPage } from './content'
 
@@ -171,13 +169,16 @@ export const mediaConsentSchema = z.object({
    * (the v1-e36-t07 review). See `unreviewedNames` in src/lib/publishing-policy.ts.
    */
   permittedNamePhrases: z.array(z.string().min(1)).superRefine((phrases, ctx) => {
-    for (const phrase of phrases) {
+    for (const [index, phrase] of phrases.entries()) {
       const words = phrase.trim().split(/\s+/)
       if (words.length === 1 && !REVIEWED_SINGLE_WORD_SET.has(phrase.trim().toLowerCase())) {
+        // Named by its position in the list, never quoted: a single word here is most likely a
+        // student's first name, and a build log carries none (Students 10; v1-e37-t18).
         ctx.addIssue({
           code: 'custom',
+          path: [index],
           message:
-            `"${phrase.trim()}" is a single word. The list holds reviewed phrases, written as the ` +
+            `is a single word. The list holds reviewed phrases, written as the ` +
             'site prints them, such as "Whitefish Bay High School", so that reviewing a name ' +
             'never permits its words on their own. Add the whole phrase. A one-word entry is ' +
             'allowed only from REVIEWED_SINGLE_WORDS in src/lib/media-consent.ts, and a student ' +
@@ -281,8 +282,9 @@ export function loadMediaConsent(contentDirectory: string = defaultContentDirect
   // bare date quoted first. Without that, `dateChecked: 2026-09-18` as the comments in the file
   // show it parsed as a Date and failed the string schema, so the first real entry written the
   // documented way would have failed the build (found in v1-e37-t06).
-  const parsed = matter(`---\n${quoteBareDates(readFileSync(absolutePath, 'utf8'))}\n---\n`)
-  const result = mediaConsentSchema.safeParse(parsed.data)
+  const result = mediaConsentSchema.safeParse(
+    parseYamlFile(MEDIA_CONSENT_FILE, readFileSync(absolutePath, 'utf8'), true),
+  )
   if (!result.success) {
     const detail = result.error.issues
       .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
@@ -300,22 +302,46 @@ export function isReferenceToCome(reference: string): boolean {
 /**
  * The facts the manifest is still waiting for: a consent reference written as a `[[TBD: ...]]`
  * marker because the activities office has not supplied it yet. Each is named by its position
- * in the list, never by the student's name, because the guard prints these in every build
- * (docs/policies/website-publishing.md, Students 10).
+ * in the list, never by the student's name, the image's path or the marker's note, because the
+ * guard prints these in every build (docs/policies/website-publishing.md, Students 10; v1-e37-t18).
  */
 export function consentPlaceholders(consent: MediaConsent): string[] {
   return [
     ...consent.students.flatMap((student, index) =>
       isReferenceToCome(student.consentReference)
-        ? [`${findPlaceholders(student.consentReference)[0] || 'TBD'} (consentReference of student entry ${index + 1})`]
+        ? [`a [[TBD]] marker in the consentReference of student entry ${index + 1}`]
         : [],
     ),
-    ...consent.images.flatMap((image) =>
+    ...consent.images.flatMap((image, index) =>
       isReferenceToCome(image.consentReference)
-        ? [`${findPlaceholders(image.consentReference)[0] || 'TBD'} (consentReference of image ${image.path})`]
+        ? [`a [[TBD]] marker in the consentReference of image entry ${index + 1}`]
         : [],
     ),
   ]
+}
+
+/** A name or a file name as a web address writes it: lower case words joined by hyphens. */
+export function slugOf(text: string): string {
+  return text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/**
+ * True when a lower-case identifier (an announcement's file name, a tournament's id) carries a
+ * consented student's whole name, hyphenated as a slug writes it. Only names the manifest knows
+ * can be recognised, and only full names: a first name alone is too often an ordinary word. A
+ * message prints such an identifier never, naming its entry by position instead (v1-e37-t18).
+ */
+export function identifierNamesStudent(identifier: string, consent: MediaConsent): boolean {
+  const slug = `-${slugOf(identifier)}-`
+  return consent.students
+    .map((student) => student.publishedName)
+    .filter((name) => name.trim().split(/\s+/).length > 1)
+    .some((name) => slug.includes(`-${slugOf(name)}-`))
 }
 
 /**
@@ -330,6 +356,7 @@ export function consentGuardedContent(contentDirectory: string = defaultContentD
       slug: 'media-consent',
       route: '/',
       filePath: MEDIA_CONSENT_FILE,
+      source: '',
       title: MEDIA_CONSENT_FILE,
       description: MEDIA_CONSENT_FILE,
       navLabel: MEDIA_CONSENT_FILE,

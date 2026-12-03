@@ -7,6 +7,7 @@ import { RESULTS_SLUG, loadSiteSettings } from '@/lib/content'
 import { loadMediaConsent, seasonOf } from '@/lib/media-consent'
 import { checkPublishingPolicy, withoutScripts } from '@/lib/publishing-policy'
 import { loadResults } from '@/lib/results'
+import { describePlace, placeAt } from '@/lib/source-position'
 
 import { builtPageFiles } from './built-export'
 
@@ -57,7 +58,9 @@ describe('the built export', () => {
     for (const page of builtPages) {
       const text = withoutScripts(page.html)
       for (const address of text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? []) {
-        expect(allowed.has(address.toLowerCase()), `${page.location} publishes ${address}`).toBe(true)
+        // By its place in the built page, never the address (v1-e37-t18).
+        const place = describePlace(placeAt(page.html, page.html.indexOf(address)))
+        expect(allowed.has(address.toLowerCase()), `${page.location} publishes an address at ${place}`).toBe(true)
       }
     }
   })

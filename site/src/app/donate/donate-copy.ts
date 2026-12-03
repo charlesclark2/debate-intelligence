@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import matter from 'gray-matter'
 import { z } from 'zod'
 
 import type { ContentPage } from '@/lib/content'
@@ -14,6 +13,7 @@ import {
   defaultContentDirectory,
   formatIssues,
   loadPage,
+  parseFrontMatter,
 } from '@/lib/content'
 import type { DonationConfig } from '@/lib/donations'
 
@@ -71,11 +71,14 @@ export function loadDonateCopy(contentDirectory: string = defaultContentDirector
   if (!existsSync(absolutePath)) {
     throw new ContentValidationError(DONATE_FILE, 'file is missing')
   }
-  const result = donateCopySchema.safeParse(matter(readFileSync(absolutePath, 'utf8')).data)
+  // Through the loader's reader, so YAML it cannot read is named by its line and column, never by
+  // the parser's message, which repeats the line (v1-e37-t18).
+  const source = readFileSync(absolutePath, 'utf8')
+  const result = donateCopySchema.safeParse(parseFrontMatter(DONATE_FILE, source, source, 1).data)
   if (!result.success) {
     throw new ContentValidationError(
       DONATE_FILE,
-      `invalid donate-page labels (${formatIssues(result.error)})`,
+      `invalid donate-page labels (${formatIssues(result.error, source)})`,
     )
   }
   const { howToGive, onlineGiving } = result.data

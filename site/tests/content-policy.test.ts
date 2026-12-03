@@ -27,15 +27,17 @@ import {
 import {
   PublishingPolicyError,
   checkPublishingPolicy,
+  describeFinding,
   enforcePublishingPolicy,
   referencedImages,
   resetPolicyReporting,
   unreviewedNames,
 } from '@/lib/publishing-policy'
-import { announcementsGuardedContent } from '@/lib/announcements'
+import { announcementsGuardedContent, checkAnnouncements } from '@/lib/announcements'
 import { resultsGuardedContent } from '@/lib/results'
 import { loadSchedule, scheduleGuardedContent } from '@/lib/tournaments'
 
+import { announcementsContent } from './announcements-fixture'
 import { ROLLED_OVER, STUDENTS, contentWith, replaceOnce, rolledOver, shippedContentWith, withConsent } from './content-fixture'
 
 /**
@@ -162,9 +164,9 @@ describe('email addresses', () => {
   })
 
   it('rejects any other address, however plausible', () => {
-    expect(messages('Write to <debate@wfbschools.com>.')).toMatch(
-      /publishes the email address "debate@wfbschools\.com", which is not in the allowlist/,
-    )
+    const message = messages('Write to <debate@wfbschools.com>.')
+    expect(message).toMatch(/publishes an email address at line 6, column 11, which is not in the allowlist/)
+    expect(message).not.toMatch(/debate@/)
   })
 
   it('rejects a student address, which no consent can ever permit', () => {
@@ -199,9 +201,11 @@ describe('images and media consent', () => {
   })
 
   it('rejects an image with no entry in the manifest at all', () => {
-    expect(messages('![The team at state](/photos/state-2026.jpg)')).toMatch(
-      /references the image \/photos\/state-2026\.jpg, which has no entry in content\/media-consent\.yaml/,
+    const message = messages('![The team at state](/photos/state-2026.jpg)')
+    expect(message).toMatch(
+      /references an image at line 6, column 22, which has no entry in content\/media-consent\.yaml/,
     )
+    expect(message).not.toMatch(/state-2026/)
   })
 
   it('accepts an image with a current-season consent entry', () => {
@@ -243,17 +247,17 @@ describe('an image whose consent has lapsed', () => {
     [
       'consent for another season',
       { season: '2025-26', dateChecked: '2025-09-18' },
-      /references the image \/photos\/planted-orientation\.jpg, whose consent entry is for season 2025-26, checked 2025-09-18/,
+      /references an image at line 6, column 36, whose consent entry, MC-PLANT-001, is for season 2025-26, checked 2025-09-18/,
     ],
     [
       'consent not checked this season',
       { dateChecked: '2026-07-04' },
-      /references the image \/photos\/planted-orientation\.jpg, whose consent entry is for season 2026-27, checked 2026-07-04/,
+      /references an image at line 6, column 36, whose consent entry, MC-PLANT-001, is for season 2026-27, checked 2026-07-04/,
     ],
     [
       'a consent reference still to come',
       { consentReference: '[[TBD: form reference from the office]]' },
-      /references the image \/photos\/planted-orientation\.jpg, whose consent reference is still to come/,
+      /references an image at line 6, column 36, whose consent reference is still to come \(image entry 1 in content\/media-consent\.yaml\)/,
     ],
   ] as const
 
@@ -343,9 +347,11 @@ describe('named students', () => {
   })
 
   it('fails the build when a named student has no consent entry', () => {
-    expect(messages('Jordan Rivera reached quarterfinals.')).toMatch(
-      /names "Jordan Rivera", which has no entry in content\/media-consent\.yaml/,
+    const message = messages('Jordan Rivera reached quarterfinals.')
+    expect(message).toMatch(
+      /names something at line 6, column 1 \(13 characters of capitalised words\) that has no entry in content\/media-consent\.yaml/,
     )
+    expect(message).not.toMatch(/Jordan|Rivera/)
   })
 
   const current = {
@@ -421,9 +427,11 @@ describe('named students', () => {
         dateChecked: '2025-09-12',
       },
     ]
-    expect(messages('Jordan Rivera reached quarterfinals.', { students })).toMatch(
-      /whose consent entry is for season 2025-26/,
+    const message = messages('Jordan Rivera reached quarterfinals.', { students })
+    expect(message).toMatch(
+      /names the student of consent entry MC-2025-003 at line 6, column 1, whose consent entry is for season 2025-26/,
     )
+    expect(message).not.toMatch(/Jordan|Rivera/)
   })
 })
 
@@ -437,7 +445,8 @@ describe('named students', () => {
 describe("consent as of an item's own season", () => {
   const rolled = loadMediaConsent(contentWith({ 'media-consent.yaml': rolledOver() }))
   const NAMED = 'Sam Okafor (2027) reached quarterfinals.'
-  const STALE = /names "Sam Okafor", whose consent entry is for season 2026-27, checked 2026-09-18\. Consent does not carry over between seasons/
+  const STALE =
+    /names the student of consent entry MC-2026-021 at line \d+, column \d+(?: of the built page)?, whose consent entry is for season 2026-27, checked 2026-09-18\. Consent does not carry over between seasons/
   const guard = (input: Partial<Parameters<typeof checkPublishingPolicy>[0]>) =>
     checkPublishingPolicy({ pages: [], settings, consent: rolled, ...input })
   const errorText = (input: Partial<Parameters<typeof checkPublishingPolicy>[0]>) =>
@@ -565,12 +574,12 @@ describe('a consent entry checked after its season ends', () => {
     [
       'a name',
       `${NAME} (2028) reached quarterfinals.`,
-      /names "Jordan Rivera", whose consent entry is for season 2026-27, checked 2027-08-02/,
+      /names the student of consent entry MC-PLANT-001 at line 6, column 1, whose consent entry is for season 2026-27, checked 2027-08-02/,
     ],
     [
       'an image',
       `![Two team members at orientation](${PATH})`,
-      /references the image \/photos\/planted-orientation\.jpg, whose consent entry is for season 2026-27, checked 2027-08-02/,
+      /references an image at line 6, column 36, whose consent entry, MC-PLANT-002, is for season 2026-27, checked 2027-08-02/,
     ],
   ] as const
 
@@ -618,29 +627,30 @@ describe("a page's title, description and navigation label", () => {
   }
 
   it('fails on a student named in the title', () => {
-    expect(errorsFor(pageWith('title: Results for Jordan Rivera\ndescription: An example.'))).toMatch(
-      /content\/pages\/example\.md: names "Jordan Rivera"/,
-    )
+    const errors = errorsFor(pageWith('title: Results for Jordan Rivera\ndescription: An example.'))
+    expect(errors).toMatch(/content\/pages\/example\.md: names something at line 2, column 20 \(13 characters/)
+    expect(errors).not.toMatch(/Jordan|Rivera/)
   })
 
   it('fails on a student named in the description', () => {
-    expect(
-      errorsFor(pageWith('title: Example page\ndescription: A team with Avery Chen reached quarterfinals.')),
-    ).toMatch(/names "Avery Chen"/)
+    const errors = errorsFor(pageWith('title: Example page\ndescription: A team with Avery Chen reached quarterfinals.'))
+    expect(errors).toMatch(/names something at line 3, column 26 \(10 characters/)
+    expect(errors).not.toMatch(/Avery|Chen/)
   })
 
   it('fails on a student named in the navigation label', () => {
-    expect(
-      errorsFor(pageWith('title: Example page\ndescription: An example.\nnavLabel: Sam Okafor')),
-    ).toMatch(/names "Sam Okafor"/)
+    const errors = errorsFor(pageWith('title: Example page\ndescription: An example.\nnavLabel: Sam Okafor'))
+    expect(errors).toMatch(/names something at line 4, column 11 \(10 characters/)
+    expect(errors).not.toMatch(/Sam|Okafor/)
   })
 
   it('fails on an address or a phone number in the description', () => {
     const errors = errorsFor(
       pageWith('title: Example page\ndescription: Write to a.parent@example.com or call 414-555-0142.'),
     )
-    expect(errors).toMatch(/publishes the email address "a\.parent@example\.com"/)
-    expect(errors).toMatch(/looks like a phone number/)
+    expect(errors).toMatch(/publishes an email address at line 3, column 23,/)
+    expect(errors).toMatch(/publishes what looks like a phone number at line 3, column \d+\./)
+    expect(errors).not.toMatch(/parent|0142/)
   })
 
   /**
@@ -659,7 +669,9 @@ describe("a page's title, description and navigation label", () => {
       permittedNamePhrases: consent.permittedNamePhrases.filter((entry) => entry !== phrase),
     }
     const errors = checkPublishingPolicy({ pages: [page], settings, consent: withoutPhrase }).errors
-    expect(errors.map((error) => error.message).join('\n')).toMatch(new RegExp(`names "${phrase}"`))
+    expect(errors.map((error) => error.message).join('\n')).toMatch(
+      new RegExp(`names something at line \\d+, column \\d+ \\(${phrase.length} characters`),
+    )
   })
 })
 
@@ -765,10 +777,10 @@ describe('dates in the media-consent manifest', () => {
 describe('a consent reference still to come', () => {
   const owed = { ...STUDENTS.jordan, consentReference: "'[[TBD: form reference from the office]]'" }
 
-  it('is reported by its position and the note beside it, with no name', () => {
+  it('is reported by its position, with no name and not the note beside it', () => {
     const directory = contentWith({ 'media-consent.yaml': withConsent([owed]) })
     const notes = consentPlaceholders(loadMediaConsent(directory))
-    expect(notes).toEqual(['form reference from the office (consentReference of student entry 1)'])
+    expect(notes).toEqual(['a [[TBD]] marker in the consentReference of student entry 1'])
     expect(notes.join('\n')).not.toMatch(/Jordan|Rivera/)
   })
 
@@ -776,7 +788,7 @@ describe('a consent reference still to come', () => {
     const directory = contentWith({ 'media-consent.yaml': withConsent([owed]) })
     const input = { pages: consentGuardedContent(directory), settings, consent: loadMediaConsent(directory) }
     expect(() => enforcePublishingPolicy(input, PROD)).toThrow(
-      /content\/media-consent\.yaml: still has an unfilled placeholder: form reference from the office \(consentReference of student entry 1\)/,
+      /content\/media-consent\.yaml: still has an unfilled placeholder: a \[\[TBD\]\] marker in the consentReference of student entry 1/,
     )
     expect(enforcePublishingPolicy(input, DEV).errors).toHaveLength(1)
   })
@@ -788,10 +800,14 @@ describe('a consent reference still to come', () => {
 })
 
 describe('placeholder markers', () => {
-  it('reports every unfilled placeholder with the note beside it', () => {
-    expect(messages('The room is [[TBD: room for the information session]].')).toMatch(
-      /still has an unfilled placeholder: room for the information session/,
-    )
+  /**
+   * By its place, never its note: the note renders as nothing but the badge, so the name guard
+   * never reads it, and it could hold anything (v1-e37-t18).
+   */
+  it('reports every unfilled placeholder by its place', () => {
+    const message = messages('The room is [[TBD: room for the information session]].')
+    expect(message).toMatch(/still has an unfilled placeholder: a \[\[TBD\]\] marker at line 6, column 13/)
+    expect(message).not.toMatch(/information session/)
   })
 
   it('renders as a visible TBD badge so a dev preview shows the gap', () => {
@@ -824,10 +840,11 @@ describe('required announcement fields', () => {
       .join('\n')
   }
 
-  it('fails the build while a field is unset, naming the field and the announcement', () => {
-    expect(announcementErrors([field()])).toMatch(
-      /the Room of the "Parent information session" announcement is still unset/,
-    )
+  /** By its label, never the announcement's heading or the note, which are a person's words. */
+  it('fails the build while a field is unset, naming the field', () => {
+    const errors = announcementErrors([field()])
+    expect(errors).toMatch(/the Room of an announcement is still unset/)
+    expect(errors).not.toMatch(/Parent information session|not set yet/)
   })
 
   it('is quiet once the field carries a value', () => {
@@ -1043,7 +1060,7 @@ describe('the content this site actually ships', () => {
         'pages/about.md': (source) => `${source.trimEnd()}\n\n![Two team members at orientation](${PLANTED_PATH})\n`,
       })
       expect(guardErrors(copy).join('\n')).toMatch(
-        new RegExp(`content/pages/about\\.md: references the image ${PLANTED_PATH}, whose consent`),
+        /content\/pages\/about\.md: references an image at line \d+, column \d+, whose consent/,
       )
     })
 
@@ -1059,7 +1076,7 @@ describe('the content this site actually ships', () => {
         'pages/about.md': (source) => `${source.trimEnd()}\n\n![Two team members at orientation](${PLANTED_PATH})\n`,
       })
       expect(guardErrors(copy).join('\n')).toMatch(
-        new RegExp(`references the image ${PLANTED_PATH}, which has no entry in content/media-consent\\.yaml`),
+        /references an image at line \d+, column \d+, which has no entry in content\/media-consent\.yaml/,
       )
     })
   })
@@ -1146,10 +1163,18 @@ describe('the content this site actually ships', () => {
  */
 describe('names in alt text and captions', () => {
   const IMAGE = '/brand/wfb-mark-navy-transparent.png'
-  const bodyMessage = () => messages('Rowan Ellery spoke second.')
+  /**
+   * The message with its place taken out: the place is where the name is in each case's own source,
+   * and the rest of the message is what has to match (v1-e37-t18).
+   */
+  const withoutPlace = (message: string) => message.replace(/at line \d+, column \d+( of the built page)?/g, 'at PLACE')
+  const bodyMessage = () => withoutPlace(messages('Rowan Ellery spoke second.'))
 
   it('names a student in body copy, which is the message the others must match', () => {
-    expect(bodyMessage()).toMatch(/names "Rowan Ellery", which has no entry in content\/media-consent\.yaml/)
+    expect(messages('Rowan Ellery spoke second.')).toMatch(
+      /names something at line 6, column 1 \(12 characters of capitalised words\) that has no entry in content\/media-consent\.yaml/,
+    )
+    expect(bodyMessage()).not.toMatch(/Rowan|Ellery/)
   })
 
   it.each([
@@ -1159,7 +1184,7 @@ describe('names in alt text and captions', () => {
     ['the caption of a Markdown image', `![A debater at the podium](${IMAGE} "Rowan Ellery")`],
     ['a figure caption', `<figure><img src="${IMAGE}" alt="A debater"><figcaption>Rowan Ellery</figcaption></figure>`],
   ])('fails on a name in %s, with the message it gets in body copy', (_where, markdown) => {
-    expect(messages(markdown)).toBe(bodyMessage())
+    expect(withoutPlace(messages(markdown))).toBe(bodyMessage())
   })
 
   it('reads an alt attribute in a built page, as the export checks see it', () => {
@@ -1169,16 +1194,16 @@ describe('names in alt text and captions', () => {
       consent,
       builtPages: [{ location: '/news/example/', html: `<main><img src="${IMAGE}" alt="Rowan Ellery"></main>` }],
     })
-    expect(report.errors.map((error) => error.message).join('\n')).toBe(bodyMessage())
+    expect(withoutPlace(report.errors.map((error) => error.message).join('\n'))).toBe(bodyMessage())
   })
 
   it("reads a name with an apostrophe, which the Markdown renderer writes as an entity", () => {
-    expect(messages(`![Rowan O'Neill at the podium](${IMAGE})`)).toMatch(/names "Rowan O'Neill"/)
-    expect(messages("Rowan O'Neill spoke second.")).toMatch(/names "Rowan O'Neill"/)
+    expect(messages(`![Rowan O'Neill at the podium](${IMAGE})`)).toMatch(/names something at line 6, column 3 \(13 characters/)
+    expect(messages("Rowan O'Neill spoke second.")).toMatch(/names something at line 6, column 1 \(13 characters/)
   })
 
   it('reads a name whose first word is in bold as one name', () => {
-    expect(messages('**Rowan** Ellery spoke second.')).toBe(bodyMessage())
+    expect(withoutPlace(messages('**Rowan** Ellery spoke second.'))).toBe(bodyMessage())
   })
 
   it('stays quiet about alt text and captions that name nobody', () => {
@@ -1201,7 +1226,7 @@ describe('the reviewed-phrase allowlist', () => {
 
   it('refuses a new bare word, naming the entry and the rule', () => {
     expect(() => loadMediaConsent(contentWith(withPhrase('Ellery')))).toThrow(
-      /permittedNamePhrases: "Ellery" is a single word/,
+      /permittedNamePhrases\.0: is a single word/,
     )
   })
 
@@ -1226,5 +1251,124 @@ describe('the reviewed-phrase allowlist', () => {
     for (const word of REVIEWED_SINGLE_WORDS) {
       expect(word.trim().split(/\s+/)).toHaveLength(1)
     }
+  })
+})
+
+/**
+ * The consent messages name no student (v1-e37-t18). This repository is public, so CI's site job
+ * logs are public, and docs/policies/website-publishing.md, Students 10, says a build log carries
+ * no student name. A name with no consent entry is named by where it starts in its file and how
+ * long it is; a name whose entry is for another season, by the entry's consent reference and the
+ * same place. Each is checked for a page, an announcement and a result, and every name here is
+ * invented: Quinn Halvorsen has no entry, and Riley Moss (STUDENTS.lapsed) has one for 2025-26.
+ */
+describe('the consent messages name no student, for a page, an announcement and a result', () => {
+  const NO_ENTRY = 'Quinn Halvorsen'
+  const { lapsed } = STUDENTS
+
+  /** No word of the name appears in the message, in any letter case or as a slug writes it. */
+  function expectNoWordOf(name: string, message: string): void {
+    for (const word of name.split(/\s+/)) {
+      expect(message, 'the message names the student').not.toMatch(new RegExp(`(?<![a-z])${word}(?![a-z])`, 'i'))
+    }
+  }
+
+  const noEntryMessage = (place: string) =>
+    `names something at ${place} (15 characters of capitalised words) that has no entry in ` +
+    'content/media-consent.yaml. If it is a student, add a consent entry confirmed with the activities ' +
+    'office for season 2026-27. If it is not a person, add the whole phrase to permittedNamePhrases.'
+
+  const staleMessage = (place: string) =>
+    `names the student of consent entry MC-2025-003 at ${place}, whose consent entry is for season ` +
+    '2025-26, checked 2025-09-12. Consent does not carry over between seasons.'
+
+  const fixtureConsent = () => loadMediaConsent(contentWith())
+
+  function pageErrors(markdown: string) {
+    return checkPublishingPolicy({ pages: [pageFrom(markdown)], settings, consent: fixtureConsent() }).errors
+  }
+
+  function announcementErrors(body: string) {
+    const item = ['---', 'title: Practice is on as usual', 'date: 2026-10-20', '---', '', body, ''].join('\n')
+    return checkAnnouncements(announcementsContent({ 'item.md': item })).problems
+  }
+
+  function resultErrors(emptyLabel: string) {
+    const directory = contentWith({
+      'results.yaml': replaceOnce(
+        '  empty: No results have been posted for this season yet.',
+        `  empty: ${emptyLabel}`,
+      ),
+    })
+    return checkPublishingPolicy({
+      pages: resultsGuardedContent(directory),
+      settings,
+      consent: loadMediaConsent(directory),
+    }).errors
+  }
+
+  describe('a name with no consent entry names the file, the line and column, and the length', () => {
+    it('on a page', () => {
+      const errors = pageErrors(`Congratulations to ${NO_ENTRY}.`)
+      expect(errors.map(describeFinding)).toEqual([
+        `content/pages/example.md: ${noEntryMessage('line 6, column 20')} (docs/policies/website-publishing.md, Students 1 and 2)`,
+      ])
+      expectNoWordOf(NO_ENTRY, errors.map(describeFinding).join('\n'))
+    })
+
+    it('in an announcement', () => {
+      const errors = announcementErrors(`Congratulations to ${NO_ENTRY}.`)
+      expect(errors.map(describeFinding)).toEqual([
+        `content/announcements/item.md: ${noEntryMessage('line 6, column 20')} (docs/policies/website-publishing.md, Students 1 and 2)`,
+      ])
+      expectNoWordOf(NO_ENTRY, errors.map(describeFinding).join('\n'))
+    })
+
+    it('in a result', () => {
+      const errors = resultErrors(`No results from ${NO_ENTRY} yet.`)
+      expect(errors.map(describeFinding)).toEqual([
+        `content/results.yaml, labels: ${noEntryMessage('line 18, column 26')} (docs/policies/website-publishing.md, Students 1 and 2)`,
+      ])
+      expectNoWordOf(NO_ENTRY, errors.map(describeFinding).join('\n'))
+    })
+  })
+
+  describe("a name whose consent is for another season names the entry's consent reference and the place", () => {
+    it('on a page', () => {
+      const errors = pageErrors(`Congratulations to ${lapsed.publishedName} (2027).`)
+      expect(errors.map((error) => error.message)).toEqual([staleMessage('line 6, column 20')])
+      expectNoWordOf(lapsed.publishedName, errors.map(describeFinding).join('\n'))
+    })
+
+    it('in an announcement', () => {
+      const errors = announcementErrors(`Congratulations to ${lapsed.publishedName} (2027).`)
+      expect(errors.map((error) => error.message)).toEqual([staleMessage('line 6, column 20')])
+      expectNoWordOf(lapsed.publishedName, errors.map(describeFinding).join('\n'))
+    })
+
+    it('in a result', () => {
+      const errors = resultErrors(`No results from ${lapsed.publishedName} (2027) yet.`)
+      expect(errors.map((error) => error.message)).toEqual([staleMessage('line 18, column 26')])
+      expectNoWordOf(lapsed.publishedName, errors.map(describeFinding).join('\n'))
+    })
+  })
+
+  it('places a name the renderer has changed: split over two lines, in bold, or with an apostrophe written as an entity', () => {
+    const lines = (markdown: string) => pageErrors(markdown).map((error) => error.message).join('\n')
+    expect(lines(`Our thanks go\nto Quinn\nHalvorsen.`)).toContain('at line 7, column 4 (15 characters')
+    expect(lines(`Thanks to **Quinn** Halvorsen.`)).toContain('at line 6, column 13 (15 characters')
+    expect(lines(`Thanks to Rowan O&#39;Neill.`)).toContain('at line 6, column 11 (13 characters')
+  })
+
+  it('names a built page by the line and column of its HTML', () => {
+    const { errors } = checkPublishingPolicy({
+      pages: [],
+      settings,
+      consent: fixtureConsent(),
+      builtPages: [{ location: '/news/example/', html: `<main>\n<p>Thanks to <strong>${NO_ENTRY}</strong>.</p>\n</main>` }],
+    })
+    expect(errors.map((error) => error.message)).toEqual([
+      noEntryMessage('line 2, column 22 of the built page'),
+    ])
   })
 })

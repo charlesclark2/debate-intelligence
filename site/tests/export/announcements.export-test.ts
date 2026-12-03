@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { exportDirectory } from './built-export'
+import { exportDirectory, expectBuilt } from './built-export'
 
 /**
  * The announcements as the build wrote them (v1-e37-t03). Which announcements are published
@@ -31,7 +31,7 @@ function exportedNewsPaths(): string[] {
 describe('the news pages in the export', () => {
   it('writes /news/ and lists it in the sitemap', () => {
     expect(existsSync(join(NEWS, 'index.html'))).toBe(true)
-    expect(readFileSync(join(exportDirectory, 'sitemap.xml'), 'utf8')).toContain('/news/</loc>')
+    expectBuilt(readFileSync(join(exportDirectory, 'sitemap.xml'), 'utf8'), 'sitemap.xml').toContain('/news/</loc>')
   })
 
   it('has a page for every announcement in the sitemap, and none that it leaves out', () => {
@@ -41,7 +41,7 @@ describe('the news pages in the export', () => {
   it('links every announcement page from /news/', () => {
     const list = readFileSync(join(NEWS, 'index.html'), 'utf8')
     for (const path of sitemapNewsPaths()) {
-      expect(list, `/news/ does not link to ${path}`).toContain(`href="${path}"`)
+      expectBuilt(list, '/news/').toContain(`href="${path}"`)
     }
   })
 })

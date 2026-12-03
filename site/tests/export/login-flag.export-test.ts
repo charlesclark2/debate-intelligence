@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs'
 
-import { describe, expect, it } from 'vitest'
+import { describe, it } from 'vitest'
 
 import { loadSiteSettings } from '@/lib/content'
 import { DEFAULT_DEBATER_LOGIN_URL } from '@/lib/feature-flags'
 
-import { builtPageFiles } from './built-export'
+import { builtPageFiles, expectBuilt } from './built-export'
 
 /**
  * The export in site/out/ is the artefact that reaches CloudFront, so the absence of the Debater
@@ -23,8 +23,8 @@ describe('the default export', () => {
     const label = loadSiteSettings().debaterLoginLabel
     for (const path of builtPages) {
       const html = readFileSync(path, 'utf8')
-      expect(html, `${path} contains the login label`).not.toContain(label)
-      expect(html, `${path} links to the V2 app`).not.toContain(`href="${DEFAULT_DEBATER_LOGIN_URL}"`)
+      expectBuilt(html, path).notToContain(label)
+      expectBuilt(html, path).notToContain(`href="${DEFAULT_DEBATER_LOGIN_URL}"`)
     }
   })
 })

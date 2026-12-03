@@ -5,6 +5,8 @@ import matter from 'gray-matter'
 import { marked } from 'marked'
 import { z } from 'zod'
 
+import { describePlace, offsetOfText, placeAt, placeOfKey, placeOfParseError, placeOfText } from './source-position'
+
 /**
  * The typed content loader.
  *
@@ -94,6 +96,32 @@ export const PLACEHOLDER_PATTERN = /\[\[TBD(?::\s*([^\]]*))?\]\]/g
 /** The notes attached to every placeholder marker in a string, in the order they appear. */
 export function findPlaceholders(text: string): string[] {
   return [...text.matchAll(PLACEHOLDER_PATTERN)].map((match) => match[1]?.trim() ?? '')
+}
+
+/**
+ * Every placeholder marker in `copy`, described by where it is in `source`, the file the copy was
+ * read from: "a [[TBD]] marker at line 12, column 5". Never by the note written beside it. The
+ * guard prints these in every build, a marker's note is not published (it renders as the TBD
+ * badge), so nothing else reads it, and a note can hold anything, a student's name included: a
+ * build log carries none (docs/policies/website-publishing.md, Students 10; v1-e37-t18).
+ *
+ * Each marker is looked for after the one before it, so two markers with the same words are told
+ * apart; one the build cannot find in the source (a YAML value folded mid-marker, say) is "a
+ * [[TBD]] marker" with no place, and the file is still named.
+ */
+export function placeholderPlaces(copy: string, source: string, from = 0): string[] {
+  let next = from
+  return [...copy.matchAll(PLACEHOLDER_PATTERN)].map((match) => {
+    let offset = offsetOfText(source, match[0], next)
+    if (offset < 0) {
+      offset = offsetOfText(source, match[0])
+    }
+    if (offset < 0) {
+      return 'a [[TBD]] marker'
+    }
+    next = offset + match[0].length
+    return `a [[TBD]] marker at ${describePlace(placeAt(source, offset))}`
+  })
 }
 
 function renderPlaceholders(text: string): string {
@@ -401,6 +429,14 @@ export interface ContentPage {
   route: string
   /** Path relative to site/, used in error messages. */
   filePath: string
+  /**
+   * The text of that file, as it was read, so a finding can say where in it something is, by line
+   * and column, without printing it: a build log carries no student name
+   * (docs/policies/website-publishing.md, Students 10; v1-e37-t18). For a page whose copy comes
+   * from more than one file (a result's line names its tournament from the schedule), the file
+   * filePath names; text from another file is reported with no place.
+   */
+  source: string
   title: string
   description: string
   /** The paragraph under the title, when the page opens with one. */
@@ -434,8 +470,9 @@ export interface ContentPage {
    */
   guardedHtml: string
   /**
-   * One entry per `[[TBD]]` marker left in the file, holding the note written beside it. Empty on
-   * a page that is ready to publish.
+   * One entry per `[[TBD]]` marker left in the file, saying where it is ("a [[TBD]] marker at line
+   * 12, column 5", placeholderPlaces), never the note written beside it: the guard prints these in
+   * every build (v1-e37-t18). Empty on a page that is ready to publish.
    */
   placeholders: string[]
 }
@@ -487,13 +524,93 @@ export function quoteBareDates(source: string): string {
   return source.replace(/^(\s*(?:-\s+)?[A-Za-z]+:\s*)(\d{4}-\d{2}-\d{2})(\s*(?:#.*)?)$/gm, "$1'$2'$3")
 }
 
-export function formatIssues(error: z.ZodError): string {
+/**
+ * A schema's complaints, each with the field it is about. A field the file does not have is named
+ * by the line its key is on in `source`, never by the key: a key is whatever a person typed, a name
+ * included, and zod's own message repeats it (v1-e37-t18).
+ */
+export function formatIssues(error: z.ZodError, source?: string): string {
   return error.issues
-    .map((issue) => {
+    .flatMap((issue) => {
       const field = issue.path.join('.')
-      return field.length > 0 ? `${field}: ${issue.message}` : issue.message
+      const messages =
+        issue.code === 'unrecognized_keys'
+          ? issue.keys.map((key) => {
+              const place = source === undefined ? null : placeOfKey(source, key)
+              return place === null ? 'a field it does not have' : `a field it does not have, at line ${place.line}`
+            })
+          : [issue.message]
+      return messages.map((message) => (field.length > 0 ? `${field}: ${message}` : message))
     })
     .join('; ')
+}
+
+/**
+ * What a content file's broken YAML is told: where the parser stopped, by line and column, and
+ * what usually causes it. Never the parser's own message, which repeats the offending line
+ * (v1-e37-t18). `lineShift` is placeOfParseError's.
+ */
+export function unreadableYaml(error: unknown, source: string, lineShift: number): string {
+  const place = placeOfParseError(error, source, lineShift)
+  return (
+    `cannot be read: the YAML is not valid${place === null ? '' : ` at ${describePlace(place)}`}. Look at ` +
+    'that line and the one above it: the indentation, a colon inside a value (put the whole value ' +
+    'in quotes), or a quote left open.'
+  )
+}
+
+/** True for the error js-yaml throws, through gray-matter, on YAML it cannot read. */
+function isYamlError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'YAMLException'
+}
+
+/**
+ * gray-matter's parse of `input`, with broken YAML refused as unreadableYaml says rather than with
+ * the parser's own message. `source` is the file as read, for the place.
+ */
+export function parseFrontMatter(
+  filePath: string,
+  input: string,
+  source: string,
+  lineShift: number,
+): matter.GrayMatterFile<string> {
+  try {
+    return matter(input)
+  } catch (error) {
+    if (isYamlError(error)) {
+      throw new ContentValidationError(filePath, unreadableYaml(error, source, lineShift))
+    }
+    throw error
+  }
+}
+
+/**
+ * A whole YAML file's data, read through gray-matter as the pages' front matter is, with every bare
+ * date quoted first when `quoteDates` (quoteBareDates). Broken YAML is refused by its place.
+ */
+export function parseYamlFile(filePath: string, source: string, quoteDates = false): unknown {
+  return parseFrontMatter(filePath, `---\n${quoteDates ? quoteBareDates(source) : source}\n---\n`, source, 0).data
+}
+
+/**
+ * A JSON file's data, or a ContentValidationError naming the place the parser stopped, never the
+ * text around it: Node's message quotes the file (v1-e37-t18).
+ */
+export function parseJsonFile(filePath: string, source: string): unknown {
+  try {
+    return JSON.parse(source)
+  } catch (error) {
+    throw new ContentValidationError(filePath, unreadableJson(error, source))
+  }
+}
+
+/** What a broken JSON file is told: where the parser stopped, when it says, and what to look for. */
+export function unreadableJson(error: unknown, source: string): string {
+  const place = placeOfParseError(error, source)
+  return (
+    `is not valid JSON${place === null ? '' : ` at ${describePlace(place)}`}. Look for a missing comma ` +
+    'or quote, or a comma after the last item'
+  )
 }
 
 export const EM_DASH = '—'
@@ -591,10 +708,10 @@ export function assertNoExcludedEvidence(
 
 /** Reads and validates one Markdown page. `filePath` is only used for error messages. */
 export function parsePage(slug: string, filePath: string, source: string): ContentPage {
-  const parsed = matter(source)
+  const parsed = parseFrontMatter(filePath, source, source, 1)
   const result = pageFrontMatterSchema.safeParse(parsed.data)
   if (!result.success) {
-    throw new ContentValidationError(filePath, `invalid front matter (${formatIssues(result.error)})`)
+    throw new ContentValidationError(filePath, `invalid front matter (${formatIssues(result.error, source)})`)
   }
 
   const frontMatter = result.data
@@ -603,19 +720,24 @@ export function parsePage(slug: string, filePath: string, source: string): Conte
   const lineOffset = source.split('\n').length - body.split('\n').length
 
   // The lead and the at-a-glance values are copy like any other, so they go through the house
-  // style, the acronym rule, the placeholder scan and the publishing guard with the body.
-  const frontMatterCopy = [
-    frontMatter.lead ?? '',
-    frontMatter.atAGlance?.title ?? '',
-    ...(frontMatter.atAGlance?.items.flatMap((item) => [item.label, item.value]) ?? []),
-  ].filter((text) => text.length > 0)
+  // style, the acronym rule, the placeholder scan and the publishing guard with the body. Each is
+  // named by its field, never quoted: a build log carries no student name (v1-e37-t18).
+  const frontMatterFields = [
+    { field: 'lead', text: frontMatter.lead ?? '' },
+    { field: 'atAGlance title', text: frontMatter.atAGlance?.title ?? '' },
+    ...(frontMatter.atAGlance?.items.flatMap((item, index) => [
+      { field: `atAGlance item ${index + 1}'s label`, text: item.label },
+      { field: `atAGlance item ${index + 1}'s value`, text: item.value },
+    ]) ?? []),
+  ].filter(({ text }) => text.length > 0)
+  const frontMatterCopy = frontMatterFields.map(({ text }) => text)
 
   assertNoEmDashesInFrontMatter(filePath, frontMatter)
-  for (const text of frontMatterCopy) {
+  for (const { field, text } of frontMatterFields) {
     if (text.includes(EM_DASH)) {
       throw new ContentValidationError(
         filePath,
-        `the front matter uses an em dash in "${text}". ${HOUSE_STYLE_REWRITE}`,
+        `the ${field} in the front matter uses an em dash. ${HOUSE_STYLE_REWRITE}`,
       )
     }
   }
@@ -644,6 +766,7 @@ export function parsePage(slug: string, filePath: string, source: string): Conte
     slug,
     route: slug === HOME_SLUG ? '/' : `/${slug}/`,
     filePath,
+    source,
     title: frontMatter.title,
     description: frontMatter.description,
     ...(frontMatter.lead ? { lead: frontMatter.lead } : {}),
@@ -680,7 +803,7 @@ export function parsePage(slug: string, filePath: string, source: string): Conte
         : []),
       rendered,
     ].join('\n'),
-    placeholders: findPlaceholders(allCopy),
+    placeholders: placeholderPlaces(allCopy, source),
   }
 }
 
@@ -743,10 +866,10 @@ export function loadSiteSettings(
 
   // gray-matter parses a bare YAML document when it is fenced as front matter, so the settings
   // file is read through the same YAML parser the pages use rather than a second dependency.
-  const parsed = matter(`---\n${readFileSync(absolutePath, 'utf8')}\n---\n`)
-  const result = siteSettingsSchema.safeParse(parsed.data)
+  const source = readFileSync(absolutePath, 'utf8')
+  const result = siteSettingsSchema.safeParse(parseYamlFile(filePath, source))
   if (!result.success) {
-    throw new ContentValidationError(filePath, `invalid settings (${formatIssues(result.error)})`)
+    throw new ContentValidationError(filePath, `invalid settings (${formatIssues(result.error, source)})`)
   }
   return result.data
 }
@@ -829,17 +952,19 @@ function academicCaseClaimStrings(claim: AcademicCaseClaim): string[] {
  * unfilled placeholder: source" on a file with several claims in it leaves Charlie to work out
  * which one. Every other marker in the file is reported with its own note, as on any page.
  */
-function homeContentPlaceholders(content: HomeContent): string[] {
+function homeContentPlaceholders(content: HomeContent, source: string): string[] {
   const { academicCase } = content
   const elsewhere = homeContentStrings({
     ...content,
     academicCase: { ...academicCase, claims: [] },
   })
   return [
-    ...findPlaceholders(elsewhere.join('\n')),
-    ...academicCase.claims.flatMap((claim) =>
-      findPlaceholders(academicCaseClaimStrings(claim).join('\n')).map(
-        (note) => `${note || 'TBD'} for the academic-case claim "${claim.title}"`,
+    ...placeholderPlaces(elsewhere.join('\n'), source),
+    // Each claim's markers are looked for from where its title is, so the same [[TBD: source]] in
+    // two claims is placed at each; the claim is named by its position, never its title.
+    ...academicCase.claims.flatMap((claim, index) =>
+      placeholderPlaces(academicCaseClaimStrings(claim).join('\n'), source, Math.max(0, offsetOfText(source, claim.title))).map(
+        (place) => `${place}, in academic-case claim ${index + 1}`,
       ),
     ),
   ]
@@ -857,20 +982,22 @@ function assertEntryPointsMatchPages(
   pages: ContentPage[],
 ): void {
   const byRoute = new Map(pages.map((page) => [page.route, page]))
-  for (const card of cards) {
+  // A card is named by its position, never by its title or its address: both are what a person
+  // typed, and a build log carries no student name (v1-e37-t18).
+  for (const [index, card] of cards.entries()) {
     const page = byRoute.get(card.href)
     if (!page) {
       throw new ContentValidationError(
         filePath,
-        `the entry-point card "${card.title}" links to ${card.href}, which is not a published ` +
-          'page in content/pages/. Point it at a page, with the trailing slash, such as "/join/".',
+        `entry-point card ${index + 1} links to an address that is not a published page in ` +
+          'content/pages/. Point it at a page, with the trailing slash, such as "/join/".',
       )
     }
     if (card.title !== page.title) {
       throw new ContentValidationError(
         filePath,
-        `the entry-point card "${card.title}" links to ${card.href}, whose title is ` +
-          `"${page.title}" (${page.filePath}). Label the card with the title of the page it opens.`,
+        `entry-point card ${index + 1} has a title that is not the title of the page it opens ` +
+          `(${page.filePath}). Label the card with that page's title, word for word.`,
       )
     }
   }
@@ -892,10 +1019,10 @@ export function loadHomeContent(
   }
 
   // Read through gray-matter, the same YAML parser the pages and site.yaml use.
-  const parsed = matter(`---\n${readFileSync(absolutePath, 'utf8')}\n---\n`)
-  const result = homeContentSchema.safeParse(parsed.data)
+  const source = readFileSync(absolutePath, 'utf8')
+  const result = homeContentSchema.safeParse(parseYamlFile(filePath, source))
   if (!result.success) {
-    throw new ContentValidationError(filePath, `invalid home content (${formatIssues(result.error)})`)
+    throw new ContentValidationError(filePath, `invalid home content (${formatIssues(result.error, source)})`)
   }
 
   const content = result.data
@@ -957,10 +1084,12 @@ export function homeContentAsPage(
 ): ContentPage {
   const content = loadHomeContent(contentDirectory)
   const text = homeContentStrings(content).join('\n\n')
+  const source = readFileSync(join(contentDirectory, 'home.yaml'), 'utf8')
   return {
     slug: 'home-content',
     route: '/',
     filePath: 'content/home.yaml',
+    source,
     title: content.seasonSchedule.title,
     description: content.hero.lead,
     navLabel: content.seasonSchedule.title,
@@ -969,7 +1098,7 @@ export function homeContentAsPage(
     draft: false,
     html: text,
     guardedHtml: text,
-    placeholders: homeContentPlaceholders(content),
+    placeholders: homeContentPlaceholders(content, source),
   }
 }
 
@@ -1024,10 +1153,10 @@ function loadYamlFile<Schema extends z.ZodType>(
   if (!existsSync(absolutePath)) {
     throw new ContentValidationError(filePath, 'file is missing')
   }
-  const parsed = matter(`---\n${readFileSync(absolutePath, 'utf8')}\n---\n`)
-  const result = schema.safeParse(parsed.data)
+  const source = readFileSync(absolutePath, 'utf8')
+  const result = schema.safeParse(parseYamlFile(filePath, source))
   if (!result.success) {
-    throw new ContentValidationError(filePath, `invalid ${describe} (${formatIssues(result.error)})`)
+    throw new ContentValidationError(filePath, `invalid ${describe} (${formatIssues(result.error, source)})`)
   }
   return result.data
 }
@@ -1301,6 +1430,7 @@ export function loadEventsContent(
 function yamlContentAsPage(
   slug: string,
   filePath: string,
+  source: string,
   route: string,
   title: string,
   strings: string[],
@@ -1310,6 +1440,7 @@ function yamlContentAsPage(
     slug,
     route,
     filePath,
+    source,
     title,
     description: title,
     navLabel: title,
@@ -1318,7 +1449,7 @@ function yamlContentAsPage(
     draft: false,
     html: text,
     guardedHtml: text,
-    placeholders: findPlaceholders(text),
+    placeholders: placeholderPlaces(text, source),
   }
 }
 
@@ -1329,6 +1460,7 @@ export function faqContentAsPage(
   return yamlContentAsPage(
     'faq-content',
     'content/faq.yaml',
+    readFileSync(join(contentDirectory, 'faq.yaml'), 'utf8'),
     `/${FAQ_SLUG}/`,
     content.indexTitle,
     faqContentStrings(content),
@@ -1342,6 +1474,7 @@ export function eventsContentAsPage(
   return yamlContentAsPage(
     'events-content',
     'content/events.yaml',
+    readFileSync(join(contentDirectory, 'events.yaml'), 'utf8'),
     `/${EVENTS_SLUG}/`,
     content.comparisonTitle,
     eventsContentStrings(content),
@@ -1443,17 +1576,13 @@ export function loadEmailUpdatesContent(
   if (!existsSync(absolutePath)) {
     throw new ContentValidationError(filePath, 'file is missing')
   }
-  let data: unknown
-  try {
-    data = JSON.parse(readFileSync(absolutePath, 'utf8'))
-  } catch (error) {
-    throw new ContentValidationError(filePath, `is not valid JSON (${(error as Error).message})`)
-  }
+  const raw = readFileSync(absolutePath, 'utf8')
+  const data = parseJsonFile(filePath, raw)
   const result = emailUpdatesContentSchema.safeParse(data)
   if (!result.success) {
     throw new ContentValidationError(
       filePath,
-      `invalid email-updates content (${formatIssues(result.error)})`,
+      `invalid email-updates content (${formatIssues(result.error, raw)})`,
     )
   }
 
@@ -1461,9 +1590,12 @@ export function loadEmailUpdatesContent(
   for (const text of emailUpdatesStrings(source)) {
     const unknownToken = text.replaceAll(PROVIDER_TOKEN, '').match(/\{[^}]*\}/)
     if (unknownToken) {
+      // Placed, never quoted: the braces hold whatever a person typed (v1-e37-t18).
+      const place = placeOfText(raw, unknownToken[0])
       throw new ContentValidationError(
         filePath,
-        `uses ${unknownToken[0]}; the only token a sentence may use is ${PROVIDER_TOKEN}`,
+        `uses a token other than ${PROVIDER_TOKEN}${place === null ? '' : ` at ${describePlace(place)}`}; ` +
+          `${PROVIDER_TOKEN} is the only token a sentence may use`,
       )
     }
   }
@@ -1483,12 +1615,12 @@ export function loadEmailUpdatesContent(
   }
   assertYamlHouseStyle(filePath, emailUpdatesStrings(content))
 
-  const placeholders = findPlaceholders(
+  const placeholders = placeholderPlaces(
     [source.providerName, ...emailUpdatesStrings(content)].join('\n'),
+    raw,
   )
   if (signupIsPlaceholder) {
-    const note = findPlaceholders(source.signupUrl)[0]
-    placeholders.push(`${note || 'TBD'} (signupUrl)`)
+    placeholders.push(...placeholderPlaces(source.signupUrl, raw).map((place) => `${place} (signupUrl)`))
   }
   return { ...content, placeholders }
 }
@@ -1507,6 +1639,7 @@ export function emailUpdatesContentAsPage(
     slug: 'email-updates-content',
     route: `/#${EMAIL_UPDATES_ID}`,
     filePath: `content/${EMAIL_UPDATES_FILE}`,
+    source: readFileSync(join(contentDirectory, EMAIL_UPDATES_FILE), 'utf8'),
     title: content.title,
     description: content.title,
     navLabel: content.title,
@@ -1596,12 +1729,14 @@ export function buildNavigation(
   const pages = loadPages(contentDirectory)
   const bySlug = new Map(pages.map((page) => [page.slug, page]))
 
+  // An entry is named by its position in the list, never by what it says: an entry that is not a
+  // page is whatever a person typed, and a build log carries no student name (v1-e37-t18).
   const seen = new Set<string>()
-  const primary = settings.primaryNavigation.map((slug) => {
+  const primary = settings.primaryNavigation.map((slug, index) => {
     if (seen.has(slug)) {
       throw new ContentValidationError(
         filePath,
-        `primaryNavigation lists "${slug}" twice, so the navigation would show it twice.`,
+        `primaryNavigation entry ${index + 1} repeats an earlier entry, so the navigation would show it twice.`,
       )
     }
     seen.add(slug)
@@ -1610,14 +1745,14 @@ export function buildNavigation(
     if (!page) {
       throw new ContentValidationError(
         filePath,
-        `primaryNavigation lists "${slug}", which is not a published page in content/pages/. ` +
-          'Add the page, publish it, or take the slug out of the list.',
+        `primaryNavigation entry ${index + 1} is not a published page in content/pages/. ` +
+          'Add the page, publish it, or take the entry out of the list.',
       )
     }
     if (page.excludeFromNavigation) {
       throw new ContentValidationError(
         filePath,
-        `primaryNavigation lists "${slug}", but ${page.filePath} sets excludeFromNavigation. ` +
+        `primaryNavigation entry ${index + 1} is ${page.filePath}, which sets excludeFromNavigation. ` +
           'Remove one of the two: a page and the site config must not disagree.',
       )
     }
@@ -1625,19 +1760,19 @@ export function buildNavigation(
   })
 
   const keptInFooter = new Set<string>()
-  for (const slug of settings.alwaysInFooter) {
+  for (const [index, slug] of settings.alwaysInFooter.entries()) {
     if (keptInFooter.has(slug)) {
       throw new ContentValidationError(
         filePath,
-        `alwaysInFooter lists "${slug}" twice. Each page appears in the footer once.`,
+        `alwaysInFooter entry ${index + 1} repeats an earlier entry. Each page appears in the footer once.`,
       )
     }
     keptInFooter.add(slug)
     if (!bySlug.has(slug)) {
       throw new ContentValidationError(
         filePath,
-        `alwaysInFooter lists "${slug}", which is not a published page in content/pages/. ` +
-          'Add the page, publish it, or take the slug out of the list.',
+        `alwaysInFooter entry ${index + 1} is not a published page in content/pages/. ` +
+          'Add the page, publish it, or take the entry out of the list.',
       )
     }
   }

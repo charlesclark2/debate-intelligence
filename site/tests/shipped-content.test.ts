@@ -271,13 +271,13 @@ describe('a break planted in a copy of the shipped content is refused', () => {
       'schema',
       'a tournament with a misspelt field',
       { 'tournaments.yaml': appendTo('tournaments', plantedTournament({ note: 'Bring a coat.' })) },
-      /field note: is not a field a tournament has/,
+      /a field at line \d+: is not a field a tournament has/,
     ],
     [
       'schema',
       'a result whose placing is a record',
       { 'results.yaml': appendTo('results', plantedResult({ placing: "'5-1 record'" })) },
-      /field placing: .* is a record, not a placing/,
+      /field placing: is a record, not a placing/,
     ],
     [
       'oneSeason',
@@ -395,7 +395,7 @@ describe('an announcement planted in a copy of the shipped content', () => {
 
   it.each([
     ['a phone number', 'Call 414-555-0142 with questions.', /zz-planted-announcement\.md: publishes what looks like a phone number/],
-    ['a student with no consent entry', 'Congratulations to Taylor Brooks.', /zz-planted-announcement\.md: names "Taylor Brooks"/],
+    ['a student with no consent entry', 'Congratulations to Taylor Brooks.', /zz-planted-announcement\.md: names something at line \d+, column \d+ \(13 characters/],
     ['raw HTML', '<div>Big news</div>', /zz-planted-announcement\.md: contains raw HTML/],
   ])('is refused by the announcements check for %s', (_plant, body, reason) => {
     expect(() => checks.announcements!(withAnnouncement(body))).toThrow(reason)

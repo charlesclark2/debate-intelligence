@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import matter from 'gray-matter'
 import { z } from 'zod'
 
 import {
@@ -16,13 +15,15 @@ import {
   loadEventsContent,
   loadPage,
   loadSiteSettings,
-  quoteBareDates,
+  parseYamlFile,
 } from './content'
 import type { ContentPage } from './content'
 
 export { SCHEDULE_SLUG }
-import { SEASON_PATTERN, loadMediaConsent, seasonStart } from './media-consent'
+import { SEASON_PATTERN, identifierNamesStudent, loadMediaConsent, seasonStart } from './media-consent'
+import type { MediaConsent } from './media-consent'
 import { checkPublishingPolicy } from './publishing-policy'
+import { placeOfKey } from './source-position'
 
 /*
  * ---------------------------------------------------------------------------------------------
@@ -101,10 +102,13 @@ const calendarDate = z
   .string({ error: 'must be a date written as 2026-11-21' })
   .refine(isCalendarDate, 'must be a real date written as 2026-11-21')
 
+/** The shape of an id, which a message may print once it has it (and carries no consented name). */
+const ENTRY_ID_SHAPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*-\d{4}$/
+
 const entryId = z
   .string()
   .regex(
-    /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*-\d{4}$/,
+    ENTRY_ID_SHAPE,
     'must be lower case words joined by hyphens, ending in the year, such as "glenbrooks-2026"',
   )
 
@@ -386,21 +390,52 @@ export function formatDateRange(range: DateRange): string {
  * Reading the file.
  */
 
-/** A YAML file from content/, with its bare dates kept as typed. content/results.yaml reads through it too. */
-export function readYaml(contentDirectory: string, fileName: string, filePath: string): unknown {
+/**
+ * A YAML file from content/, with its bare dates kept as typed, and the file's text for a message's
+ * place. Broken YAML is refused by its line and column, never with the parser's excerpt of the line
+ * (v1-e37-t18). content/results.yaml and content/news.yaml read through it too.
+ */
+export function readYamlFile(contentDirectory: string, fileName: string, filePath: string): { data: unknown; source: string } {
   const absolutePath = join(contentDirectory, fileName)
   if (!existsSync(absolutePath)) {
     throw new ContentValidationError(filePath, 'file is missing')
   }
-  return matter(`---\n${quoteBareDates(readFileSync(absolutePath, 'utf8'))}\n---\n`).data
+  const source = readFileSync(absolutePath, 'utf8')
+  return { data: parseYamlFile(filePath, source, true), source }
 }
 
-/** How an error names an entry: its id when it has a readable one, and its position always. */
-function describeEntry(raw: unknown, index: number): string {
+/** The data of readYamlFile alone. */
+export function readYaml(contentDirectory: string, fileName: string, filePath: string): unknown {
+  return readYamlFile(contentDirectory, fileName, filePath).data
+}
+
+/**
+ * How an error names an entry: its position always, and its id when the id is one, lower case
+ * words ending in a year, carrying no consented student's whole name. Anything else in `id` is
+ * whatever a person typed, and a build log carries no student name (Students 10; v1-e37-t18).
+ */
+function describeEntry(raw: unknown, index: number, consent: MediaConsent): string {
   const id = typeof raw === 'object' && raw !== null ? (raw as { id?: unknown }).id : undefined
-  return typeof id === 'string' && id.length > 0
+  return typeof id === 'string' && ENTRY_ID_SHAPE.test(id) && !identifierNamesStudent(id, consent)
     ? `tournament "${id}" (entry ${index + 1})`
     : `tournament entry ${index + 1}`
+}
+
+/** A field an entry does not have, named by the line its key is on, never by the key. */
+function unknownFieldError(entry: string, keys: readonly string[], source: string, what: string): ContentValidationError {
+  const lines = keys.map((key) => placeOfKey(source, key)?.line)
+  const where = lines.every((line) => line !== undefined)
+    ? lines.length === 1
+      ? `a field at line ${lines[0]}`
+      : `fields at lines ${lines.join(' and ')}`
+    : keys.length === 1
+      ? 'a field'
+      : 'fields'
+  return new ContentValidationError(
+    TOURNAMENTS_FILE,
+    `${entry}, ${where}: ${keys.length === 1 ? 'is not a field' : 'are not fields'} ${what} has. Check the ` +
+      'spelling against the list at the top of the file.',
+  )
 }
 
 /** One problem with one field of one entry, in the words every tournament error uses. */
@@ -463,11 +498,12 @@ export function tournamentTextFields(tournament: Tournament): Array<{ field: str
  * naming the entry and the field; a policy breach lists every finding at once.
  */
 export function loadSchedule(contentDirectory: string = defaultContentDirectory()): Schedule {
-  const raw = readYaml(contentDirectory, 'tournaments.yaml', TOURNAMENTS_FILE)
+  const { data: raw, source } = readYamlFile(contentDirectory, 'tournaments.yaml', TOURNAMENTS_FILE)
   const file = tournamentsFileSchema.safeParse(raw)
   if (!file.success) {
-    throw new ContentValidationError(TOURNAMENTS_FILE, `invalid schedule (${formatIssues(file.error)})`)
+    throw new ContentValidationError(TOURNAMENTS_FILE, `invalid schedule (${formatIssues(file.error, source)})`)
   }
+  const consent = loadMediaConsent(contentDirectory)
 
   const eventOrder = loadEventsContent(contentDirectory).events.map((event) => event.id)
   // A season runs 1 August to 31 July (docs/policies/website-publishing.md). A date outside it
@@ -477,19 +513,16 @@ export function loadSchedule(contentDirectory: string = defaultContentDirectory(
 
   const seen = new Map<string, string>()
   const tournaments = file.data.tournaments.map((rawEntry, index) => {
-    const entry = describeEntry(rawEntry, index)
+    const entry = describeEntry(rawEntry, index, consent)
     const parsed = tournamentEntrySchema.safeParse(rawEntry)
     if (!parsed.success) {
       const issue = parsed.error.issues[0]!
-      // A misspelt field is reported against the entry itself; name the key that was not known.
-      const unknownKeys = issue.code === 'unrecognized_keys' ? issue.keys : []
-      const where = [...issue.path, ...(unknownKeys.length > 0 ? [unknownKeys.join(', ')] : [])]
-      const field = where.length > 0 ? where.join('.') : '(the entry)'
-      const message =
-        unknownKeys.length > 0
-          ? 'is not a field a tournament has. Check the spelling against the list at the top of the file.'
-          : issue.message
-      throw entryError(entry, field, message)
+      // A misspelt field is reported against the entry itself, by the line its key is on.
+      if (issue.code === 'unrecognized_keys') {
+        const within = issue.path.length > 0 ? `${entry}, ${issue.path.join('.')}` : entry
+        throw unknownFieldError(within, issue.keys, source, 'a tournament')
+      }
+      throw entryError(entry, issue.path.length > 0 ? issue.path.join('.') : '(the entry)', issue.message)
     }
     const value = parsed.data
 
@@ -498,7 +531,7 @@ export function loadSchedule(contentDirectory: string = defaultContentDirectory(
       throw entryError(
         entry,
         'id',
-        `"${value.id}" is already used by ${earlier}. Every entry needs its own id, and a ` +
+        `is already used by ${earlier}. Every entry needs its own id, and a ` +
           "published id never changes: it is how a subscriber's calendar recognises the event.",
       )
     }
@@ -511,7 +544,8 @@ export function loadSchedule(contentDirectory: string = defaultContentDirectory(
           throw entryError(
             entry,
             value.byEvent ? `byEvent.${groupIndex}.events` : 'events',
-            `"${event}" is not an event in content/events.yaml (${eventOrder.join(', ')})`,
+            // The ids are not listed: they are text somebody typed too (v1-e37-t18).
+            "names an event that is not in content/events.yaml. Use an event's id exactly as that file writes it",
           )
         }
       }
@@ -545,7 +579,7 @@ export function loadSchedule(contentDirectory: string = defaultContentDirectory(
     return tournament
   })
 
-  assertTournamentsArePublishable(tournaments, contentDirectory)
+  assertTournamentsArePublishable(tournaments, contentDirectory, source, consent)
 
   return {
     season: file.data.season,
@@ -558,12 +592,17 @@ export function loadSchedule(contentDirectory: string = defaultContentDirectory(
  * Every text field of every entry, as the publishing-policy guard reads pages: one page per
  * field, so a finding says which entry and which field it is in.
  */
-export function tournamentFieldPages(tournaments: readonly Tournament[]): ContentPage[] {
+export function tournamentFieldPages(
+  tournaments: readonly Tournament[],
+  source: string,
+  consent: MediaConsent,
+): ContentPage[] {
   return tournaments.flatMap((tournament) =>
     tournamentTextFields(tournament).map(({ field, text: fieldText }) => ({
       slug: `tournament-${tournament.id}-${field}`,
       route: `/${SCHEDULE_SLUG}/`,
-      filePath: `${TOURNAMENTS_FILE}, ${describeEntry(tournament, tournament.position - 1)}, field ${field}`,
+      filePath: `${TOURNAMENTS_FILE}, ${describeEntry(tournament, tournament.position - 1, consent)}, field ${field}`,
+      source,
       title: tournament.name,
       description: tournament.name,
       navLabel: tournament.name,
@@ -585,11 +624,13 @@ export function tournamentFieldPages(tournaments: readonly Tournament[]): Conten
 function assertTournamentsArePublishable(
   tournaments: readonly Tournament[],
   contentDirectory: string,
+  source: string,
+  consent: MediaConsent,
 ): void {
   const { errors } = checkPublishingPolicy({
-    pages: tournamentFieldPages(tournaments),
+    pages: tournamentFieldPages(tournaments, source, consent),
     settings: loadSiteSettings(contentDirectory),
-    consent: loadMediaConsent(contentDirectory),
+    consent,
   })
   if (errors.length > 0) {
     throw new ContentValidationError(
@@ -683,12 +724,12 @@ function scheduleContentStrings(content: ScheduleContent): string[] {
 export function loadScheduleContent(
   contentDirectory: string = defaultContentDirectory(),
 ): ScheduleContent {
-  const raw = readYaml(contentDirectory, 'schedule.yaml', SCHEDULE_CONTENT_FILE)
+  const { data: raw, source } = readYamlFile(contentDirectory, 'schedule.yaml', SCHEDULE_CONTENT_FILE)
   const result = scheduleContentSchema.safeParse(raw)
   if (!result.success) {
     throw new ContentValidationError(
       SCHEDULE_CONTENT_FILE,
-      `invalid schedule content (${formatIssues(result.error)})`,
+      `invalid schedule content (${formatIssues(result.error, source)})`,
     )
   }
   const strings = scheduleContentStrings(result.data)
@@ -708,6 +749,7 @@ export function scheduleContentAsPage(
     slug: 'schedule-content',
     route: `/${SCHEDULE_SLUG}/`,
     filePath: SCHEDULE_CONTENT_FILE,
+    source: readFileSync(join(contentDirectory, 'schedule.yaml'), 'utf8'),
     title: content.subscribe.title,
     description: content.subscribe.title,
     navLabel: content.subscribe.title,
@@ -845,6 +887,10 @@ export function scheduleGuardedContent(
 ): ContentPage[] {
   return [
     scheduleContentAsPage(contentDirectory),
-    ...tournamentFieldPages(loadSchedule(contentDirectory).tournaments),
+    ...tournamentFieldPages(
+      loadSchedule(contentDirectory).tournaments,
+      readFileSync(join(contentDirectory, 'tournaments.yaml'), 'utf8'),
+      loadMediaConsent(contentDirectory),
+    ),
   ]
 }

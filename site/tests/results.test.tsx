@@ -271,7 +271,7 @@ describe('what the build refuses', () => {
   it('a named student with no consent entry at all', () => {
     const message = loadError(resultsContent(oneResult({ students: '[Taylor Brooks]' })))
     expect(message).toMatch(
-      /content\/results\.yaml: result 1 \(Birchwood Invitational, 2026-10-17\), field students\.0: names a student with no entry in content\/media-consent\.yaml/,
+      /content\/results\.yaml: result 1 \(off the schedule, 2026-10-17\), field students\.0: names a student with no entry in content\/media-consent\.yaml/,
     )
     expect(message).toMatch(/Students 2; Results and awards 1, 2 and 5/)
     expect(message).not.toContain('Taylor')
@@ -281,7 +281,7 @@ describe('what the build refuses', () => {
     const message = loadError(
       resultsContent(oneResult({ event: 'public-forum', students: '[Sam Okafor]' })),
     )
-    expect(message).toMatch(/result 1 \(Birchwood Invitational, 2026-10-17\), field students: names one partner of a partnership/)
+    expect(message).toMatch(/result 1 \(off the schedule, 2026-10-17\), field students: names one partner of a partnership/)
     expect(message).toMatch(/Results and awards 1 and 2/)
     expect(message).not.toContain('Okafor')
   })
@@ -299,7 +299,7 @@ describe('what the build refuses', () => {
     ['did not break'],
   ])('a placing that is a loss: "%s"', (placing) => {
     expect(loadError(resultsContent(oneResult({ placing: `'${placing}'` })))).toMatch(
-      /result 1 \(Birchwood Invitational, 2026-10-17\), field placing: .* describes a loss.*Results and awards 4/,
+      /result 1 \(off the schedule, 2026-10-17\), field placing: describes a loss.*Results and awards 4/,
     )
   })
 
@@ -312,13 +312,13 @@ describe('what the build refuses', () => {
     ['two bids'],
   ])('a placing that is a record: "%s"', (placing) => {
     expect(loadError(resultsContent(oneResult({ placing: `'${placing}'` })))).toMatch(
-      /field placing: .* is a record, not a placing.*Results and awards 3\)/,
+      /field placing: is a record, not a placing.*Results and awards 3\)/,
     )
   })
 
   it('any placing outside the published set, listing the set', () => {
     expect(loadError(resultsContent(oneResult({ placing: 'honorable mention' })))).toMatch(
-      /field placing: "honorable mention" is not a placing this site publishes\. Write one of: first place, /,
+      /field placing: is not a placing this site publishes\. Write one of: first place, /,
     )
   })
 
@@ -436,7 +436,7 @@ describe('a speaker award names the speaker alone, in a partner event too (polic
       resultsContent(oneResult({ event, placing: 'top speaker', students: '[Sam Okafor, Avery Chen]' })),
     )
     expect(message).toMatch(
-      /result 1 \(Birchwood Invitational, 2026-10-17\), field students: names 2 students for a speaker award\. A speaker award is an individual's award and names the one speaker/,
+      /result 1 \(off the schedule, 2026-10-17\), field students: names 2 students for a speaker award\. A speaker award is an individual's award and names the one speaker/,
     )
     expect(message).toMatch(/Results and awards 1\)/)
     for (const word of ['Sam', 'Okafor', 'Avery', 'Chen']) {
@@ -530,7 +530,7 @@ describe('the tournament a result was won at', () => {
   it('fails the build on a schedule id that does not exist', () => {
     const yaml = oneResult({ tournament: '', date: '', scheduleId: 'birchwood-invitational-2026' })
     expect(loadError(resultsContent(yaml))).toMatch(
-      /result 1 \(birchwood-invitational-2026\), field scheduleId: "birchwood-invitational-2026" is not a tournament in content\/tournaments\.yaml\. A tournament that has come off the schedule is written with `tournament` and `date` instead/,
+      /result 1, field scheduleId: is not a tournament in content\/tournaments\.yaml\. A tournament that has come off the schedule is written with `tournament` and `date` instead/,
     )
   })
 
@@ -560,15 +560,15 @@ describe('the tournament a result was won at', () => {
 })
 
 describe('the shape of an entry', () => {
-  it('refuses a field a result does not have, naming it', () => {
+  it('refuses a field a result does not have, naming its line, never the key typed', () => {
     expect(loadError(resultsContent(oneResult({ record: "'5-1'" })))).toMatch(
-      /result 1 \(Birchwood Invitational, 2026-10-17\), field record: is not a field a result has/,
+      /result 1 \(off the schedule, 2026-10-17\), a field at line \d+: is not a field a result has/,
     )
   })
 
   it('refuses an event that is not in content/events.yaml', () => {
     expect(loadError(resultsContent(oneResult({ event: 'congress' })))).toMatch(
-      /field event: "congress" is not an event in content\/events\.yaml/,
+      /field event: is not an event in content\/events\.yaml/,
     )
   })
 

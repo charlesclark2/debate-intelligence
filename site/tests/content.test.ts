@@ -345,11 +345,12 @@ describe('the academic case and the entry points, when content/home.yaml is wron
     expect(loadHomeContent(directory).academicCase.claims[0]?.source).toBe('[[TBD: source]]')
   })
 
-  it('names the claim when its source is still [[TBD: source]]', () => {
+  it('names the claim by its position and the marker by its place when its source is still [[TBD: source]]', () => {
     const directory = withFirstSource("\n      source: '[[TBD: source]]'\n")
-    expect(homeContentAsPage(directory).placeholders).toEqual([
-      `source for the academic-case claim "${firstClaim.title}"`,
-    ])
+    const placeholders = homeContentAsPage(directory).placeholders
+    expect(placeholders).toHaveLength(1)
+    expect(placeholders[0]).toMatch(/^a \[\[TBD\]\] marker at line \d+, column \d+, in academic-case claim 1$/)
+    expect(placeholders[0]).not.toContain(firstClaim.title)
   })
 
   /**
@@ -366,9 +367,7 @@ describe('the academic case and the entry points, when content/home.yaml is wron
     const prod = { ...process.env, SITE_ENV: 'prod' }
     expect(() => enforcePublishingPolicy(input, prod)).toThrowError(PublishingPolicyError)
     expect(() => enforcePublishingPolicy(input, prod)).toThrowError(
-      new RegExp(
-        `content/home\\.yaml: still has an unfilled placeholder: source for the academic-case claim "${firstClaim.title}"`,
-      ),
+      /content\/home\.yaml: still has an unfilled placeholder: a \[\[TBD\]\] marker at line \d+, column \d+, in academic-case claim 1/,
     )
   })
 
@@ -381,7 +380,7 @@ describe('the academic case and the entry points, when content/home.yaml is wron
     }
     const report = enforcePublishingPolicy(input, { ...process.env, SITE_ENV: 'dev' })
     expect(report.errors.map((error) => error.message).join('\n')).toMatch(
-      /unfilled placeholder: source for the academic-case claim/,
+      /unfilled placeholder: a \[\[TBD\]\] marker at line \d+, column \d+, in academic-case claim 1/,
     )
   })
 
@@ -409,7 +408,7 @@ describe('the academic case and the entry points, when content/home.yaml is wron
       source.replace('      href: /coaches/\n', '      href: /coaching-staff/\n'),
     )
     expect(() => loadHomeContent(directory)).toThrowError(
-      /content\/home\.yaml: the entry-point card "Coaches" links to \/coaching-staff\/, which is not a published page/,
+      /content\/home\.yaml: entry-point card 4 links to an address that is not a published page/,
     )
   })
 
@@ -418,7 +417,7 @@ describe('the academic case and the entry points, when content/home.yaml is wron
       source.replace('    - title: Coaches\n', '    - title: Who coaches the team\n'),
     )
     expect(() => loadHomeContent(directory)).toThrowError(
-      /the entry-point card "Who coaches the team" links to \/coaches\/, whose title is "Coaches" \(content\/pages\/coaches\.md\)/,
+      /entry-point card 4 has a title that is not the title of the page it opens \(content\/pages\/coaches\.md\)/,
     )
   })
 
@@ -427,7 +426,7 @@ describe('the academic case and the entry points, when content/home.yaml is wron
       source.replace('title: Coaches\n', 'title: Our coaches\n'),
     )
     expect(() => loadHomeContent(directory)).toThrowError(
-      /the entry-point card "Coaches" links to \/coaches\/, whose title is "Our coaches"/,
+      /entry-point card 4 has a title that is not the title of the page it opens \(content\/pages\/coaches\.md\)/,
     )
   })
 })

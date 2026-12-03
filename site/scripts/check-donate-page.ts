@@ -94,13 +94,16 @@ export const PAYMENT_PROVIDER_DOMAINS = [
 /** A stand-in origin for the team site, to resolve a page's relative links against. */
 const SITE_ORIGIN = 'https://team-site.invalid'
 
+/**
+ * An element as a finding names it: its tag, and which of that tag it is on the page, counted in
+ * the order the page has them. Never its attributes: a link's address, an input's name or a
+ * script's source is whatever was written, a student's name or handle included, and this check
+ * prints in the build log (docs/policies/website-publishing.md, Students 10; v1-e37-t18).
+ */
 function describeElement(element: Element): string {
-  const attributes = ['href', 'src', 'action', 'autocomplete', 'name']
-    .map((name) => [name, element.getAttribute(name)] as const)
-    .filter(([, value]) => value !== null)
-    .map(([name, value]) => ` ${name}="${value}"`)
-    .join('')
-  return `<${element.tagName.toLowerCase()}${attributes}>`
+  const tag = element.tagName.toLowerCase()
+  const position = [...element.ownerDocument.getElementsByTagName(tag)].indexOf(element) + 1
+  return `the <${tag}> element number ${position} on the page`
 }
 
 function resolvedUrl(value: string): URL | null {
@@ -223,7 +226,7 @@ export function checkDonatePage(document: Document, config: DonationConfig): Don
       if (!text.includes(value.replace(/\s+/g, ' '))) {
         findings.push({
           rule: 'check-instructions-value',
-          detail: `the check instructions do not show checkInstructions.${field}, "${value}", exactly as the config gives it.`,
+          detail: `the check instructions do not show checkInstructions.${field} exactly as the config gives it.`,
         })
       }
     }

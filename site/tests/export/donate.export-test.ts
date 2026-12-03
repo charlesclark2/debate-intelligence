@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { loadDonationConfig } from '@/lib/donations'
 
 import { checkDonatePage } from '../../scripts/check-donate-page'
-import { exportedFiles, exportedPagePath, readExported } from './built-export'
+import { expectBuilt, exportedFiles, exportedPagePath, readExported } from './built-export'
 
 /**
  * The donate page as CloudFront would serve it (v1-e38-t02 acceptance criteria 1, 3 and 4).
@@ -33,22 +33,23 @@ describe('the exported donate page', () => {
   it('shows the check instructions in the marked block, and links to no payment site', () => {
     const document = parse(donateHtml)
     const block = document.querySelector('[data-donate-instructions]')
-    expect(block?.textContent).toContain('Whitefish Bay School District')
-    expect(block?.textContent).toContain('Debate')
-    expect(block?.textContent).toContain("Whitefish Bay High School's main office")
-    expect(block?.textContent).toContain('1200 East Fairmount Avenue, Whitefish Bay, WI 53217')
-    expect(document.querySelectorAll('[data-donate-link]')).toHaveLength(0)
+    const instructions = expectBuilt(block?.textContent ?? '', 'the check instructions block')
+    instructions.toContain('Whitefish Bay School District')
+    instructions.toContain('Debate')
+    instructions.toContain("Whitefish Bay High School's main office")
+    instructions.toContain('1200 East Fairmount Avenue, Whitefish Bay, WI 53217')
+    expect(document.querySelectorAll('[data-donate-link]').length).toBe(0)
   })
 
   it('states no dollar amount', () => {
     const text = parse(section(donateHtml, 'main')).body.textContent ?? ''
-    expect(text).not.toMatch(/\$\s?\d|\d\s?(?:dollars|USD)\b/i)
+    expectBuilt(text, "the donate page's <main>").notToContain(/\$\s?\d|\d\s?(?:dollars|USD)\b/i)
   })
 })
 
 describe('links to the donate page in the export', () => {
   it('links to it from the body of the home page', () => {
-    expect(section(readFileSync(exportedPagePath('home'), 'utf8'), 'main')).toContain(
+    expectBuilt(section(readFileSync(exportedPagePath('home'), 'utf8'), 'main'), "the home page's <main>").toContain(
       'href="/donate/"',
     )
   })
@@ -56,7 +57,7 @@ describe('links to the donate page in the export', () => {
   it.each(exportedFiles().filter((path) => path.endsWith('.html')))(
     '%s links to it from the footer',
     (path) => {
-      expect(section(readExported(path), 'footer')).toContain('href="/donate/"')
+      expectBuilt(section(readExported(path), 'footer'), `${path}'s footer`).toContain('href="/donate/"')
     },
   )
 })

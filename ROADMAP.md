@@ -64,9 +64,9 @@ v2.3's extension work.
 | [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 125 | 107 | 550 |
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 103 | 87 | 378 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 27 | 22 | 131 |
-| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 56 | 40 | 172 |
+| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 56 | 41 | 172 |
 | [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 7 | 3 | 66 |
-| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 33 | 25 | 172 |
+| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 33 | 26 | 172 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 32 | 25 | 102 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 80 | 52 | 145 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
@@ -338,7 +338,7 @@ Weekly argument-landscape reports show which positions are being read and with w
 | [The cost allocation tags are active by Terraform, so the budgets that filter on them never read zero again](plan_specs/v1/e05-model-router/t18-cost-allocation-tags-in-terraform.yaml) `v1-e05-t18-cost-allocation-tags-in-terraform` | Succeeded | 1 | 1.0 |
 | [The cost allocation tags' import blocks are removed once both tags are in state](plan_specs/v1/e05-model-router/t19-cost-allocation-tag-imports-removed.yaml) `v1-e05-t19-cost-allocation-tag-imports-removed` | Succeeded | 1 | 0.5 |
 | [Prod's model routes, grant and first calls on the models dev already uses](plan_specs/v1/e05-model-router/t20-prod-routes-on-the-4x-models.yaml) `v1-e05-t20-prod-routes-on-the-4x-models` | InProgress | 2 | 3.0 |
-| [The model budget is $100 a month in each profile, and the account alarm watches $200](plan_specs/v1/e05-model-router/t21-the-model-budget-is-100-dollars-a-month-in-each-profile.yaml) `v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile` | Pending | 2 | 1.0 |
+| [The model budget is $100 a month in each profile, and the account alarm watches $200](plan_specs/v1/e05-model-router/t21-the-model-budget-is-100-dollars-a-month-in-each-profile.yaml) `v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile` | InProgress | 2 | 1.0 |
 
 #### [E32 — Argument Landscape Reports](plan_specs/v1/e32-argument-landscape/epic.yaml)
 
@@ -508,7 +508,7 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [A provider missing only configuration is named with its cure wherever it appears, and counts as partial only when a person asked for it](plan_specs/v1/e07-discovery-adapters/t23-configuration-gaps-named-with-their-cure-everywhere.yaml) `v1-e07-t23-configuration-gaps-named-with-their-cure-everywhere` | Succeeded | 1 | 2.0 |
 | [The no-provider hint fits a provider enabled but unbuilt, and the partial message names only the providers that count](plan_specs/v1/e07-discovery-adapters/t24-the-no-provider-hint-and-the-partial-message-name-only-what-counts.yaml) `v1-e07-t24-the-no-provider-hint-and-the-partial-message-name-only-what-counts` | Pending | 1 | 1.0 |
 | [Semantic Scholar's bulk search is weighed against relevance search, and its pace keeps a margin under one a second](plan_specs/v1/e07-discovery-adapters/t25-semantic-scholar-bulk-search-weighed-and-a-pace-margin.yaml) `v1-e07-t25-semantic-scholar-bulk-search-weighed-and-a-pace-margin` | Succeeded | 1 | 2.0 |
-| [Semantic Scholar goes back to HTTPS once its keyed HTTPS endpoint works, and prod enables it](plan_specs/v1/e07-discovery-adapters/t26-semantic-scholar-back-on-https-and-enabled-in-prod.yaml) `v1-e07-t26-semantic-scholar-back-on-https-and-enabled-in-prod` | Pending | 1 | 1.0 |
+| [Semantic Scholar goes back to HTTPS once its keyed HTTPS endpoint works, and prod enables it](plan_specs/v1/e07-discovery-adapters/t26-semantic-scholar-back-on-https-and-enabled-in-prod.yaml) `v1-e07-t26-semantic-scholar-back-on-https-and-enabled-in-prod` | Succeeded | 1 | 1.0 |
 | [OpenAlex answers a crossed search instead of refusing every query with HTTP 400](plan_specs/v1/e07-discovery-adapters/t27-openalex-answers-a-crossed-search.yaml) `v1-e07-t27-openalex-answers-a-crossed-search` | Succeeded | 1 | 2.0 |
 
 #### [E08 — Federated Research Workflows](plan_specs/v1/e08-research-workflows/epic.yaml)
@@ -605,7 +605,7 @@ Whitefish Bay Debate has a public, mobile-friendly team website: team informatio
 | [News is in the header navigation and stays in the footer](plan_specs/v1/e37-calendar-and-announcements/t15-news-in-the-header-and-the-footer.yaml) `v1-e37-t15-news-in-the-header-and-the-footer` | Succeeded | 2 | 1.0 |
 | [Announcement guard follow-ups: a name's published form in free text, an image that exists, and names after the season rolls over](plan_specs/v1/e37-calendar-and-announcements/t16-announcement-guard-follow-ups.yaml) `v1-e37-t16-announcement-guard-follow-ups` | Succeeded | 2 | 2.0 |
 | [A speaker award in a partner event names the speaker alone](plan_specs/v1/e37-calendar-and-announcements/t17-a-speaker-award-names-the-speaker-alone.yaml) `v1-e37-t17-a-speaker-award-names-the-speaker-alone` | Succeeded | 1 | 1.0 |
-| [The consent guard's messages name no student, so a public build log carries none](plan_specs/v1/e37-calendar-and-announcements/t18-the-consent-guard-names-no-student-in-a-build-log.yaml) `v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log` | Pending | 1 | 2.0 |
+| [The consent guard's messages name no student, so a public build log carries none](plan_specs/v1/e37-calendar-and-announcements/t18-the-consent-guard-names-no-student-in-a-build-log.yaml) `v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log` | Succeeded | 1 | 2.0 |
 
 #### [E38 — Team Donations](plan_specs/v1/e38-donations/epic.yaml)
 

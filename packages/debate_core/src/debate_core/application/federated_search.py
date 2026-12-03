@@ -17,8 +17,9 @@ slowest provider or its deadline, whichever comes first, never the sum of its pr
 query of the search, however many the expansion gave, and answers each query separately; any other
 provider gets one call per query. Either way the search keeps one record per query and provider, in
 the same order (query by query, each provider in the selection's order), so nothing after the
-fan-out can tell how a provider was asked. A batched call that fails, or is still running at the
-deadline, is recorded on each of its queries with the same reason.
+fan-out can tell how a provider was asked from the records alone: the state's `asked_together` names
+each provider asked several queries in one call, for the ranking (v1-e08-t29). A batched call that
+fails, or is still running at the deadline, is recorded on each of its queries with the same reason.
 
 Each provider the :class:`~debate_core.application.ports.DiscoveryProviders` port hands out is
 already wrapped in its own timeout, circuit breaker and rate-limit hold

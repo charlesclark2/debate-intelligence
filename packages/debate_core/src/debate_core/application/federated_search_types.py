@@ -173,6 +173,11 @@ class SearchState:
     provider_statuses: tuple[ProviderStatus, ...] = ()
     """How each call ended, query by query and provider by provider. Written by fan_out."""
 
+    asked_together: frozenset[str] = frozenset()
+    """The providers fan_out asked several of the search's queries in one call (a
+    `MultiQuerySearchProvider` on a search of more than one query), by name. The rank stage reads it:
+    such a provider's order is one order over the whole search (v1-e08-t29)."""
+
     candidates: tuple[CandidateResult, ...] = ()
     """What the providers that answered returned, in the order of `provider_statuses`."""
 
@@ -205,6 +210,7 @@ class SearchState:
         queries: tuple[ProviderQuery, ...] | None = None,
         expansion: SearchExpansion | None = None,
         provider_statuses: tuple[ProviderStatus, ...] | None = None,
+        asked_together: frozenset[str] | None = None,
         candidates: tuple[CandidateResult, ...] | None = None,
         merged_candidates: tuple[MergedCandidate, ...] | None = None,
         ranked_candidates: tuple[RankedCandidate, ...] | None = None,
@@ -217,6 +223,7 @@ class SearchState:
             queries=self.queries if queries is None else queries,
             expansion=self.expansion if expansion is None else expansion,
             provider_statuses=self.provider_statuses if provider_statuses is None else provider_statuses,
+            asked_together=self.asked_together if asked_together is None else asked_together,
             candidates=self.candidates if candidates is None else candidates,
             merged_candidates=self.merged_candidates if merged_candidates is None else merged_candidates,
             ranked_candidates=self.ranked_candidates if ranked_candidates is None else ranked_candidates,

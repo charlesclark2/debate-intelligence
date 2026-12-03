@@ -1,4 +1,4 @@
-"""The seven ranking features of a federated search, each a value between 0 and 1 or unknown.
+"""The eight ranking features of a federated search, each a value between 0 and 1 or unknown.
 
 :mod:`debate_core.application.federated_ranking` weighs these into a score and an explanation. This
 module only measures: every number that decides how much a feature counts, or where its scale
@@ -19,6 +19,12 @@ Each feature, and when it is unknown:
   count.
 * `provider_agreement`: the share of the other answering providers that also found it. Unknown when
   one provider answered, or none.
+* `provider_relevance`: `1 / log2(1 + p)`, where p is the result's best place in a provider's own
+  relevance order (v1-e08-t29). The rank stage counts a provider's places only when the table lists
+  it as relevance-ordered and it answered the search's several queries from one call: OpenAlex joins
+  an expanded search's queries into one relevance-sorted request (v1-e08-t10), so its order is one
+  relevance order over the whole search. Unknown for every result of a typed one-query search, of a
+  search whose provider was asked one query at a time, and for a result no such provider returned.
 
 **Unknown is not 0.** An unknown feature contributes nothing to the score and is not mentioned in
 the explanation, so "no provider said" never reads as "the answer is no".
@@ -52,17 +58,19 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 
 from debate_core.application.federated_dedupe import MergedCandidate, american_spelling, plain_text
+from debate_core.domain.discovery import CandidateResult, ProviderStatus
 from debate_core.domain.enums import SourceType
 
 __all__ = [
     "FEATURE_NAMES",
     "FeatureVector",
+    "RecordKey",
     "age_in_days",
     "bm25_scores",
     "citations",
@@ -70,9 +78,11 @@ __all__ = [
     "open_access",
     "peer_reviewed",
     "provider_agreement",
+    "provider_relevance",
     "query_terms",
     "ranking_tokens",
     "recency",
+    "relevance_places",
     "source_type_value",
 ]
 
@@ -84,15 +94,16 @@ FEATURE_NAMES: Final = (
     "open_access",
     "citations",
     "provider_agreement",
+    "provider_relevance",
 )
-"""The seven features, in the order a result's feature vector names them."""
+"""The eight features, in the order a result's feature vector names them."""
 
 _SECONDS_PER_DAY: Final = 86_400
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FeatureVector:
-    """One result's seven features, each between 0 and 1, or None when unknown."""
+    """One result's eight features, each between 0 and 1, or None when unknown."""
 
     bm25: float | None
     recency: float | None
@@ -101,6 +112,7 @@ class FeatureVector:
     open_access: float | None
     citations: float | None
     provider_agreement: float | None
+    provider_relevance: float | None
 
     def as_dict(self) -> dict[str, float | None]:
         """The features by name, in :data:`FEATURE_NAMES` order."""
@@ -257,3 +269,36 @@ def provider_agreement(candidate: MergedCandidate, *, answered: int) -> float | 
     if answered <= 1:
         return None
     return min((len(candidate.providers) - 1) / (answered - 1), 1.0)
+
+
+# ---------------------------------------------------------------------------------------------
+# Provider relevance (v1-e08-t29)
+# ---------------------------------------------------------------------------------------------
+
+RecordKey = tuple[str, str | None, str, str]
+"""One provider's record of a result: its provider, the provider's own id, its URL and its title."""
+
+
+def _record_key(record: CandidateResult) -> RecordKey:
+    return (record.provider, record.provider_record_id, record.url, record.title)
+
+
+def relevance_places(
+    statuses: Iterable[ProviderStatus], *, providers: Collection[str]
+) -> dict[RecordKey, int]:
+    """Each record's best place, from 1, in the answers of `providers` among `statuses`.
+
+    A provider that answered several queries keeps one answer per query, each in the provider's
+    own order; a record in several of them takes its best (smallest) place. A failed call answers
+    nothing. Records of any other provider are left out.
+    """
+    return {}
+
+
+def provider_relevance(
+    candidate: MergedCandidate, places: Mapping[RecordKey, int]
+) -> tuple[float | None, tuple[str, int] | None]:
+    """`1 / log2(1 + p)` for the best place p any of the candidate's records holds in `places`, and
+    which provider gave it at that place; unknown, and None, when none of them holds one."""
+    return None, None
+

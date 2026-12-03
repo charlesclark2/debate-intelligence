@@ -2,7 +2,7 @@
 #
 # Every number the rank stage uses is here, and nothing else decides an order. Each result's score is
 #
-#   total = sum over the seven features of (weight x feature value)
+#   total = sum over the eight features of (weight x feature value)
 #
 # where every feature value is between 0 and 1, or unknown. An unknown feature contributes nothing
 # and is not mentioned in the result's explanation. Loaded by
@@ -31,6 +31,16 @@ weights:
   citations: 0.10
   # Found by more than one of the providers that answered.
   provider_agreement: 0.05
+  # The result's best place in the own relevance order of a provider listed under
+  # provider_relevance below, scored 1 / log2(1 + place), when that provider answered the search's
+  # several queries from one call: every --argument/--need search and daily (v1-e08-t29). OpenAlex
+  # joins them into one relevance-sorted request, so its order ranks the whole search, where BM25
+  # over the union of every query's words barely tells the coach's relevant results from the rest.
+  # Unknown, so adding nothing, for a typed one-query search. The PM's rule chose the weight before
+  # a finer replay ran (2026-12-02): the smallest weight that, with the next one up, puts both
+  # labelled crossed NHI link searches above provider order and leaves v1-e08-t05's unchanged.
+  # 0.30: 0.459 -> 0.779 and 0.568 -> 0.691 against 0.746 and 0.679, v1-e08-t05 0.767 as it was.
+  provider_relevance: 0.30
 
 bm25:
   # The usual Okapi BM25 parameters: k1 caps how much a repeated term adds, b how much a long
@@ -64,6 +74,11 @@ source_type_values:
   think_tank: 0.8
   news: 0.8
   other: 0.4
+
+provider_relevance:
+  # Providers whose own order of a search is a relevance order. Not the feeds: they answer in feed
+  # order, which says nothing about relevance.
+  providers: [openalex]
 
 explanation:
   # How many of the largest contributions the explanation names.

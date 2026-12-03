@@ -514,6 +514,56 @@ def test_fan_out_asks_a_wrapped_provider_that_answers_several_queries_once() -> 
     assert (health.success_count, health.error_count) == (1, 0)
 
 
+class KeepsState:
+    """A rank stage that changes nothing and keeps the state it was handed."""
+
+    def __init__(self) -> None:
+        self.states: list[SearchState] = []
+
+    async def run(self, state: SearchState) -> SearchState:
+        self.states.append(state)
+        return state
+
+
+def asked_together(service_of: Callable[[KeepsState], FederatedSearchService]) -> frozenset[str]:
+    kept = KeepsState()
+    run_in_virtual_time(service_of(kept).search(REQUEST))
+    (state,) = kept.states
+    return state.asked_together
+
+
+def test_fan_out_names_each_provider_it_asked_several_queries_in_one_call() -> None:
+    """For the ranking (v1-e08-t29): OpenAlex and the feeds answered all three queries from one
+    call; Crossref was asked one query at a time."""
+    openalex = AnswersEachQuery("openalex", {"permafrost thaw": (PERMAFROST,)})
+    feeds = AnswersEachQuery("rss")
+    crossref = FakeSearchProvider("crossref", default_results=(METHANE_FROM_CROSSREF,))
+
+    together = asked_together(
+        lambda kept: service_over(ProvidersOnHand(openalex, feeds, crossref), expand=ThreeQueries(), rank=kept)
+    )
+
+    assert together == frozenset({"openalex", "rss"})
+
+
+def test_fan_out_names_a_wrapped_provider_asked_several_queries_in_one_call() -> None:
+    openalex = AnswersEachQuery("openalex", {"permafrost thaw": (PERMAFROST,)})
+
+    together = asked_together(lambda kept: service_over(wrapped(openalex), expand=ThreeQueries(), rank=kept))
+
+    assert together == frozenset({"openalex"})
+
+
+def test_fan_out_names_no_provider_asked_together_on_a_typed_one_query_search() -> None:
+    """One query is one query however the provider is asked: its order is that query's own."""
+    openalex = AnswersEachQuery("openalex", {"arctic methane feedback": (METHANE,)})
+
+    together = asked_together(lambda kept: service_over(ProvidersOnHand(openalex), rank=kept))
+
+    assert openalex.batches == [[ProviderQuery(query="arctic methane feedback")]]
+    assert together == frozenset()
+
+
 def test_fan_out_records_the_failure_of_a_provider_asked_every_query_at_once_on_each_query() -> None:
     openalex = AnswersEachQuery("openalex", failure=ProviderRateLimited("openalex", "429 Too Many Requests"))
     crossref = FakeSearchProvider("crossref", default_results=(METHANE_FROM_CROSSREF,))

@@ -1,7 +1,7 @@
 """Federated ranking: one transparent score per source, and the reasons for it (v1-e08-t03).
 
 The rank stage of a federated search (:class:`FederatedRankStage`) orders `merged_candidates` into
-`ranked_candidates`. Each :class:`RankedCandidate` carries its seven features
+`ranked_candidates`. Each :class:`RankedCandidate` carries its eight features
 (:mod:`debate_core.application.federated_ranking_features`), how much each contributed, the total
 and a sentence a debater can read. No model is called and nothing is fetched: the order is a pure
 function of what the providers returned, the query and the weight table.
@@ -9,9 +9,9 @@ function of what the providers returned, the query and the weight table.
 ## The weight table
 
 `config/federated_ranking.yaml` (:data:`FEDERATED_RANKING_CONFIG_PATH`), loaded by
-:func:`load_federated_ranking_config`. Every number that decides an order is in it: the seven
+:func:`load_federated_ranking_config`. Every number that decides an order is in it: the eight
 weights, BM25's `k1` and `b`, the recency half-life, the citation saturation, the value of each
-source type and the explanation's two settings. The table names categories of source, never an
+source type, the providers whose own order counts as relevance and the explanation's two settings. The table names categories of source, never an
 outlet, and there is no list of publishers: the only thing that removes a result is the user's own
 filter. A table that is missing a key, has one it does not know, or holds a value the ranking
 cannot use (a negative weight, `b` above 1, every weight 0) is refused when it is loaded, naming
@@ -27,6 +27,16 @@ v1-e08-t24): one expanded by argument and need with no `--since`, where every qu
 a window longer than `recency.counts_within_days` or with none. On v1-e08-t14's labelled NHI link
 search, whose queries all ask five years, the half-life lifted results from last week above the ones
 the coach marked relevant.
+
+Provider relevance (v1-e08-t29) is known only where a provider the table lists under
+`provider_relevance.providers` answered the search's several queries from one call (the fan-out's
+`asked_together`): every `--argument`/`--need` search and daily, whose OpenAlex queries go out joined
+in one relevance-sorted request. A typed one-query search, and a provider asked one query at a time,
+leave it unknown for every result. On the two labelled crossed searches BM25 over the union of every
+query's words scored the coach's relevant rows barely above the rest (means 0.595 against 0.536 and
+0.594 against 0.576), while OpenAlex's joined order held them near its top; at the table's weight
+the replay put both above provider order (0.459 to 0.779, 0.568 to 0.691) and left v1-e08-t05's
+per-query search where it was (0.767).
 
 ## The order
 
@@ -56,6 +66,7 @@ Each feature has one phrase:
 | open_access | "open access" |
 | citations | "cited once", "cited 1,204 times" |
 | provider_agreement | "found by 3 providers" |
+| provider_relevance | "ranked 3rd by openalex" |
 
 A result to which no feature contributed reads "no feature contributed to the score".
 
@@ -63,7 +74,7 @@ A result to which no feature contributed reads "no feature contributed to the sc
 
 :func:`search_result_for` builds the :class:`~debate_core.domain.SearchResult` a search stores for a
 ranked candidate once it has an Article: the rank, the total, the raw BM25 as `lexical_score`, all
-seven features (an unknown one as None) and the explanation. Registering ranked candidates as
+eight features (an unknown one as None) and the explanation. Registering ranked candidates as
 Articles, without fetching them, is v1-e08-t05's (PM ruling 2026-10-22), so this stage leaves
 `results` empty.
 """
@@ -82,6 +93,7 @@ from debate_core.application.federated_dedupe import MergedCandidate
 from debate_core.application.federated_ranking_features import (
     FEATURE_NAMES,
     FeatureVector,
+    RecordKey,
     age_in_days,
     bm25_scores,
     citations,
@@ -89,14 +101,16 @@ from debate_core.application.federated_ranking_features import (
     open_access,
     peer_reviewed,
     provider_agreement,
+    provider_relevance,
     query_terms,
     recency,
+    relevance_places,
     source_type_value,
 )
 from debate_core.application.federated_search_types import SearchState
 from debate_core.application.ports.providers import Clock
 from debate_core.application.settings import ConfigurationError
-from debate_core.domain import DomainModel, SearchFilters, SearchResult, Ulid
+from debate_core.domain import DomainModel, NonEmptyText, SearchFilters, SearchResult, Ulid
 from debate_core.domain.discovery import ProviderOutcome
 from debate_core.domain.enums import SourceType
 from debate_core.domain.search import SearchExpansion
@@ -110,6 +124,7 @@ __all__ = [
     "FederatedRankStage",
     "FederatedRankingConfig",
     "InvalidFederatedRankingConfig",
+    "ProviderRelevanceParameters",
     "RankedCandidate",
     "RecencyParameters",
     "load_federated_ranking_config",
@@ -143,6 +158,7 @@ class FeatureWeights(DomainModel):
     open_access: float = Field(ge=0)
     citations: float = Field(ge=0)
     provider_agreement: float = Field(ge=0)
+    provider_relevance: float = Field(ge=0)
 
     @model_validator(mode="after")
     def _check_something_counts(self) -> Self:
@@ -177,6 +193,14 @@ class CitationParameters(DomainModel):
     saturation: int = Field(ge=1)
 
 
+class ProviderRelevanceParameters(DomainModel):
+    """The providers whose own order is a relevance order over a search they answered from one call."""
+
+    providers: tuple[NonEmptyText, ...] = Field(
+        description="Provider names, as settings name them; an empty list leaves the feature unknown."
+    )
+
+
 class ExplanationParameters(DomainModel):
     """How many contributions an explanation names, and what counts as a strong term match."""
 
@@ -192,6 +216,7 @@ class FederatedRankingConfig(DomainModel):
     recency: RecencyParameters
     citations: CitationParameters
     source_type_values: dict[SourceType, Annotated[float, Field(ge=0, le=1)]]
+    provider_relevance: ProviderRelevanceParameters
     explanation: ExplanationParameters
 
     @field_validator("source_type_values")
@@ -252,7 +277,7 @@ class RankedCandidate(DomainModel):
         description="Raw BM25 against the query terms, before scaling; None when the query has no terms."
     )
     features: dict[str, float | None] = Field(
-        description="The seven features by name, each between 0 and 1, or None when unknown."
+        description="The eight features by name, each between 0 and 1, or None when unknown."
     )
     contributions: dict[str, float] = Field(
         description="Each feature's weight times its value; 0 for an unknown feature."
@@ -260,7 +285,7 @@ class RankedCandidate(DomainModel):
     explanation: str = Field(description="The largest contributions, in words.")
 
     @model_validator(mode="after")
-    def _check_the_seven_features_are_named(self) -> Self:
+    def _check_the_eight_features_are_named(self) -> Self:
         if list(self.features) != list(FEATURE_NAMES):
             raise ValueError(f"features must name {FEATURE_NAMES} in order, not {tuple(self.features)}")
         if list(self.contributions) != list(FEATURE_NAMES):
@@ -314,6 +339,16 @@ def _recency_phrase(days: int) -> str:
     return f"published {days // _DAYS_PER_YEAR} years ago"
 
 
+_ORDINAL_SUFFIXES: Final[Mapping[int, str]] = {1: "st", 2: "nd", 3: "rd"}
+_TEENS: Final = range(11, 14)
+
+
+def _ordinal(number: int) -> str:
+    """`1st`, `2nd`, `3rd`, `4th`, `11th`, `12th`, `13th`, `21st`, `111th`."""
+    suffix = "th" if number % 100 in _TEENS else _ORDINAL_SUFFIXES.get(number % 10, "th")
+    return f"{number}{suffix}"
+
+
 def _phrase(
     feature: str,
     value: float,
@@ -321,6 +356,7 @@ def _phrase(
     *,
     reference: datetime,
     config: FederatedRankingConfig,
+    place: tuple[str, int] | None,
 ) -> str:
     """The words for one feature that contributed. Only called for a known, positive contribution."""
     match feature:
@@ -337,6 +373,9 @@ def _phrase(
             return "cited once" if count == 1 else f"cited {count:,} times"
         case "provider_agreement":
             return f"found by {len(candidate.providers)} providers"
+        case "provider_relevance" if place is not None:
+            provider, position = place
+            return f"ranked {_ordinal(position)} by {provider}"
         case _:
             raise ValueError(f"no phrase for feature {feature!r}")
 
@@ -348,6 +387,7 @@ def _explanation(
     *,
     reference: datetime,
     config: FederatedRankingConfig,
+    place: tuple[str, int] | None,
 ) -> str:
     values = vector.as_dict()
     contributing = sorted(
@@ -355,7 +395,7 @@ def _explanation(
         key=lambda name: (-contributions[name], FEATURE_NAMES.index(name)),
     )[: config.explanation.max_features]
     phrases = [
-        _phrase(name, values[name] or 0.0, candidate, reference=reference, config=config)
+        _phrase(name, values[name] or 0.0, candidate, reference=reference, config=config, place=place)
         for name in contributing
     ]
     return ", ".join(phrases) if phrases else NOTHING_CONTRIBUTED
@@ -406,6 +446,7 @@ def rank_merged_candidates(
     now: datetime,
     config: FederatedRankingConfig,
     expansion: SearchExpansion | None = None,
+    places: Mapping[RecordKey, int] | None = None,
 ) -> tuple[RankedCandidate, ...]:
     """Score, order, cap and explain `candidates` (see the module docstring).
 
@@ -413,6 +454,9 @@ def rank_merged_candidates(
     distinct providers that answered, and `now` the time recency is measured from when the
     filters set no `until`. `expansion` is how the search was expanded, None for a typed search:
     when :func:`recency_counts` says age does not count, recency is unknown for every result.
+    `places` is each record's best place in the order of a provider whose order counts as relevance
+    (:func:`~debate_core.application.federated_ranking_features.relevance_places`); None, or empty,
+    leaves provider relevance unknown for every result.
     """
     kept = [
         candidate
@@ -427,8 +471,11 @@ def rank_merged_candidates(
     reference = filters.until if filters.until is not None else now
     age_counts = recency_counts(expansion, filters, counts_within_days=config.recency.counts_within_days)
 
-    scored: list[tuple[MergedCandidate, float, float | None, FeatureVector, dict[str, float]]] = []
+    scored: list[
+        tuple[MergedCandidate, float, float | None, FeatureVector, dict[str, float], tuple[str, int] | None]
+    ] = []
     for candidate, raw in zip(kept, raw_bm25, strict=True):
+        relevance, place = provider_relevance(candidate, places or {})
         vector = FeatureVector(
             bm25=(raw / best if best > 0 else 0.0) if terms else None,
             recency=recency(
@@ -444,13 +491,14 @@ def rank_merged_candidates(
             open_access=open_access(candidate),
             citations=citations(candidate, saturation=config.citations.saturation),
             provider_agreement=provider_agreement(candidate, answered=answered_providers),
+            provider_relevance=relevance,
         )
         contributions = {
             name: config.weights.weight_of(name) * value if value is not None else 0.0
             for name, value in vector.as_dict().items()
         }
         total = sum(contributions[name] for name in FEATURE_NAMES)
-        scored.append((candidate, total, raw if terms else None, vector, contributions))
+        scored.append((candidate, total, raw if terms else None, vector, contributions, place))
 
     ordered = sorted(scored, key=lambda entry: _order_key(entry[0], entry[1]))[: filters.max_results]
     return tuple(
@@ -461,9 +509,11 @@ def rank_merged_candidates(
             lexical_score=lexical,
             features=vector.as_dict(),
             contributions=contributions,
-            explanation=_explanation(candidate, vector, contributions, reference=reference, config=config),
+            explanation=_explanation(
+                candidate, vector, contributions, reference=reference, config=config, place=place
+            ),
         )
-        for position, (candidate, total, lexical, vector, contributions) in enumerate(ordered, start=1)
+        for position, (candidate, total, lexical, vector, contributions, place) in enumerate(ordered, start=1)
     )
 
 
@@ -478,7 +528,10 @@ class FederatedRankStage:
         return "FederatedRankStage()"
 
     async def run(self, state: SearchState) -> SearchState:
-        """Rank under the request's own filters, counting the distinct providers that answered."""
+        """Rank under the request's own filters, counting the distinct providers that answered.
+
+        A provider's places count only when the table lists it and the fan-out asked it the search's
+        several queries in one call (`asked_together`)."""
         answered = {
             status.provider for status in state.provider_statuses if status.outcome is ProviderOutcome.OK
         }
@@ -490,5 +543,6 @@ class FederatedRankStage:
             now=self._clock.now(),
             config=self._config,
             expansion=state.expansion,
+            places=None,
         )
         return state.evolve(ranked_candidates=ranked)

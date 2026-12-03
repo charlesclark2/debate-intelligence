@@ -574,6 +574,16 @@ under taxonomy 1.5.1). Model mode was `none`, and both runs were dry runs:
 
 **Cold run:** still to run. The guard stopped it on Wednesday 2026-12-02, before anything ran.
 
+**The PM's ruling, 2026-12-02, as relayed.** The Wednesday stop needed no ruling. For hsld26:
+* **The 2026-12-01 week is measured if that night's run imports it.** It goes into the warm counts after
+  2026-11-24, and the cold run reads it as the newest snapshot.
+* **The operator then publishes from the same restored copy.** This is hsld26's first LD landscape report
+  (snapshot 2026-12-01), made through the runbook's steps 3 and 4, before the copy is deleted.
+* **The counts and the cold run come first.** The publish fills hsld26's classification cache, so the
+  session tells the operator "counts done, publish now" once the cold run has printed. It holds the hsld26
+  delete block until the operator says the publish is done.
+* **The stop rules and closing steps stand as ruled.**
+
 ## Operator follow-ups
 
 1. **ac1's remaining counts (ruling 8), before the report closes.** These are hspolicy26's 2026-11-17 and
@@ -649,12 +659,14 @@ under taxonomy 1.5.1). Model mode was `none`, and both runs were dry runs:
    Success looks like `deleted:` and a count above zero.
 
    **The hsld26 pass**, in a new window: the same blocks after this setup, whose `topics.yaml` count is 3.
+   As the PM ruled on 2026-12-02, the order is the counts, then the cold run, then the operator's publish
+   of snapshot 2026-12-01 through the runbook's steps 3 and 4, then step 5 and the cleanup.
 
    **Operator command** (expected runtime a few seconds)
    Where: your Mac, in a new terminal window
    ```bash
    CASELIST=hsld26
-   SNAPSHOTS=(2026-11-10 2026-11-17 2026-11-24)
+   SNAPSHOTS=(2026-11-10 2026-11-17 2026-11-24 2026-12-01)
    COPY="$HOME/.debate-research/landscape-copy-${CASELIST}"
    CFG="$HOME/Documents/debate/debate-intelligence-tool/debate-intelligence/config/landscape"
    debate-research --json --version | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["data"]["tag"])'
@@ -666,6 +678,7 @@ under taxonomy 1.5.1). Model mode was `none`, and both runs were dry runs:
    ```
    hsld26 has no classification cache on the Mac, so each snapshot's `misses` equals its `cache_lookups`.
    A week's new keys are the difference between one snapshot's lookups and the one before.
+   `UNKNOWN_SNAPSHOT` for 2026-12-01 means the 2026-12-02 run did not import that week.
 
 2. **After the merge and the dev release: the seed.** Run the runbook's
    [Seed the bucket, once](../runbooks/landscape-report-from-the-cloud-run.md#seed-the-bucket-once): its

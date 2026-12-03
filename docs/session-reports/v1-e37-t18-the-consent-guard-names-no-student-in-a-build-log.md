@@ -253,9 +253,49 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted for a full merge. ac1, ac2 and the node pass, and the Goal is `Succeeded`.
+
+* **ac1 is built as asked.**
+  * The no-entry message names a line, a column and a length, never the text.
+  * The stale-season message names the consent reference and the place.
+  * Both are shown for a page, an announcement and a result, and for a name the renderer changed.
+  * Each test checks that no word of the invented name appears.
+  * Red: 51 failed at assertions.
+* **ac2 went further than the spec, rightly.** A public log can carry text from any message, and from
+  a failing assertion, not just the two named.
+  * The email-address and phone-number messages now name a place. A student's contact details in a
+    public log were as serious as a name.
+  * The same goes for the image paths, the `[[TBD]]` notes, the YAML and JSON parser excerpts, and
+    Zod's unrecognized keys.
+  * Event ids, the donate guard's element dumps, the export checks' failure output and the axe
+    helper's results are covered too.
+  * The kept list gives a reason for each item.
+  * Four late finds were each committed failing before their fix.
+* **48 planted breaks, all caught.** #40 was missed at first and closed with a test, not explained
+  away.
+* **"How a run of words is placed" is honest about its limit.** The first occurrence may sit in a
+  part the page does not show, but it is the same words, so the coach's decision is the same.
+  Accepted.
+* **The deviations are accepted.** Each is a tightening inside `site/src` or `site/tests`, and no
+  rule was loosened.
+* **The diff stays inside the packages.** It does not touch `site/content`, and no real student's
+  name appears in it (the PM checked).
+* **The checks.**
+  * The prod build with the export checks is clean over the real content.
+  * Lint and typecheck are clean.
+  * Every site test file passed, in groups. The pull request's `ci` site job runs them all at
+    once. **Merge only on a green `ci`.**
+* **Follow-ups, to the PM's V1.x list (p3, not filed now):**
+  * a file-name rule for the publishing policy, or a check that refuses an unreviewed file name;
+  * `expectBuilt` for the unit tests over shipped content.
+
+  Next.js's own render errors need nothing.
+
+`scripts/task pr`

@@ -46,7 +46,7 @@ spec:
         setting the opt-in is refused naming it, and both profiles enable semantic_scholar,
         by tests shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

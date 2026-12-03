@@ -33,15 +33,16 @@ region = "us-east-1"
 aws_profile = "debate-prod-evidence"
 
 [providers]
-# The same providers as dev, for the same reasons (v1-e07-t13): an adapter in this build and a live
-# smoke passed on the operator's machine, Crossref, the Federal Register and GovInfo on 2026-11-02.
-# All but Semantic Scholar, which dev enables since its keyed smoke passed (2026-12-02, v1-e07-t20)
-# and prod enables with v1-e07-t26.
+# The same providers as dev, in the same order, for the same reasons (v1-e07-t13): an adapter in this
+# build and a live smoke passed on the operator's machine, Crossref, the Federal Register and GovInfo
+# on 2026-11-02, and Semantic Scholar its keyed smoke over HTTPS on 2026-12-02 (v1-e07-t20; enabled
+# here with v1-e07-t26). Semantic Scholar is last: without a key it is not built, so a keyless search
+# asks the same providers in the same order as before.
 # dev.toml's [providers] comment says what a machine without a contact email or a key sees. None
 # belongs in this file: each machine sets its own in the per-user file ~/.debate-research/prod.env,
 # the environment or an uncommitted .env. The government providers are still asked only on a topic
 # whose feed file lists them.
-enabled = ["openalex", "crossref", "rss", "federal_register", "govinfo"]
+enabled = ["openalex", "crossref", "rss", "federal_register", "govinfo", "semantic_scholar"]
 
 [http]
 per_host_interval_seconds = 1.0

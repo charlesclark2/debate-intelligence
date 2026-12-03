@@ -385,19 +385,21 @@ feeds from the start, Crossref (v1-e07-t03's operator record) and the Federal Re
 
 ENABLED_BY_THE_COMMITTED_PROFILE = {
     "dev": [*SMOKE_PASSED_PROVIDERS, "semantic_scholar"],
-    "prod": SMOKE_PASSED_PROVIDERS,
+    "prod": [*SMOKE_PASSED_PROVIDERS, "semantic_scholar"],
 }
-"""Dev adds Semantic Scholar, whose keyed smoke the PM recorded as passed on 2026-12-02 (v1-e07-t20 ac1,
-on v1.1.0-dev.445, over HTTPS). Prod waits for v1-e07-t26 (the PM's amendment of 2026-11-12)."""
+"""Both add Semantic Scholar last, whose keyed smoke the PM recorded as passed over HTTPS on 2026-12-02
+(v1-e07-t20 ac1, on v1.1.0-dev.445): dev since v1-e07-t20, prod since v1-e07-t26. Last, so a keyless
+search's providers and their order are the five's, as before."""
 
 
 @pytest.mark.parametrize("environment", ["dev", "prod"])
-def test_the_committed_profiles_enable_the_providers_whose_smoke_passed_and_set_no_credential(
+def test_the_committed_profiles_enable_the_smoke_passed_providers_semantic_scholar_last_and_no_credential(
     environment: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """v1-e07-t13 ac1: the providers are enabled by the profile itself, and the contact email and the
     keys each machine sets come from nowhere in it: with none in the environment, each is unset, from its
-    default. Semantic Scholar's key and its HTTP opt-in are among them (v1-e07-t20)."""
+    default. Semantic Scholar's key is among them (v1-e07-t20), and its HTTP opt-in is no setting at all
+    (v1-e07-t26)."""
     from debate_core.application.settings import find_repository_root
 
     root = find_repository_root(Path(__file__).parent)
@@ -418,7 +420,5 @@ def test_the_committed_profiles_enable_the_providers_whose_smoke_passed_and_set_
         "providers.semantic_scholar_api_key",
     ):
         assert (data["settings"][credential], data["sources"][credential]) == (None, "default")
-    assert (
-        data["settings"]["providers.semantic_scholar_insecure_http"],
-        data["sources"]["providers.semantic_scholar_insecure_http"],
-    ) == (False, "default")
+    assert "providers.semantic_scholar_insecure_http" not in data["settings"]
+    assert "providers.semantic_scholar_insecure_http" not in data["sources"]

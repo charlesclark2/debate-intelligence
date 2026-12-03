@@ -177,16 +177,12 @@ def test_providers_this_build_has_no_adapter_for_say_so_and_keyless_ones_need_no
     ]
 
 
-@pytest.mark.parametrize(
-    ("environment", "semantic_scholar"),
-    [("dev", [SEMANTIC_SCHOLAR_WITHOUT_A_KEY]), ("prod", [])],
-    ids=["dev", "prod"],
-)
+@pytest.mark.parametrize("environment", ["dev", "prod"])
 def test_on_the_committed_profile_a_student_without_keys_sees_each_provider_and_what_a_search_does(
-    monkeypatch: pytest.MonkeyPatch, environment: str, semantic_scholar: list[str]
+    monkeypatch: pytest.MonkeyPatch, environment: str
 ) -> None:
-    """v1-e07-t20 ac2: the committed dev profile enables Semantic Scholar, so a student without its key
-    sees it named not asked, with the cure. Prod waits for v1-e07-t26 and has no Semantic Scholar row."""
+    """Both committed profiles enable Semantic Scholar, dev since v1-e07-t20 and prod since v1-e07-t26, so a
+    student without its key sees it named not asked, with the cure, on either."""
     from debate_core.application.settings import find_repository_root
 
     root = find_repository_root(Path(__file__).parent)
@@ -201,7 +197,7 @@ def test_on_the_committed_profile_a_student_without_keys_sees_each_provider_and_
         f"Credentials file ~/.debate-research/{environment}.env: not there",
         "OpenAlex no OpenAlex key: keyless (a lower daily allowance)",
         "Crossref no contact email: Crossref's public pool",
-        *semantic_scholar,
+        SEMANTIC_SCHOLAR_WITHOUT_A_KEY,
         "RSS feeds no key needed",
         "Federal Register no key needed",
         "GovInfo no GovInfo key: GovInfo not asked",
@@ -225,17 +221,62 @@ def test_a_semantic_scholar_key_is_named_by_its_source_and_a_blank_one_counts_as
     assert_no_value(result)
 
 
-OVER_HTTP: Final = "Warning Semantic Scholar asked over HTTP: the key is sent unencrypted"
-"""The row `doctor --providers` adds when Semantic Scholar's HTTP opt-in is on and Semantic Scholar is
-built: enabled, with its key (the PM's amendment of 2026-11-12 on v1-e07-t20)."""
-OPT_IN: Final = "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP=true"
+REMOVED_OPT_IN: Final = "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP"
+"""Semantic Scholar's HTTP opt-in (v1-e07-t20), removed in v1-e07-t26: refused wherever it is still set."""
 
 
-def test_with_the_http_opt_in_and_a_key_doctor_says_the_key_is_sent_unencrypted(
-    installation: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("value", ["true", "false"])
+def test_a_per_user_file_still_setting_semantic_scholar_insecure_http_stops_doctor_providers_with_the_cure(
+    installation: Path, monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["openalex", "semantic_scholar"]')
-    per_user_file(installation, f"DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY={KEY}", OPT_IN)
+    per_user_file(
+        installation, f"DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY={KEY}", f"{REMOVED_OPT_IN}={value}"
+    )
+
+    exit_code, envelope, as_json = doctor_json("--providers")
+    as_table = runner.invoke(create_app(), ["doctor", "--providers"])
+
+    assert exit_code == ExitCode.DOMAIN_FAILURE
+    assert envelope["error"]["code"] == "CONFIGURATION_ERROR"
+    assert envelope["error"]["message"] == (
+        f"~/.debate-research/dev.env line 2: {REMOVED_OPT_IN} was removed: Semantic Scholar is asked over "
+        "HTTPS only. Delete the line."
+    )
+    assert as_table.exit_code == ExitCode.DOMAIN_FAILURE
+    assert "Delete the line." in " ".join(as_table.output.split())
+    assert_no_value(as_json)
+    assert_no_value(as_table)
+
+
+def test_semantic_scholar_insecure_http_from_a_variable_stops_doctor_providers_naming_the_variable_to_unset(
+    installation: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["semantic_scholar"]')
+    monkeypatch.setenv(REMOVED_OPT_IN, "true")
+    per_user_file(installation, f"DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY={KEY}")
+
+    exit_code, envelope, result = doctor_json("--providers")
+
+    assert exit_code == ExitCode.DOMAIN_FAILURE
+    assert envelope["error"]["message"] == (
+        f"invalid configuration: providers.semantic_scholar_insecure_http (from env:{REMOVED_OPT_IN}): "
+        "no longer a setting"
+    )
+    assert envelope["error"]["hint"] == (
+        "providers.semantic_scholar_insecure_http was removed: Semantic Scholar is asked over HTTPS only. "
+        f"Unset {REMOVED_OPT_IN} in this shell, and delete the line that exports it if a startup file "
+        "has one."
+    )
+    assert_no_value(result)
+
+
+def test_with_a_semantic_scholar_key_doctor_names_no_provider_as_asked_over_http(
+    installation: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The `Warning` row and the JSON's `asked_over_http` (v1-e07-t20) are gone with the opt-in."""
+    monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["openalex", "semantic_scholar"]')
+    per_user_file(installation, f"DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY={KEY}")
 
     exit_code, rows, result = provider_rows()
     _, envelope, as_json = doctor_json("--providers")
@@ -245,52 +286,10 @@ def test_with_the_http_opt_in_and_a_key_doctor_says_the_key_is_sent_unencrypted(
         "Credentials file ~/.debate-research/dev.env: read",
         "OpenAlex no OpenAlex key: keyless (a lower daily allowance)",
         f"Semantic Scholar API key set ({SOURCE}): asked at one request every 1.1 seconds",
-        OVER_HTTP,
     ]
-    assert envelope["data"]["providers"].get("asked_over_http") == [
-        {
-            "provider": "semantic_scholar",
-            "warning": "Semantic Scholar asked over HTTP: the key is sent unencrypted",
-        }
-    ]
+    assert "asked_over_http" not in envelope["data"]["providers"]
     assert_no_value(result)
     assert_no_value(as_json)
-
-
-@pytest.mark.parametrize(
-    ("enabled", "lines"),
-    [
-        ('["semantic_scholar"]', (OPT_IN,)),
-        ('["openalex"]', (f"DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY={KEY}", OPT_IN)),
-        ('["semantic_scholar"]', (f"DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY={KEY}",)),
-        (
-            '["semantic_scholar"]',
-            (
-                f"DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY={KEY}",
-                "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP=false",
-            ),
-        ),
-    ],
-    ids=[
-        "opted in without a key",
-        "opted in and not enabled",
-        "a key and no opt-in",
-        "a key and the opt-in false",
-    ],
-)
-def test_doctor_names_no_unencrypted_key_unless_semantic_scholar_is_built_and_opted_in(
-    installation: Path, monkeypatch: pytest.MonkeyPatch, enabled: str, lines: tuple[str, ...]
-) -> None:
-    monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", enabled)
-    per_user_file(installation, *lines)
-
-    exit_code, rows, result = provider_rows()
-    _, envelope, _ = doctor_json("--providers")
-
-    assert exit_code == ExitCode.OK
-    assert not [row for row in rows if "HTTP" in row or "unencrypted" in row]
-    assert envelope["data"]["providers"].get("asked_over_http") == []
-    assert_no_value(result)
 
 
 def test_with_no_provider_enabled_one_row_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -370,7 +369,6 @@ def test_the_json_carries_the_rows_under_providers(installation: Path) -> None:
                 "summary": "no GovInfo key: GovInfo not asked",
             },
         ],
-        "asked_over_http": [],
     }
     assert_no_value(result)
 

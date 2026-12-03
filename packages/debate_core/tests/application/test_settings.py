@@ -622,9 +622,10 @@ def _keys_anywhere(table: dict[str, object]) -> Iterator[str]:
 
 
 @pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
-def test_no_committed_profile_sets_semantic_scholar_s_http_opt_in() -> None:
-    """The opt-in sends a person's key unencrypted, so it is that person's choice, in their own
-    credentials file, and never a committed profile's (the PM's amendment of 2026-11-12 on v1-e07-t20)."""
+def test_no_committed_profile_sets_semantic_scholar_s_removed_http_opt_in() -> None:
+    """The opt-in sent a person's key unencrypted and was never a committed profile's (the PM's amendment
+    of 2026-11-12 on v1-e07-t20). It is removed (v1-e07-t26), so a profile that set it would be refused at
+    every load; this names the file before any load does."""
     assert REPOSITORY_ROOT is not None
     paths = sorted((REPOSITORY_ROOT / "config" / "profiles").glob("*.toml"))
 

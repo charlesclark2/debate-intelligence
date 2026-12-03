@@ -18,7 +18,6 @@ import stat
 import traceback
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Final
 
 import pytest
 from pydantic import SecretStr
@@ -43,11 +42,8 @@ SENTINELS = (EMAIL, KEY, OTHER)
 
 CREDENTIAL_NAMES = (
     "DEBATE_PROVIDERS__CONTACT_EMAIL, DEBATE_PROVIDERS__OPENALEX_API_KEY, "
-    "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY, DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP and "
-    "DEBATE_PROVIDERS__API_DATA_GOV_KEY"
+    "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY and DEBATE_PROVIDERS__API_DATA_GOV_KEY"
 )
-INSECURE_HTTP: Final = "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP"
-"""Not a secret, and still a name the file holds: how the person's own key is sent (v1-e07-t20)."""
 DEV_FILE = "~/.debate-research/dev.env"
 DEV_SOURCE = f"user-env:{DEV_FILE}"
 
@@ -169,22 +165,6 @@ def test_every_one_of_the_four_names_is_read(home: Path, profiles: Path) -> None
     assert secret(providers.api_data_gov_key) == KEY
 
 
-def test_semantic_scholar_s_http_opt_in_is_off_unless_the_file_turns_it_on(
-    home: Path, profiles: Path
-) -> None:
-    """The PM's ruling of 2026-11-12 on v1-e07-t20: the opt-in governs only how the person's own key is
-    sent, and it is their consent, so it lives in their file beside the key."""
-    unset = load_settings(environment="dev", profile_dir=profiles)
-    credentials(home, f"DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY={KEY}", f"{INSECURE_HTTP}=true")
-
-    opted_in = load_settings(environment="dev", profile_dir=profiles)
-
-    assert unset.providers.semantic_scholar_insecure_http is False
-    assert unset.field_sources["providers.semantic_scholar_insecure_http"] == "default"
-    assert opted_in.providers.semantic_scholar_insecure_http is True
-    assert opted_in.field_sources["providers.semantic_scholar_insecure_http"] == DEV_SOURCE
-
-
 def test_prod_reads_prod_env_and_never_dev_env(home: Path, profiles: Path) -> None:
     credentials(home, f"DEBATE_PROVIDERS__CONTACT_EMAIL={EMAIL}")
     credentials(home, f"DEBATE_PROVIDERS__OPENALEX_API_KEY={KEY}", environment="prod")
@@ -288,27 +268,27 @@ def test_no_file_is_no_layer(home: Path, profiles: Path) -> None:
 # ---------------------------------------------------------------------------------------------
 
 
-def test_the_credentials_are_the_four_provider_names_and_semantic_scholar_s_http_opt_in() -> None:
+def test_the_credentials_are_the_four_provider_names_without_semantic_scholar_insecure_http() -> None:
+    """Semantic Scholar's HTTP opt-in (v1-e07-t20) was the one name here that was not a credential, and it
+    is removed (v1-e07-t26): the file refuses it with the cure."""
     assert USER_CREDENTIAL_VARIABLES == (
         "DEBATE_PROVIDERS__CONTACT_EMAIL",
         "DEBATE_PROVIDERS__OPENALEX_API_KEY",
         "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY",
-        "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP",
         "DEBATE_PROVIDERS__API_DATA_GOV_KEY",
     )
     assert set(USER_CREDENTIAL_EXCLUSIONS) == {"DEBATE_PROVIDERS__CASELIST_TOKEN"}
 
 
 def test_every_secret_provider_setting_is_a_credential_or_excluded_by_name() -> None:
-    """A secret added to the providers group later fails here until someone decides which it is. The one
-    name the file holds that is not a secret is Semantic Scholar's HTTP opt-in (v1-e07-t20)."""
+    """A secret added to the providers group later fails here until someone decides which it is."""
     secret_fields = {
         f"DEBATE_PROVIDERS__{name.upper()}"
         for name, field in ProviderSettings.model_fields.items()
         if "SecretStr" in str(field.annotation)
     }
 
-    assert secret_fields | {INSECURE_HTTP} == set(USER_CREDENTIAL_VARIABLES) | set(USER_CREDENTIAL_EXCLUSIONS)
+    assert secret_fields == set(USER_CREDENTIAL_VARIABLES) | set(USER_CREDENTIAL_EXCLUSIONS)
     assert not set(USER_CREDENTIAL_VARIABLES) & set(USER_CREDENTIAL_EXCLUSIONS)
 
 

@@ -63,8 +63,7 @@ aws_profile = "debate-dev-evidence"
 #   Scholar throttles keyless requests (HTTP 429, "apply for a key"), so without a key it is not
 #   asked. Every search then names "semantic_scholar: not configured" with its cure, a key through
 #   the form on semanticscholar.org/product/api, and does not count it as partial. Prod enables it
-#   with v1-e07-t26. Its HTTP opt-in, providers.semantic_scholar_insecure_http, never goes in a
-#   profile, and no longer works: Semantic Scholar now redirects plain HTTP to HTTPS.
+#   too, last as here (v1-e07-t26). It is asked over HTTPS only.
 enabled = ["openalex", "crossref", "rss", "federal_register", "govinfo", "semantic_scholar"]
 
 [http]

@@ -239,12 +239,14 @@ def test_the_build_reads_the_per_user_credentials_file_and_doctor_names_its_sour
         assert email not in run.output
 
 
-def test_the_build_reads_semantic_scholar_s_http_opt_in_from_the_per_user_file_and_doctor_names_it(
+def test_the_build_refuses_semantic_scholar_s_removed_http_opt_in_in_the_per_user_file_with_the_cure(
     installed_cli: InstalledCli,
 ) -> None:
-    """`v1-e07-t20`. With a Semantic Scholar key and the HTTP opt-in in the scratch home's
-    `~/.debate-research/dev.env`, and Semantic Scholar enabled, `doctor --providers` says the key is sent
-    unencrypted and never prints it; without the opt-in it says nothing of HTTP. No network is reached."""
+    """`v1-e07-t26`. Semantic Scholar's HTTP opt-in (v1-e07-t20) is removed. A scratch home's
+    `~/.debate-research/dev.env` that still sets it beside a Semantic Scholar key stops `doctor --providers`
+    with the file, the line and the cure, and never prints the key. With the line deleted, doctor reads the
+    key and names nothing as asked over HTTP. The dev profile enables Semantic Scholar. No network is
+    reached."""
     key = f"smoke-{secrets.token_hex(6)}"
     folder = installed_cli.home / ".debate-research"
     folder.mkdir()
@@ -254,21 +256,24 @@ def test_the_build_reads_semantic_scholar_s_http_opt_in_from_the_per_user_file_a
         encoding="utf-8",
     )
     credentials.chmod(0o600)
-    enabled = {"DEBATE_PROVIDERS__ENABLED": '["semantic_scholar"]'}
 
-    opted_in = installed_cli.run("--json", "doctor", "--providers", env=enabled)
-    as_table = installed_cli.run("doctor", "--providers", env=enabled)
+    refused = installed_cli.run("--json", "doctor", "--providers")
     credentials.write_text(f"DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY={key}\n", encoding="utf-8")
-    not_opted_in = installed_cli.run("--json", "doctor", "--providers", env=enabled)
+    read = installed_cli.run("--json", "doctor", "--providers")
 
-    warning = "Semantic Scholar asked over HTTP: the key is sent unencrypted"
-    assert data_of(opted_in)["providers"]["asked_over_http"] == [
-        {"provider": "semantic_scholar", "warning": warning}
-    ]
-    assert as_table.exit_code == 0, as_table.output
-    assert "unencrypted" in " ".join(as_table.output.split())
-    assert data_of(not_opted_in)["providers"]["asked_over_http"] == []
-    for run in (opted_in, as_table, not_opted_in):
+    assert refused.exit_code == 1, refused.output
+    error = refused.envelope()["error"]
+    assert isinstance(error, dict)
+    assert (error["code"], error["message"]) == (
+        "CONFIGURATION_ERROR",
+        "~/.debate-research/dev.env line 2: DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP was removed: "
+        "Semantic Scholar is asked over HTTPS only. Delete the line.",
+    )
+    found = data_of(read)["providers"]
+    [semantic_scholar] = [row for row in found["enabled"] if row["provider"] == "semantic_scholar"]
+    assert semantic_scholar["set"] is True
+    assert "asked_over_http" not in found
+    for run in (refused, read):
         assert key not in run.output
 
 

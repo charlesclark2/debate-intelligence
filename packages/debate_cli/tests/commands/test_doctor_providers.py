@@ -220,7 +220,7 @@ def test_a_semantic_scholar_key_is_named_by_its_source_and_a_blank_one_counts_as
     monkeypatch.setenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY", "  ")
     _, blank, _ = provider_rows()
 
-    assert keyed[1:] == [f"Semantic Scholar API key set ({SOURCE}): asked at one request a second"]
+    assert keyed[1:] == [f"Semantic Scholar API key set ({SOURCE}): asked at one request every 1.1 seconds"]
     assert blank[1:] == [SEMANTIC_SCHOLAR_WITHOUT_A_KEY]
     assert_no_value(result)
 
@@ -244,7 +244,7 @@ def test_with_the_http_opt_in_and_a_key_doctor_says_the_key_is_sent_unencrypted(
     assert rows == [
         "Credentials file ~/.debate-research/dev.env: read",
         "OpenAlex no OpenAlex key: keyless (a lower daily allowance)",
-        f"Semantic Scholar API key set ({SOURCE}): asked at one request a second",
+        f"Semantic Scholar API key set ({SOURCE}): asked at one request every 1.1 seconds",
         OVER_HTTP,
     ]
     assert envelope["data"]["providers"].get("asked_over_http") == [

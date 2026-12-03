@@ -610,7 +610,7 @@ Whitefish Bay Debate has a public, mobile-friendly team website: team informatio
 | Task | Status | Prereqs | Est. hours |
 |---|---|---|---|
 | [District donation process](plan_specs/v1/e38-donations/t01-district-donation-process.yaml) `v1-e38-t01-district-donation-process` | Succeeded | 1 | 6.0 |
-| [Donation page](plan_specs/v1/e38-donations/t02-donation-page.yaml) `v1-e38-t02-donation-page` | Pending | 4 | 9.0 |
+| [Donation page](plan_specs/v1/e38-donations/t02-donation-page.yaml) `v1-e38-t02-donation-page` | InProgress | 4 | 9.0 |
 | [Opt-in donor recognition](plan_specs/v1/e38-donations/t03-donor-recognition.yaml) `v1-e38-t03-donor-recognition` | Pending | 3 | 6.0 |
 
 

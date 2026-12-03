@@ -13,7 +13,7 @@ import {
   loadPage,
 } from './content'
 import type { ContentPage } from './content'
-import { SEASON_PATTERN, loadMediaConsent, publishedNameOf, seasonStart } from './media-consent'
+import { SEASON_PATTERN, consentSeasonFor, loadMediaConsent, publishedNameOf, seasonStart } from './media-consent'
 import type { MediaConsent } from './media-consent'
 import { contactDetails, unreviewedNames } from './publishing-policy'
 import { isCalendarDate, loadSchedule, readYaml } from './tournaments'
@@ -343,6 +343,7 @@ function whoPlaced(
   partnerEvent: boolean,
   consent: MediaConsent,
   labels: ResultsLabels,
+  resultsSeason: string,
 ): { who: string; named: boolean } {
   const speakerAward = SPEAKER_PLACINGS.includes(placing)
   // A speaker award is an individual's award, so in a partner event it is counted, named and
@@ -420,8 +421,11 @@ function whoPlaced(
     return found
   })
 
-  // The published form is publishedNameOf's, the same one the guard holds free text to.
-  const names = entries.map((student) => publishedNameOf(student, consent.season))
+  // The published form is publishedNameOf's, the same one the guard holds free text to, with
+  // consent as of the results' own season: a season's results keep the names its consent allowed,
+  // and a new season's need current consent (the coach's ruling of 2026-12-03, v1-e37-t16).
+  const forSeason = consentSeasonFor(resultsSeason, consent.season)
+  const names = entries.map((student) => publishedNameOf(student, forSeason))
   if (names.length === 0 || names.some((name) => name === null)) {
     return { who: partnership ? labels.partners : labels.individual, named: false }
   }
@@ -550,7 +554,7 @@ export function loadResults(contentDirectory: string = defaultContentDirectory()
       divisionLabel: labels.divisions[value.division],
       placing,
       placingLabel: capitalise(placing),
-      ...whoPlaced(entry, value, placing, partnerEvent, consent, labels),
+      ...whoPlaced(entry, value, placing, partnerEvent, consent, labels, season),
     }
   })
 
@@ -625,7 +629,7 @@ function resultsCopy(results: Results): string[] {
   ]
 }
 
-function guardedPage(slug: string, filePath: string, title: string, copy: string): ContentPage {
+function guardedPage(slug: string, filePath: string, title: string, copy: string, season: string): ContentPage {
   return {
     slug,
     route: `/${RESULTS_SLUG}/`,
@@ -636,6 +640,7 @@ function guardedPage(slug: string, filePath: string, title: string, copy: string
     navOrder: Number.MAX_SAFE_INTEGER,
     excludeFromNavigation: true,
     draft: false,
+    consentSeason: season,
     html: copy,
     guardedHtml: copy,
     placeholders: [],
@@ -652,7 +657,7 @@ export function resultsGuardedContent(
 ): ContentPage[] {
   const results = loadResults(contentDirectory)
   return [
-    guardedPage('results-labels', `${RESULTS_FILE}, labels`, results.labels.seasonTitle, labelStrings(results.labels).join('\n\n')),
+    guardedPage('results-labels', `${RESULTS_FILE}, labels`, results.labels.seasonTitle, labelStrings(results.labels).join('\n\n'), results.season),
     ...results.groups.flatMap((group) =>
       group.results.map((result) =>
         guardedPage(
@@ -660,6 +665,7 @@ export function resultsGuardedContent(
           `${RESULTS_FILE}, result ${result.position} (${group.tournament.scheduleId ?? `${group.tournament.name}, ${group.tournament.start}`})`,
           group.tournament.name,
           [group.tournament.name, resultLine(result)].join('\n\n'),
+          results.season,
         ),
       ),
     ),

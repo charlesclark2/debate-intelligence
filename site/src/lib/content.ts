@@ -413,6 +413,13 @@ export interface ContentPage {
   excludeFromNavigation: boolean
   openGraphImage?: string
   draft: boolean
+  /**
+   * The season the page's copy is from, for an item that has one: an announcement's by its date, a
+   * result's by its file's season. Its names are checked against that season's consent, or the
+   * current season's when that is earlier (consentSeasonFor in src/lib/media-consent.ts, the
+   * coach's ruling of 2026-12-03). Left out, as for every ordinary page, it is the current season.
+   */
+  consentSeason?: string
   /** Markdown body rendered to HTML at build time. */
   html: string
   /**

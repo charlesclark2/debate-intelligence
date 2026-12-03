@@ -14,7 +14,10 @@ import {
   consentGuardedContent,
   consentPlaceholders,
   REVIEWED_SINGLE_WORDS,
+  consentSeasonFor,
   consentedStudentSchema,
+  hasConsentFor,
+  hasGraduated,
   isStale,
   loadMediaConsent,
   seasonEnd,
@@ -1060,10 +1063,21 @@ describe('the content this site actually ships', () => {
     const firstDay = seasonStart(consent.season)
     const lastDay = new Date(Date.UTC(firstDay.getUTCFullYear() + 1, 6, 31))
 
+    /**
+     * A graduate's entry may stay after the season rolls over, kept for the items of the seasons
+     * its consent stood in (the coach's rulings of 2026-10-30 and 2026-12-03; v1-e37-t16 loosens
+     * this check for it, as the first ruling said the task keeping such entries would). Any other
+     * entry is the current season's.
+     */
     it.each(consent.students.map((student, index) => [index + 1, student] as const))(
-      'entry %i has the manifest shape, for the current season, checked inside it',
+      "entry %i has the manifest shape, for the current season, checked inside it, or is a graduate's kept for earlier seasons",
       (_position, student) => {
         expect(consentedStudentSchema.safeParse(student).success).toBe(true)
+        if (hasGraduated(student, consent.season)) {
+          expect(student.season < consent.season).toBe(true)
+          expect(hasConsentFor(student, student.season)).toBe(true)
+          return
+        }
         expect(student.season).toBe(consent.season)
         expect(isStale(student, consent.season)).toBe(false)
         expect(new Date(student.dateChecked) <= lastDay).toBe(true)
@@ -1077,7 +1091,8 @@ describe('the content this site actually ships', () => {
           student.publishedForm === 'full-name-and-class-year' ? 2 : 1,
         )
         if (student.graduationYear !== undefined) {
-          const seasonEndYear = firstDay.getUTCFullYear() + 1
+          // Plausible for the entry's own season, so a graduate's kept entry is held to its season.
+          const seasonEndYear = seasonStart(student.season).getUTCFullYear() + 1
           expect(student.graduationYear).toBeGreaterThanOrEqual(seasonEndYear)
           expect(student.graduationYear).toBeLessThanOrEqual(seasonEndYear + 4)
         }
@@ -1094,16 +1109,17 @@ describe('the content this site actually ships', () => {
     })
   })
 
-  it('names nobody but students with a current-season consent entry', () => {
+  it("names nobody but students with consent for the page's season, the current one unless it is an earlier season's item", () => {
     const consented = new Map(
       consent.students.map((student) => [student.publishedName.toLowerCase(), student]),
     )
     for (const page of pages) {
+      const season = consentSeasonFor(page.consentSeason ?? consent.season, consent.season)
       for (const name of unreviewedNames(page.guardedHtml, consent.permittedNamePhrases)) {
         const entry = consented.get(name.toLowerCase())
         // The message names the file, not the name, so a failure prints no student's name.
         expect(entry, `${page.filePath} prints a name with no consent entry`).toBeDefined()
-        expect(isStale(entry!, consent.season), `${page.filePath} prints a lapsed name`).toBe(false)
+        expect(hasConsentFor(entry!, season), `${page.filePath} prints a lapsed name`).toBe(true)
       }
     }
   })

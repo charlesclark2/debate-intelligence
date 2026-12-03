@@ -21,7 +21,7 @@ import {
   renderMarkdown,
 } from './content'
 import type { ContentPage } from './content'
-import { loadMediaConsent } from './media-consent'
+import { loadMediaConsent, seasonOf } from './media-consent'
 import { checkPublishingPolicy, describeFinding, referencedImages, visibleText } from './publishing-policy'
 import type { PolicyFinding } from './publishing-policy'
 import { isCalendarDate, readYaml } from './tournaments'
@@ -361,6 +361,8 @@ export function announcementAsPage(announcement: Announcement): ContentPage {
     navOrder: Number.MAX_SAFE_INTEGER,
     excludeFromNavigation: true,
     draft: false,
+    // Its names are checked against consent as of its own date (the coach's ruling of 2026-12-03).
+    consentSeason: seasonOf(announcement.date),
     html: announcement.html,
     guardedHtml: guardedHtml(announcement),
     placeholders: announcement.placeholders,

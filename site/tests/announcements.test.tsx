@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { render, screen, within } from '@testing-library/react'
@@ -26,6 +27,7 @@ import {
 } from '@/lib/announcements'
 import { COMPOSED_SLUGS, buildNavigation, loadHomeContent, loadPage, loadSiteSettings } from '@/lib/content'
 import { loadMediaConsent } from '@/lib/media-consent'
+import { loadResults } from '@/lib/results'
 import {
   PublishingPolicyError,
   describeFinding,
@@ -35,7 +37,7 @@ import {
 
 import { announcementsContent, announcementsSiteRoot, validAnnouncement } from './announcements-fixture'
 import { describeViolations, findAccessibilityViolations } from './axe'
-import { STUDENTS } from './content-fixture'
+import { STUDENTS, replaceOnce } from './content-fixture'
 import { TEST_BUILD_DATE } from './build-date'
 
 /**
@@ -402,6 +404,147 @@ describe('the publishing-policy rules', () => {
     const lapsed = validAnnouncement({}, `Congratulations to ${STUDENTS.lapsed.publishedName} (2027).`)
     expect(checkAnnouncements(announcementsContent({ 'item.md': lapsed })).problems.map(describeFinding).join('\n')).toMatch(
       /whose consent entry is for season 2025-26/,
+    )
+  })
+})
+
+/**
+ * A consented student is named in the published form, "Jordan Rivera (2028)", wherever the name
+ * appears: the body, the title, the alt text (docs/policies/website-publishing.md, Students 1;
+ * v1-e37-t16). Until v1-e37-t16 the results enforced it and free text did not, so a name with its
+ * year left off, or written another way, published. The form is the results' own, so a result's
+ * line and an announcement can never disagree on it. Every name here is invented.
+ */
+describe("a consented student's name in an announcement", () => {
+  const { jordan, reduced } = STUDENTS
+  const problemsFor = (fields: Record<string, string>, body?: string) =>
+    checkAnnouncements(announcementsContent({ 'item.md': validAnnouncement(fields, body) })).problems.map(describeFinding)
+
+  const PICTURE = { image: '/brand/wfb-mark-navy-transparent.png' }
+
+  it.each([
+    ['without the graduation year', {}, `Congratulations to ${jordan.publishedName} on reaching quarterfinals.`],
+    ['with another graduation year', {}, `Congratulations to ${jordan.publishedName} (2029) on reaching quarterfinals.`],
+    ['with the year written another way', {}, `Congratulations to ${jordan.publishedName}, class of 2028, on reaching quarterfinals.`],
+    [
+      'once in the published form and once without',
+      {},
+      `Congratulations to ${jordan.publishedName} (2028) on reaching quarterfinals. Well done, ${jordan.publishedName}.`,
+    ],
+    ['in the title', { title: `Well done ${jordan.publishedName}` }, undefined],
+    ['in the alt text', { ...PICTURE, alt: `${jordan.publishedName} at the podium` }, undefined],
+  ] as const)('refuses the name %s, naming the file and the rule but never the name', (_case, fields, body) => {
+    const printed = problemsFor(fields, body)
+    expect(printed).toEqual([
+      'content/announcements/item.md: names the student of consent entry MC-2026-014 without the ' +
+        'published form of the name: the name exactly as content/media-consent.yaml writes it, then ' +
+        '" (2028)", every time it appears (docs/policies/website-publishing.md, Students 1)',
+    ])
+    expect(printed.join('\n')).not.toContain(jordan.publishedName)
+  })
+
+  it("refuses the full name of a student whose family asked for the first name only", () => {
+    const printed = problemsFor({}, `Thank you to ${reduced.publishedName} for organising the food drive.`)
+    expect(printed).toEqual([
+      'content/announcements/item.md: names the student of consent entry MC-2026-052 in full, and ' +
+        'the entry allows the first name only. Write the first name alone, or name nobody ' +
+        '(docs/policies/website-publishing.md, Students 1 and 4)',
+    ])
+    expect(printed.join('\n')).not.toContain(reduced.publishedName)
+  })
+
+  it('publishes the name in the published form, every time it appears, in the body, the title and the alt text', () => {
+    const named = `${jordan.publishedName} (2028)`
+    expect(
+      problemsFor(
+        { title: `Well done ${named}`, ...PICTURE, alt: `${named} at the podium` },
+        `Congratulations to ${named} on reaching quarterfinals. Well done, ${named}.`,
+      ),
+    ).toEqual([])
+  })
+
+  it("takes the form from the results' rule: a result's line names the student exactly as an announcement must", () => {
+    const directory = announcementsContent({})
+    const named = loadResults(directory)
+      .groups.flatMap((group) => group.results)
+      .find((result) => result.named && !result.who.includes(' and '))!
+    expect(named.who).toBe('Jordan Rivera (2028)')
+    const item = validAnnouncement({}, `Congratulations to ${named.who} on the result.`)
+    expect(checkAnnouncements(announcementsContent({ 'item.md': item })).problems).toEqual([])
+  })
+})
+
+/**
+ * An announcement's picture is a file the site serves (v1-e37-t16). The media-consent entry is
+ * matched by its path, so a path mistyped alike in the file and in its entry passed every check
+ * and published a broken image. The path is checked against site/public/ letter for letter,
+ * because the bucket and the CDN match paths case for case even where a Mac's disk does not.
+ */
+describe("an announcement's picture", () => {
+  const planted = (path: string) => ({
+    'media-consent.yaml': replaceOnce(
+      'nonPersonImages:\n',
+      `nonPersonImages:\n  - path: ${path}\n    reason: A planted entry for a test, with nobody in it\n`,
+    ),
+  })
+  const refusal = (path: string) =>
+    `content/announcements/item.md: shows the image ${path}, which is not a file in site/public/. ` +
+    'Correct the path, letter case included, in this file and in its entry in ' +
+    'content/media-consent.yaml (docs/policies/website-publishing.md, Photos and media consent 4)'
+
+  const MISSING = [
+    ['mistyped alike in the file and in its manifest entry', '/brand/wfb-mark-navy-transparant.png'],
+    ['in another letter case than the file', '/Brand/wfb-mark-navy-transparent.png'],
+    ['a folder, not a file', '/brand'],
+    ["outside the site's public folder", '/../package.json'],
+  ] as const
+
+  it.each(MISSING)('refuses a front-matter image %s, naming the file and the path', (_case, path) => {
+    const item = validAnnouncement({ image: path, alt: "The team's mark in navy" })
+    expect(checkAnnouncements(announcementsContent({ 'item.md': item }, planted(path))).problems.map(describeFinding)).toEqual([
+      refusal(path),
+    ])
+  })
+
+  it.each(MISSING)('refuses an image in the body %s, naming the file and the path', (_case, path) => {
+    const item = validAnnouncement({}, `A picture from the weekend.\n\n![The team's mark in navy](${path})`)
+    expect(checkAnnouncements(announcementsContent({ 'item.md': item }, planted(path))).problems.map(describeFinding)).toEqual([
+      refusal(path),
+    ])
+  })
+
+  it('refuses a photograph whose consent entry carries the same mistyped path', () => {
+    const path = '/photos/fixture-orientation.jpg'
+    const consented = {
+      'media-consent.yaml': replaceOnce(
+        'images: []\n',
+        `images:\n  - path: ${path}\n    consentReference: MC-2026-090\n    depicts: 2 team members, both covered\n` +
+          "    season: '2026-27'\n    dateChecked: 2026-09-18\n",
+      ),
+    }
+    const item = validAnnouncement({ image: path, alt: 'Two team members at orientation' })
+    expect(checkAnnouncements(announcementsContent({ 'item.md': item }, consented)).problems.map(describeFinding)).toEqual([
+      refusal(path),
+    ])
+    const publicDirectory = mkdtempSync(join(tmpdir(), 'site-public-'))
+    mkdirSync(join(publicDirectory, 'photos'))
+    writeFileSync(join(publicDirectory, path), 'a picture')
+    expect(checkAnnouncements(announcementsContent({ 'item.md': item }, consented), publicDirectory).problems).toEqual([])
+  })
+
+  it('publishes a picture that is a file in site/public/, in the front matter and in the body', () => {
+    const item = validAnnouncement(
+      { image: '/brand/wfb-mark-navy-transparent.png', alt: "The team's mark in navy" },
+      "A picture from the weekend.\n\n![The team's mark in navy](/brand/wfb-mark-navy-transparent.png)",
+    )
+    expect(checkAnnouncements(announcementsContent({ 'item.md': item })).problems).toEqual([])
+  })
+
+  it('fails the build in every environment, naming the file and the path', () => {
+    const path = MISSING[0][1]
+    const item = validAnnouncement({ image: path, alt: "The team's mark in navy" })
+    expect(() => loadAnnouncements(announcementsContent({ 'item.md': item }, planted(path)))).toThrow(
+      `content/announcements: cannot be published:\n  ${refusal(path)}`,
     )
   })
 })

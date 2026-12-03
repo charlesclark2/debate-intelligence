@@ -344,18 +344,58 @@ describe('named students', () => {
     )
   })
 
-  it('passes when the student has a current-season consent entry', () => {
-    const students = [
+  const current = {
+    publishedName: 'Jordan Rivera',
+    publishedForm: 'full-name-and-class-year' as const,
+    graduationYear: 2028,
+    consentReference: 'MC-2026-014',
+    season: CASE_SEASON,
+    dateChecked: '2026-09-18',
+  }
+
+  it('passes when the student has a current-season consent entry and is named in the published form', () => {
+    expect(check('Jordan Rivera (2028) reached quarterfinals.', { season: CASE_SEASON, students: [current] }).errors).toEqual([])
+  })
+
+  /**
+   * The published form on every page, not only in results (Students 1; v1-e37-t16). Until then a
+   * consented name passed here with its year left off. The finding names the consent entry, never
+   * the student, as the warnings do (Students 10).
+   */
+  it.each([
+    ['without the graduation year', 'Jordan Rivera reached quarterfinals.'],
+    ['with another graduation year', 'Jordan Rivera (2027) reached quarterfinals.'],
+    ['in the published form once and without it once', 'Jordan Rivera (2028) reached quarterfinals. Jordan Rivera spoke first.'],
+  ])('fails when a current-season student is named %s, naming the entry and the rule', (_case, markdown) => {
+    const { errors } = check(markdown, { season: CASE_SEASON, students: [current] })
+    expect(errors).toEqual([
       {
-        publishedName: 'Jordan Rivera',
-        publishedForm: 'full-name-and-class-year' as const,
-        graduationYear: 2028,
-        consentReference: 'MC-2026-014',
-        season: CASE_SEASON,
-        dateChecked: '2026-09-18',
+        location: 'content/pages/example.md',
+        message:
+          'names the student of consent entry MC-2026-014 without the published form of the name: ' +
+          'the name exactly as content/media-consent.yaml writes it, then " (2028)", every time it appears',
+        rule: 'Students 1',
       },
-    ]
-    expect(check('Jordan Rivera reached quarterfinals.', { season: CASE_SEASON, students }).errors).toEqual([])
+    ])
+  })
+
+  it('fails when a student whose entry allows the first name only is named in full', () => {
+    const reduced = {
+      publishedName: 'Casey Park',
+      publishedForm: 'first-name-only' as const,
+      consentReference: 'MC-2026-052',
+      season: CASE_SEASON,
+      dateChecked: '2026-09-18',
+    }
+    expect(check('Casey Park helped.', { season: CASE_SEASON, students: [reduced] }).errors).toEqual([
+      {
+        location: 'content/pages/example.md',
+        message:
+          'names the student of consent entry MC-2026-052 in full, and the entry allows the first ' +
+          'name only. Write the first name alone, or name nobody',
+        rule: 'Students 1 and 4',
+      },
+    ])
   })
 
   it('fails when the only consent entry is from a previous season', () => {
@@ -415,7 +455,7 @@ describe('a consent entry checked after its season ends', () => {
   const published = [
     [
       'a name',
-      `${NAME} reached quarterfinals.`,
+      `${NAME} (2028) reached quarterfinals.`,
       /names "Jordan Rivera", whose consent entry is for season 2026-27, checked 2027-08-02/,
     ],
     [

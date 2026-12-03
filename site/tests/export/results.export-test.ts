@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { RESULTS_SLUG, loadPages } from '@/lib/content'
 import { loadResults, newestResults } from '@/lib/results'
 
-import { builtPageFiles, exportedPagePath } from './built-export'
+import { builtPageFiles, expectBuilt, exportedPagePath } from './built-export'
 
 /**
  * The season's results as the build wrote them (v1-e37-t06 acceptance criteria 1 and 5): the page,
@@ -36,7 +36,7 @@ describe('the exported results page', () => {
     const anchors = [...html.matchAll(/<li class="results-group" id="([^"]+)"/g)].map((match) => match[1])
     expect(anchors).toEqual(results.groups.map((group) => group.tournament.key))
     const placings = html.match(/class="results-group__result"/g) ?? []
-    expect(placings).toHaveLength(results.groups.reduce((sum, group) => sum + group.results.length, 0))
+    expect(placings.length).toBe(results.groups.reduce((sum, group) => sum + group.results.length, 0))
   })
 })
 
@@ -44,9 +44,9 @@ describe('the exported home page', () => {
   it('shows the newest results, at most three, linking to /results/', () => {
     const html = readFileSync(exportedPagePath('home'), 'utf8')
     const shown = html.match(/class="recent-results__item"/g) ?? []
-    expect(shown).toHaveLength(newestResults(results).length)
+    expect(shown.length).toBe(newestResults(results).length)
     if (shown.length > 0) {
-      expect(html).toMatch(/id="recent-results"[\s\S]*href="\/results\/"/)
+      expectBuilt(html, 'the home page').toContain(/id="recent-results"[\s\S]*href="\/results\/"/)
     }
   })
 })

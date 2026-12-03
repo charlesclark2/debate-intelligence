@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { EMAIL_UPDATES_ID, loadEmailUpdatesContent, loadSiteSettings } from '@/lib/content'
 
-import { exportDirectory as outDirectory } from './built-export'
+import { describeBuiltElement, exportDirectory as outDirectory } from './built-export'
 
 /**
  * The built site loads nothing from the mailing provider, or from anyone else, and has nothing
@@ -156,11 +156,13 @@ describe('the built site, site/out', () => {
       ) as HTMLElement
       const links = [...section.querySelectorAll('a')]
       if (emailUpdates.signupUrl === null) {
-        expect(links, page).toHaveLength(0)
+        expect(links.length, page).toBe(0)
         expect(section.querySelector('.placeholder'), page).not.toBeNull()
       } else {
-        expect(links.map((link) => link.getAttribute('href')), page).toEqual([emailUpdates.signupUrl])
-        expect(links[0]?.getAttribute('rel')?.split(' '), page).toContain('noreferrer')
+        // Compared, never printed: the address is what somebody wrote (v1-e37-t18).
+        expect(links.length, `${page}: links in the email-updates section`).toBe(1)
+        expect(links[0]?.getAttribute('href') === emailUpdates.signupUrl, `${page}: the signup link is not signupUrl`).toBe(true)
+        expect(links[0]?.getAttribute('rel')?.split(' ').includes('noreferrer'), `${page}: the signup link has no noreferrer`).toBe(true)
       }
     }
   })
@@ -171,9 +173,10 @@ describe('the built site, site/out', () => {
 
   it('has no script tag with a src from another origin, the provider included', () => {
     for (const { path, html } of documents) {
+      // Each offender by its tag and position, never its address (v1-e37-t18).
       const external = [...parse(html).querySelectorAll('script[src]')]
-        .map((script) => script.getAttribute('src') ?? '')
-        .filter(isOffOrigin)
+        .filter((script) => isOffOrigin(script.getAttribute('src') ?? ''))
+        .map(describeBuiltElement)
       expect(external, `${path} loads a script from another origin`).toEqual([])
     }
   })
@@ -183,9 +186,8 @@ describe('the built site, site/out', () => {
       const document = parse(html)
       const offenders = FETCHING_ATTRIBUTES.flatMap(([selector, attribute]) =>
         [...document.querySelectorAll(selector)]
-          .map((element) => element.getAttribute(attribute) ?? '')
-          .filter(isOffOrigin)
-          .map((value) => `<${selector.split('[')[0]} ${attribute}="${value}">`),
+          .filter((element) => isOffOrigin(element.getAttribute(attribute) ?? ''))
+          .map((element) => `${describeBuiltElement(element)}, its ${attribute}`),
       )
       expect(offenders, `${path} fetches from another origin`).toEqual([])
     }
@@ -201,7 +203,7 @@ describe('the built site, site/out', () => {
       const elements = [...document.querySelectorAll('*')].flatMap((element) =>
         [...element.attributes]
           .filter((attribute) => providerMentions(attribute.value).length > 0)
-          .map((attribute) => `<${element.tagName.toLowerCase()} ${attribute.name}="${attribute.value}">`),
+          .map((attribute) => `${describeBuiltElement(element)}, its ${attribute.name}`),
       )
       expect(elements, `${path} names a mailing provider outside the signup link`).toEqual([])
 
@@ -228,16 +230,14 @@ describe('the built site, site/out', () => {
 
   it('has no form, input, textarea or select anywhere: no page can take an address', () => {
     for (const { path, html } of documents) {
-      const fields = [...parse(html).querySelectorAll('form, input, textarea, select')].map(
-        (element) => element.outerHTML.slice(0, 120),
-      )
+      const fields = [...parse(html).querySelectorAll('form, input, textarea, select')].map(describeBuiltElement)
       expect(fields, `${path} has somewhere to type`).toEqual([])
     }
   })
 
   it('has no iframe, object or embed at all', () => {
     for (const { path, html } of documents) {
-      expect(parse(html).querySelectorAll('iframe, frame, object, embed'), path).toHaveLength(0)
+      expect(parse(html).querySelectorAll('iframe, frame, object, embed').length, path).toBe(0)
     }
   })
 })
@@ -284,8 +284,11 @@ describe('the built site and Instagram, site/out', () => {
       const footer = document.querySelector('footer')
       expect(footer, `${path} has no footer`).not.toBeNull()
       const links = accountLinks(footer!)
-      expect(links, `${path} has no link to the Instagram account in its footer`).toHaveLength(1)
-      expect(links[0]?.textContent).toBe(`${instagram.label} (${instagram.externalLinkNote})`)
+      expect(links.length, `${path} has no link to the Instagram account in its footer`).toBe(1)
+      expect(
+        links[0]?.textContent === `${instagram.label} (${instagram.externalLinkNote})`,
+        `${path}: the Instagram link's text is not its label and external-link note`,
+      ).toBe(true)
       expect(links[0]?.getAttribute('rel')?.split(' '), path).toEqual(
         expect.arrayContaining(['noopener', 'noreferrer']),
       )
@@ -294,7 +297,7 @@ describe('the built site and Instagram, site/out', () => {
 
   it('links it from the body of the contact page too', () => {
     const main = parse(readFileSync(join(outDirectory, 'contact/index.html'), 'utf8')).querySelector('main')
-    expect(accountLinks(main!)).toHaveLength(1)
+    expect(accountLinks(main!).length).toBe(1)
   })
 
   it('carries the address only on <a href>: no other element or attribute holds it', () => {
@@ -313,9 +316,8 @@ describe('the built site and Instagram, site/out', () => {
     for (const { path, document } of documents) {
       const offenders = FETCHING_ATTRIBUTES.flatMap(([selector, attribute]) =>
         [...document.querySelectorAll(selector)]
-          .map((element) => element.getAttribute(attribute) ?? '')
-          .filter((value) => metaPatterns.some(({ pattern }) => pattern.test(value)))
-          .map((value) => `<${selector.split('[')[0]} ${attribute}="${value}">`),
+          .filter((element) => metaPatterns.some(({ pattern }) => pattern.test(element.getAttribute(attribute) ?? '')))
+          .map((element) => `${describeBuiltElement(element)}, its ${attribute}`),
       )
       expect(offenders, `${path} loads something from Instagram or Meta`).toEqual([])
     }

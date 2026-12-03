@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { exportedFiles, readExported } from './built-export'
+import { expectBuilt, exportedFiles, readExported } from './built-export'
 
 /**
  * The contact page as exported: its mailto survives the build and nothing on it collects data
@@ -9,11 +9,11 @@ import { exportedFiles, readExported } from './built-export'
 describe('the built contact page', () => {
   it('carries a mailto link and nothing that collects data', () => {
     const html = readExported('contact/index.html')
-    expect(html).toContain('href="mailto:charles.clark@wfbschools.com"')
+    expectBuilt(html, 'the built contact page').toContain('href="mailto:charles.clark@wfbschools.com"')
     // The navigation's disclosure button is part of the frame, so only form controls that would
     // collect something are forbidden here.
     for (const pattern of [/<form\b/i, /<input\b/i, /<textarea\b/i, /<select\b/i]) {
-      expect(html, `the built contact page contains ${pattern}`).not.toMatch(pattern)
+      expectBuilt(html, 'the built contact page').notToContain(pattern)
     }
   })
 
@@ -30,7 +30,7 @@ describe('the built contact page', () => {
     for (const path of files) {
       const content = readExported(path)
       for (const pattern of [/document\.cookie/, /localStorage/, /sessionStorage/]) {
-        expect(content, `${path} uses ${pattern}`).not.toMatch(pattern)
+        expectBuilt(content, path).notToContain(pattern)
       }
     }
   })

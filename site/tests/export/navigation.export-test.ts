@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { loadPages, loadSiteSettings } from '@/lib/content'
 
-import { exportedFiles, exportedPagePath, readExported } from './built-export'
+import { expectBuilt, exportedFiles, exportedPagePath, readExported } from './built-export'
 
 /**
  * Navigation and footer placement in the built files, which is what a visitor actually gets
@@ -23,16 +23,16 @@ describe('the exported navigation', () => {
   it.each(settings.primaryNavigation)('%s marks itself current in the export', (slug) => {
     const route = pages.find((page) => page.slug === slug)!.route
     const header = section(read(slug), 'header')
-    expect(header, `${slug} has no header in the export`).not.toBe('')
+    expect(header.length, `${slug} has no header in the export`).toBeGreaterThan(0)
     const current = [...header.matchAll(/<a[^>]*aria-current="page"[^>]*>/g)]
-    expect(current, `${slug} marks no navigation link as the current page`).toHaveLength(1)
-    expect(current[0]?.[0]).toContain(`href="${route}"`)
+    expect(current.length, `${slug} marks no navigation link as the current page`).toBe(1)
+    expectBuilt(current[0]?.[0] ?? '', `${slug}'s current navigation link`).toContain(`href="${route}"`)
   })
 
   it.each(settings.primaryNavigation)('%s keeps the utility links in the footer', (slug) => {
     const html = read(slug)
-    expect(section(html, 'footer')).toContain('href="/accessibility/"')
-    expect(section(html, 'header')).not.toContain('href="/accessibility/"')
+    expectBuilt(section(html, 'footer'), `${slug}'s footer`).toContain('href="/accessibility/"')
+    expectBuilt(section(html, 'header'), `${slug}'s header`).notToContain('href="/accessibility/"')
   })
 
   // v1-e37-t15: News is in the header and stays in the footer, on every page the export writes,
@@ -41,16 +41,12 @@ describe('the exported navigation', () => {
     '%s links News from the header and the footer',
     (path) => {
       const html = readExported(path)
-      expect(section(html, 'header'), `${path} has no News link in its header`).toContain(
-        'href="/news/"',
-      )
-      expect(section(html, 'footer'), `${path} has no News link in its footer`).toContain(
-        'href="/news/"',
-      )
+      expectBuilt(section(html, 'header'), `${path}'s header`).toContain('href="/news/"')
+      expectBuilt(section(html, 'footer'), `${path}'s footer`).toContain('href="/news/"')
     },
   )
 
   it('marks nothing current on a page outside the navigation', () => {
-    expect(section(read('accessibility'), 'header')).not.toContain('aria-current')
+    expectBuilt(section(read('accessibility'), 'header'), "the accessibility page's header").notToContain('aria-current')
   })
 })

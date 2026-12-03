@@ -69,7 +69,15 @@ snapshot copy by `place_evidence_on_card`, given the team's cite as its cite tex
 platform's `EvidenceVerifier` against the copy, whose verdict is what the render shows. Nothing
 here sets a card VERIFIED. Every id and time in it comes from the case, so a case renders to the
 same bytes every time. `--check` renders without writing and fails on any case whose committed
-`expected.docx` differs or is missing.
+`expected.docx` is missing or differs from the render in what a reader sees. It compares structure,
+never bytes (`v1-e09-t02-docx-golden-tests`, the PM's ruling of 2026-12-02): through
+`tests/golden/docx_structure.py`, the comparison CI's golden DOCX suite uses, it prints each
+difference as the case, paragraph index, run range, property and both values, never text.
+
+`--check` is the one golden check that runs the whole chain from snapshot to render. CI's
+`tests/golden/test_docx_goldens.py` replays the card each `expected.docx` records, with no snapshot,
+so it sees a renderer change but not a change upstream of it (the evidence cut, the card mapping, the
+verdict). After such a change, regenerate with `--render-expected`, then run `--check`.
 
 Owned by `v1-e09-t01-golden-card-fixtures`.
 """
@@ -95,6 +103,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import golden_snapshots as snapshots  # noqa: E402
 import import_golden_card as golden  # noqa: E402
+from tests.golden.docx_structure import describe, differences, extract  # noqa: E402
 
 from debate_core.application.evidence_verifier import EvidenceVerifier  # noqa: E402
 from debate_core.application.snapshot_service import SnapshotService  # noqa: E402
@@ -131,6 +140,7 @@ __all__ = [
     "CaseLabel",
     "LabelProblem",
     "LabelRefused",
+    "cite_text",
     "golden_id",
     "label_case",
     "main",
@@ -475,7 +485,7 @@ class _NoIds:
         raise AssertionError("verifying a golden card mints no id")
 
 
-def _cite_text(expected: dict[str, Any]) -> CiteText:
+def cite_text(expected: dict[str, Any]) -> CiteText:
     cite = expected["cite"]
     short = cite.get("short_cite") or cite["full_cite"].split("[", 1)[0].strip() or expected["case_id"]
     full = cite["full_cite"] if cite["full_cite"].startswith(short) else f"{short} {cite['full_cite']}"
@@ -536,7 +546,7 @@ def render_case(case_dir: Path, snapshot_folder: Path, profile: ResolvedFormatPr
         cards=(card,),
         snapshots=(SnapshotReference.of(snapshot),),
     )
-    return render_cards_docx(manifest, [CardToRender(card, _cite_text(expected), reasons)], profile)
+    return render_cards_docx(manifest, [CardToRender(card, cite_text(expected), reasons)], profile)
 
 
 # --------------------------------------------------------------------------------------------
@@ -584,9 +594,14 @@ def _render_all(fixtures_dir: Path, snapshot_folder: Path, *, check: bool) -> in
             continue
         rendered += 1
         if check:
-            if not target.is_file() or target.read_bytes() != content:
+            if not target.is_file():
                 differ += 1
-                print(f"{case_dir.name}: expected.docx {'is missing' if not target.is_file() else 'differs'}")
+                print(f"{case_dir.name}: expected.docx is missing")
+            elif found := differences(extract(target.read_bytes()), extract(content)):
+                differ += 1
+                print(f"{case_dir.name}: expected.docx differs")
+                for line in describe(case_dir.name, found).splitlines():
+                    print(f"  {line}")
         else:
             target.write_bytes(content)
     verb = "rendered and compared" if check else "rendered"

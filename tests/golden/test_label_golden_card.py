@@ -9,6 +9,7 @@ highlighted warrant is the invented page's own occurrence of `WARRANT`.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 import zipfile
@@ -348,6 +349,49 @@ def test_the_render_check_fails_when_a_label_changes_or_a_render_is_missing(
     assert f"{missing}: expected.docx is missing" in out
     assert (rendered.fixtures / changed / label.EXPECTED_RENDER_NAME).read_bytes() == before
     assert not (rendered.fixtures / missing / label.EXPECTED_RENDER_NAME).exists()
+
+
+def _repack(path: Path, change: tuple[bytes, bytes] | None = None) -> None:
+    """Rewrite the package at `path` with new zip timestamps and no compression, and `change` applied
+    once to `word/document.xml`: the bytes always change, what a reader sees only with `change`."""
+    with zipfile.ZipFile(path) as source:
+        members = [(info.filename, source.read(info)) for info in source.infolist()]
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as target:
+        for name, content in members:
+            if change is not None and name == "word/document.xml":
+                assert change[0] in content
+                content = content.replace(change[0], change[1], 1)
+            target.writestr(zipfile.ZipInfo(name, date_time=(2001, 2, 3, 4, 5, 6)), content)
+
+
+def test_the_render_check_compares_what_a_reader_sees_not_bytes(
+    rendered: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # v1-e09-t02 (the PM's ruling of 2026-12-02): the forbidden list rules out a byte comparison.
+    path = rendered.fixtures / rendered.case_for("marked") / label.EXPECTED_RENDER_NAME
+    before = path.read_bytes()
+    _repack(path)
+    assert path.read_bytes() != before
+    assert _label(rendered, "--render-expected", "--check") == 0
+    assert "rendered and compared 6, differ 0, not rendered 0" in capsys.readouterr().out
+
+
+def test_the_render_check_names_the_paragraph_and_run_where_a_render_differs_and_prints_no_text(
+    rendered: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    changed = rendered.case_for("marked")
+    _repack(
+        rendered.fixtures / changed / label.EXPECTED_RENDER_NAME,
+        (b'<w:rStyle w:val="StyleUnderline"/>', b""),
+    )
+    assert _label(rendered, "--render-expected", "--check") == 1
+    out = capsys.readouterr().out
+    assert f"{changed}: expected.docx differs" in out
+    lines = [line.strip() for line in out.splitlines() if line.strip().startswith(f"{changed}: paragraph ")]
+    assert lines, out
+    assert re.fullmatch(rf"{changed}: paragraph 3, run \d+ \[\d+, \d+\): .+ expected .+, got .+", lines[0])
+    for text in (WARRANT, FILLER, SENTINEL):
+        assert text not in out
 
 
 def test_a_render_carries_only_the_renderers_own_name_and_check_accepts_it(

@@ -489,8 +489,9 @@ function announcementFiles(directory: string): { files: string[]; problems: Poli
  * True when a site path such as /brand/mark.png is a file in the public folder, spelled exactly as
  * the file is named. The bucket and the CDN match a path letter for letter, so /Brand/mark.png is a
  * broken image in prod even where a Mac's disk, which ignores case, finds the file; each part of
- * the path is therefore looked up among its folder's names rather than opened. A path that steps
- * out of the folder, or names a folder, is never one.
+ * the path is therefore looked up among its folder's names rather than opened. A folder's names
+ * never include "." or "..", so a path that steps out of the folder is never one either, and nor
+ * is a path that names a folder.
  */
 export function isPublicFile(publicDirectory: string, sitePath: string): boolean {
   let parts: string[]
@@ -500,9 +501,6 @@ export function isPublicFile(publicDirectory: string, sitePath: string): boolean
       .filter((part) => part !== '')
       .map((part) => decodeURIComponent(part))
   } catch {
-    return false
-  }
-  if (parts.length === 0 || parts.some((part) => part === '.' || part === '..' || /[/\\]/.test(part))) {
     return false
   }
   let path = publicDirectory

@@ -31,7 +31,9 @@ no exceptions.
   handle, home address or bus route for any student.
 - **No student names in the tournament schedule, at all.** Write "the Public Forum teams", not
   names. An announcement can name a student only if their family's media-consent form for this
-  season is on file and Charlie has checked it.
+  season is on file and Charlie has checked it, and then only in the published form: the name
+  exactly as `site/content/media-consent.yaml` writes it, then the graduation year in brackets,
+  such as "Jordan Rivera (2028)", every time the name appears.
 - **No photos.** Photos go through Charlie, who checks consent for every person in the picture.
 - **Never place a named student at a time and place.** "The bus leaves at 6:30 AM" is fine.
   "Jordan rides with Mr. Smith" is not, and neither is a hotel room list or a roster.
@@ -181,7 +183,41 @@ so changing one of them alone fails. In the same edit:
   [start-of-season check](../policies/website-publishing.md#consent-renewal-and-the-start-of-season-check)
   and brings each entry up to date before the change is published; until then the site's tests
   fail on every entry not yet brought up to date, and a prod build refuses every student the site
-  names and every photograph it shows whose entry is not.
+  names in a new item, and every photograph it shows, whose entry is not.
+
+**Names in last season's items stay** (the coach's ruling of 2026-12-03). An announcement or a
+result published during a season keeps the names that season's consent allowed: the build checks
+each one against consent as of its own date, and a new item needs consent for the new season. So
+at the start-of-season check, Charlie keeps each student's entry and its last-season record:
+
+- **A student whose form is renewed:** move the entry's `season`, `consentReference` and
+  `dateChecked` into a list under it called `earlierSeasons`, then write the new season's in their
+  place. The entry then names the student on new items and keeps last season's items as they were:
+
+  ```yaml
+  - publishedName: Jordan Rivera
+    publishedForm: full-name-and-class-year
+    graduationYear: 2028
+    consentReference: MC-2027-014
+    season: '2027-28'
+    dateChecked: 2027-08-20
+    earlierSeasons:
+      - season: '2026-27'
+        consentReference: MC-2026-014
+        dateChecked: 2026-09-18
+  ```
+- **A student who has graduated:** leave the entry as it is while last season's items name them.
+  The build knows a graduate from the graduation year, so it does not warn about the entry, and no
+  new item can name them.
+- **A returning student whose form has not arrived:** leave the entry as it is. Last season's items
+  keep the name, a new item cannot name them, and the build and the tests flag the entry until the
+  form arrives and it is renewed as above.
+
+**Removal on request still wins, at once.** Deleting a student's entry, or changing it to
+`first-name-only`, takes the full name off every season's items in one edit: any item still naming
+them fails the build, naming the file, until it is edited. That is the
+[Removal on request](../policies/website-publishing.md#removal-on-request) clock, and it does not
+wait for an item's expiry.
 
 The build refuses a date outside the season, which is what catches a typed year left over from
 last season.
@@ -781,9 +817,11 @@ Tuesday is shown through Tuesday and disappears from the first site built on Wed
 nothing is deployed that week, it stays up. When it has to be gone on a particular day, deploy that
 day. The build decides "today" in Wisconsin time (America/Chicago), whatever computer runs it.
 
-An expired file can stay in the folder. Delete expired files at the end of the season: the build
-checks every file, expired or not, so a file naming a student whose consent has lapsed fails the
-build even when nobody can see it.
+An expired file can stay in the folder. The build checks every file, expired or not, so delete
+expired files at the end of the season. A file from last season that names a student still passes
+while that student's entry keeps last season's record (the start-of-season steps under
+[Events](#events-the-tournament-schedule-file)); once the entry is deleted or
+changed to the first name only, the file fails the build even when nobody can see it.
 
 ### Take an announcement down
 
@@ -811,6 +849,13 @@ Send the picture to Charlie, who strips its location and camera data, puts it in
 (under `images` for a picture of people, `nonPersonImages` for one with nobody in it). The build
 refuses an image with no entry, or one whose consent is for another season or not yet confirmed.
 
+The path in `image`, and in a picture in the text, is the file's path under `site/public/`,
+starting with `/` and spelled exactly as the file is named, **capital letters included**:
+`/photos/Orientation.jpg` is not `/photos/orientation.jpg`. A Mac finds the file either way, but
+the public site does not, so the build checks the spelling itself and refuses a path that is not
+a file there. The entry in `site/content/media-consent.yaml` carries the same path, so correct a
+mistyped path in both places.
+
 The `alt` text is published too: a screen reader reads it aloud, and a browser shows it when the
 picture does not load. So is a caption written `![alt text](/photos/name.jpg "caption")`. Both are
 held to the same rules as the text of the announcement. "Two debaters at the podium" is the default;
@@ -822,6 +867,12 @@ Everything in [Never post these about students](#never-post-these-about-students
 announcement, its title, its picture's alt text and its file name. In short: no student contact
 details, no student named without a current consent entry (and never an opponent), no named student
 placed at a time and place, nothing sensitive, no photo without consent, and no HTML or embed.
+
+**A student is named in the published form, every time.** That is the name exactly as
+`site/content/media-consent.yaml` writes it, then a space and the graduation year in brackets:
+"Congratulations to Jordan Rivera (2028)", the same form the results page prints. Write it that way
+on the second mention too, or write "she", "he" or "they" instead. A student whose family asked for
+the first name only is named by the first name alone, or not at all.
 
 ### What the build refuses
 
@@ -838,7 +889,11 @@ policy it breaks. It refuses:
 - an email address that is not the coach's, any phone number, and a capitalised name nobody has
   reviewed, in the title, the text, the alt text or a caption;
 - a picture with no media-consent entry, or one for another season;
+- a picture whose path is not a file in `site/public/`, spelled letter for letter;
 - a student named whose consent entry is for another season or was not checked this season;
+- a student named without the published form, "Jordan Rivera (2028)", wherever the name appears:
+  the year left off, another year, or the year written another way. The message names the consent
+  entry, never the student. A student whose entry allows the first name only, named in full;
 - a file name that comes to the same address as another's, a file name with a consented student's
   name in it, and any file in the folder that is not a `.md` file.
 

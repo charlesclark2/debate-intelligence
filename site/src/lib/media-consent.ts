@@ -36,8 +36,24 @@ const isoDate = z
 const season = z.string().regex(SEASON_PATTERN, 'must look like 2026-27')
 
 /**
+ * The consent that stood for a season before the entry's own: kept so that season's items keep the
+ * names they were published with (the coach's ruling of 2026-12-03, v1-e37-t16). A record points
+ * at a form the office confirmed, so a reference still to come is no record at all.
+ */
+export const earlierSeasonSchema = z.object({
+  season,
+  consentReference: z.string().min(1),
+  dateChecked: isoDate,
+})
+
+/**
  * The full published form is "Jordan Rivera (2028)", so an entry that chooses it carries the year
  * it prints; without one the build would have nothing to put in the brackets (v1-e37-t06).
+ *
+ * `season`, `consentReference` and `dateChecked` are the latest consent on file. `earlierSeasons`
+ * holds the records of seasons before it (v1-e37-t16). One entry per student holds them all, so
+ * deleting it, or changing its publishedForm, takes the name off every season's items at once:
+ * Removal on request always wins.
  */
 export const consentedStudentSchema = z
   .object({
@@ -47,11 +63,39 @@ export const consentedStudentSchema = z
     consentReference: z.string().min(1),
     season,
     dateChecked: isoDate,
+    earlierSeasons: z.array(earlierSeasonSchema).optional(),
   })
   .refine(
     (student) => student.publishedForm !== 'full-name-and-class-year' || student.graduationYear !== undefined,
     { path: ['graduationYear'], message: 'is required when publishedForm is full-name-and-class-year' },
   )
+  .superRefine((student, ctx) => {
+    const seen = new Set<string>()
+    for (const [index, record] of (student.earlierSeasons ?? []).entries()) {
+      if (record.season >= student.season) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['earlierSeasons', index, 'season'],
+          message: `must be a season before the entry's own (${student.season})`,
+        })
+      }
+      if (seen.has(record.season)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['earlierSeasons', index, 'season'],
+          message: `${record.season} is recorded twice`,
+        })
+      }
+      seen.add(record.season)
+      if (isReferenceToCome(record.consentReference)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['earlierSeasons', index, 'consentReference'],
+          message: "an earlier season's record points at a form the office confirmed, never a reference still to come",
+        })
+      }
+    }
+  })
 
 export const consentedImageSchema = z.object({
   path: z.string().min(1),
@@ -171,6 +215,61 @@ export function isStale(entry: { season: string; dateChecked: string }, currentS
   return (
     entry.season !== currentSeason || checked < seasonStart(currentSeason) || checked > seasonEnd(currentSeason)
   )
+}
+
+/** The season a date falls in: 2026-11-02 is in 2026-27, and 2027-07-31 is its last day. */
+export function seasonOf(date: string): string {
+  const year = Number.parseInt(date.slice(0, 4), 10)
+  const startYear = date.slice(5) >= '08-01' ? year : year - 1
+  return `${startYear}-${String((startYear + 1) % 100).padStart(2, '0')}`
+}
+
+/**
+ * The season whose consent an item's names are checked against: the item's own season, or the
+ * current one when that is earlier (the coach's ruling of 2026-12-03, v1-e37-t16). An item from
+ * an earlier season keeps the names that season's consent allowed; any other item, new or dated
+ * ahead, needs current consent.
+ */
+export function consentSeasonFor(itemSeason: string, currentSeason: string): string {
+  return itemSeason < currentSeason ? itemSeason : currentSeason
+}
+
+/**
+ * True when the entry records consent for the season, confirmed inside it: its latest record, or
+ * one of its earlierSeasons. The same test isStale applies to the latest record.
+ */
+export function hasConsentFor(entry: ConsentedStudent, forSeason: string): boolean {
+  return [entry, ...(entry.earlierSeasons ?? [])].some(
+    (record) => record.season === forSeason && !isStale(record, forSeason),
+  )
+}
+
+/**
+ * True when the student had graduated before the season began: the class of 2027 by 2027-28. Such
+ * an entry is kept only for earlier seasons' items, since no form is to come.
+ */
+export function hasGraduated(entry: ConsentedStudent, currentSeason: string): boolean {
+  return entry.graduationYear !== undefined && entry.graduationYear <= seasonStart(currentSeason).getUTCFullYear()
+}
+
+/**
+ * A student's name as the site prints it, "Jordan Rivera (2028)", for an item whose names are
+ * checked against `forSeason` (consentSeasonFor), or null when the entry allows no full name:
+ * no consent recorded for that season (hasConsentFor), or a family's request for the first name
+ * only (docs/policies/website-publishing.md, Students 1, 2 and 4). The one definition of the
+ * published form: a result's line is built from it (src/lib/results.ts), and the guard holds every
+ * other page and announcement to it (src/lib/publishing-policy.ts, v1-e37-t16), so the two can
+ * never disagree.
+ */
+export function publishedNameOf(entry: ConsentedStudent, forSeason: string): string | null {
+  if (
+    !hasConsentFor(entry, forSeason) ||
+    entry.publishedForm !== 'full-name-and-class-year' ||
+    entry.graduationYear === undefined
+  ) {
+    return null
+  }
+  return `${entry.publishedName} (${entry.graduationYear})`
 }
 
 export function loadMediaConsent(contentDirectory: string = defaultContentDirectory()): MediaConsent {

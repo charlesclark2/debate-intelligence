@@ -14,10 +14,14 @@ import {
   consentGuardedContent,
   consentPlaceholders,
   REVIEWED_SINGLE_WORDS,
+  consentSeasonFor,
   consentedStudentSchema,
+  hasConsentFor,
+  hasGraduated,
   isStale,
   loadMediaConsent,
   seasonEnd,
+  seasonOf,
   seasonStart,
 } from '@/lib/media-consent'
 import {
@@ -32,7 +36,7 @@ import { announcementsGuardedContent } from '@/lib/announcements'
 import { resultsGuardedContent } from '@/lib/results'
 import { loadSchedule, scheduleGuardedContent } from '@/lib/tournaments'
 
-import { STUDENTS, contentWith, replaceOnce, shippedContentWith, withConsent } from './content-fixture'
+import { ROLLED_OVER, STUDENTS, contentWith, replaceOnce, rolledOver, shippedContentWith, withConsent } from './content-fixture'
 
 /**
  * The content guard (v1-e36-t04 acceptance criterion 3).
@@ -344,18 +348,66 @@ describe('named students', () => {
     )
   })
 
-  it('passes when the student has a current-season consent entry', () => {
-    const students = [
+  const current = {
+    publishedName: 'Jordan Rivera',
+    publishedForm: 'full-name-and-class-year' as const,
+    graduationYear: 2028,
+    consentReference: 'MC-2026-014',
+    season: CASE_SEASON,
+    dateChecked: '2026-09-18',
+  }
+
+  it('passes when the student has a current-season consent entry and is named in the published form', () => {
+    expect(check('Jordan Rivera (2028) reached quarterfinals.', { season: CASE_SEASON, students: [current] }).errors).toEqual([])
+  })
+
+  /**
+   * The published form on every page, not only in results (Students 1; v1-e37-t16). Until then a
+   * consented name passed here with its year left off. The finding names the consent entry, never
+   * the student, as the warnings do (Students 10).
+   */
+  it.each([
+    ['without the graduation year', 'Jordan Rivera reached quarterfinals.'],
+    ['with another graduation year', 'Jordan Rivera (2027) reached quarterfinals.'],
+    ['in the published form once and without it once', 'Jordan Rivera (2028) reached quarterfinals. Jordan Rivera spoke first.'],
+  ])('fails when a current-season student is named %s, naming the entry and the rule', (_case, markdown) => {
+    const { errors } = check(markdown, { season: CASE_SEASON, students: [current] })
+    expect(errors).toEqual([
       {
-        publishedName: 'Jordan Rivera',
-        publishedForm: 'full-name-and-class-year' as const,
-        graduationYear: 2028,
-        consentReference: 'MC-2026-014',
-        season: CASE_SEASON,
-        dateChecked: '2026-09-18',
+        location: 'content/pages/example.md',
+        message:
+          'names the student of consent entry MC-2026-014 without the published form of the name: ' +
+          'the name exactly as content/media-consent.yaml writes it, then " (2028)", every time it appears',
+        rule: 'Students 1',
       },
-    ]
-    expect(check('Jordan Rivera reached quarterfinals.', { season: CASE_SEASON, students }).errors).toEqual([])
+    ])
+  })
+
+  const reduced = {
+    publishedName: 'Casey Park',
+    publishedForm: 'first-name-only' as const,
+    consentReference: 'MC-2026-052',
+    season: CASE_SEASON,
+    dateChecked: '2026-09-18',
+  }
+  const firstNameOnly = {
+    location: 'content/pages/example.md',
+    message:
+      'names the student of consent entry MC-2026-052 in full, and the entry allows the first ' +
+      'name only. Write the first name alone, or name nobody',
+    rule: 'Students 1 and 4',
+  }
+
+  it('fails when a student whose entry allows the first name only is named in full', () => {
+    expect(check('Casey Park helped.', { season: CASE_SEASON, students: [reduced] }).errors).toEqual([firstNameOnly])
+  })
+
+  /** The year on its own cannot keep the name off: the form's own rule has to (a planted break). */
+  it('fails the same way when that entry carries a graduation year, even written in the full form', () => {
+    const withYear = { ...reduced, graduationYear: 2028 }
+    expect(check('Casey Park (2028) helped.', { season: CASE_SEASON, students: [withYear] }).errors).toEqual([
+      firstNameOnly,
+    ])
   })
 
   it('fails when the only consent entry is from a previous season', () => {
@@ -372,6 +424,103 @@ describe('named students', () => {
     expect(messages('Jordan Rivera reached quarterfinals.', { students })).toMatch(
       /whose consent entry is for season 2025-26/,
     )
+  })
+})
+
+/**
+ * Consent as of an item's own season: the coach's ruling of 2026-12-03 (v1-e37-t16, option A). A
+ * page that says which season it is from (an announcement, by its date; a result, by its file's
+ * season) has its names checked against that season's consent, or the current season's when that
+ * is earlier: a new item needs current consent. A page that says nothing is checked against the
+ * current season, as every page was before. The manifest is ROLLED_OVER, moved to 2027-28.
+ */
+describe("consent as of an item's own season", () => {
+  const rolled = loadMediaConsent(contentWith({ 'media-consent.yaml': rolledOver() }))
+  const NAMED = 'Sam Okafor (2027) reached quarterfinals.'
+  const STALE = /names "Sam Okafor", whose consent entry is for season 2026-27, checked 2026-09-18\. Consent does not carry over between seasons/
+  const guard = (input: Partial<Parameters<typeof checkPublishingPolicy>[0]>) =>
+    checkPublishingPolicy({ pages: [], settings, consent: rolled, ...input })
+  const errorText = (input: Partial<Parameters<typeof checkPublishingPolicy>[0]>) =>
+    guard(input).errors.map((error) => error.message).join('\n')
+
+  it("checks a page from last season against last season's consent", () => {
+    expect(guard({ pages: [{ ...pageFrom(NAMED), consentSeason: '2026-27' }] }).errors).toEqual([])
+  })
+
+  it('checks a page that names no season against the current one', () => {
+    expect(errorText({ pages: [pageFrom(NAMED)] })).toMatch(STALE)
+  })
+
+  it('holds a page from a season after the current one to current consent', () => {
+    const renewedNamed = { ...pageFrom('Jordan Rivera (2028) reached quarterfinals.'), consentSeason: '2028-29' }
+    expect(guard({ pages: [renewedNamed] }).errors).toEqual([])
+    expect(errorText({ pages: [{ ...pageFrom(NAMED), consentSeason: '2028-29' }] })).toMatch(STALE)
+  })
+
+  it('reads the season of a date from 1 August to 31 July', () => {
+    expect(seasonOf('2026-07-31')).toBe('2025-26')
+    expect(seasonOf('2026-08-01')).toBe('2026-27')
+    expect(seasonOf('2026-12-31')).toBe('2026-27')
+    expect(seasonOf('2027-01-01')).toBe('2026-27')
+    expect(seasonOf('2099-08-01')).toBe('2099-00')
+  })
+
+  it('accepts a name on a built page against any season the page shows, and only those', () => {
+    const html = `<main><p>${NAMED}</p></main>`
+    expect(guard({ builtPages: [{ location: '/news/', html, consentSeasons: ['2026-27', '2027-28'] }] }).errors).toEqual([])
+    expect(errorText({ builtPages: [{ location: '/news/', html, consentSeasons: ['2027-28'] }] })).toMatch(STALE)
+    expect(errorText({ builtPages: [{ location: '/news/', html }] })).toMatch(STALE)
+  })
+
+  it('still holds a page from last season to the published form', () => {
+    const page = { ...pageFrom('Sam Okafor reached quarterfinals.'), consentSeason: '2026-27' }
+    expect(errorText({ pages: [page] })).toMatch(/names the student of consent entry MC-2026-021 without the published form/)
+  })
+
+  /**
+   * A graduate's entry is kept only for the earlier seasons' items: no form is to come, so the
+   * start-of-season warning would be noise all season. A returning student's lapsed entry still
+   * warns, because the start-of-season check is still owed on it.
+   */
+  it('prints no start-of-season warning for a graduate kept for earlier items, and still warns for a student not renewed', () => {
+    const warnings = guard({}).warnings.map((warning) => warning.message).join('\n')
+    expect(warnings).toMatch(/consent MC-2026-033 was last checked 2026-09-18 for season 2026-27/)
+    expect(warnings).not.toMatch(/MC-2026-021/)
+    expect(warnings).not.toMatch(/MC-2027-0/)
+  })
+})
+
+/**
+ * A student entry keeps the consent records of earlier seasons beside the current one, so that a
+ * renewed student's earlier items keep their names (v1-e37-t16). One entry per student, so a
+ * removal or a reduced-name request edits every season at once.
+ */
+describe("earlier seasons in a student entry", () => {
+  const { renewed } = ROLLED_OVER
+  const manifest = (earlierSeasons: Array<{ season: string; consentReference: string; dateChecked: string }>) =>
+    contentWith({ 'media-consent.yaml': rolledOver([{ ...renewed, earlierSeasons }]) })
+
+  it('reads them', () => {
+    const entry = loadMediaConsent(contentWith({ 'media-consent.yaml': rolledOver() })).students.find(
+      (student) => student.consentReference === renewed.consentReference,
+    )
+    expect(entry?.earlierSeasons).toEqual([{ season: '2026-27', consentReference: 'MC-2026-014', dateChecked: '2026-09-18' }])
+  })
+
+  it.each([
+    ["the entry's own season", [{ season: '2027-28', consentReference: 'MC-2027-099', dateChecked: '2027-08-20' }], /students\.0\.earlierSeasons\.0\.season: must be a season before the entry's own \(2027-28\)/],
+    ['a later season', [{ season: '2028-29', consentReference: 'MC-2028-099', dateChecked: '2028-08-20' }], /students\.0\.earlierSeasons\.0\.season: must be a season before the entry's own \(2027-28\)/],
+    [
+      'one season twice',
+      [
+        { season: '2026-27', consentReference: 'MC-2026-014', dateChecked: '2026-09-18' },
+        { season: '2026-27', consentReference: 'MC-2026-015', dateChecked: '2026-10-18' },
+      ],
+      /students\.0\.earlierSeasons\.1\.season: 2026-27 is recorded twice/,
+    ],
+    ['a reference still to come', [{ season: '2026-27', consentReference: "'[[TBD: reference]]'", dateChecked: '2026-09-18' }], /students\.0\.earlierSeasons\.0\.consentReference: an earlier season's record points at a form the office confirmed/],
+  ])('refuses a record for %s', (_case, earlierSeasons, reason) => {
+    expect(() => loadMediaConsent(manifest(earlierSeasons))).toThrow(reason)
   })
 })
 
@@ -415,7 +564,7 @@ describe('a consent entry checked after its season ends', () => {
   const published = [
     [
       'a name',
-      `${NAME} reached quarterfinals.`,
+      `${NAME} (2028) reached quarterfinals.`,
       /names "Jordan Rivera", whose consent entry is for season 2026-27, checked 2027-08-02/,
     ],
     [
@@ -925,10 +1074,21 @@ describe('the content this site actually ships', () => {
     const firstDay = seasonStart(consent.season)
     const lastDay = new Date(Date.UTC(firstDay.getUTCFullYear() + 1, 6, 31))
 
+    /**
+     * A graduate's entry may stay after the season rolls over, kept for the items of the seasons
+     * its consent stood in (the coach's rulings of 2026-10-30 and 2026-12-03; v1-e37-t16 loosens
+     * this check for it, as the first ruling said the task keeping such entries would). Any other
+     * entry is the current season's.
+     */
     it.each(consent.students.map((student, index) => [index + 1, student] as const))(
-      'entry %i has the manifest shape, for the current season, checked inside it',
+      "entry %i has the manifest shape, for the current season, checked inside it, or is a graduate's kept for earlier seasons",
       (_position, student) => {
         expect(consentedStudentSchema.safeParse(student).success).toBe(true)
+        if (hasGraduated(student, consent.season)) {
+          expect(student.season < consent.season).toBe(true)
+          expect(hasConsentFor(student, student.season)).toBe(true)
+          return
+        }
         expect(student.season).toBe(consent.season)
         expect(isStale(student, consent.season)).toBe(false)
         expect(new Date(student.dateChecked) <= lastDay).toBe(true)
@@ -942,7 +1102,8 @@ describe('the content this site actually ships', () => {
           student.publishedForm === 'full-name-and-class-year' ? 2 : 1,
         )
         if (student.graduationYear !== undefined) {
-          const seasonEndYear = firstDay.getUTCFullYear() + 1
+          // Plausible for the entry's own season, so a graduate's kept entry is held to its season.
+          const seasonEndYear = seasonStart(student.season).getUTCFullYear() + 1
           expect(student.graduationYear).toBeGreaterThanOrEqual(seasonEndYear)
           expect(student.graduationYear).toBeLessThanOrEqual(seasonEndYear + 4)
         }
@@ -959,16 +1120,17 @@ describe('the content this site actually ships', () => {
     })
   })
 
-  it('names nobody but students with a current-season consent entry', () => {
+  it("names nobody but students with consent for the page's season, the current one unless it is an earlier season's item", () => {
     const consented = new Map(
       consent.students.map((student) => [student.publishedName.toLowerCase(), student]),
     )
     for (const page of pages) {
+      const season = consentSeasonFor(page.consentSeason ?? consent.season, consent.season)
       for (const name of unreviewedNames(page.guardedHtml, consent.permittedNamePhrases)) {
         const entry = consented.get(name.toLowerCase())
         // The message names the file, not the name, so a failure prints no student's name.
         expect(entry, `${page.filePath} prints a name with no consent entry`).toBeDefined()
-        expect(isStale(entry!, consent.season), `${page.filePath} prints a lapsed name`).toBe(false)
+        expect(hasConsentFor(entry!, season), `${page.filePath} prints a lapsed name`).toBe(true)
       }
     }
   })

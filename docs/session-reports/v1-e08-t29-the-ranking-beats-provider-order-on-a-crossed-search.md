@@ -6,31 +6,39 @@
 | Spec | [`plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml`](../../plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml) |
 | Epic / release | `v1-e08-research-workflows` / `v1.4` |
 | Branch | `task/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search` |
-| Session status | IN PROGRESS: the PM has ruled; waiting for the finer replay's weight (ac2) <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: built and tested; waiting for the operator's replay of the built code (ac2) <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-This task is proposal first, and no code has changed. **Where it stands:** the positions block and
-the replay have both run (2026-12-02). The PM ruled the same day
-([The PM's ruling](#the-pms-ruling-2026-12-02)): a finer replay first, with the weight chosen by a
-rule fixed in advance, then the build. The finer replay block is with the operator, and the build
-waits for the weight it picks.
+**Where it stands:** the change the PM ruled is built and tested, and the scores are recorded in
+`docs/data/federated-ranking-labelled-searches.md`. The last step of ac2 is the operator's replay of
+the three searches through the built code ([Operator follow-ups](#operator-follow-ups)).
 
-* **The positions reproduced every record.** BM25 gives the not-relevant row its largest lead in
-  10 of 11 such pairs on t05, 16 of 23 on t14 and 41 of 47 on t16. But it separates the coach's rows
-  only on t05 ([What the positions show](#what-the-positions-show)).
-* **What the crossed searches' provider order has, and the ranking lacks, is OpenAlex's own order.**
-  Since v1-e08-t10, OpenAlex answers a search's queries in one joined request, so that order is
-  one relevance order over the whole search. t05 was asked one query per request, and its per-query
+* **The finding** ([What the positions show](#what-the-positions-show)). On the crossed searches,
+  BM25 over the union of every query's words barely tells the coach's relevant rows from the rest.
+  Provider order beats the ranking because it is OpenAlex's own order: since v1-e08-t10 that is one
+  relevance order over the whole search. t05 was asked one query per request, and its per-query
   order holds no relevant row in its top ten.
-* **The proposal:** an eighth feature, OpenAlex's relevance position (1 / log2(1 + position)). It
-  counts only where OpenAlex answered a search of several queries in joined requests.
-* **The replay** ([Replayed figures](#replayed-figures-2026-12-02)): at weight 0.30, t14 goes from 0.459
-  to 0.779 against provider order's 0.746, and t16 from 0.568 to 0.691 against 0.679. Both are lower
-  bounds, with 2 and 1 unseen rows. t05 is unchanged at 0.767, which the gate guarantees.
-* **What I recommend first** is a finer replay around 0.30, choosing the weight by a plateau rule
-  fixed in advance. 0.30 is the edge of the grid, the only weight that beats provider order on both
-  searches, and t14 jumps there.
+* **The change:** an eighth feature, `provider_relevance`, 1 / log2(1 + a result's best place in
+  OpenAlex's order). It counts only where the fan-out asked OpenAlex the search's several queries in
+  one call: every `--argument`/`--need` search and daily. A typed one-query search is unchanged.
+* **The weight is 0.30**, chosen by the PM's rule from the finer replay
+  ([The finer replay](#the-finer-replay-and-the-rules-weight-2026-12-02)):
+
+  | Search | Provider order | Before | Now |
+  |---|---|---|---|
+  | t05 | 0.000 | 0.767 | 0.767, unchanged |
+  | t14 | 0.746 | 0.459 | **0.779**, a lower bound: 2 unseen rows in the top ten |
+  | t16 | 0.679 | 0.568 | **0.691**, a lower bound: 1 unseen row in the top ten |
+
+  The window is narrow: at 0.40 and 0.50, t16 drops just below provider order (0.677).
+* **Tests failed first:** 27 new tests failed against a skeleton for their reasons
+  ([The build](#the-build)). 11 planted breaks were each caught, including the PM's three: the
+  feature on a typed one-query search, on t05's per-query positions, and a weight not read from the
+  table.
+* **Five CLI search tests moved**, each re-derived by hand in Deviations. Four are v1-e08-t24's
+  auto-cut budget tests: the fixture search now makes three cuts for three verified cards, not four.
+  Nothing in `tests/integration` moved, and no generated schema changed.
 
 ## Before the positions
 
@@ -399,37 +407,170 @@ grid, and that case shows up as "none qualifies". I tested both outcomes on the 
 pasted, it reported that no weight qualifies; with the provider comparison disabled in a scratch
 copy, it chose 0.20.
 
+## The finer replay and the rule's weight (2026-12-02)
+
+The operator ran the finer replay ([Operator commands that ran](#the-finer-replay-2026-12-02)). The
+rule chose **0.30**: at 0.30 and at 0.35, t14 and t16 are both above provider order, and t05 is
+unchanged at every weight. At 0.20 and 0.25, t14 is below provider order (0.646, 0.679). At 0.40 and
+0.50, t16 falls to 0.677, just below its 0.679, while t14 keeps rising (0.793, 0.842).
+
+| Search | Provider order | Before | At 0.30 | Relevant in the top ten | Unseen rows in the top ten |
+|---|---|---|---|---|---|
+| t05 | 0.000 | 0.767 | 0.767 | 3 | 1 |
+| t14 | 0.746 | 0.459 | 0.779 | 5 | 2 |
+| t16 | 0.679 | 0.568 | 0.691 | 6 | 1 |
+
+The relevant rows move from 2, 3, 5, 12, 52 and 76 to 1, 3, 4, 6, 10 and 13 on t14. On t16 they move
+from 2, 3, 4, 5, 7, 9, 56, 88, 98, 169 and 185 to 1, 2, 3, 5, 7, 10, 12, 33, 37, 49 and 66. The figures
+are lower bounds, with unseen rows counted not relevant (the PM's ruling 3(a)).
+
+## The build
+
+**The feature** (`federated_ranking_features.py`):
+* `relevance_places(statuses, providers=...)` numbers each answer of the named providers from 1, in
+  the provider's own order, and keeps each record's best (smallest) place across the queries'
+  answers. A record is keyed by its provider, the provider's own id, its URL and its title.
+* `provider_relevance(candidate, places)` is 1 / log2(1 + p), for the best place p any of a merged
+  source's records holds, and names the provider that gave it. It is unknown, and contributes
+  nothing, for a source no named provider placed.
+
+The replay scored exactly this: each OpenAlex record's best place across the per-query records, under
+the same key. On the made-up data, the built-code replay block gives the finer replay's 0.30 row to
+every digit: the same scores, unseen rows and relevant positions.
+
+**The gate** (the PM's ruling 2(a)):
+* The fan-out now records `asked_together` on the search's state: each `MultiQuerySearchProvider` it
+  asked more than one query in one call.
+* The rank stage counts the places only of providers that the table lists and that were asked
+  together. A typed one-query search asks OpenAlex one query, even through `search_each`, so nothing
+  is asked together.
+* A provider asked one query at a time is never asked together. That was v1-e08-t05's case before
+  v1-e08-t10.
+* The feeds are asked together but are not listed: their order is feed order, not relevance.
+
+**The table** (`config/federated_ranking.yaml`) is the only place the weight and the provider list
+live:
+* `weights.provider_relevance: 0.30`;
+* `provider_relevance.providers: [openalex]`.
+
+A table missing either one is refused when it is loaded, naming the key, like every other entry.
+
+**What a person sees:** the JSON's `features` and `contributions`, and the stored result's
+`source_quality_features`, gain an eighth key. The explanation can name the feature, as in "ranked
+3rd by openalex".
+
+**Tests, red first.** The skeleton (commit 954445a) named the feature, the weight, the provider list
+and `asked_together`, but set none of them. Against it, 27 of the new tests failed, every one on an
+assertion: a value expected where `None` was found, an empty `asked_together`, an empty places map,
+or "no feature contributed" instead of the phrase. The tests that pass on the skeleton by
+construction are the ones that say "unknown here":
+* a provider asked one query at a time;
+* a provider the table does not list;
+* a typed one-query search;
+* a source no listed provider placed.
+
+The planted breaks earn them.
+
+**Planted breaks**, each applied alone, run against `test_federated_ranking.py` and
+`test_federated_search.py`, then restored. The tree was clean after each.
+
+| Break | Caught by |
+|---|---|
+| A typed one-query search counted as asked together (`len(indices) >= 1`) | 2 tests, including `test_fan_out_names_no_provider_asked_together_on_a_typed_one_query_search` and `test_ranking_leaves_provider_relevance_unknown_on_a_typed_one_query_search` |
+| t05's per-query positions counted (the stage ignores `asked_together`) | 4 tests, including `test_the_rank_stage_leaves_provider_relevance_unknown_for_a_provider_asked_one_query_at_a_time` |
+| The weight hard-coded at 0.30 in the score | 4 tests, including `test_score_reads_the_provider_relevance_weight_from_the_table` and the no-weight-in-Python guard |
+| The weight defaulting to 0.30 when the table leaves it out | 2 tests: the missing-weight refusal and the no-weight-in-Python guard |
+| A record keeps its last place, not its best | `test_feature_relevance_places_number_each_answer_from_one_and_keep_a_records_best_place` |
+| A merged source takes its worst place | `test_feature_provider_relevance_takes_the_best_place_among_a_merged_sources_records` |
+| Every provider asked together counts, listed or not | 3 tests, including `test_the_rank_stage_never_counts_the_order_of_a_provider_the_table_does_not_list` |
+| The stage names `openalex` itself, not the table's list | `test_the_rank_stage_reads_the_providers_to_count_from_the_table` |
+| Decay 1 / place instead of 1 / log2(1 + place) | 8 tests |
+| Every provider's answers placed, the provider filter dropped | 9 tests |
+| No teens rule in the ordinal ("11st") | 5 phrase cases (11, 12, 13, 111, 112) |
+
+**The affected set** was 311 of 789 test files (`federated_search_types.py` is on a hub path).
+* **First run:** under the two-minute hard stop it printed 717 passes and, at the moment of the stop,
+  one `F`. The stop cut off the summary, and nothing named it.
+* **Rerun:** the same selection with `--maxfail=1` passed 3,539 tests before the stop, with no
+  failure. So the `F` was the test a killed xdist worker was running.
+* **The rest** of the selection is left to the PR's CI, as the brief says.
+* **Run in full by me:** the search, daily, cut, digest, expansion, narrowing and dedupe tests, and
+  `tests/integration/test_e2e_research.py` and `test_e2e_failures.py`.
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-ranking-beats-provider-order-on-a-cr`: Ranking on a crossed search | Not started | Proposal first: no code before the PM's ruling (ac1). |
+| `the-ranking-beats-provider-order-on-a-cr`: Ranking on a crossed search | Done | Built after the PM's ruling; its command passes (192 tests). |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the operator's positions block has run on the three labelled searches, and the PM has ruled on the proposal before any code | PASS | The positions block ran on 2026-12-02 and reproduced every record ([What the positions show](#what-the-positions-show)). The replay ran the same day ([Replayed figures](#replayed-figures-2026-12-02)). The PM ruled before any code ([The PM's ruling](#the-pms-ruling-2026-12-02)). |
-| ac2: the ruled change holds by tests on fixtures shown failing first, and all three searches' replayed nDCG@10 are recorded beside today's (operator) | NOT RUN | Waits for the finer replay's weight. |
-| Node: `uv run pytest packages/debate_core/tests/application -k ranking` | NOT RUN | Waits for the build. |
+| ac2: the ruled change holds by tests on fixtures shown failing first, and all three searches' replayed nDCG@10 are recorded beside today's (operator) | NOT RUN | Built and tested: 27 tests red against the skeleton, then green; 11 planted breaks caught ([The build](#the-build)). The finer replay's figures are recorded in the data doc. The operator's replay of the built code has not run yet ([Operator follow-ups](#operator-follow-ups)). |
+| Node: `uv run pytest packages/debate_core/tests/application -k ranking` | PASS | 192 passed. |
 
 ## Files changed
 
-* `docs/session-reports/v1-e08-t29-…md`: this report.
+* `packages/debate_core/src/debate_core/application/federated_ranking_features.py`: the eighth feature, `relevance_places` and `provider_relevance`.
+* `packages/debate_core/src/debate_core/application/federated_ranking.py`: its weight, the `provider_relevance` section of the table, the stage's gate and the phrase.
+* `packages/debate_core/src/debate_core/application/federated_search.py`: the fan-out records `asked_together`.
+* `packages/debate_core/src/debate_core/application/federated_search_types.py`: `SearchState.asked_together`.
+* `config/federated_ranking.yaml`: `weights.provider_relevance: 0.30` and `provider_relevance.providers: [openalex]`.
+* `packages/debate_core/tests/application/test_federated_ranking.py`: the new tests; the existing ones name eight features.
+* `packages/debate_core/tests/application/test_federated_search.py`: the fan-out's `asked_together`.
+* `packages/debate_cli/tests/test_search_command.py`: the five moved expectations (Deviations 3).
+* `packages/debate_cli/README.md`: "eight features" (Deviations 4).
+* `docs/data/federated-ranking-labelled-searches.md`: t16, and the scores of all three searches under the change.
 * `plan_specs/v1/e08-research-workflows/t29-…yaml`: `tests/integration` joins `constraints.packages` (the PM's ruling, 4(a)).
+* `docs/session-reports/v1-e08-t29-…md`: this report.
 
 ## Deviations from the spec
 
 1. **`tests/integration` joins `constraints.packages`** (the PM's ruling of 2026-12-02, 4(a)).
-   `packages/debate_cli/tests` was already listed. The build moves the CLI's argument-and-need
-   fixture searches and `tests/integration/test_e2e_research.py`, which v1-e08-t26 re-pinned.
-   Every moved expectation will be listed here once it is re-derived.
-2. **No generated schema changes, as far as I can see.** The ruling covers
-   `packages/debate_core/schemas/search.schema.json` in case the change touches it. The stored
-   result keeps its features in `source_quality_features`, a free-form name-to-value dict in
-   `search_result.schema.json`, so an eighth key needs no schema change. `search.schema.json` holds
-   no ranking feature. If the build turns out to need a regenerated schema, it will be listed here,
-   with the ruling's sync rule.
+   `packages/debate_cli/tests` was already listed. Nothing in `tests/integration` moved:
+   `test_e2e_research.py`, with v1-e08-t26's pins as dev holds them, and `test_e2e_failures.py` pass
+   unchanged. Daily's tests (`test_daily_command.py`, `test_digest_service.py`) pass unchanged too.
+2. **No generated schema changed.** The stored result keeps its features in
+   `source_quality_features`, a free-form name-to-value dict in `search_result.schema.json`, so the
+   eighth key needs no schema change. `search.schema.json` holds no ranking feature. Neither file
+   is in the diff, so the ruling's sync rule with v1-e08-t23 has nothing to act on.
+3. **Moved expectations**, each re-derived by hand (the PM's ruling 4(a)).
+   * **`packages/debate_cli/tests/test_search_command.py`, `FEATURES`:** the JSON's feature keys gain
+     `provider_relevance`.
+   * **The same file, `cuts_alone` and v1-e08-t24's four auto-cut budget tests.** The fixture
+     search asks OpenAlex alone, through the politics DA's seven link templates in one joined
+     request.
+     * *Before*, the cuts went to the 3rd result (verified), the 4th (verified), the 5th, a
+       government grant notice whose citation does not verify, and the 6th (verified). That was four
+       cuts for three verified cards.
+     * *Now*, OpenAlex's first result, a cited journal article, moves from 6th to 4th ("ranked 1st
+       by openalex"). The grant notice falls to 6th. The cuts go to the 3rd, 4th and 5th results,
+       all verified: three cuts.
+
+     I printed both orders and both reports with the weight at 0.30 and at 0 to confirm this, then
+     removed the printing. The expectations that follow from it:
+     * `cuts_alone`: `["card.select", "card.markup"] * 3`, where it was `* 4`.
+     * `test_expand_llm_and_auto_cut_stop_at_one_budget_for_the_whole_command` (both parameters):
+       the refused call is the third cut's markup. The calls are select and markup twice, then
+       select, and 2 cards are verified, as before. This holds because the expansion call's ceiling
+       ($0.001075) is below the third cut's markup ceiling ($0.082648), measured on the stand-in.
+     * `test_a_one_router_auto_cut_spends_up_to_its_max_cost_as_before`: the verified entries cost
+       `cuts[0] + cuts[1]`, `cuts[2] + cuts[3]` and `cuts[4] + cuts[5]`.
+     * `test_a_one_router_auto_cut_a_cent_short_of_its_max_cost_is_refused_as_before`: five calls
+       run, `cuts[:5]`, and the sixth is refused, "could cost up to" `cuts[5]`.
+
+     The unverified grant notice is still cut and checked, by
+     `test_auto_cut_skips_paywalled_and_robots_disallowed_results_lists_them_and_goes_on`, which runs
+     out of candidates and so cuts every one.
+   * **`packages/debate_core/tests/application/test_federated_ranking.py`:**
+     * the whole-dict pins in `test_score_is_the_sum_of_weight_times_value_over_what_is_known` gain
+       the key, unknown and contributing 0;
+     * `FeatureVector` names eight features;
+     * `TEST_CONFIG` gains the weight (0.4) and the provider list.
+4. **`packages/debate_cli/README.md`**, outside the spec's packages: its sentence on the JSON says
+   "eight features", where it said seven.
 
 ## Decisions and assumptions
 
@@ -461,12 +602,32 @@ copy, it chose 0.20.
 * **The replay block was tested the same way.** Its `today` line reproduced the positions block's
   figures on the synthetic world (0.651, 0.450 and 0.452). It reads only what the positions block
   reads, and nothing under the synthetic `HOME` changed.
+* **`asked_together` lives on the search's state, not in the stored record.** Only the rank stage
+  reads it, and it runs inside the search. So a later replay of a stored search has to say how
+  OpenAlex was asked. The built-code block says it for each search, and only counts a search as
+  asked together when it has more than one query.
+* **A result's place is its best across the queries' answers.** Each query's OpenAlex record keeps
+  the joined request's order, holding only the works attributed to that query (v1-e08-t10). So a
+  place in it is at most the work's place in the joined answer. This is what the replay scored and
+  the PM's rule chose from, and the build reproduces it rather than a joined place the records do
+  not keep.
+* **The built-code replay block was tested the same way.** On the made-up data, its "today" column
+  equals the earlier blocks' (0.651, 0.450, 0.452). Its "built" column equals the finer replay's
+  0.30 row (0.651, 0.450 with 4 unseen, 0.139 with 8 unseen), with identical relevant positions. No
+  `#`, no `!`, ASCII only.
 
 ## Operator follow-ups
 
-**The finer replay** (the PM's ruling 1(b)): the joined feature with the log decay at weights 0.20,
-0.25, 0.30, 0.35, 0.40 and 0.50, and the ruling's rule applied to them. It takes seconds, makes no
-network or model call, and writes nothing. It reads the same files as the replay that ran.
+**The replay of the built code** (ac2). It replays the three labelled searches through the code this
+branch holds:
+* t14 and t16 are rebuilt from their stored records through `relevance_places` and
+  `rank_merged_candidates`;
+* t05, which has only its saved file, is scored with the built table's eight weights.
+
+It prints provider order, today and the built ranking for each search, with the relevant and unseen
+rows in each top ten, and says whether t05 fell or a crossed search failed to beat provider order. It
+takes seconds, makes no network or model call, writes nothing, and reads the same files as the blocks
+that ran. Expected: t05 0.767, t14 0.779 and t16 0.691, as the finer replay gave.
 
 Where: your Mac, any terminal. The block changes into this task's worktree itself.
 
@@ -637,20 +798,12 @@ def load_store(data_dir, search_id):
     return search_row[0], [row[0] for row in status_rows], "stored"
 
 
-JOINED = {"t05": False, "t14": True, "t16": True}
-JOINED_WHY = {
-    "t05": "asked one query per request (2026-11-02, before v1-e08-t10 joined them)",
-    "t14": "asked in one joined request (v1-e08-t10)",
-    "t16": "asked in joined requests (v1-e08-t10, split by v1-e08-t20)",
+ASKED_TOGETHER = {"t05": frozenset(), "t14": frozenset({"openalex"}), "t16": frozenset({"openalex"})}
+ASKED_WHY = {
+    "t05": "OpenAlex asked one query per request (2026-11-02, before v1-e08-t10): nothing asked together",
+    "t14": "OpenAlex asked its 12 queries in one joined request (v1-e08-t10): asked together",
+    "t16": "OpenAlex asked its queries in joined requests (v1-e08-t10, split by v1-e08-t20): asked together",
 }
-
-
-def log_decay(p):
-    return 1 / math.log2(1 + p)
-
-
-def reciprocal_decay(p):
-    return 10 / (9 + p)
 
 
 def universe(name, data_dir, search_path, labels_path, key_path):
@@ -661,6 +814,7 @@ def universe(name, data_dir, search_path, labels_path, key_path):
         rank_merged_candidates,
         recency_counts,
     )
+    from debate_core.application.federated_ranking_features import FEATURE_NAMES, relevance_places
     from debate_core.domain import Search, SearchFilters
     from debate_core.domain.discovery import ProviderOutcome, ProviderStatus
     from debate_core.domain.search import SearchExpansion
@@ -673,7 +827,7 @@ def universe(name, data_dir, search_path, labels_path, key_path):
     else:
         rows, label_note = recorded_rows(name, results)
     config = load_federated_ranking_config(FEDERATED_RANKING_CONFIG_PATH)
-    weights = {f: config.weights.weight_of(f) for f in FEATURES}
+    notes = [f"table: provider_relevance weight {config.weights.provider_relevance:.2f}, providers {list(config.provider_relevance.providers)}"]
 
     def url_key(item):
         return item.get("canonical_url") or item.get("url")
@@ -685,100 +839,59 @@ def universe(name, data_dir, search_path, labels_path, key_path):
     }
     calls = saved.get("provider_calls") or []
     query_texts = list(dict.fromkeys(call["query"] for call in calls))
-    entries = []
-    notes = []
+    orders = {}
     search_doc, status_docs, store_note = load_store(data_dir, saved["search_id"])
     if search_doc is not None:
         search = Search.model_validate_json(search_doc)
         statuses = [ProviderStatus.model_validate_json(doc) for doc in status_docs]
-        candidates = []
-        openalex_position = {}
-        firsts = set()
-        for status in statuses:
-            if status.response is None:
-                continue
-            for position, candidate in enumerate(status.response.results, start=1):
-                candidates.append(candidate)
-                if status.provider == "openalex":
-                    key = candidate_key(candidate)
-                    if key not in openalex_position or position < openalex_position[key]:
-                        openalex_position[key] = position
-                    if position == 1:
-                        firsts.add(key)
+        candidates = [c for s in statuses if s.response is not None for c in s.response.results]
         merged = merge_candidates(candidates)
         answered = len({status.provider for status in statuses if status.outcome is ProviderOutcome.OK})
-        ranked = rank_merged_candidates(
-            merged,
-            queries=query_texts,
-            filters=Unbounded(search.filters),
-            answered_providers=answered,
-            now=search.created_at,
-            config=config,
-            expansion=search.expansion,
-        )
-        for entry in ranked:
-            c = entry.candidate
-            positions = [openalex_position[candidate_key(m)] for m in c.members if candidate_key(m) in openalex_position]
-            entries.append(
-                {
-                    "key": c.canonical_url or c.url,
-                    "url": c.canonical_url or c.url,
-                    "total": entry.total_score,
-                    "contributions": dict(entry.contributions),
-                    "published": c.published_at,
-                    "openalex": min(positions) if positions else None,
-                }
+        together = ASKED_TOGETHER[name] if len(query_texts) > 1 else frozenset()
+        places = relevance_places(statuses, providers=set(config.provider_relevance.providers) & together)
+        for label, given in (("today", None), ("built", places)):
+            ranked = rank_merged_candidates(
+                merged,
+                queries=query_texts,
+                filters=Unbounded(search.filters),
+                answered_providers=answered,
+                now=search.created_at,
+                config=config,
+                expansion=search.expansion,
+                places=given,
             )
-        openalex_records = sum(1 for s in statuses if s.provider == "openalex" and s.response is not None and s.response.results)
-        notes.append(f"universe: every merged result of the stored search ({len(entries)})")
-        notes.append(f"OpenAlex records with results {openalex_records}, distinct first results among them {len(firsts)}")
+            orders[label] = [(entry.candidate.canonical_url or entry.candidate.url) for entry in ranked]
+        known = sum(1 for entry in ranked if entry.features["provider_relevance"] is not None)
+        notes.append(f"universe: every merged result of the stored search ({len(merged)})")
+        notes.append(f"OpenAlex records placed {len(places)}; results with provider relevance known {known}")
     else:
         expansion_json = saved.get("expansion") or {}
         expansion = SearchExpansion.model_validate(expansion_json) if expansion_json else None
         filters = SearchFilters.model_validate(saved.get("filters") or {})
         counts = recency_counts(expansion, filters, counts_within_days=config.recency.counts_within_days)
-        bounds = []
-        total_results = 0
-        for call in calls:
-            count = int(call.get("results") or 0)
-            bounds.append((total_results, total_results + count, call["provider"]))
-            total_results += count
+        totals = []
         for r in results:
             features = dict(r.get("features") or {})
             if not counts:
                 features["recency"] = None
-            contributions = {f: weights[f] * features[f] if features.get(f) is not None else 0.0 for f in FEATURES}
-            openalex = None
-            porder = r.get("provider_order")
-            if porder is not None:
-                for start, end, provider in bounds:
-                    if start < porder <= end:
-                        openalex = porder - start if provider == "openalex" else None
-                        break
-            entries.append(
-                {
-                    "key": url_key(r),
-                    "url": url_key(r) or "",
-                    "total": sum(contributions.values()),
-                    "contributions": contributions,
-                    "published": parse_time(r.get("published_at")),
-                    "openalex": openalex,
-                }
-            )
-        notes.append(f"universe: the {len(results)} saved results ({store_note}); OpenAlex position from the call that first returned each")
+            features.setdefault("provider_relevance", None)
+            total = sum(config.weights.weight_of(f) * features[f] for f in FEATURE_NAMES if features.get(f) is not None)
+            totals.append({"total": total, "published": parse_time(r.get("published_at")), "url": url_key(r) or ""})
+        order = [e["url"] for e in sorted(totals, key=order_key)]
+        orders = {"today": order, "built": order}
+        notes.append(f"universe: the {len(results)} saved results ({store_note}); scored with the built table's {len(FEATURE_NAMES)} weights, provider relevance unknown")
     notes.append(f"labels: {len(rows)} rows ({label_note})")
-    notes.append(f"OpenAlex {JOINED_WHY[name]}")
-    return {"entries": entries, "labels": labels, "place": place_by_key, "notes": notes}
+    notes.append(ASKED_WHY[name])
+    return {"orders": orders, "labels": labels, "place": place_by_key, "notes": notes}
 
 
-def score(world, total_of):
+def score(world, order):
     labels = world["labels"]
-    order = sorted(world["entries"], key=lambda e: order_key({"total": total_of(e), "published": e["published"], "url": e["url"]}))
     relevant_count = sum(1 for v in labels.values() if v)
-    positions = [i for i, e in enumerate(order, start=1) if labels.get(e["key"])]
+    positions = [i for i, key in enumerate(order, start=1) if labels.get(key)]
     value = ndcg_at_10(positions, relevant_count)
     top = sum(1 for p in positions if p <= 10)
-    unseen = sum(1 for e in order[:10] if e["key"] not in labels)
+    unseen = sum(1 for key in order[:10] if key not in labels)
     return value, top, unseen, positions
 
 
@@ -792,83 +905,28 @@ def main():
     missing = [p.name for p in needed if not p.is_file()]
     if missing:
         raise Stop(f"missing {missing}")
-    worlds = {}
+    rows = []
     for index, name in enumerate(names):
         search_path, labels_path, key_path = (Path(p) for p in paths[index * 3 : index * 3 + 3])
-        worlds[name] = universe(name, data_dir, search_path, labels_path, key_path if key_path.is_file() else None)
+        world = universe(name, data_dir, search_path, labels_path, key_path if key_path.is_file() else None)
         print(f"=== {name} ===")
-        for note in worlds[name]["notes"]:
+        for note in world["notes"]:
             print("  " + note)
-        labels = worlds[name]["labels"]
-        place = worlds[name]["place"]
+        labels = world["labels"]
         relevant_count = sum(1 for v in labels.values() if v)
-        provider = ndcg_at_10([place[k] for k, v in labels.items() if v], relevant_count)
-        worlds[name]["provider"] = provider
-        print(f"  provider order nDCG@10 {num(provider)}")
-
-    def variant(decay=None, weight=0.0, joined_only=True, open_access=True):
-        def total_for(name):
-            def total(e):
-                value = e["total"]
-                if not open_access:
-                    value -= e["contributions"]["open_access"]
-                if weight and e["openalex"] is not None and (JOINED[name] or not joined_only):
-                    value += weight * decay(e["openalex"])
-                return value
-
-            return total
-
-        return total_for
-
-    variants = [("today", variant())]
-    for weight in (0.20, 0.25, 0.30, 0.35, 0.40, 0.50):
-        variants.append((f"openalex position, joined, log, {weight:.2f}", variant(log_decay, weight, True)))
-
+        provider = ndcg_at_10([world["place"][k] for k, v in labels.items() if v], relevant_count)
+        today = score(world, world["orders"]["today"])
+        built = score(world, world["orders"]["built"])
+        print(f"  relevant rows' positions: today {','.join(map(str, today[3]))}; built {','.join(map(str, built[3]))}")
+        rows.append((name, provider, today, built))
     print()
-    print("nDCG@10 (relevant in top ten / unseen rows in top ten); * = above provider order; - = below today")
-    print(f"{'variant':<56} {'t05':>18} {'t14':>18} {'t16':>18}")
-    baseline = {}
-    details = {}
-    for label, make in variants:
-        cells = []
-        for name in names:
-            value, top, unseen, positions = score(worlds[name], make(name))
-            if label == "today":
-                baseline[name] = value
-            flag = ("*" if value > worlds[name]["provider"] + 1e-9 else " ") + ("-" if value < baseline[name] - 1e-9 else " ")
-            cells.append(f"{num(value)} ({top}/{unseen}){flag}")
-            details[(label, name)] = positions
-        print(f"{label:<56} " + " ".join(f"{c:>18}" for c in cells))
-    print()
-    print("relevant rows' positions, today and the joined log variants")
-    for label, _ in variants:
-        if label == "today" or (label.startswith("openalex position, joined, log")):
-            print(f"  {label}: " + "; ".join(f"{name} " + ",".join(str(p) for p in details[(label, name)]) for name in names))
-
-    print()
-    print("PM rule (2026-12-02): smallest w where w and the next weight up both put t14 and t16 above provider order, t05 unchanged")
-    grid = [(weight, make) for weight, (_, make) in zip((0.20, 0.25, 0.30, 0.35, 0.40, 0.50), variants[1:], strict=True)]
-    passes = {}
-    for weight, make in grid:
-        scored = {name: score(worlds[name], make(name)) for name in names}
-        ok_t05 = abs(scored["t05"][0] - baseline["t05"]) <= 1e-9
-        ok_crossed = all(scored[name][0] > worlds[name]["provider"] + 1e-9 for name in ("t14", "t16"))
-        passes[weight] = (ok_t05 and ok_crossed, scored)
-        print(f"  {weight:.2f}: t05 unchanged {'yes' if ok_t05 else 'no'}; t14 and t16 above provider order {'yes' if ok_crossed else 'no'}")
-    chosen = None
-    for (weight, _), (upper, _) in zip(grid, grid[1:]):
-        if passes[weight][0] and passes[upper][0]:
-            chosen = weight
-            break
-    if chosen is None:
-        print("RULE: no weight qualifies; back to the PM")
-    elif chosen > 0.40:
-        print(f"RULE: {chosen:.2f} is above 0.40; back to the PM")
-    else:
-        print(f"RULE: chosen weight {chosen:.2f}")
-        for name in names:
-            value, top, unseen, _ = passes[chosen][1][name]
-            print(f"  {name}: nDCG@10 {num(value)} (today {num(baseline[name])}, provider order {num(worlds[name]['provider'])}); relevant in top ten {top}; unseen rows in top ten {unseen}")
+    print("nDCG@10 (relevant in top ten / unseen rows in top ten)")
+    print(f"{'search':<8} {'provider order':>16} {'today':>16} {'built':>16}")
+    for name, provider, today, built in rows:
+        print(f"{name:<8} {num(provider):>16} {num(today[0]) + f' ({today[1]}/{today[2]})':>16} {num(built[0]) + f' ({built[1]}/{built[2]})':>16}")
+    worse = [name for name, _, today, built in rows if built[0] < today[0] - 1e-9]
+    below = [name for name, provider, _, built in rows if name in ("t14", "t16") and not built[0] > provider + 1e-9]
+    print("t05 below today: " + ("yes" if "t05" in worse else "no") + "; crossed searches not above provider order: " + (", ".join(below) if below else "none"))
 
 
 try:
@@ -2249,6 +2307,479 @@ relevant rows' positions, today and the joined log variants
   openalex position, joined, log, 0.15: t05 1,7,9; t14 1,3,7,9,13,19; t16 1,2,4,5,6,8,11,50,61,69,95
   openalex position, joined, log, 0.20: t05 1,7,9; t14 1,3,7,9,11,14; t16 1,2,4,5,6,8,12,44,56,57,77
   openalex position, joined, log, 0.30: t05 1,7,9; t14 1,3,4,6,10,13; t16 1,2,3,5,7,10,12,33,37,49,66
+```
+
+### The finer replay (2026-12-02)
+
+The block, as the operator ran it:
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search
+if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif pgrep -f 'debate-research ' > /dev/null; then echo "STOP: a debate-research command is running; let it finish first"; else .venv/bin/python -I -B - "$HOME/.debate-research/dev" "$HOME/Desktop/search-policy-nhi.json" "$HOME/Desktop/labels-policy-nhi.csv" "$HOME/Desktop/key-policy-nhi.csv" "$HOME/Desktop/search-policy-nhi-mechanisms.json" "$HOME/Desktop/labels-policy-nhi-mechanisms.csv" "$HOME/Desktop/key-policy-nhi-mechanisms.csv" "$HOME/Desktop/search-policy-nhi-crossing-dev445.json" "$HOME/Desktop/labels-policy-nhi-crossing-dev445-filled.csv" "$HOME/Desktop/key-policy-nhi-crossing-dev445.csv" <<'EOF'
+import csv
+import json
+import math
+import sqlite3
+import sys
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+RECORDED = {
+    "t05": {"relevant": 3, "rows": 20, "labelled": 0.746, "provider": 0.000, "today": 0.767, "marked": {1: 117, 9: 441, 10: 257}},
+    "t14": {"relevant": 6, "rows": 19, "labelled": 0.438, "provider": 0.746, "today": 0.459},
+    "t16": {"relevant": 11, "rows": 19, "labelled": 0.568, "provider": 0.679, "today": 0.568},
+}
+FEATURES = ("bm25", "recency", "source_type", "peer_reviewed", "open_access", "citations", "provider_agreement")
+SHORT = ("bm25", "rec", "src", "peer", "oa", "cite", "agree")
+PROVIDER_SHORT = {"openalex": "OA", "crossref": "CR", "federal_register": "FR", "govinfo": "GI", "rss": "RS", "semantic_scholar": "SS"}
+
+
+class Stop(Exception):
+    pass
+
+
+class Unbounded:
+    def __init__(self, filters):
+        self.source_types = filters.source_types
+        self.since = filters.since
+        self.until = filters.until
+        self.max_results = 10**9
+
+
+def num(value, places=3):
+    return "-" if value is None else f"{value:.{places}f}"
+
+
+def ndcg_at_10(positions, relevant_count):
+    if relevant_count == 0:
+        return None
+    dcg = sum(1 / math.log2(p + 1) for p in positions if p is not None and p <= 10)
+    ideal = sum(1 / math.log2(i + 2) for i in range(min(relevant_count, 10)))
+    return dcg / ideal
+
+
+def parse_time(text):
+    return None if text is None else datetime.fromisoformat(text)
+
+
+def saved_search(path):
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if "results" not in document:
+        document = document.get("data") or (document.get("error") or {}).get("details") or {}
+    if not document.get("results") or not document.get("search_id"):
+        raise Stop(f"{path.name} holds no saved search with results")
+    return document
+
+
+def read_rows(path):
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        names = [(name or "").strip().lstrip(chr(0xFEFF)).strip().lower() for name in reader.fieldnames or []]
+        reader.fieldnames = names
+        return names, list(reader)
+
+
+def relevance(text):
+    word = (text or "").strip().lower()
+    if word in ("y", "yes", "1", "true", "x"):
+        return True
+    if word in ("n", "no", "0", "false"):
+        return False
+    return None
+
+
+def labelled_rows(labels_path, key_path, results_by_rank):
+    names, rows = read_rows(labels_path)
+    if "relevant" not in names:
+        raise Stop(f"{labels_path.name} has no relevant column")
+    if "rank" in names:
+        keyed = {index: (int(row["rank"]), None) for index, row in enumerate(rows)}
+        note = "rank column in the sheet"
+    elif "item" in names:
+        if key_path is None or not key_path.is_file():
+            raise Stop(f"{labels_path.name} numbers its rows by item and its key file is missing")
+        key_names, key_rows = read_rows(key_path)
+        if not {"item", "rank", "provider_order"} <= set(key_names):
+            raise Stop(f"{key_path.name} lacks item, rank or provider_order")
+        by_item = {row["item"].strip(): (int(row["rank"]), int(row["provider_order"])) for row in key_rows}
+        keyed = {}
+        for index, row in enumerate(rows):
+            item = (row.get("item") or "").strip()
+            if item not in by_item:
+                raise Stop(f"{labels_path.name}: an item the key does not hold (row {index + 1})")
+            keyed[index] = by_item[item]
+        note = f"items joined to {key_path.name}"
+    else:
+        raise Stop(f"{labels_path.name} has neither an item nor a rank column")
+    out = []
+    url_mismatch = 0
+    order_mismatch = 0
+    for index, row in enumerate(rows):
+        rank, key_order = keyed[index]
+        result = results_by_rank.get(rank)
+        if result is None:
+            raise Stop(f"{labels_path.name}: a row names rank {rank}, which the saved search lacks")
+        sheet_url = (row.get("url") or "").strip()
+        if sheet_url and sheet_url not in (result.get("url"), result.get("canonical_url")):
+            url_mismatch += 1
+        if key_order is not None and not key_order == result.get("provider_order"):
+            order_mismatch += 1
+        out.append((rank, relevance(row.get("relevant"))))
+    note += f"; urls differing from the saved result {url_mismatch}; provider_order differing from the key {order_mismatch}"
+    return out, note
+
+
+def check_marked(name, results):
+    marked = RECORDED[name].get("marked") or {}
+    by_rank = {result["rank"]: result for result in results}
+    for rank, order in marked.items():
+        if by_rank.get(rank, {}).get("provider_order") is None or not by_rank[rank]["provider_order"] == order:
+            raise Stop(f"the saved {name} search is not the one recorded: rank {rank} is not at provider position {order}")
+    return marked
+
+
+def recorded_rows(name, results):
+    marked = RECORDED[name].get("marked")
+    if not marked:
+        raise Stop(f"{name}'s sheet is missing and no record gives its labels")
+    check_marked(name, results)
+    top = {x["rank"] for x in sorted(results, key=lambda x: x["rank"])[:10]} | {
+        x["rank"] for x in sorted(results, key=lambda x: x["provider_order"])[:10]
+    }
+    rows = [(rank, rank in marked) for rank in sorted(top)]
+    return rows, "no sheet: rows rebuilt from the saved search, labels from the PM's record (provider positions checked)"
+
+
+def candidate_key(candidate):
+    return (candidate.provider, candidate.provider_record_id, str(candidate.url), candidate.title)
+
+
+def order_key(entry):
+    published = entry["published"]
+    return (-entry["total"], published is None, -published.timestamp() if published is not None else 0.0, entry["url"])
+
+
+def load_store(data_dir, search_id):
+    database = data_dir / "debate.sqlite3"
+    wal = data_dir / "debate.sqlite3-wal"
+    if not database.is_file():
+        return None, None, "no store file"
+    if wal.is_file() and wal.stat().st_size > 0:
+        raise Stop("the store has an unmerged write-ahead log; close every debate-research and rerun")
+    connection = sqlite3.connect(database.as_uri() + "?mode=ro&immutable=1", uri=True)
+    try:
+        search_row = connection.execute("SELECT document FROM searches WHERE search_id = ?", (search_id,)).fetchone()
+        status_rows = connection.execute(
+            "SELECT document FROM search_provider_statuses WHERE search_id = ? ORDER BY position", (search_id,)
+        ).fetchall()
+    finally:
+        connection.close()
+    if search_row is None or not status_rows:
+        return None, None, "the store holds no record of this search"
+    return search_row[0], [row[0] for row in status_rows], "stored"
+
+
+JOINED = {"t05": False, "t14": True, "t16": True}
+JOINED_WHY = {
+    "t05": "asked one query per request (2026-11-02, before v1-e08-t10 joined them)",
+    "t14": "asked in one joined request (v1-e08-t10)",
+    "t16": "asked in joined requests (v1-e08-t10, split by v1-e08-t20)",
+}
+
+
+def log_decay(p):
+    return 1 / math.log2(1 + p)
+
+
+def reciprocal_decay(p):
+    return 10 / (9 + p)
+
+
+def universe(name, data_dir, search_path, labels_path, key_path):
+    from debate_core.application.federated_dedupe import merge_candidates
+    from debate_core.application.federated_ranking import (
+        FEDERATED_RANKING_CONFIG_PATH,
+        load_federated_ranking_config,
+        rank_merged_candidates,
+        recency_counts,
+    )
+    from debate_core.domain import Search, SearchFilters
+    from debate_core.domain.discovery import ProviderOutcome, ProviderStatus
+    from debate_core.domain.search import SearchExpansion
+
+    saved = saved_search(search_path)
+    results = saved["results"]
+    results_by_rank = {result["rank"]: result for result in results}
+    if labels_path is not None and labels_path.is_file():
+        rows, label_note = labelled_rows(labels_path, key_path, results_by_rank)
+    else:
+        rows, label_note = recorded_rows(name, results)
+    config = load_federated_ranking_config(FEDERATED_RANKING_CONFIG_PATH)
+    weights = {f: config.weights.weight_of(f) for f in FEATURES}
+
+    def url_key(item):
+        return item.get("canonical_url") or item.get("url")
+
+    labels = {url_key(results_by_rank[rank]): relevant for rank, relevant in rows}
+    place_by_key = {
+        url_key(r): place
+        for place, r in enumerate(sorted(results, key=lambda r: (r.get("provider_order") is None, r.get("provider_order") or 0)), start=1)
+    }
+    calls = saved.get("provider_calls") or []
+    query_texts = list(dict.fromkeys(call["query"] for call in calls))
+    entries = []
+    notes = []
+    search_doc, status_docs, store_note = load_store(data_dir, saved["search_id"])
+    if search_doc is not None:
+        search = Search.model_validate_json(search_doc)
+        statuses = [ProviderStatus.model_validate_json(doc) for doc in status_docs]
+        candidates = []
+        openalex_position = {}
+        firsts = set()
+        for status in statuses:
+            if status.response is None:
+                continue
+            for position, candidate in enumerate(status.response.results, start=1):
+                candidates.append(candidate)
+                if status.provider == "openalex":
+                    key = candidate_key(candidate)
+                    if key not in openalex_position or position < openalex_position[key]:
+                        openalex_position[key] = position
+                    if position == 1:
+                        firsts.add(key)
+        merged = merge_candidates(candidates)
+        answered = len({status.provider for status in statuses if status.outcome is ProviderOutcome.OK})
+        ranked = rank_merged_candidates(
+            merged,
+            queries=query_texts,
+            filters=Unbounded(search.filters),
+            answered_providers=answered,
+            now=search.created_at,
+            config=config,
+            expansion=search.expansion,
+        )
+        for entry in ranked:
+            c = entry.candidate
+            positions = [openalex_position[candidate_key(m)] for m in c.members if candidate_key(m) in openalex_position]
+            entries.append(
+                {
+                    "key": c.canonical_url or c.url,
+                    "url": c.canonical_url or c.url,
+                    "total": entry.total_score,
+                    "contributions": dict(entry.contributions),
+                    "published": c.published_at,
+                    "openalex": min(positions) if positions else None,
+                }
+            )
+        openalex_records = sum(1 for s in statuses if s.provider == "openalex" and s.response is not None and s.response.results)
+        notes.append(f"universe: every merged result of the stored search ({len(entries)})")
+        notes.append(f"OpenAlex records with results {openalex_records}, distinct first results among them {len(firsts)}")
+    else:
+        expansion_json = saved.get("expansion") or {}
+        expansion = SearchExpansion.model_validate(expansion_json) if expansion_json else None
+        filters = SearchFilters.model_validate(saved.get("filters") or {})
+        counts = recency_counts(expansion, filters, counts_within_days=config.recency.counts_within_days)
+        bounds = []
+        total_results = 0
+        for call in calls:
+            count = int(call.get("results") or 0)
+            bounds.append((total_results, total_results + count, call["provider"]))
+            total_results += count
+        for r in results:
+            features = dict(r.get("features") or {})
+            if not counts:
+                features["recency"] = None
+            contributions = {f: weights[f] * features[f] if features.get(f) is not None else 0.0 for f in FEATURES}
+            openalex = None
+            porder = r.get("provider_order")
+            if porder is not None:
+                for start, end, provider in bounds:
+                    if start < porder <= end:
+                        openalex = porder - start if provider == "openalex" else None
+                        break
+            entries.append(
+                {
+                    "key": url_key(r),
+                    "url": url_key(r) or "",
+                    "total": sum(contributions.values()),
+                    "contributions": contributions,
+                    "published": parse_time(r.get("published_at")),
+                    "openalex": openalex,
+                }
+            )
+        notes.append(f"universe: the {len(results)} saved results ({store_note}); OpenAlex position from the call that first returned each")
+    notes.append(f"labels: {len(rows)} rows ({label_note})")
+    notes.append(f"OpenAlex {JOINED_WHY[name]}")
+    return {"entries": entries, "labels": labels, "place": place_by_key, "notes": notes}
+
+
+def score(world, total_of):
+    labels = world["labels"]
+    order = sorted(world["entries"], key=lambda e: order_key({"total": total_of(e), "published": e["published"], "url": e["url"]}))
+    relevant_count = sum(1 for v in labels.values() if v)
+    positions = [i for i, e in enumerate(order, start=1) if labels.get(e["key"])]
+    value = ndcg_at_10(positions, relevant_count)
+    top = sum(1 for p in positions if p <= 10)
+    unseen = sum(1 for e in order[:10] if e["key"] not in labels)
+    return value, top, unseen, positions
+
+
+def main():
+    data_dir = Path(sys.argv[1]).expanduser()
+    names = ("t05", "t14", "t16")
+    paths = sys.argv[2:]
+    if not len(paths) == 9:
+        raise Stop("expected three paths per search")
+    needed = [Path(p) for i, p in enumerate(paths) if i % 3 == 0 or (i % 3 == 1 and i > 2)]
+    missing = [p.name for p in needed if not p.is_file()]
+    if missing:
+        raise Stop(f"missing {missing}")
+    worlds = {}
+    for index, name in enumerate(names):
+        search_path, labels_path, key_path = (Path(p) for p in paths[index * 3 : index * 3 + 3])
+        worlds[name] = universe(name, data_dir, search_path, labels_path, key_path if key_path.is_file() else None)
+        print(f"=== {name} ===")
+        for note in worlds[name]["notes"]:
+            print("  " + note)
+        labels = worlds[name]["labels"]
+        place = worlds[name]["place"]
+        relevant_count = sum(1 for v in labels.values() if v)
+        provider = ndcg_at_10([place[k] for k, v in labels.items() if v], relevant_count)
+        worlds[name]["provider"] = provider
+        print(f"  provider order nDCG@10 {num(provider)}")
+
+    def variant(decay=None, weight=0.0, joined_only=True, open_access=True):
+        def total_for(name):
+            def total(e):
+                value = e["total"]
+                if not open_access:
+                    value -= e["contributions"]["open_access"]
+                if weight and e["openalex"] is not None and (JOINED[name] or not joined_only):
+                    value += weight * decay(e["openalex"])
+                return value
+
+            return total
+
+        return total_for
+
+    variants = [("today", variant())]
+    for weight in (0.20, 0.25, 0.30, 0.35, 0.40, 0.50):
+        variants.append((f"openalex position, joined, log, {weight:.2f}", variant(log_decay, weight, True)))
+
+    print()
+    print("nDCG@10 (relevant in top ten / unseen rows in top ten); * = above provider order; - = below today")
+    print(f"{'variant':<56} {'t05':>18} {'t14':>18} {'t16':>18}")
+    baseline = {}
+    details = {}
+    for label, make in variants:
+        cells = []
+        for name in names:
+            value, top, unseen, positions = score(worlds[name], make(name))
+            if label == "today":
+                baseline[name] = value
+            flag = ("*" if value > worlds[name]["provider"] + 1e-9 else " ") + ("-" if value < baseline[name] - 1e-9 else " ")
+            cells.append(f"{num(value)} ({top}/{unseen}){flag}")
+            details[(label, name)] = positions
+        print(f"{label:<56} " + " ".join(f"{c:>18}" for c in cells))
+    print()
+    print("relevant rows' positions, today and the joined log variants")
+    for label, _ in variants:
+        if label == "today" or (label.startswith("openalex position, joined, log")):
+            print(f"  {label}: " + "; ".join(f"{name} " + ",".join(str(p) for p in details[(label, name)]) for name in names))
+
+    print()
+    print("PM rule (2026-12-02): smallest w where w and the next weight up both put t14 and t16 above provider order, t05 unchanged")
+    grid = [(weight, make) for weight, (_, make) in zip((0.20, 0.25, 0.30, 0.35, 0.40, 0.50), variants[1:], strict=True)]
+    passes = {}
+    for weight, make in grid:
+        scored = {name: score(worlds[name], make(name)) for name in names}
+        ok_t05 = abs(scored["t05"][0] - baseline["t05"]) <= 1e-9
+        ok_crossed = all(scored[name][0] > worlds[name]["provider"] + 1e-9 for name in ("t14", "t16"))
+        passes[weight] = (ok_t05 and ok_crossed, scored)
+        print(f"  {weight:.2f}: t05 unchanged {'yes' if ok_t05 else 'no'}; t14 and t16 above provider order {'yes' if ok_crossed else 'no'}")
+    chosen = None
+    for (weight, _), (upper, _) in zip(grid, grid[1:]):
+        if passes[weight][0] and passes[upper][0]:
+            chosen = weight
+            break
+    if chosen is None:
+        print("RULE: no weight qualifies; back to the PM")
+    elif chosen > 0.40:
+        print(f"RULE: {chosen:.2f} is above 0.40; back to the PM")
+    else:
+        print(f"RULE: chosen weight {chosen:.2f}")
+        for name in names:
+            value, top, unseen, _ = passes[chosen][1][name]
+            print(f"  {name}: nDCG@10 {num(value)} (today {num(baseline[name])}, provider order {num(worlds[name]['provider'])}); relevant in top ten {top}; unseen rows in top ten {unseen}")
+
+
+try:
+    main()
+except Stop as stop:
+    print("STOP:", stop)
+    sys.exit(1)
+except Exception as failure:
+    frames = traceback.extract_tb(failure.__traceback__)
+    own = [frame for frame in frames if frame.filename == "<stdin>"]
+    where = own[-1] if own else frames[-1]
+    print("FAILED:", type(failure).__name__, "at block line", where.lineno, "in", where.name)
+    sys.exit(2)
+EOF
+fi
+```
+
+Its output:
+
+```text
+=== t05 ===
+  universe: the 200 saved results (the store holds no record of this search); OpenAlex position from the call that first returned each
+  labels: 20 rows (no sheet: rows rebuilt from the saved search, labels from the PM's record (provider positions checked))
+  OpenAlex asked one query per request (2026-11-02, before v1-e08-t10 joined them)
+  provider order nDCG@10 0.000
+=== t14 ===
+  universe: every merged result of the stored search (2758)
+  OpenAlex records with results 12, distinct first results among them 1
+  labels: 19 rows (items joined to key-policy-nhi-mechanisms.csv; urls differing from the saved result 0; provider_order differing from the key 0)
+  OpenAlex asked in one joined request (v1-e08-t10)
+  provider order nDCG@10 0.746
+=== t16 ===
+  universe: every merged result of the stored search (2607)
+  OpenAlex records with results 37, distinct first results among them 1
+  labels: 19 rows (items joined to key-policy-nhi-crossing-dev445.csv; urls differing from the saved result 0; provider_order differing from the key 0)
+  OpenAlex asked in joined requests (v1-e08-t10, split by v1-e08-t20)
+  provider order nDCG@10 0.679
+
+nDCG@10 (relevant in top ten / unseen rows in top ten); * = above provider order; - = below today
+variant                                                                 t05                t14                t16
+today                                                         0.767 (3/1)*       0.459 (3/3)        0.568 (6/0)
+openalex position, joined, log, 0.20                          0.767 (3/1)*       0.646 (4/2)        0.687 (6/0)*
+openalex position, joined, log, 0.25                          0.767 (3/1)*       0.679 (4/2)        0.684 (6/1)*
+openalex position, joined, log, 0.30                          0.767 (3/1)*       0.779 (5/2)*       0.691 (6/1)*
+openalex position, joined, log, 0.35                          0.767 (3/1)*       0.787 (5/1)*       0.687 (6/1)*
+openalex position, joined, log, 0.40                          0.767 (3/1)*       0.793 (5/1)*       0.677 (6/1)
+openalex position, joined, log, 0.50                          0.767 (3/1)*       0.842 (5/1)*       0.677 (6/1)
+
+relevant rows' positions, today and the joined log variants
+  today: t05 1,7,9; t14 2,3,5,12,52,76; t16 2,3,4,5,7,9,56,88,98,169,185
+  openalex position, joined, log, 0.20: t05 1,7,9; t14 1,3,7,9,11,14; t16 1,2,4,5,6,8,12,44,56,57,77
+  openalex position, joined, log, 0.25: t05 1,7,9; t14 1,3,5,6,11,12; t16 1,2,4,5,6,9,12,39,45,53,70
+  openalex position, joined, log, 0.30: t05 1,7,9; t14 1,3,4,6,10,13; t16 1,2,3,5,7,10,12,33,37,49,66
+  openalex position, joined, log, 0.35: t05 1,7,9; t14 1,3,4,6,8,13; t16 1,2,3,5,8,10,12,28,29,45,62
+  openalex position, joined, log, 0.40: t05 1,7,9; t14 1,3,4,6,7,16; t16 1,2,3,6,9,10,13,23,27,43,54
+  openalex position, joined, log, 0.50: t05 1,7,9; t14 1,2,4,5,7,22; t16 1,2,3,6,9,10,15,19,22,38,46
+
+PM rule (2026-12-02): smallest w where w and the next weight up both put t14 and t16 above provider order, t05 unchanged
+  0.20: t05 unchanged yes; t14 and t16 above provider order no
+  0.25: t05 unchanged yes; t14 and t16 above provider order no
+  0.30: t05 unchanged yes; t14 and t16 above provider order yes
+  0.35: t05 unchanged yes; t14 and t16 above provider order yes
+  0.40: t05 unchanged yes; t14 and t16 above provider order no
+  0.50: t05 unchanged yes; t14 and t16 above provider order no
+RULE: chosen weight 0.30
+  t05: nDCG@10 0.767 (today 0.767, provider order 0.000); relevant in top ten 3; unseen rows in top ten 1
+  t14: nDCG@10 0.779 (today 0.459, provider order 0.746); relevant in top ten 5; unseen rows in top ten 2
+  t16: nDCG@10 0.691 (today 0.568, provider order 0.679); relevant in top ten 6; unseen rows in top ten 1
 ```
 
 ## Follow-up work

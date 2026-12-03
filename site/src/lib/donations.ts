@@ -118,8 +118,14 @@ export class DonationConfigError extends Error {
 export function parseDonationConfig(data: unknown): DonationConfig {
   const result = donationConfigSchema.safeParse(data)
   if (!result.success) {
+    // A key the schema does not know is not quoted, since Zod's message repeats it: a key is
+    // whatever somebody typed (Students 10; v1-e37-t18).
     throw new DonationConfigError(
-      result.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`),
+      result.error.issues.map(
+        (issue) =>
+          `${issue.path.join('.') || '(root)'}: ` +
+          (issue.code === 'unrecognized_keys' ? 'has a field it does not have' : issue.message),
+      ),
     )
   }
   const config = result.data

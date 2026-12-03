@@ -19,6 +19,7 @@ guide and the policy ever disagree. How a deploy runs:
 | Post, change, pin, expire or take down an announcement | One file each in `site/content/announcements/`, in the repository ([Announcements](#announcements-one-file-each-in-the-announcements-folder)) | Charlie, in git. A coach who does not use git sends Charlie the words |
 | Change anything else on the site (the pages about the team, the events explained, the coaches, the parent questions) | `site/content/` | Charlie. Anyone else asks Charlie |
 | Put a photograph on the site | Send it to Charlie. **Never** put a photo in a content file yourself | Charlie, after checking consent |
+| Change the donate page's words, or where a check goes | The words: `site/content/pages/donate.md`. Where money goes: `site/config/donations.json`, only with the donations policy ([The donate page](#the-donate-page)) | Charlie, in git. A coach sends Charlie the words; a change to the payee, memo line or address goes through Charlie and the policy |
 
 ## Never post these about students
 
@@ -905,6 +906,57 @@ the **whole phrase** to `permittedNamePhrases` in `site/content/media-consent.ya
 University High School", never "Marquette" on its own. A single word is refused there unless it is
 on the short reviewed list in `site/src/lib/media-consent.ts` (days, months and a few words such as
 "The"), because a list of single words would come to permit a student's name a word at a time.
+
+## The donate page
+
+The page at `/donate/` tells parents and supporters why the team needs support and how to give by
+check. It is built from two files, and only one of them is words.
+
+| File | What it holds | Who changes it |
+|---|---|---|
+| `site/content/pages/donate.md` | The words: the lead, why the team needs support, what a gift covers, receipts, who to ask, and the labels around the check instructions (`howToGive`) | Charlie, like any page. A coach sends Charlie the words |
+| `site/config/donations.json` | Where money goes: who the check is payable to, the memo line, who it is mailed to and the address (`checkInstructions`), and the donations policy's version | Only with a change to [`docs/policies/donations.md`](../policies/donations.md) in the same pull request, approved again by Charlie |
+
+So editing the page's words cannot change where money goes. Both files are explained for whoever
+maintains the site in [`site/README.md`](../../site/README.md#the-donate-page).
+
+### Change the page's words
+
+Edit `site/content/pages/donate.md` as you would any other page, then check and publish it as in
+[Check a change](#check-a-change) and [Publish a change](#publish-a-change). The words follow the
+[donations policy](../policies/donations.md):
+
+- **No dollar amount** that Charlie has not given: no suggested gift, no total, no cost per
+  student.
+- **Nothing about tax.** Do not say a gift is deductible, and do not promise a receipt from the
+  team. Receipts come from the district, through the high school's main office or through Charlie
+  ([Receipts and tax acknowledgments](../policies/donations.md#receipts-and-tax-acknowledgments)).
+- **No student's name**, and no promise to thank a donor by name. A donor is named only by their
+  own written opt-in ([Donor recognition](../policies/donations.md#donor-recognition)).
+- **Never type the check instructions into the page.** The page shows them from
+  `site/config/donations.json`, so the words around them are all the page file holds.
+
+### When the payee, memo line or address changes
+
+Tell Charlie. The change is made in `docs/policies/donations.md` first, under its
+[Review and change control](../policies/donations.md#review-and-change-control), with its version
+bumped and Charlie's approval recorded. `site/config/donations.json` changes in the same pull
+request, with the new `policyVersion`. Never change the config file alone: the build refuses an
+instruction that is not, word for word, in the approved policy.
+
+### What the build refuses on the donate page
+
+Every build checks the config against the policy, and then the built donate page itself, and stops,
+in the dev preview as well as in prod, on:
+
+- a payee, memo line, recipient or address in the config that is not word for word the policy's,
+  or a `policyVersion` that is not the policy's version;
+- anything on the page that takes payment details or personal data: a form, an input, a select, a
+  text box, an embedded frame or a card-number field;
+- a script from another website;
+- any link to a payment provider, or marked as the donate link, while the policy records no
+  payment address (today the district has none, so gifts are by check only);
+- a page that does not show every check instruction word for word.
 
 ## When something goes wrong
 

@@ -62,7 +62,7 @@ spec:
         The corpus has a fixed dev/held-out split recorded in the report, and the report stores prompt ids,
         versions, model_id and temperature.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -145,6 +145,14 @@ class SearchExpansion(DomainModel):
     warning: NonEmptyText | None = Field(
         default=None, description="Why model expansion was asked for and the templates were used alone."
     )
+    generic_links: bool = Field(
+        default=False,
+        exclude_if=lambda generic: not generic,
+        description=(
+            "A link search of an argument that takes an agenda item (a politics DA) none of whose queries "
+            "names one: its link queries are generic (v1-e08-t23). Left out when false."
+        ),
+    )
 
     @model_validator(mode="after")
     def _check_model_queries(self) -> Self:

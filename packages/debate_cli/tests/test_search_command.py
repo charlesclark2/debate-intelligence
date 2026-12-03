@@ -215,6 +215,7 @@ EVERY_FLAG: Final = [
     "--need",
     "--topic",
     "--var",
+    "--agenda",
     "--providers",
     "--expand-llm",
     "--format",
@@ -682,6 +683,7 @@ def test_a_search_that_asks_no_enabled_provider_exits_1_naming_it_not_configured
         (["--argument", "politics-da", "--need", "evidence"], "internal-link"),
         (["--argument", "politics-da", "--need", "link", "--topic", "no-such-topic"], "policy-2026-27-nhi"),
         (["--argument", "politics-da", "--need", "link", "--var", "senator=Smith"], "bill"),
+        (["--argument", "midterms-da", "--need", "link", "--agenda", "H.R. 1234"], "politics-da"),
     ],
 )
 def test_an_unknown_expansion_choice_exits_2_listing_the_valid_ones(
@@ -763,6 +765,15 @@ def test_each_familys_own_need_expands_before_any_provider_is_asked(
         (["--expand-llm"], "--argument"),
         (["--argument", "politics-da", "--need", "link", "--var", "bill"], "NAME=VALUE"),
         (["--argument", "politics-da", "--need", "link", "--var", "query=x"], "query"),
+        (
+            ["--argument", "politics-da", "--need", "link", "--agenda", "H.R. 1234", "--var", "bill=H.R. 1"],
+            "--agenda and --var bill= both name the agenda item; give one",
+        ),
+        (["--agenda", "H.R. 1234"], "--agenda expand a query for --argument and --need"),
+        (
+            ["--argument", "politics-da", "--need", "link", "--agenda", " "],
+            "--agenda is a bill's name or number",
+        ),
         (["--providers", "openalex,bing"], "semantic_scholar"),
         (["--since", "October 1"], "--since"),
         (["--max-results", "0"], "--max-results"),
@@ -933,6 +944,159 @@ def test_a_da_link_search_on_the_nhi_topic_asks_openalex_its_links_then_the_chos
         "politics-da/link/7/public-option-aff",
         "politics-da/link/7/aca-reform-aff",
     ]
+
+
+NHI_AGENDA_SEARCH: Final = (
+    "national health insurance",
+    "--argument",
+    "politics-da",
+    "--need",
+    "link",
+    "--topic",
+    "policy-2026-27-nhi",
+)
+
+
+def test_an_nhi_politics_link_search_with_an_agenda_item_asks_its_pairing_right_after_the_reviewed_queries(
+    seams: Seams,
+) -> None:
+    """v1-e08-t23, the PM's ruling 2 and the coach's choice (2026-12-02): `--agenda` pairs the bill with
+    the resolution's words and each mechanism, right after the seven reviewed queries and before t16's
+    30. The 42 go to OpenAlex in two requests: 23 and 19, by the 1,500-character limit."""
+    result = search(*NHI_AGENDA_SEARCH, "--agenda", "H.R. 1234", "--format", "json")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert seams.providers.openalex_queries() == [
+        joined(
+            "national health insurance political capital",
+            "national health insurance partisan fight Congress",
+            "national health insurance unpopular with voters",
+            "national health insurance popular with Republicans",
+            "national health insurance unpopular with Republicans",
+            "national health insurance popular with Democrats",
+            "national health insurance unpopular with Democrats",
+            "national health insurance costs political capital H.R. 1234 United States",
+            "single payer costs political capital H.R. 1234 United States",
+            "Medicare for All costs political capital H.R. 1234 United States",
+            "public option costs political capital H.R. 1234 United States",
+            "Affordable Care Act costs political capital H.R. 1234 United States",
+            "national health insurance costs political capital Congress United States",
+            "single payer costs political capital Congress United States",
+            "Medicare for All costs political capital Congress United States",
+            "public option costs political capital Congress United States",
+            "Affordable Care Act costs political capital Congress United States",
+            "national health insurance partisan fight Congress United States",
+            "single payer partisan fight Congress United States",
+            "Medicare for All partisan fight Congress United States",
+            "public option partisan fight Congress United States",
+            "Affordable Care Act partisan fight Congress United States",
+            "national health insurance popular with Republicans United States",
+        ),
+        joined(
+            "single payer popular with Republicans United States",
+            "Medicare for All popular with Republicans United States",
+            "public option popular with Republicans United States",
+            "Affordable Care Act popular with Republicans United States",
+            "national health insurance unpopular with Republicans United States",
+            "single payer unpopular with Republicans United States",
+            "Medicare for All unpopular with Republicans United States",
+            "public option unpopular with Republicans United States",
+            "Affordable Care Act unpopular with Republicans United States",
+            "national health insurance popular with Democrats United States",
+            "single payer popular with Democrats United States",
+            "Medicare for All popular with Democrats United States",
+            "public option popular with Democrats United States",
+            "Affordable Care Act popular with Democrats United States",
+            "national health insurance unpopular with Democrats United States",
+            "single payer unpopular with Democrats United States",
+            "Medicare for All unpopular with Democrats United States",
+            "public option unpopular with Democrats United States",
+            "Affordable Care Act unpopular with Democrats United States",
+        ),
+    ]
+    expansion = envelope(result)["data"]["expansion"]
+    assert expansion["variables"]["bill"] == "H.R. 1234"
+    assert [query["template_id"] for query in expansion["queries"]][7:12] == [
+        "politics-da/link/policy-2026-27-nhi-agenda-1/resolution",
+        "politics-da/link/policy-2026-27-nhi-agenda-1/single-payer-aff",
+        "politics-da/link/policy-2026-27-nhi-agenda-1/medicare-for-all-aff",
+        "politics-da/link/policy-2026-27-nhi-agenda-1/public-option-aff",
+        "politics-da/link/policy-2026-27-nhi-agenda-1/aca-reform-aff",
+    ]
+    assert len(expansion["queries"]) == 42
+    assert "generic_links" not in expansion
+
+
+def test_an_agenda_item_given_as_var_bill_is_the_same_agenda_item(seams: Seams) -> None:
+    """`--agenda` sets {bill}, the variable `--var bill=` sets: either asks the same 42 queries."""
+    by_option = search(*NHI_AGENDA_SEARCH, "--agenda", "H.R. 1234", "--format", "json")
+    by_variable = search(*NHI_AGENDA_SEARCH, "--var", "bill=H.R. 1234", "--format", "json")
+
+    assert by_option.exit_code == by_variable.exit_code == ExitCode.OK, by_variable.output
+    assert (
+        envelope(by_option)["data"]["expansion"]["queries"]
+        == envelope(by_variable)["data"]["expansion"]["queries"]
+    )
+
+
+GENERIC_NO_AGENDA: Final = (
+    "Link queries are generic: no agenda item. Name the bill with --agenda to pair it with the plan's "
+    "mechanisms."
+)
+GENERIC_NO_TOPIC: Final = (
+    "Link queries are generic: the agenda item is paired with a topic's plan mechanisms, and no --topic "
+    "was given."
+)
+GENERIC_ON_TOPIC: Final = "Link queries are generic: topic {topic} has no agenda-item link template."
+GENERIC_WORDS: Final = "Link queries are generic"
+
+
+@pytest.mark.parametrize(
+    ("arguments", "said"),
+    [
+        pytest.param(NHI_AGENDA_SEARCH, GENERIC_NO_AGENDA, id="NHI, no agenda item"),
+        pytest.param(NHI_AGENDA_SEARCH[:5], GENERIC_NO_AGENDA, id="no topic, no agenda item"),
+        pytest.param((*NHI_AGENDA_SEARCH[:5], "--agenda", "H.R. 1234"), GENERIC_NO_TOPIC, id="no topic"),
+        pytest.param(
+            (*NHI_AGENDA_SEARCH[:5], "--topic", "ld-2026-nov-dec-de-extinction", "--agenda", "H.R. 1234"),
+            GENERIC_ON_TOPIC.format(topic="ld-2026-nov-dec-de-extinction"),
+            id="a topic with no agenda-item template",
+        ),
+        pytest.param((*NHI_AGENDA_SEARCH, "--agenda", "H.R. 1234"), None, id="NHI with an agenda item"),
+        pytest.param(
+            ("national health insurance", "--argument", "midterms-da", "--need", "link"),
+            None,
+            id="a DA that takes no agenda item",
+        ),
+        pytest.param(
+            ("national health insurance", "--argument", "politics-da", "--need", "uniqueness"),
+            None,
+            id="the politics DA's uniqueness",
+        ),
+    ],
+)
+def test_a_politics_link_search_that_names_no_agenda_item_says_its_links_are_generic(
+    seams: Seams, arguments: tuple[str, ...], said: str | None
+) -> None:
+    """The PM's ruling 1: a line below the table, and `expansion.generic_links` in the JSON, exactly when
+    no link query of an argument that takes an agenda item names one."""
+    table = search(*arguments)
+    as_json = search(*arguments, "--format", "json")
+
+    assert table.exit_code == as_json.exit_code == ExitCode.OK, table.output
+    shown = " ".join(table.stdout.split())
+    expansion = envelope(as_json)["data"]["expansion"]
+    if said is None:
+        assert GENERIC_WORDS not in shown
+        assert "generic_links" not in expansion
+    else:
+        assert said in shown
+        assert shown.count(GENERIC_WORDS) == 1
+        assert expansion.get("generic_links") is True
+    expanded = shown.index("Expanded for ")
+    assert shown.index("Providers:") > expanded
+    if said is not None:
+        assert expanded < shown.index(said) < shown.index("Providers:")
 
 
 def test_the_container_registers_openalex_feeds_and_google_news_and_closes_them(

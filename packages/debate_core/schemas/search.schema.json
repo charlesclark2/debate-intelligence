@@ -419,6 +419,12 @@
           "default": null,
           "description": "Why model expansion was asked for and the templates were used alone.",
           "title": "Warning"
+        },
+        "generic_links": {
+          "default": false,
+          "description": "A link search of an argument that takes an agenda item (a politics DA) none of whose queries names one: its link queries are generic (v1-e08-t23). Left out when false.",
+          "title": "Generic Links",
+          "type": "boolean"
         }
       },
       "required": [

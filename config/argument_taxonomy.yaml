@@ -11,7 +11,8 @@
 #
 # In a template, {query} is what the debater typed, {topic} the topic (from --topic, the topic
 # preset at the bottom of this file, or otherwise the query itself), and {bill} the agenda item a
-# politics DA is about, which only the request can give. A template naming a variable the request
+# politics DA is about, which only the request can give (--agenda, or --var bill=): no preset sets
+# it, and an argument none of whose templates names it refuses one. A template naming a variable the request
 # did not give is skipped, so every pair keeps at least one template that names only {query} and
 # {topic}. No template names a current event: what changes week to week is a variable.
 #
@@ -35,6 +36,8 @@
 # contention of its landscape taxonomy; the coach approved the preset and all six on 2026-11-05, none
 # changed. No other argument entry changes. Version 1.6.0 (v1-e08-t16, the coach's answers of
 # 2026-11-11) gives the NHI preset the link templates the politics DA's mechanism queries cross; no
+# argument entry changes. Version 1.7.0 (v1-e08-t23, the coach's choice of 2026-12-02) gives the NHI
+# preset the agenda-item template that pairs a politics DA's agenda item with the mechanisms; no
 # argument entry changes.
 #
 # Ids: an argument the Policy landscape taxonomy also counts (config/landscape/taxonomies/) uses the
@@ -43,15 +46,16 @@
 #
 # Schema 2 (v1-e08-t08): `families`, each with its kinds and needs, replaces the one `needs` list.
 schema_version: 2
-taxonomy_version: 1.6.0
+taxonomy_version: 1.7.0
 
 variables:
   query: What the debater typed as the search query.
   topic: >-
     What the topic is about: --topic, or the topic preset's value, or otherwise the query.
   bill: >-
-    The agenda item a politics DA says the plan trades off with, as the request names it. Never
-    written into a template, because it changes from week to week.
+    The agenda item a politics DA says the plan trades off with, as the request names it
+    (--agenda). Never written into a template or a topic preset, because it changes from week to
+    week.
   impact: >-
     The impact a debater names for a scenario (for example war), as the request gives it.
   country: >-
@@ -1210,8 +1214,15 @@ arguments:
 # the topic never asks. Either names only {query} and {topic}. A DA not listed crosses its first link
 # template that names only {query} and {topic}. The crossing is template-major: the first template
 # on the resolution's words and every mechanism, then the next. No DA's link search on the topic may
-# ask more than 42 queries (its link templates plus crossed templates x (1 + mechanisms)): the most
-# that still go to OpenAlex in one joined request per page.
+# ask more than 42 queries (its link templates plus crossed and agenda-item templates x (1 +
+# mechanisms)), about two OpenAlex requests a page at its 1,500-character search limit.
+#
+# The agenda item (v1-e08-t23, the PM's ruling of 2026-12-02): agenda_link_templates are the preset's
+# own templates that name {query} and {bill}, each naming its DA by `argument`, a DA whose templates
+# name {bill}. They are crossed with the same subjects, and asked right after the DA's link templates
+# and before the crossed templates, only when the request gives an agenda item; without one they are
+# skipped and the search says its link queries are generic. Each query is recorded as
+# <da>/link/<topic id>-agenda-<n>/<subject>.
 topics:
   - id: policy-2026-27-nhi
     format: POLICY
@@ -1233,6 +1244,10 @@ topics:
       - {template_id: politics-da/link/5, text: "{query} unpopular with Republicans"}
       - {template_id: politics-da/link/6, text: "{query} popular with Democrats"}
       - {template_id: politics-da/link/7, text: "{query} unpopular with Democrats"}
+    # The coach's choice of 2026-12-02: his own political capital wording, with the bill in place of
+    # "Congress". 7 + (6 + 1) x 5 = 42 queries with an agenda item, 37 without.
+    agenda_link_templates:
+      - {argument: politics-da, text: "{query} costs political capital {bill}"}
   - id: ld-2026-nov-dec-de-extinction
     format: LD
     review: coach_reviewed

@@ -196,9 +196,24 @@ the plan mechanisms a DA's link search adds a query for, each by its aff positio
 (v1-e08-t14). Renaming one of those positions, retiring it or changing its label fails a test until
 the preset says the same. The preset also names the link templates each DA's mechanism queries cross
 (v1-e08-t16). It names one of a DA's own templates by its id and its exact text, so reordering or
-rewording a DA's link templates fails the file's load until the preset says the same. No DA's link
-search on a topic may ask more than 42 queries, the most that still go to OpenAlex in one request, so
-a mechanism added to a preset costs every DA's link search one query per template it crosses.
+rewording a DA's link templates fails the file's load until the preset says the same.
+
+A preset may also pair a politics DA's agenda item with its mechanisms (v1-e08-t23). Its
+`agenda_link_templates` are its own templates, each naming its DA and both `{query}` (the
+resolution's words or a mechanism) and `{bill}` (the agenda item a debater gives `--agenda`). The NHI
+preset has one, the coach's `{query} costs political capital {bill}`. A link search with an agenda
+item asks it on the resolution's words and each mechanism, right after the DA's own link templates.
+Without one, the search says its link queries are generic. The load refuses:
+- an agenda-item template whose DA never names `{bill}`;
+- one that names any variable but `{query}`, `{bill}` and `{topic}`;
+- a preset that sets `bill` itself, since the agenda item changes week to week and is the debater's
+  to give.
+
+No DA's link search on a topic may ask more than 42 queries. That is a cap on queries: at OpenAlex's
+1,500-character search limit, 42 queries are about two OpenAlex requests a page, and the Federal
+Register and GovInfo take one request per query. The NHI politics DA fills it exactly: 7 link
+templates and 7 crossed or agenda-item templates on 5 subjects. So a mechanism added to a preset costs
+every DA's link search one query per template it crosses, and on NHI it no longer fits.
 
 ## Ids are forever
 

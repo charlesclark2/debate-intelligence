@@ -60,7 +60,7 @@ spec:
         it blind; the PM records nDCG@10 and the relevant count against v1-e08-t14's (6 of
         19) (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

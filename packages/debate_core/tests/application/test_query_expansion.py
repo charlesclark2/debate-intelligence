@@ -34,6 +34,7 @@ from debate_core.application.query_expansion import (
     ARGUMENT_TAXONOMY_PATH,
     EXPAND_PROMPT_ID,
     EXPAND_PROMPT_VERSION,
+    AgendaItemNotTaken,
     InvalidArgumentTaxonomy,
     QueryExpansionStage,
     UnknownExpansionChoice,
@@ -322,7 +323,7 @@ COACH_REVIEWED_FILE = (
 def test_the_committed_taxonomy_validates_and_every_argument_has_a_template_for_each_need_of_its_family(
     committed: ArgumentTaxonomy,
 ) -> None:
-    assert committed.taxonomy_version == "1.6.0"
+    assert committed.taxonomy_version == "1.7.0"
     assert {family.id: [need.id for need in family.needs] for family in committed.families} == FAMILY_NEEDS
     for argument in committed.arguments:
         family = committed.family_of(argument)
@@ -870,7 +871,7 @@ def test_template_expansion_of_politics_da_link_on_health_insurance(committed: A
     expansion = expand(request_for("health insurance", argument="politics-da", need="link"), committed)
     since = NOW - timedelta(days=1826)
     assert expansion == SearchExpansion(
-        taxonomy_version="1.6.0",
+        taxonomy_version="1.7.0",
         argument="politics-da",
         need="link",
         variables={"query": "health insurance", "topic": "health insurance"},
@@ -932,6 +933,7 @@ def test_template_expansion_of_politics_da_link_on_health_insurance(committed: A
                 since=since,
             ),
         ),
+        generic_links=True,
     )
 
 
@@ -1203,7 +1205,7 @@ def test_template_expansion_of_politics_da_link_on_the_nhi_topic_crosses_the_coa
     expansion = expand(nhi_link(), committed)
 
     assert expansion == SearchExpansion(
-        taxonomy_version="1.6.0",
+        taxonomy_version="1.7.0",
         argument="politics-da",
         need="link",
         topic_id=NHI,
@@ -1246,6 +1248,8 @@ def test_template_expansion_of_politics_da_link_on_the_nhi_topic_crosses_the_coa
             ),
             *(link(text, template_id, template) for text, template_id, template in NHI_POLITICS_CROSSED),
         ),
+        skipped_templates=("politics-da/link/policy-2026-27-nhi-agenda-1",),
+        generic_links=True,
     )
     assert len(expansion.queries) == 37
 
@@ -1825,6 +1829,489 @@ def test_every_da_link_search_on_a_committed_preset_is_the_fewest_openalex_reque
     assert checked == 9
 
 
+# The politics DA's agenda item (v1-e08-t23) -----------------------------------------------------
+
+AGENDA_ITEM = "Sample Clinic Repair Act"
+"""An invented bill name, 24 characters: the agenda item a debater gives `--agenda`."""
+
+NHI_POLITICS_REVIEWED = [
+    ("national health insurance political capital", "politics-da/link/1", "{query} political capital"),
+    (
+        "national health insurance partisan fight Congress",
+        "politics-da/link/2",
+        "{query} partisan fight Congress",
+    ),
+    (
+        "national health insurance unpopular with voters",
+        "politics-da/link/3",
+        "{query} unpopular with voters",
+    ),
+    (
+        "national health insurance popular with Republicans",
+        "politics-da/link/4",
+        "{query} popular with Republicans",
+    ),
+    (
+        "national health insurance unpopular with Republicans",
+        "politics-da/link/5",
+        "{query} unpopular with Republicans",
+    ),
+    (
+        "national health insurance popular with Democrats",
+        "politics-da/link/6",
+        "{query} popular with Democrats",
+    ),
+    (
+        "national health insurance unpopular with Democrats",
+        "politics-da/link/7",
+        "{query} unpopular with Democrats",
+    ),
+]
+"""The coach's seven politics DA link templates as he reviewed them, on the resolution's words."""
+
+NHI_POLITICS_AGENDA = [
+    (
+        "national health insurance costs political capital Sample Clinic Repair Act United States",
+        "politics-da/link/policy-2026-27-nhi-agenda-1/resolution",
+    ),
+    (
+        "single payer costs political capital Sample Clinic Repair Act United States",
+        "politics-da/link/policy-2026-27-nhi-agenda-1/single-payer-aff",
+    ),
+    (
+        "Medicare for All costs political capital Sample Clinic Repair Act United States",
+        "politics-da/link/policy-2026-27-nhi-agenda-1/medicare-for-all-aff",
+    ),
+    (
+        "public option costs political capital Sample Clinic Repair Act United States",
+        "politics-da/link/policy-2026-27-nhi-agenda-1/public-option-aff",
+    ),
+    (
+        "Affordable Care Act costs political capital Sample Clinic Repair Act United States",
+        "politics-da/link/policy-2026-27-nhi-agenda-1/aca-reform-aff",
+    ),
+]
+"""The agenda-item template the coach chose (2026-12-02), `{query} costs political capital {bill}`, on the
+resolution's words and each mechanism, with AGENDA_ITEM: written by hand from the preset."""
+
+NHI_AGENDA_TEMPLATE = "{query} costs political capital {bill}"
+
+
+def test_template_expansion_of_politics_da_link_on_the_nhi_topic_pairs_the_agenda_item_with_each_subject(
+    committed: ArgumentTaxonomy,
+) -> None:
+    """The PM's ruling 2 (2026-12-02): the coach's seven reviewed queries, unchanged and first; then the
+    agenda-item template on the resolution's words and the four mechanisms; then t16's 30 crossed, as
+    before. 7 + 5 + 30 = 42, and its link queries are not generic."""
+
+    def link(text: str, template_id: str, template: str) -> ExpandedQuery:
+        return template_query(
+            text, template_id, template, days=1826, window=WindowSource.NEED, since=LINK_SINCE
+        )
+
+    expansion = expand(nhi_link(variables={"bill": AGENDA_ITEM}), committed)
+
+    assert expansion == SearchExpansion(
+        taxonomy_version="1.7.0",
+        argument="politics-da",
+        need="link",
+        topic_id=NHI,
+        variables={
+            "query": RESOLUTION,
+            "topic": RESOLUTION,
+            "country": "United States",
+            "bill": AGENDA_ITEM,
+        },
+        queries=(
+            *(link(text, template_id, template) for text, template_id, template in NHI_POLITICS_REVIEWED),
+            *(link(text, template_id, NHI_AGENDA_TEMPLATE) for text, template_id in NHI_POLITICS_AGENDA),
+            *(link(text, template_id, template) for text, template_id, template in NHI_POLITICS_CROSSED),
+        ),
+    )
+    assert len(expansion.queries) == MAX_QUERIES_PER_SEARCH == 42
+
+
+def test_template_agenda_item_leaves_the_nhi_link_search_without_it_as_it_was(
+    committed: ArgumentTaxonomy,
+) -> None:
+    """Without an agenda item: today's 37 in today's order, the agenda-item template recorded as skipped."""
+    expansion = expand(nhi_link(), committed)
+    assert [(query.query, query.template_id) for query in expansion.queries] == [
+        *((text, template_id) for text, template_id, _ in NHI_POLITICS_REVIEWED),
+        *((text, template_id) for text, template_id, _ in NHI_POLITICS_CROSSED),
+    ]
+    assert expansion.skipped_templates == ("politics-da/link/policy-2026-27-nhi-agenda-1",)
+
+
+@pytest.mark.parametrize(
+    ("argument", "need", "topic", "agenda", "generic"),
+    [
+        pytest.param("politics-da", "link", NHI, None, True, id="NHI link, no agenda item"),
+        pytest.param("ptx", "link", NHI, None, True, id="NHI link by an alias, no agenda item"),
+        pytest.param("politics-da", "link", None, None, True, id="link without a topic, no agenda item"),
+        pytest.param("politics-da", "link", None, AGENDA_ITEM, True, id="an agenda item and no topic"),
+        pytest.param(
+            "politics-da",
+            "link",
+            "ld-2026-nov-dec-de-extinction",
+            AGENDA_ITEM,
+            True,
+            id="an agenda item on a topic with no agenda-item template",
+        ),
+        pytest.param("politics-da", "link", NHI, AGENDA_ITEM, False, id="NHI link with an agenda item"),
+        pytest.param("midterms-da", "link", NHI, None, False, id="a DA that takes no agenda item"),
+        pytest.param("politics-da", "uniqueness", NHI, None, False, id="the politics DA's uniqueness"),
+        pytest.param("politics-da", "impact", None, AGENDA_ITEM, False, id="the politics DA's impact"),
+    ],
+)
+def test_template_a_link_search_that_names_no_agenda_item_says_its_links_are_generic(
+    committed: ArgumentTaxonomy,
+    argument: str,
+    need: str,
+    topic: str | None,
+    agenda: str | None,
+    generic: bool,
+) -> None:
+    """The PM's ruling 1: a link search of an argument that takes an agenda item, none of whose queries
+    names one, is generic; every other search is not, and leaves the key out."""
+    variables = {} if agenda is None else {"bill": agenda}
+    request = request_for(RESOLUTION, argument=argument, need=need, topic_id=topic, variables=variables)
+    expansion = expand(request, committed)
+    assert expansion.generic_links is generic
+    assert ("generic_links" in expansion.model_dump(mode="json")) is generic
+
+
+@pytest.mark.parametrize(
+    ("argument", "agenda", "generic"),
+    [
+        pytest.param("test-da", None, True, id="a DA whose link template names bill, none given"),
+        pytest.param("test-da", "the bill", False, id="its own {bill} link template names it"),
+        pytest.param("test-advantage", None, False, id="an advantage, which takes no agenda item"),
+    ],
+)
+def test_template_generic_links_read_the_queries_asked_not_the_argument_alone(
+    mechanisms: ArgumentTaxonomy, argument: str, agenda: str | None, generic: bool
+) -> None:
+    """Without a topic: test-da's own first link template names {bill}, so an agenda item makes a link
+    query that names it, and the search is not generic."""
+    variables = {} if agenda is None else {"bill": agenda}
+    expansion = expand(
+        request_for("typed words", argument=argument, need="link", variables=variables), mechanisms
+    )
+    assert expansion.generic_links is generic
+
+
+@pytest.mark.parametrize(
+    ("argument", "need"),
+    [
+        ("midterms-da", "link"),
+        ("elections", "uniqueness"),
+        ("util", "framework-good"),
+        ("states-cp", "solvency"),
+    ],
+)
+def test_template_an_agenda_item_for_an_argument_that_never_names_bill_is_refused_listing_who_takes_one(
+    committed: ArgumentTaxonomy, argument: str, need: str
+) -> None:
+    """The PM's ruling 1: only an argument whose templates name {bill} takes an agenda item, the politics
+    DA alone today. The refusal names the argument by its id and lists the ones that take one."""
+    request = request_for(RESOLUTION, argument=argument, need=need, variables={"bill": AGENDA_ITEM})
+    with pytest.raises(AgendaItemNotTaken) as refused:
+        expand(request, committed)
+    resolved = committed.find_argument(argument)
+    assert resolved is not None
+    assert str(refused.value) == (
+        f"{resolved.id} takes no agenda item; only an argument whose templates name {{bill}} does: "
+        "politics-da"
+    )
+    assert refused.value.choices == ("politics-da",)
+    assert isinstance(refused.value, UnknownExpansionChoice)
+
+
+@pytest.mark.parametrize(
+    "agenda",
+    [
+        pytest.param("H.R. 1 (Sample Act", id="an unbalanced parenthesis"),
+        pytest.param('"Sample Act', id="a lone double quote"),
+        pytest.param("Sample AND Repair Act", id="an upper-case AND"),
+    ],
+)
+def test_template_an_agenda_item_that_could_reach_outside_its_group_is_asked_alone_not_refused(
+    committed: ArgumentTaxonomy, agenda: str
+) -> None:
+    """The PM's ruling 4: t20's rule sends each agenda-item query alone, as typed; the rest are joined as
+    before (24 and 13)."""
+    filters = SearchFilters(max_results=200)
+    expansion = expand(nhi_link(variables={"bill": agenda}, filters=filters), committed)
+    assert [query.query for query in expansion.queries[7:12]] == [
+        f"{subject} costs political capital {agenda} United States"
+        for subject in (
+            RESOLUTION,
+            "single payer",
+            "Medicare for All",
+            "public option",
+            "Affordable Care Act",
+        )
+    ]
+    requests = works_requests(provider_queries(expansion, filters))
+    assert [len(request.answers) for request in requests] == [24, 13, 1, 1, 1, 1, 1]
+    assert [request.answers[0] for request in requests[2:]] == [7, 8, 9, 10, 11]
+
+
+@pytest.mark.parametrize(
+    ("agenda", "carried"),
+    [
+        pytest.param("H.R. 1234", [23, 19], id="a bill number, 9 characters"),
+        pytest.param("Sample Clinic Repair Act", [22, 20], id="a short act, 24 characters"),
+        pytest.param(
+            "Sample Highway Workforce Reauthorization Act", [21, 21], id="a long act, 44 characters"
+        ),
+    ],
+)
+def test_the_nhi_politics_link_search_with_an_agenda_item_is_two_openalex_requests_a_page(
+    committed: ArgumentTaxonomy, agenda: str, carried: list[int]
+) -> None:
+    """The PM's ruling 3: the cap stays 42, and at t20's 1,500-character limit the 42 queries are two
+    requests a page for an agenda item up to 44 characters (measured in the proposal)."""
+    filters = SearchFilters(max_results=200)
+    expansion = expand(nhi_link(variables={"bill": agenda}, filters=filters), committed)
+    requests = works_requests(provider_queries(expansion, filters))
+    assert [len(request.answers) for request in requests] == carried
+    assert all(len(request.query.query) <= MAX_SEARCH_CHARS for request in requests)
+
+
+def agenda_taxonomy(entries: list[dict[str, Any]] | None = None, **topic: Any) -> dict[str, Any]:
+    """crossing_taxonomy with a DA whose templates never name {bill} (plain-da) and, on test-topic,
+    `entries` as its agenda-item templates: by default two of test-da's."""
+    document = crossing_taxonomy(**topic)
+    document["arguments"].append(
+        {
+            "id": "plain-da",
+            "label": "Plain DA",
+            "kind": "da",
+            "formats": ["POLICY"],
+            "review": "awaiting_coach_review",
+            "templates": {
+                "uniqueness": [{"text": "{query} plain now"}],
+                "impact": [{"text": "{query} plain impact"}],
+                "link": [{"text": "{query} plain link"}],
+            },
+        }
+    )
+    document["topics"][0]["agenda_link_templates"] = (
+        [
+            {"argument": "test-da", "text": "{query} agenda {bill}"},
+            {"argument": "test-da", "text": "{bill} versus {query}"},
+        ]
+        if entries is None
+        else entries
+    )
+    return document
+
+
+@pytest.fixture(scope="module")
+def agenda() -> ArgumentTaxonomy:
+    return parsed(agenda_taxonomy())
+
+
+def test_template_agenda_item_templates_follow_the_reviewed_queries_template_major_before_the_crossing(
+    agenda: ArgumentTaxonomy,
+) -> None:
+    """Each agenda-item template on the resolution's words and each mechanism, in the preset's order, with
+    the need's window and an id of the topic's; then t16's crossing, unchanged."""
+    expansion = expand(
+        request_for("typed words", need="link", topic_id="test-topic", variables={"bill": "the bill"}), agenda
+    )
+    need = NOW - timedelta(days=30)
+
+    def at_need(text: str, template_id: str, template: str) -> tuple[str, str | None, str | None, Any]:
+        return (text, template_id, template, need)
+
+    assert [(query.query, query.template_id, query.template, query.since) for query in expansion.queries] == [
+        at_need("the bill link", "test-da/link/1", "{bill} link"),
+        ("typed words link", "test-da/link/2", "{query} link", NOW - timedelta(days=90)),
+        at_need("preset subject second link", "test-da/link/3", "{topic} second link"),
+        at_need(
+            "preset subject agenda the bill Testland",
+            "test-da/link/test-topic-agenda-1/resolution",
+            "{query} agenda {bill}",
+        ),
+        at_need(
+            "alpha plan agenda the bill Testland",
+            "test-da/link/test-topic-agenda-1/alpha-aff",
+            "{query} agenda {bill}",
+        ),
+        at_need(
+            "beta plan in Testland agenda the bill",
+            "test-da/link/test-topic-agenda-1/beta-aff",
+            "{query} agenda {bill}",
+        ),
+        at_need(
+            "the bill versus preset subject Testland",
+            "test-da/link/test-topic-agenda-2/resolution",
+            "{bill} versus {query}",
+        ),
+        at_need(
+            "the bill versus alpha plan Testland",
+            "test-da/link/test-topic-agenda-2/alpha-aff",
+            "{bill} versus {query}",
+        ),
+        at_need(
+            "the bill versus beta plan in Testland",
+            "test-da/link/test-topic-agenda-2/beta-aff",
+            "{bill} versus {query}",
+        ),
+        *(
+            (query.query, query.template_id, query.template, query.since)
+            for query in expand(
+                request_for("typed words", need="link", topic_id="test-topic"), agenda
+            ).queries[2:]
+        ),
+    ]
+    assert expansion.generic_links is False
+
+
+def test_template_agenda_item_templates_are_skipped_without_one_and_never_asked_without_the_topic(
+    agenda: ArgumentTaxonomy,
+) -> None:
+    without_item = expand(request_for("typed words", need="link", topic_id="test-topic"), agenda)
+    assert without_item.skipped_templates == (
+        "test-da/link/1",
+        "test-da/link/test-topic-agenda-1",
+        "test-da/link/test-topic-agenda-2",
+    )
+    assert not any("agenda" in (query.template_id or "") for query in without_item.queries)
+    assert without_item.generic_links is True
+    without_topic = expand(request_for("typed words", need="link", variables={"bill": "the bill"}), agenda)
+    assert [query.template_id for query in without_topic.queries] == [
+        "test-da/link/1",
+        "test-da/link/2",
+        "test-da/link/3",
+    ]
+
+
+def test_template_agenda_item_templates_belong_to_their_da_alone(agenda: ArgumentTaxonomy) -> None:
+    """second-da takes an agenda item (its first link template names {bill}) but the preset lists none of
+    its own: it is asked its templates and its default crossing, nothing of test-da's."""
+    expansion = expand(
+        request_for(
+            "typed words",
+            argument="second-da",
+            need="link",
+            topic_id="test-topic",
+            variables={"bill": "the bill"},
+        ),
+        agenda,
+    )
+    assert [query.template_id for query in expansion.queries] == [
+        "second-da/link/1",
+        "second-da/link/2",
+        "second-da/link/2/resolution",
+        "second-da/link/2/alpha-aff",
+        "second-da/link/2/beta-aff",
+    ]
+
+
+def test_the_taxonomy_takes_a_preset_whose_agenda_item_search_is_the_most_a_search_asks() -> None:
+    """test-da: 3 link templates + (1 default crossing + 2 agenda-item templates) x (1 + 12) = 42."""
+    at_the_edge = parsed(
+        agenda_taxonomy(entries=None, mechanisms=many_mechanisms(12), mechanism_link_templates=[])
+    )
+    request = request_for("typed words", need="link", topic_id="test-topic", variables={"bill": "the bill"})
+    assert len(expand(request, at_the_edge).queries) == 42
+
+
+@pytest.mark.parametrize(
+    ("document", "words"),
+    [
+        pytest.param(
+            agenda_taxonomy(
+                [{"argument": "test-da", "text": "{query} agenda {bill}"}],
+                mechanisms=many_mechanisms(19),
+                mechanism_link_templates=[],
+            ),
+            ["topic test-topic: test-da's link search would ask 43 queries; a search asks at most 42"],
+            id="an agenda-item template one query over the maximum",
+        ),
+        pytest.param(
+            agenda_taxonomy(variables={"topic": "preset subject", "country": "Testland", "bill": "a bill"}),
+            ["topic test-topic sets bill; the agenda item is the request's alone"],
+            id="a preset that sets bill",
+        ),
+        pytest.param(
+            agenda_taxonomy([{"argument": "test-advantage", "text": "{query} agenda {bill}"}]),
+            ["the agenda link template '{query} agenda {bill}' names test-advantage, which is not a DA's id"],
+            id="an agenda-item template of an advantage",
+        ),
+        pytest.param(
+            agenda_taxonomy([{"argument": "plain-da", "text": "{query} agenda {bill}"}]),
+            ["the agenda link template '{query} agenda {bill}' names plain-da, which takes no agenda item"],
+            id="an agenda-item template of a DA that takes no agenda item",
+        ),
+        pytest.param(
+            agenda_taxonomy([{"argument": "test-da", "text": "{query} agenda"}]),
+            [
+                "the agenda link template '{query} agenda' names query; an agenda link template names bill "
+                "and query, and may name topic"
+            ],
+            id="an agenda-item template that names no bill",
+        ),
+        pytest.param(
+            agenda_taxonomy([{"argument": "test-da", "text": "{bill} agenda"}]),
+            [
+                "the agenda link template '{bill} agenda' names bill; an agenda link template names bill "
+                "and query"
+            ],
+            id="an agenda-item template that names no subject",
+        ),
+        pytest.param(
+            agenda_taxonomy([{"argument": "test-da", "text": "{query} {bill} {country}"}]),
+            ["the agenda link template '{query} {bill} {country}' names bill, country, query"],
+            id="an agenda-item template naming another variable",
+        ),
+        pytest.param(
+            agenda_taxonomy(
+                [
+                    {"argument": "test-da", "text": "{query} agenda {bill}"},
+                    {"argument": "test-da", "text": "{query}  Agenda {bill}"},
+                ]
+            ),
+            ["topic test-topic lists test-da's agenda link template '{query}  Agenda {bill}' twice"],
+            id="one agenda-item template twice",
+        ),
+        pytest.param(
+            agenda_taxonomy(mechanisms=[], mechanism_link_templates=[]),
+            ["topic test-topic names agenda link templates but no plan mechanisms"],
+            id="agenda-item templates and no mechanisms",
+        ),
+    ],
+)
+def test_a_taxonomy_whose_agenda_link_templates_break_a_rule_is_refused_when_it_loads(
+    document: dict[str, Any], words: list[str]
+) -> None:
+    with pytest.raises(InvalidArgumentTaxonomy) as refused:
+        parsed(document)
+    message = str(refused.value)
+    assert message.startswith("test taxonomy")
+    for word in words:
+        assert word in message
+
+
+def test_the_committed_taxonomy_nhi_topic_pairs_the_agenda_item_with_the_template_the_coach_chose(
+    committed: ArgumentTaxonomy,
+) -> None:
+    """The coach's choice of 2026-12-02; no preset sets the agenda item."""
+    topic = next(topic for topic in committed.topics if topic.id == NHI)
+    assert topic.review is ReviewStatus.COACH_REVIEWED
+    assert [(entry.argument, entry.text) for entry in topic.agenda_link_templates] == [
+        ("politics-da", "{query} costs political capital {bill}")
+    ]
+    assert all("bill" not in preset.variables for preset in committed.topics)
+    assert [argument.id for argument in committed.arguments if committed.takes_agenda_item(argument)] == [
+        "politics-da"
+    ]
+
+
 def service_over(
     provider: FakeSearchProvider, stage: QueryExpansionStage, searches: SearchRepository | None = None
 ) -> FederatedSearchService:
@@ -1917,6 +2404,30 @@ def test_template_free_search_stores_no_expansion_key(searches: SearchRepository
     assert outcome.search.expansion is None
     assert "expansion" not in outcome.search.model_dump(mode="json")
     assert [query.query for query in provider.queries] == ["as typed"]
+
+
+def test_template_agenda_item_queries_and_generic_links_are_recorded_on_the_stored_search(
+    committed: ArgumentTaxonomy, searches: SearchRepository
+) -> None:
+    """Every provider is asked the 42 with an agenda item, the agenda-item queries right after the
+    reviewed seven; the stored search keeps `generic_links` only when it is true."""
+    provider = FakeSearchProvider("openalex")
+    service = service_over(provider, QueryExpansionStage(committed, clock=FixedClock(NOW)), searches)
+    filters = SearchFilters(max_results=10)
+
+    paired = asyncio.run(service.search(nhi_link(variables={"bill": AGENDA_ITEM}, filters=filters)))
+    generic = asyncio.run(service.search(nhi_link(filters=filters)))
+
+    asked = [query.query for query in provider.queries]
+    assert len(asked) == 42 + 37
+    assert asked[7:12] == [text for text, _ in NHI_POLITICS_AGENDA]
+    stored_paired = asyncio.run(searches.get(paired.search.search_id))
+    stored_generic = asyncio.run(searches.get(generic.search.search_id))
+    assert stored_paired.expansion is not None
+    assert stored_generic.expansion is not None
+    assert (stored_paired.expansion.generic_links, stored_generic.expansion.generic_links) == (False, True)
+    assert "generic_links" not in stored_paired.model_dump(mode="json")["expansion"]
+    assert stored_generic.model_dump(mode="json")["expansion"].get("generic_links") is True
 
 
 # =============================================================================================

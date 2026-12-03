@@ -36,6 +36,7 @@ def test_search_is_installed_with_its_options_and_exit_codes(installed_cli: Inst
         "9  budget exceeded",
         "--argument",
         "--need",
+        "--agenda",
         "--expand-llm",
         "--providers",
         "--auto-cut",
@@ -114,6 +115,53 @@ def test_search_runs_offline_and_names_the_provider_it_could_not_ask(installed_c
         "link",
         False,
     )
+    assert expansion.get("generic_links") is True
+
+
+def test_an_agenda_item_pairs_the_politics_links_with_the_bundled_nhi_template(
+    installed_cli: InstalledCli,
+) -> None:
+    """v1-e08-t23: the bundled taxonomy's NHI preset pairs `--agenda` with the plan's mechanisms right
+    after the seven reviewed link queries, 42 in all, and the search is not generic."""
+    run = installed_cli.run(
+        "--json",
+        "search",
+        "national health insurance",
+        "--argument",
+        "politics-da",
+        "--need",
+        "link",
+        "--topic",
+        "policy-2026-27-nhi",
+        "--agenda",
+        "H.R. 1234",
+        "--providers",
+        "semantic_scholar",
+    )
+
+    assert run.exit_code == ExitCode.DOMAIN_FAILURE, run.output
+    error = run.envelope()["error"]
+    assert isinstance(error, dict)
+    assert (error["code"], error["exit_code"]) == ("NO_PROVIDER_ENABLED", 1)
+    details = error["details"]
+    assert isinstance(details, dict)
+    expansion = details["expansion"]
+    assert isinstance(expansion, dict)
+    queries = expansion["queries"]
+    assert isinstance(queries, list)
+    assert len(queries) == 42
+    assert [query["template_id"] for query in queries[7:12]] == [
+        f"politics-da/link/policy-2026-27-nhi-agenda-1/{subject}"
+        for subject in (
+            "resolution",
+            "single-payer-aff",
+            "medicare-for-all-aff",
+            "public-option-aff",
+            "aca-reform-aff",
+        )
+    ]
+    assert queries[8]["query"] == "single payer costs political capital H.R. 1234 United States"
+    assert "generic_links" not in expansion
 
 
 def test_an_unknown_argument_exits_2_listing_the_arguments(installed_cli: InstalledCli) -> None:

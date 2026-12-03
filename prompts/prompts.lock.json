@@ -15,6 +15,13 @@
         "task_class": "complex_reasoning"
       }
     },
+    "landscape.classify_block": {
+      "1.0.0": {
+        "body_sha256": "8bbc40ed90db5c176aeda45cd45387b7702d300c586f3fac9ed12dc93fc5fd9c",
+        "output_schema": "debate_core.domain.landscape_classification.ModelStancedPositionAnswers",
+        "task_class": "high_volume"
+      }
+    },
     "landscape.classify_position": {
       "1.0.0": {
         "body_sha256": "abab5e2d3dd883bfc279c95f85c72920a729e4057607ccc5fe87a1ba578d126d",

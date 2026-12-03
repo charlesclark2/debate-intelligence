@@ -19,13 +19,15 @@ parsed sources on the topic, with their disclosing teams):
    checked against the taxonomy's active ids before it is used, and placed again if it fails, so an
    edit made without a version bump cannot bring back an id that is gone;
 4. with a model stage, looks each card that needs review up under its stage-one key with the stage's
-   prompt version instead of `none`, and sends the stage only the keys not cached there, once per key.
+   prompt id, prompt version and route's model instead of `none` (the model since `v1-e32-t66`, so a
+   routing file naming another model asks again), and sends the stage only the keys not cached there,
+   once per key.
    A MODEL result that places a card replaces stage one's for it; one that places nothing (a refused
    answer) is cached so the card is not asked about again under that prompt version, and stage one's
    result stands;
 5. writes the cache back when anything changed, keeping every other topic's results and dropping this
-   topic's results under any other taxonomy version and, with a model stage, under any other prompt
-   version: a prompt version bump misses only MODEL results;
+   topic's results under any other taxonomy version and, with a model stage, its own prompt's results
+   under any other version of it: a prompt version bump misses only that prompt's MODEL results;
 6. builds the review queue from the items nothing placed or placed below the threshold, and writes its
    CSV to the data directory. Beside it, it writes the placements listing (`v1-e32-t64`,
    :mod:`~debate_core.arguments.landscape.placements`): every heading that places something, or that the
@@ -296,10 +298,12 @@ class PositionClassificationService:
                     entry.taxonomy_version != taxonomy.taxonomy_version
                     or (
                         stage is not None
-                        and entry.prompt_version not in (DETERMINISTIC_PROMPT_VERSION, stage.prompt_version)
+                        and entry.key.prompt_id == stage.prompt_id
+                        and entry.prompt_version != stage.prompt_version
                     )
                 )
             )
+            and key not in written
         }
         changed = bool(written) or len(kept) != len(cached)
         if changed:
@@ -397,7 +401,7 @@ class PositionClassificationService:
         for one in read:
             if one.card is None or not needs_review(one.result, self._threshold):
                 continue
-            key = one.key._replace(prompt_version=stage.prompt_version)
+            key = _model_key(one.key, stage)
             shared[key] += 1
             if key in found or key in candidates:
                 continue
@@ -421,10 +425,9 @@ class PositionClassificationService:
             result = outcome.results.get(candidate.fingerprint)
             if result is not None:
                 found[key] = result
-                written[key] = _entry(key, result)
-        return _ModelPlacements(
-            stage.prompt_version, found, outcome=outcome, candidates=len(candidates), hits=hits
-        )
+                entry = _entry(key, result)
+                written[entry.key] = entry
+        return _ModelPlacements(stage, found, outcome=outcome, candidates=len(candidates), hits=hits)
 
 
 def _queue_predictions(
@@ -499,7 +502,7 @@ _NOTHING_ASKED: Final = ModelStageOutcome(results={}, sent=0, held_back=0)
 class _ModelPlacements:
     """What stage two found for this run's cards, by their MODEL keys."""
 
-    prompt_version: str | None
+    stage: ModelClassificationStage | None
     results: Mapping[ClassificationKey, ClassificationResult]
     outcome: ModelStageOutcome = _NOTHING_ASKED
     candidates: int = 0
@@ -507,12 +510,20 @@ class _ModelPlacements:
 
     def placement(self, one: _Read) -> ClassificationResult | None:
         """The MODEL result that places `one`'s card, or None: stage one's result stands."""
-        if self.prompt_version is None or one.card is None:
+        if self.stage is None or one.card is None:
             return None
-        result = self.results.get(one.key._replace(prompt_version=self.prompt_version))
+        result = self.results.get(_model_key(one.key, self.stage))
         if result is None or places_nothing(result):
             return None
         return result
+
+
+def _model_key(key: ClassificationKey, stage: ModelClassificationStage) -> ClassificationKey:
+    """A card's stage-one key as the model stage looks it up and caches it: under the stage's prompt id,
+    prompt version and route's model (`v1-e32-t66`), so another prompt or another model is a miss."""
+    return key._replace(
+        prompt_version=stage.prompt_version, prompt_id=stage.prompt_id, model_id=stage.model_id
+    )
 
 
 def _usable(entry: CachedClassification | None, taxonomy: Taxonomy) -> ClassificationResult | None:

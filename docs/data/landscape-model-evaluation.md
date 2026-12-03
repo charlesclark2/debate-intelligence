@@ -747,3 +747,83 @@ exit code reads the bar on the holdout:
 |---|---|---|---|---|
 | `deep_audit` (Claude Sonnet 4.6) | 1.3.1 | 2026-11-03, `2026.10.27-docx-7` | not yet recorded | 26 of 38, 0.684 |
 | `high_volume` (Claude Haiku 4.5) | 1.3.1 | 2026-11-03, `2026.10.27-docx-7` | not yet recorded | not recorded under 1.3.1 |
+
+## The block stage (`v1-e32-t66`, ruled 2026-11-25)
+
+`v1-e32-t65` found that a card's placed neighbours never give it the right position. This stage tests what
+that measurement left open: whether a model reading a card's block, its headings and tags in file order,
+can tell the card's argument where the per-card stage could not (1.3.1 on `deep_audit`: 26 of 38, 0.684, on
+the first sample). The PM's rulings of 2026-11-25 set it up as follows. Counts, ids and versions only.
+
+* **The block:** the cards in file order within the card's deciding section, the deepest section over it
+  holding a card placed at or above the threshold (t65's `nearest`, counted). Where no section over it
+  holds one, nothing in its file is placed, and the block is the whole document. A section split in the file
+  (a raw heading written alike twice) is one block, sent with a break between its stretches.
+* **What the model reads:** the block's headings, and each card's tag and its headings below the block's,
+  in file order, scrubbed as the per-card stage scrubs them. Never an evidence body, an excerpt, a cite, a
+  school, a team code, a team name, a debater name, a file side or a placement. A CP or plan text is sent
+  only when it is a card's tag; an analytic text is left out of round one.
+* **The prompt:** `landscape.classify_block` 1.0.0, in 1.3.1's stanced answer schema. A card the block
+  does not settle is answered null or under the threshold, and stays in the review queue.
+* **The calls:** each card left for review is asked about once, in its own block; whole blocks, at most 20
+  cards asked per call, a larger block split across calls that each show it whole.
+* **The scoring:** as `landscape evaluate` scores the pipeline. A card the headings place surely is
+  scored on that, every other on its block's answer for it, against the bar of 0.85 on the first sample.
+  The per-card stage's score at the same snapshot and taxonomy is recorded beside it, for comparison only.
+* **The stage is off:** not wired into `landscape report`. The holdout is not read unless a round reaches
+  0.85 on the first sample. At most three rounds, each recorded by the operator after the PM authorizes it,
+  never on a Wednesday, at most $5 a round (`--max-cost 5`).
+
+What the builder gives, measured on this Mac's store on 2026-11-25 (hspolicy26 at 2026-11-03,
+`2026.10.27-docx-7`, taxonomy 1.5.1), matching the proposal's counts:
+
+| | Blocks | Cards left for review asked | Cards per block: mean, median, max | In more than one stretch |
+|---|---|---|---|---|
+| Deciding section | 3,962 | 40,853 | 24.4, 22, 139 | 19 |
+| The whole document | 979 | 16,279 | 18.2, 17, 78 | 0 |
+| All | 4,941 | 57,132 | | 19 |
+
+On the first sample, the 47 labelled cards are all found. 4 are placed by their headings. The other 43 are
+each in a block of their own: 43 blocks showing 998 cards and asking about 667, in 47 calls, 8 blocks split
+across calls. One round costs about $2.73 on `deep_audit` at `config/model_pricing.yaml`'s prices, estimated
+from the first sample's own 1.3.1 recordings (0.2289 input tokens per character of the cards' JSON, about
+10,100 fixed tokens a call and 118 output tokens an answer).
+
+| Round | Prompt | Snapshot, taxonomy | First sample, pipeline (bar 0.85) | Per-card 1.3.1 beside it |
+|---|---|---|---|---|
+| 1 | `landscape.classify_block` 1.0.0 | 2026-11-03, 1.5.1 | 21 / 41 = 0.512 | 27 / 39 = 0.692, for comparison |
+
+**Round one, recorded by the operator on 2026-11-26 on `deep_audit` and replayed with no model call on
+2026-11-30.** Each replay's counts and scores equal its recording's. Neither run was stopped by the budget or
+refused access.
+
+| | Block stage, `landscape.classify_block` 1.0.0 | Per-card 1.3.1, for comparison |
+|---|---|---|
+| Pipeline: correct / counted (the bar, 0.85) | 21 / 41 = 0.512 | 27 / 39 = 0.692 |
+| Model alone: correct / counted | 17 / 37 = 0.459 | 27 / 39 = 0.692 |
+| Coverage (4 cards placed by headings in each) | 0.872 | 0.830 |
+| Cards asked / calls | 667 / 54 (47 planned, 7 repairs) | 47 / 4 |
+| Refused, of every card asked | `BATCH_REFUSED` 12, `NO_POSITION` 16, `ECHOES_EVIDENCE` 1 | `NO_POSITION` 1, `ECHOES_EVIDENCE` 1 |
+| Tokens in / out | 519,085 / 64,806 | 42,157 / 5,882 |
+| Cost at committed prices | $2.53 | $0.21 |
+
+**The result: no-go.** By the PM's ruling of 2026-11-26 (4), a round under 0.70 on the first sample ends the
+rounds: the gap is too wide to close by tuning the prompt. The block stage reads worse than the per-card
+prompt beside it (0.512 against 0.692), so reading a card's block in order does not supply what its
+headings lack. Rounds two and three are not run. The stage stays off by default and is not wired into
+`landscape report`. The holdout is not read. The cache key change of the same task (`ClassificationKey`
+names the prompt and the model) stands whatever the score.
+
+**The scans.** The prompt inputs and the repair cassettes of both runs, and the per-card run's cassettes, are
+clean. **The block cassettes' scan is not clean**, by one hit: one model rationale, in one call, holds one word on
+the disclosing teams' tournament list that no tag, heading or positions text the call sent held. The
+prompt-input scan saw no hit at all. The model wrote that word on its own. This departs from the ruling of
+2026-11-25 (10) that every scan is clean before scoring. The PM accepted the departure on 2026-12-02: the
+record holds counts only, rationales are never scored, and the stage stays off, so that cassette is never
+replayed in a run or shipped. It stays in the operator's local cassette store, so the round can be
+reproduced, and falls under the purge runbook like any cassette. Nothing from it is committed, pasted or
+published.
+
+**A rule for any future model stage (PM, 2026-12-02).** A model rationale can carry a name no card sent. So
+before a model stage is turned on, the name scan runs over every cached rationale and every cassette it
+would read, not only its inputs, and a hit blocks the stage.

@@ -270,7 +270,7 @@ describe('an invalid entry fails the build, naming the entry and the field', () 
     [
       'an event that does not exist',
       editEntry('lakeshore-2026', (block) => block.replace('[policy, lincoln-douglas, public-forum]', '[public-forum, congress]')),
-      /tournament "lakeshore-2026" \(entry 5\), field events: names an event that is not in content\/events\.yaml, whose events are public-forum, lincoln-douglas, policy/,
+      /tournament "lakeshore-2026" \(entry 5\), field events: names an event that is not in content\/events\.yaml\. Use an event's id exactly as that file writes it/,
     ],
     [
       'a misspelt field',

@@ -395,6 +395,15 @@ describe('results (src/lib/results.ts)', () => {
     expect(message).toMatch(/field event: is not an event in content\/events\.yaml/)
   })
 
+  /** The ids in content/events.yaml are text somebody typed too: the message points at the file. */
+  it("names an event it does not know without listing content/events.yaml's ids", () => {
+    const message = resultsError(oneResult({ event: 'lincoln-douglas' }), {
+      'events.yaml': replaceOnce('  - id: lincoln-douglas\n', '  - id: quinn-halvorsen-lincoln-douglas\n'),
+    })
+    expectNoTrace(message)
+    expect(message).toMatch(/field event: is not an event in content\/events\.yaml\. Use an event's id exactly as that file writes it/)
+  })
+
   it('names a field a result does not have by its line, never the key', () => {
     const message = resultsError(`${oneResult({})}\n    ${NAME}: first`)
     expectNoTrace(message)
@@ -420,6 +429,16 @@ describe('results (src/lib/results.ts)', () => {
 describe('the schedule (src/lib/tournaments.ts)', () => {
   const scheduleError = (edit: (source: string) => string) =>
     thrown(() => loadSchedule(contentWith({ 'tournaments.yaml': edit })))
+
+  it("names an event it does not know without listing content/events.yaml's ids", () => {
+    const message = thrown(() =>
+      loadSchedule(
+        contentWith({ 'events.yaml': replaceOnce('  - id: lincoln-douglas\n', '  - id: quinn-halvorsen-lincoln-douglas\n') }),
+      ),
+    )
+    expectNoTrace(message)
+    expect(message).toMatch(/field events: names an event that is not in content\/events\.yaml\. Use an event's id exactly as that file writes it/)
+  })
 
   it('names an entry whose id is not an id by its position, never the id', () => {
     const message = scheduleError(replaceOnce('  - id: lakeshore-2026\n', `  - id: ${NAME} 2026\n`))

@@ -38,6 +38,7 @@ import debate_core.application.landscape_run as landscape_run_module
 from debate_cli.app import create_app
 from debate_cli.exit_codes import ExitCode
 from debate_core.application import landscape_scan
+from debate_core.application.caselist.run_state_restore import RESTORED_COPY_MARKER, RestoredCopyMarker
 from debate_core.application.coach_sample_labels_file import digest_line, digest_path, labels_digest
 from debate_core.application.errors import (
     ModelAccessDenied,
@@ -1541,12 +1542,29 @@ LANDSCAPE_STATE = (
 RUNBOOK = "docs/runbooks/landscape-report-from-the-cloud-run.md"
 
 
-def _restored_copy(root: Path, *, planted_tags: dict[tuple[str, int], str] | None = None) -> Path:
-    """`synthetic26` through 2026-09-15 under `root/data`, parsed by this build: a copy to report from."""
+def _marked(copy: Path) -> Path:
+    """The marker `caselist restore-run-state` writes at a copy's root (`v1-e40-t21`), as it writes it."""
+    marker = RestoredCopyMarker(
+        environment="dev",
+        bucket=DEV_BUCKET,
+        restored_at=datetime(2026, 9, 16, 9, tzinfo=UTC),
+        build_tag=None,
+    )
+    (copy / RESTORED_COPY_MARKER).write_text(marker.as_json(), encoding="utf-8")
+    return copy
+
+
+def _restored_copy(
+    root: Path, *, planted_tags: dict[tuple[str, int], str] | None = None, marked: bool = True
+) -> Path:
+    """`synthetic26` through 2026-09-15 under `root/data`, parsed by this build: a copy to report from.
+
+    It holds the restore's marker unless `marked` is false (`v1-e40-t23`).
+    """
     copy = plant_synthetic_run(root, planted_tags=planted_tags).data_dir
     parsed = copy / "parsed" / CASELIST
     (parsed / PARSER_VERSION).rename(parsed / THIS_BUILD)
-    return copy.resolve()
+    return (_marked(copy) if marked else copy).resolve()
 
 
 @pytest.fixture
@@ -1756,6 +1774,7 @@ def test_a_copy_without_the_caselist_is_refused_with_exit_2(
 ) -> None:
     empty = tmp_path / "empty-copy"
     empty.mkdir()
+    _marked(empty)
 
     result = landscape(stale_world, "--caselist", CASELIST, "--restored-copy", str(empty))
 
@@ -1767,7 +1786,7 @@ def test_a_copy_without_the_caselist_is_refused_with_exit_2(
 def test_a_copy_no_build_of_this_version_parsed_is_refused_naming_caselist_parse(
     stale_world: SyntheticRun, tmp_path: Path
 ) -> None:
-    copy = plant_synthetic_run(tmp_path / "copy-root").data_dir
+    copy = _marked(plant_synthetic_run(tmp_path / "copy-root").data_dir)
 
     result = landscape(stale_world, "--caselist", CASELIST, "--restored-copy", str(copy))
 
@@ -1777,6 +1796,73 @@ def test_a_copy_no_build_of_this_version_parsed_is_refused_naming_caselist_parse
     assert THIS_BUILD in error["message"]
     assert "caselist parse" in error["message"]
     assert _nothing_written(stale_world.data_dir)
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [
+        pytest.param("local, a dry run", id="local mode, a dry run"),
+        pytest.param("bucket, a publish", id="bucket mode, a publish through HandReport"),
+    ],
+)
+def test_a_copy_without_the_marker_is_refused_with_exit_2_before_it_is_read(
+    stale_world: SyntheticRun,
+    buckets: S3Client,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    mode: str,
+) -> None:
+    """`v1-e40-t23`: a whole copy, parsed by this build, that a report would read, but for the marker.
+
+    The report's service, which reads the copy and in bucket mode the bucket, is never built. A dry run
+    that read the copy would write the text caches here, and a publish would take the run lock; neither
+    happens. The refusal names no path, and nothing from inside the copy.
+    """
+    copy = _restored_copy(tmp_path / "copy-root", planted_tags=PLANTED_TOURNAMENT, marked=False)
+    built: list[Path | None] = []
+
+    def never_built(self: object, **wiring: Any) -> None:  # noqa: ARG001 - the container's own signature
+        built.append(wiring.get("restored_copy"))
+        raise AssertionError("the report's service was built for a copy the command should have refused")
+
+    monkeypatch.setattr(container_module.ServiceContainer, "landscape_hand_report", never_built)
+    if mode.startswith("bucket"):
+        monkeypatch.setenv("DEBATE_CASELIST__RUN_STATE", "bucket")
+        _place_the_lock(buckets, held_until=None)
+        buckets.put_object(Bucket=DEV_BUCKET, Key=SEEDED_MARKER, Body=b'{"schema": 1}\n')
+        arguments: tuple[str, ...] = ("--publish",)
+    else:
+        arguments = ("--dry-run",)
+    before = _keys(buckets, DEV_BUCKET)
+
+    result = landscape(stale_world, "--caselist", CASELIST, *arguments, "--restored-copy", str(copy))
+
+    assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+    error = _error(result)
+    assert error["code"] == "RESTORED_COPY_UNMARKED"
+    assert "caselist restore-run-state" in error["hint"]
+    assert built == [], "refused before the copy or the bucket is read"
+    assert _nothing_written(stale_world.data_dir)
+    assert not (copy / "landscape").exists() and not (copy / "reports").exists()
+    assert _keys(buckets, DEV_BUCKET) == before, "no bucket write"
+    assert _lock_commands(buckets) == [], "the lock was never taken"
+    assert str(tmp_path) not in result.output
+    for identity in FICTIONAL_IDENTITIES:
+        assert identity not in result.output
+
+
+def test_a_marked_copy_is_accepted_where_the_same_copy_unmarked_is_refused(
+    stale_world: SyntheticRun, tmp_path: Path
+) -> None:
+    copy = _restored_copy(tmp_path / "copy-root", marked=False)
+
+    refused = landscape(stale_world, "--caselist", CASELIST, "--dry-run", "--restored-copy", str(copy))
+    _marked(copy)
+    accepted = landscape(stale_world, "--caselist", CASELIST, "--dry-run", "--restored-copy", str(copy))
+
+    assert refused.exit_code == ExitCode.USAGE_ERROR, refused.output
+    assert accepted.exit_code == ExitCode.OK, accepted.output
+    assert (_data(accepted)["snapshot"], _data(accepted)["restored_copy"]) == ("2026-09-15", str(copy))
 
 
 def test_a_publish_in_bucket_mode_without_a_copy_is_refused_naming_the_runbook(

@@ -277,6 +277,7 @@ from debate_core.application.landscape_restored_copy import (
     RESTORED_COPY_FLAG,
     publish_refusal,
     restored_copy_refusal,
+    unmarked_copy_refusal,
 )
 from debate_core.application.landscape_run import (
     LandscapeModelMode,
@@ -1474,7 +1475,9 @@ def _environment_refusal(
 def _copy_refusal(
     settings: Settings, copy: Path | None, *, publish: bool, dry_run: bool
 ) -> CommandFailure | None:
-    """A `--restored-copy` that is no copy; in bucket mode, a publish without one (`v1-e40-t17`)."""
+    """A `--restored-copy` that is no copy (`v1-e40-t17`) or holds no marker (`v1-e40-t23`); in bucket mode,
+    a publish without one (`v1-e40-t17`). Each is refused before the copy is read, the bucket asked or the
+    run lock taken."""
     environment = settings.environment.value
     if copy is not None and (reason := restored_copy_refusal(copy, data_dir=settings.storage.data_dir)):
         return CommandFailure(
@@ -1483,6 +1486,17 @@ def _copy_refusal(
             exit_code=ExitCode.USAGE_ERROR,
             details={"environment": environment},
             hint="Name the directory `caselist restore-run-state --into` restored, beside the data dir.",
+        )
+    if copy is not None and (reason := unmarked_copy_refusal(copy)):
+        return CommandFailure(
+            code="RESTORED_COPY_UNMARKED",
+            message=f"{RESTORED_COPY_FLAG} names no restored copy: {reason}",
+            exit_code=ExitCode.USAGE_ERROR,
+            details={"environment": environment},
+            hint=(
+                "Restore a copy with `caselist restore-run-state --into <copy> --with-sources`, which marks "
+                f"every copy it makes, and parse it: {LANDSCAPE_RUNBOOK}."
+            ),
         )
     reason = publish_refusal(
         run_state=settings.caselist.run_state,

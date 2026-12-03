@@ -31,6 +31,7 @@ from tests.fixtures.model_routing import EXAMPLE_ROUTING_FILE
 from tests.smoke.installed_build import InstalledCli
 
 from debate_cli.exit_codes import ExitCode
+from debate_core.application.caselist.run_state_restore import RESTORED_COPY_MARKER
 from debate_core.application.cassette_filing import filed_under
 from debate_core.domain.model_contracts import ModelPrompt, ModelRequest, TaskClass
 from debate_core.integrations.docx_parser import DebateDocxParser
@@ -134,6 +135,20 @@ def test_landscape_report_refuses_an_unknown_caselist_with_exit_2(
     assert not (world.data_dir / "reports").exists()
 
 
+def restored_copy(root: Path, *, marked: bool = True) -> Path:
+    """`synthetic26` through 2026-09-15, parsed by this build; holding the restore's marker if `marked`."""
+    copy = plant_synthetic_run(root).data_dir.resolve()
+    parsed = copy / "parsed" / "synthetic26"
+    (parsed / PARSER_VERSION).rename(parsed / DebateDocxParser().parser_version)
+    if marked:
+        (copy / RESTORED_COPY_MARKER).write_text(
+            '{"environment": "dev", "bucket": "debate-dev-evidence-smoke", '
+            '"restored_at": "2026-09-16T09:00:00Z", "build_tag": null}\n',
+            encoding="utf-8",
+        )
+    return copy
+
+
 def test_landscape_report_reads_a_restored_copy_and_writes_only_the_text_caches_on_a_dry_run(
     installed_cli: InstalledCli, world: SyntheticRun, tmp_path: Path
 ) -> None:
@@ -143,9 +158,7 @@ def test_landscape_report_reads_a_restored_copy_and_writes_only_the_text_caches_
     writes nothing else here or in the copy.
     """
     (world.data_dir / "objects" / "manifests" / "synthetic26" / "2026-09-15.jsonl").unlink()
-    copy = plant_synthetic_run(tmp_path / "copy-root").data_dir.resolve()
-    parsed = copy / "parsed" / "synthetic26"
-    (parsed / PARSER_VERSION).rename(parsed / DebateDocxParser().parser_version)
+    copy = restored_copy(tmp_path / "copy-root")
 
     result = installed_cli.run(
         "--json",
@@ -173,6 +186,33 @@ def test_landscape_report_reads_a_restored_copy_and_writes_only_the_text_caches_
         "analytic_texts/synthetic26.jsonl",
         "plan_texts/synthetic26.jsonl",
     ]
+
+
+def test_landscape_report_refuses_a_copy_without_the_restore_marker_with_exit_2(
+    installed_cli: InstalledCli, world: SyntheticRun, tmp_path: Path
+) -> None:
+    """`v1-e40-t23`: a directory no `caselist restore-run-state` marked is no copy to read."""
+    copy = restored_copy(tmp_path / "copy-root", marked=False)
+
+    result = installed_cli.run(
+        "--json",
+        "landscape",
+        "report",
+        "--caselist",
+        "synthetic26",
+        "--dry-run",
+        "--restored-copy",
+        str(copy),
+        "--config-dir",
+        str(world.config_dir),
+    )
+
+    assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+    error = json.loads(result.stdout)["error"]
+    assert error["code"] == "RESTORED_COPY_UNMARKED"
+    assert "caselist restore-run-state" in error["hint"]
+    assert str(tmp_path) not in result.output
+    assert not (world.data_dir / "landscape").exists()
 
 
 # --- landscape cassettes (v1-e32-t34, v1-e32-t36) ---------------------------------------------

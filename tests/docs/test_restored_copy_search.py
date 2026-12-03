@@ -2,19 +2,20 @@
 
 `docs/runbooks/annual-purge.md`'s step 1, `docs/runbooks/landscape-report-from-the-cloud-run.md`'s
 last step and `docs/runbooks/caselist-cutover.md`'s hand publish to prod (its step 8, `v1-e40-t16`)
-each end with the same two searches: every directory holding the marker
-`caselist restore-run-state` writes (:data:`RESTORED_COPY_MARKER`), at any depth, and, labelled
-"restored before the marker", a directory holding `debate.sqlite3` three levels down with no marker.
-Each test takes the commands out of the runbook as written and runs them in a shell over a tree under
-`tmp_path`, with `HOME` pointed at it and `/tmp` replaced by a directory of its own, so a change to
-the runbook is what is tested. What must hold:
+each end with the same search: every directory holding the marker `caselist restore-run-state` writes
+(:data:`RESTORED_COPY_MARKER`), at any depth. Until `v1-e40-t23` a second list, "restored before the
+marker", searched for `debate.sqlite3` three levels down, for copies older builds had restored; the
+operator's passes printed it empty on 2026-10-31 and 2026-12-03, and it is gone. Each test takes the
+commands out of the runbook as written and runs them in a shell over a tree under `tmp_path`, with
+`HOME` pointed at it and `/tmp` replaced by a directory of its own, so a change to the runbook is what
+is tested. What must hold:
 
 * a copy holding the marker is listed at any depth, in the home folder and in `/tmp`;
-* a directory holding `debate.sqlite3` and no marker is never a restored copy; three levels down or
-  less it is listed under "restored before the marker", and deeper not at all;
-* a marked copy is listed once, not again as restored before the marker;
+* a directory holding `debate.sqlite3` and no marker is never listed, at any depth;
 * the dev and prod data directories are never listed, even holding a marker; nor is anything under
-  `~/Library` or the Trash.
+  `~/Library` or the Trash;
+* no runbook keeps the second list, and the purge still asks for any other directory holding
+  `debate.sqlite3` to be reported.
 
 Every name here is invented: no school, team code or real path.
 """
@@ -108,9 +109,7 @@ class Tree:
         self.deep_copy = plant(self.home / "one" / "two" / "three" / "four" / "copy-five-down", *both)
         self.stopped_copy = plant(self.home / "work" / "a" / "b" / "c" / "stopped-copy", RESTORED_COPY_MARKER)
         self.tmp_copy = plant(self.tmp / "one" / "two" / "three" / "four" / "copy-in-tmp", *both)
-        self.before_the_marker = plant(
-            self.home / ".debate-research" / "copy-before-the-marker", "debate.sqlite3"
-        )
+        self.plain_two_down = plant(self.home / ".debate-research" / "plain-two-down", "debate.sqlite3")
         self.plain_shallow = plant(self.tmp / "plain-shallow", "debate.sqlite3")
         self.plain_deep = plant(
             self.home / "one" / "two" / "three" / "four" / "plain-five-down", "debate.sqlite3"
@@ -120,10 +119,11 @@ class Tree:
         # A directory named as the marker is not one.
         plant(self.home / "named-like-the-marker" / RESTORED_COPY_MARKER)
 
-    def run(self, shell: str, lines: list[str]) -> tuple[list[str], list[str]]:
-        """The two lists the search prints, each checked against the count after it."""
+    def run(self, shell: str, lines: list[str]) -> list[str]:
+        """The list the search prints, checked against the count after it."""
+        assert len(lines) == 1, "one search, by the marker: no second list"
         script = "\n".join(lines) + "\n"
-        assert script.count('"$HOME" /tmp ') == len(lines) == 2, "each search names the home folder and /tmp"
+        assert script.count('"$HOME" /tmp ') == 1, "the search names the home folder and /tmp"
         script = script.replace('"$HOME" /tmp ', '"$HOME" "$SEARCHED_TMP" ')
         ran = subprocess.run(
             [shell, "-c", script],
@@ -133,15 +133,9 @@ class Tree:
             check=False,
         )
         assert ran.returncode == 0, ran.stderr
-        printed = ran.stdout.splitlines()
-        copies_end = next(i for i, line in enumerate(printed) if line.startswith("restored copies: "))
-        before_end = next(
-            i for i, line in enumerate(printed) if line.startswith("restored before the marker: ")
-        )
-        copies, before = printed[:copies_end], printed[copies_end + 1 : before_end]
-        assert printed[copies_end] == f"restored copies: {len(copies)}"
-        assert printed[before_end] == f"restored before the marker: {len(before)}"
-        return copies, before
+        *copies, count = ran.stdout.splitlines()
+        assert count == f"restored copies: {len(copies)}"
+        return copies
 
 
 @pytest.fixture(params=SHELLS)
@@ -155,24 +149,13 @@ def test_a_marked_copy_is_found_at_any_depth_and_a_plain_database_directory_is_n
 ) -> None:
     tree = Tree(tmp_path)
 
-    copies, _ = tree.run(shell, RUNBOOK_SEARCHES[runbook]())
+    copies = tree.run(shell, RUNBOOK_SEARCHES[runbook]())
 
     assert sorted(copies) == sorted(
         str(path) for path in (tree.landscape_copy, tree.deep_copy, tree.stopped_copy, tree.tmp_copy)
     )
-    assert str(tree.plain_deep) not in copies and str(tree.plain_shallow) not in copies
-
-
-@pytest.mark.parametrize("runbook", list(RUNBOOK_SEARCHES))
-def test_a_database_three_levels_down_without_a_marker_is_listed_apart_as_restored_before_it(
-    tmp_path: Path, shell: str, runbook: str
-) -> None:
-    tree = Tree(tmp_path)
-
-    _, before = tree.run(shell, RUNBOOK_SEARCHES[runbook]())
-
-    assert sorted(before) == sorted([str(tree.before_the_marker), str(tree.plain_shallow)])
-    assert str(tree.landscape_copy) not in before, "a marked copy is listed once"
+    plain = {str(path) for path in (tree.plain_two_down, tree.plain_shallow, tree.plain_deep)}
+    assert plain.isdisjoint(copies), "a directory with no marker is no restored copy, at any depth"
 
 
 @pytest.mark.parametrize("runbook", list(RUNBOOK_SEARCHES))
@@ -181,16 +164,16 @@ def test_the_data_directories_library_and_trash_are_never_listed(
 ) -> None:
     tree = Tree(tmp_path)
 
-    copies, before = tree.run(shell, RUNBOOK_SEARCHES[runbook]())
+    copies = tree.run(shell, RUNBOOK_SEARCHES[runbook]())
 
     never = {str(path) for path in (tree.dev, tree.prod, tree.in_library, tree.in_trash)}
-    assert never.isdisjoint(copies + before)
+    assert never.isdisjoint(copies)
 
 
 @pytest.mark.parametrize("runbook", list(RUNBOOK_SEARCHES))
 def test_an_empty_home_folder_lists_nothing(tmp_path: Path, shell: str, runbook: str) -> None:
-    """The success line the runbooks ask for: two zero counts."""
-    assert Tree(tmp_path, planted=False).run(shell, RUNBOOK_SEARCHES[runbook]()) == ([], [])
+    """The success line the runbooks ask for: `restored copies: 0`."""
+    assert Tree(tmp_path, planted=False).run(shell, RUNBOOK_SEARCHES[runbook]()) == []
 
 
 def test_both_runbooks_search_with_the_same_commands_and_the_purge_block_is_only_the_search() -> None:
@@ -205,3 +188,22 @@ def test_both_runbooks_search_with_the_same_commands_and_the_purge_block_is_only
 def test_the_runbooks_name_the_marker_the_restore_writes() -> None:
     for line in the_purge_search():
         assert RESTORED_COPY_MARKER in line
+
+
+@pytest.mark.parametrize("runbook", [PURGE_RUNBOOK, LANDSCAPE_RUNBOOK, CUTOVER_RUNBOOK], ids=lambda p: p.name)
+def test_no_runbook_keeps_the_list_of_copies_restored_before_the_marker(runbook: Path) -> None:
+    """`v1-e40-t23`: the three-level `debate.sqlite3` search and its label are gone, prose included."""
+    text = runbook.read_text(encoding="utf-8")
+
+    assert "restored before the marker" not in text
+    assert "-name debate.sqlite3" not in text
+
+
+def test_the_purge_still_asks_for_any_other_directory_holding_a_database_to_be_reported() -> None:
+    """A stray store, such as a scratch one a `DEBATE_STORAGE__DATA_DIR` override left, is still the PM's."""
+    step = " ".join(
+        PURGE_RUNBOOK.read_text(encoding="utf-8").split(PURGE_SECTION, 1)[1].split("\n## ", 1)[0].split()
+    )
+
+    assert "`debate.sqlite3`" in step
+    assert "tell the PM its last path part only" in step

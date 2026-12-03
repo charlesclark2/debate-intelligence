@@ -1,0 +1,92 @@
+# TASK v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile - The model budget is $100 a month in each profile, and the account alarm watches $200
+# Epic: E05 Model Router & Structured LLM Contracts | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+  annotations:
+    debate/title: "The model budget is $100 a month in each profile, and the account alarm watches $200"
+spec:
+  # Filed by the PM, 2026-12-03, from the coach's decision of the same day.
+  description: >-
+    The coach raised the model budget on 2026-12-03: $100 a month in each profile, dev and
+    prod, in place of $50. Today MONTHLY_MODEL_BUDGET_CEILING_USD (settings.py) is 50.0 and
+    describes the coach's $50 across dev and prod; both committed profiles set
+    models.budget_usd_monthly = 50.0; prod's budget_usd_daily is 1.5, the month over thirty days
+    rounded down; and the account's model spend budget (infrastructure/modules/model_spend_budget,
+    applied from infrastructure/bootstrap/organization) watches $100 across both, with actual
+    notices at $50, $80 and $100 and a forecast notice at $100. Make it: the constant 100.0, its
+    docstring the ceiling in each profile (the account's total being two profiles' worth); both
+    profiles' budget_usd_monthly 100.0; prod's budget_usd_daily 3.0, the month over thirty days
+    rounded down to the half dollar as before; dev's budget_usd_daily unchanged at 2.0; and the
+    module's limit $200, actual notices at $100, $160 and $200, forecast at $200. Update every
+    doc that states the old figures (docs/process/branching-and-environments.md's Model spend,
+    the module's README and the constant's docstring), and the tests that pin them. The org
+    root's plan and apply are the operator's, never on a Wednesday, after the PM reads the plan:
+    it may change only the model spend budget, in place. AWS Budgets notifies and never stops
+    spend; the usage log's monthly limit still refuses a call over it.
+  priority: 2
+  constraints:
+    packages: [debate_core.application, config, packages/debate_core/tests, packages/debate_cli/tests, infrastructure, tests/infrastructure, docs/process, docs/runbooks]
+    forbidden:
+      - A Terraform apply by a session
+      - A plan that destroys or replaces any budget, account assignment or permission set
+      - A committed profile above the constant
+      - An email address committed to the repository
+  context:
+    - kind: TaskRef
+      name: v1-e05-t15-monthly-model-budget
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e05-t16-bedrock-budget-alarm
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Both committed profiles hold $100 a month and prod $3.00 a day, the constant is 100.0, and
+        no committed profile passes it, by tests shown failing first.
+    - id: ac2
+      description: >-
+        The model spend budget's Terraform holds $200 with notices at $100, $160 and $200 actual and
+        $200 forecast, its module test passes, and the operator's org-root plan, read by the PM,
+        changes that budget alone, in place, before its apply (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+spec:
+  description: >-
+    The model budget is $100 a month in each profile, and the account alarm watches $200.
+  goalRef:
+    name: v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile
+  graph:
+    nodes:
+      - id: the-model-budget-is-100-dollars-a-month
+        kind: Task
+        name: Model budget at $100 a profile
+        description: >-
+          The model budget is $100 a month in each profile, and the account alarm watches $200.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Model budget at $100 a profile tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application/test_settings_environments.py]
+status:
+  phase: Pending

@@ -21,7 +21,9 @@ spec:
     not the card alone: the cards in file order within its deciding section (t65's definition,
     the deepest section over the card holding a placed card; the proposal gives the fallback
     where none does, with counts), its headings and its cards' tags in file order, and a
-    counterplan's or plan's text as written (data-use policy 1.23). Never an evidence body, a
+    counterplan's or plan's text as written (data-use policy: a session may see these under
+    1.22, and a prompt sends them only under Model provider use, conditions 1 and 2; PM
+    correction 2026-12-03, in place of 1.23, the per-school rounds view). Never an evidence body, a
     cite, a school, a team code, a team name or a debater name. Each card takes its block's
     answer for it, scored per card against the coach's existing labels. Proposal first: the
     block's definition with counts, the prompt (a new version of landscape.classify_position or
@@ -58,7 +60,9 @@ spec:
         first sample's per-card score is recorded for each prompt round. If a round meets 0.85
         there, the holdout's per-card score is recorded once against the 0.85 bar, and the stage
         is on by default only if the holdout meets it. If none does, the holdout is not read and
-        the stage stays off (PM amendment 2026-11-25).
+        the stage stays off (PM amendment 2026-11-25). The block cassettes' scan kept one hit in
+        one model rationale, a departure the PM accepted on 2026-12-02 because the stage stays
+        off and that cassette is never replayed or shipped (PM amendment 2026-12-03).
 status:
   phase: Succeeded
 ---

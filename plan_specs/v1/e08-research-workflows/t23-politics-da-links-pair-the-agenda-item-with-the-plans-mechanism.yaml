@@ -51,14 +51,17 @@ spec:
         (operator) before they are used.
     - id: ac2
       description: >-
-        With an agenda item every politics DA link query carries it and the plan's
-        mechanism, and without one the search says its link queries are generic, by tests on
-        fixtures shown failing first.
+        With an agenda item, every agenda-item link query carries the agenda item and either
+        the resolution's words or a mechanism, and those queries come right after the coach's
+        reviewed queries; without one the search says its link queries are generic; by tests
+        on fixtures shown failing first (PM amendment 2026-12-03, from ruling 7 of 2026-12-02).
     - id: ac3
       description: >-
-        The operator repeats the Policy search with a real agenda item and the coach labels
-        it blind; the PM records nDCG@10 and the relevant count against v1-e08-t14's (6 of
-        19) (operator).
+        The operator repeats the Policy search with a real agenda item, asking v1-e08-t16's
+        providers only, and the coach labels it blind; the PM records the relevant count, the
+        primary comparison, and nDCG@10 against v1-e08-t16's (11 of 19) and then v1-e08-t14's
+        (6 of 19), with the build's tag and whether it carries v1-e08-t29 (operator; PM
+        amendment 2026-12-03, from ruling 8 of 2026-12-02).
 status:
   phase: InProgress
 ---

@@ -395,3 +395,13 @@ validate-dev's slow job is green on dev after the merge, and the PM then records
     to the same E41 task's description.
 
 `scripts/task pr --partial`
+
+## Operator records (recorded by the PM, 2026-12-03)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+**ac1's last condition is met.** The review of 2026-11-12 left the Goal `InProgress` until
+validate-dev's slow job was green on `dev` after the merge, since validate-dev is the only place all
+60 slow tests run. It has been green on `dev` since: the operator's run list shows validate-dev run
+46811334870 and the two runs before it green, slow job included. ac1 passes, and the Goal is
+`Succeeded`.

@@ -24,6 +24,11 @@ spec:
     existing credentials file that still sets it is refused at load with the setting's name and
     the cure, delete the line), the adapter asks HTTPS only, the prod profile enables
     semantic_scholar, and the guides drop the HTTP sentences.
+    (PM amendment 2026-12-03.) The condition is met by a stronger check than one curl request:
+    v1-e07-t20's keyed smoke through the CLI over HTTPS, with no opt-in, passed on
+    v1.1.0-dev.445 on 2026-12-02 (semantic_scholar ok, 20 results, breaker closed), and the
+    operator's keyed search over HTTPS on 2026-12-03 answered ok with 20 results. The operator
+    has deleted the opt-in line from his dev credentials file. Set to Pending.
   priority: 3
   constraints:
     packages: [debate_core.application, debate_core.integrations.discovery, config/profiles, debate_cli, packages/debate_core/tests, packages/debate_cli/tests, docs/guides]
@@ -41,7 +46,7 @@ spec:
         setting the opt-in is refused naming it, and both profiles enable semantic_scholar,
         by tests shown failing first.
 status:
-  phase: Blocked
+  phase: Pending
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

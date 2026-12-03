@@ -136,6 +136,32 @@ owns the list, is in [`docs/guides/parent-email-updates.md`](../docs/guides/pare
 target from another origin, no mention of a mailing provider's domain outside the signup link,
 and nowhere on any page to type anything. Build first, as for the other export-reading suites.
 
+### The donate page
+
+`/donate/` (`v1-e38-t02`) explains why the team needs support and how to give, exactly as
+[`docs/policies/donations.md`](../docs/policies/donations.md) records it. It is linked from the
+home page's prose and, like every page the header does not carry, from the footer.
+
+| File | What it holds | Who changes it |
+|---|---|---|
+| `content/pages/donate.md` | The words: the lead, why the team needs support, what a gift covers, receipts, who to ask, and the labels around the check instructions (`howToGive`, and `onlineGiving` for the day there is a payment link) | A coach, like any page |
+| `config/donations.json` | Where money goes: `policyVersion` and `checkInstructions` (payee, memo line, recipient, mailing address). `approvedUrl` and `approvedHost` are optional and absent, because the district has no online account | Only with a change to `docs/policies/donations.md` in the same pull request, re-approved by Charlie |
+
+So editing the page's words cannot change where money goes. `src/lib/donations.ts` refuses the
+config, failing the build in every environment, unless the payee, the memo line and the address
+are each one of the policy's code spans in its District process section, the recipient is the
+whole of its "Mail to" line, and `policyVersion` is the policy's version. A payment URL, when
+there is one, must be `https://`, match `approvedHost`, and be recorded in that same section.
+
+`scripts/check-donate-page.ts` runs after every `pnpm build`, as `postbuild`, over
+`out/donate/index.html`. It fails the build on any form, input, select, textarea, iframe, frame,
+object or embed, a script from another origin, a `cc-*` autocomplete hint, a link to a payment
+provider or to the approved host other than the approved URL, any link marked `data-donate-link`
+while there is no approved URL (exactly one, to exactly that URL, when there is), and a page whose
+`data-donate-instructions` block does not show every check instruction verbatim. Node runs it with
+its type stripping, so it and `src/lib/donations.ts` import packages and `node:` modules only. Its
+fixtures, one per rule, are in `tests/fixtures/donate/`.
+
 ## The content guard
 
 `src/lib/publishing-policy.ts` is the part of

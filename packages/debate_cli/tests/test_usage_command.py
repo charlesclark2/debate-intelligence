@@ -226,9 +226,9 @@ def write_month(data_dir: Path) -> None:
 
 
 def with_limits(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The bundled prod values: $1.50 a day and $50 a month."""
-    monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_DAILY", "1.5")
-    monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_MONTHLY", "50.0")
+    """The bundled prod values: $3 a day and $100 a month (v1-e05-t21)."""
+    monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_DAILY", "3.0")
+    monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_MONTHLY", "100.0")
 
 
 def invoke(*arguments: str) -> Result:
@@ -288,7 +288,7 @@ def test_usage_json_shows_the_month_s_spend_and_both_limits_beside_the_day_s(
 
     assert data["totals"] == approximately([EXPECTED_TOTALS])[0]
     assert data["month"] == approximately([EXPECTED_SEPTEMBER])[0]
-    assert data["limits"] == {"daily_usd": 1.5, "monthly_usd": 50.0}
+    assert data["limits"] == {"daily_usd": 3.0, "monthly_usd": 100.0}
 
 
 def test_usage_table_shows_the_month_s_spend_and_both_limits_under_the_day_s_total(
@@ -302,9 +302,9 @@ def test_usage_table_shows_the_month_s_spend_and_both_limits_under_the_day_s_tot
     assert result.exit_code == 0, result.output
     rows = [" ".join(line.replace("│", " ").split()) for line in result.output.splitlines()]
     assert "Total 5 4900 650 0.0066 (+1 unpriced)" in rows
-    assert "Daily limit 1.5000" in rows
+    assert "Daily limit 3.0000" in rows
     assert "Month 2026-09 (America/Chicago) 7 5200 680 0.0366 (+1 unpriced)" in rows
-    assert "Monthly limit 50.0000" in rows
+    assert "Monthly limit 100.0000" in rows
 
 
 def test_usage_without_a_date_shows_this_month_in_chicago(data_dir: Path) -> None:

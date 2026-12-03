@@ -354,9 +354,9 @@ def test_version_does_not_load_settings(monkeypatch: pytest.MonkeyPatch) -> None
 
 @pytest.mark.parametrize(
     ("environment", "budget"),
-    # Dev's $2 a day is the capped sample's allowance (PM ruling, 2026-10-27); prod's $1.50 is the
-    # coach's $50 a month over thirty days (v1-e05-t15).
-    [("dev", 2.0), ("prod", 1.5)],
+    # Dev's $2 a day is the capped sample's allowance (PM ruling, 2026-10-27); prod's $3 is the
+    # coach's $100 a month over thirty days, rounded down to the half dollar (v1-e05-t21).
+    [("dev", 2.0), ("prod", 3.0)],
 )
 def test_the_committed_dev_and_prod_profiles_differ_in_config_show(
     environment: str, budget: float, monkeypatch: pytest.MonkeyPatch
@@ -375,7 +375,7 @@ def test_the_committed_dev_and_prod_profiles_differ_in_config_show(
     assert settings["storage.data_dir"] == str(Path(f"~/.debate-research/{environment}").expanduser())
     assert settings["models.routing_file"] == str(root / "config" / f"model_routing.{environment}.yaml")
     assert settings["models.budget_usd_daily"] == budget
-    assert settings["models.budget_usd_monthly"] == 50.0
+    assert settings["models.budget_usd_monthly"] == 100.0
 
 
 SMOKE_PASSED_PROVIDERS = ["openalex", "crossref", "rss", "federal_register", "govinfo"]

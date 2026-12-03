@@ -10,15 +10,18 @@
 
 ## Summary
 
-**IN PROGRESS: waiting on the PM. The operator's keyed comparison (ac1) was refused at its first
-request, and the next live request is the PM's call. No adapter code has changed.** The
-documentation for both endpoints and the rate rule was read on 2026-12-02 (below). On 2026-12-03 the
-comparison script (`scripts/compare_semantic_scholar_searches.py`, at `e56037f`) loaded the key from the
-per-user file and sent one relevance search over HTTPS. Semantic Scholar answered `HTTP 429` in
-0.19 s, with its keyless wording ("apply for a key for higher rate limits"). The script stopped and sent
-nothing more. That is the symptom of 2026-11-12, after the keyed smoke passed on 2026-12-02. The
-questions for the PM are in the relay block at the end: how to tell Semantic Scholar's state from the
-script's, and whether ac1 can be ruled on the documentation alone.
+**IN PROGRESS: waiting on the PM's keyed HTTPS search, then, if it passes, the comparison once more.
+No adapter code has changed.** The documentation for both endpoints and the rate rule was read on
+2026-12-02 (below). On 2026-12-03 the comparison (`scripts/compare_semantic_scholar_searches.py`, at
+`e56037f`) was refused at its first request with `HTTP 429`, in Semantic Scholar's keyless wording. The PM
+ruled the same day (recorded below):
+* the PM's keyed HTTPS search of 2026-12-02 is repeated, at least an hour after the refusal;
+* if it passes, the comparison runs once more;
+* if it is refused, or the comparison is refused again, ac1 is ruled on the documentation. Its three
+  points are stay on relevance search, `Pace(1, 1.1 s)`, and the footer and both guides updated.
+
+The offline check the ruling asked for is done. The comparison's request matches the adapter's except
+for the limit and the User-Agent's version word. The key's bytes are identical.
 
 ## Plan nodes
 
@@ -30,7 +33,7 @@ script's, and whether ac1 can be ruled on the documentation alone.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, with the operator's measured comparison, is ruled on by the PM before any code | IN PROGRESS | Documentation read (below). The comparison was run on 2026-12-03 and refused at its first request with `HTTP 429` (Operator follow-ups). The PM's questions are in the relay block. |
+| ac1: the proposal, with the operator's measured comparison, is ruled on by the PM before any code | IN PROGRESS | Documentation read (below). The comparison was refused at its first request on 2026-12-03 (Operator follow-ups). The PM's ruling of 2026-12-03 (below) decides whether ac1 rests on a measurement or on the documentation, after the PM's keyed HTTPS search. |
 | ac2: what the ruling asks for holds, by tests on virtual time and recorded-shape fixtures shown failing first | NOT RUN | Waits on the ruling. |
 | Node: `uv run pytest packages/debate_core/tests/integrations/discovery -k semantic` | NOT RUN | Waits on the ruling. |
 
@@ -277,11 +280,69 @@ Q3. A pace shared across one person's processes (two searches at once on one key
 Reply with: Q1 A/B/C, Q2 yes/no (and any change to points 1-3), Q3 file/not now.
 ````
 
+## The PM's ruling of 2026-12-03
+
+* **Q1: A, corrected.** The request repeated is the PM's own keyed HTTPS search of 2026-12-02, the one
+  that passed (20 results, all with an S2 id), not v1-e07-t20's block (a). The PM gives the operator
+  that block, on the installed dev build, at least an hour after the refusal.
+  * If it passes, the comparison runs once more, right after it, as handed over.
+  * If it answers 429, nothing more is sent. The PM records keyed HTTPS as refusing again, this
+    task's measurement is dropped, and Q2 applies. v1-e07-t26 stays Blocked.
+  * Before the operator runs anything, the session checks offline that the comparison's request
+    carries what the adapter's does (below).
+* **Q2: yes**, if keyed HTTPS is refusing, or if the comparison is refused again after the search
+  passes. ac1 is then ruled on the documentation read on 2026-12-02, and the report says so:
+  1. Stay on relevance search.
+  2. `Pace(1, 1.1 s)` for `KEYED_PACE` and `KEYLESS_PACE`, composing with v1-e07-t22 unchanged.
+  3. The footer reads "1 query every 1.1 seconds" through the existing phrase function.
+     `provider-credentials.md` says so, and `packages/debate_cli/README.md` is updated too, as a
+     Deviation citing this ruling.
+
+  If the comparison runs, ac1 is ruled on the measurement instead, with the same three points unless
+  it changes them.
+* **Q3: not now.** A pace shared across one person's processes goes on the PM's V1.x list (Follow-up
+  work 1).
+
+## The comparison's request against the adapter's, checked offline (2026-12-03)
+
+**How it was checked.**
+* A scratch script (`same_request_check.py` in the session's scratchpad, not committed) loaded the dev
+  settings with `HOME` pointing at a scratch folder holding a fake `~/.debate-research/dev.env`. The
+  operator's file was not read.
+* It captured two requests, each through an `httpx.MockTransport` that answered 429:
+  * the adapter's, built by `semantic_scholar_factory` as the container builds it (version
+    `1.1.0.dev445`), for a default search of `carbon capture subsidies`;
+  * the comparison's first, through its own `main()`, so its client is built as on the operator's
+    run.
+* It ran twice: with a fake key of 43 characters including a hyphen, and with the same key followed by
+  three spaces.
+
+**The same in both:**
+* the method, scheme, host, port and path: `GET https://api.semanticscholar.org/graph/v1/paper/search`;
+* the header names: `accept`, `accept-encoding`, `connection`, `host`, `user-agent` and `x-api-key`,
+  with the same values for every one but `user-agent`;
+* `x-api-key`: sent once by each, 43 bytes from each, and byte for byte identical in both runs. Both
+  strip the trailing spaces the same way: 46 characters in the file, 43 bytes sent. The key appears
+  in neither URL;
+* the parameters, by name and order: `query`, `limit`, `fields`, with the same query text;
+* `fields`: the same twelve, in the same order;
+* no body.
+
+**Different:**
+* `limit`: 100 in the comparison, 20 in the adapter's default search. This is the difference already
+  listed.
+* `user-agent`: `debate-research/search-comparison (+…)` against `debate-research/1.1.0.dev445 (+…)`.
+  The relay block of 2026-12-03 named this too. The ruling asks me to confirm that the limit is the
+  only difference, so I state it plainly: **there are two, the limit and the User-Agent's version
+  word.** Neither carries the key. I left the script as handed over, as the ruling says. Giving it the
+  installed build's version would be one line, if the PM wants it before the second run.
+
 ## Follow-up work
 
 1. **A pace shared across processes on one key.** Every pacer is per process. Two of one person's
    processes asking Semantic Scholar at once can exceed the key's one a second together, whatever the
-   margin. That is E07 or E41 upkeep, if the PM wants it.
+   margin. The PM's ruling of 2026-12-03 (Q3) puts it on the PM's V1.x list, not filed now: each student
+   uses their own key and runs one search at a time.
 
 ## PM review
 

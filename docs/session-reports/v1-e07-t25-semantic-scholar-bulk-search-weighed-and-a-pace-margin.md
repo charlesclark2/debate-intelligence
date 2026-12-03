@@ -10,13 +10,15 @@
 
 ## Summary
 
-**IN PROGRESS: waiting on the operator's keyed comparison (ac1), then the PM's ruling. No adapter
-code has changed.** The documentation for both endpoints and the rate rule was read on 2026-12-02
-(below). The comparison is a committed measurement script, `scripts/compare_semantic_scholar_searches.py`
-(`7fbe22f`). It sends seven keyed requests, two seconds apart after each answer, and prints counts,
-ranks, seconds and bytes only. It refuses to start on a Wednesday, and 2026-12-02 is one, so the
-operator runs it on another day. The numbered proposal (bulk or relevance, and the pace margin)
-follows from its output.
+**IN PROGRESS: waiting on the PM. The operator's keyed comparison (ac1) was refused at its first
+request, and the next live request is the PM's call. No adapter code has changed.** The
+documentation for both endpoints and the rate rule was read on 2026-12-02 (below). On 2026-12-03 the
+comparison script (`scripts/compare_semantic_scholar_searches.py`, at `e56037f`) loaded the key from the
+per-user file and sent one relevance search over HTTPS. Semantic Scholar answered `HTTP 429` in
+0.19 s, with its keyless wording ("apply for a key for higher rate limits"). The script stopped and sent
+nothing more. That is the symptom of 2026-11-12, after the keyed smoke passed on 2026-12-02. The
+questions for the PM are in the relay block at the end: how to tell Semantic Scholar's state from the
+script's, and whether ac1 can be ruled on the documentation alone.
 
 ## Plan nodes
 
@@ -28,7 +30,7 @@ follows from its output.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, with the operator's measured comparison, is ruled on by the PM before any code | IN PROGRESS | Documentation read (below); the comparison block is handed over (Operator follow-ups); the proposal follows its output. |
+| ac1: the proposal, with the operator's measured comparison, is ruled on by the PM before any code | IN PROGRESS | Documentation read (below). The comparison was run on 2026-12-03 and refused at its first request with `HTTP 429` (Operator follow-ups). The PM's questions are in the relay block. |
 | ac2: what the ruling asks for holds, by tests on virtual time and recorded-shape fixtures shown failing first | NOT RUN | Waits on the ruling. |
 | Node: `uv run pytest packages/debate_core/tests/integrations/discovery -k semantic` | NOT RUN | Waits on the ruling. |
 
@@ -220,6 +222,60 @@ Success looks like this:
 
 Paste the whole output back. If it prints `STOP:`, `refused:` or `stopped after`, paste that and send
 nothing more; the PM decides what happens next.
+
+**Run by the operator, 2026-12-03 (Thursday), at `e56037f`.** The output, whole:
+
+```text
+e56037f
+key: set, from user-env:~/.debate-research/dev.env
+query 1 relevance: HTTP 429, 0.19 s, 174 bytes
+  refused: Too Many Requests. Please wait and try again or apply for a key for higher rate limits. https://www.semanticscholar.org/product/api#api-key-form
+stopped after 1 of 7 requests: nothing more was sent
+```
+
+One request went out, and nothing followed it. No `Retry-After` and no `x-ratelimit-*` header came
+back: the script prints any it sees.
+
+**What it does and does not show.**
+* **The key was loaded and sent.** The source line names the per-user file. The script sends the key
+  in `x-api-key`, as the adapter does, and the offline check confirmed the header on every request.
+* **The request matches the adapter's, but for two details.** It asks `limit=100`, where the
+  adapter's default is 20, and its User-Agent's version word is `search-comparison`, not the build's
+  version. Neither is known to make Semantic Scholar answer 429. The keyless wording suggests the
+  request was treated as keyless, or as over a quota.
+* **It matches 2026-11-12.** HTTPS then answered every keyed request with the same keyless 429. The
+  keyed smoke passed over HTTPS on 2026-12-02 on `v1.1.0-dev.445`. One request cannot tell whether
+  keyed HTTPS is intermittent, whether this key is now refused, or whether this request differed. So I
+  sent nothing more, as the block says, and the next request is the PM's call.
+
+## Questions for the PM (relay block)
+
+````text
+v1-e07-t25 (Semantic Scholar bulk search and pace margin): the keyed comparison was refused at its first request.
+
+What happened (2026-12-03, Thursday, operator's Mac, branch at e56037f):
+- scripts/compare_semantic_scholar_searches.py loaded the key from ~/.debate-research/dev.env (source line: user-env), sent one relevance search over HTTPS (query "carbon capture subsidies", limit=100, the adapter's fields), and got HTTP 429 in 0.19 s: "Too Many Requests. Please wait and try again or apply for a key for higher rate limits." No Retry-After, no x-ratelimit headers. It stopped; 1 of 7 requests sent.
+- That is the keyless wording, and the symptom of 2026-11-12. The keyed smoke passed over HTTPS on 2026-12-02 (v1.1.0-dev.445, 20 results).
+- The request differs from the adapter's only in limit=100 (the adapter's default is 20) and the User-Agent's version word. Same settings loader, same x-api-key header, same HTTPS endpoint.
+
+Q1. What is the next live request?
+  A (recommended): one run of v1-e07-t20's keyed smoke block (a), verbatim, on the installed dev build, at least an hour after 2026-12-03's refusal. It is the request that passed on 2026-12-02, through the build's own path.
+     - If it passes: the comparison runs once more, right after it, as handed over.
+     - If it answers 429: keyed HTTPS is refusing again. Nothing more is sent. The PM records it, and decides what it means for this task (Blocked until it holds?) and for v1-e07-t26, whose prod enabling assumes keyed HTTPS works.
+     Why: it separates "Semantic Scholar is refusing this key over HTTPS" from "something in the comparison's request", for one request.
+  B: the comparison once more, as it is, later today. It costs one request if refused again, but a second refusal still would not say whose it is.
+  C: no more live requests now; ac1 is ruled on the documentation alone (Q2).
+
+Q2. If C (or if A finds keyed HTTPS refusing), may ac1 be ruled on the documentation without the measurement? The documentation alone (read 2026-12-02, quoted in the report) supports:
+  1. Stay on relevance search. Bulk search has no relevance order: its sorts are paperId (default, opaque), publicationDate and citationCount, so the 20 papers the adapter keeps would be the most cited or the newest papers containing every term, not the most relevant. It draws on the same one request a second per key ("across all endpoints"), so it saves no request at our pace. Only a joined OR query could cut an expanded search's "not asked" queries, at the cost of per-query date windows and of relevance; that is a ranking change, the PM's to weigh, and not proposed.
+  2. A pace margin: 1.1 s between sends (KEYED_PACE and KEYLESS_PACE, Pace(1, 1.1 s)). The pacer spaces sends on our clock, so at 1.0 s two requests can arrive under a second apart with network jitter; the licence (sec. 5.1) allows a key over its rate to be suspended. It composes with v1-e07-t22 unchanged: the 2 s backoff base is still longer than one spacing, so a 429 still refuses the next queued query at its turn. Cost: at most one query of an expanded search (8 or 9 sent either way at the default 10 s timeout).
+  3. The footer's "not asked: the pace is 1 query a second" becomes "1 query every 1.1 seconds" (the existing phrase function). provider-credentials.md says so. packages/debate_cli/README.md quotes the old phrase and is outside this task's packages: a Deviation if it is updated, or left stale if not.
+  What is lost without the measurement: the measured overlap and ranks between the two endpoints, their answer times (which pick the row of the query-count table), and response sizes.
+
+Q3. A pace shared across one person's processes (two searches at once on one key exceed one a second whatever the margin): file it, or not now?
+
+Reply with: Q1 A/B/C, Q2 yes/no (and any change to points 1-3), Q3 file/not now.
+````
 
 ## Follow-up work
 

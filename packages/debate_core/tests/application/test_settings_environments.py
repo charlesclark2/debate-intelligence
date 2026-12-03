@@ -6,7 +6,8 @@ it. These tests pin three things:
 * the **committed** dev and prod profiles and routing files differ where the task spec says they
   must (data directory, routing file), carry the model budgets the coach set on 2026-12-03
   (v1-e05-t21; first set by v1-e05-t15), dev's daily budget stays under the documented cap, no
-  budget is above the coach's monthly ceiling in each profile, and both keep the E34 `[caselist] api_enabled` gate an operator recorded in them;
+  budget is above the coach's monthly ceiling in each profile, and both keep the E34
+  `[caselist] api_enabled` gate an operator recorded in them;
 * an installed build picks its environment from its **build channel** when `DEBATE_ENV` is unset,
   and an explicit choice still wins;
 * an installed build reads the configuration **bundled in its wheel**, not whatever checkout the

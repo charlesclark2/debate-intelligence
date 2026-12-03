@@ -383,7 +383,7 @@ describe('the schedule (src/lib/tournaments.ts)', () => {
     )
     expectNoTrace(message, jordan.publishedName)
     expectNoTrace(message)
-    expect(message).toMatch(/tournament entry \d+, field events: is not an event in content\/events\.yaml/)
+    expect(message).toMatch(/tournament entry \d+, field events: names an event that is not in content\/events\.yaml/)
   })
 
   it('names a field a tournament does not have by its line, never the key', () => {

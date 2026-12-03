@@ -25,6 +25,27 @@ import { z } from 'zod'
  * another file of this site, and uses no TypeScript that Node cannot strip.
  */
 
+/**
+ * What a config JSON.parse cannot read is told: where the parser stopped, when its message says,
+ * never the message itself, which quotes the file (v1-e37-t18). The same rule as
+ * src/lib/source-position.ts's placeOfParseError, written here because this module imports no
+ * other file of the site.
+ */
+function unreadableJson(error: unknown, source: string): string {
+  const message = error instanceof Error ? error.message : ''
+  const lineAndColumn = /\(line (\d+) column (\d+)\)/.exec(message)
+  if (lineAndColumn) {
+    return `is not valid JSON at line ${lineAndColumn[1]}, column ${lineAndColumn[2]}`
+  }
+  const position = /at position (\d+)/.exec(message)
+  if (position) {
+    const before = source.slice(0, Number(position[1]))
+    const column = before.length - before.lastIndexOf('\n')
+    return `is not valid JSON at line ${before.split('\n').length}, column ${column}`
+  }
+  return 'is not valid JSON'
+}
+
 /** The policy this file must agree with, from the site directory. */
 export const DONATIONS_POLICY_PATH = '../docs/policies/donations.md'
 
@@ -180,9 +201,11 @@ export function configDisagreements(config: DonationConfig, policy: string): str
     ['memoLine', instructions.memoLine],
     ['deliveryAddress', instructions.deliveryAddress],
   ] as const) {
+    // Named by the field, never quoted (v1-e37-t18): the post-build check prints these too, and
+    // a message that names what it found is a habit that ends with a name in a build log.
     if (!exactValues.has(value)) {
       problems.push(
-        `checkInstructions.${field} "${value}" is not written, exactly and whole, in the District ` +
+        `checkInstructions.${field} is not written, exactly and whole, in the District ` +
           'process section of docs/policies/donations.md.',
       )
     }
@@ -191,7 +214,7 @@ export function configDisagreements(config: DonationConfig, policy: string): str
   const deliveryLines = [...section.matchAll(/Mail to ([^`|\n]+?):\s*`[^`\n]+`/g)]
   if (!deliveryLines.some((line) => line[1] === instructions.deliveryRecipient)) {
     problems.push(
-      `checkInstructions.deliveryRecipient "${instructions.deliveryRecipient}" is not the whole ` +
+      'checkInstructions.deliveryRecipient is not the whole ' +
         'of what the District process section of docs/policies/donations.md says to mail the ' +
         'check to ("Mail to <recipient>: `<address>`").',
     )
@@ -225,10 +248,12 @@ export function loadDonationConfig(siteDirectory: string = process.cwd()): Donat
     throw new DonationConfigError(['docs/policies/donations.md is missing, so nothing can be checked.'])
   }
   let data: unknown
+  const source = readFileSync(configPath, 'utf8')
   try {
-    data = JSON.parse(readFileSync(configPath, 'utf8'))
+    data = JSON.parse(source)
   } catch (error) {
-    throw new DonationConfigError([`it is not valid JSON (${(error as Error).message}).`])
+    // Where the parser stopped, never Node's message, which quotes the file (v1-e37-t18).
+    throw new DonationConfigError([`it ${unreadableJson(error, source)}.`])
   }
   const config = parseDonationConfig(data)
   const problems = configDisagreements(config, readFileSync(policyPath, 'utf8'))

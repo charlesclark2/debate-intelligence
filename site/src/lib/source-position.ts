@@ -34,26 +34,34 @@ function escapeForPattern(text: string): string {
 }
 
 /**
- * The first place `text` appears in `source`: exactly, then with any run of whitespace in it
- * matched by any other (a YAML value folded over two lines, a Markdown paragraph wrapped), then
- * the same ignoring letter case. Null when it is not there at all.
+ * Where `text` first appears in `source` at or after `from`, as a character offset, or -1: exactly,
+ * then with any run of whitespace in it matched by any other (a YAML value folded over two lines,
+ * a Markdown paragraph wrapped), then the same ignoring letter case.
  */
-export function placeOfText(source: string, text: string): SourcePlace | null {
-  if (text.length === 0) {
-    return null
+export function offsetOfText(source: string, text: string, from = 0): number {
+  if (text.trim().length === 0) {
+    return -1
   }
-  const exact = source.indexOf(text)
+  const exact = source.indexOf(text, from)
   if (exact >= 0) {
-    return placeAt(source, exact)
+    return exact
   }
   const pattern = text.trim().split(/\s+/).map(escapeForPattern).join(String.raw`\s+`)
-  for (const flags of ['u', 'iu']) {
-    const found = new RegExp(pattern, flags).exec(source)
+  for (const flags of ['gu', 'giu']) {
+    const search = new RegExp(pattern, flags)
+    search.lastIndex = from
+    const found = search.exec(source)
     if (found) {
-      return placeAt(source, found.index)
+      return found.index
     }
   }
-  return null
+  return -1
+}
+
+/** The first place `text` appears in `source` (offsetOfText), or null when it is not there. */
+export function placeOfText(source: string, text: string): SourcePlace | null {
+  const offset = offsetOfText(source, text)
+  return offset < 0 ? null : placeAt(source, offset)
 }
 
 /**

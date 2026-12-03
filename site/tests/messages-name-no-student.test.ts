@@ -25,6 +25,7 @@ import { loadSchedule } from '@/lib/tournaments'
 
 import { checkDonatePage } from '../scripts/check-donate-page'
 import { announcementsContent, validAnnouncement } from './announcements-fixture'
+import { describeViolations, findAccessibilityViolations } from './axe'
 import { STUDENTS, contentWith, replaceOnce } from './content-fixture'
 import { oneResult, resultsContent } from './results-fixture'
 
@@ -482,5 +483,26 @@ describe('placing text in its source file (src/lib/source-position.ts)', () => {
     expect(placeOfParseError(new SyntaxError('Unexpected token in JSON at position 5'), '{\n "a"', 0)).toEqual({ line: 2, column: 4 })
     expect(placeOfParseError(new SyntaxError("Expected ',' (line 3 column 3)"), '', 0)).toEqual({ line: 3, column: 3 })
     expect(placeOfParseError(new SyntaxError('Unexpected token \'Q\', "Quinn" is not valid JSON'), '', 0)).toBeNull()
+  })
+})
+
+/**
+ * A failing accessibility check prints the violations it was given, and axe-core's own result
+ * quotes each element's HTML and text. tests/axe.ts hands back the rule and the selector only
+ * (v1-e37-t18), so a failure over a page that names a student prints no name.
+ */
+describe('accessibility results (tests/axe.ts)', () => {
+  it('carry the rule and the selector, never the HTML or the text of the element', async () => {
+    const container = document.createElement('div')
+    container.innerHTML = `<p>${NAME}</p><img src="/photos/${NAME.toLowerCase().replace(' ', '-')}.jpg"><a href="/x/"></a>`
+    document.body.append(container)
+    try {
+      const violations = await findAccessibilityViolations(container)
+      expect(violations.map((violation) => violation.id).sort()).toEqual(['image-alt', 'link-name'])
+      expectNoTrace(JSON.stringify(violations))
+      expectNoTrace(describeViolations(violations))
+    } finally {
+      container.remove()
+    }
   })
 })

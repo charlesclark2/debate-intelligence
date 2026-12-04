@@ -270,5 +270,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t08-card-selection-routes-to-sonnet-4-6
+    - id: t09
+      kind: Task
+      name: 'The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split'
+      description: >-
+        The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml
+        goalRef: v1-e09-t09-card-prompts-cut-what-the-coach-cuts
+      dependsOn:
+      - t03
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t09-card-prompts-cut-what-the-coach-cuts reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t09-card-prompts-cut-what-the-coach-cuts
 status:
   phase: Pending

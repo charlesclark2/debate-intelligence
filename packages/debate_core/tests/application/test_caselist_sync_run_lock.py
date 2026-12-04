@@ -394,17 +394,20 @@ def test_a_write_that_arrives_during_an_in_flight_renewal_waits_for_the_next_one
     assert writer_failures == []
 
 
-def test_writers_waiting_together_share_one_renewal() -> None:
+@pytest.mark.parametrize("start_delay", [0.0, 0.05], ids=["writers_at_once", "writers_started_late"])
+def test_writers_waiting_together_share_one_renewal(start_delay: float) -> None:
     store = GatedStore()
     lock = held_on(store, Clock())
     store.gate.clear()
     store.entered.clear()
     in_flight, _ = in_thread(lock.renew)
     assert store.entered.wait(timeout=5)
-    writers = [
-        in_thread(lambda: lock.before_write("manifests/hsld26/2026-11-04.jsonl", renew=True))
-        for _ in range(5)
-    ]
+
+    def write() -> None:
+        threading.Event().wait(start_delay)
+        lock.before_write("manifests/hsld26/2026-11-04.jsonl", renew=True)
+
+    writers = [in_thread(write) for _ in range(5)]
 
     store.gate.set()
     in_flight.join(timeout=5)

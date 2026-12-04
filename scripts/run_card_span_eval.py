@@ -28,7 +28,9 @@ the run. Record calls the model through the dev settings' Bedrock router, behind
 budget, and needs `--max-cost`, the binding cap on the whole run; `--route deep_audit` sends
 `card.select` and `card.markup` on that route of the routing file (the candidate model). A recording
 writes its report into the detail folder only; the committed report is always the replay's, and a
-replay compares itself with that recording and exits 2 unless it reproduces it.
+replay compares itself with that recording and exits 2 unless it reproduces it. A recording refuses a
+route folder that holds another model's answers, since a cassette's key does not name the model and
+the recording would overwrite them.
 
 **Exit status.** 0: scored, and no card quotes text its snapshot does not hold at the model's offsets.
 1: scored, and `unsupported_text_rate` is above 0 (ac3). 2: stopped before scoring, with no report

@@ -454,7 +454,6 @@ def test_writers_waiting_together_share_one_renewal(start_delay: float) -> None:
 
     assert all_wait, f"{waiting.count} of five writers waited on the renewal in flight"
     assert renewed_before_the_gate == 0
-    assert waiting.count == 5, "the hook is called once for each writer that waits"
     assert store.replaced == 2, "five writers that asked during one renewal share the next one"
 
 

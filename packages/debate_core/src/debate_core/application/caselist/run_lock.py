@@ -531,13 +531,13 @@ class BucketRunLock:
         kind: Who this runner is (:class:`HolderKind`).
         task: The ECS task the cloud run is, when it is one.
         lease, renew_every, skew_margin: ADR-0020 (4)'s numbers, overridable for a test.
-        on_writer_waiting: Called once by a :meth:`renew` (a named write's, or the background
-            renewal's) when it starts waiting, which is when another renewal is in flight. By
-            then the call has fixed the renewal it waits for, the first started after it asked.
-            It is called under the lock's own condition, so it must return promptly and must not
-            call the lock. A test passes one to know that its writers all wait on one renewal
-            before it lets that renewal finish (`v1-e40-t45`); production passes none, and the
-            default does nothing.
+        on_writer_waiting: Called each time a :meth:`renew` (a named write's, or the background
+            renewal's) is about to wait, because another renewal is in flight. By the first call
+            the renewal it waits for is fixed: the first started after it asked. It is called
+            under the lock's own condition, so it must return promptly and must not call the
+            lock. A test passes one to know that its writers all wait on one renewal before it
+            lets that renewal finish (`v1-e40-t45`); production passes none, and the default
+            does nothing.
     """
 
     def __init__(
@@ -799,7 +799,6 @@ class BucketRunLock:
         """
         with self._condition:
             wanted = self._renewals_started + 1
-            waiting = False
             while True:
                 self._refuse_unless_held()
                 if self._renewals_finished >= wanted:
@@ -809,9 +808,7 @@ class BucketRunLock:
                     self._renewals_started += 1
                     mine = self._renewals_started
                     break
-                if not waiting:
-                    waiting = True
-                    self._on_writer_waiting()
+                self._on_writer_waiting()
                 self._condition.wait()
         succeeded = False
         try:

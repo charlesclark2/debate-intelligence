@@ -34,12 +34,172 @@ handed over below, and the session stops there.
   with 1.1.0 in the checkout, and the committed files are byte-identical.
 * **No call-site version constant or `config/promoted.yaml` changed.** Prod keeps cutting with 1.0.0.
 
-**The Goal stays `InProgress`.** ac3 is the operator's and the coach's: up to three dev rounds, the
-kept round's held-out recording, and the coach's review. Today's dev spend was already $2.19 at
-22:00 on 2026-12-03, so round 1's block stops if pasted today. Run it on another day that is not a
-Wednesday.
+**Round 1 is recorded and kept (2026-12-04).** The operator recorded `card.select` 1.1.0 and
+`card.markup` 1.1.0 on the dev split. The replay reproduces the recording, and the Sonnet 4.6
+baseline still reproduces as recorded. On dev:
+* macro selection F1 rose from 0.3619 to 0.5146;
+* pooled read-text completeness rose from 0.3585 to 0.4097;
+* `unsupported_text_rate` stayed 0, with no refusals;
+* it took 46 calls and 6 repairs, for $0.99.
+
+The round's report is committed at `6093a0b`. Round 2's text (1.2.0), written from round 1's dev
+figures only, waits for the PM's authorization under *Questions for the PM*.
+
+**The Goal stays `InProgress`.** ac3 is the operator's and the coach's: up to two more dev rounds,
+the kept round's held-out recording, and the coach's review.
 
 ## Questions for the PM
+
+### Round 2: `card.select` 1.2.0 and `card.markup` 1.2.0, for the PM's authorization (2026-12-04)
+
+Every figure below is from round 1's **dev** cards. They were measured offline from the local detail,
+the golden fixtures and the digest-checked snapshot copies. Only counts and case IDs were printed. No
+held-out mark, text or score was read.
+
+#### Round 1's dev result
+
+| | Coach | Baseline (1.0.0) | Round 1 (1.1.0) |
+|---|---|---|---|
+| Macro selection F1 | | 0.3619 | **0.5146** |
+| Pooled read-text completeness | | 0.3585 | **0.4097** |
+| `unsupported_text_rate` / refusals | | 0 / 0 | 0 / 0 |
+| Tag, median scored characters | 52.5 | 147.0 | 61.5 |
+| Cut, median share of the coach's | 1 | 0.40 | 0.54 |
+| Highlight, median share of the cut | 0.14 | 0.39 | 0.28 |
+| No overlap with the coach's cut | | `ld-009` `pf-022` `pf-027` | `pf-022` |
+| A boundary inside a word | none | `ld-016` `pf-027` `policy-015` | none (the snap moved 1, on `ld-016`) |
+
+Verdict: **KEPT**. Recall gained the most. Of the 20 dev cards, 13 rose in F1 and 4 were unchanged
+(`pf-004`, `pf-022`, `pf-024` and `policy-006`). 3 fell:
+* `ld-016` fell from 0.111 to 0.107;
+* `pf-010` fell from 0.165 to 0.151;
+* `policy-003` fell from 0.458 to 0.321. Its cut went from 2,174 to 4,217 scored characters against
+  the coach's 2,613.
+
+#### What round 1 still gets wrong, on dev
+
+1. **The cut starts too late.** Across the 20 cards, the model's cut leaves out 38,480 of the
+   coach's scored characters:
+   * **51% (19,452) lies before the model's first passage.** Nine cards miss 700 or more there:
+     `pf-022`, `ld-016`, `pf-010`, `pf-008`, `ld-003`, `policy-003`, `pf-004`, `policy-006` and
+     `ld-006`.
+     The model starts at the sentence that states the claim; the coach starts with the setup.
+   * 11% (4,209) lies after the model's last passage.
+2. **The cut skips the middle of the argument.** The other 38% (14,819) of the missed characters
+   sit in gaps between the model's passages:
+   * The model leaves gaps on 9 cards: `ld-017` skips 8,778 scored characters, `pf-033` 12,289,
+     `pf-027` 6,138, `pf-024` 4,385 and `ld-016` 3,372.
+   * The coach cuts one continuous segment on 12 of the 20.
+   * The three cards with the lowest selection precision that still overlap the coach's cut all
+     join passages across a gap: `pf-027` (0.14), `policy-003` (0.26) and `pf-026` (0.36).
+3. **The cut is still short.** The model's median cut is 280 words (quartiles 156, 280 and 426);
+   the coach's is 397 (254, 397 and 746). The coach's median cut is 0.49 of the source.
+   * By paragraphs touched, the model's median is 4.5 and the coach's 7.
+   * 1.1.0's "two to five paragraphs" is about where the model stops.
+4. **The read text is outside the selection or not underlined.** Read-text completeness counts a
+   coach read stretch as covered when the model **underlines** at least 80% of it; highlighting does
+   not count. Of the coach's 371 read stretches:
+   * 152 are covered;
+   * 144 lie outside the model's selection, so items 1 to 3 cover those;
+   * 75 lie inside the selection but are not covered, and **64 of those 75 have no underline at
+     all**. The model underlines some sentences whole and leaves others in the argument blank. Its
+     median underline is 0.52 of its cut, against the coach's 0.42 of his, so the issue is where the
+     underline goes, not how much of it there is.
+5. **The highlight is in long runs.** The coach reads a median of **2 words** per stretch: 135
+   stretches are one word, 136 are two or three, 48 are four or five, and 52 are six or more. The
+   model's highlighted runs have a median of **11 words**: 123 of its 135 are six words or more.
+   This is not in the keep rule, but it is the shape target behind "highlight share 0.28 against
+   0.14".
+
+The tag (61.5 against 52.5 scored characters) and the boundaries (none inside a word) are on target,
+so their text does not change.
+
+#### The proposed text
+
+The user turns, the offsets rules, the argument-role, need-alignment, tag and rationale paragraphs,
+and the span-format rules are 1.1.0's, word for word. Only the passages bullet and the *Cut the
+whole argument* section of `card.select` change, and only *How much to mark* and the span-limit
+line of `card.markup`.
+
+**`card.select` 1.2.0**, the changed lines.
+
+In the offsets list, 1.1.0's
+
+> - Use more than one passage only to leave out text between them that is off the claim. Passages must not overlap.
+
+becomes
+
+> - Cut one passage. Use a second only to leave out a paragraph or a few sentences in the middle of the argument that are off the claim, never to join pieces from different parts of the source. Passages must not overlap.
+
+and *Cut the whole argument* becomes
+
+```text
+Cut the whole argument, as one stretch of the source:
+- A card carries the claim, the author's reasons and evidence for it (its warrant), and the context a listener needs to follow them: who or what the claim is about, and the facts the reasoning starts from. One sentence that states the claim is not a card.
+- Start where the author starts building the argument: the paragraph that introduces the problem, the actor or the facts the reasoning starts from. The sentence that states the claim most plainly is usually in the middle of a card, not at its start.
+- Keep going to the end of the argument, through each reason, each piece of evidence and the consequence the author draws from them. Stop where the author turns to a different point, not at the first sentence that states the claim.
+- Prefer whole paragraphs. Start at the beginning of a paragraph and end at the end of one, unless that paragraph's opening or closing sentences are off the claim; then start at the beginning of a sentence and end at the end of a sentence.
+- A finished card usually runs to 250 to 750 words, often around half of the source. Cut less only when the source makes the whole argument in fewer words, and never stop partway through the warrant.
+```
+
+**`card.markup` 1.2.0**, the changed lines.
+
+1.1.0's span-limit line
+
+> - Give at most 100 spans in all, underline and highlight together. When a card would need more, underline longer runs.
+
+becomes
+
+> - Give at most 100 spans in all, underline and highlight together. When a card would need more, underline longer runs and highlight fewer pieces.
+
+and *How much to mark* becomes
+
+```text
+How much to mark:
+- Underline through the whole argument. In each sentence that carries the claim, a reason, a piece of evidence or the impact, underline the words that carry it. Do not underline some sentences whole and leave other sentences of the argument with nothing underlined. Leave background, examples that repeat the point and asides unmarked. Underlining is usually less than half of the card.
+- Highlight one to three words at a time. A debater reads a card as many short pieces picked out of many sentences, not as whole clauses; a highlighted run of more than five words in a row is rare.
+- Highlight a few words in most of the underlined sentences, so that the highlighted words, read in order with nothing else, make the tag's claim and give its reason. In all, highlight a small fraction of the card, usually under a sixth of its words.
+- Never highlight a whole sentence or a whole clause, and never the whole card.
+- Start and end each span on a whole word unless you mean to read only part of a word.
+```
+
+**The risks, so the PM can weigh them.**
+* **Precision may fall.** A longer, earlier-starting cut can overshoot the coach's short cards. On
+  dev those are `pf-026` (642 scored characters) and `pf-027` (766). "Cut less only when the
+  source makes the whole argument in fewer words" stays. The rule against scattered passages also
+  works against the overshoot on `pf-027` and `pf-033`, so the net effect is not computed. The
+  round measures it. Round 1 already lowered `policy-003`: its cut nearly doubled.
+* **The 100-span limit.** Shorter highlight runs mean more spans. On the longest card (`ld-017`,
+  43 paragraphs in the coach's cut) the coach has 36 read stretches. The limit is unchanged, the
+  overflow line now says to highlight fewer pieces, and an answer over 100 is repaired as before.
+  Round 1's 6 repairs are on 5 cards; their reasons are not in the detail.
+* **The tag and the snap do not change**, and neither does any prod constant.
+
+#### Cost and limits
+
+Round 1 cost **$0.99** (46 calls; 192,256 input and 27,697 output tokens). A longer cut makes the
+markup call's input longer and its answer carry more spans, so round 2 should cost more. It has not
+been computed. `--max-cost 3` caps the recording, as in round 1.
+
+Round 1 was recorded on 2026-12-04, so round 2 on the same day would be that day's second and last
+recording (ruling 4). The block's spend check still applies.
+
+#### What happens on authorization
+
+The session:
+1. writes `prompts/card/select@1.2.0.md` and `prompts/card/markup@1.2.0.md` with the text above (or
+   the PM's changes to it);
+2. releases and locks them with `scripts/lock_prompts.py`;
+3. runs the harness's tests and the lock check;
+4. commits.
+
+The operator then pastes round 2's block (under *Operator follow-ups*). Until step 2 is done, the
+block stops at "this checkout has no card.select 1.2.0", before any call. Round 2 is kept only by
+the keep rule against the baseline, and it replaces round 1 only by beating it on both figures. The
+block passes `--kept` with round 1's report, so the summary prints that comparison too.
+
+**Reply with:** A, authorize 1.2.0 as written (recommended); B, authorize it with changes the PM
+names; or C, stop at round 1 and go to the held-out recording and the coach's review.
 
 ### The proposal of 2026-12-03 (ruled the same day: see *The PM's ruling*)
 
@@ -404,7 +564,7 @@ v1-e09-t03's report. The dev profile's limit is **$100** (`debate-research --jso
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-prompts-cut-what-the-coach-cuts` | Built; rounds open | Its criterion passes (below). The rounds, the held-out recording and the coach's review are ac3's, the operator's. |
+| `card-prompts-cut-what-the-coach-cuts` | Built; round 1 kept, round 2 proposed | Its criterion passes (below). The rounds, the held-out recording and the coach's review are ac3's, the operator's. |
 
 ## Acceptance criteria
 
@@ -412,7 +572,7 @@ v1-e09-t03's report. The dev profile's limit is **$100** (`debate-research --jso
 |---|---|---|
 | ac1: the proposal, with each round's cost, is ruled on by the PM before any prompt or code changes | PASS | Proposal committed at `ff7ac9f`, with no prompt, code or test changed. The PM ruled 2026-12-03 (above). The first prompt or code change came after, at `914e511` (the spec amendment) and `4e0a7e8`. |
 | ac2: the new versions (and the snap, if ruled) hold by tests on the invented corpus shown failing first, the old versions unchanged and still replayable | PASS | **Red** at `4e0a7e8`, against skeletons (`word_edges` returning its input, the version options ignored, the summary empty): 59 failed, 28 passed, 6 errors (the summary fixture's own assertion). Of the 59, 19 are `FileNotFoundError`: each test looked for the 1.0.0-named report, and the skeleton named every 1.0.0 run `card.select-1.1.0…` (fact 1, shown live). **Green** at `c041d38`: 144 passed over the four files. **Old versions unchanged:** `git diff origin/dev -- prompts/card/select.md prompts/card/markup.md` is empty; the lock diff removes no line; `lock_prompts.py --check` → exit 0. **Old versions replayable, real corpus, offline:** `run_card_span_eval.py --as-recorded <report>` for each committed baseline → "this replay reproduces <report>", exit 0. Haiku: 30 cards, 67 calls, 8 repairs. Sonnet: 70 calls, 10 repairs. Each took about 3 s, and each committed file's SHA-1 was the same before and after. |
-| ac3: the operator's dev rounds scored against the Sonnet 4.6 baseline, the kept round raises dev F1 and read-text completeness with `unsupported_text_rate` 0, its held-out score recorded once, the coach's review of its five lowest dev cards | NOT RUN | The operator's and the coach's. Round 1's block is under *Operator follow-ups*; no session makes a real model call. |
+| ac3: the operator's dev rounds scored against the Sonnet 4.6 baseline, the kept round raises dev F1 and read-text completeness with `unsupported_text_rate` 0, its held-out score recorded once, the coach's review of its five lowest dev cards | NOT RUN | The operator's and the coach's; no session makes a real model call. **Round 1 recorded and kept** (2026-12-04, `6093a0b`): dev F1 0.3619 → 0.5146, completeness 0.3585 → 0.4097, `unsupported_text_rate` 0, no refusals. Round 2 waits for the PM's authorization; then the held-out recording of the kept round and the coach's review. |
 | Node: `uv run pytest tests/evals/card_spans` | PASS | `uv run pytest tests/evals/card_spans` → 114 passed in 5.44 s. |
 
 **The snap's tests** (`packages/debate_core/tests/evidence/test_word_edges.py`, 30) count every offset by
@@ -554,6 +714,11 @@ the five catching tests also raised `IndexError`, reading the third prompt the b
 
 ### Round 1: `card.select` 1.1.0 and `card.markup` 1.1.0, dev split (authorized by the PM, 2026-12-03)
 
+**Done, 2026-12-04.** It printed `dev spend today: 0 USD` and recorded the 20 dev cards (46 calls, 6
+repairs, `unsupported_text_rate 0.000`). The replay reproduced the recording, and the Sonnet 4.6
+baseline reproduced its committed report. The summary's verdict was KEPT. The round's two report
+files are committed at `6093a0b`. The block is kept below as it was run.
+
 **Before you paste.**
 * **Not on a Wednesday**, which the block checks.
 * **At most two recordings in a day** (ruling 4). The block cannot count them, so that is yours to
@@ -615,6 +780,37 @@ recording the guard stops partway is recorded again from the start, on a day wit
 3. It stops for the PM's authorization of round 2, whether round 1 is kept or not.
 
 The held-out recording comes only for the kept round, after the last round.
+
+### Round 2: `card.select` 1.2.0 and `card.markup` 1.2.0, dev split (only after the PM's authorization)
+
+**Not yet.** It runs only after both of these:
+1. the PM authorizes round 2 (*Questions for the PM*);
+2. the session has released and locked the 1.2.0 files.
+
+Before that, the block stops at "this checkout has no card.select 1.2.0", before any call.
+
+**Before you paste.** Same as round 1:
+* not on a Wednesday;
+* at most two recordings in a day (round 1 was recorded on 2026-12-04);
+* the day's dev spend at most $2.
+
+**What it does.** Round 1's steps, with three changes:
+* the versions are 1.2.0;
+* the cassettes go to a fresh root, `~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.2.0+card.markup-1.2.0/`;
+* the summary also compares the round with the kept round 1 (`--kept`).
+
+**Expected runtime and cost.** About the same number of calls as round 1 (46), so roughly 8 to 20
+minutes. The cost should be above round 1's $0.99, but it is not computed. `--max-cost 3` caps it.
+
+Expected runtime ~8 to 20 min
+Where: your Mac, in the task worktree
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t09-card-prompts-cut-what-the-coach-cuts
+if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset it and paste again"; elif [ "$(pwd)" != "/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t09-card-prompts-cut-what-the-coach-cuts" ]; then echo "STOP: not in the t09 worktree"; elif [ "$(date +%u)" = "3" ]; then echo "STOP: it is Wednesday; no recording on a Wednesday"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null; then echo "STOP: the Bedrock profile is not logged in; log in and paste again"; else SPENT=$(env DEBATE_ENV=dev uv run debate-research --json usage | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["data"]["totals"]["estimated_cost_usd"] or 0)'); echo "dev spend today: ${SPENT:-unreadable} USD"; if [ -z "$SPENT" ]; then echo "STOP: the day's dev spend could not be read"; elif ! python3 -I -c 'import sys; sys.exit(float(sys.argv[1]) > 2)' "$SPENT"; then echo "STOP: the day's dev spend is over 2 USD; record on another day"; else ROOT="$HOME/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.2.0+card.markup-1.2.0"; DEBATE_MODELS__BUDGET_USD_DAILY=5 uv run scripts/run_card_span_eval.py --model-mode record --max-cost 3 --select-version 1.2.0 --markup-version 1.2.0 --cassettes "$ROOT"; R=$?; if [ "$R" = "2" ]; then echo "STOP: the recording stopped before scoring; paste the lines above"; else uv run scripts/run_card_span_eval.py --select-version 1.2.0 --markup-version 1.2.0 --cassettes "$ROOT"; uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json; uv run scripts/card_span_round_summary.py tests/evals/baselines/card_spans/card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev.json --kept tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json; git status --short; fi; fi; fi
+```
+
+**Success looks like** round 1's, with 1.2.0 in the names, and the summary also printing whether
+round 2 replaces round 1. The same results go back to the PM.
 
 ## Follow-up work
 

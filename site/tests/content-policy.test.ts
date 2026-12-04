@@ -739,6 +739,62 @@ describe('the start-of-season check', () => {
     expect(warnings).toMatch(/consent MC-2025-003 was last checked 2025-09-12 for season 2025-26/)
     expect(warnings).not.toMatch(/Jordan|Rivera/)
   })
+
+  /**
+   * Since v1-e37-t13 an entry checked after the season's last day is stale, and a date like that
+   * is usually a mistyped year: 2027-09-18 for 2026-09-18. The warning says so, rather than only
+   * that the check has not been recorded, which would send a coach to look for a check they ran
+   * (v1-e37-t14). An entry checked before the season began gets no such sentence.
+   */
+  it('says when an entry nothing shows is dated after the season ends, usually a mistyped year', () => {
+    const students = [
+      {
+        publishedName: 'Jordan Rivera',
+        publishedForm: 'full-name-and-class-year' as const,
+        graduationYear: 2028,
+        consentReference: 'MC-2026-014',
+        season: CASE_SEASON,
+        dateChecked: '2027-09-18',
+      },
+      {
+        publishedName: 'Riley Moss',
+        publishedForm: 'full-name-and-class-year' as const,
+        graduationYear: 2029,
+        consentReference: 'MC-2025-003',
+        season: '2025-26',
+        dateChecked: '2025-09-12',
+      },
+    ]
+    const images = [
+      {
+        path: '/photos/orientation.jpg',
+        consentReference: 'MC-2026-015',
+        depicts: '2 team members, both covered',
+        season: CASE_SEASON,
+        dateChecked: '2027-08-01',
+      },
+      {
+        path: '/photos/practice-room.jpg',
+        consentReference: 'MC-2026-016',
+        depicts: '1 team member',
+        season: CASE_SEASON,
+        dateChecked: '2027-07-31',
+      },
+    ]
+    const report = check('Nobody is named or pictured here.', { season: CASE_SEASON, students, images })
+    expect(report.errors).toEqual([])
+    expect(report.warnings.map((warning) => warning.message)).toEqual([
+      'consent MC-2026-014 was last checked 2027-09-18 for season 2026-27; the start-of-season check for ' +
+        '2026-27 has not been recorded. That date is after the 2026-27 season ends on 2027-07-31, which is ' +
+        'usually a mistyped year. Confirm it with the activities office and update dateChecked.',
+      'consent MC-2025-003 was last checked 2025-09-12 for season 2025-26; the start-of-season check for ' +
+        '2026-27 has not been recorded. Confirm it with the activities office and update dateChecked.',
+      'consent MC-2026-015, for image entry 1, was last checked 2027-08-01 for season 2026-27; the ' +
+        'start-of-season check for 2026-27 has not been recorded. That date is after the 2026-27 season ' +
+        'ends on 2027-07-31, which is usually a mistyped year. Confirm it with the activities office and ' +
+        'update dateChecked.',
+    ])
+  })
 })
 
 /**

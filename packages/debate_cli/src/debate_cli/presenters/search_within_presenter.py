@@ -25,9 +25,12 @@ step when the search finishes, so it is the day the search was saved unless the 
 A file whose results carry no subjects (any file saved before v1-e08-t27) says it matched titles only,
 and to run the search again with `--save` (:data:`OLDER_FILE_NOTE`).
 
-**The date column** shows a saved result's `published_at` to the day, or `undated`. A saved file does
-not keep how precisely a provider knew the date, so a date known only to its year or month (Crossref's,
-v1-e07-t03) shows as that period's first day, where a search would show `2021` or `2023-03`.
+**The date column** shows a saved result's date as a search shows it (v1-e08-t12): `2021` for a date
+saved with `date_precision` `year`, `2023-03` for `month`, otherwise `published_at` to the day, or
+`undated`. A file saved before v1-e08-t12 has no `date_precision`, so it shows its dates to the day, a
+year or month known alone as that period's first day, as it always did; nothing below the table says
+anything new about it. A precision this build does not know reads as none. Nothing here gives a year or
+a month a day the file does not hold.
 
 **No evidence text.** Only a saved result's rank, title, publisher, date, type, access and explanation
 are printed in the table, and only the keys a search writes in the JSON: an abstract or snippet a
@@ -46,6 +49,7 @@ from debate_cli.output import CommandFailure, JsonValue, TableSpec
 from debate_cli.presenters.search_presenter import NO_RESULTS_CODE, RESULT_COLUMNS, RESULT_KEYS
 from debate_core.application.search_within import SavedResult, SavedSearch, WithinMatch
 from debate_core.domain import AccessStatus
+from debate_core.domain.discovery import DatePrecision
 
 __all__ = [
     "OLDER_FILE_NOTE",
@@ -64,6 +68,8 @@ OLDER_FILE_NOTE: Final = (
 results came with none."""
 
 _DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
+_SHOWN_LENGTH: Final = {DatePrecision.YEAR.value: len("2021"), DatePrecision.MONTH.value: len("2023-03")}
+"""How much of a saved `published_at` a year or a month shows; a day, or no precision, shows ten."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +162,7 @@ def _row(result: SavedResult) -> tuple[str, ...]:
         str(result.rank),
         result.title,
         _text(saved.get("publication")),
-        _day(saved.get("published_at")),
+        _date(saved.get("published_at"), saved.get("date_precision")),
         _text(saved.get("source_type")).lower(),
         _access(saved.get("access_status"), saved.get("open_access")),
         _text(saved.get("explanation")),
@@ -167,11 +173,14 @@ def _text(value: object) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _day(published_at: object) -> str:
-    """The saved date to the day, or `undated` (see the module docstring for why not to its precision)."""
-    if isinstance(published_at, str) and _DAY.match(published_at):
-        return published_at[:10]
-    return "undated"
+def _date(published_at: object, precision: object) -> str:
+    """The saved date to its saved precision, `2021`, `2023-03` or `2022-05-17`, or `undated`."""
+    if not (isinstance(published_at, str) and _DAY.match(published_at)):
+        return "undated"
+    shown = (
+        _SHOWN_LENGTH.get(precision, len("2022-05-17")) if isinstance(precision, str) else len("2022-05-17")
+    )
+    return published_at[:shown]
 
 
 def _access(status: object, open_access: object) -> str:

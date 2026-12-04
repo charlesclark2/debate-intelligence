@@ -664,7 +664,10 @@ explanation, then the expansion's line and a footer with one line per provider: 
 results`, `rss: partial, 4 results: 1 of 6 feeds failed: …`, `openalex: timeout: no answer within 10s`.
 `--format json` (or `--json`) prints one envelope whose search object carries, for each result, its
 rank, score, eight features and their contributions, explanation, identifiers, the providers that found
-it and its Article id and access status. Neither surface prints a snippet or an abstract: search
+it and its Article id and access status. Its `published_at` is the first instant of what is known, and
+`date_precision` beside it says how much is: `day`, `month` or `year` (a Crossref work dated `2021`
+alone reads `2021-01-01T00:00:00+00:00` and `year`), or null when the result is undated. Neither
+surface prints a snippet or an abstract: search
 returns sources, not cards, and access stays `UNKNOWN` until `fetch` or `cut` reads the page.
 `--save PATH` writes the same search object to a file. `--expand-llm` also asks a model for up to three
 extra queries, replayed from `<data dir>/search/model-cassettes/` unless `DEBATE_MODEL_MODE` is `live`
@@ -721,7 +724,8 @@ splits one, so `mammoth's` is `mammoth` and `s`, and `extinct` does not match `e
 version each saved result carries its `subjects` (the OpenAlex keywords it came with, each with its
 `name`, `scheme` and `id`, left out when it has none). A file saved before has none, so it is matched on
 titles only, and the output says to run the search again with `--save` to match on subjects too.
-`--format json` gives a search's JSON with `within` added and no provider named as asked. Only
+The Date column shows a saved date as the search did, `2021` for a year known alone (`v1-e08-t12`); a
+file saved before that shows such a date as its first day, `2021-01-01`. `--format json` gives a search's JSON with `within` added and no provider named as asked. Only
 `--format` and `--json` go with `--within`; a new search's options exit 2. No abstract is saved or
 matched.
 

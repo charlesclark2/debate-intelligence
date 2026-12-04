@@ -2835,10 +2835,12 @@ def test_a_crossref_year_only_date_reads_year_in_the_json_and_the_saved_file(
 
 OPENALEX_WORKS_DATED: Final = {
     "Midterm elections and the partisan fight over health insurance": "2026-10-02T00:00:00+00:00",
-    "Turnout in the 2026 midterm elections": "2026-09-30T00:00:00+00:00",
+    "Turnout in the 2026 midterm elections": "2026-10-01T09:30:00+00:00",
     "Political capital and health insurance reform": "2026-09-20T00:00:00+00:00",
 }
-"""By hand from `openalex_works.body.json`: each work's `publication_date`, a whole day."""
+"""By hand from `openalex_works.body.json`: each work's `publication_date`, a whole day. The turnout work
+is merged with the Courier's "Policy Center: turnout" item, whose `pubDate` (`Thu, 01 Oct 2026 09:30:00
++0000`) wins by dedupe's `published_at` precedence, feeds before OpenAlex; neither names a precision."""
 
 
 def test_a_result_dated_to_the_day_reads_day_in_the_json_and_the_saved_file(

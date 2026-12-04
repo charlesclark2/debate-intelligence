@@ -397,9 +397,58 @@ Success looks like block 3b's, against prod's $3 daily limit.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted for a partial merge. ac1, ac2 and the node pass. ac3 is the operator's after the merge, so the
+Goal stays `InProgress`.
+
+* **The move is exactly the configuration the evaluation measured.**
+  * `complex_reasoning` is `deep_audit` field for field: `anthropic.claude-sonnet-4-6`, its us-east-1
+    profile, 16,384 max_tokens and a 600 s timeout.
+  * `high_volume` and `deep_audit` are unchanged, and a test pins that.
+  * The decision comment carries the date and the figures.
+  * The PM checked the prod diff: four lines, model, profile, max_tokens and timeout.
+* **The grant is shown unchanged, and the gap is named.** The Python mirror of the module's derivation
+  pins the same ten resources. It earns its place, since CI's Terraform job does not run on a
+  `config/` change. The filter gap is Follow-up 1, which goes to E41 on the PM's V1.x list.
+* **The budget is computed and pinned through the guard itself.** The largest card reservation is
+  $0.685776 (pf-014's select resent as its repair). It fits dev's $2 with $1.31 to spare and prod's
+  $3 with $2.31, at the committed prices.
+* **The replay design is right.**
+  * `--as-recorded` takes the route, its fields and the split from the report.
+  * It refuses contradicting options, record mode and other prompt versions.
+  * It writes nothing.
+  * Both committed baselines reproduce offline from the real cassettes, with the committed files
+    unchanged.
+* **The recording guard is a real find.** After the move, a default recording would have overwritten
+  Haiku's baseline answers. Refusing a route folder that another model's answers fill is in scope,
+  under ac2. Accepted.
+* **The evidence.**
+  * Red: 26 failed. The two `KeyError`s on the skeleton's empty route are explained.
+  * 13 planted breaks were each caught at assertions.
+  * The red-run record test reached the router and was stopped by the budget guard and
+    pytest-socket, with no call made. It is stated honestly.
+* **The deviations are accepted.** No doc beyond the runbook and routing files said "Haiku" for card
+  selection. The node's command is narrower than the tests, which the report runs.
+* **The PM checked the diff.** All 14 files are inside the task's packages.
+* **Two notes for the operator's blocks, for the PM to carry when they run.**
+  * **Block 1a's `cd "$WT" || echo` continues after a failed `cd`.** The PM hands a guarded form, as
+    for e05-t21.
+  * **The promotion's prod plan also creates the invoker assignment,** which `v1-e05-t20` step 2 set
+    up on 2026-12-03. So block 2's no-change check is expected to print `PLAN STOP` naming that one
+    assignment creation. The PM reads it against bedrock-access.md's promotion check ("and your
+    assignment created"), which is the gate for that plan.
+* **Block 3b:** leave `--argument` out when `ARG` is empty, rather than passing it an empty string.
+  The PM adjusts the block when it runs.
+* **Follow-ups 2 and 3 are noted.** The dev profile's stale comment goes to the next task touching
+  that profile. The next prompt version records into a fresh cassettes root and measures against both
+  baselines with `--as-recorded`, which goes into that task's spec.
+* **The checks.** The affected set (234 files) stopped at 13% under load with no failure, so it goes to
+  the pull request's `ci`. 1,358 tests in the neighbourhood pass. **Merge on a green `ci`.**
+
+`scripts/task pr --partial`

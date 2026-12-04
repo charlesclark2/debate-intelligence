@@ -59,7 +59,7 @@
 season: '2026-27'
 
 # The day this file was last changed. Update it with every edit: the page shows it.
-revised: 2026-11-25
+revised: 2026-12-03
 
 # The words around the results. House style: no em dashes, and no acronym left unexplained.
 labels:
@@ -153,3 +153,18 @@ results:
     division: varsity
     placing: third speaker
     students: [Astrid Clauss]
+
+  # Brookfield East, from Charlie on 2026-12-03. Off the schedule since that day.
+  - tournament: Brookfield East High School
+    date: 2026-11-21
+    event: lincoln-douglas
+    division: varsity
+    placing: state qualifying leg
+    students: [Anya Prakash]
+
+  - tournament: Brookfield East High School
+    date: 2026-11-21
+    event: policy
+    division: varsity
+    placing: third speaker
+    students: [Yvette Nikolova]

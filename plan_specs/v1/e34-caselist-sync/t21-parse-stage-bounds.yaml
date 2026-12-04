@@ -14,6 +14,10 @@ metadata:
   annotations:
     debate/title: "The parse stage holds the run lock and has a time budget"
 spec:
+  # Cancelled by the PM, 2026-12-03, as its 2026-11-06 amendment provided. Since the cutover the
+  # weekly run is the cloud task, bounded by its 6-hour deadline (ADR-0020 (1) 6), and `caselist
+  # parse` holds the bucket's run lock when it publishes and reads it otherwise (E40), so a by-hand
+  # parse cannot write beside a running pull. The rebuild's speed stays with v1-e31-t10.
   # Filed by the PM, 2026-10-11, from v1-e34-t17's Follow-up work 3.
   description: >-
     Since v1-e34-t17 the weekly run parses, and nothing bounds it. The agent has no time limit,
@@ -52,7 +56,7 @@ spec:
         The budget's setting and default are in docs/runbooks/caselist-scheduled-sync.md,
         argued from the recorded timings.
 status:
-  phase: Blocked
+  phase: Cancelled
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

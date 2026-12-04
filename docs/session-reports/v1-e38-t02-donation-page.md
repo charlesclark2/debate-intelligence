@@ -328,3 +328,15 @@ all pass. Two items stay open, so the Goal stays `InProgress`: the coach's revie
   at his review.
 
 `scripts/task pr --partial`
+
+## Operator records (recorded by the PM, 2026-12-03)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+**ac5 passes.** The operator deployed the dev preview from `dev` at `c9092a7` on 2026-12-03 through the
+runbook's normal path: the build printed `donate page check: passed (policy 1.0, check instructions
+shown verbatim, no payment link).`, and the smoke check printed `All 44 checks passed.`, with
+`/donate/` at 200, all six headers and `noindex`. Charlie reviewed `/donate/` on the preview against
+`docs/policies/donations.md` the same day and approved it as written: the payee, the memo line, the
+recipient and the address verbatim, his reasons, receipts from the district, nothing about tax, and no
+camp scholarships. The page reaches prod with the next promotion. The Goal is `Succeeded`.

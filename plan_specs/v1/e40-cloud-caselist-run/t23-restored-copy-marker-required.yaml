@@ -30,7 +30,7 @@ spec:
     restored before the marker (hspolicy26, 2026-10-30) was deleted that day.
   priority: 3
   constraints:
-    packages: [debate_core.application, debate_cli, packages/debate_core/tests, packages/debate_cli/tests, docs/runbooks, tests/docs]
+    packages: [debate_core.application, debate_cli, packages/debate_core/tests, packages/debate_cli/tests, docs/runbooks, tests/docs, tests/smoke]
     forbidden:
       - A school, team code or path in a refusal
       - Network or AWS access in any test

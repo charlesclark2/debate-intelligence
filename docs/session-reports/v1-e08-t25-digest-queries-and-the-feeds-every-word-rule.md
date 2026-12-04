@@ -499,3 +499,13 @@ Accepted. ac1, ac2, ac3 and the node pass, and the Goal is `Succeeded`.
   the epic; the scheduler note needs nothing now.
 
 `scripts/task pr`
+
+## Operator records (recorded by the PM, 2026-12-03)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+The operator's post-merge block ran on 2026-12-03 on the installed `v1.1.0-dev.445`, into a Desktop
+scratch folder deleted afterwards: `exit 0`, `code None status COMPLETE date 2026-12-03 new 3
+listed_before 0`, a window of the 24 hours ending at the run, groups `Politics DA — Uniqueness` 3 and
+`Midterms DA — Uniqueness` 0 (each `False`: digest templates), and providers `[('rss', 'ok', 4, 4)]`.
+Midterms' 0 is a quiet day's answer, not a failure.

@@ -34,7 +34,7 @@ spec:
     spend; the usage log's monthly limit still refuses a call over it.
   priority: 2
   constraints:
-    packages: [debate_core.application, config, packages/debate_core/tests, packages/debate_cli/tests, infrastructure, tests/infrastructure, docs/process, docs/runbooks]
+    packages: [debate_core.application, config, packages/debate_core/tests, packages/debate_cli/tests, infrastructure, tests/infrastructure, docs/process, docs/runbooks, tests/smoke, tests/docs]
     forbidden:
       - A Terraform apply by a session
       - A plan that destroys or replaces any budget, account assignment or permission set

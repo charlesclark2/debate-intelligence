@@ -797,3 +797,33 @@ labels on a real agenda item, is the operator's after the merge, so the Goal sta
   Nothing is filed.
 
 `scripts/task pr --partial`
+
+## Operator records (recorded by the PM, 2026-12-03)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+**ac3 passes.** The build was `v1.1.0-dev.467`, the operator's printed tag, which carries this task
+and `v1-e08-t29`. Command 2 printed `carries --agenda`. Command 3 ran with the coach's agenda item
+(`government shutdown`) and the PM's change, asking t16's providers only (`--providers
+openalex,crossref,federal_register,govinfo,rss`):
+
+* the search: exit 6, `SEARCH_PARTIAL`, status PARTIAL, 200 results. `taxonomy 1.7.0 queries 42
+  warning None generic_links None`, `agenda 5 places [8, 9, 10, 11, 12] bill given True`, `crossed 35`;
+* the providers: openalex ok (8,380), crossref rate limited (400), federal_register rate limited, HTTP
+  429 (933), govinfo error, HTTP 502 on about 20 requests (4,000), rss ok (0). The pool is therefore
+  not identical to t16's; OpenAlex, which carries most of the ranked results, answered fully.
+
+The coach labelled the blind sheet (17 rows: the ranking's top 10 and provider order's top 10) under
+his criterion of 2026-11-08. The PM scored it from the key, counts only: binary relevance, a
+log2(position + 1) discount, the ideal over the sheet's relevant rows capped at ten, provider order as
+the place among the saved results by `provider_order`.
+
+| Search | Relevant | nDCG@10 ranked | nDCG@10 provider order | Relevant in the top 10, ranked / provider |
+|---|---|---|---|---|
+| **this task's (dev.467, with t29)** | **10 of 17** | **0.782** | **0.581** | **7 / 5** |
+| v1-e08-t16 (dev.445) | 11 of 19 | 0.568 (0.691 on t29's replay) | 0.679 | 6 / 6 |
+| v1-e08-t14 (dev.358) | 6 of 19 | 0.438 (0.459 after t24) | 0.746 | |
+
+The relevant count, the primary comparison (ruling 8), is level with t16's share and well above
+t14's. For the first time on a labelled crossed search, the ranking is ahead of provider order: the
+relevant rows hold ranked places 1, 2, 3, 4, 6, 7 and 9. The Goal is `Succeeded`.

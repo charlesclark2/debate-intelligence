@@ -254,13 +254,13 @@ class Digest:
     @property
     def not_enabled(self) -> tuple[str, ...]:
         """The preset's providers settings do not enable, as each search recorded them (v1-e07-t24)."""
-        return ()
+        return tuple(dict.fromkeys(name for outcome in self.outcomes for name in outcome.not_enabled))
 
     @property
     def unbuilt(self) -> tuple[str, ...]:
         """The preset's providers settings enable but could not build, as each search recorded them
         (v1-e07-t24)."""
-        return ()
+        return tuple(dict.fromkeys(name for outcome in self.outcomes for name in outcome.unbuilt))
 
     @property
     def status(self) -> SearchStatus:

@@ -76,6 +76,13 @@ from debate_cli.exit_codes import ExitCode
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, TableSpec
 from debate_cli.presenters.search_narrowing import SearchCommandLine, narrowing_json, narrowing_lines
 from debate_core.application.federated_ranking import RankedCandidate
+from debate_core.application.federated_search import (
+    NoProviderAdvice,
+    NoProviderHint,
+    counted_providers,
+    no_provider_advice,
+    partial_providers,
+)
 from debate_core.application.federated_search_types import SearchOutcome
 from debate_core.application.search_narrowing import narrowing_for, result_subjects
 from debate_core.domain import AccessStatus, Article, SearchStatus
@@ -91,13 +98,16 @@ __all__ = [
     "RESULT_KEYS",
     "SEARCH_FAILED_CODE",
     "SEARCH_PARTIAL_CODE",
+    "WHERE_ENABLED",
     "ProviderSummary",
     "SearchProgress",
     "display_date",
     "footer_lines",
     "generic_links_line",
     "no_provider_asked_message",
+    "no_provider_hint",
     "outcome_failure",
+    "partial_message",
     "provider_calls_json",
     "provider_summaries",
     "results_table",
@@ -492,6 +502,39 @@ def no_provider_asked_message(heading: str, summaries: Sequence[ProviderSummary]
     return heading + ":" + "".join(f"\n  {summary.line()}" for summary in summaries), heading
 
 
+def partial_message(statuses: Sequence[ProviderStatus], *, uncounted: Collection[str] = ()) -> str:
+    """`N of M providers did not answer in full: …`, over the providers the status counts (v1-e07-t24).
+
+    Names the providers :func:`~debate_core.application.federated_search.partial_providers` names, so
+    the message agrees with a report's `partial_providers`; the uncounted ones stay in the footer.
+    """
+    summaries = {summary.provider: summary for summary in provider_summaries(statuses, uncounted=uncounted)}
+    counted = counted_providers(statuses, uncounted=uncounted)
+    missing = [summaries[name] for name in partial_providers(statuses, uncounted=uncounted)]
+    return f"{len(missing)} of {len(counted)} providers did not answer in full: {_named(missing)}"
+
+
+WHERE_ENABLED: Final = "(config/profiles/<env>.toml, or DEBATE_PROVIDERS__ENABLED)"
+"""Where `providers.enabled` is set, which no provider's line says."""
+
+_NAME_OTHERS: Final = "Name enabled providers with --providers"
+
+
+def no_provider_hint(advice: NoProviderAdvice) -> str | None:
+    """`search`'s hint when it asked no provider, in the words for the hint `debate_core` chose
+    (v1-e07-t24); None when each provider's line names its cure."""
+    match advice.hint:
+        case NoProviderHint.SETTINGS:
+            return f"{_NAME_OTHERS}, or enable them in providers.enabled {WHERE_ENABLED}."
+        case NoProviderHint.NOT_ENABLED_ONES:
+            names = ", ".join(advice.not_enabled)
+            return f"{_NAME_OTHERS}, or enable {names} in providers.enabled {WHERE_ENABLED}."
+        case NoProviderHint.NAMED_PROVIDERS:
+            return f"{_NAME_OTHERS}."
+        case NoProviderHint.NONE:
+            return None
+
+
 def outcome_failure(
     outcome: SearchOutcome, payload: dict[str, JsonValue], exit_code: ExitCode
 ) -> CommandFailure:
@@ -499,10 +542,9 @@ def outcome_failure(
     summaries = provider_summaries(outcome.provider_statuses, uncounted=outcome.uncounted)
     panel = {summary.provider: summary.line().removeprefix(f"{summary.provider}: ") for summary in summaries}
     if exit_code is ExitCode.SEARCH_PARTIAL:
-        missing = [summary for summary in summaries if summary.outcome != "ok"]
         return CommandFailure(
             code=SEARCH_PARTIAL_CODE,
-            message=f"{len(missing)} of {len(summaries)} providers did not answer in full: {_named(missing)}",
+            message=partial_message(outcome.provider_statuses, uncounted=outcome.uncounted),
             exit_code=exit_code,
             details=payload,
             panel_details=panel,
@@ -534,8 +576,11 @@ def outcome_failure(
         details=payload,
         panel_details=panel,
         panel_message=panel_message,
-        hint="Name enabled providers with --providers, or enable them in providers.enabled "
-        "(config/profiles/<env>.toml, or DEBATE_PROVIDERS__ENABLED).",
+        hint=no_provider_hint(
+            no_provider_advice(
+                outcome.provider_statuses, not_enabled=outcome.not_enabled, unbuilt=outcome.unbuilt
+            )
+        ),
     )
 
 

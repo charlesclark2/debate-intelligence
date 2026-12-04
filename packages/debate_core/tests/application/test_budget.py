@@ -1365,6 +1365,20 @@ def test_the_allowance_is_the_month_times_the_day_over_the_days_in_the_month(
     assert month_to_date_allowance(100.0, day) == accrued
 
 
+@pytest.mark.parametrize("monthly_usd", [62.0, 60.0, 93.0, 100.0])
+@pytest.mark.parametrize(
+    "last_day",
+    [date(2027, 2, 28), date(2028, 2, 29), date(2026, 9, 30), date(2026, 10, 31)],
+    ids=["28-days", "29-days", "30-days", "31-days"],
+)
+def test_on_a_month_s_last_day_the_whole_month_has_accrued_exactly(
+    monthly_usd: float, last_day: date
+) -> None:
+    """Not a cent's rounding short or over: $62 / 29 x 29 is $61.99999999999999 in floating point,
+    and $62 x 29 / 29 is $62.00, so the allowance multiplies before it divides."""
+    assert month_to_date_allowance(monthly_usd, last_day) == monthly_usd
+
+
 async def test_on_the_first_of_a_31_day_month_the_month_may_spend_a_31st_of_itself() -> None:
     # Accrued: $100 x 1/31 = $3.2258. $3.00 spent today, the month's first: a $0.22 ceiling makes
     # $3.22 and is made; $0.23 makes $3.23, past the allowance, though the $10 backstop and the

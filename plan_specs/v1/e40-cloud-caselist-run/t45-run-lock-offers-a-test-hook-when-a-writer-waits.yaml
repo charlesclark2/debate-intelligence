@@ -37,7 +37,7 @@ spec:
         The shared-renewal test releases its writers on the lock's hook and gives one answer
         with writers started late, by a test shown failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

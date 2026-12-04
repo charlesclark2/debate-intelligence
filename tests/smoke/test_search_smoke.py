@@ -275,3 +275,52 @@ def test_the_build_suggests_narrower_searches_from_a_pages_keywords(installed_cl
         "debate-research search 'de-extinction biodiversity conservation'",
         "debate-research search 'de-extinction genetic rescue'",
     ]
+
+
+def test_the_build_narrows_a_saved_search_within_its_file_asking_no_provider(
+    installed_cli: InstalledCli,
+) -> None:
+    """v1-e08-t27: `search --within` on a saved file written by hand in `--save`'s shape. `welfare` is in
+    no title: ranks 1 and 3 carry the subject `animal welfare`, rank 2 does not. The recorded tier's
+    network guard fails the check on any connection, so a build that asked a provider fails here."""
+
+    def result(rank: int, title: str, *subjects: str) -> dict[str, object]:
+        saved: dict[str, object] = {"rank": rank, "title": title, "publication": None, "published_at": None}
+        if subjects:
+            saved["subjects"] = [
+                {"name": name, "scheme": "openalex_keyword", "id": None} for name in subjects
+            ]
+        return saved
+
+    saved_file = installed_cli.workdir / "search-saved.json"
+    saved_file.write_text(
+        json.dumps(
+            {
+                "search_id": "01KAZ0000000000000000000T7",
+                "query": "de-extinction",
+                "status": "COMPLETE",
+                "results": [
+                    result(1, "An invented ledger of costs", "animal welfare"),
+                    result(2, "A placeholder essay", "conservation ethics"),
+                    result(3, "An invented field report", "animal welfare", "genetic rescue"),
+                ],
+                "providers": [{"provider": "openalex", "outcome": "ok"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    run = installed_cli.run("--json", "search", "--within", str(saved_file), "welfare")
+    missing = installed_cli.run("--json", "search", "--within", str(saved_file) + ".missing", "welfare")
+
+    assert run.exit_code == 0, run.output
+    data = run.envelope()["data"]
+    assert isinstance(data, dict)
+    assert [item["rank"] for item in data["results"]] == [1, 3]
+    assert (data["providers"], data["provider_calls"]) == ([], [])
+    assert (data["within"]["kept"], data["within"]["of"], data["within"]["matched_on"]) == (
+        2,
+        3,
+        ["title", "subjects"],
+    )
+    assert missing.exit_code == ExitCode.USAGE_ERROR, missing.output

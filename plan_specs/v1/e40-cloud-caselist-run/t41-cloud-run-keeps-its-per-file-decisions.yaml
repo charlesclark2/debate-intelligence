@@ -41,7 +41,7 @@ spec:
         --remote` reads them back, by tests on a fake bucket shown failing first, with the
         bytes per run stated.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

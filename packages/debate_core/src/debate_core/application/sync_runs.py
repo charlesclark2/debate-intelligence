@@ -692,7 +692,8 @@ _DECISION_WORD: Final = r"^[a-z_]+$"
 """A :class:`~debate_core.application.caselist_sync.SelectionDecision` value, or a later build's."""
 
 _CLOSED_UPPER_WORD: Final = r"^[A-Z]+$"
-"""An :class:`~debate_core.application.ports.caselist_source.ArchiveKind` or an event, such as `WEEKLY` or `POLICY`."""
+"""An archive's kind (:class:`~debate_core.application.ports.caselist_source.ArchiveKind`) or an
+event: `WEEKLY`, `POLICY`."""
 
 
 class ArchiveDecisions(BaseModel):
@@ -758,11 +759,15 @@ def decisions_for_summary(summary: RunSummary) -> RunDecisions:
     """The run's per-file decisions as its details keep them: counts, slugs, kinds, dates and ids."""
     archive_groups: dict[tuple[str, str, str], list[date | None]] = {}
     for one in summary.archives:
-        archive_groups.setdefault((one.caselist, str(one.kind), str(one.decision)), []).append(one.archive_date)
+        archive_groups.setdefault((one.caselist, str(one.kind), str(one.decision)), []).append(
+            one.archive_date
+        )
     openev_groups: dict[tuple[int, str, str], list[tuple[int, int | None]]] = {}
     for one in summary.openev:
         event = str(one.event) if one.event is not None else ""
-        openev_groups.setdefault((one.year, event, str(one.decision)), []).append((one.openev_id, one.revision_of))
+        openev_groups.setdefault((one.year, event, str(one.decision)), []).append(
+            (one.openev_id, one.revision_of)
+        )
     return RunDecisions(
         archive_counts=_counts(str(one.decision) for one in summary.archives),
         openev_counts=_counts(str(one.decision) for one in summary.openev),

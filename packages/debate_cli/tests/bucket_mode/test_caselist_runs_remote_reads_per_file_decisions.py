@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Final
 
 from tests.fixtures.parse_pipeline.build_parse_world import WEEKS
@@ -32,7 +33,12 @@ THE_CLOUD_RUNS_DECISIONS: Final = {
     "archive_counts": {"already_imported": 2, "download": 1},
     "openev_counts": {"already_imported": 1},
     "archives": [
-        {"caselist": "testcl26", "kind": "WEEKLY", "decision": "already_imported", "dates": ["2026-09-01", "2026-09-08"]},
+        {
+            "caselist": "testcl26",
+            "kind": "WEEKLY",
+            "decision": "already_imported",
+            "dates": ["2026-09-01", "2026-09-08"],
+        },
         {"caselist": "testcl26", "kind": "WEEKLY", "decision": "download", "dates": ["2026-09-15"]},
     ],
     "openev": [{"year": 2026, "event": "POLICY", "decision": "already_imported", "openev_ids": [512]}],
@@ -40,6 +46,9 @@ THE_CLOUD_RUNS_DECISIONS: Final = {
 
 PLANTED: Final = ("Tamarack", "TSF-Estuary", "Solvency", "/openev/", ".docx", "openev-512-")
 """The camp file's camp, path and file name, and its inbox name, as the site lists it (`conftest.py`)."""
+
+
+CLOUD_RUNBOOK: Final = Path(__file__).resolve().parents[4] / "docs" / "runbooks" / "caselist-cloud-run.md"
 
 
 def flat(text: str) -> str:
@@ -86,7 +95,10 @@ def test_the_decisions_are_saved_with_the_runs_state_in_the_bucket(world: World)
     _, clouds = the_cloud_runs_third_week(world)
 
     beside = json.loads(world.body(f"reports/sync-run-details/{clouds[:4]}/{clouds}.json"))
-    state = [json.loads(line) for line in world.body("reports/sync/state/caselist-sync-run-details.jsonl").splitlines()]
+    state = [
+        json.loads(line)
+        for line in world.body("reports/sync/state/caselist-sync-run-details.jsonl").splitlines()
+    ]
 
     assert beside["decisions"] == THE_CLOUD_RUNS_DECISIONS
     assert [one.get("decisions") for one in state if one["run_id"] == clouds] == [THE_CLOUD_RUNS_DECISIONS]
@@ -143,12 +155,21 @@ def an_older_cloud_run_in_the_bucket(world: World) -> None:
         "manifests_published": 0,
         "stage_times": [],
         "data_volume": None,
-        "bucket_run": {"held_by": None, "held_until": None, "took_over": None, "lock_lost": False, "restore": None, "bundle": "saved"},
+        "bucket_run": {
+            "held_by": None,
+            "held_until": None,
+            "took_over": None,
+            "lock_lost": False,
+            "restore": None,
+            "bundle": "saved",
+        },
     }
     key = f"reports/sync-runs/2026/{OLDER_RUN}.json"
     world.client.put_object(Bucket=world.bucket, Key=key, Body=json.dumps(record).encode())
     world.client.put_object(
-        Bucket=world.bucket, Key=f"reports/sync-run-details/2026/{OLDER_RUN}.json", Body=json.dumps(details).encode()
+        Bucket=world.bucket,
+        Key=f"reports/sync-run-details/2026/{OLDER_RUN}.json",
+        Body=json.dumps(details).encode(),
     )
 
 
@@ -165,3 +186,9 @@ def test_a_cloud_run_saved_before_decisions_were_kept_reads_cleanly_and_is_said_
     assert by_id[OLDER_RUN]["decisions_recorded"] is False
     assert by_id[clouds]["decisions_recorded"] is True
     assert f"Run {OLDER_RUN}: per-file decisions were not recorded for this run." in shown
+
+
+def test_the_runbook_quotes_both_lines_as_the_command_prints_them() -> None:
+    runbook = flat(CLOUD_RUNBOOK.read_text(encoding="utf-8"))
+    assert "`Run <id>: per-file decisions were not recorded for this run.`" in runbook
+    assert "Run 20261111T060012Z: per-file decisions: archives 120 already_imported, 3 download; " in runbook

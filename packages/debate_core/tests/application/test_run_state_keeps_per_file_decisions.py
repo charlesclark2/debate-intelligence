@@ -37,6 +37,8 @@ from debate_core.application.sync_runs import (
     SYNC_RUN_DETAILS_KEY_PREFIX,
     BucketRunDetails,
     SyncRunMonitor,
+    decisions_for_summary,
+    details_for_summary,
     read_remote_runs,
     record_for_summary,
     sync_run_details_key,
@@ -74,7 +76,12 @@ def bucket(evidence_bucket: str, s3_client: S3Client) -> S3EvidenceObjectStore:
 
 
 def archive(
-    caselist: str, kind: ArchiveKind, day: date | None, decision: SelectionDecision, *, name: str | None = None
+    caselist: str,
+    kind: ArchiveKind,
+    day: date | None,
+    decision: SelectionDecision,
+    *,
+    name: str | None = None,
 ) -> ArchiveSelection:
     word = {ArchiveKind.WEEKLY: "weekly", ArchiveKind.FULL: "all"}.get(kind, "other")
     return ArchiveSelection(
@@ -135,7 +142,9 @@ def a_cloud_runs_listing() -> RunSummary:
             archive("hsld26", ArchiveKind.WEEKLY, date(2026, 9, 15), SelectionDecision.ALREADY_IMPORTED),
             archive("hsld26", ArchiveKind.WEEKLY, date(2026, 9, 8), SelectionDecision.ALREADY_IMPORTED),
             archive("hsld26", ArchiveKind.WEEKLY, date(2026, 9, 22), SelectionDecision.DOWNLOAD),
-            archive("hsld26", ArchiveKind.FULL, date(2026, 9, 1), SelectionDecision.FULL_ARCHIVE_ROTATION_OFF),
+            archive(
+                "hsld26", ArchiveKind.FULL, date(2026, 9, 1), SelectionDecision.FULL_ARCHIVE_ROTATION_OFF
+            ),
             archive("hspolicy26", ArchiveKind.WEEKLY, date(2026, 9, 22), SelectionDecision.OVER_DAILY_BUDGET),
             archive(
                 "hspolicy26",
@@ -174,7 +183,12 @@ THE_DECISIONS: Final = {
     },
     "openev_counts": {"download": 1, "no_event_configured": 3, "same_path_as_a_removed_file": 1},
     "archives": [
-        {"caselist": "hsld26", "kind": "FULL", "decision": "full_archive_rotation_off", "dates": ["2026-09-01"]},
+        {
+            "caselist": "hsld26",
+            "kind": "FULL",
+            "decision": "full_archive_rotation_off",
+            "dates": ["2026-09-01"],
+        },
         {
             "caselist": "hsld26",
             "kind": "WEEKLY",
@@ -182,12 +196,29 @@ THE_DECISIONS: Final = {
             "dates": ["2026-09-08", "2026-09-15"],
         },
         {"caselist": "hsld26", "kind": "WEEKLY", "decision": "download", "dates": ["2026-09-22"]},
-        {"caselist": "hspolicy26", "kind": "UNRECOGNISED", "decision": "unrecognised_name", "dates": [], "undated": 1},
-        {"caselist": "hspolicy26", "kind": "WEEKLY", "decision": "over_daily_budget", "dates": ["2026-09-22"]},
+        {
+            "caselist": "hspolicy26",
+            "kind": "UNRECOGNISED",
+            "decision": "unrecognised_name",
+            "dates": [],
+            "undated": 1,
+        },
+        {
+            "caselist": "hspolicy26",
+            "kind": "WEEKLY",
+            "decision": "over_daily_budget",
+            "dates": ["2026-09-22"],
+        },
     ],
     "openev": [
         {"year": 2026, "event": None, "decision": "no_event_configured", "openev_ids": [10007, 10388, 10411]},
-        {"year": 2026, "event": "POLICY", "decision": "download", "openev_ids": [10512], "revisions": [[10512, 10480]]},
+        {
+            "year": 2026,
+            "event": "POLICY",
+            "decision": "download",
+            "openev_ids": [10512],
+            "revisions": [[10512, 10480]],
+        },
         {"year": 2026, "event": "POLICY", "decision": "same_path_as_a_removed_file", "openev_ids": [10200]},
     ],
 }
@@ -239,7 +270,9 @@ async def test_a_cloud_run_saves_its_per_file_decisions_with_its_details_in_the_
     assert details_object(s3_client, evidence_bucket)["decisions"] == THE_DECISIONS
     local = watching.details.read()[RUN_ID]
     assert local.decisions is not None
-    assert local.decisions.model_dump(mode="json") == THE_DECISIONS, "the state file the run saves holds them too"
+    assert local.decisions.model_dump(mode="json") == THE_DECISIONS, (
+        "the state file the run saves holds them too"
+    )
 
 
 async def test_caselist_runs_remote_reads_the_decisions_back_from_the_bucket(
@@ -333,7 +366,9 @@ async def test_a_run_saved_before_decisions_were_kept_reads_cleanly_with_none_re
     key = sync_run_key(older.run_id, earlier)
     s3_client.put_object(Bucket=evidence_bucket, Key=key, Body=record.model_dump_json().encode())
     s3_client.put_object(
-        Bucket=evidence_bucket, Key=sync_run_details_key(key), Body=json.dumps(DETAILS_BEFORE_DECISIONS).encode()
+        Bucket=evidence_bucket,
+        Key=sync_run_details_key(key),
+        Body=json.dumps(DETAILS_BEFORE_DECISIONS).encode(),
     )
     await a_cloud_run(tmp_path, bucket, a_cloud_runs_listing())
 
@@ -386,11 +421,17 @@ async def test_nothing_saved_with_the_decisions_is_path_shaped_or_name_shaped(
     watching = await a_cloud_run(tmp_path, bucket, a_cloud_runs_listing())
 
     saved = details_object(s3_client, evidence_bucket)["decisions"]
-    shapes = [one for one in strings_in(saved) if not (_CLOSED_WORD.match(one) or _CASELIST_SLUG.match(one) or _ISO_DATE.match(one))]
+    shapes = [
+        one
+        for one in strings_in(saved)
+        if not (_CLOSED_WORD.match(one) or _CASELIST_SLUG.match(one) or _ISO_DATE.match(one))
+    ]
     assert shapes == [], f"{len(shapes)} saved string(s) of another shape"
     assert not any(("/" in one or "\\" in one or " " in one or "." in one) for one in strings_in(saved))
 
-    written = everything_under(s3_client, evidence_bucket, "reports/") + watching.details.path.read_text("utf-8")
+    written = everything_under(s3_client, evidence_bucket, "reports/") + watching.details.path.read_text(
+        "utf-8"
+    )
     assert SYNC_RUN_DETAILS_KEY_PREFIX in "".join(
         str(one.get("Key")) for one in s3_client.list_objects_v2(Bucket=evidence_bucket).get("Contents", [])
     ), "the premise: the details are in the bucket"
@@ -404,3 +445,49 @@ def test_the_listing_the_run_was_given_carries_every_planted_word() -> None:
     listed = json.dumps([one.file.model_dump(mode="json") for one in summary.openev if one.file is not None])
     listed += json.dumps([one.name for one in summary.archives])
     assert [word for word in PLANTED if word not in listed] == []
+
+
+# ------------------------------------------------------------------------------------------------
+# What it costs
+# ------------------------------------------------------------------------------------------------
+
+
+def a_full_seasons_listing() -> RunSummary:
+    """Three caselists of 40 weeklies and a complete archive each, and 498 camp files at
+    `no_event_configured` with five-digit ids: the season's listing at its fullest."""
+    archives = [
+        archive(
+            slug,
+            ArchiveKind.WEEKLY,
+            date(2026, 7, 7) + timedelta(weeks=week),
+            SelectionDecision.DOWNLOAD if week == 39 else SelectionDecision.ALREADY_IMPORTED,
+        )
+        for slug in ("hsld26", "hspolicy26", "hspf26")
+        for week in range(40)
+    ] + [
+        archive(slug, ArchiveKind.FULL, date(2026, 9, 1), SelectionDecision.FULL_ARCHIVE_NOT_DUE)
+        for slug in ("hsld26", "hspolicy26", "hspf26")
+    ]
+    return RunSummary(
+        run_id=RUN_ID,
+        started_at=STARTED,
+        finished_at=STARTED + timedelta(minutes=20),
+        dry_run=False,
+        caselists=("hsld26", "hspf26", "hspolicy26"),
+        stages=tuple(StageRecord(stage=stage, outcome=StageOutcome.COMPLETED) for stage in SyncStage),
+        archives=tuple(archives),
+        openev=tuple(camp_file(10000 + 3 * n, SelectionDecision.NO_EVENT_CONFIGURED) for n in range(498)),
+    )
+
+
+def test_a_full_seasons_decisions_add_a_few_kilobytes_to_the_runs_details() -> None:
+    """Measured at 5,520 bytes on the state file's line (`v1-e40-t41`'s report): one group of ids, not
+    one object a file, which would be some 60 KB."""
+    summary = a_full_seasons_listing()
+    without = details_for_summary(summary)
+    with_them = without.model_copy(update={"decisions": decisions_for_summary(summary)})
+
+    added = len(with_them.model_dump_json().encode()) - len(without.model_dump_json().encode())
+
+    assert sum(with_them.decisions.openev_counts.values()) == 498  # pyright: ignore[reportOptionalMemberAccess]
+    assert 5_000 < added < 6_000

@@ -397,9 +397,10 @@ async def test_the_earlier_builds_read_every_bucket_mode_record_and_details_line
         jsonschema.validate(record, stored_schema(name))
     jsonschema.validate(details, details_schema)
     assert all(set(one) == {"stage", "outcome", "reason"} for one in record["stages"])
-    assert set(details) - set(details_schema["properties"]) == {"parsed_stores_owed"}, (
-        "no key but `v1-e34-t31`'s that the earlier builds pass over"
+    assert set(details) - set(details_schema["properties"]) == {"parsed_stores_owed", "decisions"}, (
+        "no key but `v1-e34-t31`'s and `v1-e40-t41`'s that the earlier builds pass over"
     )
+    assert details_schema.get("additionalProperties", True) is not False
 
 
 def test_the_cloud_images_record_schema_refuses_a_key_it_does_not_define() -> None:

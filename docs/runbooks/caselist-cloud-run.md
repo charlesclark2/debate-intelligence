@@ -2117,6 +2117,49 @@ while it waits. If a caselist cannot wait, ask the PM for a run by hand on a lat
 ([Step 8's "One run by hand"](#step-8--the-seed-bucket-mode-and-one-run-by-hand-at-the-cutover-after-v1-e40-t04)).
 A run on an image built before `v1-e40-t28` still names the pull again tomorrow as its fix.
 
+## What a run decided about each listed file (`v1-e40-t41`)
+
+Each cloud run decides something about every archive and OpenEv camp file the site lists:
+`download`, `already_imported`, `no_event_configured` and the rest. Before `v1-e40-t41` those
+decisions were only in the run's summary, which stays in the task's working copy, and in its log line
+in `debate-dev-caselist-run`, which is kept 90 days. A run on an image with `v1-e40-t41` keeps them in
+its details, beside its record in the bucket (`reports/sync-run-details/`) and in the details state
+file (`reports/sync/state/caselist-sync-run-details.jsonl`), for as long as the run records are kept.
+The first such run is the one after the next dev image deploy that follows the merge.
+
+**What is kept.** The counts for each decision, the archives by caselist, kind (`WEEKLY`, `FULL`,
+`UNRECOGNISED`) and date, and the OpenEv files by their numeric ids, with the id each revision
+replaces. Never an archive's listed name, nor an OpenEv file's path, file name, title, camp or inbox
+name: a listed name that follows neither archive pattern is counted under its caselist as `undated`
+and not named. The details' `schema_version` stays 1: the key is added, as every details key since
+`v1-e34-t19` has been, and an earlier build passes over it.
+
+**What it costs.** On a full season's listing (three caselists, 123 archives, 498 OpenEv files with
+five-digit ids), measured on this build: about 5.5 KB more on the run's line in the details state
+file, and about 13 KB more on its object in the bucket, which is written indented. On the
+2026-09-26 listing (36 archives, the same 498 files), 4.4 KB and 11 KB.
+
+**Reading them.** Below its table, `caselist runs --remote` gives each run's decisions as counts:
+
+```bash
+aws sso login --profile debate-dev-evidence
+debate-research caselist runs --remote --last 5
+```
+
+Each run has a line like `Run 20261111T060012Z: per-file decisions: archives 120 already_imported,
+3 download; OpenEv files 498 no_event_configured.` A run that kept none says `Run <id>: per-file
+decisions were not recorded for this run.`: a run on an image before `v1-e40-t41`, a run of the Mac's
+in local mode, whose summary file on the Mac has them, or a run that stopped before it chose. That is
+not an error, and the exit status and the other columns are as they were.
+
+The ids are in the `--json` output, under each run's `details`, as `decisions`, and each run has
+`decisions_recorded`, `true` or `false`. This lists, for each of the last 20 runs, how many OpenEv files
+each decision took:
+
+```bash
+debate-research --json caselist runs --remote --last 20 | python3 -I -c 'import json, sys; [print(r["run_id"], (r["details"] or {}).get("decisions", {}).get("openev_counts", "not recorded")) for r in json.load(sys.stdin)["data"]["runs"]]'
+```
+
 ## The deadline, and stopping a run
 
 The run's command is `timeout --signal=TERM --kill-after=120s 6h debate-research --json caselist

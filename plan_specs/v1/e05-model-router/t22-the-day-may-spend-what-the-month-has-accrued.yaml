@@ -1,0 +1,90 @@
+# TASK v1-e05-t22-the-day-may-spend-what-the-month-has-accrued - A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap
+# Epic: E05 Model Router & Structured LLM Contracts | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e05-t22-the-day-may-spend-what-the-month-has-accrued
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+  annotations:
+    debate/title: "A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap"
+spec:
+  # Filed by the PM, 2026-12-03, from the PM's daily-cap ruling of the same day (v1-e09-t04's question).
+  description: >-
+    Each profile's month is $100 (the coach's decision of 2026-12-03), but the fixed daily caps
+    (dev $2.00, prod $3.00) hold a month to about $62 and $93, and on a recording day the daily cap
+    stops work with the month nearly untouched: v1-e09-t04's noise recording was refused at $2.19
+    spent of $100. Replace the fixed daily cap with a month-to-date allowance: by day d of a month
+    of N days (the calendar month in America/Chicago the guard already counts), the month's spend
+    may reach the profile's budget_usd_monthly x d / N, and unused days carry forward. Keep a
+    fixed daily backstop of $10.00 in each profile, so a runaway command late in a month cannot
+    spend the carried-forward balance in one day. --max-cost still caps one run. BudgetGuard
+    admits a call only while each of the four holds with the call's ceiling and the calls in
+    flight: the run's limit, the day's backstop, the month-to-date allowance and the month. The
+    refusal names which held, with the accrued allowance, the month's spend and the backstop.
+    Proposal first, briefly: whether budget_usd_daily keeps its name as the backstop or a new
+    setting is added (an existing DEBATE_MODELS__BUDGET_USD_DAILY override must keep working or
+    be refused with its cure), and what `usage` shows. Update the profiles, the settings
+    descriptions, DEV_DAILY_BUDGET_CAP_USD, test_settings_environments.py, the live canary
+    smoke check and the cap table in docs/process/branching-and-environments.md. The usage log
+    and the AWS budget are unchanged.
+  priority: 2
+  constraints:
+    packages: [debate_core.application, debate_cli, config, packages/debate_core/tests, packages/debate_cli/tests, tests/smoke, docs/process, docs/runbooks]
+    forbidden:
+      - A call admitted that would pass any one of the four limits
+      - A real model call in a test
+      - A change to the usage log's format
+      - A committed profile whose monthly limit passes the coach's ceiling
+  context:
+    - kind: TaskRef
+      name: v1-e05-t15-monthly-model-budget
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal is ruled on by the PM before code.
+    - id: ac2
+      description: >-
+        On a hand-worked calendar (day 1, a mid-month day with carry-forward, the last day, a 30-
+        and a 31-day month), a call is admitted or refused exactly by the four limits, the refusal
+        names the limit and the figures, and the $10 backstop holds against a large carried-forward
+        balance, by tests shown failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e05-t22-the-day-may-spend-what-the-month-has-accrued-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+spec:
+  description: >-
+    A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap.
+  goalRef:
+    name: v1-e05-t22-the-day-may-spend-what-the-month-has-accrued
+  graph:
+    nodes:
+      - id: the-day-may-spend-what-the-month-has-acc
+        kind: Task
+        name: Month-to-date allowance
+        description: >-
+          A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Month-to-date allowance tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application/test_budget.py]
+status:
+  phase: Pending

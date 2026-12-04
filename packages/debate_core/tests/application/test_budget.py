@@ -1494,9 +1494,7 @@ async def test_calls_in_flight_hold_their_ceilings_against_the_allowance_and_the
     # 15 September: $50.00 accrued. Each call could cost $0.25: with $49.50 of the month spent (or
     # $9.50 of the day's $10), two fit, the second landing exactly on the limit; a third would not.
     delegate = GatedRouter()
-    guard = guard_over(
-        delegate, PROFILE_LIMITS, FixedPricer(0.25), ledger, moment=SEPTEMBER_FIFTEENTH_NOON
-    )
+    guard = guard_over(delegate, PROFILE_LIMITS, FixedPricer(0.25), ledger, moment=SEPTEMBER_FIFTEENTH_NOON)
 
     calls = [
         asyncio.ensure_future(guard.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage))

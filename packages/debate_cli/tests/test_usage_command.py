@@ -3,7 +3,8 @@
 Through Typer's `CliRunner` against the real application, in a `test` environment whose data
 directory is the test's own. The day's usage log is written by hand below, line by line, and every
 expected group and total is added up by hand from those lines. The month's spend and the limits
-beside the day's are v1-e05-t15's (ac3).
+beside the day's are v1-e05-t15's (ac3); the month-to-date allowance, the backstop and what remains
+under each, v1-e05-t22's. Every allowance and remainder is worked by hand beside it.
 """
 
 from __future__ import annotations
@@ -226,8 +227,8 @@ def write_month(data_dir: Path) -> None:
 
 
 def with_limits(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The bundled prod values: $3 a day and $100 a month (v1-e05-t21)."""
-    monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_DAILY", "3.0")
+    """The bundled values: a $10 backstop on the day and $100 a month (v1-e05-t22)."""
+    monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_DAILY", "10.0")
     monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_MONTHLY", "100.0")
 
 
@@ -278,7 +279,20 @@ def test_usage_table_shows_the_same_groups_and_a_total(data_dir: Path) -> None:
     assert "not in the totals" in " ".join(result.output.split())
 
 
-def test_usage_json_shows_the_month_s_spend_and_both_limits_beside_the_day_s(
+TODAY_S_LIMITS = {
+    # 22:30 on 17 September in Chicago, day 17 of 30: $100 x 17/30 = $56.666667 accrued.
+    "daily_usd": 10.0,
+    "monthly_usd": 100.0,
+    "accrued_usd": pytest.approx(56.6666666667),
+    "accrued_through": "2026-09-17",
+    # $10 - the day's $0.00658; $100 - the month's $0.03658; $56.666667 - $0.03658.
+    "daily_remaining_usd": pytest.approx(9.99342),
+    "monthly_remaining_usd": pytest.approx(99.96342),
+    "accrued_remaining_usd": pytest.approx(56.6300866667),
+}
+
+
+def test_usage_json_shows_the_month_s_spend_the_limits_and_what_remains_today(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with_limits(monkeypatch)
@@ -288,10 +302,19 @@ def test_usage_json_shows_the_month_s_spend_and_both_limits_beside_the_day_s(
 
     assert data["totals"] == approximately([EXPECTED_TOTALS])[0]
     assert data["month"] == approximately([EXPECTED_SEPTEMBER])[0]
-    assert data["limits"] == {"daily_usd": 3.0, "monthly_usd": 100.0}
+    assert data["limits"] == TODAY_S_LIMITS
 
 
-def test_usage_table_shows_the_month_s_spend_and_both_limits_under_the_day_s_total(
+def test_usage_without_a_date_shows_the_same_limits_as_today_s_date(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with_limits(monkeypatch)
+    write_month(data_dir)
+
+    assert as_json("usage")["limits"] == TODAY_S_LIMITS
+
+
+def test_usage_table_shows_the_limits_and_what_remains_today_under_the_day_s_total(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with_limits(monkeypatch)
@@ -301,10 +324,51 @@ def test_usage_table_shows_the_month_s_spend_and_both_limits_under_the_day_s_tot
 
     assert result.exit_code == 0, result.output
     rows = [" ".join(line.replace("│", " ").split()) for line in result.output.splitlines()]
+    labels = [row.split(" ")[0] for row in rows if row]
     assert "Total 5 4900 650 0.0066 (+1 unpriced)" in rows
-    assert "Daily limit 3.0000" in rows
+    assert "Daily backstop 10.0000" in rows
+    assert "Daily backstop remaining 9.9934" in rows
     assert "Month 2026-09 (America/Chicago) 7 5200 680 0.0366 (+1 unpriced)" in rows
     assert "Monthly limit 100.0000" in rows
+    assert "Monthly limit remaining 99.9634" in rows
+    assert "Accrued by 2026-09-17 (day 17 of 30) 56.6667" in rows
+    assert "Accrued remaining 56.6301" in rows
+    # Under the day's total, in that order.
+    assert labels.index("Total") < labels.index("Daily") < labels.index("Month") < labels.index("Accrued")
+
+
+def test_usage_of_a_past_day_shows_the_allowance_at_its_end_and_no_remainder(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """2 September: $100 x 2/30 = $6.666667 had accrued by its end. What remains is today's alone."""
+    with_limits(monkeypatch)
+    write_month(data_dir)
+
+    data = as_json("usage", "--date", "2026-09-02")
+    result = invoke("usage", "--date", "2026-09-02")
+
+    assert data["limits"] == {
+        "daily_usd": 10.0,
+        "monthly_usd": 100.0,
+        "accrued_usd": pytest.approx(6.6666666667),
+        "accrued_through": "2026-09-02",
+        "daily_remaining_usd": None,
+        "monthly_remaining_usd": None,
+        "accrued_remaining_usd": None,
+    }
+    rows = [" ".join(line.replace("│", " ").split()) for line in result.output.splitlines()]
+    assert "Accrued by 2026-09-02 (day 2 of 30) 6.6667" in rows
+    assert not [row for row in rows if "remaining" in row]
+
+
+def test_usage_of_the_last_day_of_a_31_day_month_has_accrued_the_whole_month(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with_limits(monkeypatch)
+
+    data = as_json("usage", "--date", "2026-10-31")
+
+    assert (data["limits"]["accrued_usd"], data["limits"]["accrued_through"]) == (100.0, "2026-10-31")
 
 
 def test_usage_without_a_date_shows_this_month_in_chicago(data_dir: Path) -> None:
@@ -316,15 +380,28 @@ def test_usage_without_a_date_shows_this_month_in_chicago(data_dir: Path) -> Non
 
 
 def test_usage_shows_an_unset_limit_as_none(data_dir: Path) -> None:
-    """The test profile sets the day's limit to $0 and leaves the month's unset."""
+    """The test profile sets the day's limit to $0 and leaves the month's unset: nothing accrues."""
     write_day(data_dir)
 
     result = invoke("usage", "--date", "2026-09-17")
 
     rows = [" ".join(line.replace("│", " ").split()) for line in result.output.splitlines()]
-    assert "Daily limit 0.0000" in rows
+    assert "Daily backstop 0.0000" in rows
+    # $0 - $0.00658 spent: nothing remains, never less than nothing.
+    assert "Daily backstop remaining 0.0000" in rows
     assert "Monthly limit none" in rows
-    assert as_json("usage", "--date", "2026-09-17")["limits"] == {"daily_usd": 0.0, "monthly_usd": None}
+    assert "Monthly limit remaining none" in rows
+    assert "Accrued by 2026-09-17 (day 17 of 30) none" in rows
+    assert "Accrued remaining none" in rows
+    assert as_json("usage", "--date", "2026-09-17")["limits"] == {
+        "daily_usd": 0.0,
+        "monthly_usd": None,
+        "accrued_usd": None,
+        "accrued_through": "2026-09-17",
+        "daily_remaining_usd": 0.0,
+        "monthly_remaining_usd": None,
+        "accrued_remaining_usd": None,
+    }
 
 
 def test_usage_without_a_date_reads_today_on_the_local_clock(data_dir: Path) -> None:
@@ -362,7 +439,15 @@ def test_usage_of_a_day_with_no_calls_says_so(data_dir: Path) -> None:
             "estimated_cost_usd": 0.0,
             "unpriced_calls": 0,
         },
-        "limits": {"daily_usd": 0.0, "monthly_usd": None},
+        "limits": {
+            "daily_usd": 0.0,
+            "monthly_usd": None,
+            "accrued_usd": None,
+            "accrued_through": "2026-09-16",
+            "daily_remaining_usd": None,
+            "monthly_remaining_usd": None,
+            "accrued_remaining_usd": None,
+        },
     }
 
 

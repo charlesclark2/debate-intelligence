@@ -6,34 +6,42 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t09-card-prompts-cut-what-the-coach-cuts` |
-| Session status | BLOCKED <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Stopped for the PM's ruling on the proposal (ac1), as the spec asks.** No prompt, code or test has
-changed. The proposal is below, under *Questions for the PM*. It holds:
-* the text of `card.select` 1.1.0 and `card.markup` 1.1.0;
-* the boundary snap, with its exact rule;
-* the harness changes any new version needs;
-* each round's cost at the committed prices;
-* where the cassettes go;
-* the rounds and the keep rule.
+**Built, as the PM ruled on 2026-12-03 (1A 2A 3A 4 modified 5A 6A).** Round 1's record block is
+handed over below, and the session stops there.
+* **New prompt versions.** `card.select` 1.1.0 and `card.markup` 1.1.0 carry the ruled text, in
+  `prompts/card/select@1.1.0.md` and `markup@1.1.0.md`. Both are released and locked; 1.0.0 is
+  untouched.
+* **The selection snap.** It widens a passage to whole words and joins passages that then meet
+  (`debate_core.evidence.word_edges`). It runs in `CardSelector.select` from `card.select` 1.1.0 on,
+  before `card.markup` is asked. A 1.0.0 selection is used as answered, and markup spans are never
+  touched.
+* **The harness.** It now cuts with the versions it is told (`--select-version`,
+  `--markup-version`, defaulting to the pinned 1.0.0). Its report names those versions and
+  `model.repair`. `--as-recorded` cuts with the report's own versions, and the local detail counts
+  the boundaries each card's snap moved.
+* **The round summary.** `scripts/card_span_round_summary.py` prints the keep rule's verdict and the
+  five shape targets, as counts and case IDs only.
 
-**Two facts the PM should read first.**
-* **The harness cannot score a new version as it stands** (fact 1 below). It labels its report with
-  the highest *released* version, but it always cuts with `CardSelector`'s pinned 1.0.0. Releasing
-  1.1.0 would therefore mislabel every run and break the `--as-recorded` replay of both baselines.
-  Fixing it is in `scripts/run_card_span_eval.py`, which v1-e09-t04's scope also covers.
-* **A snap in the extraction path would change prod** (fact 3). It would change what prod cuts on
-  1.0.0 and stop both baselines replaying. So the snap proposed here applies only to `card.select`
-  1.1.0 and later. That puts it in `CardSelector`, in `debate_core.application`, which the task's
-  packages do not list.
+**Evidence.**
+* **Red, then green.** 59 failed, 28 passed and 6 errors against skeletons (`4e0a7e8`); 144 passed
+  at `c041d38`.
+* **Planted breaks.** All 12 were caught on assertions, the PM's five among them.
+* **Both committed baselines still replay** with `--as-recorded` from the real local cassettes,
+  with 1.1.0 in the checkout, and the committed files are byte-identical.
+* **No call-site version constant or `config/promoted.yaml` changed.** Prod keeps cutting with 1.0.0.
 
-The Goal stays `InProgress`.
+**The Goal stays `InProgress`.** ac3 is the operator's and the coach's: up to three dev rounds, the
+kept round's held-out recording, and the coach's review. Today's dev spend was already $2.19 at
+22:00 on 2026-12-03, so round 1's block stops if pasted today. Run it on another day that is not a
+Wednesday.
 
 ## Questions for the PM
 
-### The proposal of 2026-12-03
+### The proposal of 2026-12-03 (ruled the same day: see *The PM's ruling*)
 
 Every figure below was measured in this session, offline. The coach's marks come from the golden
 fixtures, and the snapshot text from the digest-checked local copies in
@@ -371,53 +379,248 @@ A fresh root per round, named by its versions:
 `debate_core.application` to the packages. For 4, "override $4 authorized" or "no override". For 3,
 whether the round summary script is wanted (A) or not (B).
 
+## The PM's ruling (2026-12-03)
+
+`1A 2A 3A 4 (modified) 5A 6A`, restated:
+* **1A.** The new versions as written, released and locked before their round is recorded.
+* **2A.** The snap as specified, and `debate_core.application` added to the packages (written into
+  the spec as the PM's amendment). No call-site version constant and no `config/promoted.yaml`
+  change: a promotion of 1.1.0 is a later pull request through v1-e09-t04's gate.
+* **3A.** The version options; `--as-recorded` on the report's own versions; the round summary; and,
+  as v1-e09-t04 asked, `model.repair` with its version and body digest in a new report's prompts.
+  A committed baseline without it is not an error.
+* **4, modified.** `DEBATE_MODELS__BUDGET_USD_DAILY=5` on the record command line only, with
+  `--max-cost 3` per recording, and at most two recordings in a day. Never on a Wednesday. Each block
+  prints the day's spend first and stops if it is over $2.
+* **5A.** A fresh cassettes root per round.
+* **6A.** Rounds 1.1.0, 1.2.0 and 1.3.0 under the keep rule. Each next round's text is written from
+  the previous round's dev summary, and the PM authorizes it before it is recorded.
+
+**A correction to the proposal's item 4.** It said dev's monthly limit was $50, copied from
+v1-e09-t03's report. The dev profile's limit is **$100** (`debate-research --json config show` and
+`usage`, 2026-12-03), as v1-e09-t08's report also says. Nothing else in the costs changes.
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-prompts-cut-what-the-coach-cuts` | Not started | Waiting on the PM's ruling on the proposal (ac1). |
+| `card-prompts-cut-what-the-coach-cuts` | Built; rounds open | Its criterion passes (below). The rounds, the held-out recording and the coach's review are ac3's, the operator's. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, with each round's cost, is ruled on by the PM before any prompt or code changes | NOT RUN | The proposal is under *Questions for the PM*; the ruling is the PM's. No prompt, code or test has changed (`git status` clean apart from this report). |
-| ac2: the new versions (and the snap, if ruled) hold by tests on the invented corpus shown failing first, the old versions unchanged and still replayable | NOT RUN | After the ruling. |
-| ac3: the operator's dev rounds are scored against the Sonnet 4.6 baseline, the kept round raises dev F1 and read-text completeness with `unsupported_text_rate` 0, its held-out score is recorded once, and the coach has reviewed its five lowest dev cards | NOT RUN | The operator's and the coach's, after the build. |
-| Node: `uv run pytest tests/evals/card_spans` | NOT RUN | After the ruling. |
+| ac1: the proposal, with each round's cost, is ruled on by the PM before any prompt or code changes | PASS | Proposal committed at `ff7ac9f`, with no prompt, code or test changed. The PM ruled 2026-12-03 (above). The first prompt or code change came after, at `914e511` (the spec amendment) and `4e0a7e8`. |
+| ac2: the new versions (and the snap, if ruled) hold by tests on the invented corpus shown failing first, the old versions unchanged and still replayable | PASS | **Red** at `4e0a7e8`, against skeletons (`word_edges` returning its input, the version options ignored, the summary empty): 59 failed, 28 passed, 6 errors (the summary fixture's own assertion). Of the 59, 19 are `FileNotFoundError`: each test looked for the 1.0.0-named report, and the skeleton named every 1.0.0 run `card.select-1.1.0…` (fact 1, shown live). **Green** at `c041d38`: 144 passed over the four files. **Old versions unchanged:** `git diff origin/dev -- prompts/card/select.md prompts/card/markup.md` is empty; the lock diff removes no line; `lock_prompts.py --check` → exit 0. **Old versions replayable, real corpus, offline:** `run_card_span_eval.py --as-recorded <report>` for each committed baseline → "this replay reproduces <report>", exit 0. Haiku: 30 cards, 67 calls, 8 repairs. Sonnet: 70 calls, 10 repairs. Each took about 3 s, and each committed file's SHA-1 was the same before and after. |
+| ac3: the operator's dev rounds scored against the Sonnet 4.6 baseline, the kept round raises dev F1 and read-text completeness with `unsupported_text_rate` 0, its held-out score recorded once, the coach's review of its five lowest dev cards | NOT RUN | The operator's and the coach's. Round 1's block is under *Operator follow-ups*; no session makes a real model call. |
+| Node: `uv run pytest tests/evals/card_spans` | PASS | `uv run pytest tests/evals/card_spans` → 114 passed in 5.44 s. |
+
+**The snap's tests** (`packages/debate_core/tests/evidence/test_word_edges.py`, 30) count every offset by
+hand on an invented three-paragraph source:
+* a start, an end, and both inside a word;
+* an answer already on word edges returned unchanged;
+* no crossing of a space, punctuation or a paragraph break;
+* a passage across paragraphs;
+* an apostrophe and a hyphen left alone;
+* a null end kept null;
+* overlapping and touching passages joined, and passages a paragraph break separates kept apart;
+* the moved-boundary count.
+
+Through `CardSelector`:
+* 1.1.0 snaps before the markup call, whose `passages` variable shows the snapped offsets;
+* 1.0.0 is used exactly as answered;
+* a markup span inside a word is never moved, at either version.
+
+**The harness's tests** (`test_card_span_runner.py`, 15 new or changed) run on the invented corpus:
+* a run cuts with the versions it names, and names them, `model.repair` included, with each body
+  digest checked against `prompts.lock.json`;
+* a run asked for 1.1.0 over 1.0.0 cassettes stops (exit 2) rather than reporting a version it did
+  not cut;
+* a version the checkout lacks is refused by name;
+* the snapped card scores 59 scored characters at 1.1.0 and 56 at 1.0.0, with the snap counting 2
+  and 0 moved boundaries;
+* a round replays `--as-recorded` on its own versions, and a version option contradicting the
+  report is refused;
+* a report naming no `model.repair` still replays, and one whose `model.repair` digest differs is
+  refused;
+* a round recorded into its own root leaves the baseline's cassettes byte-identical.
+
+**The summary's tests** (`test_round_summary.py`, 20):
+* the keep rule's strict rises, and the cases unsupported text or a refusal fails;
+* a later round replacing a kept one only on both figures;
+* an end-to-end run over a 1.0.0 baseline and a 1.1.0 round, every figure by hand;
+* a detail written before the snap read as "not recorded";
+* the printed text holding no invented word;
+* a missing detail stopping with exit 2.
+
+**Planted breaks**, each applied alone to the committed code (`c041d38`), with the four test files
+run and the file restored from `HEAD`. All 12 were caught, each on an assertion. Under PM 5, one of
+the five catching tests also raised `IndexError`, reading the third prompt the break had removed.
+
+| Planted break | Caught by |
+|---|---|
+| PM 1: the snap applied to a 1.0.0 selection (`_snaps` always true) | 5, including `test_a_card_select_1_0_0_selection_is_used_exactly_as_answered` and `test_the_same_answer_at_1_0_0_is_cut_as_answered_and_the_snap_moves_nothing` |
+| PM 2: the snap moving a markup span (spans widened in `mark_up`) | `test_a_markup_span_inside_a_word_is_never_moved[1.0.0, 1.1.0]` |
+| PM 3a: a widening that crosses a space (any boundary not between two spaces counted as inside a word) | 26, including `test_a_widening_stops_at_the_word_s_edge_and_never_crosses_a_space` |
+| PM 3b: a widening that crosses a paragraph (a start that reaches 0 moved into the paragraph before) | `test_a_widening_never_leaves_the_paragraph_the_model_named`, `test_passages_a_paragraph_break_still_separates_are_not_joined` |
+| PM 4: `--as-recorded` ignoring the report's versions (the pinned ones used) | `test_a_round_replays_as_recorded_on_its_own_versions` |
+| PM 5: `model.repair` missing from a new report | 5, including `test_a_run_cuts_with_the_versions_it_names_and_reports_them` and the committed-baseline test |
+| Passages that meet after widening not joined | the overlap and touch tests |
+| The snap computed but the answer's passages kept | 5, including `test_card_select_1_1_0_s_passages_are_snapped_before_the_markup_call_is_asked` |
+| The run reporting the registry's latest version again (fact 1) | 30 |
+| A version option that contradicts the report let through | `test_a_version_option_that_contradicts_the_report_is_refused[both]` |
+| The keep rule keeping a tie | 6, including the equal-F1 and equal-completeness cases |
+| The snap count read from the snapped selection, not the answer | `test_the_detail_counts_the_boundaries_each_card_s_snap_moved`, `test_the_shape_targets_are_counted_on_the_round_s_dev_cards` |
+
+**The round summary on the real corpus**, run offline with the Sonnet 4.6 baseline as its own round
+(counts and IDs only). It agrees with v1-e09-t03's measurements on dev:
+* tag a median 147.0 scored characters against the coach's 52.5;
+* cut 0.40 of the coach's;
+* highlight 0.39 of the cut against the coach's 0.14;
+* no overlap on `ld-009`, `pf-022` and `pf-027`;
+* a boundary inside a word on `ld-016`, `pf-027` and `policy-015`;
+* verdict NOT KEPT, as a tie must be.
+
+**Checks before this report**, at `c041d38`'s code (load average 5 to 9 from other sessions):
+
+| Check | Result |
+|---|---|
+| `uv run --frozen ruff format --check .` / `ruff check .` | clean / All checks passed |
+| `uv run --frozen pyright` (whole project, after the last format) | 0 errors, 0 warnings, 0 informations |
+| `uv run --frozen lint-imports` | Contracts: 20 kept, 0 broken |
+| `uv run --frozen python scripts/check_thin_handlers.py` | OK: 76 handlers within 25 statements |
+| `uv run scripts/validate_specs.py` | OK: 696 files, 41 epics, 633 tasks, 22 releases |
+| `uv run scripts/lock_prompts.py --check` | exit 0 |
+| `uv run scripts/affected_tests.py --run --slow` under `hard_stop.py 115` | 166 test files chosen. Stopped at the 115-second limit at 49% (exit 124), with no failure or error mark in its 45 progress lines. Over two minutes, so per agreement 10 the pull request's CI runs it. |
+| The changed code's test directories and the tests naming a card prompt, `-m "not live"`: `packages/debate_core/tests/evidence`, `…/integrations/models`, `test_card_service.py`, `test_card_service_e2e.py`, `test_batch_cut_service.py`, `test_budget.py`, `tests/evals/card_spans`, `test_prompt_spec.py`, `tests/scripts/test_lock_prompts.py` | 2810 passed, 1 skipped (LibreOffice absent) in 22 s |
+| The always-run list and the cut surface: `tests/architecture`, `tests/specs`, `test_app.py`, `test_help_rendering.py`, `test_container_factories.py`, `tests/smoke/test_cut_smoke.py`, `tests/smoke/test_cli_smoke.py`, `test_cut_command.py`, `tests/scripts/test_stamp_build.py`, `test_export_service.py` | 558 passed in 47 s |
+| `-m slow` over the changed test files | none there (no tests ran) |
 
 ## Files changed
 
-* `docs/session-reports/v1-e09-t09-card-prompts-cut-what-the-coach-cuts.md`: this report, with the
-  proposal.
-* `plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml`: the status,
-  `InProgress`, set at the start.
+* `prompts/card/select@1.1.0.md`, `prompts/card/markup@1.1.0.md`, `prompts/prompts.lock.json`: the
+  new versions, released and locked (ruling 1A).
+* `packages/debate_core/src/debate_core/evidence/word_edges.py`: the snap, a pure function (ruling 2A).
+* `packages/debate_core/src/debate_core/application/card_selection.py`: `SELECTION_SNAP_FROM_VERSION`
+  (1.1.0), and `select` snapping from that version on. Nothing else in `CardSelector`; the pinned
+  versions are unchanged.
+* `scripts/run_card_span_eval.py`: the version options, `model.repair` in the prompts,
+  `--as-recorded` on the report's own versions, and the snap count in the local detail (ruling 3A).
+* `tests/evals/card_spans/runner.py`: `PromptVersions` passed to `CardSelector` and the guard; the
+  answered selection kept, to count the snap's moves.
+* `tests/evals/card_spans/report.py`: the file name carries the two card prompts only
+  (`STEM_PROMPT_IDS`), so a round's report is named as its cassette root is.
+* `scripts/card_span_round_summary.py`: the round summary (ruling 3A).
+* `tests/evals/card_spans/invented_corpus.py`: worlds recorded at named versions, a second root
+  (`record_versions`), and the LD card answering inside two words.
+* Tests: `packages/debate_core/tests/evidence/test_word_edges.py` (new),
+  `tests/evals/card_spans/test_round_summary.py` (new), `tests/evals/card_spans/test_card_span_runner.py`.
+* `plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml`: the PM's
+  amendment (ruling 2), and the status, `InProgress`.
+* This report.
 
 ## Deviations from the spec
 
-None yet. Two are proposed for the ruling:
-* **Item 2A** adds `debate_core.application` to `constraints.packages`, for the snap's place in
-  `CardSelector`.
-* **Item 3** changes `scripts/run_card_span_eval.py`'s version handling, a file v1-e09-t04's scope
-  also covers (fact 6).
+* **`debate_core.application` is changed**, by the PM's amendment written into the spec (ruling 2):
+  `card_selection.py` alone.
+* **v1-e09-t04 overlap.** v1-e09-t04's branch had touched neither `scripts/run_card_span_eval.py`
+  nor `tests/evals/card_spans` when this report was written (its branch holds its start commit only).
 
 ## Decisions and assumptions
 
-* **The measurements read dev only.** The coach's shape figures (fact 5) and the projected markup
-  growth are from the 20 dev cards. The held-out cost is the baseline's committed held-out cost,
-  scaled, with no held-out mark read.
-* **Scratch scripts** for the measurements are in the session's scratchpad, outside the repository.
-  They printed counts and case IDs only.
+* **A new report's file name leaves out `model.repair`.** The report's `prompts` name all three, as
+  v1-e09-t04 asked. The name carries `card.select` and `card.markup` only, so:
+  * the committed baselines keep their names;
+  * a round's report is named as ruling 5 names its cassette root.
+* **`--as-recorded` replays with the report's own prompt list.** A baseline that names no
+  `model.repair` runs the pinned repair version, and its replay report lists the same two prompts,
+  so it reproduces field for field. Each listed prompt is checked against this checkout's body at
+  that exact version, never at the latest.
+* **The snap's count comes from the answer the model gave.** The runner keeps the last selection the
+  model answered (the repair's, after a repair) and counts its boundaries inside a word when the
+  selection the cut used differs from it. A 1.0.0 run therefore counts 0, and so does an answer
+  already on word edges.
+* **The snap sorts the passages only when it moves one.** An answer with no boundary inside a word is
+  returned exactly as answered, its passage order included.
+* **The summary's "inside a word"** is read from the passages the card was cut at (the local detail)
+  and the snapshot text. For a round on 1.1.0 it is therefore 0 by construction; the boundaries the
+  model put inside a word are the snap's moved count beside it.
+* **The coach's figures are over the round's dev cards.** The coach's tag is `expected.json`'s.
+* **No refusal of a draft version was built.** Released and locked before recording is how the
+  rounds are run (ruling 1A). A draft version cannot be locked, and the replay records each body's
+  digest.
 
 ## Operator follow-ups
 
-None until the PM rules. Each round's block comes with the round, after the build.
+### Round 1: `card.select` 1.1.0 and `card.markup` 1.1.0, dev split (authorized by the PM, 2026-12-03)
+
+**Before you paste.**
+* **Not on a Wednesday**, which the block checks.
+* **At most two recordings in a day** (ruling 4). The block cannot count them, so that is yours to
+  confirm.
+* **Not today.** The dev spend for 2026-12-03 was already $2.19 at 22:00, so the block stops if
+  pasted today.
+
+**What it does.** It records the 20 dev cards on `complex_reasoning` (Sonnet 4.6) into a fresh root
+for this round:
+
+    ~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0/
+
+Then, with no call, it:
+1. replays the round, writing its report into `tests/evals/baselines/card_spans/`;
+2. replays the Sonnet 4.6 baseline `--as-recorded`;
+3. prints the round summary.
+
+**It stops before any call** when:
+* a `DEBATE_` variable is set in the shell;
+* the worktree is not where it should be;
+* it is a Wednesday;
+* the `debate-dev-bedrock` profile is not logged in;
+* the day's dev spend cannot be read, or is over $2.
+
+It prints the day's spend first.
+
+**The limits.** The daily limit is $5, on the record line only (ruling 4); `--max-cost 3` is the
+binding cap on the recording; the monthly $100 stands.
+
+**Expected runtime and cost.** About 40 calls, sequential: roughly 8 to 20 minutes, and about $1.32
+to $1.49 ($2.29 if every call is repaired once).
+
+Expected runtime ~8 to 20 min
+Where: your Mac, in the task worktree
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t09-card-prompts-cut-what-the-coach-cuts
+if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset it and paste again"; elif [ "$(pwd)" != "/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t09-card-prompts-cut-what-the-coach-cuts" ]; then echo "STOP: not in the t09 worktree"; elif [ "$(date +%u)" = "3" ]; then echo "STOP: it is Wednesday; no recording on a Wednesday"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null; then echo "STOP: the Bedrock profile is not logged in; log in and paste again"; else SPENT=$(env DEBATE_ENV=dev uv run debate-research --json usage | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["data"]["totals"]["estimated_cost_usd"] or 0)'); echo "dev spend today: ${SPENT:-unreadable} USD"; if [ -z "$SPENT" ]; then echo "STOP: the day's dev spend could not be read"; elif ! python3 -I -c 'import sys; sys.exit(float(sys.argv[1]) > 2)' "$SPENT"; then echo "STOP: the day's dev spend is over 2 USD; record on another day"; else ROOT="$HOME/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0"; DEBATE_MODELS__BUDGET_USD_DAILY=5 uv run scripts/run_card_span_eval.py --model-mode record --max-cost 3 --select-version 1.1.0 --markup-version 1.1.0 --cassettes "$ROOT"; R=$?; if [ "$R" = "2" ]; then echo "STOP: the recording stopped before scoring; paste the lines above"; else uv run scripts/run_card_span_eval.py --select-version 1.1.0 --markup-version 1.1.0 --cassettes "$ROOT"; uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json; uv run scripts/card_span_round_summary.py tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json; git status --short; fi; fi; fi
+```
+
+**Success looks like:**
+* `dev spend today:` at most 2;
+* the record line, `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev: 20 cards
+  (20 cases), N calls, M repairs, unsupported_text_rate 0.000`;
+* `…__dev: this replay reproduces the recording`;
+* `card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6: this replay reproduces
+  tests/evals/baselines/card_spans/…sonnet-4-6.json`;
+* the summary, ending in `boundaries the snap moved: …`;
+* `git status` showing the round's two report files, `.json` and `.md`.
+
+Paste all of it back. It holds counts, case IDs and file names, no article text.
+
+**What goes back to the PM.** `BUDGET_EXCEEDED_ERROR`, `MODEL_ACCESS_DENIED`, a replay that does not
+reproduce, or an `unsupported_text_rate` above 0 goes back to the PM before anything is run again. A
+recording the guard stops partway is recorded again from the start, on a day with room.
+
+**After it.**
+1. The session commits the round's report.
+2. It reads the dev summary and writes round 2's text (1.2.0) from the dev figures only.
+3. It stops for the PM's authorization of round 2, whether round 1 is kept or not.
+
+The held-out recording comes only for the kept round, after the last round.
 
 ## Follow-up work
 
-* **Promotion of a kept version** needs `CardSelector`'s pinned versions to follow
-  `config/promoted.yaml`, or the constants changed (fact 2). That is v1-e09-t04's, or a promotion
-  task's, for the PM to place.
+* **Promotion of a kept version** needs v1-e09-t04's gate to tie `CardSelector`'s pinned versions to
+  `config/promoted.yaml` (ruling 2). Nothing here promotes.
+* **The harness's DOCX for a refused card** (v1-e09-t03's addendum) is still open, for the PM to place.
 
 ## PM review
 

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
+from tests.evals.card_spans.corpus import SetupError
 from tests.evals.card_spans.invented_corpus import (
     LD_INSIDE_WORDS_CARD,
     PF_CARD,
@@ -93,6 +94,59 @@ def test_a_later_round_replaces_a_kept_one_only_by_beating_it_on_both(
     later: dict[str, Any], replaces: bool
 ) -> None:
     assert summary.replaces_kept(later, _report(0.40, 0.40), BASELINE) is replaces
+
+
+# --------------------------------------------------------------------------------------------
+# Against the kept round, card by card, and the markup span count (the PM's ruling B of 2026-12-04)
+# --------------------------------------------------------------------------------------------
+
+
+def _cards(**f1: float) -> dict[str, Any]:
+    """A report's dev rows with these selection F1s, written out by hand; keys are case ids."""
+    return {
+        "cards": [
+            {"case_ids": [case_id.replace("_", "-")], "split": "dev", "scores": {"selection_f1": value}}
+            for case_id, value in f1.items()
+        ]
+    }
+
+
+def test_each_dev_card_is_improved_unchanged_or_dropped_against_the_kept_round() -> None:
+    changes = summary.card_changes(
+        _cards(pf_027=0.30, ld_016=0.10, policy_003=0.40), _cards(ld_016=0.10, pf_027=0.24, policy_003=0.45)
+    )
+    assert changes == [
+        {"case_id": "ld-016", "kept": 0.10, "round": 0.10, "change": "unchanged"},
+        {"case_id": "pf-027", "kept": 0.24, "round": 0.30, "change": "improved"},
+        {"case_id": "policy-003", "kept": 0.45, "round": 0.40, "change": "dropped"},
+    ]
+
+
+def test_a_card_the_kept_round_has_not_got_stops_the_comparison() -> None:
+    with pytest.raises(SetupError, match="pf-010"):
+        summary.card_changes(_cards(ld_016=0.1, pf_010=0.2), _cards(ld_016=0.1))
+
+
+def _marked(underline: int, highlight: int) -> dict[str, Any]:
+    return {"model": {"underline": [[i, i + 1] for i in range(underline)], "highlight": [[0, 1]] * highlight}}
+
+
+def test_a_card_s_spans_are_its_underlines_and_highlights_and_the_limit_is_named() -> None:
+    """60 + 40 is the limit of 100; 59 + 40 is one under it."""
+    detail = {
+        "ld-017": _marked(60, 40),
+        "pf-033": _marked(59, 40),
+        "pf-004": _marked(60, 40),
+        "x-1": _marked(3, 1),
+    }
+    counts = summary.span_counts(detail, ["ld-017", "pf-004", "pf-033"])
+    assert counts == {
+        "most": 100,
+        "most_cards": ["ld-017", "pf-004"],
+        "at_limit": ["ld-017", "pf-004"],
+        "limit": 100,
+    }
+    assert summary.span_counts(detail, ["pf-033"])["at_limit"] == []
 
 
 # --------------------------------------------------------------------------------------------
@@ -238,3 +292,74 @@ def test_a_round_report_with_no_detail_beside_it_stops_with_exit_two(
     folders = ["--fixtures", str(world.fixtures), "--snapshots", str(world.snapshots)]
     assert summary.main([*arguments, *folders]) == 2
     assert "no local detail" in capsys.readouterr().err
+
+
+def test_the_round_is_compared_with_the_kept_round_card_by_card(
+    rounds: tuple[InventedWorld, Path, Path],
+) -> None:
+    """The baseline stands in for the kept round: LD rises from 112/119 to 118/122, PF holds at 128/181."""
+    world, round_report, baseline = rounds
+    changes = _summarize(world, round_report, baseline, kept=baseline)["against_kept"]
+    assert [(row["case_id"], row["change"]) for row in changes] == [
+        ("ld-901", "improved"),
+        ("pf-901", "unchanged"),
+    ]
+    assert changes[0]["kept"] == pytest.approx(112 / 119)
+    assert changes[0]["round"] == pytest.approx(118 / 122)
+    assert changes[1]["kept"] == changes[1]["round"] == pytest.approx(128 / 181)
+    assert _summarize(world, round_report, baseline)["against_kept"] is None
+
+
+def test_the_spans_and_the_run_s_calls_repairs_and_cost_are_counted(
+    rounds: tuple[InventedWorld, Path, Path],
+) -> None:
+    """By hand: LD answers one underline and one highlight (2 spans), PF two underlines and one
+    highlight (3); each card is one card.select and one card.markup call, none repaired."""
+    world, round_report, baseline = rounds
+    result = _summarize(world, round_report, baseline)
+    assert result["spans"] == {"most": 3, "most_cards": ["pf-901"], "at_limit": [], "limit": 100}
+    totals = json.loads(round_report.read_text(encoding="utf-8"))["totals"]
+    assert result["run"] == {"calls": 4, "repairs": 0, "cost_usd": totals["cost_usd"]}
+
+
+def test_the_printed_summary_names_each_card_against_the_kept_round_and_the_spans(
+    rounds: tuple[InventedWorld, Path, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, round_report, baseline = rounds
+    folders = [
+        "--detail",
+        str(world.detail),
+        "--fixtures",
+        str(world.fixtures),
+        "--snapshots",
+        str(world.snapshots),
+    ]
+    assert (
+        summary.main([str(round_report), "--baseline", str(baseline), "--kept", str(baseline), *folders]) == 0
+    )
+    out = capsys.readouterr().out
+
+    assert f"Against the kept round {BASELINE_STEM}, card by card (selection F1)" in out
+    assert "  ld-901: kept 0.9412, round 0.9672, improved" in out
+    assert "  pf-901: kept 0.7072, round 0.7072, unchanged" in out
+    assert "  improved 1, unchanged 1, dropped 0" in out
+    assert "  most on any card: 3, on pf-901; at the 100-span limit: none" in out
+    assert "  4 calls, 0 repairs" in out
+
+
+def test_without_a_kept_round_no_card_by_card_comparison_is_printed(
+    rounds: tuple[InventedWorld, Path, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, round_report, baseline = rounds
+    folders = [
+        "--detail",
+        str(world.detail),
+        "--fixtures",
+        str(world.fixtures),
+        "--snapshots",
+        str(world.snapshots),
+    ]
+    assert summary.main([str(round_report), "--baseline", str(baseline), *folders]) == 0
+    out = capsys.readouterr().out
+    assert "Against the kept round" not in out
+    assert "most on any card: 3, on pf-901" in out

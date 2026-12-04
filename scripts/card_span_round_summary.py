@@ -59,9 +59,18 @@ from tests.evals.card_spans.corpus import (  # noqa: E402
 )
 from tests.evals.card_spans.metrics import WORD_BREAKS  # noqa: E402
 
+from debate_core.evidence.selection_contract import MAX_MARKUP_SPANS  # noqa: E402
 from debate_core.evidence.word_edges import inside_word  # noqa: E402
 
-__all__ = ["DEFAULT_BASELINE", "keep_verdict", "main", "replaces_kept", "summarize"]
+__all__ = [
+    "DEFAULT_BASELINE",
+    "card_changes",
+    "keep_verdict",
+    "main",
+    "replaces_kept",
+    "span_counts",
+    "summarize",
+]
 
 DEFAULT_BASELINE: Final = (
     REPO_ROOT
@@ -120,6 +129,16 @@ def replaces_kept(
     return _rises(theirs["macro"]["selection_f1"], ours["macro"]["selection_f1"]) and _rises(
         theirs["micro"]["read_text_completeness"], ours["micro"]["read_text_completeness"]
     )
+
+
+def card_changes(round_report: Mapping[str, Any], kept: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Each dev card's selection F1 against the kept round's: improved, unchanged or dropped."""
+    return []
+
+
+def span_counts(detail: Mapping[str, Mapping[str, Any]], order: Sequence[str]) -> dict[str, Any]:
+    """The most markup spans on any card, and the cards at the span limit."""
+    return {"most": 0, "most_cards": [], "at_limit": [], "limit": MAX_MARKUP_SPANS}
 
 
 # --------------------------------------------------------------------------------------------
@@ -232,19 +251,22 @@ def summarize(
         raise SetupError(f"the baseline has no row for {', '.join(missing)}")
     cases = {case.case_id: case for case in read_corpus(fixtures)}
     texts = {case_id: load_text(cases[case_id], snapshots).text for case_id in order}
+    round_detail = _detail(detail, round_report)
+    kept_report = None if kept is None else _read_json(kept, "the kept round's report")
     return {
         "round": round_report.stem,
         "baseline": baseline.stem,
         "cards": len(order),
         "keep": keep_verdict(ours, theirs),
-        "replaces": (
-            None if kept is None else replaces_kept(ours, _read_json(kept, "the kept round's report"), theirs)
-        ),
+        "replaces": (None if kept_report is None else replaces_kept(ours, kept_report, theirs)),
         "kept_round": None if kept is None else kept.stem,
+        "against_kept": None if kept_report is None else card_changes(ours, kept_report),
+        "spans": span_counts(round_detail, order),
+        "run": {"calls": 0, "repairs": 0, "cost_usd": 0.0},
         "shape": {
             "coach": _coach_shape(cases, texts, order),
             "baseline": _run_shape(baseline_rows, _detail(detail, baseline), texts, order),
-            "round": _run_shape(rows, _detail(detail, round_report), texts, order),
+            "round": _run_shape(rows, round_detail, texts, order),
         },
     }
 

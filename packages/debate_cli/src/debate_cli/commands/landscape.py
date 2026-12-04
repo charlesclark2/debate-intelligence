@@ -97,10 +97,13 @@ state stays in the data directory, where a deleted copy cannot take it: the clas
 review queue, the plan-text and analytic-text caches, the scan acceptances, the model cassettes and
 usage log, and the bundle. `--json`'s `restored_copy` names the copy, `null` without one. Refused, exit
 `2`, for the data directory, a directory inside it or holding it, one inside a checkout, one that is no
-directory, a copy holding no weekly manifest of the caselist, and a copy whose newest parsed directory of
-it is not this build's parser version. In bucket mode `--publish` without it is refused, exit `1`, with
-the runbook in the hint (`docs/runbooks/landscape-report-from-the-cloud-run.md`): the data directory's
-newest snapshot is not the newest week. A dry run, and a report kept on this machine, need no copy.
+directory, a directory with no `debate-research-restored-copy.json` at its root (`RESTORED_COPY_UNMARKED`,
+`v1-e40-t23`: the marker every copy the restore makes holds, checked before the copy is read, the bucket
+asked or the run lock taken), a copy holding no weekly manifest of the caselist, and a copy whose newest
+parsed directory of it is not this build's parser version. In bucket mode `--publish` without it is
+refused, exit `1`, with the runbook in the hint (`docs/runbooks/landscape-report-from-the-cloud-run.md`):
+the data directory's newest snapshot is not the newest week. A dry run, and a report kept on this machine,
+need no copy.
 
 ## Exit codes
 
@@ -277,6 +280,7 @@ from debate_core.application.landscape_restored_copy import (
     RESTORED_COPY_FLAG,
     publish_refusal,
     restored_copy_refusal,
+    unmarked_copy_refusal,
 )
 from debate_core.application.landscape_run import (
     LandscapeModelMode,
@@ -433,8 +437,8 @@ def report(
             RESTORED_COPY_FLAG,
             file_okay=False,
             help="Read the caselist's cards from this copy restored from the bucket "
-            "(`caselist restore-run-state --with-sources`); the landscape's own state stays in the data "
-            "directory. Required to publish in bucket mode.",
+            "(`caselist restore-run-state --with-sources`), which holds the restore's marker; the "
+            "landscape's own state stays in the data directory. Required to publish in bucket mode.",
         ),
     ] = None,
     json_output: Annotated[
@@ -1474,7 +1478,9 @@ def _environment_refusal(
 def _copy_refusal(
     settings: Settings, copy: Path | None, *, publish: bool, dry_run: bool
 ) -> CommandFailure | None:
-    """A `--restored-copy` that is no copy; in bucket mode, a publish without one (`v1-e40-t17`)."""
+    """A `--restored-copy` that is no copy (`v1-e40-t17`) or holds no marker (`v1-e40-t23`); in bucket mode,
+    a publish without one (`v1-e40-t17`). Each is refused before the copy is read, the bucket asked or the
+    run lock taken."""
     environment = settings.environment.value
     if copy is not None and (reason := restored_copy_refusal(copy, data_dir=settings.storage.data_dir)):
         return CommandFailure(
@@ -1483,6 +1489,17 @@ def _copy_refusal(
             exit_code=ExitCode.USAGE_ERROR,
             details={"environment": environment},
             hint="Name the directory `caselist restore-run-state --into` restored, beside the data dir.",
+        )
+    if copy is not None and (reason := unmarked_copy_refusal(copy)):
+        return CommandFailure(
+            code="RESTORED_COPY_UNMARKED",
+            message=f"{RESTORED_COPY_FLAG} names no restored copy: {reason}",
+            exit_code=ExitCode.USAGE_ERROR,
+            details={"environment": environment},
+            hint=(
+                "Restore a copy with `caselist restore-run-state --into <copy> --with-sources`, which marks "
+                f"every copy it makes, and parse it: {LANDSCAPE_RUNBOOK}."
+            ),
         )
     reason = publish_refusal(
         run_state=settings.caselist.run_state,

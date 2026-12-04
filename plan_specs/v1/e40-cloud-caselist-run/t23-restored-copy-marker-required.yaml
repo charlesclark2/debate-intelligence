@@ -46,7 +46,7 @@ spec:
         is refused with its code and hint and a marked copy is accepted, by tests shown
         failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

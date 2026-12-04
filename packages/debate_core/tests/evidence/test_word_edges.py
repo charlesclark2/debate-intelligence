@@ -109,7 +109,8 @@ def passages_of(chosen: CardSelection) -> list[tuple[int, int, int, int | None]]
 
 
 def evidence(numbered: NumberedSnapshot, chosen: CardSelection) -> list[str]:
-    return [SOURCE[part.start : part.end] for part in numbered.evidence_selection(chosen).parts]
+    """The text each passage cuts, at the snapshot offsets the evidence selection is built from."""
+    return [SOURCE[start:end] for start, end in (numbered.passage_range(part) for part in chosen.passages)]
 
 
 # =============================================================================================
@@ -252,8 +253,9 @@ def test_the_snapped_evidence_is_the_snapshot_s_own_characters(numbered: Numbere
     """Offsets only (ADR-0006): every snapped passage slices the source, and only the source."""
     snapped = snap_selection(selection(passage(1, 13, 27), passage(2, 20, 35)), numbered)
 
-    for part in numbered.evidence_selection(snapped).parts:
-        assert SOURCE[part.start : part.end] in SOURCE
+    for part in snapped.passages:
+        start, end = numbered.passage_range(part)
+        assert 0 <= start < end <= len(SOURCE)
     assert evidence(numbered, snapped) == ["grind barley near", "turbines don't stall"]
 
 

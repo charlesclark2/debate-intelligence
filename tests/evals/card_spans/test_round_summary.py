@@ -55,8 +55,9 @@ def test_the_baseline_figures_are_the_committed_report_s() -> None:
     committed = json.loads(summary.DEFAULT_BASELINE.read_text(encoding="utf-8"))
     dev = committed["aggregates"]["dev"]["overall"]
     assert dev["macro"]["selection_f1"] == BASELINE["aggregates"]["dev"]["overall"]["macro"]["selection_f1"]
-    assert dev["micro"]["read_text_completeness"] == (
-        BASELINE["aggregates"]["dev"]["overall"]["micro"]["read_text_completeness"]
+    assert (
+        dev["micro"]["read_text_completeness"]
+        == (BASELINE["aggregates"]["dev"]["overall"]["micro"]["read_text_completeness"])
     )
 
 
@@ -100,15 +101,16 @@ def test_a_later_round_replaces_a_kept_one_only_by_beating_it_on_both(
 
 BASELINE_STEM: Final = "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6"
 ROUND_STEM: Final = "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev"
+BOTH_DEV: Final = {"ld-901": "dev", "pf-901": "dev"}
 
 
 @pytest.fixture
 def rounds(tmp_path: Path) -> tuple[InventedWorld, Path, Path]:
     """The LD card answering inside two words and the PF card, both dev: the baseline (all) at 1.0.0,
     and round one (dev) at 1.1.0 from its own cassette root."""
-    world = build_invented_world(tmp_path, (LD_INSIDE_WORDS_CARD, PF_CARD), {"ld-901": "dev", "pf-901": "dev"})
+    world = build_invented_world(tmp_path, (LD_INSIDE_WORDS_CARD, PF_CARD), BOTH_DEV)
     assert harness.main(world.cli_arguments("--split", "all")) == 0
-    root = record_versions(world, tmp_path / "golden-cassettes-card-prompts" / "round-one", ("1.1.0", "1.1.0"))
+    root = record_versions(world, tmp_path / "golden-cassettes-card-prompts" / "round", ("1.1.0", "1.1.0"))
     assert (
         harness.main(
             world.cli_arguments(
@@ -152,7 +154,9 @@ def test_the_keep_rule_reads_both_reports_dev_aggregates(rounds: tuple[InventedW
     assert keep["kept"] is False
 
 
-def test_the_shape_targets_are_counted_on_the_round_s_dev_cards(rounds: tuple[InventedWorld, Path, Path]) -> None:
+def test_the_shape_targets_are_counted_on_the_round_s_dev_cards(
+    rounds: tuple[InventedWorld, Path, Path],
+) -> None:
     """By hand, in scored characters (no spaces):
 
     * tags: the coach's (the needs) 36 and 35; the model's 37 ("Farm aid brings more work to the
@@ -231,5 +235,6 @@ def test_a_round_report_with_no_detail_beside_it_stops_with_exit_two(
 ) -> None:
     world, round_report, baseline = rounds
     arguments = [str(round_report), "--baseline", str(baseline), "--detail", str(world.root / "nowhere")]
-    assert summary.main([*arguments, "--fixtures", str(world.fixtures), "--snapshots", str(world.snapshots)]) == 2
+    folders = ["--fixtures", str(world.fixtures), "--snapshots", str(world.snapshots)]
+    assert summary.main([*arguments, *folders]) == 2
     assert "no local detail" in capsys.readouterr().err

@@ -97,15 +97,24 @@ from tests.evals.card_spans.report import (  # noqa: E402
     render_markdown,
     report_stem,
 )
-from tests.evals.card_spans.runner import CardRun, CardSeam, run_groups, select_groups  # noqa: E402
+from tests.evals.card_spans.runner import (  # noqa: E402
+    CardRun,
+    CardSeam,
+    PromptVersions,
+    run_groups,
+    select_groups,
+)
 
+from debate_core.application.card_selection import CARD_MARKUP_VERSION, CARD_SELECT_VERSION  # noqa: E402
 from debate_core.application.errors import DomainError  # noqa: E402
 from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
+from debate_core.application.structured_output import REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION  # noqa: E402
 from debate_core.domain.model_contracts import TaskClass  # noqa: E402
 from debate_core.evidence.card_rendering import CardToRender, CiteText, RenderRefused  # noqa: E402
 from debate_core.evidence.docx_renderer import render_cards_docx  # noqa: E402
 from debate_core.evidence.format_profile import load_format_profile  # noqa: E402
 from debate_core.evidence.manifest import MANIFEST_VERSION, CardManifest, SnapshotReference  # noqa: E402
+from debate_core.integrations.models.errors import UnknownPromptError  # noqa: E402
 from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
 from debate_core.integrations.models.prompt_registry import PromptRegistry  # noqa: E402
 from debate_core.integrations.models.record_replay import RecordReplayModelRouter  # noqa: E402
@@ -114,8 +123,11 @@ from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricin
 
 __all__ = ["RecordedReplay", "checkout_prompts", "main", "recorded_replay"]
 
-PROMPT_IDS: Final = ("card.select", "card.markup")
-"""The two calls a cut makes, in order; the report and its file name carry their versions."""
+PROMPT_IDS: Final = ("card.select", "card.markup", REPAIR_PROMPT_ID)
+"""The prompts a cut may call, in order: the report records each one's version and body digest, and its
+file name the first two's (v1-e09-t09 added `model.repair`, which v1-e09-t04's gate matches on)."""
+VERSION_OPTIONS: Final = {"card.select": "select_version", "card.markup": "markup_version"}
+"""The prompt each version option names, by its attribute on the parsed arguments."""
 ROUTES: Final = {"complex_reasoning": TaskClass.COMPLEX_REASONING, "deep_audit": TaskClass.DEEP_AUDIT}
 """The routes a card's calls may go on: the one the prompts declare, or the candidate standing in."""
 DEFAULT_ROUTE: Final = "complex_reasoning"
@@ -148,8 +160,16 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--route", choices=tuple(ROUTES), help=f"default {DEFAULT_ROUTE}; with --as-recorded, the report's"
     )
-    parser.add_argument("--select-version", help="the card.select version to cut with")
-    parser.add_argument("--markup-version", help="the card.markup version to cut with")
+    parser.add_argument(
+        "--select-version",
+        help=f"the card.select version to cut with; default {CARD_SELECT_VERSION}, what cut runs; with "
+        "--as-recorded, the report's",
+    )
+    parser.add_argument(
+        "--markup-version",
+        help=f"the card.markup version to cut with; default {CARD_MARKUP_VERSION}, what cut runs; with "
+        "--as-recorded, the report's",
+    )
     parser.add_argument("--routing-file", type=Path, default=DEFAULT_ROUTING_FILE)
     parser.add_argument("--environment", default="dev", help="record: the settings profile (dev)")
     parser.add_argument("--fixtures", type=Path, default=FIXTURES_DIR)
@@ -211,9 +231,22 @@ def recorded_replay(report: Path) -> RecordedReplay:
     return recorded
 
 
-def checkout_prompts() -> list[dict[str, str]]:
-    """The `card.select` and `card.markup` versions and body digests this checkout cuts with."""
-    return _prompts(PromptRegistry.load(REPO_ROOT / "prompts"))
+def checkout_prompts(
+    select_version: str = CARD_SELECT_VERSION, markup_version: str = CARD_MARKUP_VERSION
+) -> list[dict[str, str]]:
+    """The prompt versions and body digests a run of this checkout cuts with, the pinned ones by default."""
+    versions = PromptVersions(select=select_version, markup=markup_version)
+    return _prompts(PromptRegistry.load(REPO_ROOT / "prompts"), versions)
+
+
+def _versions_of(prompts: Sequence[Mapping[str, str]]) -> PromptVersions:
+    """The versions a report's prompts name; a report that names no `model.repair` ran the pinned one."""
+    named = {prompt["prompt_id"]: prompt["version"] for prompt in prompts}
+    return PromptVersions(
+        select=named["card.select"],
+        markup=named["card.markup"],
+        repair=named.get(REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION),
+    )
 
 
 def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None:
@@ -221,6 +254,8 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
     if arguments.as_recorded is None:
         arguments.route = arguments.route or DEFAULT_ROUTE
         arguments.split = arguments.split or splits.DEFAULT_SPLIT
+        arguments.select_version = arguments.select_version or CARD_SELECT_VERSION
+        arguments.markup_version = arguments.markup_version or CARD_MARKUP_VERSION
         return None
     report = arguments.as_recorded
     if arguments.model_mode == "record":
@@ -233,13 +268,28 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
         if given is not None and given != wanted:
             raise SetupError(f"{report} records the {wanted} {option}, not {given}: leave --{option} out")
     arguments.route, arguments.split = recorded.route_name, recorded.split
-    checkout = checkout_prompts()
+    try:
+        versions = _versions_of(recorded.prompts)
+    except KeyError as error:
+        raise SetupError(f"{report} names no {error.args[0]} version") from error
+    for prompt_id, option in VERSION_OPTIONS.items():
+        given = getattr(arguments, option)
+        wanted = versions.select if prompt_id == "card.select" else versions.markup
+        if given is not None and given != wanted:
+            raise SetupError(
+                f"{report} records {prompt_id} {wanted}, not {given}: leave --{option.replace('_', '-')} out"
+            )
+    arguments.select_version, arguments.markup_version = versions.select, versions.markup
+    registry = PromptRegistry.load(REPO_ROOT / "prompts")
+    try:
+        checkout = [_prompt(registry, p["prompt_id"], p["version"]) for p in recorded.prompts]
+    except SetupError:
+        checkout = None
     if recorded.prompts != checkout:
         named = ", ".join(f"{p['prompt_id']} {p['version']}" for p in recorded.prompts)
-        current = ", ".join(f"{p['prompt_id']} {p['version']}" for p in checkout)
         raise SetupError(
-            f"{report} was recorded with {named}; this checkout cuts with {current} "
-            "(or the same versions with other bodies), so its cassettes do not answer this checkout's calls"
+            f"{report} was recorded with {named}; this checkout has not got those versions with those "
+            "bodies, so its cassettes do not answer this checkout's calls"
         )
     return recorded
 
@@ -249,18 +299,27 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
 # --------------------------------------------------------------------------------------------
 
 
-def _prompts(registry: PromptRegistry) -> list[dict[str, str]]:
-    prompts = []
-    for prompt_id in PROMPT_IDS:
-        prompt = registry.get(prompt_id)
-        prompts.append(
-            {
-                "prompt_id": prompt.spec.prompt_id,
-                "version": prompt.spec.version,
-                "body_sha256": prompt.body_sha256,
-            }
-        )
-    return prompts
+def _prompt(registry: PromptRegistry, prompt_id: str, version: str) -> dict[str, str]:
+    """One prompt's record in a report: its id, its exact version and its body's digest."""
+    try:
+        prompt = registry.get(prompt_id, version)
+    except UnknownPromptError as error:
+        raise SetupError(f"this checkout has no {prompt_id} {version}: {error}") from error
+    return {
+        "prompt_id": prompt.spec.prompt_id,
+        "version": prompt.spec.version,
+        "body_sha256": prompt.body_sha256,
+    }
+
+
+def _prompts(registry: PromptRegistry, versions: PromptVersions) -> list[dict[str, str]]:
+    """The prompts a run with `versions` cuts with, each named by the exact version it asks for.
+
+    Never the registry's latest: the runner asks `CardSelector` for these versions, so the report names
+    what was cut (v1-e09-t09; until then it named the highest released version while cutting 1.0.0).
+    """
+    asked = dict(zip(PROMPT_IDS, (versions.select, versions.markup, versions.repair), strict=True))
+    return [_prompt(registry, prompt_id, version) for prompt_id, version in asked.items()]
 
 
 def _policy(routing_file: Path, route_name: str) -> RoutingPolicy:
@@ -333,6 +392,7 @@ def _detail_row(run: CardRun, scores: Mapping[str, Any]) -> dict[str, Any]:
         "refused": list(run.result.refused),
         "unsupported": list(run.result.unsupported),
         "verifier_codes": list(run.verifier_codes),
+        "snap_moved_boundaries": run.snap_moved_boundaries,
         "model": {
             "passages": [list(part) for part in answer.passages],
             "underline": [list(span) for span in answer.underline],
@@ -459,7 +519,12 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         raise SetupError(f"the {arguments.split} split holds no case")
 
     registry = PromptRegistry.load(REPO_ROOT / "prompts")
-    prompts = _prompts(registry)
+    if as_recorded is not None:
+        versions = _versions_of(as_recorded.prompts)
+        prompts = list(as_recorded.prompts)
+    else:
+        versions = PromptVersions(select=arguments.select_version, markup=arguments.markup_version)
+        prompts = _prompts(registry, versions)
     route = (
         dict(as_recorded.route)
         if as_recorded is not None
@@ -485,6 +550,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             snapshot_folder=snapshot_folder,
             pricing=pricing,
             card_seam=card_seam,
+            versions=versions,
         )
     )
     answered_by = sorted({call.model_id for call in calls if call.model_id})

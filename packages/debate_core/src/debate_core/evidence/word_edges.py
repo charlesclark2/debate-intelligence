@@ -26,21 +26,76 @@ snapped: the coach ends spans inside a word on purpose.
 from __future__ import annotations
 
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
-from debate_core.evidence.selection_contract import CardSelection
+from debate_core.evidence.selection_contract import CardSelection, SelectedPassage
 
 __all__ = ["boundaries_inside_words", "inside_word", "snap_selection"]
 
 
 def inside_word(text: str, position: int) -> bool:
     """Whether `position` of `text` falls between two letters or digits."""
-    return False
+    return 0 < position < len(text) and text[position - 1].isalnum() and text[position].isalnum()
+
+
+def _paragraph_text(numbered: NumberedSnapshot, number: int) -> str:
+    return numbered.source.paragraph_text(numbered.paragraph_id(number))
+
+
+def _start_text(passage: SelectedPassage, numbered: NumberedSnapshot) -> str:
+    return _paragraph_text(numbered, passage.first_paragraph)
+
+
+def _end_text(passage: SelectedPassage, numbered: NumberedSnapshot) -> str:
+    return _paragraph_text(numbered, passage.last_paragraph)
+
+
+def _moves(passage: SelectedPassage, numbered: NumberedSnapshot) -> tuple[bool, bool]:
+    """Whether the passage's start, and its end, fall inside a word. A null end is the paragraph's end."""
+    start = inside_word(_start_text(passage, numbered), passage.start_offset)
+    end = passage.end_offset is not None and inside_word(_end_text(passage, numbered), passage.end_offset)
+    return start, end
 
 
 def boundaries_inside_words(selection: CardSelection, numbered: NumberedSnapshot) -> int:
     """How many passage starts and ends of `selection` fall inside a word: the ones the snap moves."""
-    return 0
+    return sum(sum(_moves(passage, numbered)) for passage in selection.passages)
+
+
+def _widened(passage: SelectedPassage, numbered: NumberedSnapshot) -> SelectedPassage:
+    start_text = _start_text(passage, numbered)
+    start = passage.start_offset
+    while inside_word(start_text, start):
+        start -= 1
+    end = passage.end_offset
+    if end is not None:
+        end_text = _end_text(passage, numbered)
+        while inside_word(end_text, end):
+            end += 1
+    return passage.model_copy(update={"start_offset": start, "end_offset": end})
 
 
 def snap_selection(selection: CardSelection, numbered: NumberedSnapshot) -> CardSelection:
-    """`selection` with every passage widened to whole words, and passages that then meet joined."""
-    return selection
+    """`selection` with every passage widened to whole words, and passages that then meet joined.
+
+    An answer with no boundary inside a word is returned as it is. Otherwise the passages come back in
+    the snapshot's order, each widened, with any two that overlap or touch joined into one.
+    """
+    if not boundaries_inside_words(selection, numbered):
+        return selection
+    widened = sorted(
+        (_widened(passage, numbered) for passage in selection.passages),
+        key=lambda passage: numbered.passage_range(passage),
+    )
+    joined: list[SelectedPassage] = []
+    for passage in widened:
+        if joined:
+            previous = joined[-1]
+            _, previous_end = numbered.passage_range(previous)
+            start, end = numbered.passage_range(passage)
+            if start <= previous_end:
+                if end > previous_end:
+                    joined[-1] = previous.model_copy(
+                        update={"last_paragraph": passage.last_paragraph, "end_offset": passage.end_offset}
+                    )
+                continue
+        joined.append(passage)
+    return selection.model_copy(update={"passages": joined})

@@ -36,6 +36,9 @@ reserved the decision now records it: Charlie, 2026-12-03, with the evaluation's
   baselines reproduce with no call, from the operator's local cassettes, which this session ran
   offline (exit 0 for each). A replay by route of Haiku's folder is now refused (exit 2), and the
   refusal names `--as-recorded`.
+* **A recording guard.** A cassette's key does not name the model, so after the move a default
+  recording on `complex_reasoning` would have overwritten Haiku's baseline answers. A recording now
+  refuses a route folder that holds another model's answers, before any router is built.
 * **Docs.** The Bedrock runbook gains a no-change plan check for a route moved onto models the grant
   already names, and a note in step 7 on the moved route's first real call. A smoke check covers the
   routing files an installed build reads.
@@ -57,7 +60,7 @@ and prod plans, read by the PM, and one real `cut` on dev's installed build. It 
 | ac1: dev's and prod's `complex_reasoning` route to Sonnet 4.6 as the evaluation measured it, `high_volume` and `deep_audit` unchanged, by routing tests shown failing first | PASS | Red at `9e1b617`: `test_card_selection_routes_to_sonnet_4_6_as_the_golden_evaluation_measured_it[dev, prod]`, `test_pricing_file_has_an_entry_for_every_model_the_routing_files_route` and `test_prod_routes_each_class_to_the_model_dev_routes_it_to` failed on their assertions (the model was Haiku 4.5). Green at `c806f75` and since. The unchanged-routes test (`test_the_card_selection_move_leaves_high_volume_and_deep_audit_as_they_were`) holds before and after by design; the planted breaks show it failing. |
 | ac2: both committed golden baselines replay with no call after the move, and the guard's largest card reservation fits each profile's daily limit, by tests | PASS | **Replay, tests** (invented corpus): `test_a_haiku_baseline_recorded_before_the_move_replays_as_recorded`, `test_a_baseline_recorded_on_the_deep_audit_route_replays_from_that_route_s_cassettes`, the refusal tests, and `test_each_committed_baseline_names_what_its_replay_needs_from_this_checkout` over both committed reports. **Replay, real cassettes** (this session, offline, outputs to the scratchpad): `run_card_span_eval.py --as-recorded <report>` for each committed report → "this replay reproduces <report>", exit 0. Haiku: 30 cards (31 cases), 67 calls, 8 repairs. Sonnet: 70 calls, 10 repairs. Both `unsupported_text_rate` 0.000. The committed files are unchanged (`shasum` before and after). The by-route replay → exit 2, "answered by anthropic.claude-haiku-4-5-20251001-v1:0, not by the route's model anthropic.claude-sonnet-4-6 … name it with --as-recorded". **Budget:** `test_the_largest_card_call_on_sonnet_4_6_fits_each_profile_s_daily_limit[dev, prod]`, red at `9e1b617` (the route was Haiku's), green since. |
 | ac3: after the merge, the operator's dev and prod plans show no change, read by the PM, and one real cut on dev's installed build answers on Sonnet 4.6 | NOT RUN | The operator's, after the merge: blocks 1 to 4 under *Operator follow-ups*. No session runs Terraform or a real model call (spec, forbidden). |
-| Node: Card selection on Sonnet 4.6 tests pass (`uv run pytest packages/debate_core/tests/integrations/models -k routing`) | PASS | RESULT_NODE |
+| Node: Card selection on Sonnet 4.6 tests pass (`uv run pytest packages/debate_core/tests/integrations/models -k routing`) | PASS | `uv run pytest packages/debate_core/tests/integrations/models -k routing` → 81 passed in 2.49 s (at `005ab06`). |
 
 **The red run** (`9e1b617`: the tests, the routing files still on Haiku, a harness skeleton whose
 `--as-recorded` does nothing) → **26 failed, 283 passed**. All but two failed on an assertion. The
@@ -75,7 +78,45 @@ since the skeleton run already showed the test failing for that reason.
 **Planted breaks**, each applied alone to the committed code, six test files run, then restored from
 `HEAD`:
 
-PLANTED_TABLE
+All 13 were caught, each on an assertion; none crashed. The six files were the routing, pricing,
+settings and budget tests, the span runner tests and `tests/smoke/test_cli_smoke.py`.
+
+| Planted break | Caught by |
+|---|---|
+| Dev's card selection at Haiku's 8,192 tokens | 6 tests: the route as evaluated (dev), the budget (dev), the smoke check, the harness's route record, and the two dev-and-prod settings tests |
+| Dev's card selection keeps the old 300-second timeout | 4: the route as evaluated (dev), the smoke check, the two settings tests |
+| Prod's card selection left on Haiku 4.5 | 6: the route as evaluated (prod), the pricing pin, the budget (prod), the smoke check, the two settings tests |
+| Dev's `high_volume` max_tokens changed with the move | 3: `high_volume` and `deep_audit` unchanged (dev), the two settings tests |
+| Dev's card selection in us-east-2, a profile the grant does not name | 4, the grant test among them |
+| `high_volume` moved to Sonnet in both files, so Haiku leaves the grant | 6: unchanged routes (dev, prod), the pricing pin, the grant, the smoke check, prod's routes |
+| `--as-recorded` scores the routing file's route, not the report's | `test_a_haiku_baseline_recorded_before_the_move_replays_as_recorded`, `test_a_replay_that_does_not_reproduce_its_report_exits_two_and_leaves_it_alone` |
+| `--as-recorded` does not compare the replay with the report | `test_a_replay_that_does_not_reproduce_its_report_exits_two_and_leaves_it_alone` |
+| `--as-recorded` rewrites the committed report | `test_a_haiku_baseline_recorded_before_the_move_replays_as_recorded` |
+| `--as-recorded` skips the prompt check | `test_a_report_recorded_with_other_prompt_versions_is_refused_by_name` |
+| `--as-recorded` lets `--route` and `--split` contradict the report | `test_an_option_that_contradicts_the_report_is_refused[route, split]` |
+| `--as-recorded` reads `--route`'s default folder, not the report's route | `test_a_baseline_recorded_on_the_deep_audit_route_replays_from_that_route_s_cassettes` |
+| A recording no longer refuses a folder another model's answers fill (run on that one test, `771093d`'s code) | `test_a_recording_never_overwrites_another_model_s_answers_in_a_route_folder`, on its message assertion. With the guard gone the run went on toward recording, and the budget guard refused it before any call; pytest-socket blocks the network as well |
+
+**Checks before this report**, at `005ab06` (load average 10 to 16 from another session's tests):
+
+| Check | Result |
+|---|---|
+| `uv run pytest packages/debate_core/tests/integrations/models -k routing` (the node's criterion) | 81 passed in 2.49 s |
+| `uv run scripts/affected_tests.py --run --slow` under `hard_stop.py 115` | 234 of 801 test files chosen (29.2%) in 24.3 s. Stopped at the 115-second limit at 13% (exit 124), with no failure or error mark before the cut. Over two minutes, so per agreement 10 the pull request's CI runs it. |
+| The changed tests' directories and the always-run list, `-n auto -m "not live"`: `packages/debate_core/tests/integrations/models`, `tests/evals/card_spans`, `tests/architecture`, `tests/specs`, `tests/docs`, `tests/smoke/test_cli_smoke.py`, `test_budget.py`, `test_settings_environments.py` | 1358 passed in 28.83 s |
+| `uv run --frozen ruff format --check .` / `ruff check .` | 2220 files already formatted / All checks passed |
+| `uv run --frozen pyright` (whole project, after the last format) | 0 errors, 0 warnings, 0 informations |
+| `uv run --frozen lint-imports` | Contracts: 20 kept, 0 broken |
+| `uv run --frozen python scripts/check_thin_handlers.py` | OK: 76 handlers within 25 statements |
+| `uv run --frozen python scripts/check_links.py` | OK: 4122 relative links and anchors in 704 Markdown files |
+| `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | OK: no `#` comments in 759 shell code blocks in 269 Markdown files |
+| `uv run --frozen python scripts/docs_index.py --check-descriptions` | All 73 indexed documents have a description |
+| `uv run scripts/validate_specs.py` | OK: 695 files, 41 epics, 632 tasks, 22 releases (the Goal left `InProgress` for ac3) |
+
+The new runbook check was itself run offline on six synthetic plan JSONs. It printed `PLAN OK` for an
+unchanged policy, and for one with an unrelated change elsewhere (counted as `changes outside: 1`).
+It printed `PLAN STOP` for each of four others: a policy update, an assignment replaced, an eleventh
+resource, and no policy at all.
 
 ## The budget (item 4 of the PM's context)
 
@@ -142,7 +183,8 @@ not run it for this pull request: ci.yml's `infrastructure` filter does not incl
 * `packages/debate_core/tests/application/test_budget.py`: the largest card reservation, through the
   guard.
 * `scripts/run_card_span_eval.py`: `--as-recorded`, with its documentation in the module docstring and
-  `--help`. The other-model refusal now names `--as-recorded`.
+  `--help`. The other-model refusal now names `--as-recorded`, and a recording refuses a route folder
+  another model's answers fill.
 * `tests/evals/card_spans/invented_corpus.py`, `test_card_span_runner.py`: the invented world answers
   as dev routes card selection now (Sonnet 4.6), can be recorded on Haiku or under `deep_audit`, and
   the `--as-recorded` tests.
@@ -189,6 +231,10 @@ No prompt, price, Terraform file or session report other than this one changed.
   measurements (everything but `run`) and prints "this replay reproduces <report>" (exit 0) or exit 2.
   Writing would only rewrite the committed report's date and commit. The local detail is written as
   usual.
+* **The recording guard is this task's, though the PM's list did not name it.** The move made the
+  default recording overwrite the cassettes the Haiku baseline replays from, and ac2 asks that both
+  baselines stay replayable. The guard reads each cassette's `response.route.model_id`. It refuses
+  before any router is built, and the error names another `--cassettes` root as the way out.
 * **The invented world now answers on Sonnet 4.6**, the model dev routes card selection to. The test
   that another model's cassettes are refused is now the post-move case itself: Haiku's answers under
   `complex_reasoning`.
@@ -341,11 +387,10 @@ Success looks like block 3b's, against prod's $3 daily limit.
 * **`config/profiles/dev.toml`'s `[models]` comment** still says "Cheaper models than prod for every
   text class". That has been untrue since `v1-e05-t20` (dev and prod route the same), and is not this
   task's statement. It is a one-line fix for the next task that touches the profile.
-* **The next `card.select` / `card.markup` version** (v1-e09-t03's findings) will be measured against
-  both baselines with `--as-recorded`. A run of the new version records on `complex_reasoning`, whose
-  folder now holds Haiku's answers. Recording there would mix two models' cassettes in one folder
-  (keys differ by prompt version, so nothing is overwritten). That task should record into a fresh
-  `--cassettes` root, or the PM rules where.
+* **The next `card.select` / `card.markup` version** (v1-e09-t03's findings) records on
+  `complex_reasoning`, whose folder holds Haiku's answers. The guard above now refuses that recording,
+  so that task records into a fresh `--cassettes` root (or the PM rules where), and measures against
+  both baselines with `--as-recorded`.
 
 ## PM review
 

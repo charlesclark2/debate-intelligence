@@ -17,7 +17,7 @@ from __future__ import annotations
 import sys
 import tomllib
 import zoneinfo
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -35,7 +35,7 @@ parents. Blocking all three stops a module already imported by an earlier test f
 
 
 @contextmanager
-def _system_time_zone_path_emptied() -> Iterator[None]:
+def _system_time_zone_path_emptied() -> Generator[None]:
     previous = zoneinfo.TZPATH
     zoneinfo.reset_tzpath([])
     try:
@@ -77,7 +77,7 @@ def test_the_system_time_zone_path_is_restored_afterwards() -> None:
     with _system_time_zone_path_emptied():
         pass
 
-    assert zoneinfo.TZPATH == before
+    assert before == zoneinfo.TZPATH
 
 
 def test_the_lock_installs_tzdata_for_debate_core_on_every_platform() -> None:

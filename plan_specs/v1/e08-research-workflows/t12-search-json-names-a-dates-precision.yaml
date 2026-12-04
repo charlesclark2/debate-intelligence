@@ -21,6 +21,10 @@ spec:
     `date_precision` key beside `published_at` in each result, from
     MergedCandidate.date_precision. The smoke checks pin the JSON key sets whole, so they change
     with it.
+    (PM amendment 2026-12-03, from the session's Deviations 1 and 2.) No smoke check pinned a
+    result's keys, since an offline build's searches return none; this task adds one. --within
+    passes date_precision through and shows a saved year-only or month-only date as a search does;
+    a file saved before shows its dates as it did.
   priority: 3
   constraints:
     packages: [debate_cli, debate_core.application, packages/debate_cli/tests, tests/smoke]

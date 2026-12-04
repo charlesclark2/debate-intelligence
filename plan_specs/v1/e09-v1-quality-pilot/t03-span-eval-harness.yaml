@@ -30,9 +30,15 @@ spec:
     stay in a local folder outside the repository, which is public. The golden evaluation this task
     builds runs on the operator's machine against that folder, as the parser evaluation does, and CI
     runs only what needs no snapshot.
+    (PM amendment 2026-12-03, from the rulings of 2026-12-02, items 1 to 6, as built.) The harness
+    follows the parser evaluation's layout: tests/evals/card_spans/ and scripts/run_card_span_eval.py.
+    Read-text completeness (a coach read stretch covered when at least 80% of its scored characters
+    lie in the model's underlining) stands in place of warrant completeness. Cassettes stay in a
+    local folder outside every checkout; the committed report of record is a replay's, one per model,
+    in tests/evals/baselines/card_spans/.
   priority: 1
   constraints:
-    packages: [evals, debate_core.evidence]
+    packages: [tests/evals, scripts]
     forbidden:
       - Live model calls in CI (replay cassettes only)
       - Any tolerance above 0 for unsupported evidence text
@@ -47,11 +53,12 @@ spec:
   acceptanceCriteria:
     - id: ac1
       description: >-
-        `uv run python -m evals.card_spans --split all --model-mode replay` produces
-        evals/reports/<prompt-versions>__<model>.json and .md with per-case and aggregate metrics.
+        `uv run scripts/run_card_span_eval.py --split all` (replay is the default) produces
+        tests/evals/baselines/card_spans/<prompt-versions>__<model>.json and .md with per-case and
+        aggregate metrics (PM amendment 2026-12-03).
     - id: ac2
       description: >-
-        Metrics include selection P/R/F1, underline P/R, warrant completeness and unsupported_text_rate, each
+        Metrics include selection P/R/F1, underline P/R, read-text completeness (PM amendment 2026-12-03) and unsupported_text_rate, each
         broken down by event (Policy, LD, PF) and source type.
     - id: ac3
       description: >-
@@ -87,13 +94,13 @@ spec:
         description: >-
           Character-level P/R/F1, warrant completeness and unsupported-text detection as pure functions with
           unit tests.
-        outputs: [evals/card_spans/metrics.py]
+        outputs: [tests/evals/card_spans/metrics.py]
         estimatedEffort: 2h
         acceptanceCriteria:
           - type: test_passes
             name: Metric unit tests pass
             command: uv
-            args: [run, pytest, evals/tests/test_span_metrics.py]
+            args: [run, pytest, tests/evals/card_spans/test_span_metrics.py]
       - id: runner
         kind: Task
         name: Eval runner over golden cases
@@ -101,26 +108,26 @@ spec:
           Run select/markup per case through the configured router (replay default), extract spans and
           verify reproducibility, with a fixed dev/held-out split.
         dependsOn: [metrics]
-        outputs: [evals/card_spans/__main__.py, evals/card_spans/split.json]
+        outputs: [scripts/run_card_span_eval.py, tests/evals/card_spans/split.json]
         estimatedEffort: 3h
         acceptanceCriteria:
           - type: command_succeeds
             name: Eval runs offline on replay cassettes
             command: uv
-            args: [run, python, -m, evals.card_spans, --split, all, --model-mode, replay]
+            args: [run, scripts/run_card_span_eval.py, --split, all]
       - id: reports
         kind: Task
         name: JSON and Markdown reports with breakdowns
         description: >-
           Write versioned reports with aggregate and per-event/per-source breakdowns and failing-case detail.
         dependsOn: [runner]
-        outputs: [evals/card_spans/report.py]
+        outputs: [tests/evals/card_spans/report.py]
         estimatedEffort: 2h
         acceptanceCriteria:
           - type: test_passes
             name: Report tests pass (including unsupported-text failure case)
             command: uv
-            args: [run, pytest, evals/tests/test_span_report.py]
+            args: [run, pytest, tests/evals/card_spans/test_span_report.py]
       - id: baseline
         kind: Task
         name: Record baseline cassettes and report
@@ -128,7 +135,7 @@ spec:
           Record cassettes for the current prompt/model versions once (developer machine, Bedrock creds) and
           commit the baseline report; coach reviews worst cases.
         dependsOn: [reports]
-        outputs: [evals/reports/baseline.json, tests/fixtures/model_cassettes/card/]
+        outputs: [tests/evals/baselines/card_spans/]
         estimatedEffort: 2h
         acceptanceCriteria:
           - type: custom

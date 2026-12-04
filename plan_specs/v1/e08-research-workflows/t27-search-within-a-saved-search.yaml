@@ -26,7 +26,7 @@ spec:
     saved or matched.
   priority: 3
   constraints:
-    packages: [debate_core.application, debate_cli, packages/debate_core/tests, packages/debate_cli/tests]
+    packages: [debate_core.application, debate_cli, packages/debate_core/tests, packages/debate_cli/tests, tests/smoke]
     forbidden:
       - A provider call from --within
       - An abstract saved or printed

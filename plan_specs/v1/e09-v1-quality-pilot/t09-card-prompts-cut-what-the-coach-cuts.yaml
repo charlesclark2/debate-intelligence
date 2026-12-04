@@ -1,0 +1,97 @@
+# TASK v1-e09-t09-card-prompts-cut-what-the-coach-cuts - The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t09-card-prompts-cut-what-the-coach-cuts
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split"
+spec:
+  # Filed by the PM, 2026-12-03, from v1-e09-t03's findings and the coach's review of 2026-12-03.
+  description: >-
+    v1-e09-t03's baseline on Sonnet 4.6 (complex_reasoning since v1-e09-t08) scored selection F1
+    0.362 on the dev split: precise but far too short. Measured against the coach's own cards: tags
+    a median 151 scored characters against his 53; the model selects a median 0.35 of what he cuts;
+    it highlights a median 38% of its cut against his 12%; the passage misses his entirely on 4
+    cards; and selections start or end inside a word on 7 cards, which he never does. Make the next
+    versions of card.select and card.markup (new version numbers, the old ones kept) that cut the
+    whole warrant with its context, write a one-claim tag of the coach's length, highlight only the
+    few words read aloud, and treat highlight as the coach's read text (v1-e09-t03's fact 3 and F3).
+    Also proposed, for the PM's ruling: a deterministic boundary snap that widens a selected
+    passage's start and end to whole words before extraction, for selections only, never markup
+    spans (the coach ends spans inside a word on purpose); it quotes only snapshot text (ADR-0006).
+    Proposal first: the prompt edits, the snap or not, and each round's cost at the committed prices;
+    stop for the PM's ruling. Then at most three rounds, each recorded by the operator on the dev
+    split only, into a fresh cassettes root (v1-e09-t08's recording guard), on complex_reasoning, and
+    scored by the harness against the Sonnet 4.6 baseline with --as-recorded. A round is kept only if
+    dev selection F1 and pooled read-text completeness both rise, unsupported_text_rate stays 0 and
+    refusals do not rise. The held-out split is recorded once, for the kept round only, and reported,
+    never tuned on. The coach reviews the kept round's five lowest dev cards. Promotion to prod goes
+    through v1-e09-t04's gate; this task does not change which versions prod resolves.
+  priority: 1
+  constraints:
+    packages: [prompts, debate_core.evidence, debate_core.integrations.models, packages/debate_core/tests, tests/evals, scripts, docs/data]
+    forbidden:
+      - Tuning on the held-out split
+      - A prompt edited without a new version
+      - Quoted evidence text in model output (ADR-0006)
+      - A real model call by a session or in a test
+      - Snapping a markup span
+      - Changing which prompt versions prod resolves
+  context:
+    - kind: TaskRef
+      name: v1-e09-t03-span-eval-harness
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal, with each round's cost, is ruled on by the PM before any prompt or code changes.
+    - id: ac2
+      description: >-
+        The new versions (and the snap, if ruled) hold by tests on the invented corpus shown failing
+        first, the old versions unchanged and still replayable.
+    - id: ac3
+      description: >-
+        The operator's dev-split rounds are scored against the Sonnet 4.6 baseline, the kept round
+        raises dev selection F1 and read-text completeness with unsupported_text_rate 0, its held-out
+        score is recorded once, and the coach has reviewed its five lowest dev cards (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t09-card-prompts-cut-what-the-coach-cuts-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split.
+  goalRef:
+    name: v1-e09-t09-card-prompts-cut-what-the-coach-cuts
+  graph:
+    nodes:
+      - id: card-prompts-cut-what-the-coach-cuts
+        kind: Task
+        name: Card prompts cut what the coach cuts
+        description: >-
+          The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Card prompts cut what the coach cuts tests pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans]
+status:
+  phase: Pending

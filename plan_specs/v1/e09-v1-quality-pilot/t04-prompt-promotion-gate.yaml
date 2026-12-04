@@ -32,9 +32,25 @@ spec:
     stay in a local folder outside the repository, which is public. The golden evaluation this task
     builds runs on the operator's machine against that folder, as the parser evaluation does, and CI
     runs only what needs no snapshot.
+    (PM amendment 2026-12-03, from v1-e09-t03 as built and v1-e09-t08.) The golden snapshots and the
+    recorded cassettes stay on the operator's machine, so CI cannot run the harness. The gate is
+    therefore two halves. Locally, the operator replays the candidate with
+    scripts/run_card_span_eval.py and commits its replay report beside the baselines in
+    tests/evals/baselines/card_spans/. In CI, on promotion and hotfix PRs into main (and
+    workflow_dispatch), a job reads only committed JSON: it finds the report whose prompt versions
+    and body digests match prompts.lock.json's promoted versions and whose model and max_tokens
+    match the routing file's complex_reasoning, and runs compare_evals.py on it against the
+    baseline named in config/promoted.yaml. A promotion that changes a card prompt or
+    complex_reasoning's model with no such report fails, naming the harness command. Today's
+    promoted state is card.select 1.0.0 and card.markup 1.0.0 on Sonnet 4.6 (v1-e09-t08), whose
+    baseline is the committed Sonnet 4.6 report. Task classes with no golden evaluation are pinned
+    in promoted.yaml and gated by name only; say so in the job's summary. Proposal first: the
+    manifest's shape, how a report is matched, the thresholds and which split they gate on
+    (held-out is never tuned on, so it may gate), and the required-check change; stop for the PM's
+    ruling before code.
   priority: 2
   constraints:
-    packages: [.github/workflows, evals, config/promoted.yaml, scripts]
+    packages: [.github/workflows, config, scripts, tests/evals, tests/scripts, debate_core.integrations.models, packages/debate_core/tests, docs/runbooks, docs/process]
     forbidden:
       - Live model calls or AWS credentials in the CI promotion job
       - Running the eval job on pull requests into dev or making it part of the `ci` check
@@ -62,13 +78,15 @@ spec:
     - id: ac3
       description: >-
         The prompt-promotion workflow runs only on promotion/hotfix PRs into main (or workflow_dispatch)
-        whose diff touches prompts/ or model/promotion config, never on PRs into dev, uses replay cassettes,
-        and is marked a required status check in the protect-main ruleset (passing trivially when no
-        prompt or model config changed).
+        whose diff touches prompts/ or model/promotion config, never on PRs into dev, reads only
+        committed reports (no snapshot, cassette or credential), and is marked a required status check
+        in the protect-main ruleset (passing trivially when no prompt or model config changed) (PM
+        amendment 2026-12-03).
     - id: ac4
       description: >-
-        A PR changing a prompt without new cassettes fails with MissingFixtureError guidance rather than
-        silently passing.
+        A promotion changing a card prompt or complex_reasoning's model without a matching committed
+        replay report fails, naming the harness command that makes one, rather than silently passing
+        (PM amendment 2026-12-03).
 status:
   phase: Pending
 ---
@@ -118,15 +136,15 @@ spec:
           - type: test_passes
             name: Comparison script tests pass
             command: uv
-            args: [run, pytest, evals/tests/test_compare_evals.py]
+            args: [run, pytest, tests/scripts/test_compare_evals.py]
       - id: workflow
         kind: Task
         name: Prompt-promotion GitHub Actions workflow
         description: >-
           Workflow on pull_request into main plus workflow_dispatch (no PRs into dev) that diffs the head
-          against main for prompts/ and model/promotion config, runs baseline and candidate evals on
-          replay cassettes when they changed (otherwise reports success with "no prompt/model change"),
-          and writes the comparison to the job summary.
+          against main for prompts/ and model/promotion config, compares the committed candidate and
+          baseline reports when they changed (otherwise reports success with "no prompt/model change"),
+          and writes the comparison to the job summary (PM amendment 2026-12-03).
         dependsOn: [compare-script]
         outputs: [.github/workflows/prompt-promotion.yml]
         estimatedEffort: 2h

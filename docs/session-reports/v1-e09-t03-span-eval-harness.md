@@ -790,3 +790,12 @@ Accepted for a full merge. ac1 to ac4 and all four nodes pass, and the Goal is `
   `scripts/task sync` if `scripts/task pr` asks. **Merge on a green `ci`.**
 
 `scripts/task pr`
+
+## Operator records (recorded by the PM, 2026-12-03)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+**The routing decision.** The PM put the dev-split comparison under *Baseline results* to Charlie on
+2026-12-03. He chose Sonnet 4.6 for `complex_reasoning`, in dev and prod, now. That is
+`v1-e09-t08-card-selection-routes-to-sonnet-4-6`, merged 2026-12-03, which keeps both baselines here
+replayable with `--as-recorded`. The spec is amended to ruling 6's layout in the PM batch of 2026-12-03 (e).

@@ -56,7 +56,10 @@ A promotion PR (`dev` → `main`) can merge only when **all** of these hold:
    release — any task that changes a user-facing surface adds or updates its smoke checks
    (`tests/smoke/`, and `tests/smoke/cloud/` from V2), and says so in its spec;
    [tests/smoke/README.md](../../tests/smoke/README.md#adding-a-smoke-check) says how.
-4. **Evaluation gates** (from v1.3): prompt/model changes pass their promotion evals.
+4. **Evaluation gates** (from v1.3): prompt/model changes pass their promotion evals. The
+   `prompt-promotion` check (v1-e09-t04) compares the candidate's committed golden replay report
+   with the one main promotes, under main's thresholds; it passes trivially when no prompt or model
+   configuration changed ([runbook](../runbooks/prompt-promotion.md)).
 5. **Your approval**: Charlie signs off the promotion checklist on the PR, and (V2+) approves the
    `production` GitHub Environment deployment.
 
@@ -272,6 +275,10 @@ Added as the tasks land:
   create and approve pull requests**, which `back-merge.yml` needs to open its pull request.
 * `v1-e01-t10-validate-dev-gate` → require the `validate-dev` commit status on `main`, from the
   GitHub Actions source (see [validate-dev](#validate-dev-the-status-protect-main-requires)).
+* `v1-e09-t04-prompt-promotion-gate` → require `prompt-promotion` on `main`, once the PM has read
+  its demonstration runs ([runbook](../runbooks/prompt-promotion.md#making-the-check-required)). The
+  `coach-approved` label, which only Charlie applies, lets one promotion change the evaluation
+  thresholds beside a card prompt or model.
 * `v2-e12-t07-promotion-pipeline` → `development` / `production` GitHub Environments with
   branch-scoped deploy rules and Charlie as required reviewer on `production`.
 

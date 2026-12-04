@@ -1,0 +1,69 @@
+# The prompt promotion gate on pull requests into main (v1-e09-t04-prompt-promotion-gate).
+#
+# A promotion or hotfix that changes a prompt, a routing file, config/promoted.yaml,
+# config/eval_thresholds.yaml or a committed card span report must carry a golden evaluation that
+# holds up against main's. The golden snapshots and the recorded cassettes stay on the operator's
+# machine, because the repository is public, so this job never runs the harness: the operator replays
+# a candidate locally and commits its replay report (docs/runbooks/prompt-promotion.md), and this job
+# reads committed JSON and YAML only, the head's and main's, through scripts/compare_evals.py.
+#
+#   prompt-promotion  the required status check's name on protect-main (added by the operator once the
+#                     PM has read the demonstration runs). It always runs: a required check that never
+#                     reports blocks the merge, so there is no paths filter. When nothing relevant
+#                     changed it passes, saying so in the job summary.
+#
+# Never on pull requests into dev and never part of ci.yml's `ci` (docs/process/working-agreements.md
+# section 1: evaluation suites stay out of the pull request path into dev). `labeled` and `unlabeled`
+# are triggers so that the coach-approved label, which Charlie applies when one diff changes the
+# thresholds and a card prompt or model, re-runs the check. A dispatch on any branch compares that
+# branch with main, with no labels.
+#
+# SECURITY: the repository is public. The workflow and its job are `contents: read`, checkout does not
+# persist the token, no step reads a secret or a cloud credential, and the trigger is `pull_request`,
+# never `pull_request_target`. Untrusted values (the labels, the head commit) reach the script through
+# env, never through `${{ }}` inside a run block. The script needs PyYAML alone, which `uv run`
+# installs from its inline metadata; the workspace is never installed.
+
+name: Prompt promotion
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prompt-promotion-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prompt-promotion:
+    # The job name is the required status check's name on protect-main. Do not rename it.
+    name: prompt-promotion
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # Full depth: the gate diffs the head from where it left main, and reads main's files.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # main as it is now, not as the event recorded it: the baseline is main's promoted report.
+      - name: Fetch main
+        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+      - uses: astral-sh/setup-uv@v10.2.0 # setup-uv publishes no major-version tag
+      # The pull request's head commit, not the merge commit checked out above; a dispatch uses the
+      # commit it was dispatched on. Labels are null on a dispatch, which the script reads as none.
+      - name: Compare the promoted golden evaluation with main's
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: >-
+          uv run scripts/compare_evals.py gate
+          --main-ref refs/remotes/origin/main --head-ref "$HEAD_SHA"
+          --labels-json "$PR_LABELS" --summary-file "$GITHUB_STEP_SUMMARY"

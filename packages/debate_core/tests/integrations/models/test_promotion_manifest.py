@@ -1,0 +1,368 @@
+"""The promotion manifest, `config/promoted.yaml` (v1-e09-t04-prompt-promotion-gate, the PM's ruling 1).
+
+Two halves. The manifest's own shape, on invented text. Then the committed manifest against the
+repository: every call site's version constant equals its pin, every pin is a released and locked
+version on the class its lock entry declares, and every class is routed by prod to the model and
+`max_tokens` the manifest records. A promotion is one pull request that changes a pin and its constant
+together; these tests refuse either alone. A newer version released into the lock and not promoted
+(v1-e09-t09's) leaves them passing.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from debate_core.application.card_selection import CARD_MARKUP_VERSION, CARD_SELECT_VERSION
+from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID, CLASSIFY_BLOCK_VERSION
+from debate_core.application.landscape_model_stage import (
+    CLASSIFY_POSITION_PROMPT_ID,
+    CLASSIFY_POSITION_VERSION,
+)
+from debate_core.application.query_expansion import EXPAND_PROMPT_ID, EXPAND_PROMPT_VERSION
+from debate_core.application.structured_output import REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION
+from debate_core.domain.model_contracts import TaskClass
+from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID, CARD_SELECT_PROMPT_ID
+from debate_core.integrations.models.errors import PromptRegistryError
+from debate_core.integrations.models.promotion_manifest import PROMOTION_MANIFEST_PATH, PromotionManifest
+from debate_core.integrations.models.prompt_lock import LockedVersion, PromptLock
+from debate_core.integrations.models.routing_policy import RoutingPolicy
+
+REPO_ROOT = Path(__file__).resolve().parents[5]
+MANIFEST = REPO_ROOT / PROMOTION_MANIFEST_PATH
+LOCK = REPO_ROOT / "prompts" / "prompts.lock.json"
+PROD_ROUTING = REPO_ROOT / "config" / "model_routing.prod.yaml"
+
+SELECT_DIGEST = "a" * 64
+MARKUP_DIGEST = "b" * 64
+
+INVENTED = """\
+format: 1
+task_classes:
+  complex_reasoning:
+    model_id: invented.model-large
+    max_tokens: 4096
+    prompts:
+      card.select: 1.0.0
+      card.markup: 1.0.0
+    golden_evaluation:
+      harness: card_spans
+      prompts: [card.select, card.markup]
+      report: tests/evals/baselines/card_spans/invented.json
+  high_volume:
+    model_id: invented.model-small
+    max_tokens: 512
+    prompts:
+      search.expand: 2.1.0
+  embeddings:
+    model_id: invented.embedder
+    prompts: {}
+"""
+
+
+def parse(text: str = INVENTED) -> PromotionManifest:
+    return PromotionManifest.parse(text, source="invented/promoted.yaml")
+
+
+# The manifest's shape ----------------------------------------------------------------------------
+
+
+def test_a_manifest_gives_each_class_its_model_and_pins_and_each_prompt_its_promoted_version() -> None:
+    manifest = parse()
+
+    assert set(manifest.classes) == {TaskClass.COMPLEX_REASONING, TaskClass.HIGH_VOLUME, TaskClass.EMBEDDINGS}
+    card = manifest.classes[TaskClass.COMPLEX_REASONING]
+    assert (card.model_id, card.max_tokens) == ("invented.model-large", 4096)
+    assert card.golden_evaluation is not None
+    assert card.golden_evaluation.prompts == ("card.select", "card.markup")
+    assert card.golden_evaluation.report == "tests/evals/baselines/card_spans/invented.json"
+    assert manifest.classes[TaskClass.EMBEDDINGS].max_tokens is None
+    assert manifest.pins == {"card.select": "1.0.0", "card.markup": "1.0.0", "search.expand": "2.1.0"}
+    assert manifest.version_of("search.expand") == "2.1.0"
+    assert manifest.version_of("landscape.classify_block") is None
+
+
+@pytest.mark.parametrize(
+    ("change", "named"),
+    [
+        (("format: 1", "format: 2"), "format"),
+        (("    max_tokens: 512\n", "    max_tokens: 512\n    temperature: 0.2\n"), "temperature"),
+        (("  embeddings:", "  summarising:"), "summarising"),
+        (("search.expand: 2.1.0", "search.expand: 2.1"), "search.expand"),
+        (("search.expand: 2.1.0", "search.expand: latest"), "search.expand"),
+        (("search.expand: 2.1.0", "Search Expand: 2.1.0"), "Search Expand"),
+        (("harness: card_spans", "harness: parser"), "harness"),
+        (("    model_id: invented.embedder\n", ""), "model_id"),
+    ],
+    ids=[
+        "another-format",
+        "an-unknown-key",
+        "an-unknown-task-class",
+        "a-yaml-number-for-a-version",
+        "latest-for-a-version",
+        "an-invalid-prompt-id",
+        "another-harness",
+        "no-model",
+    ],
+)
+def test_a_manifest_that_is_not_one_is_refused_naming_the_file_and_what_is_wrong(
+    change: tuple[str, str], named: str
+) -> None:
+    old, new = change
+    assert old in INVENTED
+
+    with pytest.raises(PromptRegistryError) as caught:
+        parse(INVENTED.replace(old, new, 1))
+
+    assert "invented/promoted.yaml" in str(caught.value)
+    assert named in str(caught.value)
+
+
+def test_a_prompt_pinned_twice_in_one_class_is_refused_rather_than_the_last_pin_winning() -> None:
+    text = INVENTED.replace(
+        "      search.expand: 2.1.0\n", "      search.expand: 2.1.0\n      search.expand: 2.2.0\n"
+    )
+
+    with pytest.raises(PromptRegistryError, match=r"search\.expand"):
+        parse(text)
+
+
+def test_a_prompt_pinned_under_two_classes_is_refused_naming_both() -> None:
+    text = INVENTED.replace(
+        "      search.expand: 2.1.0\n", "      search.expand: 2.1.0\n      card.select: 1.0.0\n"
+    )
+
+    with pytest.raises(PromptRegistryError) as caught:
+        parse(text)
+
+    assert "card.select" in str(caught.value)
+    assert "complex_reasoning" in str(caught.value)
+    assert "high_volume" in str(caught.value)
+
+
+def test_a_golden_evaluation_of_a_prompt_its_class_does_not_pin_is_refused() -> None:
+    text = INVENTED.replace("      card.markup: 1.0.0\n", "", 1)
+
+    with pytest.raises(PromptRegistryError, match=r"card\.markup"):
+        parse(text)
+
+
+@pytest.mark.parametrize("text", ["", "- format: 1\n", "format: [1\n"], ids=["empty", "a-list", "not-yaml"])
+def test_text_that_is_not_a_yaml_mapping_is_refused(text: str) -> None:
+    with pytest.raises(PromptRegistryError, match="invented/promoted.yaml"):
+        parse(text)
+
+
+def test_reading_a_missing_manifest_is_refused_naming_the_path(tmp_path: Path) -> None:
+    with pytest.raises(PromptRegistryError, match="promoted.yaml"):
+        PromotionManifest.read(tmp_path / "promoted.yaml")
+
+
+# Consistency with the lock and the routing file, on invented files ------------------------------
+
+
+def invented_lock(**extra: LockedVersion) -> PromptLock:
+    versions: dict[tuple[str, str], LockedVersion] = {
+        ("card.select", "1.0.0"): LockedVersion(SELECT_DIGEST, "x.Select", TaskClass.COMPLEX_REASONING),
+        ("card.markup", "1.0.0"): LockedVersion(MARKUP_DIGEST, "x.Markup", TaskClass.COMPLEX_REASONING),
+        ("search.expand", "2.1.0"): LockedVersion("c" * 64, "x.Expand", TaskClass.HIGH_VOLUME),
+    }
+    for key, locked in extra.items():
+        prompt_id, version = key.split("@")
+        versions[(prompt_id, version)] = locked
+    return PromptLock(versions)
+
+
+def invented_routing(**changes: dict[str, Any]) -> RoutingPolicy:
+    routes: dict[str, dict[str, Any]] = {
+        "complex_reasoning": {
+            "provider": "bedrock",
+            "model_id": "invented.model-large",
+            "max_tokens": 4096,
+            "region": "us-east-1",
+            "timeout_seconds": 30,
+        },
+        "high_volume": {
+            "provider": "bedrock",
+            "model_id": "invented.model-small",
+            "max_tokens": 512,
+            "region": "us-east-1",
+            "timeout_seconds": 30,
+        },
+        "embeddings": {
+            "provider": "bedrock",
+            "model_id": "invented.embedder",
+            "region": "us-east-1",
+            "timeout_seconds": 30,
+        },
+    }
+    for task_class, fields in changes.items():
+        if fields:
+            routes[task_class] = {
+                **routes.get(
+                    task_class, {"provider": "bedrock", "region": "us-east-1", "timeout_seconds": 30}
+                ),
+                **fields,
+            }
+        else:
+            del routes[task_class]
+    return RoutingPolicy.model_validate({"version": 1, "routes": routes})
+
+
+def test_a_manifest_that_agrees_with_the_lock_and_the_routing_file_has_no_problems() -> None:
+    assert parse().consistency_problems(lock=invented_lock(), routing=invented_routing()) == ()
+
+
+def test_a_newer_released_version_left_unpromoted_is_no_problem() -> None:
+    """v1-e09-t09 releases card.select and card.markup 1.1.0 into the lock; nothing pins them yet."""
+    lock = invented_lock(
+        **{
+            "card.select@1.1.0": LockedVersion("d" * 64, "x.Select", TaskClass.COMPLEX_REASONING),
+            "card.markup@1.1.0": LockedVersion("e" * 64, "x.Markup", TaskClass.COMPLEX_REASONING),
+        }
+    )
+
+    manifest = parse()
+
+    assert manifest.consistency_problems(lock=lock, routing=invented_routing()) == ()
+    assert manifest.version_of("card.select") == "1.0.0"
+
+
+@pytest.mark.parametrize(
+    ("manifest_text", "lock", "routing", "named"),
+    [
+        (
+            INVENTED.replace("search.expand: 2.1.0", "search.expand: 2.2.0"),
+            invented_lock(),
+            invented_routing(),
+            "search.expand",
+        ),
+        (
+            INVENTED.replace(
+                "      card.markup: 1.0.0\n", "      card.markup: 1.0.0\n      model.repair: 1.0.0\n"
+            ),
+            invented_lock(),
+            invented_routing(),
+            "model.repair",
+        ),
+        (
+            INVENTED,
+            invented_lock(
+                **{"search.expand@2.1.0": LockedVersion("c" * 64, "x.Expand", TaskClass.COMPLEX_REASONING)}
+            ),
+            invented_routing(),
+            "search.expand",
+        ),
+        (
+            INVENTED,
+            invented_lock(
+                **{"search.rewrite@1.0.0": LockedVersion("f" * 64, "x.Rewrite", TaskClass.HIGH_VOLUME)}
+            ),
+            invented_routing(),
+            "search.rewrite",
+        ),
+        (
+            INVENTED,
+            invented_lock(),
+            invented_routing(complex_reasoning={"model_id": "invented.other"}),
+            "invented.other",
+        ),
+        (INVENTED, invented_lock(), invented_routing(high_volume={"max_tokens": 1024}), "1024"),
+        (INVENTED, invented_lock(), invented_routing(rerank={"model_id": "invented.reranker"}), "rerank"),
+        (INVENTED, invented_lock(), invented_routing(embeddings={}), "embeddings"),
+    ],
+    ids=[
+        "a-pin-the-lock-does-not-hold",
+        "a-pin-of-an-unreleased-prompt",
+        "a-pin-under-another-class-than-its-lock-entry",
+        "a-locked-prompt-nothing-pins",
+        "another-model-in-prod",
+        "another-max-tokens-in-prod",
+        "a-class-prod-routes-the-manifest-lacks",
+        "a-class-the-manifest-has-prod-does-not-route",
+    ],
+)
+def test_each_disagreement_with_the_lock_or_the_routing_file_is_a_problem_naming_it(
+    manifest_text: str, lock: PromptLock, routing: RoutingPolicy, named: str
+) -> None:
+    problems = parse(manifest_text).consistency_problems(lock=lock, routing=routing)
+
+    assert len(problems) == 1, problems
+    assert named in problems[0]
+
+
+# The committed manifest -------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def committed() -> PromotionManifest:
+    return PromotionManifest.read(MANIFEST)
+
+
+def test_the_committed_manifest_agrees_with_the_committed_lock_and_prod_routing_file(
+    committed: PromotionManifest,
+) -> None:
+    assert (
+        committed.consistency_problems(lock=PromptLock.read(LOCK), routing=RoutingPolicy.load(PROD_ROUTING))
+        == ()
+    )
+
+
+@pytest.mark.parametrize(
+    ("prompt_id", "call_site_version"),
+    [
+        (CARD_SELECT_PROMPT_ID, CARD_SELECT_VERSION),
+        (CARD_MARKUP_PROMPT_ID, CARD_MARKUP_VERSION),
+        (REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION),
+        (CLASSIFY_POSITION_PROMPT_ID, CLASSIFY_POSITION_VERSION),
+        (CLASSIFY_BLOCK_PROMPT_ID, CLASSIFY_BLOCK_VERSION),
+        (EXPAND_PROMPT_ID, EXPAND_PROMPT_VERSION),
+    ],
+)
+def test_every_call_site_sends_the_version_the_manifest_promotes(
+    committed: PromotionManifest, prompt_id: str, call_site_version: str
+) -> None:
+    """A pin changed without its constant, or a constant without its pin, fails here."""
+    assert committed.version_of(prompt_id) == call_site_version, (
+        f"{prompt_id}: the call site sends {call_site_version}, config/promoted.yaml promotes "
+        f"{committed.version_of(prompt_id)}; a promotion changes both in one pull request"
+    )
+
+
+def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
+    committed: PromotionManifest,
+) -> None:
+    tied = {
+        CARD_SELECT_PROMPT_ID,
+        CARD_MARKUP_PROMPT_ID,
+        REPAIR_PROMPT_ID,
+        CLASSIFY_POSITION_PROMPT_ID,
+        CLASSIFY_BLOCK_PROMPT_ID,
+        EXPAND_PROMPT_ID,
+    }
+
+    assert set(committed.pins) == tied
+
+
+def test_the_card_class_golden_report_measures_the_promoted_state(committed: PromotionManifest) -> None:
+    card = committed.classes[TaskClass.COMPLEX_REASONING]
+    assert card.golden_evaluation is not None
+    report = json.loads((REPO_ROOT / card.golden_evaluation.report).read_text(encoding="utf-8"))
+    lock = PromptLock.read(LOCK)
+    route = RoutingPolicy.load(PROD_ROUTING).route_for(TaskClass.COMPLEX_REASONING)
+
+    assert {p["prompt_id"]: p["version"] for p in report["prompts"]} == {
+        prompt_id: card.prompts[prompt_id] for prompt_id in card.golden_evaluation.prompts
+    }
+    for prompt in report["prompts"]:
+        assert prompt["body_sha256"] == lock.versions[(prompt["prompt_id"], prompt["version"])].body_sha256
+    assert (report["route"]["model_id"], report["route"]["max_tokens"], report["route"]["temperature"]) == (
+        route.model_id,
+        route.max_tokens,
+        route.temperature,
+    )
+    assert report["run"]["mode"] == "replay"
+    assert report["run"]["split"] == "all"

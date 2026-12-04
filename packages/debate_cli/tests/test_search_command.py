@@ -222,6 +222,7 @@ EVERY_FLAG: Final = [
     "--format",
     "--save",
     "--json",
+    "--within",
 ]
 
 
@@ -2648,6 +2649,116 @@ def test_help_says_a_search_suggests_narrower_searches() -> None:
     assert result.exit_code == ExitCode.OK
     help_text = " ".join(result.stdout.replace("│", " ").split())
     assert "up to 5 narrower searches to copy" in help_text
+
+
+# ------------------------------------------------------------------------------------------------
+# Each result's subjects in the saved file, for search --within (v1-e08-t27)
+# ------------------------------------------------------------------------------------------------
+
+RESULT_KEYS_BEFORE_SUBJECTS: Final = {
+    "rank",
+    "provider_order",
+    "score",
+    "lexical_score",
+    "features",
+    "contributions",
+    "explanation",
+    "title",
+    "url",
+    "canonical_url",
+    "publication",
+    "authors",
+    "published_at",
+    "source_type",
+    "open_access",
+    "open_access_url",
+    "citation_count",
+    "identifiers",
+    "providers",
+    "provider_record_ids",
+    "matched_on",
+    "field_sources",
+    "article_id",
+    "access_status",
+}
+"""Every key a saved result had before v1-e08-t27, by hand: none changes, and only `subjects` joins."""
+
+SAVED_SUBJECTS: Final = {
+    "W5550100001": ["de-extinction", "conservation ethics", "animal welfare", "extinction", "biotechnology", "woolly mammoth"],
+    "W5550100002": ["de-extinction", "conservation ethics", "animal welfare", "nature's value", "extinction", "biotechnology"],
+    "W5550100003": ["de-extinction", "animal welfare", "conservation ethics", "nature's value", "extinction", "biotechnology"],
+    "W5550100004": ["de-extinction", "conservation ethics", "animal welfare", "nature's value", "biotechnology"],
+    "W5550100005": [
+        "de-extinction",
+        "conservation ethics",
+        "biodiversity conservation",
+        "genetic rescue",
+        "human-animal relations",
+        "biotechnology",
+    ],
+    "W5550100006": ["de-extinction", "biodiversity conservation", "human-animal relations", "genetic rescue", "biotechnology"],
+}
+"""By hand, from `works_keywords.body.json`: each work's usable keywords in its order, W2's repeated
+`animal welfare` once. W7 has none and W8's are all unusable, so neither carries `subjects`."""
+
+
+def test_save_keeps_each_results_subjects_for_search_within(seams: Seams, tmp_path: Path) -> None:
+    seams.providers.works_body = KEYWORDS_BODY
+    saved = tmp_path / "search.json"
+
+    result = search("de-extinction", "--save", str(saved), json_output=True)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    on_file = json.loads(saved.read_text(encoding="utf-8"))
+    by_work = {item["provider_record_ids"]["openalex"]: item for item in on_file["results"]}
+    assert {work: [entry["name"] for entry in item.get("subjects", [])] for work, item in by_work.items()} == {
+        **SAVED_SUBJECTS,
+        "W5550100007": [],
+        "W5550100008": [],
+    }
+    assert by_work["W5550100002"]["subjects"][3] == {
+        "name": "nature's value",
+        "scheme": "openalex_keyword",
+        "id": "https://openalex.org/keywords/natures-value",
+    }
+    for work, item in by_work.items():
+        expected = RESULT_KEYS_BEFORE_SUBJECTS | ({"subjects"} if work in SAVED_SUBJECTS else set())
+        assert set(item) == expected, work
+    assert on_file == envelope(result)["data"]
+
+
+def test_save_for_search_within_keeps_no_abstract(seams: Seams, tmp_path: Path) -> None:
+    """The default body's work has an abstract (`ABSTRACTSENTINEL`): the saved file carries none of it."""
+    saved = tmp_path / "search.json"
+
+    result = search("midterm elections", "--since", "2026-09-14", "--save", str(saved))
+
+    assert result.exit_code == ExitCode.OK, result.output
+    text = saved.read_text(encoding="utf-8")
+    assert not [word for word in SENTINELS if word in text]
+    assert all(set(item) <= RESULT_KEYS_BEFORE_SUBJECTS | {"subjects"} for item in json.loads(text)["results"])
+
+
+def test_search_within_a_saved_search_narrows_it_with_no_provider_request(seams: Seams, tmp_path: Path) -> None:
+    """End to end: a real search saved, then narrowed. `welfare` is in no title, so the four works whose
+    keywords name animal welfare are kept, in their saved ranks, and no request is sent."""
+    seams.providers.works_body = KEYWORDS_BODY
+    saved = tmp_path / "search.json"
+    first = search("de-extinction", "--save", str(saved))
+    assert first.exit_code == ExitCode.OK, first.output
+    on_file = json.loads(saved.read_text(encoding="utf-8"))
+    rank_of = {item["provider_record_ids"]["openalex"]: item["rank"] for item in on_file["results"]}
+    asked = len(seams.providers.requests)
+
+    result = search("--within", str(saved), "welfare", json_output=True)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    data = envelope(result)["data"]
+    assert [item["rank"] for item in data["results"]] == sorted(
+        rank_of[work] for work in KEYWORD_WORKS["animal welfare"]
+    )
+    assert data["providers"] == data["provider_calls"] == []
+    assert len(seams.providers.requests) == asked
 
 
 # ------------------------------------------------------------------------------------------------

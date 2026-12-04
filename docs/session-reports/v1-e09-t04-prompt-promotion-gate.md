@@ -699,9 +699,61 @@ Only Charlie applies it.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted for a partial merge. ac1, ac2 and ac4 pass (ac4 by tests and locally). The required check,
+ac3's remaining part, and the CI demonstrations are the operator's after the merge, so the Goal stays
+`InProgress`.
+
+* **Built to the rulings of 2026-12-03, items 1 to 4.**
+  * `promoted.yaml` covers every class in prod's routing file.
+  * `PromptRegistry.get(…, PROMOTED)` resolves through `PromotionManifest`.
+  * A test ties every call-site constant to its pin, and passes with t09's newer versions released
+    and unpromoted.
+  * `compare_evals.py` reads committed JSON and YAML only. The baseline comes from main with
+    `git show`, and main's thresholds gate.
+  * The label rule is in.
+  * The workflow runs on pull requests into main and on dispatch: no paths filter, `contents: read`,
+    no secret, never in `ci`.
+* **The PM checked the diff.** The 14 files are inside the amended packages, and none of t09's files
+  is touched.
+* **The evidence.**
+  * Red: 109 failed, 15 passed: the accept-the-good-case tests, as they should.
+  * 20 planted breaks were caught on assertions, the PM's four among them.
+  * Locally, the gate passes this branch by the first-promotion path, and fails both demonstration
+    branches for the right reasons: Haiku under every event floor, and the unmatched route naming the
+    harness command.
+* **The noise recording is honest about what one sample can say.** −1.05 and −0.19 points macro is
+  within 2, so the threshold stands. A card moved by 15 points. A false fail on an equal candidate
+  stays possible, and ruling 3 accepts that. If false fails become a nuisance, the options in
+  Follow-up work come back to the PM (more than one recording, or a wider held-out split, which is
+  the coach's corpus).
+* **Deviations 1 to 8 are accepted.** Six constants tied rather than four is the ruling's own
+  "every". Refusing a changed repair pin on a report that cannot show it, and asking for the label on
+  a card body change beside the thresholds, are both conservative readings, which is right.
+* **One live call, stated by the session.** `gh label list` was read-only and printed three label
+  names. It is against the sessions' rule that network calls are the operator's. Noted, with no harm
+  done, and not to be repeated.
+* **After the merge, the operator's order:**
+  1. D1 to D3, the pushes and dispatches;
+  2. the PM reads the three runs;
+  3. C1 deletes the demo branches;
+  4. the `coach-approved` label is created if missing;
+  5. R1, the required check, only on the PM's word.
+
+  If this merges before the next promotion, that promotion's pull request runs `prompt-promotion`
+  as an ordinary, not-yet-required check. It should pass by the first-promotion path. The PM reads
+  it as the pass demonstration.
+* **Follow-ups go to the PM's list:** the month-to-date budget task (filed in the next batch),
+  back-merge.yml re-running the gate, the promotion template's line, and the runbook's harness
+  commands once v1-e09-t09 adds its version options.
+* **The checks.** The affected set (317 files, through the registry) stopped at 3% under load, with no
+  failure. It goes to the pull request's `ci`. The 1,279 tests in the neighbourhood pass. **Merge on
+  a green `ci`.**
+
+`scripts/task pr --partial`

@@ -1413,8 +1413,9 @@ def shingles_of(text: str) -> frozenset[str]:
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="reads a key through termios")
+@pytest.mark.parametrize("start_delay", [0.0, 0.5], ids=["prompt-start", "slow-start"])
 def test_one_key_answers_and_a_key_pressed_before_the_question_is_discarded(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], start_delay: float
 ) -> None:
     """A key pressed twice must not answer the next pair before anyone has seen it.
 
@@ -1425,6 +1426,7 @@ def test_one_key_answers_and_a_key_pressed_before_the_question_is_discarded(
     import pty
     import select
     import threading
+    import time
     import tty
 
     controller, terminal = pty.openpty()
@@ -1451,6 +1453,13 @@ def test_one_key_answers_and_a_key_pressed_before_the_question_is_discarded(
             tty.setcbreak(terminal)
             os.write(controller, b"s")  # pressed while the pair was being drawn
             assert select.select([terminal], [], [], 1.0)[0], "the early key never reached the terminal"
+            setcbreak = tty.setcbreak
+
+            def slow_setcbreak(descriptor: int, when: int = 2) -> None:
+                time.sleep(start_delay)
+                setcbreak(descriptor, when)
+
+            monkeypatch.setattr(tty, "setcbreak", slow_setcbreak)
             for key in keys:
                 key.start()
             answer = script.read_key("> ")

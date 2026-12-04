@@ -330,8 +330,9 @@ COMMITTED_PRICES = {
 
 ROUTED_MODELS = {
     "model_routing.dev.yaml": {
-        # Haiku 4.5 and Sonnet 4.6 while the account's 5.5 quotas are held at zero (v1-e05-t13).
-        "complex_reasoning": "anthropic.claude-haiku-4-5-20251001-v1:0",
+        # Haiku 4.5 and Sonnet 4.6 while the account's 5.5 quotas are held at zero (v1-e05-t13), card
+        # selection on Sonnet 4.6 since Charlie's decision of 2026-12-03 (v1-e09-t08).
+        "complex_reasoning": "anthropic.claude-sonnet-4-6",
         "high_volume": "anthropic.claude-haiku-4-5-20251001-v1:0",
         "deep_audit": "anthropic.claude-sonnet-4-6",
         "embeddings": "amazon.titan-embed-text-v2:0",
@@ -346,7 +347,7 @@ ROUTED_MODELS = {
     },
     "model_routing.prod.yaml": {
         # The models dev routes to, class for class, while the 5.5 quotas are held at zero (v1-e05-t20).
-        "complex_reasoning": "anthropic.claude-haiku-4-5-20251001-v1:0",
+        "complex_reasoning": "anthropic.claude-sonnet-4-6",
         "high_volume": "anthropic.claude-haiku-4-5-20251001-v1:0",
         "deep_audit": "anthropic.claude-sonnet-4-6",
         "embeddings": "amazon.titan-embed-text-v2:0",

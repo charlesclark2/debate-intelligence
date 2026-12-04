@@ -13,6 +13,7 @@ identifiers, so they survive the next model release.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 
@@ -526,6 +527,88 @@ def test_no_committed_claude_route_sends_a_temperature(name: str) -> None:
     assert claude_routes
     assert all(route.temperature is None for route in claude_routes)
     assert all(route.inference_profile is not None for route in claude_routes)
+
+
+# ---------------------------------------------------------------------------------------------
+# Card selection on Sonnet 4.6 (v1-e09-t08-card-selection-routes-to-sonnet-4-6)
+# ---------------------------------------------------------------------------------------------
+
+ENVIRONMENT_ROUTING_FILES = ("model_routing.dev.yaml", "model_routing.prod.yaml")
+
+CARD_SELECTION_AS_EVALUATED = {
+    "model_id": "anthropic.claude-sonnet-4-6",
+    "inference_profile": "us.anthropic.claude-sonnet-4-6",
+    "region": "us-east-1",
+    "max_tokens": 16384,
+    "temperature": None,
+}
+"""The route v1-e09-t03's Sonnet 4.6 baseline was recorded on (deep_audit standing in for
+complex_reasoning), written out by hand from that report's `route`; Charlie's decision of 2026-12-03
+moves card selection onto exactly it."""
+
+SONNET_4_6_BASELINE = (
+    REPOSITORY_ROOT / "tests" / "evals" / "baselines" / "card_spans"
+    / "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json"
+    if REPOSITORY_ROOT is not None
+    else None
+)
+
+
+def _route_fields(route: ModelRoute) -> dict[str, object]:
+    return {
+        "model_id": route.model_id,
+        "inference_profile": route.inference_profile,
+        "region": route.region,
+        "max_tokens": route.max_tokens,
+        "temperature": route.temperature,
+    }
+
+
+@pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
+@pytest.mark.parametrize("name", ENVIRONMENT_ROUTING_FILES)
+def test_card_selection_routes_to_sonnet_4_6_as_the_golden_evaluation_measured_it(name: str) -> None:
+    """complex_reasoning (card.select, card.markup and their repair) on the route the baseline recorded."""
+    assert REPOSITORY_ROOT is not None and SONNET_4_6_BASELINE is not None
+    policy = RoutingPolicy.load(REPOSITORY_ROOT / "config" / name)
+    route = policy.route_for(TaskClass.COMPLEX_REASONING)
+
+    assert _route_fields(route) == CARD_SELECTION_AS_EVALUATED
+    # deep_audit's 600 seconds for the same 16384 tokens: the 8192-token route had 300.
+    assert route.timeout_seconds == 600
+    assert route == policy.route_for(TaskClass.DEEP_AUDIT), "deep_audit's configuration, field for field"
+    recorded = json.loads(SONNET_4_6_BASELINE.read_text(encoding="utf-8"))
+    assert recorded["route"] == CARD_SELECTION_AS_EVALUATED
+    assert recorded["answered_by"] == [CARD_SELECTION_AS_EVALUATED["model_id"]]
+
+
+@pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
+@pytest.mark.parametrize("name", ENVIRONMENT_ROUTING_FILES)
+def test_the_card_selection_move_leaves_high_volume_and_deep_audit_as_they_were(name: str) -> None:
+    """Written by hand from both files before the move (v1-e05-t13, v1-e05-t20)."""
+    assert REPOSITORY_ROOT is not None
+    policy = RoutingPolicy.load(REPOSITORY_ROOT / "config" / name)
+
+    assert {
+        task_class: (*_route_fields(policy.route_for(task_class)).values(), policy.route_for(task_class).timeout_seconds)
+        for task_class in (TaskClass.HIGH_VOLUME, TaskClass.DEEP_AUDIT)
+    } == {
+        TaskClass.HIGH_VOLUME: (
+            "anthropic.claude-haiku-4-5-20251001-v1:0",
+            "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+            "us-east-1",
+            2048,
+            None,
+            60,
+        ),
+        TaskClass.DEEP_AUDIT: (
+            "anthropic.claude-sonnet-4-6",
+            "us.anthropic.claude-sonnet-4-6",
+            "us-east-1",
+            16384,
+            None,
+            600,
+        ),
+    }
 
 
 def test_a_route_can_be_built_directly_for_a_test_double() -> None:

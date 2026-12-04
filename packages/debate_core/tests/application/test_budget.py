@@ -1179,3 +1179,89 @@ def test_a_usage_log_that_cannot_be_read_makes_the_auto_cut_command_cost_unknown
     spent = RunSpend(BudgetRun(RUN), ledger=log, clock=FixedClock(LATE_EVENING), local_zone=CHICAGO).usd()
 
     assert spent is None
+
+
+# ---------------------------------------------------------------------------------------------
+# A card on Sonnet 4.6 fits each profile's daily limit (v1-e09-t08-card-selection-routes-to-sonnet-4-6)
+# ---------------------------------------------------------------------------------------------
+
+LARGEST_GOLDEN_CARD_CALL_BYTES = 146_672
+"""The largest input a card call on the golden corpus makes or could make, as the guard counts it
+(one token per UTF-8 byte of the variables' compact JSON). pf-014's `card.select` carries 139,087
+bytes; resent as its `model.repair`, with the rendered system prompt and the schema and no problem
+listed, 146,672. Measured on 2026-12-03 over the local digest-checked snapshot copies, counts only.
+Each problem a repair lists adds a short line of field names and counts."""
+
+SONNET_4_6_OUTPUT_CEILING = 0.24576
+"""complex_reasoning's 16,384 max_tokens at Sonnet 4.6's committed $0.015 per 1K output tokens."""
+
+LARGEST_GOLDEN_CARD_CEILING = 0.685776
+"""146,672 bytes at the committed $0.003 per 1K input tokens, $0.440016, plus $0.24576."""
+
+
+def card_call_of(size: int) -> ModelPrompt:
+    """A `card.select`-shaped prompt whose variables are `size` bytes of compact JSON.
+
+    `{"numbered_snapshot":"` is 22 bytes, `","research_need":"` 19 and `"}` 2: 43 around the text.
+    """
+    return ModelPrompt(
+        prompt_id="card.select",
+        prompt_version="1.0.0",
+        variables={"numbered_snapshot": "a" * (size - 63), "research_need": "b" * 20},
+    )
+
+
+def profile_settings(environment: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
+    """The committed profile as it stands, its routing file and limits included; only the data directory moved."""
+    for name in list(os.environ):
+        if name.startswith("DEBATE_"):
+            monkeypatch.delenv(name, raising=False)
+    return load_settings(
+        environment=environment,
+        overrides={"storage": {"data_dir": str(tmp_path / "data")}},
+        env_file=tmp_path / "no.env",
+    )
+
+
+@pytest.mark.parametrize(
+    ("environment", "daily_limit", "to_spare"), [("dev", 2.0, 1.314224), ("prod", 3.0, 2.314224)]
+)
+async def test_the_largest_card_call_on_sonnet_4_6_fits_each_profile_s_daily_limit(
+    environment: str, daily_limit: float, to_spare: float, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The guard's largest single reservation for a card, at the committed routes and prices.
+
+    Admitted on a day with nothing spent, with `to_spare` left over; refused once the day has spent a
+    cent more than that, so the figure is the guard's own and not only arithmetic.
+    """
+    settings = profile_settings(environment, tmp_path, monkeypatch)
+    prompt = card_call_of(LARGEST_GOLDEN_CARD_CALL_BYTES)
+    committed_pricing = ModelPricing.load(REPOSITORY_ROOT / "config" / "model_pricing.yaml")
+    pricer = RoutePricing(RoutingPolicy.from_settings(settings), committed_pricing)
+
+    variables = json.dumps(prompt.variables, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    assert len(variables.encode("utf-8")) == LARGEST_GOLDEN_CARD_CALL_BYTES
+    assert settings.models.budget_usd_daily == daily_limit
+    assert settings.models.budget_usd_per_run is None
+    smallest = pricer.structured_ceiling(TaskClass.COMPLEX_REASONING, card_call_of(63), None)
+    assert (smallest.model_id, smallest.usd) == ("anthropic.claude-sonnet-4-6", pytest.approx(SONNET_4_6_OUTPUT_CEILING))
+    ceiling = pricer.structured_ceiling(TaskClass.COMPLEX_REASONING, prompt, None)
+    assert ceiling.usd == pytest.approx(LARGEST_GOLDEN_CARD_CEILING)
+    assert daily_limit - LARGEST_GOLDEN_CARD_CEILING == pytest.approx(to_spare)
+
+    admitted = MeteredRouter([(VALID, 1, 1)])
+    await factory_router(settings, admitted, "live", tmp_path, None).generate_structured(
+        TaskClass.COMPLEX_REASONING, prompt, ContractPassage
+    )
+    assert admitted.calls == ["card.select"]
+
+    usage = UsageLog.for_data_dir(settings.storage.data_dir, local_zone=CHICAGO)
+    usage.append(earlier_record(round(to_spare + 0.01, 6)))
+    refused = MeteredRouter([(VALID, 1, 1)])
+    with pytest.raises(BudgetExceededError) as raised:
+        await factory_router(settings, refused, "live", tmp_path, None).generate_structured(
+            TaskClass.COMPLEX_REASONING, prompt, ContractPassage
+        )
+    assert refused.calls == []
+    assert (raised.value.limit_name, raised.value.limit_usd) == ("per-day", daily_limit)
+    assert raised.value.ceiling_usd == pytest.approx(LARGEST_GOLDEN_CARD_CEILING)

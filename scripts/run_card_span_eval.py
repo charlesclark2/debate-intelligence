@@ -49,6 +49,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -93,7 +94,7 @@ from debate_core.integrations.models.record_replay import RecordReplayModelRoute
 from debate_core.integrations.models.routing_policy import ModelRoute, RoutingPolicy  # noqa: E402
 from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing  # noqa: E402
 
-__all__ = ["main"]
+__all__ = ["RecordedReplay", "checkout_prompts", "main", "recorded_replay"]
 
 PROMPT_IDS: Final = ("card.select", "card.markup")
 """The two calls a cut makes, in order; the report and its file name carry their versions."""
@@ -124,7 +125,24 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--cassettes", type=Path, default=DEFAULT_CASSETTES)
     parser.add_argument("--reports", type=Path, default=DEFAULT_REPORTS)
     parser.add_argument("--detail", type=Path, default=DEFAULT_DETAIL)
+    parser.add_argument("--as-recorded", type=Path, metavar="REPORT")
     return parser.parse_args(argv)
+
+
+@dataclass(frozen=True)
+class RecordedReplay:
+    route_name: str
+    route: Mapping[str, Any]
+    split: str
+    prompts: list[dict[str, str]]
+
+
+def recorded_replay(report: Path) -> RecordedReplay:
+    return RecordedReplay(route_name="", route={}, split="", prompts=[])
+
+
+def checkout_prompts() -> list[dict[str, str]]:
+    return []
 
 
 # --------------------------------------------------------------------------------------------

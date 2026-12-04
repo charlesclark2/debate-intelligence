@@ -37,7 +37,7 @@ spec:
         The key test writes its keys after the script is waiting, and gives one answer under
         a slow start, by a test shown failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

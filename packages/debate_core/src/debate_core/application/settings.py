@@ -140,7 +140,7 @@ from debate_core.domain.model_contracts import ModelProvider
 
 __all__ = [
     "BUILTIN_PROFILES",
-    "DEV_DAILY_BUDGET_CAP_USD",
+    "DAILY_BUDGET_BACKSTOP_USD",
     "EVIDENCE_BUCKET_SUFFIX",
     "ENVIRONMENT_VARIABLE",
     "ENV_NESTED_DELIMITER",
@@ -247,25 +247,28 @@ OPENCASELIST_API_BASE_URL: Final = "https://api.opencaselist.com/v1"
 LOOPBACK_HOSTS: Final = frozenset({"127.0.0.1", "localhost", "::1"})
 """The host names an endpoint on this machine may be spelled with."""
 
-DEV_DAILY_BUDGET_CAP_USD: Final = 2.0
-"""The documented ceiling on the dev environment's daily model spend, in USD.
+DAILY_BUDGET_BACKSTOP_USD: Final = 10.0
+"""The fixed backstop on one day's model spend in each profile, in USD (v1-e05-t22).
 
-Dev is where untested prompts run, so its budget is small by policy
-(`docs/process/branching-and-environments.md`, "Model spend"). The committed dev profile and the
-built-in dev profile both stay at or under it, which `test_settings_environments.py` checks; an
-operator can still set a lower value, or a higher one through `DEBATE_MODELS__BUDGET_USD_DAILY` on
-their own machine, and `config show` names where it came from.
+A day may spend what its month has accrued (`models.budget_usd_monthly` x d / N, the BudgetGuard's
+month-to-date allowance), and this holds it to $10 whatever has carried forward, so a runaway
+command late in a month cannot spend the unspent balance in one day
+(`docs/process/branching-and-environments.md`, "Model spend"). `models.budget_usd_daily` is it: the
+committed and built-in dev and prod profiles set exactly this, which `test_settings_environments.py`
+checks. An operator can still set a lower value, or a higher one, through
+`DEBATE_MODELS__BUDGET_USD_DAILY` on their own machine, and `config show` names where it came from.
+It replaced dev's fixed $2 and prod's fixed $3 a day.
 """
 
 MONTHLY_MODEL_BUDGET_CEILING_USD: Final = 100.0
 """The coach's ceiling on model spend in each profile, in USD a calendar month (2026-12-03).
 
-`models.budget_usd_monthly` holds a month to it, in America/Chicago (v1-e05-t15). Both bundled
-profiles, dev and prod, set exactly this (v1-e05-t21), and prod's daily limit is it over thirty
-days, rounded down to the half dollar: $3. No committed profile sets a model budget above it, which
-`test_settings_environments.py` checks. The account's total is two profiles' worth, $200, and that
-is what the AWS Budgets alarm (v1-e05-t16) watches: what AWS bills, which no one machine's usage log
-can see.
+`models.budget_usd_monthly` holds a month to it, in America/Chicago (v1-e05-t15), and a day to what
+it has accrued by then, under the $10 backstop (:data:`DAILY_BUDGET_BACKSTOP_USD`, v1-e05-t22). Both
+bundled profiles, dev and prod, set exactly this (v1-e05-t21). No committed profile sets a model
+budget above it, which `test_settings_environments.py` checks. The account's total is two profiles'
+worth, $200, and that is what the AWS Budgets alarm (v1-e05-t16) watches: what AWS bills, which no
+one machine's usage log can see.
 """
 
 RESERVED_SETTING_PATTERNS: Final = ("providers.*_api_key", "providers.*_token")
@@ -1297,11 +1300,12 @@ class ModelSettings(SettingsGroup):
         default=None,
         ge=0,
         description=(
-            "Ceiling on model spend per local day, across every run on this machine, in USD; unset is "
-            "no limit. Enforced by the BudgetGuard (debate_core.application.budget, v1-e05-t07) "
-            "against the day's usage log. Dev's is $2, the capped sample's allowance; prod's $3, "
-            "the coach's $100 a month over thirty days (v1-e05-t21). With a limit, a model with no "
-            "price in config/model_pricing.yaml is refused rather than treated as free."
+            "The backstop on model spend per local day, across every run on this machine, in USD; "
+            "unset is no limit. Enforced by the BudgetGuard (debate_core.application.budget, "
+            "v1-e05-t07) against the day's usage log, beside the month-to-date allowance that "
+            "budget_usd_monthly sets: a day may spend what the month has accrued, but never more "
+            "than this (v1-e05-t22). Dev's and prod's are $10. With a limit, a model with no price "
+            "in config/model_pricing.yaml is refused rather than treated as free."
         ),
     )
     budget_usd_monthly: float | None = Field(
@@ -1311,8 +1315,10 @@ class ModelSettings(SettingsGroup):
             "Ceiling on model spend per calendar month in America/Chicago, across every run on this "
             "machine, in USD; unset is no limit. Enforced by the BudgetGuard as the daily limit is, "
             "against every record of the month in the usage log, each placed by its own timestamp "
-            "(v1-e05-t15). With a limit, a model with no price in config/model_pricing.yaml is "
-            "refused rather than treated as free."
+            "(v1-e05-t15). It also sets the month-to-date allowance: by day d of an N-day month the "
+            "month may have spent this x d / N, so unused days carry forward (v1-e05-t22). With a "
+            "limit, a model with no price in config/model_pricing.yaml is refused rather than "
+            "treated as free."
         ),
     )
     budget_usd_per_run: float | None = Field(
@@ -1617,7 +1623,7 @@ def _builtin_profiles() -> dict[Environment, dict[str, Any]]:
             },
             "models": {
                 "routing_file": Path("config/model_routing.dev.yaml"),
-                "budget_usd_daily": DEV_DAILY_BUDGET_CAP_USD,
+                "budget_usd_daily": DAILY_BUDGET_BACKSTOP_USD,
                 "budget_usd_monthly": MONTHLY_MODEL_BUDGET_CEILING_USD,
             },
         },
@@ -1629,7 +1635,7 @@ def _builtin_profiles() -> dict[Environment, dict[str, Any]]:
             },
             "models": {
                 "routing_file": Path("config/model_routing.prod.yaml"),
-                "budget_usd_daily": 3.0,
+                "budget_usd_daily": DAILY_BUDGET_BACKSTOP_USD,
                 "budget_usd_monthly": MONTHLY_MODEL_BUDGET_CEILING_USD,
             },
         },

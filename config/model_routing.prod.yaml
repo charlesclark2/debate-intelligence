@@ -5,8 +5,8 @@
 # explains each task class, where the identifiers come from and why no Claude route sets a
 # temperature.
 #
-# Each class is routed under the prod daily and monthly budgets (models.budget_usd_daily and
-# models.budget_usd_monthly in config/profiles/prod.toml, $100 a month). Dev and prod must never share
+# Each class is routed under the prod daily backstop and monthly budget (models.budget_usd_daily and
+# models.budget_usd_monthly in config/profiles/prod.toml, $10 a day and $100 a month). Dev and prod must never share
 # this file (v1-e01-t09's spec forbids it). Identifiers checked against the AWS Bedrock model cards on
 # 2026-10-16 (v1-e05-t01-model-router-port).
 #

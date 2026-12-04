@@ -354,14 +354,15 @@ def test_version_does_not_load_settings(monkeypatch: pytest.MonkeyPatch) -> None
 
 @pytest.mark.parametrize(
     ("environment", "budget"),
-    # Dev's $2 a day is the capped sample's allowance (PM ruling, 2026-10-27); prod's $3 is the
-    # coach's $100 a month over thirty days, rounded down to the half dollar (v1-e05-t21).
-    [("dev", 2.0), ("prod", 3.0)],
+    # Both profiles set the $10 backstop on the day and $100 a month since v1-e05-t22 (the PM's ruling
+    # of 2026-12-03); before it dev's $2 and prod's $3 a day differed too.
+    [("dev", 10.0), ("prod", 10.0)],
 )
 def test_the_committed_dev_and_prod_profiles_differ_in_config_show(
     environment: str, budget: float, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """v1-e01-t09 ac4, from a source checkout: data_dir, routing file and budget all differ."""
+    """v1-e01-t09 ac4, from a source checkout: data_dir and routing file differ, and each profile's
+    budgets are its own (the same values in both since v1-e05-t22)."""
     from debate_core.application.settings import find_repository_root
 
     root = find_repository_root(Path(__file__).parent)

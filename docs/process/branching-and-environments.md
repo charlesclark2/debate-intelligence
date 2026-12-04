@@ -40,7 +40,7 @@ dev is the pre-production validation environment.)
 | **V1 (CLI, v1.0–v1.3)** | Pre-release build `vX.Y.Z-dev.N` published as a GitHub pre-release; installed with `uv tool install` from the pre-release tag; `DEBATE_ENV=dev` uses a separate data dir and dev provider/model config | Stable tagged release `vX.Y.Z` the team installs; `DEBATE_ENV=prod` |
 | **V2+ (AWS)** | Separate AWS account/state (`infrastructure/envs/dev`), dev Cognito pool, dev domain | `infrastructure/envs/prod`, prod Cognito pool, prod domain |
 | Data | Cloud dev (V2+): synthetic/test accounts and scrubbed fixtures only — **never real student data**. V1 dev channel: runs on the tester's own machine against public sources; nothing leaves it | Real users (students may be minors — §14) |
-| Model spend | $2 a day and $100 a month; replay router where possible | $3 a day and $100 a month (E19 sets production quotas) |
+| Model spend | $100 a month, a day up to what the month has accrued, under a $10 backstop; replay router where possible | $100 a month, a day up to what the month has accrued, under a $10 backstop (E19 sets production quotas) |
 | Deploy | Automatic on merge to `dev` | Automatic on merge to `main`, **after** the `production` environment approval |
 
 ## What "validated in dev" means
@@ -377,7 +377,18 @@ no committed budget is above it. Both profiles set `models.budget_usd_monthly = 
 month in America/Chicago. The account's total is two profiles' worth, **$200 a month**, and that is
 what the AWS Budgets alarm (`v1-e05-t16`, `modules/model_spend_budget`) watches: what AWS bills,
 which no one machine's usage log sees. The alarm notifies and never stops spend; the usage log's
-monthly limit is what refuses a call. The dev budget is capped at **$2/day**
-(`DEV_DAILY_BUDGET_CAP_USD`), the capped landscape sample's allowance (the PM's ruling of
-2026-10-27). Prod's is **$3/day**, the $100 over thirty days, rounded down to the half dollar (the
-rule that gave $1.50 from the $50 month before, `v1-e05-t15`).
+monthly limit is what refuses a call.
+
+**A day may spend what the month has accrued** (`v1-e05-t22`, the PM's ruling of 2026-12-03). By
+day d of an N-day month in America/Chicago, the month's spend may reach `budget_usd_monthly x d / N`,
+so days that spend less carry the rest forward: $3.23 on 1 October, $56.67 on 17 September, the whole
+$100 on a month's last day. Each profile keeps a fixed **$10/day backstop**, `models.budget_usd_daily
+= 10.0` (`DAILY_BUDGET_BACKSTOP_USD`), on the machine's local day, so a runaway command late in a
+month cannot spend the carried balance in one day; `--max-cost` still caps one run. The budget guard
+admits a call only while all four hold, with the call's ceiling and the calls in flight counted: the
+run's limit, the day's backstop, the month and the month-to-date allowance, checked in that order, and
+a refusal names the limit that held (`per-run`, `per-day`, `per-month`, `month-to-date`) with the
+accrued allowance, the month's spend and the backstop. `debate-research usage` shows the same
+figures and, for today, what remains under each. An operator override such as
+`DEBATE_MODELS__BUDGET_USD_DAILY=5` still sets the backstop for that command. The fixed caps this
+replaced, dev's $2 and prod's $3 a day, held a month to about $62 and $93.

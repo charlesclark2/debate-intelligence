@@ -33,9 +33,10 @@ In record and live mode the real router is wrapped before the record-and-replay 
 so every real call is logged to `<data_dir>/usage/YYYY-MM-DD.jsonl`, priced from the
 `model_pricing.yaml` beside the routing file, and refused beforehand when it could take the run, the
 day or the calendar month in America/Chicago past `models.budget_usd_per_run`,
-`models.budget_usd_daily` or `models.budget_usd_monthly` (the month v1-e05-t15). The guard is left
-out when none is set. Replay serves cassettes and the fake answers from fixtures: neither costs anything,
-and neither is wrapped.
+`models.budget_usd_daily` or `models.budget_usd_monthly` (the month v1-e05-t15), or the month past
+what it has accrued by the day, `models.budget_usd_monthly` x d / N (v1-e05-t22), with
+`models.budget_usd_daily` the day's backstop. The guard is left out when none is set. Replay
+serves cassettes and the fake answers from fixtures: neither costs anything, and neither is wrapped.
 
 A router's calls count against the :class:`~debate_core.application.budget.BudgetRun` it is given,
 which its usage records name. A command is one run (v1-e08-t17): its composition root gives every

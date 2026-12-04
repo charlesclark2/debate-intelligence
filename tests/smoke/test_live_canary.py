@@ -28,7 +28,8 @@ import pytest
 from tests.smoke.installed_build import InstalledCli
 
 RELEASE_REPOSITORY = os.environ.get("DEBATE_RELEASE_REPO", "charlesclark2/debate-intelligence")
-DEV_DAILY_BUDGET_CAP_USD = 2.0
+DAILY_BUDGET_BACKSTOP_USD = 10.0
+"""The daily backstop of each profile (v1-e05-t22), a copy: the installed build is what is checked."""
 
 HEAD_REQUEST = """
 import sys
@@ -48,7 +49,7 @@ def test_the_installed_build_reaches_its_own_release_page_over_https(installed_c
     assert settings.exit_code == 0, settings.output
     report = settings.envelope()["data"]
     assert report["environment"] == "dev"  # type: ignore[index]
-    assert report["settings"]["models.budget_usd_daily"] <= DEV_DAILY_BUDGET_CAP_USD  # type: ignore[index]
+    assert report["settings"]["models.budget_usd_daily"] <= DAILY_BUDGET_BACKSTOP_USD  # type: ignore[index]
 
     page = f"https://github.com/{RELEASE_REPOSITORY}"
     if build.tag is not None:

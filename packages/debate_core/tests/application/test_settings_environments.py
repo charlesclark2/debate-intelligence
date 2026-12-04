@@ -5,8 +5,8 @@ it. These tests pin three things:
 
 * the **committed** dev and prod profiles and routing files differ where the task spec says they
   must (data directory, routing file), carry the model budgets the coach set on 2026-12-03
-  (v1-e05-t21; first set by v1-e05-t15), dev's daily budget stays under the documented cap, no
-  budget is above the coach's monthly ceiling in each profile, and both keep the E34
+  (v1-e05-t21; first set by v1-e05-t15), each sets exactly the $10 daily backstop and the $100
+  month (v1-e05-t22), no budget is above the coach's monthly ceiling in each profile, and both keep the E34
   `[caselist] api_enabled` gate an operator recorded in them;
 * an installed build picks its environment from its **build channel** when `DEBATE_ENV` is unset,
   and an explicit choice still wins;
@@ -18,7 +18,6 @@ Expected values are written by hand from the committed files, not read back from
 
 from __future__ import annotations
 
-import math
 import os
 import shutil
 from collections.abc import Iterator
@@ -28,7 +27,7 @@ import pytest
 
 from debate_core.application.settings import (
     BUILTIN_PROFILES,
-    DEV_DAILY_BUDGET_CAP_USD,
+    DAILY_BUDGET_BACKSTOP_USD,
     MONTHLY_MODEL_BUDGET_CEILING_USD,
     Environment,
     environment_for_build_channel,
@@ -38,6 +37,7 @@ from debate_core.application.settings import (
 )
 from debate_core.domain.model_contracts import TaskClass
 from debate_core.integrations.models import RoutingPolicy
+from debate_core.integrations.models.factory import budget_limits
 
 
 def _repository_root() -> Path:
@@ -70,8 +70,8 @@ def no_dotenv(tmp_path: Path) -> Path:
 # ---------------------------------------------------------------------------------------------
 
 
-def test_the_documented_dev_cap_is_two_dollars_a_day() -> None:
-    assert DEV_DAILY_BUDGET_CAP_USD == 2.0
+def test_the_daily_backstop_is_ten_dollars() -> None:
+    assert DAILY_BUDGET_BACKSTOP_USD == 10.0
 
 
 def test_the_coach_s_monthly_ceiling_is_one_hundred_dollars_in_each_profile() -> None:
@@ -88,11 +88,10 @@ def test_committed_dev_and_prod_profiles_differ_in_data_dir_and_routing_file_and
     assert production.storage.data_dir == Path("~/.debate-research/prod").expanduser().absolute()
     assert development.models.routing_file == CONFIG / "model_routing.dev.yaml"
     assert production.models.routing_file == CONFIG / "model_routing.prod.yaml"
-    # Dev's $2 a day is the capped sample's allowance (the PM's ruling of 2026-10-27); prod's $3 is
-    # the coach's $100 a month over thirty days, rounded down to the half dollar. Each profile holds
-    # its month to $100, the coach's decision of 2026-12-03 (v1-e05-t21).
-    assert development.models.budget_usd_daily == 2.0
-    assert production.models.budget_usd_daily == 3.0
+    # Each profile holds its month to $100, the coach's decision of 2026-12-03 (v1-e05-t21), and a
+    # day to what the month has accrued under a $10 backstop (v1-e05-t22).
+    assert development.models.budget_usd_daily == 10.0
+    assert production.models.budget_usd_daily == 10.0
     assert development.models.budget_usd_monthly == 100.0
     assert production.models.budget_usd_monthly == 100.0
     assert development.field_sources["models.budget_usd_daily"] == "profile:config/profiles/dev.toml"
@@ -102,13 +101,17 @@ def test_committed_dev_and_prod_profiles_differ_in_data_dir_and_routing_file_and
     assert production.field_sources["models.routing_file"] == "profile:config/profiles/prod.toml"
 
 
-def test_the_dev_budget_never_exceeds_the_documented_cap(no_dotenv: Path) -> None:
-    committed = load_settings(environment="dev", env_file=no_dotenv).models.budget_usd_daily
-    built_in = BUILTIN_PROFILES[Environment.DEV]["models"]["budget_usd_daily"]
+@pytest.mark.parametrize("environment", [Environment.DEV, Environment.PROD])
+def test_dev_and_prod_set_exactly_the_backstop_and_the_month_committed_and_built_in(
+    environment: Environment, no_dotenv: Path
+) -> None:
+    committed = load_settings(environment=environment.value, env_file=no_dotenv).models
+    built_in = BUILTIN_PROFILES[environment]["models"]
 
-    assert committed is not None
-    assert 0 < committed <= DEV_DAILY_BUDGET_CAP_USD
-    assert 0 < built_in <= DEV_DAILY_BUDGET_CAP_USD
+    assert committed.budget_usd_daily == DAILY_BUDGET_BACKSTOP_USD
+    assert built_in["budget_usd_daily"] == DAILY_BUDGET_BACKSTOP_USD
+    assert committed.budget_usd_monthly == MONTHLY_MODEL_BUDGET_CEILING_USD
+    assert built_in["budget_usd_monthly"] == MONTHLY_MODEL_BUDGET_CEILING_USD
 
 
 @pytest.mark.parametrize("environment", [Environment.DEV, Environment.PROD])
@@ -133,27 +136,25 @@ def test_no_committed_or_built_in_budget_is_above_the_coach_s_ceiling(
 
 
 def test_the_built_in_profiles_carry_the_committed_budgets(no_dotenv: Path) -> None:
-    """A wheel built without config/profiles still gets dev's $2 and prod's $3 a day, and $100 a month."""
-    assert BUILTIN_PROFILES[Environment.DEV]["models"]["budget_usd_daily"] == 2.0
-    assert BUILTIN_PROFILES[Environment.PROD]["models"]["budget_usd_daily"] == 3.0
+    """A wheel built without config/profiles still gets the $10 backstop and $100 a month."""
+    assert BUILTIN_PROFILES[Environment.DEV]["models"]["budget_usd_daily"] == 10.0
+    assert BUILTIN_PROFILES[Environment.PROD]["models"]["budget_usd_daily"] == 10.0
     assert BUILTIN_PROFILES[Environment.DEV]["models"]["budget_usd_monthly"] == 100.0
     assert BUILTIN_PROFILES[Environment.PROD]["models"]["budget_usd_monthly"] == 100.0
 
 
-@pytest.mark.parametrize("source", ["committed", "built in"])
-def test_prod_s_day_is_its_month_over_thirty_days_rounded_down_to_the_half_dollar(
-    source: str, no_dotenv: Path
+def test_the_daily_override_still_sets_the_backstop_and_the_month_still_accrues(
+    monkeypatch: pytest.MonkeyPatch, no_dotenv: Path
 ) -> None:
-    """The rule that gave $1.50 from $50 (v1-e05-t15) gives $3 from $100 (v1-e05-t21)."""
-    if source == "committed":
-        models = load_settings(environment="prod", env_file=no_dotenv).models
-        daily, monthly = models.budget_usd_daily, models.budget_usd_monthly
-    else:
-        built_in = BUILTIN_PROFILES[Environment.PROD]["models"]
-        daily, monthly = built_in["budget_usd_daily"], built_in["budget_usd_monthly"]
+    """DEBATE_MODELS__BUDGET_USD_DAILY=5, as v1-e09-t09's recordings set it, is a $5 day (v1-e05-t22)."""
+    monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_DAILY", "5")
 
-    assert monthly is not None
-    assert daily == math.floor(monthly / 30 * 2) / 2
+    settings = load_settings(environment="dev", env_file=no_dotenv)
+    limits = budget_limits(settings)
+
+    assert settings.models.budget_usd_daily == 5.0
+    assert settings.field_sources["models.budget_usd_daily"] == "env:DEBATE_MODELS__BUDGET_USD_DAILY"
+    assert (limits.per_day_usd, limits.per_month_usd) == (5.0, 100.0)
 
 
 def test_both_routing_files_exist_and_load() -> None:

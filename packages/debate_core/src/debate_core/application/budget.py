@@ -1,6 +1,6 @@
 """The budget guard: no model call is made that could take a run, a day or a month past its limit.
 
-:class:`BudgetGuard` (v1-e05-t07, the month v1-e05-t15) is a
+:class:`BudgetGuard` (v1-e05-t07, the month v1-e05-t15, what the month has accrued v1-e05-t22) is a
 :class:`~debate_core.application.ports.model_router.ModelRouter` in front of
 another. Before every call it asks a :class:`CallPricer` for the most that call can cost, its
 **ceiling**, and a :class:`SpendLedger` for what this run, this day and this month have already
@@ -11,19 +11,28 @@ in the ledger, because the router behind the guard records it there
 (:class:`~debate_core.integrations.models.usage_router.UsageRecordingRouter`), so the next check
 reads it.
 
-* **Three limits, from settings.** `per_run_usd` is one run's limit, a run (:class:`BudgetRun`) being
+* **Four limits, from three settings.** `per_run_usd` is one run's limit, a run (:class:`BudgetRun`) being
   one command, whatever model routers it builds: every router the command's composition root builds
   with :func:`~debate_core.integrations.models.factory.build_model_router` is given the command's one
   run (v1-e08-t17), so `search --expand-llm --auto-cut` holds its expansion's call and its cuts'
   calls to one limit. The `--max-cost` option sets it for that command. `per_day_usd` is one local
-  day's, across every run on this machine, and `per_month_usd` one calendar month's (v1-e05-t15).
-  Any may be unset, and code sets none: there is no default limit. All three are held by the same
+  day's, across every run on this machine: since v1-e05-t22 a fixed **backstop**, so a runaway
+  command cannot spend in one day what the month has carried forward. `per_month_usd` is one calendar
+  month's (v1-e05-t15), and it sets the fourth limit, the **month-to-date allowance**
+  (:func:`month_to_date_allowance`): by day d of an N-day month the month may have spent
+  `per_month_usd x d / N`, so what earlier days left unspent carries forward. Without a monthly limit
+  nothing accrues. Any limit may be unset, and code sets none: there is no default limit. The guard
+  checks them in that order, run, day, month, month-to-date, and a refusal names the first one the
+  call would pass (`per-run`, `per-day`, `per-month`, `month-to-date`): on a month's last day the
+  allowance is the whole month, and the month is the one named. All four are held by the same
   comparison, so a call that would land exactly on a limit is made.
 * **The day is the local date** of the injected clock's time (:func:`local_day`), which also names
   the day's usage log file, so the guard and the ledger never disagree on which day a call is in.
 * **The month is the calendar month in America/Chicago** (:class:`CalendarMonth`), the coach's, on
   whatever machine the call is made. A day file is named in the machine's zone, so the ledger takes
-  each record's month from its own timestamp, never from the name of the file it is in.
+  each record's month from its own timestamp, never from the name of the file it is in. The
+  allowance's day d and the month's N days are read on the same calendar (:func:`budget_day`), so
+  on a machine outside Chicago the backstop's day and the allowance's can differ by a date.
 * **Fail closed.** With a limit set, a call whose ceiling cannot be priced, because its model has no
   price or its route sets no output cap, is refused with :class:`UnpricedModelError` naming the
   model. It is never treated as free.
@@ -73,7 +82,9 @@ __all__ = [
     "SpendLedger",
     "UnpricedModelError",
     "UnreadableUsageLog",
+    "budget_day",
     "local_day",
+    "month_to_date_allowance",
 ]
 
 
@@ -123,6 +134,11 @@ class CalendarMonth:
         following = date(self.year + self.month // 12, self.month % 12 + 1, 1)
         return following - timedelta(days=1)
 
+    @property
+    def days(self) -> int:
+        """How many days it has."""
+        return self.last_day.day
+
     def isoformat(self) -> str:
         """`YYYY-MM`."""
         return f"{self.year:04d}-{self.month:02d}"
@@ -135,9 +151,10 @@ class BudgetLimits:
     per_run_usd: float | None = None
     """The most one run (one command) may spend."""
     per_day_usd: float | None = None
-    """The most one local day may spend, across every run on this machine."""
+    """The most one local day may spend, across every run on this machine: the backstop (v1-e05-t22)."""
     per_month_usd: float | None = None
-    """The most one calendar month (:class:`CalendarMonth`) may spend, across every run on this machine."""
+    """The most one calendar month (:class:`CalendarMonth`) may spend, across every run on this machine,
+    and what it accrues by the day (:func:`month_to_date_allowance`)."""
 
     def __post_init__(self) -> None:
         for name, limit in (
@@ -152,6 +169,22 @@ class BudgetLimits:
     def enforced(self) -> bool:
         """Whether any limit is set."""
         return any(limit is not None for limit in (self.per_run_usd, self.per_day_usd, self.per_month_usd))
+
+
+def budget_day(moment: datetime) -> date:
+    """The date `moment` falls on in America/Chicago: the day the month-to-date allowance is read on."""
+    return moment.astimezone(BUDGET_MONTH_ZONE).date()
+
+
+def month_to_date_allowance(monthly_usd: float, day: date) -> float:
+    """What a month of `monthly_usd` has accrued by the end of `day`: `monthly_usd x d / N` (v1-e05-t22).
+
+    `d` is `day`'s day of the month and `N` the days in its month, unrounded. It multiplies before it
+    divides, so a month that divides evenly gives an exact figure ($100 x 15 / 30 is $50.00) and the
+    month's last day gives the whole month.
+    """
+    month = CalendarMonth.containing(day)
+    return monthly_usd * day.day / month.days
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,7 +246,11 @@ class SpendLedger(Protocol):
 
 
 class BudgetExceededError(DomainError):
-    """A model call was refused, before it was made, because it could take a limit past its value."""
+    """A model call was refused, before it was made, because it could take a limit past its value.
+
+    Its message names the limit that held and its figures, then, when a monthly or daily limit is
+    set, what the month has accrued, what it has spent and the day's backstop (v1-e05-t22).
+    """
 
     def __init__(
         self,
@@ -223,9 +260,12 @@ class BudgetExceededError(DomainError):
         spent_usd: float,
         ceiling_usd: float,
         model_id: str,
+        accrued_usd: float | None = None,
+        month_spent_usd: float | None = None,
+        backstop_usd: float | None = None,
     ) -> None:
         self.limit_name = limit_name
-        """`per-run`, `per-day` or `per-month`."""
+        """`per-run`, `per-day` (the backstop), `per-month` or `month-to-date`."""
         self.limit_usd = limit_usd
         """The limit's value."""
         self.spent_usd = spent_usd
@@ -236,11 +276,36 @@ class BudgetExceededError(DomainError):
         """The most the refused call could have cost."""
         self.model_id = model_id
         """The model the refused call was routed to."""
-        super().__init__(
+        self.accrued_usd = accrued_usd
+        """What the month had accrued by the day the call was refused on; `None` with no monthly limit."""
+        self.month_spent_usd = month_spent_usd
+        """What the month had spent, or held in calls in flight; `None` with no monthly limit."""
+        self.backstop_usd = backstop_usd
+        """The day's backstop, `per_day_usd`; `None` when it is not set."""
+        message = (
             f"model call to {model_id} refused: the {limit_name} budget is ${limit_usd:.4f}, "
             f"${spent_usd:.4f} is already spent or held, ${self.remaining_usd:.4f} remains, and this "
             f"call could cost up to ${ceiling_usd:.4f}"
         )
+        if (accrued_usd, month_spent_usd, backstop_usd) != (None, None, None):
+            message += f"; {self._month_and_backstop()}"
+        super().__init__(message)
+
+    def _month_and_backstop(self) -> str:
+        """The accrued allowance, the month's spend and the backstop, in words."""
+        if self.accrued_usd is None or self.month_spent_usd is None:
+            month = "no monthly budget is set, so nothing accrues"
+        else:
+            month = (
+                f"the month-to-date allowance is ${self.accrued_usd:.4f}, "
+                f"the month has spent or holds ${self.month_spent_usd:.4f}"
+            )
+        backstop = (
+            "no daily backstop is set"
+            if self.backstop_usd is None
+            else f"the day's backstop is ${self.backstop_usd:.4f}"
+        )
+        return f"{month}, and {backstop}"
 
 
 class UnpricedModelError(DomainError):
@@ -410,13 +475,17 @@ class BudgetGuard:
 
     def _refuse_past_a_limit(self, model_id: str, ceiling_usd: float, held_usd: float) -> None:
         """Raise :class:`BudgetExceededError` when what is spent, plus `held_usd`, plus this call's ceiling
-        is over a limit: the run's own spend for the per-run limit, every run's for the day and the month."""
+        is over a limit: the run's own spend for the per-run limit, every run's for the day, the month
+        and what the month has accrued by today in Chicago, checked in that order."""
         now = self._clock.now()
         spend = self._ledger.spent(self.run_id, local_day(now, self._local_zone), CalendarMonth.of(now))
+        monthly_usd = self.limits.per_month_usd
+        accrued_usd = None if monthly_usd is None else month_to_date_allowance(monthly_usd, budget_day(now))
         for limit_name, limit_usd, spent_usd in (
             ("per-run", self.limits.per_run_usd, spend.run_usd),
             ("per-day", self.limits.per_day_usd, spend.day_usd),
-            ("per-month", self.limits.per_month_usd, spend.month_usd),
+            ("per-month", monthly_usd, spend.month_usd),
+            ("month-to-date", accrued_usd, spend.month_usd),
         ):
             if limit_usd is not None and spent_usd + held_usd + ceiling_usd > limit_usd:
                 raise BudgetExceededError(
@@ -425,4 +494,7 @@ class BudgetGuard:
                     spent_usd=spent_usd + held_usd,
                     ceiling_usd=ceiling_usd,
                     model_id=model_id,
+                    accrued_usd=accrued_usd,
+                    month_spent_usd=None if monthly_usd is None else spend.month_usd + held_usd,
+                    backstop_usd=self.limits.per_day_usd,
                 )

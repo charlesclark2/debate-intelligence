@@ -414,6 +414,29 @@ def _check_answered_by(answered_by: Sequence[str], model_id: str) -> None:
         )
 
 
+def _check_folder_free_of_other_models(cassettes: Path, model_id: str) -> None:
+    """Refuse to record into a route's folder that another model's answers fill (v1-e09-t08).
+
+    A cassette's key names the prompt, its version, its variables and its schema, never the model. So
+    once a route moves to another model, recording the same prompt versions there would overwrite the
+    answers a committed baseline replays from: Haiku 4.5's in `complex_reasoning/` since 2026-12-03.
+    """
+    others: set[str] = set()
+    for path in sorted(cassettes.rglob("*.json")) if cassettes.is_dir() else ():
+        try:
+            answered = json.loads(path.read_text(encoding="utf-8"))["response"]["route"]["model_id"]
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise SetupError(f"{path} is not a cassette this harness can read: {error!r}") from error
+        if answered != model_id:
+            others.add(str(answered))
+    if others:
+        raise SetupError(
+            f"{cassettes} holds answers from {', '.join(sorted(others))}; recording {model_id} there "
+            "would overwrite them, since a cassette's key does not name the model. Record into another "
+            "--cassettes root"
+        )
+
+
 def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     as_recorded = _resolve_as_recorded(arguments)
     recording = arguments.model_mode == "record"
@@ -440,6 +463,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     )
     pricing = ModelPricing.load(arguments.routing_file.parent / PRICING_FILE_NAME)
     if recording:
+        _check_folder_free_of_other_models(cassettes, route["model_id"])
         router = _recording_router(arguments, registry, cassettes)
     else:
         if not cassettes.is_dir():

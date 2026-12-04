@@ -494,3 +494,23 @@ def test_each_committed_baseline_names_what_its_replay_needs_from_this_checkout(
     assert report["answered_by"] == [model_id]
     assert recorded.prompts == harness.checkout_prompts()
     assert harness.report_stem(recorded.prompts, model_id, recorded.split) + ".json" == name
+
+
+def test_a_recording_never_overwrites_another_model_s_answers_in_a_route_folder(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Cassette keys do not name the model: recording Sonnet into complex_reasoning, where Haiku's
+    baseline answers are, would overwrite them. Refused before any router is built, so no call."""
+    world = build_invented_world(tmp_path, model_id=HAIKU_4_5)
+    before = {path: path.read_bytes() for path in (world.cassettes / "complex_reasoning").rglob("*.json")}
+
+    assert (
+        harness.main(world.cli_arguments("--split", "all", "--model-mode", "record", "--max-cost", "1")) == 2
+    )
+    err = capsys.readouterr().err
+    assert (
+        "holds answers from anthropic.claude-haiku-4-5-20251001-v1:0; recording anthropic.claude-sonnet-4-6"
+        in err
+    )
+    assert {path: path.read_bytes() for path in before} == before
+    assert not world.reports.exists()

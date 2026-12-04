@@ -223,9 +223,52 @@ Paste the two lines back. Do not paste the `--json` output, which carries the id
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-04
 
 **Notes:**
+
+Accepted. ac1 passes, and the Goal is `Succeeded`.
+
+* **What is saved is safe, and the model enforces it.** The PM read the new models in `sync_runs.py`:
+  * the caselist slug is pattern-checked as `^[a-z]+[0-9]{2}$`;
+  * kinds and events as `^[A-Z]+$`;
+  * decision words as `^[a-z_]+$`;
+  * OpenEv files are named by integer ids only;
+  * an archive name that follows neither pattern is counted as `undated` and never named.
+
+  Paths, file names, titles, camps, inbox names, notes and the inbox SHA-256 are never saved. The
+  test plants an invented school, debater, team code, camp, path and title throughout the listing,
+  and finds none of them under `reports/` in the bucket or in the state file.
+* **No opaque-id ruling was needed, and the session was right not to ask.** OpenEv's id is its
+  integer key, already in the run summary under data-use policy rule 4 since v1-e34-t12. A caselist
+  slug plus kind plus date is the site's own archive naming.
+* **Additive and compatible.** `decisions` is written only in bucket mode and only when set, and
+  `schema_version` stays 1. A local-mode run's details are byte-for-byte unchanged, and an older
+  cloud run's details read with `decisions_recorded: false` (both tested).
+* **Deviation 1, the three amended pins: accepted.** The stored schemas' `jsonschema.validate` still
+  passes unchanged. Each pin now names `{"decisions"}` as the one new key and asserts that the
+  stored schema does not forbid additional properties, so the Mac's installed build reads a new
+  image's details. A top-level key written only when set is the precedent of `skipped` (t29) and
+  `landscape` (t19).
+* **Deviation 2, no smoke check: accepted.** `tests/smoke` is outside the packages, and the smoke
+  world's pull is local mode. The PM files the smoke check as a follow-up.
+* **The evidence.**
+  * Red first: core 5 failed, CLI 4 failed, on missing keys.
+  * Green: 14 passed, and the acceptance selection 463.
+  * Six planted breaks, five caught. The one that crashes every construction is rightly not counted.
+  * Neighbouring runs: 380, 166, 91 and 55 passed.
+  * ruff, pyright, the import contracts, thin handlers, command blocks and `validate_specs` are clean.
+  * The 384-file affected set runs in the pull request's `ci` (agreement 10).
+* **Bytes:** about 5.5 KB a run in the state file and 13 KB in the bucket object, on a full season,
+  pinned between 5,000 and 6,000 bytes.
+* **Follow-ups.**
+  * The smoke check for the decisions line becomes a p3 in the next batch.
+  * The details state file's growth (about 290 KB a year) goes on the V1.x list beside the annual
+    purge's run-record retention.
+* **The operator's read-back** after the first Wednesday run on the new image is recorded when it
+  comes back. It is not a criterion. Paste only the two lines, never the `--json` output.
+
+scripts/task pr

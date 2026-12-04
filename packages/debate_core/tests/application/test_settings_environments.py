@@ -172,11 +172,9 @@ of 2026-10-27 and 2026-11-04 (docs/runbooks/bedrock-access.md step 5). Bedrock r
 
 PROD_ROUTES_ON_THE_4X_MODELS = {
     # v1-e05-t20: v1.2 ships on the models dev already routes to (Charlie's decision of 2026-11-04),
-    # class for class. Written by hand from the task spec and config/model_routing.dev.yaml.
-    TaskClass.COMPLEX_REASONING: (
-        "anthropic.claude-haiku-4-5-20251001-v1:0",
-        "us.anthropic.claude-haiku-4-5-20251001-v1:0",
-    ),
+    # class for class. Written by hand from the task spec and config/model_routing.dev.yaml. Card
+    # selection moved to Sonnet 4.6 in both on Charlie's decision of 2026-12-03 (v1-e09-t08).
+    TaskClass.COMPLEX_REASONING: ("anthropic.claude-sonnet-4-6", "us.anthropic.claude-sonnet-4-6"),
     TaskClass.HIGH_VOLUME: (
         "anthropic.claude-haiku-4-5-20251001-v1:0",
         "us.anthropic.claude-haiku-4-5-20251001-v1:0",
@@ -196,12 +194,13 @@ def test_prod_routes_each_class_to_the_model_dev_routes_it_to() -> None:
         task_class: (route.model_id, route.inference_profile) for task_class, route in production.items()
     } == PROD_ROUTES_ON_THE_4X_MODELS
     assert production == development
-    # Kept from prod's routes before v1-e05-t20, by hand: only the model changed.
+    # Kept from prod's routes before v1-e05-t20, by hand: only the model changed. complex_reasoning
+    # takes deep_audit's 16384 tokens and 600 seconds with Sonnet 4.6 (v1-e09-t08), as evaluated.
     assert {
         task_class: (route.region, route.max_tokens, route.timeout_seconds)
         for task_class, route in production.items()
     } == {
-        TaskClass.COMPLEX_REASONING: ("us-east-1", 8192, 300),
+        TaskClass.COMPLEX_REASONING: ("us-east-1", 16384, 600),
         TaskClass.HIGH_VOLUME: ("us-east-1", 2048, 60),
         TaskClass.DEEP_AUDIT: ("us-east-1", 16384, 600),
         TaskClass.EMBEDDINGS: ("us-east-1", None, 30),
@@ -216,6 +215,65 @@ def test_no_environment_routes_to_a_model_whose_quota_is_held_at_zero(name: str)
 
     assert {route.model_id for route in routes.values()} & QUOTAS_HELD_AT_ZERO == set()
     assert not any("5-5" in (route.inference_profile or "") for route in routes.values())
+
+
+PROFILE_DESTINATION_REGIONS = ("us-east-1", "us-east-2", "us-west-2")
+"""infrastructure/modules/bedrock_access/main.tf's `profile_destination_regions`."""
+
+BEDROCK_GRANT = frozenset(
+    {
+        "arn:aws:bedrock:us-east-1:<account-id>:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:us-east-1:<account-id>:inference-profile/us.anthropic.claude-sonnet-4-6",
+        "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-6",
+        "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-6",
+        "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-6",
+        "arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0",
+        "arn:aws:bedrock:us-east-1::foundation-model/cohere.rerank-v3-5:0",
+    }
+)
+"""The ten resources `bedrock_access.tftest.hcl` pins, written out by hand, the account id masked."""
+
+
+def _bedrock_grant(*routing_files: Path) -> frozenset[str]:
+    """What infrastructure/modules/bedrock_access derives from the routing files, as its locals do.
+
+    Each route's inference profile in the route's region; the model behind each profile in every
+    destination region; each route with no profile on its model in its region. Both environment
+    roots pass both routing files, so dev's and prod's sets are this one set.
+    """
+    routes = [route for path in routing_files for route in RoutingPolicy.load(path).routes.values()]
+    with_profile = [route for route in routes if route.inference_profile is not None]
+    return frozenset(
+        [
+            f"arn:aws:bedrock:{route.region}:<account-id>:inference-profile/{route.inference_profile}"
+            for route in with_profile
+        ]
+        + [
+            f"arn:aws:bedrock:{region}::foundation-model/{route.model_id}"
+            for route in with_profile
+            for region in PROFILE_DESTINATION_REGIONS
+        ]
+        + [
+            f"arn:aws:bedrock:{route.region}::foundation-model/{route.model_id}"
+            for route in routes
+            if route.inference_profile is None
+        ]
+    )
+
+
+def test_the_bedrock_grant_the_routing_files_derive_is_unchanged_by_the_card_selection_move() -> None:
+    """v1-e09-t08: complex_reasoning moves onto deep_audit's profile, which the grant already names.
+
+    CI's Terraform job does not run on a change under config/, so the module's own test, which pins
+    the same ten resources from the same files, is not what catches a routing change that widens the
+    grant. This does: each environment's plan shows no change to module.bedrock_access while it holds.
+    """
+    assert (
+        _bedrock_grant(CONFIG / "model_routing.dev.yaml", CONFIG / "model_routing.prod.yaml") == BEDROCK_GRANT
+    )
 
 
 @pytest.mark.parametrize("environment", ["dev", "prod"])

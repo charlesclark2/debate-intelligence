@@ -32,6 +32,11 @@ by both roots, so both sets grant the same ten resources:
   profiles (the condition `bedrock:InferenceProfileArn`);
 * `amazon.titan-embed-text-v2:0` and `cohere.rerank-v3-5:0` in us-east-1.
 
+Which route goes where does not change the ten. Since `v1-e09-t08` (Charlie's decision of 2026-12-03),
+card selection (`complex_reasoning`) goes to Sonnet 4.6 with `deep_audit`, and `high_volume` stays on
+Haiku 4.5, in both files; the same two profiles and models are named, so neither environment's grant
+changed ([A route moved onto models the grant already names](#a-route-moved-onto-models-the-grant-already-names-no-change)).
+
 From `v1-e05-t13` to `v1-e05-t20` it was twenty-two: prod's three 5.5 profiles and models as well.
 When the routes move to the 5.x models (`v1-e41-t20`), the counts below change with them.
 
@@ -330,6 +335,83 @@ BEDROCKPOLICYUPDATE
 plan before any apply. A later routing change adds or removes other resources, so its task rewrites
 `expected_removed`, the check on what is added, and the counts here.
 
+### A route moved onto models the grant already names: no change
+
+`v1-e09-t08`'s case. Card selection (`complex_reasoning`) moved from Haiku 4.5 to Sonnet 4.6, whose
+profile and model `deep_audit` already routes to, and `high_volume` keeps Haiku 4.5. The module builds
+its policy from the distinct profiles and models the two routing files name, so the policy is the one
+already applied, and a plan shows nothing to change under `module.bedrock_access`. There is no apply
+for this change. `test_the_bedrock_grant_the_routing_files_derive_is_unchanged_by_the_card_selection_move`
+(`packages/debate_core/tests/application/test_settings_environments.py`) holds the same ten resources
+on every pull request, since CI's Terraform job does not run on a change under `config/`.
+
+Set `PLAN_JSON` from step 1's plan as [above](#when-the-set-already-exists-one-inline-policy-updated)
+(a plan of its own, or the promotion's prod plan), then run the check. `PLAN OK` only when nothing
+under `module.bedrock_access` changes; its inline policy, as planned, grants `bedrock:InvokeModel` on
+the ten resources, six of them through the two profiles; and no permission set or account assignment
+anywhere in the plan is destroyed or replaced. It prints the account id as `<account-id>` and every
+user name as `<name>`.
+
+**Operator command** (expected runtime seconds)
+Where: the same shell
+```bash
+test -s "$PLAN_JSON" || echo "STOP: no plan JSON at $PLAN_JSON"
+python3 -I - "$PLAN_JSON" <<'BEDROCKPOLICYUNCHANGED'
+import json, re, sys
+plan = json.load(open(sys.argv[1]))
+prefix = "module.bedrock_access."
+policy_address = prefix + "aws_ssoadmin_permission_set_inline_policy.invoker[0]"
+access_types = ("aws_ssoadmin_permission_set", "aws_ssoadmin_account_assignment")
+def masked(texts):
+    return sorted(re.sub(r'\["[^"]*"\]', '["<name>"]', re.sub(r":[0-9]{12}:", ":<account-id>:", t)) for t in texts)
+def listed(value):
+    return [value] if isinstance(value, str) else list(value or [])
+everything = plan.get("resource_changes", [])
+changes = [c for c in everything if c["change"]["actions"] not in (["no-op"], ["read"])]
+ours = [c for c in changes if c["address"].startswith(prefix)]
+elsewhere = len(changes) - len(ours)
+problems = []
+dropped = [c["address"] + " " + "/".join(c["change"]["actions"]) for c in changes if c.get("type") in access_types and "delete" in c["change"]["actions"]]
+created = [c for c in changes if c.get("type") in access_types and c["change"]["actions"] == ["create"]]
+if dropped:
+    problems.append("permission sets or account assignments destroyed or replaced: " + str(masked(dropped)))
+if ours:
+    problems.append("module.bedrock_access changes " + str(masked(c["address"] + " " + "/".join(c["change"]["actions"]) for c in ours)) + ", expected none")
+policy = next((c for c in everything if c["address"] == policy_address), None)
+text = ((policy or {}).get("change", {}).get("after") or {}).get("inline_policy")
+statements = json.loads(text)["Statement"] if isinstance(text, str) else []
+if not statements:
+    problems.append("no inline policy for the set in this plan")
+actions = sorted({a for s in statements for a in listed(s.get("Action"))})
+resources = [r for s in statements for r in listed(s.get("Resource"))]
+conditioned = [r for s in statements if "Condition" in s for r in listed(s.get("Resource"))]
+profiles = sorted(r for r in resources if ":inference-profile/" in r)
+through = sorted({p for s in statements if "Condition" in s for p in listed(s["Condition"].get("StringEquals", {}).get("bedrock:InferenceProfileArn"))})
+if actions != ["bedrock:InvokeModel"]:
+    problems.append("actions are " + str(actions))
+if len(resources) != 10 or len(set(resources)) != 10 or any("*" in r for r in resources):
+    problems.append(str(len(resources)) + " resources, " + str(len(set(resources))) + " distinct, expected 10 and no wildcard")
+if len(profiles) != 2 or len(conditioned) != 6 or not all(":foundation-model/anthropic." in r for r in conditioned):
+    problems.append(str(len(profiles)) + " profiles and " + str(len(conditioned)) + " models through them, expected 2 and 6")
+if through != profiles:
+    problems.append("the models are conditioned on " + str(masked(through)) + ", not on the profiles granted")
+if any(s.get("Effect") != "Allow" or "NotAction" in s or "NotResource" in s for s in statements):
+    problems.append("a statement that is not a plain Allow")
+counts = "changes outside module.bedrock_access: " + str(elsewhere) + "; permission sets or account assignments created in the whole plan: " + str(len(created)) + (", none destroyed or replaced" if not dropped else "")
+print(("PLAN OK: module.bedrock_access unchanged; its policy grants bedrock:InvokeModel on 10 resources, 6 Claude models through the 2 profiles" if not problems else "PLAN STOP: " + "; ".join(problems)) + "; " + counts)
+BEDROCKPOLICYUNCHANGED
+```
+
+**What it prints.** In dev, on a plan of its own: `PLAN OK: module.bedrock_access unchanged; its policy
+grants bedrock:InvokeModel on 10 resources, 6 Claude models through the 2 profiles; changes outside
+module.bedrock_access: 0; permission sets or account assignments created in the whole plan: 0, none
+destroyed or replaced`. A non-zero outside count is other work waiting in that root; the PM reads it.
+In the promotion's prod plan, the outside count and the created count are the promotion's own.
+
+**`PLAN STOP` is a change the PM did not expect**: send its line and the plan to the PM, and apply
+nothing for this task unless the PM accepts the change. A `module.bedrock_access` change here would
+mean the routing files name a profile or model the grant does not, which the test above refuses.
+
 ## Step 3 — The apply
 
 Only after the PM's word on steps 1 and 2.
@@ -540,6 +622,15 @@ request and about 30 at the cap (`config/model_pricing.yaml`'s prices). The run 
 line names `debate-prod-bedrock` and `DEBATE_ENV=prod`, both models' adapter calls read `accepted`,
 the embedding and the rerank are accepted, and the block prints `first call exit=0`. A refused probe
 other than the adapter's call is a finding, as in dev; `effort low` was refused in dev on 2026-10-27.
+
+**A route moved onto a model that has already answered** (`v1-e09-t08`: card selection onto Sonnet
+4.6, 2026-12-03). This block asks each model its questions once, however many routes name it, so it
+has nothing new to ask: Sonnet 4.6's row now lists `complex_reasoning` beside `deep_audit`, and Haiku
+4.5's `high_volume` alone. The route's first real call is a card instead: one `cut` on the installed
+dev build, whose `--json` names each call's model and output cap and holds no evidence text, and whose
+cost `debate-research usage` shows. The blocks, dev's and prod's (with the promotion that carries
+it), are in [`v1-e09-t08`'s session report](../session-reports/v1-e09-t08-card-selection-routes-to-sonnet-4-6.md#operator-follow-ups). A card on Sonnet 4.6 cost $0.055 on average over the golden corpus
+($0.018 on Haiku 4.5), and the budget guard would reserve at most $0.686 for any of its calls on that corpus (pf-014's `card.select` resent as its repair).
 
 **When the adapter's own call is refused:**
 

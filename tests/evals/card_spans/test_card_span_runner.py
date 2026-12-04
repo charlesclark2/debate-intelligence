@@ -19,8 +19,10 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
+import yaml
 from tests.evals.card_spans.invented_corpus import (
     CARDS,
+    HAIKU_4_5,
     LD_CARD,
     PF_CARD,
     REPO_ROOT,
@@ -34,7 +36,9 @@ if str(REPO_ROOT / "scripts") not in sys.path:
 
 import run_card_span_eval as harness  # noqa: E402
 
-STEM: Final = "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0"
+STEM: Final = "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6"
+"""Dev routes card selection to Sonnet 4.6 (v1-e09-t08), and the invented world answers as it does."""
+HAIKU_STEM: Final = "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0"
 
 #: Paragraph 2 of the LD page, 63 scored characters, selected whole by coach and model alike.
 #: Underlined by both: "added twelve hundred seasonal jobs", 5+6+7+8+4 = 30. The coach highlights
@@ -162,8 +166,8 @@ def test_the_report_records_versions_route_and_split_and_has_markdown_beside_it(
         ("card.select", "1.0.0"),
         ("card.markup", "1.0.0"),
     ]
-    assert report["route"]["model_id"] == "anthropic.claude-haiku-4-5-20251001-v1:0"
-    assert report["route"]["max_tokens"] == 8192
+    assert report["route"]["model_id"] == "anthropic.claude-sonnet-4-6"
+    assert report["route"]["max_tokens"] == 16384
     assert report["route"]["temperature"] is None
     assert report["run"]["mode"] == "replay"
     assert report["run"]["route_name"] == "complex_reasoning"
@@ -289,12 +293,18 @@ def test_the_other_route_replays_from_its_own_cassette_folder(world: InventedWor
 
 
 def test_cassettes_another_model_answered_are_not_scored_as_this_routes(
-    world: InventedWorld, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Haiku's answers filed under deep_audit would be scored as Sonnet's: the run stops instead."""
-    shutil.copytree(world.cassettes / "complex_reasoning", world.cassettes / "deep_audit")
-    assert harness.main(world.cli_arguments("--route", "deep_audit")) == 2
-    assert "not by the route's model anthropic.claude-sonnet-4-6" in capsys.readouterr().err
+    """Haiku's answers under complex_reasoning, recorded before the move, would be scored as Sonnet's
+    now that dev routes card selection to Sonnet 4.6 (v1-e09-t08): the run stops instead."""
+    world = build_invented_world(tmp_path, model_id=HAIKU_4_5)
+    assert harness.main(world.cli_arguments()) == 2
+    err = capsys.readouterr().err
+    assert (
+        "answered by anthropic.claude-haiku-4-5-20251001-v1:0, "
+        "not by the route's model anthropic.claude-sonnet-4-6" in err
+    )
+    assert "--as-recorded" in err
     assert not world.reports.exists()
 
 
@@ -333,3 +343,174 @@ def test_a_replay_says_whether_it_reproduces_the_recording(
     recorded.write_text(json.dumps(report), encoding="utf-8")
     assert harness.main(world.cli_arguments("--split", "all")) == 2
     assert "does not reproduce the recording" in capsys.readouterr().out
+
+
+# --------------------------------------------------------------------------------------------
+# A committed report replays as it was recorded (v1-e09-t08-card-selection-routes-to-sonnet-4-6)
+# --------------------------------------------------------------------------------------------
+
+HAIKU_ROUTE_BEFORE_THE_MOVE: Final = {
+    "provider": "bedrock",
+    "model_id": "anthropic.claude-haiku-4-5-20251001-v1:0",
+    "inference_profile": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "region": "us-east-1",
+    "max_tokens": 8192,
+    "timeout_seconds": 300,
+}
+"""Dev's complex_reasoning until 2026-12-03, written out by hand from the file before v1-e09-t08."""
+
+
+def _routing_as_before_the_move(tmp_path: Path) -> Path:
+    """Dev's routing file with card selection on Haiku 4.5 again, and the committed prices beside it."""
+    config = tmp_path / "config-before-the-move"
+    config.mkdir()
+    document = yaml.safe_load((REPO_ROOT / "config" / "model_routing.dev.yaml").read_text(encoding="utf-8"))
+    document["routes"]["complex_reasoning"] = dict(HAIKU_ROUTE_BEFORE_THE_MOVE)
+    routing = config / "model_routing.dev.yaml"
+    routing.write_text(yaml.safe_dump(document), encoding="utf-8")
+    shutil.copy(REPO_ROOT / "config" / "model_pricing.yaml", config / "model_pricing.yaml")
+    return routing
+
+
+def _committed_haiku_baseline(tmp_path: Path) -> tuple[InventedWorld, Path]:
+    """An invented world recorded on Haiku under complex_reasoning, and its report as committed."""
+    world = build_invented_world(tmp_path, model_id=HAIKU_4_5)
+    routing = _routing_as_before_the_move(tmp_path)
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing))) == 0
+    return world, world.reports / f"{HAIKU_STEM}.json"
+
+
+def test_a_haiku_baseline_recorded_before_the_move_replays_as_recorded(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, report = _committed_haiku_baseline(tmp_path)
+    document = json.loads(report.read_text(encoding="utf-8"))
+    document["run"] |= {"date": "2026-12-03", "commit": "the-recording-s-commit"}
+    report.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    committed = report.read_bytes()
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--split", "all")) == 2, "by route, Sonnet's: refused"
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    assert f"{HAIKU_STEM}: this replay reproduces {report}" in capsys.readouterr().out
+    assert report.read_bytes() == committed, "the committed report stands as it was"
+    assert sorted(path.name for path in world.reports.iterdir()) == [f"{HAIKU_STEM}.json", f"{HAIKU_STEM}.md"]
+
+
+def test_a_baseline_recorded_on_the_deep_audit_route_replays_from_that_route_s_cassettes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Sonnet's baseline was recorded with deep_audit standing in; its cassettes stay in that folder."""
+    world = build_invented_world(tmp_path, route_directory="deep_audit")
+    assert harness.main(world.cli_arguments("--split", "all", "--route", "deep_audit")) == 0
+    report = world.reports / f"{STEM}.json"
+    assert _report(world)["run"]["route_name"] == "deep_audit"
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--split", "all")) == 2, "complex_reasoning has no cassettes here"
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    assert f"{STEM}: this replay reproduces {report}" in capsys.readouterr().out
+
+
+def test_a_replay_that_does_not_reproduce_its_report_exits_two_and_leaves_it_alone(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, report = _committed_haiku_baseline(tmp_path)
+    document = json.loads(report.read_text(encoding="utf-8"))
+    document["cards"][0]["counts"]["selection_both"] = 1
+    report.write_text(json.dumps(document), encoding="utf-8")
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
+    assert f"this replay does not reproduce {report}" in capsys.readouterr().out
+    assert json.loads(report.read_text(encoding="utf-8")) == document
+
+
+def test_the_route_a_report_records_is_the_one_replayed_not_the_routing_file_s(tmp_path: Path) -> None:
+    """A report naming Sonnet over Haiku's cassettes is refused: the route comes from the report."""
+    world, report = _committed_haiku_baseline(tmp_path)
+    document = json.loads(report.read_text(encoding="utf-8"))
+    document["route"] = {**document["route"], "model_id": "anthropic.claude-sonnet-4-6"}
+    report.write_text(json.dumps(document), encoding="utf-8")
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
+
+
+@pytest.mark.parametrize(
+    ("extra", "refusal"),
+    [
+        (("--model-mode", "record", "--max-cost", "1"), "replays a committed report; it records nothing"),
+        (("--route", "deep_audit"), "records the complex_reasoning route, not deep_audit"),
+        (("--split", "dev"), "records the all split, not dev"),
+    ],
+)
+def test_an_option_that_contradicts_the_report_is_refused(
+    tmp_path: Path, extra: tuple[str, ...], refusal: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, report = _committed_haiku_baseline(tmp_path)
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report), *extra)) == 2
+    assert refusal in capsys.readouterr().err
+
+
+def test_a_report_recorded_with_other_prompt_versions_is_refused_by_name(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, report = _committed_haiku_baseline(tmp_path)
+    document = json.loads(report.read_text(encoding="utf-8"))
+    document["prompts"][0]["version"] = "0.9.0"
+    report.write_text(json.dumps(document), encoding="utf-8")
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
+    assert "was recorded with card.select 0.9.0" in capsys.readouterr().err
+
+
+COMMITTED_BASELINES: Final = {
+    f"{HAIKU_STEM}.json": ("complex_reasoning", "anthropic.claude-haiku-4-5-20251001-v1:0", 8192),
+    f"{STEM}.json": ("deep_audit", "anthropic.claude-sonnet-4-6", 16384),
+}
+"""The two replay reports v1-e09-t03 committed (2026-12-03): the route each was recorded on, by hand."""
+
+
+@pytest.mark.parametrize("name", sorted(COMMITTED_BASELINES))
+def test_each_committed_baseline_names_what_its_replay_needs_from_this_checkout(name: str) -> None:
+    """Offline, with no cassette: the folder, model and prompts an `--as-recorded` replay of it uses.
+
+    The operator's cassettes stay on their machine; this holds the committed side of the replay.
+    """
+    path = harness.DEFAULT_REPORTS / name
+    report = json.loads(path.read_text(encoding="utf-8"))
+    route_name, model_id, max_tokens = COMMITTED_BASELINES[name]
+
+    recorded = harness.recorded_replay(path)
+    assert (recorded.route_name, recorded.route["model_id"], recorded.route["max_tokens"]) == (
+        route_name,
+        model_id,
+        max_tokens,
+    )
+    assert recorded.split == "all"
+    assert report["answered_by"] == [model_id]
+    assert recorded.prompts == harness.checkout_prompts()
+    assert harness.report_stem(recorded.prompts, model_id, recorded.split) + ".json" == name
+
+
+def test_a_recording_never_overwrites_another_model_s_answers_in_a_route_folder(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Cassette keys do not name the model: recording Sonnet into complex_reasoning, where Haiku's
+    baseline answers are, would overwrite them. Refused before any router is built, so no call."""
+    world = build_invented_world(tmp_path, model_id=HAIKU_4_5)
+    before = {path: path.read_bytes() for path in (world.cassettes / "complex_reasoning").rglob("*.json")}
+
+    assert (
+        harness.main(world.cli_arguments("--split", "all", "--model-mode", "record", "--max-cost", "1")) == 2
+    )
+    err = capsys.readouterr().err
+    assert (
+        "holds answers from anthropic.claude-haiku-4-5-20251001-v1:0; recording anthropic.claude-sonnet-4-6"
+        in err
+    )
+    assert {path: path.read_bytes() for path in before} == before
+    assert not world.reports.exists()

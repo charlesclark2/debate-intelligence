@@ -43,7 +43,10 @@ from debate_core.testing.fakes.persistence import InMemorySnapshotStore  # noqa:
 
 FETCHED_AT: Final = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
 ROUTE_DIRECTORY: Final = "complex_reasoning"
-MODEL_ID: Final = "anthropic.claude-haiku-4-5-20251001-v1:0"
+MODEL_ID: Final = "anthropic.claude-sonnet-4-6"
+"""The model config/model_routing.dev.yaml routes card selection to (v1-e09-t08), which answers by default."""
+HAIKU_4_5: Final = "anthropic.claude-haiku-4-5-20251001-v1:0"
+"""The model card selection was routed to until 2026-12-03, for a world recorded before the move."""
 
 
 def run[ResultT](coroutine: Coroutine[Any, Any, ResultT]) -> ResultT:
@@ -276,16 +279,18 @@ def _store(card: InventedCard, number: int) -> tuple[SnapshotService, Any]:
     return service, snapshot
 
 
-def _record(card: InventedCard, loaded: Any, cassettes: Path, registry: PromptRegistry) -> None:
+def _record(
+    card: InventedCard, loaded: Any, cassettes: Path, registry: PromptRegistry, model_id: str
+) -> None:
     answers: list[Any]
     if card.refuse_selection:
         answers = [card.refused_select_answer(), card.refused_select_answer()]
     else:
         answers = [card.select_answer(), card.markup_answer()]
     router = RecordReplayModelRouter(
-        ScriptedModelRouter(answers, model_id=MODEL_ID),
+        ScriptedModelRouter(answers, model_id=model_id),
         mode=ModelMode.RECORD,
-        cassette_dir=cassettes / ROUTE_DIRECTORY,
+        cassette_dir=cassettes,
         environ={},
     )
     selector = CardSelector(StructuredOutputGuard(router, registry))
@@ -297,8 +302,14 @@ def _record(card: InventedCard, loaded: Any, cassettes: Path, registry: PromptRe
 
 
 def build_invented_world(
-    root: Path, cards: Sequence[InventedCard] = CARDS, split: Mapping[str, str] = SPLIT
+    root: Path,
+    cards: Sequence[InventedCard] = CARDS,
+    split: Mapping[str, str] = SPLIT,
+    *,
+    model_id: str = MODEL_ID,
+    route_directory: str = ROUTE_DIRECTORY,
 ) -> InventedWorld:
+    """The world, its cassettes answered by `model_id` and filed under `route_directory`."""
     world = InventedWorld(
         root=root,
         fixtures=root / "golden_cards",
@@ -332,7 +343,7 @@ def build_invented_world(
         key = (card.text, card.need)
         if key not in recorded:
             recorded.add(key)
-            _record(card, loaded, world.cassettes, registry)
+            _record(card, loaded, world.cassettes / route_directory, registry, model_id)
     document = {"format": "card-span-split/1", "cases": {card.case_id: split[card.case_id] for card in cards}}
     world.split_file.write_text(json.dumps(document, indent=2), encoding="utf-8")
     return world

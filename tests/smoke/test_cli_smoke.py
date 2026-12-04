@@ -374,6 +374,25 @@ def test_dev_and_prod_get_their_own_data_directory_routing_file_and_budget(
             assert Path(routing).parent == REPO_ROOT / "config", f"{routing} is not this checkout's"
 
 
+def test_the_build_routes_card_selection_to_sonnet_4_6_in_dev_and_prod(installed_cli: InstalledCli) -> None:
+    """`v1-e09-t08`: the routing files the build reads send complex_reasoning (card.select, card.markup
+    and their repair) to Sonnet 4.6 at 16384 output tokens and 600 seconds, as the golden evaluation
+    measured it, and high_volume stays on Haiku 4.5. Written by hand from Charlie's decision of 2026-12-03."""
+    for environment in ("dev", "prod"):
+        overrides: dict[str, str | None] = {"DEBATE_ENV": environment, "DEBATE_STORAGE__DATA_DIR": None}
+        report = data_of(installed_cli.run("--json", "config", "show", env=overrides))
+        routing = yaml.safe_load(Path(report["settings"]["models.routing_file"]).read_text(encoding="utf-8"))
+        card_selection = routing["routes"]["complex_reasoning"]
+
+        assert (
+            card_selection["model_id"],
+            card_selection["inference_profile"],
+            card_selection["max_tokens"],
+            card_selection["timeout_seconds"],
+        ) == ("anthropic.claude-sonnet-4-6", "us.anthropic.claude-sonnet-4-6", 16384, 600), environment
+        assert routing["routes"]["high_volume"]["model_id"] == "anthropic.claude-haiku-4-5-20251001-v1:0"
+
+
 # ------------------------------------------------------------------------------------------------
 # A model call is priced from the pricing file the build carries (v1-e05-t12)
 # ------------------------------------------------------------------------------------------------

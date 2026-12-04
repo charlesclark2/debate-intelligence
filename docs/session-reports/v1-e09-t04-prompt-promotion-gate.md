@@ -6,13 +6,46 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t04-prompt-promotion-gate.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t04-prompt-promotion-gate.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t04-prompt-promotion-gate` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
 <!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
 
-Proposal written (below); stopped for the PM's ruling before any code, as the spec asks.
+**Built to the PM's rulings of 2026-12-03 (items 1 to 4).**
+
+* **`config/promoted.yaml`** pins what production runs, for each class the prod routing file routes:
+  the model and `max_tokens`, and every prompt version a call site sends.
+  * `complex_reasoning` names its golden evaluation's report, the committed Sonnet 4.6 replay.
+  * `PromptRegistry.get(prompt_id, PROMOTED)` resolves through a new `PromotionManifest`.
+  * A test ties every call-site version constant to its pin. That is six constants: the PM's four,
+    plus `search.expand` and `landscape.classify_block`. It passes with a newer version released and
+    unpromoted.
+* **`scripts/compare_evals.py`** needs PyYAML alone and reads committed JSON and YAML only.
+  * `compare` prints the Markdown table and exits 1 on any failed rule.
+  * `gate` is the job: it matches the head's named report against the head's pins, lock digests and
+    prod route, then compares it with main's report, under main's thresholds, with the
+    `coach-approved` label rule.
+* **`config/eval_thresholds.yaml`** holds the PM's figures.
+* **`.github/workflows/prompt-promotion.yml`**: one job, `prompt-promotion`, on pull requests into
+  main and on dispatch only.
+* **`docs/runbooks/prompt-promotion.md`** says how to promote, make a report, read the check, and who
+  applies the label.
+
+**Evidence.**
+* Tests ran red first: 109 failed against a skeleton that refuses nothing.
+* Green: 124 new tests.
+* All 20 planted breaks were caught on assertions, the PM's four included.
+* On this repository, the gate passes this branch against `origin/main` by the first-promotion
+  path. It fails both demonstration branches, locally.
+
+**The Goal stays `InProgress`.** Three things are the operator's, and the PM reads each:
+* the noise recording (ruling 3), which decides whether the 2-point threshold stands before the check
+  is made required;
+* the demonstration dispatches, after the merge into dev;
+* the required check in protect-main.
+
+Merge with `scripts/task pr --partial`.
 
 ## Questions for the PM
 
@@ -246,45 +279,305 @@ The Goal stays `InProgress` for the required-check change and the demonstration 
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `promotion-manifest` | Done | `config/promoted.yaml`, `PromotionManifest` (`debate_core.integrations.models.promotion_manifest`), `PromptRegistry.get(prompt_id, PROMOTED)`, and the test that ties six call-site constants to their pins (ruling 1, Option A). |
+| `compare-script` | Done | `scripts/compare_evals.py` (`compare` and `gate`) and `config/eval_thresholds.yaml` (ruling 3). |
+| `workflow` | Done | `.github/workflows/prompt-promotion.yml`, one job `prompt-promotion` (ruling 4); the runbook and the promotion checklist in `docs/process`. |
+| `required-check` | Open, the operator's | The demonstrations need the workflow on dev, the default branch, for a dispatch; the required check follows the PM's reading of them and of the noise recording. Blocks D1 to D3 and R1 below. |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: `config/promoted.yaml` pins prompt versions and model per class; PROMOTED resolution reads it | PASS | `uv run pytest packages/debate_core/tests/integrations/models/test_prompt_registry.py -k promoted` → 8 passed; `test_promotion_manifest.py` → the committed file agrees with the lock and the prod routing file, each of six call-site constants equals its pin, and `card.select`/`card.markup` resolve to 1.0.0 although t09 may release 1.1.0 (the test plants a newer released version). |
+| ac2: `compare_evals.py` exits non-zero on a regression and prints the Markdown table | PASS | `uv run pytest tests/scripts/test_compare_evals.py` → 72 passed; `uv run scripts/compare_evals.py compare --baseline <Sonnet> --candidate <Haiku>` → exit 1, six floors and both held-out drops failed, the table per metric, split and event. |
+| ac3: the workflow's triggers, committed reports only, and a required check in protect-main | NOT RUN (the required-check part) | The workflow is built: `pull_request` into `main` and `workflow_dispatch`, no paths filter, `contents: read`, no secret, no AWS action, no cassette or snapshot path, a trivial pass when nothing relevant changed. `tests/scripts/test_prompt_promotion_workflow.py` pins each of these, and that it is not in `ci.yml`. The ruleset change is R1, after the PM reads the demonstrations and the noise verdict. |
+| ac4: a card prompt or model change without a matching report fails, naming the harness command | PASS by tests and locally; the CI demonstration is NOT RUN | `test_a_promoted_card_prompt_without_a_report_file_fails_naming_the_harness_command` and the match tests. Locally, `demo/prompt-promotion-gate-route-without-report` exits 1: "route.max_tokens is 16384; prod routes complex_reasoning at 12288. Make one with `uv run scripts/run_card_span_eval.py --split all --model-mode record --max-cost <dollars>` …". The CI run is D2. |
+| Node `promotion-manifest`: Promoted resolution tests pass | PASS | `uv run pytest packages/debate_core/tests/integrations/models/test_prompt_registry.py -k promoted` → 8 passed, 121 deselected. |
+| Node `compare-script`: Comparison script tests pass | PASS | `uv run pytest tests/scripts/test_compare_evals.py` → 72 passed. |
+| Node `workflow`: Promotion workflow exists, contains `compare_evals` | PASS | `grep -c compare_evals .github/workflows/prompt-promotion.yml` → 2 (the header comment and the step that runs it). |
+| Node `required-check`: Rulesets for main list the promotion check | NOT RUN | The operator's UI change, R1, after the PM's reading. |
+| Node `required-check`: Demonstration PRs | NOT RUN | Local runs below; the dispatches are D1 to D3, after the merge into dev. The passing PR run is the next promotion into main. |
+| Ruling 3: the noise recording | NOT RUN | N1 and N2. The PM revisits the 2-point threshold if the run-to-run difference is over 2 points. |
+
+### Red run
+
+`69f14ba`: the tests against a skeleton that refuses nothing (the manifest parses to nothing,
+`PROMOTED` resolves like `LATEST`, `compare` and `gate` pass everything, the workflow has no step).
+**109 failed, 15 passed.** The 15 are the accept-the-good-case tests. Every failure was an assertion
+except two `KeyError`s, from lookups into the empty skeleton manifest and the stepless workflow.
+
+### Planted breaks
+
+20 breaks, each applied alone to `d1c9a45`'s code, the four new test files and the registry tests run
+(245 tests), then restored. All 20 were caught, each on an assertion (two also met a `ValueError` from
+an unpack in a later test). The PM's four come first.
+
+| Planted break | Caught by |
+|---|---|
+| Thresholds loosened beside a card change pass without the label | 3 tests, `test_loosened_thresholds_with_a_card_change_and_no_label_fail_naming_the_label` among them |
+| A report matched by its route name alone | 5, `test_a_report_whose_route_name_is_right_and_model_wrong_does_not_match` among them |
+| The candidate compared with itself (baseline read from the head) | 5, `test_the_baseline_is_read_from_main_even_when_the_head_rewrites_its_file` among them |
+| A newer unpromoted version resolved (`PROMOTED` read as `LATEST`) | 6, `test_a_newer_released_version_is_not_promoted_until_the_manifest_pins_it` among them |
+| The head's thresholds gate instead of main's | `test_with_the_label_the_change_is_allowed_and_mains_thresholds_still_gate` |
+| The 2-point rule read on `all` instead of held-out | 12 |
+| The 2-point rule read on the pooled figure, not macro | 3, `test_the_two_point_rule_reads_the_macro_mean_not_the_pooled_figure` among them |
+| No float slack: a drop of exactly 2 points fails | `test_held_out_macro_may_drop_two_points_and_no_more[f1-down-exactly-2-points]` |
+| The floors read on held-out | 8, `test_the_floors_read_all_not_held_out` among them |
+| Refusals not gated | `test_a_refusal_more_than_the_baseline_on_all_fails_and_one_fewer_passes` |
+| Unsupported cards per split not gated | `test_any_unsupported_text_fails_however_good_the_rest[an-unsupported-card-on-held-out]` |
+| A first promotion gated by nothing | `test_a_first_promotion_under_a_floor_fails` |
+| A missing report passes | `test_a_promoted_card_prompt_without_a_report_file_fails_naming_the_harness_command` |
+| A body digest not checked | 2, the card and the repair digest cases |
+| `answered_by` not checked | 2, two models answered and another model answered |
+| A changed repair prompt passes on a report without it | `test_a_changed_repair_prompt_needs_a_report_that_carries_it` |
+| A routing-only change passes trivially | `test_a_head_manifest_that_disagrees_with_the_prod_routing_file_fails` |
+| A pin under another class than its lock entry | the consistency case of that name |
+| A second pin of one prompt wins silently | `test_a_prompt_pinned_twice_in_one_class_is_refused_rather_than_the_last_pin_winning` |
+| A pin moved without its call-site constant (`classify_position` 1.3.0) | 2, `test_every_call_site_sends_the_version_the_manifest_promotes[landscape.classify_position-1.3.1]` among them |
+
+### Local demonstrations
+
+`uv run scripts/compare_evals.py gate --main-ref refs/remotes/origin/main --head-ref <branch>`, with
+`origin/main` at `3f82761`. Main has no `config/promoted.yaml`, no thresholds and no report, so each
+run takes the first-promotion path: the candidate must match, and the absolute rules gate it.
+
+| Branch | Change | Result |
+|---|---|---|
+| `task/v1-e09-t04-prompt-promotion-gate` (`1553985`) | this task | exit 0, "main has no promoted state … this promotion sets the baseline"; `deep_audit` and `high_volume`'s model moves (main still routes the 5.5 models) listed "gated by name only" |
+| `demo/prompt-promotion-gate-haiku-regresses` (`6f2001f`) | prod `complex_reasoning` on Haiku 4.5 at 8192, the manifest naming Haiku's committed report | exit 1: the report matches, and all six event floors fail (Policy, LD and PF at about 0.21 selection F1 and 0.13 underline recall) |
+| `demo/prompt-promotion-gate-route-without-report` (`4dd0fd5`) | prod `complex_reasoning` at 12288 tokens, no report recorded for it | exit 1: the Sonnet report "does not measure the promoted card selection: route.max_tokens is 16384; prod routes complex_reasoning at 12288", with the record and replay commands |
+
+The demo branches are local, never merged, and their only commit sits on `1553985`.
+
+### Checks before this report
+
+At `1553985`.
+
+| Check | Result |
+|---|---|
+| `uv run ruff check .` | all checks passed |
+| `uv run ruff format --check .` | 2234 files already formatted |
+| `uv run pyright` (whole project) | 0 errors |
+| `uv run lint-imports` | 20 kept, 0 broken |
+| `uv run scripts/check_thin_handlers.py` | 76 handlers OK |
+| `uv run scripts/validate_specs.py` | 696 files, 41 epics, 633 tasks, 22 releases, valid |
+| `uv run scripts/check_links.py`, `check_command_blocks.py`, `docs_index.py` | 4134 links OK; 758 blocks OK; 74 documents described |
+| The models tests, the three new script and workflow tests, `tests/architecture`, `tests/specs`, `tests/docs` | 1279 passed in 13.8 s |
+| `uv run scripts/affected_tests.py --run --slow` under `scripts/hard_stop.py 115` | 317 of 806 files chosen from 14 changed paths (`pyproject`-free; the registry is a hub). Stopped by the hard stop at 3%, with no failure mark, at load 17 to 25. Left to the PR's CI (working agreement 10, the PM's ruling of 2026-10-19). |
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* **`debate_core.integrations.models`**: `promotion_manifest.py` (new) reads and checks
+  `config/promoted.yaml`; `prompt_registry.py` gains `PROMOTED` and the manifest it resolves
+  through. `render()` refuses `PROMOTED` like `LATEST`, so every call still names its version.
+* **`config/`**: `promoted.yaml` (what production runs) and `eval_thresholds.yaml` (the PM's figures).
+* **`scripts/compare_evals.py`** (new): the comparison and the gate, with PyYAML alone.
+* **`.github/workflows/prompt-promotion.yml`** (new): the job.
+* **Tests**: `packages/debate_core/tests/integrations/models/test_promotion_manifest.py` (new),
+  `test_prompt_registry.py` (the `promoted` tests), `tests/scripts/test_compare_evals.py` and
+  `tests/scripts/test_prompt_promotion_workflow.py` (new), on invented reports.
+* **Docs**: `docs/runbooks/prompt-promotion.md` (new); `docs/process/branching-and-environments.md`
+  names the check in a promotion's evaluation gates and adds it to the checks to require.
+* **Spec**: the Goal's phase `InProgress`.
+
+Not touched: `prompts/`, the card prompts' versions, `tests/evals/card_spans/`,
+`scripts/run_card_span_eval.py` (v1-e09-t09's), `docs/README.md`, `ROADMAP.md`.
 
 ## Deviations from the spec
 
-None.
+1. **The tie covers six constants, not four.** Ruling 1 named the card, repair and
+   `classify_position` constants and said "every call-site version constant"; `search.expand` and
+   `landscape.classify_block` are sent by call sites too, so they are pinned and tied as well.
+2. **The match also requires the route's `effort`** when either side sets one. It is a model setting
+   like temperature; neither committed report nor route sets it today.
+3. **A `model.repair` change needs a report that records it.** Ruling 2 matches an older report on the
+   two card prompts with "model.repair unchecked". The gate does that when the repair pin is
+   unchanged. When the pull request itself changes the repair pin, a report that cannot show it is
+   refused: the conservative reading ("a false fail is acceptable").
+4. **"A card prompt" in the label rule** is a changed card pin or any changed file under
+   `prompts/card/`. A released but unpromoted card body (t09's 1.1.0) changed beside the thresholds
+   therefore also needs the label. It does not make the report comparison run; a pin change does.
+5. **Thresholds introduced on a first promotion need no label.** Main has no
+   `config/eval_thresholds.yaml` to loosen, so the head's file is used and the summary says so. From
+   the promotion that carries it to main, main's file gates.
+6. **The PEP 723 header names no `requires-python`.** `tests/architecture/test_single_interpreter_source.py`
+   refuses a second statement of the supported Python outside the packages; the header names PyYAML
+   only.
+7. **`docs/process/branching-and-environments.md`** names the check (in the spec's packages, not in
+   the proposal's file list).
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **The gate reads the report the head's manifest names**, not any report that happens to match.
+  The failure names other committed reports that would match, so the fix is one line.
+* **A head whose manifest disagrees with its own prod routing file or lock fails** before any
+  comparison: a routing-only change cannot pass trivially.
+* **The split digest is read from `tests/evals/card_spans/split.json` at the head**, and must equal
+  both the candidate's and the baseline's.
+* **Main is fetched in the job** (`fetch-depth: 0` and an explicit fetch of `main`), so a dispatch
+  on any branch compares with main, and the diff is `main...head`.
+* **The workflow re-runs on `labeled` and `unlabeled`**, so adding `coach-approved` re-checks.
+* **The next dev → main promotion also takes the first-promotion path.** Main (`3f82761`) has no
+  manifest, so that promotion sets the baseline; its job lists the `deep_audit` and `high_volume`
+  moves "gated by name only".
+* **The noise recording uses the default route, `complex_reasoning`**, which dev routes to
+  Sonnet 4.6 with the committed report's model, `max_tokens` and temperature, into a fresh cassettes
+  root, so no committed cassette folder is touched. N2 compares counts and scores only.
+
+* **One live call was made in error.** While drafting the label block, this session ran
+  `gh label list` against the repository (read-only, its first three labels printed), against the
+  rule that live network calls go to the operator. Whether `coach-approved` exists was not read; the
+  label block below is conditional on it.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+Paste each block's console lines back. They hold counts, case ids and scores, never article text.
 
-None.
+### N1. The noise recording (ruling 3)
+
+Authorized by the PM's ruling of 2026-12-03. About $0.75 (10 held-out cards, about 23 calls);
+`--max-cost 2` is the binding cap. Roughly 5 to 10 minutes. Not on a Wednesday. It records the
+promoted state's held-out split (Sonnet 4.6, card 1.0.0) into a fresh folder outside every checkout,
+then replays it with no call. The block stops before any call if a `DEBATE_` variable is set, if it is
+Wednesday, if the folder exists already, or if the `debate-dev-bedrock` profile is not logged in. A
+`BUDGET_EXCEEDED_ERROR` or `MODEL_ACCESS_DENIED` goes back to the PM, with no override.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t04-prompt-promotion-gate
+NOISE="$HOME/.debate-intelligence/noise-recording-2026-12"
+if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset it and paste again"; elif [ "$(date +%u)" = "3" ]; then echo "STOP: it is Wednesday"; elif [ -e "$NOISE" ]; then echo "STOP: ${NOISE} exists; the recording needs a fresh folder"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null; then echo "STOP: the Bedrock profile is not logged in; log in and paste again"; else uv run scripts/run_card_span_eval.py --split held-out --model-mode record --max-cost 2 --cassettes "$NOISE/cassettes" --detail "$NOISE/detail" --reports "$NOISE/reports"; R=$?; if [ "$R" = "2" ]; then echo "STOP: the recording stopped before scoring; paste the lines above"; else uv run scripts/run_card_span_eval.py --split held-out --cassettes "$NOISE/cassettes" --detail "$NOISE/detail" --reports "$NOISE/reports"; ls "$NOISE/reports"; fi; fi
+```
+
+Success: the replay prints that it reproduces the recording, and `ls` shows one
+`…__anthropic.claude-sonnet-4-6__held-out.json` (and its `.md`).
+
+### N2. The run-to-run difference (seconds, no call)
+
+Compares the re-recorded held-out report with the committed Sonnet report, card by card and macro,
+and ends with a verdict line: "within 2 points" or "MORE THAN 2 POINTS". Tested on a perturbed copy
+of the committed report.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t04-prompt-promotion-gate
+NOISE="$HOME/.debate-intelligence/noise-recording-2026-12"
+python3 -I - "$NOISE/reports" tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json <<'PY'
+import json, pathlib, sys
+reports = sorted(pathlib.Path(sys.argv[1]).glob("*.json"))
+if len(reports) != 1:
+    sys.exit(f"STOP: expected one report in {sys.argv[1]}, found {len(reports)}")
+new = json.loads(reports[0].read_text())
+old = json.loads(pathlib.Path(sys.argv[2]).read_text())
+print("re-recorded:", reports[0].name, "| split", new["run"]["split"], "| answered_by", new["answered_by"])
+def held(report):
+    return {tuple(c["case_ids"]): c for c in report["cards"] if c["split"] == "held-out"}
+a, b = held(old), held(new)
+print("held-out cards: committed", len(a), "re-recorded", len(b), "| same cards:", sorted(a) == sorted(b))
+print("unsupported_text_rate: re-recorded", new["unsupported_text_rate"])
+print("refused: committed", old["aggregates"]["held-out"]["overall"]["refused"], "re-recorded", new["aggregates"]["held-out"]["overall"]["refused"])
+metrics = ("selection_f1", "underline_recall")
+print("card | metric | committed | re-recorded | difference (points)")
+for key in sorted(set(a) & set(b)):
+    for m in metrics:
+        x, y = a[key]["scores"][m], b[key]["scores"][m]
+        print(" ".join(key), "|", m, "|", x, "|", y, "|", "n/a" if x is None or y is None else round(100 * (y - x), 2))
+worst = 0.0
+for m in metrics:
+    x = old["aggregates"]["held-out"]["overall"]["macro"][m]
+    y = new["aggregates"]["held-out"]["overall"]["macro"][m]
+    d = 100 * (y - x)
+    worst = max(worst, abs(d))
+    print(f"held-out macro {m}: committed {x:.4f} re-recorded {y:.4f} difference {d:+.2f} points")
+print("VERDICT:", "MORE THAN 2 POINTS" if worst > 2 else "within 2 points", f"(largest macro difference {worst:.2f} points)")
+PY
+```
+
+The re-recorded report stays in that folder; it is not committed. Record the verdict and the two
+macro differences when you paste the output back; the next session records them here.
+
+### D1 to D3. The demonstrations, after this task merges into dev
+
+A dispatch needs the workflow on dev, the default branch. D1 checks that, then pushes the two local
+demo branches. They are never merged; no pull request is opened for them.
+
+**D1.**
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t04-prompt-promotion-gate
+git fetch --no-tags origin dev
+if git cat-file -e origin/dev:.github/workflows/prompt-promotion.yml; then git push origin demo/prompt-promotion-gate-haiku-regresses demo/prompt-promotion-gate-route-without-report; else echo "STOP: the workflow is not on dev yet; merge this task first"; fi
+```
+
+**D2.** Three dispatches: dev (expected to pass), and the two demos (expected to fail).
+
+```bash
+gh workflow run prompt-promotion.yml --repo charlesclark2/debate-intelligence --ref dev
+gh workflow run prompt-promotion.yml --repo charlesclark2/debate-intelligence --ref demo/prompt-promotion-gate-haiku-regresses
+gh workflow run prompt-promotion.yml --repo charlesclark2/debate-intelligence --ref demo/prompt-promotion-gate-route-without-report
+```
+
+**D3.** A minute later, the three runs. Expected: dev `success`, both demos `failure`. Paste the
+links; each run's summary holds the table or the unmatched field.
+
+```bash
+gh run list --repo charlesclark2/debate-intelligence --workflow prompt-promotion.yml --event workflow_dispatch --limit 3 --json headBranch,status,conclusion,url --jq '.[] | [.headBranch, .status, .conclusion, .url] | @tsv'
+```
+
+The passing pull-request run is the next dev → main promotion, whose `prompt-promotion` check should
+pass by the first-promotion path.
+
+### C1. Removing the demo branches, after the PM has read the runs
+
+First list them:
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t04-prompt-promotion-gate
+git ls-remote origin 'refs/heads/demo/prompt-promotion-gate-*'
+```
+
+Then, if it lists exactly the two:
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t04-prompt-promotion-gate
+git push origin --delete demo/prompt-promotion-gate-haiku-regresses demo/prompt-promotion-gate-route-without-report
+git branch -D demo/prompt-promotion-gate-haiku-regresses demo/prompt-promotion-gate-route-without-report
+```
+
+### R1. The required check, after the PM has read the demonstrations and the noise verdict
+
+In the GitHub UI: Settings → Rules → Rulesets → **protect-main** → Require status checks to pass →
+add **`prompt-promotion`**. Then read it back:
+
+```bash
+gh api repos/charlesclark2/debate-intelligence/rules/branches/main --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'
+```
+
+Success: the list shows `prompt-promotion` beside `ci`, `promotion-source`, `back-merge` and
+`validate-dev`.
+
+### The `coach-approved` label
+
+The label must exist before a pull request can carry it. If it does not yet:
+
+```bash
+gh label create coach-approved --repo charlesclark2/debate-intelligence --description "The coach agreed to a threshold change beside a card prompt or model change (docs/runbooks/prompt-promotion.md)" --color 0E8A16
+```
+
+Only Charlie applies it.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **`back-merge.yml` re-runs only `promotion-guard.yml`** after a back-merge (ruling 4). Should it
+  re-run `prompt-promotion` too? For the PM's V1.x list.
+* **The promotion pull request template's evaluation line** could name the `prompt-promotion` check.
+  Release tooling's, not this task's packages.
+* **The runbook's harness commands** name no prompt-version option, since the harness has none
+  today. Refresh them when v1-e09-t09 adds one.
+* **Option B, a runtime lookup of the promoted version** at the call sites, stays open as a later
+  task if constants ever drift in practice (ruling 1 chose A).
+* **One held-out card moves the macro mean by a tenth.** If N2 shows more than 2 points of noise,
+  the PM revisits the threshold before R1.
 
 ## PM review
 

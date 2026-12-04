@@ -34,6 +34,19 @@ footer line, so each says its own state in `debate_core`'s words: `not enabled i
 (providers.enabled); enable it in providers.enabled`, or enabled without its key, with its reason and
 cure (`v1-e07-t23`). The panel prints the same lines once, under `no provider was asked`.
 
+The hint adds what those lines leave out, in the words for the hint `debate_core` chose
+(:func:`~debate_core.application.federated_search.no_provider_advice`, `v1-e07-t24`): none when every
+provider is enabled and unbuilt and each line names its cure; `Name enabled providers with --providers.`
+when they are all enabled but a line names no cure; the `providers.enabled` clause naming only the
+providers not enabled when the others are unbuilt; and the hint as before otherwise.
+
+## When a search is partial
+
+`SEARCH_PARTIAL`'s message, `N of M providers did not answer in full: …`, counts the providers the status
+counts and names those that made it partial
+(:func:`~debate_core.application.federated_search.partial_providers`), so it agrees with a report's
+`partial_providers` (`v1-e07-t24`). A provider the status left out is in the footer, not the message.
+
 ## Dates
 
 The table's Date column shows what is known: `2022-05-17`, or `2023-03` and `2021` for a date a

@@ -71,7 +71,17 @@ Two cases are counted as before:
   rule, not a gap in settings.
 
 :func:`partial_providers` names the providers that did not answer in full by the same reckoning, so
-it never names one the status left out.
+it never names one the status left out, and :func:`counted_providers` the providers it counts: a
+partial search's message counts and names those alone (v1-e07-t24).
+
+## When no provider was asked
+
+The outcome records which selected providers settings do not enable (`not_enabled`) and which they
+enable but could not build (`unbuilt`), as it records `uncounted`. :func:`no_provider_advice` reads them
+to choose the hint that still fits after each provider's own line (v1-e07-t24): none when every one is
+unbuilt and its line names its cure, as a keyless GovInfo's or Semantic Scholar's does; no enabling
+when every one is enabled; enabling only the ones not enabled beside unbuilt ones; and the hint as
+before when every one is not enabled, one is off its topic, or none was selected.
 
 ## Storage
 

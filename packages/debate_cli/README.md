@@ -732,10 +732,10 @@ matched.
 | Exit | Means |
 |---|---|
 | `0` | Every provider asked answered in full, with results. One enabled without its key is named, not counted. |
-| `1` | No provider was asked: each one selected is not configured, not enabled or without its key (`NO_PROVIDER_ENABLED`). The message names each on a line of its own, as the footer does, with its cure. |
+| `1` | No provider was asked: each one selected is not configured, not enabled or without its key (`NO_PROVIDER_ENABLED`). The message names each on a line of its own, as the footer does, with its cure. The hint adds only what the lines leave out (`v1-e07-t24`): none when every provider is enabled and only lacks its key, as a keyless Semantic Scholar does, because its line names the key; where `providers.enabled` is, naming just the providers not enabled, when the others lack a key. Every one not enabled, or one off its topic: `Name enabled providers with --providers, or enable them in providers.enabled (config/profiles/<env>.toml, or DEBATE_PROVIDERS__ENABLED).` The JSON's `hint` is null when there is none. |
 | `2` | A usage error: an unknown `--argument`, `--need`, `--topic` or `--var` (the valid ones are listed), `--since` after `--until`, a provider this build does not have, or `--agenda` for an argument that takes no agenda item or beside `--var bill=`; with `--within`, a file that is missing or is not a saved search (the message names the path and why), or a new search's option. Nothing is searched. |
 | `3` | No provider answered (`SEARCH_FAILED`). |
-| `6` | Partial (`SEARCH_PARTIAL`): results from the providers that answered, and the footer names each one that did not. |
+| `6` | Partial (`SEARCH_PARTIAL`): results from the providers that answered, and the footer names each one that did not. The message counts and names only the providers that made the search partial, as `--auto-cut`'s report's `partial_providers` does (`1 of 2 providers did not answer in full: rss (error)`, `v1-e07-t24`); a provider left out of the status is in the footer and the JSON's `providers`, not in the message. |
 | `7` | Every provider asked answered, and nothing matched (`NO_RESULTS`); with `--within`, no saved result holds the words. |
 
 ## `debate-research daily`
@@ -784,8 +784,8 @@ $ uv run debate-research daily nhi --window 3d --format json | jq '.data // .err
 | Exit | Means |
 |---|---|
 | `0` | Every provider asked answered; the digest is written, with new results or none. One enabled without its key is named, not counted. |
-| `1` | None of the preset's providers was asked, each one not enabled or without its key (`NO_PROVIDER_ENABLED`); the message names each with its cure, and nothing is written. |
+| `1` | None of the preset's providers was asked, each one not enabled or without its key (`NO_PROVIDER_ENABLED`); the message names each with its cure, and nothing is written. The hint says where to enable the ones not enabled, naming them when the others lack only a key, and is null when every one lacks only a key (`v1-e07-t24`). |
 | `2` | A usage error: an unknown preset (the presets are listed) or a `--window` that is not `1d` to `31d`. |
 | `3` | No provider answered (`SEARCH_FAILED`); nothing is written and nothing is marked listed. |
-| `6` | Partial (`SEARCH_PARTIAL`): the digest is written, and the footer names each provider that did not answer. |
+| `6` | Partial (`SEARCH_PARTIAL`): the digest is written, and the footer names each provider that did not answer. The message counts and names only the providers in `partial_providers` (`v1-e07-t24`). |
 | `8`, `9` | With `--auto-cut`, as for `search --auto-cut`. |

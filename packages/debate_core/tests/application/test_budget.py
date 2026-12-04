@@ -1212,7 +1212,7 @@ def card_call_of(size: int) -> ModelPrompt:
 
 
 def profile_settings(environment: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
-    """The committed profile as it stands, its routing file and limits included; only the data directory moved."""
+    """The committed profile as it stands, routing file and limits included; only the data directory moved."""
     for name in list(os.environ):
         if name.startswith("DEBATE_"):
             monkeypatch.delenv(name, raising=False)

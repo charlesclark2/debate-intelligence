@@ -5,6 +5,7 @@
     uv run scripts/run_card_span_eval.py --split all
     uv run scripts/run_card_span_eval.py --split all --model-mode record --max-cost 2
     uv run scripts/run_card_span_eval.py --split all --route deep_audit
+    uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/<report>.json
 
 Each distinct golden card (`tests/fixtures/golden_cards/`, `v1-e09-t01`) is cut as `debate-research
 cut` cuts one, by the platform's own `CardService` over in-memory stores, and its selection and
@@ -34,6 +35,21 @@ replay compares itself with that recording and exits 2 unless it reproduces it.
 written: a folder inside a checkout, a missing snapshot or a changed digest, a corpus case the split
 does not name, an unrecorded call, a recording with no `--max-cost`, a model refused by the budget or
 by access, or a replay that does not reproduce its recording.
+
+**A committed report, after its route moves** (`--as-recorded REPORT`, v1-e09-t08). A replay by route
+reads `<cassettes>/<route>/` and scores it as the routing file's model for that route, and stops when
+another model answered those cassettes. So once `complex_reasoning` moved to Sonnet 4.6 (2026-12-03),
+a replay of Haiku 4.5's baseline by route is refused. `--as-recorded` takes the route's name and its
+fields (model, profile, region, max_tokens, temperature) and the split from the report instead, checks
+that this checkout cuts with the prompt versions and bodies the report records, replays, and compares
+the result with the report: "this replay reproduces <report>" and exit 0, or exit 2. It writes no
+report, so the committed one stands; the local detail is written as usual. `--route` or `--split`
+that contradicts the report, or `--model-mode record`, is refused. Both committed baselines:
+
+    uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
+card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json
+    uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
+card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json
 
 The local detail folder (`<detail>/<report stem>/`) holds `detail.json`, the model's offsets, tags
 and rationales per card, and `lowest-f1/`, the five cards with the lowest selection F1 rendered as
@@ -112,9 +128,18 @@ LOWEST_FOLDER: Final = "lowest-f1"
 
 
 def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0] if __doc__ else None)
+    parser = argparse.ArgumentParser(
+        description=__doc__.split("\n\n", 1)[0] if __doc__ else None,
+        epilog=(
+            "--as-recorded replays a committed report on the route, split and prompts it records, "
+            "whatever the routing file routes now, and exits 2 unless it reproduces the report; it "
+            "writes no report. The module's docstring has the two committed baselines' commands."
+        ),
+    )
     parser.add_argument(
-        "--split", choices=splits.SPLITS, help=f"default {splits.DEFAULT_SPLIT}; with --as-recorded, the report's"
+        "--split",
+        choices=splits.SPLITS,
+        help=f"default {splits.DEFAULT_SPLIT}; with --as-recorded, the report's",
     )
     parser.add_argument("--model-mode", choices=("replay", "record"), default="replay")
     parser.add_argument("--max-cost", type=float, metavar="USD", help="record: the cap on the whole run")

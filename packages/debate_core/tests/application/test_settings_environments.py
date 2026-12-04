@@ -271,7 +271,9 @@ def test_the_bedrock_grant_the_routing_files_derive_is_unchanged_by_the_card_sel
     the same ten resources from the same files, is not what catches a routing change that widens the
     grant. This does: each environment's plan shows no change to module.bedrock_access while it holds.
     """
-    assert _bedrock_grant(CONFIG / "model_routing.dev.yaml", CONFIG / "model_routing.prod.yaml") == BEDROCK_GRANT
+    assert (
+        _bedrock_grant(CONFIG / "model_routing.dev.yaml", CONFIG / "model_routing.prod.yaml") == BEDROCK_GRANT
+    )
 
 
 @pytest.mark.parametrize("environment", ["dev", "prod"])

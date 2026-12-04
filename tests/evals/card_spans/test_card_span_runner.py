@@ -300,7 +300,10 @@ def test_cassettes_another_model_answered_are_not_scored_as_this_routes(
     world = build_invented_world(tmp_path, model_id=HAIKU_4_5)
     assert harness.main(world.cli_arguments()) == 2
     err = capsys.readouterr().err
-    assert "answered by anthropic.claude-haiku-4-5-20251001-v1:0, not by the route's model anthropic.claude-sonnet-4-6" in err
+    assert (
+        "answered by anthropic.claude-haiku-4-5-20251001-v1:0, "
+        "not by the route's model anthropic.claude-sonnet-4-6" in err
+    )
     assert "--as-recorded" in err
     assert not world.reports.exists()
 
@@ -370,7 +373,7 @@ def _routing_as_before_the_move(tmp_path: Path) -> Path:
 
 
 def _committed_haiku_baseline(tmp_path: Path) -> tuple[InventedWorld, Path]:
-    """An invented world recorded on Haiku under complex_reasoning, and its report as a baseline commits it."""
+    """An invented world recorded on Haiku under complex_reasoning, and its report as committed."""
     world = build_invented_world(tmp_path, model_id=HAIKU_4_5)
     routing = _routing_as_before_the_move(tmp_path)
     assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing))) == 0
@@ -421,7 +424,7 @@ def test_a_replay_that_does_not_reproduce_its_report_exits_two_and_leaves_it_alo
 
 
 def test_the_route_a_report_records_is_the_one_replayed_not_the_routing_file_s(tmp_path: Path) -> None:
-    """A report whose route names Sonnet over Haiku's cassettes is refused: the route comes from the report."""
+    """A report naming Sonnet over Haiku's cassettes is refused: the route comes from the report."""
     world, report = _committed_haiku_baseline(tmp_path)
     document = json.loads(report.read_text(encoding="utf-8"))
     document["route"] = {**document["route"], "model_id": "anthropic.claude-sonnet-4-6"}

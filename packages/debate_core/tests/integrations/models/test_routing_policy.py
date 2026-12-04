@@ -547,7 +547,11 @@ complex_reasoning), written out by hand from that report's `route`; Charlie's de
 moves card selection onto exactly it."""
 
 SONNET_4_6_BASELINE = (
-    REPOSITORY_ROOT / "tests" / "evals" / "baselines" / "card_spans"
+    REPOSITORY_ROOT
+    / "tests"
+    / "evals"
+    / "baselines"
+    / "card_spans"
     / "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json"
     if REPOSITORY_ROOT is not None
     else None
@@ -589,7 +593,10 @@ def test_the_card_selection_move_leaves_high_volume_and_deep_audit_as_they_were(
     policy = RoutingPolicy.load(REPOSITORY_ROOT / "config" / name)
 
     assert {
-        task_class: (*_route_fields(policy.route_for(task_class)).values(), policy.route_for(task_class).timeout_seconds)
+        task_class: (
+            *_route_fields(policy.route_for(task_class)).values(),
+            policy.route_for(task_class).timeout_seconds,
+        )
         for task_class in (TaskClass.HIGH_VOLUME, TaskClass.DEEP_AUDIT)
     } == {
         TaskClass.HIGH_VOLUME: (

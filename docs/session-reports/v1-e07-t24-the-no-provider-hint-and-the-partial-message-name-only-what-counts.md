@@ -133,9 +133,41 @@ None. The affected set (284 files) runs in the pull request's `ci`.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-04
 
 **Notes:**
+
+Accepted. ac1 passes, and the Goal is `Succeeded`.
+
+* **Both messages now agree with t23, and the decisions sit in core.**
+  * `no_provider_advice()` picks the hint from the outcome's new `not_enabled` and `unbuilt` fields,
+    not from reason text.
+  * `counted_providers()` gives the "of M", built on the same `partial_providers` that report.json uses.
+  * The presenters only map core's choice to words (a `match`), so no business logic is in `debate_cli`.
+* **The PM checked the diff:** 12 files, all inside the task's packages; `docs/guides` and the CLI
+  README are both covered. The new `SearchOutcome` and `Digest` fields are not serialized. The search,
+  daily and batch-report JSON is built key by key, so no JSON key is added or changed, and no exit code
+  moves.
+* **The evidence.**
+  * Red at `7fa25c2` against a skeleton that changes nothing: 24 failed at assertions, with 0 errors.
+    The 13 that pass pin the behaviour that stays.
+  * Green at `2c942dc`: 37 passed; the node's command: 56 passed.
+  * 9 mutants, scoped to the new rules, all caught at assertions.
+  * The neighbouring core, CLI, integration, smoke and slow runs are green; lint, format, pyright,
+    import contracts, thin handlers and the docs checks are clean.
+  * The 284-file affected set runs in the pull request's `ci` under agreement 10, as t23's did.
+* **The decisions, ruled.**
+  * Decision 1, the case table: accepted. In particular, "unbuilt without a cure" is tested through a
+    stand-in registry, and it's right to keep that branch tested.
+  * Decisions 3 to 6: accepted. The all-not-enabled hint stays, because it is the only place that says
+    where `providers.enabled` lives. M is the counted providers. Daily follows the same rule. No smoke
+    check pins the text.
+* **Decision 2 and follow-up 1, the provider off its topic: ruled (b).** The hint stays unchanged
+  here. The PM files a new E07 p3 task in the next batch: when a selected provider is off its topic,
+  the hint names `--topic` and the topics that list that provider, in place of the `providers.enabled`
+  clause. Exit codes and JSON keys are unchanged, as here.
+
+scripts/task pr

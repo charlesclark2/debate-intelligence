@@ -201,7 +201,7 @@ def data_of(result: Result) -> dict[str, Any]:
     lines = result.stdout.splitlines()
     assert len(lines) == 1, f"JSON output must be exactly one line on stdout, got: {result.stdout!r}"
     document: dict[str, Any] = json.loads(lines[0])
-    return document["data"] if document["ok"] else document["error"]["details"]
+    return document["data"] if document["status"] == "ok" else document["error"]["details"]
 
 
 def kept_ranks(result: Result) -> list[int]:
@@ -210,8 +210,16 @@ def kept_ranks(result: Result) -> list[int]:
 
 def below_table(result: Result) -> list[str]:
     lines = result.stdout.splitlines()
-    start = next(index for index, line in enumerate(lines) if line.startswith("Within "))
-    return lines[start:]
+    starts = [index for index, line in enumerate(lines) if line.startswith("Within ")]
+    assert starts, f"no line below the table starts with 'Within ': {result.stdout!r}"
+    return lines[starts[0] :]
+
+
+def row_with(result: Result, text: str) -> str:
+    """The table's line holding `text`."""
+    found = [line for line in result.stdout.splitlines() if text in line]
+    assert found, f"no line holds {text!r}: {result.stdout!r}"
+    return found[0]
 
 
 def flat(text: str) -> str:
@@ -296,8 +304,8 @@ def test_within_prints_the_searchs_table_and_a_footer_naming_the_file_and_no_pro
     assert '2 of 6 saved results for "animal" within "de-extinction"' in text
     for header in ("Rank", "Title", "Publisher / venue", "Date", "Type", "Access", "Why"):
         assert header in text
-    first = next(line for line in text.splitlines() if "Reviving lost species" in line)
-    fourth = next(line for line in text.splitlines() if "resurrected animal" in line)
+    first = row_with(result, "Reviving lost species")
+    fourth = row_with(result, "resurrected animal")
     assert flat(first).split(" ")[0] == "1"
     assert all(cell in first for cell in ("Invented Journal", "2024-03-01", "scholarly", "UNKNOWN", "placeholder reason 1"))
     assert all(cell in fourth for cell in ("undated", "placeholder reason 4"))
@@ -313,8 +321,8 @@ def test_within_shows_access_as_a_search_does(saved_file: Path) -> None:
     result = within(saved_file, "duties")
     third = within(saved_file, "ecologies")
 
-    assert "UNKNOWN (open access)" in next(line for line in result.stdout.splitlines() if "Duties" in line)
-    assert "ACCESSIBLE" in next(line for line in third.stdout.splitlines() if "ecologies" in line)
+    assert "UNKNOWN (open access)" in row_with(result, "Duties")
+    assert "ACCESSIBLE" in row_with(third, "ecologies")
 
 
 def test_within_json_has_the_searchs_shape_and_the_saved_results_unchanged(saved_file: Path) -> None:
@@ -408,11 +416,21 @@ def test_within_a_missing_file_exits_2_naming_it(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("content", "reason"),
     [
-        ("not json at all\n", "is not JSON"),
-        ("[1, 2, 3]\n", "is not a saved search: it holds a JSON array, not a search object"),
-        ('{"ok": true, "data": {}}\n', "is not a saved search: it has no search_id"),
-        (json.dumps({**SAVED, "results": None}), "is not a saved search: it has no results list"),
-        (json.dumps({**SAVED, "results": [{"title": "no rank"}]}), "is not a saved search: its result 1 has no rank"),
+        pytest.param("not json at all\n", "is not JSON", id="not-json"),
+        pytest.param(
+            "[1, 2, 3]\n", "is not a saved search: it holds a JSON array, not a search object", id="an-array"
+        ),
+        pytest.param(
+            '{"status": "ok", "data": {}}\n', "is not a saved search: it has no search_id", id="an-envelope"
+        ),
+        pytest.param(
+            json.dumps({**SAVED, "results": None}), "is not a saved search: it has no results list", id="no-results"
+        ),
+        pytest.param(
+            json.dumps({**SAVED, "results": [{"title": "no rank"}]}),
+            "is not a saved search: its result 1 has no rank",
+            id="a-result-without-a-rank",
+        ),
     ],
 )
 def test_within_a_file_that_is_not_a_saved_search_exits_2_saying_why(

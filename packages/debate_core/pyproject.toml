@@ -34,6 +34,13 @@ dependencies = [
     # from one code path. CommonMark with its table rule, raw HTML off. MIT. The version debate_api
     # declares, which uv.lock already holds (4.2.0).
     "markdown-it-py>=4.0",
+    # The IANA time zone database (v1-e41-t28): settings resolve daily.time_zone through zoneinfo, and
+    # budget, backfile_import and search_index_prune resolve America/Chicago at import. zoneinfo
+    # reads the system's database first and falls back to this package, which the lock carried only
+    # on Windows (through tzlocal), so an image without /usr/share/zoneinfo would fail at import.
+    # Data only, no code that runs. Apache-2.0 (the IANA data itself is public domain). The floor
+    # is the version uv.lock already held when this was added.
+    "tzdata>=2026.5",
 ]
 
 # boto3 is optional on purpose. The domain and application layers never import it — the

@@ -19,6 +19,7 @@ import {
   identifierNamesStudent,
   loadMediaConsent,
   publishedNameOf,
+  seasonEnd,
   seasonStart,
 } from './media-consent'
 import type { MediaConsent } from './media-consent'
@@ -506,8 +507,9 @@ export function loadResults(contentDirectory: string = defaultContentDirectory()
     loadSchedule(contentDirectory).tournaments.map((tournament) => [tournament.id, tournament]),
   )
   const events = new Map(loadEventsContent(contentDirectory).events.map((event) => [event.id, event.name]))
+  // The season's ends are media-consent's, the definition isStale and the schedule use (v1-e37-t14).
   const firstDay = seasonStart(season).toISOString().slice(0, 10)
-  const lastDay = `${Number(firstDay.slice(0, 4)) + 1}-07-31`
+  const lastDay = seasonEnd(season).toISOString().slice(0, 10)
 
   const scheduled = new Set(schedule.keys())
   const published = file.data.results.map((rawEntry, index): PublishedResult => {

@@ -184,8 +184,10 @@ a dev build prints it and carries on**, so the copy can be reviewed with the gap
 
 It **warns**, in every environment, when a consent entry was last checked before the current
 season began. That is the start-of-season check in the policy: the warning makes a lapsed one
-visible without anyone having to remember to look. The entry itself is only a warning; a name or
-an image that a page publishes against it is the error above.
+visible without anyone having to remember to look. An entry checked after the season's last day
+(`seasonEnd`, 31 July) is lapsed too (`v1-e37-t13`), and its warning adds that the date is after
+the season ends, which is usually a mistyped year (`v1-e37-t14`). The entry itself is only a
+warning; a name or an image that a page publishes against it is the error above.
 
 ### Announcements
 

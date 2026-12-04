@@ -407,7 +407,8 @@ filter**. After a new model's first billed call (the 5.x models, `v1-e41-t20`; p
 `v1-e05-t20` are dev's Haiku 4.5 and Sonnet 4.6, already in the filter),
 re-run the counts below, add the new names to the module's lists and to its test, and apply. The
 budget notifies; it never stops spend. What refuses a call is `models.budget_usd_monthly`
-(`v1-e05-t15`).
+(`v1-e05-t15`), with what it has accrued by the day under the `models.budget_usd_daily` backstop
+(`v1-e05-t22`).
 
 **Never on a Wednesday.** The cloud run runs Wednesdays at 06:00 America/Chicago
 ([caselist-cloud-run.md](caselist-cloud-run.md)); every plan and apply block below refuses to start

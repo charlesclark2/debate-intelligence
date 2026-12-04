@@ -50,9 +50,13 @@ request_timeout_seconds = 30.0
 
 [models]
 routing_file = "config/model_routing.prod.yaml"
-# Production spend ceiling per day, enforced by the E05 BudgetGuard: the coach's $100 a month over
-# thirty days, rounded down to the half dollar (v1-e05-t21; $1.50 from $50 before it).
-budget_usd_daily = 3.0
+# The day's backstop: at most $10 of model spend per local day, enforced by the E05 BudgetGuard
+# (DAILY_BUDGET_BACKSTOP_USD, v1-e05-t22). A day may spend what the month below has accrued by then,
+# budget_usd_monthly x d / N on day d of an N-day month in America/Chicago, so unused days carry
+# forward; this keeps a runaway command late in a month from spending the carried balance in one day.
+# Setting it to anything but 10.0 fails test_settings_environments.py; change the documented backstop
+# first (docs/process/branching-and-environments.md).
+budget_usd_daily = 10.0
 # The coach's ceiling: $100 of model spend a calendar month in America/Chicago, in each profile
 # (the coach's decision of 2026-12-03, v1-e05-t21). The account's total is two profiles' worth, $200,
 # which the AWS Budgets alarm (v1-e05-t16) watches. Raising it above 100.0 fails

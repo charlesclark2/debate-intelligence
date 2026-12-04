@@ -577,9 +577,9 @@ def test_the_committed_profiles_give_dev_and_prod_their_own_data_dir_routing_fil
 
     assert development.storage.data_dir != production.storage.data_dir
     assert development.models.routing_file != production.models.routing_file
-    # Dev: $2 a day, the capped sample's allowance (PM ruling, 2026-10-27). Prod: $3 a day, the
-    # coach's $100 a month over thirty days. Both: $100 a month in each profile (v1-e05-t21).
-    assert (development.models.budget_usd_daily, production.models.budget_usd_daily) == (2.0, 3.0)
+    # Both: $100 a month in each profile (v1-e05-t21), and a $10 backstop on the day under what the
+    # month has accrued (v1-e05-t22).
+    assert (development.models.budget_usd_daily, production.models.budget_usd_daily) == (10.0, 10.0)
     assert (development.models.budget_usd_monthly, production.models.budget_usd_monthly) == (100.0, 100.0)
 
 

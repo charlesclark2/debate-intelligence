@@ -146,7 +146,9 @@ budget still holds every call:
   the cards already cut are kept. `daily` has no `--max-cost`; the per-run setting,
   `models.budget_usd_per_run`, when it is set, holds a `daily --auto-cut` the same way.
 * The daily limit (`models.budget_usd_daily`), and the monthly one when it is set, refuse a call that
-  would pass them, however many commands you run that day.
+  would pass them, however many commands you run that day. With a monthly limit, a day may also spend
+  only what the month has accrued by then (the monthly limit x today's date / the days in the month),
+  so a quiet day leaves the rest for later ones, up to the daily limit.
 
 `debate-research usage` shows what today's calls cost and the limits they are held to.
 

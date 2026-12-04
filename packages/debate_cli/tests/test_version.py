@@ -226,9 +226,9 @@ def test_an_installed_dev_build_run_from_home_gets_the_dev_profile_and_the_casel
     )
 
 
-# Dev's $2 a day is the capped sample's allowance; prod's $3 is the coach's $100 a month over thirty
-# days (v1-e05-t21). Different values, so a build that read the other environment's profile shows.
-@pytest.mark.parametrize(("environment", "budget"), [("dev", 2.0), ("prod", 3.0)])
+# Both profiles' budgets are the same since v1-e05-t22, a $10 backstop on the day and $100 a month, so
+# the data directory and the routing file are what show a build that read the other environment's.
+@pytest.mark.parametrize(("environment", "budget"), [("dev", 10.0), ("prod", 10.0)])
 def test_config_show_differs_between_dev_and_prod_in_an_installed_build(
     environment: str, budget: float, bundled: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

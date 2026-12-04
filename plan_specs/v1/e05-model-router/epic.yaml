@@ -519,5 +519,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile
+    - id: t22
+      kind: Task
+      name: 'A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap'
+      description: >-
+        A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap.
+      inputs:
+        specRef: plan_specs/v1/e05-model-router/t22-the-day-may-spend-what-the-month-has-accrued.yaml
+        goalRef: v1-e05-t22-the-day-may-spend-what-the-month-has-accrued
+      dependsOn:
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e05-t22-the-day-may-spend-what-the-month-has-accrued reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e05-t22-the-day-may-spend-what-the-month-has-accrued
 status:
   phase: Pending

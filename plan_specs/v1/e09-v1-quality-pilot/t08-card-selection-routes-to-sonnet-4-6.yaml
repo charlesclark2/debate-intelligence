@@ -1,0 +1,98 @@
+# TASK v1-e09-t08-card-selection-routes-to-sonnet-4-6 - Card selection routes to Sonnet 4.6 in dev and prod, the model the golden evaluation chose
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t08-card-selection-routes-to-sonnet-4-6
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Card selection routes to Sonnet 4.6 in dev and prod, the model the golden evaluation chose"
+spec:
+  # Filed by the PM, 2026-12-03, from Charlie's routing decision on v1-e09-t03's baseline.
+  description: >-
+    Prod's routing file reserved a decision for v1-e09-t03: whether complex_reasoning (card.select,
+    card.markup and their repair) moves from Claude Haiku 4.5 to Claude Sonnet 4.6 before the
+    student release. On the golden corpus (v1-e09-t03's replay reports, 2026-12-03) Sonnet 4.6
+    scored selection F1 0.362 on dev and 0.321 on held-out against Haiku's 0.283 and 0.064, pooled
+    read-text completeness 0.358 against 0.156, with no refusal, at $0.055 a card against $0.018.
+    Charlie decided on 2026-12-03: move complex_reasoning to Sonnet 4.6 now, in dev and prod.
+    Route complex_reasoning in config/model_routing.dev.yaml and config/model_routing.prod.yaml
+    to the configuration the evaluation measured: deep_audit's Sonnet 4.6 model id, inference
+    profile, region and max_tokens (16384), with a timeout that fits that max_tokens; high_volume
+    and deep_audit unchanged. The reserved-decision comment becomes the decision, with its date
+    and figures. The Bedrock grant reads the routing files and already names both models, so the
+    model set is unchanged and each environment's Terraform plan must show no change; the
+    operator runs both plans after the merge and the PM reads them. Prices come from
+    config/model_pricing.yaml as committed, never from memory. Check that the budget guard's
+    largest single-call reservation for a card on Sonnet fits each profile's daily limit, and
+    say by how much. Both committed golden baselines must stay replayable after the move: the
+    harness's default route is complex_reasoning, whose local cassettes are Haiku's, so a replay
+    by route would now be refused as another model's; make a replay name the model or route
+    its report records, and document it in the evaluation's README. Update every doc that says
+    card selection runs on Haiku. Out of scope: any prompt change (the next card.select and
+    card.markup version is its own task), and the 5.x move (v1-e41-t20).
+  priority: 1
+  constraints:
+    packages: [config, packages/debate_core/tests, packages/debate_cli/tests, tests/smoke, tests/docs, tests/evals, scripts, docs/runbooks, docs/data, docs/guides]
+    forbidden:
+      - A Terraform plan or apply by a session
+      - A plan that destroys or replaces any account assignment, permission set or grant
+      - A price written from memory
+      - A real model call by a session or in a test
+      - A prompt edited
+  context:
+    - kind: TaskRef
+      name: v1-e09-t03-span-eval-harness
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Dev's and prod's complex_reasoning route to Sonnet 4.6 as the evaluation measured it, and
+        high_volume and deep_audit are unchanged, by the routing tests shown failing first.
+    - id: ac2
+      description: >-
+        Both committed golden baselines replay with no call after the move, and the budget guard's
+        largest card reservation is shown to fit each profile's daily limit, by tests.
+    - id: ac3
+      description: >-
+        After the merge, the operator's dev and prod Terraform plans show no change, read by the
+        PM, and one real cut on dev's installed build answers on Sonnet 4.6 (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t08-card-selection-routes-to-sonnet-4-6-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Card selection routes to Sonnet 4.6 in dev and prod, the model the golden evaluation chose.
+  goalRef:
+    name: v1-e09-t08-card-selection-routes-to-sonnet-4-6
+  graph:
+    nodes:
+      - id: card-selection-routes-to-sonnet-4-6
+        kind: Task
+        name: Card selection on Sonnet 4.6
+        description: >-
+          Card selection routes to Sonnet 4.6 in dev and prod, the model the golden evaluation chose.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Card selection on Sonnet 4.6 tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations/models, -k, routing]
+status:
+  phase: Pending

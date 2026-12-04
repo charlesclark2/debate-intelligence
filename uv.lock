@@ -447,6 +447,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "python-ulid" },
     { name = "pyyaml" },
+    { name = "tzdata" },
 ]
 
 [package.optional-dependencies]
@@ -499,6 +500,7 @@ requires-dist = [
     { name = "readability-lxml", marker = "extra == 'extraction'", specifier = ">=0.8.1" },
     { name = "scikit-learn", marker = "extra == 'local-classifier'", specifier = ">=1.5" },
     { name = "trafilatura", marker = "extra == 'extraction'", specifier = ">=2.0" },
+    { name = "tzdata", specifier = ">=2026.5" },
 ]
 provides-extras = ["aws", "docx", "http", "feeds", "extraction", "opencaselist", "tub", "local-classifier"]
 

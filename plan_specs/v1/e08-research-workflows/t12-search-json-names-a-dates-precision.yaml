@@ -40,7 +40,7 @@ spec:
         Each result in `search --json` carries `date_precision` (day, month or year, or null
         when undated), and the smoke checks pin it, by tests shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

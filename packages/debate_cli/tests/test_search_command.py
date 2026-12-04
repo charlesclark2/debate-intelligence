@@ -2681,7 +2681,8 @@ RESULT_KEYS_BEFORE_SUBJECTS: Final = {
     "article_id",
     "access_status",
 }
-"""Every key a saved result had before v1-e08-t27, by hand: none changes, and only `subjects` joins."""
+"""Every key a saved result had before v1-e08-t27, by hand: none changes, and only `subjects` joins, and
+since v1-e08-t12 `date_precision` on every result."""
 
 SAVED_SUBJECTS: Final = {
     "W5550100001": [
@@ -2757,7 +2758,11 @@ def test_save_keeps_each_results_subjects_for_search_within(seams: Seams, tmp_pa
         "id": "https://openalex.org/keywords/natures-value",
     }
     for work, item in by_work.items():
-        expected = RESULT_KEYS_BEFORE_SUBJECTS | ({"subjects"} if work in SAVED_SUBJECTS else set())
+        expected = (
+            RESULT_KEYS_BEFORE_SUBJECTS
+            | {"date_precision"}
+            | ({"subjects"} if work in SAVED_SUBJECTS else set())
+        )
         assert set(item) == expected, work
     assert on_file == envelope(result)["data"]
 
@@ -2772,7 +2777,8 @@ def test_save_for_search_within_keeps_no_abstract(seams: Seams, tmp_path: Path) 
     text = saved.read_text(encoding="utf-8")
     assert not [word for word in SENTINELS if word in text]
     assert all(
-        set(item) <= RESULT_KEYS_BEFORE_SUBJECTS | {"subjects"} for item in json.loads(text)["results"]
+        set(item) <= RESULT_KEYS_BEFORE_SUBJECTS | {"date_precision", "subjects"}
+        for item in json.loads(text)["results"]
     )
 
 
@@ -2798,6 +2804,64 @@ def test_search_within_a_saved_search_narrows_it_with_no_provider_request(
     )
     assert data["providers"] == data["provider_calls"] == []
     assert len(seams.providers.requests) == asked
+
+
+# ------------------------------------------------------------------------------------------------
+# Each result's date precision, in the JSON and the saved file (v1-e08-t12)
+# ------------------------------------------------------------------------------------------------
+
+
+def test_a_crossref_year_only_date_reads_year_in_the_json_and_the_saved_file(
+    seams: Seams, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """`CROSSREF_WORKS`' one item is issued `[[2021]]` alone: `published_at` stays the year's first
+    instant, and `date_precision` says only the year is known, so no reader takes it for 1 January."""
+    seams.registry_override = False
+    monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["crossref"]')
+    saved = tmp_path / "search.json"
+
+    result = search("carbon capture subsidies", "--save", str(saved), json_output=True)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    [item] = envelope(result)["data"]["results"]
+    [on_file] = json.loads(saved.read_text(encoding="utf-8"))["results"]
+    for each in (item, on_file):
+        assert (each["title"], each["published_at"], each.get("date_precision", "<no key>")) == (
+            "Subsidy design for capture plants",
+            "2021-01-01T00:00:00+00:00",
+            "year",
+        )
+
+
+OPENALEX_WORKS_DATED: Final = {
+    "Midterm elections and the partisan fight over health insurance": "2026-10-02T00:00:00+00:00",
+    "Turnout in the 2026 midterm elections": "2026-10-01T09:30:00+00:00",
+    "Political capital and health insurance reform": "2026-09-20T00:00:00+00:00",
+}
+"""By hand from `openalex_works.body.json`: each work's `publication_date`, a whole day. The turnout work
+is merged with the Courier's "Policy Center: turnout" item, whose `pubDate` (`Thu, 01 Oct 2026 09:30:00
++0000`) wins by dedupe's `published_at` precedence, feeds before OpenAlex; neither names a precision."""
+
+
+def test_a_result_dated_to_the_day_reads_day_in_the_json_and_the_saved_file(
+    seams: Seams, tmp_path: Path
+) -> None:
+    """OpenAlex and the feeds name no precision, which `CandidateResult.date_precision` reads as a date
+    known to the day: every result of the default search is dated, by its work's day or its item's
+    `pubDate`, so every one reads `day`."""
+    saved = tmp_path / "search.json"
+
+    result = search("midterm elections", "--since", "2026-09-14", "--save", str(saved), json_output=True)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    for results in (
+        envelope(result)["data"]["results"],
+        json.loads(saved.read_text(encoding="utf-8"))["results"],
+    ):
+        assert results
+        assert {item.get("date_precision", "<no key>") for item in results} == {"day"}
+        by_title = {item["title"]: item["published_at"] for item in results}
+        assert {title: by_title.get(title) for title in OPENALEX_WORKS_DATED} == OPENALEX_WORKS_DATED
 
 
 # ------------------------------------------------------------------------------------------------

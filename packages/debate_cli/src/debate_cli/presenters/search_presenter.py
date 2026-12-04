@@ -37,8 +37,12 @@ cure (`v1-e07-t23`). The panel prints the same lines once, under `no provider wa
 ## Dates
 
 The table's Date column shows what is known: `2022-05-17`, or `2023-03` and `2021` for a date a
-provider knows only to its month or year (Crossref's, v1-e07-t03). `--json` still gives
-`published_at` as the period's first instant.
+provider knows only to its month or year (Crossref's, v1-e07-t03). `--json` gives `published_at` as the
+period's first instant, and beside it `date_precision` (v1-e08-t12): `day`, `month` or `year`, or null
+when the result is undated, so a JSON reader can tell a year from a first of January. It is the merged
+candidate's precision; a dated result whose providers name none (OpenAlex, the feeds) is known to the
+day, as :attr:`~debate_core.domain.discovery.CandidateResult.date_precision` defines. Nothing here turns
+a year or a month into a day.
 
 ## Narrowing (v1-e08-t15)
 
@@ -124,6 +128,7 @@ RESULT_KEYS: Final = (
     "publication",
     "authors",
     "published_at",
+    "date_precision",
     "source_type",
     "open_access",
     "open_access_url",
@@ -305,6 +310,17 @@ def display_date(ranked: RankedCandidate) -> str:
     return published.date().isoformat()
 
 
+def _date_precision(ranked: RankedCandidate) -> str | None:
+    """How much of `published_at` is known: `day`, `month` or `year`, or None when undated (v1-e08-t12).
+
+    A dated candidate that names no precision is known to the day (every provider before Crossref).
+    """
+    published, precision = ranked.candidate.published_at, ranked.candidate.date_precision
+    if published is None:
+        return None
+    return (precision or DatePrecision.DAY).value
+
+
 def _access(ranked: RankedCandidate, article: Article | None) -> str:
     """The access a person can expect: an Article's measured status, else the providers' open-access hint."""
     if article is not None and article.access_status is not AccessStatus.UNKNOWN:
@@ -342,6 +358,7 @@ def _result_json(
         "publication": candidate.publication,
         "authors": list(candidate.authors),
         "published_at": candidate.published_at.isoformat() if candidate.published_at else None,
+        "date_precision": _date_precision(ranked),
         "source_type": candidate.source_type.value,
         "open_access": candidate.open_access,
         "open_access_url": candidate.open_access_url,

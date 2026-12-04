@@ -13,7 +13,11 @@ aggregate (`--baseline`, the committed Sonnet 4.6 report by default), a round is
 * no dev card is refused.
 
 A later round replaces a kept one (`--kept`) only when it is kept itself and beats the kept round on
-both F1 and completeness.
+both F1 and completeness. With `--kept` it also lists every dev card's selection F1 against the kept
+round's, as improved, unchanged or dropped (the PM's ruling B of 2026-12-04).
+
+**The run** (the same ruling): the most markup spans on any dev card, underlines and highlights
+together, and the cards at the 100-span limit; and the round's calls, repairs and cost.
 
 **The shape targets** (v1-e09-t03's findings), as medians over the round's dev cards beside the
 coach's own and the baseline's:
@@ -25,7 +29,7 @@ coach's own and the baseline's:
 * the cards whose selection starts or ends inside a word;
 * the passage boundaries the selection snap moved (from `card.select` 1.1.0 on).
 
-The reports are the committed replay reports. The tags, passages and snap counts come from each
+The reports are the committed replay reports. The tags, passages, spans and snap counts come from each
 report's local detail (`--detail`, `<detail>/<report stem>/detail.json`), and the snapshot text and the
 coach's tags from the golden fixtures and the local snapshot copies, digests checked. It prints
 counts, shares and case IDs only, never a tag or a word of text.
@@ -82,6 +86,7 @@ DEFAULT_BASELINE: Final = (
 )
 """The Sonnet 4.6 baseline v1-e09-t03 committed: card.select and card.markup 1.0.0."""
 DEV: Final = "dev"
+CHANGES: Final = ("improved", "unchanged", "dropped")
 DETAIL_NAME: Final = "detail.json"
 
 
@@ -132,13 +137,44 @@ def replaces_kept(
 
 
 def card_changes(round_report: Mapping[str, Any], kept: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Each dev card's selection F1 against the kept round's: improved, unchanged or dropped."""
-    return []
+    """Each dev card's selection F1 against the kept round's: improved, unchanged or dropped.
+
+    Both F1s come from the same counts on the same card, so "unchanged" is exact equality.
+    """
+    kept_f1 = {row["case_ids"][0]: row["scores"]["selection_f1"] for row in kept["cards"]}
+    rows = sorted(
+        (row["case_ids"][0], row["scores"]["selection_f1"])
+        for row in round_report["cards"]
+        if row["split"] == DEV
+    )
+    missing = [case_id for case_id, _ in rows if case_id not in kept_f1]
+    if missing:
+        raise SetupError(f"the kept round has no row for {', '.join(missing)}")
+    changes = []
+    for case_id, ours in rows:
+        theirs = kept_f1[case_id]
+        change = "improved" if ours > theirs else "dropped" if ours < theirs else "unchanged"
+        changes.append({"case_id": case_id, "kept": theirs, "round": ours, "change": change})
+    return changes
 
 
 def span_counts(detail: Mapping[str, Mapping[str, Any]], order: Sequence[str]) -> dict[str, Any]:
-    """The most markup spans on any card, and the cards at the span limit."""
-    return {"most": 0, "most_cards": [], "at_limit": [], "limit": MAX_MARKUP_SPANS}
+    """The most markup spans on any card, and the cards at the span limit.
+
+    A card's spans are its accepted `card.markup` answer's underlines and highlights together, the
+    count `MAX_MARKUP_SPANS` caps; the schema refuses more, so a card at the limit has exactly that.
+    """
+    counts = {
+        case_id: len(detail[case_id]["model"]["underline"]) + len(detail[case_id]["model"]["highlight"])
+        for case_id in order
+    }
+    most = max(counts.values(), default=0)
+    return {
+        "most": most,
+        "most_cards": [case_id for case_id in order if most and counts[case_id] == most],
+        "at_limit": [case_id for case_id in order if counts[case_id] >= MAX_MARKUP_SPANS],
+        "limit": MAX_MARKUP_SPANS,
+    }
 
 
 # --------------------------------------------------------------------------------------------
@@ -262,7 +298,7 @@ def summarize(
         "kept_round": None if kept is None else kept.stem,
         "against_kept": None if kept_report is None else card_changes(ours, kept_report),
         "spans": span_counts(round_detail, order),
-        "run": {"calls": 0, "repairs": 0, "cost_usd": 0.0},
+        "run": {key: ours["totals"][key] for key in ("calls", "repairs", "cost_usd")},
         "shape": {
             "coach": _coach_shape(cases, texts, order),
             "baseline": _run_shape(baseline_rows, _detail(detail, baseline), texts, order),
@@ -329,6 +365,23 @@ def render(result: Mapping[str, Any]) -> str:
         f"round {_ids(ours['no_overlap'])}",
         f"  inside a word: baseline {_ids(baseline['inside_word'])}; round {_ids(ours['inside_word'])}",
         f"  boundaries the snap moved: baseline {_moved(baseline)}; round {_moved(ours)}",
+    ]
+    if result["against_kept"] is not None:
+        changes = result["against_kept"]
+        tally = {change: sum(1 for row in changes if row["change"] == change) for change in CHANGES}
+        lines.append(f"Against the kept round {result['kept_round']}, card by card (selection F1)")
+        lines += [
+            f"  {row['case_id']}: kept {_figure(row['kept'])}, round {_figure(row['round'])}, {row['change']}"
+            for row in changes
+        ]
+        lines.append("  " + ", ".join(f"{change} {tally[change]}" for change in CHANGES))
+    spans, run = result["spans"], result["run"]
+    lines += [
+        "Markup spans (underlines and highlights, per card)",
+        f"  most on any card: {spans['most']}, on {_ids(spans['most_cards'])}; "
+        f"at the {spans['limit']}-span limit: {_ids(spans['at_limit'])}",
+        "Run",
+        f"  {run['calls']} calls, {run['repairs']} repairs, {_figure(run['cost_usd'], 2)} USD",
     ]
     return "\n".join(lines)
 

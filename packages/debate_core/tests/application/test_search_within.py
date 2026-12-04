@@ -9,7 +9,8 @@ their saved rank and their saved order. A file whose results carry no subjects m
 Every saved document below is written by hand, and every expected rank is read off it by hand
 (working agreement 6). Each rule has a case its nearest wrong rule answers differently: "any word"
 keeps more than "every word" on `invented mammoth`, a re-sort by title or a renumbering changes
-`invented`'s ranks, and a subject's words never combine with the title's.
+`invented`'s ranks, part of a word matches nothing (`vanish`), and a subject's words never combine with
+the title's.
 """
 
 from __future__ import annotations
@@ -161,9 +162,12 @@ def test_within_splits_on_an_apostrophe_straight_or_curly() -> None:
 
 
 def test_within_splits_on_a_hyphen_and_matches_whole_words() -> None:
-    """`made-up` is two words, both in rank 6's title; `extinct` is not a word of any title or subject."""
+    """`made-up` is two words, both in rank 6's title. `vanish` is part of rank 2's `vanished` and
+    `conserv` part of `conservation` (ranks 1, 2 and 6's subjects), but neither is a word of them."""
     assert kept_ranks(saved(), "made up") == [6]
-    assert kept_ranks(saved(), "extinct") == []
+    assert kept_ranks(saved(), "vanished") == [2]
+    assert kept_ranks(saved(), "vanish") == []
+    assert kept_ranks(saved(), "conserv") == []
 
 
 def test_within_refuses_typed_text_with_no_words() -> None:

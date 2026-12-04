@@ -735,9 +735,58 @@ wrote no tag for it. The detail file confirms this: it records no model tag for 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted for a full merge. ac1 to ac4 and all four nodes pass, and the Goal is `Succeeded`.
+
+* **The harness is built as ruled on 2026-12-02 (items 1 to 6).**
+  * The platform's own `CardService` is scored in scored characters, by event, source type and split.
+  * Read-text completeness stands in place of warrant completeness.
+  * The fixed split is 20 dev cards and 10 held-out (11 cases).
+  * The cassettes live outside every checkout, and a folder inside one is refused.
+  * The report of record is always the replay.
+* **The evidence.**
+  * Red: 63 failed.
+  * 14 planted breaks were caught, the PM's five among them.
+  * The two tests strengthened after green are explained, and earn their place.
+* **The baseline.**
+  * Both recordings replay exactly, with no call. Neither quotes unsupported text.
+  * Both reports are committed.
+  * The PM re-checked every string in both: 168 each, of which the only long ones are three SHA-256
+    digests, with no text.
+* **The comparison is clear.** Sonnet 4.6 beats Haiku 4.5:
+  * on dev selection F1, 0.362 against 0.283;
+  * on held-out, 0.321 against 0.064;
+  * on pooled read-text completeness, 0.358 against 0.156.
+
+  It refused nothing, at 3.1 times the cost per card ($0.055 against $0.018). Both cut far too
+  little.
+* **Item 4's boundary measurement is a real find.** The coach never starts or ends a selection inside
+  a word; both models do on about a quarter of their cards. The point that the coach ends underline
+  and highlight spans inside a word on purpose, so a snap must not touch spans, is exactly right.
+  The code path showing nothing snaps a boundary is accepted.
+* **The findings are measured.** Tag length, cut length, the wrong passage and highlight density
+  each come with counts against the coach's own cards. They are the brief for the next prompt
+  version, tuned on the dev split only.
+* **The coach's review is complete.** Sonnet's five and Haiku's three are all real model misses, with
+  no label changed. The addendum explains policy-005's tag, the research need standing in for a
+  refused selection, from the code.
+* **The deviations are ruling 6's.** The PM amends the spec (packages, ac1's command, the outputs,
+  the baseline artifact, and read-text completeness) in the batch after this merges.
+* **Follow-ups, for the PM to place:**
+  * the selection boundary snap in `debate_core.evidence`, for selections only;
+  * the next `card.select` / `card.markup` version, with the four findings, the boundaries and F3;
+  * the harness's DOCX for a refused card;
+  * whether `cut` should show the research need as the tag of a refused card;
+  * recording again on the 5.x routes;
+  * the routing decision, which the PM puts to the product owner now.
+* **The checks.** The affected run stopped at its bound at 95% with no failure. After the baseline,
+  1,883 passed. The pull request's `ci` runs the whole set. The branch is behind `dev`, so run
+  `scripts/task sync` if `scripts/task pr` asks. **Merge on a green `ci`.**
+
+`scripts/task pr`

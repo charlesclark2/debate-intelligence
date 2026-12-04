@@ -64,7 +64,7 @@ spec:
         After the merge, the operator's dev and prod Terraform plans show no change, read by the
         PM, and one real cut on dev's installed build answers on Sonnet 4.6 (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

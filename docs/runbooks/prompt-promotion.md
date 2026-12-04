@@ -1,0 +1,168 @@
+<!-- docs-index: Promoting a prompt version or a model: config/promoted.yaml, the candidate's replay report, the prompt-promotion check on pull requests into main, its thresholds and the coach-approved label -->
+# Runbook: promoting a prompt version or a model
+
+A newer model, or a better-sounding prompt, is never enough on its own (architecture §10, §16). What
+production runs is pinned in [`config/promoted.yaml`](../../config/promoted.yaml). Each promotion or
+hotfix pull request into `main` runs the **`prompt-promotion`** check
+([`.github/workflows/prompt-promotion.yml`](../../.github/workflows/prompt-promotion.yml)). The check
+compares the candidate's golden evaluation with main's (v1-e09-t04).
+
+The golden snapshots and the recorded cassettes stay on the operator's machine, because the repository
+is public. So CI never runs the harness. The work is split in two halves:
+
+* **On the operator's Mac:** record the candidate with
+  [`scripts/run_card_span_eval.py`](../../scripts/run_card_span_eval.py) (v1-e09-t03), replay it, and
+  commit the replay's report into `tests/evals/baselines/card_spans/`.
+* **In CI:** [`scripts/compare_evals.py`](../../scripts/compare_evals.py) reads committed JSON and
+  YAML only. It needs no snapshot, no cassette and no credential.
+
+## What production runs: `config/promoted.yaml`
+
+The file has one entry for every class that `config/model_routing.prod.yaml` routes. Each entry holds:
+
+* its model and `max_tokens`, which must equal the prod routing file's;
+* each prompt version that a call site sends on it.
+
+`complex_reasoning` also names its golden evaluation's `report`. That is the committed replay report
+that measures the promoted state.
+
+* **A newer version in `prompts/prompts.lock.json` is not used until it is promoted.** Every call site
+  sends its version constant, and
+  `packages/debate_core/tests/integrations/models/test_promotion_manifest.py` ties each constant to
+  its pin. `PromptRegistry.get(prompt_id, PROMOTED)` resolves through the file.
+* **Promoting a version is one pull request into `dev`.** It changes the pin and the call site's
+  constant together, and the test refuses either one alone. For a card prompt, the same pull request
+  also names the candidate's report under `golden_evaluation.report`.
+* **Moving a model** is the routing files plus the pin's `model_id` and `max_tokens`, in one pull
+  request.
+
+## Making the candidate's report
+
+The candidate is the promoted state the pull request proposes: the card prompt versions, and
+`complex_reasoning`'s model, `max_tokens` and temperature. The operator records it on the **whole
+corpus** (`--split all`). The recording goes into a cassettes root that holds no other model's answers,
+because the harness refuses one that does (v1-e09-t08). Then the operator replays it. The replay's
+report is the one committed. `scripts/run_card_span_eval.py --help` documents the options, including
+the route, the cassettes root and the prompt versions.
+
+Recording needs the dev Bedrock profile, `--max-cost`, and a day that is not a Wednesday. The
+recording, which calls the model:
+
+```bash
+uv run scripts/run_card_span_eval.py --split all --model-mode record --max-cost 5
+```
+
+The replay, which makes no calls and writes the report:
+
+```bash
+uv run scripts/run_card_span_eval.py --split all
+```
+
+Before committing, check that every string value in the report is an ID, enum, digest, version or
+date, as v1-e09-t03 did. Then commit the `.json` and the `.md`, and name the `.json` in
+`config/promoted.yaml`.
+
+The held-out split is never tuned on. A candidate's held-out cards are recorded once. A candidate that
+fails is not recorded again in the hope of passing.
+
+## What the check does
+
+On every pull request into `main`, and on a dispatch of any branch:
+
+1. **Nothing relevant changed.** When the diff from `main` touches none of these paths, the check
+   passes and says so:
+   * `prompts/`;
+   * `config/model_routing.*.yaml`;
+   * `config/promoted.yaml`;
+   * `config/eval_thresholds.yaml`;
+   * `tests/evals/baselines/card_spans/`.
+2. **The head is consistent.** The head's `config/promoted.yaml` must agree with the head's prod
+   routing file and lock.
+3. **Classes with no golden evaluation** are `high_volume`, `deep_audit`, `embeddings`, `rerank`, and
+   `model.repair` inside `complex_reasoning`. These are **gated by name only**: the summary lists each
+   change to their models or pins, and the check passes them.
+4. **Card selection.** When the card prompts' pins, `complex_reasoning`'s prod route, the repair
+   prompt or the named report differ from main's, the report the head names must **match** the head's
+   promoted state:
+   * it is a replay of split `all`;
+   * its split digest is `tests/evals/card_spans/split.json`'s, and equals the baseline's;
+   * `card.select` and `card.markup` are at the head's pins, with the lock's body digests;
+   * `model.repair`, when the report records it, is at its pin with its digest. A report without it is
+     matched on the two card prompts, and the summary says `model.repair` is unchecked. When
+     `model.repair` itself changed, a report that does not record it fails;
+   * `route.model_id`, `max_tokens` and `temperature` (and `effort`) equal prod's
+     `complex_reasoning`. The route's name, inference profile and region are ignored, which is why the
+     Sonnet 4.6 baseline, recorded on `deep_audit`'s route, matches;
+   * `answered_by` is that one model.
+
+   A missing or unmatched report fails. The failure names what differs, names any committed report
+   that would match, and gives the harness commands above.
+5. **The comparison.** The matched candidate is compared with the report that **main's**
+   `config/promoted.yaml` names, read from main, under **main's** `config/eval_thresholds.yaml`. So a
+   pull request can neither rewrite its own baseline nor loosen its own thresholds. The job summary
+   holds the table: baseline, candidate and change for every metric, split and event, with the gated
+   rows marked.
+6. **A first promotion.** When `main` has no `config/promoted.yaml`, the candidate must still match.
+   The absolute rules gate it (unsupported text and the event floors), with no 2-point comparison and
+   no refusal comparison, and the summary says so.
+
+## The thresholds: `config/eval_thresholds.yaml`
+
+These are the PM's rulings of 2026-12-03.
+
+| Rule | Split and aggregate | Value |
+|---|---|---|
+| `unsupported_text_rate`, and no unsupported card | every split | 0 |
+| Refused cards may not rise | `all` | the baseline's count |
+| Selection F1 and underline recall may drop at most | held-out, macro (mean per card) | 2 points (0.02) |
+| Event floors, selection F1 / underline recall | `all`, macro | Policy 0.32 / 0.31, LD 0.29 / 0.18, PF 0.28 / 0.25 |
+
+* **Why held-out.** v1-e09-t09 tunes on dev. On `all`, dev gains can hide held-out losses: dev +5
+  points and held-out −6 comes out at +1.3 on `all`.
+* **Why macro.** On held-out, `pf-021` holds 42% of the coach's selected characters, so a pooled
+  figure would be decided by one card.
+* **The floors** are the Sonnet 4.6 baseline of 2026-12-03 less 5 points, rounded down. They stay
+  fixed when the baseline moves.
+* **One held-out card is a tenth of the macro mean.** So a 2-point drop is one card losing 0.20 F1.
+  The gate is meant to be conservative: a false fail is acceptable, a false pass is not.
+
+## Changing thresholds: the `coach-approved` label
+
+A change to `config/eval_thresholds.yaml` takes effect from the promotion **after** the one that
+carries it, because the check reads main's thresholds.
+
+A promotion whose diff from `main` changes the thresholds **and** a card prompt or
+`complex_reasoning`'s model fails unless the pull request carries the label **`coach-approved`**.
+"A card prompt" means a card pin, or any file under `prompts/card/`.
+
+* **Only Charlie applies `coach-approved`**, after the coach has agreed to the threshold change. The
+  check re-runs when the label is added or removed.
+* The label does not switch the thresholds to the head's. Main's still gate the promotion.
+
+## Making the check required
+
+Make it required only after the PM has read the demonstration runs (v1-e09-t04's session report).
+This is a change in the GitHub UI: Settings → Rules → Rulesets → **protect-main** → Require status
+checks to pass → add **`prompt-promotion`**. To confirm it, read back the rules that apply to `main`:
+
+```bash
+gh api repos/charlesclark2/debate-intelligence/rules/branches/main --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'
+```
+
+The list should show `prompt-promotion` beside `ci`, `promotion-source`, `back-merge` and
+`validate-dev`.
+
+## Running it locally
+
+Run the same comparison the job runs, against your local copy of `main`, from a checkout:
+
+```bash
+git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+uv run scripts/compare_evals.py gate --main-ref refs/remotes/origin/main --head-ref HEAD
+```
+
+Compare any two committed reports under the committed thresholds; it exits 1 when a rule fails:
+
+```bash
+uv run scripts/compare_evals.py compare --baseline tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json --candidate tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json
+```

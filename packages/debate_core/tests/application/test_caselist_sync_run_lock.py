@@ -344,8 +344,29 @@ class GatedStore:
         return self.object.etag
 
 
-def held_on(store: LockObjectStore, clock: Clock) -> BucketRunLock:
-    lock = BucketRunLock(store=store, environment="dev", clock=clock, kind=HolderKind.CLOUD)
+class WaitingWriters:
+    """The lock's `on_writer_waiting` hook: counts the writers it says wait, and tells the test when
+    the number it expects do, so the test opens the gate then and not on a guess (`v1-e40-t45`)."""
+
+    def __init__(self, expected: int) -> None:
+        self.expected = expected
+        self.count = 0
+        self.all_waiting = threading.Event()
+        self._counting = threading.Lock()
+
+    def __call__(self) -> None:
+        with self._counting:
+            self.count += 1
+            if self.count >= self.expected:
+                self.all_waiting.set()
+
+
+def held_on(
+    store: LockObjectStore, clock: Clock, *, waiting: Callable[[], None] = lambda: None
+) -> BucketRunLock:
+    lock = BucketRunLock(
+        store=store, environment="dev", clock=clock, kind=HolderKind.CLOUD, on_writer_waiting=waiting
+    )
     lock.create(command="caselist pull")
     return lock
 
@@ -366,9 +387,12 @@ def in_thread(work: Callable[[], None]) -> tuple[threading.Thread, list[BaseExce
 
 def test_a_write_that_arrives_during_an_in_flight_renewal_waits_for_the_next_one() -> None:
     """The PM's condition on shared renewals (ruling 5): the renewal in flight started before the
-    write asked, so it does not count; the write goes ahead only after the next one is confirmed."""
+    write asked, so it does not count; the write goes ahead only after the next one is confirmed.
+
+    The gate opens once the lock says the writer waits, so it asked while that renewal was in flight."""
     store = GatedStore()
-    lock = held_on(store, Clock())
+    waiting = WaitingWriters(1)
+    lock = held_on(store, Clock(), waiting=waiting)
     store.gate.clear()
     store.entered.clear()
     in_flight, first_failures = in_thread(lock.renew)
@@ -381,13 +405,17 @@ def test_a_write_that_arrives_during_an_in_flight_renewal_waits_for_the_next_one
         wrote.set()
 
     writer, writer_failures = in_thread(write)
-    assert not wrote.wait(timeout=0.2), "the write went ahead on a renewal that started before it asked"
-    assert store.replaced == 0
+    writer_waits = waiting.all_waiting.wait(timeout=5)
+    wrote_before_the_gate = wrote.is_set()
+    renewed_before_the_gate = store.replaced
 
     store.gate.set()
     in_flight.join(timeout=5)
     writer.join(timeout=5)
 
+    assert writer_waits, "the writer never waited on the renewal in flight"
+    assert not wrote_before_the_gate, "the write went ahead on a renewal that started before it asked"
+    assert renewed_before_the_gate == 0
     assert wrote.is_set()
     assert store.replaced == 2, "the write's own renewal is the second, started after it asked"
     assert first_failures == []
@@ -396,8 +424,15 @@ def test_a_write_that_arrives_during_an_in_flight_renewal_waits_for_the_next_one
 
 @pytest.mark.parametrize("start_delay", [0.0, 0.05], ids=["writers_at_once", "writers_started_late"])
 def test_writers_waiting_together_share_one_renewal(start_delay: float) -> None:
+    """Five writers that ask while one renewal is in flight share the next one.
+
+    The gate on the renewal in flight opens only once the lock's hook says all five wait on it, so a
+    writer started late still asks during it (`v1-e40-t45`): before the hook the gate opened as the
+    writers started, and one that asked after that renewal finished waited for a later one.
+    """
     store = GatedStore()
-    lock = held_on(store, Clock())
+    waiting = WaitingWriters(5)
+    lock = held_on(store, Clock(), waiting=waiting)
     store.gate.clear()
     store.entered.clear()
     in_flight, _ = in_thread(lock.renew)
@@ -408,6 +443,8 @@ def test_writers_waiting_together_share_one_renewal(start_delay: float) -> None:
         lock.before_write("manifests/hsld26/2026-11-04.jsonl", renew=True)
 
     writers = [in_thread(write) for _ in range(5)]
+    all_wait = waiting.all_waiting.wait(timeout=5)
+    renewed_before_the_gate = store.replaced
 
     store.gate.set()
     in_flight.join(timeout=5)
@@ -415,6 +452,9 @@ def test_writers_waiting_together_share_one_renewal(start_delay: float) -> None:
         thread.join(timeout=5)
         assert failures == []
 
+    assert all_wait, f"{waiting.count} of five writers waited on the renewal in flight"
+    assert renewed_before_the_gate == 0
+    assert waiting.count == 5, "the hook is called once for each writer that waits"
     assert store.replaced == 2, "five writers that asked during one renewal share the next one"
 
 

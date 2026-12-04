@@ -56,7 +56,7 @@ spec:
         names the limit and the figures, and the $10 backstop holds against a large carried-forward
         balance, by tests shown failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

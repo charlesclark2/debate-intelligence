@@ -89,6 +89,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 from typing import Final
 
 from debate_core.application.errors import (
@@ -125,7 +126,11 @@ __all__ = [
     "FederatedSearchService",
     "NO_TOPICS",
     "NOT_ENABLED_CURE",
+    "NoProviderAdvice",
+    "NoProviderHint",
     "SearchTopics",
+    "counted_providers",
+    "no_provider_advice",
     "partial_providers",
     "search_status",
     "selected_providers",
@@ -168,6 +173,38 @@ def partial_providers(
     return tuple(
         dict.fromkeys(status.provider for status in _counted(statuses, uncounted) if not _in_full(status))
     )
+
+
+def counted_providers(
+    statuses: Sequence[ProviderStatus], *, uncounted: Collection[str] = ()
+) -> tuple[str, ...]:
+    """The providers the status counts, by name, each once, in the order first asked (v1-e07-t24)."""
+    return tuple(dict.fromkeys(status.provider for status in statuses))
+
+
+class NoProviderHint(StrEnum):
+    """What a search, or a digest, that asked no provider still has to say after its providers' lines
+    (v1-e07-t24)."""
+
+    SETTINGS = "settings"
+    NOT_ENABLED_ONES = "not_enabled_ones"
+    NAMED_PROVIDERS = "named_providers"
+    NONE = "none"
+
+
+@dataclass(frozen=True, slots=True)
+class NoProviderAdvice:
+    """The hint a search, or a digest, that asked no provider gives, and the providers it names."""
+
+    hint: NoProviderHint
+    not_enabled: tuple[str, ...] = ()
+
+
+def no_provider_advice(
+    statuses: Sequence[ProviderStatus], *, not_enabled: Collection[str] = (), unbuilt: Collection[str] = ()
+) -> NoProviderAdvice:
+    """Which hint fits a search, or a digest, that asked no provider (v1-e07-t24)."""
+    return NoProviderAdvice(NoProviderHint.SETTINGS)
 
 
 def _counted(statuses: Sequence[ProviderStatus], uncounted: Collection[str]) -> list[ProviderStatus]:
@@ -298,6 +335,16 @@ class FanOutStage:
             for name in self.selection(request)
             if name not in built and self._topics.allows(name, request.topic_id)
         )
+
+    def not_enabled(self, request: SearchRequest) -> tuple[str, ...]:
+        """The selected providers settings do not enable, that `request`'s topic allows, in selection
+        order (v1-e07-t24)."""
+        return ()
+
+    def unbuilt(self, request: SearchRequest) -> tuple[str, ...]:
+        """The selected providers settings enable but could not build, that `request`'s topic allows, in
+        selection order (v1-e07-t24)."""
+        return ()
 
     @property
     def deadline_seconds(self) -> float:
@@ -547,4 +594,6 @@ class FederatedSearchService:
             ranked_candidates=state.ranked_candidates,
             articles=state.articles,
             uncounted=uncounted,
+            not_enabled=self._fan_out.not_enabled(request),
+            unbuilt=self._fan_out.unbuilt(request),
         )

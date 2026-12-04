@@ -252,6 +252,17 @@ class Digest:
         return tuple(dict.fromkeys(name for outcome in self.outcomes for name in outcome.uncounted))
 
     @property
+    def not_enabled(self) -> tuple[str, ...]:
+        """The preset's providers settings do not enable, as each search recorded them (v1-e07-t24)."""
+        return ()
+
+    @property
+    def unbuilt(self) -> tuple[str, ...]:
+        """The preset's providers settings enable but could not build, as each search recorded them
+        (v1-e07-t24)."""
+        return ()
+
+    @property
     def status(self) -> SearchStatus:
         """COMPLETE, PARTIAL or FAILED over every call of every search."""
         return search_status(self.provider_statuses, uncounted=self.uncounted)

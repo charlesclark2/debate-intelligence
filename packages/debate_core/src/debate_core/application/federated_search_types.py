@@ -330,6 +330,13 @@ class SearchOutcome:
     """The providers left out of the status, missing only configuration, that no person named: enabled
     but unbuilt, a key or the email missing (v1-e07-t15), or a preset's provider settings do not enable
     (v1-e07-t23). Each is still in `provider_statuses`, `not_configured`, with its cure."""
+    not_enabled: tuple[str, ...] = ()
+    """The selected providers settings do not enable, that the search's topic allows: each in
+    `provider_statuses`, `not_configured`, with `enable it in providers.enabled` (v1-e07-t24)."""
+    unbuilt: tuple[str, ...] = ()
+    """The selected providers settings enable but could not build, a key or the contact email missing,
+    that the search's topic allows: each in `provider_statuses`, `not_configured`, with its reason and
+    cure (v1-e07-t24)."""
 
     @property
     def status(self) -> SearchStatus:

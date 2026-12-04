@@ -150,9 +150,34 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-04
 
 **Notes:**
+
+Accepted. ac1 passes, and the Goal is `Succeeded`.
+
+* **The PM checked the diff.**
+  * Five files, all inside the packages.
+  * `pyproject.toml` gains `tzdata>=2026.5` with no marker, and a comment that names why and the
+    licence (Apache-2.0; the IANA data is public domain).
+  * The `uv.lock` diff is exactly the two lines, in `dependencies` and `requires-dist`, and no
+    version moved (151 resolved). The operator ran `uv lock` in the worktree, as the spec allows.
+* **The test cannot pass from the system database, and the session proved it.**
+  * Red before the dependency: `ZoneInfoNotFoundError`, raised while handling `ModuleNotFoundError: tzdata`.
+  * `ZoneInfo.no_cache` keeps an earlier test's cached zone from answering.
+  * The control blocks all three `tzdata` modules.
+  * A copy that left the path in place turned 3 tests red.
+  * The path is restored to its previous value, so `PYTHONTZPATH` survives.
+* **The decisions are accepted:** `no_cache` rather than clearing the cache; the floor at the version
+  already locked; no version pin in the lock test.
+* **The affected set is the whole selection, and it runs in the pull request's `ci` (agreement 10).**
+  The always-run list and every test that reads `uv.lock` or a `pyproject.toml` (wheel contents, the
+  install channel, the tub and caselist deploys, the landscape image) passed: 647. pyright, ruff and
+  the import contracts are clean.
+* **For the record:** the cloud images and the pilot function now carry tzdata whether or not their
+  base has `/usr/share/zoneinfo`. It is data only, with no code that runs.
+
+scripts/task pr

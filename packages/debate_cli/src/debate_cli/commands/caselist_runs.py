@@ -77,6 +77,18 @@ status, the verdicts and the overdue warning are as they were. `--json` gives it
 `backfile_parser_versions`, or `null` without `--remote`, and when the bucket refused the listing,
 which the lines then say.
 
+## Each run's per-file decisions (`v1-e40-t41`)
+
+With `--remote`, a line below the table for each run shown gives what it decided about each file
+the source listed, counted by decision: `Run <id>: per-file decisions: archives 2 already_imported,
+1 download; OpenEv files 498 no_event_configured.` A cloud run keeps them in its details
+(:class:`~debate_core.application.sync_runs.RunDecisions`), beside its record and for as long, since
+its summary file stays in its task's working copy and its log is kept 90 days. A run with none says
+`per-file decisions were not recorded for this run`: one saved before `v1-e40-t41`, one outside
+bucket mode, whose summary file on the machine that ran it has them, or one that stopped before it
+returned a summary. `--json` gives each run `decisions_recorded`, and the decisions themselves,
+archives by caselist, kind and date and OpenEv files by id, under its `details` as `decisions`.
+
 ## A skipped run (`v1-e40-t29`)
 
 A pull refused because the weekly run's home moved to prod did nothing by design, and its details say
@@ -106,6 +118,7 @@ from debate_core.application.caselist.backfile_parser_versions import (
 from debate_core.application.errors import StoreAccessDenied
 from debate_core.application.sync_runs import (
     RecordedRun,
+    RunDecisions,
     SyncRunHistory,
     SyncRunRecord,
     banner_words,
@@ -135,6 +148,7 @@ def runs(
     source = "bucket" if remote else "local log"
     owed, owed_sentence = parses_owed(cli.services, remote=remote)
     behind, behind_lines = _backfiles_behind(cli.services, recorded) if remote else (None, ())
+    decided_lines = tuple(_decisions_line(run) for run in recorded) if remote else ()
     payload: dict[str, JsonValue] = {
         "environment": settings.environment.value,
         "source": source,
@@ -164,7 +178,7 @@ def runs(
             caption=_caption(history, days, overdue)
             + _parse_sentence(records[0] if records else None)
             + (f" {owed_sentence}" if owed_sentence else ""),
-            lines_below=behind_lines,
+            lines_below=decided_lines + behind_lines,
         ),
     )
 
@@ -218,7 +232,20 @@ def _run_as_json(run: RecordedRun) -> JsonValue:
     )
     body["verdict"] = _verdict(run)
     body["banner"] = _banner(run)
+    body["decisions_recorded"] = _decisions_of(run) is not None
     return body
+
+
+def _decisions_of(run: RecordedRun) -> RunDecisions | None:
+    return run.details.decisions if run.details is not None else None
+
+
+def _decisions_line(run: RecordedRun) -> str:
+    """One run's per-file decisions as counts, or that it has none recorded (`v1-e40-t41`)."""
+    decisions = _decisions_of(run)
+    if decisions is None:
+        return f"Run {run.record.run_id}: per-file decisions were not recorded for this run."
+    return f"Run {run.record.run_id}: per-file decisions: {decisions.sentence()}."
 
 
 NOT_RECORDED: Final = "not recorded"

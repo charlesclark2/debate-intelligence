@@ -208,6 +208,7 @@ __all__ = [
     "SKIPPED_REFUSALS",
     "TOOK_OVER_THE_LOCK",
     "TOOK_OVER_THE_LOCK_TITLE",
+    "ArchiveDecisions",
     "BucketRunDetails",
     "RestoreDetails",
     "DRIFTED_AGAIN_TITLE",
@@ -234,11 +235,13 @@ __all__ = [
     "DriftFinding",
     "MonitoredRun",
     "NoRemoteRunLog",
+    "OpenEvDecisions",
     "ParseCounts",
     "ParsedStoreOwedDetails",
     "PublishedSnapshot",
     "RecordedRun",
     "RetryRule",
+    "RunDecisions",
     "RunMode",
     "SearchIndexCounts",
     "StageDetails",
@@ -254,6 +257,7 @@ __all__ = [
     "banner_words",
     "cloud_cure_for",
     "comparisons_owed_by_the_newest_run",
+    "decisions_for_summary",
     "details_for_failure",
     "details_for_summary",
     "hint_for_a_record",
@@ -684,6 +688,114 @@ class LandscapeDetails(BaseModel):
         return tuple(one for one in self.caselists if one.outcome == "held")
 
 
+_DECISION_WORD: Final = r"^[a-z_]+$"
+"""A :class:`~debate_core.application.caselist_sync.SelectionDecision` value, or a later build's."""
+
+_CLOSED_UPPER_WORD: Final = r"^[A-Z]+$"
+"""An :class:`~debate_core.application.ports.caselist_source.ArchiveKind` or an event, such as `WEEKLY` or `POLICY`."""
+
+
+class ArchiveDecisions(BaseModel):
+    """The listed archives of one caselist and kind that a run decided one thing about (`v1-e40-t41`).
+
+    Named by caselist slug, kind and date: what the site's own name of a weekly or a complete
+    archive is made of. A listed name that follows neither pattern has no date and is counted in
+    `undated`, never named, since nothing says what such a name holds.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    caselist: str = Field(pattern=r"^[a-z]+[0-9]{2}$")
+    kind: str = Field(pattern=_CLOSED_UPPER_WORD)
+    decision: str = Field(pattern=_DECISION_WORD)
+    dates: tuple[date, ...] = ()
+    undated: int = Field(default=0, ge=0, exclude_if=lambda value: value == 0)
+
+
+class OpenEvDecisions(BaseModel):
+    """The listed OpenEv camp files of one year and event that a run decided one thing about (`v1-e40-t41`).
+
+    Named by OpenEv's numeric id alone: never the file's path, file name, title or camp, nor its
+    inbox name, which all carry the file's title (`docs/policies/caselist-data-use.md` rule 4).
+    `revisions` pairs a file fetched or imported as a new upload with the id it replaces.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    year: int
+    event: str | None = Field(default=None, pattern=_CLOSED_UPPER_WORD)
+    decision: str = Field(pattern=_DECISION_WORD)
+    openev_ids: tuple[int, ...] = ()
+    revisions: tuple[tuple[int, int], ...] = Field(default=(), exclude_if=lambda value: not value)
+
+
+class RunDecisions(BaseModel):
+    """What a run decided about each file the source listed: its summary's `selections` and
+    `openev_selections`, kept with its details so that they outlive the run's log (`v1-e40-t41`).
+
+    Counts per decision, then the files grouped by what was decided about them, so that 500 camp
+    files left at `no_event_configured` cost one group and 500 ids rather than 500 objects. Groups are
+    sorted, and dates and ids ascending, so that the same listing saves the same bytes.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    archive_counts: dict[str, int] = Field(default_factory=lambda: dict[str, int]())
+    openev_counts: dict[str, int] = Field(default_factory=lambda: dict[str, int]())
+    archives: tuple[ArchiveDecisions, ...] = ()
+    openev: tuple[OpenEvDecisions, ...] = ()
+
+    def sentence(self) -> str:
+        """`archives 2 already_imported, 1 download; OpenEv files 498 no_event_configured`."""
+
+        def counted(counts: Mapping[str, int]) -> str:
+            return ", ".join(f"{count} {decision}" for decision, count in counts.items()) or "none listed"
+
+        return f"archives {counted(self.archive_counts)}; OpenEv files {counted(self.openev_counts)}"
+
+
+def decisions_for_summary(summary: RunSummary) -> RunDecisions:
+    """The run's per-file decisions as its details keep them: counts, slugs, kinds, dates and ids."""
+    archive_groups: dict[tuple[str, str, str], list[date | None]] = {}
+    for one in summary.archives:
+        archive_groups.setdefault((one.caselist, str(one.kind), str(one.decision)), []).append(one.archive_date)
+    openev_groups: dict[tuple[int, str, str], list[tuple[int, int | None]]] = {}
+    for one in summary.openev:
+        event = str(one.event) if one.event is not None else ""
+        openev_groups.setdefault((one.year, event, str(one.decision)), []).append((one.openev_id, one.revision_of))
+    return RunDecisions(
+        archive_counts=_counts(str(one.decision) for one in summary.archives),
+        openev_counts=_counts(str(one.decision) for one in summary.openev),
+        archives=tuple(
+            ArchiveDecisions(
+                caselist=caselist,
+                kind=kind,
+                decision=decision,
+                dates=tuple(sorted(day for day in days if day is not None)),
+                undated=sum(1 for day in days if day is None),
+            )
+            for (caselist, kind, decision), days in sorted(archive_groups.items())
+        ),
+        openev=tuple(
+            OpenEvDecisions(
+                year=year,
+                event=event or None,
+                decision=decision,
+                openev_ids=tuple(sorted(openev_id for openev_id, _ in files)),
+                revisions=tuple(sorted((openev_id, of) for openev_id, of in files if of is not None)),
+            )
+            for (year, event, decision), files in sorted(openev_groups.items())
+        ),
+    )
+
+
+def _counts(decisions: Iterable[str]) -> dict[str, int]:
+    counted: dict[str, int] = {}
+    for decision in decisions:
+        counted[decision] = counted.get(decision, 0) + 1
+    return dict(sorted(counted.items()))
+
+
 class SyncRunDetails(BaseModel):
     """What one run has to say that its :class:`SyncRunRecord` cannot hold, keyed by its run id.
 
@@ -761,6 +873,15 @@ class SyncRunDetails(BaseModel):
     """The landscape stage's report of each caselist (`v1-e40-t19`), or `None` when the stage did not run.
     Written only when set, so a run without the stage writes its details as before; a build from before
     it passes over the key."""
+
+    decisions: RunDecisions | None = Field(default=None, exclude_if=lambda value: value is None)
+    """What a bucket-mode run decided about each file the source listed (`v1-e40-t41`), or `None`.
+
+    A cloud run's summary file stays in its task's working copy, and its log is kept 90 days; these
+    are kept with the run's record. `None`, and left out, for a run outside bucket mode, whose summary
+    file stays on the machine that ran it, for a run that raised before it returned a summary, and in
+    details a build from before it wrote: :data:`DETAILS_SCHEMA_VERSION` stays 1, as for every key
+    added to the details, and a build from before it passes over the key."""
 
     def stage(self, name: str) -> StageDetails | None:
         return next((one for one in self.stages if one.stage == name), None)
@@ -2630,7 +2751,14 @@ class SyncRunMonitor:
             for stage in (SyncStage.PUBLISH, SyncStage.REPORT, SyncStage.PARSE, SyncStage.SEARCH_INDEX)
         )
         details = details_for_summary(summary, secrets=self._secret_values())
-        details = details.model_copy(update={"bucket_run": bucket_run()})
+        bucket = bucket_run()
+        details = details.model_copy(
+            update={
+                "bucket_run": bucket,
+                # Bucket mode only (`v1-e40-t41`): elsewhere the summary file keeps them.
+                "decisions": decisions_for_summary(summary) if bucket is not None else None,
+            }
+        )
         notifications, published = await self._finish(record, details, publish_pending_stage=publish_pending)
         return MonitoredRun(
             summary=summary,

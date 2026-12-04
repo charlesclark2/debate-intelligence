@@ -42,7 +42,7 @@ spec:
         debate_core depends on tzdata on every platform, and America/Chicago resolves with
         zoneinfo's system path emptied, by a test shown failing first.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

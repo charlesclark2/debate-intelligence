@@ -39,9 +39,12 @@
 * On this repository, the gate passes this branch against `origin/main` by the first-promotion
   path. It fails both demonstration branches, locally.
 
-**The Goal stays `InProgress`.** Three things are the operator's, and the PM reads each:
-* the noise recording (ruling 3), which decides whether the 2-point threshold stands before the check
-  is made required;
+**The noise recording is done (ruling 3): within 2 points.** A re-record of the promoted state's
+held-out split moved the macro selection F1 by −1.05 points and underline recall by −0.19. So the
+threshold stands under the ruling. Single cards moved by up to 15 points, though. See *The noise
+recording's result*.
+
+**The Goal stays `InProgress`.** Two things are the operator's, and the PM reads each:
 * the demonstration dispatches, after the merge into dev;
 * the required check in protect-main.
 
@@ -317,7 +320,7 @@ N1 below follows item 2.
 | `promotion-manifest` | Done | `config/promoted.yaml`, `PromotionManifest` (`debate_core.integrations.models.promotion_manifest`), `PromptRegistry.get(prompt_id, PROMOTED)`, and the test that ties six call-site constants to their pins (ruling 1, Option A). |
 | `compare-script` | Done | `scripts/compare_evals.py` (`compare` and `gate`) and `config/eval_thresholds.yaml` (ruling 3). |
 | `workflow` | Done | `.github/workflows/prompt-promotion.yml`, one job `prompt-promotion` (ruling 4); the runbook and the promotion checklist in `docs/process`. |
-| `required-check` | Open, the operator's | The demonstrations need the workflow on dev, the default branch, for a dispatch; the required check follows the PM's reading of them and of the noise recording. Blocks D1 to D3 and R1 below. |
+| `required-check` | Open, the operator's | The demonstrations need the workflow on dev, the default branch, for a dispatch; the required check follows the PM's reading of them and of the noise recording (done: within 2 points). Blocks D1 to D3 and R1 below. |
 
 ## Acceptance criteria
 
@@ -332,7 +335,7 @@ N1 below follows item 2.
 | Node `workflow`: Promotion workflow exists, contains `compare_evals` | PASS | `grep -c compare_evals .github/workflows/prompt-promotion.yml` → 2 (the header comment and the step that runs it). |
 | Node `required-check`: Rulesets for main list the promotion check | NOT RUN | The operator's UI change, R1, after the PM's reading. |
 | Node `required-check`: Demonstration PRs | NOT RUN | Local runs below; the dispatches are D1 to D3, after the merge into dev. The passing PR run is the next promotion into main. |
-| Ruling 3: the noise recording | NOT RUN | N1 and N2. The PM revisits the 2-point threshold if the run-to-run difference is over 2 points. |
+| Ruling 3: the noise recording | DONE: within 2 points | The operator ran N1 on 2026-12-03 at about 23:10 CST: 10 cards (11 cases), 24 calls, 4 repairs, unsupported_text_rate 0.000, and "this replay reproduces the recording". It cost $0.77. The session ran N2 (local files only): held-out macro selection F1 −1.05 points, underline recall −0.19 points. See *The noise recording's result*. |
 
 ### Red run
 
@@ -383,6 +386,40 @@ run takes the first-promotion path: the candidate must match, and the absolute r
 | `demo/prompt-promotion-gate-route-without-report` (`4dd0fd5`) | prod `complex_reasoning` at 12288 tokens, no report recorded for it | exit 1: the Sonnet report "does not measure the promoted card selection: route.max_tokens is 16384; prod routes complex_reasoning at 12288", with the record and replay commands |
 
 The demo branches are local, never merged, and their only commit sits on `1553985`.
+
+### The noise recording's result
+
+The promoted state is card.select and card.markup 1.0.0 on Sonnet 4.6, at 16384 tokens and the
+committed temperature. It was re-recorded on the held-out split into a fresh cassettes root, on the
+`complex_reasoning` route, and compared with the committed Sonnet report (recorded on `deep_audit`'s
+route, with the same model fields).
+* **The run.** 24 calls, $0.7728 by the usage log, 4 repairs ("structured output failed validation",
+  then repaired). The committed recording's held-out cards made 23 calls with 3 repairs (the dry run).
+* **Unchanged:** the same 10 cards, no unsupported text, no refusal.
+* **Macro, the gated figure:**
+
+  | Metric | Committed | Re-recorded | Difference |
+  |---|---|---|---|
+  | Selection F1 | 0.3213 | 0.3108 | −1.05 points |
+  | Underline recall | 0.2858 | 0.2839 | −0.19 points |
+
+* **Per card**, the model's answers moved more than the macro shows:
+
+  | Card | Selection F1 | Underline recall |
+  |---|---|---|
+  | pf-014 | −15.37 | −7.69 |
+  | ld-015 | +4.98 | +10.61 |
+  | ld-007 | 0 | −8.59 |
+  | policy-002 + policy-016 | 0 | +7.86 |
+  | pf-001 | 0 | −2.87 |
+
+  The other five cards moved under 2 points on both metrics.
+
+**Plainly:** the noise is within 2 points, so under ruling 3 the threshold stands. But one re-record of
+an unchanged state used about half of the selection-F1 allowance. That is one sample, not a measure
+of the spread. A candidate that is truly no worse could therefore fail on noise alone. Ruling 3
+accepts that ("a false fail is acceptable, a false pass is not"). The 2 points also cannot tell a
+real gain or loss of about a point from noise. The PM may want this in mind before R1.
 
 ### Checks before this report
 
@@ -506,6 +543,11 @@ if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset i
 Success: the replay prints that it reproduces the recording, and `ls` shows one
 `…__anthropic.claude-sonnet-4-6__held-out.json` (and its `.md`).
 
+**Done, 2026-12-03 at about 23:10 CST.** The block printed the day's spend as 2.1901 USD. The
+recording made 10 cards (11 cases), 24 calls and 4 repairs, with `unsupported_text_rate` 0.000, and
+the replay printed "this replay reproduces the recording". The day's log now holds 161 calls for
+$2.96. The recording's 24 calls cost $0.77, all on `anthropic.claude-sonnet-4-6`.
+
 **First attempt, 2026-12-03 at about 22:55 CST, with the earlier block: refused by the $2 daily budget
 before any call.**
 * The guard reported "the per-day budget is $2.0000, $2.1901 is already spent or held".
@@ -558,8 +600,10 @@ print("VERDICT:", "MORE THAN 2 POINTS" if worst > 2 else "within 2 points", f"(l
 PY
 ```
 
-The re-recorded report stays in that folder; it is not committed. Record the verdict and the two
-macro differences when you paste the output back; the next session records them here.
+The re-recorded report stays in that folder; it is not committed.
+
+**Run 2026-12-03 by the session** (local files only), after N1: "VERDICT: within 2 points (largest
+macro difference 1.05 points)". The figures are in *The noise recording's result*.
 
 ### D1 to D3. The demonstrations, after this task merges into dev
 
@@ -644,8 +688,11 @@ Only Charlie applies it.
   today. Refresh them when v1-e09-t09 adds one.
 * **Option B, a runtime lookup of the promoted version** at the call sites, stays open as a later
   task if constants ever drift in practice (ruling 1 chose A).
-* **One held-out card moves the macro mean by a tenth.** If N2 shows more than 2 points of noise,
-  the PM revisits the threshold before R1.
+* **One held-out card moves the macro mean by a tenth.** N2 measured 1.05 points of macro
+  noise on selection F1 from one re-record, with single cards moving by up to 15 points. If false
+  fails become a nuisance, two options stay open:
+  * gate on more than one recording;
+  * widen the held-out split. That is v1-e09-t01's corpus, the coach's.
 
 ## PM review
 

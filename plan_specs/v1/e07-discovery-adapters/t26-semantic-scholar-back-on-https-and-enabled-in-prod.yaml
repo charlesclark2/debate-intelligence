@@ -31,7 +31,7 @@ spec:
     has deleted the opt-in line from his dev credentials file. Set to Pending.
   priority: 3
   constraints:
-    packages: [debate_core.application, debate_core.integrations.discovery, config/profiles, debate_cli, packages/debate_core/tests, packages/debate_cli/tests, docs/guides]
+    packages: [debate_core.application, debate_core.integrations.discovery, config/profiles, debate_cli, packages/debate_core/tests, packages/debate_cli/tests, docs/guides, tests/smoke, scripts]
     forbidden:
       - The key sent over plain HTTP
       - A live provider call in a test

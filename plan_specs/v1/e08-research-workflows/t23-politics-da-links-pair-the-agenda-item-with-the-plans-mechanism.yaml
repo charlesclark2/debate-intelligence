@@ -63,7 +63,7 @@ spec:
         (6 of 19), with the build's tag and whether it carries v1-e08-t29 (operator; PM
         amendment 2026-12-03, from ruling 8 of 2026-12-02).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -90,7 +90,7 @@ spec:
         The page passes the site's automated accessibility check (WCAG 2.1 AA), and Charlie approves the
         rendered copy and check instructions on the dev preview against the approved policy.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

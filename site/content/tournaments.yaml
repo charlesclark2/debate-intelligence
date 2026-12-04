@@ -42,19 +42,9 @@ season: '2026-27'
 
 # The day this file was last changed. Update it with every edit: the page shows it, and calendar
 # apps are given it as the time each entry was issued.
-revised: 2026-11-14
+revised: 2026-12-03
 
 tournaments:
-  - id: brookfield-east-2026
-    name: Brookfield East High School
-    start: 2026-11-21
-    events: [policy, lincoln-douglas, public-forum]
-    held: in-person
-    where: Brookfield, Wisconsin
-    overnight: no
-    status: confirmed
-    notes: Novice and varsity.
-
   - id: whitefish-bay-home-2026
     name: Whitefish Bay home tournament
     start: 2026-12-05

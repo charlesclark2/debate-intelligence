@@ -253,3 +253,11 @@ Accepted. ac1 and the node pass, and the Goal is `Succeeded`.
   * the reference window: no change for now, since the line always names its source.
 
 `scripts/task pr`
+
+## Operator records (recorded by the PM, 2026-12-03)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+The operator's follow-up ran on 2026-12-03 on the installed `v1.1.0-dev.445`: `caselist runs --remote
+--last 3` printed, below the table, `All 4 backfile(s) are at parser 2026.11.03-docx-9 (recorded by run
+20261202T120827Z).` The newest run, `20261202T120827Z`, completed. No backfile is named.

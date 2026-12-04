@@ -14,6 +14,10 @@ metadata:
   annotations:
     debate/title: "After a login, the parsed store publishes without a second rebuild when nothing was removed"
 spec:
+  # Cancelled by the PM, 2026-12-03, as its 2026-11-06 amendment provided. Its premise was the Mac's
+  # weekly agent finding the SSO session expired. Since the cutover the weekly run is the cloud
+  # task, with its own credentials, which publishes the parsed store under the bucket's run lock
+  # and parses what it owes on the next run (E40). Nothing is left for a login to finish.
   # Filed by the PM, 2026-10-11, from v1-e34-t17's Decision 2 and Follow-up work 2 and 7.
   description: >-
     In the usual week the weekly run finds the SSO session expired. Since v1-e34-t17 its parse
@@ -64,7 +68,7 @@ spec:
         --publish` step after a login with the new behaviour, and says when a rebuild still
         happens.
 status:
-  phase: Blocked
+  phase: Cancelled
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

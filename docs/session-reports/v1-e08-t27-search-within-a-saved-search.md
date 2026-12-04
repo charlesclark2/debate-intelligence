@@ -333,9 +333,48 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted for a full merge. ac1 and the node pass, and the Goal is `Succeeded`.
+
+* **The definitions came first, and they follow t15.**
+  * Whole words are compared after casefold.
+  * An apostrophe splits a word.
+  * One text, the title or a single subject, must hold every word typed.
+  * Decision 1's strict reading is the one the spec's wording supports, and it is right for a
+    student narrowing. The looser rule is a one-line change if a coach asks for it.
+* **No provider is asked, and that is proven, not asserted.** The autouse guard traps the
+  container's search and discovery factories, the provider registry and both httpx clients, and it
+  is self-tested on a plain search. The end-to-end test checks that the recorded transport saw no
+  new request. The smoke check was shown failing with 20 refused calls.
+* **The forbidden list holds.**
+  * `subjects` is additive and left out when empty.
+  * No existing key changed.
+  * No abstract is saved or printed, and `RESULT_KEYS` keeps a hand-edited one out.
+  * The PM checked the diff: the only "abstract" key in it is the report's own planted-break line.
+* **The evidence.**
+  * Red: 56 failed at assertions, after the session's own helper bug was found and fixed first.
+  * The four that passed on the skeleton are explained.
+  * 15 planted breaks were caught, the PM's five among them. The one missed at first (part of a word
+    matching) was closed with a stronger test, not explained away.
+* **Decisions 2 to 11 are accepted.** Refusing a new search's options with `--within`, and refusing a
+  `--json` envelope as a saved file, keep the two flows from blurring.
+* **The deviations are accepted.**
+  * The CLI README lives inside `debate_cli`, as on 2026-12-03 for `v1-e07-t26`.
+  * The smoke check follows agreement 5. The PM adds `tests/smoke` to the packages in the next batch.
+  * No schema changed.
+* **Follow-ups 1 to 4 go to the PM's V1.x list** (p3): a saved date's precision, telling an older
+  file apart exactly, prefix matching after a coach tries it, and `--within` with `--save`.
+* **The checks.**
+  * The affected set (124 files) stopped at its bound twice, at 60% and 69%, with no failure, under
+    the load of other sessions. It goes to the pull request's `ci`.
+  * The 724 neighbourhood tests and the slow tier of the files it reaches pass.
+
+  **Merge on a green `ci`.**
+
+`scripts/task pr`

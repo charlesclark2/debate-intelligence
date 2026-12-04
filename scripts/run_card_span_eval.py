@@ -148,6 +148,8 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--route", choices=tuple(ROUTES), help=f"default {DEFAULT_ROUTE}; with --as-recorded, the report's"
     )
+    parser.add_argument("--select-version", help="the card.select version to cut with")
+    parser.add_argument("--markup-version", help="the card.markup version to cut with")
     parser.add_argument("--routing-file", type=Path, default=DEFAULT_ROUTING_FILE)
     parser.add_argument("--environment", default="dev", help="record: the settings profile (dev)")
     parser.add_argument("--fixtures", type=Path, default=FIXTURES_DIR)

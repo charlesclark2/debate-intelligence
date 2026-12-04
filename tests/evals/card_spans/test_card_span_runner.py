@@ -24,10 +24,12 @@ from tests.evals.card_spans.invented_corpus import (
     CARDS,
     HAIKU_4_5,
     LD_CARD,
+    LD_INSIDE_WORDS_CARD,
     PF_CARD,
     REPO_ROOT,
     InventedWorld,
     build_invented_world,
+    record_versions,
 )
 from tests.evals.card_spans.metrics import snapshots
 
@@ -36,6 +38,13 @@ if str(REPO_ROOT / "scripts") not in sys.path:
 
 import run_card_span_eval as harness  # noqa: E402
 
+LOCKED: Final = {
+    prompt: {version: entry["body_sha256"] for version, entry in versions.items()}
+    for prompt, versions in json.loads(
+        (REPO_ROOT / "prompts" / "prompts.lock.json").read_text(encoding="utf-8")
+    )["prompts"].items()
+}
+"""Each released prompt version's body digest, as `prompts/prompts.lock.json` pins it."""
 STEM: Final = "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6"
 """Dev routes card selection to Sonnet 4.6 (v1-e09-t08), and the invented world answers as it does."""
 HAIKU_STEM: Final = "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0"
@@ -165,6 +174,12 @@ def test_the_report_records_versions_route_and_split_and_has_markdown_beside_it(
     assert [(prompt["prompt_id"], prompt["version"]) for prompt in report["prompts"]] == [
         ("card.select", "1.0.0"),
         ("card.markup", "1.0.0"),
+        ("model.repair", "1.0.0"),
+    ]
+    assert [prompt["body_sha256"] for prompt in report["prompts"]] == [
+        LOCKED["card.select"]["1.0.0"],
+        LOCKED["card.markup"]["1.0.0"],
+        LOCKED["model.repair"]["1.0.0"],
     ]
     assert report["route"]["model_id"] == "anthropic.claude-sonnet-4-6"
     assert report["route"]["max_tokens"] == 16384
@@ -492,7 +507,12 @@ def test_each_committed_baseline_names_what_its_replay_needs_from_this_checkout(
     )
     assert recorded.split == "all"
     assert report["answered_by"] == [model_id]
-    assert recorded.prompts == harness.checkout_prompts()
+    assert recorded.prompts == harness.checkout_prompts()[:2], "the pinned card prompts, not the latest"
+    assert [(p["prompt_id"], p["version"]) for p in harness.checkout_prompts()] == [
+        ("card.select", "1.0.0"),
+        ("card.markup", "1.0.0"),
+        ("model.repair", "1.0.0"),
+    ]
     assert harness.report_stem(recorded.prompts, model_id, recorded.split) + ".json" == name
 
 
@@ -514,3 +534,153 @@ def test_a_recording_never_overwrites_another_model_s_answers_in_a_route_folder(
     )
     assert {path: path.read_bytes() for path in before} == before
     assert not world.reports.exists()
+
+
+# --------------------------------------------------------------------------------------------
+# Prompt versions named, not inferred (v1-e09-t09-card-prompts-cut-what-the-coach-cuts)
+# --------------------------------------------------------------------------------------------
+
+ROUND_ONE: Final = ("1.1.0", "1.1.0")
+ROUND_ONE_OPTIONS: Final = ("--select-version", "1.1.0", "--markup-version", "1.1.0")
+ROUND_ONE_STEM: Final = "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev"
+
+
+def _round_one_world(tmp_path: Path) -> InventedWorld:
+    """The LD card answering inside two words, and the PF card, both dev, recorded at 1.1.0."""
+    return build_invented_world(
+        tmp_path, (LD_INSIDE_WORDS_CARD, PF_CARD), {"ld-901": "dev", "pf-901": "dev"}, versions=ROUND_ONE
+    )
+
+
+def test_a_run_cuts_with_the_versions_it_names_and_reports_them(tmp_path: Path) -> None:
+    world = _round_one_world(tmp_path)
+
+    assert harness.main(world.cli_arguments()) == 2, "the pinned 1.0.0 was never recorded here"
+    assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
+    report = _report(world, ROUND_ONE_STEM)
+    assert [(p["prompt_id"], p["version"], p["body_sha256"]) for p in report["prompts"]] == [
+        ("card.select", "1.1.0", LOCKED["card.select"]["1.1.0"]),
+        ("card.markup", "1.1.0", LOCKED["card.markup"]["1.1.0"]),
+        ("model.repair", "1.0.0", LOCKED["model.repair"]["1.0.0"]),
+    ]
+
+
+def test_a_run_never_labels_a_version_it_did_not_cut(world: InventedWorld) -> None:
+    """The world was recorded at 1.0.0: asked for 1.1.0, the run makes 1.1.0's calls and finds none."""
+    assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 2
+    assert not world.reports.exists()
+    assert harness.main(world.cli_arguments()) == 0
+    assert sorted(path.name for path in world.reports.iterdir()) == [f"{STEM}__dev.json", f"{STEM}__dev.md"]
+
+
+@pytest.mark.parametrize(
+    ("option", "named"),
+    [("--select-version", "card.select 9.9.9"), ("--markup-version", "card.markup 9.9.9")],
+)
+def test_a_version_this_checkout_does_not_have_is_refused_by_name(
+    world: InventedWorld, option: str, named: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert harness.main(world.cli_arguments(option, "9.9.9")) == 2
+    assert named in capsys.readouterr().err
+    assert not world.reports.exists()
+
+
+def test_the_detail_counts_the_boundaries_each_card_s_snap_moved(tmp_path: Path) -> None:
+    """1.1.0 widens the LD passage, s|ubsidy to vall|ey, to whole words: 59 scored characters, not 56."""
+    world = _round_one_world(tmp_path)
+    assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
+
+    rows = _rows(_report(world, ROUND_ONE_STEM))
+    assert rows["ld-901"]["counts"]["selection_model"] == 59
+    assert rows["ld-901"]["counts"]["selection_both"] == 59
+    detail = json.loads((world.detail / ROUND_ONE_STEM / "detail.json").read_text(encoding="utf-8"))
+    moved = {row["case_ids"][0]: row["snap_moved_boundaries"] for row in detail["cards"]}
+    assert moved == {"ld-901": 2, "pf-901": 0}
+
+
+def test_the_same_answer_at_1_0_0_is_cut_as_answered_and_the_snap_moves_nothing(tmp_path: Path) -> None:
+    world = build_invented_world(tmp_path, (LD_INSIDE_WORDS_CARD,), {"ld-901": "dev"})
+    assert harness.main(world.cli_arguments()) == 0
+
+    assert _rows(_report(world, f"{STEM}__dev"))["ld-901"]["counts"]["selection_model"] == 56
+    detail = json.loads((world.detail / f"{STEM}__dev" / "detail.json").read_text(encoding="utf-8"))
+    assert [row["snap_moved_boundaries"] for row in detail["cards"]] == [0]
+
+
+def test_a_round_replays_as_recorded_on_its_own_versions(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No version option: `--as-recorded` cuts with the versions the report records, not the pinned ones."""
+    world = _round_one_world(tmp_path)
+    assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
+    report = world.reports / f"{ROUND_ONE_STEM}.json"
+    committed = report.read_bytes()
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    assert f"{ROUND_ONE_STEM}: this replay reproduces {report}" in capsys.readouterr().out
+    assert report.read_bytes() == committed
+
+
+@pytest.mark.parametrize(
+    ("option", "refusal"),
+    [
+        ("--select-version", "records card.select 1.1.0, not 1.0.0"),
+        ("--markup-version", "records card.markup 1.1.0, not 1.0.0"),
+    ],
+)
+def test_a_version_option_that_contradicts_the_report_is_refused(
+    tmp_path: Path, option: str, refusal: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world = _round_one_world(tmp_path)
+    assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
+    report = world.reports / f"{ROUND_ONE_STEM}.json"
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report), option, "1.0.0")) == 2
+    assert refusal in capsys.readouterr().err
+
+
+def test_a_report_that_names_no_repair_prompt_still_replays_as_recorded(
+    world: InventedWorld, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The baselines v1-e09-t03 committed name card.select and card.markup only: not an error."""
+    assert harness.main(world.cli_arguments("--split", "all")) == 0
+    report = world.reports / f"{STEM}.json"
+    document = json.loads(report.read_text(encoding="utf-8"))
+    document["prompts"] = [p for p in document["prompts"] if p["prompt_id"] != "model.repair"]
+    report.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    assert f"{STEM}: this replay reproduces {report}" in capsys.readouterr().out
+
+
+def test_a_report_whose_repair_prompt_body_differs_is_refused(
+    world: InventedWorld, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert harness.main(world.cli_arguments("--split", "all")) == 0
+    report = world.reports / f"{STEM}.json"
+    document = json.loads(report.read_text(encoding="utf-8"))
+    document["prompts"][2]["body_sha256"] = "0" * 64
+    report.write_text(json.dumps(document), encoding="utf-8")
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
+    assert (
+        "was recorded with card.select 1.0.0, card.markup 1.0.0, model.repair 1.0.0"
+        in capsys.readouterr().err
+    )
+
+
+def test_a_round_records_into_its_own_cassette_root_beside_the_baseline(tmp_path: Path) -> None:
+    """Ruling 5: the round's root holds only its versions' answers; the baseline's folder is untouched."""
+    world = build_invented_world(
+        tmp_path, (LD_INSIDE_WORDS_CARD, PF_CARD), {"ld-901": "dev", "pf-901": "dev"}
+    )
+    before = {path: path.read_bytes() for path in world.cassettes.rglob("*.json")}
+    round_root = record_versions(world, tmp_path / "golden-cassettes-card-prompts" / "round", ROUND_ONE)
+
+    assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS, "--cassettes", str(round_root))) == 0
+    assert harness.main(world.cli_arguments()) == 0
+    assert {path: path.read_bytes() for path in world.cassettes.rglob("*.json")} == before

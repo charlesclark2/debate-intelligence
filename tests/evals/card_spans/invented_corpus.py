@@ -81,6 +81,9 @@ class InventedCard:
     select_rationale: str
     markup_rationale: str
     refuse_selection: bool = False
+    model_passage: tuple[int, int, int, int | None] | None = None
+    """The model's one passage as (first paragraph, start offset, last paragraph, end offset), when it
+    is not `model_paragraphs` whole: how a card answers with a boundary inside a word."""
 
     @property
     def text(self) -> str:
@@ -96,9 +99,12 @@ class InventedCard:
 
     def select_answer(self) -> dict[str, Any]:
         first, last = self.model_paragraphs
+        start, end = 0, None
+        if self.model_passage is not None:
+            first, start, last, end = self.model_passage
         return {
             "passages": [
-                {"first_paragraph": first, "last_paragraph": last, "start_offset": 0, "end_offset": None}
+                {"first_paragraph": first, "last_paragraph": last, "start_offset": start, "end_offset": end}
             ],
             "tag": {
                 "text": self.tag,
@@ -199,6 +205,15 @@ POLICY_CARD: Final = InventedCard(
     markup_rationale="The marks keep the installation itself.",
 )
 
+LD_INSIDE_WORDS_CARD: Final = InventedCard(**{**LD_CARD.__dict__, "model_passage": (2, 5, 2, 70)})
+"""The LD card again, its passage starting at "s|ubsidy" (offset 5) and ending at "vall|ey" (70).
+
+Paragraph 2 is "The"0-3 "subsidy"4-11 "program"12-19 "added"20-25 "twelve"26-32 "hundred"33-40
+"seasonal"41-49 "jobs"50-54 "across"55-61 "the"62-65 "valley"66-72 ".". As answered, the passage holds
+56 scored characters ("ubsidy" to "vall"); widened to whole words, 4 to 72, it holds 59 ("subsidy" to
+"valley"), the whole paragraph's 63 less "The" and the full stop.
+"""
+
 POLICY_DUPLICATE: Final = InventedCard(**{**POLICY_CARD.__dict__, "case_id": "policy-902"})
 """The same card again under another case ID, as policy-002 and policy-016 are in the real corpus."""
 
@@ -216,6 +231,8 @@ class InventedWorld:
     reports: Path
     detail: Path
     cards: Mapping[str, InventedCard] = field(default_factory=dict)
+    loaded: dict[str, Any] = field(default_factory=dict)
+    """Each case's snapshot as the snapshot service loads it, to record more answers against."""
 
     def cli_arguments(self, *extra: str) -> list[str]:
         return [
@@ -280,7 +297,12 @@ def _store(card: InventedCard, number: int) -> tuple[SnapshotService, Any]:
 
 
 def _record(
-    card: InventedCard, loaded: Any, cassettes: Path, registry: PromptRegistry, model_id: str
+    card: InventedCard,
+    loaded: Any,
+    cassettes: Path,
+    registry: PromptRegistry,
+    model_id: str,
+    versions: tuple[str, str] = ("1.0.0", "1.0.0"),
 ) -> None:
     answers: list[Any]
     if card.refuse_selection:
@@ -293,7 +315,10 @@ def _record(
         cassette_dir=cassettes,
         environ={},
     )
-    selector = CardSelector(StructuredOutputGuard(router, registry))
+    select_version, markup_version = versions
+    selector = CardSelector(
+        StructuredOutputGuard(router, registry), select_version=select_version, markup_version=markup_version
+    )
     try:
         selected = run(selector.select(loaded, card.need))
     except ModelOutputError:
@@ -308,8 +333,10 @@ def build_invented_world(
     *,
     model_id: str = MODEL_ID,
     route_directory: str = ROUTE_DIRECTORY,
+    versions: tuple[str, str] = ("1.0.0", "1.0.0"),
 ) -> InventedWorld:
-    """The world, its cassettes answered by `model_id` and filed under `route_directory`."""
+    """The world, its cassettes answered by `model_id` at `versions` (`card.select`, `card.markup`)
+    and filed under `route_directory`."""
     world = InventedWorld(
         root=root,
         fixtures=root / "golden_cards",
@@ -325,6 +352,7 @@ def build_invented_world(
     for number, card in enumerate(cards, start=1):
         service, snapshot = _store(card, number)
         loaded = run(service.load(snapshot))
+        world.loaded[card.case_id] = loaded
         snapshots.write_snapshot_copy(loaded, world.snapshots / card.case_id)
         record = snapshots.SnapshotRecord.of(loaded, url=snapshot.canonical_url, final_url=None)
         folder = world.fixtures / card.case_id
@@ -343,7 +371,30 @@ def build_invented_world(
         key = (card.text, card.need)
         if key not in recorded:
             recorded.add(key)
-            _record(card, loaded, world.cassettes / route_directory, registry, model_id)
+            _record(card, loaded, world.cassettes / route_directory, registry, model_id, versions)
     document = {"format": "card-span-split/1", "cases": {card.case_id: split[card.case_id] for card in cards}}
     world.split_file.write_text(json.dumps(document, indent=2), encoding="utf-8")
     return world
+
+
+def record_versions(
+    world: InventedWorld,
+    cassettes: Path,
+    versions: tuple[str, str],
+    *,
+    model_id: str = MODEL_ID,
+    route_directory: str = ROUTE_DIRECTORY,
+) -> Path:
+    """Record the world's cards again at `versions` into `cassettes`, a new root; it is returned.
+
+    How a tuning round is recorded beside the baseline: the same cards and answers, another prompt
+    version, another cassette root (the PM's ruling 5 of 2026-12-03).
+    """
+    registry = PromptRegistry.load(REPO_ROOT / "prompts")
+    recorded: set[tuple[str, str]] = set()
+    for case_id, card in world.cards.items():
+        key = (card.text, card.need)
+        if key not in recorded:
+            recorded.add(key)
+            _record(card, world.loaded[case_id], cassettes / route_directory, registry, model_id, versions)
+    return cassettes

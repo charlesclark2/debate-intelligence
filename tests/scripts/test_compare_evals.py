@@ -988,7 +988,6 @@ def test_the_script_needs_nothing_but_pyyaml() -> None:
     header = text.split("# ///", 2)[1].splitlines()[1:]
 
     assert tomllib.loads("\n".join(line.removeprefix("# ") for line in header)) == {
-        "requires-python": ">=3.11",
-        "dependencies": ["pyyaml>=6"],
+        "dependencies": ["pyyaml>=6"]
     }
     assert "debate_core" not in text.split('"""', 2)[2]

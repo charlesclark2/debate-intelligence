@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.11"
 # dependencies = ["pyyaml>=6"]
 # ///
 """The prompt promotion gate: a candidate's golden evaluation against main's (v1-e09-t04).

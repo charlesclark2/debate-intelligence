@@ -113,10 +113,14 @@ LOWEST_FOLDER: Final = "lowest-f1"
 
 def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0] if __doc__ else None)
-    parser.add_argument("--split", choices=splits.SPLITS, default=splits.DEFAULT_SPLIT)
+    parser.add_argument(
+        "--split", choices=splits.SPLITS, help=f"default {splits.DEFAULT_SPLIT}; with --as-recorded, the report's"
+    )
     parser.add_argument("--model-mode", choices=("replay", "record"), default="replay")
     parser.add_argument("--max-cost", type=float, metavar="USD", help="record: the cap on the whole run")
-    parser.add_argument("--route", choices=tuple(ROUTES), default=DEFAULT_ROUTE)
+    parser.add_argument(
+        "--route", choices=tuple(ROUTES), help=f"default {DEFAULT_ROUTE}; with --as-recorded, the report's"
+    )
     parser.add_argument("--routing-file", type=Path, default=DEFAULT_ROUTING_FILE)
     parser.add_argument("--environment", default="dev", help="record: the settings profile (dev)")
     parser.add_argument("--fixtures", type=Path, default=FIXTURES_DIR)
@@ -125,12 +129,30 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--cassettes", type=Path, default=DEFAULT_CASSETTES)
     parser.add_argument("--reports", type=Path, default=DEFAULT_REPORTS)
     parser.add_argument("--detail", type=Path, default=DEFAULT_DETAIL)
-    parser.add_argument("--as-recorded", type=Path, metavar="REPORT")
+    parser.add_argument(
+        "--as-recorded",
+        type=Path,
+        metavar="REPORT",
+        help=(
+            "replay a committed report on the route it records, from that route's cassette folder, "
+            "whatever the routing file routes now; exit 2 unless the replay reproduces it"
+        ),
+    )
     return parser.parse_args(argv)
+
+
+# --------------------------------------------------------------------------------------------
+# A committed report, replayed as it was recorded (v1-e09-t08)
+# --------------------------------------------------------------------------------------------
+
+ROUTE_FIELDS: Final = ("model_id", "inference_profile", "region", "max_tokens", "temperature")
+"""What a report records of its route (`_route`), and what an `--as-recorded` replay takes from it."""
 
 
 @dataclass(frozen=True)
 class RecordedReplay:
+    """What a report says its run was: the route's name and fields, the split and the prompts."""
+
     route_name: str
     route: Mapping[str, Any]
     split: str
@@ -138,11 +160,59 @@ class RecordedReplay:
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
-    return RecordedReplay(route_name="", route={}, split="", prompts=[])
+    """Read the route, split and prompts a committed report records; raise `SetupError` if it cannot."""
+    try:
+        document = json.loads(report.read_text(encoding="utf-8"))
+        run, route, prompts = document["run"], document["route"], document["prompts"]
+        recorded = RecordedReplay(
+            route_name=run["route_name"],
+            route={field: route[field] for field in ROUTE_FIELDS},
+            split=run["split"],
+            prompts=[
+                {"prompt_id": p["prompt_id"], "version": p["version"], "body_sha256": p["body_sha256"]}
+                for p in prompts
+            ],
+        )
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise SetupError(f"{report} is not a card span report this harness can replay: {error!r}") from error
+    if recorded.route_name not in ROUTES:
+        raise SetupError(f"{report} records the route {recorded.route_name}, which no card call goes on")
+    if recorded.split not in splits.SPLITS:
+        raise SetupError(f"{report} records the split {recorded.split}, which split.json does not have")
+    return recorded
 
 
 def checkout_prompts() -> list[dict[str, str]]:
-    return []
+    """The `card.select` and `card.markup` versions and body digests this checkout cuts with."""
+    return _prompts(PromptRegistry.load(REPO_ROOT / "prompts"))
+
+
+def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None:
+    """Fill in `--route` and `--split` from the report named, refusing an option that contradicts it."""
+    if arguments.as_recorded is None:
+        arguments.route = arguments.route or DEFAULT_ROUTE
+        arguments.split = arguments.split or splits.DEFAULT_SPLIT
+        return None
+    report = arguments.as_recorded
+    if arguments.model_mode == "record":
+        raise SetupError(f"--as-recorded replays a committed report; it records nothing ({report})")
+    recorded = recorded_replay(report)
+    for option, given, wanted in (
+        ("route", arguments.route, recorded.route_name),
+        ("split", arguments.split, recorded.split),
+    ):
+        if given is not None and given != wanted:
+            raise SetupError(f"{report} records the {wanted} {option}, not {given}: leave --{option} out")
+    arguments.route, arguments.split = recorded.route_name, recorded.split
+    checkout = checkout_prompts()
+    if recorded.prompts != checkout:
+        named = ", ".join(f"{p['prompt_id']} {p['version']}" for p in recorded.prompts)
+        current = ", ".join(f"{p['prompt_id']} {p['version']}" for p in checkout)
+        raise SetupError(
+            f"{report} was recorded with {named}; this checkout cuts with {current} "
+            "(or the same versions with other bodies), so its cassettes do not answer this checkout's calls"
+        )
+    return recorded
 
 
 # --------------------------------------------------------------------------------------------
@@ -309,16 +379,18 @@ def _write_detail(folder: Path, runs: Sequence[CardRun], report: Mapping[str, An
 # --------------------------------------------------------------------------------------------
 
 
-def _check_answered_by(answered_by: Sequence[str], route: ModelRoute) -> None:
-    others = [model for model in answered_by if model != route.model_id]
+def _check_answered_by(answered_by: Sequence[str], model_id: str) -> None:
+    others = [model for model in answered_by if model != model_id]
     if others:
         raise SetupError(
-            f"the cassettes were answered by {', '.join(others)}, not by the route's model {route.model_id}: "
-            "they are another route's recording"
+            f"the cassettes were answered by {', '.join(others)}, not by the route's model {model_id}: "
+            "they are another route's recording. To replay a committed report recorded on them, name it "
+            "with --as-recorded"
         )
 
 
 def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
+    as_recorded = _resolve_as_recorded(arguments)
     recording = arguments.model_mode == "record"
     if recording and arguments.max_cost is None:
         raise SetupError("a recording needs --max-cost, the cap on the whole run, in USD")
@@ -336,7 +408,11 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
 
     registry = PromptRegistry.load(REPO_ROOT / "prompts")
     prompts = _prompts(registry)
-    route = _policy(arguments.routing_file, arguments.route).route_for(TaskClass.COMPLEX_REASONING)
+    route = (
+        dict(as_recorded.route)
+        if as_recorded is not None
+        else _route(_policy(arguments.routing_file, arguments.route).route_for(TaskClass.COMPLEX_REASONING))
+    )
     pricing = ModelPricing.load(arguments.routing_file.parent / PRICING_FILE_NAME)
     if recording:
         router = _recording_router(arguments, registry, cassettes)
@@ -359,21 +435,21 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         )
     )
     answered_by = sorted({call.model_id for call in calls if call.model_id})
-    _check_answered_by(answered_by, route)
+    _check_answered_by(answered_by, route["model_id"])
 
     info = RunInfo(
         mode=arguments.model_mode,
         split=arguments.split,
         split_digest=splits.split_digest(arguments.split_file),
         route_name=arguments.route,
-        route=_route(route),
+        route=route,
         prompts=prompts,
         answered_by=answered_by,
         date=datetime.now(UTC).date().isoformat(),
         commit=_commit(),
     )
     report = build_report([run.result for run in runs], info)
-    stem = report_stem(prompts, route.model_id, arguments.split)
+    stem = report_stem(prompts, route["model_id"], arguments.split)
     detail = detail_root / stem
     recorded = detail / RECORD_REPORT_NAME
 
@@ -383,12 +459,18 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             print(f"{stem}: this replay does not reproduce the recording in {recorded}; no report written")
             return 2
         print(f"{stem}: this replay reproduces the recording")
+    if as_recorded is not None:
+        committed = json.loads(arguments.as_recorded.read_text(encoding="utf-8"))
+        if measurements(committed) != measurements(report):
+            print(f"{stem}: this replay does not reproduce {arguments.as_recorded}; nothing written")
+            return 2
+        print(f"{stem}: this replay reproduces {arguments.as_recorded}")
 
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if recording:
         detail.mkdir(parents=True, exist_ok=True)
         recorded.write_text(text, encoding="utf-8")
-    else:
+    elif as_recorded is None:
         arguments.reports.mkdir(parents=True, exist_ok=True)
         (arguments.reports / f"{stem}.json").write_text(text, encoding="utf-8")
         (arguments.reports / f"{stem}.md").write_text(render_markdown(report), encoding="utf-8")

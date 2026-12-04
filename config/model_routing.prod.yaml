@@ -15,26 +15,37 @@
 # at 0.0, and AWS declined on 2026-11-04 to restore them until the account shows sustained usage, so
 # v1.2 ships on Claude Haiku 4.5 and Sonnet 4.6 (Charlie's decision of 2026-11-04). The operator read
 # their quotas on 2026-11-15: Haiku 4.5 5,000,000 and Sonnet 4.6 6,000,000 tokens a minute,
-# cross-region and global, in us-east-1, us-east-2 and us-west-2. complex_reasoning (card selection)
-# and high_volume go to Haiku 4.5, and deep_audit, which no V1 command calls, to Sonnet 4.6, each
-# route keeping its region, max_tokens and timeout. Prices are config/model_pricing.yaml's. The move to
-# the 5.x models is v1-e41-t20.
+# cross-region and global, in us-east-1, us-east-2 and us-west-2. high_volume goes to Haiku 4.5 and
+# deep_audit, which no V1 command calls, to Sonnet 4.6, each route keeping its region, max_tokens and
+# timeout. Prices are config/model_pricing.yaml's. The move to the 5.x models is v1-e41-t20.
 #
-# complex_reasoning on Haiku 4.5 is confirmed for now, not final (the PM's ruling of 2026-11-15): card
-# selection is the core of what students get, so v1-e09-t03's and v1-e09-t04's golden evaluation decides
-# whether it moves to Sonnet 4.6 before the student release. The grant already names both models
-# (infrastructure/modules/bedrock_access reads this file), so that move is a routing change only.
+# complex_reasoning (card selection) went to Haiku 4.5 too, confirmed for now and not final (the PM's
+# ruling of 2026-11-15): card selection is the core of what students get, so the golden evaluation was
+# to decide whether it moved to Sonnet 4.6 before the student release.
+#
+# Card selection on Sonnet 4.6: Charlie's decision of 2026-12-03
+# (v1-e09-t08-card-selection-routes-to-sonnet-4-6).
+# complex_reasoning (card.select, card.markup and their repair) moved from Haiku 4.5 to Sonnet 4.6 in
+# dev and prod together, on v1-e09-t03's golden evaluation (the replay reports in
+# tests/evals/baselines/card_spans/, 2026-12-03): selection F1 0.362 on the dev split and 0.321 on
+# held-out against Haiku's 0.283 and 0.064, pooled read-text completeness 0.358 against 0.156, no
+# refusal against Haiku's one, at $0.055 a card against $0.018 (config/model_pricing.yaml's prices).
+# The route is the one that evaluation measured, deep_audit's: the same model id, inference profile,
+# region and max_tokens (16384). Its timeout is deep_audit's 600 seconds: the route had 300 for 8192
+# tokens, and 600 keeps that allowance per output token at twice the tokens. The grant already names
+# Sonnet 4.6's profile and model (infrastructure/modules/bedrock_access reads this file), so the move
+# changes no permission. high_volume and deep_audit are unchanged.
 
 version: 1
 
 routes:
   complex_reasoning:
     provider: bedrock
-    model_id: anthropic.claude-haiku-4-5-20251001-v1:0
-    inference_profile: us.anthropic.claude-haiku-4-5-20251001-v1:0
+    model_id: anthropic.claude-sonnet-4-6
+    inference_profile: us.anthropic.claude-sonnet-4-6
     region: us-east-1
-    max_tokens: 8192
-    timeout_seconds: 300
+    max_tokens: 16384
+    timeout_seconds: 600
 
   high_volume:
     provider: bedrock

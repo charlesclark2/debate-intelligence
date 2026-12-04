@@ -1243,8 +1243,12 @@ async def test_the_largest_card_call_on_sonnet_4_6_fits_each_profile_s_daily_lim
     assert len(variables.encode("utf-8")) == LARGEST_GOLDEN_CARD_CALL_BYTES
     assert settings.models.budget_usd_daily == daily_limit
     assert settings.models.budget_usd_per_run is None
+    # The smallest such call, 63 bytes ($0.000189), reserves Sonnet's output ceiling and next to nothing else.
     smallest = pricer.structured_ceiling(TaskClass.COMPLEX_REASONING, card_call_of(63), None)
-    assert (smallest.model_id, smallest.usd) == ("anthropic.claude-sonnet-4-6", pytest.approx(SONNET_4_6_OUTPUT_CEILING))
+    assert (smallest.model_id, smallest.usd) == (
+        "anthropic.claude-sonnet-4-6",
+        pytest.approx(SONNET_4_6_OUTPUT_CEILING + 0.000189),
+    )
     ceiling = pricer.structured_ceiling(TaskClass.COMPLEX_REASONING, prompt, None)
     assert ceiling.usd == pytest.approx(LARGEST_GOLDEN_CARD_CEILING)
     assert daily_limit - LARGEST_GOLDEN_CARD_CEILING == pytest.approx(to_spare)

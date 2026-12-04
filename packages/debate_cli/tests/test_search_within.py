@@ -58,6 +58,7 @@ def saved_result(
     title: str,
     *subjects: str,
     published_at: str | None = "2024-03-01T00:00:00+00:00",
+    date_precision: str | None = "day",
     open_access: bool = False,
     access_status: str | None = "UNKNOWN",
 ) -> dict[str, Any]:
@@ -76,6 +77,7 @@ def saved_result(
         "publication": "Invented Journal",
         "authors": ["Invented Author"],
         "published_at": published_at,
+        "date_precision": date_precision,
         "source_type": "scholarly",
         "open_access": open_access,
         "open_access_url": None,
@@ -113,9 +115,26 @@ SAVED: Final[dict[str, Any]] = {
         saved_result(
             3, "Invented ecologies after the mammoth's return", "woolly mammoth", access_status="ACCESSIBLE"
         ),
-        saved_result(4, "Who speaks for the resurrected animal", "animal welfare", published_at=None),
-        saved_result(5, "Mourning the passenger pigeon: an invented elegy"),
-        saved_result(6, "A made-up field report on genetic rescue", "genetic rescue"),
+        saved_result(
+            4,
+            "Who speaks for the resurrected animal",
+            "animal welfare",
+            published_at=None,
+            date_precision=None,
+        ),
+        saved_result(
+            5,
+            "Mourning the passenger pigeon: an invented elegy",
+            published_at="2021-01-01T00:00:00+00:00",
+            date_precision="year",
+        ),
+        saved_result(
+            6,
+            "A made-up field report on genetic rescue",
+            "genetic rescue",
+            published_at="2023-03-01T00:00:00+00:00",
+            date_precision="month",
+        ),
     ],
     "narrowing": [
         {
@@ -144,7 +163,9 @@ SAVED: Final[dict[str, Any]] = {
     ],
     "provider_health": [{"provider": "openalex", "success_count": 1, "error_count": 0}],
 }
-"""A de-extinction search with six results, saved by this build: the fifth carries no subjects."""
+"""A de-extinction search with six results, saved by this build: the fifth carries no subjects. The
+fifth is dated to its year alone and the sixth to its month (Crossref's partial dates, v1-e07-t03), the
+fourth is undated, and the rest are dated to the day (v1-e08-t12)."""
 
 OLDER_NOTE: Final = (
     "Matched on titles only: no result in this file carries subjects. A search saved before searches "
@@ -193,11 +214,23 @@ def saved_file(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def older_file(tmp_path: Path) -> Path:
-    """The same search as a build before v1-e08-t27 saved it: no result carries `subjects`."""
+    """The same search as a build before v1-e08-t27 saved it: no result carries `subjects`, nor
+    `date_precision` (v1-e08-t12)."""
     document = copy.deepcopy(SAVED)
     for result in document["results"]:
         result.pop("subjects", None)
+        result.pop("date_precision")
     return write(tmp_path / "search-saved-before-subjects.json", document)
+
+
+@pytest.fixture
+def saved_before_date_precision(tmp_path: Path) -> Path:
+    """The same search as a build between v1-e08-t27 and v1-e08-t12 saved it: subjects, but no result
+    carries `date_precision`, so the year-only and month-only dates are their period's first instant."""
+    document = copy.deepcopy(SAVED)
+    for result in document["results"]:
+        result.pop("date_precision")
+    return write(tmp_path / "search-saved-before-date-precision.json", document)
 
 
 def within(path: Path | str, words: str, *more: str, json_output: bool = False) -> Result:
@@ -378,6 +411,97 @@ def test_within_never_prints_an_abstract_a_hand_edited_file_carries(tmp_path: Pa
     for result in (as_json, table):
         assert "SENTINEL" not in result.stdout + result.stderr
     assert data_of(as_json)["results"] == [SAVED["results"][0]]
+
+
+# ------------------------------------------------------------------------------------------------
+# A saved date's precision (v1-e08-t12)
+# ------------------------------------------------------------------------------------------------
+
+NO_KEY: Final = "<no date_precision key>"
+"""What a lookup reads when a result has no `date_precision`, so a missing key fails at an assertion."""
+
+DATE_COLUMN: Final = 3
+"""The table's Date cell: after Rank, Title and Publisher / venue."""
+
+
+def date_shown(result: Result, text: str) -> str:
+    """The Date cell of the table's row holding `text` (a row, not the title above the table)."""
+    found = [line for line in result.stdout.splitlines() if text in line and "│" in line]
+    assert found, f"no row holds {text!r}: {result.stdout!r}"
+    return [cell.strip() for cell in found[0].split("│")[1:-1]][DATE_COLUMN]
+
+
+def test_within_shows_a_saved_year_only_date_as_the_year_as_a_search_does(saved_file: Path) -> None:
+    result = within(saved_file, "pigeon")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert date_shown(result, "passenger pigeon") == "2021"
+    assert "2021-01" not in result.stdout
+
+
+def test_within_shows_a_saved_month_only_date_as_the_month_as_a_search_does(saved_file: Path) -> None:
+    result = within(saved_file, "genetic rescue")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert date_shown(result, "genetic rescue") == "2023-03"
+    assert "2023-03-01" not in result.stdout
+
+
+def test_within_shows_a_saved_day_to_the_day_and_an_undated_result_as_undated(saved_file: Path) -> None:
+    result = within(saved_file, "animal")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert (date_shown(result, "Reviving lost species"), date_shown(result, "resurrected animal")) == (
+        "2024-03-01",
+        "undated",
+    )
+
+
+def test_within_json_carries_each_saved_date_precision_beside_published_at(saved_file: Path) -> None:
+    result = within(saved_file, "invented", json_output=True)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    kept = data_of(result)["results"]
+    assert [(item["rank"], item["published_at"], item.get("date_precision", NO_KEY)) for item in kept] == [
+        (1, "2024-03-01T00:00:00+00:00", "day"),
+        (3, "2024-03-01T00:00:00+00:00", "day"),
+        (5, "2021-01-01T00:00:00+00:00", "year"),
+    ]
+    for item in kept:
+        keys = [*item, "<end>"]
+        assert keys[keys.index("published_at") + 1] == "date_precision", keys
+
+
+def test_within_carries_an_undated_results_null_precision(saved_file: Path) -> None:
+    result = within(saved_file, "resurrected", json_output=True)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    [item] = data_of(result)["results"]
+    assert (item["published_at"], item.get("date_precision", NO_KEY)) == (None, None)
+
+
+def test_within_a_file_saved_before_date_precision_shows_its_dates_to_the_day_and_says_nothing_new(
+    saved_before_date_precision: Path,
+) -> None:
+    """Such a file does not say how precisely a date was known, so its dates show as they always did:
+    the year-only and month-only dates as their period's first day. The footer is the newer file's."""
+    year = within(saved_before_date_precision, "pigeon")
+    month = within(saved_before_date_precision, "genetic rescue")
+    as_json = within(saved_before_date_precision, "invented", json_output=True)
+
+    assert year.exit_code == month.exit_code == as_json.exit_code == ExitCode.OK, year.output
+    assert (date_shown(year, "passenger pigeon"), date_shown(month, "genetic rescue")) == (
+        "2021-01-01",
+        "2023-03-01",
+    )
+    assert below_table(year) == [
+        f"Within {saved_before_date_precision} (file dated 2026-11-12): 1 of 6 results kept, in their "
+        "saved rank.",
+        "No provider was asked. Matched on titles and subjects.",
+    ]
+    on_file = json.loads(saved_before_date_precision.read_text(encoding="utf-8"))["results"]
+    assert data_of(as_json)["results"] == [on_file[0], on_file[2], on_file[4]]
+    assert data_of(as_json)["within"]["note"] is None
 
 
 # ------------------------------------------------------------------------------------------------

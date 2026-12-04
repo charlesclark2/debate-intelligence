@@ -324,3 +324,143 @@ def test_the_build_narrows_a_saved_search_within_its_file_asking_no_provider(
         ["title", "subjects"],
     )
     assert missing.exit_code == ExitCode.USAGE_ERROR, missing.output
+
+
+CROSSREF_BODY = (
+    REPO_ROOT
+    / "packages"
+    / "debate_core"
+    / "tests"
+    / "fixtures"
+    / "discovery"
+    / "crossref"
+    / "works_query.body.json"
+)
+
+RESULT_KEYS = {
+    "rank",
+    "provider_order",
+    "score",
+    "lexical_score",
+    "features",
+    "contributions",
+    "explanation",
+    "title",
+    "url",
+    "canonical_url",
+    "publication",
+    "authors",
+    "published_at",
+    "date_precision",
+    "source_type",
+    "open_access",
+    "open_access_url",
+    "citation_count",
+    "identifiers",
+    "providers",
+    "provider_record_ids",
+    "matched_on",
+    "field_sources",
+    "article_id",
+    "access_status",
+}
+"""Every key of a result in `search --json` with no subjects, by hand: v1-e08-t27's, and since v1-e08-t12
+`date_precision`."""
+
+
+def test_the_builds_search_json_names_each_dates_precision(installed_cli: InstalledCli) -> None:
+    """v1-e08-t12: the build's own Crossref mapping and search presenter, over the hand-written works
+    body and one undated work. No provider can answer offline, so the build's interpreter maps the body as
+    the adapter does and prints the results as `search --json` writes them. By hand from the body: a
+    year-only date is the year's first instant and reads `year`, a month-only one `month`, a whole day
+    `day`, and an undated work null; the untitled item is dropped."""
+    probe = (
+        "import json, sys\n"
+        "from datetime import UTC, datetime\n"
+        "from debate_cli.presenters.search_presenter import search_payload\n"
+        "from debate_core.application.federated_dedupe import merge_group\n"
+        "from debate_core.application.federated_ranking import RankedCandidate\n"
+        "from debate_core.application.federated_ranking_features import FEATURE_NAMES\n"
+        "from debate_core.application.federated_search_types import SearchOutcome\n"
+        "from debate_core.domain import Search, SearchStatus\n"
+        "from debate_core.domain.discovery import CandidateResult\n"
+        "from debate_core.integrations.discovery.crossref import candidate_from_item\n"
+        "now = datetime(2026, 12, 3, tzinfo=UTC)\n"
+        "items = json.load(open(sys.argv[1], encoding='utf-8'))['message']['items']\n"
+        "found = [candidate_from_item(item, now=now) for item in items]\n"
+        "found = [candidate for candidate in found if candidate is not None]\n"
+        "found.append(CandidateResult(provider='crossref', provider_record_id='10.5555/undated',\n"
+        "    title='An undated placeholder', url='https://doi.org/10.5555/undated'))\n"
+        "ranked = tuple(\n"
+        "    RankedCandidate(\n"
+        "        candidate=merge_group([candidate]), rank=rank, total_score=0.0,\n"
+        "        lexical_score=None, features=dict.fromkeys(FEATURE_NAMES),\n"
+        "        contributions=dict.fromkeys(FEATURE_NAMES, 0.0), explanation='-',\n"
+        "    )\n"
+        "    for rank, candidate in enumerate(found, start=1)\n"
+        ")\n"
+        "search = Search(query='carbon capture subsidies', status=SearchStatus.COMPLETE,\n"
+        "    created_at=now, updated_at=now)\n"
+        "outcome = SearchOutcome(search=search, provider_statuses=(), candidates=tuple(found), results=(),\n"
+        "    provider_health=(), ranked_candidates=ranked)\n"
+        "print(json.dumps(search_payload(outcome)['results']))\n"
+    )
+
+    run = installed_cli.run_program([str(installed_cli.build.interpreter), "-c", probe, str(CROSSREF_BODY)])
+
+    assert run.exit_code == 0, run.output
+    results = json.loads(run.stdout)
+    assert [
+        (item["title"], item["published_at"], item.get("date_precision", "<no key>")) for item in results
+    ] == [
+        ("Pricing carbon capture under production subsidies", "2022-05-17T00:00:00+00:00", "day"),
+        ("Subsidy design for capture plants", "2021-01-01T00:00:00+00:00", "year"),
+        ("Who pays for stored carbon?", "2023-03-01T00:00:00+00:00", "month"),
+        ("Capture subsidies and the cost of storage: a working paper", "2024-01-09T00:00:00+00:00", "day"),
+        ("Auctioning capture credits", "2020-11-02T00:00:00+00:00", "day"),
+        ("An undated placeholder", None, None),
+    ]
+    for item in results:
+        assert set(item) == RESULT_KEYS, item["title"]
+
+
+def test_the_build_shows_a_saved_year_only_date_as_the_year_within_its_file(
+    installed_cli: InstalledCli,
+) -> None:
+    """v1-e08-t12: `search --within` on a hand-written saved file whose one result is dated to its year
+    alone. The table shows `2021`, never `2021-01-01`, and the JSON passes `date_precision` through."""
+    saved_file = installed_cli.workdir / "search-saved-year.json"
+    saved_file.write_text(
+        json.dumps(
+            {
+                "search_id": "01KAZ0000000000000000000T7",
+                "query": "carbon capture",
+                "status": "COMPLETE",
+                "results": [
+                    {
+                        "rank": 1,
+                        "title": "Subsidy design for capture plants",
+                        "publication": None,
+                        "published_at": "2021-01-01T00:00:00+00:00",
+                        "date_precision": "year",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    table = installed_cli.run("search", "--within", str(saved_file), "subsidy", env={"COLUMNS": "200"})
+    as_json = installed_cli.run("--json", "search", "--within", str(saved_file), "subsidy")
+
+    assert table.exit_code == as_json.exit_code == 0, table.output + as_json.output
+    [row] = [line for line in table.stdout.splitlines() if "Subsidy design" in line]
+    assert "2021" in row
+    assert "2021-01" not in table.stdout
+    data = as_json.envelope()["data"]
+    assert isinstance(data, dict)
+    [item] = data["results"]
+    assert (item["published_at"], item.get("date_precision", "<no key>")) == (
+        "2021-01-01T00:00:00+00:00",
+        "year",
+    )

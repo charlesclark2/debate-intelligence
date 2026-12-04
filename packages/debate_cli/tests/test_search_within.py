@@ -1,4 +1,4 @@
-"""`debate-research search --within <saved file> 'words'`, through Typer's runner and the real app (v1-e08-t27).
+"""`debate-research search --within <saved file> 'words'`, through Typer's runner and the app (v1-e08-t27).
 
 `--within` reads a file `search --save` wrote and keeps its results whose title holds every word typed,
 or that carry a subject holding them, in their saved rank. It asks no provider: every test here runs
@@ -93,18 +93,26 @@ def saved_result(
     return result
 
 
-SAVED: Final = {
+SAVED: Final[dict[str, Any]] = {
     "search_id": "01KAZ0000000000000000000T7",
     "query": "de-extinction",
     "status": "COMPLETE",
     "filters": {"since": None, "until": None, "max_results": 20},
     "expansion": None,
     "results": [
-        saved_result(1, "Reviving lost species: an invented ledger of costs", "conservation ethics", "animal welfare"),
         saved_result(
-            2, "Duties to the vanished: a placeholder essay", "conservation ethics", "nature's value", open_access=True
+            1, "Reviving lost species: an invented ledger of costs", "conservation ethics", "animal welfare"
         ),
-        saved_result(3, "Invented ecologies after the mammoth's return", "woolly mammoth", access_status="ACCESSIBLE"),
+        saved_result(
+            2,
+            "Duties to the vanished: a placeholder essay",
+            "conservation ethics",
+            "nature's value",
+            open_access=True,
+        ),
+        saved_result(
+            3, "Invented ecologies after the mammoth's return", "woolly mammoth", access_status="ACCESSIBLE"
+        ),
         saved_result(4, "Who speaks for the resurrected animal", "animal welfare", published_at=None),
         saved_result(5, "Mourning the passenger pigeon: an invented elegy"),
         saved_result(6, "A made-up field report on genetic rescue", "genetic rescue"),
@@ -296,7 +304,9 @@ def test_within_ignores_case_and_splits_on_an_apostrophe(saved_file: Path) -> No
 # ------------------------------------------------------------------------------------------------
 
 
-def test_within_prints_the_searchs_table_and_a_footer_naming_the_file_and_no_provider(saved_file: Path) -> None:
+def test_within_prints_the_searchs_table_and_a_footer_naming_the_file_and_no_provider(
+    saved_file: Path,
+) -> None:
     result = within(saved_file, "animal")
 
     assert result.exit_code == ExitCode.OK, result.output
@@ -307,7 +317,10 @@ def test_within_prints_the_searchs_table_and_a_footer_naming_the_file_and_no_pro
     first = row_with(result, "Reviving lost species")
     fourth = row_with(result, "resurrected animal")
     assert flat(first).split(" ")[0] == "1"
-    assert all(cell in first for cell in ("Invented Journal", "2024-03-01", "scholarly", "UNKNOWN", "placeholder reason 1"))
+    assert all(
+        cell in first
+        for cell in ("Invented Journal", "2024-03-01", "scholarly", "UNKNOWN", "placeholder reason 1")
+    )
     assert all(cell in fourth for cell in ("undated", "placeholder reason 4"))
     assert text.index("Reviving lost species") < text.index("resurrected animal")
     assert "Duties to the vanished" not in text
@@ -322,7 +335,7 @@ def test_within_shows_access_as_a_search_does(saved_file: Path) -> None:
     third = within(saved_file, "ecologies")
 
     assert "UNKNOWN (open access)" in row_with(result, "Duties")
-    assert "ACCESSIBLE" in row_with(third, "ecologies")
+    assert "ACCESSIBLE" in row_with(third, "mammoth's return")
 
 
 def test_within_json_has_the_searchs_shape_and_the_saved_results_unchanged(saved_file: Path) -> None:
@@ -424,7 +437,9 @@ def test_within_a_missing_file_exits_2_naming_it(tmp_path: Path) -> None:
             '{"status": "ok", "data": {}}\n', "is not a saved search: it has no search_id", id="an-envelope"
         ),
         pytest.param(
-            json.dumps({**SAVED, "results": None}), "is not a saved search: it has no results list", id="no-results"
+            json.dumps({**SAVED, "results": None}),
+            "is not a saved search: it has no results list",
+            id="no-results",
         ),
         pytest.param(
             json.dumps({**SAVED, "results": [{"title": "no rank"}]}),

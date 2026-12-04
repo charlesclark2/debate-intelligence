@@ -2684,10 +2684,37 @@ RESULT_KEYS_BEFORE_SUBJECTS: Final = {
 """Every key a saved result had before v1-e08-t27, by hand: none changes, and only `subjects` joins."""
 
 SAVED_SUBJECTS: Final = {
-    "W5550100001": ["de-extinction", "conservation ethics", "animal welfare", "extinction", "biotechnology", "woolly mammoth"],
-    "W5550100002": ["de-extinction", "conservation ethics", "animal welfare", "nature's value", "extinction", "biotechnology"],
-    "W5550100003": ["de-extinction", "animal welfare", "conservation ethics", "nature's value", "extinction", "biotechnology"],
-    "W5550100004": ["de-extinction", "conservation ethics", "animal welfare", "nature's value", "biotechnology"],
+    "W5550100001": [
+        "de-extinction",
+        "conservation ethics",
+        "animal welfare",
+        "extinction",
+        "biotechnology",
+        "woolly mammoth",
+    ],
+    "W5550100002": [
+        "de-extinction",
+        "conservation ethics",
+        "animal welfare",
+        "nature's value",
+        "extinction",
+        "biotechnology",
+    ],
+    "W5550100003": [
+        "de-extinction",
+        "animal welfare",
+        "conservation ethics",
+        "nature's value",
+        "extinction",
+        "biotechnology",
+    ],
+    "W5550100004": [
+        "de-extinction",
+        "conservation ethics",
+        "animal welfare",
+        "nature's value",
+        "biotechnology",
+    ],
     "W5550100005": [
         "de-extinction",
         "conservation ethics",
@@ -2696,7 +2723,13 @@ SAVED_SUBJECTS: Final = {
         "human-animal relations",
         "biotechnology",
     ],
-    "W5550100006": ["de-extinction", "biodiversity conservation", "human-animal relations", "genetic rescue", "biotechnology"],
+    "W5550100006": [
+        "de-extinction",
+        "biodiversity conservation",
+        "human-animal relations",
+        "genetic rescue",
+        "biotechnology",
+    ],
 }
 """By hand, from `works_keywords.body.json`: each work's usable keywords in its order, W2's repeated
 `animal welfare` once. W7 has none and W8's are all unusable, so neither carries `subjects`."""
@@ -2711,7 +2744,9 @@ def test_save_keeps_each_results_subjects_for_search_within(seams: Seams, tmp_pa
     assert result.exit_code == ExitCode.OK, result.output
     on_file = json.loads(saved.read_text(encoding="utf-8"))
     by_work = {item["provider_record_ids"]["openalex"]: item for item in on_file["results"]}
-    assert {work: [entry["name"] for entry in item.get("subjects", [])] for work, item in by_work.items()} == {
+    assert {
+        work: [entry["name"] for entry in item.get("subjects", [])] for work, item in by_work.items()
+    } == {
         **SAVED_SUBJECTS,
         "W5550100007": [],
         "W5550100008": [],
@@ -2736,10 +2771,14 @@ def test_save_for_search_within_keeps_no_abstract(seams: Seams, tmp_path: Path) 
     assert result.exit_code == ExitCode.OK, result.output
     text = saved.read_text(encoding="utf-8")
     assert not [word for word in SENTINELS if word in text]
-    assert all(set(item) <= RESULT_KEYS_BEFORE_SUBJECTS | {"subjects"} for item in json.loads(text)["results"])
+    assert all(
+        set(item) <= RESULT_KEYS_BEFORE_SUBJECTS | {"subjects"} for item in json.loads(text)["results"]
+    )
 
 
-def test_search_within_a_saved_search_narrows_it_with_no_provider_request(seams: Seams, tmp_path: Path) -> None:
+def test_search_within_a_saved_search_narrows_it_with_no_provider_request(
+    seams: Seams, tmp_path: Path
+) -> None:
     """End to end: a real search saved, then narrowed. `welfare` is in no title, so the four works whose
     keywords name animal welfare are kept, in their saved ranks, and no request is sent."""
     seams.providers.works_body = KEYWORDS_BODY

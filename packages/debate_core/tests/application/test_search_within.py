@@ -56,17 +56,23 @@ def saved_result(rank: int, title: str, *subjects: str) -> dict[str, Any]:
     return result
 
 
-SAVED: Final = {
+SAVED: Final[dict[str, Any]] = {
     "search_id": "01KAZ0000000000000000000T7",
     "query": "de-extinction",
     "status": "COMPLETE",
     "results": [
-        saved_result(1, "Reviving lost species: an invented ledger of costs", "conservation ethics", "animal welfare"),
-        saved_result(2, "Duties to the vanished: a placeholder essay", "conservation ethics", "nature's value"),
+        saved_result(
+            1, "Reviving lost species: an invented ledger of costs", "conservation ethics", "animal welfare"
+        ),
+        saved_result(
+            2, "Duties to the vanished: a placeholder essay", "conservation ethics", "nature's value"
+        ),
         saved_result(3, "Invented ecologies after the mammoth’s return", "woolly mammoth", "reintroduction"),
         saved_result(4, "Who speaks for the resurrected animal", "animal welfare", "human-animal relations"),
         saved_result(5, "Mourning the passenger pigeon: an invented elegy"),
-        saved_result(6, "A made-up field report on genetic rescue", "genetic rescue", "biodiversity conservation"),
+        saved_result(
+            6, "A made-up field report on genetic rescue", "genetic rescue", "biodiversity conservation"
+        ),
     ],
     "narrowing": [],
 }
@@ -261,7 +267,10 @@ def test_a_results_subjects_for_within_are_every_members_once_ignoring_case() ->
     """A source two providers found carries both records' subjects, the first record's name for one
     both name, in the order the records list them."""
     merged = merge_group(
-        [candidate("openalex", "Animal welfare", "cloning"), candidate("crossref", "animal welfare", "ethics")]
+        [
+            candidate("openalex", "Animal welfare", "cloning"),
+            candidate("crossref", "animal welfare", "ethics"),
+        ]
     )
 
     assert [item.name for item in result_subjects(merged)] == ["Animal welfare", "cloning", "ethics"]

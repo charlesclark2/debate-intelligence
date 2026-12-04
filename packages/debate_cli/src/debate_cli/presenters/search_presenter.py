@@ -47,6 +47,14 @@ command to copy, and the same as `narrowing` in the JSON
 (:mod:`debate_cli.presenters.search_narrowing`). An expanded search, or a page whose results share no
 keyword, prints none, and its `narrowing` is an empty list.
 
+## Subjects (v1-e08-t27)
+
+Each result in the JSON, and so in a `--save` file, carries its `subjects`: every record's, a name once
+ignoring case (:func:`~debate_core.application.search_narrowing.result_subjects`), each with its `name`,
+`scheme` and `id`. A result with none has no `subjects` key, so every other key, and every file saved
+before, reads as it did. `search --within` matches a saved file's titles and subjects
+(:mod:`debate_cli.presenters.search_within_presenter`).
+
 ## No evidence text
 
 A search returns sources, not cards. Neither surface prints a snippet, an abstract or a feed's
@@ -65,7 +73,7 @@ from debate_cli.output import CliOutput, CommandFailure, JsonValue, TableSpec
 from debate_cli.presenters.search_narrowing import SearchCommandLine, narrowing_json, narrowing_lines
 from debate_core.application.federated_ranking import RankedCandidate
 from debate_core.application.federated_search_types import SearchOutcome
-from debate_core.application.search_narrowing import narrowing_for
+from debate_core.application.search_narrowing import narrowing_for, result_subjects
 from debate_core.domain import AccessStatus, Article, SearchStatus
 from debate_core.domain.argument_taxonomy import AGENDA_VARIABLE
 from debate_core.domain.discovery import CandidateResult, DatePrecision, ProviderOutcome, ProviderStatus
@@ -75,6 +83,8 @@ __all__ = [
     "NO_PROVIDER_ASKED",
     "NO_PROVIDER_ENABLED_CODE",
     "NO_RESULTS_CODE",
+    "RESULT_COLUMNS",
+    "RESULT_KEYS",
     "SEARCH_FAILED_CODE",
     "SEARCH_PARTIAL_CODE",
     "ProviderSummary",
@@ -96,6 +106,40 @@ NO_RESULTS_CODE = "NO_RESULTS"
 SEARCH_FAILED_CODE = "SEARCH_FAILED"
 NO_PROVIDER_ENABLED_CODE = "NO_PROVIDER_ENABLED"
 NO_PROVIDER_ASKED: Final = "no provider was asked"
+
+RESULT_COLUMNS: Final = ("Rank", "Title", "Publisher / venue", "Date", "Type", "Access", "Why")
+"""The results table's columns, a search's and `search --within`'s alike."""
+
+RESULT_KEYS: Final = (
+    "rank",
+    "provider_order",
+    "score",
+    "lexical_score",
+    "features",
+    "contributions",
+    "explanation",
+    "title",
+    "url",
+    "canonical_url",
+    "publication",
+    "authors",
+    "published_at",
+    "source_type",
+    "open_access",
+    "open_access_url",
+    "citation_count",
+    "identifiers",
+    "providers",
+    "provider_record_ids",
+    "matched_on",
+    "field_sources",
+    "article_id",
+    "access_status",
+    "subjects",
+)
+"""Every key a result in the JSON may have, in the order it is written; `subjects` only when it has some.
+`search --within` prints a saved result's keys from this list alone, so it never prints a key a search
+does not, such as an abstract a hand-edited file might hold (v1-e08-t27)."""
 
 _OUTCOME_WORDS = {
     ProviderOutcome.OK: "ok",
@@ -284,7 +328,7 @@ def _result_json(
     ranked: RankedCandidate, article: Article | None, candidates: Sequence[CandidateResult]
 ) -> dict[str, JsonValue]:
     candidate = ranked.candidate
-    return {
+    entry: dict[str, JsonValue] = {
         "rank": ranked.rank,
         "provider_order": _provider_order(ranked, candidates),
         "score": ranked.total_score,
@@ -314,6 +358,13 @@ def _result_json(
         "article_id": article.article_id if article is not None else None,
         "access_status": article.access_status.value if article is not None else None,
     }
+    subjects = result_subjects(candidate)
+    if subjects:
+        entry["subjects"] = [
+            {"name": subject.name, "scheme": subject.scheme.value, "id": subject.provider_id}
+            for subject in subjects
+        ]
+    return entry
 
 
 def search_payload(
@@ -397,7 +448,7 @@ def results_table(outcome: SearchOutcome, *, command_line: SearchCommandLine | N
     below.extend(narrowing_lines(outcome, narrowing_for(outcome), command_line or SearchCommandLine()))
     return TableSpec(
         title=title,
-        columns=("Rank", "Title", "Publisher / venue", "Date", "Type", "Access", "Why"),
+        columns=RESULT_COLUMNS,
         rows=rows,
         lines_below=below,
     )

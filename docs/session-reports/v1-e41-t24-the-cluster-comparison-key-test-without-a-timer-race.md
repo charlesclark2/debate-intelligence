@@ -110,9 +110,45 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-04
 
 **Notes:**
+
+Accepted. ac1 passes, and the Goal is `Succeeded`.
+
+* **The PM checked the diff.**
+  * Four files, inside `scripts` and `tests/scripts`.
+  * The script change is 10 lines: `read_key` gains a keyword-only `waiting=None`, called after
+    `tty.setcbreak(…, TCSAFLUSH)` and before `os.read`, and before `input()` where there is no
+    `termios`.
+  * It prints nothing, and no caller passes it, so an operator at a terminal sees nothing different.
+* **The seam is in the one place that works,** and the mutants prove it. Each of these failed both
+  cases:
+  * the seam before the flush;
+  * the seam never called;
+  * the flush removed;
+  * two keys read.
+
+  The pre-task script fails at the keyword, so the test cannot pass without the seam.
+* **The evidence.**
+  * Red under the 0.5-second slow start: `assert 'u' == 'd'` in 10 of 10.
+  * Green:
+    * 400 of 400 (200 per case) at a load of about 7;
+    * 66 of 66 in the file;
+    * 518 for the files that reach the script, plus the always-run list.
+  * ruff, whole-project pyright, the import contracts and `validate_specs` are clean.
+* **The decisions are accepted.**
+  * A callback rather than a printed line: anything printed after the flush would reach the
+    operator's terminal, and the prompt comes before the flush.
+  * The slow start kept as a case.
+  * The 10-second `SIGALRM` hang guard. It is not a longer timer in place of the fix: it writes no
+    key and only turns a missing seam into a failure instead of a hang. It is cleared, and its
+    handler restored, in `finally`.
+* **The affected set (64 files) was stopped by the bound at a load of 7 to 35**, from the operator's
+  index builds and other sessions, with no failure printed. It runs in the pull request's `ci`
+  (agreement 10).
+
+scripts/task pr

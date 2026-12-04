@@ -223,7 +223,7 @@ class PromptRegistry:
         if not versions:
             raise UnknownPromptError(f"no prompt {prompt_id!r} is registered", field="prompt_id")
         if version == PROMOTED:
-            version = LATEST
+            version = self._promoted_version(prompt_id)
         if version == LATEST:
             released = [prompt for prompt in versions if prompt.spec.is_released]
             if not released:
@@ -243,6 +243,30 @@ class PromptRegistry:
             )
         return found
 
+    def _promoted_version(self, prompt_id: str) -> str:
+        """The version the manifest pins for `prompt_id`, checked to be a released one."""
+        if self._promoted is None:
+            raise UnknownPromptError(
+                f"{prompt_id!r} was asked for at its promoted version, but this registry was built "
+                "without a promotion manifest (config/promoted.yaml)",
+                field="version",
+            )
+        pinned = self._promoted.version_of(prompt_id)
+        if pinned is None:
+            raise UnknownPromptError(
+                f"config/promoted.yaml pins no version of {prompt_id!r}, so it has no promoted version",
+                field="version",
+            )
+        found = self._prompts.get((prompt_id, pinned))
+        if found is None or not found.spec.is_released:
+            state = "is not registered" if found is None else "is a draft"
+            raise UnknownPromptError(
+                f"config/promoted.yaml pins {prompt_id!r} at {pinned}, which {state}; only a released "
+                "version can be promoted",
+                field="version",
+            )
+        return pinned
+
     def prompt(
         self, prompt_id: str, variables: Mapping[str, JsonValue] | None = None, *, version: str = LATEST
     ) -> ModelPrompt:
@@ -260,9 +284,10 @@ class PromptRegistry:
         """The text `prompt` sends: the renderer a real router is given.
 
         Raises :class:`PromptRenderError` when the variables do not fit, and when the prompt names
-        `latest`: a call records the exact version it ran, in its fixture key and its provenance.
+        `latest` or `promoted`: a call records the exact version it ran, in its fixture key and its
+        provenance.
         """
-        if prompt.prompt_version == LATEST:
+        if prompt.prompt_version in (LATEST, PROMOTED):
             raise PromptRenderError(
                 prompt.prompt_id,
                 prompt.prompt_version,

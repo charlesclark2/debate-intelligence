@@ -150,7 +150,9 @@ def invented_report(
         {"prompt_id": "card.markup", "version": markup, "body_sha256": digests[("card.markup", markup)]},
     ]
     if repair is not None:
-        prompts.append({"prompt_id": "model.repair", "version": repair, "body_sha256": digests[("model.repair", repair)]})
+        prompts.append(
+            {"prompt_id": "model.repair", "version": repair, "body_sha256": digests[("model.repair", repair)]}
+        )
     return {
         "format": "card-span-eval-report/1",
         "run": {
@@ -199,7 +201,12 @@ def test_a_candidate_equal_to_its_baseline_passes_every_rule() -> None:
 @pytest.mark.parametrize(
     ("candidate_held_out", "passes"),
     [((0.38, 0.30), True), ((0.379, 0.30), False), ((0.40, 0.28), True), ((0.40, 0.279), False)],
-    ids=["f1-down-exactly-2-points", "f1-down-2.1-points", "underline-down-exactly-2-points", "underline-down-2.1-points"],
+    ids=[
+        "f1-down-exactly-2-points",
+        "f1-down-2.1-points",
+        "underline-down-exactly-2-points",
+        "underline-down-2.1-points",
+    ],
 )
 def test_held_out_macro_may_drop_two_points_and_no_more(
     candidate_held_out: tuple[float, float], passes: bool
@@ -317,7 +324,11 @@ def test_a_refusal_more_than_the_baseline_on_all_fails_and_one_fewer_passes() ->
 def test_with_no_baseline_the_absolute_rules_gate_and_the_relative_ones_are_said_not_to() -> None:
     """A first promotion: main promotes nothing yet."""
     passing = ce.compare(None, invented_report(held_out=(0.01, 0.01), refused_whole=3), thresholds())
-    below_floor = ce.compare(None, invented_report(events_whole={"Policy": (0.1, 0.1), "LD": (0.45, 0.35), "PF": (0.45, 0.35)}), thresholds())
+    below_floor = ce.compare(
+        None,
+        invented_report(events_whole={"Policy": (0.1, 0.1), "LD": (0.45, 0.35), "PF": (0.45, 0.35)}),
+        thresholds(),
+    )
     unsupported = ce.compare(None, invented_report(unsupported_rate=0.1, unsupported_cards=1), thresholds())
 
     assert passing.passed, passing.problems
@@ -353,7 +364,9 @@ def test_the_table_shows_baseline_candidate_and_change_per_metric_split_and_even
 
 
 def test_the_committed_thresholds_are_the_pms_ruling() -> None:
-    committed = ce.parse_thresholds((REPO_ROOT / "config" / "eval_thresholds.yaml").read_text(encoding="utf-8"))
+    committed = ce.parse_thresholds(
+        (REPO_ROOT / "config" / "eval_thresholds.yaml").read_text(encoding="utf-8")
+    )
 
     assert committed.unsupported_text_rate == 0
     assert committed.refused_may_not_rise is True
@@ -368,10 +381,20 @@ def test_the_committed_thresholds_are_the_pms_ruling() -> None:
 
 
 def test_the_committed_sonnet_baseline_meets_the_committed_floors_and_haiku_does_not() -> None:
-    committed = ce.parse_thresholds((REPO_ROOT / "config" / "eval_thresholds.yaml").read_text(encoding="utf-8"))
-    sonnet = json.loads((REPO_ROOT / REPORTS / "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json").read_text())
+    committed = ce.parse_thresholds(
+        (REPO_ROOT / "config" / "eval_thresholds.yaml").read_text(encoding="utf-8")
+    )
+    sonnet = json.loads(
+        (
+            REPO_ROOT / REPORTS / "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json"
+        ).read_text()
+    )
     haiku = json.loads(
-        (REPO_ROOT / REPORTS / "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json").read_text()
+        (
+            REPO_ROOT
+            / REPORTS
+            / "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json"
+        ).read_text()
     )
 
     assert ce.compare(None, sonnet, committed).passed
@@ -390,7 +413,14 @@ def test_the_committed_sonnet_baseline_meets_the_committed_floors_and_haiku_does
         ("  refused_may_not_rise: true", "  refused_may_not_rise: true\n  cost_may_rise: true"),
         ("      underline_recall: 0.02", "      underline_recall: -0.02"),
     ],
-    ids=["another-format", "an-unknown-split", "an-unknown-aggregate", "an-unknown-metric", "an-unknown-key", "a-negative-drop"],
+    ids=[
+        "another-format",
+        "an-unknown-split",
+        "an-unknown-aggregate",
+        "an-unknown-metric",
+        "an-unknown-key",
+        "a-negative-drop",
+    ],
 )
 def test_a_thresholds_file_that_is_not_one_is_refused_naming_the_file(old: str, new: str) -> None:
     assert old in THRESHOLDS
@@ -406,7 +436,9 @@ ROUTE = {"model_id": MODEL, "max_tokens": 4096, "temperature": None}
 
 
 def problems_of(report: dict[str, Any], **route: Any) -> list[str]:
-    return ce.match_problems(report, pins=PINS, lock=DIGESTS, route={**ROUTE, **route}, split_digest=SPLIT_DIGEST)
+    return ce.match_problems(
+        report, pins=PINS, lock=DIGESTS, route={**ROUTE, **route}, split_digest=SPLIT_DIGEST
+    )
 
 
 def test_a_report_of_the_promoted_state_matches() -> None:
@@ -524,7 +556,11 @@ def manifest(
 
 
 def routing(
-    *, model: str = MODEL, max_tokens: int = 4096, temperature: float | None = None, small_model: str = "invented.model-small"
+    *,
+    model: str = MODEL,
+    max_tokens: int = 4096,
+    temperature: float | None = None,
+    small_model: str = "invented.model-small",
 ) -> str:
     temperature_line = f"    temperature: {temperature}\n" if temperature is not None else ""
     return (
@@ -564,12 +600,14 @@ def tree_files(**files: Any) -> dict[str, bytes | str]:
         CURRENT: json.dumps(invented_report()),
     }
     base.update(files)
-    return {path: (json.dumps(value) if isinstance(value, dict) else value) for path, value in base.items() if value is not None}
+    return {
+        path: (json.dumps(value) if isinstance(value, dict) else value)
+        for path, value in base.items()
+        if value is not None
+    }
 
 
-def gate(
-    head: dict[str, Any], main: dict[str, Any], changed: list[str], labels: tuple[str, ...] = ()
-) -> Any:
+def gate(head: dict[str, Any], main: dict[str, Any], changed: list[str], labels: tuple[str, ...] = ()) -> Any:
     return ce.run_gate(
         head=ce.FilesInMemory(head), main=ce.FilesInMemory(main), changed_paths=changed, labels=labels
     )
@@ -632,7 +670,9 @@ def test_the_baseline_is_read_from_main_even_when_the_head_rewrites_its_file() -
 
 def test_a_model_move_without_a_matching_report_fails_naming_the_harness_command() -> None:
     """ac4: the head still names the old model's report."""
-    head = tree_files(**{ce.PROD_ROUTING_FILE: routing(model=OTHER_MODEL), ce.PROMOTED_FILE: manifest(model=OTHER_MODEL)})
+    head = tree_files(
+        **{ce.PROD_ROUTING_FILE: routing(model=OTHER_MODEL), ce.PROMOTED_FILE: manifest(model=OTHER_MODEL)}
+    )
 
     result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE, ce.PROMOTED_FILE])
 
@@ -737,10 +777,15 @@ def test_changed_thresholds_beside_a_changed_card_prompt_file_also_need_the_labe
 def test_with_the_label_the_change_is_allowed_and_mains_thresholds_still_gate() -> None:
     loosened = THRESHOLDS.replace("selection_f1: 0.02", "selection_f1: 0.20")
     changed = [ce.PROD_ROUTING_FILE, ce.PROMOTED_FILE, CANDIDATE, ce.THRESHOLDS_FILE]
-    holds = tree_files(**MODEL_MOVE, **{CANDIDATE: invented_report(model=OTHER_MODEL), ce.THRESHOLDS_FILE: loosened})
+    holds = tree_files(
+        **MODEL_MOVE, **{CANDIDATE: invented_report(model=OTHER_MODEL), ce.THRESHOLDS_FILE: loosened}
+    )
     drops = tree_files(
         **MODEL_MOVE,
-        **{CANDIDATE: invented_report(model=OTHER_MODEL, held_out=(0.30, 0.30)), ce.THRESHOLDS_FILE: loosened},
+        **{
+            CANDIDATE: invented_report(model=OTHER_MODEL, held_out=(0.30, 0.30)),
+            ce.THRESHOLDS_FILE: loosened,
+        },
     )
 
     assert gate(holds, tree_files(), changed, labels=(ce.COACH_APPROVED_LABEL,)).passed
@@ -839,17 +884,35 @@ def commit_files(root: Path, files: dict[str, Any]) -> None:
 def run_gate_command(root: Path, *extra: str) -> tuple[int, str, str]:
     summary = root.parent / "summary.md"
     completed = subprocess.run(
-        [sys.executable, str(SCRIPT), "gate", "--repository", str(root), "--main-ref", "main", "--head-ref", "head",
-         "--summary-file", str(summary), *extra],
+        [
+            sys.executable,
+            str(SCRIPT),
+            "gate",
+            "--repository",
+            str(root),
+            "--main-ref",
+            "main",
+            "--head-ref",
+            "head",
+            "--summary-file",
+            str(summary),
+            *extra,
+        ],
         capture_output=True,
         text=True,
         check=False,
     )
-    return completed.returncode, completed.stdout, summary.read_text(encoding="utf-8") if summary.exists() else ""
+    return (
+        completed.returncode,
+        completed.stdout,
+        summary.read_text(encoding="utf-8") if summary.exists() else "",
+    )
 
 
 def test_the_gate_command_fails_a_regressing_model_move_and_writes_the_summary(repository: Path) -> None:
-    commit_files(repository, {**MODEL_MOVE, CANDIDATE: invented_report(model=OTHER_MODEL, held_out=(0.30, 0.30))})
+    commit_files(
+        repository, {**MODEL_MOVE, CANDIDATE: invented_report(model=OTHER_MODEL, held_out=(0.30, 0.30))}
+    )
 
     status, stdout, summary = run_gate_command(repository, "--labels-json", "null")
 
@@ -872,11 +935,14 @@ def test_the_gate_command_passes_a_head_that_changes_nothing_relevant(repository
 def test_the_gate_command_reads_labels_from_the_pull_requests_json(repository: Path) -> None:
     loosened = THRESHOLDS.replace("selection_f1: 0.02", "selection_f1: 0.20")
     commit_files(
-        repository, {**MODEL_MOVE, CANDIDATE: invented_report(model=OTHER_MODEL), ce.THRESHOLDS_FILE: loosened}
+        repository,
+        {**MODEL_MOVE, CANDIDATE: invented_report(model=OTHER_MODEL), ce.THRESHOLDS_FILE: loosened},
     )
 
     without, _, _ = run_gate_command(repository, "--labels-json", '["promotion"]')
-    with_label, stdout, _ = run_gate_command(repository, "--labels-json", json.dumps(["promotion", ce.COACH_APPROVED_LABEL]))
+    with_label, stdout, _ = run_gate_command(
+        repository, "--labels-json", json.dumps(["promotion", ce.COACH_APPROVED_LABEL])
+    )
 
     assert without == 1
     assert with_label == 0, stdout
@@ -892,8 +958,17 @@ def test_the_compare_command_prints_the_table_and_exits_one_on_a_regression(tmp_
 
     def run(candidate_path: Path) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [sys.executable, str(SCRIPT), "compare", "--baseline", str(baseline), "--candidate", str(candidate_path),
-             "--thresholds", str(rules)],
+            [
+                sys.executable,
+                str(SCRIPT),
+                "compare",
+                "--baseline",
+                str(baseline),
+                "--candidate",
+                str(candidate_path),
+                "--thresholds",
+                str(rules),
+            ],
             capture_output=True,
             text=True,
             check=False,

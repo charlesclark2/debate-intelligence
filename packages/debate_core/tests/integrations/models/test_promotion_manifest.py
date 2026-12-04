@@ -27,8 +27,8 @@ from debate_core.application.structured_output import REPAIR_PROMPT_ID, REPAIR_P
 from debate_core.domain.model_contracts import TaskClass
 from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID, CARD_SELECT_PROMPT_ID
 from debate_core.integrations.models.errors import PromptRegistryError
-from debate_core.integrations.models.prompt_lock import LockedVersion, PromptLock
 from debate_core.integrations.models.promotion_manifest import PROMOTION_MANIFEST_PATH, PromotionManifest
+from debate_core.integrations.models.prompt_lock import LockedVersion, PromptLock
 from debate_core.integrations.models.routing_policy import RoutingPolicy
 
 REPO_ROOT = Path(__file__).resolve().parents[5]
@@ -122,14 +122,18 @@ def test_a_manifest_that_is_not_one_is_refused_naming_the_file_and_what_is_wrong
 
 
 def test_a_prompt_pinned_twice_in_one_class_is_refused_rather_than_the_last_pin_winning() -> None:
-    text = INVENTED.replace("      search.expand: 2.1.0\n", "      search.expand: 2.1.0\n      search.expand: 2.2.0\n")
+    text = INVENTED.replace(
+        "      search.expand: 2.1.0\n", "      search.expand: 2.1.0\n      search.expand: 2.2.0\n"
+    )
 
     with pytest.raises(PromptRegistryError, match=r"search\.expand"):
         parse(text)
 
 
 def test_a_prompt_pinned_under_two_classes_is_refused_naming_both() -> None:
-    text = INVENTED.replace("      search.expand: 2.1.0\n", "      search.expand: 2.1.0\n      card.select: 1.0.0\n")
+    text = INVENTED.replace(
+        "      search.expand: 2.1.0\n", "      search.expand: 2.1.0\n      card.select: 1.0.0\n"
+    )
 
     with pytest.raises(PromptRegistryError) as caught:
         parse(text)
@@ -174,13 +178,35 @@ def invented_lock(**extra: LockedVersion) -> PromptLock:
 
 def invented_routing(**changes: dict[str, Any]) -> RoutingPolicy:
     routes: dict[str, dict[str, Any]] = {
-        "complex_reasoning": {"provider": "bedrock", "model_id": "invented.model-large", "max_tokens": 4096, "region": "us-east-1", "timeout_seconds": 30},
-        "high_volume": {"provider": "bedrock", "model_id": "invented.model-small", "max_tokens": 512, "region": "us-east-1", "timeout_seconds": 30},
-        "embeddings": {"provider": "bedrock", "model_id": "invented.embedder", "region": "us-east-1", "timeout_seconds": 30},
+        "complex_reasoning": {
+            "provider": "bedrock",
+            "model_id": "invented.model-large",
+            "max_tokens": 4096,
+            "region": "us-east-1",
+            "timeout_seconds": 30,
+        },
+        "high_volume": {
+            "provider": "bedrock",
+            "model_id": "invented.model-small",
+            "max_tokens": 512,
+            "region": "us-east-1",
+            "timeout_seconds": 30,
+        },
+        "embeddings": {
+            "provider": "bedrock",
+            "model_id": "invented.embedder",
+            "region": "us-east-1",
+            "timeout_seconds": 30,
+        },
     }
     for task_class, fields in changes.items():
         if fields:
-            routes[task_class] = {**routes.get(task_class, {"provider": "bedrock", "region": "us-east-1", "timeout_seconds": 30}), **fields}
+            routes[task_class] = {
+                **routes.get(
+                    task_class, {"provider": "bedrock", "region": "us-east-1", "timeout_seconds": 30}
+                ),
+                **fields,
+            }
         else:
             del routes[task_class]
     return RoutingPolicy.model_validate({"version": 1, "routes": routes})
@@ -208,9 +234,16 @@ def test_a_newer_released_version_left_unpromoted_is_no_problem() -> None:
 @pytest.mark.parametrize(
     ("manifest_text", "lock", "routing", "named"),
     [
-        (INVENTED.replace("search.expand: 2.1.0", "search.expand: 2.2.0"), invented_lock(), invented_routing(), "search.expand"),
         (
-            INVENTED.replace("      card.markup: 1.0.0\n", "      card.markup: 1.0.0\n      model.repair: 1.0.0\n"),
+            INVENTED.replace("search.expand: 2.1.0", "search.expand: 2.2.0"),
+            invented_lock(),
+            invented_routing(),
+            "search.expand",
+        ),
+        (
+            INVENTED.replace(
+                "      card.markup: 1.0.0\n", "      card.markup: 1.0.0\n      model.repair: 1.0.0\n"
+            ),
             invented_lock(),
             invented_routing(),
             "model.repair",
@@ -225,11 +258,18 @@ def test_a_newer_released_version_left_unpromoted_is_no_problem() -> None:
         ),
         (
             INVENTED,
-            invented_lock(**{"search.rewrite@1.0.0": LockedVersion("f" * 64, "x.Rewrite", TaskClass.HIGH_VOLUME)}),
+            invented_lock(
+                **{"search.rewrite@1.0.0": LockedVersion("f" * 64, "x.Rewrite", TaskClass.HIGH_VOLUME)}
+            ),
             invented_routing(),
             "search.rewrite",
         ),
-        (INVENTED, invented_lock(), invented_routing(complex_reasoning={"model_id": "invented.other"}), "invented.other"),
+        (
+            INVENTED,
+            invented_lock(),
+            invented_routing(complex_reasoning={"model_id": "invented.other"}),
+            "invented.other",
+        ),
         (INVENTED, invented_lock(), invented_routing(high_volume={"max_tokens": 1024}), "1024"),
         (INVENTED, invented_lock(), invented_routing(rerank={"model_id": "invented.reranker"}), "rerank"),
         (INVENTED, invented_lock(), invented_routing(embeddings={}), "embeddings"),
@@ -265,7 +305,10 @@ def committed() -> PromotionManifest:
 def test_the_committed_manifest_agrees_with_the_committed_lock_and_prod_routing_file(
     committed: PromotionManifest,
 ) -> None:
-    assert committed.consistency_problems(lock=PromptLock.read(LOCK), routing=RoutingPolicy.load(PROD_ROUTING)) == ()
+    assert (
+        committed.consistency_problems(lock=PromptLock.read(LOCK), routing=RoutingPolicy.load(PROD_ROUTING))
+        == ()
+    )
 
 
 @pytest.mark.parametrize(
@@ -289,7 +332,9 @@ def test_every_call_site_sends_the_version_the_manifest_promotes(
     )
 
 
-def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(committed: PromotionManifest) -> None:
+def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
+    committed: PromotionManifest,
+) -> None:
     tied = {
         CARD_SELECT_PROMPT_ID,
         CARD_MARKUP_PROMPT_ID,

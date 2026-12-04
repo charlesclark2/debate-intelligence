@@ -27,8 +27,8 @@ from debate_core.integrations.models.errors import (
     PromptRenderError,
     UnknownPromptError,
 )
-from debate_core.integrations.models.prompt_registry import LATEST, PROMOTED, PromptRegistry
 from debate_core.integrations.models.promotion_manifest import PromotionManifest
+from debate_core.integrations.models.prompt_registry import LATEST, PROMOTED, PromptRegistry
 from debate_core.testing.contracts.model_router import ContractPassage
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[5]
@@ -759,7 +759,9 @@ def test_the_registry_render_is_a_prompt_renderer_for_a_real_router() -> None:
 
 def manifest_pinning(**pins: str) -> PromotionManifest:
     """A promotion manifest pinning each `prompt_id=version` on complex_reasoning (ids use `_` for `.`)."""
-    lines = "".join(f"      {prompt_id.replace('_', '.')}: {version}\n" for prompt_id, version in pins.items())
+    lines = "".join(
+        f"      {prompt_id.replace('_', '.')}: {version}\n" for prompt_id, version in pins.items()
+    )
     return PromotionManifest.parse(
         "format: 1\ntask_classes:\n  complex_reasoning:\n    model_id: invented.model\n"
         f"    max_tokens: 1024\n    prompts:\n{lines}",
@@ -783,7 +785,10 @@ def test_a_newer_released_version_is_not_promoted_until_the_manifest_pins_it(
     """v1-e09-t09's case: card.select 1.1.0 released beside 1.0.0, the manifest still on 1.0.0."""
     for version in ("1.0.0", "1.1.0"):
         write_prompt(
-            f"card/select@{version}.md", prompt_id="card.select", version=version, body=f"v{version} {{{{ tag }}}}\n"
+            f"card/select@{version}.md",
+            prompt_id="card.select",
+            version=version,
+            body=f"v{version} {{{{ tag }}}}\n",
         )
     registry = PromptRegistry.load(prompt_dir, promoted=manifest_pinning(card_select="1.0.0"))
 

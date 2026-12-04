@@ -9,6 +9,7 @@ files, through `scripts/compare_evals.py` with nothing installed but PyYAML.
 from __future__ import annotations
 
 import importlib.util
+import json
 import shlex
 import sys
 from pathlib import Path
@@ -46,7 +47,13 @@ def test_it_runs_on_pull_requests_into_main_and_on_dispatch_and_nothing_else() -
 
     assert set(triggers) == {"pull_request", "workflow_dispatch"}
     assert triggers["pull_request"]["branches"] == ["main"]
-    assert set(triggers["pull_request"]["types"]) == {"opened", "synchronize", "reopened", "labeled", "unlabeled"}
+    assert set(triggers["pull_request"]["types"]) == {
+        "opened",
+        "synchronize",
+        "reopened",
+        "labeled",
+        "unlabeled",
+    }
 
 
 def test_it_has_no_paths_filter_so_the_required_check_always_reports() -> None:
@@ -62,7 +69,7 @@ def test_it_is_one_job_whose_name_is_the_required_check() -> None:
 
 
 def test_it_reads_contents_only_and_holds_no_secret_or_cloud_credential() -> None:
-    text = WORKFLOW.read_text(encoding="utf-8")
+    text = json.dumps(workflow())  # the parsed workflow: its comments may name what it never does
 
     assert workflow()["permissions"] == {"contents": "read"}
     assert job()["permissions"] == {"contents": "read"}
@@ -114,7 +121,11 @@ def test_the_gate_steps_arguments_are_ones_the_script_accepts() -> None:
 
     arguments = module.build_parser().parse_args(words[3:])
 
-    assert (arguments.command, arguments.main_ref, arguments.head_ref) == ("gate", "refs/remotes/origin/main", "0123abc")
+    assert (arguments.command, arguments.main_ref, arguments.head_ref) == (
+        "gate",
+        "refs/remotes/origin/main",
+        "0123abc",
+    )
     assert (arguments.labels_json, arguments.summary_file) == ("[]", Path("/tmp/summary"))
 
 

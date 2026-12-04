@@ -77,6 +77,7 @@ regenerates it on `dev` ([`v1-e01-t16`](../plan_specs/v1/e01-repo-foundation/t16
 | [runbooks/landscape-model-evaluation-replay.md](runbooks/landscape-model-evaluation-replay.md) | Replaying a recorded landscape model evaluation, broken down card by card, with no model call |
 | [runbooks/landscape-report-from-the-cloud-run.md](runbooks/landscape-report-from-the-cloud-run.md) | Publishing a caselist's landscape report from the weeks the cloud run pulled: restore a copy, parse it, dry run, publish, delete the copy |
 | [runbooks/parsed-store-retention.md](runbooks/parsed-store-retention.md) | Retiring superseded parsed-store version directories in both buckets and on this machine, and undoing it |
+| [runbooks/prompt-promotion.md](runbooks/prompt-promotion.md) | Promoting a prompt version or a model: config/promoted.yaml, the candidate's replay report, the prompt-promotion check on pull requests into main, its thresholds and the coach-approved label |
 | [runbooks/run-lock-conditional-writes.md](runbooks/run-lock-conditional-writes.md) | Applying the evidence bucket's deny of an unconditional write of the run lock, and proving it without disturbing the lock |
 | [runbooks/team-website.md](runbooks/team-website.md) | Standing up the team website's hosting, domains and publisher credentials, and deploying, rolling back or taking down the site |
 | [runbooks/terraform-bootstrap.md](runbooks/terraform-bootstrap.md) | Creating the Terraform state buckets and the dev/prod environment roots |

@@ -18,7 +18,7 @@ import re
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 import pytest
 
@@ -173,7 +173,7 @@ def a_cloud_runs_listing() -> RunSummary:
     )
 
 
-THE_DECISIONS: Final = {
+THE_DECISIONS: Final[dict[str, Any]] = {
     "archive_counts": {
         "already_imported": 2,
         "download": 1,
@@ -324,7 +324,7 @@ async def test_a_local_mode_run_writes_its_details_as_before(
 # A run saved before this build
 # ------------------------------------------------------------------------------------------------
 
-DETAILS_BEFORE_DECISIONS: Final = {
+DETAILS_BEFORE_DECISIONS: Final[dict[str, Any]] = {
     "schema_version": 1,
     "run_id": "20261028T060000Z",
     "stages": [],
@@ -396,11 +396,11 @@ def strings_in(value: object) -> Iterator[str]:
     if isinstance(value, str):
         yield value
     elif isinstance(value, dict):
-        for key, item in value.items():  # pyright: ignore[reportUnknownVariableType]
-            yield str(key)  # pyright: ignore[reportUnknownArgumentType]
+        for key, item in cast("dict[object, object]", value).items():
+            yield str(key)
             yield from strings_in(item)
     elif isinstance(value, list):
-        for item in value:  # pyright: ignore[reportUnknownVariableType]
+        for item in cast("list[object]", value):
             yield from strings_in(item)
 
 

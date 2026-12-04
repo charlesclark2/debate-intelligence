@@ -88,9 +88,50 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-04
 
 **Notes:**
+
+Accepted. ac1 and ac2 pass, and the Goal is `Succeeded`.
+
+* **It is built to the ruling of 2026-12-03, all eight points.**
+  * `BudgetGuard` checks run, day, month and month-to-date, in that order.
+  * The allowance is `monthly x d / N` on Chicago's date, multiplied before it is divided, with no
+    epsilon.
+  * `budget_usd_daily` keeps its name as the $10 backstop in both profiles, committed and built in.
+  * `DAILY_BUDGET_BACKSTOP_USD` replaces the dev-only constant.
+  * The refusal names the limit and its figures, and `usage` shows today's remainders only.
+* **The PM checked the diff.**
+  * 24 files, all inside the packages or the deviations the ruling directed (`docs/guides/daily-digests.md`, `.env.example`).
+  * Both profiles read `budget_usd_daily = 10.0` and `budget_usd_monthly = 100.0`; nothing is above the coach's ceiling.
+  * The usage log and the AWS budget are untouched.
+* **The evidence.**
+  * Red against a no-accrual skeleton: 21 failed in `test_budget.py` and 7 in `test_usage_command.py`, all at assertions.
+  * Green: 98 and 20 passed.
+  * The changed test files together: 301 passed.
+  * The `usage --json` smoke check was shown failing against the previous command.
+  * Lint, format, whole-project pyright, import contracts, thin handlers, the docs checks and `validate_specs` are clean.
+* **The mutation run did its job.** Dividing before multiplying survived at first. The session added
+  the last-day test across 28- to 31-day months ($62 / 29 x 29 is not $62), and the mutant now fails it.
+* **The decisions, ruled.**
+  * Ruling 1, read as the month's figures only: accepted. `backstop_usd` carries the backstop whenever one is set, because a refusal must not report `None` for the limit that refused it.
+  * The old message text when no new field is given: accepted.
+  * The usage labels, and remainders floored at zero: accepted.
+  * The month tests moved to the month's last day: accepted.
+* **v1-e01-t09 ac4's "budget differs" is narrowed: accepted.** It follows directly from the ruling.
+  The config-show and version tests still tell dev from prod by the data directory and the routing
+  file, which is what ac4 guards against.
+* **The affected set is the whole selection, and it runs in the pull request's `ci` (agreement 10).**
+  The application directory ran past the 115-second bound under a load of 12 to 24, which came from the
+  operator's index builds on the same machine. That is not a fault in the change. Its budget and
+  settings files passed on their own.
+* **Operator, after the merge:**
+  * Confirm that validate-dev, with the live canary's new `<= 10.0` check, is green on `dev`. If it
+    fails, bring it to the PM.
+  * Once a build with this change is installed, a recording day in dev is also limited by the
+    month-to-date allowance. Read `usage` before an e09-t09 recording.
+
+scripts/task pr

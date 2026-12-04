@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t03-span-eval-harness.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t03-span-eval-harness.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t03-span-eval-harness` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -20,10 +20,24 @@ on an invented four-case corpus with every count worked out by hand. Before the 
 (63 failed, 6 passed at `ecc58c1`). 14 planted breaks were each caught on an assertion, the PM's
 five included.
 
-**Waiting on the operator.** Nothing has been recorded. Today is a Wednesday, and recording is the
-operator's. The two record-and-replay blocks are under *Operator follow-ups*. The baseline node, ac1
-on the real corpus and the coach's review of the five lowest-F1 cards are NOT RUN, so the Goal stays
-`InProgress`.
+**Baseline (2026-12-03).** The operator recorded both routes, and each replay reproduced its
+recording with no call:
+* Haiku 4.5 on `complex_reasoning`: $0.53;
+* Sonnet 4.6 on `deep_audit`: $1.66.
+
+Both replay reports are committed (`264216a`). Every string value in them was checked first: each is
+an ID, enum, digest, version or date.
+
+On the dev split, macro selection F1 is 0.283 for Haiku and 0.362 for Sonnet; on held-out, 0.064 and
+0.321. Both models choose passages precisely but too few of them. Neither quotes a character its
+snapshot does not hold (`unsupported_text_rate` 0 for both).
+
+The coach reviewed Sonnet's five lowest-F1 cards and found five genuine model misses, no labelling
+error. Haiku's three cards not shared with Sonnet are pending the coach.
+
+The comparison for the routing decision, the boundary measurement and the findings for the next
+prompt version are under *Baseline results*. The routing decision is not the session's. Every
+criterion passes, and the Goal is `Succeeded`.
 
 ## Questions for the PM
 
@@ -279,24 +293,24 @@ duplicate pair is kept (recommended) or `policy-016` is retired. For 5, say "no 
 | Node | Status | Notes |
 |---|---|---|
 | `metrics` | Done | `tests/evals/card_spans/metrics.py`; 23 unit tests on invented text, every count by hand. |
-| `runner` | Done, except its real-corpus run | `tests/evals/card_spans/runner.py`, `corpus.py`, `split.py`, `split.json` and `scripts/run_card_span_eval.py`. Replay of the golden corpus waits for the operator's cassettes. |
+| `runner` | Done | `tests/evals/card_spans/runner.py`, `corpus.py`, `split.py`, `split.json` and `scripts/run_card_span_eval.py`. The golden corpus replays offline from the operator's cassettes (2026-12-03). |
 | `reports` | Done | `tests/evals/card_spans/report.py`; 19 tests, the unsupported-text failure included. |
-| `baseline` | Not started | The operator's two recordings, their replays, and the coach's review. |
+| `baseline` | Done | The operator's two recordings and replays (2026-12-03), the two replay reports committed (`264216a`), and the coach's review of Sonnet's five lowest-F1 cards. Haiku's three cards not shared with Sonnet are pending the coach and do not block the node (PM, 2026-12-03). |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1 | NOT RUN (golden corpus) | Needs the operator's cassettes. `uv run scripts/run_card_span_eval.py` on the real corpus today → exit 2, "no cassettes for the complex_reasoning route", no report (as designed). The same path over the invented corpus → `test_card_span_runner.py` writes `<prompt-versions>__<model>.json` and `.md` with per-card and aggregate metrics: PASS. |
+| ac1 | PASS | Operator, 2026-12-03, run as ruling 6 words it. `uv run scripts/run_card_span_eval.py --split all` replayed the golden corpus with no call and printed "this replay reproduces the recording". It wrote `tests/evals/baselines/card_spans/<prompt-versions>__<model>.json` and `.md` for each route, with per-card rows and aggregates. Both are committed. |
 | ac2 | PASS | Selection P/R/F1, underline P/R, read-text completeness (in place of warrant completeness, ruling 1) and `unsupported_text_rate`, each by event (Policy, LD, PF) and source type: `test_span_report.py` (19 passed). |
 | ac3 | PASS | `test_one_changed_evidence_character_reports_unsupported_text_and_exits_non_zero`: one evidence character changed on `ld-901` → exit 1, `unsupported_text_rate` 1/3, `EVIDENCE_NOT_SNAPSHOT_TEXT`. |
 | ac4 | PASS | The report records the split and `split.json`'s SHA-256, prompt ids, versions and body digests, `model_id`, `max_tokens` and `temperature`: `test_the_report_records_versions_route_and_split_and_has_markdown_beside_it`, `test_span_report.py`. |
 | metrics: metric unit tests pass | PASS | `pytest tests/evals/card_spans/test_span_metrics.py` → 23 passed (spec path `evals/tests/…`, see Deviations). |
-| runner: eval runs offline on replay cassettes | NOT RUN (golden corpus) | Golden corpus: waits for cassettes. Invented corpus offline: `test_card_span_runner.py` → 21 passed. |
+| runner: eval runs offline on replay cassettes | PASS | Golden corpus, operator, 2026-12-03: both replays reproduced their recordings: 30 cards (31 cases), Haiku 67 calls, Sonnet 70 calls, none made. Invented corpus in CI: `test_card_span_runner.py` → 21 passed. |
 | reports: report tests pass | PASS | `pytest tests/evals/card_spans/test_span_report.py` → 19 passed. |
-| baseline: operator records baseline cassettes | NOT RUN | Operator follow-ups 1 and 2. |
-| baseline: baseline report committed | NOT RUN | Comes from the replays: `tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json` and `card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json`. |
-| baseline: coach reviews worst-scoring cases | NOT RUN | Operator follow-up 3, after the recordings. |
+| baseline: operator records baseline cassettes | PASS | Operator, 2026-12-03 (a Thursday, after v1-e40-t19's timed runs). Record lines: "30 cards (31 cases), 67 calls, 8 repairs, unsupported_text_rate 0.000" (Haiku 4.5, `--max-cost 2`); "30 cards (31 cases), 70 calls, 10 repairs, unsupported_text_rate 0.000" (Sonnet 4.6, `--route deep_audit --max-cost 5`, daily limit $6 on that line only). No `BUDGET_EXCEEDED_ERROR` or `MODEL_ACCESS_DENIED`. Cassettes are in `~/.debate-intelligence/golden-cassettes/<route>/`, outside the repository (ruling 2). Each replay: "this replay reproduces the recording". |
+| baseline: baseline report committed | PASS | `264216a`: `tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json` and `…__anthropic.claude-sonnet-4-6.json`, each with its `.md`. Both contain `unsupported_text_rate` (0.0) and are replays at `75e0399`. Before the commit, all 168 string values in each were checked against an allow-list (case IDs, events, source types, splits, need-alignment labels, refusal codes, prompt IDs, versions, digests, model IDs, dates): none fell outside it. Each `.md` equals `render_markdown` of its `.json`. The path is the PM's (review of the build, 2026-12-02). |
+| baseline: coach reviews worst-scoring cases | PASS | The coach, 2026-12-03: Sonnet's five lowest-F1 cards (ld-009, ld-011, pf-022, pf-027, pf-021) are all genuine model misses. No labelling error, so no label changes. Haiku's lowest five share ld-011 and pf-022 with those. pf-001, pf-014 and policy-005 are pending the coach; the PM ruled they do not block the criterion. See *Baseline results*. |
 
 **Red run.** `ecc58c1` committed the tests with a skeleton that refuses nothing: 63 failed, 6
 passed. A few failed on a KeyError or a missing file, because the skeleton returned empty structures
@@ -347,6 +361,168 @@ with `--max-cost 5` resolve to per-run $5, daily $2 and monthly $50; with
 | `pytest tests/evals/card_spans -n 0` | 72 passed in about 2.7 s |
 | `uv run scripts/affected_tests.py --run --slow` under `hard_stop.py 115` | 74 of 790 test files chosen. Stopped at the 115-second limit about 95% of the way through (exit 124), with no failure or error mark before the cut. The PR's CI runs the whole set. |
 
+**Checks after the baseline (2026-12-03).** These ran on the tree with the two reports committed
+(`264216a`), the Goal set to `Succeeded` and this report. No code or test changed since `31efb99`.
+
+| Check | Result |
+|---|---|
+| `uv run --frozen ruff check .` / `ruff format --check .` | All checks passed / 2182 files already formatted |
+| `uv run --frozen pyright` (whole project) | 0 errors, 0 warnings, 0 informations |
+| `uv run --frozen lint-imports` | Contracts: 20 kept, 0 broken |
+| `uv run --frozen python scripts/check_thin_handlers.py` | OK: 74 handlers within 25 statements |
+| `uv run scripts/validate_specs.py` | OK: 692 files, 41 epics, 629 tasks, 22 releases |
+| `uv run --frozen python scripts/docs_index.py --check-descriptions` | All 73 indexed documents have a description |
+| `uv run --frozen python scripts/check_links.py` | OK: 3963 relative links and anchors in 687 Markdown files |
+| `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | OK: no `#` comments in 746 shell code blocks in 265 Markdown files |
+| `affected_tests.py --diff 75e0399` (the reports' commit): its 32 files plus `tests/evals/card_spans`, under `hard_stop.py 115` | 1883 passed in 59 s |
+
+## Baseline results (2026-12-03)
+
+The comparison the routing decision needs, both recordings, read from the committed replay reports.
+The recordings are Haiku 4.5 on `complex_reasoning` and Sonnet 4.6 on `deep_audit` (`stand_ins`),
+both with prompts `card.select` 1.0.0 and `card.markup` 1.0.0 and split digest `0ed2ad97…`.
+
+**The routing decision is not the session's.** The PM puts the dev-split comparison to the coach and
+the product owner. The account's 5.x model quotas still read 0.0 on 2026-12-03, and v1-e41-t20 is
+`Blocked`. So the choice today is between Haiku 4.5 and Sonnet 4.6, and a later move to the 5.x
+routes records this evaluation again on the new routes.
+
+### Dev split first (20 cards), held-out beside it (10 cards, 11 cases)
+
+Macro is the headline (mean per card) and micro is pooled. Read-text completeness's ruled aggregate
+is the pooled one: dev has 371 coach read stretches on 19 cards; held-out has 194 on 9.
+
+| Metric | Haiku dev macro / micro | Sonnet dev macro / micro | Haiku held-out macro / micro | Sonnet held-out macro / micro |
+|---|---|---|---|---|
+| Selection precision | 0.944 / 0.899 | 0.760 / 0.759 | 0.533 / 0.367 | 0.779 / 0.781 |
+| Selection recall | 0.189 / 0.122 | 0.279 / 0.251 | 0.045 / 0.022 | 0.241 / 0.139 |
+| **Selection F1** | **0.283** / 0.215 | **0.362** / 0.378 | **0.064** / 0.042 | **0.321** / 0.237 |
+| Underline precision | 0.617 / 0.527 | 0.381 / 0.377 | 0.305 / 0.352 | 0.531 / 0.504 |
+| Underline recall | 0.158 / 0.123 | 0.298 / 0.274 | 0.077 / 0.055 | 0.286 / 0.266 |
+| Read-text completeness | 0.169 / **0.156** | 0.356 / **0.358** | 0.082 / **0.093** | 0.379 / **0.314** |
+| Need alignment "direct" | 0.700 | 0.800 | 0.700 | 0.700 |
+| Underline recall within the model's selection (diagnostic) | 0.797 / 0.717 | 0.833 / 0.829 | 0.741 / 0.863 | 0.812 / 0.767 |
+
+| Per split | Haiku dev | Sonnet dev | Haiku held-out | Sonnet held-out |
+|---|---|---|---|---|
+| Cards (n) | 20 | 20 | 10 | 10 |
+| Refused | 0 | 0 | 1 (policy-005) | 0 |
+| Unsupported text | 0 | 0 | 0 | 0 |
+| Calls / repairs | 44 / 4 | 47 / 7 | 23 / 4 | 23 / 3 |
+| Cost / cost per card | $0.2505 / $0.0125 | $0.9076 / $0.0454 | $0.2788 / $0.0279 | $0.7531 / $0.0753 |
+
+The whole corpus (30 cards) costs $0.5293 for Haiku ($0.0176 per card) and $1.6608 for Sonnet
+($0.0554 per card, 3.1 times as much). Both are at the committed prices of
+`config/model_pricing.yaml`.
+
+**What the numbers say:**
+* **Sonnet scores higher on dev**, on selection F1, underline recall and read-text completeness
+  (0.358 against 0.156 pooled). Haiku has the higher precision on dev, because it selects very
+  little.
+* **Haiku falls away on held-out.** Selection F1 drops from 0.283 to 0.064, and it has the one
+  refusal (policy-005). Sonnet holds: 0.362 on dev, 0.321 on held-out.
+* **Both models cut far too little.** Selection recall is 0.19 to 0.28 on dev.
+* **Neither recording quotes unsupported text.**
+
+No prompt was edited on any of these results.
+
+### Selection boundaries inside a word (item 4)
+
+Counted offline, with no call. The model's offsets come from the local detail files
+(`~/.debate-intelligence/golden-eval/<stem>/detail.json`), and the characters from the
+digest-checked snapshot copies. Only counts and case IDs were printed. A boundary is inside a word
+when the characters on both sides of it in the snapshot text are letters or digits.
+
+| Ranges | Ranges counted | Starts inside a word | Ends inside a word | Cards with either |
+|---|---|---|---|---|
+| Coach's segments (golden) | 53 on 30 cards | 0 | 0 | 0 |
+| Haiku 4.5 passages | 32 on 29 cards | 6 | 5 | 8: ld-003, ld-007, pf-003, pf-004, pf-014, policy-002, policy-014, policy-015 |
+| Sonnet 4.6 passages | 59 on 30 cards | 4 | 8 | 7: ld-007, ld-011, ld-016, pf-003, pf-027, policy-005, policy-015 |
+
+The coach never starts or ends a selection inside a word; both models do, on about a quarter of
+their cards. Sonnet's ld-011 starts inside a word, which is what the coach saw.
+
+**Underline and highlight spans are another matter.** The coach's own spans sometimes end inside a
+word:
+* underline: 2 starts and 27 ends inside a word, of 1,551 spans (8 cards);
+* highlight: 5 starts and 38 ends inside a word, of 789 spans (13 cards).
+
+Reading part of a word is a choice a coach makes. The models do it far more often:
+
+| Model | Underline starts / ends inside a word | Highlight starts / ends inside a word |
+|---|---|---|
+| Haiku | 21 / 21 of 49 | 35 / 30 of 56 |
+| Sonnet | 35 / 57 of 127 | 72 / 71 of 126 |
+
+So a rule that snaps every span to whole words would undo the coach's deliberate cuts too.
+
+**Nothing after the model snaps a boundary to a word.** The model answers with offsets into a
+numbered paragraph (`debate_core/evidence/selection_contract.py`, `SelectedPassage` and the markup
+span). `NumberedSnapshot.evidence_selection` and `markup_spans` turn them into snapshot offsets
+(`debate_core/evidence/numbered_snapshot.py`), and `EvidenceExtractor.extract`
+(`debate_core/evidence/extractor.py`) slices the snapshot at exactly those offsets. `CardService`
+(`debate_core/application/card_service.py`) passes them through unchanged. The only word-edge rule
+in the evidence package is `negation.py`'s flag on cuts that remove a negation, which never moves a
+boundary.
+
+A proposed fix is under *Follow-up work*. The renderer and the prompts are unchanged in this task.
+
+### The coach's review (2026-12-03), restated without card text
+
+All five of Sonnet's lowest-F1 cards are **genuine model misses**; none is a labelling error, so no
+label changes. The figures beside each are scored characters from the local files.
+
+| Card | Split | The coach's reading | Measured |
+|---|---|---|---|
+| ld-009 | dev | The cut is far too short, and the tag is about as long as the highlighted evidence. | Sonnet's cut is 0.34 of the coach's and misses it entirely. Tag/highlight 0.74 (coach's own card 0.26). |
+| ld-011 | held-out | The cut starts in the middle of a word, the tag is longer than the highlighted evidence, and too little of the article is cut. | Starts inside a word (above). Cut 0.29 of the coach's, no overlap. Tag/highlight 0.76 (coach 0.10). |
+| pf-022 | dev | The tag is longer than the evidence, and the cut is from a different part of the article, on a neighbouring topic rather than the one the card is about. | No overlap with the coach's segments. Tag/highlight 0.56 (coach 0.18). |
+| pf-027 | dev | A different part of the article; everything it cut is highlighted; the highlighting does not match the tag's claim; the tag is far too long. | No overlap. 41% of the cut is highlighted, more than any of the coach's 30 cards (their median is 12%, their highest 39%). Ends inside a word. |
+| pf-021 | held-out | Closer; the tag is still long, and the cut is too short against the expected card. | Selection F1 0.09. Cut 0.05 of the coach's. Tag/highlight 0.50 (coach 0.25). |
+
+Haiku's lowest five are ld-011, pf-001, pf-014, pf-022 and policy-005, all at selection F1 0.
+- **Reviewed for Sonnet:** ld-011 and pf-022. The coach's calls were on Sonnet's cuts. Haiku's cuts
+  of these two also miss the coach's segments entirely. On pf-022, both models selected the same
+  number of scored characters (787), which suggests the same wrong passage. Whether the same verdict
+  applies to Haiku's cuts is the coach's to say.
+- **Refused:** policy-005, so it has no card to review.
+- **Pending the coach:** pf-001, pf-014 and policy-005. The PM relays the calls, and they go in an
+  append-only dated section below.
+
+### Findings for the next `card.select` / `card.markup` version (dev split only)
+
+The coach's four patterns, measured over the 30 cards. Each count is of cards.
+
+1. **The tag is too long for the read text.**
+   - Sonnet's tags are a median 151 scored characters and Haiku's 128, against the coach's 53. Each
+     model's tag is more than twice the coach's on 24 of 30 cards (Sonnet) and 19 of 29 (Haiku).
+   - Against the highlighted text, the tag is a median 0.55 of it for Sonnet and 1.36 for Haiku. On
+     the coach's cards it is 0.17, and never more than 0.75.
+   - So a tag of the coach's length, one claim sentence, is the change for both prompts.
+2. **The cut is too short.**
+   - The model selects a median 0.35 of the coach's scored characters (Sonnet) and 0.13 (Haiku).
+   - It selects under half on 18 cards for Sonnet (11 on dev) and 26 for Haiku (18 on dev).
+   - This is the recall gap behind the low F1. `card.select` should be told to take the whole warrant
+     and its context, not the one sentence that states the claim.
+3. **The wrong passage is chosen.**
+   - The model's selection does not overlap the coach's segments at all on 4 cards for Sonnet
+     (ld-009, ld-011, pf-022 and pf-027; three on dev) and 4 for Haiku (ld-011, pf-001, pf-014 and
+     pf-022; one on dev).
+   - The coach saw this on pf-022 and pf-027: the model took a neighbouring topic of the same
+     article.
+   - On all eight, the model still labelled its need alignment "direct" or "partial", so it did not
+     notice the miss.
+4. **The whole cut is highlighted.**
+   - The coach highlights a median 12% of a cut, never more than 39%. Sonnet highlights a median 38%
+     and Haiku 30%.
+   - It is every character of the cut on Haiku's pf-014 and Sonnet's policy-005 (for Sonnet, the
+     cards over 75% are policy-005 alone, plus pf-027 at 41%).
+   - `card.markup` should be told that highlighting is the few words read aloud, a fraction of the
+     underlining.
+
+Boundaries inside a word (above) are a fifth finding. Per ruling 1, the read-text guidance (F3) goes
+into the same `card.markup` version. Tuning is on the dev split only.
+
 ## Files changed
 
 * `tests/evals/card_spans/`: the harness:
@@ -359,6 +535,8 @@ with `--max-cost 5` resolve to per-run $5, daily $2 and monthly $50; with
 * `scripts/run_card_span_eval.py`: the entry point. It handles options, replay and record routers,
   the report, the local detail, the DOCX for the coach, and the comparison of a replay with its
   recording.
+* `tests/evals/baselines/card_spans/`: the two replay reports, JSON and Markdown, from the operator's
+  recordings of 2026-12-03 (`264216a`).
 * `docs/session-reports/v1-e09-t03-span-eval-harness.md`: this report.
 * `plan_specs/v1/e09-v1-quality-pilot/t03-span-eval-harness.yaml`: the status, `InProgress`.
 
@@ -434,6 +612,10 @@ All of these follow the PM's ruling of 2026-12-02. The PM amends the spec in the
 
 ## Operator follow-ups
 
+**Done, 2026-12-03:** recordings 1 and 2 and their replays (see *Acceptance criteria*), and the
+coach's review of Sonnet's five cards. **Still open:** the coach's call on Haiku's pf-001, pf-014
+and policy-005. Block 3's first folder opens them. The blocks below are kept as they were run.
+
 Not on a Wednesday. Both recordings are authorized by the PM's ruling of 2026-12-02 (item 5), and
 again in the PM's review of the build (2026-12-02). Run them only after v1-e40-t19's timed runs have
 finished, never alongside them. The blocks cannot check that, so it is yours to confirm before
@@ -488,10 +670,30 @@ report*.
 * **The spec amendment of ruling 6.** It covers `constraints.packages`, ac1's command, the nodes'
   outputs and the baseline artifact (see *Deviations*). It also covers the Goal's wording,
   "warrant completeness" → read-text completeness.
+* **A deterministic boundary snap for selections (proposed, for the PM to place).**
+  - The coach never starts or ends a selection inside a word. Both models do, on about a quarter of
+    their cards.
+  - A pure function in `debate_core.evidence` would widen a passage's start back and its end forward
+    to the edges of the word it falls in. It would sit where `NumberedSnapshot.passage_range` maps
+    offsets, before extraction, and record that it moved a boundary.
+  - It stays deterministic and quotes only snapshot text, so ADR-0006 holds.
+  - Markup spans should not be snapped this way: the coach ends spans inside a word deliberately
+    (27 of 1,551 underline spans and 38 of 789 highlights end inside a word). Spans are better left
+    to the next `card.markup` version below, or to a narrower rule the coach agrees.
+  - The alternative to the snap is to leave selections to the prompt as well.
+* **The next `card.select` / `card.markup` version.** It covers the four findings under *Baseline
+  results* (tag length, cut length, wrong passage, highlight density), the boundaries and F3. It is
+  tuned on the dev split only and measured with this harness against the two baselines.
+* **Recording again on the 5.x routes.** Once v1-e41-t20 unblocks (the account's 5.x quotas read
+  0.0 on 2026-12-03), any route move records this evaluation again on the new route and commits its
+  replay report beside these two.
+* **The coach's calls on Haiku's pf-001, pf-014 and policy-005.** The PM relays them, and they are
+  appended below in a dated section.
 * **The routing decision.** Prod's routing file reserves a decision for this task: whether
   `complex_reasoning` moves to Sonnet 4.6 before the student release. That decision is not the
-  session's. The PM puts the two reports' dev-split comparison to the product owner (PM review of
-  the build, 2026-12-02).
+  session's. The PM puts the two reports' dev-split comparison to the coach and the product owner
+  (PM review of the build, 2026-12-02; context of 2026-12-03). The comparison is under *Baseline
+  results*.
 
 ## PM review
 

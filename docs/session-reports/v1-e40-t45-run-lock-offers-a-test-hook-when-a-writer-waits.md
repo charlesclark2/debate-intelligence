@@ -125,9 +125,44 @@ threads. `test_the_background_thread_renews_until_released` and
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-04
 
 **Notes:**
+
+Accepted. ac1 passes, and the Goal is `Succeeded`.
+
+* **The PM checked the diff.** Four files. The production change is 14 lines in `run_lock.py`:
+  * a module-level no-op `_nobody_listens`;
+  * the `on_writer_waiting` keyword argument, which defaults to it, with its docstring;
+  * one call just before `self._condition.wait()` in `renew()`.
+
+  Nothing else in the lock moves, and the CLI's container passes no hook, so production waits and
+  orders as before. The test's hook takes only its own lock and reads no private state of the lock.
+* **The hook is where it must be.** It sits under the condition, at the one point where the renewal
+  being waited on is fixed and the wait is certain. The mutation runs show why:
+  * a hook called after the wait, or never: caught 9 of 9;
+  * a hook called on entry: puts the race back, caught by chance.
+* **The evidence.**
+  * Red: the late-start case failed 50 of 50 (`assert 6 == 2`), and the at-once case passed 50 of 50.
+  * Green:
+    * 600 of 600 in one process;
+    * 1,500 of 1,500 under 8 workers;
+    * 20 of 20 for the lock's file.
+  * The lock's directories passed 2,222, and the always-run list 433, both under a load of 22 to 23.
+  * ruff, pyright and the import contracts are clean.
+  * The 376-file affected set runs in the pull request's `ci` (agreement 10).
+* **The decisions are accepted.**
+  * The once-only flag was removed after the mutation run showed no test could tell it was there
+    (agreement 8). The production change is smaller for it.
+  * The background renewer fires the hook too: it is the same `renew()`, and splitting the two would
+    add a parameter for nothing.
+  * The single-writer fencing test moved to the hook in this task. It is the same seam, and its 0.2 s
+    check could pass without testing anything.
+* **Follow-up:** none. The two background-renewer tests poll against a 5-second deadline, which is a
+  timing dependence but not on writer order, and they passed 200 of 200 under load. If either flakes
+  in CI, the PM files it then.
+
+scripts/task pr

@@ -1,0 +1,55 @@
+# What production runs, per task class (v1-e09-t04-prompt-promotion-gate).
+#
+# For every class config/model_routing.prod.yaml routes: the model it is routed to, and each prompt
+# version a call site sends on it. debate_core.integrations.models.promotion_manifest reads this file;
+# PromptRegistry.get(prompt_id, PROMOTED) resolves through it.
+#
+# A newer version released into prompts/prompts.lock.json is not promoted until this file pins it.
+# Promoting one is a single pull request that changes the pin here and the call site's version
+# constant together; packages/debate_core/tests/integrations/models/test_promotion_manifest.py
+# refuses either alone, and refuses a model or max_tokens that differs from the prod routing file.
+#
+# golden_evaluation.report is the committed replay report that measures this promoted state. At a
+# promotion, the prompt-promotion check (.github/workflows/prompt-promotion.yml,
+# scripts/compare_evals.py) matches the head's report against the head's pins and prod route, and
+# compares it with the report main's copy of this file names, under main's
+# config/eval_thresholds.yaml. docs/runbooks/prompt-promotion.md says how to make a report.
+#
+# Classes without a golden evaluation are pinned here and gated by name only: the check names each
+# change in its summary and passes it.
+
+format: 1
+
+task_classes:
+  complex_reasoning:
+    model_id: anthropic.claude-sonnet-4-6
+    max_tokens: 16384
+    prompts:
+      card.select: 1.0.0
+      card.markup: 1.0.0
+      model.repair: 1.0.0
+    golden_evaluation:
+      harness: card_spans
+      prompts: [card.select, card.markup]
+      report: tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json
+
+  high_volume:
+    model_id: anthropic.claude-haiku-4-5-20251001-v1:0
+    max_tokens: 2048
+    prompts:
+      landscape.classify_block: 1.0.0
+      landscape.classify_position: 1.3.1
+      search.expand: 1.0.0
+
+  deep_audit:
+    model_id: anthropic.claude-sonnet-4-6
+    max_tokens: 16384
+    prompts: {}
+
+  embeddings:
+    model_id: amazon.titan-embed-text-v2:0
+    prompts: {}
+
+  rerank:
+    model_id: cohere.rerank-v3-5:0
+    prompts: {}

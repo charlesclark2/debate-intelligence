@@ -1,0 +1,10 @@
+name: Prompt promotion
+
+on:
+  push:
+
+jobs:
+  skeleton:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo compare_evals

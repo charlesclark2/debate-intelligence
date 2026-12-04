@@ -1,0 +1,39 @@
+# The prompt promotion gate's thresholds (v1-e09-t04-prompt-promotion-gate, the PM's ruling of
+# 2026-12-03). scripts/compare_evals.py reads them; docs/runbooks/prompt-promotion.md explains them.
+#
+# The gate reads main's copy of this file, never the pull request's: a change here takes effect from
+# the promotion after the one that carries it. A promotion whose diff from main changes this file and
+# also a card prompt or complex_reasoning's model fails unless the pull request carries the
+# coach-approved label, which only Charlie applies.
+#
+# card_spans compares a candidate's committed replay report (v1-e09-t03's harness, split "all") with
+# the baseline main promotes:
+#   unsupported_text_rate   the most the candidate may have, on every split and every card: 0.
+#   refused_may_not_rise    the candidate's refused cards on "all" may not exceed the baseline's.
+#   non_regression          each metric may drop at most max_drop below the baseline, on the
+#                           held-out split (never tuned on), mean per card (macro).
+#   event_floors            each event's macro on "all" may not fall below its floor. The floors are
+#                           the Sonnet 4.6 baseline of 2026-12-03 less 5 points, rounded down
+#                           (selection F1 Policy 0.371, LD 0.348, PF 0.337; underline recall 0.361,
+#                           0.232, 0.300), and stay fixed when the baseline moves.
+# A first promotion, when main has no config/promoted.yaml, has no baseline: the absolute rules
+# (unsupported_text_rate and the floors) gate it, and the job summary says the relative ones did not.
+
+format: 1
+
+card_spans:
+  unsupported_text_rate: 0
+  refused_may_not_rise: true
+  non_regression:
+    split: held-out
+    aggregate: macro
+    max_drop:
+      selection_f1: 0.02
+      underline_recall: 0.02
+  event_floors:
+    split: all
+    aggregate: macro
+    floors:
+      Policy: {selection_f1: 0.32, underline_recall: 0.31}
+      LD: {selection_f1: 0.29, underline_recall: 0.18}
+      PF: {selection_f1: 0.28, underline_recall: 0.25}

@@ -27,7 +27,8 @@ from debate_core.integrations.models.errors import (
     PromptRenderError,
     UnknownPromptError,
 )
-from debate_core.integrations.models.prompt_registry import LATEST, PromptRegistry
+from debate_core.integrations.models.prompt_registry import LATEST, PROMOTED, PromptRegistry
+from debate_core.integrations.models.promotion_manifest import PromotionManifest
 from debate_core.testing.contracts.model_router import ContractPassage
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[5]
@@ -751,3 +752,87 @@ def test_the_registry_render_is_a_prompt_renderer_for_a_real_router() -> None:
         ModelPrompt(prompt_id="example.select-passage", prompt_version="1.0.0", variables={"tag": "x"})
     )
     assert isinstance(rendered, RenderedPrompt)
+
+
+# Resolving the promoted version (v1-e09-t04-prompt-promotion-gate) ------------------------------
+
+
+def manifest_pinning(**pins: str) -> PromotionManifest:
+    """A promotion manifest pinning each `prompt_id=version` on complex_reasoning (ids use `_` for `.`)."""
+    lines = "".join(f"      {prompt_id.replace('_', '.')}: {version}\n" for prompt_id, version in pins.items())
+    return PromotionManifest.parse(
+        "format: 1\ntask_classes:\n  complex_reasoning:\n    model_id: invented.model\n"
+        f"    max_tokens: 1024\n    prompts:\n{lines}",
+        source="invented/promoted.yaml",
+    )
+
+
+def test_promoted_is_the_version_the_manifest_pins_not_the_highest_released(
+    prompt_dir: Path, versioned: PromptRegistry
+) -> None:
+    registry = PromptRegistry.load(prompt_dir, promoted=manifest_pinning(card_select="1.9.0"))
+
+    assert registry.get("card.select", PROMOTED).spec.version == "1.9.0"
+    assert registry.get("card.select", LATEST).spec.version == "1.10.0"
+    assert versioned.get("card.select").spec.version == "1.10.0"
+
+
+def test_a_newer_released_version_is_not_promoted_until_the_manifest_pins_it(
+    prompt_dir: Path, write_prompt: PromptWriter
+) -> None:
+    """v1-e09-t09's case: card.select 1.1.0 released beside 1.0.0, the manifest still on 1.0.0."""
+    for version in ("1.0.0", "1.1.0"):
+        write_prompt(
+            f"card/select@{version}.md", prompt_id="card.select", version=version, body=f"v{version} {{{{ tag }}}}\n"
+        )
+    registry = PromptRegistry.load(prompt_dir, promoted=manifest_pinning(card_select="1.0.0"))
+
+    assert registry.get("card.select", PROMOTED).spec.version == "1.0.0"
+    assert registry.prompt("card.select", {"tag": "t"}, version=PROMOTED) == ModelPrompt(
+        prompt_id="card.select", prompt_version="1.0.0", variables={"tag": "t"}
+    )
+
+
+def test_promoted_from_a_registry_built_without_a_manifest_is_refused(versioned: PromptRegistry) -> None:
+    with pytest.raises(UnknownPromptError, match="manifest"):
+        versioned.get("card.select", PROMOTED)
+
+
+@pytest.mark.parametrize(
+    ("pins", "named"),
+    [
+        ({"card_markup": "1.0.0"}, "card.select"),
+        ({"card_select": "2.0.0"}, "2.0.0"),
+        ({"card_select": "1.3.0"}, "1.3.0"),
+    ],
+    ids=["a-prompt-the-manifest-does-not-pin", "a-pinned-draft", "a-pinned-version-nobody-registered"],
+)
+def test_promoted_is_refused_when_the_pin_is_missing_a_draft_or_unknown(
+    prompt_dir: Path, versioned: PromptRegistry, pins: dict[str, str], named: str
+) -> None:
+    registry = PromptRegistry.load(prompt_dir, promoted=manifest_pinning(**pins))
+
+    with pytest.raises(UnknownPromptError) as caught:
+        registry.get("card.select", PROMOTED)
+
+    assert named in str(caught.value)
+
+
+def test_rendering_refuses_a_prompt_that_names_promoted_rather_than_a_version(
+    prompt_dir: Path, versioned: PromptRegistry
+) -> None:
+    registry = PromptRegistry.load(prompt_dir, promoted=manifest_pinning(card_select="1.9.0"))
+
+    with pytest.raises(PromptRenderError, match="exact version"):
+        registry.render(ModelPrompt(prompt_id="card.select", prompt_version=PROMOTED, variables={"tag": "t"}))
+
+
+def test_the_repository_prompts_resolve_promoted_through_the_committed_manifest() -> None:
+    root = Path(__file__).resolve().parents[5]
+    registry = PromptRegistry.load(
+        root / "prompts", promoted=PromotionManifest.read(root / "config" / "promoted.yaml")
+    )
+
+    assert registry.get("card.select", PROMOTED).spec.version == "1.0.0"
+    assert registry.get("card.markup", PROMOTED).spec.version == "1.0.0"
+    assert registry.get("landscape.classify_position", PROMOTED).spec.version == "1.3.1"

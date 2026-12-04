@@ -23,9 +23,12 @@ loads prompts, not the first call that happens to use it.
 
 ## Resolving
 
-:meth:`PromptRegistry.get` returns an exact version, draft or released, or :data:`LATEST`: the highest
-released version by number. :meth:`PromptRegistry.prompt` builds the `ModelPrompt` for a call,
-pinned to the exact version it resolved.
+:meth:`PromptRegistry.get` returns an exact version, draft or released; :data:`LATEST`, the highest
+released version by number; or :data:`PROMOTED`, the version `config/promoted.yaml` pins
+(:class:`~debate_core.integrations.models.promotion_manifest.PromotionManifest`, v1-e09-t04), which
+needs a registry built with the manifest. A newer released version is never the promoted one until
+the manifest pins it. :meth:`PromptRegistry.prompt` builds the `ModelPrompt` for a call, pinned to
+the exact version it resolved.
 
 ## Rendering (ac2)
 
@@ -44,7 +47,7 @@ import importlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 import yaml
 from jinja2 import StrictUndefined, Template, TemplateError, meta
@@ -60,9 +63,13 @@ from debate_core.integrations.models.errors import (
     UnknownPromptError,
 )
 
+if TYPE_CHECKING:
+    from debate_core.integrations.models.promotion_manifest import PromotionManifest
+
 __all__ = [
     "DEFAULT_PROMPT_DIRECTORY",
     "LATEST",
+    "PROMOTED",
     "PROMPT_FILE_SUFFIX",
     "README_NAME",
     "SYSTEM_MARKER",
@@ -84,6 +91,9 @@ README_NAME: Final = "README.md"
 
 LATEST: Final = "latest"
 """Asks :meth:`PromptRegistry.get` for the highest released version of a prompt."""
+
+PROMOTED: Final = "promoted"
+"""Asks :meth:`PromptRegistry.get` for the version the promotion manifest pins (v1-e09-t04)."""
 
 SYSTEM_MARKER: Final = "<!-- system -->"
 """A line holding only this opens a body's system turn."""
@@ -166,7 +176,10 @@ class RegisteredPrompt:
 class PromptRegistry:
     """Every registered prompt, keyed by prompt id and version, each pair at most once."""
 
-    def __init__(self, prompts: Iterable[RegisteredPrompt]) -> None:
+    def __init__(
+        self, prompts: Iterable[RegisteredPrompt], *, promoted: PromotionManifest | None = None
+    ) -> None:
+        self._promoted = promoted
         self._prompts: dict[tuple[str, str], RegisteredPrompt] = {}
         for prompt in prompts:
             key = (prompt.spec.prompt_id, prompt.spec.version)
@@ -181,14 +194,17 @@ class PromptRegistry:
             self._prompts[key] = prompt
 
     @classmethod
-    def load(cls, directory: Path) -> PromptRegistry:
-        """Every prompt file under `directory`, at any depth; README files are skipped."""
+    def load(cls, directory: Path, *, promoted: PromotionManifest | None = None) -> PromptRegistry:
+        """Every prompt file under `directory`, at any depth; README files are skipped.
+
+        `promoted` is the promotion manifest that :data:`PROMOTED` resolves through.
+        """
         paths = sorted(
             path
             for path in directory.rglob(f"*{PROMPT_FILE_SUFFIX}")
             if path.name != README_NAME and path.is_file()
         )
-        return cls(load_prompt_file(path) for path in paths)
+        return cls((load_prompt_file(path) for path in paths), promoted=promoted)
 
     @property
     def prompts(self) -> tuple[RegisteredPrompt, ...]:
@@ -196,14 +212,18 @@ class PromptRegistry:
         return tuple(sorted(self._prompts.values(), key=lambda p: (p.spec.prompt_id, p.spec.version_key)))
 
     def get(self, prompt_id: str, version: str = LATEST) -> RegisteredPrompt:
-        """`prompt_id` at `version`, or at its highest released version for :data:`LATEST`.
+        """`prompt_id` at `version`: its highest released version for :data:`LATEST`, the version the
+        promotion manifest pins for :data:`PROMOTED`.
 
-        Raises :class:`UnknownPromptError` when there is no such prompt or version, or when `latest`
-        is asked of a prompt with no released version.
+        Raises :class:`UnknownPromptError` when there is no such prompt or version, when `latest`
+        is asked of a prompt with no released version, and when `promoted` is asked of a registry with
+        no manifest, of a prompt the manifest does not pin, or of a pin that is not a released version.
         """
         versions = [prompt for (pid, _), prompt in self._prompts.items() if pid == prompt_id]
         if not versions:
             raise UnknownPromptError(f"no prompt {prompt_id!r} is registered", field="prompt_id")
+        if version == PROMOTED:
+            version = LATEST
         if version == LATEST:
             released = [prompt for prompt in versions if prompt.spec.is_released]
             if not released:

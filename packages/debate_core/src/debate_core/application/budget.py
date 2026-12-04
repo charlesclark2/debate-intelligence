@@ -74,6 +74,7 @@ __all__ = [
     "UnpricedModelError",
     "UnreadableUsageLog",
     "local_day",
+    "month_to_date_allowance",
 ]
 
 
@@ -154,6 +155,11 @@ class BudgetLimits:
         return any(limit is not None for limit in (self.per_run_usd, self.per_day_usd, self.per_month_usd))
 
 
+def month_to_date_allowance(monthly_usd: float, day: date) -> float:
+    """Red-run skeleton: no accrual yet."""
+    return monthly_usd
+
+
 @dataclass(frozen=True, slots=True)
 class CallCeiling:
     """The most one call can cost, before it is made, and the model it goes to."""
@@ -223,7 +229,13 @@ class BudgetExceededError(DomainError):
         spent_usd: float,
         ceiling_usd: float,
         model_id: str,
+        accrued_usd: float | None = None,
+        month_spent_usd: float | None = None,
+        backstop_usd: float | None = None,
     ) -> None:
+        self.accrued_usd = None
+        self.month_spent_usd = None
+        self.backstop_usd = None
         self.limit_name = limit_name
         """`per-run`, `per-day` or `per-month`."""
         self.limit_usd = limit_usd

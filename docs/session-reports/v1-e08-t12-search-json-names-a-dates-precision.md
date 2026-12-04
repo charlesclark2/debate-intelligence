@@ -266,9 +266,43 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-03
 
 **Notes:**
+
+Accepted for a full merge. ac1 and the node pass, and the Goal is `Succeeded`.
+
+* **The key is built as the spec asks.**
+  * `date_precision` is `day`, `month` or `year`, or null when undated.
+  * It sits right after `published_at`.
+  * No key is removed, renamed or moved.
+  * No day is invented: `published_at` is unchanged, and `--within` only ever shortens the saved string.
+* **The PM's scope addition is in,** closing `v1-e08-t27`'s Follow-up 1.
+  * `--within` passes the key through and shows `2021` and `2023-03` as a search does.
+  * A file saved before this task shows its dates exactly as it did, and the footer says nothing new.
+* **Decision 1 is right.** A dated result whose provider names no precision reads `day`, as
+  `CandidateResult` defines it and as the Article store already treats it. Null would make a dated
+  result look undated. Decisions 2 to 6 are accepted.
+* **The evidence.**
+  * Red: 13 failed at assertions. The first run's `KeyError` and `IndexError` were caught and fixed
+    before the tests commit.
+  * The two tests that pass on the old code are explained.
+  * 11 planted breaks were each caught, the PM's four among them.
+  * The OpenAlex expectation was rewritten from the fixture and the dedupe precedence rule, not from
+    the output. That is the right way to correct a hand-written expectation.
+* **Deviation 1 is a real find, and it is accepted.** No smoke check pinned a result's keys, because
+  the offline build's searches return none. The new build-side presenter check now pins the key set
+  whole.
+* **Deviation 2 is accepted.** The PM amends the spec's description in the next batch, with the
+  session's proposed wording and the smoke-check sentence.
+* **The PM checked the diff.** All four commits sit inside `debate_cli`, `tests/smoke`, the spec and
+  this report.
+* **Follow-up 1** (`daily --json` has the same gap) goes to the PM's V1.x list (p3).
+* **The checks.** The affected set (122 files) stopped at 47% with no failure, under load. It goes to
+  the pull request's `ci`. The 730 neighbourhood tests and the slow tier pass. **Merge on a green
+  `ci`.**
+
+`scripts/task pr`

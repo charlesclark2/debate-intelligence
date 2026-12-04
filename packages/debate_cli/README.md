@@ -707,14 +707,32 @@ results, nor a page whose results share no keyword (only OpenAlex's results carr
 json` and `--save` carry the same suggestions as `narrowing`, each with its `subject`, `scheme`, `id`,
 `results`, `best_rank`, `query` and `command`; the list is empty when there are none.
 
+**Searching within a saved search** (`v1-e08-t27`). A search saved with `--save` can be narrowed
+without asking any provider again:
+
+```bash
+debate-research search --within ~/Desktop/search-ld-de-extinction.json 'mourning'
+```
+
+It keeps the saved results whose title holds every word you type, or one of whose subjects does, in
+their saved rank, and prints them as a search's table, with the file's date and how many of how many
+were kept below it. Case does not matter, and a word matches a whole word: an apostrophe or a hyphen
+splits one, so `mammoth's` is `mammoth` and `s`, and `extinct` does not match `extinction`. Since this
+version each saved result carries its `subjects` (the OpenAlex keywords it came with, each with its
+`name`, `scheme` and `id`, left out when it has none). A file saved before has none, so it is matched on
+titles only, and the output says to run the search again with `--save` to match on subjects too.
+`--format json` gives a search's JSON with `within` added and no provider named as asked. Only
+`--format` and `--json` go with `--within`; a new search's options exit 2. No abstract is saved or
+matched.
+
 | Exit | Means |
 |---|---|
 | `0` | Every provider asked answered in full, with results. One enabled without its key is named, not counted. |
 | `1` | No provider was asked: each one selected is not configured, not enabled or without its key (`NO_PROVIDER_ENABLED`). The message names each on a line of its own, as the footer does, with its cure. |
-| `2` | A usage error: an unknown `--argument`, `--need`, `--topic` or `--var` (the valid ones are listed), `--since` after `--until`, a provider this build does not have, or `--agenda` for an argument that takes no agenda item or beside `--var bill=`. Nothing is searched. |
+| `2` | A usage error: an unknown `--argument`, `--need`, `--topic` or `--var` (the valid ones are listed), `--since` after `--until`, a provider this build does not have, or `--agenda` for an argument that takes no agenda item or beside `--var bill=`; with `--within`, a file that is missing or is not a saved search (the message names the path and why), or a new search's option. Nothing is searched. |
 | `3` | No provider answered (`SEARCH_FAILED`). |
 | `6` | Partial (`SEARCH_PARTIAL`): results from the providers that answered, and the footer names each one that did not. |
-| `7` | Every provider asked answered, and nothing matched (`NO_RESULTS`). |
+| `7` | Every provider asked answered, and nothing matched (`NO_RESULTS`); with `--within`, no saved result holds the words. |
 
 ## `debate-research daily`
 

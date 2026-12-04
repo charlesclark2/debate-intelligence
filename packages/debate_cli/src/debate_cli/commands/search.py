@@ -42,6 +42,15 @@ and as `expansion.generic_links` in the JSON, that its link queries are generic.
   not, with its reason.
 * `7`: every provider answered, and nothing matched.
 
+## `--within`
+
+`search --within <saved file> 'words'` narrows a search saved with `--save`, asking no provider
+(v1-e08-t27): it keeps the saved results whose title, or one of whose subjects, holds every word, in their
+saved rank, and prints them as a search's table and JSON. It exits `0` with results, `7` with none, and
+`2` for a missing or unreadable file, a file that is not a saved search, words with no letter or digit,
+or an option only a new search takes. :mod:`debate_cli.search_within` runs it, before any of the
+search's own options is read.
+
 ## `--format json`
 
 The same as `--json`, after the command or before it. One object on stdout: the search under `data` on
@@ -84,6 +93,7 @@ from debate_cli.search_auto_cut import (
     auto_cut,
     auto_cut_options,
 )
+from debate_cli.search_within import search_within
 from debate_core.application.federated_search_types import ExpansionRequest, SearchOutcome, SearchRequest
 from debate_core.application.settings import SearchProviderName
 from debate_core.domain import SearchFilters
@@ -182,6 +192,16 @@ def search(
             help="Also write the results, as the JSON output's search object, to this file.",
         ),
     ] = None,
+    within: Annotated[
+        Path | None,
+        typer.Option(
+            "--within",
+            metavar="SAVED_FILE",
+            help="Narrow a search saved with --save instead: keep its results whose title, or one of whose "
+            "subjects, holds every word of the query, in their saved rank; asks no provider. Only --format "
+            "and --json go with it.",
+        ),
+    ] = None,
     json_output: Annotated[
         bool, typer.Option("--json", help="The same as --format json: one JSON object on stdout.")
     ] = False,
@@ -234,6 +254,10 @@ def search(
     is cut: use fetch or cut on a result's URL. With --argument and --need the query is expanded into
     the taxonomy's queries for that argument and need. Every search is stored with its results.
 
+    With --within SAVED_FILE, no provider is asked: the results a search saved with --save are narrowed to
+    those whose title, or one of whose subjects, holds every word of the query, ignoring case, and printed
+    in their saved rank with the file's date and how many of how many were kept.
+
     With --auto-cut N, the results are then cut in rank order, skipping any that are paywalled,
     blocked or robots-disallowed, until N cards are VERIFIED. Verified cards go under one block
     heading in --output; UNVERIFIED cards only in its separate "UNVERIFIED — not finished cards"
@@ -242,16 +266,19 @@ def search(
     Exit codes:
     0  complete: every provider answered, with results; with --auto-cut, N cards are VERIFIED
     1  no provider was asked: each one selected is not enabled or has no key, named with its cure
-    2  usage error, for example an unknown --argument (the valid ones are listed) or --since after --until
+    2  usage error, for example an unknown --argument (the valid ones are listed), --since after --until,
+       or a --within file that is missing or is not a saved search
     3  no provider answered: each failed, timed out or was skipped
     6  partial: results from the providers that answered; the footer names each one that did not
-    7  every provider answered, and nothing matched
+    7  every provider answered, and nothing matched; with --within, no saved result holds the words
     8  auto-cut short: every result was tried, and fewer than N cards are VERIFIED
     9  budget exceeded: the budget guard stopped --auto-cut short of N cards
     """
     cli = cli_context(ctx)
     if (json_output or output_format is OutputFormat.JSON) and not cli.output.is_json:
         cli.output = CliOutput(OutputMode.JSON, verbose=cli.output.verbose)
+    if within is not None:
+        return search_within(cli, ctx, within, query)
     cutting = auto_cut_options(
         cli,
         wanted=auto_cut_count,

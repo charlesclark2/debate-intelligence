@@ -42,7 +42,7 @@ spec:
         with no provider call, refuses a missing or non-search file with exit 2, and reads
         an older file by titles with a note, by tests shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

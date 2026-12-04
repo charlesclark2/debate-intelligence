@@ -30,6 +30,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from debate_core.application.federated_dedupe import MergedCandidate
 from debate_core.application.federated_ranking import RankedCandidate
 from debate_core.application.federated_search_types import SearchOutcome
 from debate_core.domain.discovery import Subject
@@ -40,6 +41,7 @@ __all__ = [
     "NarrowingSuggestion",
     "narrowing_for",
     "narrowing_suggestions",
+    "result_subjects",
     "words",
 ]
 
@@ -70,6 +72,17 @@ def words(text: str) -> frozenset[str]:
     return frozenset(_WORD.findall(text.casefold()))
 
 
+def result_subjects(candidate: MergedCandidate) -> tuple[Subject, ...]:
+    """One result's subjects: every record's, in the records' order, a name once ignoring case, named as
+    the first record carrying it names it. What the page counts, and what `search --save` writes for
+    the result (v1-e08-t27)."""
+    names: dict[str, Subject] = {}
+    for member in candidate.members:
+        for subject in member.subjects:
+            names.setdefault(subject.name.casefold(), subject)
+    return tuple(names.values())
+
+
 @dataclass(slots=True)
 class _Tally:
     subject: Subject
@@ -83,16 +96,13 @@ def narrowing_suggestions(query: str, ranked: Sequence[RankedCandidate]) -> tupl
     tallies: dict[str, _Tally] = {}
     carrying = 0
     for result in sorted(ranked, key=lambda item: item.rank):
-        names: dict[str, Subject] = {}
-        for member in result.candidate.members:
-            for subject in member.subjects:
-                names.setdefault(subject.name.casefold(), subject)
-        if names:
+        subjects = result_subjects(result.candidate)
+        if subjects:
             carrying += 1
-        for key, subject in names.items():
-            tally = tallies.get(key)
+        for subject in subjects:
+            tally = tallies.get(subject.name.casefold())
             if tally is None:
-                tallies[key] = _Tally(subject, 1, result.rank)
+                tallies[subject.name.casefold()] = _Tally(subject, 1, result.rank)
             else:
                 tally.results += 1
     kept = [

@@ -62,13 +62,13 @@ v2.3's extension work.
 |---|---|---|---|---|---|
 | [v1.0](plan_specs/releases/v1.0.yaml) | Foundation & verified evidence core | 3 | 55 | 55 | 252 |
 | [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 125 | 107 | 550 |
-| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 104 | 87 | 380 |
+| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 104 | 88 | 380 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 27 | 22 | 131 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 56 | 45 | 172 |
 | [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 9 | 4 | 72 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 33 | 27 | 172 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 32 | 25 | 102 |
-| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 80 | 53 | 145 |
+| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 80 | 54 | 145 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -339,7 +339,7 @@ Weekly argument-landscape reports show which positions are being read and with w
 | [The cost allocation tags' import blocks are removed once both tags are in state](plan_specs/v1/e05-model-router/t19-cost-allocation-tag-imports-removed.yaml) `v1-e05-t19-cost-allocation-tag-imports-removed` | Succeeded | 1 | 0.5 |
 | [Prod's model routes, grant and first calls on the models dev already uses](plan_specs/v1/e05-model-router/t20-prod-routes-on-the-4x-models.yaml) `v1-e05-t20-prod-routes-on-the-4x-models` | InProgress | 2 | 3.0 |
 | [The model budget is $100 a month in each profile, and the account alarm watches $200](plan_specs/v1/e05-model-router/t21-the-model-budget-is-100-dollars-a-month-in-each-profile.yaml) `v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile` | InProgress | 2 | 1.0 |
-| [A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap](plan_specs/v1/e05-model-router/t22-the-day-may-spend-what-the-month-has-accrued.yaml) `v1-e05-t22-the-day-may-spend-what-the-month-has-accrued` | Pending | 1 | 2.0 |
+| [A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap](plan_specs/v1/e05-model-router/t22-the-day-may-spend-what-the-month-has-accrued.yaml) `v1-e05-t22-the-day-may-spend-what-the-month-has-accrued` | Succeeded | 1 | 2.0 |
 
 #### [E32 — Argument Landscape Reports](plan_specs/v1/e32-argument-landscape/epic.yaml)
 
@@ -751,7 +751,7 @@ The weekly caselist run (pull, import, publish, parse, search index) runs in the
 | [.env.example says where the caselist token is kept, not in .env](plan_specs/v1/e41-delivery-tooling-upkeep/t25-env-example-says-where-the-caselist-token-lives.yaml) `v1-e41-t25-env-example-says-where-the-caselist-token-lives` | Pending | 1 | 0.5 |
 | [debate_api no longer declares markdown-it-py, which it gets through debate-core](plan_specs/v1/e41-delivery-tooling-upkeep/t26-debate-api-drops-its-own-markdown-it-py.yaml) `v1-e41-t26-debate-api-drops-its-own-markdown-it-py` | Pending | 2 | 1.0 |
 | [The spec validator refuses an unfinished task with no prerequisites unless it says why](plan_specs/v1/e41-delivery-tooling-upkeep/t27-a-task-names-its-prerequisites-or-why-it-has-none.yaml) `v1-e41-t27-a-task-names-its-prerequisites-or-why-it-has-none` | Succeeded | 1 | 2.0 |
-| [The IANA time zone database ships with the build on every platform, not only Windows](plan_specs/v1/e41-delivery-tooling-upkeep/t28-tzdata-installed-on-every-platform.yaml) `v1-e41-t28-tzdata-installed-on-every-platform` | Pending | 1 | 0.5 |
+| [The IANA time zone database ships with the build on every platform, not only Windows](plan_specs/v1/e41-delivery-tooling-upkeep/t28-tzdata-installed-on-every-platform.yaml) `v1-e41-t28-tzdata-installed-on-every-platform` | Succeeded | 1 | 0.5 |
 | [A pull request's ci runs the slow tests its affected set reaches](plan_specs/v1/e41-delivery-tooling-upkeep/t29-a-pull-requests-ci-runs-the-slow-tests-it-reaches.yaml) `v1-e41-t29-a-pull-requests-ci-runs-the-slow-tests-it-reaches` | Succeeded | 1 | 2.0 |
 | [A site task's test criterion hands vitest its filter, not a literal --](plan_specs/v1/e41-delivery-tooling-upkeep/t30-site-test-criteria-pass-their-filter-to-vitest.yaml) `v1-e41-t30-site-test-criteria-pass-their-filter-to-vitest` | Pending | 1 | 1.0 |
 

@@ -384,6 +384,9 @@ def test_a_haiku_baseline_recorded_before_the_move_replays_as_recorded(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     world, report = _committed_haiku_baseline(tmp_path)
+    document = json.loads(report.read_text(encoding="utf-8"))
+    document["run"] |= {"date": "2026-12-03", "commit": "the-recording-s-commit"}
+    report.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     committed = report.read_bytes()
     capsys.readouterr()
 

@@ -17,12 +17,12 @@ import { oneResult, resultsContent } from './results-fixture'
  * does until a test moves the season's end.
  */
 vi.mock('@/lib/media-consent', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/media-consent')>()
+  const actual = await importOriginal<typeof mediaConsent>()
   return { ...actual, seasonEnd: vi.fn(actual.seasonEnd) }
 })
 
 const seasonEnd = vi.mocked(mediaConsent.seasonEnd)
-const { seasonEnd: realSeasonEnd } = await vi.importActual<typeof import('@/lib/media-consent')>('@/lib/media-consent')
+const { seasonEnd: realSeasonEnd } = await vi.importActual<typeof mediaConsent>('@/lib/media-consent')
 
 /** Makes the fixture season end on `lastDay`, and leaves any other season's end as it is. */
 function endFixtureSeasonOn(lastDay: string): void {

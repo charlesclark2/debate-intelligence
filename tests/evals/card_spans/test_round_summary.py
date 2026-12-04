@@ -363,3 +363,18 @@ def test_without_a_kept_round_no_card_by_card_comparison_is_printed(
     out = capsys.readouterr().out
     assert "Against the kept round" not in out
     assert "most on any card: 3, on pf-901" in out
+
+
+def test_the_spans_are_counted_on_the_round_s_detail_not_the_baseline_s(
+    rounds: tuple[InventedWorld, Path, Path],
+) -> None:
+    """Give the baseline's LD card 5 more underlines: the round still counts its own 2 and 3."""
+    world, round_report, baseline = rounds
+    detail_file = world.detail / BASELINE_STEM / "detail.json"
+    detail = json.loads(detail_file.read_text(encoding="utf-8"))
+    for row in detail["cards"]:
+        if row["case_ids"] == ["ld-901"]:
+            row["model"]["underline"] += [[0, 1]] * 5
+    detail_file.write_text(json.dumps(detail), encoding="utf-8")
+
+    assert _summarize(world, round_report, baseline)["spans"]["most_cards"] == ["pf-901"]

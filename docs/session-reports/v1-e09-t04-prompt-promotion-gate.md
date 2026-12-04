@@ -453,6 +453,15 @@ if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset i
 Success: the replay prints that it reproduces the recording, and `ls` shows one
 `…__anthropic.claude-sonnet-4-6__held-out.json` (and its `.md`).
 
+**First attempt, 2026-12-03 at about 22:55 CST: refused by the daily budget before any call.**
+* The guard reported "the per-day budget is $2.0000, $2.1901 is already spent or held".
+* That day's dev usage log holds 137 calls for $2.19, from the v1-e09-t03 and v1-e09-t08
+  recordings.
+* Nothing was spent and the noise folder was not created.
+* The budget's day is the machine's local day, so the same block runs unchanged after local
+  midnight. Friday is not a Wednesday. December's spend is $2.19 of the $100 monthly budget.
+* No override was used, and none is needed.
+
 ### N2. The run-to-run difference (seconds, no call)
 
 Compares the re-recorded held-out report with the committed Sonnet report, card by card and macro,

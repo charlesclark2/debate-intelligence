@@ -277,6 +277,39 @@ The Goal stays `InProgress` for the required-check change and the demonstration 
   * the workflow as written: yes, or the changes wanted;
   * the session prepares the two local demo branches: yes or no.
 
+### The daily cap (2026-12-03, after the first noise-recording attempt)
+
+**The question.** Dev's fixed $2 a day caps a month at about $62 (31 × $2), under the $100 monthly
+budget. On a recording day it stops work with the month nearly untouched: the first noise-recording
+attempt was refused at $2.19 spent of $100. The options:
+* A, a month-to-date allowance;
+* B, an even split of what remains;
+* C, prod's $3 rule;
+* D, keep $2.
+
+The recommendation was A, in both profiles.
+
+**The PM's ruling, 2026-12-03:**
+1. **A, in both profiles, with a fixed daily backstop.**
+   * By day *d* of a month of *N* days, the month's spend may reach the profile's monthly limit ×
+     *d* / *N*, and unused days carry forward.
+   * No single day may spend more than $10.00.
+   * `--max-cost` still caps one run.
+   * The refusal names the accrued allowance, the month's spend and the backstop.
+
+   This is a new E05 task that the PM files in the next batch. Not this task's scope: nothing is
+   built for it here.
+2. **Until that task merges, a recording lifts the daily cap on its own command line only.** For the
+   noise recording that is `DEBATE_MODELS__BUDGET_USD_DAILY=4` with `--max-cost 1.5`:
+   * never in `.env` or the shell, never on a Wednesday;
+   * the block prints the day's spend before it starts.
+
+   The monthly limit stands. v1-e09-t09's rounds carry `DEBATE_MODELS__BUDGET_USD_DAILY=5` with
+   `--max-cost 3` on the same daily ledger, so a t04 noise recording and a t09 round do not run on
+   the same day if the day's spend would pass $5.
+
+N1 below follows item 2.
+
 ## Plan nodes
 
 | Node | Status | Notes |
@@ -407,6 +440,10 @@ Not touched: `prompts/`, the card prompts' versions, `tests/evals/card_spans/`,
    only.
 7. **`docs/process/branching-and-environments.md`** names the check (in the spec's packages, not in
    the proposal's file list).
+8. **The noise recording lifts dev's $2 daily cap on its own command line**
+   (`DEBATE_MODELS__BUDGET_USD_DAILY=4`, `--max-cost 1.5`), under the PM's daily-cap ruling of
+   2026-12-03, item 2. Ruling 3 had authorized the recording at about $0.75 with no override; the
+   first attempt was refused by the $2 day (see *Operator follow-ups*, N1).
 
 ## Decisions and assumptions
 
@@ -435,32 +472,51 @@ Not touched: `prompts/`, the card prompts' versions, `tests/evals/card_spans/`,
 
 Paste each block's console lines back. They hold counts, case ids and scores, never article text.
 
-### N1. The noise recording (ruling 3)
+### N1. The noise recording (ruling 3, and the PM's daily-cap ruling of 2026-12-03)
 
-Authorized by the PM's ruling of 2026-12-03. About $0.75 (10 held-out cards, about 23 calls);
-`--max-cost 2` is the binding cap. Roughly 5 to 10 minutes. Not on a Wednesday. It records the
+Authorized by the PM's rulings of 2026-12-03. About $0.75 (10 held-out cards, about 23 calls);
+`--max-cost 1.5` is the binding cap. Roughly 5 to 10 minutes, not on a Wednesday. It records the
 promoted state's held-out split (Sonnet 4.6, card 1.0.0) into a fresh folder outside every checkout,
-then replays it with no call. The block stops before any call if a `DEBATE_` variable is set, if it is
-Wednesday, if the folder exists already, or if the `debate-dev-bedrock` profile is not logged in. A
-`BUDGET_EXCEEDED_ERROR` or `MODEL_ACCESS_DENIED` goes back to the PM, with no override.
+then replays it with no call.
+
+**The daily cap.** Under the PM's daily-cap ruling (item 2), the recording command alone carries
+`DEBATE_MODELS__BUDGET_USD_DAILY=4`, never `.env` or the shell. The replay makes no call and does not
+carry it. The monthly limit stands.
+
+**Before any call**, the block prints today's dev model spend from the usage log. It stops if:
+* a `DEBATE_` variable is set in the shell;
+* it is Wednesday;
+* the folder exists already;
+* today's spend plus the $1.50 cap would pass $4;
+* the `debate-dev-bedrock` profile is not logged in.
+
+v1-e09-t09's rounds share this daily ledger with a $5 cap, so do not run this recording and a t09
+round on a day whose spend would pass $5. A `BUDGET_EXCEEDED_ERROR` or `MODEL_ACCESS_DENIED` goes back
+to the PM, with no further override.
 
 ```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t04-prompt-promotion-gate
 NOISE="$HOME/.debate-intelligence/noise-recording-2026-12"
-if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset it and paste again"; elif [ "$(date +%u)" = "3" ]; then echo "STOP: it is Wednesday"; elif [ -e "$NOISE" ]; then echo "STOP: ${NOISE} exists; the recording needs a fresh folder"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null; then echo "STOP: the Bedrock profile is not logged in; log in and paste again"; else uv run scripts/run_card_span_eval.py --split held-out --model-mode record --max-cost 2 --cassettes "$NOISE/cassettes" --detail "$NOISE/detail" --reports "$NOISE/reports"; R=$?; if [ "$R" = "2" ]; then echo "STOP: the recording stopped before scoring; paste the lines above"; else uv run scripts/run_card_span_eval.py --split held-out --cassettes "$NOISE/cassettes" --detail "$NOISE/detail" --reports "$NOISE/reports"; ls "$NOISE/reports"; fi; fi
+LOG="$HOME/.debate-research/dev/usage/$(date +%F).jsonl"
+SPENT=$(python3 -I -c 'import json, pathlib, sys; p = pathlib.Path(sys.argv[1]); t = sum(float(json.loads(l).get(sys.argv[2]) or 0) for l in p.read_text().splitlines() if l.strip()) if p.exists() else 0.0; print("%.4f" % t)' "$LOG" estimated_cost_usd)
+echo "dev model spend today: ${SPENT} USD, from ${LOG}"
+if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset it and paste again"; elif [ "$(date +%u)" = "3" ]; then echo "STOP: it is Wednesday"; elif [ -e "$NOISE" ]; then echo "STOP: ${NOISE} exists; the recording needs a fresh folder"; elif python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) + 1.5 > 4 else 1)' "$SPENT"; then echo "STOP: today's spend plus the 1.50 USD cap would pass the 4 USD day; run it another day"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null; then echo "STOP: the Bedrock profile is not logged in; log in and paste again"; else DEBATE_MODELS__BUDGET_USD_DAILY=4 uv run scripts/run_card_span_eval.py --split held-out --model-mode record --max-cost 1.5 --cassettes "$NOISE/cassettes" --detail "$NOISE/detail" --reports "$NOISE/reports"; R=$?; if [ "$R" = "2" ]; then echo "STOP: the recording stopped before scoring; paste the lines above"; else uv run scripts/run_card_span_eval.py --split held-out --cassettes "$NOISE/cassettes" --detail "$NOISE/detail" --reports "$NOISE/reports"; ls "$NOISE/reports"; fi; fi
 ```
 
 Success: the replay prints that it reproduces the recording, and `ls` shows one
 `…__anthropic.claude-sonnet-4-6__held-out.json` (and its `.md`).
 
-**First attempt, 2026-12-03 at about 22:55 CST: refused by the daily budget before any call.**
+**First attempt, 2026-12-03 at about 22:55 CST, with the earlier block: refused by the $2 daily budget
+before any call.**
 * The guard reported "the per-day budget is $2.0000, $2.1901 is already spent or held".
 * That day's dev usage log holds 137 calls for $2.19, from the v1-e09-t03 and v1-e09-t08
-  recordings.
+  recordings. December's spend is $2.19 of the $100 monthly budget.
 * Nothing was spent and the noise folder was not created.
-* The budget's day is the machine's local day, so the same block runs unchanged after local
-  midnight. Friday is not a Wednesday. December's spend is $2.19 of the $100 monthly budget.
-* No override was used, and none is needed.
+* The PM's daily-cap ruling followed, and the block above replaces that one.
+* Checked offline: with `DEBATE_MODELS__BUDGET_USD_DAILY=4` set, the harness's settings carry a
+  $4 day, the $100 month and the $1.50 run cap; without it, $2. The spend line prints 2.1901 for
+  that day's log. The $4 check stops at 2.60 and passes at 2.19, and at 2.50 the run's cap lands
+  exactly on the day, which the guard allows.
 
 ### N2. The run-to-run difference (seconds, no call)
 
@@ -577,6 +633,9 @@ Only Charlie applies it.
 
 ## Follow-up work
 
+* **The month-to-date budget allowance with a $10 daily backstop**, replacing the fixed daily caps
+  in both profiles: a new E05 task the PM files in the next batch (the PM's daily-cap ruling of
+  2026-12-03, item 1). Until it merges, recordings lift the day on their own command line.
 * **`back-merge.yml` re-runs only `promotion-guard.yml`** after a back-merge (ruling 4). Should it
   re-run `prompt-promotion` too? For the PM's V1.x list.
 * **The promotion pull request template's evaluation line** could name the `prompt-promotion` check.

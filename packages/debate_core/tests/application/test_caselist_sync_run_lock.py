@@ -345,8 +345,9 @@ class GatedStore:
 
 
 class WaitingWriters:
-    """The lock's `on_writer_waiting` hook: counts the writers it says wait, and tells the test when
-    the number it expects do, so the test opens the gate then and not on a guess (`v1-e40-t45`)."""
+    """The lock's `on_writer_waiting` hook: counts the waits it reports and tells the test when the
+    number it expects have started, so the test opens the gate then and not on a guess
+    (`v1-e40-t45`). While the gate is shut each writer waits once, so the count is the writers."""
 
     def __init__(self, expected: int) -> None:
         self.expected = expected
@@ -444,6 +445,7 @@ def test_writers_waiting_together_share_one_renewal(start_delay: float) -> None:
 
     writers = [in_thread(write) for _ in range(5)]
     all_wait = waiting.all_waiting.wait(timeout=5)
+    waited_before_the_gate = waiting.count
     renewed_before_the_gate = store.replaced
 
     store.gate.set()
@@ -452,7 +454,7 @@ def test_writers_waiting_together_share_one_renewal(start_delay: float) -> None:
         thread.join(timeout=5)
         assert failures == []
 
-    assert all_wait, f"{waiting.count} of five writers waited on the renewal in flight"
+    assert all_wait, f"{waited_before_the_gate} of five writers waited on the renewal in flight"
     assert renewed_before_the_gate == 0
     assert store.replaced == 2, "five writers that asked during one renewal share the next one"
 

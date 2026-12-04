@@ -695,6 +695,41 @@ report*.
   (PM review of the build, 2026-12-02; context of 2026-12-03). The comparison is under *Baseline
   results*.
 
+## Addendum 2026-12-03: the coach's calls on Haiku's pending cards
+
+Appended after the report above. Earlier sections that say these cards are pending the coach are
+left as written. The coach gave his calls in the session on 2026-12-03, after opening Haiku's
+lowest-F1 DOCX files beside each case's `expected.docx`. They are restated here in my words, with no
+card text. The counts beside them come from the local detail file and the digest-checked snapshot
+copies; only counts were printed.
+
+| Card | Split | The coach's call | Measured (Haiku 4.5) |
+|---|---|---|---|
+| pf-001 | held-out | **Genuine model miss.** Only about six words are highlighted, the tag is much longer than the highlighted text, and the card is much shorter than the expected one. | 6 whole words highlighted, plus 2 part-words. The tag is 18 words. The cut is 84 words against the coach's 551, with no overlap. |
+| pf-014 | held-out | **Genuine model miss: no card was really cut.** Only three whole words are in it, and it opens on a stray letter left over from the word before. | The cut is 3 whole words after one part-word: it starts inside a word, one of Haiku's 6 such starts. Every character is highlighted. The tag is 21 words; the coach's cut is 632 words. |
+| policy-005 | held-out | **Genuine model miss: no card was cut.** The card has no words, yet it shows a tag, and it misses the expected card entirely. | Haiku's selection was refused after its repair (`MODEL_OUTPUT_INVALID`), so the card has no evidence (`CARD_INCOMPLETE`) and scores 0 on every metric. Sonnet cut this card. |
+
+None of the three is a labelling error, so no label changes. Haiku's lowest five, with the coach's
+calls:
+* pf-001, pf-014 and policy-005: genuine model misses.
+* ld-011 and pf-022: called genuine misses on Sonnet's cuts. Haiku's cuts of both also miss the
+  coach's segments entirely.
+
+**Why the policy-005 card has a tag.** `CardService.cut_card` starts every card with the research
+need as its tag (`packages/debate_core/src/debate_core/application/card_service.py:134`). Only a
+selection that is answered replaces it with the model's tag (line 144). When the selection is
+refused, the card keeps the need as its tag, and the renderer draws it in the tag's place. The model
+wrote no tag for it. The detail file confirms this: it records no model tag for policy-005.
+
+**Follow-ups:**
+* **The harness's DOCX for a refused card**, here: it should be labelled as refused, or the tag left
+  blank, so the coach is not shown the need as if it were the model's tag. That is a small change in
+  `scripts/run_card_span_eval.py`, for the PM to place.
+* **Whether `cut` should show the research need as the tag of a card whose selection was refused**,
+  in the product: a question for the epic that owns `CardService` (v1-e05). Nothing was changed in
+  this task.
+* **pf-014's opening fragment** is the selection-boundary finding under *Baseline results*.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

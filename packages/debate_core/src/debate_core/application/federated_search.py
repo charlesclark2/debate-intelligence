@@ -71,7 +71,17 @@ Two cases are counted as before:
   rule, not a gap in settings.
 
 :func:`partial_providers` names the providers that did not answer in full by the same reckoning, so
-it never names one the status left out.
+it never names one the status left out, and :func:`counted_providers` the providers it counts: a
+partial search's message counts and names those alone (v1-e07-t24).
+
+## When no provider was asked
+
+The outcome records which selected providers settings do not enable (`not_enabled`) and which they
+enable but could not build (`unbuilt`), as it records `uncounted`. :func:`no_provider_advice` reads them
+to choose the hint that still fits after each provider's own line (v1-e07-t24): none when every one is
+unbuilt and its line names its cure, as a keyless GovInfo's or Semantic Scholar's does; no enabling
+when every one is enabled; enabling only the ones not enabled beside unbuilt ones; and the hint as
+before when every one is not enabled, one is off its topic, or none was selected.
 
 ## Storage
 
@@ -89,6 +99,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 from typing import Final
 
 from debate_core.application.errors import (
@@ -125,7 +136,11 @@ __all__ = [
     "FederatedSearchService",
     "NO_TOPICS",
     "NOT_ENABLED_CURE",
+    "NoProviderAdvice",
+    "NoProviderHint",
     "SearchTopics",
+    "counted_providers",
+    "no_provider_advice",
     "partial_providers",
     "search_status",
     "selected_providers",
@@ -168,6 +183,72 @@ def partial_providers(
     return tuple(
         dict.fromkeys(status.provider for status in _counted(statuses, uncounted) if not _in_full(status))
     )
+
+
+def counted_providers(
+    statuses: Sequence[ProviderStatus], *, uncounted: Collection[str] = ()
+) -> tuple[str, ...]:
+    """The providers the status counts, by name, each once, in the order first asked (v1-e07-t24).
+
+    Every provider with a call :func:`search_status` counts, so :func:`partial_providers` names some
+    of these and never another: a partial search's message says "N of M" over these alone.
+    """
+    return tuple(dict.fromkeys(status.provider for status in _counted(statuses, uncounted)))
+
+
+class NoProviderHint(StrEnum):
+    """What a search, or a digest, that asked no provider still has to say after its providers' lines
+    (v1-e07-t24).
+
+    Each selected provider's line already names its state and, for a gap in settings, its cure. The
+    hint says what the lines leave out: where `providers.enabled` is, and that other providers can be
+    named.
+    """
+
+    SETTINGS = "settings"
+    """The hint as it was before v1-e07-t24: name enabled providers, or enable them. Every selected
+    provider is not enabled, one is off its topic, or none was selected."""
+    NOT_ENABLED_ONES = "not_enabled_ones"
+    """Some selected providers are not enabled and the others enabled but unbuilt: enabling is the cure
+    for the ones in :attr:`NoProviderAdvice.not_enabled` only."""
+    NAMED_PROVIDERS = "named_providers"
+    """Every selected provider is enabled but unbuilt, and a line names no cure: name other providers,
+    without enabling what is enabled."""
+    NONE = "none"
+    """Every selected provider is enabled but unbuilt, and each line names its cure: nothing to add."""
+
+
+@dataclass(frozen=True, slots=True)
+class NoProviderAdvice:
+    """Which hint a search, or a digest, that asked no provider gives, and the selected providers
+    settings do not enable, in the order they were first asked."""
+
+    hint: NoProviderHint
+    not_enabled: tuple[str, ...] = ()
+
+
+def no_provider_advice(
+    statuses: Sequence[ProviderStatus], *, not_enabled: Collection[str] = (), unbuilt: Collection[str] = ()
+) -> NoProviderAdvice:
+    """Which hint fits a search, or a digest, that asked no provider (v1-e07-t24).
+
+    `statuses` are its calls, each `not_configured`; `not_enabled` and `unbuilt` the outcome's
+    (:attr:`~debate_core.application.federated_search_types.SearchOutcome.not_enabled`,
+    :attr:`~debate_core.application.federated_search_types.SearchOutcome.unbuilt`). A selected provider
+    in neither is off its topic. An unbuilt provider's line names its cure when
+    :func:`~debate_core.application.provider_credentials.missing_credential_cure` has one, as
+    :func:`_with_cure` writes it.
+    """
+    selected = tuple(dict.fromkeys(status.provider for status in statuses))
+    to_enable = tuple(name for name in selected if name in not_enabled)
+    others = [name for name in selected if name not in not_enabled]
+    if not others or any(name not in unbuilt for name in others):
+        return NoProviderAdvice(NoProviderHint.SETTINGS, to_enable)
+    if to_enable:
+        return NoProviderAdvice(NoProviderHint.NOT_ENABLED_ONES, to_enable)
+    if all(missing_credential_cure(name) is not None for name in others):
+        return NoProviderAdvice(NoProviderHint.NONE)
+    return NoProviderAdvice(NoProviderHint.NAMED_PROVIDERS)
 
 
 def _counted(statuses: Sequence[ProviderStatus], uncounted: Collection[str]) -> list[ProviderStatus]:
@@ -298,6 +379,25 @@ class FanOutStage:
             for name in self.selection(request)
             if name not in built and self._topics.allows(name, request.topic_id)
         )
+
+    def not_enabled(self, request: SearchRequest) -> tuple[str, ...]:
+        """The selected providers settings do not enable, that `request`'s topic allows, in selection
+        order (v1-e07-t24): each recorded with :data:`NOT_ENABLED_CURE`."""
+        built = {provider.name for provider in self._providers.providers}
+        return tuple(
+            name
+            for name in self._allowed(request)
+            if name not in built and name not in self._providers.not_configured
+        )
+
+    def unbuilt(self, request: SearchRequest) -> tuple[str, ...]:
+        """The selected providers settings enable but could not build, a key or the contact email
+        missing, that `request`'s topic allows, in selection order (v1-e07-t24)."""
+        return tuple(name for name in self._allowed(request) if name in self._providers.not_configured)
+
+    def _allowed(self, request: SearchRequest) -> tuple[str, ...]:
+        """The selected providers `request`'s topic allows, in selection order."""
+        return tuple(name for name in self.selection(request) if self._topics.allows(name, request.topic_id))
 
     @property
     def deadline_seconds(self) -> float:
@@ -547,4 +647,6 @@ class FederatedSearchService:
             ranked_candidates=state.ranked_candidates,
             articles=state.articles,
             uncounted=uncounted,
+            not_enabled=self._fan_out.not_enabled(request),
+            unbuilt=self._fan_out.unbuilt(request),
         )

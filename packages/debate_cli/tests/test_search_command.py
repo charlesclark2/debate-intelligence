@@ -1219,6 +1219,24 @@ def test_semantic_scholar_alone_without_a_key_not_configured_asks_no_provider_an
     assert error["message"] == f"no provider was asked:\n{SEMANTIC_SCHOLAR_NOT_COUNTED}"
 
 
+def test_no_provider_asked_for_semantic_scholar_alone_without_a_key_gives_no_hint_and_keeps_the_hint_key(
+    seams: Seams, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Semantic Scholar is enabled: its line names the key, so nothing tells the student to enable it
+    (v1-e07-t24). The JSON error keeps every key, `hint` null."""
+    seams.registry_override = False
+    monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["semantic_scholar"]')
+
+    result = search("midterm elections", "--since", "2026-09-14")
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    assert "providers.enabled" not in result.stderr
+    assert "--providers" not in result.stderr
+    error = envelope(search("midterm elections", "--since", "2026-09-14", "--format", "json"))["error"]
+    assert set(error) == {"code", "message", "exit_code", "details", "hint"}
+    assert (error["code"], error["exit_code"], error["hint"]) == ("NO_PROVIDER_ENABLED", 1, None)
+
+
 def test_semantic_scholar_named_with_providers_and_without_a_key_not_configured_keeps_the_search_partial(
     seams: Seams, monkeypatch: pytest.MonkeyPatch
 ) -> None:

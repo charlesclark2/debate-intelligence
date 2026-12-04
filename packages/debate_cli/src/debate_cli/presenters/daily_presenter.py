@@ -34,15 +34,22 @@ from debate_cli.presenters.search_presenter import (
     NO_PROVIDER_ENABLED_CODE,
     SEARCH_FAILED_CODE,
     SEARCH_PARTIAL_CODE,
+    WHERE_ENABLED,
     display_date,
     no_provider_asked_message,
+    partial_message,
     provider_calls_json,
     provider_summaries,
     status_footer_lines,
 )
 from debate_core.application.batch_cut_service import BatchReport
 from debate_core.application.digest_service import Digest, DigestItem
-from debate_core.application.federated_search import partial_providers
+from debate_core.application.federated_search import (
+    NoProviderAdvice,
+    NoProviderHint,
+    no_provider_advice,
+    partial_providers,
+)
 from debate_core.domain import SearchStatus
 from debate_core.domain.discovery import ProviderOutcome
 
@@ -278,13 +285,9 @@ def digest_failure(digest: Digest, payload: dict[str, JsonValue], exit_code: Exi
     summaries = provider_summaries(digest.provider_statuses, uncounted=digest.uncounted)
     panel = {summary.provider: summary.line().removeprefix(f"{summary.provider}: ") for summary in summaries}
     if exit_code is ExitCode.SEARCH_PARTIAL:
-        missing = [summary for summary in summaries if summary.outcome != "ok"]
         return CommandFailure(
             code=SEARCH_PARTIAL_CODE,
-            message=(
-                f"{len(missing)} of {len(summaries)} providers did not answer in full: "
-                + ", ".join(f"{summary.provider} ({summary.outcome})" for summary in missing)
-            ),
+            message=partial_message(digest.provider_statuses, uncounted=digest.uncounted),
             exit_code=exit_code,
             details=payload,
             panel_details=panel,
@@ -309,9 +312,25 @@ def digest_failure(digest: Digest, payload: dict[str, JsonValue], exit_code: Exi
         details=payload,
         panel_details=panel,
         panel_message=panel_message,
-        hint="Enable the preset's providers in providers.enabled "
-        "(config/profiles/<env>.toml, or DEBATE_PROVIDERS__ENABLED).",
+        hint=_no_provider_hint(
+            no_provider_advice(
+                digest.provider_statuses, not_enabled=digest.not_enabled, unbuilt=digest.unbuilt
+            )
+        ),
     )
+
+
+def _no_provider_hint(advice: NoProviderAdvice) -> str | None:
+    """`daily`'s hint when it asked no provider, in the words for the hint `debate_core` chose
+    (v1-e07-t24). A digest names no providers, so its hint is the `providers.enabled` clause alone, and
+    none when every preset provider is enabled."""
+    match advice.hint:
+        case NoProviderHint.SETTINGS:
+            return f"Enable the preset's providers in providers.enabled {WHERE_ENABLED}."
+        case NoProviderHint.NOT_ENABLED_ONES:
+            return f"Enable {', '.join(advice.not_enabled)} in providers.enabled {WHERE_ENABLED}."
+        case NoProviderHint.NAMED_PROVIDERS | NoProviderHint.NONE:
+            return None
 
 
 def auto_cut_payload(

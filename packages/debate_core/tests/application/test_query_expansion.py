@@ -323,7 +323,7 @@ COACH_REVIEWED_FILE = (
 def test_the_committed_taxonomy_validates_and_every_argument_has_a_template_for_each_need_of_its_family(
     committed: ArgumentTaxonomy,
 ) -> None:
-    assert committed.taxonomy_version == "1.7.0"
+    assert committed.taxonomy_version == "1.8.0"
     assert {family.id: [need.id for need in family.needs] for family in committed.families} == FAMILY_NEEDS
     for argument in committed.arguments:
         family = committed.family_of(argument)
@@ -463,7 +463,11 @@ def test_the_committed_taxonomy_takes_topic_presets_word_for_word_from_committed
 ) -> None:
     topics = yaml.safe_load((REPOSITORY / "config" / "landscape" / "topics.yaml").read_text(encoding="utf-8"))
     resolutions = {topic["id"]: topic.get("resolution") for topic in topics["topics"]}
-    assert [topic.id for topic in committed.topics] == ["policy-2026-27-nhi", "ld-2026-nov-dec-de-extinction"]
+    assert [topic.id for topic in committed.topics] == [
+        "policy-2026-27-nhi",
+        "ld-2026-nov-dec-de-extinction",
+        "ld-2027-jan-feb-military-ai",
+    ]
     for topic in committed.topics:
         resolution = resolutions[topic.id]
         assert resolution is not None, f"{topic.id} has no committed resolution to take values from"
@@ -871,7 +875,7 @@ def test_template_expansion_of_politics_da_link_on_health_insurance(committed: A
     expansion = expand(request_for("health insurance", argument="politics-da", need="link"), committed)
     since = NOW - timedelta(days=1826)
     assert expansion == SearchExpansion(
-        taxonomy_version="1.7.0",
+        taxonomy_version="1.8.0",
         argument="politics-da",
         need="link",
         variables={"query": "health insurance", "topic": "health insurance"},
@@ -1205,7 +1209,7 @@ def test_template_expansion_of_politics_da_link_on_the_nhi_topic_crosses_the_coa
     expansion = expand(nhi_link(), committed)
 
     assert expansion == SearchExpansion(
-        taxonomy_version="1.7.0",
+        taxonomy_version="1.8.0",
         argument="politics-da",
         need="link",
         topic_id=NHI,
@@ -1912,7 +1916,7 @@ def test_template_expansion_of_politics_da_link_on_the_nhi_topic_pairs_the_agend
     expansion = expand(nhi_link(variables={"bill": AGENDA_ITEM}), committed)
 
     assert expansion == SearchExpansion(
-        taxonomy_version="1.7.0",
+        taxonomy_version="1.8.0",
         argument="politics-da",
         need="link",
         topic_id=NHI,
@@ -2674,5 +2678,19 @@ def test_the_committed_taxonomy_de_extinction_preset_names_its_topic_and_no_mech
         Event.LD,
         ReviewStatus.COACH_REVIEWED,
         {"topic": "de-extinction"},
+        (),
+    )
+
+
+def test_the_committed_taxonomy_military_ai_preset_names_its_topic_and_no_mechanisms(
+    committed: ArgumentTaxonomy,
+) -> None:
+    """v1-e08-t30: the coach chose the resolution's whole subject on 2026-12-07, so that the expansion stays
+    on military uses; an LD resolution has no plan, so it lists no mechanisms."""
+    topic = next(topic for topic in committed.topics if topic.id == "ld-2027-jan-feb-military-ai")
+    assert (topic.format, topic.review, topic.variables, topic.mechanisms) == (
+        Event.LD,
+        ReviewStatus.COACH_REVIEWED,
+        {"topic": "artificial intelligence for offensive military operations"},
         (),
     )

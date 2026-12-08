@@ -38,7 +38,9 @@
 # 2026-11-11) gives the NHI preset the link templates the politics DA's mechanism queries cross; no
 # argument entry changes. Version 1.7.0 (v1-e08-t23, the coach's choice of 2026-12-02) gives the NHI
 # preset the agenda-item template that pairs a politics DA's agenda item with the mechanisms; no
-# argument entry changes.
+# argument entry changes. Version 1.8.0 (v1-e08-t30) adds the January-February 2027 LD military AI
+# topic preset, its topic the coach's choice of 2026-12-07 taken word for word from the committed
+# resolution, and the topic's own LD arguments the coach approved.
 #
 # Ids: an argument the Policy landscape taxonomy also counts (config/landscape/taxonomies/) uses the
 # landscape's id, and says so in landscape_id. The spelling in the task spec is an alias
@@ -46,7 +48,7 @@
 #
 # Schema 2 (v1-e08-t08): `families`, each with its kinds and needs, replaces the one `needs` list.
 schema_version: 2
-taxonomy_version: 1.7.0
+taxonomy_version: 1.8.0
 
 variables:
   query: What the debater typed as the search query.
@@ -1253,3 +1255,10 @@ topics:
     review: coach_reviewed
     variables:
       topic: de-extinction
+  # The coach's choice of 2026-12-07 (v1-e08-t30): the resolution's whole subject, so that every query
+  # stays on military uses of AI rather than AI in general.
+  - id: ld-2027-jan-feb-military-ai
+    format: LD
+    review: coach_reviewed
+    variables:
+      topic: artificial intelligence for offensive military operations

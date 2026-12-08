@@ -1743,6 +1743,57 @@ def test_a_topic_alone_searches_the_query_as_typed(seams: Seams) -> None:
     assert seams.providers.openalex_queries() == ["midterm elections"]
 
 
+MILITARY_AI: Final = "ld-2027-jan-feb-military-ai"
+"""The January-February 2027 LD topic (v1-e08-t30)."""
+
+
+def test_the_military_ai_topic_alone_is_accepted_and_searches_the_query_as_typed(seams: Seams) -> None:
+    result = search("autonomous weapons", "--topic", MILITARY_AI)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert seams.providers.openalex_queries() == ["autonomous weapons"]
+
+
+def test_a_framework_search_on_the_military_ai_topic_fills_the_coachs_topic_value(
+    seams: Seams, data_dir: Path
+) -> None:
+    """v1-e08-t30: util's eight committed framework-good templates, by hand, with {topic} the coach's
+    choice of 2026-12-07 from the committed resolution, in one OpenAlex request."""
+    result = search(
+        "autonomous weapons",
+        "--argument",
+        "util",
+        "--need",
+        "framework-good",
+        "--topic",
+        MILITARY_AI,
+        "--format",
+        "json",
+    )
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert seams.providers.openalex_queries() == [
+        joined(
+            "utilitarianism good framework",
+            "predictions good policy making",
+            "expert predictions accurate",
+            "utilitarianism inevitable",
+            "artificial intelligence for offensive military operations utilitarianism",
+            "policy making good",
+            "critique cedes the political",
+            "evaluation extinction first",
+        )
+    ]
+    search_id = envelope(result)["data"]["search_id"]
+    [(document,)] = stored(data_dir, f"SELECT document FROM searches WHERE search_id = '{search_id}'")  # noqa: S608
+    expansion = json.loads(document)["expansion"]
+    assert (expansion["argument"], expansion["need"], expansion["topic_id"]) == (
+        "util",
+        "framework-good",
+        MILITARY_AI,
+    )
+
+
 def test_an_unknown_topic_alone_exits_2_listing_the_topics_and_searches_nothing(seams: Seams) -> None:
     result = search("health insurance", "--topic", "policy-2025-26-nhi")
 

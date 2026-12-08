@@ -72,8 +72,18 @@ The round's report is committed at `6093a0b`.
 * **Next.** The held-out block for 1.1.0, recorded once on a later day, and the coach's review of
   round 1's five lowest dev cards, are under *Operator follow-ups*.
 
-**The Goal stays `InProgress`.** ac3 is the operator's and the coach's: up to two more dev rounds,
-the kept round's held-out recording, and the coach's review.
+**1.1.0's held-out split was recorded once (2026-12-07).** It was recorded after the folder check
+was fixed (see *Decisions and assumptions*). Its report is committed; see *The rounds' results*.
+* 10 cards (11 cases), 0 refused, `unsupported_text_rate` 0.
+* Selection F1, macro: 0.5349, against the baseline's held-out 0.3213.
+* Read-text completeness, pooled: 0.3866, against 0.3144.
+* All 10 held-out cards improved on the baseline.
+* 26 calls, 6 repairs, $1.04, against the $0.82 estimated.
+* The held-out replay, round 1's dev report and the Sonnet 4.6 baseline all reproduce.
+* Nothing was tuned on it.
+
+**The Goal stays `InProgress`.** ac3's last part is the coach's review of round 1's five lowest dev
+cards.
 
 ## Questions for the PM
 
@@ -644,8 +654,9 @@ v1-e09-t03's report. The dev profile's limit is **$100** (`debate-research --jso
 
 ## The rounds' results
 
-Every figure is from the **dev** split, in counts and case IDs. No held-out mark, text or score was
-read.
+Every figure is from the **dev** split, in counts and case IDs, except the held-out section at the
+end. No held-out mark, text or score was read while tuning; held-out was recorded and read once,
+after tuning stopped.
 
 | | Baseline (1.0.0) | Round 1 (1.1.0) | Round 2 (1.2.0) |
 |---|---|---|---|
@@ -696,11 +707,35 @@ read.
      * in round 1, two rationales quoting 12 consecutive words of the source, caught by the
        evidence-integrity check.
 
+### Held-out, the kept version (1.1.0), recorded once (2026-12-07)
+
+Read after tuning stopped, and never tuned on. The baseline column is the Sonnet 4.6 baseline's own
+held-out figures.
+
+| | Baseline (1.0.0) | 1.1.0 |
+|---|---|---|
+| Selection F1, macro | 0.3213 | **0.5349** |
+| Read-text completeness, pooled | 0.3144 | **0.3866** |
+| `unsupported_text_rate` | 0 | 0 |
+| Refused cards | 0 | 0 |
+| Calls, repairs, cost | (within the baseline's 70, 10, $1.66) | 26, 6, $1.04 |
+
+* **Card by card (selection F1), all 10 improved:** `ld-007`, `ld-011` (0 to 0.354), `ld-015`,
+  `pf-001`, `pf-003`, `pf-014`, `pf-021`, `pf-035`, `policy-002` (with `policy-016`), `policy-005`.
+* **Held-out tracks dev.** F1 0.5349 on held-out against 0.5146 on dev. Completeness 0.3866
+  against 0.4097.
+* **The gain comes from recall, as on dev.** Macro selection recall rose from 0.2414 to 0.5338,
+  with precision about level (0.7790 to 0.7308).
+* **Within the cut, markup is less exact than the baseline's.** Underline recall within the
+  selection fell from 0.8120 to 0.5943. Highlight precision fell from 0.2567 to 0.1645. Coverage of
+  the coach's read text still rose, because far more of it is now inside the cut.
+* **Cost.** $1.04 against the $0.82 estimated, with 6 repairs on 26 calls.
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-prompts-cut-what-the-coach-cuts` | Built; round 1 kept, round 2 not kept, tuning stopped; held-out and the coach's review open | Its criterion passes (below). The rounds, the held-out recording and the coach's review are ac3's, the operator's. |
+| `card-prompts-cut-what-the-coach-cuts` | Built; round 1 kept, round 2 not kept, tuning stopped; held-out recorded; the coach's review open | Its criterion passes (below). The rounds, the held-out recording and the coach's review are ac3's, the operator's. |
 
 ## Acceptance criteria
 
@@ -708,7 +743,7 @@ read.
 |---|---|---|
 | ac1: the proposal, with each round's cost, is ruled on by the PM before any prompt or code changes | PASS | Proposal committed at `ff7ac9f`, with no prompt, code or test changed. The PM ruled 2026-12-03 (above). The first prompt or code change came after, at `914e511` (the spec amendment) and `4e0a7e8`. |
 | ac2: the new versions (and the snap, if ruled) hold by tests on the invented corpus shown failing first, the old versions unchanged and still replayable | PASS | **Red** at `4e0a7e8`, against skeletons (`word_edges` returning its input, the version options ignored, the summary empty): 59 failed, 28 passed, 6 errors (the summary fixture's own assertion). Of the 59, 19 are `FileNotFoundError`: each test looked for the 1.0.0-named report, and the skeleton named every 1.0.0 run `card.select-1.1.0…` (fact 1, shown live). **Green** at `c041d38`: 144 passed over the four files. **Old versions unchanged:** `git diff origin/dev -- prompts/card/select.md prompts/card/markup.md` is empty; the lock diff removes no line; `lock_prompts.py --check` → exit 0. **Old versions replayable, real corpus, offline:** `run_card_span_eval.py --as-recorded <report>` for each committed baseline → "this replay reproduces <report>", exit 0. Haiku: 30 cards, 67 calls, 8 repairs. Sonnet: 70 calls, 10 repairs. Each took about 3 s, and each committed file's SHA-1 was the same before and after. |
-| ac3: the operator's dev rounds scored against the Sonnet 4.6 baseline, the kept round raises dev F1 and read-text completeness with `unsupported_text_rate` 0, its held-out score recorded once, the coach's review of its five lowest dev cards | NOT RUN | The operator's and the coach's; no session makes a real model call. **Round 1 recorded and kept** (2026-12-04, `6093a0b`): dev F1 0.3619 → 0.5146, completeness 0.3585 → 0.4097, `unsupported_text_rate` 0, no refusals. **Round 2 recorded, not kept** (2026-12-04, `4b3ed3b`): F1 0.4578, completeness 0.3127, 2 refused. 1.1.0 stays the candidate and tuning stops (ruling B). Open: 1.1.0's held-out recording (once, on a later day) and the coach's review of its five lowest dev cards. |
+| ac3: the operator's dev rounds scored against the Sonnet 4.6 baseline, the kept round raises dev F1 and read-text completeness with `unsupported_text_rate` 0, its held-out score recorded once, the coach's review of its five lowest dev cards | NOT RUN | The operator's and the coach's; no session makes a real model call. **Round 1 recorded and kept** (2026-12-04, `6093a0b`): dev F1 0.3619 → 0.5146, completeness 0.3585 → 0.4097, `unsupported_text_rate` 0, no refusals. **Round 2 recorded, not kept** (2026-12-04, `4b3ed3b`): F1 0.4578, completeness 0.3127, 2 refused. 1.1.0 stays the candidate and tuning stops (ruling B). **Held-out recorded once** (2026-12-07): F1 0.3213 → 0.5349, completeness 0.3144 → 0.3866, 0 refused, `unsupported_text_rate` 0, all 10 cards improved, $1.04; not tuned on. Open: the coach's review of round 1's five lowest dev cards. |
 | Node: `uv run pytest tests/evals/card_spans` | PASS | `uv run pytest tests/evals/card_spans` → 114 passed in 5.44 s. |
 
 **The snap's tests** (`packages/debate_core/tests/evidence/test_word_edges.py`, 30) count every offset by
@@ -831,7 +866,7 @@ repairs, 0.99 USD.
   each card against the kept round, the span count, and the run's calls, repairs and cost.
 * `prompts/card/select@1.2.0.md`, `prompts/card/markup@1.2.0.md`, `prompts/prompts.lock.json`:
   round 2's versions, released and locked (ruling B).
-* The committed round reports: `tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json` and `.md` (round 1), and `…card.select-1.2.0+card.markup-1.2.0…__dev.json` and `.md` (round 2).
+* The committed round reports: `tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json` and `.md` (round 1), and `…card.select-1.2.0+card.markup-1.2.0…__dev.json` and `.md` (round 2). Also 1.1.0's held-out report, `…card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out.json` and `.md`.
 * `tests/evals/card_spans/invented_corpus.py`: worlds recorded at named versions, a second root
   (`record_versions`), and the LD card answering inside two words.
 * Tests: `packages/debate_core/tests/evidence/test_word_edges.py` (new),
@@ -1025,6 +1060,9 @@ A recording the guard stops partway is recorded again from the start, on a day w
    coach reviews the kept version's five lowest dev cards.
 
 ### Held-out: `card.select` 1.1.0 and `card.markup` 1.1.0, recorded once (ruling B, item 6)
+
+**Done, 2026-12-07.** The first paste stopped at the folder check before any call; after the fix, the
+second recorded and every replay reproduced. The figures are in *The rounds' results*.
 
 **When.** On any day after 2026-12-04 that is not a Wednesday; the block checks both. Two
 recordings were already made on 2026-12-04, and the ruling's limit is two a day.

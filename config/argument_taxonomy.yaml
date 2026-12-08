@@ -788,8 +788,9 @@ arguments:
   # offensive military operations" from the topic preset, so each argument names it in one link template
   # and its other templates name the military context themselves. The coach's impact rule: arguments one
   # to five each reach extinction, through nuclear war or a named mechanism; precision and just war weighs
-  # international law adherence, soft power, credibility, and the worse aggression that follows abandoning
-  # just war theory: impacts weighable at the end of the round.
+  # international law adherence, soft power and credibility, each through to a terminal impact of war or
+  # extinction, and the worse aggression that follows abandoning just war theory: impacts weighable at the
+  # end of the round.
   # ---------------------------------------------------------------------------------------------
 
   - id: threshold-for-war
@@ -945,8 +946,9 @@ arguments:
     note: >-
       A negative contention: AI targeting is more precise, so it spares civilians and keeps war within
       just war theory's distinction and proportionality. The coach's impacts (2026-12-07), weighable at the
-      end of the round: adherence to international law, soft power, credibility, and the worse aggression
-      that follows abandoning just war theory.
+      end of the round: adherence to international law, soft power and credibility, each searched through
+      to its terminal impact (it prevents war; its collapse ends in nuclear war and extinction), and the
+      worse aggression that follows abandoning just war theory.
     templates:
       uniqueness:
         - {text: "civilian casualties modern warfare"}
@@ -960,8 +962,14 @@ arguments:
         - {text: "{query} jus in bello discrimination"}
       impact:
         - {text: "civilian casualties international law adherence"}
+        - {text: "international law adherence prevents war"}
+        - {text: "international law collapse nuclear war extinction"}
         - {text: "{query} civilian casualties soft power"}
+        - {text: "soft power prevents war"}
+        - {text: "soft power decline great power war extinction"}
         - {text: "civilian casualties undermine credibility"}
+        - {text: "credibility prevents great power war"}
+        - {text: "credibility collapse nuclear war extinction"}
         - {text: "abandoning just war theory worse aggression"}
         - {text: "{query} just war restraint prevents total war"}
       answers:

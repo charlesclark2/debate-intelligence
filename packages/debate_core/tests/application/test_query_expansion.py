@@ -2710,17 +2710,22 @@ MILITARY_AI_ARGUMENTS: Final = (
 def test_the_military_ai_arguments_follow_the_coachs_impact_rule(committed: ArgumentTaxonomy) -> None:
     """The coach, 2026-12-07: arguments one to five each search an impact that reaches extinction, through
     nuclear war or another mechanism; precision and just war searches impacts weighable at the end of the
-    round instead: international law adherence, soft power, credibility, and the worse aggression that
-    follows abandoning just war theory."""
+    round: international law adherence, soft power and credibility, each through to its terminal impact
+    (it prevents war, and its collapse ends in extinction), and the worse aggression that follows
+    abandoning just war theory."""
     by_id = {argument.id: argument for argument in committed.arguments}
     assert [(name, by_id[name].kind) for name, _ in MILITARY_AI_ARGUMENTS] == list(MILITARY_AI_ARGUMENTS)
     for name, _ in MILITARY_AI_ARGUMENTS[:5]:
         impacts = [template.text for template in by_id[name].templates["impact"]]
         assert any("extinction" in text or "existential" in text for text in impacts), name
-    weighed = " | ".join(template.text for template in by_id["precision-and-just-war"].templates["impact"])
-    for words in ("international law adherence", "soft power", "credibility", "abandoning just war theory"):
-        assert words in weighed
-    assert "extinction" not in weighed
+    weighed = [template.text for template in by_id["precision-and-just-war"].templates["impact"]]
+    assert any("abandoning just war theory" in text for text in weighed)
+    for scenario in ("international law", "soft power", "credibility"):
+        own = [text for text in weighed if scenario in text]
+        assert any(text.endswith("prevents war") or "prevents great power war" in text for text in own), (
+            scenario
+        )
+        assert any("extinction" in text for text in own), scenario
     for name, _ in MILITARY_AI_ARGUMENTS:
         argument = by_id[name]
         assert (argument.formats, argument.landscape_id) == ((Event.LD,), None), name

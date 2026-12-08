@@ -82,7 +82,7 @@ spec:
         The report's Operator follow-ups hold the coach's first auto-cut commands on the topic, one block
         each, with expected runtime, cost and what success looks like.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

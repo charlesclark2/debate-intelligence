@@ -66,6 +66,20 @@ topics:
         from: 2026-11-03
         to: 2026-11-03
 
+  # January-February 2027 LD topic (v1-e08-t30), the resolution as the coach gave it in his topic brief
+  # of 2026-12-07. No taxonomy yet: no disclosure on it exists, and its landscape taxonomy is a later
+  # task once disclosures are in the store.
+  - id: ld-2027-jan-feb-military-ai
+    event: LD
+    resolution: >-
+      Resolved: The use of artificial intelligence for offensive military operations is immoral.
+    label: Military AI
+    check_words: [artificial intel, military, autonomous weapon]
+    caselists:
+      - caselist: hsld26
+        from: 2027-01-01
+        to: 2027-02-28
+
   - id: pf-2026-sep-oct-data-center-moratorium
     event: PF
     caselists:

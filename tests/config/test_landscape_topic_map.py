@@ -26,6 +26,7 @@ NHI = "policy-2026-27-nhi"
 SPACE_COLONIZATION = "ld-2026-sep-oct-space-colonization"
 DE_EXTINCTION = "ld-2026-nov-dec-de-extinction"
 DATA_CENTERS = "pf-2026-sep-oct-data-center-moratorium"
+MILITARY_AI = "ld-2027-jan-feb-military-ai"
 
 FLORIDA_BLUE_KEY = (
     "Florida Blue Key Speech and Debate Tournament",
@@ -111,7 +112,9 @@ def test_from_2026_11_10_every_hsld26_disclosure_is_on_de_extinction_by_its_rang
         resolved = topics.resolve_disclosure("hsld26", day, tournament, first_seen={})
         assert resolved is not None
         assert resolved.topic_id == DE_EXTINCTION
-    assert topics.resolve_disclosure("hsld26", date(2027, 1, 5), tournament, first_seen={}) is None
+    january = topics.resolve_disclosure("hsld26", date(2027, 1, 5), tournament, first_seen={})
+    assert january is not None
+    assert january.topic_id == MILITARY_AI
 
 
 def test_the_tournament_entry_lists_only_the_two_public_spellings(topics: TopicMap) -> None:

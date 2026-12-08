@@ -1185,9 +1185,36 @@ the tag and the markup, with no quoted article text. The session records it in t
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-07
 
 **Notes:**
+
+Accepted, merging with `scripts/task pr --partial`. The Goal stays `InProgress`: ac3's last part,
+the coach's review of round 1's five lowest dev cards, is the coach's, which is the case `--partial`
+is for. Merging now puts 1.1.0, the snap and the harness on `dev`, so v1-e09-t04's gate can promote
+1.1.0 while the review is pending. The coach's verdicts are recorded when the task is restarted.
+
+I read the branch against `origin/dev` (23 files; the worktree is clean at `8b01562`) as well as the
+report.
+
+1. **ac1 and ac2 pass.** The proposal (`ff7ac9f`) came before any prompt or code change. The new
+   versions and the snap were red first (`4e0a7e8`), all 12 planted breaks were caught, and both
+   committed baselines still replay byte for byte.
+2. **Prod is untouched, as the spec requires.** `CARD_SELECT_VERSION` and `CARD_MARKUP_VERSION` are
+   not in the diff, and neither is `config/` or `debate_cli`. The only constant added is
+   `SELECTION_SNAP_FROM_VERSION`, so 1.0.0 selections are used as answered.
+3. **ac3, apart from the coach's review, is met.** Round 1 was kept on dev (F1 0.3619 to 0.5146,
+   completeness 0.3585 to 0.4097, 0 unsupported text, 0 refusals). Round 2 was not kept, by the keep
+   rule. Held-out was recorded once and not tuned on (F1 0.3213 to 0.5349, completeness 0.3144 to
+   0.3866, all 10 cards improved). The total spend across the three recordings was $3.10.
+4. **Deviations accepted:** the `card_selection.py` change (ruling 2, written into the spec) and the
+   folder-check fix (held-out ruling, item 3, red at `3eb7b6b`, green at `234286c`, mutant caught).
+   The report says plainly why the first held-out attempt stopped. That is the right way to report it.
+5. **1.2.0 stays released and locked, and is never promoted.** Its dev report is committed as the
+   record of why.
+6. **Follow-ups placed:** the underline merge goes into the next PM batch as a p2. The next
+   `card.markup` version, which wins back markup accuracy inside the cut, is noted for after Blake.
+   The DOCX for a refused card stays on the PM's list.

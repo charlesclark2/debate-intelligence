@@ -781,8 +781,9 @@ arguments:
         - {text: "{topic} proxies not the original species"}
 
   # ---------------------------------------------------------------------------------------------
-  # LD: the military AI topic's own arguments (v1-e08-t30, for the coach's review; his impact rule of 2026-12-07 applied). No landscape
-  # taxonomy counts them yet (a later task, once disclosures exist), so none names a landscape_id. The
+  # LD: the military AI topic's own arguments (v1-e08-t30, the coach's review of 2026-12-07: all six kept,
+  # their impacts changed to his rule). No landscape taxonomy counts them yet (a later task, once
+  # disclosures exist), so none names a landscape_id. The
   # affirmative's contentions (using AI for offensive military operations is immoral) are written as DAs,
   # a cost of the use; the negative's as advantages, a good of it. {topic} is "artificial intelligence for
   # offensive military operations" from the topic preset, so each argument names it in one link template
@@ -798,7 +799,7 @@ arguments:
     kind: da
     formats: [LD]
     aliases: [threshold]
-    review: awaiting_coach_review
+    review: coach_reviewed
     note: >-
       An affirmative contention: machines that fight without risking soldiers lower the political cost of
       war, so leaders start more of them, and more wars mean more chances of nuclear escalation.
@@ -826,7 +827,7 @@ arguments:
     kind: da
     formats: [LD]
     aliases: [responsibility-gap]
-    review: awaiting_coach_review
+    review: coach_reviewed
     note: >-
       An affirmative contention: no one can be held responsible for what an autonomous weapon kills, so
       the laws of war lose their force, and unrestrained warfare escalates.
@@ -855,7 +856,7 @@ arguments:
     kind: da
     formats: [LD]
     aliases: [escalation]
-    review: awaiting_coach_review
+    review: coach_reviewed
     note: >-
       An affirmative contention: autonomous systems act at machine speed, faster than people can stop a
       crisis, so an accident or a misread escalates to a great power war that goes nuclear.
@@ -884,7 +885,7 @@ arguments:
     kind: da
     formats: [LD]
     aliases: [human-dignity]
-    review: awaiting_coach_review
+    review: coach_reviewed
     note: >-
       An affirmative contention: delegating the decision to kill to a machine removes human judgment and
       violates human dignity, and weapons beyond human control are an existential risk.
@@ -913,7 +914,7 @@ arguments:
     kind: advantage
     formats: [LD]
     aliases: [ai-deterrence]
-    review: awaiting_coach_review
+    review: coach_reviewed
     note: >-
       A negative contention: offensive military AI makes deterrence credible, and deterrence prevents the
       great power war that would go nuclear.
@@ -942,7 +943,7 @@ arguments:
     kind: advantage
     formats: [LD]
     aliases: [precision, just-war]
-    review: awaiting_coach_review
+    review: coach_reviewed
     note: >-
       A negative contention: AI targeting is more precise, so it spares civilians and keeps war within
       just war theory's distinction and proportionality. The coach's impacts (2026-12-07), weighable at the

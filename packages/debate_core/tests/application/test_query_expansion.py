@@ -316,7 +316,7 @@ ADDED_KRITIKS = {
 """generic.yaml's named kritiks; generic-k, its catch-all for a card that fits none, is not an argument."""
 
 COACH_REVIEWED_FILE = (
-    REPOSITORY / "packages/debate_core/tests/fixtures/argument_taxonomy/coach_reviewed_1_5_0.yaml"
+    REPOSITORY / "packages/debate_core/tests/fixtures/argument_taxonomy/coach_reviewed_1_8_0.yaml"
 )
 
 
@@ -391,14 +391,15 @@ def test_the_committed_taxonomy_keeps_every_coach_reviewed_entry_as_he_reviewed_
     committed: ArgumentTaxonomy,
 ) -> None:
     """The coach's reviewed entries (1.1.0's nine, the three he approved on 2026-11-02 and the seventeen
-    he approved on 2026-11-04, and the six de-extinction arguments he approved on 2026-11-05: every
-    argument) and the DA and advantage needs' windows are unchanged; an
+    he approved on 2026-11-04, the six de-extinction arguments he approved on 2026-11-05 and the six
+    military AI arguments he approved on 2026-12-07: every argument) and the DA and advantage needs'
+    windows are unchanged; an
     entry added or reshaped later waits for his review."""
     reviewed_file = yaml.safe_load(COACH_REVIEWED_FILE.read_text(encoding="utf-8"))
     reviewed = {
         entry["id"]: entry for entry in reviewed_file["arguments"] if entry["review"] == "coach_reviewed"
     }
-    assert len(reviewed) == 35
+    assert len(reviewed) == 41
     for argument in committed.arguments:
         entry = reviewed.get(argument.id)
         if entry is None:

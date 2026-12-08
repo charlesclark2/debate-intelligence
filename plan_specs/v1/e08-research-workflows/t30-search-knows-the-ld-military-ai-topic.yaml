@@ -1,0 +1,118 @@
+# TASK v1-e08-t30-search-knows-the-ld-military-ai-topic - Search and auto-cut know the January-February 2027 LD military AI topic, in time for Blake
+# Epic: E08 Federated Research Workflows | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e08-t30-search-knows-the-ld-military-ai-topic
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e08-research-workflows
+  annotations:
+    debate/title: "Search and auto-cut know the January-February 2027 LD military AI topic, in time for Blake"
+spec:
+  # Filed by the PM, 2026-12-07, from the coach's priority of 2026-12-07: find and auto-cut evidence
+  # on the new LD topic before the Blake tournament (2026-12-19 to 2026-12-21), which debates it early.
+  description: >-
+    The coach needs to find and cut evidence on the January-February 2027 LD topic before Blake, which
+    uses it early. Today `search --topic` knows only policy-2026-27-nhi and ld-2026-nov-dec-de-extinction,
+    so a search on the new topic gets no topic values and no topic-specific arguments. The coach is the
+    only user of the CLI; students are not affected by this task. The resolution, as the coach gave it in
+    his topic brief: "Resolved: The use of artificial intelligence for offensive military operations is
+    immoral." Topic id: ld-2027-jan-feb-military-ai. (1) `config/landscape/topics.yaml`: a new LD topic
+    with that resolution word for word, label "Military AI", check_words the session proposes from the
+    resolution (for example "artificial intel", "military", "autonomous weapon"), and no
+    taxonomy_version yet (no disclosures exist; a landscape taxonomy is a later task once Blake's
+    disclosures are in the store). Its hsld26 range is 2027-01-01 to 2027-02-28. Blake is the only
+    tournament before 2027-01-01 on this topic: add a tournament entry for it, in the form v1-e32-t06
+    built for Florida Blue Key, covering the hsld26 snapshots from 2026-12-22 to 2026-12-31, with
+    spellings taken from what the store's existing hsld26 rounds write for Blake in earlier seasons or
+    earlier this season (counts and spellings only, never a school or team name). If no Blake spelling
+    can be found in the store, propose the spellings to the PM and stop for a ruling. Every earlier
+    snapshot must resolve exactly as it does today. (2) `config/argument_taxonomy.yaml`: a topic preset
+    for ld-2027-jan-feb-military-ai, its topic value taken word for word from the committed resolution
+    (the same test the NHI and de-extinction presets have). The generic LD framing (util, deontology,
+    structural violence, theory, kritiks) stays as written. Propose, for the coach's review in the
+    session, at most six topic arguments with link templates (for example: AI lowers the threshold for
+    war, accountability gap, escalation and flash wars, deterrence, just war theory, meaningful human
+    control) and add only the ones he approves. (3) A feed file in `config/feeds/` only if the
+    Federal Register or GovInfo is useful on this topic (for example DoD Directive 3000.09 or NDAA
+    provisions); say which in the report. (4) The session writes, under Operator follow-ups, the coach's
+    first commands: one `search --topic ld-2027-jan-feb-military-ai` per approved argument and need, each
+    with `--auto-cut` and a `--max-cost`, with the expected cost at the committed prices and the dev
+    budget's remaining room. No real model or provider call by the session.
+  priority: 1
+  constraints:
+    packages: [config/landscape/topics.yaml, config/argument_taxonomy.yaml, config/feeds, debate_core.arguments, debate_core.domain, packages/debate_core/tests, packages/debate_cli/tests, tests/config, docs/guides]
+    forbidden:
+      - Writing the resolution from memory instead of the wording above
+      - Debater names, school names, team codes or initials in any config, fixture or report
+      - Hardcoding the topic id, resolution or tournament spellings in Python code (config only)
+      - A real model or provider call by the session or in a test
+      - Changing how any earlier snapshot or topic resolves
+      - A landscape taxonomy for this topic (a later task, once disclosures exist)
+  context:
+    - kind: TaskRef
+      name: v1-e08-t04-argument-need-expansion
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e32-t06-ld-de-extinction-taxonomy
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        `config/landscape/topics.yaml` holds ld-2027-jan-feb-military-ai with the resolution word for
+        word, its hsld26 range 2027-01-01 to 2027-02-28 and a Blake tournament entry; the topics config
+        tests pass, and a test shows every existing snapshot fixture resolving to the same topic as
+        before.
+    - id: ac2
+      description: >-
+        `search --topic ld-2027-jan-feb-military-ai` is accepted (exit 0 or a provider outcome, never
+        exit 2) and fills the topic's values in the expansion, shown by a test on recorded fixtures; its
+        topic value is the committed resolution's, by the same test the other presets have.
+    - id: ac3
+      description: >-
+        The coach reviewed the proposed topic arguments in the session; only the approved ones are in
+        `config/argument_taxonomy.yaml`, and the report records what he kept, changed and dropped.
+    - id: ac4
+      description: >-
+        The report's Operator follow-ups hold the coach's first auto-cut commands on the topic, one block
+        each, with expected runtime, cost and what success looks like.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e08-t30-search-knows-the-ld-military-ai-topic-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e08-research-workflows
+spec:
+  description: >-
+    Add the military AI topic to the landscape topics and the search presets, with a Blake tournament
+    entry, the coach's reviewed topic arguments, and his first auto-cut commands.
+  goalRef:
+    name: v1-e08-t30-search-knows-the-ld-military-ai-topic
+  graph:
+    nodes:
+      - id: topic-config-and-presets
+        kind: Task
+        name: Military AI topic in topics.yaml and the search presets
+        description: >-
+          Count Blake's spellings in the store, add the topic and its tournament entry, add the search
+          preset, propose and apply the coach's topic arguments, and write his first auto-cut commands.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Topic and taxonomy config tests pass
+            command: uv
+            args: [run, pytest, tests/config]
+status:
+  phase: Pending

@@ -215,6 +215,16 @@ variable "evidence_search_accounts_user_names" {
   default     = []
 }
 
+variable "evidence_search_earlier_seasons" {
+  description = <<-EOT
+    Earlier seasons a student may pick on the search page (v1-e39-t18), by caselist slug, such as
+    ["hspolicy25", "hsld25"]. Set in terraform.tfvars; name a season only once its index is
+    published to reports/tub/search/seasons/<season>.json in this environment. Empty offers none.
+  EOT
+  type        = list(string)
+  default     = []
+}
+
 # --- The weekly caselist run in the cloud (v1-e40-t02-secrets-token-store-and-login, ADR-0020) ---
 #
 # Identical in both roots; the people are in the gitignored owner.auto.tfvars. The image digest is

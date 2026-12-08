@@ -35,9 +35,13 @@ spec:
     refusals do not rise. The held-out split is recorded once, for the kept round only, and reported,
     never tuned on. The coach reviews the kept round's five lowest dev cards. Promotion to prod goes
     through v1-e09-t04's gate; this task does not change which versions prod resolves.
+    (PM amendment 2026-12-03, ruling 2 on the proposal.) The selection snap runs in
+    CardSelector.select, after the guard accepts the answer and before card.markup is asked, for
+    card.select 1.1.0 and later only, so constraints.packages adds debate_core.application;
+    nothing else in CardSelector changes, and no call-site version constant changes.
   priority: 1
   constraints:
-    packages: [prompts, debate_core.evidence, debate_core.integrations.models, packages/debate_core/tests, tests/evals, scripts, docs/data]
+    packages: [prompts, debate_core.evidence, debate_core.application, debate_core.integrations.models, packages/debate_core/tests, tests/evals, scripts, docs/data]
     forbidden:
       - Tuning on the held-out split
       - A prompt edited without a new version
@@ -63,7 +67,7 @@ spec:
         raises dev selection F1 and read-text completeness with unsupported_text_rate 0, its held-out
         score is recorded once, and the coach has reviewed its five lowest dev cards (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

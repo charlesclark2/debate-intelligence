@@ -31,7 +31,7 @@ from tests.evals.card_spans.metrics import ModelMarks, Range, count_case, eviden
 from tests.evals.card_spans.report import CardResult
 from tests.evals.card_spans.split import in_split
 
-from debate_core.application.card_selection import CardSelector
+from debate_core.application.card_selection import CARD_MARKUP_VERSION, CARD_SELECT_VERSION, CardSelector
 from debate_core.application.card_service import CardService
 from debate_core.application.card_types import CardFailureReason, CutRequest
 from debate_core.application.citation_service import CitationService
@@ -39,7 +39,11 @@ from debate_core.application.errors import InvalidModelOutput
 from debate_core.application.evidence_verifier import EvidenceVerifier
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
-from debate_core.application.structured_output import REPAIR_PROMPT_ID, StructuredOutputGuard
+from debate_core.application.structured_output import (
+    REPAIR_PROMPT_ID,
+    REPAIR_PROMPT_VERSION,
+    StructuredOutputGuard,
+)
 from debate_core.domain import AccessStatus, Article, Card, ProvenanceMode, SourceSnapshot, SpanStyle
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
@@ -50,7 +54,8 @@ from debate_core.domain.model_contracts import (
     TaskClass,
 )
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
-from debate_core.evidence.selection_contract import GeneratedCardMarkup, GeneratedCardSelection
+from debate_core.evidence.selection_contract import CardSelection, GeneratedCardMarkup, GeneratedCardSelection
+from debate_core.evidence.word_edges import boundaries_inside_words
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.integrations.models.usage import ModelPricing
 from debate_core.testing.fakes.card_edit_log import InMemoryCardEditLog
@@ -61,7 +66,15 @@ from debate_core.testing.fakes.persistence import (
     InMemorySnapshotStore,
 )
 
-__all__ = ["CardRun", "CardSeam", "CountingRouter", "ModelAnswer", "run_groups", "select_groups"]
+__all__ = [
+    "CardRun",
+    "CardSeam",
+    "CountingRouter",
+    "ModelAnswer",
+    "PromptVersions",
+    "run_groups",
+    "select_groups",
+]
 
 CardSeam = Callable[[CardGroup, Card], Card]
 """Changes a cut card before the harness checks it: the test seam ac3's injected fixture goes through."""
@@ -70,6 +83,15 @@ OWNER_ID: Final = "00000000000000000000000001"
 """The owner every golden card is cut for: the CLI's one local owner (`LOCAL_OWNER_ID`)."""
 
 _REFUSALS: Final = frozenset({CardFailureReason.MODEL_OUTPUT_INVALID})
+
+
+@dataclass(frozen=True)
+class PromptVersions:
+    """The prompt versions a run cuts with (v1-e09-t09): by default, the ones production is pinned to."""
+
+    select: str = CARD_SELECT_VERSION
+    markup: str = CARD_MARKUP_VERSION
+    repair: str = REPAIR_PROMPT_VERSION
 
 
 @dataclass(frozen=True)
@@ -88,6 +110,8 @@ class CountingRouter:
     def __init__(self, inner: ModelRouter) -> None:
         self.inner = inner
         self.calls: list[CallRecord] = []
+        self.selections: list[CardSelection] = []
+        """Every selection a model answered and the guard's schema accepted, as answered: before any snap."""
 
     async def generate_structured[OutputT: BaseModel](
         self,
@@ -117,6 +141,8 @@ class CountingRouter:
                 response.usage.output_tokens,
             )
         )
+        if isinstance(response.output, CardSelection):
+            self.selections.append(response.output)
         return response
 
     async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
@@ -169,6 +195,8 @@ class CardRun:
     card: Card
     snapshot: SourceSnapshot
     verifier_codes: tuple[str, ...] = field(default=())
+    snap_moved_boundaries: int = 0
+    """How many passage starts and ends the selection snap moved to a word's edge (v1-e09-t09)."""
 
 
 def select_groups(groups: Sequence[CardGroup], splits: Mapping[str, str], chosen: str) -> list[CardGroup]:
@@ -264,6 +292,7 @@ async def _cut(
     snapshot_folder: Path,
     pricing: ModelPricing | None,
     card_seam: CardSeam | None,
+    versions: PromptVersions,
 ) -> CardRun:
     case = group.first
     text = load_text(case, snapshot_folder)
@@ -281,7 +310,11 @@ async def _cut(
     ids = SequentialIdGenerator("CARD", start=number * 1000)
     snapshot_service = SnapshotService(blobs=blobs, clock=clock, id_generator=ids)
     verifier = EvidenceVerifier(articles=articles, snapshots=snapshot_service, clock=clock)
-    selector = _RecordingSelector(CardSelector(StructuredOutputGuard(router, registry)))
+    guard = StructuredOutputGuard(router, registry, repair_prompt_version=versions.repair)
+    selector = _RecordingSelector(
+        CardSelector(guard, select_version=versions.select, markup_version=versions.markup)
+    )
+    first_selection = len(router.selections)
     service = CardService(
         articles=articles,
         snapshots=snapshot_service,
@@ -311,6 +344,12 @@ async def _cut(
         )
     )
     answer = _answer(text, selector.selected, selector.marked)
+    answered = router.selections[first_selection:]
+    snap_moved = (
+        boundaries_inside_words(answered[-1], NumberedSnapshot(text))
+        if answered and selector.selected is not None and selector.selected.selection != answered[-1]
+        else 0
+    )
     marks = (
         None
         if refused or selector.selected is None or selector.marked is None
@@ -341,7 +380,13 @@ async def _cut(
         cost_usd=_cost(calls, pricing),
     )
     return CardRun(
-        group=group, result=result, answer=answer, card=card, snapshot=snapshot, verifier_codes=verifier_codes
+        group=group,
+        result=result,
+        answer=answer,
+        card=card,
+        snapshot=snapshot,
+        verifier_codes=verifier_codes,
+        snap_moved_boundaries=snap_moved,
     )
 
 
@@ -354,8 +399,12 @@ async def run_groups(
     snapshot_folder: Path,
     pricing: ModelPricing | None = None,
     card_seam: CardSeam | None = None,
+    versions: PromptVersions | None = None,
 ) -> tuple[list[CardRun], list[CallRecord]]:
     """Cut and score every card in `groups`, one at a time; the runs, and every call made.
+
+    `versions` are the `card.select`, `card.markup` and `model.repair` versions the cut asks for: by
+    default the ones `CardSelector` and the guard are pinned to, which are what `cut` runs.
 
     Raises :class:`~tests.evals.card_spans.corpus.SetupError` for a snapshot that is missing or whose
     digests differ, and lets the router's own errors through (an unrecorded call in replay, a budget
@@ -376,6 +425,7 @@ async def run_groups(
                 snapshot_folder=snapshot_folder,
                 pricing=pricing,
                 card_seam=card_seam,
+                versions=versions or PromptVersions(),
             )
         )
     return runs, counting.calls

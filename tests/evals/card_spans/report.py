@@ -32,6 +32,7 @@ __all__ = [
     "exit_status",
     "measurements",
     "render_markdown",
+    "STEM_PROMPT_IDS",
     "report_stem",
 ]
 
@@ -236,9 +237,18 @@ def exit_status(report: Mapping[str, Any]) -> int:
     return 1 if report["unsupported_text_rate"] > 0 or report["unsupported"]["cards"] > 0 else 0
 
 
+STEM_PROMPT_IDS: Final = ("card.select", "card.markup")
+"""The prompts a report's file name carries. The report's `prompts` also names `model.repair`
+(v1-e09-t09), which the name leaves out, so a round's report is named as its cassette root is."""
+
+
 def report_stem(prompts: Sequence[Mapping[str, str]], model_id: str, split: str) -> str:
-    """`<prompt-versions>__<model>`, with `__<split>` unless the run was the whole corpus."""
-    versions = "+".join(f"{prompt['prompt_id']}-{prompt['version']}" for prompt in prompts)
+    """`<card prompt versions>__<model>`, with `__<split>` unless the run was the whole corpus."""
+    versions = "+".join(
+        f"{prompt['prompt_id']}-{prompt['version']}"
+        for prompt in prompts
+        if prompt["prompt_id"] in STEM_PROMPT_IDS
+    )
     model = model_id.replace(":", "-").replace("/", "-")
     return f"{versions}__{model}" + ("" if split == "all" else f"__{split}")
 

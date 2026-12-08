@@ -44,11 +44,13 @@ from debate_core.evidence.selection_guard import (
     markup_problems,
     selection_problems,
 )
+from debate_core.evidence.word_edges import snap_selection
 
 __all__ = [
     "CARD_MARKUP_VERSION",
     "CARD_SELECT_VERSION",
     "SELECTION_POLICY",
+    "SELECTION_SNAP_FROM_VERSION",
     "SELECTION_TASK_CLASS",
     "CardSelector",
 ]
@@ -58,6 +60,13 @@ CARD_SELECT_VERSION: Final = "1.0.0"
 
 CARD_MARKUP_VERSION: Final = "1.0.0"
 """The version of `card.markup` a selector runs unless it is built with another."""
+
+SELECTION_SNAP_FROM_VERSION: Final = "1.1.0"
+"""The first `card.select` version whose passages are widened to whole words (v1-e09-t09).
+
+1.0.0 is cut exactly as answered, so a selector pinned to it, as production's is, cuts what it always
+has, and the golden baselines recorded on it replay unchanged.
+"""
 
 SELECTION_POLICY: Final = ValidationPolicy(fail_closed=True)
 """Selection and markup are evidence-integrity actions: they fail closed, always."""
@@ -86,6 +95,11 @@ class CardSelector:
         `loaded` comes from :meth:`~debate_core.application.snapshot_service.SnapshotService.load`,
         so the text the model is shown is the snapshot's, checked. Raises `ModelOutputError` when
         the answer and its one repair are both unusable.
+
+        From `card.select` :data:`SELECTION_SNAP_FROM_VERSION` on, the accepted answer's passages are
+        widened to whole words (:func:`~debate_core.evidence.word_edges.snap_selection`) before
+        anything uses them: the markup call is asked about the snapped passages, and the card is cut
+        at them. A selection from an earlier version is used exactly as answered.
         """
         numbered = NumberedSnapshot(loaded.normalized)
         words = SnapshotWords(loaded.normalized.text)
@@ -101,9 +115,12 @@ class CardSelector:
             policy=SELECTION_POLICY,
             check=lambda selection: _as_output_problems(selection_problems(selection, numbered, words)),
         )
+        selection = result.output
+        if _snaps(self._select_version):
+            selection = snap_selection(selection, numbered)
         return GeneratedCardSelection(
             snapshot_id=loaded.snapshot.snapshot_id,
-            selection=result.output,
+            selection=selection,
             metadata=result.metadata.with_inputs(
                 snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=()
             ),
@@ -164,6 +181,15 @@ class CardSelector:
             markup=result.output,
             metadata=result.metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
         )
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def _snaps(select_version: str) -> bool:
+    """Whether a selection answered by `card.select` at `select_version` is widened to whole words."""
+    return _version_key(select_version) >= _version_key(SELECTION_SNAP_FROM_VERSION)
 
 
 def _need(research_need: str) -> str:

@@ -4,9 +4,11 @@ import {
   consentSeasonFor,
   hasConsentFor,
   hasGraduated,
+  isCheckedAfterSeason,
   isReferenceToCome,
   isStale,
   publishedNameOf,
+  seasonEnd,
 } from './media-consent'
 import { readSiteEnvironment } from './site-settings'
 import { describePlace, placeAt, placeOfText, placeOfWords } from './source-position'
@@ -333,6 +335,13 @@ export function checkPublishingPolicy({
       : kind === 'student'
         ? `consent ${reference}`
         : `consent ${reference}, for image entry ${index + 1},`
+  // A check dated after the season's last day is stale too (v1-e37-t13), and is usually a
+  // mistyped year; the warning says so, or a coach would look for a check they did run (v1-e37-t14).
+  const lastDay = seasonEnd(consent.season).toISOString().slice(0, 10)
+  const datedAfterSeason = (entry: { dateChecked: string }): string =>
+    isCheckedAfterSeason(entry, consent.season)
+      ? `That date is after the ${consent.season} season ends on ${lastDay}, which is usually a mistyped year. `
+      : ''
   for (const [index, student] of consent.students.entries()) {
     if (isStale(student, consent.season) && !hasGraduated(student, consent.season)) {
       warnings.push({
@@ -340,8 +349,8 @@ export function checkPublishingPolicy({
         message:
           `${lapsedEntry(student.consentReference, 'student', index)} was last checked ` +
           `${student.dateChecked} for season ${student.season}; the start-of-season check for ` +
-          `${consent.season} has not been recorded. Confirm it with the activities office and ` +
-          'update dateChecked.',
+          `${consent.season} has not been recorded. ${datedAfterSeason(student)}Confirm it with the ` +
+          'activities office and update dateChecked.',
       })
     }
   }
@@ -352,8 +361,8 @@ export function checkPublishingPolicy({
         message:
           `${lapsedEntry(image.consentReference, 'image', index)} was last checked ` +
           `${image.dateChecked} for season ${image.season}; the start-of-season check for ` +
-          `${consent.season} has not been recorded. Confirm it with the activities office and ` +
-          'update dateChecked.',
+          `${consent.season} has not been recorded. ${datedAfterSeason(image)}Confirm it with the ` +
+          'activities office and update dateChecked.',
       })
     }
   }

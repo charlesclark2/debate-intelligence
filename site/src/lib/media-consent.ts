@@ -212,10 +212,20 @@ export function seasonEnd(label: string): Date {
  * name or an image a page actually publishes against it is an error (src/lib/publishing-policy.ts).
  */
 export function isStale(entry: { season: string; dateChecked: string }, currentSeason: string): boolean {
-  const checked = new Date(entry.dateChecked)
   return (
-    entry.season !== currentSeason || checked < seasonStart(currentSeason) || checked > seasonEnd(currentSeason)
+    entry.season !== currentSeason ||
+    new Date(entry.dateChecked) < seasonStart(currentSeason) ||
+    isCheckedAfterSeason(entry, currentSeason)
   )
+}
+
+/**
+ * True when the entry's dateChecked is after the season's last day, which no check made in the
+ * season can be: usually a mistyped year, 2027-09-18 for 2026-09-18. isStale counts it, and the
+ * warning for such an entry says so (src/lib/publishing-policy.ts, v1-e37-t14).
+ */
+export function isCheckedAfterSeason(entry: { dateChecked: string }, season: string): boolean {
+  return new Date(entry.dateChecked) > seasonEnd(season)
 }
 
 /** The season a date falls in: 2026-11-02 is in 2026-27, and 2027-07-31 is its last day. */

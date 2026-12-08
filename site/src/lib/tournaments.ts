@@ -20,7 +20,7 @@ import {
 import type { ContentPage } from './content'
 
 export { SCHEDULE_SLUG }
-import { SEASON_PATTERN, identifierNamesStudent, loadMediaConsent, seasonStart } from './media-consent'
+import { SEASON_PATTERN, identifierNamesStudent, loadMediaConsent, seasonEnd, seasonStart } from './media-consent'
 import type { MediaConsent } from './media-consent'
 import { checkPublishingPolicy } from './publishing-policy'
 import { placeOfKey } from './source-position'
@@ -508,8 +508,9 @@ export function loadSchedule(contentDirectory: string = defaultContentDirectory(
   const eventOrder = loadEventsContent(contentDirectory).events.map((event) => event.id)
   // A season runs 1 August to 31 July (docs/policies/website-publishing.md). A date outside it
   // is almost always a mistyped year, which would put a tournament in the wrong place on the page.
+  // Both ends are media-consent's, the definition isStale uses (v1-e37-t14).
   const firstDay = seasonStart(file.data.season).toISOString().slice(0, 10)
-  const seasonEnd = `${Number(firstDay.slice(0, 4)) + 1}-07-31`
+  const lastDay = seasonEnd(file.data.season).toISOString().slice(0, 10)
 
   const seen = new Map<string, string>()
   const tournaments = file.data.tournaments.map((rawEntry, index) => {
@@ -553,11 +554,11 @@ export function loadSchedule(contentDirectory: string = defaultContentDirectory(
 
     for (const field of ['start', 'end'] as const) {
       const date = value[field]
-      if (date !== undefined && (date < firstDay || date > seasonEnd)) {
+      if (date !== undefined && (date < firstDay || date > lastDay)) {
         throw entryError(
           entry,
           field,
-          `${date} is outside the ${file.data.season} season (${firstDay} to ${seasonEnd})`,
+          `${date} is outside the ${file.data.season} season (${firstDay} to ${lastDay})`,
         )
       }
     }

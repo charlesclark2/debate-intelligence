@@ -29,3 +29,7 @@ evidence_noncurrent_version_retention_days = 30
 # preview host's own subdomain; the managed login is at auth.tub.dev.wfbdebate.com. The dev pool
 # holds the maintainer and synthetic users only (ADR-0013).
 evidence_search_host = "tub.dev.wfbdebate.com"
+
+# Earlier seasons on the dev search page (v1-e39-t18). All four indexes were published to dev with
+# `tub index publish --season` on 2026-12-04 (e39-t18 AM5); prod names none until its own publish.
+evidence_search_earlier_seasons = ["hspolicy25", "hsld25", "hspolicy24", "hsld24"]

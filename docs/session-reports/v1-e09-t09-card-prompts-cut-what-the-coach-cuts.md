@@ -73,7 +73,7 @@ The round's report is committed at `6093a0b`.
   round 1's five lowest dev cards, are under *Operator follow-ups*.
 
 **1.1.0's held-out split was recorded once (2026-12-07).** It was recorded after the folder check
-was fixed (see *Decisions and assumptions*). Its report is committed; see *The rounds' results*.
+was fixed (see *Deviations from the spec*). Its report is committed; see *The rounds' results*.
 * 10 cards (11 cases), 0 refused, `unsupported_text_rate` 0.
 * Selection F1, macro: 0.5349, against the baseline's held-out 0.3213.
 * Read-text completeness, pooled: 0.3866, against 0.3144.
@@ -81,6 +81,9 @@ was fixed (see *Decisions and assumptions*). Its report is committed; see *The r
 * 26 calls, 6 repairs, $1.04, against the $0.82 estimated.
 * The held-out replay, round 1's dev report and the Sonnet 4.6 baseline all reproduce.
 * Nothing was tuned on it.
+
+**The PM accepted held-out as the final measurement (2026-12-07).** 1.1.0 is the version proposed for
+promotion through v1-e09-t04's gate; nothing here promotes it. See *The PM's ruling on held-out*.
 
 **The Goal stays `InProgress`.** ac3's last part is the coach's review of round 1's five lowest dev
 cards.
@@ -652,6 +655,23 @@ v1-e09-t03's report. The dev profile's limit is **$100** (`debate-research --jso
   when under $3 is left on either, or when the figures cannot be read. At $5 a day, "under $3 left
   today" is the same as "over $2 spent", which was ruling 4's rule.
 
+## The PM's ruling on held-out (2026-12-07)
+
+1. **Held-out is accepted as the final measurement.** 1.1.0 holds on unseen cards and matches dev,
+   with no sign of overfitting. 1.1.0 is the version proposed for promotion through v1-e09-t04's
+   gate. Nothing in this task promotes it.
+2. **The markup regression within the cut is a known cost, not a blocker.** The coach's priority was
+   a cut of the right length and a short tag. It is named in *Follow-up work* as the target for the
+   next markup version.
+3. **The folder-check fix is accepted as a deviation.** It is recorded under *Deviations from the
+   spec*, with its tests.
+4. **The underline merge is approved for filing.** The PM files it as its own p2 task in the next
+   batch. It is not built here; it stays in *Follow-up work*, with the repair counts from both
+   rounds.
+5. **ac3.** The coach is reviewing the five lowest dev cards. His verdicts are recorded per card ID,
+   in his words with no quoted text, and then the report is finished. The Goal stays `InProgress`
+   until then.
+
 ## The rounds' results
 
 Every figure is from the **dev** split, in counts and case IDs, except the held-out section at the
@@ -856,8 +876,8 @@ repairs, 0.99 USD.
   versions are unchanged.
 * `scripts/run_card_span_eval.py`: the version options, `model.repair` in the prompts,
   `--as-recorded` on the report's own versions, and the snap count in the local detail (ruling 3A). From
-  2026-12-07, the folder check before a recording also reads a refused answer's model (see *Decisions
-  and assumptions*).
+  2026-12-07, the folder check before a recording also reads a refused answer's model (see *Deviations
+  from the spec*).
 * `tests/evals/card_spans/runner.py`: `PromptVersions` passed to `CardSelector` and the guard; the
   answered selection kept, to count the snap's moves.
 * `tests/evals/card_spans/report.py`: the file name carries the two card prompts only
@@ -881,20 +901,30 @@ repairs, 0.99 USD.
   `card_selection.py` alone.
 * **v1-e09-t04 overlap.** v1-e09-t04's branch had touched neither `scripts/run_card_span_eval.py`
   nor `tests/evals/card_spans` when this report was written (its branch holds its start commit only).
+* **The harness's folder check before a recording is fixed** (accepted by the PM, 2026-12-07,
+  item 3). The spec did not name this change; the held-out recording needed it.
+  * **What was wrong.** The check, added by v1-e09-t08, stops a recording into a folder that holds
+    another model's answers. It read every cassette's `response.route.model_id`. A refused answer,
+    the shape v1-e05-t10 records when the guard refuses an answer before a repair, names its model
+    at `response.model_id` and has no route.
+  * **How it showed.** Round 1's folder holds two refused answers (one `card.select`, one
+    `card.markup`, both Sonnet 4.6), so the first held-out paste stopped at `KeyError('route')`.
+    That was before any call: usage read 0.00 spent, and nothing was recorded.
+  * **The fix.** The check now reads a refused answer's model. A refused answer that names no model
+    stops the recording, since it may be another model's.
+  * **Why I missed it.** Before the recording I had checked only that round 1 replays from its
+    folder, and a replay does not run this check.
+  * **Tests**, in `tests/evals/card_spans/test_card_span_runner.py`:
+    * `test_a_refused_answer_from_the_route_s_model_does_not_stop_a_recording_into_its_folder`;
+    * `test_a_refused_answer_from_another_model_still_stops_the_recording`;
+    * `test_a_refused_answer_that_names_no_model_stops_the_recording`.
+  * **Red, then green.** All three failed at `KeyError('route')` at `3eb7b6b`, and passed at
+    `234286c`, beside the existing `test_a_recording_never_overwrites_another_model_s_answers_in_a_route_folder`.
+  * **Checks.** A mutant dropping the no-model stop was caught. Offline, the check now lets Sonnet 4.6
+    record into round 1's folder and still refuses Haiku 4.5 there. `tests/evals/card_spans`: 125
+    passed.
 
 ## Decisions and assumptions
-
-* **The held-out recording's first attempt stopped before any call (2026-12-07).** The folder check
-  that v1-e09-t08 added (no recording over another model's answers) read every cassette's
-  `response.route.model_id`. A refused answer, the shape v1-e05-t10 records when the guard refuses
-  an answer before a repair, names its model at `response.model_id` and has no route. Round 1's
-  folder holds two of them (one `card.select`, one `card.markup`, both Sonnet 4.6), so the check
-  stopped at `KeyError('route')`. Usage that day read 0.00 spent, and nothing was recorded. The
-  check now reads a refused answer's model; one that names no model stops the recording, since it
-  may be another model's. Red at `3eb7b6b` (three tests, all at `KeyError('route')`), green at
-  `234286c`. A mutant dropping the no-model stop was caught. Offline, the check now lets Sonnet 4.6
-  record into round 1's folder and still refuses Haiku 4.5 there. Before the recording, I had
-  checked only that round 1 replays from its folder; replay does not run this check.
 
 * **A new report's file name leaves out `model.repair`.** The report's `prompts` name all three, as
   v1-e09-t04 asked. The name carries `card.select` and `card.markup` only, so:
@@ -1125,15 +1155,29 @@ the tag and the markup, with no quoted article text. The session records it in t
 
 ## Follow-up work
 
-* **Overlapping underline spans could be merged deterministically, for the PM to weigh.** In both
-  rounds, overlapping underline spans were the most common reason for a `card.markup` repair. In
-  round 2 a repair that did not fix them refused two cards. Merging same-style spans that overlap
-  works on offsets only, like the selection snap. It would turn those answers into usable markup
-  without a repair call. It changes the guard's behaviour, so it needs its own ruling and task;
-  nothing here does it.
+* **Merge overlapping same-style underline spans deterministically** (approved for filing by the PM,
+  2026-12-07; the PM files it as its own p2 task in the next batch, and it is not built here).
+  * **The change.** Merge on offsets only, like the selection snap, before the guard, so the answer
+    needs no repair call.
+  * **Why.** Overlapping underline spans were the most common reason for a `card.markup` repair, on
+    the dev split:
+    * **Round 1 (1.1.0):** 6 repairs in all, 4 of them `card.markup`, 2 of those for overlapping
+      spans (`ld-009`, `pf-027`). No card was refused.
+    * **Round 2 (1.2.0):** 9 repairs in all, 6 of them `card.markup`, 4 of those for overlapping
+      spans (`pf-004`, `pf-008`, `ld-016`, `policy-003`). The repair did not fix them on `pf-004`
+      and `pf-008`, so those two cards were refused.
+* **The next `card.markup` version: markup within the cut** (the PM's held-out ruling, item 2, a
+  known cost of 1.1.0, not a blocker). On held-out, against the Sonnet 4.6 baseline:
+  * underline recall within the selection fell from 0.8120 to 0.5943;
+  * highlight precision fell from 0.2567 to 0.1645.
 
-* **Promotion of a kept version** needs v1-e09-t04's gate to tie `CardSelector`'s pinned versions to
-  `config/promoted.yaml` (ruling 2). Nothing here promotes.
+  1.1.0 bought a cut of the right length and a short tag, the coach's priority. The next markup
+  version should win back underline and highlight accuracy inside the cut without giving that up.
+  Round 2's attempt at markup (1.2.0) lost on dev and is not a base for it.
+
+* **Promotion of 1.1.0**, the version the PM proposes for promotion (held-out ruling, item 1), goes
+  through v1-e09-t04's gate, which ties `CardSelector`'s pinned versions to `config/promoted.yaml`
+  (ruling 2). Nothing here promotes.
 * **The harness's DOCX for a refused card** (v1-e09-t03's addendum) is still open, for the PM to place.
 
 ## PM review

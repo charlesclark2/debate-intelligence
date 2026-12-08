@@ -820,7 +820,9 @@ repairs, 0.99 USD.
   (1.1.0), and `select` snapping from that version on. Nothing else in `CardSelector`; the pinned
   versions are unchanged.
 * `scripts/run_card_span_eval.py`: the version options, `model.repair` in the prompts,
-  `--as-recorded` on the report's own versions, and the snap count in the local detail (ruling 3A).
+  `--as-recorded` on the report's own versions, and the snap count in the local detail (ruling 3A). From
+  2026-12-07, the folder check before a recording also reads a refused answer's model (see *Decisions
+  and assumptions*).
 * `tests/evals/card_spans/runner.py`: `PromptVersions` passed to `CardSelector` and the guard; the
   answered selection kept, to count the snap's moves.
 * `tests/evals/card_spans/report.py`: the file name carries the two card prompts only
@@ -846,6 +848,18 @@ repairs, 0.99 USD.
   nor `tests/evals/card_spans` when this report was written (its branch holds its start commit only).
 
 ## Decisions and assumptions
+
+* **The held-out recording's first attempt stopped before any call (2026-12-07).** The folder check
+  that v1-e09-t08 added (no recording over another model's answers) read every cassette's
+  `response.route.model_id`. A refused answer, the shape v1-e05-t10 records when the guard refuses
+  an answer before a repair, names its model at `response.model_id` and has no route. Round 1's
+  folder holds two of them (one `card.select`, one `card.markup`, both Sonnet 4.6), so the check
+  stopped at `KeyError('route')`. Usage that day read 0.00 spent, and nothing was recorded. The
+  check now reads a refused answer's model; one that names no model stops the recording, since it
+  may be another model's. Red at `3eb7b6b` (three tests, all at `KeyError('route')`), green at
+  `234286c`. A mutant dropping the no-model stop was caught. Offline, the check now lets Sonnet 4.6
+  record into round 1's folder and still refuses Haiku 4.5 there. Before the recording, I had
+  checked only that round 1 replays from its folder; replay does not run this check.
 
 * **A new report's file name leaves out `model.repair`.** The report's `prompts` name all three, as
   v1-e09-t04 asked. The name carries `card.select` and `card.markup` only, so:

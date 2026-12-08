@@ -536,6 +536,72 @@ def test_a_recording_never_overwrites_another_model_s_answers_in_a_route_folder(
     assert not world.reports.exists()
 
 
+class RouterReached(Exception):
+    """Raised in place of building the Bedrock router: the folder check let the recording go on."""
+
+
+def _refuse_one_answer(world: InventedWorld, model_id: str | None) -> None:
+    """Rewrite one cassette as a refused answer (v1-e05-t10's shape): `model_id` at the top, no route."""
+    path = sorted((world.cassettes / "complex_reasoning").rglob("*.json"))[0]
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["response"] = {
+        "model_id": model_id,
+        "output": document["response"]["output"],
+        "problems": [{"loc": ["underline", 0], "type": "overlapping_same_style", "msg": "invented"}],
+        "prompt_id": "card.markup",
+        "prompt_version": "1.0.0",
+        "usage": None,
+    }
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+
+def _router_reached(*_: object) -> None:
+    raise RouterReached
+
+
+def test_a_refused_answer_from_the_route_s_model_does_not_stop_a_recording_into_its_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A round's folder keeps the answers the guard refused before a repair; recording its held-out
+    split into the same folder must go on (v1-e09-t09: it stopped at KeyError('route'))."""
+    world = build_invented_world(tmp_path)
+    _refuse_one_answer(world, "anthropic.claude-sonnet-4-6")
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    with pytest.raises(RouterReached):
+        harness.main(world.cli_arguments("--split", "all", "--model-mode", "record", "--max-cost", "1"))
+
+
+def test_a_refused_answer_from_another_model_still_stops_the_recording(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world = build_invented_world(tmp_path)
+    _refuse_one_answer(world, HAIKU_4_5)
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    assert (
+        harness.main(world.cli_arguments("--split", "all", "--model-mode", "record", "--max-cost", "1")) == 2
+    )
+    assert (
+        "holds answers from anthropic.claude-haiku-4-5-20251001-v1:0; recording anthropic.claude-sonnet-4-6"
+        in capsys.readouterr().err
+    )
+
+
+def test_a_refused_answer_that_names_no_model_stops_the_recording(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whose answer it was cannot be told, so it may be another model's: never record over it."""
+    world = build_invented_world(tmp_path)
+    _refuse_one_answer(world, None)
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    assert (
+        harness.main(world.cli_arguments("--split", "all", "--model-mode", "record", "--max-cost", "1")) == 2
+    )
+    assert "names no model" in capsys.readouterr().err
+
+
 # --------------------------------------------------------------------------------------------
 # Prompt versions named, not inferred (v1-e09-t09-card-prompts-cut-what-the-coach-cuts)
 # --------------------------------------------------------------------------------------------

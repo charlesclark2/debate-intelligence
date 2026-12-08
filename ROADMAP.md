@@ -564,7 +564,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [Packaging and release workflow](plan_specs/v1/e09-v1-quality-pilot/t06-packaging-release.yaml) `v1-e09-t06-packaging-release` | InProgress | 2 | 6.0 |
 | [Student/coach guide and team pilot](plan_specs/v1/e09-v1-quality-pilot/t07-team-pilot.yaml) `v1-e09-t07-team-pilot` | Pending | 2 | 14.0 |
 | [Card selection routes to Sonnet 4.6 in dev and prod, the model the golden evaluation chose](plan_specs/v1/e09-v1-quality-pilot/t08-card-selection-routes-to-sonnet-4-6.yaml) `v1-e09-t08-card-selection-routes-to-sonnet-4-6` | InProgress | 1 | 2.0 |
-| [The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split](plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml) `v1-e09-t09-card-prompts-cut-what-the-coach-cuts` | Pending | 1 | 4.0 |
+| [The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split](plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml) `v1-e09-t09-card-prompts-cut-what-the-coach-cuts` | InProgress | 1 | 4.0 |
 
 
 ### v1.6 — Public team website

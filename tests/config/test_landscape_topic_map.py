@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from debate_core.domain.landscape import TopicMap
+from debate_core.domain.landscape import TopicMap, tournament_key
 from debate_core.integrations.landscape.yaml_taxonomy_repository import TOPICS_FILE, load_topic_map
 
 CONFIG = Path(__file__).resolve().parents[2] / "config" / "landscape"
@@ -143,7 +143,7 @@ def test_only_hsld26s_de_extinction_range_moves_late_disclosures(topics: TopicMa
         for one in topic.caselists
         if one.late_disclosures_on_earlier_topic
     ]
-    assert keyed == [(DE_EXTINCTION, "hsld26")]
+    assert keyed == [(DE_EXTINCTION, "hsld26"), (MILITARY_AI, "hsld26")]
     cut = topics.late_cut("hsld26", date(2026, 11, 10))
     assert cut is not None
     assert (cut.earlier.id, cut.earlier.name, cut.range.effective_from) == (
@@ -191,3 +191,156 @@ def test_policy_has_no_earlier_topic_and_never_moves(topics: TopicMap) -> None:
         )
         assert resolved is not None and resolved.topic_id == NHI
         day += timedelta(days=7)
+
+
+# ------------------------------------------------------------------------------------------------
+# The military AI topic and the Blake Tournament (`v1-e08-t30`, the PM's ruling of 2026-12-07)
+# ------------------------------------------------------------------------------------------------
+
+BLAKE = ("The Blake Tournament", "Blake", "BLAKE", "Blake RR", "Blake Round Robin", "2026 Blake Tournament")
+"""Ways a disclosure's tournament text could spell the Blake Tournament, written by hand."""
+
+EVERY_TOURNAMENT_AND_BLAKE = (*EVERY_TOURNAMENT, *BLAKE)
+
+
+def expected_today(caselist: str, day: date, tournament: str | None) -> str | None:
+    """What topics.yaml resolved before v1-e08-t30 for one disclosure with no spelling history, by hand
+    from its ranges and Florida Blue Key's entry then."""
+    if caselist == "hsld26":
+        if day == date(2026, 11, 3):
+            return DE_EXTINCTION if tournament in FLORIDA_BLUE_KEY else None
+        if date(2026, 11, 6) <= day <= date(2026, 12, 31):
+            return DE_EXTINCTION
+    return expected_before_the_change(caselist, day)
+
+
+@pytest.mark.parametrize("caselist", ["hspolicy26", "hsld26", "hspf26"])
+def test_every_snapshot_through_2026_12_21_resolves_as_it_did_before_the_military_ai_topic(
+    topics: TopicMap, caselist: str
+) -> None:
+    day = date(2026, 6, 1)
+    while day <= date(2026, 12, 21):
+        resolved = topics.resolve(caselist, day)
+        whole = expected_today(caselist, day, "Ridgeline Cup")
+        if caselist == "hsld26" and day == date(2026, 11, 3):
+            assert resolved is not None and (resolved.topic_id, resolved.tournament_entries_only) == (
+                DE_EXTINCTION,
+                True,
+            )
+        else:
+            assert (resolved.topic_id if resolved else None) == whole, day
+        for tournament in EVERY_TOURNAMENT_AND_BLAKE:
+            disclosure = topics.resolve_disclosure(caselist, day, tournament, first_seen={})
+            assert (disclosure.topic_id if disclosure else None) == expected_today(
+                caselist, day, tournament
+            ), (
+                day,
+                tournament,
+            )
+        day += timedelta(days=1)
+
+
+@pytest.mark.parametrize("caselist", ["hspolicy26", "hsld26", "hspf26"])
+def test_through_2026_12_21_a_spelling_history_moves_nothing_it_did_not_move_before(
+    topics: TopicMap, caselist: str
+) -> None:
+    """With Blake seen early, a disclosure resolves as the same history resolved it before the topic."""
+    history = {**SEEN_IN_SEPTEMBER, "blake": date(2026, 9, 15), "theblaketournament": date(2026, 9, 15)}
+    day = date(2026, 7, 7)
+    while day <= date(2026, 12, 21):
+        for tournament in BLAKE:
+            resolved = topics.resolve_disclosure(caselist, day, tournament, first_seen=history)
+            late = caselist == "hsld26" and date(2026, 11, 6) <= day and tournament_key(tournament) in history
+            expected = SPACE_COLONIZATION if late else expected_today(caselist, day, tournament)
+            assert (resolved.topic_id if resolved else None) == expected, (day, tournament)
+        day += timedelta(days=1)
+
+
+@pytest.mark.parametrize("day", [date(2026, 12, 22), date(2026, 12, 29), date(2026, 12, 31)])
+def test_in_the_last_december_snapshots_blake_is_on_military_ai_and_every_other_disclosure_on_de_extinction(
+    topics: TopicMap, day: date
+) -> None:
+    for tournament in BLAKE:
+        resolved = topics.resolve_disclosure("hsld26", day, tournament, first_seen={})
+        assert resolved is not None and resolved.topic_id == MILITARY_AI, tournament
+    for tournament in EVERY_TOURNAMENT:
+        resolved = topics.resolve_disclosure("hsld26", day, tournament, first_seen={})
+        assert resolved is not None and resolved.topic_id == DE_EXTINCTION, tournament
+    week = topics.resolve("hsld26", day)
+    assert week is not None
+    assert (week.topic_id, week.tournament_entries_only) == (DE_EXTINCTION, False)
+
+
+def test_in_january_a_late_de_extinction_disclosure_stays_on_de_extinction_and_blake_on_military_ai(
+    topics: TopicMap,
+) -> None:
+    """The PM's ruling of 2026-12-07 on the v1-e32-t51 rule for the 2027-01-01 range."""
+    history = {
+        "harborcityclassic": date(2026, 12, 15),
+        "blake": date(2026, 12, 22),
+        "theblaketournament": date(2026, 12, 22),
+        "blakerr": date(2026, 12, 29),
+        "ridgelinecup": date(2027, 1, 5),
+    }
+    for day in (date(2027, 1, 5), date(2027, 2, 23)):
+        late = topics.resolve_disclosure("hsld26", day, "Harbor City Classic", first_seen=history)
+        assert late is not None and late.topic_id == DE_EXTINCTION
+        for tournament in ("Blake", "The Blake Tournament", "Blake RR"):
+            blake = topics.resolve_disclosure("hsld26", day, tournament, first_seen=history)
+            assert blake is not None and blake.topic_id == MILITARY_AI, tournament
+        new = topics.resolve_disclosure("hsld26", day, "Ridgeline Cup", first_seen=history)
+        assert new is not None and new.topic_id == MILITARY_AI
+    cut = topics.late_cut("hsld26", date(2027, 1, 5))
+    assert cut is not None
+    assert (cut.topic.id, cut.earlier.id, cut.range.effective_from) == (
+        MILITARY_AI,
+        DE_EXTINCTION,
+        date(2027, 1, 1),
+    )
+    assert topics.resolve_disclosure("hsld26", date(2027, 3, 2), "Blake", first_seen=history) is None
+
+
+def test_the_military_ai_topic_is_the_coachs_resolution_with_no_taxonomy(topics: TopicMap) -> None:
+    topic = topics.topic(MILITARY_AI)
+    assert topic.resolution == (
+        "Resolved: The use of artificial intelligence for offensive military operations is immoral."
+    )
+    assert (topic.event, topic.label, topic.taxonomy_version) == ("LD", "Military AI", None)
+    assert topic.check_words == ("artificial intel", "military", "autonomous weapon")
+    (only,) = topic.caselists
+    assert (
+        only.caselist,
+        only.effective_from,
+        only.effective_to,
+        only.late_disclosures_on_earlier_topic,
+    ) == (
+        "hsld26",
+        date(2027, 1, 1),
+        date(2027, 2, 28),
+        True,
+    )
+
+
+def test_the_blake_entry_is_the_pms_spelling_in_the_last_december_snapshots(topics: TopicMap) -> None:
+    (entry,) = topics.topic(MILITARY_AI).tournaments
+    assert (entry.caselist, entry.name, entry.spellings, entry.effective_from, entry.effective_to) == (
+        "hsld26",
+        "The Blake Tournament",
+        ("blake",),
+        date(2026, 12, 22),
+        date(2026, 12, 31),
+    )
+
+
+def test_no_other_entry_or_check_word_holds_blake(topics: TopicMap) -> None:
+    """Counts: the one Blake spelling is this entry's. The store held no "blake" tournament text when it was
+    added (the session report's count); this pins the config side."""
+    holding = [
+        (topic.id, entry.name)
+        for topic in topics.topics
+        for entry in topic.tournaments
+        if any("blake" in spelling or spelling in "blake" for spelling in entry.spellings)
+    ]
+    assert holding == [(MILITARY_AI, "The Blake Tournament")]
+    words = [word for topic in topics.topics for word in topic.check_words if "blake" in word.casefold()]
+    assert len(words) == 0

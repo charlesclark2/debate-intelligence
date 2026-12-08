@@ -154,9 +154,30 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-07
 
 **Notes:**
+
+Accepted, phase `Succeeded`, plain `scripts/task pr`. I read the branch's diff against `dev`
+(`5c07268..322cb2a`, nine files) as well as the report.
+
+1. **ac1 passes in all three parts.** The warning's sentence comes from the same predicate as
+   `isStale`'s after-the-season half (`isCheckedAfterSeason`), so the two cannot drift. Both range
+   checks now take `seasonEnd(season)`. `seasonStart` and `seasonEnd` are built with `Date.UTC`, so
+   `toISOString().slice(0, 10)` gives the same `YYYY-MM-DD` the old literal did in any time zone.
+2. **Red first is shown** (`f5265b1`, 3 failed). The `vi.mock` stand-in for `seasonEnd` is the right
+   way to prove "through `seasonEnd`", since no real season separates it from the old literal, and the
+   third case pins the real end (07-31 loads, 08-01 refused).
+3. **The byte-for-byte check as a session check, not a committed snapshot, is accepted.** A snapshot
+   of `site/content/` would break on every coach edit (v1-e37-t10's reasoning). It was shown to catch
+   a one-field change.
+4. **Mutants:** all five caught, including the `>=` boundary and a weakened guard.
+5. **The forbidden list holds:** no guard weakened (the stale rule is unchanged), only invented names
+   from the existing fixtures, and no manifest or lockfile change.
+6. **Repository checks:** the affected set stopped at its 115-second bound with no failure. Nothing
+   Python changed, so leaving the rest to the pull request's `ci` follows working agreement 10.
+
+No follow-ups and no operator steps. The site change ships with the next prod site deploy.

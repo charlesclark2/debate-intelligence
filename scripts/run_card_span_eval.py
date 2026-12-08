@@ -484,13 +484,23 @@ def _check_folder_free_of_other_models(cassettes: Path, model_id: str) -> None:
     A cassette's key names the prompt, its version, its variables and its schema, never the model. So
     once a route moves to another model, recording the same prompt versions there would overwrite the
     answers a committed baseline replays from: Haiku 4.5's in `complex_reasoning/` since 2026-12-03.
+
+    A refused answer (v1-e05-t10) names its model at the top of the response, not in a route: a
+    round's folder keeps the answers the guard refused before a repair, so they are read too
+    (v1-e09-t09). One that names no model may be another model's, so it stops the recording.
     """
     others: set[str] = set()
     for path in sorted(cassettes.rglob("*.json")) if cassettes.is_dir() else ():
         try:
-            answered = json.loads(path.read_text(encoding="utf-8"))["response"]["route"]["model_id"]
+            response = json.loads(path.read_text(encoding="utf-8"))["response"]
+            answered = response["model_id"] if "problems" in response else response["route"]["model_id"]
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise SetupError(f"{path} is not a cassette this harness can read: {error!r}") from error
+        if answered is None:
+            raise SetupError(
+                f"{path} is a refused answer that names no model, so it may be another model's; "
+                "record into another --cassettes root"
+            )
         if answered != model_id:
             others.add(str(answered))
     if others:

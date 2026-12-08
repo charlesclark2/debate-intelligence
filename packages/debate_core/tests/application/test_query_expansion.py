@@ -19,7 +19,7 @@ import logging
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import pytest
 import yaml
@@ -1803,7 +1803,7 @@ def test_every_da_link_search_on_a_committed_preset_is_the_fewest_openalex_reque
     search over 1,500 characters. The politics DA's 37 link queries on the NHI preset go as 24 and 13,
     because the operator's requests found the first 24 joined are 1,473 characters, answered, and the
     first 25 are 1,536, refused. Every other DA's link search there is seven or eight queries, one
-    request. Every request fits both limits."""
+    request. Every request fits both limits. Thirteen DAs since v1-e08-t30's four military AI DAs."""
     fewest = {("policy-2026-27-nhi", "politics-da"): [24, 13]}
     checked = 0
     for topic in committed.topics:
@@ -1830,7 +1830,7 @@ def test_every_da_link_search_on_a_committed_preset_is_the_fewest_openalex_reque
                 assert len(requests[0].query.query) == 1_473
             assert len(expansion.queries) <= MAX_QUERIES_PER_SEARCH, (topic.id, argument.id)
             checked += 1
-    assert checked == 9
+    assert checked == 13
 
 
 # The politics DA's agenda item (v1-e08-t23) -----------------------------------------------------
@@ -2694,3 +2694,34 @@ def test_the_committed_taxonomy_military_ai_preset_names_its_topic_and_no_mechan
         {"topic": "artificial intelligence for offensive military operations"},
         (),
     )
+
+
+MILITARY_AI_ARGUMENTS: Final = (
+    ("threshold-for-war", ArgumentKind.DA),
+    ("accountability-gap", ArgumentKind.DA),
+    ("flash-war", ArgumentKind.DA),
+    ("human-control", ArgumentKind.DA),
+    ("deterrence", ArgumentKind.ADVANTAGE),
+    ("precision-and-just-war", ArgumentKind.ADVANTAGE),
+)
+"""The military AI topic's six LD arguments (v1-e08-t30), in the order proposed to the coach."""
+
+
+def test_the_military_ai_arguments_follow_the_coachs_impact_rule(committed: ArgumentTaxonomy) -> None:
+    """The coach, 2026-12-07: arguments one to five each search an impact that reaches extinction, through
+    nuclear war or another mechanism; precision and just war searches impacts weighable at the end of the
+    round instead: international law adherence, soft power, credibility, and the worse aggression that
+    follows abandoning just war theory."""
+    by_id = {argument.id: argument for argument in committed.arguments}
+    assert [(name, by_id[name].kind) for name, _ in MILITARY_AI_ARGUMENTS] == list(MILITARY_AI_ARGUMENTS)
+    for name, _ in MILITARY_AI_ARGUMENTS[:5]:
+        impacts = [template.text for template in by_id[name].templates["impact"]]
+        assert any("extinction" in text or "existential" in text for text in impacts), name
+    weighed = " | ".join(template.text for template in by_id["precision-and-just-war"].templates["impact"])
+    for words in ("international law adherence", "soft power", "credibility", "abandoning just war theory"):
+        assert words in weighed
+    assert "extinction" not in weighed
+    for name, _ in MILITARY_AI_ARGUMENTS:
+        argument = by_id[name]
+        assert (argument.formats, argument.landscape_id) == ((Event.LD,), None), name
+        assert sum("{topic}" in template.text for template in argument.templates["link"]) == 1, name

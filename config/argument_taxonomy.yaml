@@ -781,6 +781,195 @@ arguments:
         - {text: "{topic} proxies not the original species"}
 
   # ---------------------------------------------------------------------------------------------
+  # LD: the military AI topic's own arguments (v1-e08-t30, for the coach's review; his impact rule of 2026-12-07 applied). No landscape
+  # taxonomy counts them yet (a later task, once disclosures exist), so none names a landscape_id. The
+  # affirmative's contentions (using AI for offensive military operations is immoral) are written as DAs,
+  # a cost of the use; the negative's as advantages, a good of it. {topic} is "artificial intelligence for
+  # offensive military operations" from the topic preset, so each argument names it in one link template
+  # and its other templates name the military context themselves. The coach's impact rule: arguments one
+  # to five each reach extinction, through nuclear war or a named mechanism; precision and just war weighs
+  # international law adherence, soft power, credibility, and the worse aggression that follows abandoning
+  # just war theory: impacts weighable at the end of the round.
+  # ---------------------------------------------------------------------------------------------
+
+  - id: threshold-for-war
+    label: Lowers the threshold for war
+    kind: da
+    formats: [LD]
+    aliases: [threshold]
+    review: awaiting_coach_review
+    note: >-
+      An affirmative contention: machines that fight without risking soldiers lower the political cost of
+      war, so leaders start more of them, and more wars mean more chances of nuclear escalation.
+    templates:
+      uniqueness:
+        - {text: "military AI adoption accelerating"}
+        - {text: "{query} autonomous weapons development"}
+      link:
+        - {text: "{topic} lowers the threshold for war"}
+        - {text: "autonomous weapons reduce political cost of war"}
+        - {text: "{query} risk-free warfare"}
+      internal-link:
+        - {text: "casualty aversion restrains use of force"}
+        - {text: "{query} leaders more willing to use force"}
+      impact:
+        - {text: "more frequent wars escalate to nuclear war"}
+        - {text: "great power war nuclear extinction"}
+        - {text: "{query} war escalation extinction"}
+      answers:
+        - {text: "autonomous weapons do not lower threshold for war"}
+        - {text: "{query} casualty aversion myth"}
+
+  - id: accountability-gap
+    label: Accountability gap
+    kind: da
+    formats: [LD]
+    aliases: [responsibility-gap]
+    review: awaiting_coach_review
+    note: >-
+      An affirmative contention: no one can be held responsible for what an autonomous weapon kills, so
+      the laws of war lose their force, and unrestrained warfare escalates.
+    templates:
+      uniqueness:
+        - {text: "autonomous weapons legal review"}
+        - {text: "{query} international humanitarian law accountability"}
+      link:
+        - {text: "{topic} accountability gap"}
+        - {text: "autonomous weapons responsibility gap"}
+        - {text: "{query} no one responsible for killing"}
+      internal-link:
+        - {text: "accountability deters war crimes"}
+        - {text: "{query} impunity laws of war"}
+      impact:
+        - {text: "laws of war erosion nuclear escalation"}
+        - {text: "unrestrained warfare extinction"}
+        - {text: "{query} impunity for war crimes"}
+      answers:
+        - {text: "command responsibility autonomous weapons"}
+        - {text: "{query} accountability gap overstated"}
+        - {text: "state responsibility autonomous weapons"}
+
+  - id: flash-war
+    label: Escalation and flash wars
+    kind: da
+    formats: [LD]
+    aliases: [escalation]
+    review: awaiting_coach_review
+    note: >-
+      An affirmative contention: autonomous systems act at machine speed, faster than people can stop a
+      crisis, so an accident or a misread escalates to a great power war that goes nuclear.
+    templates:
+      uniqueness:
+        - {text: "military AI arms race"}
+        - {text: "{query} great power AI competition"}
+      link:
+        - {text: "{topic} escalation risk"}
+        - {text: "autonomous weapons flash war"}
+        - {text: "{query} machine speed escalation"}
+      internal-link:
+        - {text: "military AI nuclear command and control"}
+        - {text: "{query} miscalculation crisis instability"}
+      impact:
+        - {text: "nuclear war extinction"}
+        - {text: "nuclear winter extinction"}
+        - {text: "{query} inadvertent escalation great power war"}
+      answers:
+        - {text: "military AI improves crisis stability"}
+        - {text: "{query} human in the loop prevents escalation"}
+        - {text: "flash war unlikely"}
+
+  - id: human-control
+    label: Meaningful human control
+    kind: da
+    formats: [LD]
+    aliases: [human-dignity]
+    review: awaiting_coach_review
+    note: >-
+      An affirmative contention: delegating the decision to kill to a machine removes human judgment and
+      violates human dignity, and weapons beyond human control are an existential risk.
+    templates:
+      uniqueness:
+        - {text: "meaningful human control autonomous weapons policy"}
+        - {text: "lethal autonomous weapons regulation negotiations"}
+      link:
+        - {text: "{topic} human judgment"}
+        - {text: "autonomous weapons human dignity"}
+        - {text: "{query} delegating lethal decisions to machines"}
+      internal-link:
+        - {text: "laws of war require human judgment"}
+        - {text: "{query} machines cannot recognize surrender"}
+      impact:
+        - {text: "uncontrolled AI weapons extinction"}
+        - {text: "autonomous weapons loss of human control existential risk"}
+        - {text: "{query} dehumanization of warfare"}
+      answers:
+        - {text: "meaningful human control incoherent"}
+        - {text: "autonomous weapons human dignity objection fails"}
+        - {text: "{query} human soldiers commit atrocities"}
+
+  - id: deterrence
+    label: Deterrence
+    kind: advantage
+    formats: [LD]
+    aliases: [ai-deterrence]
+    review: awaiting_coach_review
+    note: >-
+      A negative contention: offensive military AI makes deterrence credible, and deterrence prevents the
+      great power war that would go nuclear.
+    templates:
+      uniqueness:
+        - {text: "conventional deterrence eroding"}
+        - {text: "{query} adversary military AI investment"}
+      link:
+        - {text: "{topic} deterrence"}
+        - {text: "autonomous weapons deterrence credibility"}
+        - {text: "{query} military AI deters aggression"}
+      internal-link:
+        - {text: "deterrence prevents great power war"}
+        - {text: "{query} military superiority deters aggression"}
+      impact:
+        - {text: "great power war nuclear extinction"}
+        - {text: "deterrence failure nuclear escalation"}
+        - {text: "{query} deterrence prevents nuclear war"}
+      answers:
+        - {text: "military AI undermines deterrence stability"}
+        - {text: "{query} AI arms race instability"}
+        - {text: "autonomous weapons deterrence fails"}
+
+  - id: precision-and-just-war
+    label: Precision and just war
+    kind: advantage
+    formats: [LD]
+    aliases: [precision, just-war]
+    review: awaiting_coach_review
+    note: >-
+      A negative contention: AI targeting is more precise, so it spares civilians and keeps war within
+      just war theory's distinction and proportionality. The coach's impacts (2026-12-07), weighable at the
+      end of the round: adherence to international law, soft power, credibility, and the worse aggression
+      that follows abandoning just war theory.
+    templates:
+      uniqueness:
+        - {text: "civilian casualties modern warfare"}
+        - {text: "{query} collateral damage targeting errors"}
+      link:
+        - {text: "{topic} precision civilian casualties"}
+        - {text: "autonomous weapons distinction and proportionality"}
+        - {text: "{query} AI targeting accuracy"}
+      internal-link:
+        - {text: "precision weapons just war theory"}
+        - {text: "{query} jus in bello discrimination"}
+      impact:
+        - {text: "civilian casualties international law adherence"}
+        - {text: "{query} civilian casualties soft power"}
+        - {text: "civilian casualties undermine credibility"}
+        - {text: "abandoning just war theory worse aggression"}
+        - {text: "{query} just war restraint prevents total war"}
+      answers:
+        - {text: "AI targeting errors civilian deaths"}
+        - {text: "{query} automation bias targeting"}
+        - {text: "algorithmic targeting bias"}
+
+  # ---------------------------------------------------------------------------------------------
   # Policy: counterplans. The landscape's counterplans that are not about a topic's mechanism, under
   # its ids (config/landscape/taxonomies/). Federalism and free market CPs come with the landscape
   # task that adds them.

@@ -326,9 +326,32 @@ unset DEBATE_MODEL_MODE
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-08
 
 **Notes:**
+
+Accepted, phase `Succeeded`, plain `scripts/task pr`. The operator follow-ups are the coach's first
+auto-cut runs. They use the merged topic, and they are not an acceptance criterion. I read the branch
+against `origin/dev` (14 files, 8 commits, clean worktree) as well as the report.
+
+1. **ac1 to ac4 pass.** The resolution is word for word, as are the range and the Blake entry. Every
+   snapshot from 2026-06-01 through 2026-12-21 is walked for all three caselists against hand-written
+   expectations, and fails on the old rule. `--topic` is accepted and fills the expansion. All six
+   arguments are coach reviewed. Each of the six commands has its cost, runtime and success line.
+2. **The one code change is the smallest that expresses the ruling.** `_is_early_tournament` accepts
+   only the range immediately before the topic's first range on that caselist, and only for an entry
+   that ends before that first range begins. All four other reach-back shapes stay refused and are
+   pinned. The three mutants were caught.
+3. **Deviations accepted, all six.** (2) is right: tests never read the store, and the recorded count
+   (0 of 9,700) is the evidence. (5) follows the GovInfo-only ruling. (6) is the guard working as
+   intended: the reviewed record moved only after the coach confirmed and the operator authorized it,
+   and its body matches the taxonomy byte for byte.
+4. **The affected set (751 files) is left to the pull request's `ci`**, per working agreement 10. The
+   tests most likely to break (domain, config, the 34 files that read the topic map, taxonomy or feeds,
+   and the always-run list) all passed.
+5. **Follow-ups placed:** queries past "autonomous weapons" are the coach's to run, with no code. The
+   military AI landscape taxonomy and the de-extinction report's line about Blake's share go to E32
+   after the 2026-12-22 snapshot. Publisher feeds are added only if the coach asks for them.

@@ -53,6 +53,12 @@ card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.js
     uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
 card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json
 
+The promoted 1.1.0 report (v1-e09-t11), from v1-e09-t09's cassettes root:
+
+    uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
+card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --cassettes \
+~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0
+
 The local detail folder (`<detail>/<report stem>/`) holds `detail.json`, the model's offsets, tags
 and rationales per card, and `lowest-f1/`, the five cards with the lowest selection F1 rendered as
 DOCX beside the case's `expected.docx`: how the coach reviews the worst cases.

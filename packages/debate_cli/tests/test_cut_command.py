@@ -118,7 +118,7 @@ UNVERIFIED_BANNER: Final = (
 
 def committed_selection() -> dict[str, Any]:
     """The committed `card.select` answer for the news article."""
-    path = next((MODEL_OUTPUTS / "card.select").glob("8ad9c020*.json"))
+    path = next((MODEL_OUTPUTS / "card.select").glob("8b97ab1d*.json"))
     output: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))["output"]
     return output
 
@@ -435,7 +435,7 @@ def test_an_unverified_card_exit_code_is_4_with_each_reason_printed_and_the_bann
     assert result.exit_code == ExitCode.CARD_UNVERIFIED, result.output
     for code in ("MODEL_OUTPUT_INVALID", "EVIDENCE_UNVERIFIED", "CARD_INCOMPLETE"):
         assert code in result.stderr
-    assert "card.markup@1.0.0 was refused" in result.stderr
+    assert "card.markup@1.1.0 was refused" in result.stderr
     paragraphs = read_paragraphs(out)
     assert UNVERIFIED_BANNER in [p.text for p in paragraphs]
     [card] = stored_cards(data_dir)

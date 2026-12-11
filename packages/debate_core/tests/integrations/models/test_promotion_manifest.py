@@ -373,9 +373,12 @@ def test_the_card_class_golden_report_measures_the_promoted_state(committed: Pro
     lock = PromptLock.read(LOCK)
     route = RoutingPolicy.load(PROD_ROUTING).route_for(TaskClass.COMPLEX_REASONING)
 
-    assert {p["prompt_id"]: p["version"] for p in report["prompts"]} == {
+    recorded = {p["prompt_id"]: p["version"] for p in report["prompts"]}
+    assert {prompt_id: recorded.get(prompt_id) for prompt_id in card.golden_evaluation.prompts} == {
         prompt_id: card.prompts[prompt_id] for prompt_id in card.golden_evaluation.prompts
     }
+    assert set(recorded) <= set(card.prompts), "nothing beside the class's own prompts"
+    assert recorded.get(REPAIR_PROMPT_ID, card.prompts[REPAIR_PROMPT_ID]) == card.prompts[REPAIR_PROMPT_ID]
     for prompt in report["prompts"]:
         assert prompt["body_sha256"] == lock.versions[(prompt["prompt_id"], prompt["version"])].body_sha256
     assert (report["route"]["model_id"], report["route"]["max_tokens"], report["route"]["temperature"]) == (

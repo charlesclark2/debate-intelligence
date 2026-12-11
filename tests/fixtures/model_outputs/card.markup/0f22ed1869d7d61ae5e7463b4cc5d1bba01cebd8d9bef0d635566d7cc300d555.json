@@ -41,7 +41,7 @@
   },
   "output_schema": "debate_core.evidence.selection_contract.MarkupSuggestion",
   "prompt_id": "card.markup",
-  "prompt_version": "1.0.0",
+  "prompt_version": "1.1.0",
   "variables": {
     "numbered_passages": "[P2] The delay follows two years of failed attempts to grow edited elephant embryos to term in surrogate animals. The company said the setbacks were biological, not financial, and that its funding remained secure.\n\n[P3] Conservation biologists who have criticized the project said the timeline was never realistic. “Every year this slips, the money raised for it is money that did not go to elephants that are alive now,” said Priya Ramaswamy, who studies elephant populations and was not involved in the work.",
     "passages": "[\n  {\n    \"first_paragraph\": 2,\n    \"last_paragraph\": 2,\n    \"start_offset\": 0,\n    \"end_offset\": 108\n  },\n  {\n    \"first_paragraph\": 3,\n    \"last_paragraph\": 3,\n    \"start_offset\": 0,\n    \"end_offset\": 290\n  }\n]",

@@ -25,7 +25,7 @@
   },
   "output_schema": "debate_core.evidence.selection_contract.CardSelection",
   "prompt_id": "card.select",
-  "prompt_version": "1.0.0",
+  "prompt_version": "1.1.0",
   "variables": {
     "numbered_snapshot": "[P1] The Senate’s “clean grid” bill—passed 52–48 on Tuesday—spends political capital the majority will need later.\n\n[P2] Analysts at the Café Économique institute warn that the fight leaves no room for a budget deal this spring 🌍 before the recess.\n\n[P3] If the budget deal fails—and “fails” is the word staff use—a shutdown follows within weeks 😬 and the grid program stalls.\n\n[P4] Violet harbor engines quietly folded seven paper lanterns beneath the northern quarry wall.",
     "research_need": "Politics DA link: an energy fight costs the majority the budget"

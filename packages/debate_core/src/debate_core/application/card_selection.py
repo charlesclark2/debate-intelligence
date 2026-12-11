@@ -55,17 +55,19 @@ __all__ = [
     "CardSelector",
 ]
 
-CARD_SELECT_VERSION: Final = "1.0.0"
-"""The version of `card.select` a selector runs unless it is built with another."""
+CARD_SELECT_VERSION: Final = "1.1.0"
+"""The version of `card.select` a selector runs unless it is built with another: the promoted one
+(`config/promoted.yaml`, v1-e09-t11)."""
 
-CARD_MARKUP_VERSION: Final = "1.0.0"
-"""The version of `card.markup` a selector runs unless it is built with another."""
+CARD_MARKUP_VERSION: Final = "1.1.0"
+"""The version of `card.markup` a selector runs unless it is built with another: the promoted one
+(`config/promoted.yaml`, v1-e09-t11)."""
 
 SELECTION_SNAP_FROM_VERSION: Final = "1.1.0"
 """The first `card.select` version whose passages are widened to whole words (v1-e09-t09).
 
-1.0.0 is cut exactly as answered, so a selector pinned to it, as production's is, cuts what it always
-has, and the golden baselines recorded on it replay unchanged.
+1.0.0 is cut exactly as answered, so a selector built with it cuts what it always has, and the golden
+baselines recorded on it replay unchanged. Production has cut with 1.1.0 since v1-e09-t11.
 """
 
 SELECTION_POLICY: Final = ValidationPolicy(fail_closed=True)

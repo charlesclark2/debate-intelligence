@@ -1,6 +1,6 @@
 # Card span evaluation
 
-card.select 1.1.0, card.markup 1.1.0, model.repair 1.0.0 on `anthropic.claude-sonnet-4-6` (route `complex_reasoning`, max_tokens 16384, temperature the route's default). Split `dev`, mode `replay`, 2026-12-11, commit `010b03f6f83a`. Written by `scripts/run_card_span_eval.py` (v1-e09-t03); metrics, IDs and counts only.
+card.select 1.1.0, card.markup 1.1.0, model.repair 1.0.0 on `anthropic.claude-sonnet-4-6` (route `complex_reasoning`, max_tokens 16384, temperature the route's default). Split `dev`, mode `replay`, 2026-12-11, commit `b86a46bb1df6`. Written by `scripts/run_card_span_eval.py` (v1-e09-t03); metrics, IDs and counts only.
 
 A replay by this checkout of the recorded report `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json`: the answers its cassettes hold, cut as this checkout cuts them, the card.markup answers snapped to whole words and merged (markup snap and merge revision 1); no model was called. The recorded report stands beside it as the record of what was recorded.
 

@@ -6,7 +6,7 @@
     "split_digest": "0ed2ad971d5bd4c76bc61a5c8f01149ee04c7856fb4049d3cbaafd9d11105821",
     "route_name": "complex_reasoning",
     "date": "2026-12-11",
-    "commit": "010b03f6f83a846f3b596a31ad0bd4f6d3d9a1a4",
+    "commit": "b86a46bb1df69789d5b832c1adc7d6eb6a15fcb1",
     "markup_snap_and_merge": "1",
     "replay_of": "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out.json"
   },

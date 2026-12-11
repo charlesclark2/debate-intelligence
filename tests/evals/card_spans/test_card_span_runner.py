@@ -26,6 +26,7 @@ from tests.evals.card_spans.invented_corpus import (
     HAIKU_4_5,
     LD_CARD,
     LD_INSIDE_WORDS_CARD,
+    LD_PARTIAL_WORDS_CARD,
     PF_CARD,
     PINNED_VERSIONS,
     REPO_ROOT,
@@ -34,6 +35,8 @@ from tests.evals.card_spans.invented_corpus import (
     record_versions,
 )
 from tests.evals.card_spans.metrics import snapshots
+
+from debate_core.application import card_selection
 
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -698,6 +701,33 @@ def test_the_same_answer_at_1_0_0_is_cut_as_answered_and_the_snap_moves_nothing(
     assert [row["snap_moved_boundaries"] for row in detail["cards"]] == [0]
 
 
+@pytest.mark.parametrize(
+    ("versions", "options", "stem", "model_marks", "underline_both"),
+    [
+        (BASELINE_VERSIONS, BASELINE_OPTIONS, f"{BASELINE_STEM}__dev", (27, 10), 21),
+        (ROUND_ONE, ROUND_ONE_OPTIONS, ROUND_ONE_STEM, (30, 12), 22),
+    ],
+)
+def test_the_model_s_spans_are_snapped_from_1_1_0_and_the_coach_s_partial_words_never(
+    tmp_path: Path,
+    versions: tuple[str, str],
+    options: tuple[str, ...],
+    stem: str,
+    model_marks: tuple[int, int],
+    underline_both: int,
+) -> None:
+    """v1-e09-t10, the PM's amendment of 2026-12-10: the model's "dded ... seasonal jo" becomes "added
+    ... seasonal jobs" from card.markup 1.1.0 on; the coach's "... seas" and "twelve hund" are scored as
+    the coach cut them, at either version (counts in `LD_PARTIAL_WORDS_CARD`'s docstring)."""
+    world = build_invented_world(tmp_path, (LD_PARTIAL_WORDS_CARD,), {"ld-901": "dev"}, versions=versions)
+    assert harness.main(world.cli_arguments(*options)) == 0
+
+    counts = _rows(_report(world, stem))["ld-901"]["counts"]
+    assert (counts["underline_coach"], counts["highlight_coach"]) == (22, 10)
+    assert (counts["underline_model"], counts["highlight_model"]) == model_marks
+    assert counts["underline_both"] == underline_both
+
+
 def test_a_round_replays_as_recorded_on_its_own_versions(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -775,3 +805,290 @@ def test_a_round_records_into_its_own_cassette_root_beside_the_baseline(tmp_path
     assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS, "--cassettes", str(round_root))) == 0
     assert harness.main(world.cli_arguments(*BASELINE_OPTIONS)) == 0
     assert {path: path.read_bytes() for path in world.cassettes.rglob("*.json")} == before
+
+
+# --------------------------------------------------------------------------------------------
+# Replayed reports: a recorded report cut before the markup snap and merge is a record, and its
+# replay by this checkout stands beside it (v1-e09-t10, the PM's ruling of 2026-12-10, Q2)
+# --------------------------------------------------------------------------------------------
+
+REPLAYED_STEM: Final = f"{ROUND_ONE_STEM}__replayed"
+RECORDED_MARKS: Final = (27, 10, 21)
+"""The LD partial-words card's underline_model, highlight_model and underline_both as v1-e09-t09's code
+cut it: no snap (`LD_PARTIAL_WORDS_CARD`'s docstring)."""
+REPLAYED_MARKS: Final = (30, 12, 22)
+"""The same card as this checkout cuts it at card.markup 1.1.0: the model's spans widened to whole words."""
+
+
+def _marks(report: dict[str, Any]) -> tuple[int, int, int]:
+    counts = _rows(report)["ld-901"]["counts"]
+    return counts["underline_model"], counts["highlight_model"], counts["underline_both"]
+
+
+def _recorded_before_the_snap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[InventedWorld, Path]:
+    """The LD partial-words card at 1.1.0, its report written as v1-e09-t09's code wrote one: cut with
+    no snap and no merge, and naming no snap-and-merge revision in its run."""
+    world = build_invented_world(tmp_path, (LD_PARTIAL_WORDS_CARD,), {"ld-901": "dev"}, versions=ROUND_ONE)
+    with monkeypatch.context() as before_the_snap:
+        before_the_snap.setattr(card_selection, "_snaps_and_merges", lambda version: False)
+        assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
+    report = world.reports / f"{ROUND_ONE_STEM}.json"
+    document = json.loads(report.read_text(encoding="utf-8"))
+    document["run"].pop("markup_snap_and_merge", None)
+    document["run"] |= {"date": "2026-12-09", "commit": "the-round-s-recording"}
+    report.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    assert _marks(document) == RECORDED_MARKS
+    return world, report
+
+
+def test_a_report_cut_before_the_snap_and_merge_is_checked_only_as_a_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Its figures are not this checkout's to reproduce: every call it made is answered and scored, and
+    the run exits 0, writing nothing beside it."""
+    world, report = _recorded_before_the_snap(tmp_path, monkeypatch)
+    committed = report.read_bytes()
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    out = capsys.readouterr().out
+    assert f"{ROUND_ONE_STEM}: {report} is checked only as a record" in out
+    assert "no markup snap and merge; this checkout cuts card.markup 1.1.0 with revision 1" in out
+    assert f"no replayed report beside it ({REPLAYED_STEM}.json)" in out
+    assert report.read_bytes() == committed
+    assert sorted(path.name for path in world.reports.iterdir()) == [
+        f"{ROUND_ONE_STEM}.json",
+        f"{ROUND_ONE_STEM}.md",
+    ]
+
+
+def test_a_record_s_replay_is_written_beside_it_and_reproduces_from_this_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, report = _recorded_before_the_snap(tmp_path, monkeypatch)
+    committed = report.read_bytes()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report), "--write-replayed")) == 0
+    replayed_path = world.reports / f"{REPLAYED_STEM}.json"
+    replayed = json.loads(replayed_path.read_text(encoding="utf-8"))
+    recorded = json.loads(committed)
+    assert _marks(replayed) == REPLAYED_MARKS
+    assert replayed["run"]["mode"] == "replay"
+    assert replayed["run"].get("replay_of") == f"{ROUND_ONE_STEM}.json"
+    assert replayed["run"]["markup_snap_and_merge"] == card_selection.MARKUP_SNAP_AND_MERGE_REVISION == "1"
+    for key in ("prompts", "route", "answered_by"):
+        assert replayed[key] == recorded[key], key
+    assert replayed["totals"]["calls"] == recorded["totals"]["calls"]
+    assert report.read_bytes() == committed, "the record stands as it was recorded"
+    markdown = (world.reports / f"{REPLAYED_STEM}.md").read_text(encoding="utf-8")
+    assert f"A replay by this checkout of the recorded report `{ROUND_ONE_STEM}.json`" in markdown
+    assert (world.detail / REPLAYED_STEM / "detail.json").is_file()
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(replayed_path))) == 0
+    assert f"{ROUND_ONE_STEM}: this replay reproduces {replayed_path}" in capsys.readouterr().out
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    assert f"this replay reproduces its replayed report {replayed_path}" in capsys.readouterr().out
+
+
+def test_a_replayed_report_this_checkout_does_not_reproduce_fails_both_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, report = _recorded_before_the_snap(tmp_path, monkeypatch)
+    assert harness.main(world.cli_arguments("--as-recorded", str(report), "--write-replayed")) == 0
+    replayed_path = world.reports / f"{REPLAYED_STEM}.json"
+    document = json.loads(replayed_path.read_text(encoding="utf-8"))
+    document["cards"][0]["counts"]["underline_model"] = 27
+    replayed_path.write_text(json.dumps(document), encoding="utf-8")
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(replayed_path))) == 2
+    assert f"this replay does not reproduce {replayed_path}" in capsys.readouterr().out
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
+    assert f"this replay does not reproduce its replayed report {replayed_path}" in capsys.readouterr().out
+    assert json.loads(replayed_path.read_text(encoding="utf-8")) == document
+
+
+def test_a_report_naming_another_revision_is_also_only_a_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A later revision of the snap and merge turns today's replayed reports into records in turn."""
+    world, report = _recorded_before_the_snap(tmp_path, monkeypatch)
+    document = json.loads(report.read_text(encoding="utf-8"))
+    document["run"]["markup_snap_and_merge"] = "0"
+    report.write_text(json.dumps(document), encoding="utf-8")
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    assert "is checked only as a record: it was cut with markup snap and merge revision 0" in (
+        capsys.readouterr().out
+    )
+
+
+def test_a_report_cut_with_this_revision_is_compared_figure_for_figure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A round recorded by this checkout names revision 1, so a changed figure is caught, not excused."""
+    world = build_invented_world(tmp_path, (LD_PARTIAL_WORDS_CARD,), {"ld-901": "dev"}, versions=ROUND_ONE)
+    assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
+    report = world.reports / f"{ROUND_ONE_STEM}.json"
+    document = json.loads(report.read_text(encoding="utf-8"))
+    assert document["run"].get("markup_snap_and_merge", "absent") == "1"
+    assert _marks(document) == REPLAYED_MARKS
+    document["cards"][0]["counts"]["underline_model"] = 27
+    report.write_text(json.dumps(document), encoding="utf-8")
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
+    assert f"this replay does not reproduce {report}" in capsys.readouterr().out
+
+
+def test_a_1_0_0_report_that_names_no_revision_is_still_compared_figure_for_figure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """card.markup 1.0.0 is never snapped or merged, so a baseline from before v1-e09-t10 reproduces."""
+    world = build_invented_world(tmp_path, versions=BASELINE_VERSIONS)
+    assert harness.main(world.cli_arguments("--split", "all", *BASELINE_OPTIONS)) == 0
+    report = world.reports / f"{BASELINE_STEM}.json"
+    document = json.loads(report.read_text(encoding="utf-8"))
+    assert document["run"].get("markup_snap_and_merge", "absent") is None
+    document["run"].pop("markup_snap_and_merge", None)
+    report.write_text(json.dumps(document), encoding="utf-8")
+    capsys.readouterr()
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    assert f"{BASELINE_STEM}: this replay reproduces {report}" in capsys.readouterr().out
+
+    document["cards"][0]["counts"]["selection_both"] = 1
+    report.write_text(json.dumps(document), encoding="utf-8")
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
+
+
+def test_a_plain_replay_never_overwrites_a_record_cut_before_the_snap_and_merge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, report = _recorded_before_the_snap(tmp_path, monkeypatch)
+    committed = report.read_bytes()
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 2
+    out = capsys.readouterr().out
+    assert f"{report} is a record cut with no markup snap and merge" in out
+    assert "--as-recorded" in out and "--write-replayed" in out
+    assert report.read_bytes() == committed
+
+
+def test_a_plain_replay_does_not_compare_itself_with_a_recording_cut_before_the_snap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The recording's figures are another cut's: the run stops, sending the operator to --as-recorded."""
+    world, report = _recorded_before_the_snap(tmp_path, monkeypatch)
+    recording = world.detail / ROUND_ONE_STEM / "record-report.json"
+    shutil.copy(report, recording)
+    report.unlink()
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 2
+    out = capsys.readouterr().out
+    assert f"the recording in {recording} was cut with no markup snap and merge" in out
+    assert not report.exists()
+
+
+def test_a_record_s_replay_says_it_did_not_compare_itself_with_the_recording(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The operator's machine keeps the round's recording beside its detail: checked as a record, the
+    replay neither compares itself with it nor claims to reproduce it (v1-e09-t10's first replayed
+    reports printed "reproduces the recording" here)."""
+    world, report = _recorded_before_the_snap(tmp_path, monkeypatch)
+    recording = world.detail / ROUND_ONE_STEM / "record-report.json"
+    shutil.copy(report, recording)
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    out = capsys.readouterr().out
+    assert "reproduces the recording" not in out
+    assert f"the recording in {recording} was cut with no markup snap and merge: not compared" in out
+
+
+@pytest.mark.parametrize(
+    ("extra", "refusal"),
+    [
+        ((), "--write-replayed needs --as-recorded REPORT"),
+        (("--select-version", "1.1.0", "--markup-version", "1.1.0"), "--write-replayed needs --as-recorded"),
+    ],
+)
+def test_write_replayed_without_a_report_is_refused(
+    world: InventedWorld, extra: tuple[str, ...], refusal: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert harness.main(world.cli_arguments("--write-replayed", *extra)) == 2
+    assert refusal in capsys.readouterr().err
+    assert not world.reports.exists()
+
+
+def test_write_replayed_for_a_report_this_checkout_reproduces_is_refused(
+    world: InventedWorld, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert harness.main(world.cli_arguments("--split", "all")) == 0
+    report = world.reports / f"{STEM}.json"
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report), "--write-replayed")) == 2
+    assert "reproduces from this checkout; it needs no replayed report" in capsys.readouterr().err
+    assert sorted(path.name for path in world.reports.iterdir()) == [f"{STEM}.json", f"{STEM}.md"]
+
+
+COMMITTED_REPORTS_REPRODUCE: Final = {
+    "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": True,
+    f"{BASELINE_STEM}.json": True,
+    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json": True,
+    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json": False,
+    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev__replayed.json": True,
+    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out.json": False,
+    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out__replayed.json": True,
+    "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev.json": False,
+    "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev__replayed.json": True,
+}
+"""Every committed card span report, and whether this checkout's replay must reproduce it; the others
+are records of what v1-e09-t09 recorded, cut before the markup snap and merge. The split-all 1.1.0
+report that config/promoted.yaml names (v1-e09-t11) was replayed again by v1-e09-t10, so it reproduces
+(the PM's ruling of 2026-12-11)."""
+
+
+def test_every_committed_report_is_listed_with_whether_it_reproduces() -> None:
+    assert sorted(path.name for path in harness.DEFAULT_REPORTS.glob("*.json")) == sorted(
+        COMMITTED_REPORTS_REPRODUCE
+    )
+
+
+@pytest.mark.parametrize("name", sorted(COMMITTED_REPORTS_REPRODUCE))
+def test_which_committed_reports_reproduce_from_this_checkout(name: str) -> None:
+    path = harness.DEFAULT_REPORTS / name
+    assert path.is_file()
+    assert (
+        harness.reproduces_from_this_checkout(harness.recorded_replay(path))
+        is COMMITTED_REPORTS_REPRODUCE[name]
+    )
+
+
+@pytest.mark.parametrize(
+    "name", sorted(n for n in COMMITTED_REPORTS_REPRODUCE if n.endswith("__replayed.json"))
+)
+def test_each_committed_replayed_report_stands_beside_the_record_it_replays(name: str) -> None:
+    """Offline: the replayed report names its record and this checkout's revision, and was cut on the
+    record's route, split and prompts, every one of the record's calls answered from its cassettes."""
+    path = harness.DEFAULT_REPORTS / name
+    assert path.is_file()
+    replayed = json.loads(path.read_text(encoding="utf-8"))
+    record_name = name.removesuffix("__replayed.json") + ".json"
+    recorded = json.loads((harness.DEFAULT_REPORTS / record_name).read_text(encoding="utf-8"))
+
+    assert replayed["run"].get("replay_of") == record_name
+    assert replayed["run"]["mode"] == "replay"
+    assert replayed["run"]["markup_snap_and_merge"] == card_selection.MARKUP_SNAP_AND_MERGE_REVISION
+    assert "markup_snap_and_merge" not in recorded["run"]
+    for key in ("split", "split_digest", "route_name"):
+        assert replayed["run"][key] == recorded["run"][key], key
+    for key in ("prompts", "route", "answered_by"):
+        assert replayed[key] == recorded[key], key
+    assert replayed["totals"]["calls"] == recorded["totals"]["calls"]
+    assert path.with_suffix(".md").is_file()

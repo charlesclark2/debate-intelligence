@@ -3,9 +3,11 @@
 `--auto-cut` runs cuts side by side, so `ScriptedModelRouter`'s one queue, answered in call order,
 cannot say which page an answer is for. :class:`EveryPageRouter` gives every `card.select` the same
 answer, paragraph 2 whole, and every `card.markup` the same answer, its first 20 characters
-underlined. Every page the HTTP cassettes serve as ACCESSIBLE has a second paragraph longer than
-that, so each answer fits each page, and the cut is as real as any: the evidence is cut from the
-snapshot by CardService, never taken from the answer, and only the verifier passes it.
+underlined (from card.markup 1.1.0 on, v1-e09-t10's markup snap widens that end to the end of the
+word it falls in, before the guard, as it does any model answer). Every page the HTTP cassettes
+serve as ACCESSIBLE has a second paragraph longer than that, so each answer fits each page, and the
+cut is as real as any: the evidence is cut from the snapshot by CardService, never taken from the
+answer, and only the verifier passes it.
 
 The answers are offsets only, written by hand, and hold no word of any page.
 """

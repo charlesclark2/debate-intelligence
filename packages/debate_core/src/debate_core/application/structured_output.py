@@ -83,6 +83,7 @@ from debate_core.domain.provenance import GeneratedArtifactMetadata
 __all__ = [
     "REPAIR_PROMPT_ID",
     "REPAIR_PROMPT_VERSION",
+    "AttemptCheck",
     "CatalogedPrompt",
     "OutputCheck",
     "PromptCatalog",
@@ -113,6 +114,14 @@ class RepairedSchema(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+
+type AttemptCheck[OutputT: BaseModel] = Callable[[OutputT, int], Sequence[OutputProblem]]
+"""An :data:`OutputCheck` also told which attempt it checks: 1 for the first answer, 2 for the repair's.
+
+For a caller whose rule differs by attempt (v1-e09-t10: a first `card.markup` answer whose own spans
+overlap is repaired, a repair answer's overlap is merged). An answer that does not fit the schema is
+never checked, so after one the check is told 2, the repair's number, not 1.
+"""
 
 type OutputCheck[OutputT: BaseModel] = Callable[[OutputT], Sequence[OutputProblem]]
 """What else a schema-valid answer must satisfy: its problems, empty when it may be used.
@@ -234,11 +243,14 @@ class StructuredOutputGuard:
         *,
         policy: ValidationPolicy,
         check: OutputCheck[OutputT] | None = None,
+        attempt_check: AttemptCheck[OutputT] | None = None,
     ) -> StructuredResult[OutputT]:
         """Run `prompt` as `task_class` and return a strictly valid instance of `schema`.
 
         With `check`, the instance must also pass it: an answer it finds problems with is repaired
-        and refused exactly as one that does not fit `schema`.
+        and refused exactly as one that does not fit `schema`. `attempt_check` is the same, and is also
+        told the attempt's number; a call passes one or the other, and `ValueError` is raised, before
+        any model call, when it passes both.
 
         Raises `PromptMismatchError` before any model call when `schema` or `task_class` is not
         what the prompt's registry entry declares, and the registry's `UnknownPromptError` when the
@@ -246,6 +258,8 @@ class StructuredOutputGuard:
         prompt, all before any model call. Raises :class:`ModelOutputError` when the answer and its one
         repair are both invalid. Every other router error passes through unchanged.
         """
+        if check is not None and attempt_check is not None:
+            raise ValueError("pass either check or attempt_check, not both")
         rendered = self._check_registration(task_class, prompt, schema)
         attempts: list[OutputAttempt] = []
         attempt_prompt = prompt
@@ -263,7 +277,10 @@ class StructuredOutputGuard:
                 model_id = invalid.model_id
                 usage = invalid.usage
             else:
-                problems = tuple(check(response.output)) if check is not None else ()
+                if attempt_check is not None:
+                    problems = tuple(attempt_check(response.output, number))
+                else:
+                    problems = tuple(check(response.output)) if check is not None else ()
                 usage = response.usage
                 if not problems:
                     attempts.append(

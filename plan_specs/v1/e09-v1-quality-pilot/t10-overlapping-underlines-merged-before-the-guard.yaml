@@ -1,4 +1,4 @@
-# TASK v1-e09-t10-overlapping-underlines-merged-before-the-guard - Overlapping same-style markup spans are merged on offsets before the guard, so they cost no repair call and refuse no card
+# TASK v1-e09-t10-overlapping-underlines-merged-before-the-guard - Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused
 # Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,7 +12,8 @@ metadata:
     debate/release: v1.5
     debate/epic: v1-e09-v1-quality-pilot
   annotations:
-    debate/title: "Overlapping same-style markup spans are merged on offsets before the guard, so they cost no repair call and refuse no card"
+    # Retitled by the PM in review, 2026-12-11: ruling B (2026-12-10) reversed "cost no repair call".
+    debate/title: "Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused"
 spec:
   # Filed by the PM, 2026-12-08, from v1-e09-t09's Follow-up work (approved for filing 2026-12-07).
   description: >-
@@ -33,11 +34,55 @@ spec:
     whether pf-004 and pf-008 would have been refused, in counts and case IDs only. This matters before
     the Blake tournament (2026-12-19): every refused card is a card the coach's auto-cut does not get.
     No prompt version changes; no promotion; no real model call.
+    PM amendment, 2026-12-10: the coach found model markup spans starting and ending inside words
+    (v1-e09-t09's resumed report: in card.markup 1.1.0 on the 20 dev cards, 100 of 131 underline and
+    127 of 142 highlight spans have an edge inside a word, and 260 of the 300 such edges are within 3
+    characters of a word edge, so the offsets are miscounted). A markup snap is added in the same place
+    as the merge, from card.markup 1.1.0 on: first each model span's start is widened back and its end
+    forward to whole words, with word_edges' own inside-word rule (letters and digits, never across a
+    space, punctuation or a paragraph break), then overlapping or touching same-style spans are merged.
+    It applies only to the model's answer before the guard, never to golden fixtures: the coach's
+    deliberate partial-word ends in the golden cards are untouched. Because the selection is already
+    snapped to whole words, a widened span stays inside it, and a highlight stays inside its underline
+    after widening (pinned). This lifts v1-e09-t09's constraint against snapping a markup span. Tests go
+    red first with hand-counted offsets, with planted breaks (crossing a space, crossing a paragraph,
+    snapping a 1.0.0 answer, snapping a fixture). The offline count also gives how many of round 1's
+    and held-out's 1.1.0 spans the snap moves, and whether the replayed 1.1.0 figures move, which ones
+    and why.
+    PM amendment, 2026-12-10, second ruling (the session's questions 1 and 2, both B). First, this
+    reverses "cost no repair call": a first card.markup answer whose own spans overlap is repaired as
+    before (the same problems, the same repair call), and every accepted answer, the repair's included,
+    is then word-snapped and merged before the guard. The reason is that no card is refused in any
+    round, and the repair answers cover more of the coach's read stretches (pf-027, pf-003, policy-003),
+    at about $0.03 a repair. Tests pin that an overlapping first answer still triggers the repair and
+    that the repaired answer is snapped and merged. Second, in this task: the committed recorded
+    reports stay untouched, as the records of what was recorded. Beside them, replay reports of this
+    checkout are committed for card.select and card.markup 1.1.0 dev and held-out (and 1.2.0 dev, for
+    the record), made offline with --as-recorded semantics from the local cassettes, under a name the
+    harness learns, with the code's snap and merge version in the report body. The harness and its
+    tests learn that a replayed report reproduces from this checkout, and that a recorded one is
+    checked only as a record. No model spend. Coordination: v1-e09-t11 points config/promoted.yaml's
+    complex_reasoning golden_evaluation at the committed 1.1.0 report. If t11 has merged when this
+    task finishes, it is synced onto it, golden_evaluation is repointed at the replayed 1.1.0 report
+    (config/promoted.yaml joins this task's packages, a further amendment), and scripts/compare_evals.py
+    gate's local table against main goes in the report; if not, the report says so and the PM places
+    the repoint.
+    PM ruling, 2026-12-11 (the coordination note's option A): v1-e09-t11 has merged, and its
+    split-all 1.1.0 report, card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json,
+    which config/promoted.yaml's golden_evaluation names, was replayed before the snap and merge. After
+    syncing onto t11, this task replays that report again from this checkout (--split all, 1.1.0 both,
+    v1-e09-t09's 1.1.0 cassette root, no model call), overwriting t11's version, so golden_evaluation
+    names a report that reproduces; promoted.yaml's path stays as it is, and the file joins this task's
+    packages only if it must be touched. scripts/compare_evals.py gate runs locally against main and
+    against dev's 1.0.0 promoted state, both tables in the report.
   priority: 2
   constraints:
-    packages: [debate_core.evidence, debate_core.application, packages/debate_core/tests, tests/evals, scripts, docs/data]
+    # The last two paths were added by the session on 2026-12-11, after the PR's slow-tests job showed the
+    # e2e cut test pins EveryPageRouter's unsnapped underline (report, Deviation 10). Confirmed by the PM, 2026-12-11.
+    packages: [debate_core.evidence, debate_core.application, packages/debate_core/tests, tests/evals, scripts, docs/data, tests/integration/test_e2e_failures.py, tests/fixtures/card/every_page_router.py]
     forbidden:
-      - Moving, widening or merging spans of different styles
+      - Merging spans of different styles, or moving or widening a span other than by the markup snap to
+        whole words (PM amendment, 2026-12-10)
       - Merging spans in different paragraphs
       - Changing the guard's rule for anything other than same-style overlaps the merge removes
       - Changing how a card.markup 1.0.0 answer is used
@@ -68,8 +113,31 @@ spec:
         The report counts, from the committed cassettes offline, the recorded first card.markup answers
         the merge would have accepted without a repair, per round and split, and says whether pf-004 and
         pf-008 would still be refused, in counts and case IDs only.
+    - id: ac4
+      description: >-
+        From card.markup 1.1.0 on, each model markup span is widened to whole words before the merge and
+        the guard (PM amendment, 2026-12-10), by tests on an invented source with every offset counted by
+        hand, shown failing first: a widening never crosses a space, punctuation or a paragraph break, a
+        highlight stays inside its underline, a 1.0.0 answer and the golden cards' own marks are untouched;
+        and the report counts the 1.1.0 spans the snap moves on round 1's dev and held-out cards, and says
+        which replayed 1.1.0 figures move and why.
+    - id: ac5
+      description: >-
+        (PM amendment, 2026-12-10, ruling B) A first card.markup answer whose own spans overlap is
+        repaired with exactly the problems 1.0.0 would send, and the repair answer, or any accepted
+        answer, is snapped and merged before the guard; shown failing first and pinned, including a first
+        answer that does not fit its schema followed by an overlapping repair, which is merged, not
+        refused.
+    - id: ac6
+      description: >-
+        (PM amendment, 2026-12-10, ruling B) Replay reports of this checkout for card.select and
+        card.markup 1.1.0 dev and held-out, and 1.2.0 dev, are committed beside the untouched recorded
+        reports, under a name the harness learns, each naming its recorded report and the code's markup
+        snap and merge version; `--as-recorded` reproduces each replayed report from this checkout and
+        checks a recorded report it no longer reproduces only as a record, both pinned by tests shown
+        failing first; no model call.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

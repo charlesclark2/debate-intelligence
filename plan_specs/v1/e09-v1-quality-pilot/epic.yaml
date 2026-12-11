@@ -291,10 +291,10 @@ spec:
         - v1-e09-t09-card-prompts-cut-what-the-coach-cuts
     - id: t10
       kind: Task
-      name: 'Overlapping same-style markup spans are merged on offsets before the guard, so they cost no repair call and refuse no card'
+      name: 'Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused'
       description: >-
-        Overlapping same-style markup spans are merged on offsets before the guard, so they cost no
-        repair call and refuse no card.
+        Model markup spans are snapped to whole words and same-style overlaps merged before the guard,
+        so no card is refused.
       inputs:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml
         goalRef: v1-e09-t10-overlapping-underlines-merged-before-the-guard

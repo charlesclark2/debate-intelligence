@@ -40,19 +40,24 @@ from debate_core.evidence.selection_contract import (
 )
 from debate_core.evidence.selection_guard import (
     GuardProblem,
+    GuardProblemType,
     SnapshotWords,
     markup_problems,
     selection_problems,
 )
-from debate_core.evidence.word_edges import snap_selection
+from debate_core.evidence.span_merge import merge_same_style_spans
+from debate_core.evidence.word_edges import snap_markup, snap_selection
 
 __all__ = [
     "CARD_MARKUP_VERSION",
     "CARD_SELECT_VERSION",
+    "MARKUP_SNAP_AND_MERGE_FROM_VERSION",
+    "MARKUP_SNAP_AND_MERGE_REVISION",
     "SELECTION_POLICY",
     "SELECTION_SNAP_FROM_VERSION",
     "SELECTION_TASK_CLASS",
     "CardSelector",
+    "markup_snap_and_merge_revision",
 ]
 
 CARD_SELECT_VERSION: Final = "1.1.0"
@@ -68,6 +73,29 @@ SELECTION_SNAP_FROM_VERSION: Final = "1.1.0"
 
 1.0.0 is cut exactly as answered, so a selector built with it cuts what it always has, and the golden
 baselines recorded on it replay unchanged. Production has cut with 1.1.0 since v1-e09-t11.
+"""
+
+MARKUP_SNAP_AND_MERGE_FROM_VERSION: Final = "1.1.0"
+"""The first `card.markup` version whose answers are snapped to whole words and merged (v1-e09-t10).
+
+From it on, each span the model answers is widened to whole words
+(:func:`~debate_core.evidence.word_edges.snap_markup`, the PM's amendment of 2026-12-10), and then
+overlapping or touching spans of one style are joined
+(:func:`~debate_core.evidence.span_merge.merge_same_style_spans`), before the guard. 1.0.0 is used
+exactly as answered, so a selector pinned to it, as production's is, marks what it always has, and the
+golden baselines recorded on it replay unchanged.
+"""
+
+MARKUP_SNAP_AND_MERGE_REVISION: Final = "1"
+"""What :meth:`CardSelector.mark_up` does to an answer from :data:`MARKUP_SNAP_AND_MERGE_FROM_VERSION`
+on, as one revision: the snap, the merge, and when the first answer is repaired instead (v1-e09-t10).
+
+A card span report records the revision its cut ran (`run.markup_snap_and_merge`; a report written
+before v1-e09-t10 names none, and ran none). Raise it with any change to
+:func:`~debate_core.evidence.word_edges.snap_markup`,
+:func:`~debate_core.evidence.span_merge.merge_same_style_spans` or `mark_up`'s rule that changes
+what a cut keeps: the card span harness then checks a report cut under another revision only as a
+record of what was recorded, and its replayed report beside it is written again.
 """
 
 SELECTION_POLICY: Final = ValidationPolicy(fail_closed=True)
@@ -136,6 +164,19 @@ class CardSelector:
         The model is shown only the paragraphs the selection touches, numbered as in the whole
         snapshot, and the selection's passages as numbers. Raises `ValueError` when `selected` is
         from another snapshot, and `ModelOutputError` when the answer and its repair are unusable.
+
+        From `card.markup` :data:`MARKUP_SNAP_AND_MERGE_FROM_VERSION` on, the guard judges each answer
+        with its spans widened to whole words and its overlapping and touching same-style spans then
+        joined, and that answer is what is kept. The one exception is the PM's ruling B of 2026-12-10:
+        a first answer whose own spans overlap is repaired as before, because on v1-e09-t09's cards the
+        repair answers covered more of the coach's read stretches. The repair answer, overlapping or
+        not, is then snapped and joined like any other, so no card is refused for an overlap. When the
+        snapped and joined answer still has a problem, the repair is sent the
+        problems of the model's own answer, as an earlier version sends them: their span numbers are the
+        ones the model wrote, and a recorded repair call is asked again word for word. Should the model's
+        own answer pass where the snapped one does not (a span widened past a selection that is not on
+        word edges, as a `card.select` 1.0.0 selection may be), the model's answer is kept as given. An
+        answer from an earlier version is used exactly as answered.
         """
         snapshot_id = loaded.snapshot.snapshot_id
         if selected.snapshot_id != snapshot_id:
@@ -171,16 +212,33 @@ class CardSelector:
                 "numbered_passages": numbered.render(touched),
             },
         )
+        tidies = _snaps_and_merges(self._markup_version)
+
+        def tidied(markup: MarkupSuggestion) -> MarkupSuggestion | None:
+            """The answer snapped and joined, when that changes it and the guard accepts it."""
+            if not tidies:
+                return None
+            changed = merge_same_style_spans(snap_markup(markup, numbered))
+            if changed is markup or markup_problems(changed, selection, numbered, words):
+                return None
+            return changed
+
+        def check(markup: MarkupSuggestion, attempt: int) -> tuple[OutputProblem, ...]:
+            own = markup_problems(markup, selection, numbered, words)
+            repaired_as_before = attempt == 1 and any(
+                problem.type is GuardProblemType.OVERLAPPING_SAME_STYLE for problem in own
+            )
+            if not repaired_as_before and tidied(markup) is not None:
+                return ()
+            return _as_output_problems(own)
+
         result = await self._guard.generate(
-            SELECTION_TASK_CLASS,
-            prompt,
-            MarkupSuggestion,
-            policy=SELECTION_POLICY,
-            check=lambda markup: _as_output_problems(markup_problems(markup, selection, numbered, words)),
+            SELECTION_TASK_CLASS, prompt, MarkupSuggestion, policy=SELECTION_POLICY, attempt_check=check
         )
+        kept = tidied(result.output)
         return GeneratedCardMarkup(
             snapshot_id=snapshot_id,
-            markup=result.output,
+            markup=result.output if kept is None else kept,
             metadata=result.metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
         )
 
@@ -192,6 +250,16 @@ def _version_key(version: str) -> tuple[int, ...]:
 def _snaps(select_version: str) -> bool:
     """Whether a selection answered by `card.select` at `select_version` is widened to whole words."""
     return _version_key(select_version) >= _version_key(SELECTION_SNAP_FROM_VERSION)
+
+
+def markup_snap_and_merge_revision(markup_version: str) -> str | None:
+    """The revision of the snap and merge applied to `card.markup` answers at `markup_version`, or None."""
+    return MARKUP_SNAP_AND_MERGE_REVISION if _snaps_and_merges(markup_version) else None
+
+
+def _snaps_and_merges(markup_version: str) -> bool:
+    """Whether an answer from `card.markup` at `markup_version` is snapped to whole words and merged."""
+    return _version_key(markup_version) >= _version_key(MARKUP_SNAP_AND_MERGE_FROM_VERSION)
 
 
 def _need(research_need: str) -> str:

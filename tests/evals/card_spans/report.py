@@ -88,6 +88,10 @@ class RunInfo:
     answered_by: Sequence[str]
     date: str
     commit: str
+    markup_snap_and_merge: str | None = None
+    """The revision of `card.markup`'s snap and merge the cut ran, or None for none (v1-e09-t10)."""
+    replay_of: str | None = None
+    """For a replayed report, the file name of the recorded report it replays (v1-e09-t10)."""
 
 
 def _mean(values: Sequence[float | None]) -> float | None:
@@ -206,6 +210,8 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
             "route_name": run.route_name,
             "date": run.date,
             "commit": run.commit,
+            "markup_snap_and_merge": run.markup_snap_and_merge,
+            **({"replay_of": run.replay_of} if run.replay_of is not None else {}),
         },
         "prompts": [dict(prompt) for prompt in run.prompts],
         "route": dict(run.route),
@@ -283,6 +289,19 @@ def _table(rows: Sequence[tuple[str, Mapping[str, Any]]], kind: str, label: str)
     return lines
 
 
+def _replayed(run: Mapping[str, Any]) -> list[str]:
+    """For a replayed report, a paragraph naming the record it replays (v1-e09-t10)."""
+    if run.get("replay_of") is None:
+        return []
+    return [
+        f"A replay by this checkout of the recorded report `{run['replay_of']}`: the answers its "
+        "cassettes hold, cut as this checkout cuts them, the card.markup answers snapped to whole words "
+        f"and merged (markup snap and merge revision {run.get('markup_snap_and_merge')}); no model was "
+        "called. The recorded report stands beside it as the record of what was recorded.",
+        "",
+    ]
+
+
 def render_markdown(report: Mapping[str, Any]) -> str:
     """The report for a reader: headline by split, then by event and source type, then every card."""
     route = report["route"]
@@ -299,6 +318,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         f"`{run['mode']}`, {run['date']}, commit `{run['commit'][:12]}`. Written by "
         "`scripts/run_card_span_eval.py` (v1-e09-t03); metrics, IDs and counts only.",
         "",
+        *_replayed(run),
         f"unsupported_text_rate: {_rate(report['unsupported_text_rate'])} ({unsupported['cards']} of "
         f"{unsupported['cards_with_evidence']} cards with evidence; {unsupported['characters']} of "
         f"{unsupported['evidence_characters']} evidence characters)",

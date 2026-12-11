@@ -60,7 +60,7 @@ aws = [
 # that adapter imports it (the import-linter contracts in the workspace root enforce that). Its own
 # extra, so a missing SDK is reported as `claude` whichever provider a route names.
 claude = [
-    "anthropic[aws]",
+    "anthropic[aws]>=2.20",
 ]
 # The debate .docx parser (v1-e31-t03) reads WordprocessingML with lxml, which is the only XML
 # parser that can be built with entity resolution, DTD loading and network access all switched

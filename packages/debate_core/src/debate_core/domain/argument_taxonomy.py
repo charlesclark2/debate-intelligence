@@ -57,6 +57,7 @@ __all__ = [
     "ALWAYS_GIVEN_VARIABLES",
     "ARGUMENT_TAXONOMY_SCHEMA_VERSION",
     "MAX_QUERIES_PER_SEARCH",
+    "MAX_TEMPLATES_PER_PAIR",
     "MECHANISM_NEED",
     "AgendaLinkTemplate",
     "Argument",
@@ -101,6 +102,16 @@ templates (the coach's 6 and one agenda-item template) on 5 subjects, 7 + 7 x 5 
 mechanisms, crossed templates and agenda-item templates may not take any DA's link search past it,
 and no (argument, need) pair has more templates than it. A model's extra queries (`--expand-llm`, at
 most five) are not counted."""
+
+MAX_TEMPLATES_PER_PAIR: Final = 11
+"""The most templates one (argument, need) pair may have (v1-e08-t13; the PM's ruling of 2026-12-11).
+
+The largest pair today: `precision-and-just-war` / `impact`, the coach's 11 of 2026-12-07 (v1-e08-t30).
+A search sends every query to every provider, and the paced ones send what fits before each query's
+10 s timeout less its reserve: Crossref's public pool one a second and Semantic Scholar one per 1.1 s,
+keyed or not, so each asks at most 9 queries a search, the last in order left "not asked". On that pair
+templates 10 and 11 go unasked there even on a fast night; OpenAlex, RSS and GovInfo ask all 11. A cap
+of 9, the most those providers can ask, is filed for after the Blake tournament."""
 
 MECHANISM_NEED: Final = "link"
 """The need whose queries a topic's plan mechanisms are crossed with: a DA's link (v1-e08-t14)."""

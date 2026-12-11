@@ -47,6 +47,7 @@ from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain import SearchFilters
 from debate_core.domain.argument_taxonomy import (
     MAX_QUERIES_PER_SEARCH,
+    MAX_TEMPLATES_PER_PAIR,
     ArgumentKind,
     ArgumentTaxonomy,
     ReviewStatus,
@@ -1749,12 +1750,6 @@ def test_the_taxonomy_takes_a_preset_whose_largest_da_link_search_is_the_most_a_
     request = request_for("typed words", need="link", topic_id="test-topic", variables={"bill": "the bill"})
     assert len(expand(request, at_the_edge).queries) == 42
     assert len(parsed(crossing_taxonomy([], mechanisms=many_mechanisms(5))).topics[0].mechanisms) == 5
-    document = crossing_taxonomy()
-    document["arguments"][0]["templates"]["uniqueness"] = [
-        {"text": "{query} now"},
-        *({"text": f"{{query}} {entry['phrase']}"} for entry in many_mechanisms(41)),
-    ]
-    assert len(parsed(document).arguments[0].templates["uniqueness"]) == 42
 
 
 @pytest.mark.parametrize(
@@ -1872,16 +1867,53 @@ def test_a_taxonomy_whose_mechanism_link_templates_break_a_rule_is_refused_when_
         assert word in message
 
 
-def test_a_taxonomy_with_more_templates_for_one_pair_than_a_search_asks_is_refused() -> None:
-    document = crossing_taxonomy()
-    document["arguments"][0]["templates"]["uniqueness"] = [
+def templates_for_a_pair(count: int) -> list[dict[str, str]]:
+    """`count` distinct templates for one pair, the first naming only {query}."""
+    return [
         {"text": "{query} now"},
-        *({"text": f"{{query}} {entry['phrase']}"} for entry in many_mechanisms(42)),
+        *({"text": f"{{query}} {entry['phrase']}"} for entry in many_mechanisms(count - 1)),
     ]
-    with pytest.raises(
-        InvalidArgumentTaxonomy, match="test-da/uniqueness has 43 templates; a search asks at most 42"
-    ):
+
+
+@pytest.mark.parametrize(
+    ("argument", "need", "pair"),
+    [
+        pytest.param(0, "uniqueness", "test-da/uniqueness", id="a DA's need"),
+        pytest.param(1, "answers", "test-framework/answers", id="a framework's need"),
+    ],
+)
+def test_a_taxonomy_with_more_templates_on_one_pair_than_the_cap_is_refused_naming_the_pair_and_the_cap(
+    argument: int, need: str, pair: str
+) -> None:
+    """v1-e08-t13, the PM's ruling of 2026-12-11: at most 11 templates a pair. Twelve, far under the 42
+    queries a search may ask, is refused, and the message names the pair and the cap."""
+    document = small_taxonomy()
+    document["arguments"][argument]["templates"][need] = templates_for_a_pair(12)
+    with pytest.raises(InvalidArgumentTaxonomy) as refused:
         parsed(document)
+    assert str(refused.value) == (
+        f"test taxonomy: Value error, {pair} has 12 templates; a pair has at most 11 (MAX_TEMPLATES_PER_PAIR)"
+    )
+
+
+def test_a_taxonomy_with_the_cap_of_templates_on_one_pair_loads() -> None:
+    document = small_taxonomy()
+    document["arguments"][0]["templates"]["uniqueness"] = templates_for_a_pair(11)
+    assert len(parsed(document).arguments[0].templates["uniqueness"]) == MAX_TEMPLATES_PER_PAIR == 11
+
+
+def test_the_committed_taxonomy_largest_pair_is_the_coachs_eleven_impacts_at_the_cap(
+    committed: ArgumentTaxonomy,
+) -> None:
+    """The cap is the largest pair today (the PM's ruling of 2026-12-11): precision and just war's
+    impacts, reviewed by the coach on 2026-12-07; no other pair has more than 8."""
+    sizes = {
+        f"{argument.id}/{need}": len(templates)
+        for argument in committed.arguments
+        for need, templates in argument.templates.items()
+    }
+    assert sizes["precision-and-just-war/impact"] == MAX_TEMPLATES_PER_PAIR
+    assert max(size for pair, size in sizes.items() if pair != "precision-and-just-war/impact") == 8
 
 
 def test_the_committed_taxonomy_nhi_topic_crosses_the_politics_templates_the_coach_chose(

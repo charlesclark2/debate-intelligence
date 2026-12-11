@@ -704,7 +704,7 @@ def test_the_same_answer_at_1_0_0_is_cut_as_answered_and_the_snap_moves_nothing(
 @pytest.mark.parametrize(
     ("versions", "options", "stem", "model_marks", "underline_both"),
     [
-        (("1.0.0", "1.0.0"), (), f"{STEM}__dev", (27, 10), 21),
+        (BASELINE_VERSIONS, BASELINE_OPTIONS, f"{BASELINE_STEM}__dev", (27, 10), 21),
         (ROUND_ONE, ROUND_ONE_OPTIONS, ROUND_ONE_STEM, (30, 12), 22),
     ],
 )
@@ -944,18 +944,19 @@ def test_a_report_cut_with_this_revision_is_compared_figure_for_figure(
 
 
 def test_a_1_0_0_report_that_names_no_revision_is_still_compared_figure_for_figure(
-    world: InventedWorld, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """card.markup 1.0.0 is never snapped or merged, so a baseline from before v1-e09-t10 reproduces."""
-    assert harness.main(world.cli_arguments("--split", "all")) == 0
-    report = world.reports / f"{STEM}.json"
+    world = build_invented_world(tmp_path, versions=BASELINE_VERSIONS)
+    assert harness.main(world.cli_arguments("--split", "all", *BASELINE_OPTIONS)) == 0
+    report = world.reports / f"{BASELINE_STEM}.json"
     document = json.loads(report.read_text(encoding="utf-8"))
     assert document["run"].get("markup_snap_and_merge", "absent") is None
     document["run"].pop("markup_snap_and_merge", None)
     report.write_text(json.dumps(document), encoding="utf-8")
     capsys.readouterr()
     assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
-    assert f"{STEM}: this replay reproduces {report}" in capsys.readouterr().out
+    assert f"{BASELINE_STEM}: this replay reproduces {report}" in capsys.readouterr().out
 
     document["cards"][0]["counts"]["selection_both"] = 1
     report.write_text(json.dumps(document), encoding="utf-8")
@@ -1037,8 +1038,9 @@ def test_write_replayed_for_a_report_this_checkout_reproduces_is_refused(
 
 
 COMMITTED_REPORTS_REPRODUCE: Final = {
-    f"{HAIKU_STEM}.json": True,
-    f"{STEM}.json": True,
+    "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": True,
+    f"{BASELINE_STEM}.json": True,
+    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json": True,
     "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json": False,
     "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev__replayed.json": True,
     "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out.json": False,
@@ -1047,7 +1049,9 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev__replayed.json": True,
 }
 """Every committed card span report, and whether this checkout's replay must reproduce it; the others
-are records of what v1-e09-t09 recorded, cut before the markup snap and merge."""
+are records of what v1-e09-t09 recorded, cut before the markup snap and merge. The split-all 1.1.0
+report that config/promoted.yaml names (v1-e09-t11) was replayed again by v1-e09-t10, so it reproduces
+(the PM's ruling of 2026-12-11)."""
 
 
 def test_every_committed_report_is_listed_with_whether_it_reproduces() -> None:

@@ -334,7 +334,7 @@ from debate_core.retrieval.extraction import ContentTypeDispatcher
 
 if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see the factories
     from mypy_boto3_s3.client import S3Client
-    from pydantic import BaseModel
+    from pydantic import BaseModel, JsonValue
 
     from debate_core.application.caselist.backfile_import import BackfileImportService
     from debate_core.application.caselist.backfile_survey import BackfileSurvey
@@ -2610,6 +2610,16 @@ class ServiceContainer:
             endpoint_url=s3.endpoint_url,
             ignore_configured_endpoints=self._ignores_configured_endpoints,
         )
+
+    def claude_provider_findings(self) -> list[JsonValue]:
+        """Whether each Claude provider is configured and accepts its credentials (`v1-e05-t23`).
+
+        Asked of `doctor --claude`: one `GET /v1/models` to each configured provider, not billed.
+        Not a service: nothing is built or kept.
+        """
+        from debate_core.integrations.claude_platform import claude_provider_findings
+
+        return claude_provider_findings(self.settings)
 
     def routing_file_finding(self) -> RoutingFileFinding:
         """Whether the routing file this run's settings name loads (`v1-e05-t09`).

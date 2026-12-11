@@ -23,7 +23,7 @@ from __future__ import annotations
 import functools
 import importlib
 
-from pydantic import SecretStr
+from pydantic import JsonValue, SecretStr
 
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.settings import Settings
@@ -39,6 +39,7 @@ __all__ = [
     "CLAUDE_EXTRA",
     "ClaudeNotInstalledError",
     "claude_model_router",
+    "claude_provider_findings",
     "claude_router_factories",
     "real_routers",
     "require_claude_sdk",
@@ -112,3 +113,16 @@ def real_routers(registry: PromptRegistry, settings: Settings) -> dict[ModelProv
         ModelProvider.BEDROCK: bedrock.bedrock_router_factory(registry),
         **claude_router_factories(registry, settings),
     }
+
+
+def claude_provider_findings(settings: Settings) -> list[JsonValue]:
+    """Whether each Claude provider is configured and accepts its credentials: `doctor --claude` (ac7).
+
+    One `GET /v1/models` to each configured provider, which is not billed
+    (:mod:`debate_core.integrations.claude_platform.reachability`). Raises
+    :class:`ClaudeNotInstalledError` when the SDK is missing.
+    """
+    require_claude_sdk()
+    from debate_core.integrations.claude_platform.reachability import check_claude_providers  # noqa: PLC0415
+
+    return [finding.as_json() for finding in check_claude_providers(settings)]

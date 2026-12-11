@@ -449,6 +449,34 @@ move for the reasons under *The replayed figures*.
      ruling asked for the overwrite of this one report.
    * The three replayed reports were written again after the rebase, so `run.commit` names a
      reachable commit.
+10. **After the PM's verdict: the PR's `slow-tests` job failed, and one e2e test was changed outside
+    the packages.** For the PM to confirm, with the two paths added to the spec's packages.
+    * **What failed.** `tests/integration/test_e2e_failures.py::test_cut_writes_each_kind_of_sources_card_from_its_snapshot_and_verify_agrees`
+      failed for 3 of its 4 sources (news, think-tank, government PDF). The job runs a pull
+      request's slow tests, which my runs never select (`-m "not slow"` is the default), and the
+      affected set before the report stopped at 20%.
+    * **Why.** The test's router, `tests/fixtures/card/every_page_router.py`, answers every
+      `card.markup` call with one underline ending at offset 20. The test pinned the underlined
+      stretch as the evidence's first 20 characters. Since t11, `cut` runs 1.1.0, so this task's snap
+      widens that end to the end of its word. For 3 sources character 20 is inside a word, so the
+      underline now ends at 21, 26 and 21. In the journal article, character 20 is a space, so its
+      end stays at 20. That is the snap working as ruled, not a fault in it.
+    * **The change.** It changes only the test's expectation. Each `Source` now carries
+      `underlined_end`, hand-counted from the hand-written expected extractions: news 21, think-tank
+      26, government PDF 21, journal 20. Only offsets are added, no evidence text. Both files'
+      docstrings say the snap widens the router's end. The router's answer is unchanged.
+    * **Evidence.**
+      * Red, at d60079f: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest
+        tests/integration/test_e2e_failures.py -m slow -q -p no:cacheprovider --tb=line -k
+        test_cut_writes_each` → `3 failed, 1 passed`, the same three assertions as CI's log.
+      * Green, CI's own step on the job's five files: `.venv/bin/python scripts/hard_stop.py 115 uv
+        run --frozen python scripts/ci_slow_tests.py --test-files <the five files> --junit <file>` →
+        exit 0, `12 passed`, the 12 tests CI ran.
+      * Planted break: with `MARKUP_SNAP_AND_MERGE_FROM_VERSION` set to `9.9.9`, so no answer is
+        snapped, the same three sources fail (`3 failed, 1 passed`). The constant was restored.
+    * **The rest of the PR's checks passed**: all eight test parts, typecheck, lint,
+      import-boundaries, spec-validate and test-selection. `ci` failed only because `slow-tests`
+      did.
 
 ## Decisions and assumptions
 

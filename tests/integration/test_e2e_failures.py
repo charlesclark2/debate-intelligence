@@ -15,8 +15,9 @@ Through the CLI's own entry point, over the recordings `e2e_harness.py` names:
 
 Each card is checked in the DOCX as §11 names it: its tag, its cite (the short cite of v1-e06-t01's
 hand-written `tests/fixtures/citation/<case>.expected.json`), its verbatim evidence and its underlining
-(EveryPageRouter underlines the evidence's first 20 characters); the government PDF's card carries its
-UNVERIFIED banner instead of a cite to trust.
+(EveryPageRouter's answer underlines the evidence's first 20 characters, and from card.markup 1.1.0
+on, v1-e09-t10's markup snap widens that end forward to the end of its word); the government PDF's
+card carries its UNVERIFIED banner instead of a cite to trust.
 
 Exit codes and codes are the CLI's documented ones (`debate_cli.exit_codes`, the CLI README); each
 test asserts the code and the reason, never a message's wording. Expected evidence is the second
@@ -59,6 +60,10 @@ class Source:
     reasons: tuple[str, ...]
     short_cite: str | None
     """`tests/fixtures/citation/<case>.expected.json`'s short cite; None where the cite is unverified."""
+    underlined_end: int
+    """Where the card's one underline ends in its evidence, counted by hand: EveryPageRouter's end, 20,
+    widened by the markup snap to the end of the word it falls in (20 itself where character 20 is a
+    space)."""
 
 
 SOURCES: Final = (
@@ -70,6 +75,7 @@ SOURCES: Final = (
         "VERIFIED",
         (),
         "Whitfield 26",
+        21,
     ),
     Source(
         "think-tank",
@@ -79,6 +85,7 @@ SOURCES: Final = (
         "VERIFIED",
         (),
         "Ellery et al. 26",
+        26,
     ),
     Source(
         "government PDF",
@@ -88,6 +95,7 @@ SOURCES: Final = (
         "UNVERIFIED",
         ("CITATION_UNVERIFIED",),
         None,
+        21,
     ),
     Source(
         "open-access journal",
@@ -97,6 +105,7 @@ SOURCES: Final = (
         "VERIFIED",
         (),
         "Okonkwo-Hale et al. 26",
+        20,
     ),
 )
 
@@ -167,7 +176,7 @@ def test_cut_writes_each_kind_of_sources_card_from_its_snapshot_and_verify_agree
     body = paragraphs_of(out)
     assert EVERY_PAGE_TAG in body
     assert evidence in body
-    assert underlined_stretches(out) == [evidence[:20]]
+    assert underlined_stretches(out) == [evidence[: source.underlined_end]]
     if source.short_cite is not None:
         assert any(paragraph.startswith(source.short_cite) for paragraph in body), body
     else:

@@ -561,3 +561,13 @@ the branch against `origin/dev`: it is rebased onto t11, the worktree is clean, 
 6. **What ships:** since t11, every default `cut` and auto-cut runs 1.1.0 with the snap and the merge.
    That is the build for the coach's Blake cards.
 
+
+**Later review, PM (Claude), 2026-12-11: Deviation 10 confirmed (option A).** The ACCEPTED verdict
+stands. The e2e cut test pinned an underline end at offset 20, and this task's snap moves that end, so
+the test's new expectation belongs with this task. The change is to the test only: hand-counted ends
+(news 21, think-tank 26, government PDF 21, journal 20), no evidence text, and the fake model's answer is
+unchanged. It was red at d60079f, green with CI's slow-tests step, and a planted break with the snap off
+fails the same three. `tests/integration/test_e2e_failures.py` and `tests/fixtures/card/every_page_router.py`
+stay in `constraints.packages`, and their comment now records the PM's confirmation. Process note: since
+session runs skip slow tests, a task that changes `cut`'s output should run `scripts/ci_slow_tests.py` on
+the tests that call `cut` before handing back.

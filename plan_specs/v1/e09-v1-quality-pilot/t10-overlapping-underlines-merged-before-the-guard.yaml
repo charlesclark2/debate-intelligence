@@ -78,7 +78,7 @@ spec:
   priority: 2
   constraints:
     # The last two paths were added by the session on 2026-12-11, after the PR's slow-tests job showed the
-    # e2e cut test pins EveryPageRouter's unsnapped underline (report, Deviation 10). For the PM to confirm.
+    # e2e cut test pins EveryPageRouter's unsnapped underline (report, Deviation 10). Confirmed by the PM, 2026-12-11.
     packages: [debate_core.evidence, debate_core.application, packages/debate_core/tests, tests/evals, scripts, docs/data, tests/integration/test_e2e_failures.py, tests/fixtures/card/every_page_router.py]
     forbidden:
       - Merging spans of different styles, or moving or widening a span other than by the markup snap to

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "updated_through": "2026-12-01T00:00:00Z",
+  "reports": [
+    {"id": "IF11150", "title": "Defense Primer: U.S. Policy on Lethal Autonomous Weapon Systems", "publish_date": "2025-01-02T05:00:00Z", "update_date": "2025-01-03T12:00:00Z", "version": 12, "content_type": "Reports", "status": "Active"},
+    {"id": "LSB11000", "title": "International Humanitarian Law and Autonomous Weapon Systems", "publish_date": "2024-06-01T04:00:00Z", "update_date": "2024-06-02T15:30:00Z", "version": 3, "content_type": "Reports", "status": "Active"},
+    {"id": "IF12000", "title": "Autonomous Weapon Testing: Issues for Congress", "publish_date": "2024-02-01T05:00:00Z", "update_date": "2024-02-01T20:00:00Z", "version": 1, "content_type": "Reports", "status": "Active"},
+    {"id": "RL31111", "title": "Autonomous Weapon Programs After the Cold War", "publish_date": "2001-03-15T05:00:00Z", "update_date": "2019-08-01T10:00:00Z", "version": 4, "content_type": "Reports", "status": "Archived"},
+    {"id": "IN12345", "title": "Autonomous Weapons in the FY2026 National Defense Authorization Act", "publish_date": "2025-12-15T05:00:00Z", "update_date": "2025-12-16T09:00:00Z", "version": 2, "content_type": "Reports", "status": "Active"},
+    {"id": "R40000", "title": "Health Insurance Exchanges: An Overview", "publish_date": "2025-06-01T04:00:00Z", "update_date": "2025-06-02T04:00:00Z", "version": 7, "content_type": "Reports", "status": "Active"}
+  ]
+}

@@ -1,7 +1,7 @@
 """Where every `debate-research` command is attached to the root application (v1-e01-t32).
 
 V1 fills `debate_cli/commands/` up over several epics — `verify` (E03), `fetch` (E04), `usage` (E05),
-`search` and `cut` (E08), `daily`, `config`, `store` (v1-e29-t05), `caselist` (E30, E34), `landscape`
+`search` and `cut` (E08), `daily`, `config`, `crs` (v1-e07-t12), `store` (v1-e29-t05), `caselist` (E30, E34), `landscape`
 (E32), `files` (E33) and `tub` (E39) — so registration happens in one function,
 :func:`register_commands`, rather than through decorators scattered across modules. Reading it
 tells you the whole surface.
@@ -65,6 +65,7 @@ from debate_cli.commands import (
     caselist_runs,
     caselist_seed,
     config,
+    crs,
     cut,
     daily,
     doctor,
@@ -98,6 +99,11 @@ def register_commands(app: typer.Typer) -> None:
     configuration = command_group("config", "Inspect the settings this installation runs with.")
     configuration.command("show")(config.show)
     app.add_typer(configuration)
+
+    # CRS products by search (v1-e07-t12): the catalog a search on a topic listing `crs` reads.
+    crs_catalog = command_group("crs", "The catalog of CRS products that a search on a topic listing CRS reads.")
+    crs_catalog.command("refresh")(crs.refresh)
+    app.add_typer(crs_catalog)
 
     disclosed_evidence = command_group("caselist", "Import, publish and check disclosed caselist evidence.")
     disclosed_evidence.command("backfile-import")(caselist_backfile.backfile_import)

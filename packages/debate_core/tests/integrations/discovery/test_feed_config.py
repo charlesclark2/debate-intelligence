@@ -77,16 +77,17 @@ def test_the_coach_reviewed_every_committed_feed_and_google_news_is_off() -> Non
     assert committed == COACH_REVIEWED_FEEDS
 
 
-def test_the_military_ai_topic_asks_govinfo_alone_and_reads_no_feed() -> None:
-    """v1-e08-t30, the PM's agreement of 2026-12-07: GovInfo only, no Federal Register, no RSS."""
+def test_the_military_ai_topic_asks_govinfo_and_crs_and_reads_no_feed() -> None:
+    """v1-e08-t30, the PM's agreement of 2026-12-07: GovInfo, no Federal Register, no RSS; v1-e07-t12, the
+    PM's ruling of 2026-12-11: CRS too."""
     [military_ai] = [topic for topic in load_feed_directory(CONFIG_FEEDS) if topic.topic == "military-ai"]
     assert (military_ai.feeds, military_ai.search_topics, military_ai.government_providers) == (
         (),
         ("ld-2027-jan-feb-military-ai",),
-        (SearchProviderName.GOVINFO,),
+        (SearchProviderName.GOVINFO, SearchProviderName.CRS),
     )
     assert topic_providers(load_feed_directory(CONFIG_FEEDS))["ld-2027-jan-feb-military-ai"] == frozenset(
-        {"govinfo"}
+        {"govinfo", "crs"}
     )
 
 

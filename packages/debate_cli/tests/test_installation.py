@@ -90,6 +90,8 @@ def test_the_container_wires_these_integrations() -> None:
     # `discovery.registry` there and under TYPE_CHECKING, and `discovery.feed_config` under TYPE_CHECKING too;
     # and `discovery.crossref` in the same factory (v1-e07-t03), with `discovery.federal_register` and
     # `discovery.govinfo` there (v1-e07-t07), and `discovery.semantic_scholar` there too (v1-e07-t04);
+    # `discovery.crs_reports` in that factory, in the CRS catalog refresh and under TYPE_CHECKING
+    # (v1-e07-t12);
     # and `models.errors` inside the card and search model router factories, and under TYPE_CHECKING, for
     # the live-mode hint of a refusal under the replay default (v1-e06-t09).
     assert wired_integrations() == (
@@ -98,6 +100,7 @@ def test_the_container_wires_these_integrations() -> None:
         "debate_core.integrations.cognito",
         "debate_core.integrations.crossref_doi",
         "debate_core.integrations.discovery.crossref",
+        "debate_core.integrations.discovery.crs_reports",
         "debate_core.integrations.discovery.federal_register",
         "debate_core.integrations.discovery.feed_cache",
         "debate_core.integrations.discovery.feed_config",
@@ -269,7 +272,7 @@ def test_the_check_exits_zero_and_reports_json_for_this_checkout(capsys: pytest.
     report = json.loads(capsys.readouterr().out)
     assert report["complete"] is True
     assert report["covered"] is True
-    assert len(report["imported"]) == len(report["wired"]) == 46
+    assert len(report["imported"]) == len(report["wired"]) == 47
 
 
 # ---------------------------------------------------------------------------------------------
@@ -403,6 +406,7 @@ def test_dropping_the_http_extra_leaves_the_client_without_httpx() -> None:
     assert gaps == {
         "debate_core.integrations.crossref_doi": {"httpx"},
         "debate_core.integrations.discovery.crossref": {"httpx"},
+        "debate_core.integrations.discovery.crs_reports": {"httpx"},
         "debate_core.integrations.discovery.federal_register": {"httpx"},
         "debate_core.integrations.discovery.feeds": {"httpx"},
         "debate_core.integrations.discovery.google_news_rss": {"httpx"},

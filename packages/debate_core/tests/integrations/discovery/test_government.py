@@ -928,11 +928,12 @@ government_providers: [federal_register, govinfo]
 
 def test_committed_feed_files_enable_government_providers_for_nhi_and_military_ai_only() -> None:
     """v1-e07-t07: both for the NHI Policy topic; v1-e08-t30, the PM's agreement of 2026-12-07: GovInfo
-    alone for the January-February 2027 LD military AI topic. No other topic asks a government source."""
+    for the January-February 2027 LD military AI topic, and CRS beside it (v1-e07-t12). No other topic asks
+    a government source."""
     configs = load_feed_directory(COMMITTED_FEEDS)
     assert topic_providers(configs) == {
         NHI: frozenset({"federal_register", "govinfo"}),
-        "ld-2027-jan-feb-military-ai": frozenset({"govinfo"}),
+        "ld-2027-jan-feb-military-ai": frozenset({"govinfo", "crs"}),
     }
     assert search_topic_ids(configs) == (NHI, "ld-2027-jan-feb-military-ai")
 

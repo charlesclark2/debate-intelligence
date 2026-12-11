@@ -370,12 +370,14 @@ class SearchProviderName(StrEnum):
     GDELT = "gdelt"
     FEDERAL_REGISTER = "federal_register"
     GOVINFO = "govinfo"
+    CRS = "crs"
 
 
 TOPIC_ENABLED_PROVIDERS: Final[frozenset[SearchProviderName]] = frozenset(
-    {SearchProviderName.FEDERAL_REGISTER, SearchProviderName.GOVINFO}
+    {SearchProviderName.FEDERAL_REGISTER, SearchProviderName.GOVINFO, SearchProviderName.CRS}
 )
-"""The providers a search asks only when its topic lists them, as well as `providers.enabled` (v1-e07-t07).
+"""The providers a search asks only when its topic lists them, as well as `providers.enabled` (v1-e07-t07;
+CRS products through the Congress.gov API, v1-e07-t12).
 
 The government sources are worth asking on a policy topic and noise on most others, so enabling one in
 settings is not enough: a topic's feed file names it in `government_providers` (`config/feeds/`), and a
@@ -681,8 +683,9 @@ class ProviderSettings(SettingsGroup):
     api_data_gov_key: SecretStr | None = Field(
         default=None,
         description=(
-            "api.data.gov key, free from api.data.gov/signup, for GovInfo (v1-e07-t07). Without one "
-            "GovInfo is not configured; api.data.gov's shared DEMO_KEY is never used in its place."
+            "api.data.gov key, free from api.data.gov/signup, for GovInfo (v1-e07-t07) and for CRS "
+            "products through the Congress.gov API (v1-e07-t12). Without one neither is configured; "
+            "api.data.gov's shared DEMO_KEY is never used in its place."
         ),
     )
     caselist_token: SecretStr | None = Field(

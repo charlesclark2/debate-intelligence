@@ -138,6 +138,13 @@ _WORDS: Final[dict[SearchProviderName, _Words]] = {
         "no GovInfo key: GovInfo not asked",
         "get a free key at api.data.gov/signup to ask GovInfo",
     ),
+    SearchProviderName.CRS: _Words(
+        "CRS (Congress.gov)",
+        "api_data_gov_key",
+        "api.data.gov key set ({source}); the catalog is filled by `debate-research crs refresh`",
+        "no CRS key: CRS not asked",
+        "get a free key at api.data.gov/signup and run `debate-research crs refresh` once to ask CRS",
+    ),
 }
 """Every provider's words. The OpenAlex row gives no daily figure: those are OpenAlex's prices, not this
 build's (the PM's ruling on `v1-e41-t22`, Q5). Semantic Scholar's row gives the adapter's own pace, one

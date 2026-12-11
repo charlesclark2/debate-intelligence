@@ -1,0 +1,10 @@
+{
+  "CRSReports": [
+    {"contentType": "Reports", "id": "R48999", "publishDate": "2026-12-03T05:00:00Z", "status": "Active", "title": "Autonomous Weapon Systems and the Law of Armed Conflict", "updateDate": "2026-12-03T18:20:00Z", "url": "https://api.congress.gov/v3/crsreport/R48999", "version": 1},
+    {"contentType": "Reports", "id": "IF11150", "publishDate": "2025-01-02T05:00:00Z", "status": "Active", "title": "Defense Primer: U.S. Policy on Lethal Autonomous Weapon Systems", "updateDate": "2026-12-04T09:15:00Z", "url": "https://api.congress.gov/v3/crsreport/IF11150", "version": 13},
+    {"contentType": "Reports", "id": "", "publishDate": "2026-12-02T05:00:00Z", "status": "Active", "title": "An Item With No Id: Autonomous Weapon Notes", "updateDate": "2026-12-02T05:00:00Z", "url": "https://api.congress.gov/v3/crsreport/", "version": 1},
+    {"contentType": "Reports", "id": "R48998", "publishDate": "2026-12-02T05:00:00Z", "status": "Active", "title": "  ", "updateDate": "2026-12-02T06:00:00Z", "url": "https://api.congress.gov/v3/crsreport/R48998", "version": 1}
+  ],
+  "pagination": {"count": 4},
+  "request": {"contentType": "application/json", "format": "json"}
+}

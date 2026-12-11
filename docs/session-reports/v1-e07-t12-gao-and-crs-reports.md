@@ -148,7 +148,12 @@ None.
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-None.
+* **GAO reports** (E07): GAO has no keyword search a program may use. A possible later provider
+  would read GAO's topic feeds (`/rss/topic/National_Defense`, `/rss/topic/Science_and_Technology`)
+  at most once every 420 seconds. It would keep every entry it has seen in a local catalog and match
+  that catalog the way the `rss` provider does. Its coverage would grow only from the day it starts.
+  A second route is to ask GAO's Intellectual Property Team (ipt@gao.gov, from its copyright page)
+  whether a listing or an API exists.
 
 ## PM review
 

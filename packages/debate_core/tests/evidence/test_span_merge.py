@@ -386,7 +386,7 @@ def test_a_repair_after_a_first_answer_that_does_not_fit_its_schema_is_merged_no
 ) -> None:
     """The first answer has no spans, which the schema refuses, so the guard never checks it: the
     overlapping answer after it is the repair's, and is merged and kept."""
-    no_spans = {"spans": [], "rationale": "Nothing to mark."}
+    no_spans: dict[str, Any] = {"spans": [], "rationale": "Nothing to mark."}
 
     kept, router = _mark_up(loaded, registry, ("1.1.0", "1.1.0"), no_spans, OVERLAPPING_UNDERLINES)
 

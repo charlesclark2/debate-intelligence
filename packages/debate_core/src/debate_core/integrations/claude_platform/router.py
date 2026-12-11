@@ -194,11 +194,18 @@ def messages_request(
     """The `messages.create` arguments for one structured call on `route`.
 
     `max_tokens` is required by the Messages API, and the routing schema requires it on a Claude
-    route; a hand-built route without one is refused here, before anything is sent. A temperature
-    is sent only when the route or the call sets one, and the routing schema never sets one.
+    route; a hand-built route without one is refused here, before anything is sent. So is a
+    temperature: the API version the SDK sends (2026-10-21) refuses one on every model, the SDK's
+    `create` no longer takes one, and the routing schema refuses one on a Claude route. A call that
+    asks for one is refused before anything is sent, rather than sent without it and reported with it.
     """
     if route.max_tokens is None:
         raise ValueError(f"route {route.task_class.value} has no max_tokens, which the Messages API requires")
+    if route.temperature is not None:
+        raise ValueError(
+            f"a {route.provider.value} call takes no temperature: the Messages API refuses one on every "
+            "model; leave ModelParams.temperature unset"
+        )
     output_config: dict[str, Any] = {
         "format": {"type": "json_schema", "schema": anthropic.transform_schema(schema.model_json_schema())}
     }
@@ -213,8 +220,6 @@ def messages_request(
     }
     if system is not None:
         request["system"] = system
-    if route.temperature is not None:
-        request["temperature"] = route.temperature
     return request
 
 

@@ -711,6 +711,18 @@ def test_an_inference_profile_on_a_claude_route_is_refused(
 
 
 @CLAUDE_ROUTES
+def test_a_temperature_on_a_claude_route_is_refused(
+    provider: ModelProvider, lines: str, write_routing: WriteRouting
+) -> None:
+    """The Messages API version the SDK sends (2026-10-21) refuses a temperature on every model."""
+    body = f"routes:\n  high_volume:\n    model_id: claude-m\n    temperature: 0.2\n{lines}"
+    error = refusal(write_routing, body)
+
+    assert error.field == "routes.high_volume"
+    assert f"a {provider.value} route takes no temperature" in str(error)
+
+
+@CLAUDE_ROUTES
 def test_a_bedrock_model_id_on_a_claude_route_is_refused(
     provider: ModelProvider, lines: str, write_routing: WriteRouting
 ) -> None:

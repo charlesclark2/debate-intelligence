@@ -33,6 +33,7 @@ from debate_core.application.errors import (
 )
 from debate_core.application.settings import ConfigurationError
 from debate_core.domain.model_contracts import (
+    ModelParams,
     ModelPrompt,
     ModelProvider,
     RenderedPrompt,
@@ -459,13 +460,17 @@ async def test_the_routes_effort_is_sent_and_an_unset_one_is_not(make_router: Ma
     assert "effort" not in api.body(1)["output_config"]
 
 
-async def test_no_temperature_is_sent_unless_one_is_set(make_router: MakeRouter) -> None:
-    """The API version the SDK sends refuses any temperature; the routing schema sets none."""
+async def test_a_temperature_is_refused_before_anything_is_sent(make_router: MakeRouter) -> None:
+    """The API version the SDK sends refuses any temperature, and the routing schema sets none, so
+    only a call's override can ask for one; it is refused rather than dropped and reported as sent."""
     api = MessagesApi([message()])
 
-    await choose(make_router(api))
+    with pytest.raises(ValueError, match="takes no temperature"):
+        await make_router(api).generate_structured(
+            TaskClass.HIGH_VOLUME, PROMPT, PassageChoice, ModelParams(temperature=0.2)
+        )
 
-    assert "temperature" not in api.body()
+    assert api.requests == []
 
 
 async def test_the_routes_timeout_bounds_the_call(make_router: MakeRouter) -> None:

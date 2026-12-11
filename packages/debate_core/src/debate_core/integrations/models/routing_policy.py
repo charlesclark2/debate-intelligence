@@ -28,9 +28,10 @@ composition root loads it.
 A key that is not a task class, a missing `model_id`, a temperature outside 0.0 to 1.0, an effort
 that is not one of the five levels, a stray field, an inference profile that belongs to a different
 model, a Bedrock route with no region, a sampling field or effort on a scoring route, and on a
-Claude route (`claude_platform_aws`, `anthropic_api`, v1-e05-t23) an inference profile, an
-`anthropic.`-prefixed or non-Claude model id, a missing `max_tokens`, a region on `anthropic_api` or
-none on `claude_platform_aws`, or a scoring class: each is refused by :meth:`RoutingPolicy.load` with a
+Claude route (`claude_platform_aws`, `anthropic_api`, v1-e05-t23) an inference profile, a
+temperature, an `anthropic.`-prefixed or non-Claude model id, a missing `max_tokens`, a region on
+`anthropic_api` or none on `claude_platform_aws`, or a scoring class: each is refused by
+:meth:`RoutingPolicy.load` with a
 :class:`~debate_core.application.ports.model_router.RoutingConfigError` naming the key. A file
 that cannot load cannot start anything, and the alternative is finding the typo halfway through a
 run that has already spent money.
@@ -211,6 +212,11 @@ class ModelRoute(BaseModel):
             )
         if self.inference_profile is not None:
             raise ValueError(f"a {provider} route takes no inference_profile; that is Bedrock's")
+        if self.temperature is not None:
+            raise ValueError(
+                f"a {provider} route takes no temperature: the Messages API version the SDK sends refuses "
+                "one on every model"
+            )
         if not self.model_id.startswith(_CLAUDE_MODEL_PREFIX):
             raise ValueError(
                 f"a {provider} route names a bare Claude model id such as claude-sonnet-5-5, not "

@@ -353,6 +353,31 @@ def test_a_highlight_ending_inside_its_underline_s_last_word_stays_inside_it(
     assert marked_text(kept) == ["oak won't warp", "warp"]
 
 
+@pytest.mark.parametrize(
+    ("markup_version", "expected_calls", "expected_spans"),
+    [
+        ("1.1.0", ["card.select", "card.markup"], [span(1, 11, 25), span(1, 21, 25, "highlight")]),
+        ("1.0.0", ["card.select", "card.markup", "model.repair"], [span(1, 11, 14)]),
+    ],
+)
+def test_a_first_answer_only_the_snap_puts_right_is_accepted_without_a_repair_from_1_1_0(
+    loaded: LoadedSnapshot,
+    registry: PromptRegistry,
+    markup_version: str,
+    expected_calls: list[str],
+    expected_spans: list[Span],
+) -> None:
+    """Underline o|ak won't wa (12-23) leaves the highlight warp (21-25) ununderlined at 23-25, a
+    problem that is not an overlap. From 1.1.0 the snapped answer, underline 11-25, puts it right, so
+    the first answer is accepted as snapped; 1.0.0 repairs it, and keeps the spare answer (11-14)."""
+    answered = _markup_answer(span(1, 12, 23), span(1, 21, 25, "highlight"))
+
+    kept, called = _mark_up(loaded, registry, ("1.1.0", markup_version), WHOLE_SOURCE, answered)
+
+    assert called == expected_calls
+    assert spans_of(kept) == expected_spans
+
+
 def test_spans_that_meet_once_widened_are_then_merged(
     loaded: LoadedSnapshot, registry: PromptRegistry
 ) -> None:

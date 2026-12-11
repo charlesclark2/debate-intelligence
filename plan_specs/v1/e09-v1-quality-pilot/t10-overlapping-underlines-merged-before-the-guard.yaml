@@ -69,7 +69,7 @@ spec:
         the merge would have accepted without a repair, per round and split, and says whether pf-004 and
         pf-008 would still be refused, in counts and case IDs only.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

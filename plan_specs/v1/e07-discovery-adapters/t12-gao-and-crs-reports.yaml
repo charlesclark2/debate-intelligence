@@ -65,7 +65,7 @@ spec:
         that provider passes the contract kit on hand-written fixtures and runs only for a
         topic that lists it. The approved one is CRS through the Congress.gov API.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

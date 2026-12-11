@@ -1,0 +1,96 @@
+# TASK v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate - Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds"
+spec:
+  # Filed by the PM, 2026-12-11, from the coach's decision of the same day: fast-track Sonnet 5.5 so the
+  # Blake Tournament's cards (Dec 19-21) can be cut on it. Starts as soon as v1-e05-t23 merges.
+  description: >-
+    Record the card_spans golden evaluation for Sonnet 5.5 on Claude Platform on AWS, with
+    card.select and card.markup 1.1.0 and the snap and merge, into its own cassettes root. The
+    operator records the dev split at two effort levels (low and medium, --max-cost 3 each, not on a
+    Wednesday); the session picks one on the dev figures alone. The operator then records the
+    held-out split once at that level; a candidate that fails is not re-recorded. The session
+    replays --split all, commits the .json and .md report, and runs scripts/compare_evals.py gate
+    locally against main's promoted state under main's config/eval_thresholds.yaml, the table in the
+    report. If it passes, dev's complex_reasoning route moves to Sonnet 5.5 on the new provider, so
+    the coach's dev cuts use it; if not, dev stays on Sonnet 4.6 and the report says which threshold
+    failed. Prod's routing, config/promoted.yaml and the prices of prod's routes stay unchanged: a
+    later promotion PR moves them through the prompt-promotion check. high_volume on Haiku 5.5 is
+    left to a later task, after Blake.
+  priority: 1
+  constraints:
+    packages:
+      - config/model_routing.dev.yaml
+      - config/model_pricing.yaml
+      - tests/evals
+      - scripts
+      - docs/runbooks
+      - packages/debate_core/tests
+    forbidden:
+      - Re-recording the held-out split
+      - Tuning on the held-out split
+      - A real model call by a session (the operator records)
+      - Changing config/model_routing.prod.yaml, config/promoted.yaml or config/eval_thresholds.yaml
+      - A prompt edited or a new prompt version
+      - Quoted evidence text in reports or tests (ADR-0006)
+  context:
+    - kind: TaskRef
+      name: v1-e05-t23-claude-platform-on-aws-provider
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t10-overlapping-underlines-merged-before-the-guard
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The dev split is recorded at two effort levels and the held-out split once at the chosen one
+        (operator), and the --split all replay report is committed with its usage and cost.
+    - id: ac2
+      description: >-
+        The gate table against main's promoted state is in the report, and dev's complex_reasoning
+        route is on Sonnet 5.5 if and only if it passes, by a routing test.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds.
+  goalRef:
+    name: v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate
+  graph:
+    nodes:
+      - id: sonnet-5-5-cuts-cards-if-it-passes-the-gate
+        kind: Task
+        name: Sonnet 5.5 golden evaluation
+        description: >-
+          Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Sonnet 5.5 golden evaluation tests pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans, -k, routing or promoted or baseline]
+status:
+  phase: Pending

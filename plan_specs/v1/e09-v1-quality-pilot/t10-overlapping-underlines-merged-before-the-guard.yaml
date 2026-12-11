@@ -33,11 +33,27 @@ spec:
     whether pf-004 and pf-008 would have been refused, in counts and case IDs only. This matters before
     the Blake tournament (2026-12-19): every refused card is a card the coach's auto-cut does not get.
     No prompt version changes; no promotion; no real model call.
+    PM amendment, 2026-12-10: the coach found model markup spans starting and ending inside words
+    (v1-e09-t09's resumed report: in card.markup 1.1.0 on the 20 dev cards, 100 of 131 underline and
+    127 of 142 highlight spans have an edge inside a word, and 260 of the 300 such edges are within 3
+    characters of a word edge, so the offsets are miscounted). A markup snap is added in the same place
+    as the merge, from card.markup 1.1.0 on: first each model span's start is widened back and its end
+    forward to whole words, with word_edges' own inside-word rule (letters and digits, never across a
+    space, punctuation or a paragraph break), then overlapping or touching same-style spans are merged.
+    It applies only to the model's answer before the guard, never to golden fixtures: the coach's
+    deliberate partial-word ends in the golden cards are untouched. Because the selection is already
+    snapped to whole words, a widened span stays inside it, and a highlight stays inside its underline
+    after widening (pinned). This lifts v1-e09-t09's constraint against snapping a markup span. Tests go
+    red first with hand-counted offsets, with planted breaks (crossing a space, crossing a paragraph,
+    snapping a 1.0.0 answer, snapping a fixture). The offline count also gives how many of round 1's
+    and held-out's 1.1.0 spans the snap moves, and whether the replayed 1.1.0 figures move, which ones
+    and why.
   priority: 2
   constraints:
     packages: [debate_core.evidence, debate_core.application, packages/debate_core/tests, tests/evals, scripts, docs/data]
     forbidden:
-      - Moving, widening or merging spans of different styles
+      - Merging spans of different styles, or moving or widening a span other than by the markup snap to
+        whole words (PM amendment, 2026-12-10)
       - Merging spans in different paragraphs
       - Changing the guard's rule for anything other than same-style overlaps the merge removes
       - Changing how a card.markup 1.0.0 answer is used
@@ -68,6 +84,14 @@ spec:
         The report counts, from the committed cassettes offline, the recorded first card.markup answers
         the merge would have accepted without a repair, per round and split, and says whether pf-004 and
         pf-008 would still be refused, in counts and case IDs only.
+    - id: ac4
+      description: >-
+        From card.markup 1.1.0 on, each model markup span is widened to whole words before the merge and
+        the guard (PM amendment, 2026-12-10), by tests on an invented source with every offset counted by
+        hand, shown failing first: a widening never crosses a space, punctuation or a paragraph break, a
+        highlight stays inside its underline, a 1.0.0 answer and the golden cards' own marks are untouched;
+        and the report counts the 1.1.0 spans the snap moves on round 1's dev and held-out cards, and says
+        which replayed 1.1.0 figures move and why.
 status:
   phase: InProgress
 ---

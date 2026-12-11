@@ -105,7 +105,16 @@ class ModelProvider(StrEnum):
     """Who answers a routed call."""
 
     BEDROCK = "bedrock"
-    """Amazon Bedrock (v1-e05-t02-bedrock-adapter). The only provider a routing file may name today."""
+    """Amazon Bedrock (v1-e05-t02-bedrock-adapter): every Claude model by its `anthropic.` id, Titan's
+    embeddings and Cohere's reranker."""
+
+    CLAUDE_PLATFORM_AWS = "claude_platform_aws"
+    """Claude Platform on AWS (v1-e05-t23): Anthropic's own API, signed with SigV4 and billed through the
+    AWS Marketplace, reached by a bare Claude model id in a region. Generative calls only."""
+
+    ANTHROPIC_API = "anthropic_api"
+    """The first-party Claude API with an API key (v1-e05-t23, the PM's amendment): the same API and model
+    ids as Claude Platform on AWS, with no region. Generative calls only."""
 
     FAKE = "fake"
     """An offline router that answered without calling any model (`debate_core.testing`, t03).

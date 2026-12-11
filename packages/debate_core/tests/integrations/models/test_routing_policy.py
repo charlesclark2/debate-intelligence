@@ -623,3 +623,166 @@ def test_a_route_can_be_built_directly_for_a_test_double() -> None:
     policy = RoutingPolicy(routes={TaskClass.HIGH_VOLUME: route})
 
     assert policy.route_for(TaskClass.HIGH_VOLUME) is route
+
+
+# ---------------------------------------------------------------------------------------------
+# The Claude providers (v1-e05-t23): Claude Platform on AWS and the first-party Claude API
+# ---------------------------------------------------------------------------------------------
+
+CLAUDE_PLATFORM_ROUTE = (
+    "    provider: claude_platform_aws\n"
+    "    region: us-west-2\n"
+    "    max_tokens: 4096\n"
+    "    timeout_seconds: 60\n"
+)
+"""A Claude Platform on AWS route's lines besides its model."""
+
+ANTHROPIC_API_ROUTE = "    provider: anthropic_api\n    max_tokens: 4096\n    timeout_seconds: 60\n"
+"""A first-party Claude API route's lines besides its model."""
+
+CLAUDE_ROUTES = pytest.mark.parametrize(
+    ("provider", "lines"),
+    [
+        pytest.param(ModelProvider.CLAUDE_PLATFORM_AWS, CLAUDE_PLATFORM_ROUTE, id="claude_platform_aws"),
+        pytest.param(ModelProvider.ANTHROPIC_API, ANTHROPIC_API_ROUTE, id="anthropic_api"),
+    ],
+)
+
+
+def test_the_two_claude_providers_are_model_providers() -> None:
+    assert {ModelProvider("claude_platform_aws"), ModelProvider("anthropic_api")} == {
+        ModelProvider.CLAUDE_PLATFORM_AWS,
+        ModelProvider.ANTHROPIC_API,
+    }
+
+
+def test_a_claude_platform_route_loads_with_its_region_and_a_bare_model_id(
+    write_routing: WriteRouting,
+) -> None:
+    body = f"routes:\n  complex_reasoning:\n    model_id: claude-model-a\n{CLAUDE_PLATFORM_ROUTE}"
+    route = RoutingPolicy.load(write_routing(body)).resolve(TaskClass.COMPLEX_REASONING)
+
+    assert (route.provider, route.model_id, route.region, route.inference_profile) == (
+        ModelProvider.CLAUDE_PLATFORM_AWS,
+        "claude-model-a",
+        "us-west-2",
+        None,
+    )
+    assert route.invocation_target == "claude-model-a"
+
+
+def test_an_anthropic_api_route_loads_with_no_region(write_routing: WriteRouting) -> None:
+    body = f"routes:\n  high_volume:\n    model_id: claude-model-b\n{ANTHROPIC_API_ROUTE}"
+    route = RoutingPolicy.load(write_routing(body)).resolve(TaskClass.HIGH_VOLUME)
+
+    assert (route.provider, route.model_id, route.region) == (
+        ModelProvider.ANTHROPIC_API,
+        "claude-model-b",
+        None,
+    )
+
+
+def test_a_claude_platform_route_without_a_region_is_refused(write_routing: WriteRouting) -> None:
+    lines = CLAUDE_PLATFORM_ROUTE.replace("    region: us-west-2\n", "")
+    error = refusal(write_routing, f"routes:\n  high_volume:\n    model_id: claude-m\n{lines}")
+
+    assert error.field == "routes.high_volume"
+    assert "region is required for a claude_platform_aws route" in str(error)
+
+
+def test_an_anthropic_api_route_with_a_region_is_refused(write_routing: WriteRouting) -> None:
+    """The first-party API has no region to send to; one in the file would be false provenance."""
+    body = f"routes:\n  high_volume:\n    model_id: claude-m\n    region: us-east-1\n{ANTHROPIC_API_ROUTE}"
+    error = refusal(write_routing, body)
+
+    assert error.field == "routes.high_volume"
+    assert "an anthropic_api route takes no region" in str(error)
+
+
+@CLAUDE_ROUTES
+def test_an_inference_profile_on_a_claude_route_is_refused(
+    provider: ModelProvider, lines: str, write_routing: WriteRouting
+) -> None:
+    body = f"routes:\n  high_volume:\n    model_id: claude-m\n    inference_profile: us.claude-m\n{lines}"
+    error = refusal(write_routing, body)
+
+    assert error.field == "routes.high_volume"
+    assert f"a {provider.value} route takes no inference_profile" in str(error)
+
+
+@CLAUDE_ROUTES
+def test_a_bedrock_model_id_on_a_claude_route_is_refused(
+    provider: ModelProvider, lines: str, write_routing: WriteRouting
+) -> None:
+    """`anthropic.claude-...` is Bedrock's spelling; the Claude APIs take the bare id."""
+    error = refusal(write_routing, f"routes:\n  high_volume:\n    model_id: anthropic.claude-m\n{lines}")
+
+    assert error.field == "routes.high_volume"
+    assert f"a {provider.value} route names a bare Claude model id" in str(error)
+
+
+@CLAUDE_ROUTES
+def test_a_model_id_that_is_not_claude_on_a_claude_route_is_refused(
+    provider: ModelProvider, lines: str, write_routing: WriteRouting
+) -> None:
+    error = refusal(write_routing, f"routes:\n  high_volume:\n    model_id: provider-model-a\n{lines}")
+
+    assert f"a {provider.value} route names a bare Claude model id" in str(error)
+
+
+@CLAUDE_ROUTES
+def test_a_claude_route_without_max_tokens_is_refused(
+    provider: ModelProvider, lines: str, write_routing: WriteRouting
+) -> None:
+    """The Messages API requires `max_tokens` on every call, so a route without one could not send."""
+    body = f"routes:\n  high_volume:\n    model_id: claude-m\n{lines.replace('    max_tokens: 4096\n', '')}"
+    error = str(refusal(write_routing, body))
+
+    assert f"routes.high_volume: max_tokens is required for a {provider.value} route" in error
+
+
+@CLAUDE_ROUTES
+@pytest.mark.parametrize("task_class", [TaskClass.EMBEDDINGS, TaskClass.RERANK])
+def test_a_scoring_class_cannot_route_to_claude(
+    provider: ModelProvider, lines: str, task_class: TaskClass, write_routing: WriteRouting
+) -> None:
+    """Embeddings (Titan) and rerank (Cohere) stay on Bedrock; Claude answers generative calls only."""
+    without_tokens = lines.replace("    max_tokens: 4096\n", "")
+    error = str(
+        refusal(write_routing, f"routes:\n  {task_class.value}:\n    model_id: claude-m\n{without_tokens}")
+    )
+
+    assert f"routes.{task_class.value}: a {task_class.value} call cannot route to {provider.value}" in error
+
+
+def test_one_file_may_route_classes_to_different_providers(write_routing: WriteRouting) -> None:
+    body = (
+        f"routes:\n  complex_reasoning:\n    model_id: claude-model-a\n{CLAUDE_PLATFORM_ROUTE}"
+        f"  high_volume:\n    model_id: claude-model-b\n{ANTHROPIC_API_ROUTE}"
+        f"  embeddings:\n    model_id: provider-embedder\n{ROUTE}"
+    )
+    policy = RoutingPolicy.load(write_routing(body))
+
+    assert {
+        task_class: policy.route_for(task_class).provider for task_class in policy.routed_task_classes
+    } == {
+        TaskClass.COMPLEX_REASONING: ModelProvider.CLAUDE_PLATFORM_AWS,
+        TaskClass.HIGH_VOLUME: ModelProvider.ANTHROPIC_API,
+        TaskClass.EMBEDDINGS: ModelProvider.BEDROCK,
+    }
+    assert policy.providers == frozenset(
+        {ModelProvider.CLAUDE_PLATFORM_AWS, ModelProvider.ANTHROPIC_API, ModelProvider.BEDROCK}
+    )
+
+
+def test_a_bedrock_route_may_still_name_an_anthropic_prefixed_model(write_routing: WriteRouting) -> None:
+    """Every Bedrock rule is as it was: the prefix and the profile are Bedrock's own spelling."""
+    body = (
+        "routes:\n  high_volume:\n    model_id: anthropic.claude-m\n"
+        f"    inference_profile: us.anthropic.claude-m\n{ROUTE}"
+    )
+
+    assert (
+        RoutingPolicy.load(write_routing(body)).route_for(TaskClass.HIGH_VOLUME).model_id
+        == "anthropic.claude-m"
+    )

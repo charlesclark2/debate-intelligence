@@ -189,6 +189,13 @@ restored with `git checkout HEAD --`.
   changed files`. The root `conftest.py` imports `debate_core.application.settings`, which this task
   changes. It is the whole selection, so nothing more was run, and the run is left to the PR's CI
   (working agreement 10; the PM, 2026-10-19).
+  The PR's CI then found one failure in it, in `test (2)`:
+  `test_bucket_mode_lock.py::test_every_registered_command_is_classified_as_writing_a_bucket_or_not`
+  failed with `unclassified: ['crs refresh']`; the other 2,903 passed. That test makes every new
+  command say whether it writes an evidence bucket. `crs refresh` writes only the local data
+  directory's `crs/`, so it is now in `NEVER_WRITE_A_BUCKET`. Reproduced first (`1 failed`), then the
+  whole file passed: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest
+  packages/debate_cli/tests/bucket_mode/test_bucket_mode_lock.py` → `53 passed in 31.29s`.
 * The task's test files, once: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest
   <the 9 changed test files> -n auto -m "not slow and not live"` → `610 passed in 9.26s`. That covers
   `test_crs_reports.py`, `test_crs_command.py`, `test_doctor.py`, `test_installation.py`,

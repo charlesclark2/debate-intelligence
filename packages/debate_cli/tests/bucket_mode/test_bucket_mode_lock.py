@@ -221,6 +221,7 @@ NEVER_WRITE_A_BUCKET: Final = {
     "search",
     "daily",
     "config show",
+    "crs refresh",
     "caselist backfile-survey",
     "caselist cards",
     "caselist import",

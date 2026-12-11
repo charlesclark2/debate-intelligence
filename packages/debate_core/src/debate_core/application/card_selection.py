@@ -40,6 +40,7 @@ from debate_core.evidence.selection_contract import (
 )
 from debate_core.evidence.selection_guard import (
     GuardProblem,
+    GuardProblemType,
     SnapshotWords,
     markup_problems,
     selection_problems,
@@ -152,8 +153,11 @@ class CardSelector:
 
         From `card.markup` :data:`MARKUP_SNAP_AND_MERGE_FROM_VERSION` on, the guard judges each answer
         with its spans widened to whole words and its overlapping and touching same-style spans then
-        joined, and that answer is what is kept, so an answer whose only problem is a same-style overlap
-        needs no repair. When the snapped and joined answer still has a problem, the repair is sent the
+        joined, and that answer is what is kept. The one exception is the PM's ruling B of 2026-12-10:
+        a first answer whose own spans overlap is repaired as before, because on v1-e09-t09's cards the
+        repair answers covered more of the coach's read stretches. The repair answer, overlapping or
+        not, is then snapped and joined like any other, so no card is refused for an overlap. When the
+        snapped and joined answer still has a problem, the repair is sent the
         problems of the model's own answer, as an earlier version sends them: their span numbers are the
         ones the model wrote, and a recorded repair call is asked again word for word. Should the model's
         own answer pass where the snapped one does not (a span widened past a selection that is not on
@@ -205,13 +209,17 @@ class CardSelector:
                 return None
             return changed
 
-        def check(markup: MarkupSuggestion) -> tuple[OutputProblem, ...]:
-            if tidied(markup) is not None:
+        def check(markup: MarkupSuggestion, attempt: int) -> tuple[OutputProblem, ...]:
+            own = markup_problems(markup, selection, numbered, words)
+            repaired_as_before = attempt == 1 and any(
+                problem.type is GuardProblemType.OVERLAPPING_SAME_STYLE for problem in own
+            )
+            if not repaired_as_before and tidied(markup) is not None:
                 return ()
-            return _as_output_problems(markup_problems(markup, selection, numbered, words))
+            return _as_output_problems(own)
 
         result = await self._guard.generate(
-            SELECTION_TASK_CLASS, prompt, MarkupSuggestion, policy=SELECTION_POLICY, check=check
+            SELECTION_TASK_CLASS, prompt, MarkupSuggestion, policy=SELECTION_POLICY, attempt_check=check
         )
         kept = tidied(result.output)
         return GeneratedCardMarkup(

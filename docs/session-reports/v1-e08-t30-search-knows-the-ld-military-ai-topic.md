@@ -321,6 +321,36 @@ unset DEBATE_MODEL_MODE
    wants them. Each is added `awaiting_coach_review` with its own operator feed check, as
    health-insurance.yaml's were.
 
+## CI fix after the pull request
+
+The pull request's `ci` failed in two test parts (run of 2026-12-09), both pins on committed config.
+My search for tests reading that config missed them: they build the paths another way
+(`ARGUMENT_TAXONOMY_PATH`, `"config" / "feeds"`).
+
+* `test_digest_templates.py::test_every_coach_reviewed_template_is_byte_for_byte_as_it_was`:
+  `assert (41, 541) == (35, 456)`. The hash covers every coach-reviewed template, and the six new
+  arguments add 85. The hash is not re-taken from this branch. It still covers the 35 arguments
+  reviewed before this task, and its old value still matches, so none of them changed. The six are
+  listed by id (`REVIEWED_LATER`); `coach_reviewed_1_8_0.yaml`'s guard covers their text. Red check:
+  changing one byte of a de-extinction template fails it (`1 failed`).
+* `test_government.py::test_topic_committed_feed_files_enable_both_government_providers_for_nhi_only`:
+  it pinned that no topic but NHI asks a government source. The pin now says NHI asks both providers
+  and military AI asks GovInfo (the PM's FYI 3), written by hand. The test is renamed
+  `test_committed_feed_files_enable_government_providers_for_nhi_and_military_ai_only`.
+
+**Checks after the fix:**
+
+| Run | Result |
+|---|---|
+| The two files | `208 passed` |
+| `packages/debate_core/tests/integrations/discovery` | `1200 passed` |
+| The 47 test files a wider search finds reading the committed topic map, taxonomy or feed files | `1894 passed in 57.37s` |
+| `pyright` (whole project) | 0 errors |
+| `ruff format --check .` / `ruff check .` | clean |
+
+`packages/debate_core/tests/application` as a whole passes the 115-second bound and is left to the
+pull request's `ci`.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

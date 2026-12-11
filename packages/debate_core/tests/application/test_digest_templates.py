@@ -198,15 +198,30 @@ REVIEWED_TEMPLATES_SHA256: Final = "b12d306a486999eb4de5f874fc5b4ec55217dd9da84c
 1.6.0, 35 arguments, 456 templates): sha256 of the canonical JSON below. A change to any byte of any
 reviewed template's text changes it."""
 
+REVIEWED_LATER: Final = frozenset(
+    {
+        "threshold-for-war",
+        "accountability-gap",
+        "flash-war",
+        "human-control",
+        "deterrence",
+        "precision-and-just-war",
+    }
+)
+"""Arguments the coach reviewed after the hash was taken: v1-e08-t30's six military AI arguments, approved
+2026-12-07. The hash still covers the 35 before them; coach_reviewed_1_8_0.yaml's guard covers these."""
+
 
 def test_every_coach_reviewed_template_is_byte_for_byte_as_it_was() -> None:
+    every = {argument.id for argument in TAXONOMY.arguments if argument.review is ReviewStatus.COACH_REVIEWED}
+    assert every >= REVIEWED_LATER
     reviewed = {
         argument.id: {
             need: [[template.text, template.recency_days] for template in templates]
             for need, templates in argument.templates.items()
         }
         for argument in TAXONOMY.arguments
-        if argument.review is ReviewStatus.COACH_REVIEWED
+        if argument.review is ReviewStatus.COACH_REVIEWED and argument.id not in REVIEWED_LATER
     }
     canonical = json.dumps(reviewed, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 

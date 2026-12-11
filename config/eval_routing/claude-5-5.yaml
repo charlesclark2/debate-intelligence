@@ -1,0 +1,60 @@
+# Candidate routes for evaluating the Claude 5.5 models on the first-party Claude API
+# (v1-e05-t23-claude-platform-on-aws-provider, ac5). Not an environment's routing file: no profile
+# names it, the build does not bundle it, and dev keeps config/model_routing.dev.yaml's 4.x routes as
+# its default. An evaluation reads it by name, so v1-e09-t12 can record Sonnet 5.5 and a later task
+# Haiku 5.5 without moving dev:
+#
+#   uv run scripts/run_card_span_eval.py --routing-file config/eval_routing/claude-5-5.yaml \
+#     --model-mode record --max-cost 3 --cassettes <a root of its own> --split dev
+#   DEBATE_MODELS__ROUTING_FILE=config/eval_routing/claude-5-5.yaml \
+#     uv run debate-research landscape evaluate ...
+#
+# complex_reasoning (card.select, card.markup) goes to Claude Sonnet 5.5 and high_volume (the
+# landscape classifier) to Claude Haiku 5.5, on provider anthropic_api: the PM's ruling of
+# 2026-12-11, while the Claude Platform on AWS subscription is refused at the account level. When it
+# works, the same routes on provider claude_platform_aws need only `provider` and a `region` changed.
+# Each keeps dev's max_tokens and timeout for its class, and names its effort, since the two models'
+# own defaults differ (Sonnet 5.5's is high, Haiku 5.5's medium); an evaluation that compares
+# levels sets its own per call. No Claude route sets a temperature. deep_audit, embeddings and
+# rerank are dev's own, so a run reading this file reaches nothing else new.
+#
+# Calls to these models are refused under any budget until config/model_pricing.yaml prices them
+# (the operator's step in v1-e05-t23's report). The API key is providers.anthropic_api_key, from the
+# checkout's .env (docs/runbooks/claude-api-provider.md).
+
+version: 1
+
+routes:
+  complex_reasoning:
+    provider: anthropic_api
+    model_id: claude-sonnet-5-5
+    max_tokens: 16384
+    timeout_seconds: 600
+    effort: medium
+
+  high_volume:
+    provider: anthropic_api
+    model_id: claude-haiku-5-5
+    max_tokens: 2048
+    timeout_seconds: 60
+    effort: medium
+
+  deep_audit:
+    provider: bedrock
+    model_id: anthropic.claude-sonnet-4-6
+    inference_profile: us.anthropic.claude-sonnet-4-6
+    region: us-east-1
+    max_tokens: 16384
+    timeout_seconds: 600
+
+  embeddings:
+    provider: bedrock
+    model_id: amazon.titan-embed-text-v2:0
+    region: us-east-1
+    timeout_seconds: 30
+
+  rerank:
+    provider: bedrock
+    model_id: cohere.rerank-v3-5:0
+    region: us-east-1
+    timeout_seconds: 30

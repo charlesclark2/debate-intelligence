@@ -786,3 +786,58 @@ def test_a_bedrock_route_may_still_name_an_anthropic_prefixed_model(write_routin
         RoutingPolicy.load(write_routing(body)).route_for(TaskClass.HIGH_VOLUME).model_id
         == "anthropic.claude-m"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# The evaluation's candidate routes (v1-e05-t23, ac5)
+# ---------------------------------------------------------------------------------------------
+
+CANDIDATE_ROUTING_FILE = Path("config") / "eval_routing" / "claude-5-5.yaml"
+
+
+@pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
+def test_the_candidate_file_sends_card_cutting_to_sonnet_5_5_and_classification_to_haiku_5_5() -> None:
+    assert REPOSITORY_ROOT is not None
+    policy = RoutingPolicy.load(REPOSITORY_ROOT / CANDIDATE_ROUTING_FILE)
+
+    assert policy.unrouted_task_classes == frozenset()
+    assert {
+        task_class: (route.provider, route.model_id)
+        for task_class, route in policy.routes.items()
+        if route.provider is not ModelProvider.BEDROCK
+    } == {
+        TaskClass.COMPLEX_REASONING: (ModelProvider.ANTHROPIC_API, "claude-sonnet-5-5"),
+        TaskClass.HIGH_VOLUME: (ModelProvider.ANTHROPIC_API, "claude-haiku-5-5"),
+    }
+    assert all(
+        route.effort is not None
+        for route in policy.routes.values()
+        if route.provider is not ModelProvider.BEDROCK
+    )
+
+
+@pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
+def test_the_candidate_file_keeps_dev_for_everything_else_and_leaves_dev_on_4_x() -> None:
+    """dev's default routes stay on the 4.x models: the candidate file is read by name, never by a profile."""
+    assert REPOSITORY_ROOT is not None
+    development = RoutingPolicy.load(REPOSITORY_ROOT / "config" / "model_routing.dev.yaml").routes
+    candidate = RoutingPolicy.load(REPOSITORY_ROOT / CANDIDATE_ROUTING_FILE).routes
+
+    assert {
+        task_class: candidate[task_class]
+        for task_class in (TaskClass.DEEP_AUDIT, TaskClass.EMBEDDINGS, TaskClass.RERANK)
+    } == {
+        task_class: development[task_class]
+        for task_class in (TaskClass.DEEP_AUDIT, TaskClass.EMBEDDINGS, TaskClass.RERANK)
+    }
+    for task_class in (TaskClass.COMPLEX_REASONING, TaskClass.HIGH_VOLUME):
+        assert (candidate[task_class].max_tokens, candidate[task_class].timeout_seconds) == (
+            development[task_class].max_tokens,
+            development[task_class].timeout_seconds,
+        )
+        assert development[task_class].provider is ModelProvider.BEDROCK
+        assert "-4-" in development[task_class].model_id
+    assert all(
+        "eval_routing" not in path.read_text(encoding="utf-8")
+        for path in sorted((REPOSITORY_ROOT / "config" / "profiles").glob("*.toml"))
+    )

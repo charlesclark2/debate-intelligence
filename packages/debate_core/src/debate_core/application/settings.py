@@ -1295,7 +1295,9 @@ class ModelSettings(SettingsGroup):
             "`fake` answers every call from committed fixtures and never reaches a model; `bedrock` "
             "routes through the routing file, and then whether a call is recorded, replayed or made "
             "live is the --model-mode option or DEBATE_MODEL_MODE, never a setting "
-            "(debate_core.integrations.models.factory, v1-e05-t03-fake-replay-models)."
+            "(debate_core.integrations.models.factory, v1-e05-t03-fake-replay-models). Which real "
+            "provider answers a task class (Bedrock, Claude Platform on AWS or the Claude API) is its "
+            "route's `provider` in the routing file, never this setting (v1-e05-t23)."
         ),
     )
     routing_file: Path = Field(description="YAML file mapping each model task class to a route.")
@@ -1342,6 +1344,17 @@ class ModelSettings(SettingsGroup):
             "instance or a task is."
         ),
     )
+
+    @field_validator("provider")
+    @classmethod
+    def _fake_or_routed(cls, value: ModelProvider) -> ModelProvider:
+        """`fake` or `bedrock` only: a Claude provider is named by a route, never here (v1-e05-t23)."""
+        if value not in (ModelProvider.FAKE, ModelProvider.BEDROCK):
+            raise ValueError(
+                f"models.provider is fake or bedrock, which routes every call by the routing file; to send a "
+                f"task class to {value.value}, set `provider: {value.value}` on its route in the routing file"
+            )
+        return value
 
     @field_validator("routing_file")
     @classmethod

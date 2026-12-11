@@ -279,9 +279,30 @@ None. No recording, no AWS call and no setting change was needed.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-10
 
 **Notes:**
+
+Accepted, phase `Succeeded`, plain `scripts/task pr`, once the spec's packages amendment is committed
+(see below). I read the branch against `origin/dev` (23 files, clean worktree) as well as the report.
+
+1. **The promotion is exactly what was asked.** Both pins and both constants are at 1.1.0, model.repair
+   stays 1.0.0, and the model and max_tokens are unchanged. 1.2.0 is not touched, and no prompt text or
+   threshold changed.
+2. **The packages ruling: A.** Re-keying the four fake-router fixtures and changing the two lines in
+   `test_cut_command.py` are the minimum the constant move forces. The only digest change is the
+   embedded manifest's prompt_version and its id. The PM amends `constraints.packages` to add
+   `tests/fixtures/model_outputs` and `packages/debate_cli/tests`, and the session commits that
+   amendment to the spec.
+3. **No recording, which is the best outcome.** The split-all replay from t09's own root reproduces the
+   committed per-split reports card for card. The runbook now records the method.
+4. **FYI 1 needs no task.** main has no `promoted.yaml`, so the next dev → main promotion takes the
+   first-promotion path by design (v1-e09-t04, ruling 4). The local gate against dev's 1.0.0 state
+   passes every rule, the 2-point held-out rule included (F1 0.321 to 0.535), and that is the
+   comparison that matters. It is recorded here instead of being re-run in CI.
+5. **v1-e09-t10 follows this task.** It rebases onto this one and repoints `golden_evaluation` at its
+   replayed 1.1.0 report (PM ruling to t10, 2026-12-10).
+

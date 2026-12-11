@@ -545,8 +545,8 @@ at once and ranks what they find. `FederatedSearchService` in `debate_core` does
 them by seven explainable features (`config/federated_ranking.yaml`, `v1-e08-t03`), matches each to an
 Article without fetching it, and stores the search. The providers are the ones `providers.enabled`
 names that this build has adapters for: `openalex`, `crossref`, `semantic_scholar`, `rss` (the
-publisher feeds in `config/feeds/`), `google_news`, and the government sources `federal_register` and
-`govinfo`. The committed dev and prod profiles enable `openalex`, `crossref`, `rss`, `federal_register`
+publisher feeds in `config/feeds/`), `google_news`, and the government sources `federal_register`,
+`govinfo` and `crs`. The committed dev and prod profiles enable `openalex`, `crossref`, `rss`, `federal_register`
 and `govinfo`, the providers whose live smoke has passed on the operator's machine (`v1-e07-t13`), and
 `semantic_scholar` last, since its keyed smoke passed on 2026-12-02 (dev with `v1-e07-t20`, prod with
 `v1-e07-t26`). The words are `debate_cli.presenters.search_presenter`'s.
@@ -624,6 +624,21 @@ providers.enabled`, and also makes the search partial. GovInfo and the Federal R
 once per query, so the 37-query NHI politics link search sends each 37 requests, and 42 with
 `--agenda`. api.data.gov allows a key 1,000 requests an hour, which is about 27 such searches an hour
 (23 with `--agenda`), and then answers `429` for the rest of the hour; the footer says so.
+
+**CRS products** (`v1-e07-t12`) are asked the same way, by a search on a topic that lists `crs`:
+today `--topic ld-2027-jan-feb-military-ai` (`config/feeds/military-ai.yaml`). No committed profile
+enables `crs` until its live smoke passes, so name it in `providers.enabled` to ask it. The Congress.gov
+API's `/crsreport` takes no keyword, so CRS is searched in a local catalog of every product's title,
+kept under the data directory's `crs/`. `debate-research crs refresh` fills it once (about a minute or
+two, some 95 pages of 250), and later runs fetch only what changed since the last one. A search first
+fetches the updates since the catalog's last update date, up to four pages. It then matches every query
+word, as a whole word, against each title, and against the topics of a product whose detail is already
+cached. It fetches one detail (`/crsreport/<id>`) for each result it returns, for the authors, summary and
+PDF, caching it by the product's version. A result links to the product's PDF; a product with no PDF is
+left out. The key is the same `DEBATE_PROVIDERS__API_DATA_GOV_KEY`. Without it, or before the first
+refresh, CRS is `not configured`, and the reason says to run `debate-research crs refresh` once.
+A catalog more than four pages behind still answers, partial, and says to run the refresh. The
+API allows a key 5,000 requests an hour; after a `429` the search asks for no more details and is partial.
 
 **A politics DA's agenda item: `--agenda`** (`v1-e08-t23`). Each politics DA turns on its own agenda
 item, and the coach counts a politics DA link card as relevant only when it ties the plan's mechanism

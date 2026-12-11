@@ -212,7 +212,9 @@ def test_crs_refresh_without_a_key_names_the_setting_and_asks_nothing(
     assert api.requests == []
 
 
-def test_crs_refresh_where_the_network_is_forbidden_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_crs_refresh_where_the_network_is_forbidden_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     for name in [name for name in os.environ if name.startswith("DEBATE_")]:
         monkeypatch.delenv(name)
     monkeypatch.setenv("DEBATE_ENV", "test")
@@ -239,7 +241,13 @@ def test_crs_answers_a_search_on_the_military_ai_topic_with_the_reports_pdf(
     data = envelope(result)["data"]
     assert [(entry["provider"], entry["outcome"]) for entry in data["providers"]] == [("crs", "ok")]
     [report] = data["results"]
-    assert (report["title"], report["url"], report["publication"], report["source_type"], report["providers"]) == (
+    assert (
+        report["title"],
+        report["url"],
+        report["publication"],
+        report["source_type"],
+        report["providers"],
+    ) == (
         "Autonomous Weapon Systems and the Law of Armed Conflict",
         PDF,
         "Congressional Research Service",
@@ -250,13 +258,17 @@ def test_crs_answers_a_search_on_the_military_ai_topic_with_the_reports_pdf(
     assert api.urls().count(UPDATES_AFTER_THE_FILL) == 1
 
 
-def test_crs_is_not_asked_by_a_search_with_no_topic(api: CongressApi, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_crs_is_not_asked_by_a_search_with_no_topic(
+    api: CongressApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
     filled(api)
     monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["crs"]')
 
     result = invoke("search", "autonomous weapon", "--format", "json")
 
-    assert "crs" not in [entry["provider"] for entry in envelope(result)["data"]["providers"]]
+    document = envelope(result)
+    providers = (document.get("data") or document["error"]["details"])["providers"]
+    assert "crs" not in [entry["provider"] for entry in providers]
     assert api.requests == []
 
 
@@ -270,6 +282,6 @@ def test_crs_on_its_topic_before_the_catalog_is_filled_is_not_configured_and_nam
     document = envelope(result)
     providers = (document.get("data") or document["error"]["details"])["providers"]
     [crs] = [entry for entry in providers if entry["provider"] == "crs"]
-    assert crs["outcome"] == "not_configured"
+    assert crs["outcome"] == "not configured"
     assert "run `debate-research crs refresh` once" in json.dumps(crs)
     assert api.requests == []

@@ -15,15 +15,12 @@ was; the root group reports both.
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
 
 import typer
 
 from debate_cli.context import cli_context, command_name
 from debate_cli.output import JsonValue
-
-if TYPE_CHECKING:  # pragma: no cover - the types only; the composition root builds the refresh
-    from debate_core.integrations.discovery.crs_reports import CatalogRefreshSummary, CrsCatalogRefresh
+from debate_core.application.crs_catalog import CatalogRefreshSummary, CrsCatalogRefreshing
 
 __all__ = ["refresh", "refresh_report", "refresh_sentence"]
 
@@ -37,7 +34,7 @@ def refresh(ctx: typer.Context) -> None:
     cli.output.success(command_name(ctx), refresh_report(summary), display=refresh_sentence(summary))
 
 
-async def _refresh(refresher: CrsCatalogRefresh) -> CatalogRefreshSummary:
+async def _refresh(refresher: CrsCatalogRefreshing) -> CatalogRefreshSummary:
     try:
         return await refresher.refresh()
     finally:

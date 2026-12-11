@@ -28,6 +28,7 @@ import pytest
 import respx
 from pydantic import SecretStr
 
+from debate_core.application.crs_catalog import CatalogRefreshSummary
 from debate_core.application.errors import ProviderRateLimited, ProviderUnavailable
 from debate_core.application.federated_search import FanOutStage, SearchTopics
 from debate_core.application.federated_search_types import SearchRequest, SearchState
@@ -54,7 +55,6 @@ from debate_core.integrations.discovery.crs_reports import (
     MAX_UPDATE_PAGES_PER_SEARCH,
     PUBLICATION,
     CatalogEntry,
-    CatalogRefreshSummary,
     CrsCatalog,
     CrsProvider,
     FileCrsStore,
@@ -92,15 +92,13 @@ VERSION: Final = "0.0.0-test"
 API_HOST: Final = "api.congress.gov"
 MISSING_KEY: Final = "crs: no api.data.gov key (DEBATE_PROVIDERS__API_DATA_GOV_KEY)"
 MISSING_CATALOG: Final = "crs: no CRS catalog on this machine yet; run `debate-research crs refresh` once"
-UPDATE_URL: Final = (
-    "https://api.congress.gov/v3/crsreport?format=json&fromDateTime=2026-12-01T00%3A00%3A00Z&limit=250&offset=0"
-)
+UPDATE_URL: Final = "https://api.congress.gov/v3/crsreport?format=json&fromDateTime=2026-12-01T00%3A00%3A00Z&limit=250&offset=0"
 """The update a search on the committed fixture catalog asks for: everything since its update date."""
 AUTONOMOUS_WEAPON: Final = ProviderQuery(
     query="autonomous weapon",
     filters=SearchFilters(since=datetime(2024, 1, 1, tzinfo=UTC), max_results=3),
 )
-EMPTY_PAGE: Final = {"CRSReports": [], "pagination": {"count": 0}}
+EMPTY_PAGE: Final[dict[str, Any]] = {"CRSReports": [], "pagination": {"count": 0}}
 
 
 @pytest.fixture
@@ -161,7 +159,12 @@ def crs_over(
     if pace is not None:
         extra["pace"] = pace
     factory = crs_factory(
-        HttpSettings(), version=VERSION, clock=clock or FixedClock(), store=store, transport=transport, **extra
+        HttpSettings(),
+        version=VERSION,
+        clock=clock or FixedClock(),
+        store=store,
+        transport=transport,
+        **extra,
     )
     return factory(provider_settings(api_data_gov_key=api_data_gov_key))
 
@@ -266,7 +269,17 @@ def test_crs_list_item_maps_to_a_catalog_entry() -> None:
         {"id": "../catalog"},
         {"id": "R 43083"},
     ],
-    ids=["no-id", "empty-id", "blank-title", "no-title", "bad-update", "no-update", "bad-version", "path", "space"],
+    ids=[
+        "no-id",
+        "empty-id",
+        "blank-title",
+        "no-title",
+        "bad-update",
+        "no-update",
+        "bad-version",
+        "path",
+        "space",
+    ],
 )
 def test_crs_list_item_without_a_usable_id_title_update_date_or_version_is_left_out(
     change: dict[str, Any],
@@ -276,7 +289,9 @@ def test_crs_list_item_without_a_usable_id_title_update_date_or_version_is_left_
 
 
 def test_crs_list_item_without_a_publish_date_is_kept_undated() -> None:
-    entry = entry_from_item({"id": "RS20001", "title": "A Title", "updateDate": "2025-02-07T01:36:49Z", "version": 1})
+    entry = entry_from_item(
+        {"id": "RS20001", "title": "A Title", "updateDate": "2025-02-07T01:36:49Z", "version": 1}
+    )
     assert entry is not None and entry.publish_date is None
 
 
@@ -303,7 +318,14 @@ def test_crs_detail_is_read_wrapped_in_crsreport_or_as_the_documented_object() -
 
 @pytest.mark.parametrize(
     "document",
-    [[], "text", {"request": {}}, {"CRSReport": "x"}, {"CRSReport": {"id": "R1"}}, {"id": "R1", "version": "x"}],
+    [
+        [],
+        "text",
+        {"request": {}},
+        {"CRSReport": "x"},
+        {"CRSReport": {"id": "R1"}},
+        {"id": "R1", "version": "x"},
+    ],
     ids=["list", "text", "neither", "not-an-object", "no-version", "bad-version"],
 )
 def test_crs_detail_that_names_no_report_and_version_is_none(document: object) -> None:
@@ -411,7 +433,9 @@ def test_crs_window_is_on_the_publish_date_and_an_undated_entry_only_without_one
         an_entry(id="R3", title="Drones", publish_date=datetime(2024, 7, 1, tzinfo=UTC)),
         an_entry(id="R4", title="Drones", publish_date=None),
     )
-    windowed = query("drones", since=datetime(2024, 1, 1, tzinfo=UTC), until=datetime(2024, 6, 30, tzinfo=UTC))
+    windowed = query(
+        "drones", since=datetime(2024, 1, 1, tzinfo=UTC), until=datetime(2024, 6, 30, tzinfo=UTC)
+    )
     assert [e.id for e in matching_entries(catalog, {}, windowed)] == ["R2"]
     assert {e.id for e in matching_entries(catalog, {}, query("drones"))} == {"R1", "R2", "R3", "R4"}
 
@@ -437,7 +461,9 @@ def test_crs_query_of_no_words_matches_nothing() -> None:
 # --------------------------------------------------------------------------------------------
 
 
-async def test_crs_search_maps_the_recorded_search_and_sends_the_key_only_in_its_header(tmp_path: Path) -> None:
+async def test_crs_search_maps_the_recorded_search_and_sends_the_key_only_in_its_header(
+    tmp_path: Path,
+) -> None:
     seen: list[httpx.Request] = []
     provider = crs_over(answers(recorded_table(), seen), fixture_store(tmp_path))
 
@@ -495,7 +521,9 @@ async def test_crs_queries_of_one_search_share_one_update(tmp_path: Path) -> Non
     await asyncio.gather(provider.search(AUTONOMOUS_WEAPON), provider.search(other))
 
     assert [str(request.url) for request in seen].count(UPDATE_URL) == 1
-    assert [str(request.url) for request in seen].count(detail_url("IF11150")) == 1, "one detail call per report"
+    assert [str(request.url) for request in seen].count(detail_url("IF11150")) == 1, (
+        "one detail call per report"
+    )
 
 
 async def test_crs_update_reads_every_full_page_and_stops_at_a_short_one(tmp_path: Path) -> None:
@@ -528,7 +556,9 @@ async def test_crs_update_reads_every_full_page_and_stops_at_a_short_one(tmp_pat
     assert not response.partial
 
 
-async def test_crs_update_too_far_behind_for_one_search_keeps_its_date_and_says_to_refresh(tmp_path: Path) -> None:
+async def test_crs_update_too_far_behind_for_one_search_keeps_its_date_and_says_to_refresh(
+    tmp_path: Path,
+) -> None:
     full = {
         "CRSReports": [
             {"id": f"R{80000 + n}", "title": "Unrelated", "updateDate": "2026-12-02T06:00:00Z", "version": 1}
@@ -545,7 +575,10 @@ async def test_crs_update_too_far_behind_for_one_search_keeps_its_date_and_says_
                 "id": "IF12000",
                 "version": 1,
                 "formats": [
-                    {"format": "PDF", "url": "https://www.congress.gov/crs_external_products/IF/PDF/IF12000/IF12000.1.pdf"}
+                    {
+                        "format": "PDF",
+                        "url": "https://www.congress.gov/crs_external_products/IF/PDF/IF12000/IF12000.1.pdf",
+                    }
                 ],
             }
         )
@@ -592,9 +625,13 @@ async def test_crs_detail_rate_limited_sends_no_further_detail_call(tmp_path: Pa
     assert response.partial and response.error is not None and "rate limited" in response.error
 
 
-async def test_crs_detail_with_no_pdf_leaves_its_hit_out_without_making_the_answer_partial(tmp_path: Path) -> None:
+async def test_crs_detail_with_no_pdf_leaves_its_hit_out_without_making_the_answer_partial(
+    tmp_path: Path,
+) -> None:
     no_pdf = json.loads(body("detail_R48999.body.json"))
-    no_pdf["CRSReport"]["formats"] = [{"format": "HTML", "url": "https://www.congress.gov/crs-product/R48999"}]
+    no_pdf["CRSReport"]["formats"] = [
+        {"format": "HTML", "url": "https://www.congress.gov/crs-product/R48999"}
+    ]
     table = {**recorded_table(), detail_url("R48999"): json_response(no_pdf)}
 
     response = await crs_over(answers(table, []), fixture_store(tmp_path)).search(AUTONOMOUS_WEAPON)
@@ -612,7 +649,9 @@ async def test_crs_detail_calls_wait_for_the_pace_and_one_too_late_is_not_sent(t
 
     seen: list[httpx.Request] = []
     pace = Pace(requests=1, interval_seconds=60.0, concurrency=1)
-    provider = crs_over(answers(recorded_table(), seen), fixture_store(tmp_path), clock=clock, sleep=sleep, pace=pace)
+    provider = crs_over(
+        answers(recorded_table(), seen), fixture_store(tmp_path), clock=clock, sleep=sleep, pace=pace
+    )
 
     response = await provider.search(AUTONOMOUS_WEAPON)
 
@@ -660,7 +699,9 @@ async def test_crs_redirect_is_unavailable_and_followed_nowhere(tmp_path: Path) 
 
 
 @pytest.mark.parametrize("content", [b"<html>not json</html>", b'{"CRSReports": "none"}', b"[]"])
-async def test_crs_update_that_cannot_be_read_is_unavailable_and_moves_nothing(tmp_path: Path, content: bytes) -> None:
+async def test_crs_update_that_cannot_be_read_is_unavailable_and_moves_nothing(
+    tmp_path: Path, content: bytes
+) -> None:
     store = fixture_store(tmp_path)
     provider = crs_over(answers({UPDATE_URL: json_response(content)}, []), store)
     with pytest.raises(ProviderUnavailable, match="unreadable"):
@@ -684,7 +725,11 @@ def test_crs_store_round_trips_a_catalog_and_details(tmp_path: Path) -> None:
     catalog = a_catalog(an_entry())
     store.save_catalog(catalog)
     store.save_details({"R10001": a_detail()})
-    assert (store.has_catalog(), store.load_catalog(), store.load_details()) == (True, catalog, {"R10001": a_detail()})
+    assert (store.has_catalog(), store.load_catalog(), store.load_details()) == (
+        True,
+        catalog,
+        {"R10001": a_detail()},
+    )
     assert sorted(path.name for path in store.directory.iterdir()) == ["catalog.json", "details.json"]
 
 
@@ -699,15 +744,23 @@ def test_crs_committed_fixture_catalog_is_one_the_store_reads() -> None:
 # --------------------------------------------------------------------------------------------
 
 
-def crs_registry(store: FileCrsStore, transport: httpx.AsyncBaseTransport, **settings: Any) -> ProviderRegistry:
-    factory = crs_factory(HttpSettings(), version=VERSION, clock=FixedClock(), store=store, transport=transport)
+def crs_registry(
+    store: FileCrsStore, transport: httpx.AsyncBaseTransport, **settings: Any
+) -> ProviderRegistry:
+    factory = crs_factory(
+        HttpSettings(), version=VERSION, clock=FixedClock(), store=store, transport=transport
+    )
     return ProviderRegistry.from_settings(
-        provider_settings(SearchProviderName.CRS, **settings), {SearchProviderName.CRS: factory}, clock=FixedClock()
+        provider_settings(SearchProviderName.CRS, **settings),
+        {SearchProviderName.CRS: factory},
+        clock=FixedClock(),
     )
 
 
 @pytest.mark.parametrize("key", [None, "", "  "], ids=["unset", "empty", "spaces"])
-def test_crs_key_missing_leaves_it_unbuilt_and_recorded_not_configured(tmp_path: Path, key: str | None) -> None:
+def test_crs_key_missing_leaves_it_unbuilt_and_recorded_not_configured(
+    tmp_path: Path, key: str | None
+) -> None:
     registry = crs_registry(fixture_store(tmp_path), answers({}, []), api_data_gov_key=key)
     assert (registry.names, dict(registry.not_configured)) == ((), {"crs": MISSING_KEY})
 
@@ -775,7 +828,9 @@ def stand_in(name: str) -> Callable[[ProviderSettings], SearchProvider]:
     return lambda _: FakeSearchProvider(name, default_results=(result,))
 
 
-async def crs_fan_out(request: SearchRequest, *enabled: SearchProviderName) -> list[tuple[str, ProviderOutcome]]:
+async def crs_fan_out(
+    request: SearchRequest, *enabled: SearchProviderName
+) -> list[tuple[str, ProviderOutcome]]:
     registry = ProviderRegistry.from_settings(
         provider_settings(*enabled), {name: stand_in(name.value) for name in enabled}, clock=FixedClock()
     )
@@ -789,7 +844,11 @@ ENABLED: Final = (SearchProviderName.OPENALEX, SearchProviderName.GOVINFO, Searc
 
 async def test_crs_is_asked_on_a_topic_that_lists_it() -> None:
     outcomes = await crs_fan_out(SearchRequest(query="q", topic_id=MILITARY_AI), *ENABLED)
-    assert outcomes == [("openalex", ProviderOutcome.OK), ("govinfo", ProviderOutcome.OK), ("crs", ProviderOutcome.OK)]
+    assert outcomes == [
+        ("openalex", ProviderOutcome.OK),
+        ("govinfo", ProviderOutcome.OK),
+        ("crs", ProviderOutcome.OK),
+    ]
 
 
 @pytest.mark.parametrize("topic", [None, "policy-2026-27-nhi"], ids=["no-topic", "topic-without-it"])
@@ -800,7 +859,9 @@ async def test_crs_is_not_asked_on_a_search_whose_topic_does_not_list_it(topic: 
 
 async def test_crs_on_its_topic_is_not_asked_unless_settings_enable_it() -> None:
     outcomes = await crs_fan_out(
-        SearchRequest(query="q", topic_id=MILITARY_AI), SearchProviderName.OPENALEX, SearchProviderName.GOVINFO
+        SearchRequest(query="q", topic_id=MILITARY_AI),
+        SearchProviderName.OPENALEX,
+        SearchProviderName.GOVINFO,
     )
     assert [name for name, _ in outcomes] == ["openalex", "govinfo"]
 
@@ -821,10 +882,19 @@ def test_crs_feed_file_may_list_it_as_a_government_provider(tmp_path: Path) -> N
 
 
 def refresh_over(
-    store: FileCrsStore, transport: httpx.AsyncBaseTransport, *, page_size: int = 2, key: str | None = API_DATA_GOV_KEY
+    store: FileCrsStore,
+    transport: httpx.AsyncBaseTransport,
+    *,
+    page_size: int = 2,
+    key: str | None = API_DATA_GOV_KEY,
 ) -> Any:
     factory = crs_refresh_factory(
-        HttpSettings(), version=VERSION, clock=FixedClock(), store=store, transport=transport, page_size=page_size
+        HttpSettings(),
+        version=VERSION,
+        clock=FixedClock(),
+        store=store,
+        transport=transport,
+        page_size=page_size,
     )
     return factory(provider_settings(api_data_gov_key=key))
 
@@ -865,7 +935,12 @@ async def test_crs_refresh_with_no_catalog_lists_every_page_from_the_start(tmp_p
     assert [str(request.url) for request in seen] == [list_url(0), list_url(2), list_url(4)]
     assert all(request.headers["X-Api-Key"] == API_DATA_GOV_KEY for request in seen)
     assert summary == CatalogRefreshSummary(
-        full=True, pages=3, listed=5, added=5, changed=0, reports=5,
+        full=True,
+        pages=3,
+        listed=5,
+        added=5,
+        changed=0,
+        reports=5,
         updated_through=datetime(2026, 11, 6, 10, tzinfo=UTC),
     )
     catalog = store.load_catalog()
@@ -873,7 +948,9 @@ async def test_crs_refresh_with_no_catalog_lists_every_page_from_the_start(tmp_p
     assert catalog.updated_through == datetime(2026, 11, 6, 10, tzinfo=UTC)
 
 
-async def test_crs_refresh_with_a_catalog_asks_only_for_the_updates_since_its_update_date(tmp_path: Path) -> None:
+async def test_crs_refresh_with_a_catalog_asks_only_for_the_updates_since_its_update_date(
+    tmp_path: Path,
+) -> None:
     store = fixture_store(tmp_path)
     seen: list[httpx.Request] = []
     since = "2026-12-01T00%3A00%3A00Z"
@@ -884,7 +961,12 @@ async def test_crs_refresh_with_a_catalog_asks_only_for_the_updates_since_its_up
 
     assert [str(request.url) for request in seen] == [list_url(0, since=since, page_size=250)]
     assert summary == CatalogRefreshSummary(
-        full=False, pages=1, listed=2, added=1, changed=1, reports=7,
+        full=False,
+        pages=1,
+        listed=2,
+        added=1,
+        changed=1,
+        reports=7,
         updated_through=datetime(2026, 12, 4, 9, 15, tzinfo=UTC),
     )
 

@@ -224,6 +224,7 @@ from debate_core.application.caselist_sync import (
     why_no_search_index_stage,
 )
 from debate_core.application.citation_service import CitationService
+from debate_core.application.crs_catalog import CrsCatalogRefreshing
 from debate_core.application.daily_preset_config import (
     DAILY_PRESETS_PATH,
     DailyPresetError,
@@ -348,7 +349,6 @@ if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see 
         ModelResponse,
         RerankResponse,
     )
-    from debate_core.integrations.discovery.crs_reports import CrsCatalogRefresh
     from debate_core.integrations.discovery.feed_config import FeedConfig
     from debate_core.integrations.discovery.registry import ProviderRegistry
     from debate_core.integrations.docx_parser import DebateDocxParser
@@ -1872,8 +1872,9 @@ class ServiceContainer:
         each asked only by a search on a topic whose feed file lists it; GovInfo without an api.data.gov
         key is reported not configured) and CRS products (`crs_factory`, `v1-e07-t12`, on the same rule,
         over the catalog in `<data dir>/crs/` that :meth:`crs_catalog_refresh` fills; without the key or
-        the catalog it is reported not configured). The committed dev and prod profiles enable OpenAlex, Crossref,
-        the feeds and both government sources (`v1-e07-t13`); the built-in profiles enable none. The feed
+        the catalog it is reported not configured). The committed dev and prod profiles enable OpenAlex,
+        Crossref, the feeds, the Federal Register and GovInfo (`v1-e07-t13`), and not CRS until its live
+        smoke passes; the built-in profiles enable none. The feed
         providers read the committed `config/feeds/` topics and keep a
         :class:`~debate_core.integrations.discovery.feed_cache.FileFeedCache` in `<data dir>/feeds/`.
         A name enabled with no adapter in this build is the registry's configuration error.
@@ -1893,7 +1894,11 @@ class ServiceContainer:
         """The registry over `topics`' feeds, or, given None, over every committed feed list."""
         from debate_cli import package_version
         from debate_core.integrations.discovery.crossref import crossref_factory
-        from debate_core.integrations.discovery.crs_reports import CATALOG_DIRECTORY, FileCrsStore, crs_factory
+        from debate_core.integrations.discovery.crs_reports import (
+            CATALOG_DIRECTORY,
+            FileCrsStore,
+            crs_factory,
+        )
         from debate_core.integrations.discovery.federal_register import federal_register_factory
         from debate_core.integrations.discovery.feed_cache import FEED_CACHE_DIRECTORY, FileFeedCache
         from debate_core.integrations.discovery.feeds import feed_factory
@@ -1951,7 +1956,7 @@ class ServiceContainer:
         }
         return ProviderRegistry.from_settings(settings.providers, factories, clock=clock)
 
-    def crs_catalog_refresh(self) -> CrsCatalogRefresh:
+    def crs_catalog_refresh(self) -> CrsCatalogRefreshing:
         """What `debate-research crs refresh` runs: the CRS catalog in `<data dir>/crs/`, filled or caught up
         from the Congress.gov API (`v1-e07-t12`).
 

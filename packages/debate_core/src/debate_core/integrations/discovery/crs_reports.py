@@ -67,6 +67,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from debate_core.application.crs_catalog import CatalogRefreshSummary
 from debate_core.application.errors import ProviderError, ProviderRateLimited, ProviderUnavailable
 from debate_core.application.ports.providers import Clock
 from debate_core.application.settings import HttpSettings, ProviderSettings, SearchProviderName
@@ -89,7 +90,6 @@ __all__ = [
     "PUBLICATION",
     "REFRESH_COMMAND",
     "CatalogEntry",
-    "CatalogRefreshSummary",
     "CatalogUnreadable",
     "CrsCatalog",
     "CrsCatalogRefresh",
@@ -165,7 +165,9 @@ class ReportDetail(BaseModel):
     authors: tuple[str, ...] = ()
     topics: tuple[str, ...] = ()
     summary: str | None = None
-    pdf_url: str | None = Field(default=None, description="The `https` PDF the detail's formats name, if any.")
+    pdf_url: str | None = Field(
+        default=None, description="The `https` PDF the detail's formats name, if any."
+    )
 
 
 class CrsCatalog(BaseModel):
@@ -244,7 +246,9 @@ class FileCrsStore:
         except FileNotFoundError:
             return {}
         except (OSError, UnicodeDecodeError, ValidationError) as error:
-            logger.warning("CRS detail cache %s unreadable (%s); asking afresh", path.name, type(error).__name__)
+            logger.warning(
+                "CRS detail cache %s unreadable (%s); asking afresh", path.name, type(error).__name__
+            )
             return {}
         return {detail.id: detail for detail in stored.details}
 
@@ -320,7 +324,9 @@ def _named(value: object, key: str) -> tuple[str, ...]:
     if not isinstance(value, list):
         return ()
     names = (
-        _text(cast(dict[str, Any], entry).get(key)) for entry in cast(list[object], value) if isinstance(entry, dict)
+        _text(cast(dict[str, Any], entry).get(key))
+        for entry in cast(list[object], value)
+        if isinstance(entry, dict)
     )
     return tuple(dict.fromkeys(name for name in names if name is not None))
 
@@ -459,7 +465,7 @@ class _Api:
         return self._answer_times.reserve_seconds(timeout_seconds)
 
     async def get(
-        self, url: str, params: list[tuple[str, str]], *, within: float | Callable[[], float]
+        self, url: str, params: Sequence[tuple[str, str]], *, within: float | Callable[[], float]
     ) -> httpx.Response | None:
         """The answer to one GET, `None` when its turn came too late; a :class:`ProviderError` otherwise."""
         async with self._pacer.turn(within=within) as sent:
@@ -467,11 +473,15 @@ class _Api:
                 return None
             sent_at = self._clock.now()
             try:
-                response = await self.client.get(url, params=params, headers={API_KEY_HEADER: self._api_key})
+                response = await self.client.get(
+                    url, params=tuple(params), headers={API_KEY_HEADER: self._api_key}
+                )
             except httpx.TimeoutException as error:
                 raise ProviderUnavailable(PROVIDER_NAME, "timed out") from error
             except httpx.HTTPError as error:
-                raise ProviderUnavailable(PROVIDER_NAME, f"transport failure: {type(error).__name__}") from error
+                raise ProviderUnavailable(
+                    PROVIDER_NAME, f"transport failure: {type(error).__name__}"
+                ) from error
             self._answer_times.answered((self._clock.now() - sent_at).total_seconds())
         if 300 <= response.status_code < 400:
             raise redirect_failure(PROVIDER_NAME, response.status_code, response.headers)
@@ -486,7 +496,7 @@ class _Api:
         self, *, offset: int, limit: int, since: datetime | None, within: float | Callable[[], float]
     ) -> tuple[int, list[CatalogEntry]] | None:
         """One page of the list: how many items it held, and the usable ones; `None` if not sent."""
-        params = [("format", "json")]
+        params: list[tuple[str, str]] = [("format", "json")]
         if since is not None:
             params.append(("fromDateTime", _api_time(since)))
         params += [("limit", str(limit)), ("offset", str(offset))]
@@ -602,7 +612,11 @@ class CrsProvider:
         elapsed_ms = (time.perf_counter() - started) * 1000
         error = "; ".join(dict.fromkeys(problems)) or None
         return ProviderResponse(
-            provider=self.name, results=tuple(results), elapsed_ms=elapsed_ms, partial=error is not None, error=error
+            provider=self.name,
+            results=tuple(results),
+            elapsed_ms=elapsed_ms,
+            partial=error is not None,
+            error=error,
         )
 
     def _send_within(self) -> float:
@@ -661,7 +675,9 @@ class CrsProvider:
             self._store.save_catalog(updated)
         return updated, note
 
-    async def _detail_for(self, entry: CatalogEntry, prepared: _Prepared) -> tuple[ReportDetail | None, str | None]:
+    async def _detail_for(
+        self, entry: CatalogEntry, prepared: _Prepared
+    ) -> tuple[ReportDetail | None, str | None]:
         """The hit's detail, cached or asked once per product and version, and what went wrong if none."""
         cached = prepared.details.get(entry.id)
         if cached is not None and cached.version >= entry.version:
@@ -673,7 +689,9 @@ class CrsProvider:
             self._fetching[key] = task
         return await asyncio.shield(task)
 
-    async def _fetch_detail(self, entry: CatalogEntry, prepared: _Prepared) -> tuple[ReportDetail | None, str | None]:
+    async def _fetch_detail(
+        self, entry: CatalogEntry, prepared: _Prepared
+    ) -> tuple[ReportDetail | None, str | None]:
         after_limit = _detail_problem(entry.id, "not asked after a rate limit")
         if self._rate_limited:
             return None, after_limit
@@ -687,8 +705,10 @@ class CrsProvider:
         except ProviderError as error:
             return None, _detail_problem(entry.id, str(error).removeprefix(f"{self.name}: "))
         if response is None:
-            reason = after_limit if self._rate_limited else _detail_problem(
-                entry.id, f"not asked: the pace is {_pace_phrase(self.pace)}"
+            reason = (
+                after_limit
+                if self._rate_limited
+                else _detail_problem(entry.id, f"not asked: the pace is {_pace_phrase(self.pace)}")
             )
             return None, reason
         try:
@@ -713,24 +733,9 @@ class CrsProvider:
 # --------------------------------------------------------------------------------------------
 
 
-@dataclass(frozen=True, slots=True)
-class CatalogRefreshSummary:
-    """What one refresh read and kept."""
-
-    full: bool
-    """Whether it listed everything (no catalog before) or only the updates since the catalog's date."""
-    pages: int
-    listed: int
-    """Usable products read."""
-    added: int
-    changed: int
-    reports: int
-    """Products in the catalog after it."""
-    updated_through: datetime | None
-
-
 class CrsCatalogRefresh:
-    """Fills the catalog, or catches it up: what `debate-research crs refresh` runs.
+    """Fills the catalog, or catches it up: what `debate-research crs refresh` runs, a
+    :class:`~debate_core.application.crs_catalog.CrsCatalogRefreshing`.
 
     With no catalog (or an unreadable one) it lists every product from the start, page by page; with
     one it lists only the updates since its date. Nothing is saved until the last page is read, so a
@@ -778,7 +783,9 @@ class CrsCatalogRefresh:
                 offset=offset, limit=self._page_size, since=since, within=REFRESH_TURN_SECONDS
             )
             if answer is None:
-                raise ProviderUnavailable(PROVIDER_NAME, f"not asked: the pace is {_pace_phrase(self._api.pace)}")
+                raise ProviderUnavailable(
+                    PROVIDER_NAME, f"not asked: the pace is {_pace_phrase(self._api.pace)}"
+                )
             count, entries = answer
             pages += 1
             listed += len(entries)
@@ -806,7 +813,9 @@ class CrsCatalogRefresh:
 # --------------------------------------------------------------------------------------------
 
 
-def _client(http: HttpSettings, version: str, transport: httpx.AsyncBaseTransport | None) -> httpx.AsyncClient:
+def _client(
+    http: HttpSettings, version: str, transport: httpx.AsyncBaseTransport | None
+) -> httpx.AsyncClient:
     """The platform's User-Agent, no redirect followed, no cookie kept, nothing read from the environment."""
     return httpx.AsyncClient(
         headers={"User-Agent": http.user_agent(version)},

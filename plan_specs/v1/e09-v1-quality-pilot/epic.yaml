@@ -330,5 +330,33 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t11-card-prompts-1-1-0-promoted
+    - id: ext-v1-e05-t23-claude-platform-on-aws-provider
+      kind: External
+      name: 'Prerequisite from E05: Claude Platform on AWS is a second model provider'
+      description: >-
+        Cross-epic prerequisite owned by v1-e05-model-router (release v1.2).
+      inputs:
+        goalRef: v1-e05-t23-claude-platform-on-aws-provider
+        specRef: plan_specs/v1/e05-model-router/t23-claude-platform-on-aws-provider.yaml
+    - id: t12
+      kind: Task
+      name: 'Sonnet 5.5 is measured on the golden cards, and dev''s card cutting moves to it if it clears main''s thresholds'
+      description: >-
+        Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate.yaml
+        goalRef: v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate
+      dependsOn:
+      - ext-v1-e05-t23-claude-platform-on-aws-provider
+      - t10
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate
 status:
   phase: Pending

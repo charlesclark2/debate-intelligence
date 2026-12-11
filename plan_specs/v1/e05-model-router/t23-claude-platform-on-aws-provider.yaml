@@ -1,0 +1,148 @@
+# TASK v1-e05-t23-claude-platform-on-aws-provider - Claude Platform on AWS is a second model provider, so dev can route to the 5.5 models Bedrock's quotas withhold
+# Epic: E05 Model Router & Structured LLM Contracts | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e05-t23-claude-platform-on-aws-provider
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+  annotations:
+    debate/title: "Claude Platform on AWS is a second model provider, so dev can route to the 5.5 models Bedrock's quotas withhold"
+spec:
+  # Filed by the PM, 2026-12-11, from the coach's decision of the same day (the newer-models write-up,
+  # project files platform/claude-platform-aws-cost-and-spec-2026-12-11.md). P1 on the coach's word:
+  # fast-tracked so the Blake Tournament's cards (Dec 19-21) can be cut on Sonnet 5.5 if it passes
+  # v1-e09-t12's evaluation. Build for speed: the adapter covers generate_structured only.
+  # v1-e41-t20 (Bedrock 5.x quotas) stays as the long-term way back to one provider.
+  description: >-
+    Bedrock's cross-region quotas for the 5.5 models read 0.0, and AWS will not raise them until the
+    account shows sustained usage (2026-11-04). Claude Platform on AWS is operated by Anthropic and
+    bills through the AWS Marketplace. Calls are SigV4-signed with IAM, and its rate limits are
+    Anthropic's tiers, so no quota request is needed. Add it as a second provider: a route may name
+    `provider: claude_platform_aws` and a bare model id (`claude-sonnet-5-5`, `claude-haiku-5-5`).
+    Embeddings (Titan) and rerank (Cohere) stay on Bedrock. Dev's routing file keeps its 4.x routes
+    as the default; v1-e09-t12 records the 5.5 models through the eval runner and moves dev's routes
+    on its result. Prod's routing and config/promoted.yaml stay unchanged; moving them is a later
+    promotion PR through the prompt-promotion gate. The AWS budget alarm filters on Service =
+    Bedrock today, so it also learns to count the Marketplace charges.
+    Operator prerequisite, before the session starts: subscribe to the Claude Platform on AWS
+    Marketplace listing from the dev account, create the Claude workspace, and keep its workspace
+    id in the dev profile or the environment, never in the repository.
+  priority: 1
+  constraints:
+    packages:
+      - debate_core.domain
+      - debate_core.integrations.models
+      - debate_core.integrations.claude_platform
+      - debate_core.application
+      - packages/debate_cli
+      - packages/debate_core/tests
+      - config
+      - infrastructure/modules/bedrock_access
+      - infrastructure/modules/claude_platform_access
+      - infrastructure/modules/model_spend_budget
+      - infrastructure/envs/dev
+      - tests/infrastructure
+      - tests/smoke
+      - docs/runbooks
+      - pyproject.toml
+      - uv.lock
+      - packages/debate_core/pyproject.toml
+    forbidden:
+      - A real model call by a session or in a test (cassettes and the fake only)
+      - A price written from memory (the operator reads the pricing page; as_of and source are set)
+      - An API key, account id or workspace id written into the repository
+      - Changing config/model_routing.prod.yaml or config/promoted.yaml
+      - Recording any golden evaluation split in this task
+      - A wildcard resource in an IAM grant where the service allows a narrower one
+      - A Terraform apply by a session
+  context:
+    - kind: TaskRef
+      name: v1-e05-t13-dev-routes-to-callable-claude-models
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e05-t22-the-day-may-spend-what-the-month-has-accrued
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        ModelProvider gains claude_platform_aws. The routing schema accepts it with a required region
+        and a bare Claude model id, refuses an inference_profile or an anthropic.-prefixed id on it,
+        and keeps every Bedrock rule as it is, by tests shown failing first.
+    - id: ac2
+      description: >-
+        build_model_router dispatches each task class to its route's provider. Embeddings and rerank
+        still reach Bedrock. The usage log, BudgetGuard, pricing and record/replay wrap the new
+        provider's calls exactly as they wrap Bedrock's, by tests over the fake and cassettes.
+    - id: ac3
+      description: >-
+        A Claude Platform router on anthropic[aws]'s AnthropicAWS client implements
+        generate_structured, signed with the models.aws_profile session, never AWS_PROFILE. It uses
+        structured outputs from the requested schema, validates the answer, hands an invalid answer
+        to the existing repair guard, and sends the route's effort explicitly. stop_reason max_tokens
+        and refusal raise InvalidModelOutput; 429 (honouring retry-after), 5xx and 529 are retried
+        under the route's max_attempts with the existing backoff, the SDK's own retries off; usage
+        maps onto ModelUsage. By cassette tests shown failing first.
+    - id: ac4
+      description: >-
+        config/model_pricing.yaml gains claude-sonnet-5-5 and claude-haiku-5-5 (and claude-opus-5-5
+        if routed), read by the operator from the pricing page, with as_of and source, including any
+        long-prompt tier; the file's header no longer says the Bedrock page is the only source.
+    - id: ac5
+      description: >-
+        The eval runner's route option can send complex_reasoning to Sonnet 5.5 and high_volume to
+        Haiku 5.5 on the new provider without changing dev's default routes, so v1-e09-t12 can record
+        them, by a test.
+    - id: ac6
+      description: >-
+        The dev invoker permission set is granted the Claude Platform on AWS inference action, scoped
+        to the dev workspace and models where the service allows it, and model_spend_budget counts the
+        Marketplace charges for it, each by a module test shown failing first; the operator's dev
+        plan, read by the PM, changes only those, before its apply (operator).
+    - id: ac7
+      description: >-
+        debate-research doctor reports whether the new provider is configured and reachable (workspace
+        id present, credentials valid) without a billed generation call.
+    - id: ac8
+      description: >-
+        A runbook section covers subscribing, the workspace id, the profile, the doctor check and the
+        first-call smoke, and one live dev call on each new route succeeds with its priced cost in the
+        usage record (operator, recorded in the report).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e05-t23-claude-platform-on-aws-provider-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+spec:
+  description: >-
+    Claude Platform on AWS is a second model provider, so dev can route to the 5.5 models Bedrock's quotas withhold.
+  goalRef:
+    name: v1-e05-t23-claude-platform-on-aws-provider
+  graph:
+    nodes:
+      - id: claude-platform-on-aws-provider
+        kind: Task
+        name: Claude Platform on AWS provider
+        description: >-
+          Claude Platform on AWS is a second model provider, so dev can route to the 5.5 models Bedrock's quotas withhold.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Claude Platform on AWS provider tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, routing or claude_platform or factory or budget or pricing or doctor]
+status:
+  phase: Pending

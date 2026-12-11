@@ -194,9 +194,32 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-11
 
 **Notes:**
+
+Accepted, Goal `Succeeded`, plain `scripts/task pr` after `scripts/task sync`. The branch is clean
+and has 8 commits on a base before #1009 and #1010. The report names the only overlap, one paragraph of
+`config/feeds/README.md`.
+
+1. **The fallback is built as specified.** It was red first at the core (4 failed, each at the
+   refusal this task removes) and at the CLI (exit 2). The search's topic gate still refuses an
+   unconfigured id. The military AI topic expands as before with no warning, at both layers, which is
+   what the PM asked to be shown. Reusing `SearchExpansion.warning` adds no field or stored key, which
+   is the right economy.
+2. **The cap follows rulings Q1 and Q4.** It was the coach's choice A, `MAX_TEMPLATES_PER_PAIR = 11`.
+   It was red first against a skeleton with no check, the boundary mutant was caught, and its message
+   names the pair, the cap and the constant. No template changed. The per-pair check against 42 is
+   removed, and 42 still caps a DA's link search, its tests unchanged.
+3. **The measurement is the most useful part of this report.** The limit is the 10-second provider
+   timeout, not the 15-second search deadline. Templates 10 and 11 (the coach's fourth impact) are the
+   ones skipped. The figures match v1-e07-t03's committed pins and v1-e07-t13's recorded run. A
+   contact email cures Crossref, but nothing cures Semantic Scholar.
+4. **Q2 and Q3 are recorded:** `debate_core.domain` and `config/feeds/README.md` join the packages, and
+   the whole selection is left to CI. The bounded runs reported are sufficient, and the slow callers of
+   search were run (11 passed).
+5. **Follow-ups for the PM to file:** cap 9 (option C), at the coach's next taxonomy review after Blake.
+

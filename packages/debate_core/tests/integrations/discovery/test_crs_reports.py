@@ -339,6 +339,7 @@ def test_crs_detail_that_names_no_report_and_version_is_none(document: object) -
         ([{"format": "PDF", "url": "http://www.congress.gov/crs_external_products/R/PDF/R1/R1.1.pdf"}], None),
         ([{"format": "PDF", "url": "https://www.congress.gov/crs-product/R1"}], None),
         ([{"format": "PDF", "url": "not a url.pdf"}], None),
+        ([{"format": "Word", "url": "https://www.congress.gov/crs_external_products/R/R1.1.pdf"}], None),
         (
             [
                 {"format": "HTML", "url": "https://www.congress.gov/crs-product/R1"},
@@ -348,7 +349,15 @@ def test_crs_detail_that_names_no_report_and_version_is_none(document: object) -
         ),
         ("PDF", None),
     ],
-    ids=["html-only", "plain-http", "pdf-labelled-web-page", "not-a-url", "pdf-after-html", "not-a-list"],
+    ids=[
+        "html-only",
+        "plain-http",
+        "pdf-labelled-web-page",
+        "not-a-url",
+        "pdf-path-not-labelled-pdf",
+        "pdf-after-html",
+        "not-a-list",
+    ],
 )
 def test_crs_detail_pdf_url_is_an_https_pdf_the_api_returns_and_never_a_web_page(
     formats: object, expected: str | None

@@ -254,7 +254,7 @@ def _snaps(select_version: str) -> bool:
 
 def markup_snap_and_merge_revision(markup_version: str) -> str | None:
     """The revision of the snap and merge applied to `card.markup` answers at `markup_version`, or None."""
-    return None
+    return MARKUP_SNAP_AND_MERGE_REVISION if _snaps_and_merges(markup_version) else None
 
 
 def _snaps_and_merges(markup_version: str) -> bool:

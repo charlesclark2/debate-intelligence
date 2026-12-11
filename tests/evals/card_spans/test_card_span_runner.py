@@ -992,6 +992,23 @@ def test_a_plain_replay_does_not_compare_itself_with_a_recording_cut_before_the_
     assert not report.exists()
 
 
+def test_a_record_s_replay_says_it_did_not_compare_itself_with_the_recording(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The operator's machine keeps the round's recording beside its detail: checked as a record, the
+    replay neither compares itself with it nor claims to reproduce it (v1-e09-t10's first replayed
+    reports printed "reproduces the recording" here)."""
+    world, report = _recorded_before_the_snap(tmp_path, monkeypatch)
+    recording = world.detail / ROUND_ONE_STEM / "record-report.json"
+    shutil.copy(report, recording)
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    out = capsys.readouterr().out
+    assert "reproduces the recording" not in out
+    assert f"the recording in {recording} was cut with no markup snap and merge: not compared" in out
+
+
 @pytest.mark.parametrize(
     ("extra", "refusal"),
     [

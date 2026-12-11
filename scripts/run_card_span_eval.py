@@ -59,9 +59,29 @@ The promoted 1.1.0 report (v1-e09-t11), from v1-e09-t09's cassettes root:
 card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --cassettes \
 ~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0
 
-The local detail folder (`<detail>/<report stem>/`) holds `detail.json`, the model's offsets, tags
-and rationales per card, and `lowest-f1/`, the five cards with the lowest selection F1 rendered as
-DOCX beside the case's `expected.docx`: how the coach reviews the worst cases.
+**A record, and its replayed report** (`--write-replayed`, v1-e09-t10). From `card.markup` 1.1.0 on,
+`CardSelector` widens the model's markup spans to whole words and merges overlapping same-style spans
+before the guard; a report names the revision of that snap and merge its cut ran
+(`run.markup_snap_and_merge`; none in a report written before it). A report cut with the revision
+this checkout runs at its `card.markup` version reproduces, figure for figure: every 1.0.0 baseline,
+which no snap touches. One cut with another, as v1-e09-t09's 1.1.0 and 1.2.0 rounds were, is a record
+of what was recorded: `--as-recorded` replays it to the end, every call answered from its cassettes,
+does not compare its figures, and compares the replay instead with its replayed report beside it,
+`<report stem>__replayed.json` (`run.replay_of` names the record), when there is one; exit 0, or 2
+when the replayed report does not reproduce. `--write-replayed` writes that replayed report and its
+Markdown beside the record, which stays as it was. A plain replay never overwrites a record, and never
+compares itself with a recording cut with another revision; both stop with exit 2. The three replayed
+reports are written from the round's cassette root:
+
+    uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
+card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json \
+--cassettes ~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0 \
+--write-replayed
+
+The local detail folder (`<detail>/<report stem>/`; `<report stem>__replayed/` for a record's
+replay) holds `detail.json`, the model's offsets, tags and rationales per card, and `lowest-f1/`, the
+five cards with the lowest selection F1 rendered as DOCX beside the case's `expected.docx`: how the
+coach reviews the worst cases.
 """
 
 from __future__ import annotations
@@ -111,7 +131,11 @@ from tests.evals.card_spans.runner import (  # noqa: E402
     select_groups,
 )
 
-from debate_core.application.card_selection import CARD_MARKUP_VERSION, CARD_SELECT_VERSION  # noqa: E402
+from debate_core.application.card_selection import (  # noqa: E402
+    CARD_MARKUP_VERSION,
+    CARD_SELECT_VERSION,
+    markup_snap_and_merge_revision,
+)
 from debate_core.application.errors import DomainError  # noqa: E402
 from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
 from debate_core.application.structured_output import REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION  # noqa: E402
@@ -127,7 +151,15 @@ from debate_core.integrations.models.record_replay import RecordReplayModelRoute
 from debate_core.integrations.models.routing_policy import ModelRoute, RoutingPolicy  # noqa: E402
 from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing  # noqa: E402
 
-__all__ = ["RecordedReplay", "checkout_prompts", "main", "recorded_replay"]
+__all__ = [
+    "REPLAYED_SUFFIX",
+    "RecordedReplay",
+    "checkout_prompts",
+    "main",
+    "recorded_replay",
+    "replayed_stem",
+    "reproduces_from_this_checkout",
+]
 
 PROMPT_IDS: Final = ("card.select", "card.markup", REPAIR_PROMPT_ID)
 """The prompts a cut may call, in order: the report records each one's version and body digest, and its
@@ -145,6 +177,8 @@ LOWEST: Final = 5
 DETAIL_NAME: Final = "detail.json"
 RECORD_REPORT_NAME: Final = "record-report.json"
 LOWEST_FOLDER: Final = "lowest-f1"
+REPLAYED_SUFFIX: Final = "__replayed"
+"""What a replayed report's name adds to its record's: `<record stem>__replayed.json` (v1-e09-t10)."""
 
 
 def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -153,7 +187,9 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         epilog=(
             "--as-recorded replays a committed report on the route, split and prompts it records, "
             "whatever the routing file routes now, and exits 2 unless it reproduces the report; it "
-            "writes no report. The module's docstring has the two committed baselines' commands."
+            "writes no report. A report cut with another markup snap and merge than this checkout's is "
+            "checked only as a record, and --write-replayed writes this checkout's replay beside it. "
+            "The module's docstring has the committed baselines' commands."
         ),
     )
     parser.add_argument(
@@ -193,7 +229,14 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
             "whatever the routing file routes now; exit 2 unless the replay reproduces it"
         ),
     )
-    parser.add_argument("--write-replayed", action="store_true")
+    parser.add_argument(
+        "--write-replayed",
+        action="store_true",
+        help=(
+            "with --as-recorded, for a report cut with another markup snap and merge than this "
+            f"checkout's: write this checkout's replay of it beside it, as <report>{REPLAYED_SUFFIX}.json"
+        ),
+    )
     return parser.parse_args(argv)
 
 
@@ -213,6 +256,10 @@ class RecordedReplay:
     route: Mapping[str, Any]
     split: str
     prompts: list[dict[str, str]]
+    markup_snap_and_merge: str | None = None
+    """The revision of the markup snap and merge the report's cut ran; None for none, as before v1-e09-t10."""
+    replay_of: str | None = None
+    """For a replayed report, the file name of the record it replays."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -228,6 +275,8 @@ def recorded_replay(report: Path) -> RecordedReplay:
                 {"prompt_id": p["prompt_id"], "version": p["version"], "body_sha256": p["body_sha256"]}
                 for p in prompts
             ],
+            markup_snap_and_merge=run.get("markup_snap_and_merge"),
+            replay_of=run.get("replay_of"),
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise SetupError(f"{report} is not a card span report this harness can replay: {error!r}") from error
@@ -239,8 +288,33 @@ def recorded_replay(report: Path) -> RecordedReplay:
 
 
 def reproduces_from_this_checkout(recorded: RecordedReplay) -> bool:
-    """Whether this checkout's replay of a report must reproduce its figures."""
-    return True
+    """Whether this checkout's replay of a report must reproduce its figures (v1-e09-t10).
+
+    It must when the report's cut ran the markup snap and merge this checkout runs at the report's
+    `card.markup` version: none at 1.0.0, so every baseline from before v1-e09-t10 still reproduces.
+    A report cut with another (v1-e09-t09's 1.1.0 and 1.2.0 rounds, cut with none) is a record of what
+    was recorded, and its replay by this checkout is the replayed report beside it.
+    """
+    try:
+        markup = _versions_of(recorded.prompts).markup
+    except KeyError as error:
+        raise SetupError(f"the report names no {error.args[0]} version") from error
+    return recorded.markup_snap_and_merge == markup_snap_and_merge_revision(markup)
+
+
+def replayed_stem(stem: str) -> str:
+    """The name, without `.json`, of the replayed report of the report named `stem`."""
+    return stem if stem.endswith(REPLAYED_SUFFIX) else f"{stem}{REPLAYED_SUFFIX}"
+
+
+def _snap_and_merge(revision: str | None) -> str:
+    return "no markup snap and merge" if revision is None else f"markup snap and merge revision {revision}"
+
+
+def _checkout_cut(markup_version: str) -> str:
+    revision = markup_snap_and_merge_revision(markup_version)
+    named = "no markup snap and merge" if revision is None else f"revision {revision}"
+    return f"this checkout cuts card.markup {markup_version} with {named}"
 
 
 def checkout_prompts(
@@ -263,6 +337,11 @@ def _versions_of(prompts: Sequence[Mapping[str, str]]) -> PromptVersions:
 
 def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None:
     """Fill in `--route` and `--split` from the report named, refusing an option that contradicts it."""
+    if arguments.write_replayed and arguments.as_recorded is None:
+        raise SetupError(
+            "--write-replayed needs --as-recorded REPORT: it writes this checkout's replay of a recorded "
+            "report beside it"
+        )
     if arguments.as_recorded is None:
         arguments.route = arguments.route or DEFAULT_ROUTE
         arguments.split = arguments.split or splits.DEFAULT_SPLIT
@@ -303,6 +382,8 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
             f"{report} was recorded with {named}; this checkout has not got those versions with those "
             "bodies, so its cassettes do not answer this checkout's calls"
         )
+    if arguments.write_replayed and reproduces_from_this_checkout(recorded):
+        raise SetupError(f"{report} reproduces from this checkout; it needs no replayed report")
     return recorded
 
 
@@ -553,6 +634,13 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         else _route(_policy(arguments.routing_file, arguments.route).route_for(TaskClass.COMPLEX_REASONING))
     )
     pricing = ModelPricing.load(arguments.routing_file.parent / PRICING_FILE_NAME)
+    revision = markup_snap_and_merge_revision(versions.markup)
+    record_only = as_recorded is not None and not reproduces_from_this_checkout(as_recorded)
+    replay_of = (
+        (as_recorded.replay_of or arguments.as_recorded.name)
+        if as_recorded is not None and (record_only or as_recorded.replay_of is not None)
+        else None
+    )
     if recording:
         _check_folder_free_of_other_models(cassettes, route["model_id"])
         router = _recording_router(arguments, registry, cassettes)
@@ -588,6 +676,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         answered_by=answered_by,
         date=datetime.now(UTC).date().isoformat(),
         commit=_commit(),
+        markup_snap_and_merge=revision,
+        replay_of=replay_of,
     )
     report = build_report([run.result for run in runs], info)
     stem = report_stem(prompts, route["model_id"], arguments.split)
@@ -596,16 +686,62 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
 
     if not recording and recorded.is_file():
         recording_report = json.loads(recorded.read_text(encoding="utf-8"))
-        if measurements(recording_report) != measurements(report):
+        recording_revision = (recording_report.get("run") or {}).get("markup_snap_and_merge")
+        cut_with = _snap_and_merge(recording_revision)
+        if recording_revision != revision:
+            if as_recorded is None:
+                print(
+                    f"{stem}: the recording in {recorded} was cut with {cut_with}; "
+                    f"{_checkout_cut(versions.markup)}, so this replay cannot reproduce it. Its report is "
+                    "a record: replay that with --as-recorded REPORT --write-replayed; no report written"
+                )
+                return 2
+            print(f"{stem}: the recording in {recorded} was cut with {cut_with}: not compared")
+        elif measurements(recording_report) != measurements(report):
             print(f"{stem}: this replay does not reproduce the recording in {recorded}; no report written")
             return 2
-        print(f"{stem}: this replay reproduces the recording")
-    if as_recorded is not None:
+        else:
+            print(f"{stem}: this replay reproduces the recording")
+    replayed = None
+    if as_recorded is not None and record_only:
+        record = arguments.as_recorded
+        replayed = record.parent / f"{replayed_stem(record.stem)}.json"
+        print(
+            f"{stem}: {record} is checked only as a record: it was cut with "
+            f"{_snap_and_merge(as_recorded.markup_snap_and_merge)}; {_checkout_cut(versions.markup)}. "
+            "Every call it made was answered and scored; its figures are not compared"
+        )
+        if arguments.write_replayed:
+            pass
+        elif replayed.is_file():
+            if measurements(json.loads(replayed.read_text(encoding="utf-8"))) != measurements(report):
+                print(
+                    f"{stem}: this replay does not reproduce its replayed report {replayed}; nothing written"
+                )
+                return 2
+            print(f"{stem}: this replay reproduces its replayed report {replayed}")
+        else:
+            print(f"{stem}: no replayed report beside it ({replayed.name}); write one with --write-replayed")
+    elif as_recorded is not None:
         committed = json.loads(arguments.as_recorded.read_text(encoding="utf-8"))
         if measurements(committed) != measurements(report):
             print(f"{stem}: this replay does not reproduce {arguments.as_recorded}; nothing written")
             return 2
         print(f"{stem}: this replay reproduces {arguments.as_recorded}")
+    elif not recording:
+        existing = arguments.reports / f"{stem}.json"
+        existing_revision = (
+            (json.loads(existing.read_text(encoding="utf-8")).get("run") or {}).get("markup_snap_and_merge")
+            if existing.is_file()
+            else revision
+        )
+        if existing_revision != revision:
+            print(
+                f"{stem}: {existing} is a record cut with {_snap_and_merge(existing_revision)}, and "
+                f"{_checkout_cut(versions.markup)}: replay it with --as-recorded {existing} "
+                "--write-replayed; no report written"
+            )
+            return 2
 
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if recording:
@@ -615,7 +751,11 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         arguments.reports.mkdir(parents=True, exist_ok=True)
         (arguments.reports / f"{stem}.json").write_text(text, encoding="utf-8")
         (arguments.reports / f"{stem}.md").write_text(render_markdown(report), encoding="utf-8")
-    not_rendered = _write_detail(detail, runs, report)
+    elif replayed is not None and arguments.write_replayed:
+        replayed.write_text(text, encoding="utf-8")
+        replayed.with_suffix(".md").write_text(render_markdown(report), encoding="utf-8")
+        print(f"{stem}: wrote the replayed report {replayed}")
+    not_rendered = _write_detail(detail_root / replayed_stem(stem) if replay_of else detail, runs, report)
 
     totals = report["totals"]
     print(

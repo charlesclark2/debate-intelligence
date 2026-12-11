@@ -33,7 +33,8 @@ spec:
     promoted. No prompt text changes.
   priority: 1
   constraints:
-    packages: [config/promoted.yaml, debate_core.application, packages/debate_core/tests, tests/evals, scripts, docs/process, docs/runbooks]
+    # PM amendment 2026-12-10: the fake-router fixtures and test_cut_command.py follow the constant move
+    packages: [config/promoted.yaml, debate_core.application, packages/debate_core/tests, tests/evals, scripts, docs/process, docs/runbooks, tests/fixtures/model_outputs, packages/debate_cli/tests]
     forbidden:
       - Editing a prompt's text or releasing a new version
       - Promoting card.select or card.markup 1.2.0
@@ -62,7 +63,7 @@ spec:
       description: >-
         Every committed card-span baseline still replays as recorded.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

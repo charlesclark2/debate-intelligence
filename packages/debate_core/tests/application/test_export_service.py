@@ -121,7 +121,7 @@ def call(prompt_id: str) -> dict[str, Any]:
     """One model call as the card records it: the Bedrock route, and the snapshot it was shown."""
     return {
         "prompt_id": prompt_id,
-        "prompt_version": "1.0.0",
+        "prompt_version": "1.1.0",
         "route": {
             "task_class": "complex_reasoning",
             "provider": "bedrock",
@@ -360,12 +360,17 @@ def test_export_json_lets_a_missing_snapshot_record_propagate(world: ExportWorld
 
 BUNDLE_BLOCK = "Politics DA — Link: health insurance"
 TODAYS_RENDER_SHA256 = {
-    "team-default": "52027feb308eb14c34af3a3e39d179cc8223deb426013be80762e281f2741d49",
-    "flow": "b258942ed96a675286aa6340c47a2d57c5368abb6e4d788022d7da7f31dab190",
-    "plain": "5ed859c69dc3de59346fa2a6b443726918b061e6dde9b70a33265aaba291b5df",
+    "team-default": "ad93fb90349a00558bbc9d7b77d8832109447f0bdfb9e5341197ca31d40e4c53",
+    "flow": "78882dbe91d8807e59e35cf3904e9c0ec7f00297a615a5cfb1e37e9e959ada7e",
+    "plain": "1cf0b68bd0a27342c2a5f14bb8927b60722752f58c1c37ac940d3b75f0f74d44",
 }
 """SHA-256 of `render_cards_docx`'s bytes for :func:`todays_render_inputs`, measured on the renderer as it
-was before v1-e08-t06 added the UNVERIFIED section (commit 07039c0), and committed before it changed."""
+was before v1-e08-t06 added the UNVERIFIED section (commit 07039c0), and committed before it changed.
+
+Measured again in v1-e09-t11, when `cut` moved to card prompts 1.1.0: the inputs' cards now record
+1.1.0. Unzipped, each profile's bytes differ from those of the 1.0.0 cards in the embedded manifest's
+four `prompt_version` values and in the datastore item id derived from that manifest's digest, and
+nowhere else."""
 
 
 def fixed_span_ids(card: Card, first: int) -> Card:

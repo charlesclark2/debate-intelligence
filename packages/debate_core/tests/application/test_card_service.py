@@ -406,8 +406,8 @@ async def test_the_verified_card_records_the_model_prompt_and_parameters_of_both
     stored = await world.cards.get(result.card.card_id)
     assert stored.generated_by == result.metadata
     assert [(m.prompt_id, m.prompt_version) for m in stored.generated_by] == [
-        ("card.select", "1.0.0"),
-        ("card.markup", "1.0.0"),
+        ("card.select", "1.1.0"),
+        ("card.markup", "1.1.0"),
     ]
     for metadata in stored.generated_by:
         assert metadata.model_id == "fake-fixture-model"
@@ -529,7 +529,7 @@ async def test_a_selection_the_guard_refused_is_saved_unverified_with_model_outp
         (CardFailureReason.EVIDENCE_UNVERIFIED, ReasonCode.CARD_INCOMPLETE),
     ]
     assert result.reasons[0].detail == (
-        "card.select@1.0.0 was refused after 2 attempt(s): paragraph_out_of_bounds"
+        "card.select@1.1.0 was refused after 2 attempt(s): paragraph_out_of_bounds"
     )
     assert (card.evidence_text, card.spans, card.generated_by, card.tag) == ("", (), (), NEWS_NEED)
     assert card.snapshot_id == source.snapshot.snapshot_id
@@ -548,7 +548,7 @@ async def test_a_markup_the_guard_refused_is_saved_unverified_holding_the_snapsh
         (CardFailureReason.EVIDENCE_UNVERIFIED, ReasonCode.CARD_INCOMPLETE),
     ]
     assert result.reasons[0].detail == (
-        "card.markup@1.0.0 was refused after 2 attempt(s): highlight_not_underlined"
+        "card.markup@1.1.0 was refused after 2 attempt(s): highlight_not_underlined"
     )
     assert card.evidence_text == SEGMENT_ONE + SEGMENT_TWO
     assert (card.spans, card.tag) == ((), NEWS_TAG)

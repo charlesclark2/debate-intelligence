@@ -58,6 +58,20 @@ The replay, which makes no calls and writes the report:
 uv run scripts/run_card_span_eval.py --split all
 ```
 
+**A candidate recorded split by split needs no new recording.** v1-e09-t09 recorded card prompts
+1.1.0 on dev and, later, once on held-out, both into one cassettes root, and committed a report per
+split (`__dev`, `__held-out`). The gate needs a report of split `all`, and a replay of `all` from that
+root makes no call: the dev and held-out cards' answers are both there. v1-e09-t11 made the promoted
+1.1.0 report this way:
+
+```bash
+uv run scripts/run_card_span_eval.py --split all --select-version 1.1.0 --markup-version 1.1.0 --cassettes ~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0
+```
+
+Its card rows and its dev and held-out aggregates must equal the per-split reports'; when they do,
+the replay reproduces both recordings. A card missing from the root stops the replay ("no recorded
+answer"); that card then needs recording, under the held-out rule below.
+
 Before committing, check that every string value in the report is an ID, enum, digest, version or
 date, as v1-e09-t03 did. Then commit the `.json` and the `.md`, and name the `.json` in
 `config/promoted.yaml`.

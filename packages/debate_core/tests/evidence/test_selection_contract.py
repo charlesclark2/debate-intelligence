@@ -950,12 +950,25 @@ ROUTERS: dict[str, RouterFactory] = {
     ),
 }
 
+ANSWERED_AT: dict[str, str] = {"fake-router-fixture": "1.1.0", "replayed-cassette": "1.0.0"}
+"""The card prompt version each router's committed answers are for. The fixtures follow what `cut`
+runs (1.1.0 since v1-e09-t11); the cassettes stay the recording they are, at 1.0.0."""
+
+
+def round_trip_selector(router_name: str, registry: PromptRegistry) -> CardSelector:
+    version = ANSWERED_AT[router_name]
+    return CardSelector(
+        StructuredOutputGuard(ROUTERS[router_name](), registry),
+        select_version=version,
+        markup_version=version,
+    )
+
 
 @pytest.mark.parametrize("router_name", list(ROUTERS))
 async def test_round_trip_selection_and_markup_extract_byte_identical_evidence(
     registry: PromptRegistry, loaded: LoadedSnapshot, router_name: str
 ) -> None:
-    cards = selector(ROUTERS[router_name](), registry)
+    cards = round_trip_selector(router_name, registry)
     numbered = NumberedSnapshot(loaded.normalized)
 
     selected = await cards.select(loaded, NEED)
@@ -989,7 +1002,7 @@ async def test_round_trip_selection_and_markup_extract_byte_identical_evidence(
 async def test_round_trip_artifacts_carry_the_route_and_the_snapshot_they_came_from(
     registry: PromptRegistry, loaded: LoadedSnapshot, router_name: str
 ) -> None:
-    cards = selector(ROUTERS[router_name](), registry)
+    cards = round_trip_selector(router_name, registry)
 
     selected = await cards.select(loaded, NEED)
     marked = await cards.mark_up(loaded, selected, NEED)
@@ -1002,7 +1015,7 @@ async def test_round_trip_artifacts_carry_the_route_and_the_snapshot_they_came_f
         assert generated.metadata.snapshot_ids == (loaded.snapshot.snapshot_id,)
         assert generated.metadata.retrieval_ids == ()
         assert generated.metadata.prompt_id == prompt_id
-        assert generated.metadata.prompt_version == "1.0.0"
+        assert generated.metadata.prompt_version == ANSWERED_AT[router_name]
         assert generated.metadata.route.task_class is TaskClass.COMPLEX_REASONING
         assert generated.metadata.route.provider is ModelProvider.FAKE
         assert generated.metadata.model_id == model_id

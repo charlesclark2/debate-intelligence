@@ -838,6 +838,6 @@ def test_the_repository_prompts_resolve_promoted_through_the_committed_manifest(
         root / "prompts", promoted=PromotionManifest.read(root / "config" / "promoted.yaml")
     )
 
-    assert registry.get("card.select", PROMOTED).spec.version == "1.0.0"
-    assert registry.get("card.markup", PROMOTED).spec.version == "1.0.0"
+    assert registry.get("card.select", PROMOTED).spec.version == "1.1.0"
+    assert registry.get("card.markup", PROMOTED).spec.version == "1.1.0"
     assert registry.get("landscape.classify_position", PROMOTED).spec.version == "1.3.1"

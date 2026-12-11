@@ -25,13 +25,13 @@ task_classes:
     model_id: anthropic.claude-sonnet-4-6
     max_tokens: 16384
     prompts:
-      card.select: 1.0.0
-      card.markup: 1.0.0
+      card.select: 1.1.0
+      card.markup: 1.1.0
       model.repair: 1.0.0
     golden_evaluation:
       harness: card_spans
       prompts: [card.select, card.markup]
-      report: tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json
+      report: tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json
 
   high_volume:
     model_id: anthropic.claude-haiku-4-5-20251001-v1:0

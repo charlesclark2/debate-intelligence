@@ -29,7 +29,11 @@ if str(REPO_ROOT / "scripts") not in sys.path:
 
 import golden_snapshots as snapshots  # noqa: E402
 
-from debate_core.application.card_selection import CardSelector  # noqa: E402
+from debate_core.application.card_selection import (  # noqa: E402
+    CARD_MARKUP_VERSION,
+    CARD_SELECT_VERSION,
+    CardSelector,
+)
 from debate_core.application.model_errors import ModelOutputError  # noqa: E402
 from debate_core.application.snapshot_service import SnapshotService  # noqa: E402
 from debate_core.application.structured_output import StructuredOutputGuard  # noqa: E402
@@ -47,6 +51,11 @@ MODEL_ID: Final = "anthropic.claude-sonnet-4-6"
 """The model config/model_routing.dev.yaml routes card selection to (v1-e09-t08), which answers by default."""
 HAIKU_4_5: Final = "anthropic.claude-haiku-4-5-20251001-v1:0"
 """The model card selection was routed to until 2026-12-03, for a world recorded before the move."""
+PINNED_VERSIONS: Final = (CARD_SELECT_VERSION, CARD_MARKUP_VERSION)
+"""The `card.select` and `card.markup` versions `cut` runs, which a world is recorded at by default:
+1.1.0 since v1-e09-t11, so a run naming no version finds its answers."""
+BASELINE_VERSIONS: Final = ("1.0.0", "1.0.0")
+"""The versions the committed baselines were recorded at (v1-e09-t03), no longer the pinned ones."""
 
 
 def run[ResultT](coroutine: Coroutine[Any, Any, ResultT]) -> ResultT:
@@ -302,7 +311,7 @@ def _record(
     cassettes: Path,
     registry: PromptRegistry,
     model_id: str,
-    versions: tuple[str, str] = ("1.0.0", "1.0.0"),
+    versions: tuple[str, str] = PINNED_VERSIONS,
 ) -> None:
     answers: list[Any]
     if card.refuse_selection:
@@ -333,7 +342,7 @@ def build_invented_world(
     *,
     model_id: str = MODEL_ID,
     route_directory: str = ROUTE_DIRECTORY,
-    versions: tuple[str, str] = ("1.0.0", "1.0.0"),
+    versions: tuple[str, str] = PINNED_VERSIONS,
 ) -> InventedWorld:
     """The world, its cassettes answered by `model_id` at `versions` (`card.select`, `card.markup`)
     and filed under `route_directory`."""

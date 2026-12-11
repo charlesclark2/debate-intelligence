@@ -321,7 +321,8 @@ def test_a_bad_routing_file_fails_before_any_router_exists(tmp_path: Path) -> No
 def test_no_setting_chooses_record_replay_or_live(tmp_path: Path) -> None:
     every_setting = settings_with(tmp_path).redacted_dict()
 
-    # aws_profile (v1-e05-t08) says which credential a live call is signed with, never whether one is made.
+    # aws_profile (v1-e05-t08) says which credential a live call is signed with, never whether one is
+    # made; claude_workspace_id (v1-e05-t23) which workspace a Claude Platform on AWS call is billed to.
     # The three budgets (v1-e05-t07, the month's v1-e05-t15) say how much may be spent, never whether
     # a call is made live.
     assert set(ModelSettings.model_fields) == {
@@ -331,6 +332,7 @@ def test_no_setting_chooses_record_replay_or_live(tmp_path: Path) -> None:
         "budget_usd_monthly",
         "budget_usd_per_run",
         "aws_profile",
+        "claude_workspace_id",
     }
     assert [key for key in every_setting if "mode" in key.rsplit(".", 1)[-1]] == []
 

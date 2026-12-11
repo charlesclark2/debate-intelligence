@@ -238,6 +238,11 @@ USER_CREDENTIAL_EXCLUSIONS: Final[Mapping[str, str]] = {
         "The caselist_token is kept by `debate-research caselist auth login`, which knows when it "
         "expires; a copy here would outlive a logout and win over every later login."
     ),
+    "DEBATE_PROVIDERS__ANTHROPIC_API_KEY": (
+        "The Claude API key spends money: it is kept in the checkout's .env, under the spend limit set "
+        "for it in the Claude Console (docs/runbooks/claude-api-provider.md), and not in a file every "
+        "folder's commands read (v1-e05-t23)."
+    ),
 }
 """Secret provider settings the per-user file refuses by name, each with why and what to do instead."""
 
@@ -693,6 +698,14 @@ class ProviderSettings(SettingsGroup):
         description=(
             "OpenCaselist session cookie, obtained by `caselist auth login` "
             "(v1-e34-t01-caselist-api-client). Never committed and never logged."
+        ),
+    )
+    anthropic_api_key: SecretStr | None = Field(
+        default=None,
+        description=(
+            "Claude API key, for routes on provider anthropic_api (v1-e05-t23). From the checkout's "
+            ".env or the environment only: never committed, never in the per-user credentials file, "
+            "never logged. Its spend limit is set in the Claude Console to match models.budget_usd_monthly."
         ),
     )
 
@@ -1345,6 +1358,14 @@ class ModelSettings(SettingsGroup):
         ),
     )
 
+    claude_workspace_id: str | None = Field(
+        default=None,
+        description=(
+            "The Claude Platform on AWS workspace that routes on provider claude_platform_aws call "
+            "(v1-e05-t23). From the .env or DEBATE_MODELS__CLAUDE_WORKSPACE_ID, never a committed profile."
+        ),
+    )
+
     @field_validator("provider")
     @classmethod
     def _fake_or_routed(cls, value: ModelProvider) -> ModelProvider:
@@ -1361,7 +1382,7 @@ class ModelSettings(SettingsGroup):
     def _expand(cls, value: Path) -> Path:
         return Path(os.path.expandvars(str(value))).expanduser()
 
-    @field_validator("aws_profile")
+    @field_validator("aws_profile", "claude_workspace_id")
     @classmethod
     def _blank_is_none(cls, value: str | None) -> str | None:
         """An empty value is no profile, as it is for `storage.s3.aws_profile`: an environment

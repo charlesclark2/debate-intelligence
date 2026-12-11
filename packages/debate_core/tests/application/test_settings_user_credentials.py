@@ -277,7 +277,10 @@ def test_the_credentials_are_the_four_provider_names_without_semantic_scholar_in
         "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY",
         "DEBATE_PROVIDERS__API_DATA_GOV_KEY",
     )
-    assert set(USER_CREDENTIAL_EXCLUSIONS) == {"DEBATE_PROVIDERS__CASELIST_TOKEN"}
+    assert set(USER_CREDENTIAL_EXCLUSIONS) == {
+        "DEBATE_PROVIDERS__CASELIST_TOKEN",
+        "DEBATE_PROVIDERS__ANTHROPIC_API_KEY",
+    }
 
 
 def test_every_secret_provider_setting_is_a_credential_or_excluded_by_name() -> None:

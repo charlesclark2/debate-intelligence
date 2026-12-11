@@ -19,7 +19,7 @@ import logging
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import pytest
 import yaml
@@ -316,14 +316,14 @@ ADDED_KRITIKS = {
 """generic.yaml's named kritiks; generic-k, its catch-all for a card that fits none, is not an argument."""
 
 COACH_REVIEWED_FILE = (
-    REPOSITORY / "packages/debate_core/tests/fixtures/argument_taxonomy/coach_reviewed_1_5_0.yaml"
+    REPOSITORY / "packages/debate_core/tests/fixtures/argument_taxonomy/coach_reviewed_1_8_0.yaml"
 )
 
 
 def test_the_committed_taxonomy_validates_and_every_argument_has_a_template_for_each_need_of_its_family(
     committed: ArgumentTaxonomy,
 ) -> None:
-    assert committed.taxonomy_version == "1.7.0"
+    assert committed.taxonomy_version == "1.8.0"
     assert {family.id: [need.id for need in family.needs] for family in committed.families} == FAMILY_NEEDS
     for argument in committed.arguments:
         family = committed.family_of(argument)
@@ -391,14 +391,15 @@ def test_the_committed_taxonomy_keeps_every_coach_reviewed_entry_as_he_reviewed_
     committed: ArgumentTaxonomy,
 ) -> None:
     """The coach's reviewed entries (1.1.0's nine, the three he approved on 2026-11-02 and the seventeen
-    he approved on 2026-11-04, and the six de-extinction arguments he approved on 2026-11-05: every
-    argument) and the DA and advantage needs' windows are unchanged; an
+    he approved on 2026-11-04, the six de-extinction arguments he approved on 2026-11-05 and the six
+    military AI arguments he approved on 2026-12-07: every argument) and the DA and advantage needs'
+    windows are unchanged; an
     entry added or reshaped later waits for his review."""
     reviewed_file = yaml.safe_load(COACH_REVIEWED_FILE.read_text(encoding="utf-8"))
     reviewed = {
         entry["id"]: entry for entry in reviewed_file["arguments"] if entry["review"] == "coach_reviewed"
     }
-    assert len(reviewed) == 35
+    assert len(reviewed) == 41
     for argument in committed.arguments:
         entry = reviewed.get(argument.id)
         if entry is None:
@@ -463,7 +464,11 @@ def test_the_committed_taxonomy_takes_topic_presets_word_for_word_from_committed
 ) -> None:
     topics = yaml.safe_load((REPOSITORY / "config" / "landscape" / "topics.yaml").read_text(encoding="utf-8"))
     resolutions = {topic["id"]: topic.get("resolution") for topic in topics["topics"]}
-    assert [topic.id for topic in committed.topics] == ["policy-2026-27-nhi", "ld-2026-nov-dec-de-extinction"]
+    assert [topic.id for topic in committed.topics] == [
+        "policy-2026-27-nhi",
+        "ld-2026-nov-dec-de-extinction",
+        "ld-2027-jan-feb-military-ai",
+    ]
     for topic in committed.topics:
         resolution = resolutions[topic.id]
         assert resolution is not None, f"{topic.id} has no committed resolution to take values from"
@@ -871,7 +876,7 @@ def test_template_expansion_of_politics_da_link_on_health_insurance(committed: A
     expansion = expand(request_for("health insurance", argument="politics-da", need="link"), committed)
     since = NOW - timedelta(days=1826)
     assert expansion == SearchExpansion(
-        taxonomy_version="1.7.0",
+        taxonomy_version="1.8.0",
         argument="politics-da",
         need="link",
         variables={"query": "health insurance", "topic": "health insurance"},
@@ -1205,7 +1210,7 @@ def test_template_expansion_of_politics_da_link_on_the_nhi_topic_crosses_the_coa
     expansion = expand(nhi_link(), committed)
 
     assert expansion == SearchExpansion(
-        taxonomy_version="1.7.0",
+        taxonomy_version="1.8.0",
         argument="politics-da",
         need="link",
         topic_id=NHI,
@@ -1799,7 +1804,7 @@ def test_every_da_link_search_on_a_committed_preset_is_the_fewest_openalex_reque
     search over 1,500 characters. The politics DA's 37 link queries on the NHI preset go as 24 and 13,
     because the operator's requests found the first 24 joined are 1,473 characters, answered, and the
     first 25 are 1,536, refused. Every other DA's link search there is seven or eight queries, one
-    request. Every request fits both limits."""
+    request. Every request fits both limits. Thirteen DAs since v1-e08-t30's four military AI DAs."""
     fewest = {("policy-2026-27-nhi", "politics-da"): [24, 13]}
     checked = 0
     for topic in committed.topics:
@@ -1826,7 +1831,7 @@ def test_every_da_link_search_on_a_committed_preset_is_the_fewest_openalex_reque
                 assert len(requests[0].query.query) == 1_473
             assert len(expansion.queries) <= MAX_QUERIES_PER_SEARCH, (topic.id, argument.id)
             checked += 1
-    assert checked == 9
+    assert checked == 13
 
 
 # The politics DA's agenda item (v1-e08-t23) -----------------------------------------------------
@@ -1912,7 +1917,7 @@ def test_template_expansion_of_politics_da_link_on_the_nhi_topic_pairs_the_agend
     expansion = expand(nhi_link(variables={"bill": AGENDA_ITEM}), committed)
 
     assert expansion == SearchExpansion(
-        taxonomy_version="1.7.0",
+        taxonomy_version="1.8.0",
         argument="politics-da",
         need="link",
         topic_id=NHI,
@@ -2676,3 +2681,53 @@ def test_the_committed_taxonomy_de_extinction_preset_names_its_topic_and_no_mech
         {"topic": "de-extinction"},
         (),
     )
+
+
+def test_the_committed_taxonomy_military_ai_preset_names_its_topic_and_no_mechanisms(
+    committed: ArgumentTaxonomy,
+) -> None:
+    """v1-e08-t30: the coach chose the resolution's whole subject on 2026-12-07, so that the expansion stays
+    on military uses; an LD resolution has no plan, so it lists no mechanisms."""
+    topic = next(topic for topic in committed.topics if topic.id == "ld-2027-jan-feb-military-ai")
+    assert (topic.format, topic.review, topic.variables, topic.mechanisms) == (
+        Event.LD,
+        ReviewStatus.COACH_REVIEWED,
+        {"topic": "artificial intelligence for offensive military operations"},
+        (),
+    )
+
+
+MILITARY_AI_ARGUMENTS: Final = (
+    ("threshold-for-war", ArgumentKind.DA),
+    ("accountability-gap", ArgumentKind.DA),
+    ("flash-war", ArgumentKind.DA),
+    ("human-control", ArgumentKind.DA),
+    ("deterrence", ArgumentKind.ADVANTAGE),
+    ("precision-and-just-war", ArgumentKind.ADVANTAGE),
+)
+"""The military AI topic's six LD arguments (v1-e08-t30), in the order proposed to the coach."""
+
+
+def test_the_military_ai_arguments_follow_the_coachs_impact_rule(committed: ArgumentTaxonomy) -> None:
+    """The coach, 2026-12-07: arguments one to five each search an impact that reaches extinction, through
+    nuclear war or another mechanism; precision and just war searches impacts weighable at the end of the
+    round: international law adherence, soft power and credibility, each through to its terminal impact
+    (it prevents war, and its collapse ends in extinction), and the worse aggression that follows
+    abandoning just war theory."""
+    by_id = {argument.id: argument for argument in committed.arguments}
+    assert [(name, by_id[name].kind) for name, _ in MILITARY_AI_ARGUMENTS] == list(MILITARY_AI_ARGUMENTS)
+    for name, _ in MILITARY_AI_ARGUMENTS[:5]:
+        impacts = [template.text for template in by_id[name].templates["impact"]]
+        assert any("extinction" in text or "existential" in text for text in impacts), name
+    weighed = [template.text for template in by_id["precision-and-just-war"].templates["impact"]]
+    assert any("abandoning just war theory" in text for text in weighed)
+    for scenario in ("international law", "soft power", "credibility"):
+        own = [text for text in weighed if scenario in text]
+        assert any(text.endswith("prevents war") or "prevents great power war" in text for text in own), (
+            scenario
+        )
+        assert any("extinction" in text for text in own), scenario
+    for name, _ in MILITARY_AI_ARGUMENTS:
+        argument = by_id[name]
+        assert (argument.formats, argument.landscape_id) == ((Event.LD,), None), name
+        assert sum("{topic}" in template.text for template in argument.templates["link"]) == 1, name

@@ -44,7 +44,8 @@ government_providers: [federal_register, govinfo]
   `federal_register` (the Federal Register's rules, proposed rules and notices) and `govinfo`
   (GovInfo's bills, committee reports, hearings and committee prints). They run only for such a
   search, and only when `providers.enabled` lists them too; a search with no `--topic` never asks
-  them. Today only `health-insurance.yaml` lists them, for the NHI Policy topic. The data-center PF
+  them. Today `health-insurance.yaml` lists both, for the NHI Policy topic, and `military-ai.yaml`
+  lists GovInfo alone, for the January-February 2027 LD topic (`v1-e08-t30`), with no publisher feeds. The data-center PF
   topic's file waits for the coach's November-December resolution.
 
 Every file is checked when it is read. A misspelled key, a URL that is not absolute http(s), a feed

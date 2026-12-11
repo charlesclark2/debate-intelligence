@@ -138,18 +138,123 @@ def test_an_older_topic_may_claim_a_late_disclosure_in_the_newer_topic_range() -
     assert on(topics.resolve("hsld99", date(2026, 11, 17))) == NEW
 
 
-def test_an_entry_reaching_into_an_older_topic_range_is_refused() -> None:
-    reaching = entry("Harbor City Classic", ["harborcity"], "2026-10-27", "2026-11-03")
-    message = refusal(
+# ------------------------------------------------------------------------------------------------
+# Early tournaments (`v1-e08-t30`, the PM's ruling of 2026-12-07): an entry may reach back only into the
+# range immediately before its own topic's first range on the caselist, and only if it ends before that
+# first range begins. Every other reach-back is refused.
+# ------------------------------------------------------------------------------------------------
+
+EARLY = entry("Harbor City Classic", ["harborcity"], "2026-10-27", "2026-10-31")
+"""A tournament debating the new topic early, disclosed in the old topic's last snapshots."""
+
+
+def test_an_early_tournament_entry_reaching_into_the_range_just_before_is_accepted() -> None:
+    topics = transition_map(EARLY)
+    assert (
+        on(topics.resolve_disclosure("hsld99", date(2026, 10, 27), "Harbor City Classic", first_seen={}))
+        == NEW
+    )
+    assert on(topics.resolve_disclosure("hsld99", date(2026, 10, 27), "Lakeside Open", first_seen={})) == OLD
+    assert on(topics.resolve_disclosure("hsld99", date(2026, 10, 27), None, first_seen={})) == OLD
+    week = topics.resolve("hsld99", date(2026, 10, 27))
+    assert week is not None
+    assert (week.topic_id, week.tournament_entries_only) == (OLD, False)
+
+
+def test_an_early_tournament_entry_moves_no_disclosure_before_its_window() -> None:
+    plain = transition_map()
+    with_entry = transition_map(EARLY)
+    day = date(2026, 7, 1)
+    while day <= date(2027, 1, 31):
+        if not date(2026, 10, 27) <= day <= date(2026, 10, 31):
+            assert with_entry.resolve("hsld99", day) == plain.resolve("hsld99", day), day
+            for tournament in ("Harbor City Classic", "Lakeside Open", None):
+                assert with_entry.resolve_disclosure("hsld99", day, tournament, first_seen={}) == (
+                    plain.resolve_disclosure("hsld99", day, tournament, first_seen={})
+                ), (day, tournament)
+        day += timedelta(days=1)
+
+
+OLDEST = "ld-sample-oldest-topic"
+
+
+@pytest.mark.parametrize(
+    ("topics", "older"),
+    [
+        pytest.param(
+            [
+                ld_topic(OLD, [("2026-09-01", "2026-10-31")]),
+                ld_topic(
+                    NEW,
+                    [("2026-11-06", "2026-12-31")],
+                    entry("Harbor", ["harbor"], "2026-10-27", "2026-11-10"),
+                ),
+            ],
+            OLD,
+            id="ends after its own topic's first range begins",
+        ),
+        pytest.param(
+            [
+                ld_topic(OLDEST, [("2026-07-01", "2026-08-31")]),
+                ld_topic(OLD, [("2026-09-01", "2026-10-31")]),
+                ld_topic(
+                    NEW,
+                    [("2026-11-06", "2026-12-31")],
+                    entry("Harbor", ["harbor"], "2026-08-25", "2026-08-25"),
+                ),
+            ],
+            OLDEST,
+            id="reaches into a range older than the one just before",
+        ),
+        pytest.param(
+            [
+                ld_topic(OLDEST, [("2026-07-01", "2026-08-31")]),
+                ld_topic(OLD, [("2026-09-01", "2026-10-31")]),
+                ld_topic(
+                    NEW,
+                    [("2026-11-06", "2026-12-31")],
+                    entry("Harbor", ["harbor"], "2026-08-25", "2026-10-27"),
+                ),
+            ],
+            OLDEST,
+            id="spans the range just before and the one before it",
+        ),
+        pytest.param(
+            [
+                ld_topic(OLD, [("2026-09-01", "2026-10-31")]),
+                {
+                    "id": NEW,
+                    "event": "LD",
+                    "caselists": [{"caselist": "hsld98", "from": "2026-11-06", "to": "2026-12-31"}],
+                    "tournaments": [entry("Harbor", ["harbor"], "2026-10-27", "2026-10-27")],
+                },
+            ],
+            OLD,
+            id="its topic has no range of the caselist",
+        ),
+    ],
+)
+def test_every_other_reach_back_into_an_older_topic_range_is_refused(
+    topics: list[dict[str, Any]], older: str
+) -> None:
+    assert f"reaches into {older}'s range" in refusal({"schema_version": 1, "topics": topics})
+
+
+def test_the_range_just_before_is_found_by_date_not_by_file_order() -> None:
+    TopicMap.model_validate(
         {
             "schema_version": 1,
             "topics": [
-                ld_topic(OLD, [("2026-09-01", "2026-10-31")]),
-                ld_topic(NEW, [("2026-11-06", "2026-12-31")], reaching),
+                ld_topic(OLD, [("2026-09-01", "2026-12-31")]),
+                ld_topic(
+                    NEW,
+                    [("2027-01-01", "2027-02-28")],
+                    entry("Harbor", ["harbor"], "2026-12-22", "2026-12-31"),
+                ),
+                ld_topic(OLDEST, [("2026-07-01", "2026-08-31")]),
             ],
         }
     )
-    assert "reaches into ld-sample-old-topic's range" in message
 
 
 def test_two_topics_entries_covering_one_snapshot_are_refused() -> None:

@@ -337,11 +337,32 @@ base.
 What the check refuses, naming the topics:
 
 * an entry reaching back into the range of a topic that began before its own, which would move a
-  snapshot that already resolves;
+  snapshot that already resolves, unless it is an early tournament's (below);
 * two topics' entries covering the same snapshot of a caselist;
 * a spelling that is not lower-case letters and digits.
 
 List only spellings two or more schools use, and never one naming a school or a team.
+
+**A tournament that debates the next topic early** (`v1-e08-t30`, the PM's ruling of 2026-12-07). The
+Blake Tournament (December 19 to 21, 2026) debates the January-February 2027 military AI topic, while
+hsld26's range puts every December snapshot on de-extinction. Its entry may reach back into the older
+range on two conditions: the range it reaches into is the one immediately before its own topic's first
+range on that caselist, and the entry ends before that first range begins. So
+`ld-2027-jan-feb-military-ai` lists Blake for the 2026-12-22 to 2026-12-31 snapshots, ahead of its range
+from 2027-01-01:
+
+```yaml
+    tournaments:
+      - caselist: hsld26
+        name: The Blake Tournament
+        spellings: [blake]
+        from: 2026-12-22
+        to: 2026-12-31
+```
+
+In those snapshots a Blake disclosure is on military AI and every other disclosure stays on
+de-extinction; the snapshot as a whole is still de-extinction's, and no snapshot before the entry
+moves. An entry reaching further back, or past its own topic's start, is still refused.
 
 ### Files disclosed late from an earlier topic's tournaments
 

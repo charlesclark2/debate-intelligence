@@ -7,6 +7,7 @@ from typing import Final
 
 import pytest
 
+from debate_core.application.settings import SearchProviderName
 from debate_core.integrations.discovery.feed_config import (
     FeedConfig,
     FeedConfigError,
@@ -15,6 +16,7 @@ from debate_core.integrations.discovery.feed_config import (
     feeds_of,
     load_feed_config,
     load_feed_directory,
+    topic_providers,
 )
 
 REPOSITORY: Final = Path(__file__).resolve().parents[5]
@@ -66,11 +68,26 @@ def test_the_coach_reviewed_every_committed_feed_and_google_news_is_off() -> Non
     """Every committed feed is one the coach kept; nothing claims a review the coach has not given."""
     committed: set[tuple[str, str, str]] = set()
     for topic in load_feed_directory(CONFIG_FEEDS):
-        assert topic.feeds, f"{topic.topic} lists no feeds"
+        assert topic.feeds or topic.government_providers, (
+            f"{topic.topic} lists no feeds and no government source"
+        )
         assert all(feed.review is FeedReview.COACH_REVIEWED for feed in topic.feeds), topic.topic
         assert topic.google_news.enabled is False, topic.topic
         committed |= {(topic.topic, feed.url, feed.publisher) for feed in topic.feeds}
     assert committed == COACH_REVIEWED_FEEDS
+
+
+def test_the_military_ai_topic_asks_govinfo_alone_and_reads_no_feed() -> None:
+    """v1-e08-t30, the PM's agreement of 2026-12-07: GovInfo only, no Federal Register, no RSS."""
+    [military_ai] = [topic for topic in load_feed_directory(CONFIG_FEEDS) if topic.topic == "military-ai"]
+    assert (military_ai.feeds, military_ai.search_topics, military_ai.government_providers) == (
+        (),
+        ("ld-2027-jan-feb-military-ai",),
+        (SearchProviderName.GOVINFO,),
+    )
+    assert topic_providers(load_feed_directory(CONFIG_FEEDS))["ld-2027-jan-feb-military-ai"] == frozenset(
+        {"govinfo"}
+    )
 
 
 def test_a_valid_file_loads(tmp_path: Path) -> None:

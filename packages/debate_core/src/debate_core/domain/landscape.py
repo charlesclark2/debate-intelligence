@@ -60,7 +60,11 @@ tournament text is matched by, and the snapshots the entry applies in. A disclos
 A snapshot as a whole (:meth:`TopicMap.resolve`) is on the topic of its range, or with no range on the
 topic of the one entry covering it, flagged :attr:`TopicResolution.tournament_entries_only`, since then
 only the entry's disclosures are on it. The map refuses an entry that would move a snapshot an older
-topic's range already resolves, and two topics' entries covering one snapshot of a caselist. A disclosure
+topic's range already resolves, and two topics' entries covering one snapshot of a caselist. One entry
+may reach back: an early tournament's (`v1-e08-t30`), into only the range immediately before its own
+topic's first range on the caselist, ending before that first range begins. A tournament that debates
+the next topic early (Blake, 2026-12-19 to 2026-12-21) puts its disclosures in the older topic's last
+snapshots on the new topic, and every other disclosure there stays on the older one. A disclosure
 the stored rounds carry no date for is matched by its tournament text and its snapshot, nothing else:
 the caselist's own paths are all there is to decide by.
 
@@ -554,7 +558,8 @@ class TopicMap(DomainModel):
         return self
 
     def _check_tournament_entries(self) -> None:
-        """An entry moves no snapshot an older topic's range resolves; no two topics' entries meet."""
+        """An entry moves no snapshot an older topic's range resolves, unless it is an early tournament's
+        (:meth:`_is_early_tournament`); no two topics' entries meet."""
         entries = [(topic, entry) for topic in self.topics for entry in topic.tournaments]
         for topic, entry in entries:
             own = [one.effective_from for one in topic.caselists if one.caselist == entry.caselist]
@@ -568,6 +573,7 @@ class TopicMap(DomainModel):
                         and one.effective_from < start
                         and one.effective_from <= entry.effective_to
                         and entry.effective_from <= one.effective_to
+                        and not self._is_early_tournament(topic, entry, one)
                     ):
                         raise ValueError(
                             f"{entry.caselist}: {topic.id}'s tournament entry {entry.name!r} "
@@ -589,6 +595,28 @@ class TopicMap(DomainModel):
                         f"{second_topic.id}'s {second.name!r} cover the same snapshots, so a disclosure "
                         "in them could be on two topics"
                     )
+
+    def _is_early_tournament(self, topic: Topic, entry: TournamentEntry, older: CaselistRange) -> bool:
+        """`entry` is a tournament debating `topic` early (`v1-e08-t30`, the PM's ruling of 2026-12-07).
+
+        It may reach back into `older`, another topic's range, only when `older` is the caselist's range
+        immediately before `topic`'s first range there, and the entry ends before that first range begins.
+        """
+        own = [one for one in topic.caselists if one.caselist == entry.caselist]
+        if not own:
+            return False
+        first = min(own, key=lambda one: one.effective_from)
+        before = [
+            one
+            for other in self.topics
+            for one in other.caselists
+            if one.caselist == entry.caselist and one.effective_to < first.effective_from
+        ]
+        return (
+            bool(before)
+            and older == max(before, key=lambda one: one.effective_to)
+            and entry.effective_to < first.effective_from
+        )
 
     def topic(self, topic_id: str) -> Topic:
         """The topic with this id. `KeyError` when there is none."""

@@ -66,6 +66,14 @@ spec:
     (config/promoted.yaml joins this task's packages, a further amendment), and scripts/compare_evals.py
     gate's local table against main goes in the report; if not, the report says so and the PM places
     the repoint.
+    PM ruling, 2026-12-11 (the coordination note's option A): v1-e09-t11 has merged, and its
+    split-all 1.1.0 report, card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json,
+    which config/promoted.yaml's golden_evaluation names, was replayed before the snap and merge. After
+    syncing onto t11, this task replays that report again from this checkout (--split all, 1.1.0 both,
+    v1-e09-t09's 1.1.0 cassette root, no model call), overwriting t11's version, so golden_evaluation
+    names a report that reproduces; promoted.yaml's path stays as it is, and the file joins this task's
+    packages only if it must be touched. scripts/compare_evals.py gate runs locally against main and
+    against dev's 1.0.0 promoted state, both tables in the report.
   priority: 2
   constraints:
     packages: [debate_core.evidence, debate_core.application, packages/debate_core/tests, tests/evals, scripts, docs/data]

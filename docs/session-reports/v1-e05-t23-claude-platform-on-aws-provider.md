@@ -26,8 +26,10 @@ The 5.5 prices are in `config/model_pricing.yaml`, as the coach read them off th
 page on 2026-12-11. The Goal stays `InProgress` (the branch merges with `--partial`) for two things
 that are not done in this session, by the PM's ruling: the live first call (ac8, the operator block
 below) and ac6's Terraform (deferred to follow-up work).
-**The PM should look first at** the Deviations: the eval runner in `scripts/`, the candidate file's
-place in `config/`, and that a Claude route refuses a temperature.
+**The PM should look first at** the Deviations (the eval runner in `scripts/`, the candidate file's
+place in `config/`, and that a Claude route refuses a temperature), at Claude Haiku 5.5's long-prompt
+pricing, which the coach asks the PM to look into (Decisions), and at the coach's first doctor
+check, which the API answered with HTTP 400 (ac7).
 
 ## Plan nodes
 
@@ -45,7 +47,7 @@ place in `config/`, and that a Claude route refuses a temperature.
 | ac4: `model_pricing.yaml` gains the 5.5 entries from the Claude page, with `as_of`, `source` and the long-prompt tier; the header names both pages | PASS | The coach read the Claude pricing page on 2026-12-11 and gave the session the figures. Per 1,000 tokens: `claude-sonnet-5-5` 0.002 input, 0.01 output; `claude-haiku-5-5` 0.0001 and 0.0005, with `long_prompt` above 100,000 input tokens at 0.0005 and 0.0025. Each entry has `as_of` 2026-12-11 and the page as `source`. The header names both pages, and `ModelPricing` reads the tier (test_usage.py, mutant 16). `test_every_model_the_candidate_file_routes_to_is_priced` fails against the file without the entries (`['claude-sonnet-5-5', 'claude-haiku-5-5']`) and passes with them. A check of the arithmetic: Haiku at 100,000 input and 500 output tokens costs $0.01025, and at 100,001 it costs $0.0512505 |
 | ac5: the eval runner sends complex_reasoning to Sonnet 5.5 and high_volume to Haiku 5.5 without moving dev's routes, by a test | PASS | `tests/scripts/test_run_card_span_eval_claude_routes.py` (2 passed): `--routing-file config/candidate_routing.claude-5-5.yaml` builds both Claude routes through `real_routers`, and dev's file is unchanged |
 | ac6: IAM grant and budget-alarm filter for claude_platform_aws | NOT RUN | Deferred to follow-up work by the PM (2026-12-11) |
-| ac7: doctor reports each provider's setting and reachability without a billed call | PASS | `test_reachability.py` (10 passed) and `packages/debate_cli/tests/commands/test_doctor_claude.py` (4 passed): the key or the workspace id, one `GET /v1/models`, 401/403 as refused. Mutant 18 below |
+| ac7: doctor reports each provider's setting and reachability without a billed call | PASS | `test_reachability.py` (10 passed) and `packages/debate_cli/tests/commands/test_doctor_claude.py` (4 passed): the key or the workspace id, one `GET /v1/models`, 401/403 as refused. Mutant 18 below. **The coach's first run (2026-12-11, dev, from the main checkout)**: the key row read `set; GET /v1/models answered HTTP 400 (invalid_request_error), which neither accepts nor refuses the credentials`; the workspace row read `not set`. The row did not say what the API refused, so it now carries the API's own message (shortened, anything shaped like a key masked) and the request id (commit 3b360e7; `test_a_request_the_api_refuses_shows_its_message_and_request_id_with_keys_masked`, shown failing without the message and without the mask). Offline, the request the check sends is `GET https://api.anthropic.com/v1/models?limit=1` with `anthropic-version: 2026-10-21` and the key as `Authorization: Bearer`, which is how SDK 2.20.0 sends an API key. The rerun is operator follow-up 2 |
 | ac8: the runbook section, and one live dev call on each new route with its priced cost in the usage record | PARTIAL | The runbook is [docs/runbooks/claude-api-provider.md](../runbooks/claude-api-provider.md). The first-call module (`python -m debate_core.integrations.claude_platform.first_call`) goes through `build_model_router` in live mode, so each call's usage record is priced; `test_first_call.py` (14 passed) drives it over the real adapter and a mock transport. **The live call is the operator's**: operator follow-ups 2 and 3 |
 | Node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "routing or claude_platform or factory or budget or pricing or doctor"` | PASS | 599 selected, 599 passed in 42.5 s (`-n auto`) |
 
@@ -161,7 +163,12 @@ was added before the run (commit e5579a1).
   nothing caches today, and cache tokens are counted at the input rate.
 * **Haiku 5.5's long-prompt rates price the whole call**, input and output, once the prompt is over
   100,000 tokens (`above_input_tokens: 100000`), as the page's rows are per prompt. A prompt of
-  exactly 100,000 tokens is on the base rates. The coach confirms this reading of the page.
+  exactly 100,000 tokens is on the base rates. **The coach confirmed this reading on 2026-12-11 and
+  asks the PM to look into it as well.** It matters to the budget: one token past the threshold
+  multiplies a Haiku call's cost by five (100,000 input and 500 output tokens cost $0.01025; 100,001
+  cost $0.0512505). The budget's ceiling for a call whose prompt length is not yet known is priced at
+  the higher rates, so the guard is never under. A routed classifier prompt is far below 100,000
+  tokens today.
 * **The long-prompt tier prices a ceiling at the higher rate** when the prompt's length is not yet
   known, so a budget is never checked against less than the call can cost.
 * **Effort is sent when the route sets it, and not required**: the candidate routes set it, since
@@ -190,6 +197,20 @@ was added before the run (commit e5579a1).
 
    Success: the `Claude anthropic_api` row reads `the key is accepted (GET /v1/models)`. The
    `claude_platform_aws` row reads `not set` until the subscription works.
+
+   The first run answered HTTP 400 (see ac7). Rerun it from the worktree's current commit: a row
+   that is still not an acceptance now ends with the API's message and `; request req_...`. Paste
+   that row back, with the output of these two lines, which print variable names and a count, never
+   a value:
+
+   ```zsh
+   env | grep -oE '^ANTHROPIC_[A-Z_]*'
+   grep -cE "^DEBATE_PROVIDERS__ANTHROPIC_API_KEY=[\"']?sk-ant-[A-Za-z0-9_-]+[\"']?$" .env
+   ```
+
+   The first lists any `ANTHROPIC_` variable set in the shell: the SDK adds `ANTHROPIC_CUSTOM_HEADERS`'
+   headers to every request. The second prints `1` when the key's line in `.env` is one key and
+   nothing else (no space, no second value).
 
 3. **The first live call on each new route (ac8)**, after the doctor check passes. Where: the same. Under a minute; two calls, each a fraction of a cent, written to
    the dev usage log under `~/.debate-research/dev` (or your `storage.data_dir`):

@@ -93,7 +93,7 @@ not billed. It never makes a generation call. Possible answers:
 | `set; ...` with a 401 or 403 | The key is wrong, revoked, or from another organization | Create a new key in the Console and replace the line |
 | `set; no route names claude_platform_aws, ...` | The workspace id is set, but no route gives a region to check it in | Nothing, until a routing file names the provider |
 | `the key is accepted (GET /v1/models)`, or `set; the workspace accepts models.aws_profile's keys in <region> (GET /v1/models)` | Ready | Go on to the first call |
-| `set; GET /v1/models answered HTTP ...` | Neither an acceptance nor a refusal, for example an outage | Run it again later |
+| `set; GET /v1/models answered HTTP ... (<type>: <the API's message>), ...; request req_...` | Neither an acceptance nor a refusal: an outage, or a request the API refused (a 400) | Read the API's message. Run it again later for an outage; for a 400, check that no `ANTHROPIC_` variable is set in the shell (`env \| grep -oE '^ANTHROPIC_[A-Z_]*'` prints names only), then keep the request id for a support case |
 
 `debate-research --json doctor --claude` gives the same rows under `claude_providers`.
 

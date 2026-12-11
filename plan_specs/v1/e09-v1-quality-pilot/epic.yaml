@@ -310,5 +310,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t10-overlapping-underlines-merged-before-the-guard
+    - id: t11
+      kind: Task
+      name: 'card.select and card.markup 1.1.0 are the promoted versions, so the coach''s auto-cuts use them'
+      description: >-
+        card.select and card.markup 1.1.0 are the promoted versions, so the coach's auto-cuts use them.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t11-card-prompts-1-1-0-promoted.yaml
+        goalRef: v1-e09-t11-card-prompts-1-1-0-promoted
+      dependsOn:
+      - t04
+      - t09
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t11-card-prompts-1-1-0-promoted reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t11-card-prompts-1-1-0-promoted
 status:
   phase: Pending

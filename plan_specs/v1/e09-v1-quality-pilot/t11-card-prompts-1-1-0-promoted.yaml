@@ -1,0 +1,97 @@
+# TASK v1-e09-t11-card-prompts-1-1-0-promoted - card.select and card.markup 1.1.0 are the promoted versions, so the coach's auto-cuts use them
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t11-card-prompts-1-1-0-promoted
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "card.select and card.markup 1.1.0 are the promoted versions, so the coach's auto-cuts use them"
+spec:
+  # Filed by the PM, 2026-12-10, from v1-e09-t09's held-out ruling (1.1.0 proposed for promotion) and v1-e09-t04's gate, now required on main.
+  description: >-
+    v1-e09-t09 kept card.select 1.1.0 and card.markup 1.1.0: on held-out, selection F1 0.3213 to 0.5349
+    and read-text completeness 0.3144 to 0.3866, 0 refused, unsupported_text_rate 0, every held-out card
+    improved; the coach reviewed the five lowest dev cards and the PM ruled nothing blocks it. Today
+    config/promoted.yaml pins both at 1.0.0 and CardSelector's CARD_SELECT_VERSION and
+    CARD_MARKUP_VERSION are 1.0.0, so every cut, the coach's auto-cuts for the Blake tournament
+    (2026-12-19) included, still uses 1.0.0. Promote 1.1.0 on complex_reasoning (Sonnet 4.6, unchanged):
+    move both pins in config/promoted.yaml and both call-site constants together (v1-e09-t04's test ties
+    them), and point the class's golden_evaluation report at a committed 1.1.0 report the
+    prompt-promotion gate accepts against main's 1.0.0 baseline. The 1.1.0 dev and held-out reports are
+    committed separately (__dev, __held-out); find what the gate's match rule needs. If it can be met by
+    committed reports alone, with no recording, do that; if it needs a new recording (for example
+    `--split all`), stop and hand the operator a block with its cost, under `--max-cost`. Show locally
+    that `scripts/compare_evals.py gate` passes this branch against main, as v1-e09-t04's local
+    demonstrations did, and paste its table in the report. model.repair stays 1.0.0. 1.2.0 is never
+    promoted. No prompt text changes.
+  priority: 1
+  constraints:
+    packages: [config/promoted.yaml, debate_core.application, packages/debate_core/tests, tests/evals, scripts, docs/process, docs/runbooks]
+    forbidden:
+      - Editing a prompt's text or releasing a new version
+      - Promoting card.select or card.markup 1.2.0
+      - Changing complex_reasoning's model or max_tokens
+      - Loosening config/eval_thresholds.yaml
+      - A real model call by the session or in a test
+  context:
+    - kind: TaskRef
+      name: v1-e09-t04-prompt-promotion-gate
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t09-card-prompts-cut-what-the-coach-cuts
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        config/promoted.yaml pins card.select and card.markup 1.1.0 on complex_reasoning, CardSelector's
+        constants match, and v1-e09-t04's manifest tests pass; a test shows a default CardSelector cuts
+        with 1.1.0 and the selection snap applies.
+    - id: ac2
+      description: >-
+        complex_reasoning's golden_evaluation names a committed 1.1.0 report, and
+        `scripts/compare_evals.py gate` passes this branch against main locally, its table in the report;
+        or, if a recording is needed, the operator's block is handed over and the Goal stays InProgress.
+    - id: ac3
+      description: >-
+        Every committed card-span baseline still replays as recorded.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t11-card-prompts-1-1-0-promoted-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Move the card.select and card.markup pins and constants to 1.1.0, point the golden evaluation at a
+    committed 1.1.0 report, and show the gate passes locally.
+  goalRef:
+    name: v1-e09-t11-card-prompts-1-1-0-promoted
+  graph:
+    nodes:
+      - id: promote-1-1-0
+        kind: Task
+        name: Promote card.select and card.markup 1.1.0
+        description: >-
+          Pins, constants and the golden evaluation report move to 1.1.0; the gate passes locally.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Promotion manifest and card-span tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations/models, tests/evals/card_spans]
+status:
+  phase: Pending

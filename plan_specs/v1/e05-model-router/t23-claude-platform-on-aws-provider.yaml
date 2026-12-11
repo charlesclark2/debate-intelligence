@@ -114,7 +114,7 @@ spec:
         first-call smoke, and one live dev call on each new route succeeds with its priced cost in the
         usage record (operator, recorded in the report).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

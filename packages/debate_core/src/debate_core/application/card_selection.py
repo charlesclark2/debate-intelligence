@@ -49,6 +49,7 @@ from debate_core.evidence.word_edges import snap_selection
 __all__ = [
     "CARD_MARKUP_VERSION",
     "CARD_SELECT_VERSION",
+    "MARKUP_MERGE_FROM_VERSION",
     "SELECTION_POLICY",
     "SELECTION_SNAP_FROM_VERSION",
     "SELECTION_TASK_CLASS",
@@ -69,6 +70,9 @@ SELECTION_SNAP_FROM_VERSION: Final = "1.1.0"
 1.0.0 is cut exactly as answered, so a selector built with it cuts what it always has, and the golden
 baselines recorded on it replay unchanged. Production has cut with 1.1.0 since v1-e09-t11.
 """
+
+MARKUP_MERGE_FROM_VERSION: Final = "1.1.0"
+"""The first `card.markup` version whose same-style spans are joined before the guard (v1-e09-t10)."""
 
 SELECTION_POLICY: Final = ValidationPolicy(fail_closed=True)
 """Selection and markup are evidence-integrity actions: they fail closed, always."""

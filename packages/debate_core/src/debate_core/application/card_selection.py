@@ -52,10 +52,12 @@ __all__ = [
     "CARD_MARKUP_VERSION",
     "CARD_SELECT_VERSION",
     "MARKUP_SNAP_AND_MERGE_FROM_VERSION",
+    "MARKUP_SNAP_AND_MERGE_REVISION",
     "SELECTION_POLICY",
     "SELECTION_SNAP_FROM_VERSION",
     "SELECTION_TASK_CLASS",
     "CardSelector",
+    "markup_snap_and_merge_revision",
 ]
 
 CARD_SELECT_VERSION: Final = "1.1.0"
@@ -82,6 +84,18 @@ overlapping or touching spans of one style are joined
 (:func:`~debate_core.evidence.span_merge.merge_same_style_spans`), before the guard. 1.0.0 is used
 exactly as answered, so a selector pinned to it, as production's is, marks what it always has, and the
 golden baselines recorded on it replay unchanged.
+"""
+
+MARKUP_SNAP_AND_MERGE_REVISION: Final = "1"
+"""What :meth:`CardSelector.mark_up` does to an answer from :data:`MARKUP_SNAP_AND_MERGE_FROM_VERSION`
+on, as one revision: the snap, the merge, and when the first answer is repaired instead (v1-e09-t10).
+
+A card span report records the revision its cut ran (`run.markup_snap_and_merge`; a report written
+before v1-e09-t10 names none, and ran none). Raise it with any change to
+:func:`~debate_core.evidence.word_edges.snap_markup`,
+:func:`~debate_core.evidence.span_merge.merge_same_style_spans` or `mark_up`'s rule that changes
+what a cut keeps: the card span harness then checks a report cut under another revision only as a
+record of what was recorded, and its replayed report beside it is written again.
 """
 
 SELECTION_POLICY: Final = ValidationPolicy(fail_closed=True)
@@ -236,6 +250,11 @@ def _version_key(version: str) -> tuple[int, ...]:
 def _snaps(select_version: str) -> bool:
     """Whether a selection answered by `card.select` at `select_version` is widened to whole words."""
     return _version_key(select_version) >= _version_key(SELECTION_SNAP_FROM_VERSION)
+
+
+def markup_snap_and_merge_revision(markup_version: str) -> str | None:
+    """The revision of the snap and merge applied to `card.markup` answers at `markup_version`, or None."""
+    return None
 
 
 def _snaps_and_merges(markup_version: str) -> bool:

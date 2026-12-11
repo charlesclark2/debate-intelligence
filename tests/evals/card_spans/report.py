@@ -88,6 +88,10 @@ class RunInfo:
     answered_by: Sequence[str]
     date: str
     commit: str
+    markup_snap_and_merge: str | None = None
+    """The revision of `card.markup`'s snap and merge the cut ran, or None for none (v1-e09-t10)."""
+    replay_of: str | None = None
+    """For a replayed report, the file name of the recorded report it replays (v1-e09-t10)."""
 
 
 def _mean(values: Sequence[float | None]) -> float | None:

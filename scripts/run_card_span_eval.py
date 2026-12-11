@@ -193,6 +193,7 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
             "whatever the routing file routes now; exit 2 unless the replay reproduces it"
         ),
     )
+    parser.add_argument("--write-replayed", action="store_true")
     return parser.parse_args(argv)
 
 
@@ -235,6 +236,11 @@ def recorded_replay(report: Path) -> RecordedReplay:
     if recorded.split not in splits.SPLITS:
         raise SetupError(f"{report} records the split {recorded.split}, which split.json does not have")
     return recorded
+
+
+def reproduces_from_this_checkout(recorded: RecordedReplay) -> bool:
+    """Whether this checkout's replay of a report must reproduce its figures."""
+    return True
 
 
 def checkout_prompts(

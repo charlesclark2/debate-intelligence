@@ -318,10 +318,32 @@ def test_card_select_1_1_0_s_passages_are_snapped_before_the_markup_call_is_aske
     ]
 
 
+def test_a_selector_built_with_no_versions_cuts_with_1_1_0_and_snaps_the_selection(
+    loaded: LoadedSnapshot, registry: PromptRegistry
+) -> None:
+    """v1-e09-t11: the selector `cut` builds (the container passes no versions) runs the promoted
+    1.1.0 prompts, so its passages are widened to whole words before the markup call is asked."""
+    router = ScriptedModelRouter([INSIDE_WORDS_SELECTION, INSIDE_WORD_MARKUP])
+    selector = CardSelector(StructuredOutputGuard(router, registry))
+
+    selected = asyncio.run(selector.select(loaded, NEED))
+    asyncio.run(selector.mark_up(loaded, selected, NEED))
+
+    assert [(call.prompt.prompt_id, call.prompt.prompt_version) for call in router.calls] == [
+        ("card.select", "1.1.0"),
+        ("card.markup", "1.1.0"),
+    ]
+    assert passages_of(selected.selection) == [(1, 6, 1, 24)]
+    assert json.loads(str(router.calls[1].prompt.variables["passages"])) == [
+        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 6, "end_offset": 24}
+    ]
+
+
 def test_a_card_select_1_0_0_selection_is_used_exactly_as_answered(
     loaded: LoadedSnapshot, registry: PromptRegistry
 ) -> None:
-    """Production is pinned to 1.0.0, and the golden baselines were recorded on it: no snap."""
+    """The golden baselines were recorded on 1.0.0, and a selector built with it still cuts what it
+    always has: no snap."""
     selected, _, router = _cut(loaded, registry, "1.0.0", "1.0.0")
 
     assert passages_of(selected.selection) == [(1, 8, 1, 21)]

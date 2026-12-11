@@ -347,6 +347,25 @@ def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
     assert set(committed.pins) == tied
 
 
+CARD_PROMOTION_REPORT = (
+    "tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json"
+)
+"""The replay of split all that measures card prompts 1.1.0 on Sonnet 4.6 (v1-e09-t11)."""
+
+
+def test_card_select_and_card_markup_1_1_0_are_promoted_and_the_rest_of_the_card_class_is_unchanged(
+    committed: PromotionManifest,
+) -> None:
+    """v1-e09-t11: v1-e09-t09's kept versions are what production cuts with; model.repair stays at
+    1.0.0, the model and max_tokens do not move, and the golden report is 1.1.0's split-all replay."""
+    card = committed.classes[TaskClass.COMPLEX_REASONING]
+
+    assert dict(card.prompts) == {"card.select": "1.1.0", "card.markup": "1.1.0", "model.repair": "1.0.0"}
+    assert (card.model_id, card.max_tokens) == ("anthropic.claude-sonnet-4-6", 16384)
+    assert card.golden_evaluation is not None
+    assert card.golden_evaluation.report == CARD_PROMOTION_REPORT
+
+
 def test_the_card_class_golden_report_measures_the_promoted_state(committed: PromotionManifest) -> None:
     card = committed.classes[TaskClass.COMPLEX_REASONING]
     assert card.golden_evaluation is not None

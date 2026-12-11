@@ -126,7 +126,7 @@ spec:
         checks a recorded report it no longer reproduces only as a record, both pinned by tests shown
         failing first; no model call.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

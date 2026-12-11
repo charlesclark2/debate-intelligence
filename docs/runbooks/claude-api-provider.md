@@ -29,8 +29,11 @@ reads the candidate routes by name (`--routing-file config/candidate_routing.cla
 
 ## The API key (`anthropic_api`)
 
-1. Create a key in the Claude Console, in the workspace whose spend you want the tool's calls to
-   count against.
+1. Create a key in the Claude Console **inside a workspace**: the workspace whose spend you want the
+   tool's calls to count against, and whose spend limit is set below. A key that is not scoped to a
+   workspace is refused on every request with HTTP 400, "This API key is not scoped to a workspace,
+   so this request must include the anthropic-workspace-id header" (the coach's first key,
+   2026-12-11). The adapter sends no such header, so the key must be a workspace's.
 2. Put it in the `.env` of the checkout you run commands from, as one line:
    `DEBATE_PROVIDERS__ANTHROPIC_API_KEY=<the key>`. `.env` is in `.gitignore`. Never commit it, and
    never paste it into a chat, an issue or a report.
@@ -91,6 +94,7 @@ not billed. It never makes a generation call. Possible answers:
 |---|---|---|
 | `not set, so no anthropic_api route can be called` | No key in `.env` or the environment | Step 2 of [The API key](#the-api-key-anthropic_api) |
 | `set; ...` with a 401 or 403 | The key is wrong, revoked, or from another organization | Create a new key in the Console and replace the line |
+| `set; ... HTTP 400 (invalid_request_error: This API key is not scoped to a workspace, ...` | The key belongs to no workspace | Create a key inside the workspace (step 1 of [The API key](#the-api-key-anthropic_api)), replace the line, and delete the old key in the Console |
 | `set; no route names claude_platform_aws, ...` | The workspace id is set, but no route gives a region to check it in | Nothing, until a routing file names the provider |
 | `the key is accepted (GET /v1/models)`, or `set; the workspace accepts models.aws_profile's keys in <region> (GET /v1/models)` | Ready | Go on to the first call |
 | `set; GET /v1/models answered HTTP ... (<type>: <the API's message>), ...; request req_...` | Neither an acceptance nor a refusal: an outage, or a request the API refused (a 400) | Read the API's message. Run it again later for an outage; for a 400, check that no `ANTHROPIC_` variable is set in the shell (`env \| grep -oE '^ANTHROPIC_[A-Z_]*'` prints names only), then keep the request id for a support case |

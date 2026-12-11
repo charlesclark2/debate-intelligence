@@ -23,9 +23,9 @@ in `config/candidate_routing.claude-5-5.yaml`, read by name, so dev's default ro
 v1-e09-t12 records through `--routing-file`.
 
 The 5.5 prices are in `config/model_pricing.yaml`, as the coach read them off the Claude pricing
-page on 2026-12-11. The Goal stays `InProgress` (the branch merges with `--partial`) for two things
-that are not done in this session, by the PM's ruling: the live first call (ac8, the operator block
-below) and ac6's Terraform (deferred to follow-up work).
+page on 2026-12-11. The coach's first live call on 2026-12-11 was accepted on both new routes and
+priced in the dev usage log (ac8). The Goal stays `InProgress` (the branch merges with `--partial`)
+for one thing only, by the PM's ruling: ac6's Terraform, deferred to follow-up work.
 **The PM should look first at** the Deviations (the eval runner in `scripts/`, the candidate file's
 place in `config/`, and that a Claude route refuses a temperature), at Claude Haiku 5.5's long-prompt
 pricing, which the coach asks the PM to look into (Decisions), and at the coach's first doctor
@@ -35,7 +35,7 @@ check, which the API answered with HTTP 400 (ac7).
 
 | Node | Status | Notes |
 |---|---|---|
-| `claude-platform-on-aws-provider` | DONE except the operator's parts | ac1, ac2, ac3, ac5 and ac7 pass; ac4's prices and ac8's live call wait on the operator; ac6 is deferred by the PM |
+| `claude-platform-on-aws-provider` | DONE except ac6 | ac1, ac2, ac3, ac4, ac5, ac7 and ac8 pass (ac4's prices read and ac8's live call run by the coach on 2026-12-11); ac6 is deferred by the PM |
 
 ## Acceptance criteria
 
@@ -48,7 +48,7 @@ check, which the API answered with HTTP 400 (ac7).
 | ac5: the eval runner sends complex_reasoning to Sonnet 5.5 and high_volume to Haiku 5.5 without moving dev's routes, by a test | PASS | `tests/scripts/test_run_card_span_eval_claude_routes.py` (2 passed): `--routing-file config/candidate_routing.claude-5-5.yaml` builds both Claude routes through `real_routers`, and dev's file is unchanged |
 | ac6: IAM grant and budget-alarm filter for claude_platform_aws | NOT RUN | Deferred to follow-up work by the PM (2026-12-11) |
 | ac7: doctor reports each provider's setting and reachability without a billed call | PASS | `test_reachability.py` (10 passed) and `packages/debate_cli/tests/commands/test_doctor_claude.py` (4 passed): the key or the workspace id, one `GET /v1/models`, 401/403 as refused. Mutant 18 below. **The coach's first run (2026-12-11, dev, from the main checkout)**: the key row read `set; GET /v1/models answered HTTP 400 (invalid_request_error), which neither accepts nor refuses the credentials`; the workspace row read `not set`. The row did not say what the API refused, so it now carries the API's own message (shortened, anything shaped like a key masked) and the request id (commit 3b360e7; `test_a_request_the_api_refuses_shows_its_message_and_request_id_with_keys_masked`, shown failing without the message and without the mask). Offline, the request the check sends is `GET https://api.anthropic.com/v1/models?limit=1` with `anthropic-version: 2026-10-21` and the key as `Authorization: Bearer`, which is how SDK 2.20.0 sends an API key. **The rerun (2026-12-11)** named the cause: `HTTP 400 (invalid_request_error: This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header ...); request req_011ChvAkvpXFUK9hjssJ4YPg`. No `ANTHROPIC_` variable was set in the shell, and the key's line in `.env` was one clean key. The fix is a key created inside a workspace (no code change; the runbook's step 1 and doctor table now say so). **With a key created in the Default Workspace (2026-12-11)** the row reads `providers.anthropic_api_key: the key is accepted (GET /v1/models)`; the workspace row still reads `not set`, as expected while the subscription is refused |
-| ac8: the runbook section, and one live dev call on each new route with its priced cost in the usage record | PARTIAL | The runbook is [docs/runbooks/claude-api-provider.md](../runbooks/claude-api-provider.md). The first-call module (`python -m debate_core.integrations.claude_platform.first_call`) goes through `build_model_router` in live mode, so each call's usage record is priced; `test_first_call.py` (14 passed) drives it over the real adapter and a mock transport. **The live call is the operator's**: operator follow-ups 2 and 3 |
+| ac8: the runbook section, and one live dev call on each new route with its priced cost in the usage record | PASS | The runbook is [docs/runbooks/claude-api-provider.md](../runbooks/claude-api-provider.md). The first-call module (`python -m debate_core.integrations.claude_platform.first_call`) goes through `build_model_router` in live mode, so each call's usage record is priced; `test_first_call.py` (14 passed) drives it over the real adapter and a mock transport. **The coach's run, 2026-12-11** (operator follow-up 3, `DEBATE_ENV=dev`, usage recorded under `~/.debate-research/dev`): `complex_reasoning` on `anthropic_api` / `claude-sonnet-5-5`: accepted, 259 input and 12 output tokens, $0.000638; `high_volume` on `anthropic_api` / `claude-haiku-5-5`: accepted, 259 and 12, $0.000032. Totals: "2 of 2 calls accepted; 2 usage records, 518 input and 24 output tokens, $0.000670 priced."; `first call exit=0`. Both costs match the committed prices (259 × $0.002 + 12 × $0.01 per 1K = $0.000638; 259 × $0.0001 + 12 × $0.0005 per 1K = $0.0000319) |
 | Node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "routing or claude_platform or factory or budget or pricing or doctor"` | PASS | 599 selected, 599 passed in 42.5 s (`-n auto`) |
 
 ## Mutants
@@ -186,49 +186,14 @@ was added before the run (commit e5579a1).
    [Claude pricing page](https://platform.claude.com/docs/en/about-claude/pricing) on 2026-12-11,
    and they are committed.
 
-2. **The doctor check**, before step 3. Where: your Mac, from the main checkout, which holds the key,
-   with the task worktree's code. A few seconds; one `GET /v1/models`, which is not billed:
+2. **The doctor check (ac7): done.** The first runs answered HTTP 400; the API's message showed
+   the key was scoped to no workspace (see ac7). The coach created a key in the Default Workspace,
+   put it in the main checkout's `.env` and deleted the old one; the rerun on 2026-12-11 read
+   `providers.anthropic_api_key: the key is accepted (GET /v1/models)`. The commands are in the
+   [runbook](../runbooks/claude-api-provider.md).
 
-   ```zsh
-   cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence
-   WT="$HOME/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e05-t23-claude-platform-on-aws-provider"
-   DEBATE_ENV=dev uv run --frozen --project "$WT" debate-research doctor --claude
-   ```
-
-   Success: the `Claude anthropic_api` row reads `the key is accepted (GET /v1/models)`. The
-   `claude_platform_aws` row reads `not set` until the subscription works.
-
-   **Before rerunning**: in the Claude Console, create a key scoped to one workspace (the Default
-   Workspace will do, as every organization has one), not one that covers all workspaces, put it on the `DEBATE_PROVIDERS__ANTHROPIC_API_KEY=` line of the main checkout's
-   `.env` in place of the current key, and delete the current key, which is scoped to no workspace.
-
-   The first run answered HTTP 400 (see ac7). Rerun it from the worktree's current commit: a row
-   that is still not an acceptance now ends with the API's message and `; request req_...`. Paste
-   that row back, with the output of these two lines, which print variable names and a count, never
-   a value:
-
-   ```zsh
-   env | grep -oE '^ANTHROPIC_[A-Z_]*'
-   grep -cE "^DEBATE_PROVIDERS__ANTHROPIC_API_KEY=[\"']?sk-ant-[A-Za-z0-9_-]+[\"']?$" .env
-   ```
-
-   The first lists any `ANTHROPIC_` variable set in the shell: the SDK adds `ANTHROPIC_CUSTOM_HEADERS`'
-   headers to every request. The second prints `1` when the key's line in `.env` is one key and
-   nothing else (no space, no second value).
-
-3. **The first live call on each new route (ac8)**, after the doctor check passes. Where: the same. Under a minute; two calls, each a fraction of a cent, written to
-   the dev usage log under `~/.debate-research/dev` (or your `storage.data_dir`):
-
-   ```zsh
-   cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence
-   WT="$HOME/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e05-t23-claude-platform-on-aws-provider"
-   if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else DEBATE_ENV=dev uv run --frozen --project "$WT" python -m debate_core.integrations.claude_platform.first_call --routing-file "$WT/config/candidate_routing.claude-5-5.yaml"; echo "first call exit=$?"; fi
-   ```
-
-   Success: `first call exit=0`, a table with two `accepted` rows (`complex_reasoning` on
-   `claude-sonnet-5-5`, `high_volume` on `claude-haiku-5-5`), each with tokens and a `$` cost, and a totals line. Paste the table and
-   the totals line back. They hold no key, workspace id or account id. A `failed (UnpricedModelError`
-   row means a model has no price; `refused (ModelAccessDenied` means the key: see step 2.
+3. **The first live call on each new route (ac8): done.** The coach ran it on 2026-12-11: two
+   `accepted` rows, $0.000670 priced, `first call exit=0` (see ac8). The command is in the runbook.
 
 ## Follow-up work
 

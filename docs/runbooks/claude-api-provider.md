@@ -21,7 +21,7 @@ paste a key, a workspace id or an account id anywhere, and none of them goes int
 
 | Provider | What it needs | State |
 |---|---|---|
-| `anthropic_api` | `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` in the checkout's `.env` | The key is set in the main checkout's `.env`, with a Console spend limit. The routes in `config/candidate_routing.claude-5-5.yaml` use this provider. |
+| `anthropic_api` | `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` in the checkout's `.env` | Working. The key (created in the Default Workspace) is set in the main checkout's `.env`, with a Console spend limit; the doctor accepts it, and the first call was accepted and priced on both candidate routes on 2026-12-11. The routes in `config/candidate_routing.claude-5-5.yaml` use this provider. |
 | `claude_platform_aws` | The Marketplace subscription, a workspace id, and an IAM grant to the profile | The subscription is refused at the account level ("registration incomplete or revoked" in CloudTrail; the same calls worked on 2026-10-27). A support case is open. The IAM grant and the budget alarm's Marketplace filter are follow-up work. |
 
 Dev's own routes (`config/model_routing.dev.yaml`) stay on Bedrock's 4.x models. An evaluation

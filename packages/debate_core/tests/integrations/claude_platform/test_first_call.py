@@ -1,15 +1,15 @@
 """The operator's first call on each Claude route, against a mock transport (v1-e05-t23, ac8).
 
-The adapter is the real one and the SDK is real; every request goes to an `httpx2.MockTransport`.
-What is checked is what the operator would see: one call per model, its outcome, tokens and priced
-cost, and never the key or the model's answer.
+The adapter and the SDK are real, and so is the router every command builds around them: usage log,
+pricing and budget. Every request goes to an `httpx2.MockTransport`. What is checked is what the
+operator would see: one call per model, its outcome, the tokens and cost its usage records hold,
+and never the key or the model's answer.
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
-from datetime import date
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -18,8 +18,9 @@ import pytest
 import yaml
 from pydantic import SecretStr
 
-from debate_core.application.settings import Settings
-from debate_core.domain.model_contracts import ModelProvider, RenderedPrompt
+from debate_core.application.ports.model_router import ModelRouter
+from debate_core.application.settings import ConfigurationError, Settings, load_settings
+from debate_core.domain.model_contracts import ModelProvider
 from debate_core.integrations.claude_platform import first_call
 from debate_core.integrations.claude_platform.errors import missing_api_key
 from debate_core.integrations.claude_platform.first_call import (
@@ -30,13 +31,19 @@ from debate_core.integrations.claude_platform.first_call import (
     run_first_call,
 )
 from debate_core.integrations.claude_platform.router import ClaudeModelRouter
+from debate_core.integrations.models.factory import RealRouterFactory
 from debate_core.integrations.models.routing_policy import RoutingPolicy
-from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPrice, ModelPricing
+from debate_core.integrations.models.usage import PRICING_FILE_NAME, UsageLog
 
 KEY = "kq7Zt3firstF6"
 """The API key sentinel; no output may hold it."""
 SECRET_ANSWER = "ultramarine"
 """The colour each mock answer names; no output may hold it either."""
+NO_BUDGET: dict[str, Any] = {
+    "budget_usd_per_run": None,
+    "budget_usd_daily": None,
+    "budget_usd_monthly": None,
+}
 
 ROUTING: dict[str, Any] = {
     "version": 1,
@@ -69,20 +76,16 @@ ROUTING: dict[str, Any] = {
     },
 }
 
-PRICES = ModelPricing(
-    {
-        "claude-model-a": ModelPrice(
-            input_usd_per_1k_tokens=0.002,
-            output_usd_per_1k_tokens=0.01,
-            as_of=date(2026, 12, 11),
-            source="https://example.invalid/pricing",
-        )
-    }
-)
+PRICE: dict[str, Any] = {
+    "input_usd_per_1k_tokens": 0.002,
+    "output_usd_per_1k_tokens": 0.01,
+    "as_of": "2026-12-11",
+    "source": "https://example.invalid/pricing",
+}
 
 
 class MessagesApi:
-    """Answers every request with `reply`, and keeps each request it was sent."""
+    """Answers every request with a message, or with `status`'s error, and keeps each request."""
 
     def __init__(self, status: int = 200) -> None:
         self.status = status
@@ -112,28 +115,75 @@ class MessagesApi:
         return [json.loads(request.content)["model"] for request in self.requests]
 
 
-def builder(api: MessagesApi) -> first_call.RouterBuilder:
-    def build(policy: RoutingPolicy, provider: ModelProvider) -> ClaudeModelRouter:
+class NoBedrock:
+    """Bedrock's stand-in: the routing file names it, and no call may reach it."""
+
+    def __init__(self, policy: RoutingPolicy, *, aws_profile: str | None) -> None:
+        del policy, aws_profile
+
+    def __getattr__(self, name: str) -> Any:
+        raise AssertionError(f"the first call reached Bedrock's {name}")
+
+
+def routers(api: MessagesApi) -> dict[ModelProvider, RealRouterFactory]:
+    def claude(policy: RoutingPolicy, *, aws_profile: str | None) -> ModelRouter:
+        del aws_profile
         return ClaudeModelRouter(
             policy,
-            provider=provider,
+            provider=ModelProvider.ANTHROPIC_API,
             api_key=SecretStr(KEY),
-            render_prompt=lambda _: RenderedPrompt(user="Name the colour."),
+            render_prompt=first_call._render,  # noqa: SLF001 - the module's own diagnostic prompt  # pyright: ignore[reportPrivateUsage]
             http_client=api.http_client,
         )
 
-    return build
+    return {ModelProvider.BEDROCK: NoBedrock, ModelProvider.ANTHROPIC_API: claude}  # pyright: ignore[reportReturnType]
 
 
-def run(api: MessagesApi, pricing: ModelPricing = PRICES) -> list[Finding]:
-    policy = RoutingPolicy.model_validate(ROUTING)
-    return asyncio.run(run_first_call(policy, pricing, builder(api)))
+def write_routing(directory: Path, *, priced: Sequence[str] = ("claude-model-a",)) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    routing = directory / "candidate_routing.yaml"
+    routing.write_text(yaml.safe_dump(ROUTING), encoding="utf-8")
+    prices = {"version": 1, "models": dict.fromkeys(priced, PRICE)}
+    (directory / PRICING_FILE_NAME).write_text(yaml.safe_dump(prices), encoding="utf-8")
+    return routing
 
 
-def test_each_claude_model_is_called_once_and_bedrock_routes_are_left_out() -> None:
+def isolated_settings(tmp_path: Path, overrides: Mapping[str, Any] | None = None) -> Settings:
+    """The `test` profile, read from no `.env`: never this machine's dev settings or data."""
+    return load_settings(overrides=overrides, environment="test", env_file=tmp_path / "no.env")
+
+
+def settings_for(tmp_path: Path, routing: Path, **models: Any) -> Settings:
+    return isolated_settings(
+        tmp_path,
+        {
+            "models": {"provider": "bedrock", "routing_file": routing, **models},
+            "storage": {"data_dir": tmp_path / "data"},
+        },
+    )
+
+
+def call(
+    tmp_path: Path, api: MessagesApi, *, priced: Sequence[str] = ("claude-model-a",), **models: Any
+) -> list[Finding]:
+    routing = write_routing(tmp_path / "config", priced=priced)
+    settings = settings_for(tmp_path, routing, **(NO_BUDGET | models))
+    return run_first_call(settings, real_routers=routers(api), environ={})
+
+
+def usage_lines(tmp_path: Path) -> list[dict[str, Any]]:
+    directory = UsageLog.for_data_dir(tmp_path / "data").directory
+    return [
+        json.loads(line)
+        for path in sorted(directory.glob("*.jsonl"))
+        for line in path.read_text(encoding="utf-8").splitlines()
+    ]
+
+
+def test_each_claude_model_is_called_once_and_bedrock_routes_are_left_out(tmp_path: Path) -> None:
     api = MessagesApi()
 
-    findings = run(api)
+    findings = call(tmp_path, api)
 
     assert api.models_called() == ["claude-model-a", "claude-model-b"]
     assert [finding.routes for finding in findings] == [
@@ -143,19 +193,35 @@ def test_each_claude_model_is_called_once_and_bedrock_routes_are_left_out() -> N
     assert all(finding.outcome == ACCEPTED for finding in findings)
 
 
-def test_every_call_is_capped_at_the_probe_output_limit() -> None:
+def test_every_call_is_capped_at_the_probe_output_limit(tmp_path: Path) -> None:
     api = MessagesApi()
 
-    run(api)
+    call(tmp_path, api)
 
     caps = {json.loads(request.content)["max_tokens"] for request in api.requests}
     assert caps == {first_call.PROBE_MAX_TOKENS}
 
 
-def test_a_row_prints_tokens_and_priced_cost_and_an_unpriced_model_says_so() -> None:
-    table = render_table(run(MessagesApi()))
+def test_each_call_writes_a_usage_record_priced_from_the_file_beside_the_routing_file(
+    tmp_path: Path,
+) -> None:
+    findings = call(tmp_path, MessagesApi())
 
-    # 40 x 0.002/1K + 12 x 0.01/1K = 0.00008 + 0.00012
+    lines = usage_lines(tmp_path)
+    assert [(line["model_id"], line["prompt_id"]) for line in lines] == [
+        ("claude-model-a", "claude.first-call"),
+        ("claude-model-b", "claude.first-call"),
+    ]
+    # 40 x 0.002/1K + 12 x 0.01/1K = 0.00008 + 0.00012; model b has no price.
+    assert [line["estimated_cost_usd"] for line in lines] == [pytest.approx(0.0002), None]
+    assert [finding.records[0].model_dump(mode="json") for finding in findings] == lines
+
+
+def test_a_row_prints_the_records_tokens_and_cost_and_an_unpriced_model_says_so(
+    tmp_path: Path,
+) -> None:
+    table = render_table(call(tmp_path, MessagesApi()))
+
     assert (
         "| complex_reasoning, deep_audit | anthropic_api | `claude-model-a` | accepted | 40 | 12 "
         "| $0.000200 |" in table
@@ -163,107 +229,127 @@ def test_a_row_prints_tokens_and_priced_cost_and_an_unpriced_model_says_so() -> 
     assert "| high_volume | anthropic_api | `claude-model-b` | accepted | 40 | 12 | not priced |" in table
 
 
-def test_the_totals_count_billed_tokens_and_unpriced_calls() -> None:
-    totals = render_totals(run(MessagesApi()))
+def test_the_totals_count_the_usage_records_and_unpriced_ones(tmp_path: Path) -> None:
+    totals = render_totals(call(tmp_path, MessagesApi()))
 
     assert totals == (
-        "2 of 2 calls accepted and billed, 80 input and 24 output tokens; $0.000200 priced, 1 not priced."
+        "2 of 2 calls accepted; 2 usage records, 80 input and 24 output tokens, "
+        "$0.000200 priced, 1 not priced."
     )
 
 
-def test_a_refused_call_names_the_translated_error_and_has_no_cost() -> None:
-    findings = run(MessagesApi(status=401))
+def test_under_a_budget_an_unpriced_model_is_refused_before_it_is_called(tmp_path: Path) -> None:
+    api = MessagesApi()
+
+    findings = call(tmp_path, api, budget_usd_daily=10.0)
+
+    assert api.models_called() == ["claude-model-a"]
+    assert findings[0].outcome == ACCEPTED
+    assert findings[1].outcome.startswith("failed (UnpricedModelError: ")
+    assert findings[1].records == ()
+    assert render_table(findings).endswith("| - | - | - |")
+
+
+def test_a_refused_call_names_the_translated_error_and_has_no_record(tmp_path: Path) -> None:
+    findings = call(tmp_path, MessagesApi(status=401), priced=("claude-model-a", "claude-model-b"))
 
     assert all(finding.outcome.startswith("refused (ModelAccessDenied: ") for finding in findings)
-    table = render_table(findings)
-    assert "| - | - | - |" in table
-    assert "0 of 2 calls accepted" in render_totals(findings)
+    assert usage_lines(tmp_path) == []
+    assert "0 of 2 calls accepted; 0 usage records" in render_totals(findings)
 
 
-def test_a_router_that_cannot_be_built_is_a_failed_row_not_a_crash() -> None:
-    def no_key(policy: RoutingPolicy, provider: ModelProvider) -> ClaudeModelRouter:
-        del policy, provider
+def test_a_router_that_cannot_be_built_stops_before_any_call(tmp_path: Path) -> None:
+    def no_key(policy: RoutingPolicy, *, aws_profile: str | None) -> ModelRouter:
+        del policy, aws_profile
         raise missing_api_key()
 
-    findings = asyncio.run(run_first_call(RoutingPolicy.model_validate(ROUTING), PRICES, no_key))
+    routing = write_routing(tmp_path / "config")
+    settings = settings_for(tmp_path, routing, **NO_BUDGET)
+    factories: dict[ModelProvider, RealRouterFactory] = {
+        ModelProvider.BEDROCK: NoBedrock,  # pyright: ignore[reportAssignmentType]
+        ModelProvider.ANTHROPIC_API: no_key,
+    }
 
-    assert [finding.outcome.split(":")[0] for finding in findings] == [
-        "failed (ConfigurationError",
-        "failed (ConfigurationError",
-    ]
-    assert "DEBATE_PROVIDERS__ANTHROPIC_API_KEY" in findings[0].outcome
-
-
-def patch_builder(monkeypatch: pytest.MonkeyPatch, api: MessagesApi) -> None:
-    """Build every router against `api`, whatever the settings hold."""
-
-    def from_settings(settings: Settings) -> first_call.RouterBuilder:
-        del settings
-        return builder(api)
-
-    monkeypatch.setattr(first_call, "settings_router_builder", from_settings)
+    with pytest.raises(ConfigurationError, match="DEBATE_PROVIDERS__ANTHROPIC_API_KEY"):
+        run_first_call(settings, real_routers=factories, environ={})
 
 
-def _write_routing(tmp_path: Path, *, priced: bool) -> Path:
-    routing = tmp_path / "candidate_routing.yaml"
-    routing.write_text(yaml.safe_dump(ROUTING), encoding="utf-8")
-    if priced:
-        prices = {
-            "version": 1,
-            "models": {
-                model: {
-                    "input_usd_per_1k_tokens": 0.002,
-                    "output_usd_per_1k_tokens": 0.01,
-                    "as_of": "2026-12-11",
-                    "source": "https://example.invalid/pricing",
-                }
-                for model in ("claude-model-a", "claude-model-b")
-            },
-        }
-        (tmp_path / PRICING_FILE_NAME).write_text(yaml.safe_dump(prices), encoding="utf-8")
+def test_the_diagnostic_routers_bind_the_key_setting_and_refuse_without_it(tmp_path: Path) -> None:
+    routing = write_routing(tmp_path / "config")
+    policy = RoutingPolicy.load(routing)
+    without = settings_for(tmp_path, routing)
+    with_key = without.model_copy(
+        update={"providers": without.providers.model_copy(update={"anthropic_api_key": SecretStr(KEY)})}
+    )
+
+    factory = first_call.diagnostic_routers(with_key)[ModelProvider.ANTHROPIC_API]
+    assert isinstance(factory(policy, aws_profile=None), ClaudeModelRouter)
+    with pytest.raises(ConfigurationError, match="DEBATE_PROVIDERS__ANTHROPIC_API_KEY"):
+        first_call.diagnostic_routers(without)[ModelProvider.ANTHROPIC_API](policy, aws_profile=None)
+
+
+@pytest.fixture
+def main_routing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """`main` reads the test profile with the provider, budget and data directory a dev run has."""
+    routing = write_routing(tmp_path / "config", priced=("claude-model-a", "claude-model-b"))
+
+    def load(*, overrides: Mapping[str, Any] | None = None, env_file: Path | None = None) -> Settings:
+        del env_file
+        models = {"provider": "bedrock", **NO_BUDGET, **(overrides or {}).get("models", {})}
+        return isolated_settings(tmp_path, {"models": models, "storage": {"data_dir": tmp_path / "data"}})
+
+    monkeypatch.setattr(first_call, "load_settings", load)
     return routing
+
+
+def stand_in_routers(monkeypatch: pytest.MonkeyPatch, api: MessagesApi) -> None:
+    def diagnostic(settings: Settings) -> dict[ModelProvider, RealRouterFactory]:
+        del settings
+        return routers(api)
+
+    monkeypatch.setattr(first_call, "diagnostic_routers", diagnostic)
 
 
 @pytest.mark.parametrize(("status", "exit_code"), [(200, 0), (401, 1)])
 def test_main_prints_neither_the_key_nor_the_answer_and_exits_1_unless_every_call_was_accepted(
-    tmp_path: Path,
+    main_routing: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     status: int,
     exit_code: int,
 ) -> None:
-    api = MessagesApi(status=status)
-    patch_builder(monkeypatch, api)
-    routing = _write_routing(tmp_path, priced=True)
+    stand_in_routers(monkeypatch, MessagesApi(status=status))
 
-    assert first_call.main(["--routing-file", str(routing)]) == exit_code
+    assert first_call.main(["--routing-file", str(main_routing)]) == exit_code
 
     printed = capsys.readouterr()
     output = printed.out + printed.err
     assert KEY not in output
     assert SECRET_ANSWER not in output
-    assert f"priced from {tmp_path / PRICING_FILE_NAME}" in output
+    assert f"priced from {main_routing.parent / PRICING_FILE_NAME}" in output
 
 
-def test_main_reads_the_pricing_file_beside_the_routing_file(
+def test_main_refuses_a_profile_that_answers_from_the_fake(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    patch_builder(monkeypatch, MessagesApi())
-    routing = _write_routing(tmp_path, priced=False)
+    routing = write_routing(tmp_path / "config")
 
-    assert first_call.main(["--routing-file", str(routing)]) == 0
+    def load(*, overrides: Mapping[str, Any] | None = None, env_file: Path | None = None) -> Settings:
+        del env_file
+        return isolated_settings(tmp_path, overrides)
 
-    output = capsys.readouterr().out
-    assert f"{tmp_path / PRICING_FILE_NAME} (not found)" in output
-    assert "$0.000000 priced, 2 not priced." in output
+    monkeypatch.setattr(first_call, "load_settings", load)
+
+    assert first_call.main(["--routing-file", str(routing)]) == 1
+    assert "answers every call from the fake; run with DEBATE_ENV=dev" in capsys.readouterr().out
 
 
 def test_main_exits_1_when_no_route_goes_to_a_claude_provider(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    main_routing: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    patch_builder(monkeypatch, MessagesApi())
+    stand_in_routers(monkeypatch, MessagesApi())
     bedrock_only = {"version": 1, "routes": {"embeddings": ROUTING["routes"]["embeddings"]}}
-    routing = tmp_path / "bedrock_only.yaml"
+    routing = main_routing.parent / "bedrock_only.yaml"
     routing.write_text(yaml.safe_dump(bedrock_only), encoding="utf-8")
 
     assert first_call.main(["--routing-file", str(routing)]) == 1

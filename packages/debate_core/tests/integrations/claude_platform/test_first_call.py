@@ -193,6 +193,32 @@ def test_each_claude_model_is_called_once_and_bedrock_routes_are_left_out(tmp_pa
     assert all(finding.outcome == ACCEPTED for finding in findings)
 
 
+def test_a_generative_route_to_bedrock_is_not_called(tmp_path: Path) -> None:
+    """Bedrock's first call is its own module's; here a Bedrock route is neither called nor a row."""
+    routing = {**ROUTING, "routes": dict(ROUTING["routes"])}
+    routing["routes"]["deep_audit"] = {
+        "provider": "bedrock",
+        "model_id": "anthropic.claude-model-c",
+        "inference_profile": "us.anthropic.claude-model-c",
+        "region": "us-east-1",
+        "max_tokens": 16384,
+        "timeout_seconds": 600,
+    }
+    path = write_routing(tmp_path / "config")
+    path.write_text(yaml.safe_dump(routing), encoding="utf-8")
+    api = MessagesApi()
+
+    findings = run_first_call(
+        settings_for(tmp_path, path, **NO_BUDGET), real_routers=routers(api), environ={}
+    )
+
+    assert [(finding.routes, finding.model_id) for finding in findings] == [
+        (("complex_reasoning",), "claude-model-a"),
+        (("high_volume",), "claude-model-b"),
+    ]
+    assert api.models_called() == ["claude-model-a", "claude-model-b"]
+
+
 def test_every_call_is_capped_at_the_probe_output_limit(tmp_path: Path) -> None:
     api = MessagesApi()
 

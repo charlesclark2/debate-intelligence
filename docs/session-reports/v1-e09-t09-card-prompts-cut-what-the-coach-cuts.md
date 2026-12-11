@@ -1153,6 +1153,29 @@ The files hold article text, so they go to the coach directly and are never past
 What comes back to the session is the coach's verdict per card ID, in his own words about the cut,
 the tag and the markup, with no quoted article text. The session records it in this report.
 
+**Done, 2026-12-10.** The coach's verdicts follow, in his words, as the operator relayed them. They
+hold no quoted article text.
+* **`pf-022`:** The wrong passage is underlined; the entirety of the paragraph that it found is all
+  underlined; but the content of the card does sort of match the tag.
+* **`ld-016`:** The card cut was significantly shorter than the expected card. The highlighting and
+  underlining are also in the middle of some words. The tag is something we would read and the card
+  technically matches the tag, but critical claims and warrants are missing.
+* **`pf-010`:** This card is actually pretty well cut to be honest. While it's absolutely cutting
+  different parts of the article, it still cut some of the right parts where the claims and warrants
+  match the tag.
+* **`pf-027`:** I would almost prefer the model's card over the expected card in this instance.
+  There is still a little too much of the card that is underlined, but that's not terrible to be
+  honest.
+* **`pf-008`:** The highlighting of the card is not good on the model's side of things. Also, there
+  is not enough of the article which has been cut to fully support the tag that the model assigned.
+  It's only cut about a paragraph whereas the expected card is much longer in content.
+
+**The PM's ruling (2026-12-10).** The verdicts confirm the measured gaps: cuts too short on `ld-016`
+and `pf-008`, underlining too wide on `pf-022` and `pf-027`, and weak highlighting. They raise
+nothing that blocks 1.1.0, which beats 1.0.0 on every figure and stays the version proposed for
+promotion through v1-e09-t04's gate. Two items for the next `card.markup` version follow from them,
+under *Follow-up work*.
+
 ## Follow-up work
 
 * **Merge overlapping same-style underline spans deterministically** (approved for filing by the PM,
@@ -1174,6 +1197,34 @@ the tag and the markup, with no quoted article text. The session records it in t
   1.1.0 bought a cut of the right length and a short tag, the coach's priority. The next markup
   version should win back underline and highlight accuracy inside the cut without giving that up.
   Round 2's attempt at markup (1.2.0) lost on dev and is not a base for it.
+* **The next `card.markup` version: markup spans that start or end inside a word** (the coach's
+  `ld-016` verdict; the PM's ruling of 2026-12-10). Counted offline from round 1's local detail and
+  the digest-checked snapshot copies, on the 20 dev cards, by the snap's own `inside_word` rule.
+  Only counts and case IDs were printed.
+  * **1.1.0:** 100 of 131 underline spans and 127 of 142 highlight spans have an edge inside a word
+    (underline 40 starts, 82 ends; highlight 82 starts, 96 ends). Every dev card has at least one.
+    On `ld-016`, 2 of 3 underline spans and 3 of 4 highlight spans do.
+  * **The 1.0.0 baseline, the same cards:** 44 of 86 underline and 69 of 88 highlight spans, on 19
+    cards. So 1.1.0 did not cause it, but it has more such spans.
+  * **The coach, the same cards:** 21 of 1,174 underline and 26 of 569 highlight spans, on 12 cards
+    (7 underline spans on `ld-016`). These are the ones he ends inside a word on purpose.
+  * **They are miscounted offsets.** Of the 300 inside-word edges, 260 are within 3 characters of
+    the nearest word edge and all are within 6. They fall on both sides, with no constant shift, as
+    the passages' slips did before the snap.
+  * A markup snap is forbidden in this task ("Snapping a markup span"). The coach's 47 deliberate
+    inside-word ends on these cards are what a snap would erase, so any such rule needs its own
+    ruling.
+* **The next `card.markup` version: whole-paragraph and over-wide underlining** (the coach's
+  `pf-022` and `pf-027` verdicts; the PM's ruling of 2026-12-10). From round 1's committed dev
+  report, in scored characters:
+  * **`pf-022`** underlines its whole cut, 413 of 413, where the coach underlines 548 of his 1,019.
+    It is the only dev card underlined whole. Three more are underlined over three quarters:
+    `pf-026`, `pf-033` and `policy-006`.
+  * **`pf-027`** underlines 2,701 characters, against the coach's 528. It covers all 528, but its cut
+    is 5,502 characters against his 766.
+  * 8 of the 20 dev cards underline more characters than the coach: `ld-006`, `ld-013`, `pf-010`,
+    `pf-011`, `pf-026`, `pf-027`, `pf-033` and `policy-003`. The median underline is 0.52 of the
+    cut, against the coach's 0.42 of his (*What round 1 still gets wrong*, item 4).
 
 * **Promotion of 1.1.0**, the version the PM proposes for promotion (held-out ruling, item 1), goes
   through v1-e09-t04's gate, which ties `CardSelector`'s pinned versions to `config/promoted.yaml`
@@ -1218,3 +1269,84 @@ report.
 6. **Follow-ups placed:** the underline merge goes into the next PM batch as a p2. The next
    `card.markup` version, which wins back markup accuracy inside the cut, is noted for after Blake.
    The DOCX for a refused card stays on the PM's list.
+
+## Resumed 2026-12-10: the coach's review recorded, ac3 closed
+
+**Session status: COMPLETE.** The Goal is `Succeeded`. `scripts/task resume` recreated the branch
+from `origin/dev` at `b935834`. No code, prompt, test or committed report changed. This session
+changed only this report and the spec's phase.
+
+**What this session did.**
+1. **Checked the merged state.** `tests/evals/card_spans` and the snap's tests passed, and the prompt
+   lock check passed (below).
+2. **Recorded the coach's verdicts** on round 1's five lowest dev cards (`pf-022`, `ld-016`, `pf-010`,
+   `pf-027`, `pf-008`) under *The coach's review of round 1's five lowest dev cards (ac3)*, in his
+   words as the operator relayed them on 2026-12-10, with the PM's ruling of the same day. They hold
+   no quoted article text.
+3. **Added two follow-ups for the next `card.markup` version**, as the PM ruled, under *Follow-up
+   work*. Both were counted offline from round 1's local detail, its committed dev report and the
+   digest-checked snapshot copies, printing counts and case IDs only:
+   * **Markup spans that start or end inside a word.** On the 20 dev cards, 100 of 131 underline
+     spans and 127 of 142 highlight spans have an edge inside a word, by the snap's `inside_word`
+     rule. That includes 2 of 3 underline and 3 of 4 highlight spans on `ld-016`. The 1.0.0
+     baseline had 44 of 86 and 69 of 88, and the coach 21 of 1,174 and 26 of 569. 260 of the 300
+     inside-word edges are within 3 characters of a word edge, so these are miscounted offsets.
+   * **Whole-paragraph and over-wide underlining.** `pf-022` underlines its whole cut, the only dev
+     card that does. `pf-027` underlines 2,701 scored characters against the coach's 528. 8 of the
+     20 dev cards underline more than the coach.
+4. **Set the Goal to `Succeeded`**
+   (`uv run scripts/task_helper.py set-phase v1-e09-t09-card-prompts-cut-what-the-coach-cuts Succeeded`).
+   The Plan's phase stays `Pending`, as in t01's and t03's specs.
+
+The counting scripts were scratch files outside the repo, as v1-e09-t03's and round 1's
+measurements were. 1.1.0 is still not promoted, and no prod version constant changed.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the proposal, with each round's cost, is ruled on by the PM before any prompt or code changes | PASS | Unchanged from the first session (`ff7ac9f`, ruled 2026-12-03). |
+| ac2: the new versions (and the snap) hold by tests on the invented corpus shown failing first, the old versions unchanged and still replayable | PASS | Unchanged from the first session. Re-checked on the merged code: `hard_stop.py 115 … pytest tests/evals/card_spans packages/debate_core/tests/evidence/test_word_edges.py` → 155 passed in 6.59 s; `uv run scripts/lock_prompts.py --check` → exit 0. |
+| ac3: the dev rounds scored against the Sonnet 4.6 baseline, the kept round raising dev F1 and read-text completeness with `unsupported_text_rate` 0, its held-out score recorded once, and the coach's review of its five lowest dev cards | PASS | Rounds and held-out as in the earlier sections: round 1 kept (dev F1 0.3619 → 0.5146, completeness 0.3585 → 0.4097, unsupported 0, no refusals), round 2 not kept, held-out recorded once (F1 0.3213 → 0.5349, completeness 0.3144 → 0.3866). **The coach reviewed the five lowest dev cards** (2026-12-10). His verdicts are recorded per card ID, and the PM ruled that they raise nothing blocking 1.1.0. |
+| Node: `uv run pytest tests/evals/card_spans` | PASS | `tests/evals/card_spans` → 125 passed, within the 155 above. |
+
+### Checks before this report
+
+| Check | Result |
+|---|---|
+| `uv run scripts/validate_specs.py` (after the phase change) | OK: 698 files, 41 epics, 635 tasks, 22 releases |
+| `uv run scripts/check_command_blocks.py --base origin/dev` | OK: no `#` comments in 763 shell code blocks in 277 Markdown files (1 session report changed) |
+| `uv run --frozen python scripts/docs_index.py --check-descriptions` | All 74 indexed documents under docs/ have a description |
+| `uv run --frozen ruff format --check .` / `ruff check .` | 2258 files already formatted / All checks passed |
+| `uv run --frozen lint-imports` | Contracts: 20 kept, 0 broken |
+| pyright | Not run: no Python file changed, so no package was changed |
+| `hard_stop.py 115 uv run scripts/affected_tests.py --run --slow` | 49 test files chosen, reached through the report and the spec. Stopped at the 115-second limit at about 96% of the fast tests (load average about 6 from other sessions), with no failure or error mark in the lines kept. Over two minutes, so per agreement 10 the pull request's CI runs it. |
+| The tests for what changed, and the always-run list, `-m "not slow and not live"`: `tests/specs`, `tests/architecture`, `tests/scripts/test_validate_specs_{prerequisites,epic_graphs,missing_values}.py`, `test_check_command_blocks.py`, `test_docs_index.py`, `tests/docs/test_check_links.py`, `test_app.py`, `test_help_rendering.py`, `test_container_factories.py` | 602 passed in 21.80 s |
+
+### Files changed
+
+* `docs/session-reports/v1-e09-t09-card-prompts-cut-what-the-coach-cuts.md`: the coach's verdicts and
+  the PM's ruling in the coach-review section, two items under *Follow-up work*, and this section.
+* `plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml`: the Goal's
+  phase, `Succeeded`.
+
+### Deviations from the spec
+
+None this session. As the PM asked, the coach-review section and *Follow-up work*, both from earlier
+sessions, were added to. Nothing in them was removed, and no PM review was touched.
+
+### Operator follow-ups
+
+None. The operator pushes the branch and runs `scripts/task pr` after the PM's review.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

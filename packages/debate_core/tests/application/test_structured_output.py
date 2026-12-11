@@ -834,6 +834,10 @@ def _finds_nothing(output: ContractPassage) -> tuple[OutputProblem, ...]:
     return ()
 
 
+def _finds_nothing_at(output: ContractPassage, attempt: int) -> tuple[OutputProblem, ...]:
+    return ()
+
+
 @pytest.mark.parametrize(
     ("script", "ending", "prompts"),
     [
@@ -852,9 +856,11 @@ async def test_a_call_without_a_check_behaves_as_t05s_guard_does(
     omitted = await _outcome(registry, script)
     unset = await _outcome(registry, script, check=None)
     finds_nothing = await _outcome(registry, script, check=_finds_nothing)
+    attempt_finds_nothing = await _outcome(registry, script, attempt_check=_finds_nothing_at)
 
     assert unset == omitted
     assert finds_nothing == omitted
+    assert attempt_finds_nothing == omitted
     calls, outcome = omitted
     assert [call.prompt.prompt_id for call in calls] == prompts
     assert outcome[0] == ending
@@ -886,3 +892,72 @@ async def test_check_problems_are_repaired_then_refused_like_validation_problems
     assert raised.value.fail_closed is True
     assert raised.value.problems == (refusal,)
     assert raised.value.model_id == "fake-model"
+
+
+# --------------------------------------------------------------------------------------------
+# A check told which attempt it checks (v1-e09-t10, the PM's ruling B of 2026-12-10)
+# --------------------------------------------------------------------------------------------
+
+ATTEMPT_REFUSAL = OutputProblem(
+    loc=("end_offset",), type="offset_out_of_bounds", msg="offset 42 is past the end"
+)
+
+
+async def test_an_attempt_check_is_told_1_for_the_first_answer_and_2_for_the_repair_s(
+    registry: PromptRegistry,
+) -> None:
+    seen: list[int] = []
+
+    def attempt_check(output: ContractPassage, attempt: int) -> tuple[OutputProblem, ...]:
+        seen.append(attempt)
+        return (ATTEMPT_REFUSAL,) if attempt == 1 else ()
+
+    router = ScriptedModelRouter([VALID, VALID])
+
+    result = await guarded(router, registry).generate(
+        TASK, example_prompt(), ContractPassage, policy=FAIL_CLOSED, attempt_check=attempt_check
+    )
+
+    assert seen == [1, 2]
+    assert [call.prompt.prompt_id for call in router.calls] == ["example.select-passage", REPAIR_PROMPT_ID]
+    assert router.calls[1].prompt.variables["problems"] == [
+        {"loc": ["end_offset"], "type": "offset_out_of_bounds", "msg": "offset 42 is past the end"}
+    ]
+    assert [attempt.number for attempt in result.attempts] == [1, 2]
+
+
+async def test_an_attempt_check_never_sees_an_answer_that_does_not_fit_the_schema(
+    registry: PromptRegistry,
+) -> None:
+    """The first answer is refused by its schema, so the one the check sees is the repair's: attempt 2."""
+    seen: list[int] = []
+
+    def attempt_check(output: ContractPassage, attempt: int) -> tuple[OutputProblem, ...]:
+        seen.append(attempt)
+        return ()
+
+    router = ScriptedModelRouter([INVALID, VALID])
+
+    await guarded(router, registry).generate(
+        TASK, example_prompt(), ContractPassage, policy=FAIL_CLOSED, attempt_check=attempt_check
+    )
+
+    assert seen == [2]
+
+
+async def test_a_check_and_an_attempt_check_together_are_refused_before_any_model_call(
+    registry: PromptRegistry,
+) -> None:
+    router = ScriptedModelRouter([VALID])
+
+    with pytest.raises(ValueError, match="either check or attempt_check"):
+        await guarded(router, registry).generate(
+            TASK,
+            example_prompt(),
+            ContractPassage,
+            policy=FAIL_CLOSED,
+            check=_finds_nothing,
+            attempt_check=_finds_nothing_at,
+        )
+
+    assert router.calls == []

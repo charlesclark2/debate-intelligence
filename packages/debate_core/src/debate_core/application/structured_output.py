@@ -83,6 +83,7 @@ from debate_core.domain.provenance import GeneratedArtifactMetadata
 __all__ = [
     "REPAIR_PROMPT_ID",
     "REPAIR_PROMPT_VERSION",
+    "AttemptCheck",
     "CatalogedPrompt",
     "OutputCheck",
     "PromptCatalog",
@@ -113,6 +114,9 @@ class RepairedSchema(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+
+type AttemptCheck[OutputT: BaseModel] = Callable[[OutputT, int], Sequence[OutputProblem]]
+"""SKELETON (v1-e09-t10): accepted and ignored."""
 
 type OutputCheck[OutputT: BaseModel] = Callable[[OutputT], Sequence[OutputProblem]]
 """What else a schema-valid answer must satisfy: its problems, empty when it may be used.
@@ -234,6 +238,7 @@ class StructuredOutputGuard:
         *,
         policy: ValidationPolicy,
         check: OutputCheck[OutputT] | None = None,
+        attempt_check: AttemptCheck[OutputT] | None = None,
     ) -> StructuredResult[OutputT]:
         """Run `prompt` as `task_class` and return a strictly valid instance of `schema`.
 

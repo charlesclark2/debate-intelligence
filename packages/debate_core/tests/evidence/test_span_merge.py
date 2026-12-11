@@ -4,8 +4,9 @@ The rule is v1-e09-t10's spec. Two spans of one style in one paragraph that shar
 where one ends exactly where the other starts, become one span covering exactly their union. Its
 purpose is kept when every span joined agrees, and is null otherwise. Spans of different styles are
 never merged or moved, spans in different paragraphs are never merged, and nothing is widened past
-the union. `CardSelector` joins before the guard, so an answer whose only problem is a same-style
-overlap is accepted without a repair call. A `card.markup` 1.0.0 answer is used exactly as given.
+the union. `CardSelector` joins before the guard (the PM's ruling B of 2026-12-10): a first answer
+whose own spans overlap is repaired as before, and the repair answer, or any accepted answer, is merged,
+so no card is refused for an overlap. A `card.markup` 1.0.0 answer is used exactly as given.
 
 Every offset below is counted by hand from the invented paragraphs, and every expected slice is
 written out (`docs/process/working-agreements.md` §6).
@@ -367,14 +368,30 @@ def test_the_merge_starts_at_card_markup_1_1_0() -> None:
 
 
 @pytest.mark.parametrize("versions", MERGING_VERSIONS)
-def test_an_answer_whose_only_problem_is_a_same_style_overlap_is_merged_without_a_repair(
+def test_a_first_answer_whose_own_spans_overlap_is_repaired_and_the_repair_answer_merged(
     loaded: LoadedSnapshot, registry: PromptRegistry, versions: tuple[str, str]
 ) -> None:
-    kept, router = _mark_up(loaded, registry, versions, OVERLAPPING_UNDERLINES)
+    """The PM's ruling B of 2026-12-10: the first answer's own overlap is repaired as before, with the
+    problems 1.0.0 sends, and the repair answer, overlapping again, is merged and kept, not refused."""
+    kept, router = _mark_up(loaded, registry, versions, OVERLAPPING_UNDERLINES, OVERLAPPING_UNDERLINES)
 
-    assert _called(router) == ["card.select", "card.markup"]
+    assert _called(router) == ["card.select", "card.markup", "model.repair"]
+    assert _repair_problems(router) == [(("spans", 1), "overlapping_same_style")]
     assert spans_of(kept) == MERGED_OVERLAPPING_UNDERLINES
     assert marked_text(kept) == ["kilns dry timber faster", "dry timber"]
+
+
+def test_a_repair_after_a_first_answer_that_does_not_fit_its_schema_is_merged_not_refused(
+    loaded: LoadedSnapshot, registry: PromptRegistry
+) -> None:
+    """The first answer has no spans, which the schema refuses, so the guard never checks it: the
+    overlapping answer after it is the repair's, and is merged and kept."""
+    no_spans = {"spans": [], "rationale": "Nothing to mark."}
+
+    kept, router = _mark_up(loaded, registry, ("1.1.0", "1.1.0"), no_spans, OVERLAPPING_UNDERLINES)
+
+    assert _called(router) == ["card.select", "card.markup", "model.repair"]
+    assert spans_of(kept) == MERGED_OVERLAPPING_UNDERLINES
 
 
 def test_a_card_markup_1_0_0_overlap_is_repaired_and_the_repair_used_exactly_as_given(
@@ -472,7 +489,7 @@ def test_the_kept_markup_marks_the_snapshot_s_own_characters(
     loaded: LoadedSnapshot, registry: PromptRegistry
 ) -> None:
     """Offsets only (ADR-0006): the joined span slices the source, and only the source."""
-    kept, _ = _mark_up(loaded, registry, ("1.1.0", "1.1.0"), OVERLAPPING_UNDERLINES)
+    kept, _ = _mark_up(loaded, registry, ("1.1.0", "1.1.0"), OVERLAPPING_UNDERLINES, OVERLAPPING_UNDERLINES)
 
     numbered = NumberedSnapshot(loaded.normalized)
     marked = [(part.start, part.end, part.style) for part in numbered.markup_spans(kept)]

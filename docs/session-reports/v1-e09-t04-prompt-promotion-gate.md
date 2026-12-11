@@ -757,3 +757,19 @@ ac3's remaining part, and the CI demonstrations are the operator's after the mer
   a green `ci`.**
 
 `scripts/task pr --partial`
+
+## PM close-out, 2026-12-10
+
+The operator's items after the partial merge are done, so the Goal is `Succeeded`. The PM recorded this in PM batch 2026-12-10.
+
+* **D1** (2026-12-10): the workflow is on `dev`, and both demonstration branches were pushed.
+* **D2 and D3** (2026-12-10): the three dispatches ended as expected:
+  * `dev`: `success` ([run 48719040561](https://github.com/charlesclark2/debate-intelligence/actions/runs/48719040561));
+  * `demo/prompt-promotion-gate-haiku-regresses`: `failure` ([run 48719043925](https://github.com/charlesclark2/debate-intelligence/actions/runs/48719043925));
+  * `demo/prompt-promotion-gate-route-without-report`: `failure` ([run 48719047367](https://github.com/charlesclark2/debate-intelligence/actions/runs/48719047367)).
+
+  The PM read the conclusions only, not each run's summary table.
+* **C1** (2026-12-10): both demonstration branches were deleted, on GitHub and locally.
+* **R1** (2026-12-10): `protect-main` requires `prompt-promotion`. The read-back listed `ci`, `promotion-source`, `back-merge`, `validate-dev` and `prompt-promotion`.
+* **ac3 and the `required-check` node: PASS.** The passing pull-request run is the next dev → main promotion.
+* **The `coach-approved` label** is created when a pull request first needs it (the block is under *Operator follow-ups*).

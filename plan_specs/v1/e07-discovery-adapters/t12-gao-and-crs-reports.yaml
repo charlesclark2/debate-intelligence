@@ -15,16 +15,37 @@ metadata:
     debate/title: "GAO reports and CRS reports can be found by search"
 spec:
   # Filed by the PM, 2026-11-02, from v1-e07-t07's ruling 2 (the PM's review, 2026-11-02).
+  # PM amendment 2026-12-11 (ruling 6): the Goal is narrowed to CRS. GAO has no keyword search a
+  # program may use (robots.txt disallows gao.gov's search; no API); the PM files GAO (a topic-feed
+  # collector, or asking GAO about a listing) as a follow-up task.
+  # PM ruling 2026-12-11 (rulings 1-5): CRS products through the Congress.gov API's /crsreport, in a
+  # local title catalog. Never fetch congress.gov web pages, only the API and the PDF URLs it returns.
+  # The operator fills the catalog once with a refresh command; each search then pulls only the
+  # updates since the last updateDate. The key is DEBATE_PROVIDERS__API_DATA_GOV_KEY if the operator's
+  # one-call check shows it works at api.congress.gov, else DEBATE_PROVIDERS__CONGRESS_GOV_KEY; with no
+  # key CRS is not configured. One /crsreport/{id} detail call per returned hit, cached by (id,
+  # version), for the authors, summary and PDF URL, within the 5,000-an-hour limit and the provider's
+  # pacer. A term matches the title, or the topics of a cached detail; no detail call is made just to
+  # match.
   description: >-
     GovInfo's GAO collection is an archive frozen in 2008 and it holds no CRS reports; CRS
     products are on Congress.gov, whose /crsreport takes no keyword (v1-e07-t07's findings).
     Find where each can be searched by keyword today (GAO's own site and its feeds,
     Congress.gov's CRS listings, or another official source), from public documentation only,
     and report the options with their terms of use before building. Build the one the PM
-    approves as a topic-enabled government provider, on v1-e07-t07's rule.
+    approves as a topic-enabled government provider, on v1-e07-t07's rule. The PM approved CRS
+    products through the Congress.gov API, searched in a local title catalog the operator fills
+    once and each search keeps current; GAO is a follow-up.
   priority: 3
   constraints:
-    packages: [debate_core.integrations.discovery, debate_core.application, config/feeds, packages/debate_core/tests]
+    packages:
+      - debate_core.integrations.discovery
+      - debate_core.application
+      - config/feeds
+      - packages/debate_core/tests
+      # PM amendment 2026-12-11 (ruling 2): the refresh command, the container wiring, and the pinned
+      # import lists in test_doctor.py and test_installation.py.
+      - packages/debate_cli
     forbidden:
       - Scraping a page whose terms forbid automated access
       - Live calls in tests
@@ -34,11 +55,12 @@ spec:
       name: v1-e07-t07-government-adapters
       relation: dependsOn
   acceptanceCriteria:
+    # PM amendment 2026-12-11: the approved provider is CRS (ruling 1).
     - id: ac1
       description: >-
         The report lists each source's search options and terms, the PM approves one, and
         that provider passes the contract kit on hand-written fixtures and runs only for a
-        topic that lists it.
+        topic that lists it. The approved one is CRS through the Congress.gov API.
 status:
   phase: InProgress
 ---
@@ -59,11 +81,13 @@ spec:
     name: v1-e07-t12-gao-and-crs-reports
   graph:
     nodes:
+      # PM amendment 2026-12-11 (ruling 6): CRS only; the node's command still selects the CRS tests.
       - id: gao-and-crs-reports
         kind: Task
         name: GAO and CRS
         description: >-
-          GAO reports and CRS reports can be found by search.
+          GAO reports and CRS reports can be found by search. As approved, CRS products, through
+          the Congress.gov API and a local title catalog.
         estimatedEffort: 3h
         acceptanceCriteria:
           - type: test_passes

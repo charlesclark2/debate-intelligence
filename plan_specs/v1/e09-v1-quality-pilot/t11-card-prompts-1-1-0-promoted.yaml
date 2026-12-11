@@ -62,7 +62,7 @@ spec:
       description: >-
         Every committed card-span baseline still replays as recorded.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

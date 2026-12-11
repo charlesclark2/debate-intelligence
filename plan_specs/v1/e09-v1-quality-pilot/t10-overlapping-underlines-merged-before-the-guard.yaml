@@ -93,7 +93,7 @@ spec:
         and the report counts the 1.1.0 spans the snap moves on round 1's dev and held-out cards, and says
         which replayed 1.1.0 figures move and why.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

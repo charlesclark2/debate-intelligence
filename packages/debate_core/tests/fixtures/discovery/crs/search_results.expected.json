@@ -1,0 +1,44 @@
+[
+  {
+    "provider": "crs",
+    "provider_record_id": "R48999",
+    "title": "Autonomous Weapon Systems and the Law of Armed Conflict",
+    "url": "https://www.congress.gov/crs_external_products/R/PDF/R48999/R48999.1.pdf",
+    "source_type": "government",
+    "authors": ["Jordan A. Example", "Casey B. Sample"],
+    "publication": "Congressional Research Service",
+    "published_at": "2026-12-03T00:00:00Z",
+    "date_precision": "day",
+    "snippet": "An invented summary of a report on autonomous weapon systems.\nIts second line.",
+    "open_access_url": "https://www.congress.gov/crs_external_products/R/PDF/R48999/R48999.1.pdf",
+    "open_access": true
+  },
+  {
+    "provider": "crs",
+    "provider_record_id": "IF11150",
+    "title": "Defense Primer: U.S. Policy on Lethal Autonomous Weapon Systems",
+    "url": "https://www.congress.gov/crs_external_products/IF/PDF/IF11150/IF11150.13.pdf",
+    "source_type": "government",
+    "authors": ["Kelley M. Example"],
+    "publication": "Congressional Research Service",
+    "published_at": "2025-01-02T00:00:00Z",
+    "date_precision": "day",
+    "snippet": "An invented summary of the primer's thirteenth version.",
+    "open_access_url": "https://www.congress.gov/crs_external_products/IF/PDF/IF11150/IF11150.13.pdf",
+    "open_access": true
+  },
+  {
+    "provider": "crs",
+    "provider_record_id": "LSB11000",
+    "title": "International Humanitarian Law and Autonomous Weapon Systems",
+    "url": "https://www.congress.gov/crs_external_products/LSB/PDF/LSB11000/LSB11000.3.pdf",
+    "source_type": "government",
+    "authors": ["Morgan T. Placeholder"],
+    "publication": "Congressional Research Service",
+    "published_at": "2024-06-01T00:00:00Z",
+    "date_precision": "day",
+    "snippet": "An invented summary of a legal sidebar.",
+    "open_access_url": "https://www.congress.gov/crs_external_products/LSB/PDF/LSB11000/LSB11000.3.pdf",
+    "open_access": true
+  }
+]

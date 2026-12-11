@@ -224,6 +224,7 @@ from debate_core.application.caselist_sync import (
     why_no_search_index_stage,
 )
 from debate_core.application.citation_service import CitationService
+from debate_core.application.crs_catalog import CrsCatalogRefreshing
 from debate_core.application.daily_preset_config import (
     DAILY_PRESETS_PATH,
     DailyPresetError,
@@ -1869,8 +1870,11 @@ class ServiceContainer:
         (`feed_factory`), Google News's RSS search (`google_news_factory`, `v1-e07-t05`) and the
         Federal Register and GovInfo (`federal_register_factory` and `govinfo_factory`, `v1-e07-t07`,
         each asked only by a search on a topic whose feed file lists it; GovInfo without an api.data.gov
-        key is reported not configured). The committed dev and prod profiles enable OpenAlex, Crossref,
-        the feeds and both government sources (`v1-e07-t13`); the built-in profiles enable none. The feed
+        key is reported not configured) and CRS products (`crs_factory`, `v1-e07-t12`, on the same rule,
+        over the catalog in `<data dir>/crs/` that :meth:`crs_catalog_refresh` fills; without the key or
+        the catalog it is reported not configured). The committed dev and prod profiles enable OpenAlex,
+        Crossref, the feeds, the Federal Register and GovInfo (`v1-e07-t13`), and not CRS until its live
+        smoke passes; the built-in profiles enable none. The feed
         providers read the committed `config/feeds/` topics and keep a
         :class:`~debate_core.integrations.discovery.feed_cache.FileFeedCache` in `<data dir>/feeds/`.
         A name enabled with no adapter in this build is the registry's configuration error.
@@ -1890,6 +1894,11 @@ class ServiceContainer:
         """The registry over `topics`' feeds, or, given None, over every committed feed list."""
         from debate_cli import package_version
         from debate_core.integrations.discovery.crossref import crossref_factory
+        from debate_core.integrations.discovery.crs_reports import (
+            CATALOG_DIRECTORY,
+            FileCrsStore,
+            crs_factory,
+        )
         from debate_core.integrations.discovery.federal_register import federal_register_factory
         from debate_core.integrations.discovery.feed_cache import FEED_CACHE_DIRECTORY, FileFeedCache
         from debate_core.integrations.discovery.feeds import feed_factory
@@ -1937,8 +1946,51 @@ class ServiceContainer:
             SearchProviderName.GOVINFO: govinfo_factory(
                 settings.http, version=version, clock=clock, transport=transport
             ),
+            SearchProviderName.CRS: crs_factory(
+                settings.http,
+                version=version,
+                clock=clock,
+                store=FileCrsStore(settings.storage.data_dir / CATALOG_DIRECTORY),
+                transport=transport,
+            ),
         }
         return ProviderRegistry.from_settings(settings.providers, factories, clock=clock)
+
+    def crs_catalog_refresh(self) -> CrsCatalogRefreshing:
+        """What `debate-research crs refresh` runs: the CRS catalog in `<data dir>/crs/`, filled or caught up
+        from the Congress.gov API (`v1-e07-t12`).
+
+        It needs the api.data.gov key, and refuses an environment that forbids the network unless a test
+        registered its transport under `"discovery_transport"`, as the discovery providers do. A missing
+        key is a :class:`~debate_core.application.settings.ConfigurationError` naming the setting.
+        """
+        from debate_cli import package_version
+        from debate_core.integrations.discovery.crs_reports import (
+            CATALOG_DIRECTORY,
+            FileCrsStore,
+            crs_refresh_factory,
+        )
+        from debate_core.integrations.discovery.registry import ProviderNotConfigured
+
+        settings = self.settings
+        transport = cast(Any, self._instances.get("discovery_transport"))
+        if transport is None and not settings.allow_network:
+            raise ConfigurationError(
+                "this environment forbids outbound calls (allow_network is false), so the CRS catalog "
+                "cannot be refreshed; use an environment that allows it",
+                field="allow_network",
+            )
+        build = crs_refresh_factory(
+            settings.http,
+            version=package_version(),
+            clock=_PortClock(self.clock()),
+            store=FileCrsStore(settings.storage.data_dir / CATALOG_DIRECTORY),
+            transport=transport,
+        )
+        try:
+            return build(settings.providers)
+        except ProviderNotConfigured as error:
+            raise ConfigurationError(error.reason, field="providers.api_data_gov_key") from None
 
     def _topic_feed_lists(self) -> tuple[FeedConfig, ...]:
         """The committed `config/feeds/` topic files, read and checked once per container."""

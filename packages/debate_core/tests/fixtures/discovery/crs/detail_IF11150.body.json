@@ -1,0 +1,15 @@
+{
+  "authors": [{"author": "Kelley M. Example"}],
+  "contentType": "Reports",
+  "formats": [{"format": "PDF", "url": "https://www.congress.gov/crs_external_products/IF/PDF/IF11150/IF11150.13.pdf"}],
+  "id": "IF11150",
+  "publishDate": "2025-01-02T05:00:00Z",
+  "relatedMaterials": [],
+  "status": "Active",
+  "summary": "An invented summary of the primer's thirteenth version.",
+  "title": "Defense Primer: U.S. Policy on Lethal Autonomous Weapon Systems",
+  "topics": [{"topic": "Defense"}, {"topic": "Science & Technology"}],
+  "updateDate": "2026-12-04T09:15:00Z",
+  "url": "www.congress.gov/crs-report/IF11150",
+  "version": 13
+}

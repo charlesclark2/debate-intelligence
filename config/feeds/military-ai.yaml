@@ -1,15 +1,19 @@
 # Government sources for the January-February 2027 LD topic on military AI (v1-e08-t30).
 # Read by debate_core.integrations.discovery.feed_config; config/feeds/README.md describes every key.
 #
-# GovInfo only (the PM's agreement of 2026-12-07): its bills, committee reports and hearings carry the
+# GovInfo (the PM's agreement of 2026-12-07): its bills, committee reports and hearings carry the
 # defense authorization acts' provisions on artificial intelligence and autonomous weapons and the Armed
-# Services committees' hearings on them. The Federal Register is left out: the Department of Defense's
+# Services committees' hearings on them. CRS (v1-e07-t12, the PM's ruling of 2026-12-11): the
+# Congressional Research Service's reports, In Focus pieces and legal sidebars on lethal autonomous
+# weapons, DoD AI policy and the NDAA's AI provisions, through the Congress.gov API, neutral evidence for
+# both sides. The Federal Register is left out: the Department of Defense's
 # directive on autonomy in weapon systems is not published there, and its defense notices would mostly
 # be noise for a moral resolution. No publisher feeds yet: a feed the coach asks for is added with
 # `review: awaiting_coach_review` and its own feed check, as health-insurance.yaml's were.
 #
-# GovInfo needs an api.data.gov key, DEBATE_PROVIDERS__API_DATA_GOV_KEY; without one the search reports
-# it not configured. Google News is off, as on every topic.
+# Both need an api.data.gov key, DEBATE_PROVIDERS__API_DATA_GOV_KEY; without one the search reports each
+# not configured. CRS also needs its catalog, filled once with `debate-research crs refresh`. Google News
+# is off, as on every topic.
 topic: military-ai
 description: >-
   The January-February 2027 LD topic: whether using artificial intelligence for offensive military
@@ -17,4 +21,4 @@ description: >-
 google_news:
   enabled: false
 search_topics: [ld-2027-jan-feb-military-ai]
-government_providers: [govinfo]
+government_providers: [govinfo, crs]

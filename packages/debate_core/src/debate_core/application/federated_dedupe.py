@@ -298,9 +298,14 @@ _SEMANTIC_SCHOLAR = SearchProviderName.SEMANTIC_SCHOLAR.value
 _RSS = SearchProviderName.RSS.value
 _GOOGLE_NEWS = SearchProviderName.GOOGLE_NEWS.value
 _GDELT = SearchProviderName.GDELT.value
-# Federal Register and GovInfo documents share no work with the providers above, so they come last in
-# every row: a government value fills a field only when no other member has one (v1-e07-t07).
-_GOVERNMENT = (SearchProviderName.FEDERAL_REGISTER.value, SearchProviderName.GOVINFO.value)
+# Federal Register, GovInfo and CRS documents share no work with the providers above, so they come last
+# in every row: a government value fills a field only when no other member has one (v1-e07-t07; CRS,
+# v1-e07-t12).
+_GOVERNMENT = (
+    SearchProviderName.FEDERAL_REGISTER.value,
+    SearchProviderName.GOVINFO.value,
+    SearchProviderName.CRS.value,
+)
 
 _PUBLISHER_DEPOSIT_FIRST = (_CROSSREF, _OPENALEX, _SEMANTIC_SCHOLAR, _RSS, _GOOGLE_NEWS, _GDELT, *_GOVERNMENT)
 _INDEXES_FIRST = (_OPENALEX, _SEMANTIC_SCHOLAR, _CROSSREF, _RSS, _GOOGLE_NEWS, _GDELT, *_GOVERNMENT)

@@ -2,20 +2,55 @@
 # (v1-e05-t07-usage-telemetry). Every model_id in config/model_routing.*.yaml has an entry here;
 # test_usage.py fails a routing file whose model is missing, or a price that is not set.
 #
-# Prices are USD, read off the AWS Bedrock pricing page for us-east-1 on-demand, never written from
-# memory and never in code:
+# Prices are USD, read by the operator off the provider's own pricing page, never written from memory
+# and never in code. Each entry is keyed by the model id its routes name, so its page is the one that
+# provider bills by (v1-e05-t23):
+#   anthropic.* / amazon.* / cohere.*   the AWS Bedrock pricing page, us-east-1 on-demand,
+#                                       https://aws.amazon.com/bedrock/pricing/
+#   claude-* (bare ids)                 the Claude pricing page, for routes on provider anthropic_api
+#                                       (the first-party Claude API) and claude_platform_aws (Claude
+#                                       Platform on AWS, billed through the AWS Marketplace),
+#                                       https://platform.claude.com/docs/en/about-claude/pricing
+#                                       One entry serves both Claude providers; should the Marketplace
+#                                       listing charge otherwise, the two need entries of their own.
+# The fields:
 #   input_usd_per_1k_tokens / output_usd_per_1k_tokens  the Claude models (per 1,000 tokens)
+#   long_prompt                                          a Claude model whose page prices a long prompt
+#                                                        higher: above_input_tokens, and the input and
+#                                                        output price per 1,000 tokens of such a call,
+#                                                        which price the whole call
 #   input_usd_per_1k_tokens                              the Titan embedding model
 #   usd_per_1k_search_units                              the Cohere reranker (per 1,000 queries,
 #                                                        one query covering up to 100 documents)
 # A price that is set needs `as_of` (the day it was read) and `source` (the page's URL) beside it.
 #
-# Every price below is set, as read by the operator from that page and committed by the PM: on
+# Every Bedrock price below is set, as read by the operator from that page and committed by the PM: on
 # 2026-10-26, and on 2026-10-27 for Claude Haiku 4.5 and Sonnet 4.6, which dev routes to while the
 # account's 5.5 quotas are held at zero (v1-e05-t13; the page gives them per million tokens, $1.00 and
-# $5.00, and $3.00 and $15.00). When Bedrock's prices change, read them again and change `as_of` with
+# $5.00, and $3.00 and $15.00). When a page's prices change, read them again and change `as_of` with
 # them. A model with no price costs null, with a warning, and a run with a budget limit refuses its
 # calls (fail closed: an unpriced call is not a free one). Replay and the fake router cost nothing.
+#
+# TODO(operator, v1-e05-t23 ac4): claude-sonnet-5-5 and claude-haiku-5-5, for the Claude providers'
+# routes, are not entered yet. The coach reads them off the Claude pricing page above, including Claude
+# Haiku 5.5's long-prompt tier, and gives them to the session; until then each has no entry, and every
+# budgeted call to it is refused before it is sent. The shape, with the values left for the page:
+#
+#   claude-sonnet-5-5:
+#     input_usd_per_1k_tokens: <page>
+#     output_usd_per_1k_tokens: <page>
+#     as_of: <the day read>
+#     source: https://platform.claude.com/docs/en/about-claude/pricing
+#
+#   claude-haiku-5-5:
+#     input_usd_per_1k_tokens: <page, up to the long-prompt threshold>
+#     output_usd_per_1k_tokens: <page, up to the long-prompt threshold>
+#     long_prompt:
+#       above_input_tokens: <page's threshold>
+#       input_usd_per_1k_tokens: <page, past it>
+#       output_usd_per_1k_tokens: <page, past it>
+#     as_of: <the day read>
+#     source: https://platform.claude.com/docs/en/about-claude/pricing
 
 version: 1
 

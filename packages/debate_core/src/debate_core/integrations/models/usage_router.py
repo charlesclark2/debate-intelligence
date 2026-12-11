@@ -195,7 +195,10 @@ class RoutePricing:
         route = self._policy.resolve(task_class, params)
         model_id = route.model_id
         price = self._pricing.price_for(model_id)
-        if price is None or price.input_usd_per_1k_tokens is None or price.output_usd_per_1k_tokens is None:
+        # No input length: the long-prompt tier when the model has one, since the ceiling cannot see
+        # the prompt's wording and so cannot tell which side of the tier the call is on (v1-e05-t23).
+        rates = price.token_rates(None) if price is not None else None
+        if rates is None:
             return self._unpriced(model_id, "input and output price per 1K tokens")
         if route.max_tokens is None:
             return CallCeiling(
@@ -207,9 +210,8 @@ class RoutePricing:
             )
         variables = json.dumps(prompt.variables, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         input_bound = len(variables.encode("utf-8"))
-        usd = (
-            input_bound * price.input_usd_per_1k_tokens + route.max_tokens * price.output_usd_per_1k_tokens
-        ) / 1000
+        input_rate, output_rate = rates
+        usd = (input_bound * input_rate + route.max_tokens * output_rate) / 1000
         return CallCeiling(model_id=model_id, usd=usd)
 
     def embedding_ceiling(self, texts: Sequence[str]) -> CallCeiling:

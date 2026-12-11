@@ -1,0 +1,105 @@
+# TASK v1-e09-t10-overlapping-underlines-merged-before-the-guard - Overlapping same-style markup spans are merged on offsets before the guard, so they cost no repair call and refuse no card
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t10-overlapping-underlines-merged-before-the-guard
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Overlapping same-style markup spans are merged on offsets before the guard, so they cost no repair call and refuse no card"
+spec:
+  # Filed by the PM, 2026-12-08, from v1-e09-t09's Follow-up work (approved for filing 2026-12-07).
+  description: >-
+    In v1-e09-t09's rounds, overlapping spans of the same style were the most common reason for a
+    card.markup repair: 2 of round 1's 4 markup repairs (ld-009, pf-027) and 4 of round 2's 6 (pf-004,
+    pf-008, ld-016, policy-003). On pf-004 and pf-008 the repair answer still overlapped, so the guard
+    (`markup_problems`, `overlapping_same_style`) refused both cards. Two overlapping spans of one style
+    in one paragraph mean the same marks as their union, so merging them changes nothing the debater
+    sees and needs no model. Merge them deterministically, on offsets only, like v1-e09-t09's selection
+    snap: in `CardSelector.mark_up`, after the model's answer and before `markup_problems`, overlapping
+    or touching spans of the same style in the same paragraph are joined into one span (its purpose kept
+    when both agree, else null). Spans of different styles are never merged or moved, and a span is never
+    widened past the union of the spans it joins. It applies from card.markup 1.1.0 on, so the 1.0.0
+    baselines replay exactly as recorded; the threshold is one constant beside
+    SELECTION_SNAP_FROM_VERSION. The answer recorded in a cassette stays as the model gave it; the merge
+    runs on replay too. Measure offline, from v1-e09-t09's committed cassettes (rounds 1 and 2, dev and
+    held-out), how many recorded first answers the merge would have accepted without a repair, and
+    whether pf-004 and pf-008 would have been refused, in counts and case IDs only. This matters before
+    the Blake tournament (2026-12-19): every refused card is a card the coach's auto-cut does not get.
+    No prompt version changes; no promotion; no real model call.
+  priority: 2
+  constraints:
+    packages: [debate_core.evidence, debate_core.application, packages/debate_core/tests, tests/evals, scripts, docs/data]
+    forbidden:
+      - Moving, widening or merging spans of different styles
+      - Merging spans in different paragraphs
+      - Changing the guard's rule for anything other than same-style overlaps the merge removes
+      - Changing how a card.markup 1.0.0 answer is used
+      - A prompt edited or a new prompt version
+      - Quoted evidence text in model output, reports or tests (ADR-0006)
+      - A real model call by a session or in a test
+      - Changing which prompt versions prod resolves
+  context:
+    - kind: TaskRef
+      name: v1-e05-t06-card-selection-contract
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t03-span-eval-harness
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        From card.markup 1.1.0 on, overlapping or touching same-style spans in one paragraph are merged
+        before the guard, by tests on an invented source with every offset counted by hand, shown failing
+        first; different styles, different paragraphs and 1.0.0 answers are untouched, each pinned.
+    - id: ac2
+      description: >-
+        Every committed card-span baseline still replays as recorded, and the round-1 and held-out 1.1.0
+        reports reproduce, or the report says exactly which figure moved and why (a merge can only
+        remove a repair, never add text).
+    - id: ac3
+      description: >-
+        The report counts, from the committed cassettes offline, the recorded first card.markup answers
+        the merge would have accepted without a repair, per round and split, and says whether pf-004 and
+        pf-008 would still be refused, in counts and case IDs only.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t10-overlapping-underlines-merged-before-the-guard-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Merge same-style overlapping markup spans on offsets before the guard, from card.markup 1.1.0 on,
+    and count offline what it would have saved in v1-e09-t09's rounds.
+  goalRef:
+    name: v1-e09-t10-overlapping-underlines-merged-before-the-guard
+  graph:
+    nodes:
+      - id: merge-same-style-spans
+        kind: Task
+        name: Merge same-style overlapping spans before the guard
+        description: >-
+          Merge overlapping or touching same-style spans in one paragraph before markup_problems, from
+          card.markup 1.1.0 on, and count offline what the merge would have saved.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Span merge and card-span harness tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/evidence, tests/evals/card_spans]
+status:
+  phase: Pending

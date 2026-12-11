@@ -289,5 +289,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t09-card-prompts-cut-what-the-coach-cuts
+    - id: t10
+      kind: Task
+      name: 'Overlapping same-style markup spans are merged on offsets before the guard, so they cost no repair call and refuse no card'
+      description: >-
+        Overlapping same-style markup spans are merged on offsets before the guard, so they cost no
+        repair call and refuse no card.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml
+        goalRef: v1-e09-t10-overlapping-underlines-merged-before-the-guard
+      dependsOn:
+      - t03
+      - ext-v1-e05-t06-card-selection-contract
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t10-overlapping-underlines-merged-before-the-guard reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t10-overlapping-underlines-merged-before-the-guard
 status:
   phase: Pending

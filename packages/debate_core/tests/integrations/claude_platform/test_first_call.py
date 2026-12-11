@@ -293,8 +293,7 @@ def main_routing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """`main` reads the test profile with the provider, budget and data directory a dev run has."""
     routing = write_routing(tmp_path / "config", priced=("claude-model-a", "claude-model-b"))
 
-    def load(*, overrides: Mapping[str, Any] | None = None, env_file: Path | None = None) -> Settings:
-        del env_file
+    def load(*, overrides: Mapping[str, Any] | None = None) -> Settings:
         models = {"provider": "bedrock", **NO_BUDGET, **(overrides or {}).get("models", {})}
         return isolated_settings(tmp_path, {"models": models, "storage": {"data_dir": tmp_path / "data"}})
 
@@ -334,8 +333,7 @@ def test_main_refuses_a_profile_that_answers_from_the_fake(
 ) -> None:
     routing = write_routing(tmp_path / "config")
 
-    def load(*, overrides: Mapping[str, Any] | None = None, env_file: Path | None = None) -> Settings:
-        del env_file
+    def load(*, overrides: Mapping[str, Any] | None = None) -> Settings:
         return isolated_settings(tmp_path, overrides)
 
     monkeypatch.setattr(first_call, "load_settings", load)

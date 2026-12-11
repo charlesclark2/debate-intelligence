@@ -6,7 +6,7 @@ the routing file it is given, or from `models.routing_file` when it is given non
 names a model::
 
     DEBATE_ENV=dev uv run python -m debate_core.integrations.claude_platform.first_call \
-        --routing-file config/candidate_routing.claude-5-5.yaml --env-file <checkout>/.env
+        --routing-file config/candidate_routing.claude-5-5.yaml
 
 **Each model is asked once.** Routes that call the same model on the same provider (and, on Claude
 Platform on AWS, in the same region) are one target, and its row names every route it serves. Routes
@@ -20,8 +20,10 @@ tokens and cost of the usage records the call wrote: never the key, never the an
 failed call names the error the adapter translated it to, whose text names a setting, never its
 value.
 
-`--env-file` reads the settings, and so the key, from a `.env` other than this checkout's: a task
-worktree has none, and the key is never copied into one.
+Settings, and so the key, are read as every command reads them: from the `.env` of the checkout
+around the working folder. A task worktree has none, and the key is never copied into one, so the
+runbook runs this from the checkout that has the key with `uv run --project <worktree>`
+(docs/runbooks/claude-api-provider.md).
 
 The prompt wording below is a diagnostic's, not a production prompt: production prompts come only
 from the prompt registry (v1-e05-t04).
@@ -264,12 +266,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--routing-file", type=Path, help="The routing file to read. Default: models.routing_file"
     )
-    parser.add_argument(
-        "--env-file", type=Path, help="The .env to read settings from. Default: this checkout's"
-    )
     arguments = parser.parse_args(argv)
     overrides = {"models": {"routing_file": arguments.routing_file}} if arguments.routing_file else None
-    settings = load_settings(overrides=overrides, env_file=arguments.env_file)
+    settings = load_settings(overrides=overrides)
     environment = settings.environment.value
     if settings.models.provider is ModelProvider.FAKE:
         print(f"DEBATE_ENV={environment} answers every call from the fake; run with DEBATE_ENV=dev.")

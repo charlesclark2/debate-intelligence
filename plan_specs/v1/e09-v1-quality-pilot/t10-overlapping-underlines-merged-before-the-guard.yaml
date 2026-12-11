@@ -48,6 +48,24 @@ spec:
     snapping a 1.0.0 answer, snapping a fixture). The offline count also gives how many of round 1's
     and held-out's 1.1.0 spans the snap moves, and whether the replayed 1.1.0 figures move, which ones
     and why.
+    PM amendment, 2026-12-10, second ruling (the session's questions 1 and 2, both B). First, this
+    reverses "cost no repair call": a first card.markup answer whose own spans overlap is repaired as
+    before (the same problems, the same repair call), and every accepted answer, the repair's included,
+    is then word-snapped and merged before the guard. The reason is that no card is refused in any
+    round, and the repair answers cover more of the coach's read stretches (pf-027, pf-003, policy-003),
+    at about $0.03 a repair. Tests pin that an overlapping first answer still triggers the repair and
+    that the repaired answer is snapped and merged. Second, in this task: the committed recorded
+    reports stay untouched, as the records of what was recorded. Beside them, replay reports of this
+    checkout are committed for card.select and card.markup 1.1.0 dev and held-out (and 1.2.0 dev, for
+    the record), made offline with --as-recorded semantics from the local cassettes, under a name the
+    harness learns, with the code's snap and merge version in the report body. The harness and its
+    tests learn that a replayed report reproduces from this checkout, and that a recorded one is
+    checked only as a record. No model spend. Coordination: v1-e09-t11 points config/promoted.yaml's
+    complex_reasoning golden_evaluation at the committed 1.1.0 report. If t11 has merged when this
+    task finishes, it is synced onto it, golden_evaluation is repointed at the replayed 1.1.0 report
+    (config/promoted.yaml joins this task's packages, a further amendment), and scripts/compare_evals.py
+    gate's local table against main goes in the report; if not, the report says so and the PM places
+    the repoint.
   priority: 2
   constraints:
     packages: [debate_core.evidence, debate_core.application, packages/debate_core/tests, tests/evals, scripts, docs/data]
@@ -92,6 +110,21 @@ spec:
         highlight stays inside its underline, a 1.0.0 answer and the golden cards' own marks are untouched;
         and the report counts the 1.1.0 spans the snap moves on round 1's dev and held-out cards, and says
         which replayed 1.1.0 figures move and why.
+    - id: ac5
+      description: >-
+        (PM amendment, 2026-12-10, ruling B) A first card.markup answer whose own spans overlap is
+        repaired with exactly the problems 1.0.0 would send, and the repair answer, or any accepted
+        answer, is snapped and merged before the guard; shown failing first and pinned, including a first
+        answer that does not fit its schema followed by an overlapping repair, which is merged, not
+        refused.
+    - id: ac6
+      description: >-
+        (PM amendment, 2026-12-10, ruling B) Replay reports of this checkout for card.select and
+        card.markup 1.1.0 dev and held-out, and 1.2.0 dev, are committed beside the untouched recorded
+        reports, under a name the harness learns, each naming its recorded report and the code's markup
+        snap and merge version; `--as-recorded` reproduces each replayed report from this checkout and
+        checks a recorded report it no longer reproduces only as a record, both pinned by tests shown
+        failing first; no model call.
 status:
   phase: Succeeded
 ---

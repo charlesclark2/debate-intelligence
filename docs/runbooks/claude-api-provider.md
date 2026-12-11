@@ -33,7 +33,10 @@ reads the candidate routes by name (`--routing-file config/candidate_routing.cla
    tool's calls to count against, and whose spend limit is set below. A key that is not scoped to a
    workspace is refused on every request with HTTP 400, "This API key is not scoped to a workspace,
    so this request must include the anthropic-workspace-id header" (the coach's first key,
-   2026-12-11). The adapter sends no such header, so the key must be a workspace's.
+   2026-12-11). The adapter sends no such header, so the key must be a workspace's. Every
+   organization has a **Default Workspace**, and a key created in it will do: no workspace needs to
+   be created. What to avoid is a key that covers all workspaces. The Console's own description is
+   [Workspaces](https://platform.claude.com/docs/en/manage-claude/workspaces).
 2. Put it in the `.env` of the checkout you run commands from, as one line:
    `DEBATE_PROVIDERS__ANTHROPIC_API_KEY=<the key>`. `.env` is in `.gitignore`. Never commit it, and
    never paste it into a chat, an issue or a report.

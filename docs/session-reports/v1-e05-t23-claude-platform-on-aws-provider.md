@@ -198,8 +198,8 @@ was added before the run (commit e5579a1).
    Success: the `Claude anthropic_api` row reads `the key is accepted (GET /v1/models)`. The
    `claude_platform_aws` row reads `not set` until the subscription works.
 
-   **Before rerunning**: in the Claude Console, create a key inside the workspace whose spend limit
-   is the $100 one, put it on the `DEBATE_PROVIDERS__ANTHROPIC_API_KEY=` line of the main checkout's
+   **Before rerunning**: in the Claude Console, create a key scoped to one workspace (the Default
+   Workspace will do, as every organization has one), not one that covers all workspaces, put it on the `DEBATE_PROVIDERS__ANTHROPIC_API_KEY=` line of the main checkout's
    `.env` in place of the current key, and delete the current key, which is scoped to no workspace.
 
    The first run answered HTTP 400 (see ac7). Rerun it from the worktree's current commit: a row

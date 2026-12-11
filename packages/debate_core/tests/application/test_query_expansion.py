@@ -27,7 +27,7 @@ from pydantic import ValidationError
 
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.errors import ProviderUnavailable
-from debate_core.application.federated_search import FederatedSearchService
+from debate_core.application.federated_search import FederatedSearchService, SearchTopics
 from debate_core.application.federated_search_types import ExpansionRequest, SearchRequest, SearchState
 from debate_core.application.ports.persistence import SearchRepository
 from debate_core.application.query_expansion import (
@@ -47,6 +47,7 @@ from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain import SearchFilters
 from debate_core.domain.argument_taxonomy import (
     MAX_QUERIES_PER_SEARCH,
+    MAX_TEMPLATES_PER_PAIR,
     ArgumentKind,
     ArgumentTaxonomy,
     ReviewStatus,
@@ -54,6 +55,7 @@ from debate_core.domain.argument_taxonomy import (
 from debate_core.domain.caselist.values import Event
 from debate_core.domain.model_contracts import ModelProvider, TaskClass
 from debate_core.domain.search import ExpandedQuery, QueryOrigin, SearchExpansion, WindowSource
+from debate_core.integrations.discovery.feed_config import load_feed_directory, search_topic_ids
 from debate_core.integrations.discovery.openalex import MAX_SEARCH_CHARS, works_requests
 from debate_core.integrations.local import SqliteDatabase, SqliteSearchRepository
 from debate_core.integrations.models.fake_router import FAKE_MODEL_ID, FakeModelRouter
@@ -777,7 +779,6 @@ def choices_of(expansion: dict[str, Any]) -> dict[str, Any]:
     ("expansion", "kind", "value", "choices"),
     [
         pytest.param({"argument": "heg"}, "argument", "heg", ("test-da", "test-framework"), id="argument"),
-        pytest.param({"topic_id": "ld-topic"}, "topic", "ld-topic", ("test-topic",), id="topic"),
         pytest.param({"variables": {"agenda": "x"}}, "variable", "agenda", ("topic", "bill"), id="variable"),
     ],
 )
@@ -1010,6 +1011,118 @@ def test_template_stage_leaves_a_search_without_an_argument_unchanged() -> None:
     state = SearchState.start("0SRCH000000000000000000001", SearchRequest(query="as typed"))
     after = asyncio.run(QueryExpansionStage(TAXONOMY, clock=FixedClock(NOW)).run(state))
     assert after is state
+
+
+# A topic only a feed file names (v1-e08-t13) ---------------------------------------------------
+
+FEED_ONLY_TOPIC: Final = "pf-2027-feed-only-topic"
+"""A topic id a feed file's `search_topics` could name with no preset in the taxonomy (none does today)."""
+
+FEED_ONLY_WARNING: Final = (
+    "topic pf-2027-feed-only-topic has no preset in the argument taxonomy, so {topic} is the query"
+)
+"""What an expansion on it says, written by hand."""
+
+
+def test_template_topic_only_a_feed_file_names_fills_topic_with_the_query_and_says_so() -> None:
+    """`{topic} polling` asks the query, as with no topic; the topic stays recorded."""
+    expansion = expand(request_for(topic_id=FEED_ONLY_TOPIC))
+
+    assert [q.query for q in expansion.queries] == [
+        "community clinic funding now",
+        "community clinic funding polling",
+    ]
+    assert expansion.variables == {"query": "community clinic funding", "topic": "community clinic funding"}
+    assert (expansion.topic_id, expansion.warning) == (FEED_ONLY_TOPIC, FEED_ONLY_WARNING)
+    assert expansion.skipped_templates == ("test-da/uniqueness/2",)
+
+
+def test_template_topic_only_a_feed_file_names_keeps_a_topic_the_request_gives_and_says_so() -> None:
+    expansion = expand(request_for(topic_id=FEED_ONLY_TOPIC, variables={"topic": "typed topic"}))
+
+    assert expansion.queries[-1].query == "typed topic polling"
+    assert expansion.warning == (
+        "topic pf-2027-feed-only-topic has no preset in the argument taxonomy, so {topic} is the value given"
+    )
+
+
+def test_template_topic_preset_says_nothing_and_no_topic_says_nothing() -> None:
+    assert expand(request_for(topic_id="test-topic")).warning is None
+    assert expand(request_for()).warning is None
+
+
+def test_template_topic_only_a_feed_file_names_is_searched_and_one_nobody_names_is_refused() -> None:
+    """The search accepts the topics its feed files name (v1-e07-t07); the expansion no longer refuses
+    one the taxonomy has no preset for, so every provider is asked, and the stored search says why."""
+    topics = SearchTopics(known=("test-topic", FEED_ONLY_TOPIC))
+    provider = FakeSearchProvider("openalex")
+    service = service_over(provider, QueryExpansionStage(TAXONOMY, clock=FixedClock(NOW)), topics=topics)
+
+    outcome = asyncio.run(
+        service.search(request_for(topic_id=FEED_ONLY_TOPIC).evolve(topic_id=FEED_ONLY_TOPIC))
+    )
+
+    assert [query.query for query in provider.queries] == [
+        "community clinic funding now",
+        "community clinic funding polling",
+    ]
+    assert outcome.search.expansion is not None
+    assert outcome.search.expansion.warning == FEED_ONLY_WARNING
+    nobody = "pf-2027-nobody-topic"
+    with pytest.raises(UnknownExpansionChoice) as refused:
+        asyncio.run(service.search(request_for(topic_id=nobody).evolve(topic_id=nobody)))
+    assert str(refused.value) == (
+        "unknown topic 'pf-2027-nobody-topic'; the topics are: test-topic, pf-2027-feed-only-topic"
+    )
+    assert len(provider.queries) == 2
+
+
+def test_template_topic_only_a_feed_file_names_keeps_its_warning_when_a_model_falls_back() -> None:
+    state = run_stage(
+        QueryExpansionStage(TAXONOMY, clock=FixedClock(NOW)),
+        request_for(topic_id=FEED_ONLY_TOPIC, use_model=True),
+    )
+
+    assert state.expansion is not None
+    assert state.expansion.warning == (
+        f"{FEED_ONLY_WARNING}; model expansion is not configured; searched with the template queries alone"
+    )
+
+
+MILITARY_AI_TOPIC: Final = "ld-2027-jan-feb-military-ai"
+
+
+def test_the_committed_military_ai_topic_is_a_preset_and_a_feed_topic_and_expands_with_its_preset(
+    committed: ArgumentTaxonomy,
+) -> None:
+    """The Blake tournament's topic (v1-e08-t30): config/feeds/military-ai.yaml names it and the taxonomy
+    has its preset, so {topic} is the coach's choice of 2026-12-07 and nothing is said, as before
+    v1-e08-t13. Through the search, with the topics the container builds from the same files."""
+    feed_lists = load_feed_directory(REPOSITORY / "config" / "feeds")
+    assert MILITARY_AI_TOPIC in search_topic_ids(feed_lists)
+    topics = SearchTopics(
+        known=tuple(dict.fromkeys((*(topic.id for topic in committed.topics), *search_topic_ids(feed_lists))))
+    )
+    provider = FakeSearchProvider("openalex")
+    service = service_over(provider, QueryExpansionStage(committed, clock=FixedClock(NOW)), topics=topics)
+    request = request_for(
+        "autonomous weapons", argument="precision-and-just-war", need="link", topic_id=MILITARY_AI_TOPIC
+    ).evolve(topic_id=MILITARY_AI_TOPIC)
+
+    outcome = asyncio.run(service.search(request))
+
+    assert [query.query for query in provider.queries] == [
+        "artificial intelligence for offensive military operations precision civilian casualties",
+        "autonomous weapons distinction and proportionality",
+        "autonomous weapons AI targeting accuracy",
+    ]
+    expansion = outcome.search.expansion
+    assert expansion is not None
+    assert (expansion.topic_id, expansion.warning) == (MILITARY_AI_TOPIC, None)
+    assert expansion.variables == {
+        "query": "autonomous weapons",
+        "topic": "artificial intelligence for offensive military operations",
+    }
 
 
 # A DA's link on a topic's plan mechanisms (v1-e08-t14) ---------------------------------------
@@ -1637,12 +1750,6 @@ def test_the_taxonomy_takes_a_preset_whose_largest_da_link_search_is_the_most_a_
     request = request_for("typed words", need="link", topic_id="test-topic", variables={"bill": "the bill"})
     assert len(expand(request, at_the_edge).queries) == 42
     assert len(parsed(crossing_taxonomy([], mechanisms=many_mechanisms(5))).topics[0].mechanisms) == 5
-    document = crossing_taxonomy()
-    document["arguments"][0]["templates"]["uniqueness"] = [
-        {"text": "{query} now"},
-        *({"text": f"{{query}} {entry['phrase']}"} for entry in many_mechanisms(41)),
-    ]
-    assert len(parsed(document).arguments[0].templates["uniqueness"]) == 42
 
 
 @pytest.mark.parametrize(
@@ -1760,16 +1867,53 @@ def test_a_taxonomy_whose_mechanism_link_templates_break_a_rule_is_refused_when_
         assert word in message
 
 
-def test_a_taxonomy_with_more_templates_for_one_pair_than_a_search_asks_is_refused() -> None:
-    document = crossing_taxonomy()
-    document["arguments"][0]["templates"]["uniqueness"] = [
+def templates_for_a_pair(count: int) -> list[dict[str, str]]:
+    """`count` distinct templates for one pair, the first naming only {query}."""
+    return [
         {"text": "{query} now"},
-        *({"text": f"{{query}} {entry['phrase']}"} for entry in many_mechanisms(42)),
+        *({"text": f"{{query}} {entry['phrase']}"} for entry in many_mechanisms(count - 1)),
     ]
-    with pytest.raises(
-        InvalidArgumentTaxonomy, match="test-da/uniqueness has 43 templates; a search asks at most 42"
-    ):
+
+
+@pytest.mark.parametrize(
+    ("argument", "need", "pair"),
+    [
+        pytest.param(0, "uniqueness", "test-da/uniqueness", id="a DA's need"),
+        pytest.param(1, "answers", "test-framework/answers", id="a framework's need"),
+    ],
+)
+def test_a_taxonomy_with_more_templates_on_one_pair_than_the_cap_is_refused_naming_the_pair_and_the_cap(
+    argument: int, need: str, pair: str
+) -> None:
+    """v1-e08-t13, the PM's ruling of 2026-12-11: at most 11 templates a pair. Twelve, far under the 42
+    queries a search may ask, is refused, and the message names the pair and the cap."""
+    document = small_taxonomy()
+    document["arguments"][argument]["templates"][need] = templates_for_a_pair(12)
+    with pytest.raises(InvalidArgumentTaxonomy) as refused:
         parsed(document)
+    assert str(refused.value) == (
+        f"test taxonomy: Value error, {pair} has 12 templates; a pair has at most 11 (MAX_TEMPLATES_PER_PAIR)"
+    )
+
+
+def test_a_taxonomy_with_the_cap_of_templates_on_one_pair_loads() -> None:
+    document = small_taxonomy()
+    document["arguments"][0]["templates"]["uniqueness"] = templates_for_a_pair(11)
+    assert len(parsed(document).arguments[0].templates["uniqueness"]) == MAX_TEMPLATES_PER_PAIR == 11
+
+
+def test_the_committed_taxonomy_largest_pair_is_the_coachs_eleven_impacts_at_the_cap(
+    committed: ArgumentTaxonomy,
+) -> None:
+    """The cap is the largest pair today (the PM's ruling of 2026-12-11): precision and just war's
+    impacts, reviewed by the coach on 2026-12-07; no other pair has more than 8."""
+    sizes = {
+        f"{argument.id}/{need}": len(templates)
+        for argument in committed.arguments
+        for need, templates in argument.templates.items()
+    }
+    assert sizes["precision-and-just-war/impact"] == MAX_TEMPLATES_PER_PAIR
+    assert max(size for pair, size in sizes.items() if pair != "precision-and-just-war/impact") == 8
 
 
 def test_the_committed_taxonomy_nhi_topic_crosses_the_politics_templates_the_coach_chose(
@@ -2318,7 +2462,11 @@ def test_the_committed_taxonomy_nhi_topic_pairs_the_agenda_item_with_the_templat
 
 
 def service_over(
-    provider: FakeSearchProvider, stage: QueryExpansionStage, searches: SearchRepository | None = None
+    provider: FakeSearchProvider,
+    stage: QueryExpansionStage,
+    searches: SearchRepository | None = None,
+    *,
+    topics: SearchTopics | None = None,
 ) -> FederatedSearchService:
     class Providers:
         providers = (provider,)
@@ -2333,6 +2481,7 @@ def service_over(
         clock=FixedClock(NOW),
         ids=SequentialIdGenerator("SRCH"),
         expand=stage,
+        topics=SearchTopics() if topics is None else topics,
     )
 
 

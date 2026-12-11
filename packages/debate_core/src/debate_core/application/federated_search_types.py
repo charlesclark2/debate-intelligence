@@ -72,7 +72,11 @@ class ExpansionRequest(DomainModel):
     argument: NonEmptyText = Field(description="The argument's id or an alias: `politics-da`, `ptx`.")
     need: NonEmptyText = Field(description="The need's id or an alias: `link`, `uq`, `at`.")
     topic_id: NonEmptyText | None = Field(
-        default=None, description="A topic preset whose variables fill the templates, such as {topic}."
+        default=None,
+        description=(
+            "The search's topic, whose preset's variables fill the templates, such as {topic}; a topic only "
+            "a feed file names has none, and the expansion says so (v1-e08-t13)."
+        ),
     )
     variables: dict[str, NonEmptyText] = Field(
         default_factory=dict[str, NonEmptyText],

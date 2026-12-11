@@ -130,7 +130,13 @@ class SearchExpansion(DomainModel):
     taxonomy_version: NonEmptyText = Field(description="The `config/argument_taxonomy.yaml` version used.")
     argument: NonEmptyText = Field(description="The argument's id, after any alias was resolved.")
     need: NonEmptyText = Field(description="The need's id, after any alias was resolved.")
-    topic_id: NonEmptyText | None = Field(default=None, description="The topic preset used, if any.")
+    topic_id: NonEmptyText | None = Field(
+        default=None,
+        description=(
+            "The topic the search named, if any: a topic preset, or a topic only a feed file names, which "
+            "`warning` then says has no preset (v1-e08-t13)."
+        ),
+    )
     variables: dict[str, str] = Field(description="The value every variable was filled with.")
     queries: tuple[ExpandedQuery, ...] = Field(
         min_length=1, description="Every query asked, templates' first and then a model's, in order."
@@ -143,7 +149,11 @@ class SearchExpansion(DomainModel):
         default=None, description="The model call whose suggestions were added; None when none were."
     )
     warning: NonEmptyText | None = Field(
-        default=None, description="Why model expansion was asked for and the templates were used alone."
+        default=None,
+        description=(
+            "What the expansion did without: a topic preset, so {topic} was the query (v1-e08-t13), and why "
+            "model expansion was asked for and the templates were used alone; both, joined by '; '."
+        ),
     )
     generic_links: bool = Field(
         default=False,

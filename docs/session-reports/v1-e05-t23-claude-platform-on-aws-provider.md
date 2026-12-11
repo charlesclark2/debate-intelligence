@@ -6,53 +6,227 @@
 | Spec | [`plan_specs/v1/e05-model-router/t23-claude-platform-on-aws-provider.yaml`](../../plan_specs/v1/e05-model-router/t23-claude-platform-on-aws-provider.yaml) |
 | Epic / release | `v1-e05-model-router` / `v1.2` |
 | Branch | `task/v1-e05-t23-claude-platform-on-aws-provider` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+A route can now name `provider: anthropic_api` (the first-party Claude API, with a key) or
+`provider: claude_platform_aws` (Claude Platform on AWS, SigV4-signed with `models.aws_profile`'s
+keys), with a bare Claude model id. One adapter, `debate_core.integrations.claude_platform`, serves
+both: `generate_structured` on the Messages API with structured outputs, the route's effort, the
+existing backoff and repair guard, and every SDK error translated into the port's errors.
+`build_model_router` now builds one router per provider the routing file names and dispatches each
+task class to its route's provider, inside the same usage log, pricing, budget guard and
+record/replay as before; embeddings and rerank stay on Bedrock. `doctor --claude` checks each
+provider's setting and credentials with one unbilled `GET /v1/models`. The 5.5 candidate routes are
+in `config/candidate_routing.claude-5-5.yaml`, read by name, so dev's default routes stay on 4.x and
+v1-e09-t12 records through `--routing-file`.
+
+The Goal stays `InProgress` (the branch merges with `--partial`): three things are not done in
+this session, all by the PM's ruling or for the operator: the 5.5
+prices (ac4, the coach reads the page; a marked TODO until then), the live first call (ac8, an
+operator block below, which needs the prices), and ac6's Terraform (deferred to follow-up work).
+**The PM should look first at** the Deviations: the eval runner in `scripts/`, the candidate file's
+place in `config/`, and that a Claude route refuses a temperature.
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `claude-platform-on-aws-provider` | DONE except the operator's parts | ac1, ac2, ac3, ac5 and ac7 pass; ac4's prices and ac8's live call wait on the operator; ac6 is deferred by the PM |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: `ModelProvider` gains both providers; the schema's rules for them, Bedrock's unchanged; failing first | PASS | Red run, with only the enum values and no rules: `uv run pytest packages/debate_core/tests/integrations/models/test_routing_policy.py` → 14 failed, 84 passed, every failure `DID NOT RAISE RoutingConfigError`. Green: see the node criterion below. Mutants 1-4 below |
+| ac2: dispatch by provider; embeddings and rerank on Bedrock; usage log, budget, pricing and record/replay wrap Claude calls as Bedrock's | PASS | Red run against the factory that took one router: `test_factory_dispatch.py` → 13 failed (11 `TypeError: 'dict' object is not callable`, as the old factory called the mapping; 2 `DID NOT RAISE`). Green: `test_factory_dispatch.py`, 15 passed. Mutant 5 below |
+| ac3: the Claude router on both clients; structured outputs, validation, repair, effort, stop reasons, retries, usage; failing first | PASS | Red run against a refuse-nothing skeleton of `router.py`: `test_router.py` → 42 failed, 5 passed in 82.57 s. The 5 that passed: the two debug-log tests (the skeleton signed with keys that carry no session token, so there was nothing to leak), the schema-request test, the signed-with-`models.aws_profile` test, and a no-temperature test since replaced. The log-quieting therefore rests on mutant 13. `test_contract.py` runs the router contract suite over both providers. Mutants 6-15 below |
+| ac4: `model_pricing.yaml` gains the 5.5 entries from the Claude page, with `as_of`, `source` and the long-prompt tier; the header names both pages | PARTIAL | The header names both pages; the file and `ModelPricing` take a `long_prompt` tier (test_usage.py, mutant 16). **The two entries are a marked TODO**: the PM's ruling is that the coach reads them. Operator follow-up 1 |
+| ac5: the eval runner sends complex_reasoning to Sonnet 5.5 and high_volume to Haiku 5.5 without moving dev's routes, by a test | PASS | `tests/scripts/test_run_card_span_eval_claude_routes.py` (2 passed): `--routing-file config/candidate_routing.claude-5-5.yaml` builds both Claude routes through `real_routers`, and dev's file is unchanged |
+| ac6: IAM grant and budget-alarm filter for claude_platform_aws | NOT RUN | Deferred to follow-up work by the PM (2026-12-11) |
+| ac7: doctor reports each provider's setting and reachability without a billed call | PASS | `test_reachability.py` (10 passed) and `packages/debate_cli/tests/commands/test_doctor_claude.py` (4 passed): the key or the workspace id, one `GET /v1/models`, 401/403 as refused. Mutant 18 below |
+| ac8: the runbook section, and one live dev call on each new route with its priced cost in the usage record | PARTIAL | The runbook is [docs/runbooks/claude-api-provider.md](../runbooks/claude-api-provider.md). The first-call module (`python -m debate_core.integrations.claude_platform.first_call`) goes through `build_model_router` in live mode, so each call's usage record is priced; `test_first_call.py` (14 passed) drives it over the real adapter and a mock transport. **The live call is the operator's**, after the prices: operator follow-up 2 |
+| Node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "routing or claude_platform or factory or budget or pricing or doctor"` | PASS | 599 selected, 599 passed in 42.5 s (`-n auto`) |
+
+## Mutants
+
+Twenty, each applied alone to the committed code, run against the test files of its criterion with
+`-n 0`, and restored with `git checkout HEAD --` (harness: one change, its tests, the failing tests
+and their reasons, the restore). **All 20 were caught.** None was caught only by a crash of the
+test itself; mutant 5's failure is the program's own `KeyError`, which is the behaviour the check
+exists to replace with an error naming the setting.
+
+| # | Criterion | Change | Caught by |
+|---|---|---|---|
+| 1 | ac1 | routing_policy.py: a claude_platform_aws route without a region allowed | test_a_claude_platform_route_without_a_region_is_refused: DID NOT RAISE RoutingConfigError |
+| 2 | ac1 | an inference_profile on a Claude route allowed | test_an_inference_profile_on_a_claude_route_is_refused, both providers: DID NOT RAISE |
+| 3 | ac1 | the bare-Claude-id check removed | 4 failed: a Bedrock id and a non-Claude id on each provider, DID NOT RAISE |
+| 4 | ac1 | a temperature on a Claude route allowed | test_a_temperature_on_a_claude_route_is_refused, both providers: DID NOT RAISE |
+| 5 | ac2 | factory.py: no check for a provider with no factory | test_a_provider_the_file_routes_to_with_no_router_passed_in_is_refused_before_any_is_built, and the single-factory test: a `KeyError` from the unguarded lookup, where the test asks for the `ConfigurationError` naming the setting |
+| 6 | ac3 | router.py: a call's temperature not refused | test_a_temperature_is_refused_before_anything_is_sent: DID NOT RAISE ValueError; the contract override for both providers fails too, as the request is sent |
+| 7 | ac3 | the route's effort not sent | test_the_routes_effort_is_sent_and_an_unset_one_is_not: KeyError 'effort' on the request body |
+| 8 | ac3 | the stop reason not checked | 5 failed, among them the max_tokens, refusal and pause_turn answers: DID NOT RAISE InvalidModelOutput |
+| 9 | ac3 | failures.py: 429 not retried | 3 failed: the Retry-After wait, the dated Retry-After, the rate limit outlasting the attempts (1 attempt, 3 expected) |
+| 10 | ac3 | a Retry-After past 60 s waited out | test_a_retry_after_longer_than_the_cap_fails_at_once_carrying_the_wait: the call was sent again |
+| 11 | ac3 | the SDK's own retries on (2) | 10 failed: the retry and backoff tests saw extra attempts and waits, or DID NOT RAISE ModelUnavailableError (81 s, the SDK's own sleeps) |
+| 12 | ac3 | the AWS request not signed | the two signing tests: no authorization header |
+| 13 | ac3 | botocore's signer log not dropped | test_debug_logs_carry_no_key_secret_or_session_token[claude_platform_aws]: the session token is in the log |
+| 14 | ac3 | cache tokens not counted as input | test_a_valid_answer_is_the_schemas_instance_...: input tokens 120, 130 expected |
+| 15 | ac3 | failures.py: 401 not access-denied | 3 failed: 401 is ModelRequestRejected, not ModelAccessDenied naming the setting to check |
+| 16 | ac4 | usage.py: an unknown prompt length priced below the long-prompt tier | test_pricing_the_budget_ceiling_of_a_tiered_model_is_at_its_tier: 0.0050 against 0.0250 |
+| 17 | settings | the per-user file no longer refuses the key | test_the_per_user_credentials_file_refuses_the_key_by_name |
+| 18 | ac7 | reachability.py: a 401 not read as unreachable | test_a_refused_key_is_unreachable_naming_the_setting[401]: reachable None, False expected |
+| 19 | ac8 | first_call.py: the probe's output cap not passed | test_every_call_is_capped_at_the_probe_output_limit: {2048, 16384} |
+| 20 | ac8 | first_call.py: Bedrock routes not skipped | test_a_generative_route_to_bedrock_is_not_called: the call reached Bedrock's stand-in |
+
+Mutant 20 would have survived as the tests first stood: no test routed a generative class to
+Bedrock, so the first call's skip of Bedrock routes was untested. `test_a_generative_route_to_bedrock_is_not_called`
+was added before the run (commit e5579a1).
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* **`packages/debate_core/src/debate_core/integrations/claude_platform/`** (new): the adapter.
+  `router.py` (the router, its request, signing and answer handling), `failures.py` (SDK errors to
+  port errors), `errors.py` (configuration errors naming the setting), `reachability.py` (the
+  doctor's check), `first_call.py` (the operator's first call), `__init__.py` (the factories a
+  composition root passes, importing no SDK).
+* **`integrations/models/`**: `routing_policy.py` (the Claude routes' rules, `providers`),
+  `factory.py` and the new `provider_dispatch.py` (one router per provider, dispatch by route),
+  `usage.py` (the long-prompt tier), `usage_router.py`.
+* **`domain/model_contracts.py`**: the two `ModelProvider` values.
+* **`application/settings.py`**: `providers.anthropic_api_key` (a secret, `.env` or environment
+  only, refused in the per-user file), `models.claude_workspace_id` (never in a committed profile),
+  and `models.provider` refusing the Claude values (the provider is a route's).
+* **`packages/debate_cli`**: the container passes `real_routers` at its three router sites;
+  `doctor --claude`; `debate-cli` requires `debate-core[claude]`.
+* **`config/`**: `candidate_routing.claude-5-5.yaml` (new); `model_pricing.yaml`'s header and TODO.
+* **`docs/runbooks/claude-api-provider.md`** (new).
+* **`pyproject.toml`**: two import-linter contracts keeping the Anthropic SDK and `httpx2` inside the
+  adapter; **`packages/debate_core/pyproject.toml`**, **`uv.lock`**: the `claude` extra,
+  `anthropic[aws]` 2.20.0.
+* **Tests**: `packages/debate_core/tests/integrations/claude_platform/` (new, 6 files),
+  `integrations/models/` (routing, dispatch, usage), `debate_cli/tests` (doctor, installation),
+  `tests/scripts/test_run_card_span_eval_claude_routes.py` (new), `tests/architecture/test_import_contracts.py`.
+* **`scripts/run_card_span_eval.py`**: builds its recording router with `real_routers`.
 
 ## Deviations from the spec
 
-None.
+1. **`scripts/run_card_span_eval.py` and `tests/scripts/`, outside `constraints.packages`.** ac5
+   asks the eval runner to reach the new provider, and the runner builds its own recording router:
+   it passed Bedrock's factory alone, so a Claude route would have been refused. The change is one
+   call (`real_routers(registry, settings)`), and its test is in `tests/scripts/`.
+2. **`tests/architecture/test_import_contracts.py`, outside `constraints.packages`.** The two new
+   import-linter contracts need a planted violation each, or the always-run
+   `test_every_configured_contract_is_proven_to_fail` fails. Five violations were added, each shown
+   failing with the contracts removed (6 failed, the proof test included) and passing with them.
+3. **The candidate routes are `config/candidate_routing.claude-5-5.yaml`**, not a file under an
+   evaluation folder, because a run prices its calls from `model_pricing.yaml` beside its routing
+   file. The name matches no `model_routing.*.yaml` glob, so no profile reads it, the build does not
+   bundle it, and the promotion gate and `test_usage.py`'s every-routed-model-is-priced check do not
+   watch it.
+4. **A Claude route, and a Claude call, take no temperature.** The SDK (2.20.0) sends
+   `anthropic-version: 2026-10-21`, which refuses `temperature` on every model, and its `create`
+   no longer accepts one. So the schema refuses `temperature` on a Claude route, the router refuses
+   a call whose `ModelParams` sets one, and the contract suite's
+   `test_per_call_overrides_are_reported_on_the_route` is overridden for the Claude routes to check
+   the refusal instead.
+5. **`max_tokens` is required on a Claude route**, as the Messages API requires it.
+6. **`models.provider` refuses `anthropic_api` and `claude_platform_aws`**: a provider is chosen per
+   route, and the setting chooses only between the fake and the real routers. The error says so.
+7. **Bedrock left the doctor's and the installation test's pinned lists of the container's direct
+   integration imports**: the container now reaches Bedrock's factory through
+   `claude_platform.real_routers`, and the lists pin direct imports only.
+8. **ac6 is deferred** and **ac4's prices and ac8's live call are the operator's**, by the PM's
+   ruling of 2026-12-11.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **Our own SigV4 signing for Claude Platform on AWS.** The SDK's signer builds
+  `boto3.Session(profile_name=None)`, which reads `AWS_PROFILE` (and raised `ProfileNotFound` in a
+  test even with explicit keys). `SignedClaudePlatformClient` turns it off (`skip_auth=True`) and
+  signs each prepared request with the keys of `models.aws_profile`'s botocore session, read in a
+  thread per call. The SDK reads no key, base URL or workspace from the environment: each client is
+  given its own, and a test sets every such variable to a wrong value.
+* **botocore's signer log is dropped on the signing thread.** `botocore.auth` logs the canonical
+  request, session token included, at DEBUG; a thread-local filter drops it while signing, as the
+  Secrets Manager adapter does (v1-e40-t02). Bedrock's own calls log the same way: follow-up work.
+* **Retries**: the SDK's are off (`max_retries=0`); 429, 5xx and 529 are retried under the route's
+  `max_attempts` with Bedrock's jittered backoff. A Retry-After up to 60 s
+  (`MAX_RETRY_WAIT_SECONDS`) is waited; a longer one fails the call as rate-limited, carrying the
+  wait. A timeout is not retried, as the request may have been billed.
+* **Usage**: cache-creation and cache-read tokens are counted as input tokens at the input rate.
+  Nothing caches today; when something does, the pricing needs a split (follow-up work).
+* **The long-prompt tier prices a ceiling at the higher rate** when the prompt's length is not yet
+  known, so a budget is never checked against less than the call can cost.
+* **Effort is sent when the route sets it, and not required**: the candidate routes set it, since
+  Sonnet 5.5's default is `high` and Haiku 5.5's `medium`.
+* **A refusal's stop category is named in the error, never its explanation.**
+* **The key is refused in the per-user credentials file**, which every folder's commands read; it
+  belongs to the checkout's `.env`, under the Console spend limit.
+* **The first call writes to the operator's real usage log**, as any live call does: ac8 asks for
+  the priced cost in the usage record. It is run from the checkout that holds the key, with
+  `uv run --project <worktree>`, so the key is never copied into the worktree.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+1. **The 5.5 prices (ac4).** On the [Claude pricing page](https://platform.claude.com/docs/en/about-claude/pricing),
+   read, for the first-party Claude API:
+   * `claude-sonnet-5-5`: input and output, per million tokens;
+   * `claude-haiku-5-5`: input and output up to the long-prompt threshold, the threshold (input
+     tokens), and input and output past it;
+   * the day you read them.
 
-None.
+   Send them to the session (or the PM), and they go into `config/model_pricing.yaml` with `as_of`
+   and `source`. Until then every budgeted call to these models is refused before it is sent,
+   including the first call below.
+
+2. **The doctor check**, before step 3. Where: your Mac, from the main checkout, which holds the key,
+   with the task worktree's code. A few seconds; one `GET /v1/models`, which is not billed:
+
+   ```zsh
+   cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence
+   WT="$HOME/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e05-t23-claude-platform-on-aws-provider"
+   DEBATE_ENV=dev uv run --frozen --project "$WT" debate-research doctor --claude
+   ```
+
+   Success: the `Claude anthropic_api` row reads `the key is accepted (GET /v1/models)`. The
+   `claude_platform_aws` row reads `not set` until the subscription works.
+
+3. **The first live call on each new route (ac8)**, after the prices are committed and the doctor
+   check passes. Where: the same. Under a minute; two calls, each a fraction of a cent, written to
+   the dev usage log under `~/.debate-research/dev` (or your `storage.data_dir`):
+
+   ```zsh
+   cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence
+   WT="$HOME/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e05-t23-claude-platform-on-aws-provider"
+   if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else DEBATE_ENV=dev uv run --frozen --project "$WT" python -m debate_core.integrations.claude_platform.first_call --routing-file "$WT/config/candidate_routing.claude-5-5.yaml"; echo "first call exit=$?"; fi
+   ```
+
+   Success: `first call exit=0`, a table with two `accepted` rows (`complex_reasoning` on
+   `claude-sonnet-5-5`, `high_volume` on `claude-haiku-5-5`), each with tokens and a `$` cost, and a totals line. Paste the table and
+   the totals line back. They hold no key, workspace id or account id. A `failed (UnpricedModelError`
+   row means step 1 is not committed yet; `refused (ModelAccessDenied` means the key: see step 2.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **ac6's Terraform** (v1-e05, deferred by the PM): grant `DebateDevBedrockInvoker` the Claude
+  Platform on AWS inference action, scoped to the dev workspace and models where the service
+  allows it, and make `model_spend_budget` count the Marketplace charges. Needed only once the
+  subscription works.
+* **Bedrock's own botocore DEBUG logging** (v1-e05): Bedrock's calls go through botocore's signer
+  and endpoint loggers too, which print the session token and bodies at DEBUG; the Claude adapter's
+  thread-local filter could be shared.
+* **`ANTHROPIC_CUSTOM_HEADERS`** (v1-e05): the SDK still applies this variable's headers to every
+  request. Nothing sets it, and it cannot move a call or change its credentials, but the adapter
+  could clear it.
+* **A price split by provider** (v1-e05): one entry per bare model id serves both Claude providers.
+  Should the Marketplace listing charge otherwise, the two need entries of their own, and cache
+  tokens would need their own rates once anything caches.
+* **Effort levels in v1-e09-t12**: the candidate file sets `effort: medium` on both routes; an
+  evaluation of other levels uses copies of the file, one per level.
+* **`MAX_TEMPERATURE`'s docstring** in `domain/model_contracts.py` still describes Bedrock's range
+  only; it could say a Claude route takes none.
 
 ## PM review
 

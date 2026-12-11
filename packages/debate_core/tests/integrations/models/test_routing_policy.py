@@ -13,6 +13,7 @@ identifiers, so they survive the next model release.
 
 from __future__ import annotations
 
+import fnmatch
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -24,6 +25,7 @@ from debate_core.application.settings import ConfigurationError, find_repository
 from debate_core.domain.model_contracts import Effort, ModelParams, ModelProvider, ResolvedRoute, TaskClass
 from debate_core.integrations.models import ROUTING_SCHEMA_VERSION, ModelRoute, RoutingPolicy
 from debate_core.integrations.models.routing_policy import DEFAULT_MAX_ATTEMPTS
+from debate_core.integrations.models.usage import PRICING_FILE_NAME
 
 REPOSITORY_ROOT = find_repository_root(Path(__file__).parent)
 
@@ -804,7 +806,9 @@ def test_a_bedrock_route_may_still_name_an_anthropic_prefixed_model(write_routin
 # The evaluation's candidate routes (v1-e05-t23, ac5)
 # ---------------------------------------------------------------------------------------------
 
-CANDIDATE_ROUTING_FILE = Path("config") / "eval_routing" / "claude-5-5.yaml"
+CANDIDATE_ROUTING_FILE = Path("config") / "candidate_routing.claude-5-5.yaml"
+"""Beside config/model_pricing.yaml, which a run reading it prices its calls from, and named so that
+no `model_routing.*.yaml` glob (the build's bundle, the pricing pin, the eval gate) matches it."""
 
 
 @pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
@@ -829,6 +833,17 @@ def test_the_candidate_file_sends_card_cutting_to_sonnet_5_5_and_classification_
 
 
 @pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
+def test_the_candidate_file_is_priced_from_the_one_pricing_file() -> None:
+    """A run reads `model_pricing.yaml` beside its routing file; a missing one prices nothing."""
+    assert REPOSITORY_ROOT is not None
+
+    assert (REPOSITORY_ROOT / CANDIDATE_ROUTING_FILE).parent / PRICING_FILE_NAME == (
+        REPOSITORY_ROOT / "config" / "model_pricing.yaml"
+    )
+    assert not fnmatch.fnmatch(CANDIDATE_ROUTING_FILE.name, "model_routing.*.yaml")
+
+
+@pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
 def test_the_candidate_file_keeps_dev_for_everything_else_and_leaves_dev_on_4_x() -> None:
     """dev's default routes stay on the 4.x models: the candidate file is read by name, never by a profile."""
     assert REPOSITORY_ROOT is not None
@@ -850,6 +865,6 @@ def test_the_candidate_file_keeps_dev_for_everything_else_and_leaves_dev_on_4_x(
         assert development[task_class].provider is ModelProvider.BEDROCK
         assert "-4-" in development[task_class].model_id
     assert all(
-        "eval_routing" not in path.read_text(encoding="utf-8")
+        "candidate_routing" not in path.read_text(encoding="utf-8")
         for path in sorted((REPOSITORY_ROOT / "config" / "profiles").glob("*.toml"))
     )

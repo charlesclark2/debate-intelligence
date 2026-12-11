@@ -1265,10 +1265,11 @@ class ServiceContainer:
         registry = PromptRegistry.load(root / DEFAULT_PROMPT_DIRECTORY)
         real_router = None
         if mode is not ModelMode.REPLAY and settings.models.provider is not ModelProvider.FAKE:
-            # Imported here, not at module scope: only a record or live run needs the AWS SDK.
-            from debate_core.integrations.bedrock import bedrock_router_factory
+            # Imported here, not at module scope: only a record or live run needs a provider's SDK,
+            # and only the providers the routing file names are built (v1-e05-t23).
+            from debate_core.integrations.claude_platform import real_routers
 
-            real_router = bedrock_router_factory(registry)
+            real_router = real_routers(registry, settings)
         router = build_model_router(
             settings,
             mode=mode,
@@ -1845,10 +1846,11 @@ class ServiceContainer:
         mode = resolve_model_mode(None)
         real_router = None
         if mode is not ModelMode.REPLAY and settings.models.provider is not ModelProvider.FAKE:
-            # Imported here, not at module scope: only a record or live run needs the AWS SDK.
-            from debate_core.integrations.bedrock import bedrock_router_factory
+            # Imported here, not at module scope: only a record or live run needs a provider's SDK,
+            # and only the providers the routing file names are built (v1-e05-t23).
+            from debate_core.integrations.claude_platform import real_routers
 
-            real_router = bedrock_router_factory(registry)
+            real_router = real_routers(registry, settings)
         router = build_model_router(
             settings,
             mode=mode,
@@ -2181,10 +2183,11 @@ class ServiceContainer:
         mode = resolve_model_mode(None)
         real_router = None
         if mode is not ModelMode.REPLAY and settings.models.provider is not ModelProvider.FAKE:
-            # Imported here, not at module scope: only a record or live run needs the AWS SDK.
-            from debate_core.integrations.bedrock import bedrock_router_factory
+            # Imported here, not at module scope: only a record or live run needs a provider's SDK,
+            # and only the providers the routing file names are built (v1-e05-t23).
+            from debate_core.integrations.claude_platform import real_routers
 
-            real_router = bedrock_router_factory(registry)
+            real_router = real_routers(registry, settings)
         router = build_model_router(
             settings,
             mode=mode,

@@ -63,7 +63,7 @@ def envelope_of(result: Result) -> dict[str, Any]:
 
 # Read by hand from debate_cli/container.py, as tests/test_installation.py does.
 WIRED_INTEGRATIONS = [
-    "debate_core.integrations.bedrock",
+    "debate_core.integrations.claude_platform",
     "debate_core.integrations.cloudwatch_audit",
     "debate_core.integrations.cognito",
     "debate_core.integrations.crossref_doi",

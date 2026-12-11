@@ -1,0 +1,118 @@
+"""The card span eval runner records on the Claude candidate routes, and dev stays on 4.x (v1-e05-t23, ac5).
+
+`scripts/run_card_span_eval.py --routing-file config/candidate_routing.claude-5-5.yaml` is how
+v1-e09-t12 records Sonnet 5.5. The recording router it builds is checked here with each provider's
+factory replaced by a spy, so nothing is built that could call a model, and no key is needed.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from debate_core.application import settings as settings_module
+from debate_core.application.ports.model_router import ModelRouter
+from debate_core.domain.model_contracts import ModelProvider, TaskClass
+from debate_core.integrations import bedrock, claude_platform
+from debate_core.integrations.models.prompt_registry import PromptRegistry
+from debate_core.integrations.models.routing_policy import RoutingPolicy
+from debate_core.testing.fakes.model_router import ScriptedModelRouter
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = REPO_ROOT / "scripts" / "run_card_span_eval.py"
+CANDIDATE = REPO_ROOT / "config" / "candidate_routing.claude-5-5.yaml"
+
+
+def _load() -> Any:
+    spec = importlib.util.spec_from_file_location("run_card_span_eval_under_test", SCRIPT)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+runner = _load()
+
+
+class Spies:
+    """Every router a provider's factory was asked for: the provider, the policy and the profile."""
+
+    def __init__(self) -> None:
+        self.built: list[tuple[ModelProvider, RoutingPolicy]] = []
+
+    def bedrock_factory(self, registry: PromptRegistry) -> Any:
+        del registry
+
+        def build(policy: RoutingPolicy, *, aws_profile: str | None) -> ModelRouter:
+            del aws_profile
+            self.built.append((ModelProvider.BEDROCK, policy))
+            return ScriptedModelRouter()
+
+        return build
+
+    def claude_router(
+        self, policy: RoutingPolicy, *, provider: ModelProvider, **bound: object
+    ) -> ModelRouter:
+        del bound
+        self.built.append((provider, policy))
+        return ScriptedModelRouter()
+
+
+@pytest.fixture
+def spies(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Spies:
+    spies = Spies()
+    monkeypatch.setattr(bedrock, "bedrock_router_factory", spies.bedrock_factory)
+    monkeypatch.setattr(claude_platform, "claude_model_router", spies.claude_router)
+    monkeypatch.setenv("DEBATE_STORAGE__DATA_DIR", str(tmp_path / "data"))
+    # The main checkout's .env holds the real API key; this test reads no .env at all.
+    monkeypatch.setattr(settings_module, "_default_dotenv_path", lambda: None)
+    return spies
+
+
+def _recording_router(*options: str, cassettes: Path) -> ModelRouter:
+    arguments = runner._arguments(
+        [
+            "--model-mode",
+            "record",
+            "--max-cost",
+            "3",
+            "--environment",
+            "dev",
+            "--route",
+            "complex_reasoning",
+            *options,
+        ]
+    )
+    registry = PromptRegistry.load(REPO_ROOT / "prompts")
+    return runner._recording_router(arguments, registry, cassettes)
+
+
+def test_the_routing_file_option_records_card_cutting_on_sonnet_5_5_through_the_claude_api(
+    spies: Spies, tmp_path: Path
+) -> None:
+    _recording_router("--routing-file", str(CANDIDATE), cassettes=tmp_path / "cassettes")
+
+    providers = {provider for provider, _ in spies.built}
+    assert providers == {ModelProvider.ANTHROPIC_API, ModelProvider.BEDROCK}
+    (policy,) = {id(policy): policy for _, policy in spies.built}.values()
+    assert policy.route_for(TaskClass.COMPLEX_REASONING).provider is ModelProvider.ANTHROPIC_API
+    assert policy.route_for(TaskClass.COMPLEX_REASONING).model_id == "claude-sonnet-5-5"
+    assert policy.route_for(TaskClass.HIGH_VOLUME).provider is ModelProvider.ANTHROPIC_API
+    assert policy.route_for(TaskClass.HIGH_VOLUME).model_id == "claude-haiku-5-5"
+
+
+def test_without_the_option_the_runner_records_on_devs_4_x_routes_through_bedrock_alone(
+    spies: Spies, tmp_path: Path
+) -> None:
+    assert runner._arguments([]).routing_file == REPO_ROOT / "config" / "model_routing.dev.yaml"
+
+    _recording_router(cassettes=tmp_path / "cassettes")
+
+    assert {provider for provider, _ in spies.built} == {ModelProvider.BEDROCK}
+    (_, policy), *_ = spies.built
+    assert "-4-" in policy.route_for(TaskClass.COMPLEX_REASONING).model_id

@@ -1,12 +1,14 @@
 # Candidate routes for evaluating the Claude 5.5 models on the first-party Claude API
 # (v1-e05-t23-claude-platform-on-aws-provider, ac5). Not an environment's routing file: no profile
-# names it, the build does not bundle it, and dev keeps config/model_routing.dev.yaml's 4.x routes as
-# its default. An evaluation reads it by name, so v1-e09-t12 can record Sonnet 5.5 and a later task
+# names it, and its name matches no `model_routing.*.yaml` glob, so the build does not bundle it and
+# the eval gate does not watch it; dev keeps config/model_routing.dev.yaml's 4.x routes as its
+# default. It sits beside config/model_pricing.yaml because a run prices its calls from the pricing
+# file beside its routing file. An evaluation reads it by name, so v1-e09-t12 can record Sonnet 5.5 and a later task
 # Haiku 5.5 without moving dev:
 #
-#   uv run scripts/run_card_span_eval.py --routing-file config/eval_routing/claude-5-5.yaml \
+#   uv run scripts/run_card_span_eval.py --routing-file config/candidate_routing.claude-5-5.yaml \
 #     --model-mode record --max-cost 3 --cassettes <a root of its own> --split dev
-#   DEBATE_MODELS__ROUTING_FILE=config/eval_routing/claude-5-5.yaml \
+#   DEBATE_MODELS__ROUTING_FILE=config/candidate_routing.claude-5-5.yaml \
 #     uv run debate-research landscape evaluate ...
 #
 # complex_reasoning (card.select, card.markup) goes to Claude Sonnet 5.5 and high_volume (the

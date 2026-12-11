@@ -28,7 +28,7 @@ from pydantic import SecretStr
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.settings import Settings
 from debate_core.domain.model_contracts import ModelProvider
-from debate_core.integrations.bedrock import bedrock_router_factory
+from debate_core.integrations import bedrock
 from debate_core.integrations.bedrock.prompt_rendering import PromptRenderer, refuse_unregistered_prompt
 from debate_core.integrations.claude_platform.errors import CLAUDE_EXTRA, ClaudeNotInstalledError
 from debate_core.integrations.models.factory import RealRouterFactory
@@ -103,8 +103,12 @@ def claude_router_factories(
 
 
 def real_routers(registry: PromptRegistry, settings: Settings) -> dict[ModelProvider, RealRouterFactory]:
-    """Every provider's factory: what a composition root passes as `build_model_router`'s `real_router`."""
+    """Every provider's factory: what a composition root passes as `build_model_router`'s `real_router`.
+
+    Bedrock's is looked up on its module when this is called, so a test that stands in for
+    `debate_core.integrations.bedrock.bedrock_router_factory` stands in for it here too.
+    """
     return {
-        ModelProvider.BEDROCK: bedrock_router_factory(registry),
+        ModelProvider.BEDROCK: bedrock.bedrock_router_factory(registry),
         **claude_router_factories(registry, settings),
     }

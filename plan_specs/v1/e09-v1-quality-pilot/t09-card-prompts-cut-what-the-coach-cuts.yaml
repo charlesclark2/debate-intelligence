@@ -67,7 +67,7 @@ spec:
         raises dev selection F1 and read-text completeness with unsupported_text_rate 0, its held-out
         score is recorded once, and the coach has reviewed its five lowest dev cards (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -874,7 +874,7 @@ def test_a_record_s_replay_is_written_beside_it_and_reproduces_from_this_checkou
     recorded = json.loads(committed)
     assert _marks(replayed) == REPLAYED_MARKS
     assert replayed["run"]["mode"] == "replay"
-    assert replayed["run"]["replay_of"] == f"{ROUND_ONE_STEM}.json"
+    assert replayed["run"].get("replay_of") == f"{ROUND_ONE_STEM}.json"
     assert replayed["run"]["markup_snap_and_merge"] == card_selection.MARKUP_SNAP_AND_MERGE_REVISION == "1"
     for key in ("prompts", "route", "answered_by"):
         assert replayed[key] == recorded[key], key
@@ -1078,7 +1078,7 @@ def test_each_committed_replayed_report_stands_beside_the_record_it_replays(name
     record_name = name.removesuffix("__replayed.json") + ".json"
     recorded = json.loads((harness.DEFAULT_REPORTS / record_name).read_text(encoding="utf-8"))
 
-    assert replayed["run"]["replay_of"] == record_name
+    assert replayed["run"].get("replay_of") == record_name
     assert replayed["run"]["mode"] == "replay"
     assert replayed["run"]["markup_snap_and_merge"] == card_selection.MARKUP_SNAP_AND_MERGE_REVISION
     assert "markup_snap_and_merge" not in recorded["run"]

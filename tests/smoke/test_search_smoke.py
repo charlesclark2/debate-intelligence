@@ -464,3 +464,43 @@ def test_the_build_shows_a_saved_year_only_date_as_the_year_within_its_file(
         "2021-01-01T00:00:00+00:00",
         "year",
     )
+
+
+def test_crs_refresh_is_installed_and_without_a_key_names_the_setting(installed_cli: InstalledCli) -> None:
+    """v1-e07-t12: the build carries `crs refresh`, the command that fills the CRS catalog. With no
+    api.data.gov key in the run's environment it stops before asking Congress.gov anything, and the
+    message names the setting."""
+    run = installed_cli.run("--json", "crs", "refresh")
+
+    assert run.exit_code == ExitCode.DOMAIN_FAILURE, run.output
+    error = run.envelope()["error"]
+    assert isinstance(error, dict)
+    assert error["message"] == "crs: no api.data.gov key (DEBATE_PROVIDERS__API_DATA_GOV_KEY)"
+
+
+def test_crs_on_the_military_ai_topic_before_the_catalog_is_filled_names_the_refresh(
+    installed_cli: InstalledCli,
+) -> None:
+    """v1-e07-t12: the build's `config/feeds/military-ai.yaml` lists CRS. With CRS enabled and a key,
+    but no catalog in the scratch data directory, CRS is not configured, its reason names the refresh,
+    and nothing leaves the machine (the network guard fails the check on any attempt)."""
+    run = installed_cli.run(
+        "--json",
+        "search",
+        "autonomous weapon",
+        "--topic",
+        "ld-2027-jan-feb-military-ai",
+        "--providers",
+        "crs",
+        env={"DEBATE_PROVIDERS__ENABLED": '["crs"]', "DEBATE_PROVIDERS__API_DATA_GOV_KEY": "smoke-key"},
+    )
+
+    assert run.exit_code == ExitCode.DOMAIN_FAILURE, run.output
+    error = run.envelope()["error"]
+    assert isinstance(error, dict)
+    assert error["code"] == "NO_PROVIDER_ENABLED"
+    details = error["details"]
+    assert isinstance(details, dict)
+    [crs] = details["providers"]
+    assert (crs["provider"], crs["outcome"]) == ("crs", "not configured")
+    assert any("run `debate-research crs refresh` once" in reason for reason in crs["reasons"])

@@ -46,6 +46,9 @@ spec:
       # PM amendment 2026-12-11 (ruling 2): the refresh command, the container wiring, and the pinned
       # import lists in test_doctor.py and test_installation.py.
       - packages/debate_cli
+      # Found while building, 2026-12-11 (working agreement 5): `crs refresh` is a new user-facing
+      # command, so validate-dev's offline smoke checks gain two CRS checks in test_search_smoke.py.
+      - tests/smoke
     forbidden:
       - Scraping a page whose terms forbid automated access
       - Live calls in tests

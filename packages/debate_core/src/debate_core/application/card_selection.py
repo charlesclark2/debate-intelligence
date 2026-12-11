@@ -213,9 +213,10 @@ class CardSelector:
         result = await self._guard.generate(
             SELECTION_TASK_CLASS, prompt, MarkupSuggestion, policy=SELECTION_POLICY, check=check
         )
+        kept = tidied(result.output)
         return GeneratedCardMarkup(
             snapshot_id=snapshot_id,
-            markup=tidied(result.output) or result.output,
+            markup=result.output if kept is None else kept,
             metadata=result.metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
         )
 

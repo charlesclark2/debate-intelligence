@@ -365,9 +365,41 @@ only `crs`.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-11
 
 **Notes:**
+
+Accepted, Goal `Succeeded`, plain `scripts/task pr`. I checked the branch against `origin/dev`: it
+is rebased onto t11 (a4db4b1), the worktree is clean, and it has 10 commits and 32 files changed.
+
+1. **Built as ruled.** Rulings 1 to 6 are all built, and each is written into the spec as an
+   amendment. The provider calls only `api.congress.gov/v3/crsreport` and `/crsreport/<id>`. A result
+   is the PDF the API returns, over https, or nothing, so no congress.gov web page is ever fetched.
+   The catalog is filled by `crs refresh`, and each search adds only the updates since its date.
+   Details are cached by (id, version), go through the pacer, and stop after a `429`. Topic matching
+   uses cached details only. CRS is topic-gated, and no profile enables it.
+2. **The proposal met ac1.** It covered six sources, each with its options and terms. GAO is closed
+   for good reasons: robots.txt disallows its search, it has no API, and GovInfo's GAO collection is
+   frozen in 2008. The terms check was closed by the PM's note.
+3. **Tests.** There are 99 CRS tests, red first, and 20 planted mutants. One survived at first, and
+   a test was added that catches it. Pyright, ruff, the import contracts, the thin-handler check and
+   `validate_specs` are all clean. The affected set is the whole selection, so leaving it to the PR's
+   CI follows the working agreement.
+4. **The deviations are accepted:** `tests/smoke` joins the packages (working agreement 5), and
+   `DEBATE_PROVIDERS__CONGRESS_GOV_KEY` stays conditional on block 1's answer. Several decisions are
+   sound and accepted:
+   - the key travels in a header, never in the URL;
+   - a failed update fails CRS for that search rather than serving a stale catalog;
+   - the catalog's date moves only after a complete listing;
+   - archived products are kept.
+5. **The title stays as it is.** It still names GAO, but the spec's comment and description say the
+   Goal was narrowed. GAO's own follow-up task, which the PM owes in the next batch, will carry the
+   GAO half.
+6. **Operator follow-ups:** blocks 1 to 3 run from this worktree, before the merge. Their results go
+   into the next PM batch: enabling `crs` in dev after the smoke passes, and `CONGRESS_GOV_KEY` only
+   if block 1 answers `403`. The credentials docs, plural matching and GAO are follow-ups for the PM
+   to file.
+

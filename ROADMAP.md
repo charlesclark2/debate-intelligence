@@ -64,8 +64,8 @@ v2.3's extension work.
 | [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 125 | 107 | 550 |
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 104 | 88 | 380 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 27 | 22 | 131 |
-| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 57 | 45 | 176 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 9 | 4 | 72 |
+| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 57 | 46 | 176 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 10 | 4 | 74 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 33 | 28 | 172 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 32 | 25 | 102 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 80 | 57 | 145 |
@@ -545,7 +545,7 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [`search --within` narrows a saved search's results locally, with no provider call](plan_specs/v1/e08-research-workflows/t27-search-within-a-saved-search.yaml) `v1-e08-t27-search-within-a-saved-search` | Succeeded | 1 | 2.0 |
 | [An end-to-end auto-cut bundle of VERIFIED cards only verifies with exit 0](plan_specs/v1/e08-research-workflows/t28-an-auto-cut-bundle-that-verifies-clean-end-to-end.yaml) `v1-e08-t28-an-auto-cut-bundle-that-verifies-clean-end-to-end` | Succeeded | 1 | 1.0 |
 | [On a crossed search, the ranking puts the coach's relevant results above the providers' own order](plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml) `v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search` | Succeeded | 2 | 4.0 |
-| [Search and auto-cut know the January-February 2027 LD military AI topic, in time for Blake](plan_specs/v1/e08-research-workflows/t30-search-knows-the-ld-military-ai-topic.yaml) `v1-e08-t30-search-knows-the-ld-military-ai-topic` | Pending | 2 | 4.0 |
+| [Search and auto-cut know the January-February 2027 LD military AI topic, in time for Blake](plan_specs/v1/e08-research-workflows/t30-search-knows-the-ld-military-ai-topic.yaml) `v1-e08-t30-search-knows-the-ld-military-ai-topic` | Succeeded | 2 | 4.0 |
 
 
 ### v1.5 — V1 quality gate & team pilot
@@ -565,6 +565,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [Student/coach guide and team pilot](plan_specs/v1/e09-v1-quality-pilot/t07-team-pilot.yaml) `v1-e09-t07-team-pilot` | Pending | 2 | 14.0 |
 | [Card selection routes to Sonnet 4.6 in dev and prod, the model the golden evaluation chose](plan_specs/v1/e09-v1-quality-pilot/t08-card-selection-routes-to-sonnet-4-6.yaml) `v1-e09-t08-card-selection-routes-to-sonnet-4-6` | InProgress | 1 | 2.0 |
 | [The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split](plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml) `v1-e09-t09-card-prompts-cut-what-the-coach-cuts` | InProgress | 1 | 4.0 |
+| [Overlapping same-style markup spans are merged on offsets before the guard, so they cost no repair call and refuse no card](plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml) `v1-e09-t10-overlapping-underlines-merged-before-the-guard` | Pending | 2 | 3.0 |
 
 
 ### v1.6 — Public team website

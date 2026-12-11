@@ -348,7 +348,7 @@ My search for tests reading that config missed them: they build the paths anothe
 | `pyright` (whole project) | 0 errors |
 | `ruff format --check .` / `ruff check .` | clean |
 
-`packages/debate_core/tests/application` as a whole passes the 115-second bound and is left to the
+`packages/debate_core/tests/application` as a whole runs past the 115-second bound, so it is left to the
 pull request's `ci`.
 
 ## PM review

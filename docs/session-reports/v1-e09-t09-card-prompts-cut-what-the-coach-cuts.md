@@ -1344,9 +1344,27 @@ None. The operator pushes the branch and runs `scripts/task pr` after the PM's r
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-10
 
 **Notes:**
+
+Accepted, phase `Succeeded`, plain `scripts/task pr`. This session changed only this report and the
+spec's phase, and the worktree is clean.
+
+1. **ac3 is closed.** The coach's five verdicts are recorded word for word with no article text, and
+   the PM's ruling sits beside them. All three criteria now pass.
+2. **The inside-word count is the most useful new finding, and I'm correcting one conclusion from it.**
+   100 of 131 underline spans and 127 of 142 highlight spans in 1.1.0 have an edge inside a word.
+   260 of the 300 such edges are within 3 characters of a word edge, so they are miscounted offsets,
+   which is what the coach saw on `ld-016`. The report says a markup snap would erase the coach's 47
+   deliberate inside-word ends. It would not: a snap runs on the model's answer before the guard, and
+   the coach's spans are the golden fixtures it is scored against, which nothing snaps. The only cost
+   is the small scoring difference on those 47 edges. So a markup snap does not need to wait for the
+   next prompt version. The PM is amending v1-e09-t10, which already works at the same place in
+   `CardSelector.mark_up`, to widen the model's markup spans to whole words before merging them.
+3. **Underlining whole paragraphs or too widely** (`pf-022`, `pf-027`, 8 of 20 over the coach) stays
+   for the next `card.markup` version, after Blake.
+

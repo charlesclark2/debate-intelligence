@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Task | `v1-e09-t10-overlapping-underlines-merged-before-the-guard` — Overlapping same-style markup spans are merged on offsets before the guard, so they cost no repair call and refuse no card |
+| Task | `v1-e09-t10-overlapping-underlines-merged-before-the-guard` — Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused |
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t10-overlapping-underlines-merged-before-the-guard` |
@@ -409,8 +409,9 @@ move for the reasons under *The replayed figures*.
      `test_word_edges.py` pinned. That test now pins "moved only from 1.1.0".
 2. **The PM's second ruling of 2026-12-10 is recorded as an amendment, with ac5 and ac6.**
    * It reverses "cost no repair call": an overlapping first answer is repaired as before.
-   * The task's title still says "so they cost no repair call and refuse no card". A rename is the
-     PM's, so it was left.
+   * The task's title still said "so they cost no repair call and refuse no card". A rename is the
+     PM's, so it was left. In review (2026-12-11) the PM retitled the task to the title in this
+     report's header, and the spec, the epic node and the header now carry it.
 3. **Under ruling B, the merge removes no repair, yet the 1.1.0 figures still move.** That is the
    snap widening the marks, not added text: `unsupported_text_rate` stays 0. The spec's "a merge can
    only remove a repair, never add text" still holds for text.
@@ -498,9 +499,37 @@ None. Nothing was recorded, and nothing needs a credential or a device.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-11
 
 **Notes:**
+
+Accepted, phase `Succeeded`, plain `scripts/task pr`, once the retitle below is committed. I checked
+the branch against `origin/dev`: it is rebased onto t11, the worktree is clean, and it has 24 commits.
+
+1. **Both rulings are built as ruled.** The snap and the merge run from `card.markup` 1.1.0 on, on the
+   model's answer only, and behind one constant. Under ruling B, an overlapping first answer is
+   repaired as before, and every accepted answer is snapped and merged. No card is refused in any
+   round: round 2's `pf-004` and `pf-008` are now cut, covering 22 of 38 and 6 of 10 of the coach's read
+   stretches. Red then green for each step, and 53 planted breaks.
+2. **Deviation 1, the forbidden entry's new wording, is confirmed:** "Merging spans of different
+   styles, or moving or widening a span other than by the markup snap to whole words". The old wording
+   would have forbidden the amendment itself.
+3. **Deviation 2: the PM retitles the task.** Its title still says "cost no repair call", which ruling
+   B reversed. The new title is "Model markup spans are snapped to whole words and same-style overlaps
+   merged before the guard, so no card is refused". The session changes the spec's `debate/title`, the
+   E09 epic node's name and description, and this report's header. The task id and branch name stay
+   the same.
+4. **Deviations 3 to 9 are accepted.** Two choices are especially sound. The revision string in
+   `run` lets the gate and the reproduction check tell recorded figures from replayed ones. And a
+   plain replay now refuses to overwrite a record of another revision, which protects the committed
+   history. The overwrite of t11's promoted split-all report is what the PM's 2026-12-11 ruling asked
+   for, and `golden_evaluation` now names a report that reproduces from this code.
+5. **Figures:** selection F1 is unchanged everywhere. Completeness rises slightly where the snap
+   widens the marks (dev 0.4097 to 0.4151, promoted split-all 0.4018 to 0.4053), and
+   `unsupported_text_rate` stays 0. The gate passes against main and against dev's 1.0.0 state.
+6. **What ships:** since t11, every default `cut` and auto-cut runs 1.1.0 with the snap and the merge.
+   That is the build for the coach's Blake cards.
+

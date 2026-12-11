@@ -1,4 +1,4 @@
-# TASK v1-e09-t10-overlapping-underlines-merged-before-the-guard - Overlapping same-style markup spans are merged on offsets before the guard, so they cost no repair call and refuse no card
+# TASK v1-e09-t10-overlapping-underlines-merged-before-the-guard - Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused
 # Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,7 +12,8 @@ metadata:
     debate/release: v1.5
     debate/epic: v1-e09-v1-quality-pilot
   annotations:
-    debate/title: "Overlapping same-style markup spans are merged on offsets before the guard, so they cost no repair call and refuse no card"
+    # Retitled by the PM in review, 2026-12-11: ruling B (2026-12-10) reversed "cost no repair call".
+    debate/title: "Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused"
 spec:
   # Filed by the PM, 2026-12-08, from v1-e09-t09's Follow-up work (approved for filing 2026-12-07).
   description: >-

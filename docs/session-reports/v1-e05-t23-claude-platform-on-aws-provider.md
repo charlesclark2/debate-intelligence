@@ -22,10 +22,10 @@ provider's setting and credentials with one unbilled `GET /v1/models`. The 5.5 c
 in `config/candidate_routing.claude-5-5.yaml`, read by name, so dev's default routes stay on 4.x and
 v1-e09-t12 records through `--routing-file`.
 
-The Goal stays `InProgress` (the branch merges with `--partial`): three things are not done in
-this session, all by the PM's ruling or for the operator: the 5.5
-prices (ac4, the coach reads the page; a marked TODO until then), the live first call (ac8, an
-operator block below, which needs the prices), and ac6's Terraform (deferred to follow-up work).
+The 5.5 prices are in `config/model_pricing.yaml`, as the coach read them off the Claude pricing
+page on 2026-12-11. The Goal stays `InProgress` (the branch merges with `--partial`) for two things
+that are not done in this session, by the PM's ruling: the live first call (ac8, the operator block
+below) and ac6's Terraform (deferred to follow-up work).
 **The PM should look first at** the Deviations: the eval runner in `scripts/`, the candidate file's
 place in `config/`, and that a Claude route refuses a temperature.
 
@@ -42,11 +42,11 @@ place in `config/`, and that a Claude route refuses a temperature.
 | ac1: `ModelProvider` gains both providers; the schema's rules for them, Bedrock's unchanged; failing first | PASS | Red run, with only the enum values and no rules: `uv run pytest packages/debate_core/tests/integrations/models/test_routing_policy.py` → 14 failed, 84 passed, every failure `DID NOT RAISE RoutingConfigError`. Green: see the node criterion below. Mutants 1-4 below |
 | ac2: dispatch by provider; embeddings and rerank on Bedrock; usage log, budget, pricing and record/replay wrap Claude calls as Bedrock's | PASS | Red run against the factory that took one router: `test_factory_dispatch.py` → 13 failed (11 `TypeError: 'dict' object is not callable`, as the old factory called the mapping; 2 `DID NOT RAISE`). Green: `test_factory_dispatch.py`, 15 passed. Mutant 5 below |
 | ac3: the Claude router on both clients; structured outputs, validation, repair, effort, stop reasons, retries, usage; failing first | PASS | Red run against a refuse-nothing skeleton of `router.py`: `test_router.py` → 42 failed, 5 passed in 82.57 s. The 5 that passed: the two debug-log tests (the skeleton signed with keys that carry no session token, so there was nothing to leak), the schema-request test, the signed-with-`models.aws_profile` test, and a no-temperature test since replaced. The log-quieting therefore rests on mutant 13. `test_contract.py` runs the router contract suite over both providers. Mutants 6-15 below |
-| ac4: `model_pricing.yaml` gains the 5.5 entries from the Claude page, with `as_of`, `source` and the long-prompt tier; the header names both pages | PARTIAL | The header names both pages; the file and `ModelPricing` take a `long_prompt` tier (test_usage.py, mutant 16). **The two entries are a marked TODO**: the PM's ruling is that the coach reads them. Operator follow-up 1 |
+| ac4: `model_pricing.yaml` gains the 5.5 entries from the Claude page, with `as_of`, `source` and the long-prompt tier; the header names both pages | PASS | The coach read the Claude pricing page on 2026-12-11 and gave the session the figures. Per 1,000 tokens: `claude-sonnet-5-5` 0.002 input, 0.01 output; `claude-haiku-5-5` 0.0001 and 0.0005, with `long_prompt` above 100,000 input tokens at 0.0005 and 0.0025. Each entry has `as_of` 2026-12-11 and the page as `source`. The header names both pages, and `ModelPricing` reads the tier (test_usage.py, mutant 16). `test_every_model_the_candidate_file_routes_to_is_priced` fails against the file without the entries (`['claude-sonnet-5-5', 'claude-haiku-5-5']`) and passes with them. A check of the arithmetic: Haiku at 100,000 input and 500 output tokens costs $0.01025, and at 100,001 it costs $0.0512505 |
 | ac5: the eval runner sends complex_reasoning to Sonnet 5.5 and high_volume to Haiku 5.5 without moving dev's routes, by a test | PASS | `tests/scripts/test_run_card_span_eval_claude_routes.py` (2 passed): `--routing-file config/candidate_routing.claude-5-5.yaml` builds both Claude routes through `real_routers`, and dev's file is unchanged |
 | ac6: IAM grant and budget-alarm filter for claude_platform_aws | NOT RUN | Deferred to follow-up work by the PM (2026-12-11) |
 | ac7: doctor reports each provider's setting and reachability without a billed call | PASS | `test_reachability.py` (10 passed) and `packages/debate_cli/tests/commands/test_doctor_claude.py` (4 passed): the key or the workspace id, one `GET /v1/models`, 401/403 as refused. Mutant 18 below |
-| ac8: the runbook section, and one live dev call on each new route with its priced cost in the usage record | PARTIAL | The runbook is [docs/runbooks/claude-api-provider.md](../runbooks/claude-api-provider.md). The first-call module (`python -m debate_core.integrations.claude_platform.first_call`) goes through `build_model_router` in live mode, so each call's usage record is priced; `test_first_call.py` (14 passed) drives it over the real adapter and a mock transport. **The live call is the operator's**, after the prices: operator follow-up 2 |
+| ac8: the runbook section, and one live dev call on each new route with its priced cost in the usage record | PARTIAL | The runbook is [docs/runbooks/claude-api-provider.md](../runbooks/claude-api-provider.md). The first-call module (`python -m debate_core.integrations.claude_platform.first_call`) goes through `build_model_router` in live mode, so each call's usage record is priced; `test_first_call.py` (14 passed) drives it over the real adapter and a mock transport. **The live call is the operator's**: operator follow-ups 2 and 3 |
 | Node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "routing or claude_platform or factory or budget or pricing or doctor"` | PASS | 599 selected, 599 passed in 42.5 s (`-n auto`) |
 
 ## Mutants
@@ -157,6 +157,11 @@ was added before the run (commit e5579a1).
   wait. A timeout is not retried, as the request may have been billed.
 * **Usage**: cache-creation and cache-read tokens are counted as input tokens at the input rate.
   Nothing caches today; when something does, the pricing needs a split (follow-up work).
+* **Prompt-cache rates are not entered** (the page's 5-minute and 1-hour writes and its hits):
+  nothing caches today, and cache tokens are counted at the input rate.
+* **Haiku 5.5's long-prompt rates price the whole call**, input and output, once the prompt is over
+  100,000 tokens (`above_input_tokens: 100000`), as the page's rows are per prompt. A prompt of
+  exactly 100,000 tokens is on the base rates. The coach confirms this reading of the page.
 * **The long-prompt tier prices a ceiling at the higher rate** when the prompt's length is not yet
   known, so a budget is never checked against less than the call can cost.
 * **Effort is sent when the route sets it, and not required**: the candidate routes set it, since
@@ -170,16 +175,9 @@ was added before the run (commit e5579a1).
 
 ## Operator follow-ups
 
-1. **The 5.5 prices (ac4).** On the [Claude pricing page](https://platform.claude.com/docs/en/about-claude/pricing),
-   read, for the first-party Claude API:
-   * `claude-sonnet-5-5`: input and output, per million tokens;
-   * `claude-haiku-5-5`: input and output up to the long-prompt threshold, the threshold (input
-     tokens), and input and output past it;
-   * the day you read them.
-
-   Send them to the session (or the PM), and they go into `config/model_pricing.yaml` with `as_of`
-   and `source`. Until then every budgeted call to these models is refused before it is sent,
-   including the first call below.
+1. **The 5.5 prices (ac4): done.** The coach read them off the
+   [Claude pricing page](https://platform.claude.com/docs/en/about-claude/pricing) on 2026-12-11,
+   and they are committed.
 
 2. **The doctor check**, before step 3. Where: your Mac, from the main checkout, which holds the key,
    with the task worktree's code. A few seconds; one `GET /v1/models`, which is not billed:
@@ -193,8 +191,7 @@ was added before the run (commit e5579a1).
    Success: the `Claude anthropic_api` row reads `the key is accepted (GET /v1/models)`. The
    `claude_platform_aws` row reads `not set` until the subscription works.
 
-3. **The first live call on each new route (ac8)**, after the prices are committed and the doctor
-   check passes. Where: the same. Under a minute; two calls, each a fraction of a cent, written to
+3. **The first live call on each new route (ac8)**, after the doctor check passes. Where: the same. Under a minute; two calls, each a fraction of a cent, written to
    the dev usage log under `~/.debate-research/dev` (or your `storage.data_dir`):
 
    ```zsh
@@ -206,7 +203,7 @@ was added before the run (commit e5579a1).
    Success: `first call exit=0`, a table with two `accepted` rows (`complex_reasoning` on
    `claude-sonnet-5-5`, `high_volume` on `claude-haiku-5-5`), each with tokens and a `$` cost, and a totals line. Paste the table and
    the totals line back. They hold no key, workspace id or account id. A `failed (UnpricedModelError`
-   row means step 1 is not committed yet; `refused (ModelAccessDenied` means the key: see step 2.
+   row means a model has no price; `refused (ModelAccessDenied` means the key: see step 2.
 
 ## Follow-up work
 

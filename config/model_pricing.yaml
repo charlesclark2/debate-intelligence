@@ -31,30 +31,30 @@
 # them. A model with no price costs null, with a warning, and a run with a budget limit refuses its
 # calls (fail closed: an unpriced call is not a free one). Replay and the fake router cost nothing.
 #
-# TODO(operator, v1-e05-t23 ac4): claude-sonnet-5-5 and claude-haiku-5-5, for the Claude providers'
-# routes, are not entered yet. The coach reads them off the Claude pricing page above, including Claude
-# Haiku 5.5's long-prompt tier, and gives them to the session; until then each has no entry, and every
-# budgeted call to it is refused before it is sent. The shape, with the values left for the page:
-#
-#   claude-sonnet-5-5:
-#     input_usd_per_1k_tokens: <page>
-#     output_usd_per_1k_tokens: <page>
-#     as_of: <the day read>
-#     source: https://platform.claude.com/docs/en/about-claude/pricing
-#
-#   claude-haiku-5-5:
-#     input_usd_per_1k_tokens: <page, up to the long-prompt threshold>
-#     output_usd_per_1k_tokens: <page, up to the long-prompt threshold>
-#     long_prompt:
-#       above_input_tokens: <page's threshold>
-#       input_usd_per_1k_tokens: <page, past it>
-#       output_usd_per_1k_tokens: <page, past it>
-#     as_of: <the day read>
-#     source: https://platform.claude.com/docs/en/about-claude/pricing
+# The Claude entries (claude-*) were read by the coach off the Claude pricing page above on
+# 2026-12-11 (v1-e05-t23 ac4), per million tokens: Claude Sonnet 5.5 $2 input and $10 output; Claude
+# Haiku 5.5 $0.10 and $0.50 for prompts up to 100,000 tokens, and $0.50 and $2.50 for prompts over
+# 100,000 tokens, which price the whole call. Prompt-cache rates are not entered: nothing caches.
 
 version: 1
 
 models:
+  claude-sonnet-5-5:
+    input_usd_per_1k_tokens: 0.002
+    output_usd_per_1k_tokens: 0.01
+    as_of: 2026-12-11
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+
+  claude-haiku-5-5:
+    input_usd_per_1k_tokens: 0.0001
+    output_usd_per_1k_tokens: 0.0005
+    long_prompt:
+      above_input_tokens: 100000
+      input_usd_per_1k_tokens: 0.0005
+      output_usd_per_1k_tokens: 0.0025
+    as_of: 2026-12-11
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+
   anthropic.claude-haiku-5-5:
     input_usd_per_1k_tokens: 0.0001
     output_usd_per_1k_tokens: 0.0005

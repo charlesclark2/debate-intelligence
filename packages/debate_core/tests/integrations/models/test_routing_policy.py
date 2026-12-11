@@ -25,7 +25,7 @@ from debate_core.application.settings import ConfigurationError, find_repository
 from debate_core.domain.model_contracts import Effort, ModelParams, ModelProvider, ResolvedRoute, TaskClass
 from debate_core.integrations.models import ROUTING_SCHEMA_VERSION, ModelRoute, RoutingPolicy
 from debate_core.integrations.models.routing_policy import DEFAULT_MAX_ATTEMPTS
-from debate_core.integrations.models.usage import PRICING_FILE_NAME
+from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing
 
 REPOSITORY_ROOT = find_repository_root(Path(__file__).parent)
 
@@ -841,6 +841,28 @@ def test_the_candidate_file_is_priced_from_the_one_pricing_file() -> None:
         REPOSITORY_ROOT / "config" / "model_pricing.yaml"
     )
     assert not fnmatch.fnmatch(CANDIDATE_ROUTING_FILE.name, "model_routing.*.yaml")
+
+
+@pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
+def test_every_model_the_candidate_file_routes_to_is_priced() -> None:
+    """A budgeted call to an unpriced model is refused, so v1-e09-t12's recording needs every price.
+
+    `test_usage.py` checks the environments' routing files; the candidate file matches none of its
+    globs, so it is checked here. Claude Haiku 5.5's page prices a long prompt higher (ac4).
+    """
+    assert REPOSITORY_ROOT is not None
+    policy = RoutingPolicy.load(REPOSITORY_ROOT / CANDIDATE_ROUTING_FILE)
+    pricing = ModelPricing.load(REPOSITORY_ROOT / "config" / PRICING_FILE_NAME)
+
+    unpriced: list[str] = []
+    for task_class, route in policy.routes.items():
+        price = pricing.price_for(route.model_id)
+        if price is None or (task_class.is_generative and price.token_rates(0) is None):
+            unpriced.append(route.model_id)
+    assert unpriced == []
+    haiku = pricing.price_for("claude-haiku-5-5")
+    assert haiku is not None
+    assert haiku.long_prompt is not None
 
 
 @pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")

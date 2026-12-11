@@ -20,9 +20,9 @@
 # levels sets its own per call. No Claude route sets a temperature. deep_audit, embeddings and
 # rerank are dev's own, so a run reading this file reaches nothing else new.
 #
-# Calls to these models are refused under any budget until config/model_pricing.yaml prices them
-# (the operator's step in v1-e05-t23's report). The API key is providers.anthropic_api_key, from the
-# checkout's .env (docs/runbooks/claude-api-provider.md).
+# config/model_pricing.yaml prices both models from the Claude pricing page (read 2026-12-11), Haiku
+# 5.5 with its long-prompt tier; a model it did not price would be refused under any budget. The API
+# key is providers.anthropic_api_key, from the checkout's .env (docs/runbooks/claude-api-provider.md).
 
 version: 1
 

@@ -179,6 +179,29 @@ def test_another_status_neither_accepts_nor_refuses(tmp_path: Path) -> None:
     assert "HTTP 404" in str(found["summary"])
 
 
+def test_a_request_the_api_refuses_shows_its_message_and_request_id_with_keys_masked(
+    tmp_path: Path,
+) -> None:
+    """A 400 says nothing of the key; the API's own words and request id say what to look at."""
+    body = {
+        "type": "error",
+        "error": {
+            "type": "invalid_request_error",
+            "message": "synthetic: header sk-ant-api03-Xy_9-z is not valid",
+        },
+    }
+    api = ModelsApi(httpx2.Response(400, json=body, headers={"request-id": "req_t23doctor"}))
+
+    found = check(settings_for(tmp_path, key=KEY), api)["anthropic_api"]
+
+    assert (found["configured"], found["reachable"]) == (True, None)
+    assert found["summary"] == (
+        "set; GET /v1/models answered HTTP 400 (invalid_request_error: synthetic: header <key> is not "
+        "valid), which neither accepts nor refuses the credentials; request req_t23doctor"
+    )
+    assert KEY not in str(found)
+
+
 def test_a_provider_that_cannot_be_reached_is_unreachable(tmp_path: Path) -> None:
     api = ModelsApi(httpx2.ConnectError("synthetic refused connection"))
 

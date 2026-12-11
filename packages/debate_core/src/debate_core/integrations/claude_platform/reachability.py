@@ -30,6 +30,7 @@ from debate_core.application.settings import ConfigurationError, Settings
 from debate_core.domain.model_contracts import ModelProvider
 from debate_core.integrations.claude_platform.errors import API_KEY_VARIABLE
 from debate_core.integrations.claude_platform.failures import (
+    api_message,
     translate_claude_error,
     translate_credential_error,
 )
@@ -184,8 +185,9 @@ async def _listed(
             configured=True,
             reachable=None,
             summary=(
-                f"set; {CHECK} answered HTTP {error.status_code} ({error.type or 'no error type'}), "
-                "which neither accepts nor refuses the credentials"
+                f"set; {CHECK} answered HTTP {error.status_code} ({error.type or 'no error type'}: "
+                f"{api_message(error)}), which neither accepts nor refuses the credentials"
+                f"{_request_id(error)}"
             ),
         )
     except anthropic.APIError as error:
@@ -193,6 +195,12 @@ async def _listed(
     return ClaudeProviderFinding(
         provider, setting, configured=True, reachable=True, summary=f"{accepted} ({CHECK})"
     )
+
+
+def _request_id(error: anthropic.APIStatusError) -> str:
+    """`; request <id>` when the answer carried one: what a support case asks for."""
+    request_id = error.response.headers.get("request-id")
+    return f"; request {request_id}" if request_id else ""
 
 
 def _refused(provider: ModelProvider, setting: str, error: DomainError) -> ClaudeProviderFinding:

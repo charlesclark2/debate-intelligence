@@ -28,6 +28,7 @@ second attempt would run, and bill, it again.
 
 from __future__ import annotations
 
+import re
 from typing import Final
 
 import anthropic
@@ -53,6 +54,7 @@ from debate_core.integrations.claude_platform.errors import API_KEY_VARIABLE, RU
 
 __all__ = [
     "RATE_LIMITED_STATUS",
+    "api_message",
     "is_retried",
     "translate_claude_error",
     "translate_credential_error",
@@ -82,6 +84,7 @@ _CREDENTIAL_ERRORS: Final = (
     CredentialRetrievalError,
 )
 _MESSAGE_LIMIT: Final = 300
+_KEY_SHAPE: Final = re.compile(r"sk-ant-[A-Za-z0-9_-]+")
 """Longest piece of a provider's own message an error repeats; enough to name the parameter refused."""
 
 
@@ -111,7 +114,7 @@ def translate_claude_error(
     if isinstance(error, anthropic.APIStatusError):
         status = error.status_code
         code = error.error_code or error.type or str(status)
-        message = _short(error.api_message or error.message or code)
+        message = api_message(error)
         after = f" after {attempts} attempts" if attempts > 1 else ""
         if status == RATE_LIMITED_STATUS:
             return ProviderRateLimited(
@@ -150,7 +153,18 @@ def translate_credential_error(error: BaseException, provider: ModelProvider, mo
     return ModelAccessDenied(provider.value, model_id, "no usable AWS credentials", hint=_LOGIN_HINT)
 
 
+def api_message(error: anthropic.APIStatusError) -> str:
+    """The API's own message for `error`, shortened, with anything shaped like a Claude key masked."""
+    return _short(
+        error.api_message or error.message or error.error_code or error.type or str(error.status_code)
+    )
+
+
 def _short(text: str) -> str:
-    """`text` cut to a length an error message can repeat."""
-    flat = " ".join(text.split())
+    """`text` cut to a length an error message can repeat, with anything shaped like a key masked.
+
+    No answer from the API is known to repeat a key; the mask is so that one which did would not put
+    it in a log, a doctor table or a report.
+    """
+    flat = _KEY_SHAPE.sub("<key>", " ".join(text.split()))
     return flat if len(flat) <= _MESSAGE_LIMIT else flat[: _MESSAGE_LIMIT - 1] + "…"

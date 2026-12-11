@@ -26,9 +26,9 @@ snapped: the coach ends spans inside a word on purpose.
 from __future__ import annotations
 
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
-from debate_core.evidence.selection_contract import CardSelection, SelectedPassage
+from debate_core.evidence.selection_contract import CardSelection, MarkupSuggestion, SelectedPassage
 
-__all__ = ["boundaries_inside_words", "inside_word", "snap_selection"]
+__all__ = ["boundaries_inside_words", "inside_word", "snap_markup", "snap_selection"]
 
 
 def inside_word(text: str, position: int) -> bool:
@@ -99,3 +99,8 @@ def snap_selection(selection: CardSelection, numbered: NumberedSnapshot) -> Card
                 continue
         joined.append(passage)
     return selection.model_copy(update={"passages": joined})
+
+
+def snap_markup(markup: MarkupSuggestion, numbered: NumberedSnapshot) -> MarkupSuggestion:
+    """SKELETON for the red run: returns the answer as given."""
+    return markup

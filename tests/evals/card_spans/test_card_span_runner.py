@@ -26,6 +26,7 @@ from tests.evals.card_spans.invented_corpus import (
     HAIKU_4_5,
     LD_CARD,
     LD_INSIDE_WORDS_CARD,
+    LD_PARTIAL_WORDS_CARD,
     PF_CARD,
     PINNED_VERSIONS,
     REPO_ROOT,
@@ -696,6 +697,33 @@ def test_the_same_answer_at_1_0_0_is_cut_as_answered_and_the_snap_moves_nothing(
     assert _rows(_report(world, f"{BASELINE_STEM}__dev"))["ld-901"]["counts"]["selection_model"] == 56
     detail = json.loads((world.detail / f"{BASELINE_STEM}__dev" / "detail.json").read_text(encoding="utf-8"))
     assert [row["snap_moved_boundaries"] for row in detail["cards"]] == [0]
+
+
+@pytest.mark.parametrize(
+    ("versions", "options", "stem", "model_marks", "underline_both"),
+    [
+        (("1.0.0", "1.0.0"), (), f"{STEM}__dev", (27, 10), 21),
+        (ROUND_ONE, ROUND_ONE_OPTIONS, ROUND_ONE_STEM, (30, 12), 22),
+    ],
+)
+def test_the_model_s_spans_are_snapped_from_1_1_0_and_the_coach_s_partial_words_never(
+    tmp_path: Path,
+    versions: tuple[str, str],
+    options: tuple[str, ...],
+    stem: str,
+    model_marks: tuple[int, int],
+    underline_both: int,
+) -> None:
+    """v1-e09-t10, the PM's amendment of 2026-12-10: the model's "dded ... seasonal jo" becomes "added
+    ... seasonal jobs" from card.markup 1.1.0 on; the coach's "... seas" and "twelve hund" are scored as
+    the coach cut them, at either version (counts in `LD_PARTIAL_WORDS_CARD`'s docstring)."""
+    world = build_invented_world(tmp_path, (LD_PARTIAL_WORDS_CARD,), {"ld-901": "dev"}, versions=versions)
+    assert harness.main(world.cli_arguments(*options)) == 0
+
+    counts = _rows(_report(world, stem))["ld-901"]["counts"]
+    assert (counts["underline_coach"], counts["highlight_coach"]) == (22, 10)
+    assert (counts["underline_model"], counts["highlight_model"]) == model_marks
+    assert counts["underline_both"] == underline_both
 
 
 def test_a_round_replays_as_recorded_on_its_own_versions(

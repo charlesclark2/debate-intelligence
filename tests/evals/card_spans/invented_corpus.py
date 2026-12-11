@@ -223,6 +223,24 @@ Paragraph 2 is "The"0-3 "subsidy"4-11 "program"12-19 "added"20-25 "twelve"26-32 
 "valley"), the whole paragraph's 63 less "The" and the full stop.
 """
 
+LD_PARTIAL_WORDS_CARD: Final = InventedCard(
+    **{
+        **LD_CARD.__dict__,
+        "coach_underline": ((2, "added twelve hundred seas"),),
+        "coach_highlight": ((2, "twelve hund"),),
+        "model_underline": ((2, "dded twelve hundred seasonal jo"),),
+        "model_highlight": ((2, "seasonal jo"),),
+    }
+)
+"""The LD card again, its coach ending marks inside words on purpose and its model missing word edges.
+
+Paragraph 2 as for :data:`LD_INSIDE_WORDS_CARD`. The coach underlines "added twelve hundred seas" (22
+scored characters: 5, 6, 7 and 4) and highlights "twelve hund" (10: 6 and 4), and the golden cards' own
+marks are never snapped. The model underlines "dded twelve hundred seasonal jo" (27: 4, 6, 7, 8 and 2)
+and highlights "seasonal jo" (10: 8 and 2). From `card.markup` 1.1.0 on they are snapped
+(v1-e09-t10): "added twelve hundred seasonal jobs" (30) and "seasonal jobs" (12).
+"""
+
 POLICY_DUPLICATE: Final = InventedCard(**{**POLICY_CARD.__dict__, "case_id": "policy-902"})
 """The same card again under another case ID, as policy-002 and policy-016 are in the real corpus."""
 

@@ -2,8 +2,10 @@
 
 The rule is the PM's ruling 2 of 2026-12-03: a boundary is inside a word when the characters on both
 sides of it are letters or digits; a start moves back and an end forward only through the one word
-they fall in; passages that then overlap or touch are joined; a markup span is never moved; and a
-selection from `card.select` 1.0.0 is used exactly as answered.
+they fall in; passages that then overlap or touch are joined; and a selection from `card.select` 1.0.0
+is used exactly as answered. Until the PM's amendment of 2026-12-10 a markup span was never moved; from
+`card.markup` 1.1.0 on the model's spans are widened by the same rule (v1-e09-t10,
+`test_markup_snap.py`), and a 1.0.0 answer is still used as given.
 
 Every offset below is counted by hand from the invented paragraphs, and every expected slice is
 written out (`docs/process/working-agreements.md` §6).
@@ -260,7 +262,7 @@ def test_the_snapped_evidence_is_the_snapshot_s_own_characters(numbered: Numbere
 
 
 # =============================================================================================
-# CardSelector snaps from card.select 1.1.0 on, and never a markup span
+# CardSelector snaps from card.select 1.1.0 on, and a markup span from card.markup 1.1.0 on
 # =============================================================================================
 
 INSIDE_WORDS_SELECTION: Final = {
@@ -283,7 +285,7 @@ INSIDE_WORD_MARKUP: Final = {
     ],
     "rationale": "The marks keep the grinding.",
 }
-"""Spans that start and end inside words, as the coach's sometimes do on purpose: never moved."""
+"""Spans that start and end inside words: as the model answers them, moved from card.markup 1.1.0 on."""
 
 NEED: Final = "Tidal power keeps mills working"
 
@@ -352,12 +354,19 @@ def test_a_card_select_1_0_0_selection_is_used_exactly_as_answered(
     ]
 
 
-@pytest.mark.parametrize("version", ["1.0.0", "1.1.0"])
-def test_a_markup_span_inside_a_word_is_never_moved(
-    loaded: LoadedSnapshot, registry: PromptRegistry, version: str
+@pytest.mark.parametrize(
+    ("version", "kept"),
+    [
+        ("1.0.0", [(1, 8, 21, "underline"), (1, 12, 15, "highlight")]),
+        # mi|lls grind bar|ley widens to "mills grind barley", gri|nd to "grind" (v1-e09-t10)
+        ("1.1.0", [(1, 6, 24, "underline"), (1, 12, 17, "highlight")]),
+    ],
+)
+def test_a_markup_span_inside_a_word_is_moved_only_from_card_markup_1_1_0(
+    loaded: LoadedSnapshot, registry: PromptRegistry, version: str, kept: list[tuple[int, int, int, str]]
 ) -> None:
     _, marked, _ = _cut(loaded, registry, version, version)
 
     assert [
         (span.paragraph, span.start_offset, span.end_offset, span.style.value) for span in marked.markup.spans
-    ] == [(1, 8, 21, "underline"), (1, 12, 15, "highlight")]
+    ] == kept

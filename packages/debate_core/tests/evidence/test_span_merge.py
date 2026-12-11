@@ -22,7 +22,7 @@ import pytest
 from hypothesis import event, given
 from hypothesis import strategies as st
 
-from debate_core.application.card_selection import MARKUP_MERGE_FROM_VERSION, CardSelector
+from debate_core.application.card_selection import MARKUP_SNAP_AND_MERGE_FROM_VERSION, CardSelector
 from debate_core.application.model_errors import ModelOutputError
 from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
 from debate_core.application.structured_output import StructuredOutputGuard
@@ -363,7 +363,7 @@ def _repair_problems(router: ScriptedModelRouter, call: int = 2) -> list[tuple[t
 
 
 def test_the_merge_starts_at_card_markup_1_1_0() -> None:
-    assert MARKUP_MERGE_FROM_VERSION == "1.1.0"
+    assert MARKUP_SNAP_AND_MERGE_FROM_VERSION == "1.1.0"
 
 
 @pytest.mark.parametrize("versions", MERGING_VERSIONS)

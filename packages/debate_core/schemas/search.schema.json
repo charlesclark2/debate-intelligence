@@ -358,7 +358,7 @@
             }
           ],
           "default": null,
-          "description": "The topic preset used, if any.",
+          "description": "The topic the search named, if any: a topic preset, or a topic only a feed file names, which `warning` then says has no preset (v1-e08-t13).",
           "title": "Topic Id"
         },
         "variables": {
@@ -417,7 +417,7 @@
             }
           ],
           "default": null,
-          "description": "Why model expansion was asked for and the templates were used alone.",
+          "description": "What the expansion did without: a topic preset, so {topic} was the query (v1-e08-t13), and why model expansion was asked for and the templates were used alone; both, joined by '; '.",
           "title": "Warning"
         },
         "generic_links": {

@@ -39,7 +39,9 @@ government_providers: [federal_register, govinfo]
 
 * `search_topics` and `government_providers` are optional, and go together. `search_topics` names
   the debate topics the file applies to, as `search --topic` takes them (`policy-2026-27-nhi`, the
-  ids in `config/argument_taxonomy.yaml` and `config/landscape/topics.yaml`).
+  ids in `config/argument_taxonomy.yaml` and `config/landscape/topics.yaml`). An id the taxonomy has
+  no topic preset for is still searched: with `--argument`, `{topic}` is the query, and the search
+  prints a warning saying so (`v1-e08-t13`) until a preset is added.
   `government_providers` names the government sources a search on one of those topics also asks:
   `federal_register` (the Federal Register's rules, proposed rules and notices), `govinfo`
   (GovInfo's bills, committee reports, hearings and committee prints) and `crs` (the Congressional

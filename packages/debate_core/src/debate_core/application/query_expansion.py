@@ -16,12 +16,25 @@ queries in the same order. It
    good" and answers;
 2. fills the variables: `query` is the search's own, the topic preset's values and the request's
    own come next, and `topic` falls back to the query;
+   a topic the taxonomy has no preset for gives no values, and the expansion says so (below);
 3. renders every template of the pair whose variables are all filled, in the taxonomy's order, and
    records the others as skipped (the taxonomy guarantees one per pair always renders);
 4. gives each query a `since`: the search's own when a person set one, otherwise the template's
    window, or the need's, counted back from the search's `until` or from now.
 
 Two templates that render the same query are asked once.
+
+## A topic only a feed file names
+
+`search --topic` takes every id a feed file's `search_topics` names (v1-e07-t07), and the search
+refuses any other before a stage runs
+(:meth:`~debate_core.application.federated_search.SearchTopics.check`). Such an id need not be a
+taxonomy preset (v1-e08-t13): none is one today, and the next debate topic's file could add one. The
+expansion then takes no preset values, so `{topic}` is the query (or the topic the request gives), a
+template naming another preset variable is skipped, and the expansion's `warning` says so
+(:func:`no_preset_warning`), as the CLI prints it. The topic is still recorded as the expansion's
+`topic_id`. A topic that is a preset expands with its values, whether or not a feed file also names it,
+as the military AI topic is named by both.
 
 ## A DA's link on the topic's plan mechanisms
 
@@ -135,6 +148,7 @@ __all__ = [
     "expand_with_templates",
     "load_argument_taxonomy",
     "model_query_problems",
+    "no_preset_warning",
     "parse_argument_taxonomy",
     "provider_queries",
 ]
@@ -262,10 +276,18 @@ def load_argument_taxonomy(path: Path) -> ArgumentTaxonomy:
 # ---------------------------------------------------------------------------------------------
 
 
+def no_preset_warning(topic_id: str, *, topic_given: bool) -> str:
+    """What an expansion on a topic the taxonomy has no preset for says (v1-e08-t13): what filled {topic}."""
+    filled = "the value given" if topic_given else "the query"
+    return f"topic {topic_id} has no preset in the argument taxonomy, so {{topic}} is {filled}"
+
+
 def _resolve(
     taxonomy: ArgumentTaxonomy, wanted: ExpansionRequest, query: str
 ) -> tuple[Argument, Need, TopicPreset | None, dict[str, str]]:
-    """The argument, need and topic preset `wanted` names, and the value of every variable it fills."""
+    """The argument, need and topic preset `wanted` names, and the value of every variable it fills.
+
+    A topic with no preset gives no values: the search has already refused one nobody configured."""
     argument = taxonomy.find_argument(wanted.argument)
     if argument is None:
         raise UnknownExpansionChoice("argument", wanted.argument, [entry.id for entry in taxonomy.arguments])
@@ -279,9 +301,8 @@ def _resolve(
     topic: TopicPreset | None = None
     if wanted.topic_id is not None:
         topic = taxonomy.find_topic(wanted.topic_id)
-        if topic is None:
-            raise UnknownExpansionChoice("topic", wanted.topic_id, [entry.id for entry in taxonomy.topics])
-        values.update(topic.variables)
+        if topic is not None:
+            values.update(topic.variables)
     for name in wanted.variables:
         if name not in taxonomy.variables:
             settable = [variable for variable in taxonomy.variables if variable != "query"]
@@ -392,8 +413,9 @@ def expand_with_templates(
 ) -> SearchExpansion:
     """The template queries for the request's argument and need, each with its date window.
 
-    Raises :class:`UnknownExpansionChoice` for an argument, need, topic or variable the taxonomy
-    does not have, and `ValueError` for a request that names no argument and need.
+    Raises :class:`UnknownExpansionChoice` for an argument, need or variable the taxonomy does not
+    have, and `ValueError` for a request that names no argument and need. A topic it has no preset for
+    is expanded without one, and the expansion's `warning` says so.
     """
     wanted = request.expansion
     if wanted is None:
@@ -444,6 +466,11 @@ def expand_with_templates(
         queries=tuple(queries),
         skipped_templates=tuple(skipped),
         model_requested=wanted.use_model,
+        warning=(
+            no_preset_warning(wanted.topic_id, topic_given="topic" in wanted.variables)
+            if wanted.topic_id is not None and topic is None
+            else None
+        ),
         generic_links=generic,
     )
 
@@ -612,4 +639,6 @@ class QueryExpansionStage:
             "query expansion used its templates alone",
             extra={"argument": expansion.argument, "need": expansion.need, "error_code": code},
         )
+        if expansion.warning is not None:
+            warning = f"{expansion.warning}; {warning}"
         return expansion.evolve(warning=warning)

@@ -1057,7 +1057,9 @@ def test_template_topic_only_a_feed_file_names_is_searched_and_one_nobody_names_
     provider = FakeSearchProvider("openalex")
     service = service_over(provider, QueryExpansionStage(TAXONOMY, clock=FixedClock(NOW)), topics=topics)
 
-    outcome = asyncio.run(service.search(request_for(topic_id=FEED_ONLY_TOPIC).evolve(topic_id=FEED_ONLY_TOPIC)))
+    outcome = asyncio.run(
+        service.search(request_for(topic_id=FEED_ONLY_TOPIC).evolve(topic_id=FEED_ONLY_TOPIC))
+    )
 
     assert [query.query for query in provider.queries] == [
         "community clinic funding now",
@@ -1076,7 +1078,8 @@ def test_template_topic_only_a_feed_file_names_is_searched_and_one_nobody_names_
 
 def test_template_topic_only_a_feed_file_names_keeps_its_warning_when_a_model_falls_back() -> None:
     state = run_stage(
-        QueryExpansionStage(TAXONOMY, clock=FixedClock(NOW)), request_for(topic_id=FEED_ONLY_TOPIC, use_model=True)
+        QueryExpansionStage(TAXONOMY, clock=FixedClock(NOW)),
+        request_for(topic_id=FEED_ONLY_TOPIC, use_model=True),
     )
 
     assert state.expansion is not None

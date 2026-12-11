@@ -1794,6 +1794,69 @@ def test_a_framework_search_on_the_military_ai_topic_fills_the_coachs_topic_valu
     )
 
 
+FEED_ONLY_TOPIC: Final = "pf-2027-feed-only-topic"
+"""A topic a feed file names with no preset in the committed taxonomy (v1-e08-t13); none does today."""
+
+
+@pytest.fixture
+def feed_only_topic(seams: Seams, monkeypatch: pytest.MonkeyPatch) -> Seams:
+    """Every container's feed lists are one file naming :data:`FEED_ONLY_TOPIC`, and nothing else."""
+    planted = (
+        FeedConfig(
+            topic="feed-only",
+            description="A topic file the taxonomy has no preset for.",
+            search_topics=(FEED_ONLY_TOPIC,),
+        ),
+    )
+    with_seams = ServiceContainer.__init__
+
+    def with_planted_feed_lists(self: ServiceContainer, **arguments: Any) -> None:
+        with_seams(self, **arguments)
+        self.override("topic_feed_lists", planted)
+
+    monkeypatch.setattr(ServiceContainer, "__init__", with_planted_feed_lists)
+    return seams
+
+
+def test_an_expanded_search_on_a_topic_only_a_feed_file_names_asks_the_query_for_topic_and_warns(
+    feed_only_topic: Seams, data_dir: Path
+) -> None:
+    """precision-and-just-war's three committed link templates, by hand, with {topic} the query."""
+    arguments = ("autonomous weapons", "--argument", "precision-and-just-war", "--need", "link")
+    result = search(*arguments, "--topic", FEED_ONLY_TOPIC)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert feed_only_topic.providers.openalex_queries() == [
+        joined(
+            "autonomous weapons precision civilian casualties",
+            "autonomous weapons distinction and proportionality",
+            "autonomous weapons AI targeting accuracy",
+        )
+    ]
+    warning = "Warning: topic pf-2027-feed-only-topic has no preset in the argument taxonomy, so {topic}"
+    assert f"{warning} is the query" in " ".join(result.stderr.split())
+    [(document,)] = stored(data_dir, "SELECT document FROM searches")
+    expansion = json.loads(document)["expansion"]
+    assert (expansion["topic_id"], expansion["variables"]["topic"]) == (FEED_ONLY_TOPIC, "autonomous weapons")
+
+
+def test_a_military_ai_search_says_nothing_of_a_preset(seams: Seams) -> None:
+    """The military AI topic is a preset, so its expansion prints no warning (v1-e08-t13)."""
+    result = search(
+        "autonomous weapons", "--argument", "precision-and-just-war", "--need", "link", "--topic", MILITARY_AI
+    )
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert seams.providers.openalex_queries() == [
+        joined(
+            "artificial intelligence for offensive military operations precision civilian casualties",
+            "autonomous weapons distinction and proportionality",
+            "autonomous weapons AI targeting accuracy",
+        )
+    ]
+    assert "Warning:" not in result.stderr
+
+
 def test_an_unknown_topic_alone_exits_2_listing_the_topics_and_searches_nothing(seams: Seams) -> None:
     result = search("health insurance", "--topic", "policy-2025-26-nhi")
 

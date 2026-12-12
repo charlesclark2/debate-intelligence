@@ -118,6 +118,11 @@ Where each part comes from:
   ends at `semantic_scholar`; with it, the list ends at `google_news`, and the keys still come from
   `dotenv:.env` and `user-env:~/.debate-research/dev.env`. The two `dev.toml` files differ only in that
   line and its comments, so the data directory is the same.
+* **The routing file** is the second: `DEBATE_MODELS__ROUTING_FILE` names this worktree's
+  `config/model_routing.dev.yaml`. Every command validates the routing file at startup, even one that
+  calls no model (`search` calls one only with `--expand-llm`, which the block does not pass), and the
+  main checkout's file has moved on: dev at `b3a7fe6` added `prompt_routes` (v1-e09-t12), which this
+  branch's code does not know. The coach's first run stopped there (see "Result").
 
 The block refuses to run, with a plain message, if a `DEBATE_` setting is left in the shell, or if the
 worktree is not at the code under review: commit `549713c` or later, `google_news` in its dev profile,
@@ -127,7 +132,7 @@ directory, as any search does, so it also serves as the warm-up.
 ```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
 W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e07-t09-google-news-title-match
-if env | grep -q '^DEBATE_'; then echo "Stop: a DEBATE_ setting is set in this shell. Open a new terminal and paste again."; elif ! git -C "$W" merge-base --is-ancestor 549713c HEAD || ! grep -q '^enabled = .*"google_news"' "$W/config/profiles/dev.toml" || ! grep -q '^  enabled: true' "$W/config/feeds/military-ai.yaml"; then echo "Stop: the v1-e07-t09 worktree is not at the code under review. Send this line back."; else DEBATE_ENV=dev DEBATE_PROFILE_DIR="$W/config/profiles" uv run --frozen --project "$W" debate-research --json search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss | uv run --frozen --project "$W" python -c 'import json, sys
+if env | grep -q '^DEBATE_'; then echo "Stop: a DEBATE_ setting is set in this shell. Open a new terminal and paste again."; elif ! git -C "$W" merge-base --is-ancestor 549713c HEAD || ! grep -q '^enabled = .*"google_news"' "$W/config/profiles/dev.toml" || ! grep -q '^  enabled: true' "$W/config/feeds/military-ai.yaml"; then echo "Stop: the v1-e07-t09 worktree is not at the code under review. Send this line back."; else DEBATE_ENV=dev DEBATE_PROFILE_DIR="$W/config/profiles" DEBATE_MODELS__ROUTING_FILE="$W/config/model_routing.dev.yaml" uv run --frozen --project "$W" debate-research --json search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss | uv run --frozen --project "$W" python -c 'import json, sys
 e = json.load(sys.stdin)
 err = e.get("error") or {}
 d = e.get("data") or err.get("details") or {}
@@ -155,7 +160,20 @@ search, so the container refused before any request: it printed `command: CONFIG
 guard. A worktree failing the second guard stopped there, tried once with a commit that is not on this
 branch and once with a `military-ai.yaml` that does not turn Google News on.
 
-**Result:** not yet run (waiting for the coach's printed lines).
+**Result:**
+
+* **First run, 2026-12-12: stopped before the search, not a Google News result.** The coach's lines:
+  `command: ROUTING_CONFIG_ERROR`, `search status: None`, `results: 0 of which from google_news: 0`.
+  No provider line was printed, so no provider was asked. Reproduced offline (outbound calls forbidden),
+  with the error's message added to the printer: `.../debate-intelligence/config/model_routing.dev.yaml
+  is not a valid model-routing file: prompt_routes: Extra inputs are not permitted`. The main checkout
+  had been pulled to dev at `b3a7fe6` after the block was checked (it was at `2ad6775`), and this
+  branch's older code rejects the new key. A fault in the block's wiring, so `google_news.enabled` was
+  not turned off; the PM is asked to confirm that reading. The block above now points the routing file
+  at the worktree's; run offline the same way, it passes the routing check and stops only at the
+  outbound-calls refusal, the last stop before a request, and `config show` in the same wiring reads the
+  routing file from `env:DEBATE_MODELS__ROUTING_FILE` and ends the enabled list with `google_news`.
+* **Second run:** not yet run (waiting for the coach's printed lines).
 
 ## Plan nodes
 
@@ -173,7 +191,7 @@ branch and once with a `military-ai.yaml` that does not turn Google News on.
 | ac2 — dev only: the dev profile enables google_news and military-ai.yaml sets google_news.enabled true; prod unchanged | PASS | `test_the_committed_profiles_enable_the_smoke_passed_providers_semantic_scholar_last_and_no_credential` pins dev's list as the six before plus `google_news`, and prod's unchanged. `test_every_committed_feed_is_coach_reviewed_or_proposed_and_google_news_is_on_only_for_military_ai` pins Google News on for `military-ai` alone. In `test_search_command.py`, the committed-profile footers show `google_news: ok, 3 results` and a Google request on dev, and neither on prod. Doctor's committed-profile rows show "Google News no key needed" on dev only. The new smoke check `test_the_dev_build_enables_google_news_and_its_military_ai_topic_turns_it_on` passes. With `dev.toml` and `military-ai.yaml` put back to their earlier versions, the profile pin, the feed-list pin and the smoke check each fail for their reason (`3 failed, 57 passed`); restored, they pass |
 | ac3 — the proposed defense and tech feeds as a table for the coach, each with its URL as found on the outlet's own page and whether it shows up in a recorded Google News military AI search; configured as proposed, awaiting review | PASS | The table above. The URLs come from the operator's survey (one GET per home page; declared `<link rel="alternate">` feeds, or feed links in the page body); the feed check is the operator's run of `feed_check --url` on 8 URLs (`8 feeds checked, 1 failed`, the Bulletin's 403); the Google columns are counted offline from the recorded search. `AWAITING_COACH_REVIEW_FEEDS` in `test_feed_config.py` pins the seven configured feeds and their review state |
 | ac4 — a warm-up step for the coach | PASS | "The warm-up search, before cutting on Monday", above |
-| ac5 — the coach's one-off live smoke (one military AI search on dev, from the main checkout with this worktree's code, counts only), its result recorded; `google_news.enabled: false` in military-ai.yaml if it fails | NOT RUN | The block is above, under "The one-off live smoke, before review". It was run offline as written, with outbound calls forbidden, and each of its guards stopped for its own reason (see "Checked offline first"). The result goes in the "Result" line and here once the coach pastes the printed lines |
+| ac5 — the coach's one-off live smoke (one military AI search on dev, from the main checkout with this worktree's code, counts only), its result recorded; `google_news.enabled: false` in military-ai.yaml if it fails | NOT RUN | The block is above, under "The one-off live smoke, before review". The coach's first run stopped at startup on the main checkout's newer routing file (`ROUTING_CONFIG_ERROR`), before any provider was asked; the block now reads the worktree's routing file and was re-checked offline (see "Result"). The second run's lines go in the "Result" line and here |
 
 **Forbidden entries.** *Any request to Google beyond the RSS search feed*: the recording tests
 assert that the only request sent is the search URL. The provider sends no other request at all,

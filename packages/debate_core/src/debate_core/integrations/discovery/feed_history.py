@@ -147,7 +147,9 @@ class FileFeedHistory:
         except FileNotFoundError:
             return None
         except (OSError, UnicodeDecodeError) as error:
-            logger.warning("feed history file %s unreadable (%s); starting it afresh", path.name, type(error).__name__)
+            logger.warning(
+                "feed history file %s unreadable (%s); starting it afresh", path.name, type(error).__name__
+            )
             return None
         try:
             feed = KeptFeed.model_validate_json(text)
@@ -170,17 +172,40 @@ class FileFeedHistory:
 
 
 def merged(kept: Sequence[KeptEntry], read: Sequence[FeedEntry], *, now: datetime) -> tuple[KeptEntry, ...]:
-    """RED-RUN SKELETON: keeps everything, applies no rule."""
-    return (*(KeptEntry(entry=entry, seen_at=now) for entry in read), *kept)
+    """`kept` with the entries of a read made at `now` joined to it, by the rules in the module docstring.
+
+    Newest first; entries of equal age keep the read's order, then the history's.
+    """
+    by_link: dict[str, KeptEntry] = {}
+    for entry in read:
+        by_link.setdefault(entry.link, KeptEntry(entry=entry, seen_at=now))
+    for earlier in kept:
+        by_link.setdefault(earlier.entry.link, earlier)
+    cutoff = now - HISTORY_WINDOW
+    current = [item for item in by_link.values() if item.dated >= cutoff]
+    current.sort(key=lambda item: item.dated, reverse=True)
+    bounded: list[KeptEntry] = []
+    size = 0
+    for item in current[:MAX_HISTORY_ENTRIES]:
+        size += len(item.model_dump_json()) + 1
+        if size > MAX_HISTORY_BYTES:
+            break
+        bounded.append(item)
+    return tuple(bounded)
 
 
 def kept_entries(history: FeedHistory, url: str, *, now: datetime) -> tuple[FeedEntry, ...]:
-    """RED-RUN SKELETON: everything kept."""
+    """The entries kept for `url` that are not yet :data:`HISTORY_WINDOW` old at `now`, newest first."""
     feed = history.get(url)
-    return () if feed is None else tuple(item.entry for item in feed.entries)
+    if feed is None:
+        return ()
+    cutoff = now - HISTORY_WINDOW
+    return tuple(item.entry for item in feed.entries if item.dated >= cutoff)
 
 
-def record_read(history: FeedHistory, url: str, read: Sequence[FeedEntry], *, now: datetime) -> tuple[FeedEntry, ...]:
+def record_read(
+    history: FeedHistory, url: str, read: Sequence[FeedEntry], *, now: datetime
+) -> tuple[FeedEntry, ...]:
     """Join a read of `url` made at `now` to its history, keep it, and return the entries kept, newest first.
 
     A history that cannot be written is logged and costs nothing else: the entries are returned as if
@@ -193,4 +218,3 @@ def record_read(history: FeedHistory, url: str, read: Sequence[FeedEntry], *, no
     except OSError as error:
         logger.warning("feed history not written (%s)", type(error).__name__)
     return tuple(item.entry for item in entries)
-

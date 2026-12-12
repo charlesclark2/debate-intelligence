@@ -65,7 +65,7 @@ from debate_core.domain.discovery import CandidateResult, ProviderQuery, Provide
 from debate_core.domain.enums import SourceType
 from debate_core.integrations.discovery.feed_cache import FeedCache
 from debate_core.integrations.discovery.feed_config import FeedConfig, FeedSource, GoogleNewsConfig, feeds_of
-from debate_core.integrations.discovery.feed_history import FeedHistory, InMemoryFeedHistory
+from debate_core.integrations.discovery.feed_history import FeedHistory, InMemoryFeedHistory, kept_entries
 from debate_core.integrations.discovery.feed_parsing import FeedEntry
 from debate_core.integrations.discovery.feeds import (
     MAX_FEED_BYTES,
@@ -229,9 +229,13 @@ class PublisherHeadlines:
         for feed in feeds:
             cached = cache.get(feed.url)
             site = _site(feed.url)
-            if cached is None or site is None:
+            if site is None:
                 continue
-            for entry in cached.entries:
+            last_read = cached.entries if cached is not None else ()
+            earlier = (
+                kept_entries(history, feed.url, now=now) if history is not None and now is not None else ()
+            )
+            for entry in (*last_read, *earlier):
                 if _site(entry.link) != site or _is_front_page(entry.link) or is_google_hosted(entry.link):
                     continue
                 tokens = title_tokens(entry.title)
@@ -387,7 +391,9 @@ class GoogleNewsRssProvider:
                 found_by_headline = False
                 if url is None:
                     if headlines is None:
-                        headlines = PublisherHeadlines.read(self._publisher_feeds, self._cache)
+                        headlines = PublisherHeadlines.read(
+                            self._publisher_feeds, self._cache, self._history, now=self._clock.now()
+                        )
                     url = headlines.url_for(entry)
                     found_by_headline = url is not None
                 candidate = None if url is None else candidate_at(entry, url)

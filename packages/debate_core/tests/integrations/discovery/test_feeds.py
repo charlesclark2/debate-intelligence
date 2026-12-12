@@ -544,7 +544,7 @@ async def test_feed_logs_counts_and_never_a_title(caplog: pytest.LogCaptureFixtu
     assert lines == [
         "rss: Example Courier: 5 of 11 entries matched a query",
         "rss: Example Health Ledger: 3 of 5 entries matched a query",
-        "rss: 2 feeds read, 0 unchanged, 0 failed",
+        "rss: 2 feeds read, 0 unchanged, 0 failed, 0 entries from earlier reads searched",
     ]
 
 
@@ -639,7 +639,7 @@ async def test_feeds_log_per_feed_how_many_entries_any_query_of_the_search_match
     assert lines == [
         "rss: Example Courier: 7 of 11 entries matched a query",
         "rss: Example Health Ledger: 3 of 5 entries matched a query",
-        "rss: 2 feeds read, 0 unchanged, 0 failed",
+        "rss: 2 feeds read, 0 unchanged, 0 failed, 0 entries from earlier reads searched",
     ]
 
 
@@ -1270,6 +1270,21 @@ async def test_a_search_matches_entries_an_earlier_read_served_inside_its_window
         ("Pentagon updates its autonomy directive", "2026/10/30/autonomy-directive"),
     ]
     assert not response.partial
+
+
+async def test_a_search_logs_how_many_entries_it_searched_from_earlier_reads(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Thursday's read lists three entries; Monday's kept letter, budget item and directive are the rest."""
+    history = InMemoryFeedHistory()
+    await gazette("monday", history=history, clock=FixedClock(MONDAY)).search(AUTONOMOUS_WEAPONS)
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="debate_core.integrations.discovery"):
+        await gazette("thursday", history=history, clock=FixedClock(THURSDAY)).search(AUTONOMOUS_WEAPONS)
+    assert google_news_log(caplog) == [
+        "rss: Example Gazette: 3 of 6 entries matched a query",
+        "rss: 1 feeds read, 0 unchanged, 0 failed, 3 entries from earlier reads searched",
+    ]
 
 
 async def test_without_a_history_only_the_last_read_is_searched() -> None:

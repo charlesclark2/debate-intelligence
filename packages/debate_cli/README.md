@@ -458,6 +458,7 @@ $ uv run debate-research fetch https://www.example.org/news/2026/10/some-story
 $ uv run debate-research fetch https://www.example.org/news/2026/10/some-story --refresh
 $ uv run debate-research --json fetch https://www.example.org/report.pdf | jq '.data.snapshot // .error.details.reason'
 $ uv run debate-research fetch --paste my-copy.txt --source-url https://www.example.org/paywalled-story
+$ uv run debate-research fetch --paste my-copy.txt --source-url https://www.example.org/paywalled-story --reported-status PAYWALLED
 $ uv run debate-research fetch --paste my-copy.txt --source-url https://www.example.org/paywalled-story --title "The story's title" --author "First Author" --author "Second Author" --date 2026-09-14 --publication "The Example Review"
 ```
 
@@ -471,6 +472,25 @@ is stored. `--paste FILE` (or `-` for stdin) with `--source-url` stores text the
 such as a subscriber's copy, as USER_SUPPLIED, and fetches nothing. It is stored only after the user
 attests lawful access, at a prompt in a terminal or with `--i-have-lawful-access` where no prompt can
 be shown (`--json`, text on stdin, no terminal).
+
+With `--paste`, `--reported-status` states the access status of the user's own copy (`v1-e04-t09`),
+in any case:
+
+| Value | What the user attests |
+|---|---|
+| `PAYWALLED` | They read it through a subscription, a library login or a registration. |
+| `NOT_FOUND` | The page at `--source-url` no longer resolves; their copy is from print, an archive or a file they saved. |
+
+It is stored on the USER_SUPPLIED snapshot as reported and never checked. A person sees it as
+`PAYWALLED, as you reported it; not checked`, and `--json` as `access_status`, the report's and the
+snapshot's, which `fetch_result.v1.json` holds to `UNKNOWN`, `PAYWALLED` or `NOT_FOUND` for pasted
+text. Without the option a new copy is `UNKNOWN`. No value says the platform retrieved the text, so
+`ACCESSIBLE` is refused, as are `UNKNOWN` and the statuses that describe the platform's own fetcher
+(`BLOCKED`, `ROBOTS_DISALLOWED`, `UNSUPPORTED_TYPE`, `ERROR`): each is a usage error, as is the
+option without `--paste`. The attestation and the exit codes are unchanged. The status is part of
+the copy, as its stated cite is: the same text again with no `--reported-status`, or the same one,
+reuses the stored copy and its status; another status stores a new copy holding it, which
+`cut --from-paste` then cuts from. The values are ones every build already reads.
 
 With `--paste`, `--title`, `--author` (once per author, in order), `--date` and `--publication` state
 the copy's cite (`v1-e06-t12`), because a pasted copy has no markup to read one from. They are stored
@@ -490,7 +510,7 @@ from it: an older build refuses those records rather than reading the date as th
 |---|---|
 | `0` | ACCESSIBLE and stored (or answered by a recent stored snapshot), or pasted text stored as USER_SUPPLIED. |
 | `1` | Refused, nothing stored: not a source URL, pasted text not attested, or pasted text rejected (blank, too short, too large). |
-| `2` | A usage error, for example `--paste` without `--source-url`, a URL and `--paste` together, a cite option without `--paste` or with an empty value, or a `--date` that is not `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. |
+| `2` | A usage error, for example `--paste` without `--source-url`, a URL and `--paste` together, a cite option without `--paste` or with an empty value, a `--date` that is not `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, or a `--reported-status` outside the list or without `--paste`. |
 | `3` | PAYWALLED, BLOCKED, ROBOTS_DISALLOWED, NOT_FOUND, UNSUPPORTED_TYPE or ERROR (`SOURCE_NOT_ACCESSIBLE`), or the fetcher could not run. No snapshot is stored. |
 
 ## `debate-research cut`

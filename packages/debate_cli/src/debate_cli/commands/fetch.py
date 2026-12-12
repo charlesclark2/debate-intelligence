@@ -34,6 +34,17 @@ or with `--i-have-lawful-access` anywhere else (with `--json`, when the text com
 stdin is not a terminal). A run that can neither prompt nor was given the flag stores nothing and
 exits 1.
 
+With `--paste`, `--reported-status` states the access status of the user's own copy
+(`v1-e04-t09`): `PAYWALLED` (read through a subscription, a library login or a registration) or
+`NOT_FOUND` (the page no longer resolves; the copy is from print, an archive or a saved file), in any
+case. The list is `debate_core`'s :data:`~debate_core.application.article_fetch.REPORTABLE_ACCESS_STATUSES`,
+and never holds a status that says the platform retrieved the text. It is stored on the
+USER_SUPPLIED snapshot as reported, never checked, and printed as reported; without it the copy is
+UNKNOWN. Any other value, or the option without `--paste`, is a usage error; the attestation and the
+exit codes are as before. Like a stated cite, the status is part of the copy: identical text with no
+`--reported-status`, or with the newest copy's own, reuses that copy and its status, and another
+status makes a new copy holding it.
+
 With `--paste`, `--title`, `--author` (once per author, in order), `--date` (`YYYY`, `YYYY-MM` or
 `YYYY-MM-DD`, kept at that precision and never completed to a day, `v1-e06-t13`) and
 `--publication` state the copy's cite fields (`v1-e06-t12`). They are stored with the copy,
@@ -67,16 +78,18 @@ from debate_cli.exit_codes import ExitCode
 from debate_cli.options.lawful_access import ATTESTATION_FLAG
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, OutputMode, TableSpec
 from debate_core.application.article_fetch import (
+    REPORTABLE_ACCESS_STATUSES,
     SOURCE_NOT_ACCESSIBLE_CODE,
     ArticleFetch,
     FetchReport,
     StatedCite,
+    reportable_statuses_phrase,
 )
 from debate_core.application.article_service import UserTextNotAttested
 from debate_core.application.citation_service import InvalidStatedCite, stated_citation
 from debate_core.domain import AccessStatus, Citation, ProvenanceMode
 
-__all__ = ["ATTESTATION_FLAG", "CITE_OPTIONS", "fetch", "stdin_is_a_terminal"]
+__all__ = ["ATTESTATION_FLAG", "CITE_OPTIONS", "REPORTED_STATUS_OPTION", "fetch", "stdin_is_a_terminal"]
 
 CITE_OPTIONS = {
     "title": "--title",
@@ -87,6 +100,16 @@ CITE_OPTIONS = {
 """The option that states each cite field with --paste (`v1-e06-t12`)."""
 
 NOT_STATED = "not stated"
+
+REPORTED_STATUS_OPTION = "--reported-status"
+"""States the access status of the user's own pasted copy (`v1-e04-t09`)."""
+
+REPORTED_STATUS_HELP = (
+    "With --paste: the access status of your copy, as you report it; it is stored with the copy and never "
+    "checked. "
+    + " ".join(f"{status.value}: {attests}." for status, attests in REPORTABLE_ACCESS_STATUSES.items())
+    + " Without it, UNKNOWN, or the status of the identical copy already stored."
+)
 
 ATTESTATION_PROMPT = (
     "Store this text as USER_SUPPLIED for {url}? Answer yes only if you have lawful access to it "
@@ -140,6 +163,10 @@ def fetch(
         str | None,
         typer.Option("--publication", help="With --paste: the publication, journal or outlet."),
     ] = None,
+    reported_status: Annotated[
+        str | None,
+        typer.Option("--reported-status", help=REPORTED_STATUS_HELP, show_default=False),
+    ] = None,
     json_output: Annotated[
         bool, typer.Option("--json", help="Write one machine-readable JSON object to stdout.")
     ] = False,
@@ -150,11 +177,13 @@ def fetch(
     id, hashes, paragraph count and extractor version. With --paste, stores text you lawfully have
     as USER_SUPPLIED after you attest lawful access; nothing is fetched. --title, --author, --date and
     --publication state the copy's cite, stored unverified; a new copy holds only the fields stated.
+    --reported-status states your copy's access status, PAYWALLED or NOT_FOUND, stored as reported.
 
     Exit codes:
     0  ACCESSIBLE and stored, or pasted text stored as USER_SUPPLIED
     1  refused, nothing stored: not a source URL, or pasted text not attested or rejected
-    2  usage error, for example --paste without --source-url, or a --date not YYYY, YYYY-MM or YYYY-MM-DD
+    2  usage error, for example --paste without --source-url, a --date not YYYY, YYYY-MM or YYYY-MM-DD, or a
+       --reported-status outside the list
     3  PAYWALLED, BLOCKED, ROBOTS_DISALLOWED, NOT_FOUND, UNSUPPORTED_TYPE or ERROR; no snapshot stored
     """
     cli = cli_context(ctx)
@@ -164,6 +193,7 @@ def fetch(
     stated = _stated_cite(
         paste, title=title, authors=authors, published_on=published_on, publication=publication
     )
+    reported = _reported_status(paste, reported_status)
     if paste is None or source_url is None:
         report = _run(_retrieve(cli.services.article_fetch(), str(url), refresh=refresh))
     else:
@@ -171,7 +201,12 @@ def fetch(
         try:
             report = _run(
                 _ingest(
-                    cli.services.article_fetch(), source_url, paste.read(), attested=attested, stated=stated
+                    cli.services.article_fetch(),
+                    source_url,
+                    paste.read(),
+                    attested=attested,
+                    stated=stated,
+                    reported=reported,
                 )
             )
         except UserTextNotAttested as refused:
@@ -256,6 +291,24 @@ def _stated_cite(
         raise typer.BadParameter(refused.detail, param_hint=CITE_OPTIONS[refused.field]) from refused
 
 
+def _reported_status(paste: typer.FileText | None, value: str | None) -> AccessStatus | None:
+    """The status reported with --paste, in any case; a usage error without --paste or outside the list."""
+    if value is None:
+        return None
+    if paste is None:
+        raise typer.BadParameter(
+            f"{REPORTED_STATUS_OPTION} goes with --paste", param_hint=REPORTED_STATUS_OPTION
+        )
+    for status in REPORTABLE_ACCESS_STATUSES:
+        if value.strip().upper() == status.value:
+            return status
+    raise typer.BadParameter(
+        f"{value!r} is not a status you may report for your own copy: {reportable_statuses_phrase()}, or "
+        "leave the option out. A copy you paste is never reported as retrieved by the platform.",
+        param_hint=REPORTED_STATUS_OPTION,
+    )
+
+
 def _can_prompt(cli: CliContext, paste: typer.FileText) -> bool:
     """A person can answer: not `--json`, a terminal on stdin, and the text not read from stdin."""
     return not cli.output.is_json and paste.name != "<stdin>" and stdin_is_a_terminal()
@@ -282,11 +335,21 @@ async def _retrieve(fetcher: ArticleFetch, url: str, *, refresh: bool) -> FetchR
 
 
 async def _ingest(
-    fetcher: ArticleFetch, source_url: str, text: str, *, attested: bool, stated: Citation | None
+    fetcher: ArticleFetch,
+    source_url: str,
+    text: str,
+    *,
+    attested: bool,
+    stated: Citation | None,
+    reported: AccessStatus | None,
 ) -> FetchReport:
     async with fetcher:
         return await fetcher.ingest_pasted(
-            source_url=source_url, text=text, attested=attested, stated_citation=stated
+            source_url=source_url,
+            text=text,
+            attested=attested,
+            stated_citation=stated,
+            reported_access_status=reported,
         )
 
 
@@ -329,7 +392,7 @@ def _table(report: FetchReport) -> TableSpec:
         ("Canonical URL", report.canonical_url),
         ("Title", report.title),
         ("Identifiers", identifiers or "none"),
-        ("Access status", report.access_status.value),
+        ("Access status", _access_status_shown(report)),
         ("Reason", report.reason),
         ("Provenance", report.provenance_mode.value if report.provenance_mode is not None else "none"),
     ]
@@ -351,6 +414,15 @@ def _table(report: FetchReport) -> TableSpec:
         else report.access_status
     )
     return TableSpec(title=f"{shown.value} {report.canonical_url}", columns=("Field", "Value"), rows=rows)
+
+
+def _access_status_shown(report: FetchReport) -> str:
+    """The status as measured, or for a pasted copy as its user reported it, which nothing checks."""
+    if report.provenance_mode is not ProvenanceMode.USER_SUPPLIED:
+        return report.access_status.value
+    if report.access_status is AccessStatus.UNKNOWN:
+        return f"{AccessStatus.UNKNOWN.value}, none reported"
+    return f"{report.access_status.value}, as you reported it; not checked"
 
 
 def _stated_rows(stated: StatedCite | None) -> list[tuple[str, str]]:

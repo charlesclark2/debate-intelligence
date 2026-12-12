@@ -851,6 +851,53 @@ def test_user_text_supplied_twice_reuses_its_snapshot() -> None:
     assert not changed.snapshot_reused
 
 
+def test_user_text_supplied_again_with_no_reported_status_reuses_the_copy_and_its_status() -> None:
+    """A snapshot is immutable, so its reported status is part of the copy (v1-e04-t09), as its stated
+    cite is: no report keeps the newest copy's, the same one reuses it, another makes a new copy."""
+    world = build_world()
+    paywalled = AccessStatus.PAYWALLED
+    first = run(
+        world.service.ingest_user_text(
+            source_url=PAYWALLED_URL, text=TEXT, attested=True, reported_access_status=paywalled
+        )
+    )
+    unstated = run(world.service.ingest_user_text(source_url=PAYWALLED_URL, text=TEXT, attested=True))
+    same = run(
+        world.service.ingest_user_text(
+            source_url=PAYWALLED_URL, text=TEXT, attested=True, reported_access_status=paywalled
+        )
+    )
+
+    for again in (unstated, same):
+        assert again.snapshot == first.snapshot
+        assert again.snapshot_reused
+        assert again.access_status is paywalled
+
+
+def test_user_text_supplied_again_with_another_reported_status_is_a_new_copy_holding_it() -> None:
+    world = build_world()
+    first = run(world.service.ingest_user_text(source_url=PAYWALLED_URL, text=TEXT, attested=True))
+    world.clock.advance(timedelta(hours=1))
+
+    again = run(
+        world.service.ingest_user_text(
+            source_url=PAYWALLED_URL, text=TEXT, attested=True, reported_access_status=AccessStatus.NOT_FOUND
+        )
+    )
+
+    assert first.snapshot is not None and first.snapshot.access_status is AccessStatus.UNKNOWN
+    assert again.snapshot is not None and again.snapshot != first.snapshot
+    assert not again.snapshot_reused
+    assert (again.snapshot.access_status, again.snapshot.provenance_mode) == (
+        AccessStatus.NOT_FOUND,
+        ProvenanceMode.USER_SUPPLIED,
+    )
+    assert again.access_status is AccessStatus.NOT_FOUND
+    assert again.article.access_status is AccessStatus.UNKNOWN, "a report sets the article's only on creation"
+    newest = run(world.service.user_supplied_copy(PAYWALLED_URL))
+    assert newest.snapshot == again.snapshot
+
+
 def test_user_text_stays_distinguishable_from_the_publisher_snapshot() -> None:
     world = build_world()
     world.fetcher.add(ARTICLE_URL, BODY)

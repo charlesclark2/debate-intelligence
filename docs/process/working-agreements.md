@@ -333,15 +333,20 @@ tests its changes reach, and the whole selection runs once per merge instead (`v
     the branch changes shared test ground (`pyproject.toml`, `uv.lock`, the root `conftest.py`,
     `tests/pytest_plugins/`, `ci.yml`) it prints that the whole selection is affected and runs
     nothing: that run is CI's, or the operator's under the exception below;
-  * **when the affected set would take longer than about two minutes,** the session does not hand it
-    to the operator: it says so in the report and leaves it to the pull request's `ci` check, which
-    runs the same affected set, or the whole selection. It still runs, within the two minutes, the
-    test directories of what it changed and the always-run list (the PM's ruling of 2026-10-19,
-    written in 2026-10-20);
+  * **the affected set runs to the end, once, under a 600-second bound** (the PM's ruling of
+    2026-12-12, which replaces the two-minute hand-off of 2026-10-19). Task pull requests kept failing
+    `ci` on tests the session had left to it, and each failure cost the coach a paste, a fix and a
+    push. So the run before the report is
+    `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, one
+    run, after the last code change and again after a sync. Every failure is fixed, and the failing
+    tests rerun by name, before the report. Only two cases still go to the pull request's `ci`: a
+    branch that touches shared test ground (the whole selection, which the script refuses to run),
+    and a run the 600-second bound stops. The report then says which case applied, and how far the
+    run got;
   * `ruff format --check`, `ruff check`, `pyright packages/<changed packages>`, `lint-imports`,
     `scripts/validate_specs.py`, and the docs checks when docs changed. These take seconds.
 * **A test run's time limit stops its whole process group.** A session bounds every test run it
-  starts at 115 seconds with `scripts/hard_stop.py`:
+  starts at 115 seconds with `scripts/hard_stop.py`, except the affected set before the report, at 600:
   `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest ...`. The script runs the
   command in a process group of its own, which pytest-xdist's workers join. At the limit it sends
   TERM to the whole group, then KILL after 5 seconds, says on stderr that it stopped the run at its

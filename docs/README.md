@@ -71,6 +71,7 @@ regenerates it on `dev` ([`v1-e01-t16`](../plan_specs/v1/e01-repo-foundation/t16
 | [runbooks/caselist-removal.md](runbooks/caselist-removal.md) | Removing a caselist or OpenEv source on request |
 | [runbooks/caselist-run-alerts.md](runbooks/caselist-run-alerts.md) | The cloud run's alerts: applying the alert topic, rules and alarms in dev, confirming the coach's email subscription, one test alert, turning the late-run alarm on at the cutover, and what to do when each alert arrives |
 | [runbooks/caselist-scheduled-sync.md](runbooks/caselist-scheduled-sync.md) | Installing, enabling, watching and disabling the weekly `caselist pull` launchd agent |
+| [runbooks/claude-api-provider.md](runbooks/claude-api-provider.md) | Calling Claude without Bedrock: the Claude API key in .env, its Console spend limit, doctor --claude, the first call on each Claude route, and Claude Platform on AWS's workspace and profile |
 | [runbooks/evidence-search.md](runbooks/evidence-search.md) | Standing up the student evidence search pilot in dev and prod: applies, deploys, cookie keys, CLI-only settings, SES access and the school IT request |
 | [runbooks/evidence-store.md](runbooks/evidence-store.md) | Applying the dev and prod evidence buckets and checking the operator and takedown credentials |
 | [runbooks/landscape-model-evaluation-record.md](runbooks/landscape-model-evaluation-record.md) | Re-recording the landscape model evaluation under a new prompt version, then breaking it down as JSON |

@@ -1,0 +1,92 @@
+"""The two settings the Claude providers read (v1-e05-t23): the API key and the workspace id.
+
+`providers.anthropic_api_key` is the first-party Claude API's key (`DEBATE_PROVIDERS__ANTHROPIC_API_KEY`),
+a secret like every provider key: from the environment or the `.env`, redacted wherever settings are
+shown, and refused by name in the per-user credentials file. `models.claude_workspace_id` is the Claude
+Platform on AWS workspace (`DEBATE_MODELS__CLAUDE_WORKSPACE_ID`), which no committed profile may carry.
+The sentinels are short and distinct, so a leak is not hidden by Pydantic's truncation.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import tomllib
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from debate_core.application.settings import (
+    USER_CREDENTIAL_EXCLUSIONS,
+    USER_CREDENTIAL_VARIABLES,
+    find_repository_root,
+    load_settings,
+)
+
+KEY_SENTINEL = "kq7Zt3sentA1"
+WORKSPACE_SENTINEL = "wrkspc_t23Q"
+REPOSITORY_ROOT = find_repository_root(Path(__file__).parent)
+
+
+@pytest.fixture(autouse=True)
+def no_inherited_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    for name in list(os.environ):
+        if name.startswith("DEBATE_"):
+            monkeypatch.delenv(name, raising=False)
+    yield
+
+
+def test_the_key_and_the_workspace_are_read_from_the_dotenv(tmp_path: Path) -> None:
+    dotenv = tmp_path / ".env"
+    dotenv.write_text(
+        f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={KEY_SENTINEL}\nDEBATE_MODELS__CLAUDE_WORKSPACE_ID={WORKSPACE_SENTINEL}\n",
+        encoding="utf-8",
+    )
+
+    settings = load_settings(environment="test", env_file=dotenv)
+
+    key = settings.providers.anthropic_api_key
+    assert key is not None and key.get_secret_value() == KEY_SENTINEL
+    assert settings.models.claude_workspace_id == WORKSPACE_SENTINEL
+
+
+def test_neither_is_set_by_default(tmp_path: Path) -> None:
+    settings = load_settings(environment="test", env_file=tmp_path / "no.env")
+
+    assert (settings.providers.anthropic_api_key, settings.models.claude_workspace_id) == (None, None)
+
+
+def test_the_key_is_redacted_wherever_settings_are_shown(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("DEBATE_PROVIDERS__ANTHROPIC_API_KEY", KEY_SENTINEL)
+    settings = load_settings(environment="test", env_file=tmp_path / "no.env")
+
+    shown = json.dumps(settings.redacted_dict(), default=str)
+
+    assert KEY_SENTINEL not in shown
+    assert KEY_SENTINEL not in repr(settings)
+    assert "providers.anthropic_api_key" in settings.redacted_dict()
+
+
+def test_a_blank_workspace_is_none(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A variable can override a value but never remove it, so a blank one means none (as aws_profile)."""
+    monkeypatch.setenv("DEBATE_MODELS__CLAUDE_WORKSPACE_ID", "  ")
+
+    assert load_settings(environment="test", env_file=tmp_path / "no.env").models.claude_workspace_id is None
+
+
+def test_the_per_user_credentials_file_refuses_the_key_by_name() -> None:
+    """A model key spends money: it is kept in the checkout's .env, with the Console's spend limit."""
+    assert "DEBATE_PROVIDERS__ANTHROPIC_API_KEY" not in USER_CREDENTIAL_VARIABLES
+    assert "Console" in USER_CREDENTIAL_EXCLUSIONS["DEBATE_PROVIDERS__ANTHROPIC_API_KEY"]
+
+
+@pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
+def test_no_committed_profile_names_a_workspace_or_a_key() -> None:
+    assert REPOSITORY_ROOT is not None
+    for path in sorted((REPOSITORY_ROOT / "config" / "profiles").glob("*.toml")):
+        document = tomllib.loads(path.read_text(encoding="utf-8"))
+        assert "claude_workspace_id" not in document.get("models", {}), path.name
+        assert "anthropic_api_key" not in document.get("providers", {}), path.name

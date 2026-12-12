@@ -24,6 +24,17 @@ composition root passes it in, bound to the prompt registry that renders its pro
 Without one, record and live fail with a configuration error naming `models.provider`. Nothing here
 falls back to a real model, or from one mode to another.
 
+## One router per provider (v1-e05-t23)
+
+A routing file may route its generative classes to Claude Platform on AWS (`claude_platform_aws`) or
+the first-party Claude API (`anthropic_api`) while embeddings and rerank stay on Bedrock. `real_router`
+is then a mapping, one factory per provider; a single factory is Bedrock's, as every composition root
+passed before. Only the providers the file routes to are built, so a Bedrock-only file never imports
+the Claude SDK, and a provider the file names with no factory for it is refused before any router is
+built. With more than one, a
+:class:`~debate_core.integrations.models.provider_dispatch.ProviderDispatchRouter` sends each call to
+its route's provider, inside the wrappers below, so they wrap every provider's calls alike.
+
 ## Usage and budgets (v1-e05-t07-usage-telemetry)
 
 In record and live mode the real router is wrapped before the record-and-replay router holds it::
@@ -65,6 +76,7 @@ from debate_core.application.settings import ConfigurationError, Settings, find_
 from debate_core.domain.model_contracts import ModelProvider, TaskClass
 from debate_core.integrations.models.fake_router import DEFAULT_FIXTURE_DIRECTORY, FakeModelRouter
 from debate_core.integrations.models.model_mode import ModelMode, resolve_model_mode
+from debate_core.integrations.models.provider_dispatch import ProviderDispatchRouter
 from debate_core.integrations.models.record_replay import (
     DEFAULT_CASSETTE_DIRECTORY,
     RecordReplayModelRouter,
@@ -74,7 +86,7 @@ from debate_core.integrations.models.routing_policy import RoutingPolicy
 from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing, UsageLog
 from debate_core.integrations.models.usage_router import RoutePricing, UsageRecordingRouter
 
-__all__ = ["RealRouterFactory", "budget_limits", "build_model_router"]
+__all__ = ["RealRouterFactory", "RealRouters", "budget_limits", "build_model_router"]
 
 
 class RealRouterFactory(Protocol):
@@ -90,12 +102,16 @@ class RealRouterFactory(Protocol):
         ...
 
 
+type RealRouters = RealRouterFactory | Mapping[ModelProvider, RealRouterFactory]
+"""What a composition root passes as `real_router`: Bedrock's factory alone, or one factory per provider."""
+
+
 def build_model_router(
     settings: Settings,
     *,
     mode: str | ModelMode | None = None,
     environ: Mapping[str, str] | None = None,
-    real_router: RealRouterFactory | None = None,
+    real_router: RealRouters | None = None,
     repository_root: Path | None = None,
     fixture_dir: Path | None = None,
     cassette_dir: Path | None = None,
@@ -117,6 +133,7 @@ def build_model_router(
     records name (a new one by default; every router built for one command is given the same one),
     `pricing_file` is `model_pricing.yaml` beside the routing file by default, and `usage_log` is
     `<data_dir>/usage` by default. `stand_ins` names, by task class, the route that answers its calls.
+    `real_router` is Bedrock's factory, or a mapping of one factory per provider (v1-e05-t23).
 
     Raises :class:`~debate_core.application.ports.model_router.RoutingConfigError` for a bad
     routing file, :class:`~debate_core.integrations.models.errors.ModelModeError` for a bad mode,
@@ -148,7 +165,7 @@ def build_model_router(
     pricing = ModelPricing.load(pricing_file or settings.models.routing_file.parent / PRICING_FILE_NAME)
     log = usage_log or UsageLog.for_data_dir(settings.storage.data_dir)
     real: ModelRouter = UsageRecordingRouter(
-        real_router(policy, aws_profile=settings.models.aws_profile),
+        _routed(policy, real_router, aws_profile=settings.models.aws_profile, mode=model_mode),
         log=log,
         pricing=pricing,
         run_id=run.run_id,
@@ -166,6 +183,41 @@ def build_model_router(
             local_zone=log.local_zone,
         )
     return RecordReplayModelRouter(real, mode=model_mode, cassette_dir=cassettes, environ=environ)
+
+
+def _routed(
+    policy: RoutingPolicy, real_router: RealRouters, *, aws_profile: str | None, mode: ModelMode
+) -> ModelRouter:
+    """The real router for `policy`: one provider's, or a dispatcher over each provider it routes to.
+
+    Every provider the policy routes to needs a factory, checked before any is called; a factory for a
+    provider the policy does not name is never called.
+    """
+    factories: Mapping[ModelProvider, RealRouterFactory] = (
+        real_router if isinstance(real_router, Mapping) else {ModelProvider.BEDROCK: real_router}
+    )
+    missing = sorted(policy.providers - factories.keys())
+    if missing:
+        unrouted = ", ".join(
+            f"{task_class.value} to {route.provider.value}"
+            for task_class, route in sorted(policy.routes.items())
+            if route.provider in missing
+        )
+        names = ", ".join(provider.value for provider in missing)
+        raise ConfigurationError(
+            f"{mode.value} mode routes {unrouted}, and no {names} "
+            "router was passed in as real_router; route those classes to a provider this program wires, "
+            "or replay",
+            field="models.routing_file",
+        )
+    routers = {
+        provider: factories[provider](policy, aws_profile=aws_profile)
+        for provider in sorted(policy.providers)
+    }
+    if len(routers) == 1:
+        (only,) = routers.values()
+        return only
+    return ProviderDispatchRouter(policy, routers)
 
 
 def budget_limits(settings: Settings) -> BudgetLimits:

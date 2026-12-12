@@ -435,9 +435,14 @@ def _route(route: ModelRoute) -> dict[str, Any]:
 def _recording_router(
     arguments: argparse.Namespace, registry: PromptRegistry, cassettes: Path
 ) -> ModelRouter:
-    """The dev settings' Bedrock router behind the usage log and the budget, `--max-cost` the run's cap."""
+    """The settings' router behind the usage log and the budget, `--max-cost` the run's cap.
+
+    One router per provider the routing file names (v1-e05-t23): Bedrock's, and the Claude
+    adapter's for a route on `anthropic_api` or `claude_platform_aws`, such as the candidate routes
+    in config/candidate_routing.claude-5-5.yaml.
+    """
     from debate_core.application.settings import load_settings
-    from debate_core.integrations.bedrock import bedrock_router_factory
+    from debate_core.integrations.claude_platform import real_routers
     from debate_core.integrations.models.factory import build_model_router
 
     settings = load_settings(
@@ -455,7 +460,7 @@ def _recording_router(
     return build_model_router(
         settings,
         mode=ModelMode.RECORD,
-        real_router=bedrock_router_factory(registry),
+        real_router=real_routers(registry, settings),
         cassette_dir=cassettes,
         stand_ins=stand_ins,
     )

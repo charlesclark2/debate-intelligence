@@ -19,6 +19,13 @@ spec:
   # fast-tracked so the Blake Tournament's cards (Dec 19-21) can be cut on Sonnet 5.5 if it passes
   # v1-e09-t12's evaluation. Build for speed: the adapter covers generate_structured only.
   # v1-e41-t20 (Bedrock 5.x quotas) stays as the long-term way back to one provider.
+  # PM amendment 2026-12-11: the coach's first Marketplace attempt answered "AWS account registration
+  # is incomplete or revoked". So the same adapter also serves `provider: anthropic_api`, the
+  # first-party Claude API with an API key (one client constructor differs), and either provider
+  # alone satisfies the task. Build both behind one adapter; the operator's live call (ac8) is on
+  # whichever provider the coach could set up first. The IAM and budget-alarm work of ac6 applies
+  # only to claude_platform_aws; on anthropic_api the in-app BudgetGuard is the cap, and the runbook
+  # says to set a matching monthly spend limit in the Claude Console.
   description: >-
     Bedrock's cross-region quotas for the 5.5 models read 0.0, and AWS will not raise them until the
     account shows sustained usage (2026-11-04). Claude Platform on AWS is operated by Anthropic and
@@ -32,7 +39,9 @@ spec:
     Bedrock today, so it also learns to count the Marketplace charges.
     Operator prerequisite, before the session starts: subscribe to the Claude Platform on AWS
     Marketplace listing from the dev account, create the Claude workspace, and keep its workspace
-    id in the dev profile or the environment, never in the repository.
+    id in the dev profile or the environment, never in the repository. If the subscription is
+    refused, the fallback is provider anthropic_api, the first-party Claude API on the same SDK,
+    with an API key kept in .env (DEBATE_PROVIDERS__ANTHROPIC_API_KEY), never in the repository.
   priority: 1
   constraints:
     packages:
@@ -71,8 +80,9 @@ spec:
   acceptanceCriteria:
     - id: ac1
       description: >-
-        ModelProvider gains claude_platform_aws. The routing schema accepts it with a required region
-        and a bare Claude model id, refuses an inference_profile or an anthropic.-prefixed id on it,
+        ModelProvider gains claude_platform_aws and anthropic_api. The routing schema accepts
+        claude_platform_aws with a required region, and anthropic_api with no region, each with a
+        bare Claude model id, refuses an inference_profile or an anthropic.-prefixed id on it,
         and keeps every Bedrock rule as it is, by tests shown failing first.
     - id: ac2
       description: >-
@@ -81,8 +91,9 @@ spec:
         provider's calls exactly as they wrap Bedrock's, by tests over the fake and cassettes.
     - id: ac3
       description: >-
-        A Claude Platform router on anthropic[aws]'s AnthropicAWS client implements
-        generate_structured, signed with the models.aws_profile session, never AWS_PROFILE. It uses
+        A Claude router implements generate_structured on anthropic[aws]'s AnthropicAWS client,
+        signed with the models.aws_profile session (never AWS_PROFILE), for claude_platform_aws,
+        and on the Anthropic client with the API key setting for anthropic_api. It uses
         structured outputs from the requested schema, validates the answer, hands an invalid answer
         to the existing repair guard, and sends the route's effort explicitly. stop_reason max_tokens
         and refusal raise InvalidModelOutput; 429 (honouring retry-after), 5xx and 529 are retried
@@ -100,21 +111,21 @@ spec:
         them, by a test.
     - id: ac6
       description: >-
-        The dev invoker permission set is granted the Claude Platform on AWS inference action, scoped
+        For claude_platform_aws only: the dev invoker permission set is granted the Claude Platform on AWS inference action, scoped
         to the dev workspace and models where the service allows it, and model_spend_budget counts the
         Marketplace charges for it, each by a module test shown failing first; the operator's dev
         plan, read by the PM, changes only those, before its apply (operator).
     - id: ac7
       description: >-
-        debate-research doctor reports whether the new provider is configured and reachable (workspace
-        id present, credentials valid) without a billed generation call.
+        debate-research doctor reports whether each new provider is configured and reachable
+        (workspace id or API key present, credentials valid) without a billed generation call.
     - id: ac8
       description: >-
         A runbook section covers subscribing, the workspace id, the profile, the doctor check and the
-        first-call smoke, and one live dev call on each new route succeeds with its priced cost in the
+        first-call smoke, with the API-key fallback and its Console spend limit, and one live dev call on each new route succeeds with its priced cost in the
         usage record (operator, recorded in the report).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

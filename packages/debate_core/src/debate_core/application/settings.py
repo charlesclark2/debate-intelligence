@@ -238,6 +238,11 @@ USER_CREDENTIAL_EXCLUSIONS: Final[Mapping[str, str]] = {
         "The caselist_token is kept by `debate-research caselist auth login`, which knows when it "
         "expires; a copy here would outlive a logout and win over every later login."
     ),
+    "DEBATE_PROVIDERS__ANTHROPIC_API_KEY": (
+        "The Claude API key spends money: it is kept in the checkout's .env, under the spend limit set "
+        "for it in the Claude Console (docs/runbooks/claude-api-provider.md), and not in a file every "
+        "folder's commands read (v1-e05-t23)."
+    ),
 }
 """Secret provider settings the per-user file refuses by name, each with why and what to do instead."""
 
@@ -693,6 +698,14 @@ class ProviderSettings(SettingsGroup):
         description=(
             "OpenCaselist session cookie, obtained by `caselist auth login` "
             "(v1-e34-t01-caselist-api-client). Never committed and never logged."
+        ),
+    )
+    anthropic_api_key: SecretStr | None = Field(
+        default=None,
+        description=(
+            "Claude API key, for routes on provider anthropic_api (v1-e05-t23). From the checkout's "
+            ".env or the environment only: never committed, never in the per-user credentials file, "
+            "never logged. Its spend limit is set in the Claude Console to match models.budget_usd_monthly."
         ),
     )
 
@@ -1295,7 +1308,9 @@ class ModelSettings(SettingsGroup):
             "`fake` answers every call from committed fixtures and never reaches a model; `bedrock` "
             "routes through the routing file, and then whether a call is recorded, replayed or made "
             "live is the --model-mode option or DEBATE_MODEL_MODE, never a setting "
-            "(debate_core.integrations.models.factory, v1-e05-t03-fake-replay-models)."
+            "(debate_core.integrations.models.factory, v1-e05-t03-fake-replay-models). Which real "
+            "provider answers a task class (Bedrock, Claude Platform on AWS or the Claude API) is its "
+            "route's `provider` in the routing file, never this setting (v1-e05-t23)."
         ),
     )
     routing_file: Path = Field(description="YAML file mapping each model task class to a route.")
@@ -1343,12 +1358,31 @@ class ModelSettings(SettingsGroup):
         ),
     )
 
+    claude_workspace_id: str | None = Field(
+        default=None,
+        description=(
+            "The Claude Platform on AWS workspace that routes on provider claude_platform_aws call "
+            "(v1-e05-t23). From the .env or DEBATE_MODELS__CLAUDE_WORKSPACE_ID, never a committed profile."
+        ),
+    )
+
+    @field_validator("provider")
+    @classmethod
+    def _fake_or_routed(cls, value: ModelProvider) -> ModelProvider:
+        """`fake` or `bedrock` only: a Claude provider is named by a route, never here (v1-e05-t23)."""
+        if value not in (ModelProvider.FAKE, ModelProvider.BEDROCK):
+            raise ValueError(
+                f"models.provider is fake or bedrock, which routes every call by the routing file; to send a "
+                f"task class to {value.value}, set `provider: {value.value}` on its route in the routing file"
+            )
+        return value
+
     @field_validator("routing_file")
     @classmethod
     def _expand(cls, value: Path) -> Path:
         return Path(os.path.expandvars(str(value))).expanduser()
 
-    @field_validator("aws_profile")
+    @field_validator("aws_profile", "claude_workspace_id")
     @classmethod
     def _blank_is_none(cls, value: str | None) -> str | None:
         """An empty value is no profile, as it is for `storage.s3.aws_profile`: an environment

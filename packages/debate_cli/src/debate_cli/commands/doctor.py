@@ -97,6 +97,18 @@ per-user file that is refused (readable by others, or holding a name that is not
 `doctor --providers` as it stops every command that loads settings, and leaves plain `doctor` alone.
 It reaches no network.
 
+## The Claude providers, when asked (`v1-e05-t23`)
+
+`doctor --claude` adds a row for each Claude model provider: `anthropic_api`, whether
+`providers.anthropic_api_key` is set, and `claude_platform_aws`, whether `models.claude_workspace_id`
+is, and for each one that is, whether the provider accepts the credentials. The check lists models
+(`GET /v1/models`), which generates nothing and is not billed; Claude Platform on AWS is checked in
+the region the routing file's `claude_platform_aws` routes name, signed with `models.aws_profile`'s
+keys. It never prints a value, and it never fails on a provider: a refused key is reported with the
+setting to check. The rows are
+:func:`~debate_core.integrations.claude_platform.claude_provider_findings`'s; this module only
+renders them. It is an option because it loads settings and reaches the network.
+
 ## Exit codes
 
 `doctor` fails on two checks only, the ones it can state precisely, and on three more when asked:
@@ -163,7 +175,7 @@ import os
 import platform
 import sys
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, cast
@@ -203,6 +215,8 @@ ROUTING_FILE_DOES_NOT_LOAD_CODE = error_code_of_class(RoutingConfigError)
 """`ROUTING_CONFIG_ERROR`: the code of the error a command stopped by the same routing file reports."""
 PROVIDERS = "providers"
 """The report's key for each enabled provider's credential. Absent unless `--providers` was given."""
+CLAUDE = "claude_providers"
+"""The report's key for each Claude provider's finding. Absent unless `--claude` was given."""
 
 
 def doctor(
@@ -260,6 +274,18 @@ def doctor(
             ),
         ),
     ] = False,
+    claude: Annotated[
+        bool,
+        typer.Option(
+            "--claude",
+            help=(
+                "Also report each Claude model provider: whether its setting is set (the API key for "
+                "anthropic_api, the workspace id for claude_platform_aws), never its value, and whether "
+                "the provider accepts the credentials, by listing models, which is not billed. Never "
+                "fails on a provider. Loads settings and reaches the network."
+            ),
+        ),
+    ] = False,
 ) -> None:
     """Report the versions, interpreter and wiring this installation is running with.
 
@@ -295,6 +321,7 @@ def doctor(
     if providers:
         cli.output.detail("reading which credential each enabled discovery provider has")
         report[PROVIDERS] = cast("JsonValue", provider_credential_report(cli.services.settings).as_json())
+    report |= claude_report(cli.services, cli.output.detail) if claude else {}
     failure = doctor_failure(report)
     # A program gets one envelope: the report under `data`, or under `error.details` on a failure.
     # A person gets the table either way, then the failure's panel.
@@ -310,6 +337,12 @@ def doctor(
             failure = replace(failure, details=_failed_facts(report))
         cli.output.failure(failure, command=command_name(ctx))
         raise typer.Exit(code=failure.exit_code)
+
+
+def claude_report(services: ServiceContainer, detail: Callable[[str], None]) -> dict[str, JsonValue]:
+    """`--claude`'s part of the report: each Claude provider's finding, under :data:`CLAUDE`."""
+    detail("listing models with each configured Claude provider's credentials (not billed)")
+    return {CLAUDE: services.claude_provider_findings()}
 
 
 def environment_report(services: ServiceContainer) -> dict[str, JsonValue]:
@@ -612,7 +645,7 @@ def _rows(report: dict[str, JsonValue]) -> list[list[str]]:
     rows = [
         [labels.get(key, key), _as_text(value)]
         for key, value in report.items()
-        if key not in (EVIDENCE_PROFILES, SEARCH_INDEX, ROUTING_FILE, PROVIDERS)
+        if key not in (EVIDENCE_PROFILES, SEARCH_INDEX, ROUTING_FILE, PROVIDERS, CLAUDE)
     ]
     return (
         rows
@@ -620,6 +653,7 @@ def _rows(report: dict[str, JsonValue]) -> list[list[str]]:
         + _search_index_rows(report)
         + _routing_file_rows(report)
         + _provider_rows(report)
+        + _claude_rows(report)
     )
 
 
@@ -710,6 +744,20 @@ def _provider_rows(report: Mapping[str, JsonValue]) -> list[list[str]]:
     if not enabled:
         return [*rows, ["Providers", "none enabled (providers.enabled)"]]
     return rows + [[str(one["label"]), str(one["summary"])] for one in enabled]
+
+
+def _claude_rows(report: Mapping[str, JsonValue]) -> list[list[str]]:
+    """One row for each Claude provider, when they were asked about: its setting, and what the list said."""
+    found = report.get(CLAUDE)
+    if not isinstance(found, list):
+        return []
+    return [
+        [
+            f"Claude {one['provider']}",
+            f"{one['setting']}: {one['summary']}" + (f" ({one['hint']})" if one["hint"] else ""),
+        ]
+        for one in cast("list[Mapping[str, JsonValue]]", found)
+    ]
 
 
 def _as_text(value: JsonValue) -> str:

@@ -304,6 +304,53 @@ allow_indirect_imports = true
 source_modules = ["debate_cli", "debate_api"]
 forbidden_modules = ["boto3", "botocore"]
 
+# v1-e05-t23-claude-platform-on-aws-provider. The Anthropic SDK, and the HTTP client it is built on,
+# are the `claude` extra, and `debate_core.integrations.claude_platform` is the one package that may
+# import them: the adapter for both Claude providers, which translates every SDK error into the
+# port's errors. Every other package of debate_core is listed, as on the AWS SDK's list, so that none
+# so much as depends on a module that imports the SDK; `integrations.claude_platform` is left off.
+[[tool.importlinter.contracts]]
+name = "The Claude SDK stays inside debate_core.integrations.claude_platform"
+type = "forbidden"
+source_modules = [
+    "debate_core.domain",
+    "debate_core.retrieval",
+    "debate_core.arguments",
+    "debate_core.evidence",
+    "debate_core.application",
+    "debate_core.testing",
+    "debate_core.integrations.local",
+    "debate_core.integrations.landscape",
+    "debate_core.integrations.models",
+    "debate_core.integrations.bedrock",
+    "debate_core.integrations.s3",
+    "debate_core.integrations.cognito",
+    "debate_core.integrations.cloudwatch_audit",
+    "debate_core.integrations.parameter_store",
+    "debate_core.integrations.secrets_manager",
+    "debate_core.integrations.sns",
+    "debate_core.integrations.docx_parser",
+    "debate_core.integrations.docx_file_writer",
+    "debate_core.integrations.file_streaming",
+    "debate_core.integrations.opencaselist",
+    "debate_core.integrations.discovery",
+    "debate_core.integrations.crossref_doi",
+    "debate_core.integrations.http_fetcher",
+    "debate_core.integrations.html_extractor",
+    "debate_core.integrations.pdf_extractor",
+    "debate_workers",
+]
+forbidden_modules = ["anthropic", "httpx2"]
+
+[[tool.importlinter.contracts]]
+name = "The CLI and the API reach the Claude SDK only through debate_core.integrations"
+type = "forbidden"
+# The direct form, as for the AWS SDK: `debate_cli.container` builds the Claude routers, and that
+# import is a chain to the SDK by design. What is forbidden is a command or a route importing it.
+allow_indirect_imports = true
+source_modules = ["debate_cli", "debate_api"]
+forbidden_modules = ["anthropic", "httpx2"]
+
 # v1-e31-t03-debate-docx-parser. A document library is an adapter's business: the parse output
 # model and the DebateFileParser port are plain values and Protocols, so nothing above the
 # adapter has a reason to know that OOXML exists. python-docx is named alongside lxml because it

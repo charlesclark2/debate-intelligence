@@ -53,7 +53,7 @@ from debate_core.integrations.models.usage import (
     search_units,
     summarize,
 )
-from debate_core.integrations.models.usage_router import UsageRecordingRouter
+from debate_core.integrations.models.usage_router import RoutePricing, UsageRecordingRouter
 from debate_core.testing.contracts.model_router import ContractPassage
 from debate_core.testing.fakes.clock_and_ids import FixedClock
 
@@ -384,6 +384,7 @@ def test_pricing_every_committed_price_is_set_and_well_formed() -> None:
             "input_usd_per_1k_tokens": None,
             "output_usd_per_1k_tokens": None,
             "usd_per_1k_search_units": None,
+            "long_prompt": None,
         }
         assert entry.model_dump() == unset | prices | {"source": BEDROCK_PRICING_PAGE}, model_id
 
@@ -1020,3 +1021,112 @@ async def test_record_build_model_router_logs_nothing_on_replay_or_the_fake(tmp_
 
     assert len(lines(day_file)) == 1
     assert sorted(path.name for path in (tmp_path / "data" / "usage").iterdir()) == ["2026-09-17.jsonl"]
+
+
+# ---------------------------------------------------------------------------------------------
+# A long-prompt tier (v1-e05-t23, ac4): a model whose price rises past a prompt length
+# ---------------------------------------------------------------------------------------------
+
+TIERED = """
+version: 1
+models:
+  claude-tiered:
+    input_usd_per_1k_tokens: 0.001
+    output_usd_per_1k_tokens: 0.005
+    long_prompt:
+      above_input_tokens: 100000
+      input_usd_per_1k_tokens: 0.005
+      output_usd_per_1k_tokens: 0.025
+    as_of: 2026-12-11
+    source: https://example.test/pricing
+"""
+
+
+def tiered_pricing(tmp_path: Path, text: str = TIERED) -> ModelPricing:
+    path = tmp_path / "model_pricing.yaml"
+    path.write_text(text, encoding="utf-8")
+    return ModelPricing.load(path)
+
+
+def test_pricing_a_prompt_up_to_the_tier_is_priced_at_the_base_rates(tmp_path: Path) -> None:
+    # 100,000 in at $0.001/1K = $0.10, 1,000 out at $0.005/1K = $0.005.
+    assert tiered_pricing(tmp_path).structured_cost("claude-tiered", 100_000, 1_000) == pytest.approx(0.105)
+
+
+def test_pricing_a_prompt_past_the_tier_is_priced_at_its_rates_input_and_output(tmp_path: Path) -> None:
+    # 100,001 in at $0.005/1K = $0.500005, 1,000 out at $0.025/1K = $0.025: the whole call, not the excess.
+    assert tiered_pricing(tmp_path).structured_cost("claude-tiered", 100_001, 1_000) == pytest.approx(
+        0.525005
+    )
+
+
+def test_pricing_the_budget_ceiling_of_a_tiered_model_is_at_its_tier(tmp_path: Path) -> None:
+    """The ceiling cannot see the prompt's wording, so it cannot tell which side of the tier a call is on."""
+    route = ModelRoute(
+        provider=ModelProvider.ANTHROPIC_API, model_id="claude-tiered", max_tokens=1000, timeout_seconds=5
+    )
+    policy = RoutingPolicy(routes={TaskClass.HIGH_VOLUME: route})
+    prompt = ModelPrompt(prompt_id="p", prompt_version="1.0.0", variables={})
+
+    ceiling = RoutePricing(policy, tiered_pricing(tmp_path)).structured_ceiling(
+        TaskClass.HIGH_VOLUME, prompt, None
+    )
+
+    # variables "{}" are 2 bytes at $0.005/1K, and 1,000 out at $0.025/1K.
+    assert ceiling.usd == pytest.approx((2 * 0.005 + 1000 * 0.025) / 1000)
+
+
+@pytest.mark.parametrize(
+    ("tier", "field"),
+    [
+        (
+            "    long_prompt:\n      above_input_tokens: 0\n      input_usd_per_1k_tokens: 0.005\n"
+            "      output_usd_per_1k_tokens: 0.025\n",
+            "models.claude-tiered.long_prompt.above_input_tokens",
+        ),
+        (
+            "    long_prompt:\n      above_input_tokens: 100000\n      input_usd_per_1k_tokens: 0.005\n",
+            "models.claude-tiered.long_prompt.output_usd_per_1k_tokens",
+        ),
+        (
+            "    long_prompt:\n      above_input_tokens: 100000\n      input_usd_per_1k_tokens: 0.005\n"
+            "      output_usd_per_1k_tokens: 0.025\n      cached: 0.1\n",
+            "models.claude-tiered.long_prompt.cached",
+        ),
+    ],
+    ids=["no-threshold", "missing-output-rate", "unknown-key"],
+)
+def test_pricing_a_tier_that_is_not_the_schema_is_refused_naming_the_key(
+    tier: str, field: str, tmp_path: Path
+) -> None:
+    text = (
+        "version: 1\nmodels:\n  claude-tiered:\n    input_usd_per_1k_tokens: 0.001\n"
+        f"    output_usd_per_1k_tokens: 0.005\n{tier}    as_of: 2026-12-11\n    source: https://example.test\n"
+    )
+
+    with pytest.raises(ConfigurationError) as raised:
+        tiered_pricing(tmp_path, text)
+
+    assert raised.value.field == field
+
+
+def test_pricing_a_tier_without_base_rates_is_refused(tmp_path: Path) -> None:
+    text = (
+        "version: 1\nmodels:\n  claude-tiered:\n    long_prompt:\n      above_input_tokens: 100000\n"
+        "      input_usd_per_1k_tokens: 0.005\n      output_usd_per_1k_tokens: 0.025\n"
+        "    as_of: 2026-12-11\n    source: https://example.test\n"
+    )
+
+    with pytest.raises(ConfigurationError, match="long_prompt") as raised:
+        tiered_pricing(tmp_path, text)
+
+    assert raised.value.field == "models.claude-tiered"
+
+
+def test_pricing_the_committed_file_names_both_pricing_pages_in_its_header() -> None:
+    """ac4: the header no longer says the Bedrock page is the only source of a price."""
+    header = COMMITTED_PRICING.read_text(encoding="utf-8").split("\nversion:", 1)[0]
+
+    assert "https://aws.amazon.com/bedrock/pricing/" in header
+    assert "https://platform.claude.com/docs/en/about-claude/pricing" in header
+    assert "long_prompt" in header

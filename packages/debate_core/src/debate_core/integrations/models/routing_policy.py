@@ -27,8 +27,11 @@ composition root loads it.
 
 A key that is not a task class, a missing `model_id`, a temperature outside 0.0 to 1.0, an effort
 that is not one of the five levels, a stray field, an inference profile that belongs to a different
-model, a Bedrock route with no region, a sampling field or effort on a scoring route:
-each is refused by :meth:`RoutingPolicy.load` with a
+model, a Bedrock route with no region, a sampling field or effort on a scoring route, and on a
+Claude route (`claude_platform_aws`, `anthropic_api`, v1-e05-t23) an inference profile, a
+temperature, an `anthropic.`-prefixed or non-Claude model id, a missing `max_tokens`, a region on
+`anthropic_api` or none on `claude_platform_aws`, or a scoring class: each is refused by
+:meth:`RoutingPolicy.load` with a
 :class:`~debate_core.application.ports.model_router.RoutingConfigError` naming the key. A file
 that cannot load cannot start anything, and the alternative is finding the typo halfway through a
 run that has already spent money.
@@ -43,7 +46,9 @@ reports. A class with no route is refused rather than sent to another class's mo
 History: `v1-e02-t05-settings-config` wrote the first schema and loader, as
 `debate_core.application.routing_config`; `v1-e05-t01-model-router-port` moved them here and added
 the provider, inference profile, region, timeout and resolution; `v1-e05-t02-bedrock-adapter` added
-`effort`, `max_attempts` and `dimensions`.
+`effort`, `max_attempts` and `dimensions`; `v1-e05-t23-claude-platform-on-aws-provider` added the two
+Claude providers, so one file may route its generative classes to Claude Platform on AWS or the
+first-party Claude API while embeddings and rerank stay on Bedrock.
 """
 
 from __future__ import annotations
@@ -70,6 +75,7 @@ from debate_core.domain.model_contracts import (
 )
 
 __all__ = [
+    "CLAUDE_PROVIDERS",
     "DEFAULT_MAX_ATTEMPTS",
     "MAX_ATTEMPTS_CEILING",
     "ROUTING_SCHEMA_VERSION",
@@ -93,6 +99,12 @@ _GENERATIVE_ONLY_FIELDS = ("temperature", "max_tokens", "effort")
 """Route fields that only mean something to a call that generates output."""
 
 _ARN_PREFIX = "arn:"
+
+CLAUDE_PROVIDERS = frozenset({ModelProvider.CLAUDE_PLATFORM_AWS, ModelProvider.ANTHROPIC_API})
+"""The providers that answer on Anthropic's own Messages API (v1-e05-t23): generative calls only, by a
+bare Claude model id, with no inference profile."""
+
+_CLAUDE_MODEL_PREFIX = "claude-"
 
 
 class ModelRoute(BaseModel):
@@ -126,7 +138,12 @@ class ModelRoute(BaseModel):
         ),
     )
     region: str | None = Field(
-        default=None, min_length=1, description="Region the call is sent to. Required for Bedrock."
+        default=None,
+        min_length=1,
+        description=(
+            "Region the call is sent to. Required for Bedrock and Claude Platform on AWS; refused for "
+            "the first-party Claude API, which has none."
+        ),
     )
     temperature: float | None = Field(
         default=None,
@@ -168,6 +185,8 @@ class ModelRoute(BaseModel):
             )
         if self.provider is ModelProvider.BEDROCK and self.region is None:
             raise ValueError("region is required for a bedrock route")
+        if self.provider in CLAUDE_PROVIDERS:
+            self._check_claude_route()
         profile = self.inference_profile
         is_system_profile = profile is not None and not profile.startswith(_ARN_PREFIX)
         if is_system_profile and not str(profile).endswith(f".{self.model_id}"):
@@ -176,6 +195,33 @@ class ModelRoute(BaseModel):
                 f"a system profile is named <geography>.{self.model_id}"
             )
         return self
+
+    def _check_claude_route(self) -> None:
+        """The rules of a route on Anthropic's own API: Claude Platform on AWS or the first-party API.
+
+        Bedrock's spellings are refused rather than translated: an `anthropic.` id or an inference
+        profile on one of these routes means the line was copied from a Bedrock route, and the call
+        would fail at the provider after the run had started.
+        """
+        provider = self.provider.value
+        if self.provider is ModelProvider.CLAUDE_PLATFORM_AWS and self.region is None:
+            raise ValueError("region is required for a claude_platform_aws route")
+        if self.provider is ModelProvider.ANTHROPIC_API and self.region is not None:
+            raise ValueError(
+                "an anthropic_api route takes no region; the first-party API has none to send to"
+            )
+        if self.inference_profile is not None:
+            raise ValueError(f"a {provider} route takes no inference_profile; that is Bedrock's")
+        if self.temperature is not None:
+            raise ValueError(
+                f"a {provider} route takes no temperature: the Messages API version the SDK sends refuses "
+                "one on every model"
+            )
+        if not self.model_id.startswith(_CLAUDE_MODEL_PREFIX):
+            raise ValueError(
+                f"a {provider} route names a bare Claude model id such as claude-sonnet-5-5, not "
+                f"{self.model_id!r}; Bedrock's ids carry an anthropic. prefix, these do not"
+            )
 
 
 class RoutingPolicy(BaseModel):
@@ -195,6 +241,17 @@ class RoutingPolicy(BaseModel):
         if not self.routes:
             raise ValueError("routes must name at least one task class")
         for task_class, route in self.routes.items():
+            if route.provider in CLAUDE_PROVIDERS:
+                if not task_class.is_generative:
+                    raise ValueError(
+                        f"routes.{task_class.value}: a {task_class.value} call cannot route to "
+                        f"{route.provider.value}, which answers generative calls only; route it to bedrock"
+                    )
+                if route.max_tokens is None:
+                    raise ValueError(
+                        f"routes.{task_class.value}: max_tokens is required for a {route.provider.value} "
+                        "route; the Messages API refuses a call without one"
+                    )
             if not task_class.is_generative:
                 for name in _GENERATIVE_ONLY_FIELDS:
                     if getattr(route, name) is not None:
@@ -249,6 +306,11 @@ class RoutingPolicy(BaseModel):
     def from_settings(cls, settings: Settings) -> Self:
         """Load the routing file the run's settings name (`models.routing_file`)."""
         return cls.load(settings.models.routing_file)
+
+    @property
+    def providers(self) -> frozenset[ModelProvider]:
+        """The providers this file routes some task class to: the real routers a run needs (v1-e05-t23)."""
+        return frozenset(route.provider for route in self.routes.values())
 
     @property
     def routed_task_classes(self) -> frozenset[TaskClass]:

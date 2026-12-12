@@ -19,11 +19,23 @@ are not matched again: Google matched them against the article, and the feed car
 itself: no `batchexecute` call, no request for the article's page.
 :func:`publisher_url_from_google_link` therefore decodes the id offline. Until late 2024 the id was
 base64url of a small protobuf message whose field 4 held the publisher URL, and such an id still
-decodes. The current ids hold an opaque token instead, and an item with one is dropped. So is an
-item whose decoded URL is Google's own. Each search logs how many it dropped. The `<source url>` an
-item carries is the outlet's home page, never the article, and is never a candidate's URL: one
-outlet's every story would share it, and E08 would merge them all. In practice most items today
-are dropped, which is why the topics' templates leave Google News off.
+decodes. The current ids hold an opaque token instead. The `<source url>` an item carries is the
+outlet's home page, never the article, and is never a candidate's URL: one outlet's every story
+would share it, and E08 would merge them all.
+
+**Resolving an item by its headline** (v1-e07-t09). An item whose id does not decode can still be
+found in its publisher's own feed (:class:`PublisherHeadlines`). Its `<source url>` names the site
+(the registrable domain, so `www.npr.org` is the site of the configured `feeds.npr.org` feed), and
+when exactly one entry of that site's configured feeds carries the same headline, as dedupe
+normalizes titles (:func:`~debate_core.application.federated_dedupe.title_tokens`), the item takes
+that entry's URL. The feeds are not fetched for this: their entries are the publisher feed
+provider's last read of each, kept in the feed cache both providers share. In a search that asks
+both providers that is usually the previous search's read, because the two run at once; a feed the
+cache holds nothing for matches nothing. An entry on another site, at a site's front page or at
+the item's `<source url>`, or on Google, is never taken, and neither is a headline two entries
+share. An item resolved by neither route is dropped, as is one whose decoded URL is Google's own,
+and each search logs how many it dropped and how many it resolved by headline. Google News stays
+off in every topic until the coach turns it on.
 
 **What a candidate keeps**: the title without the ` - Publisher` suffix Google appends, the
 `<source>` name as the publication, the date, and Google's id for the item. The item's

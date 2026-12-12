@@ -21,7 +21,8 @@ Register and GovInfo run only for a search whose topic lists them, never for eve
 
 Google News is off unless a topic turns it on (`google_news.enabled: true`), because the publisher URL
 of a Google News item can rarely be resolved without asking Google, which this platform does not do
-(PM ruling 2026-10-22); see :mod:`~debate_core.integrations.discovery.google_news_rss`.
+(PM ruling 2026-10-22): only from an old-format id, or by the item's headline in a configured
+publisher's own feed (v1-e07-t09); see :mod:`~debate_core.integrations.discovery.google_news_rss`.
 """
 
 from __future__ import annotations

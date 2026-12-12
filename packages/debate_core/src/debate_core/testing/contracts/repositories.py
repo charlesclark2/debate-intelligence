@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta
+from typing import cast
 
 import pytest
 
@@ -33,8 +34,14 @@ from debate_core.application.errors import (
     NotFound,
     RevisionMismatch,
 )
-from debate_core.application.ports.persistence import ArticleRepository, CardRepository, SearchRepository
-from debate_core.domain import Article, Card, Search, SearchStatus, Ulid
+from debate_core.application.ports.persistence import (
+    ARTICLE_IDENTIFIER_NAMES,
+    ArticleIdentifierName,
+    ArticleRepository,
+    CardRepository,
+    SearchRepository,
+)
+from debate_core.domain import Article, ArticleIdentifiers, Card, ProvenanceMode, Search, SearchStatus, Ulid
 from debate_core.domain.discovery import ProviderOutcome, ProviderStatus
 from debate_core.testing.builders import (
     DEFAULT_ARTICLE_ID,
@@ -66,6 +73,11 @@ __all__ = [
 
 #: A second owner, so every listing contract can prove it filters rather than returning everything.
 OTHER_OWNER_ID = readable_id("WNER", 2)
+
+#: URLs a snapshot records as fetched, for the fetched-URL contracts: a short link whose page named
+#: the default article's canonical URL, and another.
+SHORT_LINK = "https://example.org/s/8812"
+OTHER_SHORT_LINK = "https://example.org/s/4471"
 
 #: A cursor no repository can have minted, for the `InvalidCursor` contracts.
 FOREIGN_CURSOR = "not-a-cursor-this-repository-issued"
@@ -215,6 +227,267 @@ class ArticleRepositoryContract(AdapterContract):
         )
 
         assert await repository.find_by_canonical_url(DEFAULT_CANONICAL_URL) == highest_id
+
+    # ----------------------------------------------------------------------------------------
+    # Finding by identifier (v1-e04-t08)
+    # ----------------------------------------------------------------------------------------
+
+    async def test_list_by_identifier_returns_the_article_carrying_that_doi(
+        self, repository: ArticleRepository
+    ) -> None:
+        saved = await repository.save(build_article())
+
+        assert await repository.list_by_identifier("doi", "10.1038/nature12373") == (saved,)
+
+    async def test_list_by_identifier_is_empty_when_no_article_carries_it(
+        self, repository: ArticleRepository
+    ) -> None:
+        await repository.save(build_article())
+
+        assert await repository.list_by_identifier("doi", "10.1038/nature99999") == ()
+
+    async def test_list_by_identifier_matches_exactly_as_stored(self, repository: ArticleRepository) -> None:
+        """The value arrives normalized from `ArticleIdentifiers`; a repository must not normalize it."""
+        await repository.save(build_article())
+
+        assert await repository.list_by_identifier("doi", "10.1038/NATURE12373") == ()
+        assert await repository.list_by_identifier("doi", "10.1038/nature1237") == ()
+        assert await repository.list_by_identifier("doi", "https://doi.org/10.1038/nature12373") == ()
+
+    @pytest.mark.parametrize(
+        ("name", "value"),
+        [
+            ("doi", "10.5555/ice-shelf.2025.014"),
+            ("arxiv_id", "2301.00234"),
+            ("pmid", "31415926"),
+            ("openalex_id", "W2741809807"),
+            ("semantic_scholar_id", "649def34f8be52c8b66281af98ae884c09aef38b"),
+        ],
+    )
+    async def test_list_by_identifier_reads_the_named_identifier_and_no_other(
+        self, repository: ArticleRepository, name: ArticleIdentifierName, value: str
+    ) -> None:
+        """An arXiv id stored as a PMID's value is not that PMID: each name reads its own field."""
+        carrying = await repository.save(
+            build_article(identifiers=ArticleIdentifiers.model_validate({name: value}))
+        )
+
+        assert await repository.list_by_identifier(name, value) == (carrying,)
+        for other in ARTICLE_IDENTIFIER_NAMES:
+            if other != name:
+                assert await repository.list_by_identifier(other, value) == ()
+
+    async def test_list_by_identifier_returns_every_match_newest_created_first(
+        self, repository: ArticleRepository
+    ) -> None:
+        """Nothing makes a DOI unique, so every match comes back, in the listing order, ties by id."""
+        oldest = await repository.save(
+            build_article(
+                article_id=readable_id("ART", 1),
+                canonical_url="https://doi.org/10.1038/nature12373",
+                created_at=_minutes_after_epoch(1),
+            )
+        )
+        tied_low = await repository.save(
+            build_article(
+                article_id=readable_id("ART", 2),
+                canonical_url="https://journals.example.org/doi/10.1038/nature12373",
+                created_at=_minutes_after_epoch(2),
+            )
+        )
+        tied_high = await repository.save(
+            build_article(
+                article_id=readable_id("ART", 3),
+                canonical_url="https://repository.example.edu/handle/1234",
+                created_at=_minutes_after_epoch(2),
+            )
+        )
+        await repository.save(
+            build_article(
+                article_id=readable_id("ART", 4),
+                canonical_url="https://example.org/another-work",
+                identifiers=ArticleIdentifiers(doi="10.1038/nature99999"),
+                created_at=_minutes_after_epoch(3),
+            )
+        )
+
+        assert await repository.list_by_identifier("doi", "10.1038/nature12373") == (
+            tied_high,
+            tied_low,
+            oldest,
+        )
+
+    async def test_list_by_identifier_reads_the_article_as_last_saved(
+        self, repository: ArticleRepository
+    ) -> None:
+        """An identifier a later save adds is found, and one it no longer carries is not."""
+        first = await repository.save(build_article(identifiers=ArticleIdentifiers()))
+        assert await repository.list_by_identifier("doi", "10.1038/nature12373") == ()
+
+        second = await repository.save(
+            first.evolve(identifiers=ArticleIdentifiers(doi="10.1038/nature12373"))
+        )
+        assert await repository.list_by_identifier("doi", "10.1038/nature12373") == (second,)
+
+        third = await repository.save(second.evolve(identifiers=ArticleIdentifiers(pmid="31415926")))
+        assert await repository.list_by_identifier("doi", "10.1038/nature12373") == ()
+        assert await repository.list_by_identifier("pmid", "31415926") == (third,)
+
+    async def test_list_by_identifier_refuses_a_name_that_is_not_an_identifier(
+        self, repository: ArticleRepository
+    ) -> None:
+        await repository.save(build_article())
+
+        with pytest.raises(ValueError):
+            await repository.list_by_identifier(
+                cast("ArticleIdentifierName", "canonical_url"), DEFAULT_CANONICAL_URL
+            )
+
+    # ----------------------------------------------------------------------------------------
+    # Finding by a snapshot's fetched URL (v1-e04-t08)
+    # ----------------------------------------------------------------------------------------
+
+    async def test_find_by_fetched_url_returns_the_article_a_publisher_snapshot_was_retrieved_for(
+        self, repository: ArticleRepository
+    ) -> None:
+        article = await repository.save(build_article())
+        await repository.save_snapshot(build_source_snapshot().evolve(retrieved_url=SHORT_LINK))
+
+        assert await repository.find_by_fetched_url(SHORT_LINK) == article
+
+    async def test_find_by_fetched_url_returns_none_when_nothing_was_retrieved_from_it(
+        self, repository: ArticleRepository
+    ) -> None:
+        await repository.save(build_article())
+        await repository.save_snapshot(build_source_snapshot().evolve(retrieved_url=SHORT_LINK))
+
+        assert await repository.find_by_fetched_url("https://example.org/s/9999") is None
+
+    async def test_find_by_fetched_url_matches_byte_for_byte(self, repository: ArticleRepository) -> None:
+        await repository.save(build_article())
+        await repository.save_snapshot(build_source_snapshot().evolve(retrieved_url=SHORT_LINK))
+
+        assert await repository.find_by_fetched_url(f"{SHORT_LINK}/") is None
+        assert await repository.find_by_fetched_url(SHORT_LINK.upper()) is None
+
+    async def test_find_by_fetched_url_does_not_match_the_canonical_url_of_a_snapshot_that_records_its_fetch(
+        self, repository: ArticleRepository
+    ) -> None:
+        """Since v1-e04-t10 a snapshot's canonical URL is its article's key, not a URL anything fetched."""
+        await repository.save(build_article())
+        await repository.save_snapshot(build_source_snapshot().evolve(retrieved_url=SHORT_LINK))
+
+        assert await repository.find_by_fetched_url(DEFAULT_CANONICAL_URL) is None
+
+    async def test_find_by_fetched_url_reads_a_snapshot_stored_before_retrieved_urls_by_its_canonical_url(
+        self, repository: ArticleRepository
+    ) -> None:
+        """Before v1-e04-t10 a publisher snapshot's canonical URL held the URL that answered."""
+        article = await repository.save(build_article())
+        await repository.save_snapshot(build_source_snapshot(canonical_url=SHORT_LINK))
+
+        assert await repository.find_by_fetched_url(SHORT_LINK) == article
+
+    async def test_find_by_fetched_url_never_matches_a_user_supplied_snapshot(
+        self, repository: ArticleRepository
+    ) -> None:
+        """Nothing fetched a user's copy, whatever URL it records, so it never finds an article."""
+        await repository.save(build_article())
+        await repository.save_snapshot(
+            build_source_snapshot(
+                snapshot_id=readable_id("SNAP", 1),
+                canonical_url=SHORT_LINK,
+                provenance_mode=ProvenanceMode.USER_SUPPLIED,
+            )
+        )
+        await repository.save_snapshot(
+            build_source_snapshot(
+                snapshot_id=readable_id("SNAP", 2),
+                provenance_mode=ProvenanceMode.USER_SUPPLIED,
+                raw_bytes=b"A user's own copy, with a retrieved URL nothing should have given it.",
+            ).evolve(retrieved_url=OTHER_SHORT_LINK)
+        )
+
+        assert await repository.find_by_fetched_url(SHORT_LINK) is None
+        assert await repository.find_by_fetched_url(OTHER_SHORT_LINK) is None
+
+    async def test_find_by_fetched_url_returns_the_article_of_the_newest_retrieval(
+        self, repository: ArticleRepository
+    ) -> None:
+        """A link can answer for one page and later for another; its latest answer is what it names."""
+        await repository.save(build_article(article_id=readable_id("ART", 1)))
+        newest = await repository.save(
+            build_article(
+                article_id=readable_id("ART", 2),
+                canonical_url="https://example.org/a-later-page",
+                created_at=_minutes_after_epoch(-60),
+            )
+        )
+        await repository.save_snapshot(
+            build_source_snapshot(
+                snapshot_id=readable_id("SNAP", 1),
+                article_id=readable_id("ART", 1),
+                retrieved_at=_minutes_after_epoch(1),
+            ).evolve(retrieved_url=SHORT_LINK)
+        )
+        await repository.save_snapshot(
+            build_source_snapshot(
+                snapshot_id=readable_id("SNAP", 2),
+                article_id=readable_id("ART", 2),
+                retrieved_at=_minutes_after_epoch(2),
+                raw_bytes=b"<html><body><p>a later page</p></body></html>",
+            ).evolve(retrieved_url=SHORT_LINK)
+        )
+
+        assert await repository.find_by_fetched_url(SHORT_LINK) == newest
+
+    async def test_find_by_fetched_url_breaks_a_retrieval_tie_on_the_snapshot_id_descending(
+        self, repository: ArticleRepository
+    ) -> None:
+        await repository.save(build_article(article_id=readable_id("ART", 2)))
+        highest_snapshot = await repository.save(
+            build_article(article_id=readable_id("ART", 1), canonical_url="https://example.org/other-page")
+        )
+        await repository.save_snapshot(
+            build_source_snapshot(
+                snapshot_id=readable_id("SNAP", 1), article_id=readable_id("ART", 2)
+            ).evolve(retrieved_url=SHORT_LINK)
+        )
+        await repository.save_snapshot(
+            build_source_snapshot(
+                snapshot_id=readable_id("SNAP", 2), article_id=readable_id("ART", 1)
+            ).evolve(retrieved_url=SHORT_LINK)
+        )
+
+        assert await repository.find_by_fetched_url(SHORT_LINK) == highest_snapshot
+
+    async def test_find_by_fetched_url_passes_over_a_snapshot_whose_article_is_gone(
+        self, repository: ArticleRepository
+    ) -> None:
+        """A removal deletes the article; its snapshot record must not answer for a URL afterwards."""
+        kept = await repository.save(build_article(article_id=readable_id("ART", 1)))
+        removed = await repository.save(
+            build_article(article_id=readable_id("ART", 2), canonical_url="https://example.org/removed")
+        )
+        await repository.save_snapshot(
+            build_source_snapshot(
+                snapshot_id=readable_id("SNAP", 1),
+                article_id=kept.article_id,
+                retrieved_at=_minutes_after_epoch(1),
+            ).evolve(retrieved_url=SHORT_LINK)
+        )
+        await repository.save_snapshot(
+            build_source_snapshot(
+                snapshot_id=readable_id("SNAP", 2),
+                article_id=removed.article_id,
+                retrieved_at=_minutes_after_epoch(2),
+            ).evolve(retrieved_url=SHORT_LINK)
+        )
+        await repository.delete(removed.article_id)
+
+        assert await repository.find_by_fetched_url(SHORT_LINK) == kept
+        await repository.delete(kept.article_id)
+        assert await repository.find_by_fetched_url(SHORT_LINK) is None
 
     # ----------------------------------------------------------------------------------------
     # Deleting

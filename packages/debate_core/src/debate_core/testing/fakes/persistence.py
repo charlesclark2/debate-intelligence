@@ -97,6 +97,12 @@ class InMemoryArticleRepository:
             return None
         return max(matching, key=lambda article: (article.created_at, article.article_id))
 
+    async def list_by_identifier(self, name: str, value: str) -> tuple[Article, ...]:
+        return ()
+
+    async def find_by_fetched_url(self, url: str) -> Article | None:
+        return None
+
     async def save(self, article: Article) -> Article:
         stored = self._articles.get(article.article_id)
         revision = 1 if stored is None else stored.revision + 1

@@ -40,7 +40,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import Final, Literal, Protocol, get_args, runtime_checkable
 
 from debate_core.domain import (
     Article,
@@ -55,7 +55,9 @@ from debate_core.domain import (
 from debate_core.domain.discovery import ProviderStatus
 
 __all__ = [
+    "ARTICLE_IDENTIFIER_NAMES",
     "DEFAULT_PAGE_SIZE",
+    "ArticleIdentifierName",
     "ArticleRepository",
     "BlobKey",
     "CardRepository",
@@ -66,6 +68,13 @@ __all__ = [
 
 #: Page size a repository uses when a caller does not ask for one.
 DEFAULT_PAGE_SIZE = 50
+
+ArticleIdentifierName = Literal["doi", "arxiv_id", "pmid", "openalex_id", "semantic_scholar_id"]
+"""The name of one field of :class:`~debate_core.domain.ArticleIdentifiers`, as
+:meth:`ArticleRepository.list_by_identifier` takes it."""
+
+ARTICLE_IDENTIFIER_NAMES: Final[tuple[ArticleIdentifierName, ...]] = get_args(ArticleIdentifierName)
+"""Every :data:`ArticleIdentifierName`, in the order the fields are declared: DOI first."""
 
 BlobKey = Sha256Hex
 """The key a blob is stored under: the lowercase hex SHA-256 of its own bytes.
@@ -131,6 +140,41 @@ class ArticleRepository(Protocol):
         deduplicates nothing. Whether a canonical URL *should* be unique per owner is an
         article-service question and belongs to v1-e04-t05; this port only promises that the
         answer is deterministic and the same everywhere.
+        """
+        ...
+
+    async def list_by_identifier(self, name: ArticleIdentifierName, value: str) -> tuple[Article, ...]:
+        """Return every article whose `identifiers.<name>` is `value`, newest created first.
+
+        An identifier names a work, and one work can reach the platform under several URLs: a
+        DOI resolver's, the publisher's, a repository's. This lookup is how a service finds the
+        work it already holds under another URL (v1-e04-t08). The value is matched exactly as
+        :class:`~debate_core.domain.ArticleIdentifiers` stores it (a DOI bare and lower case, a
+        PMID digits only), so a caller passes a value taken from one; nothing is normalized here.
+
+        Every match is returned, not one: nothing makes an identifier unique (a search may have
+        registered the same work under two URLs before any retrieval), and which of them a
+        retrieval belongs to is the article service's decision. The order is the listing order,
+        `created_at` descending and `article_id` descending to break a tie. Unpaginated on
+        purpose: a handful of articles share an identifier, not a feed. An unknown `name` raises
+        `ValueError`.
+        """
+        ...
+
+    async def find_by_fetched_url(self, url: HttpUrlStr) -> Article | None:
+        """Return the article a publisher snapshot was retrieved from `url` for, or `None`.
+
+        A snapshot's fetched URL is its `retrieved_url`, the URL that answered, after redirects
+        (v1-e04-t10). A publisher snapshot stored before then has no `retrieved_url`, and its
+        `canonical_url` holds the URL that answered instead, so that is its fetched URL. A
+        USER_SUPPLIED snapshot is never matched, whatever it holds: nothing fetched its text, and
+        a user's copy is never how another URL finds an article (v1-e04-t08).
+
+        This is how a link whose page names another canonical URL (a short link, say) is found
+        before it is fetched again. The URL is matched byte for byte, as the snapshot holds it.
+        When several snapshots match, the **newest retrieval** wins, `retrieved_at` descending and
+        `snapshot_id` descending, the order `list_snapshots` uses; a snapshot whose article is no
+        longer stored is passed over.
         """
         ...
 

@@ -290,6 +290,12 @@ class SqliteArticleRepository:
             return None
         return _decode(Article, cast("str", row["document"]), "Article", cast("str", row["article_id"]))
 
+    async def list_by_identifier(self, name: str, value: str) -> tuple[Article, ...]:
+        return ()
+
+    async def find_by_fetched_url(self, url: str) -> Article | None:
+        return None
+
     async def save(self, article: Article) -> Article:
         """Insert or update the article, returning it with `revision` incremented."""
         with self._database.transaction() as connection:

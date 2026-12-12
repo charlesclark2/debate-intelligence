@@ -64,6 +64,13 @@ copy: identical text with no stated fields, or with the newest copy's own, reuse
 its fields; identical text with other stated fields is a new copy holding exactly those, nothing
 merged from the older one, and as the newest it is the one `user_supplied_copy` answers with.
 
+**Reported access status** (`v1-e04-t09`). The status the caller reports is part of the copy in the
+same way: identical text with no report (None), or with the newest copy's own status, reuses that
+copy and its status; identical text with another reported status is a new copy holding it. A first
+copy with no report is UNKNOWN. Which statuses a user may report is `ArticleFetch`'s rule
+(:data:`~debate_core.application.article_fetch.REPORTABLE_ACCESS_STATUSES`); this service records
+what it is given.
+
 ## user_supplied_copy(url)
 
 What `debate-research cut --from-paste` cuts from (`v1-e06-t08`): the newest USER_SUPPLIED snapshot
@@ -481,7 +488,7 @@ class ArticleService:
         source_url: str,
         text: str,
         attested: bool,
-        reported_access_status: AccessStatus = AccessStatus.UNKNOWN,
+        reported_access_status: AccessStatus | None = None,
         title: str | None = None,
         stated_citation: Citation | None = None,
         owner_id: str | None = None,
@@ -491,10 +498,10 @@ class ArticleService:
 
         `attested` must be True: the caller states they have the right to this text (a subscription,
         a library copy). `reported_access_status` is recorded on the snapshot as the caller reports
-        it, and on the article only when this call creates it; a status the platform measured is not
-        overwritten by a report. `title` names the article only when this call creates it.
-        `stated_citation` is the cite fields the caller states for the text (`v1-e06-t12`); see the
-        module docstring for when a copy is reused. Raises
+        it, UNKNOWN when none is (None), and on the article only when this call creates it; a status
+        the platform measured is not overwritten by a report. `title` names the article only when this
+        call creates it. `stated_citation` is the cite fields the caller states for the text
+        (`v1-e06-t12`); see the module docstring for when a copy is reused. Raises
         :class:`UserTextNotAttested`, :class:`InvalidSourceUrl` or :class:`UserTextRejected`, and then
         stores nothing.
         """
@@ -511,7 +518,9 @@ class ArticleService:
             newest is not None
             and _same_text(newest, text)
             and (stated_citation is None or stated_citation == newest.stated_citation)
+            and (reported_access_status is None or reported_access_status is newest.access_status)
         )
+        reported = AccessStatus.UNKNOWN if reported_access_status is None else reported_access_status
         if newest is not None and reused:
             snapshot = newest
         else:
@@ -524,7 +533,7 @@ class ArticleService:
                 retrieved_at=started,
                 extractor_version=USER_TEXT_EXTRACTOR_VERSION,
                 provenance_mode=ProvenanceMode.USER_SUPPLIED,
-                access_status=reported_access_status,
+                access_status=reported,
                 content_type=USER_TEXT_CONTENT_TYPE,
                 owner_id=owner_id,
                 stated_citation=stated_citation,
@@ -537,7 +546,7 @@ class ArticleService:
                     owner_id=owner_id,
                     canonical_url=key,
                     title=(title or "").strip() or key,
-                    access_status=reported_access_status,
+                    access_status=reported,
                     identifiers=_identifiers((source_url, key)),
                     created_at=now,
                     updated_at=now,

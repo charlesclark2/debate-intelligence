@@ -308,7 +308,9 @@ def test_pasted_text_with_a_reported_status_is_stored_and_reported_with_it(statu
 @pytest.mark.parametrize(
     "status", [status for status in AccessStatus if status not in REPORTABLE], ids=lambda status: status.value
 )
-def test_pasted_text_with_a_status_outside_the_list_is_refused_and_stores_nothing(status: AccessStatus) -> None:
+def test_pasted_text_with_a_status_outside_the_list_is_refused_and_stores_nothing(
+    status: AccessStatus,
+) -> None:
     world = build_world()
 
     with pytest.raises(ValueError, match="PAYWALLED or NOT_FOUND"):
@@ -326,7 +328,10 @@ def test_the_schema_takes_a_pasted_copy_only_with_a_status_its_user_may_report()
     pasted = report_of(
         run(
             world.fetch.ingest_pasted(
-                source_url=URL, text=BODY.decode(), attested=True, reported_access_status=AccessStatus.PAYWALLED
+                source_url=URL,
+                text=BODY.decode(),
+                attested=True,
+                reported_access_status=AccessStatus.PAYWALLED,
             )
         )
     )

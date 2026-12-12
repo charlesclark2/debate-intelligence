@@ -828,12 +828,17 @@ def test_paste_with_a_reported_status_stores_it_on_the_user_supplied_snapshot_an
         False,
     )
     (stored,) = stored_snapshots(world)
-    assert (stored.access_status, stored.provenance_mode) == (AccessStatus(status), ProvenanceMode.USER_SUPPLIED)
+    assert (stored.access_status, stored.provenance_mode) == (
+        AccessStatus(status),
+        ProvenanceMode.USER_SUPPLIED,
+    )
     assert world.fetcher.requested_urls == []
     assert SENTINEL not in result.stdout + result.stderr
 
 
-def test_paste_with_a_reported_status_prints_it_in_the_panel_as_reported(world: World, tmp_path: Path) -> None:
+def test_paste_with_a_reported_status_prints_it_in_the_panel_as_reported(
+    world: World, tmp_path: Path
+) -> None:
     result = paste_stating(tmp_path, "--reported-status", "PAYWALLED", json_output=False)
 
     assert result.exit_code == ExitCode.OK, result.output
@@ -955,5 +960,10 @@ def test_a_paste_stored_again_with_another_reported_status_is_a_new_copy_holding
     assert again["snapshot"]["snapshot_id"] != first["snapshot_id"]
     assert (again["snapshot"]["reused"], again["access_status"]) == (False, "PAYWALLED")
     older, newer = stored_snapshots(world)
-    assert (older.snapshot_id, older.access_status) == (first["snapshot_id"], AccessStatus.UNKNOWN), "unchanged"
-    assert (newer.access_status, newer.provenance_mode) == (AccessStatus.PAYWALLED, ProvenanceMode.USER_SUPPLIED)
+    assert (older.snapshot_id, older.access_status) == (first["snapshot_id"], AccessStatus.UNKNOWN), (
+        "unchanged"
+    )
+    assert (newer.access_status, newer.provenance_mode) == (
+        AccessStatus.PAYWALLED,
+        ProvenanceMode.USER_SUPPLIED,
+    )

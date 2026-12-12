@@ -19,7 +19,10 @@ URLs, the title the article is stored under, its identifiers, the access status 
 classifier's reason, rules version and evidence (status codes, counts, marker ids: never page text,
 v1-e04-t03), and the snapshot's id, hashes, versions and paragraph count. Never a word of the page or
 of the pasted text: evidence text is not output (architecture proposal §8). For a pasted copy, the
-cite fields its user stated (`v1-e06-t12`), which are the user's words about the article, not its text.
+cite fields its user stated (`v1-e06-t12`), which are the user's words about the article, not its text,
+and the access status its user reported for that copy (`v1-e04-t09`), one of
+:data:`REPORTABLE_ACCESS_STATUSES` or UNKNOWN, which nothing checks: the report's and the snapshot's
+`access_status` are the same report, and the schema holds a USER_SUPPLIED report to those values.
 
 ## The published result
 
@@ -32,7 +35,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import UTC
-from types import TracebackType
+from types import MappingProxyType, TracebackType
 from typing import Any, Final, Protocol, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
@@ -61,6 +64,7 @@ __all__ = [
     "SnapshotSummary",
     "StatedCite",
     "render_fetch_result_schema",
+    "reportable_statuses_phrase",
 ]
 
 FETCH_RESULT_SCHEMA_FILENAME: Final = "fetch_result.v1.json"
@@ -73,7 +77,28 @@ One code for every status, because the statuses' own names are taken: `NOT_FOUND
 code of :class:`~debate_core.application.errors.NotFound`, a record this machine does not have.
 """
 
-REPORTABLE_ACCESS_STATUSES: Final[Mapping[AccessStatus, str]] = {}
+REPORTABLE_ACCESS_STATUSES: Final[Mapping[AccessStatus, str]] = MappingProxyType(
+    {
+        AccessStatus.PAYWALLED: "you read it through a subscription, a library login or a registration",
+        AccessStatus.NOT_FOUND: (
+            "the page at --source-url no longer resolves; your copy is from print, an archive or a file "
+            "you saved"
+        ),
+    }
+)
+"""The access statuses a user may report for their own pasted copy (`v1-e04-t09`), each with what the
+user attests by reporting it. A reader can see each of these for themselves. Left out: ACCESSIBLE,
+which says the platform retrieved the text; UNKNOWN, which is what no report is; and BLOCKED,
+ROBOTS_DISALLOWED, UNSUPPORTED_TYPE and ERROR, which describe the platform's own fetcher (a bot wall,
+its robots rule, its extractor, a failed request), not the copy a person read.
+"""
+
+
+def reportable_statuses_phrase() -> str:
+    """The reportable statuses as a person reads them in a message: `PAYWALLED or NOT_FOUND`."""
+    names = [status.value for status in REPORTABLE_ACCESS_STATUSES]
+    return ", ".join(names[:-1]) + f" or {names[-1]}" if len(names) > 1 else names[0]
+
 
 _REFUSAL_CODES: Final = tuple(
     error_code_of_class(refusal) for refusal in (InvalidSourceUrl, UserTextNotAttested, UserTextRejected)
@@ -137,7 +162,12 @@ class SnapshotSummary(BaseModel):
     provenance_mode: ProvenanceMode = Field(
         description="PUBLISHER_RETRIEVED, or USER_SUPPLIED for pasted text."
     )
-    access_status: AccessStatus = Field(description="The status recorded on the snapshot.")
+    access_status: AccessStatus = Field(
+        description=(
+            "The status recorded on the snapshot: the classifier's, or for a USER_SUPPLIED copy the one "
+            "its user reported, never checked (UNKNOWN when none was; v1-e04-t09)."
+        )
+    )
     sha256: str = Field(description="SHA-256 of the raw bytes, as stored.")
     normalized_text_hash: str = Field(description="SHA-256 of the normalized text.")
     paragraph_count: int = Field(ge=0, description="Paragraphs in the normalized text, as stored.")
@@ -173,7 +203,13 @@ class FetchReport(BaseModel):
         description="The article's stored title: the page's own, or its URL when it gave none."
     )
     identifiers: ArticleIdentifiers
-    access_status: AccessStatus
+    access_status: AccessStatus = Field(
+        description=(
+            "The access classifier's status for a retrieval; for pasted text, the status its user reported "
+            "for their own copy, as stored on the snapshot and never checked: "
+            f"{reportable_statuses_phrase()}, or UNKNOWN when none was (v1-e04-t09)."
+        )
+    )
     reason: str = Field(description="One sentence for a person: why this status, or why no fetch was needed.")
     rules_version: str | None = Field(description="The paywall marker rules that classified the page.")
     evidence: AccessEvidence | None = Field(
@@ -230,11 +266,23 @@ class ArticleFetch:
         """Store `text` as USER_SUPPLIED under the article for `source_url`; nothing is fetched.
 
         `stated_citation` is the cite fields the user states for it (`v1-e06-t12`), stored unverified.
-        Raises what :meth:`ArticleService.ingest_user_text` raises, and then nothing is stored:
+        `reported_access_status` is the status the user reports for their copy (`v1-e04-t09`), one of
+        :data:`REPORTABLE_ACCESS_STATUSES`, stored on the snapshot as reported; None reports none.
+        Raises ValueError for any other status, before anything is read or stored, and otherwise what
+        :meth:`ArticleService.ingest_user_text` raises, and then nothing is stored:
         `UserTextNotAttested` unless `attested` is True, `InvalidSourceUrl`, `UserTextRejected`.
         """
+        if reported_access_status is not None and reported_access_status not in REPORTABLE_ACCESS_STATUSES:
+            raise ValueError(
+                f"{reported_access_status.value} is not a status a user may report for their own copy; "
+                f"report {reportable_statuses_phrase()}, or none"
+            )
         outcome = await self._articles.ingest_user_text(
-            source_url=source_url, text=text, attested=attested, stated_citation=stated_citation
+            source_url=source_url,
+            text=text,
+            attested=attested,
+            stated_citation=stated_citation,
+            reported_access_status=reported_access_status,
         )
         return await self._report(outcome)
 
@@ -298,14 +346,30 @@ def render_fetch_result_schema() -> dict[str, Any]:
     definitions: dict[str, Any] = report.pop("$defs")
     definitions["FetchReport"] = report
     report_ref = {"$ref": "#/$defs/FetchReport"}
+    pasted_statuses = (AccessStatus.UNKNOWN, *REPORTABLE_ACCESS_STATUSES)
+    pasted = [
+        {
+            "properties": {
+                "provenance_mode": {"const": ProvenanceMode.USER_SUPPLIED.value},
+                "access_status": {"const": status.value},
+                "snapshot": {"properties": {"access_status": {"const": status.value}}},
+            }
+        }
+        for status in pasted_statuses
+    ]
     accessible = {
         "allOf": [
             report_ref,
             {
                 "properties": {"snapshot": {"$ref": "#/$defs/SnapshotSummary"}},
                 "anyOf": [
-                    {"properties": {"access_status": {"const": AccessStatus.ACCESSIBLE.value}}},
-                    {"properties": {"provenance_mode": {"const": ProvenanceMode.USER_SUPPLIED.value}}},
+                    {
+                        "properties": {
+                            "access_status": {"const": AccessStatus.ACCESSIBLE.value},
+                            "provenance_mode": {"not": {"const": ProvenanceMode.USER_SUPPLIED.value}},
+                        }
+                    },
+                    *pasted,
                 ],
             },
         ]
@@ -345,7 +409,8 @@ def render_fetch_result_schema() -> dict[str, Any]:
         "title": "debate-research fetch --json output",
         "description": (
             "One JSON object on stdout per run. Exit 0: the page is ACCESSIBLE, or pasted text was "
-            "stored as USER_SUPPLIED; the report is under data. Exit 3: any other access status, with "
+            "stored as USER_SUPPLIED with the access status its user reported (UNKNOWN when none was); "
+            "the report is under data. Exit 3: any other access status, with "
             "the report and no snapshot under error.details, or a fetcher that could not run. Exit 1: "
             "the URL names no source, or pasted text was not attested or was rejected; nothing was "
             "stored. Exit 2: usage error."

@@ -41,6 +41,11 @@ spec:
       - config/feeds
       - tests/smoke
       - docs/runbooks
+    # PM scope amendment 2026-12-12 (on the coach's word): "Changing which feeds are configured" is lifted
+    # for exactly twenty publisher feeds, added to config/feeds/military-ai.yaml after the PM's survey of
+    # the same day and the operator feed check, each awaiting the coach's review; they are seeded with
+    # the rest (ac3). ?page=N paging (The Conversation) is follow-up work. Recorded as a Deviation in the
+    # session report.
     forbidden:
       - A live request in a test (recorded or hand-written feed bodies only)
       - Fetching an article page, or any URL but a configured feed and its paged forms

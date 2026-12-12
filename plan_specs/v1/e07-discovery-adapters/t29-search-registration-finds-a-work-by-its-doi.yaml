@@ -1,0 +1,84 @@
+# TASK v1-e07-t29-search-registration-finds-a-work-by-its-doi - A search result whose DOI an Article already carries is matched to that Article, not registered again under its URL
+# Epic: E07 Discovery Provider Adapters | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e07-t29-search-registration-finds-a-work-by-its-doi
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+  annotations:
+    debate/title: "A search result whose DOI an Article already carries is matched to that Article, not registered again under its URL"
+spec:
+  # Filed by the PM, 2026-12-12, from v1-e04-t08's follow-up 2 (the PM's review, 2026-12-12), for the
+  # coach's Blake Tournament cutting on Monday 2026-12-14.
+  description: >-
+    ArticleMatchingStage (debate_core/application/federated_search_articles.py) registers a
+    discovery-only Article under every result's canonical URL, even when a stored Article already
+    carries the result's DOI. So one work found under two URLs, or found again by a later search
+    under another URL, lists as two Articles, and the search shows no stored access status or
+    snapshot for it. Before registering, look the result up by its provider DOI with
+    ArticleRepository.list_by_identifier (v1-e04-t08), preferring an Article that holds a publisher
+    retrieval, as ArticleService.retrieve does; match the result to it and register nothing new.
+    With no DOI, or no match, behaviour is unchanged. Nothing a user supplied is merged, no two
+    stored Articles are combined, and the result's own URL, provider attribution and rank are kept.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+    forbidden:
+      - Combining two stored Articles
+      - Matching by a DOI read from page text, or by title
+      - Changing the ranking
+      - A live request in a test
+      - Touching debate_core.integrations.discovery or config/feeds (v1-e07-t28 is changing them)
+  context:
+    - kind: TaskRef
+      name: v1-e04-t08-article-lookup-by-identifier-and-fetched-url
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A result whose DOI a stored Article carries is matched to it, the one holding a retrieval
+        first, with no new registration; a result with no DOI or no match is registered as before;
+        nothing user-supplied is merged and the ranking is unchanged, by tests on recorded fixtures
+        against the fake and SQLite, shown failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e07-t29-search-registration-finds-a-work-by-its-doi-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+spec:
+  description: >-
+    A search result whose DOI an Article already carries is matched to that Article, not registered again under its URL.
+  goalRef:
+    name: v1-e07-t29-search-registration-finds-a-work-by-its-doi
+  graph:
+    nodes:
+      - id: search-registration-finds-a-work-by-its-doi
+        kind: Task
+        name: Search matches by DOI
+        description: >-
+          A search result whose DOI an Article already carries is matched to that Article, not registered again under its URL.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Search matches by DOI tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application/test_federated_search_articles.py]
+status:
+  phase: Pending

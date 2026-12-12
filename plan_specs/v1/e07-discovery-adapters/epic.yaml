@@ -644,5 +644,32 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e07-t28-feed-entries-kept-for-thirty-days
+    - id: ext-v1-e04-t08-article-lookup-by-identifier-and-fetched-url
+      kind: External
+      name: 'Prerequisite from E04: An Article found by its DOI and by a URL a snapshot was fetched from'
+      description: >-
+        Cross-epic prerequisite owned by v1-e04-article-retrieval (release v1.3).
+      inputs:
+        goalRef: v1-e04-t08-article-lookup-by-identifier-and-fetched-url
+        specRef: plan_specs/v1/e04-article-retrieval/t08-article-lookup-by-identifier-and-fetched-url.yaml
+    - id: t29
+      kind: Task
+      name: 'A search result whose DOI an Article already carries is matched to that Article, not registered again under its URL'
+      description: >-
+        A search result whose DOI an Article already carries is matched to that Article, not registered again under its URL.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t29-search-registration-finds-a-work-by-its-doi.yaml
+        goalRef: v1-e07-t29-search-registration-finds-a-work-by-its-doi
+      dependsOn:
+      - ext-v1-e04-t08-article-lookup-by-identifier-and-fetched-url
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t29-search-registration-finds-a-work-by-its-doi reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t29-search-registration-finds-a-work-by-its-doi
 status:
   phase: Pending

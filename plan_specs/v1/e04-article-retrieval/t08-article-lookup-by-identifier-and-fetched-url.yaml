@@ -40,7 +40,7 @@ spec:
         re-fetch age, and two URLs carrying one DOI give one Article, against every adapter
         and fake; tests shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

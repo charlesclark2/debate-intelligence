@@ -19,8 +19,14 @@ from debate_core.application.errors import (
     NotFound,
     RevisionMismatch,
 )
-from debate_core.application.ports.persistence import DEFAULT_PAGE_SIZE, BlobKey, Page
-from debate_core.domain import Article, Card, Search, SearchResult, SourceSnapshot
+from debate_core.application.ports.persistence import (
+    ARTICLE_IDENTIFIER_NAMES,
+    DEFAULT_PAGE_SIZE,
+    ArticleIdentifierName,
+    BlobKey,
+    Page,
+)
+from debate_core.domain import Article, Card, ProvenanceMode, Search, SearchResult, SourceSnapshot
 from debate_core.domain.discovery import ProviderStatus
 
 __all__ = [
@@ -96,6 +102,35 @@ class InMemoryArticleRepository:
         if not matching:
             return None
         return max(matching, key=lambda article: (article.created_at, article.article_id))
+
+    async def list_by_identifier(self, name: ArticleIdentifierName, value: str) -> tuple[Article, ...]:
+        """Every article whose `identifiers.<name>` is `value`, newest created first, ties by id."""
+        if name not in ARTICLE_IDENTIFIER_NAMES:
+            raise ValueError(f"not an article identifier: {name!r}")
+        rows = _newest_first(
+            (article.article_id, article.created_at, article)
+            for article in self._articles.values()
+            if getattr(article.identifiers, name) == value
+        )
+        return tuple(article for _, article in rows)
+
+    async def find_by_fetched_url(self, url: str) -> Article | None:
+        """The article of the newest publisher snapshot fetched from `url`, passing over removed articles.
+
+        A snapshot stored before `retrieved_url` existed holds its fetched URL in `canonical_url`.
+        """
+        fetched = [
+            snapshot
+            for snapshot in self._snapshots.values()
+            if snapshot.provenance_mode is ProvenanceMode.PUBLISHER_RETRIEVED
+            and (snapshot.retrieved_url if snapshot.retrieved_url is not None else snapshot.canonical_url)
+            == url
+            and snapshot.article_id in self._articles
+        ]
+        if not fetched:
+            return None
+        newest = max(fetched, key=lambda snapshot: (snapshot.retrieved_at, snapshot.snapshot_id))
+        return self._articles[newest.article_id]
 
     async def save(self, article: Article) -> Article:
         stored = self._articles.get(article.article_id)

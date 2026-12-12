@@ -9,34 +9,72 @@ storage arrive in its constructor (architecture proposal §6), and the compositi
 
 1. **Canonicalize** the URL (:func:`~debate_core.retrieval.canonicalize_url`, v1-e04-t01). The
    canonical form is the article's identity key, never a fetch target.
-2. **Re-fetch policy.** An article already stored under that key whose last retrieval was readable,
-   less than `articles.refetch_after_hours` ago, and which has a publisher snapshot, is answered from
-   that snapshot with no fetch at all. `refresh=True` (the CLI's `--refresh`) skips this step.
-3. **Fetch** the URL as given, or the destination a link wrapper literally carries
+2. **Find the article** the URL belongs to, before anything is fetched (v1-e04-t08; see *Finding
+   the article* below): under that key, by an identifier the URL states, DOI first, or by a
+   publisher snapshot that was fetched from the URL.
+3. **Re-fetch policy.** When that article's last retrieval was readable, less than
+   `articles.refetch_after_hours` ago, and it has a publisher snapshot, it is answered from that
+   snapshot with no fetch at all. `refresh=True` (the CLI's `--refresh`) skips this step.
+4. **Fetch** the URL as given, or the destination a link wrapper literally carries
    (:func:`~debate_core.retrieval.fetch_target_url`), through the
    :class:`~debate_core.application.ports.providers.ArticleFetcher` port (v1-e04-t02). Never a host
    the canonicalizer guessed, such as an AMP page's `www.` host (PM amendment 2026-10-19).
-4. **Extract**, for a 2xx response, through the
+5. **Extract**, for a 2xx response, through the
    :class:`~debate_core.application.ports.providers.ContentExtractor` port (v1-e04-t04). A refusal
    is caught as the :class:`~debate_core.retrieval.extraction.ExtractionError` it is.
-5. **Classify** with :class:`~debate_core.retrieval.access.AccessClassifier` (v1-e04-t03), from the
+6. **Classify** with :class:`~debate_core.retrieval.access.AccessClassifier` (v1-e04-t03), from the
    fetch result and what extraction made of it, under thresholds built from settings.
-6. **Anything but ACCESSIBLE ends here**, UNSUPPORTED_TYPE included: the article records the status,
-   and the outcome carries the status, the classifier's reason and its rules version. No snapshot is
-   made, no blob is written, and no text is kept. A metered page is PAYWALLED even when the whole
-   text was served.
-7. **Apply the page's rel=canonical** (:func:`~debate_core.retrieval.apply_rel_canonical`) to the URL
+7. **Anything but ACCESSIBLE ends here**, UNSUPPORTED_TYPE included: the article found in step 2,
+   or a new one under the key, records the status, and the outcome carries the status, the
+   classifier's reason and its rules version. No snapshot is made, no blob is written, and no text
+   is kept. A metered page is PAYWALLED even when the whole text was served.
+8. **Apply the page's rel=canonical** (:func:`~debate_core.retrieval.apply_rel_canonical`) to the URL
    that answered. A same-site canonical becomes the identity key; a cross-site one, or the site's
-   root page named by a deeper page, is refused and the fetched URL's canonical form stands.
-8. **Snapshot.** When the article's newest publisher snapshot has the same normalized-text hash
+   root page named by a deeper page, is refused and the fetched URL's canonical form stands. The
+   article is then found again, under the identity key or by an identifier any of the URLs states
+   (v1-e04-t08), and a new one is made under the identity key only when neither finds one.
+9. **Snapshot.** When the article's newest publisher snapshot has the same normalized-text hash
    under the current normalizer, it is reused: unchanged content makes no new snapshot, whatever
    bytes around it changed. Otherwise :class:`~debate_core.application.snapshot_service.SnapshotService`
    (v1-e03-t02) hashes and stores a new one, `provenance_mode` PUBLISHER_RETRIEVED.
-9. **Upsert the article** under the identity key, with `access_status` ACCESSIBLE and the
-   identifiers its URLs state.
+10. **Upsert the article**, with `access_status` ACCESSIBLE and the identifiers its URLs state. An
+    article found by its DOI keeps its own canonical URL, and a new snapshot is named by it.
 
-**Both URLs are kept.** The article's `canonical_url` is the identity key, and a new snapshot's
-`canonical_url` is the same key, so the two agree; the snapshot's `retrieved_url` is the URL that
+## Finding the article (v1-e04-t08)
+
+One work can arrive under several URLs: a DOI resolver's and the publisher's, a short link and the
+path its page names as canonical, two search results. The article for a URL is looked for in this
+order, and the first candidate that **holds a publisher retrieval** (any PUBLISHER_RETRIEVED
+snapshot) is the one; when none does, the first candidate is, and when there is no candidate, a new
+article is made:
+
+1. the article under the canonical URL (:meth:`ArticleRepository.find_by_canonical_url`);
+2. every article carrying an identifier the URLs state, DOI first, then arXiv id and PMID, newest
+   created first (:meth:`ArticleRepository.list_by_identifier`);
+3. before the fetch only, the article of the newest publisher snapshot that was fetched from the URL
+   as it will be fetched, or from its canonical form
+   (:meth:`ArticleRepository.find_by_fetched_url`). A redirecting short link records the URL it
+   landed on, not itself, so only a link that answers in place (and names its canonical) is found
+   this way.
+
+Preferring the article that holds a retrieval is what keeps one work's snapshots on one article
+when a search registered the work under two URLs, as two discovery-only articles: the second link is
+answered from the first link's article, and its own discovery-only article stays as the search
+stored it.
+
+**Identifiers come from URLs only**: the URL as given, the URL fetched, the URL that answered and the
+identity key. Never from the page's text, its metadata hints or a refused rel=canonical, which name
+the works the page cites as readily as its own.
+
+**Nothing a user supplied is merged.** `ingest_user_text` and `user_supplied_copy` find an article
+under the canonical URL alone, so text a user supplied for one URL is never stored under the
+article another URL carrying the same DOI belongs to, and the fetched-URL lookup never matches a
+USER_SUPPLIED snapshot. No two stored articles are ever combined: the lookups only decide which one
+a new retrieval belongs to.
+
+**Both URLs are kept.** The article's `canonical_url` is the identity key it was first stored under
+(for an article found by its DOI, an earlier URL's), and a new snapshot's `canonical_url` is the
+article's, so the two agree; the snapshot's `retrieved_url` is the URL that
 answered, after redirects, tracking parameters and all (`v1-e04-t10`). Until then the snapshot's
 `canonical_url` held the URL that answered, and a snapshot stored so keeps it: snapshots are never
 rewritten, and a reused one is reused as stored. Text a user supplied is named by its key and has no
@@ -92,12 +130,13 @@ extracted text or user-supplied text.
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Final
 
 from debate_core.application.errors import DomainError
-from debate_core.application.ports.persistence import ArticleRepository
+from debate_core.application.ports.persistence import ARTICLE_IDENTIFIER_NAMES, ArticleRepository
 from debate_core.application.ports.providers import ArticleFetcher, Clock, ContentExtractor, IdGenerator
 from debate_core.application.settings import ArticleSettings
 from debate_core.application.snapshot_service import SnapshotService
@@ -271,7 +310,8 @@ class ArticleService:
         started = self._clock.now()
         correlation = correlation_id if correlation_id is not None else self._id_generator.new_id()
         key = _canonical(url)
-        known = await self._articles.find_by_canonical_url(key)
+        target = _fetch_target(url)
+        known = await self._find_article(key, _identifiers((url, target)), fetched_urls=(target, key))
 
         if known is not None and not refresh:
             fresh = await self._fresh_snapshot(known, started)
@@ -294,7 +334,7 @@ class ArticleService:
                         fetched=False,
                         snapshot_reused=True,
                         requested_url=url,
-                        canonical_url=key,
+                        canonical_url=known.canonical_url,
                         fetch_url=None,
                         final_url=None,
                         rel_canonical=None,
@@ -302,7 +342,6 @@ class ArticleService:
                     ),
                 )
 
-        target = _fetch_target(url)
         fetched = await self._fetcher.fetch(target)
         extraction = self._extract(fetched)
         decision = self._classifier.classify(fetched, extraction)
@@ -325,7 +364,7 @@ class ArticleService:
                     fetched=True,
                     snapshot_reused=False,
                     requested_url=url,
-                    canonical_url=key,
+                    canonical_url=article.canonical_url,
                     fetch_url=target,
                     final_url=fetched.final_url,
                     rel_canonical=None,
@@ -335,12 +374,12 @@ class ArticleService:
 
         rel_canonical = _rel_canonical(fetched.final_url, content.metadata_hints.canonical_url)
         identity = rel_canonical.canonical_url if rel_canonical is not None else key
-        stored = known if identity == key else await self._articles.find_by_canonical_url(identity)
+        urls = (url, target, fetched.final_url, identity)
+        stored = await self._find_article(identity, _identifiers(urls))
         article_id = stored.article_id if stored is not None else self._id_generator.new_id()
-        snapshot, reused = await self._publisher_snapshot(article_id, identity, fetched, content)
-        article = await self._save_readable(
-            stored, article_id, identity, content, urls=(url, target, fetched.final_url, identity)
-        )
+        article_url = stored.canonical_url if stored is not None else identity
+        snapshot, reused = await self._publisher_snapshot(article_id, article_url, fetched, content)
+        article = await self._save_readable(stored, article_id, identity, content, urls=urls)
         if not reused:
             snapshot = await self._articles.save_snapshot(snapshot)
         return self._finish(
@@ -356,13 +395,53 @@ class ArticleService:
                 fetched=True,
                 snapshot_reused=reused,
                 requested_url=url,
-                canonical_url=identity,
+                canonical_url=article.canonical_url,
                 fetch_url=target,
                 final_url=fetched.final_url,
                 rel_canonical=rel_canonical,
                 elapsed_ms=0.0,
             ),
         )
+
+    async def _find_article(
+        self,
+        canonical_url: str,
+        identifiers: ArticleIdentifiers,
+        *,
+        fetched_urls: tuple[str, ...] = (),
+    ) -> Article | None:
+        """The article a retrieval belongs to, by the module docstring's *Finding the article*.
+
+        Candidates are asked for lazily, so an article under the canonical URL that holds a
+        retrieval costs one lookup, as before v1-e04-t08.
+        """
+        first: Article | None = None
+        seen: set[str] = set()
+        async for candidate in self._candidates(canonical_url, identifiers, fetched_urls):
+            if candidate.article_id in seen:
+                continue
+            seen.add(candidate.article_id)
+            if await self._newest(candidate.article_id, ProvenanceMode.PUBLISHER_RETRIEVED) is not None:
+                return candidate
+            if first is None:
+                first = candidate
+        return first
+
+    async def _candidates(
+        self, canonical_url: str, identifiers: ArticleIdentifiers, fetched_urls: tuple[str, ...]
+    ) -> AsyncIterator[Article]:
+        by_canonical_url = await self._articles.find_by_canonical_url(canonical_url)
+        if by_canonical_url is not None:
+            yield by_canonical_url
+        for name in ARTICLE_IDENTIFIER_NAMES:
+            value = getattr(identifiers, name)
+            if value is not None:
+                for carrying in await self._articles.list_by_identifier(name, value):
+                    yield carrying
+        for fetched_url in dict.fromkeys(fetched_urls):
+            by_fetched_url = await self._articles.find_by_fetched_url(fetched_url)
+            if by_fetched_url is not None:
+                yield by_fetched_url
 
     def _extract(self, fetched: FetchResult) -> ExtractedContent | ExtractionError | None:
         """What the extractor made of a 2xx document, or its refusal; None for any other response."""
@@ -386,12 +465,13 @@ class ArticleService:
         return next((snapshot for snapshot in snapshots if snapshot.provenance_mode is provenance), None)
 
     async def _publisher_snapshot(
-        self, article_id: str, identity: str, fetched: FetchResult, content: ExtractedContent
+        self, article_id: str, article_url: str, fetched: FetchResult, content: ExtractedContent
     ) -> tuple[SourceSnapshot, bool]:
         """The newest publisher snapshot when its text is unchanged, else a new one (not yet saved).
 
-        A new one is named by `identity`, the article's canonical URL, and records the URL that
-        answered as its `retrieved_url`.
+        A new one is named by `article_url`, the article's canonical URL (which, for an article found
+        by its DOI, is not this retrieval's identity key), and records the URL that answered as its
+        `retrieved_url`.
         """
         newest = await self._newest(article_id, ProvenanceMode.PUBLISHER_RETRIEVED)
         if newest is not None and _same_text(newest, content.text):
@@ -400,7 +480,7 @@ class ArticleService:
             article_id=article_id,
             raw_bytes=fetched.body,
             extracted_text=content.text,
-            canonical_url=identity,
+            canonical_url=article_url,
             retrieved_url=fetched.final_url,
             retrieved_at=fetched.fetched_at,
             extractor_version=f"{content.extractor_name}/{content.extractor_version}",

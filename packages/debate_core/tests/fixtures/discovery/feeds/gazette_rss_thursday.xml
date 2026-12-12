@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example Gazette - Defense</title>
+    <link>https://www.gazette.example/defense</link>
+    <description>Synthetic fixture written by hand for the thirty-day feed history: Thursday's read.</description>
+    <item>
+      <title>Navy fields autonomous weapons testbed</title>
+      <link>https://www.gazette.example/2026/11/05/navy-testbed</link>
+      <guid isPermaLink="false">gazette-2006</guid>
+      <pubDate>Thu, 05 Nov 2026 08:00:00 GMT</pubDate>
+      <description>A new range opens off San Diego.</description>
+    </item>
+    <item>
+      <title>Budget deal reached</title>
+      <link>https://www.gazette.example/2026/11/04/budget-deal</link>
+      <guid isPermaLink="false">gazette-2007</guid>
+      <pubDate>Wed, 04 Nov 2026 18:00:00 GMT</pubDate>
+      <description>Appropriators agreed overnight.</description>
+    </item>
+    <item>
+      <title>Drone swarms tested over the Pacific, with protests</title>
+      <link>https://www.gazette.example/2026/11/02/drone-swarms</link>
+      <guid isPermaLink="false">gazette-2001</guid>
+      <pubDate>Mon, 02 Nov 2026 09:00:00 GMT</pubDate>
+      <description>An autonomous weapons trial drew protests at sea.</description>
+    </item>
+  </channel>
+</rss>

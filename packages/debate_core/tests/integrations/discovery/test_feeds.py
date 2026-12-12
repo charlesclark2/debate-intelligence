@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator, Callable, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
@@ -24,18 +24,29 @@ from debate_core.application.ports.providers import MultiQuerySearchProvider, Se
 from debate_core.application.settings import HttpSettings, ProviderSettings, SearchProviderName
 from debate_core.domain.discovery import CandidateResult, ProviderQuery
 from debate_core.domain.search import SearchFilters
+from debate_core.integrations.discovery import feed_history as feed_history_module
 from debate_core.integrations.discovery import feeds as feeds_module
 from debate_core.integrations.discovery.feed_cache import (
     CachedFeed,
     FeedCache,
     FileFeedCache,
     InMemoryFeedCache,
+    cache_file_name,
 )
 from debate_core.integrations.discovery.feed_config import (
     FeedConfig,
     FeedReview,
     FeedSource,
     GoogleNewsConfig,
+)
+from debate_core.integrations.discovery.feed_history import (
+    FeedHistory,
+    FileFeedHistory,
+    InMemoryFeedHistory,
+    KeptEntry,
+    KeptFeed,
+    kept_entries,
+    merged,
 )
 from debate_core.integrations.discovery.feed_parsing import MAX_SNIPPET_CHARS, FeedEntry
 from debate_core.integrations.discovery.feeds import (
@@ -116,6 +127,7 @@ def build_feeds(
     topics: tuple[FeedConfig, ...] = (TOPIC,),
     cache: FeedCache | None = None,
     clock: FixedClock | None = None,
+    history: FeedHistory | None = None,
 ) -> FeedProvider:
     """The feed provider exactly as the registry builds it, over `transport`."""
     factory = feed_factory(
@@ -124,6 +136,7 @@ def build_feeds(
         clock=clock or FixedClock(),
         topics=topics,
         cache=cache if cache is not None else InMemoryFeedCache(),
+        history=history,
         transport=transport,
     )
     return factory(provider_settings())
@@ -717,14 +730,17 @@ def build_google_news(
     *,
     topics: tuple[FeedConfig, ...] = (GOOGLE_TOPIC,),
     cache: FeedCache | None = None,
+    clock: FixedClock | None = None,
+    history: FeedHistory | None = None,
 ) -> GoogleNewsRssProvider:
     """The Google News provider exactly as the registry builds it, over `transport`."""
     factory = google_news_factory(
         HttpSettings(),
         version=VERSION,
-        clock=FixedClock(),
+        clock=clock or FixedClock(),
         topics=topics,
         cache=cache if cache is not None else InMemoryFeedCache(),
+        history=history,
         transport=transport,
     )
     return factory(provider_settings())
@@ -1202,3 +1218,350 @@ class TestGoogleNewsRssProviderContract(SearchProviderContract):
     @pytest.fixture
     def max_attempts(self) -> int:
         return 1
+
+
+# --------------------------------------------------------------------------------------------
+# A feed's entries kept for thirty days (v1-e07-t28)
+# --------------------------------------------------------------------------------------------
+#
+# The Example Gazette's feed, read on Monday 2026-11-02 and again on Thursday 2026-11-05
+# (`gazette_rss_monday.xml`, `gazette_rss_thursday.xml`). Every expectation below is worked out by
+# hand from those two bodies.
+
+GAZETTE_FEED_URL: Final = "https://feeds.gazette.example/rss.xml"
+GAZETTE: Final = FeedSource(
+    url=GAZETTE_FEED_URL, publisher="Example Gazette", review=FeedReview.COACH_REVIEWED
+)
+GAZETTE_TOPIC: Final = FeedConfig(
+    topic="military-ai",
+    description="The LD topic.",
+    feeds=(GAZETTE,),
+    google_news=GoogleNewsConfig(enabled=True),
+)
+MONDAY: Final = datetime(2026, 11, 2, 12, 0, tzinfo=UTC)
+THURSDAY: Final = datetime(2026, 11, 5, 12, 0, tzinfo=UTC)
+GAZETTE_WINDOW: Final = SearchFilters(
+    since=datetime(2026, 10, 15, tzinfo=UTC), until=datetime(2026, 11, 6, tzinfo=UTC), max_results=10
+)
+AUTONOMOUS_WEAPONS: Final = ProviderQuery(query="autonomous weapons", filters=GAZETTE_WINDOW)
+EVERYTHING: Final = ProviderQuery(query="autonomous weapons", filters=SearchFilters(max_results=50))
+GAZETTE_SEARCH_URL: Final = search_url(AUTONOMOUS_WEAPONS, GAZETTE_TOPIC.google_news)
+
+
+def gazette(day: str, *, history: FeedHistory, clock: FixedClock, **headers: str) -> FeedProvider:
+    """The feed provider over the Gazette's feed, which serves that day's body."""
+    transport = serving({GAZETTE_FEED_URL: feed_response(f"gazette_rss_{day}.xml", **headers)})
+    return build_feeds(transport, topics=(GAZETTE_TOPIC,), clock=clock, history=history)
+
+
+def gazette_titles(results: tuple[CandidateResult, ...]) -> list[tuple[str, str]]:
+    return [(result.title, result.url.removeprefix("https://www.gazette.example/")) for result in results]
+
+
+async def test_a_search_matches_entries_an_earlier_read_served_inside_its_window() -> None:
+    history = InMemoryFeedHistory()
+    await gazette("monday", history=history, clock=FixedClock(MONDAY)).search(AUTONOMOUS_WEAPONS)
+    response = await gazette("thursday", history=history, clock=FixedClock(THURSDAY)).search(
+        AUTONOMOUS_WEAPONS
+    )
+    assert gazette_titles(response.results) == [
+        ("Navy fields autonomous weapons testbed", "2026/11/05/navy-testbed"),
+        ("Drone swarms tested over the Pacific, with protests", "2026/11/02/drone-swarms"),
+        ("Pentagon updates its autonomy directive", "2026/10/30/autonomy-directive"),
+    ]
+    assert not response.partial
+
+
+async def test_without_a_history_only_the_last_read_is_searched() -> None:
+    """The same Thursday search on a history that never saw Monday's read."""
+    response = await gazette("thursday", history=InMemoryFeedHistory(), clock=FixedClock(THURSDAY)).search(
+        AUTONOMOUS_WEAPONS
+    )
+    assert gazette_titles(response.results) == [
+        ("Navy fields autonomous weapons testbed", "2026/11/05/navy-testbed"),
+        ("Drone swarms tested over the Pacific, with protests", "2026/11/02/drone-swarms"),
+    ]
+
+
+async def test_kept_entries_are_pruned_at_thirty_days_by_date_or_undated_by_their_last_read() -> None:
+    """Monday's read held a September entry and an undated letter; unwindowed, Thursday keeps the letter."""
+    history = InMemoryFeedHistory()
+    monday = await gazette("monday", history=history, clock=FixedClock(MONDAY)).search(EVERYTHING)
+    assert "Arms control envoys meet in Geneva" in titles(monday.results)
+    thursday = await gazette("thursday", history=history, clock=FixedClock(THURSDAY)).search(EVERYTHING)
+    assert titles(thursday.results) == [
+        "Navy fields autonomous weapons testbed",
+        "Drone swarms tested over the Pacific, with protests",
+        "Pentagon updates its autonomy directive",
+        "Letters: the autonomous weapons debate",
+    ]
+    # 2026-12-01 12:00 is 30 days after Monday's read and 32 after the directive's date: the letter stays,
+    # the directive goes. A day later the letter, last served on Monday, goes too.
+    december_first = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    later = await gazette("thursday", history=history, clock=FixedClock(december_first)).search(EVERYTHING)
+    assert titles(later.results) == [
+        "Navy fields autonomous weapons testbed",
+        "Drone swarms tested over the Pacific, with protests",
+        "Letters: the autonomous weapons debate",
+    ]
+    december_second = datetime(2026, 12, 2, 12, 0, 1, tzinfo=UTC)
+    last = await gazette("thursday", history=history, clock=FixedClock(december_second)).search(EVERYTHING)
+    assert titles(last.results) == [
+        "Navy fields autonomous weapons testbed",
+        "Drone swarms tested over the Pacific, with protests",
+    ]
+
+
+async def test_an_entry_read_twice_is_kept_once_in_its_newest_copy() -> None:
+    history = InMemoryFeedHistory()
+    await gazette("monday", history=history, clock=FixedClock(MONDAY)).search(EVERYTHING)
+    await gazette("thursday", history=history, clock=FixedClock(THURSDAY)).search(EVERYTHING)
+    kept = history.get(GAZETTE_FEED_URL)
+    assert kept is not None
+    links = [item.entry.link for item in kept.entries]
+    assert len(links) == len(set(links))
+    (drones,) = (item for item in kept.entries if item.entry.link.endswith("/drone-swarms"))
+    assert drones.entry.title == "Drone swarms tested over the Pacific, with protests"
+    assert drones.entry.snippet == "An autonomous weapons trial drew protests at sea."
+    assert drones.seen_at == THURSDAY
+
+
+async def test_the_kept_history_is_newest_first_and_holds_no_entry_past_thirty_days() -> None:
+    history = InMemoryFeedHistory()
+    await gazette("monday", history=history, clock=FixedClock(MONDAY)).search(EVERYTHING)
+    await gazette("thursday", history=history, clock=FixedClock(THURSDAY)).search(EVERYTHING)
+    kept = history.get(GAZETTE_FEED_URL)
+    assert kept is not None
+    assert [item.entry.link.removeprefix("https://www.gazette.example/") for item in kept.entries] == [
+        "2026/11/05/navy-testbed",
+        "2026/11/04/budget-deal",
+        "letters/autonomous-weapons",
+        "2026/11/02/drone-swarms",
+        "2026/11/01/budget-talks",
+        "2026/10/30/autonomy-directive",
+    ]
+
+
+async def test_a_history_survives_a_new_process_through_its_files(tmp_path: Path) -> None:
+    await gazette("monday", history=FileFeedHistory(tmp_path), clock=FixedClock(MONDAY)).search(EVERYTHING)
+    response = await gazette(
+        "thursday", history=FileFeedHistory(tmp_path), clock=FixedClock(THURSDAY)
+    ).search(AUTONOMOUS_WEAPONS)
+    assert "Pentagon updates its autonomy directive" in titles(response.results)
+    assert [path.name for path in tmp_path.iterdir()] == [cache_file_name(GAZETTE_FEED_URL)]
+
+
+async def test_a_history_file_that_cannot_be_read_is_an_empty_history(tmp_path: Path) -> None:
+    (tmp_path / cache_file_name(GAZETTE_FEED_URL)).write_text("not a history", encoding="utf-8")
+    response = await gazette(
+        "thursday", history=FileFeedHistory(tmp_path), clock=FixedClock(THURSDAY)
+    ).search(AUTONOMOUS_WEAPONS)
+    assert len(response.results) == 2
+    kept = FileFeedHistory(tmp_path).get(GAZETTE_FEED_URL)
+    assert kept is not None
+    assert len(kept.entries) == 3
+
+
+async def test_a_history_that_cannot_be_written_costs_the_search_nothing(tmp_path: Path) -> None:
+    blocked = tmp_path / "blocked"
+    blocked.write_text("a file where the directory would go", encoding="utf-8")
+    response = await gazette("thursday", history=FileFeedHistory(blocked), clock=FixedClock(THURSDAY)).search(
+        AUTONOMOUS_WEAPONS
+    )
+    assert len(response.results) == 2
+    assert not response.partial
+
+
+async def test_a_feed_failing_now_is_still_searched_in_its_history() -> None:
+    history = InMemoryFeedHistory()
+    await gazette("monday", history=history, clock=FixedClock(MONDAY)).search(AUTONOMOUS_WEAPONS)
+    topic = FeedConfig(topic="military-ai", description="The LD topic.", feeds=(GAZETTE, COURIER))
+    transport = serving({GAZETTE_FEED_URL: httpx.Response(503), RSS_URL: feed_response("publisher_rss.xml")})
+    provider = build_feeds(transport, topics=(topic,), clock=FixedClock(THURSDAY), history=history)
+    response = await provider.search(AUTONOMOUS_WEAPONS)
+    assert gazette_titles(response.results) == [
+        ("Drone swarms tested over the Pacific", "2026/11/02/drone-swarms"),
+        ("Pentagon updates its autonomy directive", "2026/10/30/autonomy-directive"),
+    ]
+    assert response.error == "1 of 2 feeds failed: Example Gazette: HTTP 503"
+
+
+async def test_a_304_keeps_the_history_and_refreshes_it_from_the_cached_read() -> None:
+    history = InMemoryFeedHistory()
+    cache = InMemoryFeedCache()
+    await build_feeds(
+        serving({GAZETTE_FEED_URL: feed_response("gazette_rss_monday.xml", etag='"monday"')}),
+        topics=(GAZETTE_TOPIC,),
+        cache=cache,
+        clock=FixedClock(MONDAY),
+        history=history,
+    ).search(EVERYTHING)
+    response = await build_feeds(
+        serving({GAZETTE_FEED_URL: httpx.Response(304)}),
+        topics=(GAZETTE_TOPIC,),
+        cache=cache,
+        clock=FixedClock(THURSDAY),
+        history=history,
+    ).search(AUTONOMOUS_WEAPONS)
+    assert titles(response.results) == [
+        "Drone swarms tested over the Pacific",
+        "Pentagon updates its autonomy directive",
+    ]
+    kept = history.get(GAZETTE_FEED_URL)
+    assert kept is not None
+    (letter,) = (item for item in kept.entries if item.entry.published_at is None)
+    assert letter.seen_at == THURSDAY
+
+
+async def test_google_news_resolves_a_headline_the_publishers_feed_no_longer_lists(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The cache's last read is Thursday's; the directive's headline is only in Monday's, kept."""
+    history = InMemoryFeedHistory()
+    cache = InMemoryFeedCache()
+    monday = serving({GAZETTE_FEED_URL: feed_response("gazette_rss_monday.xml")})
+    thursday = serving({GAZETTE_FEED_URL: feed_response("gazette_rss_thursday.xml")})
+    await build_feeds(
+        monday, topics=(GAZETTE_TOPIC,), cache=cache, clock=FixedClock(MONDAY), history=history
+    ).search(AUTONOMOUS_WEAPONS)
+    await build_feeds(
+        thursday, topics=(GAZETTE_TOPIC,), cache=cache, clock=FixedClock(THURSDAY), history=history
+    ).search(AUTONOMOUS_WEAPONS)
+    provider = build_google_news(
+        serving({GAZETTE_SEARCH_URL: feed_response("google_news_gazette.xml")}),
+        topics=(GAZETTE_TOPIC,),
+        cache=cache,
+        clock=FixedClock(THURSDAY),
+        history=history,
+    )
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="debate_core.integrations.discovery"):
+        response = await provider.search(AUTONOMOUS_WEAPONS)
+    assert gazette_titles(response.results) == [
+        ("Navy fields autonomous weapons testbed", "2026/11/05/navy-testbed"),
+        ("Pentagon updates its autonomy directive", "2026/10/30/autonomy-directive"),
+    ]
+    assert google_news_log(caplog) == [
+        "google_news: 1 of 3 items dropped, publisher URL not resolvable without asking Google; "
+        "2 resolved by headline in a configured publisher's feed"
+    ]
+
+
+def test_publisher_headlines_read_the_history_beside_the_cache_and_leave_out_what_is_past_thirty_days() -> (
+    None
+):
+    history = InMemoryFeedHistory()
+    old = FeedEntry(
+        title="Arms control envoys meet in Geneva",
+        link="https://www.gazette.example/2026/09/20/envoys-meet",
+        published_at=datetime(2026, 9, 20, tzinfo=UTC),
+    )
+    kept = FeedEntry(
+        title="Pentagon updates its autonomy directive",
+        link="https://www.gazette.example/2026/10/30/autonomy-directive",
+        published_at=datetime(2026, 10, 30, tzinfo=UTC),
+    )
+    history.put(
+        KeptFeed(
+            url=GAZETTE_FEED_URL,
+            entries=(KeptEntry(entry=kept, seen_at=MONDAY), KeptEntry(entry=old, seen_at=MONDAY)),
+        )
+    )
+    cache = InMemoryFeedCache()
+    cache.put(
+        CachedFeed(
+            url=GAZETTE_FEED_URL,
+            entries=(
+                a_feed_entry("Navy fields autonomous weapons testbed", "https://www.gazette.example/navy"),
+            ),
+        )
+    )
+    headlines = PublisherHeadlines.read((GAZETTE,), cache, history, now=THURSDAY)
+
+    def item(title: str) -> FeedEntry:
+        return FeedEntry(
+            title=title,
+            link=OPAQUE_LINK,
+            source_name="Example Gazette",
+            source_url="https://www.gazette.example",
+        )
+
+    assert (
+        headlines.url_for(item("Navy fields autonomous weapons testbed"))
+        == "https://www.gazette.example/navy"
+    )
+    assert headlines.url_for(item("Pentagon updates its autonomy directive")) == kept.link
+    assert headlines.url_for(item("Arms control envoys meet in Geneva")) is None
+
+
+# The merge rules, on entries built here.
+
+
+def kept_link(name: str, published_at: datetime | None = None, title: str = "A headline") -> FeedEntry:
+    return FeedEntry(title=title, link=f"https://www.gazette.example/{name}", published_at=published_at)
+
+
+def test_a_reads_first_listing_of_a_link_is_the_copy_kept() -> None:
+    first = kept_link("same", THURSDAY, title="First listing")
+    second = kept_link("same", THURSDAY, title="Second listing")
+    entries = merged((), (first, second), now=THURSDAY)
+    assert [item.entry.title for item in entries] == ["First listing"]
+
+
+def test_a_later_read_replaces_the_kept_copy_even_when_it_carries_an_older_date() -> None:
+    earlier = (KeptEntry(entry=kept_link("same", THURSDAY, title="As first published"), seen_at=MONDAY),)
+    entries = merged(earlier, (kept_link("same", MONDAY, title="As corrected"),), now=THURSDAY)
+    assert [(item.entry.title, item.seen_at) for item in entries] == [("As corrected", THURSDAY)]
+
+
+def test_the_age_limit_is_thirty_days_with_the_boundary_kept() -> None:
+    boundary = THURSDAY - timedelta(days=30)
+    entries = merged(
+        (),
+        (kept_link("at-the-limit", boundary), kept_link("past-it", boundary - timedelta(seconds=1))),
+        now=THURSDAY,
+    )
+    assert [item.entry.link.rsplit("/", 1)[1] for item in entries] == ["at-the-limit"]
+
+
+def test_the_history_keeps_the_newest_entries_up_to_its_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(feed_history_module, "MAX_HISTORY_ENTRIES", 2)
+    read = tuple(kept_link(f"day-{day}", THURSDAY - timedelta(days=day)) for day in (3, 0, 2, 1))
+    assert [item.entry.link.rsplit("/", 1)[1] for item in merged((), read, now=THURSDAY)] == [
+        "day-0",
+        "day-1",
+    ]
+
+
+def test_the_history_keeps_the_newest_entries_up_to_its_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    read = tuple(kept_link(f"day-{day}", THURSDAY - timedelta(days=day)) for day in (2, 0, 1))
+    one = len(KeptEntry(entry=read[0], seen_at=THURSDAY).model_dump_json()) + 1
+    monkeypatch.setattr(feed_history_module, "MAX_HISTORY_BYTES", 2 * one + one // 2)
+    assert [item.entry.link.rsplit("/", 1)[1] for item in merged((), read, now=THURSDAY)] == [
+        "day-0",
+        "day-1",
+    ]
+
+
+def test_kept_entries_leave_out_what_has_aged_past_thirty_days_since_it_was_written() -> None:
+    history = InMemoryFeedHistory()
+    history.put(
+        KeptFeed(
+            url=GAZETTE_FEED_URL,
+            entries=(
+                KeptEntry(entry=kept_link("dated", MONDAY), seen_at=MONDAY),
+                KeptEntry(entry=kept_link("undated"), seen_at=MONDAY - timedelta(days=1)),
+            ),
+        )
+    )
+    assert [
+        entry.link.rsplit("/", 1)[1] for entry in kept_entries(history, GAZETTE_FEED_URL, now=THURSDAY)
+    ] == [
+        "dated",
+        "undated",
+    ]
+    thirty_days_on = MONDAY + timedelta(days=30)
+    assert [
+        entry.link.rsplit("/", 1)[1] for entry in kept_entries(history, GAZETTE_FEED_URL, now=thirty_days_on)
+    ] == ["dated"]
+    assert kept_entries(history, "https://unread.example/feed/", now=THURSDAY) == ()

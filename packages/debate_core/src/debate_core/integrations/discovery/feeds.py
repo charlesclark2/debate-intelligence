@@ -79,6 +79,7 @@ from debate_core.domain.enums import SourceType
 from debate_core.domain.search import SearchFilters
 from debate_core.integrations.discovery.feed_cache import CachedFeed, FeedCache
 from debate_core.integrations.discovery.feed_config import FeedConfig, FeedSource, feeds_of
+from debate_core.integrations.discovery.feed_history import FeedHistory, InMemoryFeedHistory
 from debate_core.integrations.discovery.feed_parsing import FeedEntry, FeedUnreadable, ParsedFeed, parse_feed
 from debate_core.integrations.discovery.http_failures import provider_error_for_status
 from debate_core.integrations.discovery.redaction import logger
@@ -347,11 +348,13 @@ class FeedProvider:
         topics: Sequence[FeedConfig],
         cache: FeedCache,
         clock: Clock,
+        history: FeedHistory | None = None,
         max_bytes: int = MAX_FEED_BYTES,
     ) -> None:
         self._client = client
         self._clock = clock
         self._feeds = feeds_of(topics)
+        self._history: FeedHistory = history if history is not None else InMemoryFeedHistory()
         self._fetcher = FeedFetcher(
             client, cache=cache, clock=clock, provider=PROVIDER_NAME, max_bytes=max_bytes
         )
@@ -531,6 +534,7 @@ def feed_factory(
     clock: Clock,
     topics: Sequence[FeedConfig],
     cache: FeedCache,
+    history: FeedHistory | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> Callable[[ProviderSettings], FeedProvider]:
     """The registry's factory for `rss`: the provider over `topics`' feeds, caching in `cache`.
@@ -548,6 +552,7 @@ def feed_factory(
             topics=topics,
             cache=cache,
             clock=clock,
+            history=history,
             max_bytes=min(http.max_response_bytes, MAX_FEED_BYTES),
         )
 

@@ -67,7 +67,7 @@ spec:
         The operator's seed run on dev for the military AI feeds, from the main checkout, is recorded
         in the report as counts and days reached per feed (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

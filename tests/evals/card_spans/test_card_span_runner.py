@@ -1047,11 +1047,13 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out__replayed.json": True,
     "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev.json": False,
     "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev__replayed.json": True,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": True,
 }
 """Every committed card span report, and whether this checkout's replay must reproduce it; the others
 are records of what v1-e09-t09 recorded, cut before the markup snap and merge. The split-all 1.1.0
 report that config/promoted.yaml names (v1-e09-t11) was replayed again by v1-e09-t10, so it reproduces
-(the PM's ruling of 2026-12-11)."""
+(the PM's ruling of 2026-12-11). Sonnet 5.5's dev report at medium effort (v1-e09-t12) was replayed
+from this checkout after the snap and merge, so it reproduces."""
 
 
 def test_every_committed_report_is_listed_with_whether_it_reproduces() -> None:

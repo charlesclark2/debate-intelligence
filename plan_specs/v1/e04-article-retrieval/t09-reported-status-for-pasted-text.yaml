@@ -41,7 +41,7 @@ spec:
         against the schema; a value outside the list is a usage error; no option keeps
         UNKNOWN; tests shown failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

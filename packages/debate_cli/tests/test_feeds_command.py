@@ -25,28 +25,24 @@ from typer.testing import CliRunner, Result
 from debate_cli.app import create_app
 from debate_cli.container import ServiceContainer
 from debate_cli.exit_codes import ExitCode
+from debate_core.integrations.discovery.feed_config import load_feed_config
+
+REPO_ROOT: Final = Path(__file__).resolve().parents[3]
 
 runner = CliRunner()
 
 NOW: Final = datetime(2026, 12, 12, 15, tzinfo=UTC)
-WORDPRESS_FEEDS: Final = {
-    "Breaking Defense": "https://breakingdefense.com/feed/",
-    "DefenseScoop": "https://defensescoop.com/feed/",
-    "War on the Rocks": "https://warontherocks.com/feed/",
-    "Just Security": "https://www.justsecurity.org/feed/",
-    "MIT Technology Review": "https://www.technologyreview.com/feed/",
-}
-UNPAGED_FEEDS: Final = {
-    "Defense One": "https://www.defenseone.com/rss/all/",
-    "Wired": "https://www.wired.com/feed/rss",
-}
+MILITARY_AI: Final = load_feed_config(REPO_ROOT / "config" / "feeds" / "military-ai.yaml")
+PAGED_FEEDS: Final = {feed.url: feed.publisher for feed in MILITARY_AI.feeds if feed.paging_parameter}
+UNPAGED_FEEDS: Final = {feed.url: feed.publisher for feed in MILITARY_AI.feeds if not feed.paging_parameter}
+WIRED: Final = "https://www.wired.com/feed/rss"
 HEADLINE: Final = "Invented headline for the seed command"
 
 
 def rss(*days: int, slug: str) -> httpx.Response:
     """A feed page whose entries were published `days` before :data:`NOW`."""
     items = "".join(
-        f"<item><title>{HEADLINE} {slug} {day}</title><link>https://articles.example/{slug.lower().replace(' ', '-')}/{day}</link>"
+        f"<item><title>{HEADLINE} {slug} {day}</title><link>https://articles.example/{slug}/{day}</link>"
         f"<pubDate>{format_datetime(NOW - timedelta(days=day))}</pubDate></item>"
         for day in days
     )
@@ -111,15 +107,24 @@ def envelope(result: Result) -> dict[str, Any]:
 
 
 def every_outlet_answers(publishers: Publishers) -> None:
-    """Robots.txt published nowhere (404), two pages for each WordPress feed, then WordPress's 404."""
-    for feed in (*WORDPRESS_FEEDS.values(), *UNPAGED_FEEDS.values()):
-        publishers.answers[robots_url(feed)] = httpx.Response(404)
-    for slug, feed in WORDPRESS_FEEDS.items():
-        publishers.answers[feed] = rss(0, 1, 2, slug=slug)
-        publishers.answers[f"{feed}?paged=2"] = rss(6, 13, slug=slug)
+    """No robots.txt anywhere (404); each paged feed two pages then WordPress's 404, the rest one page.
+
+    Wired's single page reaches past thirty days; every other unpaged feed's covers three.
+    """
+    for feed in MILITARY_AI.feeds:
+        publishers.answers[robots_url(feed.url)] = httpx.Response(404)
+    for number, feed in enumerate(PAGED_FEEDS):
+        publishers.answers[feed] = rss(0, 1, 2, slug=f"paged-{number}")
+        publishers.answers[f"{feed}?paged=2"] = rss(6, 13, slug=f"paged-{number}")
         publishers.answers[f"{feed}?paged=3"] = httpx.Response(404)
-    publishers.answers[UNPAGED_FEEDS["Defense One"]] = rss(0, 3, slug="Defense One")
-    publishers.answers[UNPAGED_FEEDS["Wired"]] = rss(0, 1, 2, 45, slug="Wired")
+    for number, feed in enumerate(UNPAGED_FEEDS):
+        publishers.answers[feed] = rss(0, 3, slug=f"unpaged-{number}")
+    publishers.answers[WIRED] = rss(0, 1, 2, 45, slug="wired")
+
+
+def test_the_committed_military_ai_file_pages_twelve_of_its_twenty_seven_feeds() -> None:
+    assert (len(MILITARY_AI.feeds), len(PAGED_FEEDS)) == (27, 12)
+    assert WIRED in UNPAGED_FEEDS
 
 
 def test_feeds_seed_reports_counts_and_days_per_military_ai_feed(
@@ -129,38 +134,51 @@ def test_feeds_seed_reports_counts_and_days_per_military_ai_feed(
     result = invoke("--json", "feeds", "seed", "--topic", "military-ai")
     assert result.exit_code == ExitCode.OK, result.output
     document = envelope(result)
-    rows = {row["publisher"]: row for row in document["data"]["feeds"]}
-    for publisher in WORDPRESS_FEEDS:
-        assert rows[publisher] == {
-            "publisher": publisher,
-            "paged": True,
-            "stop": "page_refused",
-            "pages": 2,
-            "entries_read": 5,
-            "entries_kept": 5,
-            "days_reached": 13,
-            "reason": "HTTP 404: the provider refused the request",
-        }
-    assert rows["Defense One"] == {
-        "publisher": "Defense One",
-        "paged": False,
-        "stop": "not_paged",
-        "pages": 1,
-        "entries_read": 2,
-        "entries_kept": 2,
-        "days_reached": 3,
-        "reason": None,
-    }
-    assert (rows["Wired"]["stop"], rows["Wired"]["entries_read"], rows["Wired"]["entries_kept"]) == (
-        "reached_thirty_days",
-        4,
-        3,
-    )
-    assert document["data"]["requests"] == 7 + 5 * 3 + 2
+    rows = document["data"]["feeds"]
+    assert [row["publisher"] for row in rows] == [feed.publisher for feed in MILITARY_AI.feeds]
+    for row, feed in zip(rows, MILITARY_AI.feeds, strict=True):
+        if feed.url in PAGED_FEEDS:
+            assert row == {
+                "publisher": feed.publisher,
+                "paged": True,
+                "stop": "page_refused",
+                "pages": 2,
+                "entries_read": 5,
+                "entries_kept": 5,
+                "days_reached": 13,
+                "reason": "HTTP 404: the provider refused the request",
+            }
+        elif feed.url == WIRED:
+            assert (
+                row["stop"],
+                row["pages"],
+                row["entries_read"],
+                row["entries_kept"],
+                row["days_reached"],
+            ) == (
+                "reached_thirty_days",
+                1,
+                4,
+                3,
+                2,
+            )
+        else:
+            assert row == {
+                "publisher": feed.publisher,
+                "paged": False,
+                "stop": "not_paged",
+                "pages": 1,
+                "entries_read": 2,
+                "entries_kept": 2,
+                "days_reached": 3,
+                "reason": None,
+            }
+    sites = {robots_url(feed.url) for feed in MILITARY_AI.feeds}
+    assert document["data"]["requests"] == len(sites) + 3 * 12 + 15
     assert HEADLINE not in result.stdout
     assert "articles.example" not in result.stdout
     history = tmp_path / "data" / "feed_history"
-    assert len(list(history.glob("*.json"))) == 7
+    assert len(list(history.glob("*.json"))) == 27
 
 
 def test_feeds_seed_asks_nothing_but_the_feeds_their_older_pages_and_robots_txt(
@@ -169,9 +187,9 @@ def test_feeds_seed_asks_nothing_but_the_feeds_their_older_pages_and_robots_txt(
     every_outlet_answers(publishers)
     invoke("--json", "feeds", "seed", "--topic", "military-ai")
     allowed = {
-        *(robots_url(feed) for feed in (*WORDPRESS_FEEDS.values(), *UNPAGED_FEEDS.values())),
-        *UNPAGED_FEEDS.values(),
-        *(f"{feed}{suffix}" for feed in WORDPRESS_FEEDS.values() for suffix in ("", "?paged=2", "?paged=3")),
+        *(robots_url(feed.url) for feed in MILITARY_AI.feeds),
+        *UNPAGED_FEEDS,
+        *(f"{feed}{suffix}" for feed in PAGED_FEEDS for suffix in ("", "?paged=2", "?paged=3")),
     }
     assert set(publishers.requests) == allowed
     assert len(publishers.requests) == len(allowed)

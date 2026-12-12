@@ -53,6 +53,7 @@ from debate_core.retrieval.access import AccessEvidence
 
 __all__ = [
     "FETCH_RESULT_SCHEMA_FILENAME",
+    "REPORTABLE_ACCESS_STATUSES",
     "SOURCE_NOT_ACCESSIBLE_CODE",
     "ArticleFetch",
     "Closeable",
@@ -71,6 +72,8 @@ SOURCE_NOT_ACCESSIBLE_CODE: Final = "SOURCE_NOT_ACCESSIBLE"
 One code for every status, because the statuses' own names are taken: `NOT_FOUND` is already the
 code of :class:`~debate_core.application.errors.NotFound`, a record this machine does not have.
 """
+
+REPORTABLE_ACCESS_STATUSES: Final[Mapping[AccessStatus, str]] = {}
 
 _REFUSAL_CODES: Final = tuple(
     error_code_of_class(refusal) for refusal in (InvalidSourceUrl, UserTextNotAttested, UserTextRejected)
@@ -216,7 +219,13 @@ class ArticleFetch:
         return await self._report(await self._articles.retrieve(url, refresh=refresh))
 
     async def ingest_pasted(
-        self, *, source_url: str, text: str, attested: bool, stated_citation: Citation | None = None
+        self,
+        *,
+        source_url: str,
+        text: str,
+        attested: bool,
+        stated_citation: Citation | None = None,
+        reported_access_status: AccessStatus | None = None,
     ) -> FetchReport:
         """Store `text` as USER_SUPPLIED under the article for `source_url`; nothing is fetched.
 

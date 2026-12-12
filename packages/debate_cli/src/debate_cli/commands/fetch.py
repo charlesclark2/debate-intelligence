@@ -140,6 +140,10 @@ def fetch(
         str | None,
         typer.Option("--publication", help="With --paste: the publication, journal or outlet."),
     ] = None,
+    reported_status: Annotated[
+        str | None,
+        typer.Option("--reported-status", help="With --paste: skeleton."),
+    ] = None,
     json_output: Annotated[
         bool, typer.Option("--json", help="Write one machine-readable JSON object to stdout.")
     ] = False,

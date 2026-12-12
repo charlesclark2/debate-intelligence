@@ -21,6 +21,7 @@ from jsonschema import Draft202012Validator
 
 from debate_core.application.article_fetch import (
     FETCH_RESULT_SCHEMA_FILENAME,
+    REPORTABLE_ACCESS_STATUSES,
     ArticleFetch,
     FetchReport,
     render_fetch_result_schema,
@@ -267,3 +268,77 @@ def test_the_schema_takes_each_outcome_with_its_exit_code_and_refuses_a_mismatch
     assert errors(envelope("error", None, failure("SOURCE_NOT_ACCESSIBLE", 3, readable))) != []
     assert errors(envelope("error", None, failure("SOURCE_NOT_ACCESSIBLE", 1, missing))) != []
     assert errors(envelope("error", None, failure("USER_TEXT_NOT_ATTESTED", 3, {}))) != []
+
+
+# --------------------------------------------------------------------------------------------
+# A pasted copy's reported access status (v1-e04-t09)
+# --------------------------------------------------------------------------------------------
+# Written by hand: the statuses a user may report about their own copy. ACCESSIBLE would say the
+# platform retrieved the text, UNKNOWN is what no report is, and the rest describe the platform's own
+# fetcher, which a reader of their own copy cannot observe.
+
+REPORTABLE = (AccessStatus.PAYWALLED, AccessStatus.NOT_FOUND)
+
+
+def test_the_reportable_statuses_are_the_list_and_each_says_what_the_user_attests() -> None:
+    assert tuple(REPORTABLE_ACCESS_STATUSES) == REPORTABLE
+    assert AccessStatus.ACCESSIBLE not in REPORTABLE_ACCESS_STATUSES
+    assert all(line.strip() for line in REPORTABLE_ACCESS_STATUSES.values())
+
+
+@pytest.mark.parametrize("status", REPORTABLE)
+def test_pasted_text_with_a_reported_status_is_stored_and_reported_with_it(status: AccessStatus) -> None:
+    world = build_world()
+
+    report = run(
+        world.fetch.ingest_pasted(
+            source_url=URL, text=BODY.decode(), attested=True, reported_access_status=status
+        )
+    )
+
+    assert (report.access_status, report.provenance_mode) == (status, ProvenanceMode.USER_SUPPLIED)
+    assert report.snapshot is not None
+    assert (report.snapshot.access_status, report.snapshot.provenance_mode) == (
+        status,
+        ProvenanceMode.USER_SUPPLIED,
+    )
+    assert world.fetcher.requested_urls == []
+
+
+@pytest.mark.parametrize(
+    "status", [status for status in AccessStatus if status not in REPORTABLE], ids=lambda status: status.value
+)
+def test_pasted_text_with_a_status_outside_the_list_is_refused_and_stores_nothing(status: AccessStatus) -> None:
+    world = build_world()
+
+    with pytest.raises(ValueError, match="PAYWALLED or NOT_FOUND"):
+        run(
+            world.fetch.ingest_pasted(
+                source_url=URL, text=BODY.decode(), attested=True, reported_access_status=status
+            )
+        )
+
+    assert world.blobs.stored_keys() == frozenset()
+
+
+def test_the_schema_takes_a_pasted_copy_only_with_a_status_its_user_may_report() -> None:
+    world = build_world()
+    pasted = report_of(
+        run(
+            world.fetch.ingest_pasted(
+                source_url=URL, text=BODY.decode(), attested=True, reported_access_status=AccessStatus.PAYWALLED
+            )
+        )
+    )
+
+    def reporting(status: str, *, on_snapshot: bool = True) -> dict[str, Any]:
+        snapshot = {**pasted["snapshot"], "access_status": status} if on_snapshot else pasted["snapshot"]
+        return {**pasted, "access_status": status, "snapshot": snapshot}
+
+    for status in ("UNKNOWN", "PAYWALLED", "NOT_FOUND"):
+        assert errors(envelope("ok", reporting(status), None)) == [], status
+    for status in ("ACCESSIBLE", "BLOCKED", "ROBOTS_DISALLOWED", "UNSUPPORTED_TYPE", "ERROR"):
+        assert errors(envelope("ok", reporting(status), None)) != [], status
+    assert errors(envelope("ok", reporting("NOT_FOUND", on_snapshot=False), None)) != [], (
+        "the report's status is the snapshot's"
+    )

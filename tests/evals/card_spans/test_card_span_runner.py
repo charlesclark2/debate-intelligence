@@ -506,9 +506,16 @@ COMMITTED_BASELINES: Final = {
         16384,
         ("1.1.0", "1.1.0"),
     ),
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": (
+        "complex_reasoning",
+        "claude-sonnet-5-5",
+        16384,
+        ("1.1.0", "1.1.0"),
+    ),
 }
 """The replay reports of split all, by hand: the two v1-e09-t03 committed (2026-12-03) and 1.1.0's,
-which config/promoted.yaml names (v1-e09-t11); the route each was recorded on and its card versions."""
+which config/promoted.yaml names (v1-e09-t11), and Sonnet 5.5's at medium effort (v1-e09-t12); the route
+each was recorded on and its card versions. The hybrid's, which two models answered, is pinned below."""
 
 
 @pytest.mark.parametrize("name", sorted(COMMITTED_BASELINES))
@@ -1048,12 +1055,15 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev.json": False,
     "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev__replayed.json": True,
     "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": True,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": True,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": True,
 }
 """Every committed card span report, and whether this checkout's replay must reproduce it; the others
 are records of what v1-e09-t09 recorded, cut before the markup snap and merge. The split-all 1.1.0
 report that config/promoted.yaml names (v1-e09-t11) was replayed again by v1-e09-t10, so it reproduces
 (the PM's ruling of 2026-12-11). Sonnet 5.5's dev report at medium effort (v1-e09-t12) was replayed
-from this checkout after the snap and merge, so it reproduces."""
+from this checkout after the snap and merge, so it reproduces, as do its split-all report and the
+hybrid's (card.select on Sonnet 5.5, card.markup and model.repair on Sonnet 4.6)."""
 
 
 def test_every_committed_report_is_listed_with_whether_it_reproduces() -> None:
@@ -1378,3 +1388,20 @@ def test_a_hybrid_report_replays_as_recorded_with_its_prompt_routes(tmp_path: Pa
     recorded = harness.recorded_replay(report)
     assert recorded.prompt_routes == {"card.select": SELECT_ON_5_5}
     assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+
+
+def test_the_committed_hybrid_report_names_each_prompt_s_route_and_both_models() -> None:
+    """Offline, with no cassette: what an `--as-recorded` replay of the hybrid's split-all report uses."""
+    path = harness.DEFAULT_REPORTS / f"{HYBRID_STEM}.json"
+    report = json.loads(path.read_text(encoding="utf-8"))
+    recorded = harness.recorded_replay(path)
+
+    assert (recorded.route_name, recorded.route["model_id"], recorded.route["provider"]) == (
+        "complex_reasoning",
+        SONNET_4_6,
+        "bedrock",
+    )
+    assert recorded.prompt_routes == {"card.select": SELECT_ON_5_5}
+    assert recorded.split == "all"
+    assert report["answered_by"] == sorted([SONNET_5_5, SONNET_4_6])
+    assert recorded.prompts[:2] == harness.checkout_prompts("1.1.0", "1.1.0")[:2]

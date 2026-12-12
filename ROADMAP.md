@@ -65,7 +65,7 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 105 | 88 | 386 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 27 | 23 | 131 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 57 | 49 | 176 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 12 | 8 | 80 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 12 | 9 | 80 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 33 | 28 | 172 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 32 | 25 | 102 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 80 | 57 | 145 |
@@ -568,7 +568,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split](plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml) `v1-e09-t09-card-prompts-cut-what-the-coach-cuts` | Succeeded | 1 | 4.0 |
 | [Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused](plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml) `v1-e09-t10-overlapping-underlines-merged-before-the-guard` | Succeeded | 2 | 3.0 |
 | [card.select and card.markup 1.1.0 are the promoted versions, so the coach's auto-cuts use them](plan_specs/v1/e09-v1-quality-pilot/t11-card-prompts-1-1-0-promoted.yaml) `v1-e09-t11-card-prompts-1-1-0-promoted` | Succeeded | 2 | 2.0 |
-| [Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds](plan_specs/v1/e09-v1-quality-pilot/t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate.yaml) `v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate` | Pending | 2 | 3.0 |
+| [Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds](plan_specs/v1/e09-v1-quality-pilot/t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate.yaml) `v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate` | Succeeded | 2 | 3.0 |
 
 
 ### v1.6 — Public team website

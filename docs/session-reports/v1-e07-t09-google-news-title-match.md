@@ -384,9 +384,40 @@ path, a configured Google News topic feed, and an entry with no words.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-12
 
 **Notes:**
+
+Accepted, Goal `Succeeded`, plain `scripts/task pr` after `scripts/task sync`. Dev moved by #1015,
+#1016 and #1017, and none of them touches this branch's files. The branch has 19 commits.
+
+1. **Built as specified and as ruled.** It was red first (10 failed, all behaviour assertions). It
+   reuses dedupe's `title_tokens`, not a copy, and reads the feed cache (option (a)). It sends no
+   extra request to Google or to the publishers, and an unmatched item is still dropped and counted.
+   The dev profile enables `google_news`, only `military-ai.yaml` turns it on, and prod's profile is
+   unchanged. Each of those is pinned, and each pin fails when the change is put back.
+2. **ac5: the coach's live smoke passed on its second run.** The first stopped at startup on the
+   newer routing file and does not count, per the PM's ruling. Zero results on that query is a valid
+   pass under the rule, which checks the provider's health (`ok`, `failed 0`), not the yield.
+3. **The measured yield is reported honestly, and it is small.** No item decodes offline, the feeds
+   reach back only 2 to 4 days, and only DefenseScoop of the named outlets appears. For Blake this
+   adds a few current results, as the report says, and the warm-up search on the day of cutting is
+   the right instruction.
+4. **The feed table goes to the coach at this review.** The seven feeds are Defense One, Breaking
+   Defense, DefenseScoop, War on the Rocks, Just Security, Wired and MIT Technology Review. Lawfare,
+   The Register and the Bulletin were rightly left out. Any feed the coach strikes is removed in this
+   branch before the PR, with `AWAITING_COACH_REVIEW_FEEDS` updated. The PM recommends keeping all
+   seven, since the rss provider keeps only entries matching the query.
+5. **The pre-report affected set** ran under the new agreement 10: 98% reached, 0 failed, then stopped
+   at the 600-second bound. The rest is CI's, as the agreement allows.
+6. **Follow-ups for the PM to file:**
+   - a rolling feed-entry history, P2 after Blake, since it is what raises the yield for every news
+     topic;
+   - a shared read of the feeds within one search (option b);
+   - per-profile feed lists;
+   - feeds from the outlets Google actually lists, the coach's survey;
+   - `config/feeds/README.md` brought up to date.
+

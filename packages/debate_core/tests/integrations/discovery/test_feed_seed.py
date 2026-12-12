@@ -56,7 +56,7 @@ def page(url: str, number: int) -> str:
 
 def rss(*days: float | None, slug: str = "story") -> httpx.Response:
     """An RSS page whose entries were published `days` before :data:`NOW` (`None`: undated), in that order."""
-    items = []
+    items: list[str] = []
     for day in days:
         name = f"{slug}-{'undated' if day is None else str(day).replace('.', '-')}"
         date = "" if day is None else f"<pubDate>{format_datetime(NOW - timedelta(days=day))}</pubDate>"
@@ -80,7 +80,7 @@ def robots(text: str = "", status: int = 200) -> httpx.Response:
 class Site:
     """Answers each URL it was given, in turn and one at a time, and records the order they were asked."""
 
-    answers: dict[str, httpx.Response | type[httpx.HTTPError]]
+    answers: dict[str, httpx.Response | type[httpx.RequestError]]
     asked: list[str] = field(default_factory=list[str])
     in_flight: int = 0
     most_in_flight: int = 0
@@ -132,8 +132,13 @@ def seeder(
     return seed
 
 
-async def seeded(site: Site, *feeds: FeedSource, **options: object) -> tuple[FeedSeedResult, ...]:
-    seed = seeder(site, *feeds, **options)  # pyright: ignore[reportArgumentType]
+async def seeded(
+    site: Site,
+    *feeds: FeedSource,
+    history: InMemoryFeedHistory | None = None,
+    max_pages: int | None = None,
+) -> tuple[FeedSeedResult, ...]:
+    seed = seeder(site, *feeds, history=history, max_pages=max_pages)
     try:
         return (await seed.seed()).feeds
     finally:
@@ -305,7 +310,7 @@ async def test_a_paged_form_robots_txt_disallows_stops_the_seed_after_the_curren
     ],
 )
 async def test_a_robots_txt_that_cannot_be_read_or_is_denied_keeps_the_seed_off_its_site(
-    answer: httpx.Response | type[httpx.HTTPError], reason: str
+    answer: httpx.Response | type[httpx.RequestError], reason: str
 ) -> None:
     site = Site({DISPATCH_ROBOTS: answer})
     (result,) = await seeded(site)
@@ -413,6 +418,6 @@ def test_a_paging_parameter_is_one_query_parameter_name(parameter: str) -> None:
         FeedSource(
             url=DISPATCH_FEED,
             publisher="Example Dispatch",
-            review="coach_reviewed",
+            review=FeedReview.COACH_REVIEWED,
             paging_parameter=parameter,
-        )  # pyright: ignore[reportArgumentType]
+        )

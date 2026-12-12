@@ -40,7 +40,7 @@ spec:
         entry's URL, and one in no feed is dropped and counted, by recorded fixtures shown
         failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

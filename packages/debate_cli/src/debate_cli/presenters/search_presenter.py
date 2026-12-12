@@ -9,7 +9,11 @@ scores a result.
 One line per provider the search selected, in the order it asked them, under a heading that names the
 search's status. Every provider is named whatever happened to it, so a partial result is never silent:
 
-* `openalex: ok, 12 results` (and `from 7 queries` when the query was expanded);
+* `openalex: ok, 12 results` (and `from 7 queries` when the query was expanded). A provider asked
+  every query of the search in one call, OpenAlex or the feeds, counts each work it returned once,
+  however many of the queries it answered, and so does the JSON's `providers` entry; `provider_calls`
+  still give each query the count of the works attributed to it (`v1-e08-t19`,
+  :func:`~debate_core.application.federated_search.results_returned`);
 * `rss: partial, 4 results: 2 of 10 feeds failed: …`, a provider that answered only part of the search;
 * `rss: ok, 4 results: not counted as partial: Roll Call failing since 2026-11-02: …`, a shortfall the
   provider names without making its answer partial: a feed that has failed on every read for days

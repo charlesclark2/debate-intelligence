@@ -39,10 +39,10 @@ from debate_core.testing.virtual_time import EventLoopClock, run_in_virtual_time
 DISCOVERY: Final = Path(__file__).resolve().parent.parent / "fixtures" / "discovery"
 VERSION: Final = "0.0.0-test"
 
-OPENALEX_PATH: Final = ("api.openalex.org", "/works")
-CROSSREF_PATH: Final = ("api.crossref.org", "/works")
+OPENALEX_PATH: Final[tuple[str, str]] = ("api.openalex.org", "/works")
+CROSSREF_PATH: Final[tuple[str, str]] = ("api.crossref.org", "/works")
 RSS_URL: Final = "https://news.example.org/rss/politics.xml"
-BODIES: Final = {
+BODIES: Final[dict[tuple[str, str], Path]] = {
     OPENALEX_PATH: DISCOVERY / "openalex" / "works_joined.body.json",
     CROSSREF_PATH: DISCOVERY / "crossref" / "works_query.body.json",
 }

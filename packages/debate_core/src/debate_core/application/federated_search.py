@@ -21,6 +21,14 @@ fan-out can tell how a provider was asked from the records alone: the state's `a
 each provider asked several queries in one call, for the ranking (v1-e08-t29). A batched call that
 fails, or is still running at the deadline, is recorded on each of its queries with the same reason.
 
+**What a provider asked several queries at once returned is counted once per work** (v1-e08-t19). Such
+a provider gives a work to every query it answered, and OpenAlex gives a work no query's words match to
+every query of its request: on v1-e08-t10's saved results all 200 works went to each of 12 queries, so
+a count of every query's record read 2,400. :func:`results_returned`, which the footer and the JSON's
+per-provider counts read, counts a provider in `asked_together` by the distinct results its one call
+returned, and any other provider by what each of its calls returned, added up, as before. Each query's
+record keeps the works attributed to it, and the ranking reads the records as before.
+
 Each provider the :class:`~debate_core.application.ports.DiscoveryProviders` port hands out is
 already wrapped in its own timeout, circuit breaker and rate-limit hold
 (:class:`~debate_core.integrations.discovery.resilience.ResilientProvider`), so the fan-out adds no
@@ -128,7 +136,13 @@ from debate_core.application.provider_credentials import missing_credential_cure
 from debate_core.application.query_expansion import UnknownExpansionChoice
 from debate_core.application.settings import TOPIC_ENABLED_PROVIDERS
 from debate_core.domain import Search, SearchStatus
-from debate_core.domain.discovery import ProviderOutcome, ProviderQuery, ProviderResponse, ProviderStatus
+from debate_core.domain.discovery import (
+    CandidateResult,
+    ProviderOutcome,
+    ProviderQuery,
+    ProviderResponse,
+    ProviderStatus,
+)
 
 __all__ = [
     "DEFAULT_DEADLINE_SECONDS",
@@ -257,12 +271,20 @@ def results_returned(
 ) -> dict[str, int]:
     """How many results each provider returned, by name, in the order the search first asked each.
 
-    Every provider with a call is named, one that returned nothing with 0.
+    A provider in `asked_together` answered every query of the search from one call, and gave a result
+    to each query it answered: it is counted once per distinct result, however many queries it went to
+    (v1-e08-t19). Any other provider is counted per call, each call's results added up, as before. Every
+    provider with a call is named, one that returned nothing with 0.
     """
     returned: dict[str, int] = {}
+    distinct: dict[str, set[CandidateResult]] = {name: set() for name in asked_together}
     for status in statuses:
-        held = len(status.response.results) if status.response is not None else 0
-        returned[status.provider] = returned.get(status.provider, 0) + held
+        results = status.response.results if status.response is not None else ()
+        if status.provider in distinct:
+            distinct[status.provider].update(results)
+            returned[status.provider] = len(distinct[status.provider])
+        else:
+            returned[status.provider] = returned.get(status.provider, 0) + len(results)
     return returned
 
 

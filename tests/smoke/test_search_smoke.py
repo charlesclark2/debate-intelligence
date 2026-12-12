@@ -277,6 +277,54 @@ def test_the_build_suggests_narrower_searches_from_a_pages_keywords(installed_cl
     ]
 
 
+JOINED_BODY = KEYWORDS_BODY.with_name("works_joined.body.json")
+
+
+def test_the_builds_footer_counts_a_batching_providers_distinct_works(installed_cli: InstalledCli) -> None:
+    """v1-e08-t19: the build's OpenAlex mapping, its count and its search presenter, over the hand-written
+    joined body. No provider can answer offline, so the build's interpreter gives each of the body's three
+    queries the works its README attributes to it (W1, W2 and W4; W2 and W4; W3 and W4), as one call
+    asked together, and prints the footer and the JSON's providers. By hand: seven records, four works."""
+    probe = (
+        "import json, sys\n"
+        "from datetime import UTC, datetime\n"
+        "from debate_cli.presenters.search_presenter import footer_lines, search_payload\n"
+        "from debate_core.application.federated_search_types import SearchOutcome\n"
+        "from debate_core.domain import Search, SearchStatus\n"
+        "from debate_core.domain.discovery import (\n"
+        "    ProviderOutcome, ProviderQuery, ProviderResponse, ProviderStatus)\n"
+        "from debate_core.integrations.discovery.openalex import candidate_from_work\n"
+        "now = datetime(2026, 12, 12, tzinfo=UTC)\n"
+        "body = json.load(open(sys.argv[1], encoding='utf-8'))\n"
+        "w1, w2, w3, w4 = [candidate_from_work(work) for work in body['results']]\n"
+        "answers = {'carbon tax revenue': (w1, w2, w4), 'carbon tax unpopular voters': (w2, w4),\n"
+        "    'border adjustment': (w3, w4)}\n"
+        "statuses = tuple(\n"
+        "    ProviderStatus(provider='openalex', query=ProviderQuery(query=query),\n"
+        "        outcome=ProviderOutcome.OK, elapsed_ms=1.0,\n"
+        "        response=ProviderResponse(provider='openalex', results=found, elapsed_ms=1.0))\n"
+        "    for query, found in answers.items()\n"
+        ")\n"
+        "search = Search(query='carbon tax revenue', status=SearchStatus.COMPLETE,\n"
+        "    created_at=now, updated_at=now)\n"
+        "outcome = SearchOutcome(search=search, provider_statuses=statuses, candidates=(), results=(),\n"
+        "    provider_health=(), asked_together=frozenset({'openalex'}))\n"
+        "payload = search_payload(outcome)\n"
+        "print(json.dumps({'footer': footer_lines(outcome), 'providers': payload['providers'],\n"
+        "    'calls': [call['results'] for call in payload['provider_calls']]}))\n"
+    )
+
+    run = installed_cli.run_program([str(installed_cli.build.interpreter), "-c", probe, str(JOINED_BODY)])
+
+    assert run.exit_code == 0, run.output
+    printed = json.loads(run.stdout)
+    assert printed["footer"] == ["Providers: COMPLETE", "  openalex: ok, 4 results from 3 queries"]
+    assert [(entry["provider"], entry["queries"], entry["results"]) for entry in printed["providers"]] == [
+        ("openalex", 3, 4)
+    ]
+    assert printed["calls"] == [3, 2, 2]
+
+
 def test_the_build_narrows_a_saved_search_within_its_file_asking_no_provider(
     installed_cli: InstalledCli,
 ) -> None:

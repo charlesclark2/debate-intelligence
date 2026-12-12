@@ -677,6 +677,11 @@ $ uv run debate-research search "marketplace enrollment" --topic policy-2026-27-
 A person sees a table of rank, title, publisher or venue, date, source type, access and the ranking's
 explanation, then the expansion's line and a footer with one line per provider: `openalex: ok, 12
 results`, `rss: partial, 4 results: 1 of 6 feeds failed: …`, `openalex: timeout: no answer within 10s`.
+An expanded search asks OpenAlex and the feeds every query at once, and a work can answer many of the
+queries, so each of them counts the distinct works it returned: `openalex: ok, 3 results from 7
+queries` is three works, however many of the seven queries each went to (`v1-e08-t19`). The JSON's
+`providers` entries carry the same count in `results`; its `provider_calls` keep one entry per query and
+provider, whose `results` counts the works attributed to that query, so they can add up to more.
 `--format json` (or `--json`) prints one envelope whose search object carries, for each result, its
 rank, score, eight features and their contributions, explanation, identifiers, the providers that found
 it and its Article id and access status. Its `published_at` is the first instant of what is known, and

@@ -42,6 +42,9 @@ spec:
       - config/profiles/dev.toml
       - config/feeds/military-ai.yaml
       - packages/debate_cli/tests
+      # Added by the session for the amendment's smoke check (working agreement 5): dev's search
+      # now asks Google News.
+      - tests/smoke
     forbidden:
       - Any request to Google beyond the RSS search feed
       - A `<source url>` as a candidate URL

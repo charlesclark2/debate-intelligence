@@ -64,7 +64,12 @@ asked for whose feeds passed the operator's feed check of 2026-11-05.
 """
 
 
-def test_the_coach_reviewed_every_committed_feed_and_google_news_is_off() -> None:
+GOOGLE_NEWS_TOPICS: Final = frozenset({"military-ai"})
+"""The topics that turn Google News on: military AI alone, the PM's scope amendment of 2026-12-12
+(v1-e07-t09), for the Blake Tournament. Only the dev profile enables the provider."""
+
+
+def test_the_coach_reviewed_every_committed_feed_and_google_news_is_on_only_for_military_ai() -> None:
     """Every committed feed is one the coach kept; nothing claims a review the coach has not given."""
     committed: set[tuple[str, str, str]] = set()
     for topic in load_feed_directory(CONFIG_FEEDS):
@@ -72,7 +77,7 @@ def test_the_coach_reviewed_every_committed_feed_and_google_news_is_off() -> Non
             f"{topic.topic} lists no feeds and no government source"
         )
         assert all(feed.review is FeedReview.COACH_REVIEWED for feed in topic.feeds), topic.topic
-        assert topic.google_news.enabled is False, topic.topic
+        assert topic.google_news.enabled is (topic.topic in GOOGLE_NEWS_TOPICS), topic.topic
         committed |= {(topic.topic, feed.url, feed.publisher) for feed in topic.feeds}
     assert committed == COACH_REVIEWED_FEEDS
 

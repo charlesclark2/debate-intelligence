@@ -12,13 +12,17 @@
 # `review: awaiting_coach_review` and its own feed check, as health-insurance.yaml's were.
 #
 # Both need an api.data.gov key, DEBATE_PROVIDERS__API_DATA_GOV_KEY; without one the search reports each
-# not configured. CRS also needs its catalog, filled once with `debate-research crs refresh`. Google News
-# is off, as on every topic.
+# not configured. CRS also needs its catalog, filled once with `debate-research crs refresh`.
+#
+# Google News is on for this topic (the PM's scope amendment of 2026-12-12, v1-e07-t09), for the Blake
+# Tournament. Only the dev profile enables the google_news provider; prod does not, so there this key
+# changes nothing. An item is kept when its link decodes to the publisher's URL or its headline is in
+# that publisher's own feed below, as the feed cache last read it.
 topic: military-ai
 description: >-
   The January-February 2027 LD topic: whether using artificial intelligence for offensive military
   operations is immoral. Government sources on autonomous weapons and military AI policy.
 google_news:
-  enabled: false
+  enabled: true
 search_topics: [ld-2027-jan-feb-military-ai]
 government_providers: [govinfo, crs]

@@ -6,53 +6,249 @@
 | Spec | [`plan_specs/v1/e07-discovery-adapters/t28-feed-entries-kept-for-thirty-days.yaml`](../../plan_specs/v1/e07-discovery-adapters/t28-feed-entries-kept-for-thirty-days.yaml) |
 | Epic / release | `v1-e07-discovery-adapters` / `v1.4` |
 | Branch | `task/v1-e07-t28-feed-entries-kept-for-thirty-days` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL <!-- COMPLETE / PARTIAL / BLOCKED --> — ac3 is the coach's seed run on dev |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+Every entry a configured publisher feed serves is now kept for thirty days on the machine, in
+`<data dir>/feed_history/`, and both the `rss` provider and the Google News headline match (v1-e07-t09)
+search it as well as the feed's current read. Entries are kept once per link, in the newest copy, pruned
+by date and bounded per feed. `debate-research feeds seed` fills the history once. It reads each site's
+robots.txt first and sends one request at a time at the per-host pace. Feeds with a documented paging
+parameter are read back page by page; the rest give their current read. Under the PM's scope amendment
+of 2026-12-12, the military AI topic gained twenty publisher feeds. All twenty passed a live feed check,
+so the topic now has 27 feeds, twelve of them paged. Everything the session can close passed, red
+first. The affected set hit its 600-second bound at about 91% with no failure before the cut, so its remainder, and its slow phase, are left to the PR's CI. **The Goal stays `InProgress`**:
+ac3 is the coach's seed run on dev, and its block is under "Operator follow-ups". The PM should look
+first at the Deviations: robots.txt is fetched, and so are the twenty added feeds.
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `feed-entries-kept-for-thirty-days` (Thirty-day feed history) | Done | History, both providers, the seed command and its config. The node's command passes: `uv run pytest packages/debate_core/tests/integrations/discovery/test_feeds.py` → `134 passed`. ac3 waits on the coach's run |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: entries from earlier reads kept for 30 days, deduplicated, pruned by date; search and the Google News headline match find them within the window; hand-written bodies, failing first | PASS | **Red** (commit `5a0a1a2`, a skeleton that keeps everything and that neither provider reads): `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/integrations/discovery/test_feeds.py -n 0 -q --tb=line` → `16 failed, 116 passed`, every failure an `AssertionError` (lists and lookups, e.g. `assert None == 'https://www.gazette.example/2026/10/30/autonomy-directive'`). **Green** (`669fd4c` onward): same command → `134 passed`. Bodies: `gazette_rss_monday.xml`, `gazette_rss_thursday.xml`, `google_news_gazette.xml`, written by hand on `.example` hosts |
+| ac2: the seed reads a paged feed until 30 days or an empty or refused page, one request at a time, honours robots.txt, seeds an unpaged feed with its current read, reports days per feed; failing first | PASS | **Red** (`8306dcc`, a skeleton that reads page one only, with no robots.txt and no pace): `... -m pytest packages/debate_core/tests/integrations/discovery/test_feed_seed.py -n 0 -q --tb=line` → `17 failed, 5 passed`. Sixteen were `AssertionError`s; one was the skeleton raising the 503 it does not catch. The 5 that passed were the paged-URL test and the four paging-key validation cases, which the skeleton did not stub. **Green**: same file → `22 passed`. The CLI command: `packages/debate_cli/tests/test_feeds_command.py` → `5 passed` |
+| ac3: the operator's seed run on dev for the military AI feeds, from the main checkout, recorded as counts and days reached per feed | NOT RUN | It needs the coach's machine, the live network and the dev data directory. The block is under "Operator follow-ups"; paste its output back and it is recorded here |
+| Node: `uv run pytest packages/debate_core/tests/integrations/discovery/test_feeds.py` | PASS | `134 passed` |
+
+## Closing checks
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` (341 test files) | **Stopped at the 600-second limit** (`exit 124`). It covered 341 files and 10162 tests on 11 workers, with the load average about 12. It got through about 91% of the fast phase, and every progress line before the cut was dots: no F, E, s or x. The slow phase did not run. The set is this wide because the run reads `container.py` as one file (it now loads `debate_core.application.feed_history_seed`). **Left to the PR's CI because the run hit the 600-second limit**, not because of shared test ground. Every pinned file this branch changed passed when run by name: `test_doctor.py`, `test_installation.py`, `test_container_factories.py`, `test_bucket_mode_lock.py` and `test_feeds_command.py`, rerun after the cut → `134 passed`. The two new smoke checks also passed by name earlier |
+| `uv run --frozen ruff format --check .` | `2311 files already formatted` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen pyright` (whole project, as CI) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports` | `Contracts: 22 kept, 0 broken.` |
+| `uv run --frozen python scripts/check_thin_handlers.py` | `OK: 78 CLI command and API route handlers within 25 statements` |
+| `uv run scripts/validate_specs.py` | `OK: 703 files, 41 epics, 640 tasks, 22 releases` |
+| `scripts/docs_index.py --check-descriptions`, `scripts/check_links.py`, `scripts/check_command_blocks.py` | all OK |
+
+## Which feeds serve older pages (from public documentation)
+
+The PM asked for this check before the seed was built, from documentation, not live requests. A
+subagent read third-party pages only: W3Techs' site profiles, WordPress's developer reference, trade
+press and vendor pages. It fetched nothing from the outlets' own domains.
+
+**WordPress feed paging.** WordPress's `WP_Query::get_posts` source, in the developer reference, sets
+a feed's page size from `posts_per_rss` and keeps `paged` on for feeds. So `/feed/?paged=N` is page N of
+the feed's posts, 10 a page by default. `WP::handle_404` answers 404 for a paged query that finds no
+posts. Core Trac #13840 confirms that `/feed/?paged=n` works for the general feeds.
+(developer.wordpress.org/reference/classes/wp_query/get_posts/,
+developer.wordpress.org/reference/classes/wp/handle_404/)
+
+| Outlet (first seven) | Platform, per public documentation | `?paged` expected |
+|---|---|---|
+| Defense One | Not WordPress: W3Techs lists no CMS; GovExec job copy describes a proprietary Django CMS | no (no documented paging) |
+| Breaking Defense | WordPress on WP Engine (W3Techs) | yes |
+| DefenseScoop | WordPress (W3Techs) | yes |
+| War on the Rocks | WordPress on Kinsta (W3Techs) | yes |
+| Just Security | WordPress (W3Techs) | yes |
+| Wired | Condé Nast's own CMS, Copilot (Digiday 2017, Condé Nast's Copilot help page); off WordPress since about 2015 | no |
+| MIT Technology Review | WordPress, hosted by Automattic, used headless behind a Vue/Node front end (W3Techs, a 2024 developer portfolio) | likely, not certain: the front end may serve `/feed/`. If it ignores `?paged`, the seed stops at the repeated page |
+
+For the twenty added feeds, the PM's survey gave the paging. Seven are paged by `?paged`: The Defense
+Post, CSET, Ars Technica, both Defense News feeds and Atlantic Council, plus The Intercept. The other
+thirteen are unpaged. Lieber's feed is full, 999 entries, so it needs no paging. The Conversation pages
+by `?page=N`, which this task does not read.
+
+## The feed check for the PM's amendment (live, 2026-12-12)
+
+Run from the worktree on the session's machine, as the amendment allowed. It printed counts and
+statuses only. Candidates first:
+`uv run python -m debate_core.integrations.discovery.feed_check --url <each of the 20>` →
+`20 feeds checked, 0 failed`. Every candidate answered HTTP 200 with every entry dated, so all twenty
+are configured and none is left out. Then
+`uv run python -m debate_core.integrations.discovery.feed_check --feeds-dir config/feeds` →
+`37 feeds checked, 0 failed`. The military AI rows:
+
+```text
+topic             publisher                          status    entries  dated  newest             url
+military-ai       Defense One                        HTTP 200  23       23     2026-12-11T22:27Z  https://www.defenseone.com/rss/all/
+military-ai       Breaking Defense                   HTTP 200  15       15     2026-12-12T02:01Z  https://breakingdefense.com/feed/
+military-ai       DefenseScoop                       HTTP 200  10       10     2026-12-11T21:11Z  https://defensescoop.com/feed/
+military-ai       War on the Rocks                   HTTP 200  100      100    2026-12-11T08:30Z  https://warontherocks.com/feed/
+military-ai       Just Security                      HTTP 200  10       10     2026-12-11T22:14Z  https://www.justsecurity.org/feed/
+military-ai       Wired                              HTTP 200  50       50     2026-12-12T13:00Z  https://www.wired.com/feed/rss
+military-ai       MIT Technology Review              HTTP 200  10       10     2026-12-11T18:23Z  https://www.technologyreview.com/feed/
+military-ai       The Defense Post                   HTTP 200  10       10     2026-12-12T17:22Z  https://thedefensepost.com/feed/
+military-ai       The Guardian                       HTTP 200  20       20     2026-12-12T19:00Z  https://www.theguardian.com/technology/artificialintelligenceai/rss
+military-ai       The Guardian                       HTTP 200  20       20     2026-12-10T05:00Z  https://www.theguardian.com/world/drones/rss
+military-ai       Politico                           HTTP 200  30       30     2026-12-11T16:44Z  https://rss.politico.com/defense.xml
+military-ai       CSET                               HTTP 200  10       10     2026-12-11T15:16Z  https://cset.georgetown.edu/feed/
+military-ai       Ars Technica                       HTTP 200  20       20     2026-12-10T19:48Z  https://arstechnica.com/ai/feed/
+military-ai       The Verge                          HTTP 200  10       10     2026-12-12T19:13Z  https://www.theverge.com/rss/ai-artificial-intelligence/index.xml
+military-ai       South China Morning Post           HTTP 200  50       50     2026-12-12T16:24Z  https://www.scmp.com/rss/318199/feed
+military-ai       The New York Times                 HTTP 200  56       56     2026-12-12T19:41Z  https://rss.nytimes.com/services/xml/rss/nyt/World.xml
+military-ai       The New York Times                 HTTP 200  27       27     2026-12-12T10:01Z  https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml
+military-ai       Defense News                       HTTP 200  10       10     2026-12-11T15:37Z  https://www.defensenews.com/unmanned/feed/
+military-ai       Defense News                       HTTP 200  10       10     2026-12-11T21:01Z  https://www.defensenews.com/feed/
+military-ai       Foreign Affairs                    HTTP 200  20       20     2026-12-11T09:00Z  https://www.foreignaffairs.com/rss.xml
+military-ai       Atlantic Council                   HTTP 200  100      100    2026-12-12T15:00Z  https://www.atlanticcouncil.org/feed/
+military-ai       The Intercept                      HTTP 200  20       20     2026-12-11T21:17Z  https://theintercept.com/feed/
+military-ai       Military.com                       HTTP 200  10       10     2026-12-12T14:57Z  https://www.military.com/feed/
+military-ai       Business Insider                   HTTP 200  20       20     2026-12-12T20:17Z  https://feeds.businessinsider.com/custom/all
+military-ai       Lieber Institute, Articles of War  HTTP 200  999      999    2026-12-11T19:35Z  https://lieber.westpoint.edu/feed/
+military-ai       The Conversation                   HTTP 200  25       25     2026-12-11T13:16Z  https://theconversation.com/topics/artificial-intelligence-ai-90/articles.atom
+military-ai       Responsible Statecraft             HTTP 200  30       30     2026-12-11T22:36Z  https://responsiblestatecraft.org/feeds/feed.rss
+```
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* `debate_core.integrations.discovery`: `feed_history.py` (new) holds the history store, the merge
+  rules and the bounds. `feed_seed.py` (new) is the seed. `feeds.py` and `google_news_rss.py` read the
+  history, and `feed_config.py` adds the optional `paging_parameter`.
+* `debate_core.application.feed_history_seed` (new) holds the seed's summary and protocol, so the CLI
+  imports no adapter (as `crs_catalog` does).
+* `packages/debate_cli`: the `feeds seed` command, its registration, and the container. The container
+  wires `FileFeedHistory` into both feed providers and builds the seed, and gains `feed_topics()`. The
+  README has a new search-section paragraph.
+* `config/feeds/military-ai.yaml`: `paging_parameter: paged` on twelve feeds, the twenty amendment
+  feeds, and the header paragraphs. `config/feeds/README.md` documents the key.
+* Tests:
+  * `test_feeds.py` gains the history section.
+  * `test_feed_seed.py` and `test_feeds_command.py` are new.
+  * `test_feed_config.py` pins the feed set and the twelve paged feeds by URL.
+  * Pins updated for the new command and modules: `test_bucket_mode_lock.py` (feeds seed never writes
+    a bucket), `test_doctor.py` and `test_installation.py` (49 integrations; `feed_seed` needs httpx),
+    and `test_container_factories.py` (topic values).
+  * Hand-written fixtures in `fixtures/discovery/feeds/`.
+* `tests/smoke/test_search_smoke.py`: two checks. The build carries `feeds seed`, which refuses an
+  unknown topic before any request, and the bundled files page exactly the twelve feeds.
+* `docs/runbooks/feed-history-seed.md` (new): the procedure after merge.
+* The spec: a comment above `forbidden:` noting the PM's amendment.
 
 ## Deviations from the spec
 
-None.
+* **Twenty feeds added to the military AI topic** (PM scope amendment of 2026-12-12, on the coach's
+  word). The forbidden entry "Changing which feeds are configured" was lifted for exactly these twenty.
+  Each was configured as given, with `review: awaiting_coach_review`, after the live feed check passed
+  all twenty; none was left out. Defense News uses the redirect targets, as the amendment said.
+  `?page=N` support for The Conversation was not added; it is seeded with its current read (follow-up
+  below). The amendment is also noted as a comment in the spec.
+* **The seed fetches each site's `/robots.txt`.** The description and the forbidden list say "nothing
+  is fetched beyond the configured feed URLs and their paged forms". But "never past robots.txt" and
+  "a seed request a robots.txt disallows" cannot be honoured without reading robots.txt. So the seed
+  reads it once per site, before any feed request, under the same pace, and counts it in `requests`.
+  I read the robots requirement as the governing one. If the PM disagrees, the alternative is a seed
+  that cannot check robots at all, which the forbidden list rules out. Proposed amendment: "…beyond the
+  configured feed URLs, their paged forms and each site's robots.txt".
+* **The amendment's live feed check ran from the session**, as the amendment allowed ("run it yourself if
+  your shell has network"). It printed counts and statuses only.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **Not synced with dev.** `origin/dev` is three commits past this branch's base: `09bb460` (v1-e04-t08),
+  `b7b9021` (the PM's batch adding v1-e07-t29) and `2bd4b18` (the ROADMAP refresh). None of them touches a
+  file this branch changes, and none changes `config/`. The only difference in this task's spec is the
+  phase. With no sync, the affected-set rerun that a sync would require was not triggered.
+* **"Newest copy wins" means the copy from the latest read.** The rule holds even when that copy
+  carries an older date or a corrected headline (pinned). One consequence: a Google News item that still
+  carries a publisher's *old* headline no longer resolves by headline once the feed serves the corrected
+  one.
+* **The guid fallback is never needed.** The parser skips any entry without an absolute link, so every
+  kept entry has one; the link is always the key, and no unreachable branch was written.
+* **Undated entries age from the last read that served them**, since they cannot be pruned "by entry
+  date"; a feed that keeps listing one keeps it.
+* **A search matches the current read in full plus the kept history**, so an entry the feed still
+  lists is found even past thirty days, as before this task. A feed that fails in a search is searched
+  in its history alone; the answer stays partial, as before.
+* **Size bound**: at most 3,000 entries and 4 MiB of JSON per feed, the newest kept, so the 27 military
+  AI feeds stay under about 110 MiB in the worst case. The bound is per configured feed: a feed later
+  removed from the config keeps its file (follow-up).
+* **Pace**: one request at a time across the whole seed, which is stricter than one per host, with
+  `http.per_host_interval_seconds` between any two requests (2 s on dev, 1 s by default). `Crawl-delay`
+  is not read, as the article fetcher does not read it (`robots_rules.py`).
+* **Extra stops beyond the spec's**, all toward fewer requests: a page that lists only links already
+  read (a feed ignoring `?paged`) and a 100-page limit. Days reached is measured from the history after
+  the seed, so it is at most 30.
+* **The search's log line** `rss: N feeds read, U unchanged, F failed, M entries from earlier reads
+  searched` replaces the old summary line (pins updated); the per-feed "x of y entries matched" now
+  counts the searched entries.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+**ac3: the seed run, then the warm-up search** (expected runtime about 5 to 15 minutes; the coach's Mac).
+Where: run it in a new terminal. It changes into the main checkout, which is on `dev` at `09bb460`;
+dev's changes since this branch touch no config. It runs this worktree's code with
+`uv run --frozen --project`, so the twenty new feeds and the `paging_parameter` keys come from the
+worktree's `config/feeds/`. The keys and the dev profile come from the main checkout, as in t09's
+smoke. It writes only the dev data directory: `feed_history/`, plus one stored search and the feed cache
+from the search. It sends about 200 requests, one at a time, 2 seconds apart, to the 27 feeds, their
+older pages and each site's robots.txt. It prints counts, days and stop reasons per feed, and the
+search's provider counts, never a title or link. It refuses to run if a `DEBATE_` setting is left in the
+shell, or if the worktree is not at the code under review (commit `cbd4842` or later, 27 feeds).
 
-None.
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e07-t28-feed-entries-kept-for-thirty-days
+if env | grep -q '^DEBATE_'; then echo "Stop: a DEBATE_ setting is set in this shell. Open a new terminal and paste again."; elif ! git -C "$W" merge-base --is-ancestor cbd4842 HEAD || [ "$(grep -c '^  - url:' "$W/config/feeds/military-ai.yaml")" != 27 ]; then echo "Stop: the v1-e07-t28 worktree is not at the code under review. Send this line back."; else DEBATE_ENV=dev uv run --frozen --project "$W" debate-research --json feeds seed --topic military-ai | uv run --frozen --project "$W" python -c 'import json, sys
+e = json.load(sys.stdin)
+err = e.get("error")
+if err:
+    print("seed command:", err.get("code"), "-", err.get("message"))
+else:
+    d = e["data"]
+    print("seed requests:", d["requests"])
+    for f in d["feeds"]:
+        print("%-34s paged %-3s pages %3d read %4d kept %4d days %4s  %s %s" % (f["publisher"], "yes" if f["paged"] else "no", f["pages"], f["entries_read"], f["entries_kept"], f["days_reached"], f["stop"], f["reason"] or ""))'; DEBATE_ENV=dev uv run --frozen --project "$W" debate-research --json search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss | uv run --frozen --project "$W" python -c 'import json, sys
+e = json.load(sys.stdin)
+err = e.get("error") or {}
+d = e.get("data") or err.get("details") or {}
+print("search command:", err.get("code", "OK"))
+print("search status:", d.get("status"))
+for p in d.get("providers", []):
+    print(" ", p["provider"], p["outcome"], "queries", p["queries"], "failed", p["failed"], "results", p["results"])
+r = d.get("results", [])
+print("results:", len(r), "of which from google_news:", sum("google_news" in x.get("providers", []) for x in r))'; fi
+```
+
+**Success looks like**: a `seed requests:` line, then 27 feed rows. Most paged rows should read
+`reached_thirty_days`, or `page_refused HTTP 404…` with the days they reached. Unpaged rows read
+`not_paged`, or `reached_thirty_days` where one read already spans a month. The search lines should
+read `search command: OK` (or `NO_RESULTS`), with `rss ok … failed 0` and `google_news ok … failed 0`.
+A `repeated_page` row means that feed ignores `?paged`; I would then remove its `paging_parameter`.
+Paste every printed line back, and the rows are recorded here for ac3.
+
+**Checked offline first**: I ran the block's seed command from the worktree with `DEBATE_ENV=dev DEBATE_ALLOW_NETWORK=false` and a scratch data directory, so nothing was fetched and the dev store was not touched. It exits 1 with `seed command: CONFIGURATION_ERROR - this environment forbids outbound calls (allow_network is false), so the feed history cannot be seeded…`, and the block's printer reads that error. An unknown topic exits 2 with `USAGE_ERROR` before any request. I also checked the guards in this worktree: `cbd4842` is an ancestor of HEAD, `military-ai.yaml` has 27 `- url:` lines, and no `DEBATE_` setting was set. The live run itself is the coach's.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **`?page=N` paging for The Conversation** (E07): it serves older pages by `?page=N`. The seed already
+  takes any parameter name, so this is probably `paging_parameter: page` on that feed, once its
+  documentation confirms that page numbers start at 2. Left out of this task, as the PM directed.
+* **A removed feed's history file stays** in `feed_history/` (at most 4 MiB). A prune of files for
+  feeds no longer configured would bound the directory by the current config.
+* **A shared read of the feeds within one search** (t09's option b) is still open. With the history,
+  its value is smaller: Google News items now match thirty days of kept entries.
+* **`config/feeds/README.md`** still says Google News is off on every topic (t09's note), and it is not
+  updated here beyond the new key.
 
 ## PM review
 

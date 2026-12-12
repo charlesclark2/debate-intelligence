@@ -191,9 +191,35 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-12
 
 **Notes:**
+
+Accepted, Goal `Succeeded`, plain `scripts/task pr`. The branch is rebased on `origin/dev` at 8cc290f,
+the worktree is clean, and it has 5 commits.
+
+1. **Built as specified,** against the fake and SQLite through the shared contract suite. It was red
+   first (50 failed, all assertions), and 13 mutants were caught. Both forbidden entries are held,
+   each by a test that fails without its rule.
+2. **Decision 1, preferring the candidate that already holds a publisher retrieval, is accepted** and
+   is the key insight. Without it, the search's discovery-only articles would hide the DOI, and the
+   coach's two-links-one-work case would fetch twice. The input's own canonical URL still wins, and
+   that is pinned.
+3. **Decision 4 is ruled as built.** A publisher retrieval may join an article that a user's text
+   created, when that article carries the DOI and no other holds a retrieval. That is t05's rule for
+   one URL extended to its DOI. The user's snapshot neither moves nor merges, and the publisher copy
+   is the better-attested one. No change.
+4. **Decisions 2, 3 and 5 to 9 are accepted.** Decision 7 in particular: no migration, because a
+   schema bump would lock out the installed build sharing the data directory, and the measured
+   unindexed lookups (20 ms and 6 ms) run only on the slower path.
+5. **The affected set:** 94% reached with 0 failed, then stopped at the 600-second bound under load 35.
+   That is agreement 10's second case, so CI runs the rest.
+6. **Follow-ups for the PM to file:**
+   - the snapshot recording the requested URL, so redirecting short links are found (E04, domain);
+   - search registration deduping by DOI through `list_by_identifier` (E07, after v1-e07-t09
+     merges);
+   - indexed lookups past about 100,000 articles.
+

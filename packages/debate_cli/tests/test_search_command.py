@@ -53,7 +53,7 @@ from debate_core.application.federated_search_types import SearchOutcome
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.query_expansion import EXPAND_PROMPT_ID, UnknownExpansionChoice
 from debate_core.application.settings import HttpSettings, ProviderSettings, SearchProviderName, Settings
-from debate_core.domain import AccessStatus, Article, Search, SearchStatus
+from debate_core.domain import AccessStatus, Article, ArticleIdentifiers, Search, SearchStatus
 from debate_core.evidence.docx_manifest_part import read_embedded_manifest_bytes
 
 # Imported here, before pytest-socket is armed: urllib3 (through trafilatura) probes for IPv6 with a
@@ -69,6 +69,7 @@ from debate_core.integrations.discovery.openalex import openalex_factory
 from debate_core.integrations.discovery.registry import ProviderRegistry
 from debate_core.integrations.local import SqliteArticleRepository, SqliteDatabase
 from debate_core.retrieval import canonicalize_url
+from debate_core.testing.builders import build_source_snapshot
 from debate_core.testing.fakes.clock_and_ids import FixedClock
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 from debate_core.testing.virtual_time import run_in_virtual_time
@@ -892,6 +893,74 @@ def test_ranked_candidates_become_stored_results_through_articles_without_a_fetc
     assert [article_id for article_id, _ in results] == [item["article_id"] for item in data["results"]]
     fetched = {request.url.host for request in seams.providers.requests}
     assert fetched == {OPENALEX_HOST, "news.example.org"}
+
+
+HEALTH_FIGHT_TITLE: Final = "Midterm elections and the partisan fight over health insurance"
+HEALTH_FIGHT_DOI: Final = "10.5555/ipr.2026.0031"
+"""The first OpenAlex work: DOI `10.5555/IPR.2026.0031` (stored lower case), at its doi.org landing page."""
+HEALTH_FIGHT_PUBLISHER_URL: Final = "https://journals.example.org/ipr/2026/0031"
+
+
+def seed_fetched_article_carrying_the_doi(data_dir: Path) -> str:
+    """An Article an earlier `fetch` stored under the publisher's URL: the work's DOI and one snapshot."""
+    article = Article(
+        article_id="01JSEEDEDART00000000000002",
+        canonical_url=HEALTH_FIGHT_PUBLISHER_URL,
+        title="An earlier fetch's title",
+        access_status=AccessStatus.ACCESSIBLE,
+        identifiers=ArticleIdentifiers(doi=HEALTH_FIGHT_DOI),
+        created_at=NOW - timedelta(days=1),
+        updated_at=NOW - timedelta(days=1),
+    )
+    snapshot = build_source_snapshot(
+        snapshot_id="01JSEEDEDSNP00000000000002",
+        article_id=article.article_id,
+        owner_id=None,
+        organization_id=None,
+        canonical_url=HEALTH_FIGHT_PUBLISHER_URL,
+        retrieved_at=NOW - timedelta(days=1),
+    )
+
+    async def save() -> None:
+        repository = SqliteArticleRepository(SqliteDatabase.open(data_dir))
+        await repository.save(article)
+        await repository.save_snapshot(snapshot)
+
+    asyncio.run(save())
+    gc.collect()
+    return article.article_id
+
+
+def test_a_result_whose_doi_a_fetched_article_carries_shows_that_article_and_registers_nothing(
+    seams: Seams, data_dir: Path
+) -> None:
+    """v1-e07-t29: the work an earlier fetch read at the publisher's URL, found again at its doi.org URL."""
+    seeded = seed_fetched_article_carrying_the_doi(data_dir)
+
+    result = search("midterm elections", "--since", "2026-09-14", "--format", "json")
+    table = search("midterm elections", "--since", "2026-09-14")
+
+    assert result.exit_code == table.exit_code == ExitCode.OK, result.output + table.output
+    data = envelope(result)["data"]
+    by_title = {item["title"]: item for item in data["results"]}
+    health_fight = by_title[HEALTH_FIGHT_TITLE]
+    assert (health_fight["article_id"], health_fight["access_status"]) == (seeded, "ACCESSIBLE")
+    # The result keeps its own URL and attribution; only the Article it names is the stored one.
+    assert health_fight["url"] == "https://doi.org/10.5555/ipr.2026.0031"
+    assert health_fight["canonical_url"] == "https://doi.org/10.5555/ipr.2026.0031"
+    assert health_fight["providers"] == ["openalex"]
+    others = [item for title, item in by_title.items() if title != HEALTH_FIGHT_TITLE]
+    assert [item["access_status"] for item in others] == ["UNKNOWN"] * 3
+    [row] = [line for line in table.stdout.splitlines() if "partisan fight" in line]
+    assert "ACCESSIBLE" in row
+
+    # Two searches, four sources: the seeded Article and three registered by the first search.
+    articles = stored(data_dir, "SELECT article_id, canonical_url FROM articles")
+    assert len(articles) == 4
+    assert "https://doi.org/10.5555/ipr.2026.0031" not in [url for _, url in articles]
+    assert stored(data_dir, "SELECT count(*) FROM source_snapshots") == [(1,)]
+    results = stored(data_dir, "SELECT article_id, rank FROM search_results ORDER BY rank")
+    assert (seeded, health_fight["rank"]) in results
 
 
 def test_the_stored_search_records_its_expansion(seams: Seams, data_dir: Path) -> None:

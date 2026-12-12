@@ -34,7 +34,14 @@
 
 ## Deviations from the spec
 
-None.
+* **Scope widened by the PM's ruling of 2026-12-12**, amended in the spec first (`546b1eb`): a second
+  candidate, the hybrid, and the router change it needs in
+  `packages/debate_core/src/debate_core/integrations/models` (added to `constraints.packages`); ac2's
+  rule replaced by the PM's decision rule; ac3 added for the mechanism and the hybrid's recordings.
+* **`a304069` committed Sonnet 5.5's dev report without its pin** in
+  `COMMITTED_REPORTS_REPRODUCE`; `test_every_committed_report_is_listed_with_whether_it_reproduces`
+  failed on it and `587656d` added the entry. Found by running the card span tests before the next
+  change, not by CI.
 
 ## Decisions and assumptions
 
@@ -130,6 +137,44 @@ None.
   dev's `config/promoted.yaml` names, under dev's thresholds: the state main will hold at the next
   release. Both outputs go in this report.
 
+* **PM ruling of 2026-12-12 (revised, after the dev figures).** The coach weights selection over
+  underlining over highlighting. 5.5's held-out split is recorded once at medium as ordered. A second
+  candidate, the hybrid, is built for dev only: card.select on Sonnet 5.5 (anthropic_api, medium),
+  card.markup and model.repair on Sonnet 4.6 (Bedrock). Dev's routing follows the PM's rule (ac2).
+* **The hybrid's mechanism: a prompt's own route, read where a call's route is decided** (the short
+  note the PM asked for before building; built without waiting, `9bbd064`). A routing file may give a
+  prompt a route of its own under `prompt_routes`, keyed by prompt id. Calls are routed by task class
+  everywhere today: the provider dispatcher, the budget's pricer, and inside each real router (its
+  resolution and its retry count). Rather than pass the prompt into both real routers, the factory
+  builds a prompt's real routers over `RoutingPolicy.for_prompt(prompt_id)`, the policy in which that
+  prompt's route answers every generative class, and a `PromptRouteRouter` sends the prompt's calls
+  there and every other call to the class routes' routers. The budget's pricer prices by the same
+  `for_prompt`. The usage recorder already logs the model that answered. So the Bedrock and Claude
+  routers are unchanged, and a file with no prompt routes builds exactly what it built before (its
+  routers get the same policy object). Prod's routing, `config/promoted.yaml`,
+  `promotion_manifest.py` and its tests are unchanged.
+* **The harness and the gate for a hybrid.** A report records `prompt_routes` beside `route` only when
+  the routing file has one for a card prompt, so every earlier report is byte-for-byte unaffected. A
+  hybrid's stem names both models, the select prompt's first
+  (`card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6`), so it never
+  takes a one-model report's name. Each prompt's cassettes and calls are held to its own route's model,
+  both when recording into a root and when replaying from one. The gate needs no change: its matcher
+  already refuses a report whose `answered_by` is not prod's one model, which a hybrid's never is
+  (pinned by a test).
+* **Evidence for the mechanism.** Red first: the routing tests ran 18 failed, 1 passed against the
+  unchanged code (the one passing checks that a file with no prompt routes builds as before), and the
+  harness tests 7 failed, 1 passed (the passing one is a one-model recording into a hybrid's root,
+  which the existing folder guard already refused). Green: 921 passed over
+  `packages/debate_core/tests/integrations/models`, `tests/evals/card_spans` and the gate's tests.
+  Ten planted breaks, each caught by at least one test: the dispatcher always sending to the class
+  routes; the pricer ignoring the prompt; `providers` leaving out prompt routes; `for_prompt` keeping
+  the class routes; prompt routes unchecked; the factory never building a prompt's routers; the
+  harness's answered-by check and folder guard each skipping prompt routes; the report dropping
+  `prompt_routes`; the stem naming one model. Offline, with a dummy key and no call, the real factories
+  build `RecordReplay > BudgetGuard > UsageRecording > PromptRouteRouter`, card.select on the Claude
+  router at `claude-sonnet-5-5`, card.markup and model.repair on the Bedrock router at
+  `anthropic.claude-sonnet-4-6`.
+
 ## Operator follow-ups
 
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
@@ -200,6 +245,42 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate; D=${HOME}/.debate-intelligence/sonnet-5-5-effort-medium; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split held-out --routing-file ${D}/candidate_routing.yaml --cassettes ${D}/cassettes --detail ${D}/detail; echo "record exit=$?"; fi
 ```
 
+### The hybrid: setup, then its dev split, then its held-out split once (handed over 2026-12-12)
+
+Setup, once, a few seconds: dev's routing file with card.select given Sonnet 5.5 at medium, and the
+pricing file beside it, outside every checkout. It prints `card.select: anthropic_api
+claude-sonnet-5-5, effort medium` and `card.markup: bedrock anthropic.claude-sonnet-4-6, effort None`
+and the same for `model.repair`.
+
+```zsh
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate; D=${HOME}/.debate-intelligence/hybrid-select-5-5-medium; cd ${W} && mkdir -p ${D} && cp config/model_pricing.yaml ${D}/model_pricing.yaml && cp config/model_routing.dev.yaml ${D}/hybrid_routing.yaml && printf 'prompt_routes:\n  card.select:\n    provider: anthropic_api\n    model_id: claude-sonnet-5-5\n    max_tokens: 16384\n    timeout_seconds: 600\n    effort: medium\n' >> ${D}/hybrid_routing.yaml && uv run --frozen python -c 'import sys; from pathlib import Path; from debate_core.integrations.models.routing_policy import RoutingPolicy; from debate_core.domain.model_contracts import TaskClass; policy = RoutingPolicy.load(Path(sys.argv[1])); [print(f"{prompt}: {route.provider.value} {route.model_id}, effort {route.effort.value if route.effort else None}") for prompt in ("card.select", "card.markup", "model.repair") for route in [policy.for_prompt(prompt).route_for(TaskClass.COMPLEX_REASONING)]]' ${D}/hybrid_routing.yaml
+```
+
+The markup calls go to Bedrock, so the recordings need the dev Bedrock profile's SSO session; each
+block stops before any call when there is none (`aws sso login --sso-session debate`, then run it
+again). Each runs from the main checkout (the key), refuses a Wednesday and a `DEBATE_` override, and
+is capped at $3. Expected: dev about $0.8 to $1.0 and 8 to 20 minutes; held-out about $0.4 to $0.6
+and 4 to 12 minutes. Success is `record exit=0` after the counts line and the cost and figures line.
+Run the held-out block only after the dev block printed `record exit=0`, and only once.
+
+Dev:
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate; D=${HOME}/.debate-intelligence/hybrid-select-5-5-medium; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split dev --routing-file ${D}/hybrid_routing.yaml --cassettes ${D}/cassettes --detail ${D}/detail; echo "record exit=$?"; fi
+```
+
+Held-out:
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate; D=${HOME}/.debate-intelligence/hybrid-select-5-5-medium; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split held-out --routing-file ${D}/hybrid_routing.yaml --cassettes ${D}/cassettes --detail ${D}/detail; echo "record exit=$?"; fi
+```
+
+Checked offline: the setup block run against a scratch home folder printed the three routes above;
+the recording command's shape, from the main checkout in replay mode against that scratch copy, stopped
+at `no cassettes for the complex_reasoning route ...: record them first`, exit 2.
+
 ## Follow-up work
 
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
@@ -215,6 +296,12 @@ The PM decides whether they become spec changes or new tasks. -->
   Console spend limit still caps the key. It also needs the runbook's "The API key" section and
   `test_settings_user_credentials.py` changed. This reverses t23's ruling, so the PM files it, in E05
   or the upkeep epic.
+* **Prompt routes are not yet read by two checks** (v1-e09-t12). The promotion manifest
+  (`promotion_manifest.py`, `test_promotion_manifest.py`) checks prod's class routes only, so a prompt
+  route in `config/model_routing.prod.yaml` would pass it unseen; this task may not change its rules.
+  And `claude_platform.first_call` tries the class routes' Claude models only, so a model reached only
+  by a prompt route gets no first call. Before any prod file or promotion uses a prompt route, both
+  should read `prompt_routes`; E09 or E05.
 
 ## PM review
 

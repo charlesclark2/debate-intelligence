@@ -16,8 +16,13 @@ metadata:
 spec:
   # Filed by the PM, 2026-12-11, from the coach's decision of the same day: fast-track Sonnet 5.5 so the
   # Blake Tournament's cards (Dec 19-21) can be cut on it. Starts as soon as v1-e05-t23 merges.
+  # PM ruling 2026-12-11 (ruling 2): the provider is anthropic_api, the first-party Claude API with the
+  # key in the main checkout's .env, as config/candidate_routing.claude-5-5.yaml routes it; not Claude
+  # Platform on AWS. Ruling 1: for Blake the coach runs the installed build from inside the main
+  # checkout, so it reads that .env; the per-user file still refuses the key (t23's ruling stands).
   description: >-
-    Record the card_spans golden evaluation for Sonnet 5.5 on Claude Platform on AWS, with
+    Record the card_spans golden evaluation for Sonnet 5.5 on the first-party Claude API (provider
+    anthropic_api), with
     card.select and card.markup 1.1.0 and the snap and merge, into its own cassettes root. The
     operator records the dev split at two effort levels (low and medium, --max-cost 3 each, not on a
     Wednesday); the session picks one on the dev figures alone. The operator then records the

@@ -31,6 +31,12 @@ government_providers: [federal_register, govinfo]
 * `feeds` lists each feed's absolute `http` or `https` URL, the publisher's name, and `review`:
   `awaiting_coach_review` until the coach has looked at the feed and kept it, then `coach_reviewed`.
   A feed listed on two topics is read once.
+* A feed may also name `paging_parameter`, the query parameter its platform documents for older pages
+  of the feed: `paged` for WordPress, whose `/feed/?paged=2` is the feed's second page. Only the one-time
+  `debate-research feeds seed` reads those pages, to fill the feed's thirty-day history
+  (`v1-e07-t28`); a search never does. Leave it out for a feed whose platform documents no paging, and
+  the seed takes that feed's current read alone. `military-ai.yaml` names it for the five outlets whose
+  sites run WordPress.
 * `google_news` is optional and off unless `enabled: true`. When it is on, the topic's searches
   also ask Google News's RSS search, in the edition `language`, `country` and `edition` name
   (Google's `hl`, `gl` and `ceid`). Most Google News items cannot be traced to the publisher's own

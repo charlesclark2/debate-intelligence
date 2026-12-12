@@ -673,3 +673,42 @@ def test_the_dev_build_enables_google_news_and_its_military_ai_topic_turns_it_on
     assert run.exit_code == 0, run.output
     turned_on = {topic for topic, enabled in json.loads(run.stdout).items() if enabled}
     assert turned_on == {"military-ai"}
+
+
+def test_feeds_seed_is_installed_and_refuses_an_unknown_topic_before_any_request(
+    installed_cli: InstalledCli,
+) -> None:
+    """v1-e07-t28: the build carries `feeds seed`, the one-time seed of the feed history. A topic no bundled
+    feed file names exits 2 listing the topics, before robots.txt or any feed is asked for (the network
+    guard would fail the check on any attempt)."""
+    run = installed_cli.run("--json", "feeds", "seed", "--topic", "no-such-topic")
+
+    assert run.exit_code == ExitCode.USAGE_ERROR, run.output
+    assert "no feed topic is named 'no-such-topic'" in run.output
+    assert "military-ai" in run.output
+
+
+def test_the_build_pages_only_the_wordpress_military_ai_feeds_when_seeding(
+    installed_cli: InstalledCli,
+) -> None:
+    """v1-e07-t28: of the feed lists the build carries, only the five military AI outlets whose sites run
+    WordPress name a paging parameter, so `feeds seed` reads older pages of those feeds alone."""
+    probe = (
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "from debate_cli.build_info import bundled_config_root\n"
+        "from debate_core.integrations.discovery.feed_config import load_feed_directory\n"
+        "root = bundled_config_root() or Path(sys.argv[1])\n"
+        "topics = load_feed_directory(root / 'config' / 'feeds')\n"
+        "print(json.dumps(sorted([topic.topic, feed.publisher, feed.paging_parameter]\n"
+        "    for topic in topics for feed in topic.feeds if feed.paging_parameter)))\n"
+    )
+    run = installed_cli.run_program([str(installed_cli.build.interpreter), "-c", probe, str(REPO_ROOT)])
+    assert run.exit_code == 0, run.output
+    assert json.loads(run.stdout) == [
+        ["military-ai", "Breaking Defense", "paged"],
+        ["military-ai", "DefenseScoop", "paged"],
+        ["military-ai", "Just Security", "paged"],
+        ["military-ai", "MIT Technology Review", "paged"],
+        ["military-ai", "War on the Rocks", "paged"],
+    ]

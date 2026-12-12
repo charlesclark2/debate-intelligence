@@ -660,6 +660,26 @@ refresh, CRS is `not configured`, and the reason says to run `debate-research cr
 A catalog more than four pages behind still answers, partial, and says to run the refresh. The
 API allows a key 5,000 requests an hour; after a `429` the search asks for no more details and is partial.
 
+**The feeds' thirty days** (`v1-e07-t28`). A publisher feed lists only its newest 2 to 4 days of
+entries, so every entry a search reads from a configured feed is kept for thirty days on this machine, in
+the data directory's `feed_history/` (one file per feed, at most 3,000 entries or 4 MiB each), and later
+searches match their queries against those kept entries as well as the feed's current read, inside the
+search's window. Google News items are matched by headline against the same kept entries (`v1-e07-t09`).
+An entry is kept once, in the newest copy a feed served, and dropped thirty days after its date (an
+undated one thirty days after a feed last served it). A feed that fails is still searched in what it
+kept. The search's log line `rss: N feeds read, …, M entries from earlier reads searched` counts them.
+
+A history only grows from the day it starts, so `debate-research feeds seed` fills it once. A feed whose
+topic file names a `paging_parameter` (WordPress's `paged`) is read page by page, `?paged=2`, `3`, …,
+until a page holds an entry over thirty days old, lists nothing, is refused (WordPress answers `404` past
+its last page), repeats a page already read, or robots.txt disallows the next one; every other feed gives
+its current read. The seed reads each site's robots.txt first and never asks for a page it disallows, sends one
+request at a time, `http.per_host_interval_seconds` apart (2 seconds on dev), and fetches no article.
+`--topic military-ai` seeds that file's feeds alone. It prints, per feed, the pages read, the entries read
+and kept, how many days back the kept entries reach, and why it stopped, never an entry; `--json` gives
+the same as `data.feeds`. [docs/runbooks/feed-history-seed.md](../../docs/runbooks/feed-history-seed.md)
+is the operator's procedure.
+
 **A politics DA's agenda item: `--agenda`** (`v1-e08-t23`). Each politics DA turns on its own agenda
 item, and the coach counts a politics DA link card as relevant only when it ties the plan's mechanism
 to the political fight over a specific bill. `--agenda "<bill>"` names the bill, as you would search it.

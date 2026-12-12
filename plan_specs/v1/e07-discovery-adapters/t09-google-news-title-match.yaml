@@ -27,6 +27,12 @@ spec:
   # configures them as proposed (awaiting coach review; the coach may strike rows at review). The
   # report gives the coach a warm-up step: run one military AI search first, because the first search
   # on an empty feed cache matches nothing. Tests stay on recorded fixtures with no live requests.
+  # PM rulings 2026-12-12, on the report: prod may read the military AI feeds, and the coach reviews the
+  # feed table at this task's review, before any promotion to main; per-profile feed lists are follow-up
+  # work; every dev search asking Google News and reading these feeds is accepted. For v1-e07-t13's
+  # rule, the report gives the coach a one-off live smoke block (one military AI search on dev from the
+  # main checkout, printing counts only) to run before Monday, and records its result; if it fails,
+  # Google News goes back off on dev (google_news.enabled: false).
   description: >-
     The Google News provider drops every item whose publisher URL cannot be decoded offline,
     which is most current items. When an item's `<source url>` host is a configured publisher
@@ -73,8 +79,13 @@ spec:
       description: >-
         The report gives the coach a warm-up step: one military AI search first, because the first
         search on an empty feed cache matches nothing (PM scope amendment 2026-12-12).
+    - id: ac5
+      description: >-
+        The report gives the coach a one-off live smoke block (one military AI search on dev from the
+        main checkout, printing counts only) and records its result; if it fails, Google News goes
+        back off on dev (PM ruling 2026-12-12, for v1-e07-t13's rule).
 status:
-  phase: Succeeded
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

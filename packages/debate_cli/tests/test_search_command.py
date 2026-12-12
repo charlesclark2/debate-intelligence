@@ -524,6 +524,54 @@ def test_an_expanded_search_reads_each_feed_once_however_many_queries_it_asks(se
     assert footer_of(data, "rss") == {"outcome": "ok", "queries": 7, "failed": 0, "results": 1}
 
 
+POLITICS_LINK_RANKS: Final[list[tuple[int, str, list[str]]]] = [
+    (1, "Midterm elections and the partisan fight over health insurance", ["openalex"]),
+    (2, "Political capital and health insurance reform", ["openalex"]),
+    (3, "Health insurance fight costs the president political capital", ["rss"]),
+    (4, "Turnout in the 2026 midterm elections", ["openalex"]),
+]
+"""The politics DA link search's ranked results on the recorded bodies, each with its providers: the
+order the code gave before v1-e08-t19, at commit 78fa255, as the baseline this task must not move."""
+
+
+def test_a_batching_providers_footer_counts_the_distinct_works_it_returned_not_one_per_query(
+    seams: Seams,
+) -> None:
+    """v1-e08-t19, by hand from `openalex_works.body.json`: the seven link queries go to OpenAlex in one
+    joined request. "Political capital and health insurance reform" carries the first query's words and
+    answers it alone; the other two works carry no query's words, so each answers all seven. That is 15
+    records (3, then 2 six times) and three works. The Courier's one matching item answers the first
+    query alone."""
+    result = search("health insurance", "--argument", "politics-da", "--need", "link")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert footer(result) == [
+        "Providers: COMPLETE",
+        "  openalex: ok, 3 results from 7 queries",
+        "  rss: ok, 1 result from 7 queries",
+    ]
+
+
+def test_a_batching_providers_json_count_is_its_distinct_works_with_attributions_and_ranks_unchanged(
+    seams: Seams,
+) -> None:
+    """The JSON's `providers` count OpenAlex's three works; `provider_calls` still give each query the
+    works attributed to it, and the ranking is the baseline's."""
+    result = search("health insurance", "--argument", "politics-da", "--need", "link", "--format", "json")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    data = envelope(result)["data"]
+    assert footer_of(data, "openalex") == {"outcome": "ok", "queries": 7, "failed": 0, "results": 3}
+    assert footer_of(data, "rss") == {"outcome": "ok", "queries": 7, "failed": 0, "results": 1}
+    openalex_calls = [call for call in data["provider_calls"] if call["provider"] == "openalex"]
+    assert [(call["query"], call["results"]) for call in openalex_calls] == [
+        (query, 3 if position == 0 else 2) for position, query in enumerate(POLITICS_LINK_QUERIES)
+    ]
+    assert [(item["rank"], item["title"], item["providers"]) for item in data["results"]] == [
+        (rank, title, providers) for rank, title, providers in POLITICS_LINK_RANKS
+    ]
+
+
 def joined(*queries: str) -> str:
     """One OpenAlex search for several queries: each in parentheses, joined by OR (v1-e08-t10)."""
     return " OR ".join(f"({query})" for query in queries)
@@ -1929,7 +1977,9 @@ def test_a_typed_query_with_an_open_parenthesis_asks_openalex_each_query_alone_a
     seams: Seams,
 ) -> None:
     """Every politics link template carries the typed query, so each of the seven goes alone, as typed;
-    the feed is read once, as before. Each lone query gets all three works of the fixture: 21."""
+    the feed is read once, as before. Each lone query gets all three works of the fixture: 21 records of
+    three works, which the footer and the JSON count once each, OpenAlex having been asked every query in
+    one call (v1-e08-t19)."""
     typed = "health insurance (reform"
     alone = [query.replace("health insurance", typed) for query in POLITICS_LINK_QUERIES]
 
@@ -1941,13 +1991,13 @@ def test_a_typed_query_with_an_open_parenthesis_asks_openalex_each_query_alone_a
     [openalex] = [entry for entry in envelope(result)["data"]["providers"] if entry["provider"] == "openalex"]
     assert (openalex["outcome"], openalex["results"], openalex["reasons"]) == (
         "ok",
-        21,
+        3,
         [ASKED_ALONE_REASON.format(count="7 queries")],
     )
 
     shown = search(typed, "--argument", "politics-da", "--need", "link")
 
-    assert "openalex: ok, 21 results from 7 queries: " + ASKED_ALONE_REASON.format(
+    assert "openalex: ok, 3 results from 7 queries: " + ASKED_ALONE_REASON.format(
         count="7 queries"
     ) in " ".join(shown.stdout.split())
 

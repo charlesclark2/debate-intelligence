@@ -341,6 +341,10 @@ class SearchOutcome:
     """The selected providers settings enable but could not build, a key or the contact email missing,
     that the search's topic allows: each in `provider_statuses`, `not_configured`, with its reason and
     cure (v1-e07-t24)."""
+    asked_together: frozenset[str] = frozenset()
+    """The providers fan_out asked several of the search's queries in one call, as the state names them
+    (:attr:`SearchState.asked_together`): what each returned is counted once per work, not once per query
+    (:func:`~debate_core.application.federated_search.results_returned`, v1-e08-t19)."""
 
     @property
     def status(self) -> SearchStatus:

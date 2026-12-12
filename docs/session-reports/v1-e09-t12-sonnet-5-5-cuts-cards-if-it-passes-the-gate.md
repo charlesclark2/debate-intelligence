@@ -565,9 +565,40 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-12
 
 **Notes:**
+
+Accepted, Goal `Succeeded`, plain `scripts/task pr` after `scripts/task sync`. Dev moved by two commits
+(#1014 and the docs refresh #1007), and neither touches this branch's files. The worktree has 17
+commits.
+
+1. **The outcome follows the coach's weighting (selection > underlining > highlighting).** Case H2
+   applies under the PM's rule recorded in the spec. On held-out, the hybrid selects at 0.569 against
+   Sonnet 4.6's 0.535. Its underline recall is 0.350 against 0.424, 0.074 below, which is inside the
+   0.10 limit. Dev's `card.select` moves to Sonnet 5.5, while `card.markup` and `model.repair` stay
+   on 4.6. Sonnet 5.5 alone was rightly not chosen: its underline recall of 0.162 fails three of four
+   event floors. Prod, `promoted.yaml` and the thresholds are untouched, as ordered.
+2. **The mechanism is the smallest sound one.** `prompt_routes` is read only where a call's route
+   resolves, and the budget prices a prompt's own route. It was red first (18 and 7 failures) with
+   ten planted breaks caught. The dev routing move is held by a test that computes the case from the
+   committed reports, which is the right guard.
+3. **Recordings are honest.** Each split was recorded once (held-out once per candidate), and each
+   split-all replay reproduces its recordings. Recording effort and provider in a report, so the gate
+   can match prod's route, is accepted.
+4. **Deviations accepted:** the scope widened by the PM's ruling; `tests/scripts/test_stamp_build.py`
+   and `test_run_card_span_eval_claude_routes.py` updated because they read dev's routing (no rule
+   changed, no spec amendment needed); and the harness's default run is now the hybrid.
+5. **Operational consequence, accepted for Blake:** a dev build now needs the Claude key for live
+   model commands, so the coach runs it from inside the main checkout (ruling 1 (a)). The key check
+   passed on dev.506.
+6. **Follow-ups for the PM to file:**
+   - the installed build reading the key from the per-user file, ruling 1 (b), after Blake;
+   - the promotion manifest and `first_call` reading `prompt_routes` before any prod use;
+   - `doctor --routing-file` showing prompt routes;
+   - a `card.markup` version for Sonnet 5.5 that asks for coach-level underlining, after Blake;
+   - the owed dev-to-main promotion, since main has no promoted state.
+

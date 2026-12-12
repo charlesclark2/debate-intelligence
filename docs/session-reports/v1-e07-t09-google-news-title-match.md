@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e07-discovery-adapters/t09-google-news-title-match.yaml`](../../plan_specs/v1/e07-discovery-adapters/t09-google-news-title-match.yaml) |
 | Epic / release | `v1-e07-discovery-adapters` / `v1.4` |
 | Branch | `task/v1-e07-t09-google-news-title-match` |
-| Session status | COMPLETE |
+| Session status | PARTIAL: every criterion passes except ac5, the coach's live smoke, which can only run once this branch is merged into dev |
 
 ## Summary
 
@@ -34,6 +34,14 @@ recorded on 2026-12-12 (five military AI queries, 340 distinct items):
 * **The new feeds themselves match none of the five queries** in the four feed bodies saved that day
   (85 entries), because the rss provider needs every word of a query in a title or snippet. Only the
   single word "AI" matched, 8 entries.
+
+**The PM's rulings on that report (2026-12-12)**: prod may read the military AI feeds, and the coach
+reviews the feed table at this task's review, before any promotion to main. Per-profile feed lists are
+follow-up work. Every dev search asking Google News and reading these feeds is accepted. In place of
+v1-e07-t13's recorded live smoke, the coach runs a one-off live smoke before Monday. **That is the one
+open criterion (ac5), so the task stays InProgress.** The block runs from the main checkout, as the PM
+asked, and the main checkout is on dev at `2ad6775`, without this change. So it can only run after the
+merge, and its result is recorded then. If it fails, Google News goes back off on dev.
 
 So for Blake this change adds a handful of current-news results, not a stream. The section for the
 coach has the table and the warm-up search. Under Follow-up work are the two changes that would
@@ -88,6 +96,40 @@ results can't be matched by headline yet: the first search on an empty cache mat
 search after it matches against the read made by the search before it, so keep searching on the same
 machine. Feeds hold only their last 2 to 4 days, so warm up on the day of cutting, not days ahead.
 
+**The one-off live smoke, before Monday** (ac5, the PM's ruling for v1-e07-t13's rule). This is one
+military AI search on dev, run from the main checkout once this task is merged into dev and the main
+checkout has been pulled, and it takes about a minute. It asks Google News and the publisher feeds
+only, and prints counts and outcomes, never a title, link or snippet. It refuses to run, with a plain
+message, if a `DEBATE_` setting is left in the shell or the checkout does not yet have this change.
+It stores one search and the feed cache in the dev data directory, as any search does, so it also
+serves as the warm-up.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
+if env | grep -q '^DEBATE_'; then echo "Stop: a DEBATE_ setting is set in this shell. Open a new terminal and paste again."; elif [ "$(git branch --show-current)" != "dev" ] || ! grep -q '^enabled = .*"google_news"' config/profiles/dev.toml || ! grep -q '^  enabled: true' config/feeds/military-ai.yaml; then echo "Stop: this checkout is not on dev with v1-e07-t09 merged. Pull dev after the merge, then paste again."; else DEBATE_ENV=dev uv run debate-research --json search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss | uv run python -c 'import json, sys
+e = json.load(sys.stdin)
+err = e.get("error") or {}
+d = e.get("data") or err.get("details") or {}
+print("command:", err.get("code", "OK"))
+print("search status:", d.get("status"))
+for p in d.get("providers", []):
+    print(" ", p["provider"], p["outcome"], "queries", p["queries"], "failed", p["failed"], "results", p["results"])
+    if p["provider"] == "google_news" and p["outcome"] != "ok":
+        print("    why:", "; ".join(p["reasons"]))
+r = d.get("results", [])
+print("results:", len(r), "of which from google_news:", sum("google_news" in x.get("providers", []) for x in r))'; fi
+```
+
+**It passes** when the line for `google_news` reads `ok`, with `failed 0` and at least one query, and
+`command:` is `OK` or `NO_RESULTS`. Zero Google News results still passes: on a first search, with an
+empty cache, no item resolves by headline. **It fails** on any other `google_news` outcome (its `why:`
+line says what happened), or on any other `command:` code. **If it fails**, Google News goes back off
+on dev: `google_news.enabled: false` in `config/feeds/military-ai.yaml`, in a small change of its own.
+The dev profile can keep `google_news`, because with no topic turning it on it sends nothing. Paste
+the printed lines back so the result can be recorded here.
+
+**Result:** not yet run (this checkout is not merged).
+
 ## Plan nodes
 
 | Node | Status | Notes |
@@ -104,6 +146,7 @@ machine. Feeds hold only their last 2 to 4 days, so warm up on the day of cuttin
 | ac2 — dev only: the dev profile enables google_news and military-ai.yaml sets google_news.enabled true; prod unchanged | PASS | `test_the_committed_profiles_enable_the_smoke_passed_providers_semantic_scholar_last_and_no_credential` pins dev's list as the six before plus `google_news`, and prod's unchanged. `test_every_committed_feed_is_coach_reviewed_or_proposed_and_google_news_is_on_only_for_military_ai` pins Google News on for `military-ai` alone. In `test_search_command.py`, the committed-profile footers show `google_news: ok, 3 results` and a Google request on dev, and neither on prod. Doctor's committed-profile rows show "Google News no key needed" on dev only. The new smoke check `test_the_dev_build_enables_google_news_and_its_military_ai_topic_turns_it_on` passes. With `dev.toml` and `military-ai.yaml` put back to their earlier versions, the profile pin, the feed-list pin and the smoke check each fail for their reason (`3 failed, 57 passed`); restored, they pass |
 | ac3 — the proposed defense and tech feeds as a table for the coach, each with its URL as found on the outlet's own page and whether it shows up in a recorded Google News military AI search; configured as proposed, awaiting review | PASS | The table above. The URLs come from the operator's survey (one GET per home page; declared `<link rel="alternate">` feeds, or feed links in the page body); the feed check is the operator's run of `feed_check --url` on 8 URLs (`8 feeds checked, 1 failed`, the Bulletin's 403); the Google columns are counted offline from the recorded search. `AWAITING_COACH_REVIEW_FEEDS` in `test_feed_config.py` pins the seven configured feeds and their review state |
 | ac4 — a warm-up step for the coach | PASS | "The warm-up search, before cutting on Monday", above |
+| ac5 — the coach's one-off live smoke (one military AI search on dev from the main checkout, counts only), its result recorded; Google News back off on dev if it fails | NOT RUN | The block is above, under "The one-off live smoke". It runs from the main checkout, which is on dev at `2ad6775` without this change, so it can only run after this branch merges into dev. The block was checked offline: its printer, on sample answers shaped like `search_payload`, prints counts and outcomes and drops titles, and its two guards were read against the main checkout's current files (on them it stops, as it should). The result goes in this report's "Result" line once the coach has run it |
 
 **Forbidden entries.** *Any request to Google beyond the RSS search feed*: the recording tests
 assert that the only request sent is the search URL. The provider sends no other request at all,
@@ -180,16 +223,16 @@ path, a configured Google News topic feed, and an entry with no words.
   a provider whose smoke had not passed, and `test_config_command.py` named the profile lists for that
   rule. The PM's amendment overrides it for dev; the profile comment and the pin's docstring say so.
   The surveyed Google search shows the endpoint answering, but the provider itself has not been run
-  live through the CLI (Operator follow-ups).
+  live through the CLI. **PM ruling, 2026-12-12**: the coach's one-off live smoke stands in for it
+  (ac5), and a failure turns Google News back off on dev.
 * **"Prod is unchanged" holds for Google News, not for the feeds.** The feed lists are shared by every
-  profile, and prod enables `rss`, which reads every topic file's feeds on every search. Once this
-  reaches main, prod searches will read the seven feeds too, still marked awaiting review. Making a
-  feed dev-only would need code. **The PM's call:** let prod read them, or have the promotion wait for
-  the coach's review, or file a task for per-profile feeds.
+  profile, and prod enables `rss`, which reads every topic file's feeds on every search. **PM ruling,
+  2026-12-12**: prod may read them, and the coach reviews the feed table at this task's review, before
+  any promotion to main. Per-profile feed lists are follow-up work.
 * **Every dev search asks Google News and reads the new feeds**, not just military AI ones. `search`
   reads every topic file (only `daily` reads its preset's topics), and a topic file turning Google
   News on turns it on for every search. An NHI search on dev now asks Google News too: the
-  committed-profile NHI tests show it.
+  committed-profile NHI tests show it. **Accepted by the PM, 2026-12-12.**
 * **The smoke check was added under the amendment.** The first report said none was needed, because
   no profile enabled Google News. The amendment changed that, and `tests/smoke` was added to
   `constraints.packages`.
@@ -220,20 +263,10 @@ path, a configured Google News topic feed, and an entry with no words.
 
 ## Operator follow-ups
 
-None is required for this task's criteria. One live check is recommended before the dev build reaches
-the coach, and it needs the PM's word because it writes to the operator's own dev data directory. It
-is Google News's live smoke through the CLI on this branch, which also rehearses the warm-up: the same
-search twice. Expected runtime is about a minute.
-
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e07-t09-google-news-title-match
-DEBATE_ENV=dev uv run debate-research search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss
-DEBATE_ENV=dev uv run debate-research search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss
-```
-
-Success: both exit 0 or 7, never 3, and each footer names `google_news: ok`. The second search can
-match headlines against the first one's feed read, so its `google_news` count is usually as high as
-the first's or higher; Google may return different items between the two.
+* **After the merge, before Monday: the coach's one-off live smoke** (ac5). The block, and what passes
+  and fails, are in "The one-off live smoke" above. Run it from the main checkout once it is on dev with
+  this change, and paste the printed lines back. If it fails, the follow-up is one line:
+  `google_news.enabled: false` in `config/feeds/military-ai.yaml`.
 
 ## Follow-up work
 
@@ -247,8 +280,9 @@ the first's or higher; Google may return different items between the two.
 * **Feeds from the outlets Google actually lists** (the coach): The Defense Post, Military.com, the
   ICRC and others in the recorded search's top sources. Each would need the same survey and feed
   check.
-* **Prod and the military AI feeds** (see Deviations): per-profile feed lists, if the PM wants prod
-  untouched.
+* **Per-profile feed lists** (filed as the PM ruled, 2026-12-12): a topic's feeds, like its Google News
+  switch, could then be read on dev without prod reading them. Today every profile reads every topic
+  file's feeds.
 * **`config/feeds/README.md`** still says Google News is off on every topic and does not mention the
   headline route. The file is outside this task's packages.
 

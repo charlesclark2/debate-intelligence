@@ -40,6 +40,22 @@ None.
 
 <!-- Choices the spec left open, with the reasoning. -->
 
+* **A report records the route's provider and effort** (`5d856ff`). Sonnet 5.5 is recorded at two
+  effort levels on one model id, and the promotion gate (`scripts/compare_evals.py`) already matches a
+  report's `route.effort` with prod's route. A report that left effort out would fail that check the
+  day a promotion moved prod to 5.5 at a level. An `--as-recorded` replay of an earlier report takes
+  neither key, so every committed baseline replays as before. The run's last line now also gives the
+  cost and the split's headline macro figures, so a recording's figures can be pasted back without
+  opening the local detail.
+* **The recordings run this worktree's harness from the main checkout**, as
+  `docs/runbooks/claude-api-provider.md` runs worktree code: `uv run --frozen --project <worktree>`,
+  with the worktree's script named by absolute path. The settings, and so the key, come from the
+  folder the run starts in. Before that, the worktree venv needed `uv sync --all-packages --frozen
+  --offline` (from uv's cache), because it was created before t23 added the Anthropic SDK. The shape
+  was checked offline from the main checkout in replay mode against empty scratch folders. It stopped
+  at `no cassettes for the complex_reasoning route ...: record them first`, exit 2, after loading the
+  corpus, the split, the prompts, the routing copy and its pricing.
+
 * **Started blocked (2026-12-11).** v1-e05-t23, a prerequisite, was not merged when the session
   opened: PR #1012 was open with CI running, and its Goal was `Pending` on dev. No work beyond what is
   listed here was done before it merged.
@@ -70,7 +86,39 @@ None.
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
-None.
+### The dev split at two effort levels (handed over 2026-12-12; record Sun Dec 13 to Tue Dec 15)
+
+Once, the two local copies of the candidate routing file, one per effort level, each with the pricing
+file beside it (a run prices its calls from the file beside its routing file). They sit outside every
+checkout and are never committed. It prints `low: complex_reasoning     effort: low` and the same for
+medium.
+
+```zsh
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate; for E in low medium; do D=${HOME}/.debate-intelligence/sonnet-5-5-effort-${E}; mkdir -p ${D} && cp ${W}/config/model_pricing.yaml ${D}/model_pricing.yaml && sed "/^  complex_reasoning:/,/^  high_volume:/s/^    effort: medium$/    effort: ${E}/" ${W}/config/candidate_routing.claude-5-5.yaml > ${D}/candidate_routing.yaml && echo "${E}: complex_reasoning $(grep -A6 '^  complex_reasoning:' ${D}/candidate_routing.yaml | grep effort)"; done
+```
+
+Then each recording, from the main checkout (so the key in its `.env` is read and never copied) with
+this worktree's harness, which writes the provider and effort into the report. Each refuses a Wednesday
+and a shell with a `DEBATE_` override. Expected runtime about 8 to 20 minutes each (Sonnet 4.6's 46
+calls on this split, sequential), and under $3: the same split cost $0.99 on Sonnet 4.6, whose prices
+are half again Sonnet 5.5's. Success is `record exit=0` after two lines, the counts line and the line
+giving the cost and the dev split's selection F1, underline recall, read-text completeness and refused
+cards. Paste those lines back; nothing else is printed. A run that stops prints one `stopped:` line
+and exits 2; paste that instead.
+
+Low effort:
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate; D=${HOME}/.debate-intelligence/sonnet-5-5-effort-low; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split dev --routing-file ${D}/candidate_routing.yaml --cassettes ${D}/cassettes --detail ${D}/detail; echo "record exit=$?"; fi
+```
+
+Medium effort:
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate; D=${HOME}/.debate-intelligence/sonnet-5-5-effort-medium; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split dev --routing-file ${D}/candidate_routing.yaml --cassettes ${D}/cassettes --detail ${D}/detail; echo "record exit=$?"; fi
+```
 
 ## Follow-up work
 

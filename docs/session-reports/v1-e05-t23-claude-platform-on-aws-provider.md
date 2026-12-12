@@ -220,9 +220,46 @@ was added before the run (commit e5579a1).
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-11
 
 **Notes:**
+
+Accepted. The Goal stays `InProgress`, and this branch merges with `scripts/task pr --partial` after
+`scripts/task sync`, because its base is older than #1011. ac6 is the only open criterion, deferred
+by the PM's ruling until the Marketplace subscription works (AWS support case 179697534200131).
+
+1. **Built as ruled.** There is one adapter for both providers, and the factory dispatches by
+   provider. Embeddings and rerank stay on Bedrock. The usage log, pricing, budget guard and
+   record/replay wrap Claude calls the same way they wrap Bedrock calls. Dev's default routes are
+   unchanged, and prod and `promoted.yaml` are untouched. Every criterion was shown failing first, and
+   the 18 mutants were caught. The coach's live calls priced exactly as the committed rates predict.
+2. **Prices checked against the live Claude pricing page (PM, 2026-12-11).** Sonnet 5.5 is $2 input
+   and $10 output per million tokens. Haiku 5.5 is $0.10 and $0.50 for prompts up to 100,000 tokens,
+   and $0.50 and $2.50 above that. The page says each request is priced on its own by prompt length,
+   counting all input tokens, cache reads and writes included. So the session's reading is right: the
+   higher rates price the whole call, output included. Counting cache tokens as input also matches
+   how the page measures prompt length. Routed classifier prompts are around 12k tokens, so the tier
+   doesn't bite today. Pricing the guard's ceiling at the higher rate is the safe choice. The page's
+   1.1x data-residency multiplier doesn't apply, because no route sets a residency option.
+3. **The deviations are accepted:**
+   - Deviations 1 and 2: `scripts/run_card_span_eval.py`, `tests/scripts` and the import-contract
+     proof test, each needed for ac5 or by the always-run proof test.
+   - Deviation 3: the candidate file in `config/` under a name no profile or the gate reads, which is
+     the right place, since the run prices from its sibling.
+   - Deviation 4: no temperature on a Claude route. I checked that no call site sets one, so `cut`
+     and the eval aren't affected.
+   - Deviations 5 to 7: `max_tokens` required on a Claude route, `models.provider` refusing the new
+     providers, and the doctor's pinned import lists.
+4. **Doctor's HTTP 400:** this was diagnosed well. Surfacing the API's message, with keys masked, turned
+   an opaque 400 into a one-line fix (a key scoped to a workspace). The runbook now says so.
+5. **Decisions accepted.** Signing ourselves, so `AWS_PROFILE` is never read, matches the router's
+   rule. So do the dropped signer DEBUG log, waiting at most 60 s for a Retry-After, and not
+   retrying a timeout.
+6. **For v1-e09-t12:** record through `--routing-file config/candidate_routing.claude-5-5.yaml`, with
+   copies of the file for each effort level. Follow-ups for the PM to file: ac6's Terraform,
+   botocore DEBUG logging for Bedrock, clearing `ANTHROPIC_CUSTOM_HEADERS`, a per-provider price split
+   if the Marketplace prices differ, and the `MAX_TEMPERATURE` docstring.
+

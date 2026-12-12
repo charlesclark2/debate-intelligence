@@ -36,6 +36,26 @@ temperature, an `anthropic.`-prefixed or non-Claude model id, a missing `max_tok
 that cannot load cannot start anything, and the alternative is finding the typo halfway through a
 run that has already spent money.
 
+## A prompt's own route (v1-e09-t12)
+
+`prompt_routes` gives one prompt a route of its own, which answers that prompt's calls whatever task
+class it declares, while every other prompt of the class keeps the class's route::
+
+    prompt_routes:
+      card.select:
+        provider: anthropic_api
+        model_id: claude-sonnet-5-5
+        max_tokens: 16384
+        timeout_seconds: 600
+        effort: medium
+
+The coach's hybrid (the PM's ruling of 2026-12-12) selects passages on Sonnet 5.5 and marks them up and
+repairs on Sonnet 4.6, all three prompts declaring `complex_reasoning`. A prompt route is checked as a
+generative route and named by its key in a refusal. It is read only where a call's route is decided:
+:meth:`RoutingPolicy.for_prompt` gives the policy a call of that prompt resolves under, in which the
+prompt's route answers every generative class, and the model router factory builds the prompt's real
+router over it, so every real router still resolves by task class alone.
+
 ## Resolving a call
 
 :meth:`RoutingPolicy.resolve` merges a call's :class:`~debate_core.domain.model_contracts.ModelParams`
@@ -53,6 +73,7 @@ first-party Claude API while embeddings and rerank stay on Bedrock.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Self
@@ -105,6 +126,9 @@ CLAUDE_PROVIDERS = frozenset({ModelProvider.CLAUDE_PLATFORM_AWS, ModelProvider.A
 bare Claude model id, with no inference profile."""
 
 _CLAUDE_MODEL_PREFIX = "claude-"
+
+_PROMPT_ID = re.compile(r"[a-z0-9_-]+(\.[a-z0-9_-]+)+")
+"""A prompt id as the registry's files name one: lower-case words joined by dots, `card.select`."""
 
 
 class ModelRoute(BaseModel):
@@ -235,6 +259,13 @@ class RoutingPolicy(BaseModel):
     routes: dict[TaskClass, ModelRoute] = Field(
         description="One entry per task class this file routes. Unknown keys are rejected."
     )
+    prompt_routes: dict[str, ModelRoute] = Field(
+        default_factory=dict,
+        description=(
+            "Routes of single prompts, by prompt id: each answers its prompt's calls in place of the "
+            "class's route (v1-e09-t12)."
+        ),
+    )
 
     @model_validator(mode="after")
     def _check_routes(self) -> Self:
@@ -263,6 +294,13 @@ class RoutingPolicy(BaseModel):
                 raise ValueError(
                     f"routes.{task_class.value}.dimensions: only an embeddings route returns vectors"
                 )
+        if self.prompt_routes and not any(task_class.is_generative for task_class in self.routes):
+            raise ValueError(
+                "prompt_routes: this file routes no generative task class, so no prompt's route has a call "
+                "to answer"
+            )
+        for prompt_id, route in self.prompt_routes.items():
+            _check_prompt_route(prompt_id, route)
         return self
 
     @classmethod
@@ -309,8 +347,28 @@ class RoutingPolicy(BaseModel):
 
     @property
     def providers(self) -> frozenset[ModelProvider]:
-        """The providers this file routes some task class to: the real routers a run needs (v1-e05-t23)."""
-        return frozenset(route.provider for route in self.routes.values())
+        """The providers this file routes some task class or prompt to: the real routers a run needs
+        (v1-e05-t23; prompt routes v1-e09-t12)."""
+        return frozenset(route.provider for route in (*self.routes.values(), *self.prompt_routes.values()))
+
+    def for_prompt(self, prompt_id: str) -> Self:
+        """The policy a call of `prompt_id` is resolved under (v1-e09-t12).
+
+        With a route of its own, that route answers every generative class this file routes, and the
+        scoring classes, which no prompt calls, are left out. Without one, this policy with no prompt
+        routes. Either way the result has no prompt routes, so a router built over it resolves by task
+        class alone.
+        """
+        route = self.prompt_routes.get(prompt_id)
+        if route is None:
+            return self.class_policy
+        routes = {task_class: route for task_class in self.routes if task_class.is_generative}
+        return self.model_copy(update={"routes": routes, "prompt_routes": {}})
+
+    @property
+    def class_policy(self) -> Self:
+        """This policy without its prompt routes: what a prompt with no route of its own resolves under."""
+        return self.model_copy(update={"prompt_routes": {}}) if self.prompt_routes else self
 
     @property
     def routed_task_classes(self) -> frozenset[TaskClass]:
@@ -430,6 +488,22 @@ def check_routing_file(path: Path) -> RoutingFileFinding:
         loads=True,
         routes=tuple(sorted(task_class.value for task_class in policy.routed_task_classes)),
     )
+
+
+def _check_prompt_route(prompt_id: str, route: ModelRoute) -> None:
+    """The rules a generative class's route keeps, for a prompt's route, named by its key."""
+    where = f"prompt_routes.{prompt_id}"
+    if not _PROMPT_ID.fullmatch(prompt_id):
+        raise ValueError(
+            f"{where}: {prompt_id!r} is not a prompt id, which is words joined by dots: card.select"
+        )
+    if route.provider in CLAUDE_PROVIDERS and route.max_tokens is None:
+        raise ValueError(
+            f"{where}: max_tokens is required for a {route.provider.value} route; the Messages API "
+            "refuses a call without one"
+        )
+    if route.dimensions is not None:
+        raise ValueError(f"{where}.dimensions: only an embeddings route returns vectors")
 
 
 def _describe(error: ValidationError, path: Path) -> str:

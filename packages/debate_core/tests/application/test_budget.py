@@ -1004,11 +1004,12 @@ def factory_router(
     def real_router(policy: RoutingPolicy, *, aws_profile: str | None) -> ModelRouter:  # noqa: ARG001
         return delegate
 
+    # `delegate` answers for either provider: dev's card.select is on the Claude API (v1-e09-t12).
     return build_model_router(
         settings,
         mode=mode,
         environ={},
-        real_router=real_router,
+        real_router={ModelProvider.BEDROCK: real_router, ModelProvider.ANTHROPIC_API: real_router},
         cassette_dir=tmp_path / "cassettes",
         clock=FixedClock(LATE_EVENING),
         run=run,
@@ -1208,7 +1209,7 @@ def test_a_usage_log_that_cannot_be_read_makes_the_auto_cut_command_cost_unknown
 
 
 # ---------------------------------------------------------------------------------------------
-# A card on Sonnet 4.6 fits each profile's daily limit (v1-e09-t08-card-selection-routes-to-sonnet-4-6)
+# A card on each profile's card.select route fits its daily limit (v1-e09-t08; dev's route v1-e09-t12)
 # ---------------------------------------------------------------------------------------------
 
 LARGEST_GOLDEN_CARD_CALL_BYTES = 146_672
@@ -1223,6 +1224,12 @@ SONNET_4_6_OUTPUT_CEILING = 0.24576
 
 LARGEST_GOLDEN_CARD_CEILING = 0.685776
 """146,672 bytes at the committed $0.003 per 1K input tokens, $0.440016, plus $0.24576."""
+
+SONNET_5_5_OUTPUT_CEILING = 0.16384
+"""dev's card.select route's 16,384 max_tokens at Sonnet 5.5's committed $0.01 per 1K output tokens."""
+
+LARGEST_GOLDEN_CARD_CEILING_ON_5_5 = 0.457184
+"""146,672 bytes at Sonnet 5.5's committed $0.002 per 1K input tokens, $0.293344, plus $0.16384."""
 
 
 def card_call_of(size: int) -> ModelPrompt:
@@ -1250,16 +1257,40 @@ def profile_settings(environment: str, tmp_path: Path, monkeypatch: pytest.Monke
 
 
 @pytest.mark.parametrize(
-    ("environment", "daily_limit", "to_spare"), [("dev", 10.0, 9.314224), ("prod", 10.0, 9.314224)]
+    ("environment", "model_id", "smallest_ceiling", "largest_ceiling", "to_spare"),
+    [
+        (
+            "dev",
+            "claude-sonnet-5-5",
+            SONNET_5_5_OUTPUT_CEILING + 0.000126,
+            LARGEST_GOLDEN_CARD_CEILING_ON_5_5,
+            9.542816,
+        ),
+        (
+            "prod",
+            "anthropic.claude-sonnet-4-6",
+            SONNET_4_6_OUTPUT_CEILING + 0.000189,
+            LARGEST_GOLDEN_CARD_CEILING,
+            9.314224,
+        ),
+    ],
 )
-async def test_the_largest_card_call_on_sonnet_4_6_fits_each_profile_s_daily_limit(
-    environment: str, daily_limit: float, to_spare: float, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+async def test_the_largest_card_call_on_each_profile_s_route_fits_its_daily_limit(
+    environment: str,
+    model_id: str,
+    smallest_ceiling: float,
+    largest_ceiling: float,
+    to_spare: float,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The guard's largest single reservation for a card, at the committed routes and prices.
 
     Admitted on a day with nothing spent, with `to_spare` left over; refused once the day has spent a
-    cent more than that, so the figure is the guard's own and not only arithmetic.
+    cent more than that, so the figure is the guard's own and not only arithmetic. Prod's card.select
+    goes on complex_reasoning's Sonnet 4.6; dev's on a route of its own, Sonnet 5.5 (v1-e09-t12).
     """
+    daily_limit = 10.0
     settings = profile_settings(environment, tmp_path, monkeypatch)
     prompt = card_call_of(LARGEST_GOLDEN_CARD_CALL_BYTES)
     committed_pricing = ModelPricing.load(REPOSITORY_ROOT / "config" / "model_pricing.yaml")
@@ -1269,15 +1300,13 @@ async def test_the_largest_card_call_on_sonnet_4_6_fits_each_profile_s_daily_lim
     assert len(variables.encode("utf-8")) == LARGEST_GOLDEN_CARD_CALL_BYTES
     assert settings.models.budget_usd_daily == daily_limit
     assert settings.models.budget_usd_per_run is None
-    # The smallest such call, 63 bytes ($0.000189), reserves Sonnet's output ceiling and next to nothing else.
+    # The smallest such call, 63 bytes ($0.000126 on 5.5, $0.000189 on 4.6), reserves the output ceiling
+    # and next to nothing else.
     smallest = pricer.structured_ceiling(TaskClass.COMPLEX_REASONING, card_call_of(63), None)
-    assert (smallest.model_id, smallest.usd) == (
-        "anthropic.claude-sonnet-4-6",
-        pytest.approx(SONNET_4_6_OUTPUT_CEILING + 0.000189),
-    )
+    assert (smallest.model_id, smallest.usd) == (model_id, pytest.approx(smallest_ceiling))
     ceiling = pricer.structured_ceiling(TaskClass.COMPLEX_REASONING, prompt, None)
-    assert ceiling.usd == pytest.approx(LARGEST_GOLDEN_CARD_CEILING)
-    assert daily_limit - LARGEST_GOLDEN_CARD_CEILING == pytest.approx(to_spare)
+    assert (ceiling.model_id, ceiling.usd) == (model_id, pytest.approx(largest_ceiling))
+    assert daily_limit - largest_ceiling == pytest.approx(to_spare)
 
     admitted = MeteredRouter([(VALID, 1, 1)])
     await factory_router(settings, admitted, "live", tmp_path, None).generate_structured(
@@ -1294,7 +1323,7 @@ async def test_the_largest_card_call_on_sonnet_4_6_fits_each_profile_s_daily_lim
         )
     assert refused.calls == []
     assert (raised.value.limit_name, raised.value.limit_usd) == ("per-day", daily_limit)
-    assert raised.value.ceiling_usd == pytest.approx(LARGEST_GOLDEN_CARD_CEILING)
+    assert raised.value.ceiling_usd == pytest.approx(largest_ceiling)
 
 
 # ---------------------------------------------------------------------------------------------

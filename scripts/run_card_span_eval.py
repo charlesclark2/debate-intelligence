@@ -93,7 +93,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -245,7 +245,13 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
 # --------------------------------------------------------------------------------------------
 
 ROUTE_FIELDS: Final = ("model_id", "inference_profile", "region", "max_tokens", "temperature")
-"""What a report records of its route (`_route`), and what an `--as-recorded` replay takes from it."""
+"""What every report records of its route (`_route`), and what an `--as-recorded` replay takes from it."""
+CALL_FIELDS: Final = ("provider", "effort")
+"""What a report records of its route since v1-e09-t12, beside ROUTE_FIELDS: who answered the calls
+and at which effort. Sonnet 5.5 is recorded at two effort levels on one model id, and the promotion
+gate matches a report's `effort` with prod's route (`scripts/compare_evals.py`), so a report has to
+say which it measured. A report written before has neither key, and an `--as-recorded` replay of it
+takes none, so it replays exactly as before."""
 
 
 @dataclass(frozen=True)
@@ -260,6 +266,8 @@ class RecordedReplay:
     """The revision of the markup snap and merge the report's cut ran; None for none, as before v1-e09-t10."""
     replay_of: str | None = None
     """For a replayed report, the file name of the record it replays."""
+    prompt_routes: Mapping[str, Mapping[str, Any]] = field(default_factory=dict[str, Mapping[str, Any]])
+    """The card prompts the run sent on routes of their own, each route's fields; none before v1-e09-t12."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -269,7 +277,7 @@ def recorded_replay(report: Path) -> RecordedReplay:
         run, route, prompts = document["run"], document["route"], document["prompts"]
         recorded = RecordedReplay(
             route_name=run["route_name"],
-            route={field: route[field] for field in ROUTE_FIELDS},
+            route=_recorded_route(route),
             split=run["split"],
             prompts=[
                 {"prompt_id": p["prompt_id"], "version": p["version"], "body_sha256": p["body_sha256"]}
@@ -277,6 +285,10 @@ def recorded_replay(report: Path) -> RecordedReplay:
             ],
             markup_snap_and_merge=run.get("markup_snap_and_merge"),
             replay_of=run.get("replay_of"),
+            prompt_routes={
+                prompt_id: _recorded_route(prompt_route)
+                for prompt_id, prompt_route in (document.get("prompt_routes") or {}).items()
+            },
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise SetupError(f"{report} is not a card span report this harness can replay: {error!r}") from error
@@ -422,6 +434,36 @@ def _policy(routing_file: Path, route_name: str) -> RoutingPolicy:
     return policy
 
 
+def _recorded_route(route: Mapping[str, Any]) -> dict[str, Any]:
+    """A route as a report records it: ROUTE_FIELDS, and CALL_FIELDS when the report has them."""
+    return {
+        **{name: route[name] for name in ROUTE_FIELDS},
+        **{name: route[name] for name in CALL_FIELDS if name in route},
+    }
+
+
+def _prompt_routes(policy: RoutingPolicy) -> dict[str, dict[str, Any]]:
+    """The card prompts the routing file gives a route of their own, each route as a report records it."""
+    return {
+        prompt_id: _route(policy.prompt_routes[prompt_id])
+        for prompt_id in PROMPT_IDS
+        if prompt_id in policy.prompt_routes
+    }
+
+
+def _models(route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
+    """The model that answers each card prompt: its own route's, else the route's (v1-e09-t12)."""
+    return {prompt_id: str(prompt_routes.get(prompt_id, route)["model_id"]) for prompt_id in PROMPT_IDS}
+
+
+def _stem_model(route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]) -> str:
+    """The model a report's stem names: the route's, or with prompt routes every model, the select
+    prompt's first, joined by `+`, so a hybrid's report never takes a one-model report's name."""
+    if not prompt_routes:
+        return str(route["model_id"])
+    return "+".join(dict.fromkeys(_models(route, prompt_routes).values()))
+
+
 def _route(route: ModelRoute) -> dict[str, Any]:
     return {
         "model_id": route.model_id,
@@ -429,6 +471,8 @@ def _route(route: ModelRoute) -> dict[str, Any]:
         "region": route.region,
         "max_tokens": route.max_tokens,
         "temperature": route.temperature,
+        "provider": route.provider.value,
+        "effort": None if route.effort is None else route.effort.value,
     }
 
 
@@ -566,8 +610,28 @@ def _write_detail(folder: Path, runs: Sequence[CardRun], report: Mapping[str, An
 # --------------------------------------------------------------------------------------------
 
 
-def _check_answered_by(answered_by: Sequence[str], model_id: str) -> None:
-    others = [model for model in answered_by if model != model_id]
+def _check_answered_by(
+    calls: Sequence[Any], model_id: str, prompt_routes: Mapping[str, Mapping[str, Any]]
+) -> None:
+    """Every call answered by the model its prompt's route names: the route's, or its own (v1-e09-t12)."""
+    for prompt_id, prompt_route in prompt_routes.items():
+        wanted = prompt_route["model_id"]
+        strangers = sorted(
+            {c.model_id for c in calls if c.prompt_id == prompt_id and c.model_id and c.model_id != wanted}
+        )
+        if strangers:
+            raise SetupError(
+                f"{prompt_id} was answered by {', '.join(strangers)}, not by its route's model {wanted}: "
+                "these cassettes are another candidate's recording. To replay a committed report recorded on "
+                "them, name it with --as-recorded"
+            )
+    others = sorted(
+        {
+            c.model_id
+            for c in calls
+            if c.prompt_id not in prompt_routes and c.model_id and c.model_id != model_id
+        }
+    )
     if others:
         raise SetupError(
             f"the cassettes were answered by {', '.join(others)}, not by the route's model {model_id}: "
@@ -576,7 +640,9 @@ def _check_answered_by(answered_by: Sequence[str], model_id: str) -> None:
         )
 
 
-def _check_folder_free_of_other_models(cassettes: Path, model_id: str) -> None:
+def _check_folder_free_of_other_models(
+    cassettes: Path, model_id: str, prompt_routes: Mapping[str, Mapping[str, Any]] | None = None
+) -> None:
     """Refuse to record into a route's folder that another model's answers fill (v1-e09-t08).
 
     A cassette's key names the prompt, its version, its variables and its schema, never the model. So
@@ -586,12 +652,18 @@ def _check_folder_free_of_other_models(cassettes: Path, model_id: str) -> None:
     A refused answer (v1-e05-t10) names its model at the top of the response, not in a route: a
     round's folder keeps the answers the guard refused before a repair, so they are read too
     (v1-e09-t09). One that names no model may be another model's, so it stops the recording.
+
+    A prompt with a route of its own (v1-e09-t12) is held to that route's model; every other prompt to
+    the route's.
     """
+    own = {prompt_id: str(route["model_id"]) for prompt_id, route in (prompt_routes or {}).items()}
     others: set[str] = set()
     for path in sorted(cassettes.rglob("*.json")) if cassettes.is_dir() else ():
         try:
-            response = json.loads(path.read_text(encoding="utf-8"))["response"]
+            document = json.loads(path.read_text(encoding="utf-8"))
+            response = document["response"]
             answered = response["model_id"] if "problems" in response else response["route"]["model_id"]
+            prompt_id = document["request"]["prompt"]["prompt_id"]
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise SetupError(f"{path} is not a cassette this harness can read: {error!r}") from error
         if answered is None:
@@ -599,7 +671,14 @@ def _check_folder_free_of_other_models(cassettes: Path, model_id: str) -> None:
                 f"{path} is a refused answer that names no model, so it may be another model's; "
                 "record into another --cassettes root"
             )
-        if answered != model_id:
+        if prompt_id in own:
+            if answered != own[prompt_id]:
+                raise SetupError(
+                    f"{cassettes} holds {prompt_id} answers from {answered}; recording {own[prompt_id]} "
+                    "there would overwrite them, since a cassette's key does not name the model. Record into "
+                    "another --cassettes root"
+                )
+        elif answered != model_id:
             others.add(str(answered))
     if others:
         raise SetupError(
@@ -633,11 +712,13 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     else:
         versions = PromptVersions(select=arguments.select_version, markup=arguments.markup_version)
         prompts = _prompts(registry, versions)
-    route = (
-        dict(as_recorded.route)
-        if as_recorded is not None
-        else _route(_policy(arguments.routing_file, arguments.route).route_for(TaskClass.COMPLEX_REASONING))
-    )
+    if as_recorded is not None:
+        route = dict(as_recorded.route)
+        prompt_routes = {prompt_id: dict(fields) for prompt_id, fields in as_recorded.prompt_routes.items()}
+    else:
+        policy = _policy(arguments.routing_file, arguments.route)
+        route = _route(policy.route_for(TaskClass.COMPLEX_REASONING))
+        prompt_routes = _prompt_routes(policy)
     pricing = ModelPricing.load(arguments.routing_file.parent / PRICING_FILE_NAME)
     revision = markup_snap_and_merge_revision(versions.markup)
     record_only = as_recorded is not None and not reproduces_from_this_checkout(as_recorded)
@@ -647,7 +728,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         else None
     )
     if recording:
-        _check_folder_free_of_other_models(cassettes, route["model_id"])
+        _check_folder_free_of_other_models(cassettes, route["model_id"], prompt_routes)
         router = _recording_router(arguments, registry, cassettes)
     else:
         if not cassettes.is_dir():
@@ -669,7 +750,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         )
     )
     answered_by = sorted({call.model_id for call in calls if call.model_id})
-    _check_answered_by(answered_by, route["model_id"])
+    _check_answered_by(calls, route["model_id"], prompt_routes)
 
     info = RunInfo(
         mode=arguments.model_mode,
@@ -683,9 +764,10 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         commit=_commit(),
         markup_snap_and_merge=revision,
         replay_of=replay_of,
+        prompt_routes=prompt_routes,
     )
     report = build_report([run.result for run in runs], info)
-    stem = report_stem(prompts, route["model_id"], arguments.split)
+    stem = report_stem(prompts, _stem_model(route, prompt_routes), arguments.split)
     detail = detail_root / stem
     recorded = detail / RECORD_REPORT_NAME
 
@@ -767,9 +849,32 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         f"{stem}: {totals['cards']} cards ({totals['cases']} cases), {totals['calls']} calls, "
         f"{totals['repairs']} repairs, unsupported_text_rate {report['unsupported_text_rate']:.3f}"
     )
+    print(_figures_line(stem, report, arguments.split))
     if not_rendered:
         print(f"not rendered for the coach: {', '.join(not_rendered)}")
     return exit_status(report)
+
+
+def _figures_line(stem: str, report: Mapping[str, Any], split: str) -> str:
+    """The run's cost and its split's headline macro figures, in one line (v1-e09-t12).
+
+    What an operator pastes back from a recording, so that a choice between recordings (two effort
+    levels, say) is made on figures without anyone opening the local detail. Counts and scores only.
+    """
+    totals = report["totals"]
+    overall = report["aggregates"][split]["overall"]
+    macro = overall["macro"]
+
+    def figure(name: str) -> str:
+        value = macro.get(name)
+        return "n/a" if value is None else f"{value:.3f}"
+
+    return (
+        f"{stem}: cost ${totals['cost_usd']:.4f} ({totals['input_tokens']} input, "
+        f"{totals['output_tokens']} output tokens); {split} macro over {overall['n']} cards: selection F1 "
+        f"{figure('selection_f1')}, underline recall {figure('underline_recall')}, read-text completeness "
+        f"{figure('read_text_completeness')}; {overall['refused']} refused"
+    )
 
 
 def main(argv: Sequence[str] | None = None, *, card_seam: CardSeam | None = None) -> int:

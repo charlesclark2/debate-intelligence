@@ -178,6 +178,8 @@ class UsageRecordingRouter:
 class RoutePricing:
     """The most a call can cost: its route's model and output cap, at the pricing file's prices.
 
+    A call's route is its prompt's own when the routing file gives it one (v1-e09-t12).
+
     The ceiling of a generative call is its route's `max_tokens` at the output price, plus its
     prompt variables at the input price, counting one token per UTF-8 byte of their JSON, which no
     tokenizer exceeds. It leaves out the prompt template's own wording, the system prompt and the
@@ -192,7 +194,7 @@ class RoutePricing:
     def structured_ceiling(
         self, task_class: TaskClass, prompt: ModelPrompt, params: ModelParams | None
     ) -> CallCeiling:
-        route = self._policy.resolve(task_class, params)
+        route = self._policy.for_prompt(prompt.prompt_id).resolve(task_class, params)
         model_id = route.model_id
         price = self._pricing.price_for(model_id)
         # No input length: the long-prompt tier when the model has one, since the ceiling cannot see

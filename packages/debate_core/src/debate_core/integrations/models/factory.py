@@ -35,6 +35,14 @@ built. With more than one, a
 :class:`~debate_core.integrations.models.provider_dispatch.ProviderDispatchRouter` sends each call to
 its route's provider, inside the wrappers below, so they wrap every provider's calls alike.
 
+## A prompt's own route (v1-e09-t12)
+
+A routing file's `prompt_routes` give a prompt a route of its own. Its real routers are built over the
+policy :meth:`~debate_core.integrations.models.routing_policy.RoutingPolicy.for_prompt` gives it, and a
+:class:`~debate_core.integrations.models.provider_dispatch.PromptRouteRouter` sends that prompt's calls
+to them and every other call to the class routes' routers, inside the same wrappers. The budget guard's
+pricer prices the route that answers. A file with no prompt routes builds exactly what it built before.
+
 ## Usage and budgets (v1-e05-t07-usage-telemetry)
 
 In record and live mode the real router is wrapped before the record-and-replay router holds it::
@@ -76,7 +84,7 @@ from debate_core.application.settings import ConfigurationError, Settings, find_
 from debate_core.domain.model_contracts import ModelProvider, TaskClass
 from debate_core.integrations.models.fake_router import DEFAULT_FIXTURE_DIRECTORY, FakeModelRouter
 from debate_core.integrations.models.model_mode import ModelMode, resolve_model_mode
-from debate_core.integrations.models.provider_dispatch import ProviderDispatchRouter
+from debate_core.integrations.models.provider_dispatch import PromptRouteRouter, ProviderDispatchRouter
 from debate_core.integrations.models.record_replay import (
     DEFAULT_CASSETTE_DIRECTORY,
     RecordReplayModelRouter,
@@ -191,7 +199,8 @@ def _routed(
     """The real router for `policy`: one provider's, or a dispatcher over each provider it routes to.
 
     Every provider the policy routes to needs a factory, checked before any is called; a factory for a
-    provider the policy does not name is never called.
+    provider the policy does not name is never called. A prompt with a route of its own gets routers of
+    its own, built over the policy it resolves under (v1-e09-t12).
     """
     factories: Mapping[ModelProvider, RealRouterFactory] = (
         real_router if isinstance(real_router, Mapping) else {ModelProvider.BEDROCK: real_router}
@@ -199,9 +208,16 @@ def _routed(
     missing = sorted(policy.providers - factories.keys())
     if missing:
         unrouted = ", ".join(
-            f"{task_class.value} to {route.provider.value}"
-            for task_class, route in sorted(policy.routes.items())
-            if route.provider in missing
+            [
+                f"{task_class.value} to {route.provider.value}"
+                for task_class, route in sorted(policy.routes.items())
+                if route.provider in missing
+            ]
+            + [
+                f"prompt {prompt_id} to {route.provider.value}"
+                for prompt_id, route in sorted(policy.prompt_routes.items())
+                if route.provider in missing
+            ]
         )
         names = ", ".join(provider.value for provider in missing)
         raise ConfigurationError(
@@ -210,6 +226,20 @@ def _routed(
             "or replay",
             field="models.routing_file",
         )
+    classes = _by_provider(policy.class_policy, factories, aws_profile=aws_profile)
+    if not policy.prompt_routes:
+        return classes
+    prompts = {
+        prompt_id: _by_provider(policy.for_prompt(prompt_id), factories, aws_profile=aws_profile)
+        for prompt_id in sorted(policy.prompt_routes)
+    }
+    return PromptRouteRouter(classes, prompts)
+
+
+def _by_provider(
+    policy: RoutingPolicy, factories: Mapping[ModelProvider, RealRouterFactory], *, aws_profile: str | None
+) -> ModelRouter:
+    """One provider's router for `policy`, or a dispatcher over each provider it routes a class to."""
     routers = {
         provider: factories[provider](policy, aws_profile=aws_profile)
         for provider in sorted(policy.providers)

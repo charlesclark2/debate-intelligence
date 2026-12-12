@@ -19,7 +19,7 @@ import os
 import shutil
 import sys
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -39,6 +39,7 @@ from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
     ModelPrompt,
+    ModelProvider,
     ModelResponse,
     ModelUsage,
     RerankResponse,
@@ -709,16 +710,32 @@ def installed_dev_settings(bundled_root: Path, tmp_path: Path) -> Settings:
     )
 
 
-def live_router(settings: Settings, tmp_path: Path) -> tuple[ModelRouter, list[AnsweringRouter]]:
-    """The router `settings` build in live mode, and the stand-in it was given for Bedrock."""
-    stand_ins: list[AnsweringRouter] = []
+def live_router(
+    settings: Settings, tmp_path: Path
+) -> tuple[ModelRouter, list[tuple[ModelProvider, AnsweringRouter]]]:
+    """The router `settings` build in live mode, and the stand-ins it was given, by provider.
 
-    def real_router(policy: RoutingPolicy, *, aws_profile: str | None) -> ModelRouter:
-        stand_ins.append(AnsweringRouter(policy))
-        return stand_ins[-1]
+    Dev's routing sends card.select to the Claude API (v1-e09-t12), so a dev build is given a stand-in
+    for each provider, as the CLI's container wires a factory for each.
+    """
+    stand_ins: list[tuple[ModelProvider, AnsweringRouter]] = []
+
+    def stand_in_for(provider: ModelProvider) -> Callable[..., ModelRouter]:
+        def real_router(policy: RoutingPolicy, *, aws_profile: str | None) -> ModelRouter:  # noqa: ARG001
+            stand_ins.append((provider, AnsweringRouter(policy)))
+            return stand_ins[-1][1]
+
+        return real_router
 
     router = build_model_router(
-        settings, mode="live", environ={}, real_router=real_router, cassette_dir=tmp_path / "cassettes"
+        settings,
+        mode="live",
+        environ={},
+        real_router={
+            provider: stand_in_for(provider)
+            for provider in (ModelProvider.BEDROCK, ModelProvider.ANTHROPIC_API)
+        },
+        cassette_dir=tmp_path / "cassettes",
     )
     return router, stand_ins
 
@@ -749,7 +766,10 @@ def test_a_stamped_build_s_router_prices_a_call_from_the_pricing_file_it_carries
 
     one_high_volume_call(router)
 
-    assert [stand_in.calls for stand_in in stand_ins] == [1]
+    assert [(provider, stand_in.calls) for provider, stand_in in stand_ins] == [
+        (ModelProvider.BEDROCK, 1),
+        (ModelProvider.ANTHROPIC_API, 0),
+    ]
     [record] = usage_records(settings)
     assert (record["input_tokens"], record["output_tokens"]) == (INPUT_TOKENS, OUTPUT_TOKENS)
     assert record["estimated_cost_usd"] == pytest.approx(SYNTHETIC_COST_USD)
@@ -770,5 +790,5 @@ def test_a_stamped_build_without_its_pricing_file_refuses_a_call_under_its_budge
         one_high_volume_call(router)
 
     assert f"{missing} (not found)" in str(refused.value)
-    assert [stand_in.calls for stand_in in stand_ins] == [0]
+    assert [stand_in.calls for _, stand_in in stand_ins] == [0, 0]
     assert usage_records(settings) == []

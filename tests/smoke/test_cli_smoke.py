@@ -407,7 +407,13 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from debate_cli.build_info import settings_loader
-from debate_core.domain.model_contracts import ModelPrompt, ModelResponse, ModelUsage, TaskClass
+from debate_core.domain.model_contracts import (
+    ModelPrompt,
+    ModelProvider,
+    ModelResponse,
+    ModelUsage,
+    TaskClass,
+)
 from debate_core.integrations.models import build_model_router
 
 
@@ -431,11 +437,12 @@ class AnsweringRouter:
 
 
 settings = settings_loader()()
+stand_in = lambda policy, *, aws_profile: AnsweringRouter(policy)
 router = build_model_router(
     settings,
     mode="live",
     environ={},
-    real_router=lambda policy, *, aws_profile: AnsweringRouter(policy),
+    real_router={ModelProvider.BEDROCK: stand_in, ModelProvider.ANTHROPIC_API: stand_in},
     cassette_dir=Path(sys.argv[1]),
 )
 prompt = ModelPrompt(prompt_id="smoke.priced-call", prompt_version="1.0.0", variables={})
@@ -447,7 +454,8 @@ records = [
 ]
 print(json.dumps({"routing_file": str(settings.models.routing_file), "records": records}))
 """
-"""One live-mode call through the router the build makes, with a stand-in where Bedrock would be."""
+"""One live-mode call through the router the build makes, with a stand-in where each provider would be:
+dev's routing sends card.select to the Claude API (v1-e09-t12), so the build needs a router for each."""
 
 
 def test_a_model_call_is_priced_from_the_pricing_file_the_build_carries(installed_cli: InstalledCli) -> None:

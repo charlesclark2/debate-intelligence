@@ -141,6 +141,20 @@
   underlining over highlighting. 5.5's held-out split is recorded once at medium as ordered. A second
   candidate, the hybrid, is built for dev only: card.select on Sonnet 5.5 (anthropic_api, medium),
   card.markup and model.repair on Sonnet 4.6 (Bedrock). Dev's routing follows the PM's rule (ac2).
+* **Dev's routing rule, with the PM's ruling of 2026-12-12 for a hybrid that fails its first rule**
+  (in the spec's ac2). All figures are held-out macro means; Sonnet 4.6's are the held-out aggregate of
+  the report `config/promoted.yaml` names (selection F1 0.535, underline recall 0.424). Δ underline is
+  Sonnet 4.6's minus the hybrid's.
+
+  | Case | Hybrid's selection F1 | Δ underline | Dev's complex_reasoning |
+  |---|---|---|---|
+  | H1, the hybrid passes | at least 0.535 | at most 0.02 | the hybrid |
+  | H2, selection holds, underlining slips | at least 0.535 | over 0.02, at most 0.10 | the hybrid (the coach's weighting) |
+  | H3, underlining falls too far | at least 0.535 | over 0.10 | Sonnet 4.6 |
+  | H4, selection falls | below 0.535 | any | Sonnet 4.6, no fall-through to 5.5 |
+  | N1, no hybrid, 5.5 selects better | 5.5's above 0.535 | not read | Sonnet 5.5 |
+  | N2, no hybrid, 5.5 does not | 5.5's at most 0.535 | not read | Sonnet 4.6 |
+
 * **The hybrid's mechanism: a prompt's own route, read where a call's route is decided** (the short
   note the PM asked for before building; built without waiting, `9bbd064`). A routing file may give a
   prompt a route of its own under `prompt_routes`, keyed by prompt id. Calls are routed by task class

@@ -76,14 +76,19 @@ spec:
       description: >-
         The dev split is recorded at two effort levels and the held-out split once at the chosen one
         (operator), and the --split all replay report is committed with its usage and cost.
+    # PM ruling, 2026-12-12, for a hybrid that is recorded and fails its first rule: selection F1 below
+    # Sonnet 4.6's keeps dev on 4.6, with no fall-through to the 5.5 rule; selection F1 at least 4.6's
+    # with underline recall more than 0.02 below still moves dev to the hybrid, unless more than 0.10 below.
     - id: ac2
       description: >-
         The gate and compare tables are in the report, with each candidate's held-out selection F1
         against dev's promoted Sonnet 4.6, and dev's routing follows the PM's rule of 2026-12-12, by a
-        routing test: the hybrid if its held-out selection F1 is at least Sonnet 4.6's and its
-        underline recall no more than 0.02 below; if the hybrid is not ready, all of
-        complex_reasoning on Sonnet 5.5 if 5.5's held-out selection F1 beats Sonnet 4.6's; otherwise
-        Sonnet 4.6. The report records which rule applied, with the figures.
+        routing test, all figures the held-out split's macro means. If the hybrid is recorded: its
+        selection F1 below Sonnet 4.6's keeps dev on Sonnet 4.6; at least Sonnet 4.6's, the hybrid
+        goes to dev unless its underline recall is more than 0.10 below Sonnet 4.6's, which keeps dev
+        on Sonnet 4.6. If the hybrid is not ready, all of complex_reasoning moves to Sonnet 5.5 if
+        5.5's selection F1 beats Sonnet 4.6's; otherwise dev stays on Sonnet 4.6. The report records
+        which case applied, with the figures.
     - id: ac3
       description: >-
         A routing file's prompt_routes give one prompt its own route, read only where the router

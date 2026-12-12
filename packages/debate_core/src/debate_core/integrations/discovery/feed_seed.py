@@ -62,8 +62,9 @@ from debate_core.retrieval.robots_rules import ROBOTS_MAX_BYTES, RobotsRules
 
 __all__ = ["MAX_SEED_PAGES", "FeedHistorySeed", "feed_seed_factory", "paged_url"]
 
-MAX_SEED_PAGES: Final = 60
-"""The most pages of one feed the seed reads: thirty days of a feed of ten entries a page and twenty a day."""
+MAX_SEED_PAGES: Final = 100
+"""The most pages of one feed the seed reads: thirty days of a feed of ten entries a page and thirty a day,
+about 200 seconds of requests at dev's two-second pace."""
 
 Sleep = Callable[[float], Awaitable[None]]
 

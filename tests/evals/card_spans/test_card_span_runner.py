@@ -1196,3 +1196,185 @@ def test_the_last_lines_give_the_cost_and_the_splits_headline_figures(
         f"{STEM}__dev: cost $0.0000 (0 input, 0 output tokens); dev macro over 2 cards: selection F1 0.854, "
         "underline recall 0.792, read-text completeness 1.000; 0 refused" in lines
     )
+
+
+# --------------------------------------------------------------------------------------------
+# The hybrid: card.select on its own route (v1-e09-t12, the PM's ruling of 2026-12-12)
+# --------------------------------------------------------------------------------------------
+
+SONNET_4_6: Final = "anthropic.claude-sonnet-4-6"
+HYBRID_STEM: Final = f"{PINNED}__{SONNET_5_5}+{SONNET_4_6}"
+"""Both models in the stem, the select prompt's first, so a hybrid report never takes a one-model name."""
+
+SELECT_ON_5_5: Final = {
+    "model_id": SONNET_5_5,
+    "inference_profile": None,
+    "region": None,
+    "max_tokens": 16384,
+    "temperature": None,
+    "provider": "anthropic_api",
+    "effort": "medium",
+}
+
+
+def _hybrid_routing(root: Path) -> Path:
+    """Dev's routing file with card.select given the candidate's complex_reasoning route at medium, the
+    pricing file beside it: the hybrid's routing copy, kept outside the checkout."""
+    folder = root / "hybrid-routing"
+    folder.mkdir()
+    document = yaml.safe_load((REPO_ROOT / "config" / "model_routing.dev.yaml").read_text("utf-8"))
+    candidate = yaml.safe_load(
+        (REPO_ROOT / "config" / "candidate_routing.claude-5-5.yaml").read_text("utf-8")
+    )
+    document["prompt_routes"] = {
+        "card.select": {**candidate["routes"]["complex_reasoning"], "effort": "medium"}
+    }
+    routing_file = folder / "hybrid_routing.yaml"
+    routing_file.write_text(yaml.safe_dump(document), encoding="utf-8")
+    shutil.copyfile(REPO_ROOT / "config" / "model_pricing.yaml", folder / "model_pricing.yaml")
+    return routing_file
+
+
+def _answer_prompt_on(cassettes: Path, prompt_id: str, model_id: str) -> int:
+    """Restamp every answer to `prompt_id` under `cassettes` as `model_id`'s; how many were."""
+    count = 0
+    for path in sorted(cassettes.rglob("*.json")):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if document["request"]["prompt"]["prompt_id"] != prompt_id:
+            continue
+        route = document["response"]["route"]
+        route.update(model_id=model_id, provider="anthropic_api", inference_profile=None, region=None)
+        path.write_text(json.dumps(document), encoding="utf-8")
+        count += 1
+    return count
+
+
+def _hybrid_world(tmp_path: Path) -> tuple[InventedWorld, Path]:
+    world = build_invented_world(tmp_path / "world")
+    assert _answer_prompt_on(world.cassettes / "complex_reasoning", "card.select", SONNET_5_5) > 0
+    return world, _hybrid_routing(tmp_path)
+
+
+def test_a_hybrid_run_reports_each_prompt_s_route_and_both_models(tmp_path: Path) -> None:
+    world, routing_file = _hybrid_world(tmp_path)
+
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+
+    report = _report(world, HYBRID_STEM)
+    assert report["route"]["model_id"] == SONNET_4_6
+    assert (report["route"]["provider"], report["route"]["effort"]) == ("bedrock", None)
+    assert report["prompt_routes"] == {"card.select": SELECT_ON_5_5}
+    assert report["answered_by"] == sorted([SONNET_5_5, SONNET_4_6])
+    headline = (world.reports / f"{HYBRID_STEM}.md").read_text(encoding="utf-8").splitlines()[2]
+    assert (
+        "temperature the route's default). card.select on a route of its own: `claude-sonnet-5-5` "
+        "(provider `anthropic_api`, max_tokens 16384, effort medium). Split `all`" in headline
+    )
+
+
+def test_the_gate_never_takes_a_hybrid_report_for_prod_s_one_model(tmp_path: Path) -> None:
+    """Its route is prod's Sonnet 4.6, but Sonnet 5.5 answered card.select: answered_by says so."""
+    world, routing_file = _hybrid_world(tmp_path)
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+    import compare_evals  # noqa: PLC0415 - scripts/ is on the path above; the gate's own matcher
+
+    prod = {"model_id": SONNET_4_6, "max_tokens": 16384, "temperature": None, "effort": None}
+    problems = compare_evals.match_problems(
+        _report(world, HYBRID_STEM), pins={}, lock={}, route=prod, split_digest=""
+    )
+    assert [problem for problem in problems if problem.startswith(("route.", "answered_by"))] == [
+        f"answered_by is {sorted([SONNET_5_5, SONNET_4_6])!r}, not [{SONNET_4_6!r}] alone"
+    ]
+
+
+def test_a_report_with_no_prompt_routes_has_no_prompt_routes_key(world: InventedWorld) -> None:
+    assert harness.main(world.cli_arguments("--split", "all")) == 0
+    report = _report(world)
+    assert "prompt_routes" not in report
+    assert harness.recorded_replay(world.reports / f"{STEM}.json").prompt_routes == {}
+
+
+def test_a_hybrid_replay_refuses_a_selection_its_prompt_route_did_not_answer(
+    world: InventedWorld, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Sonnet 4.6 answered every call in these cassettes: they are not the hybrid's selections."""
+    routing_file = _hybrid_routing(tmp_path)
+
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 2
+    err = capsys.readouterr().err
+    assert f"card.select was answered by {SONNET_4_6}, not by its route's model {SONNET_5_5}" in err
+    assert not world.reports.exists()
+
+
+def test_a_hybrid_recording_goes_on_in_a_root_that_holds_its_own_models_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world, routing_file = _hybrid_world(tmp_path)
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    with pytest.raises(RouterReached):
+        harness.main(
+            world.cli_arguments(
+                "--split",
+                "all",
+                "--routing-file",
+                str(routing_file),
+                "--model-mode",
+                "record",
+                "--max-cost",
+                "1",
+            )
+        )
+
+
+def test_a_hybrid_recording_never_overwrites_another_model_s_selections(
+    world: InventedWorld, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sonnet 4.6's card.select answers fill this root: recording the hybrid's would overwrite them."""
+    routing_file = _hybrid_routing(tmp_path)
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    assert (
+        harness.main(
+            world.cli_arguments(
+                "--split",
+                "all",
+                "--routing-file",
+                str(routing_file),
+                "--model-mode",
+                "record",
+                "--max-cost",
+                "1",
+            )
+        )
+        == 2
+    )
+    assert (
+        f"holds card.select answers from {SONNET_4_6}; recording {SONNET_5_5} there"
+        in capsys.readouterr().err
+    )
+
+
+def test_a_one_model_recording_never_overwrites_a_hybrid_s_selections(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world, _ = _hybrid_world(tmp_path)
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    assert (
+        harness.main(world.cli_arguments("--split", "all", "--model-mode", "record", "--max-cost", "1")) == 2
+    )
+    assert (
+        f"holds answers from {SONNET_5_5}; recording {SONNET_4_6} there would overwrite them"
+        in capsys.readouterr().err
+    )
+
+
+def test_a_hybrid_report_replays_as_recorded_with_its_prompt_routes(tmp_path: Path) -> None:
+    world, routing_file = _hybrid_world(tmp_path)
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+    report = world.reports / f"{HYBRID_STEM}.json"
+
+    recorded = harness.recorded_replay(report)
+    assert recorded.prompt_routes == {"card.select": SELECT_ON_5_5}
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0

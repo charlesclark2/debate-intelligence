@@ -36,7 +36,8 @@ from __future__ import annotations
 import binascii
 import time
 from base64 import urlsafe_b64decode
-from collections.abc import Callable, Sequence
+from collections import defaultdict
+from collections.abc import Callable, Mapping, Sequence
 from datetime import timedelta
 from typing import Final
 from urllib.parse import urlsplit
@@ -45,6 +46,7 @@ import httpx
 from pydantic import ValidationError
 
 from debate_core.application.errors import ProviderError
+from debate_core.application.federated_dedupe import title_tokens
 from debate_core.application.ports.providers import Clock
 from debate_core.application.settings import HttpSettings, ProviderSettings, SearchProviderName
 from debate_core.domain.discovery import CandidateResult, ProviderQuery, ProviderResponse
@@ -61,14 +63,17 @@ from debate_core.integrations.discovery.feeds import (
     newest_first,
 )
 from debate_core.integrations.discovery.redaction import logger
+from debate_core.retrieval import registrable_domain
 
 __all__ = [
     "GOOGLE_NEWS_SEARCH_URL",
     "PROVIDER_NAME",
     "GoogleNewsRssProvider",
     "PublisherHeadlines",
+    "candidate_at",
     "candidate_from_item",
     "google_news_factory",
+    "headline",
     "is_google_hosted",
     "publisher_url_from_google_link",
     "search_url",
@@ -174,19 +179,63 @@ def _http_url(value: str) -> str | None:
     return value
 
 
+def _site(url: str) -> str | None:
+    """The registrable domain of `url`'s host (`npr.org` for `feeds.npr.org`); `None` when it has none."""
+    return registrable_domain((urlsplit(url).hostname or "").lower())
+
+
+def _is_front_page(url: str) -> bool:
+    """Whether `url` is a site's front page (no path beyond `/`, no query): it names the site, not a story."""
+    parts = urlsplit(url)
+    return parts.path in ("", "/") and not parts.query
+
+
 class PublisherHeadlines:
-    """The configured publishers' headlines, from the last read of each feed kept in the shared cache."""
+    """The configured publishers' headlines, from the last read of each feed kept in the shared cache.
+
+    Built by :meth:`read` from the entries the feed provider keeps for each configured feed, keyed by
+    the feed's site (its registrable domain) and the headline's :func:`title_tokens`, dedupe's own
+    normalization. An entry whose link is on another site, is a front page, or is Google's is left
+    out: it is not the publisher's own article. :meth:`url_for` then answers for one Google News item.
+    """
+
+    def __init__(self, links: Mapping[tuple[str, tuple[str, ...]], frozenset[str]] | None = None) -> None:
+        self._links = dict(links or {})
 
     @classmethod
     def read(cls, feeds: Sequence[FeedSource], cache: FeedCache) -> PublisherHeadlines:
-        """The headlines of `feeds` as `cache` holds them; a feed never read gives none."""
-        del feeds, cache
-        return cls()
+        """The headlines of `feeds` as `cache` holds them; a feed never read gives none and is not fetched."""
+        links: dict[tuple[str, tuple[str, ...]], set[str]] = defaultdict(set)
+        for feed in feeds:
+            cached = cache.get(feed.url)
+            site = _site(feed.url)
+            if cached is None or site is None:
+                continue
+            for entry in cached.entries:
+                if _site(entry.link) != site or _is_front_page(entry.link) or is_google_hosted(entry.link):
+                    continue
+                tokens = title_tokens(entry.title)
+                if tokens:
+                    links[(site, tokens)].add(entry.link)
+        return cls({key: frozenset(found) for key, found in links.items()})
 
     def url_for(self, entry: FeedEntry) -> str | None:
-        """The URL of the publisher's own entry with this item's headline; `None` when there is not exactly one."""
-        del entry
-        return None
+        """The URL of the publisher's own entry with this item's headline; `None` unless there is exactly one.
+
+        The publisher is the site of the item's `<source url>`, which is matched and never returned.
+        """
+        if entry.source_url is None:
+            return None
+        site = _site(entry.source_url)
+        if site is None:
+            return None
+        links = self._links.get((site, title_tokens(headline(entry))), frozenset())
+        if len(links) != 1:
+            return None
+        (link,) = links
+        if link.rstrip("/") == entry.source_url.rstrip("/"):
+            return None
+        return link
 
 
 def headline(entry: FeedEntry) -> str:
@@ -198,14 +247,14 @@ def headline(entry: FeedEntry) -> str:
     return title
 
 
-def candidate_from_item(entry: FeedEntry, *, url: str | None = None) -> CandidateResult | None:
-    """One Google News item as a news candidate at its publisher's URL; `None` when that cannot be found.
+def candidate_from_item(entry: FeedEntry) -> CandidateResult | None:
+    """One Google News item as a news candidate at the publisher URL decoded from its link, or `None`."""
+    url = publisher_url_from_google_link(entry.link)
+    return None if url is None else candidate_at(entry, url)
 
-    The URL is the one decoded from the item's link, or `url` when the caller found it another way.
-    """
-    url = url or publisher_url_from_google_link(entry.link)
-    if url is None:
-        return None
+
+def candidate_at(entry: FeedEntry, url: str) -> CandidateResult | None:
+    """One Google News item as a news candidate at its publisher's `url`; `None` if that is not valid."""
     try:
         return CandidateResult(
             provider=PROVIDER_NAME,
@@ -311,25 +360,30 @@ class GoogleNewsRssProvider:
                 continue
             for entry in outcome.entries:
                 items += 1
-                candidate = candidate_from_item(entry)
-                if candidate is None:
+                url = publisher_url_from_google_link(entry.link)
+                found_by_headline = False
+                if url is None:
                     if headlines is None:
                         headlines = PublisherHeadlines.read(self._publisher_feeds, self._cache)
-                    candidate = candidate_from_item(entry, url=headlines.url_for(entry))
-                    by_headline += candidate is not None
+                    url = headlines.url_for(entry)
+                    found_by_headline = url is not None
+                candidate = None if url is None else candidate_at(entry, url)
                 if candidate is None:
                     dropped += 1
                     continue
+                by_headline += found_by_headline
                 if candidate.url in seen_urls or not in_window(candidate.published_at, query.filters):
                     continue
                 seen_urls.add(candidate.url)
                 kept.append(candidate)
         if outcomes:
             logger.info(
-                "%s: %d of %d items dropped, publisher URL not resolvable without asking Google",
+                "%s: %d of %d items dropped, publisher URL not resolvable without asking Google; "
+                "%d resolved by headline in a configured publisher's feed",
                 self.name,
                 dropped,
                 items,
+                by_headline,
             )
         results = tuple(newest_first(kept, lambda candidate: candidate.published_at))[
             : query.filters.max_results

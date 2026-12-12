@@ -944,18 +944,24 @@ def an_item(title: str, source_url: str | None = "https://www.herald.example") -
 
 SECOND_HERALD_FEED_URL: Final = "https://www.herald.example/politics/feed/"
 UNREAD_FEED_URL: Final = "https://unread.example/feed/"
+GOOGLE_TOPIC_FEED_URL: Final = "https://news.google.com/rss/topics/CAAqSyntheticTopic"
 
 
 def headlines_cache() -> InMemoryFeedCache:
-    """Two Herald feeds and the Bulletin's, as the feed provider kept them; one configured feed never read."""
+    """Two Herald feeds, the Bulletin's and a Google News topic feed, as the feed provider kept them.
+
+    One configured feed was never read, and one feed was read but is not configured.
+    """
     cache = InMemoryFeedCache()
     herald = (
         a_feed_entry("Insurers file new rates for 2027's marketplace", HERALD_INSURERS_URL),
         a_feed_entry("Live updates: open enrollment", "https://www.herald.example/live/day-1"),
         a_feed_entry("Live Updates - Open Enrollment", "https://www.herald.example/live/day-2"),
         a_feed_entry("Rate filings, explained", "https://syndicate.example/herald/rate-filings"),
-        a_feed_entry("Coverage roundup", "https://www.herald.example/"),
+        a_feed_entry("Coverage roundup", "https://herald.example/"),
         a_feed_entry("Weekly digest", "https://www.herald.example"),
+        a_feed_entry("Health desk", "https://www.herald.example/health"),
+        a_feed_entry("***", "https://www.herald.example/2026/10/01/stars"),
         a_feed_entry("Senate votes on subsidies", "https://www.herald.example/2026/10/19/senate-votes"),
     )
     second_herald = (
@@ -965,6 +971,8 @@ def headlines_cache() -> InMemoryFeedCache:
     cache.put(CachedFeed(url=HERALD_FEED_URL, entries=herald))
     cache.put(CachedFeed(url=SECOND_HERALD_FEED_URL, entries=second_herald))
     cache.put(CachedFeed(url=BULLETIN_FEED_URL, entries=bulletin))
+    google_topic = (a_feed_entry("Full coverage of open enrollment", OPAQUE_LINK),)
+    cache.put(CachedFeed(url=GOOGLE_TOPIC_FEED_URL, entries=google_topic))
     cache.put(
         CachedFeed(
             url="https://unlisted.example/feed/",
@@ -979,6 +987,7 @@ HEADLINE_FEEDS: Final = (
     FeedSource(url=SECOND_HERALD_FEED_URL, publisher="Example Herald", review=FeedReview.COACH_REVIEWED),
     BULLETIN,
     FeedSource(url=UNREAD_FEED_URL, publisher="Example Unread", review=FeedReview.COACH_REVIEWED),
+    FeedSource(url=GOOGLE_TOPIC_FEED_URL, publisher="Google News", review=FeedReview.AWAITING_COACH_REVIEW),
 )
 
 
@@ -1010,6 +1019,9 @@ HEADLINE_FEEDS: Final = (
         pytest.param(an_item("Coverage roundup"), None, id="entry-at-the-front-page"),
         pytest.param(an_item("Weekly digest"), None, id="entry-at-the-bare-site"),
         pytest.param(
+            an_item("Health desk", "https://www.herald.example/health"), None, id="entry-at-the-source-url"
+        ),
+        pytest.param(
             an_item("Insurers file new rates for 2027's marketplace", "https://ledger.example"),
             None,
             id="source-not-configured",
@@ -1023,6 +1035,11 @@ HEADLINE_FEEDS: Final = (
             an_item("Insurers file new rates for 2027's marketplace", "https://news.google.com"),
             None,
             id="source-is-google",
+        ),
+        pytest.param(
+            an_item("Full coverage of open enrollment", "https://news.google.com"),
+            None,
+            id="entry-in-a-configured-google-feed",
         ),
         pytest.param(an_item("Insurers file new rates for 2027's marketplace", None), None, id="no-source"),
         pytest.param(an_item("Anything", "https://unread.example"), None, id="configured-feed-never-read"),

@@ -854,6 +854,40 @@ def test_format_json_writes_the_digest_as_json_and_prints_it(seams: Seams, tmp_p
     assert SENTINEL not in result.stdout
 
 
+def test_a_batching_providers_footer_counts_an_item_two_queries_of_one_search_kept_once(
+    seams: Seams, tmp_path: Path
+) -> None:
+    """v1-e08-t19, by hand from `courier_two_queries_one_item.xml`: politics x Senate asks `Senate
+    Congress` and `Senate Republicans` of the feeds in one call, and J answers both. Each query's call
+    still records it; the footer and the JSON count it once."""
+    seams.feeds.courier = "courier_two_queries_one_item.xml"
+
+    result = daily("politics", "--date", "2026-09-17", "--format", "json")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    data = envelope(result)["data"]
+    assert [(call["query"], call["results"]) for call in data["provider_calls"]] == [
+        ("bill Congress", 0),
+        ("Senate Congress", 1),
+        ("Senate Republicans", 1),
+        ("Senate election", 0),
+    ]
+    assert data["providers"] == [
+        {"provider": "rss", "outcome": "ok", "queries": 4, "failed": 0, "results": 1, "reasons": []}
+    ]
+    assert [(group["heading"], [r["title"] for r in group["results"]]) for group in data["groups"]] == [
+        ("Politics DA — Uniqueness", ["Senate Republicans in Congress block the stopgap spending measure"]),
+        ("Midterms DA — Uniqueness", []),
+    ]
+    written = json.loads((tmp_path / DIGESTS / "politics-2026-09-17.json").read_text(encoding="utf-8"))
+    assert written["providers"] == data["providers"]
+
+    table = daily("politics", "--date", "2026-09-17")
+
+    assert table.exit_code == ExitCode.OK, table.output
+    assert "rss: ok, 1 result from 4 queries" in table.stdout
+
+
 def test_a_feed_that_fails_makes_the_digest_partial_and_the_footer_says_so(
     seams: Seams, tmp_path: Path
 ) -> None:

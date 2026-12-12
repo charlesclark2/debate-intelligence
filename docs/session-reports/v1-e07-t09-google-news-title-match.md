@@ -10,37 +10,90 @@
 
 ## Summary
 
-The Google News provider now has a second way to find an item's real article. Before, it dropped
-any item whose link it could not decode offline. Now, when the item's `<source url>` is on a
-configured publisher's site and exactly one entry in that publisher's feeds has the same headline,
-the item takes that entry's URL. Headlines are normalized with dedupe's own
-`federated_dedupe.title_tokens`. Google gets no request beyond the search feed, and publishers
-get none either: the entries come from the shared feed cache, where the publisher-feed provider
-keeps its last read of each feed. An item matched in no feed is still dropped, and the log line now
-also counts the items resolved by headline. **The PM should look first at Deviations**: in a
-search that runs both providers at once, "already fetched for the same search" is usually the
-previous search's read. **For Blake (Dec 19-21) this changes nothing**: Google News is off in every
-topic file and in both the dev and prod profiles, and `military-ai.yaml` lists no publisher feeds.
+The Google News provider has a second way to find an item's real article. When an item's link
+cannot be decoded offline, its `<source url>` is on a configured publisher's site, and exactly one
+entry in that publisher's feeds has the same headline, the item takes that entry's URL. Headlines are
+normalized with dedupe's own `federated_dedupe.title_tokens`. The entries come from the feed cache,
+which holds the publisher-feed provider's last read of each feed (the PM ruled for this, option (a),
+on 2026-12-12). Google gets no request beyond the search feed, and publishers get none either. An item
+matched in no feed is still dropped, and the log line counts both the dropped and the resolved.
 
-**Before building, as the PM asked:**
+Under the PM's scope amendment of 2026-12-12, the task also turns this on for the Blake Tournament, on
+dev only. The dev profile enables `google_news`, `military-ai.yaml` turns Google News on, and seven
+defense and tech outlet feeds are configured for the military AI topic, awaiting the coach's review.
+Prod's profile is unchanged.
 
-* *Feeds a military AI search reads.* `military-ai.yaml` lists none. The rss provider reads every
-  committed topic file's feeds on every search (the container passes it all of `config/feeds/`):
-  politics.yaml's NPR, PBS NewsHour, Politico and The Hill, and health-insurance.yaml's KFF Health
-  News, NPR, STAT, Healthcare Dive, KFF and The Hill's health care section. Google News is off in
-  all three topic files and enabled in neither profile, so a military AI search asks Google News
-  nothing. Whether those outlets appear in Google News items for the topic was not measured: that
-  needs a live fetch, which is the operator's to run.
-* *What a recorded fixture drops today.* `google_news_search.xml` drops 2 of its 5 items: its only
-  current-format item ("Insurers file new rates", Example Herald, inside the window) and one whose
-  decoded URL is Google's own. The new `google_news_title_match.xml` dropped 9 of 10 before this
-  change. After it, with the two publisher feeds read, it drops 7 and resolves 2 by headline.
+**What the PM and the coach should read first: the measured yield is small.** In a Google News search
+recorded on 2026-12-12 (five military AI queries, 340 distinct items):
+
+* **No item decodes offline.** Without the headline match, every one of the 340 is dropped.
+* **Only DefenseScoop appears** among the ten outlets the PM named (2 items), and the headline match
+  resolves 1 of those 2.
+* **The feeds reach back only 2 to 4 days**, while 255 of the 340 items are older than 2 days. So the
+  headline match can only resolve recent stories, from outlets Google actually lists.
+* **The new feeds themselves match none of the five queries** in the four feed bodies saved that day
+  (85 entries), because the rss provider needs every word of a query in a title or snippet. Only the
+  single word "AI" matched, 8 entries.
+
+So for Blake this change adds a handful of current-news results, not a stream. The section for the
+coach has the table and the warm-up search. Under Follow-up work are the two changes that would
+raise the yield: keeping a rolling history of feed entries, and feeds from the outlets Google
+actually lists.
+
+## For the coach: the proposed feeds, and one warm-up search
+
+**Feeds proposed for `config/feeds/military-ai.yaml`.** Each feed URL was found on the outlet's own
+home page in the operator's survey of 2026-12-12, then checked with the operator's feed check
+(`python -m debate_core.integrations.discovery.feed_check --url ...`) the same day. The seven that
+passed are configured with `review: awaiting_coach_review`; strike any row at review. The Google News
+columns count items whose `<source url>` is on the outlet's site, in the recorded search described
+below (340 items).
+
+| Outlet | Feed URL, and where it was found | Feed check, 2026-12-12 | In the recorded Google News search | Resolved by headline | Configured |
+|---|---|---|---|---|---|
+| Defense One | `https://www.defenseone.com/rss/all/`, linked in the home page | HTTP 200, 23 entries, all dated, newest Dec 11 | 0 items | - | yes, awaiting review |
+| Breaking Defense | `https://breakingdefense.com/feed/`, declared in the home page's head | HTTP 200, 15 entries, all dated, newest Dec 12 | 0 items | - | yes, awaiting review |
+| DefenseScoop | `https://defensescoop.com/feed/`, declared in the home page's head | HTTP 200, 10 entries, all dated, newest Dec 11 | 2 items | 1 of 2 | yes, awaiting review |
+| War on the Rocks | `https://warontherocks.com/feed/`, linked in the home page | HTTP 200, 100 entries, all dated, newest Dec 11 | 0 items | - | yes, awaiting review |
+| Lawfare | none found: the home page refused the survey (HTTP 403) | not run | 0 items | - | no |
+| Just Security | `https://www.justsecurity.org/feed/`, declared in the home page's head | HTTP 200, 10 entries, all dated, newest Dec 11 | 0 items | - | yes, awaiting review |
+| The Register | none found: the home page links no feed | not run | 0 items | - | no |
+| Wired | `https://www.wired.com/feed/rss`, declared in the home page's head (the whole site, not only AI) | HTTP 200, 50 entries, all dated, newest Dec 12 | 0 items (1 from WIRED Middle East, `wired.me`, another site) | - | yes, awaiting review |
+| MIT Technology Review | `https://www.technologyreview.com/feed/`, linked in the home page | HTTP 200, 10 entries, all dated, newest Dec 11 | 0 items | - | yes, awaiting review |
+| Bulletin of the Atomic Scientists | `https://thebulletin.org/home/feed/`, declared in the home page's head | HTTP 403, refused, twice | 0 items | - | no: a feed that refuses would mark searches partial |
+
+Breaking Defense and DefenseScoop also declare a comments feed. Both answered with no entries, and
+neither is proposed.
+
+**The recorded Google News search.** The operator fetched Google News's RSS search on 2026-12-12 for
+five queries: the topic preset ("artificial intelligence for offensive military operations"),
+"military AI", "autonomous weapons", "military AI arms race" and "AI nuclear command and control". The
+window was 2026-11-12 to 2026-12-13, in the US English edition, using the provider's own `search_url`.
+That gave 340 distinct items from 249 sources. The sources with the most items were SCMP and Yahoo (8
+each), then The Defense Post and Bloomberg (5), then Military.com, The Guardian, Business Insider,
+The New York Times and the ICRC (4). Outlets already configured for other topics appear too: NPR (3),
+The Hill (1) and PBS (1). The answers and the outlets' pages stay in the session's scratch folder,
+outside the repository, because they carry real headlines and the repository's fixtures are
+synthetic. The figures above were counted from them offline, with the shipped `PublisherHeadlines`.
+
+**The warm-up search, before cutting on Monday.** On each machine that will search, run one military
+AI search first. Any query will do:
+
+```bash
+debate-research search "autonomous weapons" --topic ld-2027-jan-feb-military-ai
+```
+
+That search reads every configured feed into the machine's feed cache, but its own Google News
+results can't be matched by headline yet: the first search on an empty cache matches nothing. Every
+search after it matches against the read made by the search before it, so keep searching on the same
+machine. Feeds hold only their last 2 to 4 days, so warm up on the day of cutting, not days ahead.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
 | `title-match` — Title match | Done | `PublisherHeadlines` in `google_news_rss.py`, wired into `GoogleNewsRssProvider.search`; three new feed fixtures; 24 new tests (7 functions, 18 of them cases of one rule test) and one updated log pin in `test_feeds.py` |
+| Scope amendment of 2026-12-12 (no plan node; goal criteria ac2-ac4) | Done | Spec comment as its own commit (`ea3e811`); dev profile and `military-ai.yaml`; seven feeds proposed; profile, feed-list, doctor and search-footer pins; a smoke check |
 
 ## Acceptance criteria
 
@@ -48,6 +101,9 @@ topic file and in both the dev and prod profiles, and `military-ai.yaml` lists n
 |---|---|---|
 | ac1 — an item whose headline is in a configured publisher's fetched feed takes that entry's URL, and one in no feed is dropped and counted, by recorded fixtures shown failing first | PASS | **Red**, against a skeleton that matched nothing (commit `4dd3cd6`): `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/integrations/discovery/test_feeds.py -q -p no:cacheprovider --tb=no -rf` → `10 failed, 102 passed` (22 new tests then; the two guard cases named under Mutants came after). Every failure is an assertion on the new behaviour or on the new log clause, none an import or collection error. **Green**, same command → `114 passed` (the 24 new tests and the 90 already there). The recording test `test_google_news_items_take_the_url_of_their_headline_in_the_publishers_own_feed` compares against `google_news_title_match.expected.json`, written by hand. `test_google_news_drops_and_counts_headlines_found_in_no_configured_feed` pins `google_news: 7 of 10 items dropped, publisher URL not resolvable without asking Google; 2 resolved by headline in a configured publisher's feed` |
 | Node `title-match`: Feed tests pass (`uv run pytest packages/debate_core/tests/integrations/discovery/test_feeds.py`) | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests/integrations/discovery/test_feeds.py` → `114 passed in 4.34s` |
+| ac2 — dev only: the dev profile enables google_news and military-ai.yaml sets google_news.enabled true; prod unchanged | PASS | `test_the_committed_profiles_enable_the_smoke_passed_providers_semantic_scholar_last_and_no_credential` pins dev's list as the six before plus `google_news`, and prod's unchanged. `test_every_committed_feed_is_coach_reviewed_or_proposed_and_google_news_is_on_only_for_military_ai` pins Google News on for `military-ai` alone. In `test_search_command.py`, the committed-profile footers show `google_news: ok, 3 results` and a Google request on dev, and neither on prod. Doctor's committed-profile rows show "Google News no key needed" on dev only. The new smoke check `test_the_dev_build_enables_google_news_and_its_military_ai_topic_turns_it_on` passes. With `dev.toml` and `military-ai.yaml` put back to their earlier versions, the profile pin, the feed-list pin and the smoke check each fail for their reason (`3 failed, 57 passed`); restored, they pass |
+| ac3 — the proposed defense and tech feeds as a table for the coach, each with its URL as found on the outlet's own page and whether it shows up in a recorded Google News military AI search; configured as proposed, awaiting review | PASS | The table above. The URLs come from the operator's survey (one GET per home page; declared `<link rel="alternate">` feeds, or feed links in the page body); the feed check is the operator's run of `feed_check --url` on 8 URLs (`8 feeds checked, 1 failed`, the Bulletin's 403); the Google columns are counted offline from the recorded search. `AWAITING_COACH_REVIEW_FEEDS` in `test_feed_config.py` pins the seven configured feeds and their review state |
+| ac4 — a warm-up step for the coach | PASS | "The warm-up search, before cutting on Monday", above |
 
 **Forbidden entries.** *Any request to Google beyond the RSS search feed*: the recording tests
 assert that the only request sent is the search URL. The provider sends no other request at all,
@@ -68,117 +124,133 @@ To make sure no guard was covered only by another one, I first added cases that 
 answers: a front page on a different host from the source URL, an entry at a source URL that has a
 path, a configured Google News topic feed, and an entry with no words.
 
-**Other checks, once, before this report:**
+**Other checks, once, at the end:**
 
-* `uv run --frozen pyright` (whole project, as CI runs it) → `0 errors, 0 warnings, 0 informations` (34 s).
+* `uv run --frozen pyright` (whole project) → `0 errors, 0 warnings, 0 informations`. The first run
+  after the feed-list change found one error (a set typed without its review field). It was fixed in
+  `7270743`.
 * `uv run --frozen ruff check .` → `All checks passed!`; `uv run --frozen ruff format --check .` → `2298 files already formatted`.
 * `uv run --frozen lint-imports` → `Contracts: 22 kept, 0 broken`; `scripts/check_thin_handlers.py` → `OK: 77 ... handlers within 25 statements`.
 * `uv run scripts/validate_specs.py` → `OK: 702 files, 41 epics, 639 tasks, 22 releases`.
-* The test directory of what changed: `packages/debate_core/tests/integrations/discovery` → `1314 passed in 3.62s`.
-* **The slow tests that call search**, as the PM asked: `tests/integration/test_e2e_research.py` and
-  `tests/integration/test_e2e_failures.py` (the only slow-marked files that run a search; the third
-  match, the Lambda-image SQLite check, is left to validate-dev) through
-  `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python scripts/ci_slow_tests.py --test-files <those two> --junit ... --summary ...`
-  → `11 passed in 4.41s`.
-* **The affected set did not fit in two minutes.** `uv run scripts/affected_tests.py --run --slow`
-  chose 140 test files (5,986 tests) and was stopped at its 115-second limit. By then 3,096 had
-  passed and none had failed. The import of `federated_dedupe` and `debate_core.retrieval` into
-  the Google News module widens the set to the CLI. As agreement 10 says, the full set is left to
-  the pull request's `ci` check, with no hand-off. Within the two minutes I ran the always-run list
-  plus the CLI tests that name Google News (`tests/architecture/`, `tests/specs/`, the CLI's
-  `test_app.py`, `test_help_rendering.py`, `test_container_factories.py`, `test_search_command.py`,
-  `test_installation.py`, `test_presenters_no_provider_hint_and_partial_message.py`,
-  `commands/test_doctor.py`, `commands/test_doctor_providers.py`) → `636 passed in 39.83s`.
+* **Slow tests**, through `scripts/ci_slow_tests.py` as CI's `slow-tests` job runs them: the slow
+  tests that call search (`tests/integration/test_e2e_research.py`, `tests/integration/test_e2e_failures.py`)
+  and every test file this branch changed → `11 passed in 5.33s` (only the two end-to-end files hold
+  slow tests).
+* **The affected set is over two minutes, so it is left to the pull request's `ci` check.** With the
+  first part alone it was 140 files (5,986 tests) and was stopped at 115 seconds, with 3,096 passed
+  and none failed. The dev profile and feed-list changes bring it to 282 files. Within the bound I
+  ran:
+  * the always-run list, the docs tests, the changed test directories, every CLI test that reads the
+    committed dev profile or names Google News, `tests/config`, and the smoke files that read the
+    dev profile's providers (`test_search_smoke.py`, `test_cli_smoke.py`, `test_daily_smoke.py`)
+    → `2432 passed, 1 failed in 62.57s`. The failure was the doctor rows pin on dev, fixed in its own
+    commit; `packages/debate_cli/tests/commands/` then → `578 passed`;
+  * the remaining tests that load `config/profiles` (presenters, store, landscape, settings,
+    `test_stamp_build.py`, `test_launchd_install.py`, `test_store_cli.py`) → `540 passed in 47.99s`.
 
 ## Files changed
 
-* `packages/debate_core/src/debate_core/integrations/discovery/google_news_rss.py`: `PublisherHeadlines`
-  (read from the feed cache, `url_for` per item), `headline` and `candidate_at` split out of
-  `candidate_from_item` (whose behaviour is unchanged), the provider's second resolution route and its
-  count in the log line, and the module docstring.
-* `packages/debate_core/src/debate_core/integrations/discovery/feed_config.py`: one docstring sentence on
-  the two ways an item can now be resolved.
-* `packages/debate_core/tests/integrations/discovery/test_feeds.py`: the new tests, and the existing log
-  pin, which gains the `0 resolved by headline` clause.
-* `packages/debate_core/tests/fixtures/discovery/feeds/`: `herald_rss.xml`, `bulletin_rss.xml`,
-  `google_news_title_match.xml` and its `.json` recording and `.expected.json` (all written by hand,
-  synthetic, `.example` hosts), and their README entries.
-* `plan_specs/.../t09-google-news-title-match.yaml`: phase `Succeeded`.
+* `packages/debate_core/src/debate_core/integrations/discovery/google_news_rss.py`: `PublisherHeadlines`,
+  `headline` and `candidate_at`, the provider's second resolution route and its count in the log
+  line, and the module docstring. `feed_config.py`: one docstring sentence.
+* `packages/debate_core/tests/integrations/discovery/test_feeds.py` and
+  `packages/debate_core/tests/fixtures/discovery/feeds/`: the headline-match tests and hand-written
+  fixtures (`.example` hosts), and their README entries.
+* `config/profiles/dev.toml`: `google_news` enabled last, with its comment. `config/feeds/military-ai.yaml`:
+  Google News on, and the seven proposed feeds, each with its feed check in a comment.
+* `packages/debate_core/tests/integrations/discovery/test_feed_config.py`,
+  `packages/debate_cli/tests/test_config_command.py`, `packages/debate_cli/tests/commands/test_doctor_providers.py`,
+  `packages/debate_cli/tests/test_search_command.py`: the committed-profile and committed-feed pins.
+  The search test's fake network now answers Google's search URL with the hand-written Google answer,
+  where before it served a publisher feed for every host.
+* `tests/smoke/test_search_smoke.py`: the dev build's Google News smoke check.
+* `plan_specs/.../t09-google-news-title-match.yaml`: the PM's ruling and amendment as a comment (its
+  own commit), `constraints.packages` widened to the files the amendment names plus `tests/smoke`,
+  ac2-ac4, and the phase.
 
 ## Deviations from the spec
 
-* **"Already fetched for the same search" is the latest read of that feed, which in a search that
-  asks both providers is usually the previous search's.** The two providers share only the feed
-  cache, and the federated search runs them at the same time in one `TaskGroup`. Google News answers
-  after one request, while the feed provider reads every configured feed four at a time, so Google
-  News usually looks at the cache before this search's read has landed. It then matches against the
-  feed provider's previous read (the CLI keeps it in `<data dir>/feeds/` between commands), and on a
-  machine whose cache holds nothing it matches nothing. A stale read can only miss a headline newer
-  than it; it cannot give a wrong URL, because every match is still the publisher's own entry with
-  that headline. Two other designs would make it this search's read, and both reach outside this
-  task's packages:
-  * Google News waits for the feed provider's read, through one object the container hands both
-    factories. That touches `debate_cli/container.py`, which is outside `constraints.packages`.
-  * Google News fetches the matched publisher's feeds itself, conditionally, through the shared
-    cache. That needs no container change, but it sends publishers requests the spec did not ask
-    for: one per expanded query, because Google News answers each query separately.
-
-  I took the cache read because it sends no request at all. The PM can rule to keep it, or file one
-  of the other two.
-* **The match is by site, not by host.** The spec says "an item's `<source url>` host is a
-  configured publisher". Google gives the outlet's home page (`www.npr.org`), while the configured
-  feed is usually on another host (`feeds.npr.org`, `rss.politico.com`), so exact hosts would almost
-  never match. The match uses the registrable domain (`debate_core.retrieval.registrable_domain`, the
-  same site rule dedupe uses), and every configured feed on that site counts as the publisher's own.
-  That includes The Hill's two feeds.
+* **"Already fetched for the same search" is the feed cache's last read** of each feed. In a search
+  that runs both providers at once, that is usually the previous search's read. The PM ruled to keep
+  this (option a, 2026-12-12). The warm-up step exists because of it.
+* **The match is by site, not by host.** Google gives the outlet's home page (`www.npr.org`), while
+  the feed is usually on another host (`feeds.npr.org`), so the match uses the registrable domain,
+  the same site rule dedupe uses.
+* **Google News is enabled on dev before its live smoke was recorded.** v1-e07-t13 forbade enabling
+  a provider whose smoke had not passed, and `test_config_command.py` named the profile lists for that
+  rule. The PM's amendment overrides it for dev; the profile comment and the pin's docstring say so.
+  The surveyed Google search shows the endpoint answering, but the provider itself has not been run
+  live through the CLI (Operator follow-ups).
+* **"Prod is unchanged" holds for Google News, not for the feeds.** The feed lists are shared by every
+  profile, and prod enables `rss`, which reads every topic file's feeds on every search. Once this
+  reaches main, prod searches will read the seven feeds too, still marked awaiting review. Making a
+  feed dev-only would need code. **The PM's call:** let prod read them, or have the promotion wait for
+  the coach's review, or file a task for per-profile feeds.
+* **Every dev search asks Google News and reads the new feeds**, not just military AI ones. `search`
+  reads every topic file (only `daily` reads its preset's topics), and a topic file turning Google
+  News on turns it on for every search. An NHI search on dev now asks Google News too: the
+  committed-profile NHI tests show it.
+* **The smoke check was added under the amendment.** The first report said none was needed, because
+  no profile enabled Google News. The amendment changed that, and `tests/smoke` was added to
+  `constraints.packages`.
+* **One of my commits left tests red for a while.** `83f93cd` enabled Google News on dev before I had
+  run the committed-profile search and doctor tests. `d404c16` and the doctor commit fixed them. Each
+  commit's message says so.
 
 ## Decisions and assumptions
 
-* **"Normalized as dedupe normalizes titles" means equal `title_tokens`**, the function dedupe
-  normalizes with, imported, not copied. Dedupe's `titles_agree` also lets a title drop its subtitle.
-  That rule is about two providers' copies of one paper, not about "the same headline", so it is not
-  used here.
-* **Exactly one entry or none.** When two entries on the site share the normalized headline at
-  different links (live blogs, daily digests), the item is dropped rather than guessed. The same link
-  listed in two of the publisher's feeds counts once.
-* **Only the publisher's own article is taken.** An entry linking to another site (a syndicator), to
-  a front page, to the item's own `<source url>`, or to Google is never a match, so the citation names
-  the outlet it was read at.
-* **The candidate keeps Google's fields** (its title without the ` - Publisher` suffix, its date, its
-  `<source>` name as the publication, its item id). Only the URL comes from the feed entry, as the spec
-  says.
-* **Counting.** An item is "dropped" when neither route gives it a URL, as before, and "resolved by
-  headline" only when it also makes a valid candidate. An item resolved and then outside the window is
-  neither, as before. The log line keeps its first half word for word and adds `; N resolved by
-  headline in a configured publisher's feed`, with counts only and never a title.
-* **No smoke check.** The search output users see does not change. No committed profile enables
-  `google_news` and no topic file turns it on, so a user's search output and exit codes are the same,
-  and no smoke or integration test searches Google News. Working agreement 5 applies once a profile
-  or topic turns Google News on, and that change is a config task of its own.
-* The model router, routing files and `cut` were not touched, as the PM asked.
+* **"Normalized as dedupe normalizes titles" means equal `title_tokens`**, imported, not copied.
+  Dedupe's subtitle rule (`titles_agree`) is for two copies of one paper, so it is not used.
+* **Exactly one entry or none**: a headline two entries share is not guessed. **Only the publisher's
+  own article**: an entry on another site, at a front page, at the item's `<source url>` or on Google
+  never matches.
+* **The candidate keeps Google's fields** (title without the ` - Publisher` suffix, date, `<source>`
+  name, item id); only the URL comes from the feed entry.
+* **Google News goes last in dev's `enabled`**, so the other providers keep their order and their
+  ranking ties.
+* **What "found on the outlet's own page" admitted.** A `<link rel="alternate">` in the head, or a feed
+  link in the page body (Defense One, War on the Rocks, MIT Technology Review). No URL was guessed or
+  taken from memory. An outlet whose page gave none (The Register) or refused (Lawfare) is in the
+  table as not found.
+* **Whole-site feeds over section feeds.** Every proposed feed is the one the home page offers. The rss
+  provider keeps only entries matching the query, so a broad feed costs reading time, not noise.
+* **Real headlines stay out of the repository.** The survey's pages, feeds and Google answers are in
+  the session's scratch folder, and the report gives counts and site names only.
+* The model router, routing files and `cut` were not touched.
 
 ## Operator follow-ups
 
-None. No live fetch was run. The question of whether NPR, PBS NewsHour, Politico or The Hill appear
-in Google News items for the military AI topic is answered only by a live fetch. That hand-off is
-offered under Follow-up work and needs the PM's word first.
+None is required for this task's criteria. One live check is recommended before the dev build reaches
+the coach, and it needs the PM's word because it writes to the operator's own dev data directory. It
+is Google News's live smoke through the CLI on this branch, which also rehearses the warm-up: the same
+search twice. Expected runtime is about a minute.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e07-t09-google-news-title-match
+DEBATE_ENV=dev uv run debate-research search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss
+DEBATE_ENV=dev uv run debate-research search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss
+```
+
+Success: both exit 0 or 7, never 3, and each footer names `google_news: ok`. The second search can
+match headlines against the first one's feed read, so its `google_news` count is usually as high as
+the first's or higher; Google may return different items between the two.
 
 ## Follow-up work
 
-* **For Blake, the code is not the blocker; the configuration is** (PM, coach). Google News can only
-  help a military AI search when (1) `google_news` is in the dev profile's `providers.enabled`, (2)
-  `military-ai.yaml` sets `google_news.enabled: true`, and (3) the publishers Google lists for the
-  topic have configured feeds: defense and tech outlets such as Defense News, Breaking Defense or
-  DefenseScoop, each added with `review: awaiting_coach_review` and its own feed check. Right now the
-  only configured feeds are politics and health. Whether that is worth doing before Monday is the
-  coach's call. Even with all three, only items whose headline is still in the publisher's feed
-  resolve.
-* **`config/feeds/README.md` lines 36-38** still say that most Google News items "are dropped and few
-  results" come back. That is still broadly true, but it does not mention the headline route. The file
-  is outside this task's packages; one sentence would fix it in whichever task next touches the
-  topic files.
-* **This search's read instead of the last one** (see Deviations), if the PM rules for it: a task in
-  E07 that gives both factories a shared read of the publisher feeds through the container.
+* **This search's read instead of the last one** (option b, filed as the PM ruled): a task in E07 that
+  has the container hand both providers one shared read of the publisher feeds, so a search's Google
+  News items match the feeds that same search read, and no warm-up is needed.
+* **A rolling history of feed entries** (E07, p2 if Blake matters): keep each feed's entries for the
+  length of a search window (30 days), not only its last read. Feeds hold 2 to 4 days, while three
+  quarters of the recorded Google News items are more than 2 days old, and over half more than a week. This is what would raise the
+  headline match's yield, and the rss provider's too.
+* **Feeds from the outlets Google actually lists** (the coach): The Defense Post, Military.com, the
+  ICRC and others in the recorded search's top sources. Each would need the same survey and feed
+  check.
+* **Prod and the military AI feeds** (see Deviations): per-profile feed lists, if the PM wants prod
+  untouched.
+* **`config/feeds/README.md`** still says Google News is off on every topic and does not mention the
+  headline route. The file is outside this task's packages.
 
 ## PM review
 

@@ -88,7 +88,7 @@ def test_every_committed_feed_is_coach_reviewed_or_proposed_and_google_news_is_o
 ):
     """Every committed feed is one the coach kept or one proposed for review, and says which: nothing
     claims a review the coach has not given."""
-    committed: set[tuple[str, str, str]] = set()
+    committed: set[tuple[str, str, str, FeedReview]] = set()
     for topic in load_feed_directory(CONFIG_FEEDS):
         assert topic.feeds or topic.government_providers, (
             f"{topic.topic} lists no feeds and no government source"

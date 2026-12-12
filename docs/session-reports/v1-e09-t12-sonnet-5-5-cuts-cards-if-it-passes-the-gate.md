@@ -6,11 +6,28 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+**Case H2 applied: dev's card.select moves to Sonnet 5.5; card.markup and model.repair stay on Sonnet
+4.6.** On the held-out split, the hybrid selected at macro F1 0.569 against Sonnet 4.6's 0.535.
+Its underline recall was 0.350 against 0.424, which is 0.074 below: more than 0.02 but within the
+PM's 0.10. Sonnet 5.5 alone also selected better on held-out (F1 0.569). But it underlined at 0.162,
+and it fails three of the four event floors. The hybrid fails only the held-out underline rule.
+
+What was built:
+
+* The router change: a routing file's `prompt_routes` give one prompt a route of its own.
+* Harness support for a candidate that is a hybrid.
+* The dev routing move, held by a routing test that computes the case from the committed reports.
+
+Prod's routing, `config/promoted.yaml` and the thresholds are untouched. The literal gate against main
+passes and measures only the promoted Sonnet 4.6 report.
+
+**What the PM should look at first:** a dev build carrying this needs the Claude API key for every
+live model command, not only for cutting. So the coach runs it from inside the main checkout, as
+ruling 1 already has them do, and reruns `doctor --claude` after the Wed Dec 16 reinstall.
 
 ## Plan nodes
 
@@ -18,7 +35,7 @@
 
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `sonnet-5-5-cuts-cards-if-it-passes-the-gate` | Done | 5.5's dev split at two effort levels, held-out once at medium; the hybrid built and recorded on dev, then held-out once; both split-all replays committed; dev routing moved under case H2 |
 
 ## Acceptance criteria
 
@@ -26,11 +43,37 @@
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: dev at two effort levels; held-out once at the chosen one; the `--split all` replay committed with usage and cost | PASS | The operator recorded on 2026-12-12: dev low $0.818, dev medium $0.867, held-out medium $0.6813, every run exit 0. Medium was chosen on the dev figures alone (Decisions). `run_card_span_eval.py --split all` from the medium root reproduced both per-split recordings. Committed: `card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.{json,md}` (`19a4b1f`): 30 cards, 60 calls, 0 repairs, 429,217 / 68,977 tokens, $1.548204. |
+| ac2: the gate and compare tables in the report; each candidate's held-out selection F1 against Sonnet 4.6; dev's routing follows the PM's rule, by a routing test; the case recorded | PASS | The tables are under [The gate and the compare tables](#the-gate-and-the-compare-tables). Case H2: hybrid F1 0.568758 against 0.534882; underline recall 0.350066 against 0.424412, 0.074346 below. `tests/evals/card_spans/test_dev_routing.py`: 5 passed; red first (1 failed: `assert set() == {'card.select'}`); six planted breaks, all caught. |
+| ac3: `prompt_routes`, read only where a call's route is resolved, by tests written red first; the harness records, guards, replays and reports a hybrid; the operator records the hybrid's dev split, then held-out once | PASS | `9bbd064`. Red first: core 18 failed / 1 passed, harness 7 failed / 1 passed. Ten planted breaks, all caught. The operator recorded on 2026-12-12: hybrid dev (43 calls, 3 repairs, $0.7841), then held-out once (22 calls, 2 repairs, $0.7795), both exit 0. The split-all replay reproduced both and is committed (`19a4b1f`): 30 cards, 65 calls, 5 repairs, 434,656 / 43,395 tokens, $1.563572. |
+| Node: `uv run pytest tests/evals/card_spans -k "routing or promoted or baseline"` | PASS | 18 passed in 4.06 s |
 
 ## Files changed
 
 <!-- Group by package or directory; one line on why each group changed. -->
+
+* `packages/debate_core/src/debate_core/integrations/models/`: `routing_policy.py` (`prompt_routes`,
+  `for_prompt`, `class_policy`), `provider_dispatch.py` (`PromptRouteRouter`), `factory.py` (builds a
+  prompt's routers over its own policy), `usage_router.py` (the budget's pricer prices a prompt's route).
+* `packages/debate_core/tests/integrations/models/test_prompt_routes.py`: the mechanism's tests.
+* `scripts/run_card_span_eval.py`, `tests/evals/card_spans/report.py`: a hybrid's report (its
+  `prompt_routes`, a stem naming both models) and per-prompt model guards for recording and replay.
+* `tests/evals/card_spans/test_card_span_runner.py`: the hybrid's harness tests; pins for the three
+  new committed reports.
+* `tests/evals/card_spans/test_dev_routing.py` (new): dev's routing follows the PM's rule, computed from
+  the committed reports.
+* `tests/evals/card_spans/invented_corpus.py`: the invented test world names its own class-routes
+  routing file, so it no longer depends on dev's.
+* `tests/evals/baselines/card_spans/`: Sonnet 5.5's dev report and split-all report, and the hybrid's
+  split-all report (`.json` and `.md` each).
+* `config/model_routing.dev.yaml`: `prompt_routes: card.select` on Sonnet 5.5 (anthropic_api,
+  medium), with a comment giving the figures.
+* `packages/debate_core/tests/application/test_budget.py`, `tests/scripts/test_stamp_build.py`,
+  `tests/scripts/test_run_card_span_eval_claude_routes.py`: tests that read dev's committed routing,
+  updated for card.select's own route (see Deviations).
+* `docs/runbooks/claude-api-provider.md` (new section on `prompt_routes`) and
+  `docs/runbooks/prompt-promotion.md` (the harness's default routing is now the hybrid).
+* The spec (the PM's rulings and amended criteria) and this report.
 
 ## Deviations from the spec
 
@@ -42,6 +85,40 @@
   `COMMITTED_REPORTS_REPRODUCE`; `test_every_committed_report_is_listed_with_whether_it_reproduces`
   failed on it and `587656d` added the entry. Found by running the card span tests before the next
   change, not by CI.
+* **Two test files outside `constraints.packages`.** `tests/scripts/test_stamp_build.py` and
+  `tests/scripts/test_run_card_span_eval_claude_routes.py` read dev's committed routing, as does
+  `packages/debate_core/tests/application/test_budget.py`, which is inside. The move broke all three
+  (`faf9e7a`, `cc4e6f9`), so they were updated with it. Only the routes they expect changed; none of
+  the rules they test did:
+  * the stamped-build test gives a dev build a stand-in router for each provider its routing names;
+  * the budget test prices dev's largest card call on Sonnet 5.5: $0.457184, which leaves $9.542816
+    of the $10 day. Prod's is still $0.685776 on Sonnet 4.6.
+
+  With dev's prompt route removed again, all three fail at their assertions and prod's case passes.
+  If the PM wants `tests/scripts` in the spec's packages, that is a one-line amendment.
+* **The harness's default run is now the hybrid.** `run_card_span_eval.py` reads
+  `config/model_routing.dev.yaml` by default, so its default record and replay now use the hybrid's
+  routes, and a recording needs the Claude key. The prompt-promotion runbook says so and names
+  `--routing-file config/model_routing.prod.yaml` for a candidate on the class routes alone. The
+  invented test world now names its own class-routes routing file, so the harness's tests no longer
+  follow dev's routing.
+* **The whole affected set was not run in the session.** `affected_tests.py` selects 828 of 828 test
+  files: the root conftest imports `debate_core.integrations.models`, and its `factory.py` changed.
+  That is the whole suite, which a session does not run (working agreement 10); the pull request's
+  CI runs it. Run instead, bounded at 115 s each:
+  * every test file that names the changed code or dev's routing: 1614 passed;
+  * the cut tests, plus the tests that load dev settings in live or record mode: 719 passed;
+  * `scripts/ci_slow_tests.py` on 27 cut-test files: no slow test among them, so none ran; exit 0.
+  * the tests that read the prompt-promotion runbook, the session reports, or the
+    single-interpreter rule: 393 passed;
+  * the 95 files a runbook-only change selects (`affected_tests.py --diff 570e0fa`): stopped at the
+    115 s limit under load average 8.5, with no failure in the 57% that ran.
+
+  Also clean: ruff check and format over the repository, whole-project pyright (0 errors),
+  `lint-imports` (22 kept), `check_thin_handlers.py`, `docs_index.py --check-descriptions`,
+  `check_links.py`, `check_command_blocks.py --base origin/dev`, check-merge-conflict and
+  `validate_specs.py`. `origin/dev` gained three commits during the session. None touches this
+  task's files or spec, so no sync was needed.
 
 ## Decisions and assumptions
 
@@ -189,6 +266,153 @@
   router at `claude-sonnet-5-5`, card.markup and model.repair on the Bedrock router at
   `anthropic.claude-sonnet-4-6`.
 
+### The held-out results and the case
+
+Held-out macro means, unrounded. Sonnet 4.6's are the held-out aggregate of the report
+`config/promoted.yaml` names. The other two are the held-out aggregates of the committed split-all
+reports, which equal the operator's recordings.
+
+| Held-out, macro | Sonnet 4.6 (promoted) | Sonnet 5.5, medium | Hybrid |
+|---|---|---|---|
+| Selection F1 | 0.534882 | 0.568704 | 0.568758 |
+| Underline recall | 0.424412 | 0.161682 | 0.350066 |
+| Underline recall below Sonnet 4.6 | | 0.262730 | 0.074346 |
+| Read-text completeness (pooled) | 0.387 | 0.206 | 0.376 |
+| Recording's cost | $1.04 | $0.6813 | $0.7795 |
+
+**Case H2.** The hybrid was recorded. Its selection F1 is at least Sonnet 4.6's (+0.034), and its
+underline recall is 0.074 below: over 0.02, not over 0.10. So the hybrid goes to dev (`cc4e6f9`).
+Sonnet 5.5's own held-out F1 (0.569) also beats 4.6's. But the rule reads that only when there is no
+hybrid, and 5.5's held-out underline recall is 0.26 below 4.6's.
+
+What dev runs now, from `config/model_routing.dev.yaml`:
+
+* `card.select`: `claude-sonnet-5-5` on `anthropic_api`, max_tokens 16384, timeout 600 s, effort
+  medium, exactly the route the hybrid was measured on;
+* `card.markup`, `model.repair` and every other complex_reasoning call:
+  `anthropic.claude-sonnet-4-6` on Bedrock, as before.
+
+`test_dev_routing.py` holds this. It reads the case from the committed reports' held-out figures, and
+the report name from `config/promoted.yaml`. It also checks:
+
+* dev's card.select route equals the hybrid report's recorded route;
+* markup and repair resolve to the Bedrock Sonnet 4.6 route;
+* every prompt route in the dev, prod and example files names a registered prompt;
+* prod has no prompt route.
+
+Planted breaks, each caught: no prompt route, effort low, timeout 300, card.markup routed too, a
+misspelt key, and an allowance of 0.05.
+
+Spend on recordings in this task: $3.93 over five runs, every one under its $3 cap.
+
+### The gate and the compare tables
+
+**`compare_evals.py gate --main-ref origin/main --head-ref HEAD`**: `Prompt promotion: pass`, exit 0.
+`origin/main` (`3f82761`, 2026-11-02) has no `config/promoted.yaml` and no thresholds. So the gate
+treats the head's promoted state as a first promotion and applies only the absolute rules. It
+measures the report the head's `config/promoted.yaml` names, Sonnet 4.6's, which this task may not
+change. Neither 5.5 report is measured, because prod's routing does not route to them. Its gated
+rules:
+
+| Metric | Split | Group | Baseline | Candidate | Change | Rule | Result |
+|---|---|---|---|---|---|---|---|
+| unsupported_text_rate | all | overall | - | 0.000 |  | <= 0 | pass |
+| unsupported cards (run) | all | overall | - | 0 |  | = 0 | pass |
+| unsupported cards | all | overall | - | 0 |  | = 0 | pass |
+| unsupported cards | dev | overall | - | 0 |  | = 0 | pass |
+| unsupported cards | held-out | overall | - | 0 |  | = 0 | pass |
+| refused cards | all | overall | - | 0 |  | no baseline |  |
+| selection_f1 | held-out | overall | - | 0.535 |  | no baseline |  |
+| underline_recall | held-out | overall | - | 0.424 |  | no baseline |  |
+| selection_f1 | all | Policy | - | 0.570 |  | floor 0.32 (macro) | pass |
+| underline_recall | all | Policy | - | 0.396 |  | floor 0.31 (macro) | pass |
+| selection_f1 | all | LD | - | 0.580 |  | floor 0.29 (macro) | pass |
+| underline_recall | all | LD | - | 0.328 |  | floor 0.18 (macro) | pass |
+| selection_f1 | all | PF | - | 0.459 |  | floor 0.28 (macro) | pass |
+| underline_recall | all | PF | - | 0.475 |  | floor 0.25 (macro) | pass |
+
+**`compare_evals.py compare`**, each candidate against the promoted Sonnet 4.6 report under
+`config/eval_thresholds.yaml`, both exit 1. This is the state main will hold at the next release.
+
+Sonnet 5.5 at medium (`…__claude-sonnet-5-5.json`): fails the held-out underline rule and three event
+floors.
+
+| Metric | Split | Group | Baseline | Candidate | Change | Rule | Result |
+|---|---|---|---|---|---|---|---|
+| unsupported_text_rate | all | overall | 0.000 | 0.000 | +0.000 | <= 0 | pass |
+| unsupported cards (run) | all | overall | 0 | 0 | +0 | = 0 | pass |
+| unsupported cards | all | overall | 0 | 0 | +0 | = 0 | pass |
+| unsupported cards | dev | overall | 0 | 0 | +0 | = 0 | pass |
+| unsupported cards | held-out | overall | 0 | 0 | +0 | = 0 | pass |
+| refused cards | all | overall | 0 | 0 | +0 | may not rise | pass |
+| selection_f1 | held-out | overall | 0.535 | 0.569 | +0.034 | drop <= 0.020 (macro) | pass |
+| underline_recall | held-out | overall | 0.424 | 0.162 | -0.263 | drop <= 0.020 (macro) | **FAIL** |
+| selection_f1 | all | Policy | 0.570 | 0.755 | +0.186 | floor 0.32 (macro) | pass |
+| underline_recall | all | Policy | 0.396 | 0.142 | -0.255 | floor 0.31 (macro) | **FAIL** |
+| selection_f1 | all | LD | 0.580 | 0.559 | -0.021 | floor 0.29 (macro) | pass |
+| underline_recall | all | LD | 0.328 | 0.125 | -0.203 | floor 0.18 (macro) | **FAIL** |
+| selection_f1 | all | PF | 0.459 | 0.432 | -0.027 | floor 0.28 (macro) | pass |
+| underline_recall | all | PF | 0.475 | 0.188 | -0.287 | floor 0.25 (macro) | **FAIL** |
+
+The hybrid (`…__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json`): fails only the held-out
+underline rule. Every floor passes, and PF's underline recall is the closest at 0.264 against 0.25.
+
+| Metric | Split | Group | Baseline | Candidate | Change | Rule | Result |
+|---|---|---|---|---|---|---|---|
+| unsupported_text_rate | all | overall | 0.000 | 0.000 | +0.000 | <= 0 | pass |
+| unsupported cards (run) | all | overall | 0 | 0 | +0 | = 0 | pass |
+| unsupported cards | all | overall | 0 | 0 | +0 | = 0 | pass |
+| unsupported cards | dev | overall | 0 | 0 | +0 | = 0 | pass |
+| unsupported cards | held-out | overall | 0 | 0 | +0 | = 0 | pass |
+| refused cards | all | overall | 0 | 0 | +0 | may not rise | pass |
+| selection_f1 | held-out | overall | 0.535 | 0.569 | +0.034 | drop <= 0.020 (macro) | pass |
+| underline_recall | held-out | overall | 0.424 | 0.350 | -0.074 | drop <= 0.020 (macro) | **FAIL** |
+| selection_f1 | all | Policy | 0.570 | 0.763 | +0.193 | floor 0.32 (macro) | pass |
+| underline_recall | all | Policy | 0.396 | 0.450 | +0.053 | floor 0.31 (macro) | pass |
+| selection_f1 | all | LD | 0.580 | 0.573 | -0.007 | floor 0.29 (macro) | pass |
+| underline_recall | all | LD | 0.328 | 0.349 | +0.021 | floor 0.18 (macro) | pass |
+| selection_f1 | all | PF | 0.459 | 0.414 | -0.045 | floor 0.28 (macro) | pass |
+| underline_recall | all | PF | 0.475 | 0.264 | -0.211 | floor 0.25 (macro) | pass |
+
+Overall rows the compare shows but does not gate (macro unless marked):
+
+| Metric | Split | Sonnet 4.6 | Sonnet 5.5 | Hybrid |
+|---|---|---|---|---|
+| selection_f1 | all | 0.521 | 0.546 | 0.543 |
+| underline_recall | all | 0.413 | 0.158 | 0.333 |
+| selection_precision | all | 0.730 | 0.821 | 0.809 |
+| underline_precision | all | 0.401 | 0.635 | 0.418 |
+| read_text_completeness (pooled) | all | 0.405 | 0.181 | 0.342 |
+| selection_f1 | dev | 0.515 | 0.534 | 0.530 |
+| underline_recall | dev | 0.407 | 0.157 | 0.324 |
+| selection_f1 | held-out | 0.535 | 0.569 | 0.569 |
+| underline_recall | held-out | 0.424 | 0.162 | 0.350 |
+| selection_precision | held-out | 0.731 | 0.816 | 0.819 |
+| underline_precision | held-out | 0.435 | 0.634 | 0.471 |
+| read_text_completeness (pooled) | held-out | 0.387 | 0.206 | 0.376 |
+
+The hybrid's underlining is Sonnet 4.6's markup prompt working on 5.5's selections. Its recall
+drop comes mostly from PF (all: 0.475 → 0.264); Policy and LD rose (0.396 → 0.450, 0.328 → 0.349).
+This is read from the table, not diagnosed further.
+
+### What the move changes for a dev build
+
+* **Every live or record model command of a dev build needs the Claude API key.** The Claude router
+  checks the key when it is built, and the factory builds every router the routing names. That
+  includes commands whose calls all go to Bedrock, such as landscape classification. Outside the main
+  checkout such a command stops with "providers.anthropic_api_key is not set" before any call. For
+  Blake this is ruling 1 as it stands: the coach runs the installed build from inside the main
+  checkout. Replay-mode commands, tests and CI build no real router and are unaffected.
+* **Bedrock's grant is unchanged.** Terraform's `bedrock_access` reads only `.routes` of the routing
+  files and keeps the Bedrock ones. `terraform console` over the module's own expression gives the
+  same four model and profile pairs for dev's file before (`19a4b1f`) and after the move.
+* **The budget guard prices dev's card.select on Sonnet 5.5.** The largest golden card call reserves
+  $0.457184 against Sonnet 4.6's $0.685776; dev's $10 daily limit is unchanged.
+* **Prod is unchanged.** Its routing, `config/promoted.yaml`, the thresholds and
+  `test_promotion_manifest.py` are untouched. A dev build reports a different card.select model from
+  prod's until a promotion decides otherwise, and the promotion manifest does not yet read prompt
+  routes (Follow-up work).
+
 ## Operator follow-ups
 
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
@@ -295,6 +519,22 @@ Checked offline: the setup block run against a scratch home folder printed the t
 the recording command's shape, from the main checkout in replay mode against that scratch copy, stopped
 at `no cassettes for the complex_reasoning route ...: record them first`, exit 2.
 
+### After this merges: the dev build that cuts on the hybrid, and the Blake check (Wed Dec 16)
+
+This branch is not pushed. The operator runs `scripts/task pr` after the PM's review. Once it merges
+into `dev`, validate-dev publishes the dev pre-release that carries it. Install that build or a later
+one at the planned Wed Dec 16 reinstall, the same way as `v1.1.0-dev.506` above. Then run the key
+check again from inside the main checkout. It takes a few seconds and makes one unbilled call:
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence && debate-research doctor --claude
+```
+
+Success is the `Claude anthropic_api` row reading `the key is accepted (GET /v1/models)`. From that
+build on, the coach runs every model command from inside the main checkout, not only `cut`. A command
+started elsewhere stops before any call with `providers.anthropic_api_key is not set`. Nothing is lost
+by that; rerun it from the checkout.
+
 ## Follow-up work
 
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
@@ -316,6 +556,9 @@ The PM decides whether they become spec changes or new tasks. -->
   And `claude_platform.first_call` tries the class routes' Claude models only, so a model reached only
   by a prompt route gets no first call. Before any prod file or promotion uses a prompt route, both
   should read `prompt_routes`; E09 or E05.
+* **`doctor --routing-file` lists class routes only** (v1-e09-t12). Its `Routing file` row names
+  what each task class routes to, not `prompt_routes`. So on a dev build it does not show that
+  card.select goes to Sonnet 5.5. A short addition to the row would show it; E05 or the upkeep epic.
 
 ## PM review
 

@@ -96,7 +96,7 @@ spec:
         first with fakes and cassettes; the card span harness records, guards, replays and reports a
         hybrid, and the operator records the hybrid's dev split and then its held-out split once.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

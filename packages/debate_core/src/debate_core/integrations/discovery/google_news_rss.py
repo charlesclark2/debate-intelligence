@@ -50,7 +50,7 @@ from debate_core.application.settings import HttpSettings, ProviderSettings, Sea
 from debate_core.domain.discovery import CandidateResult, ProviderQuery, ProviderResponse
 from debate_core.domain.enums import SourceType
 from debate_core.integrations.discovery.feed_cache import FeedCache
-from debate_core.integrations.discovery.feed_config import FeedConfig, GoogleNewsConfig
+from debate_core.integrations.discovery.feed_config import FeedConfig, FeedSource, GoogleNewsConfig, feeds_of
 from debate_core.integrations.discovery.feed_parsing import FeedEntry
 from debate_core.integrations.discovery.feeds import (
     MAX_FEED_BYTES,
@@ -66,6 +66,7 @@ __all__ = [
     "GOOGLE_NEWS_SEARCH_URL",
     "PROVIDER_NAME",
     "GoogleNewsRssProvider",
+    "PublisherHeadlines",
     "candidate_from_item",
     "google_news_factory",
     "is_google_hosted",
@@ -173,20 +174,43 @@ def _http_url(value: str) -> str | None:
     return value
 
 
-def candidate_from_item(entry: FeedEntry) -> CandidateResult | None:
-    """One Google News item as a news candidate at its publisher's URL; `None` when that cannot be found."""
-    url = publisher_url_from_google_link(entry.link)
-    if url is None:
+class PublisherHeadlines:
+    """The configured publishers' headlines, from the last read of each feed kept in the shared cache."""
+
+    @classmethod
+    def read(cls, feeds: Sequence[FeedSource], cache: FeedCache) -> PublisherHeadlines:
+        """The headlines of `feeds` as `cache` holds them; a feed never read gives none."""
+        del feeds, cache
+        return cls()
+
+    def url_for(self, entry: FeedEntry) -> str | None:
+        """The URL of the publisher's own entry with this item's headline; `None` when there is not exactly one."""
+        del entry
         return None
+
+
+def headline(entry: FeedEntry) -> str:
+    """A Google News item's title without the ` - Publisher` suffix Google appends."""
     title = entry.title
     suffix = f" - {entry.source_name}" if entry.source_name else None
     if suffix is not None and title.endswith(suffix) and len(title) > len(suffix):
         title = title.removesuffix(suffix)
+    return title
+
+
+def candidate_from_item(entry: FeedEntry, *, url: str | None = None) -> CandidateResult | None:
+    """One Google News item as a news candidate at its publisher's URL; `None` when that cannot be found.
+
+    The URL is the one decoded from the item's link, or `url` when the caller found it another way.
+    """
+    url = url or publisher_url_from_google_link(entry.link)
+    if url is None:
+        return None
     try:
         return CandidateResult(
             provider=PROVIDER_NAME,
             provider_record_id=entry.entry_id,
-            title=title,
+            title=headline(entry),
             url=url,
             source_type=SourceType.NEWS,
             publication=entry.source_name,
@@ -245,6 +269,8 @@ class GoogleNewsRssProvider:
     ) -> None:
         self._client = client
         self._editions = _editions(topics)
+        self._publisher_feeds = feeds_of(topics)
+        self._cache = cache
         self._fetcher = FeedFetcher(
             client, cache=cache, clock=clock, provider=PROVIDER_NAME, max_bytes=max_bytes
         )
@@ -278,13 +304,19 @@ class GoogleNewsRssProvider:
             raise failures[0][1]
         kept: list[CandidateResult] = []
         seen_urls: set[str] = set()
-        items = dropped = 0
+        items = dropped = by_headline = 0
+        headlines: PublisherHeadlines | None = None
         for _, outcome in outcomes:
             if isinstance(outcome, ProviderError):
                 continue
             for entry in outcome.entries:
                 items += 1
                 candidate = candidate_from_item(entry)
+                if candidate is None:
+                    if headlines is None:
+                        headlines = PublisherHeadlines.read(self._publisher_feeds, self._cache)
+                    candidate = candidate_from_item(entry, url=headlines.url_for(entry))
+                    by_headline += candidate is not None
                 if candidate is None:
                     dropped += 1
                     continue

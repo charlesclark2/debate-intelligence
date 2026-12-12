@@ -15,6 +15,18 @@ metadata:
     debate/title: "A Google News item resolved by its headline in a configured publisher's own feed"
 spec:
   # Filed by the PM, 2026-10-22, from v1-e07-t05's Follow-up work and its PM review.
+  # PM ruling 2026-12-12: "already fetched for the same search" is the feed cache's last read of the
+  # feed (option a); a shared read of this search through the container is follow-up work (option b),
+  # and Google News fetching publisher feeds itself (option c) is not done.
+  # PM scope amendment 2026-12-12 (for the Blake Tournament, Dec 19-21): this task also turns Google
+  # News on for the military AI topic, on dev only. google_news joins the dev profile's enabled
+  # providers and config/feeds/military-ai.yaml sets google_news.enabled: true; prod is unchanged.
+  # The session proposes defense and tech outlet feeds for military-ai.yaml, each with its official
+  # RSS URL as found on the outlet's own page or in a recorded fixture and whether it shows up in a
+  # recorded Google News military AI search, as a table in the report for the coach to approve, and
+  # configures them as proposed (awaiting coach review; the coach may strike rows at review). The
+  # report gives the coach a warm-up step: run one military AI search first, because the first search
+  # on an empty feed cache matches nothing. Tests stay on recorded fixtures with no live requests.
   description: >-
     The Google News provider drops every item whose publisher URL cannot be decoded offline,
     which is most current items. When an item's `<source url>` host is a configured publisher
@@ -24,7 +36,12 @@ spec:
     headline found in no configured feed is still dropped and counted.
   priority: 3
   constraints:
-    packages: [debate_core.integrations, packages/debate_core/tests]
+    packages:
+      - debate_core.integrations
+      - packages/debate_core/tests
+      - config/profiles/dev.toml
+      - config/feeds/military-ai.yaml
+      - packages/debate_cli/tests
     forbidden:
       - Any request to Google beyond the RSS search feed
       - A `<source url>` as a candidate URL
@@ -39,8 +56,22 @@ spec:
         An item whose headline is in a configured publisher's fetched feed takes that
         entry's URL, and one in no feed is dropped and counted, by recorded fixtures shown
         failing first.
+    - id: ac2
+      description: >-
+        Dev only: the dev profile enables google_news and config/feeds/military-ai.yaml sets
+        google_news.enabled true; the prod profile is unchanged (PM scope amendment 2026-12-12).
+    - id: ac3
+      description: >-
+        The report proposes defense and tech outlet feeds for military-ai.yaml as a table for the
+        coach, each with its official RSS URL as found on the outlet's own page or in a recorded
+        fixture and whether it shows up in a recorded Google News military AI search; the list is
+        configured as proposed, awaiting coach review (PM scope amendment 2026-12-12).
+    - id: ac4
+      description: >-
+        The report gives the coach a warm-up step: one military AI search first, because the first
+        search on an empty feed cache matches nothing (PM scope amendment 2026-12-12).
 status:
-  phase: Succeeded
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -142,6 +142,7 @@ __all__ = [
     "counted_providers",
     "no_provider_advice",
     "partial_providers",
+    "results_returned",
     "search_status",
     "selected_providers",
 ]
@@ -249,6 +250,20 @@ def no_provider_advice(
     if all(missing_credential_cure(name) is not None for name in others):
         return NoProviderAdvice(NoProviderHint.NONE)
     return NoProviderAdvice(NoProviderHint.NAMED_PROVIDERS)
+
+
+def results_returned(
+    statuses: Sequence[ProviderStatus], *, asked_together: Collection[str]
+) -> dict[str, int]:
+    """How many results each provider returned, by name, in the order the search first asked each.
+
+    Every provider with a call is named, one that returned nothing with 0.
+    """
+    returned: dict[str, int] = {}
+    for status in statuses:
+        held = len(status.response.results) if status.response is not None else 0
+        returned[status.provider] = returned.get(status.provider, 0) + held
+    return returned
 
 
 def _counted(statuses: Sequence[ProviderStatus], uncounted: Collection[str]) -> list[ProviderStatus]:
@@ -647,6 +662,7 @@ class FederatedSearchService:
             ranked_candidates=state.ranked_candidates,
             articles=state.articles,
             uncounted=uncounted,
+            asked_together=state.asked_together,
             not_enabled=self._fan_out.not_enabled(request),
             unbuilt=self._fan_out.unbuilt(request),
         )

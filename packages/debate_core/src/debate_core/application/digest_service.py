@@ -80,7 +80,7 @@ from debate_core.application.batch_cut_service import BatchCandidate, BatchNeed,
 from debate_core.application.digest_seen_set import DigestSeenSet, DigestSeenStore, SourceKeys, source_keys
 from debate_core.application.digest_templates import DigestTemplates
 from debate_core.application.federated_ranking import RankedCandidate
-from debate_core.application.federated_search import search_status
+from debate_core.application.federated_search import results_returned, search_status
 from debate_core.application.federated_search_types import ExpansionRequest, SearchOutcome, SearchRequest
 from debate_core.domain import AccessStatus, Article, SearchFilters, SearchStatus
 from debate_core.domain.argument_taxonomy import ArgumentTaxonomy
@@ -261,6 +261,17 @@ class Digest:
         """The preset's providers settings enable but could not build, as each search recorded them
         (v1-e07-t24)."""
         return tuple(dict.fromkeys(name for outcome in self.outcomes for name in outcome.unbuilt))
+
+    @property
+    def results_returned(self) -> dict[str, int]:
+        """How many results each provider returned over every search, by name, in the order first asked:
+        each search's count (:func:`~debate_core.application.federated_search.results_returned`), summed."""
+        returned: dict[str, int] = {}
+        for outcome in self.outcomes:
+            each = results_returned(outcome.provider_statuses, asked_together=outcome.asked_together)
+            for provider, count in each.items():
+                returned[provider] = returned.get(provider, 0) + count
+        return returned
 
     @property
     def status(self) -> SearchStatus:

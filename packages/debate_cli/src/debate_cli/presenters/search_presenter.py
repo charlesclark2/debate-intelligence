@@ -81,7 +81,7 @@ features and the explanation.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -95,6 +95,7 @@ from debate_core.application.federated_search import (
     counted_providers,
     no_provider_advice,
     partial_providers,
+    results_returned,
 )
 from debate_core.application.federated_search_types import SearchOutcome
 from debate_core.application.search_narrowing import narrowing_for, result_subjects
@@ -120,6 +121,8 @@ __all__ = [
     "no_provider_asked_message",
     "no_provider_hint",
     "outcome_failure",
+    "outcome_returned",
+    "outcome_summaries",
     "partial_message",
     "provider_calls_json",
     "provider_summaries",
@@ -201,7 +204,8 @@ class ProviderSummary:
     failed: int
     """Calls that did not answer: the outcome was anything but `ok`."""
     results: int
-    """Results its answers held, before deduplication."""
+    """The results it returned, before the search merged one source found by several providers: a
+    provider asked several queries in one call counts each work once (v1-e08-t19)."""
     reasons: tuple[str, ...]
     """Each distinct reason it gave, without its name in front, in the order it gave them."""
 
@@ -241,12 +245,13 @@ def _reason(provider: str, text: str | None) -> str | None:
 
 
 def provider_summaries(
-    statuses: Sequence[ProviderStatus], *, uncounted: Collection[str] = ()
+    statuses: Sequence[ProviderStatus], *, uncounted: Collection[str] = (), returned: Mapping[str, int]
 ) -> tuple[ProviderSummary, ...]:
     """One summary per provider, in the order the search first asked each.
 
     The reasons of a provider in `uncounted`, which the search's status left out, follow
-    :data:`NOT_PARTIAL`.
+    :data:`NOT_PARTIAL`. Each provider's results are `returned`'s count for it, `debate_core`'s
+    (:func:`~debate_core.application.federated_search.results_returned`).
     """
     grouped: dict[str, list[ProviderStatus]] = {}
     for status in statuses:
@@ -276,23 +281,44 @@ def provider_summaries(
                 outcome=outcome,
                 queries=len(calls),
                 failed=len(failed),
-                results=sum(len(call.response.results) for call in answered if call.response is not None),
+                results=returned[provider],
                 reasons=reasons,
             )
         )
     return tuple(summaries)
 
 
+def outcome_returned(outcome: SearchOutcome) -> dict[str, int]:
+    """How many results each provider returned in the search, as `debate_core` counts them (v1-e08-t19)."""
+    return results_returned(outcome.provider_statuses, asked_together=outcome.asked_together)
+
+
+def outcome_summaries(outcome: SearchOutcome) -> tuple[ProviderSummary, ...]:
+    """:func:`provider_summaries` over the search's calls."""
+    return provider_summaries(
+        outcome.provider_statuses, uncounted=outcome.uncounted, returned=outcome_returned(outcome)
+    )
+
+
 def footer_lines(outcome: SearchOutcome) -> list[str]:
     """The provider status footer: a heading naming the status, then one line per provider."""
-    return status_footer_lines(outcome.status, outcome.provider_statuses, uncounted=outcome.uncounted)
+    return status_footer_lines(
+        outcome.status,
+        outcome.provider_statuses,
+        uncounted=outcome.uncounted,
+        returned=outcome_returned(outcome),
+    )
 
 
 def status_footer_lines(
-    status: SearchStatus, statuses: Sequence[ProviderStatus], *, uncounted: Collection[str] = ()
+    status: SearchStatus,
+    statuses: Sequence[ProviderStatus],
+    *,
+    uncounted: Collection[str] = (),
+    returned: Mapping[str, int],
 ) -> list[str]:
     """The footer over any calls: one search's, or every search of a daily digest (v1-e08-t07)."""
-    summaries = provider_summaries(statuses, uncounted=uncounted)
+    summaries = provider_summaries(statuses, uncounted=uncounted, returned=returned)
     return [_HEADINGS[status], *(f"  {summary.line()}" for summary in summaries)]
 
 
@@ -427,10 +453,7 @@ def search_payload(
             for ranked in outcome.ranked_candidates
         ],
         "narrowing": narrowing_json(narrowing_for(outcome), command_line or SearchCommandLine()),
-        "providers": [
-            summary.as_json()
-            for summary in provider_summaries(outcome.provider_statuses, uncounted=outcome.uncounted)
-        ],
+        "providers": [summary.as_json() for summary in outcome_summaries(outcome)],
         "provider_calls": provider_calls_json(outcome.provider_statuses),
         "provider_health": [health.model_dump(mode="json") for health in outcome.provider_health],
     }
@@ -515,13 +538,18 @@ def no_provider_asked_message(heading: str, summaries: Sequence[ProviderSummary]
     return heading + ":" + "".join(f"\n  {summary.line()}" for summary in summaries), heading
 
 
-def partial_message(statuses: Sequence[ProviderStatus], *, uncounted: Collection[str] = ()) -> str:
+def partial_message(
+    statuses: Sequence[ProviderStatus], *, uncounted: Collection[str] = (), returned: Mapping[str, int]
+) -> str:
     """`N of M providers did not answer in full: …`, over the providers the status counts (v1-e07-t24).
 
     Names the providers :func:`~debate_core.application.federated_search.partial_providers` names, so
     the message agrees with a report's `partial_providers`; the uncounted ones stay in the footer.
     """
-    summaries = {summary.provider: summary for summary in provider_summaries(statuses, uncounted=uncounted)}
+    summaries = {
+        summary.provider: summary
+        for summary in provider_summaries(statuses, uncounted=uncounted, returned=returned)
+    }
     counted = counted_providers(statuses, uncounted=uncounted)
     missing = [summaries[name] for name in partial_providers(statuses, uncounted=uncounted)]
     return f"{len(missing)} of {len(counted)} providers did not answer in full: {_named(missing)}"
@@ -552,12 +580,14 @@ def outcome_failure(
     outcome: SearchOutcome, payload: dict[str, JsonValue], exit_code: ExitCode
 ) -> CommandFailure:
     """The failure a search that did not end `OK` reports, carrying the whole search as its details."""
-    summaries = provider_summaries(outcome.provider_statuses, uncounted=outcome.uncounted)
+    summaries = outcome_summaries(outcome)
     panel = {summary.provider: summary.line().removeprefix(f"{summary.provider}: ") for summary in summaries}
     if exit_code is ExitCode.SEARCH_PARTIAL:
         return CommandFailure(
             code=SEARCH_PARTIAL_CODE,
-            message=partial_message(outcome.provider_statuses, uncounted=outcome.uncounted),
+            message=partial_message(
+                outcome.provider_statuses, uncounted=outcome.uncounted, returned=outcome_returned(outcome)
+            ),
             exit_code=exit_code,
             details=payload,
             panel_details=panel,

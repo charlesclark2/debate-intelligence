@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e07-discovery-adapters/t09-google-news-title-match.yaml`](../../plan_specs/v1/e07-discovery-adapters/t09-google-news-title-match.yaml) |
 | Epic / release | `v1-e07-discovery-adapters` / `v1.4` |
 | Branch | `task/v1-e07-t09-google-news-title-match` |
-| Session status | PARTIAL: every criterion passes except ac5, the coach's live smoke, run before review from the main checkout with this worktree's code; its result is recorded below once the coach pastes it |
+| Session status | COMPLETE: every criterion passes; ac5, the coach's live smoke, passed on its second run (2026-12-12), recorded under "Result" |
 
 ## Summary
 
@@ -38,8 +38,9 @@ recorded on 2026-12-12 (five military AI queries, 340 distinct items):
 **The PM's rulings on that report (2026-12-12)**: prod may read the military AI feeds, and the coach
 reviews the feed table at this task's review, before any promotion to main. Per-profile feed lists are
 follow-up work. Every dev search asking Google News and reading these feeds is accepted. In place of
-v1-e07-t13's recorded live smoke, the coach runs a one-off live smoke. **That is the one open
-criterion (ac5), so the task stays InProgress until its result is recorded.** The main checkout is on
+v1-e07-t13's recorded live smoke, the coach runs a one-off live smoke (ac5). **It passed on its
+second run** (the first stopped at startup and the PM ruled it does not count), so Google News stays on
+for dev and the task is Succeeded. The main checkout was on
 dev at `2ad6775`, without this change, so the PM ruled (option 2) that it runs before review: from the
 main checkout, so the keys and settings come from there, with this worktree's code, through
 `uv run --frozen --project <worktree>` as t12's recordings did. If it fails, `google_news.enabled` goes
@@ -181,8 +182,29 @@ branch and once with a `military-ai.yaml` that does not turn Google News on.
   `config show` in its wiring ends the enabled list with `google_news` and reads `models.routing_file`
   as `.../debate-intelligence/config/model_routing.dev.yaml`. A shell with a `DEBATE_` setting, and a
   worktree at a commit from before the sync, each stop at their guard.
-* **Second run (the PM's ruling: the first does not count; this one decides ac5 and the revert
-  rule):** not yet run (waiting for the coach's printed lines).
+* **Second run, 2026-12-12: PASS** (the PM's ruling: the first does not count; this one decides ac5
+  and the revert rule). The coach's printed lines, after the search's two progress events
+  (`searching`, then `searched` with `status COMPLETE`, `results 0`):
+
+  ```text
+  command: NO_RESULTS
+  search status: COMPLETE
+    google_news ok queries 1 failed 0 results 0
+    rss ok queries 1 failed 0 results 0
+  results: 0 of which from google_news: 0
+  ```
+
+  The `google_news` line reads `ok` with one query and `failed 0`, and `command:` is `NO_RESULTS`: the
+  pass the rule names. Google News answered and its answer was read without a failure, so
+  `google_news.enabled` stays `true` and nothing is reverted. What it does not show: **neither provider
+  returned a result for "autonomous weapons"**. For `rss` that matches the survey above: the outlets'
+  current entries matched none of the five military AI queries. For `google_news` the counts cannot say
+  whether Google returned items that were all dropped or returned none, because the block prints counts
+  only and the dropped count is in the log line. Either is consistent with a first search: the feed
+  cache this search's `rss` filled is read by Google News only on the next one (the follow-up below).
+  This run was also the warm-up. A second search on dev, while the feeds still hold today's entries,
+  is the first that can resolve a headline. The survey suggests few will: most Google News items come
+  from outlets with no configured feed.
 
 ## Plan nodes
 
@@ -200,7 +222,7 @@ branch and once with a `military-ai.yaml` that does not turn Google News on.
 | ac2 — dev only: the dev profile enables google_news and military-ai.yaml sets google_news.enabled true; prod unchanged | PASS | `test_the_committed_profiles_enable_the_smoke_passed_providers_semantic_scholar_last_and_no_credential` pins dev's list as the six before plus `google_news`, and prod's unchanged. `test_every_committed_feed_is_coach_reviewed_or_proposed_and_google_news_is_on_only_for_military_ai` pins Google News on for `military-ai` alone. In `test_search_command.py`, the committed-profile footers show `google_news: ok, 3 results` and a Google request on dev, and neither on prod. Doctor's committed-profile rows show "Google News no key needed" on dev only. The new smoke check `test_the_dev_build_enables_google_news_and_its_military_ai_topic_turns_it_on` passes. With `dev.toml` and `military-ai.yaml` put back to their earlier versions, the profile pin, the feed-list pin and the smoke check each fail for their reason (`3 failed, 57 passed`); restored, they pass |
 | ac3 — the proposed defense and tech feeds as a table for the coach, each with its URL as found on the outlet's own page and whether it shows up in a recorded Google News military AI search; configured as proposed, awaiting review | PASS | The table above. The URLs come from the operator's survey (one GET per home page; declared `<link rel="alternate">` feeds, or feed links in the page body); the feed check is the operator's run of `feed_check --url` on 8 URLs (`8 feeds checked, 1 failed`, the Bulletin's 403); the Google columns are counted offline from the recorded search. `AWAITING_COACH_REVIEW_FEEDS` in `test_feed_config.py` pins the seven configured feeds and their review state |
 | ac4 — a warm-up step for the coach | PASS | "The warm-up search, before cutting on Monday", above |
-| ac5 — the coach's one-off live smoke (one military AI search on dev, from the main checkout with this worktree's code, counts only), its result recorded; `google_news.enabled: false` in military-ai.yaml if it fails | NOT RUN | The block is above, under "The one-off live smoke, before review". The coach's first run stopped at startup on the main checkout's newer routing file (`ROUTING_CONFIG_ERROR`), before any provider was asked; the PM ruled it does not count. The branch was synced onto dev, and the block, re-checked offline, reads the main checkout's routing file (see "Result"). The second run decides this row |
+| ac5 — the coach's one-off live smoke (one military AI search on dev, from the main checkout with this worktree's code, counts only), its result recorded; `google_news.enabled: false` in military-ai.yaml if it fails | PASS | The coach's second run (2026-12-12, after the sync, from the main checkout with this worktree's code): `command: NO_RESULTS`, `search status: COMPLETE`, `google_news ok queries 1 failed 0 results 0`, `rss ok queries 1 failed 0 results 0`, `results: 0 of which from google_news: 0`. The pass rule's terms hold, so Google News stays on for dev. The first run stopped at startup on the main checkout's newer routing file (`ROUTING_CONFIG_ERROR`) before any provider was asked, and the PM ruled it does not count. Details, and what zero results means, under "Result" |
 
 **Forbidden entries.** *Any request to Google beyond the RSS search feed*: the recording tests
 assert that the only request sent is the search URL. The provider sends no other request at all,
@@ -336,10 +358,8 @@ path, a configured Google News topic feed, and an entry with no words.
 
 ## Operator follow-ups
 
-* **Before review: the coach's one-off live smoke** (ac5). The block, and what passes and fails, are
-  in "The one-off live smoke, before review" above. Paste it into a new terminal and send back the
-  printed lines. If it fails, the follow-up is `google_news.enabled: false` in
-  `config/feeds/military-ai.yaml`.
+* None. The coach's live smoke (ac5) has run and passed. Before cutting on the day, run one military
+  AI search on dev to fill the feed cache (the warm-up above).
 
 ## Follow-up work
 

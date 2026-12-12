@@ -90,7 +90,7 @@ spec:
         result; if it fails, google_news.enabled goes back to false in military-ai.yaml (PM rulings
         2026-12-12, for v1-e07-t13's rule).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

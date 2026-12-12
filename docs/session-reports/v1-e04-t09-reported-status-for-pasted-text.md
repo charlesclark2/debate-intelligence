@@ -234,9 +234,32 @@ pull request's `ci`, which runs the same affected set. That is not a hand-off.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-12
 
 **Notes:**
+
+Accepted, Goal `Succeeded`, plain `scripts/task pr`. The branch is rebased on `origin/dev` at f63b520
+(#1013), the worktree is clean, and it has 5 commits.
+
+1. **The list is ruled: `PAYWALLED` and `NOT_FOUND`, as recommended.** The rule (a reader can see it for
+   themselves on their own copy) is the right test. It keeps `ACCESSIBLE` and the four
+   fetcher-describing statuses out. One constant in `debate_core` drives the help, the messages, the
+   choices and the schema.
+2. **Q1: (a), as a follow-up task.** A user's report never sets the Article's access status. The
+   Article stays `UNKNOWN` until the platform measures one, which also fixes the search listing and
+   batch cut's "an earlier retrieval recorded" wording. The PM files it in the next batch (E04, P3).
+   Until then the effect is a skip with misleading wording, not a wrong card, so it does not block
+   this merge.
+3. **Q2: (a), as built.** Identical text with no option reuses the newest copy and its status, the
+   same rule as stated cites. "No option keeps UNKNOWN" means a copy stored with no report is
+   `UNKNOWN`.
+4. **Q3: no.** The DOCX cite line stays "user-supplied text". No follow-up unless the coach asks.
+5. **Built well.** It was red first (31 failed, all behaviour assertions), and `ingest_pasted` refuses an
+   unlisted status for every caller. Attestation and the exit codes are unchanged, and
+   `PUBLISHER_RETRIEVED` can never be reported. Changing the reuse rule in `article_service.py` was
+   needed for ac1 and is within the packages. The smoke check is accepted (working agreement 5). The
+   affected set is left to the PR's `ci` (working agreement 10).
+

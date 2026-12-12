@@ -61,11 +61,17 @@ from debate_core.application.errors import (
     NotFound,
     RevisionMismatch,
 )
-from debate_core.application.ports.persistence import DEFAULT_PAGE_SIZE, Page
+from debate_core.application.ports.persistence import (
+    ARTICLE_IDENTIFIER_NAMES,
+    DEFAULT_PAGE_SIZE,
+    ArticleIdentifierName,
+    Page,
+)
 from debate_core.domain import (
     Article,
     Card,
     DomainModel,
+    ProvenanceMode,
     Search,
     SearchResult,
     SourceSnapshot,
@@ -290,11 +296,46 @@ class SqliteArticleRepository:
             return None
         return _decode(Article, cast("str", row["document"]), "Article", cast("str", row["article_id"]))
 
-    async def list_by_identifier(self, name: str, value: str) -> tuple[Article, ...]:
-        return ()
+    async def list_by_identifier(self, name: ArticleIdentifierName, value: str) -> tuple[Article, ...]:
+        """Every article whose `identifiers.<name>` is `value`, newest created first, ties by id.
+
+        Read from the stored document with `json_extract`, so there is no identifier column to keep
+        in step with it and no migration: a database this build writes still opens in the build
+        before it. The cost is a scan of `articles`, made only when a retrieval's URLs state an
+        identifier and its canonical URL has no article holding a retrieval (v1-e04-t08).
+        """
+        if name not in ARTICLE_IDENTIFIER_NAMES:
+            raise ValueError(f"not an article identifier: {name!r}")
+        rows = self._database.connection.execute(
+            "SELECT article_id, document FROM articles WHERE json_extract(document, ?) = ? "
+            "ORDER BY created_at DESC, article_id DESC",
+            (f"$.identifiers.{name}", value),
+        ).fetchall()
+        return tuple(
+            _decode(Article, cast("str", row["document"]), "Article", cast("str", row["article_id"]))
+            for row in rows
+        )
 
     async def find_by_fetched_url(self, url: str) -> Article | None:
-        return None
+        """The article of the newest publisher snapshot fetched from `url`, passing over removed articles.
+
+        A snapshot's fetched URL is its document's `retrieved_url`, or for one stored before that
+        field existed its `canonical_url` column. The join to `articles` is what passes over a
+        snapshot whose article a removal deleted. Like :meth:`list_by_identifier`, a scan read from
+        the documents rather than a new indexed column, for the same reason.
+        """
+        row = self._database.connection.execute(
+            "SELECT articles.article_id, articles.document FROM source_snapshots "
+            "JOIN articles ON articles.article_id = source_snapshots.article_id "
+            "WHERE json_extract(source_snapshots.document, '$.provenance_mode') = ? "
+            "AND coalesce(json_extract(source_snapshots.document, '$.retrieved_url'), "
+            "source_snapshots.canonical_url) = ? "
+            "ORDER BY source_snapshots.retrieved_at DESC, source_snapshots.snapshot_id DESC LIMIT 1",
+            (ProvenanceMode.PUBLISHER_RETRIEVED.value, url),
+        ).fetchone()
+        if row is None:
+            return None
+        return _decode(Article, cast("str", row["document"]), "Article", cast("str", row["article_id"]))
 
     async def save(self, article: Article) -> Article:
         """Insert or update the article, returning it with `revision` incremented."""

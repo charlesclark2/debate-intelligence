@@ -386,11 +386,13 @@ HAIKU_ROUTE_BEFORE_THE_MOVE: Final = {
 
 
 def _routing_as_before_the_move(tmp_path: Path) -> Path:
-    """Dev's routing file with card selection on Haiku 4.5 again, and the committed prices beside it."""
+    """Dev's routing file with card selection on Haiku 4.5 again, and the committed prices beside it; it
+    had no prompt route then (v1-e09-t12 gave card.select one)."""
     config = tmp_path / "config-before-the-move"
     config.mkdir()
     document = yaml.safe_load((REPO_ROOT / "config" / "model_routing.dev.yaml").read_text(encoding="utf-8"))
     document["routes"]["complex_reasoning"] = dict(HAIKU_ROUTE_BEFORE_THE_MOVE)
+    document.pop("prompt_routes", None)
     routing = config / "model_routing.dev.yaml"
     routing.write_text(yaml.safe_dump(document), encoding="utf-8")
     shutil.copy(REPO_ROOT / "config" / "model_pricing.yaml", config / "model_pricing.yaml")

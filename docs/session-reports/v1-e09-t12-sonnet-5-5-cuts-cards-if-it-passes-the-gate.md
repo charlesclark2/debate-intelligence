@@ -80,6 +80,55 @@ None.
   installed `v1.1.0-dev.505` (`fa71505`) with `scripts/install_channel.sh`. The rehearsal and the real
   install both passed doctor: 47 of 47 integrations import. The PM plans the last reinstall before
   Blake for Wed Dec 16.
+* **The Blake key check passed (2026-12-12).** The operator installed `v1.1.0-dev.506` (`b509c48`,
+  the first dev build with t23): rehearsal and install both passed doctor, 47 of 47 integrations.
+  Then, from inside the main checkout, `debate-research doctor --claude` read `Claude anthropic_api:
+  providers.anthropic_api_key: the key is accepted (GET /v1/models)`. The `claude_platform_aws` row
+  reads "not set", as expected: nothing routes there.
+* **The dev split at two effort levels (recorded 2026-12-12 by the operator).** Both runs: 20 cards,
+  40 calls, 0 repairs, unsupported_text_rate 0, 0 refused. Macro means on dev, against Sonnet 4.6 on
+  the same prompts (the dev aggregate of the promoted report,
+  `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json`):
+
+  | Dev split, macro | Sonnet 4.6 | 5.5 low | 5.5 medium |
+  |---|---|---|---|
+  | Selection P / R | 0.729 / 0.531 | 0.841 / 0.462 | 0.823 / 0.460 |
+  | Selection F1 | 0.515 | **0.552** | 0.534 |
+  | Underline P | 0.383 | 0.539 | 0.635 |
+  | Underline R | **0.407** | 0.111 | 0.157 |
+  | Underline R within selection | **0.662** | 0.245 | 0.301 |
+  | Read-text completeness | **0.452** | 0.132 | 0.220 |
+  | Need direct | 0.75 | 0.45 | 0.45 |
+  | Underline R, Policy / LD / PF | 0.410 / 0.332 / 0.455 | 0.173 / 0.128 / 0.064 | 0.159 / 0.118 / 0.182 |
+  | Cost (tokens in / out) | $0.99 | $0.818 (205,470 / 40,709) | $0.867 (205,281 / 45,638) |
+
+* **Effort: medium, on the dev figures alone.** Medium gains 4.6 points of underline recall, 8.8 of
+  read-text completeness and 9.6 of underline precision over low. It loses 1.8 points of selection F1,
+  inside the gate's 2-point tolerance, and costs 6% more. Underlining is where 5.5 trails Sonnet 4.6
+  most, so the level that underlines better is the one to measure. The medium dev replay is committed
+  (`tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.*`):
+  replayed offline from the worktree, it gives the recording's figures exactly.
+* **Why 5.5 underlines so little: it is the model, not the harness** (read from the local cassettes,
+  offsets and counts only). 5.5 keeps the 1.1.0 markup prompt's rules: no character is highlighted
+  outside its underline, in either recording or in Sonnet 4.6's. But it underlines a median 12%
+  (low) and 15% (medium) of the passages it is given, against 49% for Sonnet 4.6; and it gives about
+  2.7 underline spans a card against 4.6's 6.9. No answer was cut off or repaired. The prompt says
+  "Underlining is usually less than half of the card"; 5.5 reads it as a ceiling far below half,
+  where Sonnet 4.6 and the coaches underline about half. Its selection is more precise than 4.6's
+  (0.82 against 0.73) at a little less recall.
+* **Expected outcome: 5.5 at 1.1.0 fails the gate on underline recall.** Every event's dev underline
+  recall at medium is under its absolute floor on `all` (`config/eval_thresholds.yaml`: Policy 0.31,
+  LD 0.18, PF 0.25). For `all` to reach the floors, the held-out cards would need a macro underline
+  recall of about 0.69 (Policy, 2 cards), 0.31 (LD, 3) and 0.37 (PF, 5), two to four times the dev
+  figures; the held-out 2-point rule needs at least 0.404 overall against Sonnet 4.6's 0.424. The
+  PM's order still records held-out once, so the result is measured, not predicted.
+* **Main has no promoted state.** `origin/main` was last moved on 2026-11-02 and holds neither
+  `config/promoted.yaml` nor `config/eval_thresholds.yaml`. So `compare_evals.py gate` against main
+  treats any card change as a first promotion and applies the absolute rules only. It also measures the
+  report the head's `config/promoted.yaml` names, which stays Sonnet 4.6's, since this task may not
+  change it. The 5.5 report is therefore measured with `compare_evals.py compare`, against the report
+  dev's `config/promoted.yaml` names, under dev's thresholds: the state main will hold at the next
+  release. Both outputs go in this report.
 
 ## Operator follow-ups
 
@@ -118,6 +167,37 @@ Medium effort:
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
 if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate; D=${HOME}/.debate-intelligence/sonnet-5-5-effort-medium; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split dev --routing-file ${D}/candidate_routing.yaml --cassettes ${D}/cassettes --detail ${D}/detail; echo "record exit=$?"; fi
+```
+
+Both ran on 2026-12-12 and exited 0 (figures under Decisions).
+
+### The Blake key check (2026-12-12, passed)
+
+Reinstall the dev build that carries t23, then run doctor from inside the main checkout (PM ruling 1).
+The reinstall takes 1 to 2 minutes and leaves the current install alone if a check fails.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate && scripts/install_channel.sh v1.1.0-dev.506
+```
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence && debate-research doctor --claude
+```
+
+Success is the `Claude anthropic_api` row reading `the key is accepted (GET /v1/models)`, an unbilled
+call. Run the same check again after the Wed Dec 16 reinstall.
+
+### The held-out split, once, at medium effort (handed over 2026-12-12; not on a Wednesday)
+
+Into the medium root beside its dev cassettes, so that `--split all` replays from one root. Never run
+twice: a failed candidate is not re-recorded. Expected runtime about 4 to 12 minutes (10 cards, about
+20 calls) and about $0.90 (Sonnet 4.6 cost $1.04 on this split), under the $3 cap. Success is
+`record exit=0` after the counts line and the cost and figures line, which give the held-out figures;
+paste those back.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate; D=${HOME}/.debate-intelligence/sonnet-5-5-effort-medium; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split held-out --routing-file ${D}/candidate_routing.yaml --cassettes ${D}/cassettes --detail ${D}/detail; echo "record exit=$?"; fi
 ```
 
 ## Follow-up work

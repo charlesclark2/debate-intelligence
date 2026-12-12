@@ -1977,7 +1977,9 @@ def test_a_typed_query_with_an_open_parenthesis_asks_openalex_each_query_alone_a
     seams: Seams,
 ) -> None:
     """Every politics link template carries the typed query, so each of the seven goes alone, as typed;
-    the feed is read once, as before. Each lone query gets all three works of the fixture: 21."""
+    the feed is read once, as before. Each lone query gets all three works of the fixture: 21 records of
+    three works, which the footer and the JSON count once each, OpenAlex having been asked every query in
+    one call (v1-e08-t19)."""
     typed = "health insurance (reform"
     alone = [query.replace("health insurance", typed) for query in POLITICS_LINK_QUERIES]
 
@@ -1989,13 +1991,13 @@ def test_a_typed_query_with_an_open_parenthesis_asks_openalex_each_query_alone_a
     [openalex] = [entry for entry in envelope(result)["data"]["providers"] if entry["provider"] == "openalex"]
     assert (openalex["outcome"], openalex["results"], openalex["reasons"]) == (
         "ok",
-        21,
+        3,
         [ASKED_ALONE_REASON.format(count="7 queries")],
     )
 
     shown = search(typed, "--argument", "politics-da", "--need", "link")
 
-    assert "openalex: ok, 21 results from 7 queries: " + ASKED_ALONE_REASON.format(
+    assert "openalex: ok, 3 results from 7 queries: " + ASKED_ALONE_REASON.format(
         count="7 queries"
     ) in " ".join(shown.stdout.split())
 

@@ -96,6 +96,13 @@ ruling 1 already has them do, and reruns `doctor --claude` after the Wed Dec 16 
 
   With dev's prompt route removed again, all three fail at their assertions and prod's case passes.
   If the PM wants `tests/scripts` in the spec's packages, that is a one-line amendment.
+* **A fourth such test failed the pull request's CI** (`test (5)`, and so the `ci` aggregate). The
+  failure was `tests/smoke/test_cli_smoke.py::test_a_model_call_is_priced_from_the_pricing_file_the_build_carries`.
+  Its script gives an installed dev build one Bedrock stand-in, and the factory refused the build
+  because nothing could answer card.select's anthropic_api route. The stand-in now answers for both
+  providers; the test's subject, a high_volume call priced from the bundled pricing file, is
+  unchanged. My grep had listed the file, but I left it out of the run. Since the fix, every unrun
+  file that builds a model router or sets a model mode was run: 511 passed.
 * **The harness's default run is now the hybrid.** `run_card_span_eval.py` reads
   `config/model_routing.dev.yaml` by default, so its default record and replay now use the hybrid's
   routes, and a recording needs the Claude key. The prompt-promotion runbook says so and names

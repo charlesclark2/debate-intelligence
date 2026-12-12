@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e07-discovery-adapters/t09-google-news-title-match.yaml`](../../plan_specs/v1/e07-discovery-adapters/t09-google-news-title-match.yaml) |
 | Epic / release | `v1-e07-discovery-adapters` / `v1.4` |
 | Branch | `task/v1-e07-t09-google-news-title-match` |
-| Session status | PARTIAL: every criterion passes except ac5, the coach's live smoke, which can only run once this branch is merged into dev |
+| Session status | PARTIAL: every criterion passes except ac5, the coach's live smoke, run before review from the main checkout with this worktree's code; its result is recorded below once the coach pastes it |
 
 ## Summary
 
@@ -38,10 +38,12 @@ recorded on 2026-12-12 (five military AI queries, 340 distinct items):
 **The PM's rulings on that report (2026-12-12)**: prod may read the military AI feeds, and the coach
 reviews the feed table at this task's review, before any promotion to main. Per-profile feed lists are
 follow-up work. Every dev search asking Google News and reading these feeds is accepted. In place of
-v1-e07-t13's recorded live smoke, the coach runs a one-off live smoke before Monday. **That is the one
-open criterion (ac5), so the task stays InProgress.** The block runs from the main checkout, as the PM
-asked, and the main checkout is on dev at `2ad6775`, without this change. So it can only run after the
-merge, and its result is recorded then. If it fails, Google News goes back off on dev.
+v1-e07-t13's recorded live smoke, the coach runs a one-off live smoke. **That is the one open
+criterion (ac5), so the task stays InProgress until its result is recorded.** The main checkout is on
+dev at `2ad6775`, without this change, so the PM ruled (option 2) that it runs before review: from the
+main checkout, so the keys and settings come from there, with this worktree's code, through
+`uv run --frozen --project <worktree>` as t12's recordings did. If it fails, `google_news.enabled` goes
+back to `false` in `config/feeds/military-ai.yaml` and the dev profile keeps `google_news`.
 
 So for Blake this change adds a handful of current-news results, not a stream. The section for the
 coach has the table and the warm-up search. Under Follow-up work are the two changes that would
@@ -96,17 +98,36 @@ results can't be matched by headline yet: the first search on an empty cache mat
 search after it matches against the read made by the search before it, so keep searching on the same
 machine. Feeds hold only their last 2 to 4 days, so warm up on the day of cutting, not days ahead.
 
-**The one-off live smoke, before Monday** (ac5, the PM's ruling for v1-e07-t13's rule). This is one
-military AI search on dev, run from the main checkout once this task is merged into dev and the main
-checkout has been pulled, and it takes about a minute. It asks Google News and the publisher feeds
-only, and prints counts and outcomes, never a title, link or snippet. It refuses to run, with a plain
-message, if a `DEBATE_` setting is left in the shell or the checkout does not yet have this change.
-It stores one search and the feed cache in the dev data directory, as any search does, so it also
-serves as the warm-up.
+**The one-off live smoke, before review** (ac5, the PM's rulings for v1-e07-t13's rule). This is one
+military AI search on dev, run from the main checkout with this task worktree's code, and it takes
+about a minute. It asks Google News and the publisher feeds only, and prints counts and outcomes,
+never a title, link or snippet.
+
+Where each part comes from:
+
+* **The code, the feed files and the prompts** come from this worktree: `uv run --frozen --project`
+  runs the worktree's environment, and the container reads `config/feeds/` from the checkout the code
+  runs from.
+* **The keys** come from the main checkout's `.env` and `~/.debate-research/dev.env`, because the
+  command runs in the main checkout.
+* **The profile** is the one place the block points away from the main checkout:
+  `DEBATE_PROFILE_DIR` names this worktree's `config/profiles`. A profile is read from the checkout
+  around the working folder, and the main checkout's `dev.toml` does not enable `google_news` yet. So
+  without the pointer the search would report `google_news: not enabled in settings`, a false failure.
+  `config show` run both ways from the main checkout showed it: without the pointer, the enabled list
+  ends at `semantic_scholar`; with it, the list ends at `google_news`, and the keys still come from
+  `dotenv:.env` and `user-env:~/.debate-research/dev.env`. The two `dev.toml` files differ only in that
+  line and its comments, so the data directory is the same.
+
+The block refuses to run, with a plain message, if a `DEBATE_` setting is left in the shell, or if the
+worktree is not at the code under review: commit `549713c` or later, `google_news` in its dev profile,
+and `enabled: true` in its `military-ai.yaml`. It stores one search and the feed cache in the dev data
+directory, as any search does, so it also serves as the warm-up.
 
 ```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
-if env | grep -q '^DEBATE_'; then echo "Stop: a DEBATE_ setting is set in this shell. Open a new terminal and paste again."; elif [ "$(git branch --show-current)" != "dev" ] || ! grep -q '^enabled = .*"google_news"' config/profiles/dev.toml || ! grep -q '^  enabled: true' config/feeds/military-ai.yaml; then echo "Stop: this checkout is not on dev with v1-e07-t09 merged. Pull dev after the merge, then paste again."; else DEBATE_ENV=dev uv run debate-research --json search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss | uv run python -c 'import json, sys
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e07-t09-google-news-title-match
+if env | grep -q '^DEBATE_'; then echo "Stop: a DEBATE_ setting is set in this shell. Open a new terminal and paste again."; elif ! git -C "$W" merge-base --is-ancestor 549713c HEAD || ! grep -q '^enabled = .*"google_news"' "$W/config/profiles/dev.toml" || ! grep -q '^  enabled: true' "$W/config/feeds/military-ai.yaml"; then echo "Stop: the v1-e07-t09 worktree is not at the code under review. Send this line back."; else DEBATE_ENV=dev DEBATE_PROFILE_DIR="$W/config/profiles" uv run --frozen --project "$W" debate-research --json search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss | uv run --frozen --project "$W" python -c 'import json, sys
 e = json.load(sys.stdin)
 err = e.get("error") or {}
 d = e.get("data") or err.get("details") or {}
@@ -123,12 +144,18 @@ print("results:", len(r), "of which from google_news:", sum("google_news" in x.g
 **It passes** when the line for `google_news` reads `ok`, with `failed 0` and at least one query, and
 `command:` is `OK` or `NO_RESULTS`. Zero Google News results still passes: on a first search, with an
 empty cache, no item resolves by headline. **It fails** on any other `google_news` outcome (its `why:`
-line says what happened), or on any other `command:` code. **If it fails**, Google News goes back off
-on dev: `google_news.enabled: false` in `config/feeds/military-ai.yaml`, in a small change of its own.
-The dev profile can keep `google_news`, because with no topic turning it on it sends nothing. Paste
-the printed lines back so the result can be recorded here.
+line says what happened), or on any other `command:` code. **If it fails**, `google_news.enabled` goes
+back to `false` in `config/feeds/military-ai.yaml`, in a commit of its own on this branch, with the pins
+that follow it; the dev profile keeps `google_news`, because with no topic turning it on it sends
+nothing. Paste the printed lines back so the result can be recorded here.
 
-**Result:** not yet run (this checkout is not merged).
+**Checked offline first.** The block was run as written, with `DEBATE_ALLOW_NETWORK=false` added to the
+search, so the container refused before any request: it printed `command: CONFIGURATION_ERROR` and
+`results: 0`, which is the printer's error path. A shell with `DEBATE_ENV` set stopped at the first
+guard. A worktree failing the second guard stopped there, tried once with a commit that is not on this
+branch and once with a `military-ai.yaml` that does not turn Google News on.
+
+**Result:** not yet run (waiting for the coach's printed lines).
 
 ## Plan nodes
 
@@ -146,7 +173,7 @@ the printed lines back so the result can be recorded here.
 | ac2 — dev only: the dev profile enables google_news and military-ai.yaml sets google_news.enabled true; prod unchanged | PASS | `test_the_committed_profiles_enable_the_smoke_passed_providers_semantic_scholar_last_and_no_credential` pins dev's list as the six before plus `google_news`, and prod's unchanged. `test_every_committed_feed_is_coach_reviewed_or_proposed_and_google_news_is_on_only_for_military_ai` pins Google News on for `military-ai` alone. In `test_search_command.py`, the committed-profile footers show `google_news: ok, 3 results` and a Google request on dev, and neither on prod. Doctor's committed-profile rows show "Google News no key needed" on dev only. The new smoke check `test_the_dev_build_enables_google_news_and_its_military_ai_topic_turns_it_on` passes. With `dev.toml` and `military-ai.yaml` put back to their earlier versions, the profile pin, the feed-list pin and the smoke check each fail for their reason (`3 failed, 57 passed`); restored, they pass |
 | ac3 — the proposed defense and tech feeds as a table for the coach, each with its URL as found on the outlet's own page and whether it shows up in a recorded Google News military AI search; configured as proposed, awaiting review | PASS | The table above. The URLs come from the operator's survey (one GET per home page; declared `<link rel="alternate">` feeds, or feed links in the page body); the feed check is the operator's run of `feed_check --url` on 8 URLs (`8 feeds checked, 1 failed`, the Bulletin's 403); the Google columns are counted offline from the recorded search. `AWAITING_COACH_REVIEW_FEEDS` in `test_feed_config.py` pins the seven configured feeds and their review state |
 | ac4 — a warm-up step for the coach | PASS | "The warm-up search, before cutting on Monday", above |
-| ac5 — the coach's one-off live smoke (one military AI search on dev from the main checkout, counts only), its result recorded; Google News back off on dev if it fails | NOT RUN | The block is above, under "The one-off live smoke". It runs from the main checkout, which is on dev at `2ad6775` without this change, so it can only run after this branch merges into dev. The block was checked offline: its printer, on sample answers shaped like `search_payload`, prints counts and outcomes and drops titles, and its two guards were read against the main checkout's current files (on them it stops, as it should). The result goes in this report's "Result" line once the coach has run it |
+| ac5 — the coach's one-off live smoke (one military AI search on dev, from the main checkout with this worktree's code, counts only), its result recorded; `google_news.enabled: false` in military-ai.yaml if it fails | NOT RUN | The block is above, under "The one-off live smoke, before review". It was run offline as written, with outbound calls forbidden, and each of its guards stopped for its own reason (see "Checked offline first"). The result goes in the "Result" line and here once the coach pastes the printed lines |
 
 **Forbidden entries.** *Any request to Google beyond the RSS search feed*: the recording tests
 assert that the only request sent is the search URL. The provider sends no other request at all,
@@ -263,10 +290,10 @@ path, a configured Google News topic feed, and an entry with no words.
 
 ## Operator follow-ups
 
-* **After the merge, before Monday: the coach's one-off live smoke** (ac5). The block, and what passes
-  and fails, are in "The one-off live smoke" above. Run it from the main checkout once it is on dev with
-  this change, and paste the printed lines back. If it fails, the follow-up is one line:
-  `google_news.enabled: false` in `config/feeds/military-ai.yaml`.
+* **Before review: the coach's one-off live smoke** (ac5). The block, and what passes and fails, are
+  in "The one-off live smoke, before review" above. Paste it into a new terminal and send back the
+  printed lines. If it fails, the follow-up is `google_news.enabled: false` in
+  `config/feeds/military-ai.yaml`.
 
 ## Follow-up work
 

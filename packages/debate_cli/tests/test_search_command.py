@@ -157,6 +157,18 @@ GOVINFO_RESULTS: Final = {
 """One GovInfo hearing, written by hand with an invented package id (v1-e07-t07)."""
 DATA_GOV_KEY: Final = "datagov-cli-K1"
 FEED_URL: Final = "https://news.example.org/rss/politics.xml"
+GOOGLE_NEWS_HOST: Final = "news.google.com"
+GOOGLE_NEWS_SEARCH_ANSWER: Final = (
+    Path(__file__).resolve().parents[2]
+    / "debate_core"
+    / "tests"
+    / "fixtures"
+    / "discovery"
+    / "feeds"
+    / "google_news_search.xml"
+)
+"""Google News's RSS search answer for every query: debate_core's hand-written five items, of which three
+decode to a publisher URL and none is from a configured outlet (its README)."""
 TOPICS: Final = (
     FeedConfig(
         topic="politics",
@@ -277,6 +289,9 @@ class RecordedProviders:
             return httpx.Response(200, json=FEDERAL_REGISTER_DOCUMENTS)
         if request.url.host == GOVINFO_HOST and request.url.path == "/search" and request.method == "POST":
             return httpx.Response(200, json=GOVINFO_RESULTS)
+        if request.url.host == GOOGLE_NEWS_HOST and request.url.path == "/rss/search":
+            body = GOOGLE_NEWS_SEARCH_ANSWER.read_bytes()
+            return httpx.Response(200, headers={"content-type": "application/xml"}, content=body)
         if str(request.url) == FEED_URL or (self.any_feed_url and request.url.host != OPENALEX_HOST):
             if self.feed_status != 200:
                 return httpx.Response(self.feed_status)
@@ -1567,6 +1582,12 @@ def committed_profile(
     return seams
 
 
+def google_news_on_dev(*lines: str) -> list[str]:
+    """`lines` under the committed dev profile, which alone enables Google News (v1-e07-t09, the PM's scope
+    amendment of 2026-12-12); nothing under prod."""
+    return list(lines) if os.environ["DEBATE_ENV"] == "dev" else []
+
+
 def hosts_asked(seams: Seams) -> dict[str, int]:
     counts: dict[str, int] = {}
     for request in seams.providers.requests:
@@ -1585,11 +1606,13 @@ def test_on_the_committed_profile_a_search_with_no_topic_asks_crossref_publicly_
         "  openalex: ok, 3 results",
         "  crossref: ok, 1 result",
         "  rss: ok, 2 results",
+        *google_news_on_dev("  google_news: ok, 3 results"),
         SEMANTIC_SCHOLAR_NOT_COUNTED,
     ]
     [request] = [r for r in committed_profile.providers.requests if r.url.host == CROSSREF_HOST]
     assert "mailto" not in request.url.params
     assert "mailto" not in request.headers["user-agent"]
+    assert hosts_asked(committed_profile).get(GOOGLE_NEWS_HOST, 0) == len(google_news_on_dev("asked once"))
     assert FEDERAL_REGISTER_HOST not in hosts_asked(committed_profile)
     assert GOVINFO_HOST not in hosts_asked(committed_profile)
     assert SEMANTIC_SCHOLAR_HOST not in hosts_asked(committed_profile)
@@ -1625,6 +1648,7 @@ def test_on_the_committed_profile_an_nhi_search_without_a_key_names_govinfo_not_
         "  crossref: ok, 1 result",
         "  rss: ok, 2 results",
         "  federal_register: ok, 1 result",
+        *google_news_on_dev("  google_news: ok, 3 results"),
         GOVINFO_NOT_COUNTED,
         SEMANTIC_SCHOLAR_NOT_COUNTED,
     ]
@@ -1648,6 +1672,7 @@ def test_on_the_committed_profile_a_search_on_the_nhi_topic_with_a_key_asks_govi
         "  rss: ok, 2 results",
         "  federal_register: ok, 1 result",
         "  govinfo: ok, 1 result",
+        *google_news_on_dev("  google_news: ok, 3 results"),
         SEMANTIC_SCHOLAR_NOT_COUNTED,
     ]
     assert DATA_GOV_KEY not in result.stdout + result.stderr

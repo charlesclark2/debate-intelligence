@@ -57,9 +57,10 @@ article is made:
    landed on, not itself, so only a link that answers in place (and names its canonical) is found
    this way.
 
-Preferring the article that holds a retrieval is what makes a work a search registered under two
-URLs, as two discovery-only articles, end up as one article with its snapshots: the second link is
-answered from the first link's article, and the discovery-only article stays as the search stored it.
+Preferring the article that holds a retrieval is what keeps one work's snapshots on one article
+when a search registered the work under two URLs, as two discovery-only articles: the second link is
+answered from the first link's article, and its own discovery-only article stays as the search
+stored it.
 
 **Identifiers come from URLs only**: the URL as given, the URL fetched, the URL that answered and the
 identity key. Never from the page's text, its metadata hints or a refused rel=canonical, which name
@@ -71,8 +72,9 @@ article another URL carrying the same DOI belongs to, and the fetched-URL lookup
 USER_SUPPLIED snapshot. No two stored articles are ever combined: the lookups only decide which one
 a new retrieval belongs to.
 
-**Both URLs are kept.** The article's `canonical_url` is the identity key, and a new snapshot's
-`canonical_url` is the same key, so the two agree; the snapshot's `retrieved_url` is the URL that
+**Both URLs are kept.** The article's `canonical_url` is the identity key it was first stored under
+(for an article found by its DOI, an earlier URL's), and a new snapshot's `canonical_url` is the
+article's, so the two agree; the snapshot's `retrieved_url` is the URL that
 answered, after redirects, tracking parameters and all (`v1-e04-t10`). Until then the snapshot's
 `canonical_url` held the URL that answered, and a snapshot stored so keeps it: snapshots are never
 rewritten, and a reused one is reused as stored. Text a user supplied is named by its key and has no

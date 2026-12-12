@@ -157,6 +157,19 @@ contract-suite finding should take. A new adapter has to satisfy them:
   implementation. Whether the URL *should* be unique per owner is an article-service question and
   belongs to `v1-e04-t05`; the port only promises that the answer is deterministic.
 
+`v1-e04-t08` added two lookups to `ArticleRepository`, and their rules are asserted here too:
+
+* **`list_by_identifier` returns every match**, newest created first with the id breaking a tie,
+  matched exactly as `ArticleIdentifiers` stores the value. It returns all of them rather than one
+  because nothing makes a DOI unique (a search can register one work under two URLs), and which
+  article a retrieval belongs to is `ArticleService`'s decision. An unknown identifier name is a
+  `ValueError`.
+* **`find_by_fetched_url` reads a publisher snapshot's `retrieved_url`**, or for a snapshot stored
+  before that field existed its `canonical_url`, which then held the URL that answered. It never
+  matches a USER_SUPPLIED snapshot, whatever URL it holds. The newest retrieval wins
+  (`retrieved_at`, then `snapshot_id`, descending), and a snapshot whose article was deleted is
+  passed over.
+
 ## Building entities for a contract
 
 `debate_core.testing.builders` fills in complete, valid entities from a handful of keyword

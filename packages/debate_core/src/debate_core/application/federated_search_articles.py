@@ -47,18 +47,19 @@ the search then shows that Article's measured access.
   rewritten, and the matched Article is not written to.
 * **The Article under the result's own URL is the first candidate**, so with no DOI, or with no
   Article carrying it, the stage behaves as before; an Article an earlier search registered under the
-  result's URL gives way only to one holding a retrieval, as it would for a `fetch` of that URL.
+  result's URL gives way only to one holding a retrieval, as it would for a `fetch` of a URL that
+  states the DOI (a `doi.org` link).
 
 ## A canonical URL is the platform's, not an owner's
 
-The lookup is by canonical URL alone, whoever saved the Article, and a discovery-only Article is
+The lookups, by canonical URL and by DOI, ignore whoever saved the Article, and a discovery-only Article is
 saved with the request's owner and organization (None in V1's CLI, as every fetched Article is).
 That is the rule :class:`~debate_core.application.article_service.ArticleService` already follows,
 so the Article a search registers is the one a later `fetch` of the same URL finds and fills in,
 rather than a second record of the same public source. An Article is a shared description of a
 public source (the port's `save` is last-writer-wins for that reason); what is private is the search
 and the cards, which carry their owner. V2's accounts may partition this, and then the rule changes
-in one place, the lookup.
+in one place, the lookups.
 """
 
 from __future__ import annotations

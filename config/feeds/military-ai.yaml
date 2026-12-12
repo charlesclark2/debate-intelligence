@@ -18,6 +18,13 @@
 # Register, whose home page links no feed. Every search reads these feeds, whatever its topic, as it
 # reads every topic file's.
 #
+# Older pages (v1-e07-t28): the five outlets whose sites run WordPress, by public documentation (W3Techs'
+# site profiles, 2026-12-12), serve their feed's older pages as `?paged=N`, which WordPress documents
+# for feeds; `paging_parameter: paged` lets the one-time `debate-research feeds seed` read back thirty
+# days of them. MIT Technology Review uses WordPress headless, so its feed may ignore the parameter; the
+# seed then stops at the repeated page. Defense One and Wired run their own systems and document no
+# paging, so the seed takes their current read only. Searches never read older pages.
+#
 # Both need an api.data.gov key, DEBATE_PROVIDERS__API_DATA_GOV_KEY; without one the search reports each
 # not configured. CRS also needs its catalog, filled once with `debate-research crs refresh`.
 #
@@ -41,18 +48,22 @@ feeds:
   - url: https://breakingdefense.com/feed/
     publisher: Breaking Defense
     review: awaiting_coach_review
+    paging_parameter: paged
   # Declared on its home page. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest 2026-12-11.
   - url: https://defensescoop.com/feed/
     publisher: DefenseScoop
     review: awaiting_coach_review
+    paging_parameter: paged
   # Linked from its home page. Feed check 2026-12-12: HTTP 200, 100 entries, 100 dated, newest 2026-12-11.
   - url: https://warontherocks.com/feed/
     publisher: War on the Rocks
     review: awaiting_coach_review
+    paging_parameter: paged
   # Declared on its home page. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest 2026-12-11.
   - url: https://www.justsecurity.org/feed/
     publisher: Just Security
     review: awaiting_coach_review
+    paging_parameter: paged
   # Declared on its home page; the whole site, not only its AI coverage. Feed check 2026-12-12: HTTP 200,
   # 50 entries, 50 dated, newest 2026-12-12.
   - url: https://www.wired.com/feed/rss
@@ -62,5 +73,6 @@ feeds:
   - url: https://www.technologyreview.com/feed/
     publisher: MIT Technology Review
     review: awaiting_coach_review
+    paging_parameter: paged
 search_topics: [ld-2027-jan-feb-military-ai]
 government_providers: [govinfo, crs]

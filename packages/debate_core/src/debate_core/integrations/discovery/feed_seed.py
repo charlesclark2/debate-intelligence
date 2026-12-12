@@ -121,19 +121,71 @@ class FeedHistorySeed:
         return FeedSeedSummary(feeds=results, requests=self._requests)
 
     async def _seed_feed(self, feed: FeedSource, now: datetime) -> FeedSeedResult:
-        """RED-RUN SKELETON: the current read only, no robots.txt, no pace, no stop rules."""
-        self._requests += 1
-        entries = self._fetcher.read(await self._fetcher.fetch_body(feed.url)).entries
-        kept = record_read(self._history, feed.url, entries, now=now)
-        return FeedSeedResult(
+        cutoff = now - HISTORY_WINDOW
+        read: list[FeedEntry] = []
+        links: set[str] = set()
+        pages = 0
+        reason: str | None = None
+        page = 1
+        while True:
+            url = feed.url if page == 1 else paged_url(feed.url, feed.paging_parameter or "", page)
+            refusal = (await self._robots_for(url)).refusal_for(url, product_token=self._product_token)
+            if refusal is not None:
+                stop = SeedStop.FEED_REFUSED_BY_ROBOTS if page == 1 else SeedStop.ROBOTS_DISALLOWS_PAGE
+                reason = refusal.value
+                break
+            try:
+                await self._take_turn()
+                entries = self._fetcher.read(await self._fetcher.fetch_body(url)).entries
+            except ProviderError as error:
+                stop = SeedStop.FEED_FAILED if page == 1 else SeedStop.PAGE_REFUSED
+                reason = str(error).removeprefix(f"{error.provider}: ")
+                break
+            pages += 1
+            if not entries:
+                stop = SeedStop.EMPTY_PAGE
+                break
+            new = [entry for entry in entries if entry.link not in links]
+            if not new:
+                stop = SeedStop.REPEATED_PAGE
+                break
+            links.update(entry.link for entry in new)
+            read.extend(new)
+            if any(entry.published_at is not None and entry.published_at < cutoff for entry in entries):
+                stop = SeedStop.REACHED_THIRTY_DAYS
+                break
+            if feed.paging_parameter is None:
+                stop = SeedStop.NOT_PAGED
+                break
+            if page >= self._max_pages:
+                stop = SeedStop.PAGE_LIMIT
+                break
+            page += 1
+        kept = (
+            record_read(self._history, feed.url, read, now=now)
+            if read
+            else kept_entries(self._history, feed.url, now=now)
+        )
+        dated = [entry.published_at for entry in kept if entry.published_at is not None]
+        result = FeedSeedResult(
             publisher=feed.publisher,
             paged=feed.paging_parameter is not None,
-            stop=SeedStop.NOT_PAGED,
-            pages=1,
-            entries_read=len(entries),
+            stop=stop,
+            pages=pages,
+            entries_read=len(read),
             entries_kept=len(kept),
-            days_reached=None,
+            days_reached=(now - min(dated)).days if dated else None,
+            reason=reason,
         )
+        logger.info(
+            "feed seed: %s: %s after %d pages, %d entries read, %d kept",
+            feed.publisher,
+            stop.value,
+            pages,
+            len(read),
+            len(kept),
+        )
+        return result
 
     async def _take_turn(self) -> None:
         """Wait out the interval after the previous request, then count this one."""

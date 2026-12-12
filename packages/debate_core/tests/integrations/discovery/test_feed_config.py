@@ -117,6 +117,24 @@ def test_the_military_ai_topic_asks_govinfo_and_crs_and_reads_the_proposed_feeds
     )
 
 
+def test_only_the_wordpress_feeds_name_a_paging_parameter() -> None:
+    """v1-e07-t28: the five military AI outlets whose sites run WordPress page their feeds by `paged`;
+    Defense One and Wired document no paging, and no other topic's feed is paged."""
+    paged = {
+        (topic.topic, feed.publisher, feed.paging_parameter)
+        for topic in load_feed_directory(CONFIG_FEEDS)
+        for feed in topic.feeds
+        if feed.paging_parameter is not None
+    }
+    assert paged == {
+        ("military-ai", "Breaking Defense", "paged"),
+        ("military-ai", "DefenseScoop", "paged"),
+        ("military-ai", "War on the Rocks", "paged"),
+        ("military-ai", "Just Security", "paged"),
+        ("military-ai", "MIT Technology Review", "paged"),
+    }
+
+
 def test_a_valid_file_loads(tmp_path: Path) -> None:
     config = load_feed_config(write(tmp_path, "politics.yaml", VALID))
     assert config.feeds == (

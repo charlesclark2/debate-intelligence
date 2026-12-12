@@ -62,7 +62,7 @@ spec:
         The gate table against main's promoted state is in the report, and dev's complex_reasoning
         route is on Sonnet 5.5 if and only if it passes, by a routing test.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

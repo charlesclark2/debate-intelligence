@@ -64,25 +64,51 @@ asked for whose feeds passed the operator's feed check of 2026-11-05.
 """
 
 
-def test_the_coach_reviewed_every_committed_feed_and_google_news_is_off() -> None:
-    """Every committed feed is one the coach kept; nothing claims a review the coach has not given."""
-    committed: set[tuple[str, str, str]] = set()
+GOOGLE_NEWS_TOPICS: Final = frozenset({"military-ai"})
+"""The topics that turn Google News on: military AI alone, the PM's scope amendment of 2026-12-12
+(v1-e07-t09), for the Blake Tournament. Only the dev profile enables the provider."""
+
+
+AWAITING_COACH_REVIEW_FEEDS: Final = {
+    ("military-ai", "https://www.defenseone.com/rss/all/", "Defense One"),
+    ("military-ai", "https://breakingdefense.com/feed/", "Breaking Defense"),
+    ("military-ai", "https://defensescoop.com/feed/", "DefenseScoop"),
+    ("military-ai", "https://warontherocks.com/feed/", "War on the Rocks"),
+    ("military-ai", "https://www.justsecurity.org/feed/", "Just Security"),
+    ("military-ai", "https://www.wired.com/feed/rss", "Wired"),
+    ("military-ai", "https://www.technologyreview.com/feed/", "MIT Technology Review"),
+}
+"""The defense and tech outlets proposed for the military AI topic (v1-e07-t09, the PM's scope amendment
+of 2026-12-12): each feed found on the outlet's own home page and passed by the operator's feed check of
+2026-12-12, configured as proposed until the coach's review keeps or strikes it."""
+
+
+def test_every_committed_feed_is_coach_reviewed_or_proposed_and_google_news_is_on_only_for_military_ai() -> (
+    None
+):
+    """Every committed feed is one the coach kept or one proposed for review, and says which: nothing
+    claims a review the coach has not given."""
+    committed: set[tuple[str, str, str, FeedReview]] = set()
     for topic in load_feed_directory(CONFIG_FEEDS):
         assert topic.feeds or topic.government_providers, (
             f"{topic.topic} lists no feeds and no government source"
         )
-        assert all(feed.review is FeedReview.COACH_REVIEWED for feed in topic.feeds), topic.topic
-        assert topic.google_news.enabled is False, topic.topic
-        committed |= {(topic.topic, feed.url, feed.publisher) for feed in topic.feeds}
-    assert committed == COACH_REVIEWED_FEEDS
+        assert topic.google_news.enabled is (topic.topic in GOOGLE_NEWS_TOPICS), topic.topic
+        committed |= {(topic.topic, feed.url, feed.publisher, feed.review) for feed in topic.feeds}
+    assert committed == {(*feed, FeedReview.COACH_REVIEWED) for feed in COACH_REVIEWED_FEEDS} | {
+        (*feed, FeedReview.AWAITING_COACH_REVIEW) for feed in AWAITING_COACH_REVIEW_FEEDS
+    }
 
 
-def test_the_military_ai_topic_asks_govinfo_and_crs_and_reads_no_feed() -> None:
-    """v1-e08-t30, the PM's agreement of 2026-12-07: GovInfo, no Federal Register, no RSS; v1-e07-t12, the
-    PM's ruling of 2026-12-11: CRS too."""
+def test_the_military_ai_topic_asks_govinfo_and_crs_and_reads_the_proposed_feeds() -> None:
+    """v1-e08-t30, the PM's agreement of 2026-12-07: GovInfo, no Federal Register; v1-e07-t12, the PM's
+    ruling of 2026-12-11: CRS too; v1-e07-t09, the PM's scope amendment of 2026-12-12: the proposed
+    defense and tech feeds, all awaiting the coach's review."""
     [military_ai] = [topic for topic in load_feed_directory(CONFIG_FEEDS) if topic.topic == "military-ai"]
-    assert (military_ai.feeds, military_ai.search_topics, military_ai.government_providers) == (
-        (),
+    assert {(military_ai.topic, feed.url, feed.publisher) for feed in military_ai.feeds} == (
+        AWAITING_COACH_REVIEW_FEEDS
+    )
+    assert (military_ai.search_topics, military_ai.government_providers) == (
         ("ld-2027-jan-feb-military-ai",),
         (SearchProviderName.GOVINFO, SearchProviderName.CRS),
     )

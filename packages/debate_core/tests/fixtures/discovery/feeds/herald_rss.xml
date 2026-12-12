@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example Herald - Health</title>
+    <link>https://www.herald.example/health</link>
+    <description>Synthetic fixture written by hand for the Google News headline match.</description>
+    <lastBuildDate>Tue, 20 Oct 2026 10:00:00 GMT</lastBuildDate>
+    <item>
+      <title>Insurers file new rates for 2027's marketplace</title>
+      <link>https://www.herald.example/2026/10/20/insurers-file-new-rates</link>
+      <guid isPermaLink="true">https://www.herald.example/2026/10/20/insurers-file-new-rates</guid>
+      <pubDate>Tue, 20 Oct 2026 08:30:00 GMT</pubDate>
+      <description>Carriers in twelve states asked regulators for higher premiums.</description>
+    </item>
+    <item>
+      <title>Rate filings, explained</title>
+      <link>https://syndicate.example/herald/rate-filings-explained</link>
+      <pubDate>Sat, 17 Oct 2026 14:00:00 GMT</pubDate>
+      <description>A syndicated explainer, linked on the syndicator's site.</description>
+    </item>
+    <item>
+      <title>Live Updates: Open Enrollment</title>
+      <link>https://www.herald.example/live/open-enrollment-day-2</link>
+      <pubDate>Fri, 16 Oct 2026 12:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Live updates: open enrollment</title>
+      <link>https://www.herald.example/live/open-enrollment-day-1</link>
+      <pubDate>Thu, 15 Oct 2026 12:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Coverage roundup</title>
+      <link>https://www.herald.example/</link>
+      <pubDate>Sun, 11 Oct 2026 07:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

@@ -385,12 +385,14 @@ feeds from the start, Crossref (v1-e07-t03's operator record) and the Federal Re
 (v1-e07-t07's), all on 2026-11-02."""
 
 ENABLED_BY_THE_COMMITTED_PROFILE = {
-    "dev": [*SMOKE_PASSED_PROVIDERS, "semantic_scholar"],
+    "dev": [*SMOKE_PASSED_PROVIDERS, "semantic_scholar", "google_news"],
     "prod": [*SMOKE_PASSED_PROVIDERS, "semantic_scholar"],
 }
 """Both add Semantic Scholar last, whose keyed smoke the PM recorded as passed over HTTPS on 2026-12-02
 (v1-e07-t20 ac1, on v1.1.0-dev.445): dev since v1-e07-t20, prod since v1-e07-t26. Last, so a keyless
-search's providers and their order are the five's, as before."""
+search's providers and their order are the five's, as before. Dev alone then adds Google News, the one
+provider enabled before its live smoke was recorded: the PM's scope amendment of 2026-12-12
+(v1-e07-t09), for the military AI topic's Blake Tournament cutting."""
 
 
 @pytest.mark.parametrize("environment", ["dev", "prod"])

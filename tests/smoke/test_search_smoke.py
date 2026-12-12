@@ -552,3 +552,37 @@ def test_crs_on_the_military_ai_topic_before_the_catalog_is_filled_names_the_ref
     [crs] = details["providers"]
     assert (crs["provider"], crs["outcome"]) == ("crs", "not configured")
     assert any("run `debate-research crs refresh` once" in reason for reason in crs["reasons"])
+
+
+def test_the_dev_build_enables_google_news_and_its_military_ai_topic_turns_it_on(
+    installed_cli: InstalledCli,
+) -> None:
+    """v1-e07-t09, the PM's scope amendment of 2026-12-12, for the Blake Tournament: the dev profile enables
+    Google News last, `doctor --providers` lists it as needing no key, and of the feed lists the build
+    searches with, the military AI topic's alone turns it on. Nothing is asked of Google here: the network
+    guard would fail the check."""
+    shown = installed_cli.run("--json", "config", "show")
+    doctor = installed_cli.run("--json", "doctor", "--providers")
+
+    assert shown.exit_code == 0, shown.output
+    assert doctor.exit_code == 0, doctor.output
+    shown_data = shown.envelope()["data"]
+    doctor_data = doctor.envelope()["data"]
+    assert isinstance(shown_data, dict)
+    assert isinstance(doctor_data, dict)
+    assert shown_data["settings"]["providers.enabled"][-1] == "google_news"
+    [google_news] = [row for row in doctor_data["providers"]["enabled"] if row["provider"] == "google_news"]
+    assert (google_news["label"], google_news["summary"]) == ("Google News", "no key needed")
+    probe = (
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "from debate_cli.build_info import bundled_config_root\n"
+        "from debate_core.integrations.discovery.feed_config import load_feed_directory\n"
+        "root = bundled_config_root() or Path(sys.argv[1])\n"
+        "topics = load_feed_directory(root / 'config' / 'feeds')\n"
+        "print(json.dumps({topic.topic: topic.google_news.enabled for topic in topics}))\n"
+    )
+    run = installed_cli.run_program([str(installed_cli.build.interpreter), "-c", probe, str(REPO_ROOT)])
+    assert run.exit_code == 0, run.output
+    turned_on = {topic for topic, enabled in json.loads(run.stdout).items() if enabled}
+    assert turned_on == {"military-ai"}

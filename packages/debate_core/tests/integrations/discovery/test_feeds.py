@@ -25,7 +25,12 @@ from debate_core.application.settings import HttpSettings, ProviderSettings, Sea
 from debate_core.domain.discovery import CandidateResult, ProviderQuery
 from debate_core.domain.search import SearchFilters
 from debate_core.integrations.discovery import feeds as feeds_module
-from debate_core.integrations.discovery.feed_cache import FeedCache, FileFeedCache, InMemoryFeedCache
+from debate_core.integrations.discovery.feed_cache import (
+    CachedFeed,
+    FeedCache,
+    FileFeedCache,
+    InMemoryFeedCache,
+)
 from debate_core.integrations.discovery.feed_config import (
     FeedConfig,
     FeedReview,
@@ -44,6 +49,7 @@ from debate_core.integrations.discovery.feeds import (
 from debate_core.integrations.discovery.google_news_rss import PROVIDER_NAME as GOOGLE_NEWS_PROVIDER_NAME
 from debate_core.integrations.discovery.google_news_rss import (
     GoogleNewsRssProvider,
+    PublisherHeadlines,
     candidate_from_item,
     google_news_factory,
     is_google_hosted,
@@ -798,12 +804,271 @@ async def test_google_news_drops_unresolvable_items_and_logs_the_count(
         for record in caplog.records
         if record.name == "debate_core.integrations.discovery"
     ]
-    assert lines == ["google_news: 2 of 5 items dropped, publisher URL not resolvable without asking Google"]
+    assert lines == [
+        "google_news: 2 of 5 items dropped, publisher URL not resolvable without asking Google; "
+        "0 resolved by headline in a configured publisher's feed"
+    ]
     assert [result.title for result in response.results] == [
         "Marketplace premiums climb for 2027",
         "Medicaid rolls shrink again",
         "Open enrollment preview",
     ]
+
+
+# Google News items resolved by headline in a configured publisher's own feed (v1-e07-t09)
+
+HERALD_FEED_URL: Final = "https://feeds.herald.example/rss.xml"
+BULLETIN_FEED_URL: Final = "https://bulletin.example/feed/"
+HERALD: Final = FeedSource(url=HERALD_FEED_URL, publisher="Example Herald", review=FeedReview.COACH_REVIEWED)
+BULLETIN: Final = FeedSource(
+    url=BULLETIN_FEED_URL, publisher="Example Bulletin", review=FeedReview.COACH_REVIEWED
+)
+HEADLINE_TOPIC: Final = FeedConfig(
+    topic="health-insurance",
+    description="The Policy topic.",
+    feeds=(HERALD, BULLETIN),
+    google_news=GoogleNewsConfig(enabled=True),
+)
+HEADLINE_SEARCH: Final = ProviderQuery(query="health insurance", filters=WINDOW)
+HERALD_INSURERS_URL: Final = "https://www.herald.example/2026/10/20/insurers-file-new-rates"
+
+
+async def read_publisher_feeds(cache: FeedCache) -> None:
+    """The feed provider's read of the Herald's and the Bulletin's feeds for the search, kept in `cache`."""
+    transport = serving(
+        {
+            HERALD_FEED_URL: feed_response("herald_rss.xml"),
+            BULLETIN_FEED_URL: feed_response("bulletin_rss.xml"),
+        }
+    )
+    await build_feeds(transport, topics=(HEADLINE_TOPIC,), cache=cache).search(HEADLINE_SEARCH)
+
+
+def google_news_log(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "debate_core.integrations.discovery"
+    ]
+
+
+async def test_google_news_items_take_the_url_of_their_headline_in_the_publishers_own_feed() -> None:
+    cache = InMemoryFeedCache()
+    await read_publisher_feeds(cache)
+    replayed = replay_with_respx(
+        lambda transport: build_google_news(transport, topics=(HEADLINE_TOPIC,), cache=cache)
+    )(recording("google_news_title_match"))
+    response = await replayed.provider.search(HEADLINE_SEARCH)
+    assert dumped(response.results) == dumped(recording("google_news_title_match").expected)
+    assert [request.url for request in replayed.sent()] == [GOOGLE_SEARCH_URL]
+
+
+async def test_google_news_drops_and_counts_headlines_found_in_no_configured_feed(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    cache = InMemoryFeedCache()
+    await read_publisher_feeds(cache)
+    provider = build_google_news(
+        serving({GOOGLE_SEARCH_URL: feed_response("google_news_title_match.xml")}),
+        topics=(HEADLINE_TOPIC,),
+        cache=cache,
+    )
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="debate_core.integrations.discovery"):
+        response = await provider.search(HEADLINE_SEARCH)
+    assert google_news_log(caplog) == [
+        "google_news: 7 of 10 items dropped, publisher URL not resolvable without asking Google; "
+        "2 resolved by headline in a configured publisher's feed"
+    ]
+    assert len(response.results) == 3
+
+
+async def test_google_news_with_no_publisher_feed_read_yet_drops_every_undecodable_item(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Nothing in the cache means nothing to match: no publisher feed is fetched on Google News's behalf."""
+    provider = build_google_news(
+        serving({GOOGLE_SEARCH_URL: feed_response("google_news_title_match.xml")}),
+        topics=(HEADLINE_TOPIC,),
+        cache=InMemoryFeedCache(),
+    )
+    with caplog.at_level(logging.INFO, logger="debate_core.integrations.discovery"):
+        response = await provider.search(HEADLINE_SEARCH)
+    assert [result.url for result in response.results] == [
+        "https://www.example.net/news/2026/10/19/marketplace-premiums"
+    ]
+    assert google_news_log(caplog) == [
+        "google_news: 9 of 10 items dropped, publisher URL not resolvable without asking Google; "
+        "0 resolved by headline in a configured publisher's feed"
+    ]
+
+
+async def test_google_news_reads_the_headlines_the_feed_provider_kept_in_an_earlier_process(
+    tmp_path: Path,
+) -> None:
+    await read_publisher_feeds(FileFeedCache(tmp_path))
+    replayed = replay_with_respx(
+        lambda transport: build_google_news(
+            transport, topics=(HEADLINE_TOPIC,), cache=FileFeedCache(tmp_path)
+        )
+    )(recording("google_news_title_match"))
+    response = await replayed.provider.search(HEADLINE_SEARCH)
+    assert dumped(response.results) == dumped(recording("google_news_title_match").expected)
+
+
+async def test_google_news_headline_matches_are_never_a_source_url_or_a_front_page() -> None:
+    cache = InMemoryFeedCache()
+    await read_publisher_feeds(cache)
+    provider = build_google_news(
+        serving({GOOGLE_SEARCH_URL_NO_WINDOW: feed_response("google_news_title_match.xml")}),
+        topics=(HEADLINE_TOPIC,),
+        cache=cache,
+    )
+    response = await provider.search(ProviderQuery(query="health insurance"))
+    source_urls = {"https://www.herald.example", "https://bulletin.example", "https://ledger.example"}
+    assert HERALD_INSURERS_URL in {result.url for result in response.results}
+    for result in response.results:
+        assert not is_google_hosted(result.url), result.url
+        assert result.url not in source_urls
+        assert result.url.rstrip("/") not in source_urls
+
+
+def a_feed_entry(title: str, link: str) -> FeedEntry:
+    return FeedEntry(title=title, link=link)
+
+
+def an_item(title: str, source_url: str | None = "https://www.herald.example") -> FeedEntry:
+    """A Google News item with an id that cannot be decoded, from the outlet at `source_url`."""
+    return FeedEntry(title=title, link=OPAQUE_LINK, source_name="Example Herald", source_url=source_url)
+
+
+SECOND_HERALD_FEED_URL: Final = "https://www.herald.example/politics/feed/"
+UNREAD_FEED_URL: Final = "https://unread.example/feed/"
+GOOGLE_TOPIC_FEED_URL: Final = "https://news.google.com/rss/topics/CAAqSyntheticTopic"
+
+
+def headlines_cache() -> InMemoryFeedCache:
+    """Two Herald feeds, the Bulletin's and a Google News topic feed, as the feed provider kept them.
+
+    One configured feed was never read, and one feed was read but is not configured.
+    """
+    cache = InMemoryFeedCache()
+    herald = (
+        a_feed_entry("Insurers file new rates for 2027's marketplace", HERALD_INSURERS_URL),
+        a_feed_entry("Live updates: open enrollment", "https://www.herald.example/live/day-1"),
+        a_feed_entry("Live Updates - Open Enrollment", "https://www.herald.example/live/day-2"),
+        a_feed_entry("Rate filings, explained", "https://syndicate.example/herald/rate-filings"),
+        a_feed_entry("Coverage roundup", "https://herald.example/"),
+        a_feed_entry("Weekly digest", "https://www.herald.example"),
+        a_feed_entry("Health desk", "https://www.herald.example/health"),
+        a_feed_entry("***", "https://www.herald.example/2026/10/01/stars"),
+        a_feed_entry("Senate votes on subsidies", "https://www.herald.example/2026/10/19/senate-votes"),
+    )
+    second_herald = (
+        a_feed_entry("Senate votes on subsidies", "https://www.herald.example/2026/10/19/senate-votes"),
+    )
+    bulletin = (a_feed_entry("Premium tax credits set to lapse", "https://bulletin.example/news/credits"),)
+    cache.put(CachedFeed(url=HERALD_FEED_URL, entries=herald))
+    cache.put(CachedFeed(url=SECOND_HERALD_FEED_URL, entries=second_herald))
+    cache.put(CachedFeed(url=BULLETIN_FEED_URL, entries=bulletin))
+    google_topic = (a_feed_entry("Full coverage of open enrollment", OPAQUE_LINK),)
+    cache.put(CachedFeed(url=GOOGLE_TOPIC_FEED_URL, entries=google_topic))
+    cache.put(
+        CachedFeed(
+            url="https://unlisted.example/feed/",
+            entries=(a_feed_entry("Hospital prices", "https://unlisted.example/a"),),
+        )
+    )
+    return cache
+
+
+HEADLINE_FEEDS: Final = (
+    HERALD,
+    FeedSource(url=SECOND_HERALD_FEED_URL, publisher="Example Herald", review=FeedReview.COACH_REVIEWED),
+    BULLETIN,
+    FeedSource(url=UNREAD_FEED_URL, publisher="Example Unread", review=FeedReview.COACH_REVIEWED),
+    FeedSource(url=GOOGLE_TOPIC_FEED_URL, publisher="Google News", review=FeedReview.AWAITING_COACH_REVIEW),
+)
+
+
+@pytest.mark.parametrize(
+    ("item", "url"),
+    [
+        pytest.param(
+            an_item("INSURERS FILE NEW RATES FOR 2027’S MARKETPLACE"),
+            HERALD_INSURERS_URL,
+            id="normalized-as-dedupe",
+        ),
+        pytest.param(
+            an_item("Insurers file new rates for 2027's marketplace", "https://news.herald.example/"),
+            HERALD_INSURERS_URL,
+            id="source-on-another-host-of-the-site",
+        ),
+        pytest.param(
+            an_item("Senate votes on subsidies"),
+            "https://www.herald.example/2026/10/19/senate-votes",
+            id="one-entry-in-two-of-the-publishers-feeds",
+        ),
+        pytest.param(an_item("Insurers file new rates for 2027's"), None, id="part-of-a-headline"),
+        pytest.param(an_item("Medicaid waivers pile up"), None, id="headline-in-no-feed"),
+        pytest.param(
+            an_item("Premium tax credits set to lapse"), None, id="headline-in-another-publishers-feed"
+        ),
+        pytest.param(an_item("Live updates: open enrollment"), None, id="two-entries-with-the-headline"),
+        pytest.param(an_item("Rate filings, explained"), None, id="entry-on-another-site"),
+        pytest.param(an_item("Coverage roundup"), None, id="entry-at-the-front-page"),
+        pytest.param(an_item("Weekly digest"), None, id="entry-at-the-bare-site"),
+        pytest.param(
+            an_item("Health desk", "https://www.herald.example/health"), None, id="entry-at-the-source-url"
+        ),
+        pytest.param(
+            an_item("Insurers file new rates for 2027's marketplace", "https://ledger.example"),
+            None,
+            id="source-not-configured",
+        ),
+        pytest.param(
+            an_item("Hospital prices", "https://unlisted.example"),
+            None,
+            id="source-cached-but-not-configured",
+        ),
+        pytest.param(
+            an_item("Insurers file new rates for 2027's marketplace", "https://news.google.com"),
+            None,
+            id="source-is-google",
+        ),
+        pytest.param(
+            an_item("Full coverage of open enrollment", "https://news.google.com"),
+            None,
+            id="entry-in-a-configured-google-feed",
+        ),
+        pytest.param(an_item("Insurers file new rates for 2027's marketplace", None), None, id="no-source"),
+        pytest.param(an_item("Anything", "https://unread.example"), None, id="configured-feed-never-read"),
+        pytest.param(an_item("!!!"), None, id="no-words"),
+    ],
+)
+def test_a_google_news_headline_resolves_only_to_one_entry_on_its_publishers_own_site(
+    item: FeedEntry, url: str | None
+) -> None:
+    assert PublisherHeadlines.read(HEADLINE_FEEDS, headlines_cache()).url_for(item) == url
+
+
+def test_publisher_headlines_are_read_from_the_cache_that_the_feed_provider_writes() -> None:
+    """Every feed's cache entry is read once, and a cache that has none is no failure."""
+    asked: list[str] = []
+
+    class CountingCache(InMemoryFeedCache):
+        def get(self, url: str) -> CachedFeed | None:
+            asked.append(url)
+            return super().get(url)
+
+    cache = CountingCache()
+    cache.put(
+        CachedFeed(url=HERALD_FEED_URL, entries=(a_feed_entry("A headline here", HERALD_INSURERS_URL),))
+    )
+    headlines = PublisherHeadlines.read(HEADLINE_FEEDS, cache)
+    assert headlines.url_for(an_item("A headline here")) == HERALD_INSURERS_URL
+    assert headlines.url_for(an_item("Another headline")) is None
+    assert asked == [feed.url for feed in HEADLINE_FEEDS]
 
 
 async def test_google_news_off_for_every_topic_sends_nothing() -> None:

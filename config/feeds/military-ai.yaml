@@ -8,17 +8,59 @@
 # weapons, DoD AI policy and the NDAA's AI provisions, through the Congress.gov API, neutral evidence for
 # both sides. The Federal Register is left out: the Department of Defense's
 # directive on autonomy in weapon systems is not published there, and its defense notices would mostly
-# be noise for a moral resolution. No publisher feeds yet: a feed the coach asks for is added with
-# `review: awaiting_coach_review` and its own feed check, as health-insurance.yaml's were.
+# be noise for a moral resolution.
+#
+# Publisher feeds (v1-e07-t09, the PM's scope amendment of 2026-12-12): defense and tech outlets the
+# PM proposed, each at the feed URL found on the outlet's own home page by the operator's survey of
+# 2026-12-12 and listed after the operator's feed check of the same day, awaiting the coach's review
+# (the coach may strike any at review). Left out: the Bulletin of the Atomic Scientists, whose declared feed
+# refused the check (HTTP 403); Lawfare, whose home page refused the survey (HTTP 403); and The
+# Register, whose home page links no feed. Every search reads these feeds, whatever its topic, as it
+# reads every topic file's.
 #
 # Both need an api.data.gov key, DEBATE_PROVIDERS__API_DATA_GOV_KEY; without one the search reports each
-# not configured. CRS also needs its catalog, filled once with `debate-research crs refresh`. Google News
-# is off, as on every topic.
+# not configured. CRS also needs its catalog, filled once with `debate-research crs refresh`.
+#
+# Google News is on for this topic (the PM's scope amendment of 2026-12-12, v1-e07-t09), for the Blake
+# Tournament. Only the dev profile enables the google_news provider; prod does not, so there this key
+# changes nothing. An item is kept when its link decodes to the publisher's URL or its headline is in
+# that publisher's own feed below, as the feed cache last read it.
 topic: military-ai
 description: >-
   The January-February 2027 LD topic: whether using artificial intelligence for offensive military
-  operations is immoral. Government sources on autonomous weapons and military AI policy.
+  operations is immoral. Government sources on autonomous weapons and military AI policy, and defense
+  and tech outlets' feeds.
 google_news:
-  enabled: false
+  enabled: true
+feeds:
+  # Linked from its home page. Feed check 2026-12-12: HTTP 200, 23 entries, 23 dated, newest 2026-12-11.
+  - url: https://www.defenseone.com/rss/all/
+    publisher: Defense One
+    review: awaiting_coach_review
+  # Declared on its home page. Feed check 2026-12-12: HTTP 200, 15 entries, 15 dated, newest 2026-12-12.
+  - url: https://breakingdefense.com/feed/
+    publisher: Breaking Defense
+    review: awaiting_coach_review
+  # Declared on its home page. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest 2026-12-11.
+  - url: https://defensescoop.com/feed/
+    publisher: DefenseScoop
+    review: awaiting_coach_review
+  # Linked from its home page. Feed check 2026-12-12: HTTP 200, 100 entries, 100 dated, newest 2026-12-11.
+  - url: https://warontherocks.com/feed/
+    publisher: War on the Rocks
+    review: awaiting_coach_review
+  # Declared on its home page. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest 2026-12-11.
+  - url: https://www.justsecurity.org/feed/
+    publisher: Just Security
+    review: awaiting_coach_review
+  # Declared on its home page; the whole site, not only its AI coverage. Feed check 2026-12-12: HTTP 200,
+  # 50 entries, 50 dated, newest 2026-12-12.
+  - url: https://www.wired.com/feed/rss
+    publisher: Wired
+    review: awaiting_coach_review
+  # Linked from its home page. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest 2026-12-11.
+  - url: https://www.technologyreview.com/feed/
+    publisher: MIT Technology Review
+    review: awaiting_coach_review
 search_topics: [ld-2027-jan-feb-military-ai]
 government_providers: [govinfo, crs]

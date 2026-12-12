@@ -182,7 +182,8 @@ def test_on_the_committed_profile_a_student_without_keys_sees_each_provider_and_
     monkeypatch: pytest.MonkeyPatch, environment: str
 ) -> None:
     """Both committed profiles enable Semantic Scholar, dev since v1-e07-t20 and prod since v1-e07-t26, so a
-    student without its key sees it named not asked, with the cure, on either."""
+    student without its key sees it named not asked, with the cure, on either. Dev alone enables Google
+    News, which needs no key (v1-e07-t09, the PM's scope amendment of 2026-12-12)."""
     from debate_core.application.settings import find_repository_root
 
     root = find_repository_root(Path(__file__).parent)
@@ -199,6 +200,7 @@ def test_on_the_committed_profile_a_student_without_keys_sees_each_provider_and_
         "Crossref no contact email: Crossref's public pool",
         SEMANTIC_SCHOLAR_WITHOUT_A_KEY,
         "RSS feeds no key needed",
+        *(["Google News no key needed"] if environment == "dev" else []),
         "Federal Register no key needed",
         "GovInfo no GovInfo key: GovInfo not asked",
     ]

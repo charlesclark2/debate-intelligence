@@ -16,12 +16,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 import sys
 from collections.abc import Coroutine, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
+
+import yaml
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT / "scripts") not in sys.path:
@@ -48,7 +51,9 @@ from debate_core.testing.fakes.persistence import InMemorySnapshotStore  # noqa:
 FETCHED_AT: Final = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
 ROUTE_DIRECTORY: Final = "complex_reasoning"
 MODEL_ID: Final = "anthropic.claude-sonnet-4-6"
-"""The model config/model_routing.dev.yaml routes card selection to (v1-e09-t08), which answers by default."""
+"""The model config/model_routing.dev.yaml routes complex_reasoning to (v1-e09-t08), which answers every
+card prompt in a world by default, on the world's routing file: dev's without its prompt routes, since dev
+sends card.select to Sonnet 5.5 on a route of its own (v1-e09-t12)."""
 HAIKU_4_5: Final = "anthropic.claude-haiku-4-5-20251001-v1:0"
 """The model card selection was routed to until 2026-12-03, for a world recorded before the move."""
 PINNED_VERSIONS: Final = (CARD_SELECT_VERSION, CARD_MARKUP_VERSION)
@@ -260,9 +265,13 @@ class InventedWorld:
     cards: Mapping[str, InventedCard] = field(default_factory=dict)
     loaded: dict[str, Any] = field(default_factory=dict)
     """Each case's snapshot as the snapshot service loads it, to record more answers against."""
+    routing_file: Path | None = None
+    """The routing file a run reads unless the test names another: dev's class routes alone."""
 
     def cli_arguments(self, *extra: str) -> list[str]:
+        routing = ["--routing-file", str(self.routing_file)] if self.routing_file is not None else []
         return [
+            *routing,
             "--fixtures",
             str(self.fixtures),
             "--split-file",
@@ -353,6 +362,21 @@ def _record(
     run(selector.mark_up(loaded, selected, card.need))
 
 
+def write_class_routing(folder: Path) -> Path:
+    """Dev's routing file without its prompt routes, with the pricing file beside it, in `folder`.
+
+    The routes a world's cassettes are answered on: one model, complex_reasoning's, for every card prompt.
+    Dev itself sends card.select to Sonnet 5.5 since v1-e09-t12; a test of that names a hybrid world.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    document = yaml.safe_load((REPO_ROOT / "config" / "model_routing.dev.yaml").read_text(encoding="utf-8"))
+    document.pop("prompt_routes", None)
+    routing_file = folder / "model_routing.yaml"
+    routing_file.write_text(yaml.safe_dump(document), encoding="utf-8")
+    shutil.copyfile(REPO_ROOT / "config" / "model_pricing.yaml", folder / "model_pricing.yaml")
+    return routing_file
+
+
 def build_invented_world(
     root: Path,
     cards: Sequence[InventedCard] = CARDS,
@@ -373,6 +397,7 @@ def build_invented_world(
         reports=root / "reports",
         detail=root / "golden-eval",
         cards={card.case_id: card for card in cards},
+        routing_file=write_class_routing(root / "routing"),
     )
     registry = PromptRegistry.load(REPO_ROOT / "prompts")
     recorded: set[tuple[str, str]] = set()

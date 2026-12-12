@@ -92,6 +92,9 @@ class RunInfo:
     """The revision of `card.markup`'s snap and merge the cut ran, or None for none (v1-e09-t10)."""
     replay_of: str | None = None
     """For a replayed report, the file name of the recorded report it replays (v1-e09-t10)."""
+    prompt_routes: Mapping[str, Mapping[str, Any]] | None = None
+    """The card prompts sent on routes of their own, each route's fields (v1-e09-t12); a report with
+    none has no `prompt_routes` key, as before."""
 
 
 def _mean(values: Sequence[float | None]) -> float | None:
@@ -215,6 +218,11 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
         },
         "prompts": [dict(prompt) for prompt in run.prompts],
         "route": dict(run.route),
+        **(
+            {"prompt_routes": {prompt_id: dict(route) for prompt_id, route in run.prompt_routes.items()}}
+            if run.prompt_routes
+            else {}
+        ),
         "answered_by": list(run.answered_by),
         "unsupported_text_rate": ratio(len(unsupported), len(quoting)),
         "unsupported": {
@@ -302,19 +310,37 @@ def _replayed(run: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def _own_routes(report: Mapping[str, Any]) -> str:
+    """The card prompts sent on routes of their own (v1-e09-t12), as sentences; "" for none."""
+    sentences = []
+    for prompt_id, route in (report.get("prompt_routes") or {}).items():
+        effort = "the model's default" if route.get("effort") is None else route["effort"]
+        sentences.append(
+            f" {prompt_id} on a route of its own: `{route['model_id']}` (provider `{route['provider']}`, "
+            f"max_tokens {route['max_tokens']}, effort {effort})."
+        )
+    return "".join(sentences)
+
+
 def render_markdown(report: Mapping[str, Any]) -> str:
     """The report for a reader: headline by split, then by event and source type, then every card."""
     route = report["route"]
     run = report["run"]
     prompts = ", ".join(f"{prompt['prompt_id']} {prompt['version']}" for prompt in report["prompts"])
     temperature = "the route's default" if route.get("temperature") is None else route["temperature"]
+    # Provider and effort are in reports written since v1-e09-t12; an earlier report's line is unchanged.
+    provider = f"provider `{route['provider']}`, " if "provider" in route else ""
+    effort = ""
+    if "effort" in route:
+        effort = ", effort the model's default" if route["effort"] is None else f", effort {route['effort']}"
     unsupported = report["unsupported"]
     aggregates = report["aggregates"]
     lines = [
         "# Card span evaluation",
         "",
-        f"{prompts} on `{route.get('model_id')}` (route `{run['route_name']}`, max_tokens "
-        f"{route.get('max_tokens')}, temperature {temperature}). Split `{run['split']}`, mode "
+        f"{prompts} on `{route.get('model_id')}` ({provider}route `{run['route_name']}`, max_tokens "
+        f"{route.get('max_tokens')}{effort}, temperature {temperature}).{_own_routes(report)} Split "
+        f"`{run['split']}`, mode "
         f"`{run['mode']}`, {run['date']}, commit `{run['commit'][:12]}`. Written by "
         "`scripts/run_card_span_eval.py` (v1-e09-t03); metrics, IDs and counts only.",
         "",

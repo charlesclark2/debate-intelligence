@@ -130,6 +130,39 @@ tokens a call. A row that is not `accepted` names the error:
 Paste the table and the totals line into the task's session report. They hold no key, workspace id
 or account id.
 
+## A prompt on a route of its own (`prompt_routes`)
+
+Since v1-e09-t12 a routing file may send one prompt to another model while every other prompt of its
+task class keeps the class's route. The hybrid the coach asked for on 2026-12-12 selects passages on
+Sonnet 5.5 and marks them up on Sonnet 4.6:
+
+```yaml
+prompt_routes:
+  card.select:
+    provider: anthropic_api
+    model_id: claude-sonnet-5-5
+    max_tokens: 16384
+    timeout_seconds: 600
+    effort: medium
+```
+
+A prompt route is checked like a generative class's route, and a refusal names it as
+`prompt_routes.<prompt id>`. It answers that prompt's calls whatever task class the prompt declares;
+`model.repair` stays on the class's route unless it has one of its own. The usage log records the model
+that answered each call, and the budget prices the prompt route's model. Two things do not read prompt
+routes yet: the first call above tries the class routes' Claude models only, and the promotion manifest
+checks the prod file's class routes only, so prod's routing file has no prompt routes (follow-up work in
+v1-e09-t12's session report).
+
+A run whose routing file has a prompt route on `anthropic_api` needs the key, as a class route on it
+does. For the Blake Tournament (2026-12-19 to 21) the coach runs the installed dev build from inside the
+main checkout, so it reads that checkout's `.env` (the PM's ruling of 2026-12-11). The doctor check from
+there passes when the `anthropic_api` row reads `the key is accepted (GET /v1/models)`:
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence && debate-research doctor --claude
+```
+
 ## Claude Platform on AWS (`claude_platform_aws`)
 
 For when the Marketplace subscription works. Until the follow-up task grants the permission set the

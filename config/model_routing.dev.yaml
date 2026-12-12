@@ -78,3 +78,20 @@ routes:
     model_id: cohere.rerank-v3-5:0
     region: us-east-1
     timeout_seconds: 30
+
+# Card selection on Sonnet 5.5, dev only: the PM's rule of 2026-12-12 (v1-e09-t12), weighted as the
+# coach weights a card, selection over underlining over highlighting. On the golden evaluation's held-out
+# split the hybrid (card.select here, card.markup and model.repair on complex_reasoning's Sonnet 4.6)
+# selected at macro F1 0.569 against Sonnet 4.6's 0.535 and underlined at recall 0.350 against 0.424,
+# 0.074 below: inside the 0.10 the rule allows. Sonnet 5.5 alone underlined at 0.162. The reports are in
+# tests/evals/baselines/card_spans/. The route is on the first-party Claude API, whose key is read from
+# the .env of the checkout a run starts in (docs/runbooks/claude-api-provider.md), so every live model
+# command of a dev build needs that key, the coach's runs from inside the main checkout. Prod routes no
+# prompt on its own route.
+prompt_routes:
+  card.select:
+    provider: anthropic_api
+    model_id: claude-sonnet-5-5
+    max_tokens: 16384
+    timeout_seconds: 600
+    effort: medium

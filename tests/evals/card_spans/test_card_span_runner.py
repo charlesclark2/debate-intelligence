@@ -386,11 +386,13 @@ HAIKU_ROUTE_BEFORE_THE_MOVE: Final = {
 
 
 def _routing_as_before_the_move(tmp_path: Path) -> Path:
-    """Dev's routing file with card selection on Haiku 4.5 again, and the committed prices beside it."""
+    """Dev's routing file with card selection on Haiku 4.5 again, and the committed prices beside it; it
+    had no prompt route then (v1-e09-t12 gave card.select one)."""
     config = tmp_path / "config-before-the-move"
     config.mkdir()
     document = yaml.safe_load((REPO_ROOT / "config" / "model_routing.dev.yaml").read_text(encoding="utf-8"))
     document["routes"]["complex_reasoning"] = dict(HAIKU_ROUTE_BEFORE_THE_MOVE)
+    document.pop("prompt_routes", None)
     routing = config / "model_routing.dev.yaml"
     routing.write_text(yaml.safe_dump(document), encoding="utf-8")
     shutil.copy(REPO_ROOT / "config" / "model_pricing.yaml", config / "model_pricing.yaml")
@@ -506,9 +508,16 @@ COMMITTED_BASELINES: Final = {
         16384,
         ("1.1.0", "1.1.0"),
     ),
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": (
+        "complex_reasoning",
+        "claude-sonnet-5-5",
+        16384,
+        ("1.1.0", "1.1.0"),
+    ),
 }
 """The replay reports of split all, by hand: the two v1-e09-t03 committed (2026-12-03) and 1.1.0's,
-which config/promoted.yaml names (v1-e09-t11); the route each was recorded on and its card versions."""
+which config/promoted.yaml names (v1-e09-t11), and Sonnet 5.5's at medium effort (v1-e09-t12); the route
+each was recorded on and its card versions. The hybrid's, which two models answered, is pinned below."""
 
 
 @pytest.mark.parametrize("name", sorted(COMMITTED_BASELINES))
@@ -1047,11 +1056,16 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out__replayed.json": True,
     "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev.json": False,
     "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev__replayed.json": True,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": True,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": True,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": True,
 }
 """Every committed card span report, and whether this checkout's replay must reproduce it; the others
 are records of what v1-e09-t09 recorded, cut before the markup snap and merge. The split-all 1.1.0
 report that config/promoted.yaml names (v1-e09-t11) was replayed again by v1-e09-t10, so it reproduces
-(the PM's ruling of 2026-12-11)."""
+(the PM's ruling of 2026-12-11). Sonnet 5.5's dev report at medium effort (v1-e09-t12) was replayed
+from this checkout after the snap and merge, so it reproduces, as do its split-all report and the
+hybrid's (card.select on Sonnet 5.5, card.markup and model.repair on Sonnet 4.6)."""
 
 
 def test_every_committed_report_is_listed_with_whether_it_reproduces() -> None:
@@ -1092,3 +1106,304 @@ def test_each_committed_replayed_report_stands_beside_the_record_it_replays(name
         assert replayed[key] == recorded[key], key
     assert replayed["totals"]["calls"] == recorded["totals"]["calls"]
     assert path.with_suffix(".md").is_file()
+
+
+# --------------------------------------------------------------------------------------------
+# A candidate routing file: the provider and effort a report measured (v1-e09-t12)
+# --------------------------------------------------------------------------------------------
+
+SONNET_5_5: Final = "claude-sonnet-5-5"
+"""The model config/candidate_routing.claude-5-5.yaml routes card selection to, on anthropic_api."""
+
+
+def _candidate_routing(root: Path, effort: str) -> Path:
+    """A copy of the candidate routing file at `effort`, with the pricing file beside it, as the
+    operator keeps one per effort level outside the checkout."""
+    folder = root / f"candidate-routing-effort-{effort}"
+    folder.mkdir()
+    document = yaml.safe_load((REPO_ROOT / "config" / "candidate_routing.claude-5-5.yaml").read_text("utf-8"))
+    document["routes"]["complex_reasoning"]["effort"] = effort
+    routing_file = folder / "candidate_routing.yaml"
+    routing_file.write_text(yaml.safe_dump(document), encoding="utf-8")
+    shutil.copyfile(REPO_ROOT / "config" / "model_pricing.yaml", folder / "model_pricing.yaml")
+    return routing_file
+
+
+def test_a_candidate_routing_files_provider_and_effort_are_in_the_report_as_the_gate_matches_them(
+    tmp_path: Path,
+) -> None:
+    world = build_invented_world(tmp_path / "world", model_id=SONNET_5_5)
+    routing_file = _candidate_routing(tmp_path, "low")
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+    stem = f"{PINNED}__{SONNET_5_5}"
+    report = _report(world, stem)
+    assert report["route"] == {
+        "model_id": "claude-sonnet-5-5",
+        "inference_profile": None,
+        "region": None,
+        "max_tokens": 16384,
+        "temperature": None,
+        "provider": "anthropic_api",
+        "effort": "low",
+    }
+    assert report["answered_by"] == ["claude-sonnet-5-5"]
+    headline = (world.reports / f"{stem}.md").read_text(encoding="utf-8").splitlines()[2]
+    assert headline.startswith(
+        "card.select 1.1.0, card.markup 1.1.0, model.repair 1.0.0 on `claude-sonnet-5-5` (provider "
+        "`anthropic_api`, route `complex_reasoning`, max_tokens 16384, effort low, temperature the "
+        "route's default)."
+    )
+    import compare_evals  # noqa: PLC0415 - scripts/ is on the path above; the gate's own matcher
+
+    prod_at_low = {"model_id": "claude-sonnet-5-5", "max_tokens": 16384, "temperature": None, "effort": "low"}
+    problems = compare_evals.match_problems(report, pins={}, lock={}, route=prod_at_low, split_digest="")
+    assert [problem for problem in problems if problem.startswith("route.")] == []
+    prod_at_medium = {**prod_at_low, "effort": "medium"}
+    problems = compare_evals.match_problems(report, pins={}, lock={}, route=prod_at_medium, split_digest="")
+    assert [problem for problem in problems if problem.startswith("route.")] == [
+        "route.effort is 'low'; prod routes complex_reasoning at 'medium'"
+    ]
+
+
+def test_dev_routing_reports_bedrock_and_no_effort(world: InventedWorld) -> None:
+    assert harness.main(world.cli_arguments("--split", "all")) == 0
+    route = _report(world)["route"]
+    assert (route["provider"], route["effort"]) == ("bedrock", None)
+    headline = (world.reports / f"{STEM}.md").read_text(encoding="utf-8").splitlines()[2]
+    assert (
+        "(provider `bedrock`, route `complex_reasoning`, max_tokens 16384, effort the model's default,"
+        in headline
+    )
+
+
+def test_an_as_recorded_baseline_takes_provider_and_effort_only_when_the_report_has_them(
+    tmp_path: Path,
+) -> None:
+    baseline = REPO_ROOT / "tests" / "evals" / "baselines" / "card_spans" / f"{BASELINE_STEM}.json"
+    assert set(harness.recorded_replay(baseline).route) == {
+        "model_id",
+        "inference_profile",
+        "region",
+        "max_tokens",
+        "temperature",
+    }
+    document = json.loads(baseline.read_text(encoding="utf-8"))
+    document["route"] = {**document["route"], "provider": "anthropic_api", "effort": "medium"}
+    candidate = tmp_path / "candidate.json"
+    candidate.write_text(json.dumps(document), encoding="utf-8")
+    route = harness.recorded_replay(candidate).route
+    assert (route["provider"], route["effort"]) == ("anthropic_api", "medium")
+
+
+def test_the_last_lines_give_the_cost_and_the_splits_headline_figures(
+    world: InventedWorld, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The dev split is ld-901 and pf-901. Selection F1: ld 1, pf 2 x (64/117) / (64/117 + 1) = 128/181,
+    # macro (1 + 128/181) / 2 = 0.8536. Underline recall: ld 30/30, pf 28/48, macro 0.7917. Read-text
+    # completeness: ld 1 of 1 stretch; pf has no read stretch and is not counted. The scripted answers
+    # carry no tokens, so the cost is nothing.
+    assert harness.main(world.cli_arguments()) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert (
+        f"{STEM}__dev: cost $0.0000 (0 input, 0 output tokens); dev macro over 2 cards: selection F1 0.854, "
+        "underline recall 0.792, read-text completeness 1.000; 0 refused" in lines
+    )
+
+
+# --------------------------------------------------------------------------------------------
+# The hybrid: card.select on its own route (v1-e09-t12, the PM's ruling of 2026-12-12)
+# --------------------------------------------------------------------------------------------
+
+SONNET_4_6: Final = "anthropic.claude-sonnet-4-6"
+HYBRID_STEM: Final = f"{PINNED}__{SONNET_5_5}+{SONNET_4_6}"
+"""Both models in the stem, the select prompt's first, so a hybrid report never takes a one-model name."""
+
+SELECT_ON_5_5: Final = {
+    "model_id": SONNET_5_5,
+    "inference_profile": None,
+    "region": None,
+    "max_tokens": 16384,
+    "temperature": None,
+    "provider": "anthropic_api",
+    "effort": "medium",
+}
+
+
+def _hybrid_routing(root: Path) -> Path:
+    """Dev's routing file with card.select given the candidate's complex_reasoning route at medium, the
+    pricing file beside it: the hybrid's routing copy, kept outside the checkout."""
+    folder = root / "hybrid-routing"
+    folder.mkdir()
+    document = yaml.safe_load((REPO_ROOT / "config" / "model_routing.dev.yaml").read_text("utf-8"))
+    candidate = yaml.safe_load(
+        (REPO_ROOT / "config" / "candidate_routing.claude-5-5.yaml").read_text("utf-8")
+    )
+    document["prompt_routes"] = {
+        "card.select": {**candidate["routes"]["complex_reasoning"], "effort": "medium"}
+    }
+    routing_file = folder / "hybrid_routing.yaml"
+    routing_file.write_text(yaml.safe_dump(document), encoding="utf-8")
+    shutil.copyfile(REPO_ROOT / "config" / "model_pricing.yaml", folder / "model_pricing.yaml")
+    return routing_file
+
+
+def _answer_prompt_on(cassettes: Path, prompt_id: str, model_id: str) -> int:
+    """Restamp every answer to `prompt_id` under `cassettes` as `model_id`'s; how many were."""
+    count = 0
+    for path in sorted(cassettes.rglob("*.json")):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if document["request"]["prompt"]["prompt_id"] != prompt_id:
+            continue
+        route = document["response"]["route"]
+        route.update(model_id=model_id, provider="anthropic_api", inference_profile=None, region=None)
+        path.write_text(json.dumps(document), encoding="utf-8")
+        count += 1
+    return count
+
+
+def _hybrid_world(tmp_path: Path) -> tuple[InventedWorld, Path]:
+    world = build_invented_world(tmp_path / "world")
+    assert _answer_prompt_on(world.cassettes / "complex_reasoning", "card.select", SONNET_5_5) > 0
+    return world, _hybrid_routing(tmp_path)
+
+
+def test_a_hybrid_run_reports_each_prompt_s_route_and_both_models(tmp_path: Path) -> None:
+    world, routing_file = _hybrid_world(tmp_path)
+
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+
+    report = _report(world, HYBRID_STEM)
+    assert report["route"]["model_id"] == SONNET_4_6
+    assert (report["route"]["provider"], report["route"]["effort"]) == ("bedrock", None)
+    assert report["prompt_routes"] == {"card.select": SELECT_ON_5_5}
+    assert report["answered_by"] == sorted([SONNET_5_5, SONNET_4_6])
+    headline = (world.reports / f"{HYBRID_STEM}.md").read_text(encoding="utf-8").splitlines()[2]
+    assert (
+        "temperature the route's default). card.select on a route of its own: `claude-sonnet-5-5` "
+        "(provider `anthropic_api`, max_tokens 16384, effort medium). Split `all`" in headline
+    )
+
+
+def test_the_gate_never_takes_a_hybrid_report_for_prod_s_one_model(tmp_path: Path) -> None:
+    """Its route is prod's Sonnet 4.6, but Sonnet 5.5 answered card.select: answered_by says so."""
+    world, routing_file = _hybrid_world(tmp_path)
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+    import compare_evals  # noqa: PLC0415 - scripts/ is on the path above; the gate's own matcher
+
+    prod = {"model_id": SONNET_4_6, "max_tokens": 16384, "temperature": None, "effort": None}
+    problems = compare_evals.match_problems(
+        _report(world, HYBRID_STEM), pins={}, lock={}, route=prod, split_digest=""
+    )
+    assert [problem for problem in problems if problem.startswith(("route.", "answered_by"))] == [
+        f"answered_by is {sorted([SONNET_5_5, SONNET_4_6])!r}, not [{SONNET_4_6!r}] alone"
+    ]
+
+
+def test_a_report_with_no_prompt_routes_has_no_prompt_routes_key(world: InventedWorld) -> None:
+    assert harness.main(world.cli_arguments("--split", "all")) == 0
+    report = _report(world)
+    assert "prompt_routes" not in report
+    assert harness.recorded_replay(world.reports / f"{STEM}.json").prompt_routes == {}
+
+
+def test_a_hybrid_replay_refuses_a_selection_its_prompt_route_did_not_answer(
+    world: InventedWorld, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Sonnet 4.6 answered every call in these cassettes: they are not the hybrid's selections."""
+    routing_file = _hybrid_routing(tmp_path)
+
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 2
+    err = capsys.readouterr().err
+    assert f"card.select was answered by {SONNET_4_6}, not by its route's model {SONNET_5_5}" in err
+    assert not world.reports.exists()
+
+
+def test_a_hybrid_recording_goes_on_in_a_root_that_holds_its_own_models_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world, routing_file = _hybrid_world(tmp_path)
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    with pytest.raises(RouterReached):
+        harness.main(
+            world.cli_arguments(
+                "--split",
+                "all",
+                "--routing-file",
+                str(routing_file),
+                "--model-mode",
+                "record",
+                "--max-cost",
+                "1",
+            )
+        )
+
+
+def test_a_hybrid_recording_never_overwrites_another_model_s_selections(
+    world: InventedWorld, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sonnet 4.6's card.select answers fill this root: recording the hybrid's would overwrite them."""
+    routing_file = _hybrid_routing(tmp_path)
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    assert (
+        harness.main(
+            world.cli_arguments(
+                "--split",
+                "all",
+                "--routing-file",
+                str(routing_file),
+                "--model-mode",
+                "record",
+                "--max-cost",
+                "1",
+            )
+        )
+        == 2
+    )
+    assert (
+        f"holds card.select answers from {SONNET_4_6}; recording {SONNET_5_5} there"
+        in capsys.readouterr().err
+    )
+
+
+def test_a_one_model_recording_never_overwrites_a_hybrid_s_selections(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world, _ = _hybrid_world(tmp_path)
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    assert (
+        harness.main(world.cli_arguments("--split", "all", "--model-mode", "record", "--max-cost", "1")) == 2
+    )
+    assert (
+        f"holds answers from {SONNET_5_5}; recording {SONNET_4_6} there would overwrite them"
+        in capsys.readouterr().err
+    )
+
+
+def test_a_hybrid_report_replays_as_recorded_with_its_prompt_routes(tmp_path: Path) -> None:
+    world, routing_file = _hybrid_world(tmp_path)
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+    report = world.reports / f"{HYBRID_STEM}.json"
+
+    recorded = harness.recorded_replay(report)
+    assert recorded.prompt_routes == {"card.select": SELECT_ON_5_5}
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+
+
+def test_the_committed_hybrid_report_names_each_prompt_s_route_and_both_models() -> None:
+    """Offline, with no cassette: what an `--as-recorded` replay of the hybrid's split-all report uses."""
+    path = harness.DEFAULT_REPORTS / f"{HYBRID_STEM}.json"
+    report = json.loads(path.read_text(encoding="utf-8"))
+    recorded = harness.recorded_replay(path)
+
+    assert (recorded.route_name, recorded.route["model_id"], recorded.route["provider"]) == (
+        "complex_reasoning",
+        SONNET_4_6,
+        "bedrock",
+    )
+    assert recorded.prompt_routes == {"card.select": SELECT_ON_5_5}
+    assert recorded.split == "all"
+    assert report["answered_by"] == sorted([SONNET_5_5, SONNET_4_6])
+    assert recorded.prompts[:2] == harness.checkout_prompts("1.1.0", "1.1.0")[:2]

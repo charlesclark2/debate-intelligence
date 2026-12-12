@@ -45,6 +45,15 @@ because the harness refuses one that does (v1-e09-t08). Then the operator replay
 report is the one committed. `scripts/run_card_span_eval.py --help` documents the options, including
 the route, the cassettes root and the prompt versions.
 
+**The harness reads `config/model_routing.dev.yaml` unless told otherwise.** Since v1-e09-t12, dev
+gives `card.select` a route of its own: Sonnet 5.5 on the first-party Claude API. So the commands
+below record and replay that hybrid, and the recording needs the Claude key from the `.env` of the
+checkout it starts in ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
+The hybrid's report names both models, and the gate never measures it: prod routes no prompt on its
+own route, and `config/promoted.yaml` names no such report. To measure a candidate whose every prompt
+goes on `complex_reasoning`'s route, add `--routing-file config/model_routing.prod.yaml`, or a copy
+of dev's file without `prompt_routes`.
+
 Recording needs the dev Bedrock profile, `--max-cost`, and a day that is not a Wednesday. The
 recording, which calls the model:
 

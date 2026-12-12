@@ -1,4 +1,7 @@
-"""The card span eval runner records on the Claude candidate routes, and dev stays on 4.x (v1-e05-t23, ac5).
+"""The card span eval runner records on the Claude candidate routes (v1-e05-t23, ac5), and on dev's routes.
+
+Dev's routing file sends card.select to Sonnet 5.5 on the Claude API on a route of its own, and every
+class to Bedrock's 4.x models (v1-e09-t12, the PM's rule of 2026-12-12).
 
 `scripts/run_card_span_eval.py --routing-file config/candidate_routing.claude-5-5.yaml` is how
 v1-e09-t12 records Sonnet 5.5. The recording router it builds is checked here with each provider's
@@ -109,13 +112,19 @@ def test_the_routing_file_option_records_card_cutting_on_sonnet_5_5_through_the_
     assert policy.route_for(TaskClass.HIGH_VOLUME).model_id == "claude-haiku-5-5"
 
 
-def test_without_the_option_the_runner_records_on_devs_4_x_routes_through_bedrock_alone(
+def test_without_the_option_the_runner_records_on_devs_routes_card_selection_on_the_claude_api(
     spies: Spies, tmp_path: Path
 ) -> None:
     assert runner._arguments([]).routing_file == REPO_ROOT / "config" / "model_routing.dev.yaml"
 
     _recording_router(cassettes=tmp_path / "cassettes")
 
-    assert {provider for provider, _ in spies.built} == {ModelProvider.BEDROCK}
-    (_, policy), *_ = spies.built
-    assert "-4-" in policy.route_for(TaskClass.COMPLEX_REASONING).model_id
+    built = dict(spies.built)
+    assert set(built) == {ModelProvider.BEDROCK, ModelProvider.ANTHROPIC_API}
+    assert built[ModelProvider.BEDROCK].route_for(TaskClass.COMPLEX_REASONING).model_id == (
+        "anthropic.claude-sonnet-4-6"
+    )
+    assert built[ModelProvider.BEDROCK].prompt_routes == {}
+    assert built[ModelProvider.ANTHROPIC_API].route_for(TaskClass.COMPLEX_REASONING).model_id == (
+        "claude-sonnet-5-5"
+    )

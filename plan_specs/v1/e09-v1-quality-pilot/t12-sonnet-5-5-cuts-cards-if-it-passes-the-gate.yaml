@@ -16,11 +16,25 @@ metadata:
 spec:
   # Filed by the PM, 2026-12-11, from the coach's decision of the same day: fast-track Sonnet 5.5 so the
   # Blake Tournament's cards (Dec 19-21) can be cut on it. Starts as soon as v1-e05-t23 merges.
+  # PM amendment, 2026-12-11 (ruling 2): the recording runs on provider anthropic_api, the first-party
+  # Claude API with the key in the main checkout's .env, as config/candidate_routing.claude-5-5.yaml
+  # routes it; not Claude Platform on AWS. Ruling 1: for Blake the coach runs the installed build from
+  # inside the main checkout, so it reads that .env; the per-user file still refuses the key (t23's
+  # ruling stands). Letting the installed build find the key from any folder is a follow-up after Blake.
+  # PM ruling, 2026-12-12 (revised, after the dev figures): the coach weights selection over underlining
+  # over highlighting. 5.5's held-out split is still recorded once at medium and reported against dev's
+  # promoted Sonnet 4.6. A second candidate, the hybrid, is built for dev only: card.select on Sonnet 5.5
+  # (anthropic_api, medium), card.markup and model.repair on Sonnet 4.6 (Bedrock), by a per-prompt route
+  # in the routing file, read only where the router resolves a call's route; its dev split and then its
+  # held-out split are recorded once each. Dev's routing follows the decision rule in ac2. Prod's routing,
+  # config/promoted.yaml and test_promotion_manifest's rules stay unchanged. The router change is why
+  # packages/debate_core/src/debate_core/integrations/models joins constraints.packages.
   description: >-
-    Record the card_spans golden evaluation for Sonnet 5.5 on Claude Platform on AWS, with
-    card.select and card.markup 1.1.0 and the snap and merge, into its own cassettes root. The
-    operator records the dev split at two effort levels (low and medium, --max-cost 3 each, not on a
-    Wednesday); the session picks one on the dev figures alone. The operator then records the
+    Record the card_spans golden evaluation for Sonnet 5.5 on provider anthropic_api (the
+    first-party Claude API, not Claude Platform on AWS), with card.select and card.markup 1.1.0 and
+    the snap and merge, into its own cassettes root. The operator records the dev split at two
+    effort levels (low and medium, --max-cost 3 each, not on a Wednesday); the session picks one on
+    the dev figures alone. The operator then records the
     held-out split once at that level; a candidate that fails is not re-recorded. The session
     replays --split all, commits the .json and .md report, and runs scripts/compare_evals.py gate
     locally against main's promoted state under main's config/eval_thresholds.yaml, the table in the
@@ -28,7 +42,10 @@ spec:
     the coach's dev cuts use it; if not, dev stays on Sonnet 4.6 and the report says which threshold
     failed. Prod's routing, config/promoted.yaml and the prices of prod's routes stay unchanged: a
     later promotion PR moves them through the prompt-promotion check. high_volume on Haiku 5.5 is
-    left to a later task, after Blake.
+    left to a later task, after Blake. Amended 2026-12-12: a routing file may give one prompt its own
+    route (prompt_routes), and the hybrid candidate (card.select on Sonnet 5.5, card.markup and
+    model.repair on Sonnet 4.6) is recorded on dev and then held-out once, its report committed
+    beside 5.5's; dev's routing then follows the decision rule in ac2.
   priority: 1
   constraints:
     packages:
@@ -38,11 +55,13 @@ spec:
       - scripts
       - docs/runbooks
       - packages/debate_core/tests
+      - packages/debate_core/src/debate_core/integrations/models
     forbidden:
       - Re-recording the held-out split
       - Tuning on the held-out split
       - A real model call by a session (the operator records)
       - Changing config/model_routing.prod.yaml, config/promoted.yaml or config/eval_thresholds.yaml
+      - Changing test_promotion_manifest's rules
       - A prompt edited or a new prompt version
       - Quoted evidence text in reports or tests (ADR-0006)
   context:
@@ -57,12 +76,27 @@ spec:
       description: >-
         The dev split is recorded at two effort levels and the held-out split once at the chosen one
         (operator), and the --split all replay report is committed with its usage and cost.
+    # PM ruling, 2026-12-12, for a hybrid that is recorded and fails its first rule: selection F1 below
+    # Sonnet 4.6's keeps dev on 4.6, with no fall-through to the 5.5 rule; selection F1 at least 4.6's
+    # with underline recall more than 0.02 below still moves dev to the hybrid, unless more than 0.10 below.
     - id: ac2
       description: >-
-        The gate table against main's promoted state is in the report, and dev's complex_reasoning
-        route is on Sonnet 5.5 if and only if it passes, by a routing test.
+        The gate and compare tables are in the report, with each candidate's held-out selection F1
+        against dev's promoted Sonnet 4.6, and dev's routing follows the PM's rule of 2026-12-12, by a
+        routing test, all figures the held-out split's macro means. If the hybrid is recorded: its
+        selection F1 below Sonnet 4.6's keeps dev on Sonnet 4.6; at least Sonnet 4.6's, the hybrid
+        goes to dev unless its underline recall is more than 0.10 below Sonnet 4.6's, which keeps dev
+        on Sonnet 4.6. If the hybrid is not ready, all of complex_reasoning moves to Sonnet 5.5 if
+        5.5's selection F1 beats Sonnet 4.6's; otherwise dev stays on Sonnet 4.6. The report records
+        which case applied, with the figures.
+    - id: ac3
+      description: >-
+        A routing file's prompt_routes give one prompt its own route, read only where the router
+        resolves a call's route (the provider dispatch and the budget's pricer), by tests written red
+        first with fakes and cassettes; the card span harness records, guards, replays and reports a
+        hybrid, and the operator records the hybrid's dev split and then its held-out split once.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

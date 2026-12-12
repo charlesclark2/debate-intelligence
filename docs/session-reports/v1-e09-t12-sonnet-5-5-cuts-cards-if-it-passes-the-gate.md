@@ -125,7 +125,16 @@ if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif en
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-None.
+* **The installed build finds the Claude API key from any folder** (the PM's ruling 1 (b) of
+  2026-12-11, for after Blake). Today the installed build reads `providers.anthropic_api_key` only
+  from the environment or from the `.env` of the checkout around the working folder.
+  `USER_CREDENTIAL_EXCLUSIONS` in `debate_core/application/settings.py` refuses it in
+  `~/.debate-research/<env>.env`, so for Blake the coach runs the installed build from inside the main
+  checkout. The smallest change: move `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` from the exclusions to
+  `USER_CREDENTIAL_VARIABLES`. The file is already read only when it is owner-only, and the Claude
+  Console spend limit still caps the key. It also needs the runbook's "The API key" section and
+  `test_settings_user_credentials.py` changed. This reverses t23's ruling, so the PM files it, in E05
+  or the upkeep epic.
 
 ## PM review
 

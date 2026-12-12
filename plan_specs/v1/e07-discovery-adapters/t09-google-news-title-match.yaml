@@ -80,10 +80,15 @@ spec:
         The report gives the coach a warm-up step: one military AI search first, because the first
         search on an empty feed cache matches nothing (PM scope amendment 2026-12-12).
     - id: ac5
+      # PM ruling 2026-12-12 (option 2): the smoke runs before review, from the main checkout (its key
+      # and settings) with this worktree's code (`uv run --frozen --project <worktree>`, as t12's
+      # recordings did); a failure sets google_news.enabled: false in military-ai.yaml and keeps
+      # google_news in the dev profile.
       description: >-
-        The report gives the coach a one-off live smoke block (one military AI search on dev from the
-        main checkout, printing counts only) and records its result; if it fails, Google News goes
-        back off on dev (PM ruling 2026-12-12, for v1-e07-t13's rule).
+        The report gives the coach a one-off live smoke block (one military AI search on dev, run
+        from the main checkout with this task worktree's code, printing counts only) and records its
+        result; if it fails, google_news.enabled goes back to false in military-ai.yaml (PM rulings
+        2026-12-12, for v1-e07-t13's rule).
 status:
   phase: InProgress
 ---

@@ -69,6 +69,9 @@ def spies(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Spies:
     monkeypatch.setattr(bedrock, "bedrock_router_factory", spies.bedrock_factory)
     monkeypatch.setattr(claude_platform, "claude_model_router", spies.claude_router)
     monkeypatch.setenv("DEBATE_STORAGE__DATA_DIR", str(tmp_path / "data"))
+    # CI sets CI=true, under which record mode is refused before any router is built; the runner
+    # records on a developer machine, so these tests run as one.
+    monkeypatch.delenv("CI", raising=False)
     # The main checkout's .env holds the real API key; this test reads no .env at all.
     monkeypatch.setattr(settings_module, "_default_dotenv_path", lambda: None)
     return spies

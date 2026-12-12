@@ -111,6 +111,20 @@ was added before the run (commit e5579a1).
   `integrations/models/` (routing, dispatch, usage), `debate_cli/tests` (doctor, installation),
   `tests/scripts/test_run_card_span_eval_claude_routes.py` (new), `tests/architecture/test_import_contracts.py`.
 * **`scripts/run_card_span_eval.py`**: builds its recording router with `real_routers`.
+* **Fixed after PR #1012's first CI run** (run 48922560094: parts 2, 3 and 4 of `test`, six tests,
+  none of them in the session's affected set, because the `uv.lock` change makes CI's selection the
+  whole suite):
+  * `packages/debate_core/schemas/card.schema.json` and `search.schema.json` were stale. The new
+    `ModelProvider` values reach both through a card's and a search's model metadata, and the
+    committed schema would have refused a card cut on an `anthropic_api` route. They are re-exported
+    with `scripts/export_schemas.py`, which adds the two enum values and nothing else.
+  * `tests/scripts/test_run_card_span_eval_claude_routes.py` built a record-mode router, which
+    `CI=true` refuses. Its fixture now clears `CI`, as the runner records on a developer machine.
+  * `tests/scripts/test_stamp_build.py` pins the CLI's `debate-core[...]` requirement as a literal.
+    The literal now includes the `claude` extra.
+
+  All six were reproduced locally under `CI=true` (6 failed), then passed with the tests that read
+  the committed schemas (316 passed, under `CI=true`).
 
 ## Deviations from the spec
 

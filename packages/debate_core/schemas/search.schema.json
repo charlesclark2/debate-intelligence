@@ -206,6 +206,8 @@
       "description": "Who answers a routed call.",
       "enum": [
         "bedrock",
+        "claude_platform_aws",
+        "anthropic_api",
         "fake"
       ],
       "title": "ModelProvider",

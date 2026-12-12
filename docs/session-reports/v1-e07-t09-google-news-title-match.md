@@ -118,21 +118,24 @@ Where each part comes from:
   ends at `semantic_scholar`; with it, the list ends at `google_news`, and the keys still come from
   `dotenv:.env` and `user-env:~/.debate-research/dev.env`. The two `dev.toml` files differ only in that
   line and its comments, so the data directory is the same.
-* **The routing file** is the second: `DEBATE_MODELS__ROUTING_FILE` names this worktree's
-  `config/model_routing.dev.yaml`. Every command validates the routing file at startup, even one that
-  calls no model (`search` calls one only with `--expand-llm`, which the block does not pass), and the
-  main checkout's file has moved on: dev at `b3a7fe6` added `prompt_routes` (v1-e09-t12), which this
-  branch's code does not know. The coach's first run stopped there (see "Result").
+* **The routing file** is the main checkout's again. Every command validates the routing file at
+  startup, even one that calls no model (`search` calls one only with `--expand-llm`, which the block
+  does not pass). The main checkout's file gained `prompt_routes` at dev `b3a7fe6` (v1-e09-t12), which
+  this branch's code did not know before the sync, and the coach's first run stopped there (see
+  "Result"). The second block pointed `DEBATE_MODELS__ROUTING_FILE` at the worktree's file instead.
+  The PM then had the branch synced onto dev (`fb7b64e`), so this branch reads `prompt_routes`; the
+  main checkout's routing file is now byte-for-byte this branch's, and the block no longer overrides it.
 
 The block refuses to run, with a plain message, if a `DEBATE_` setting is left in the shell, or if the
-worktree is not at the code under review: commit `549713c` or later, `google_news` in its dev profile,
+worktree is not at the code under review: the synced commit `a792625` or later (no commit from
+before the sync passes), `google_news` in its dev profile,
 and `enabled: true` in its `military-ai.yaml`. It stores one search and the feed cache in the dev data
 directory, as any search does, so it also serves as the warm-up.
 
 ```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
 W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e07-t09-google-news-title-match
-if env | grep -q '^DEBATE_'; then echo "Stop: a DEBATE_ setting is set in this shell. Open a new terminal and paste again."; elif ! git -C "$W" merge-base --is-ancestor 549713c HEAD || ! grep -q '^enabled = .*"google_news"' "$W/config/profiles/dev.toml" || ! grep -q '^  enabled: true' "$W/config/feeds/military-ai.yaml"; then echo "Stop: the v1-e07-t09 worktree is not at the code under review. Send this line back."; else DEBATE_ENV=dev DEBATE_PROFILE_DIR="$W/config/profiles" DEBATE_MODELS__ROUTING_FILE="$W/config/model_routing.dev.yaml" uv run --frozen --project "$W" debate-research --json search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss | uv run --frozen --project "$W" python -c 'import json, sys
+if env | grep -q '^DEBATE_'; then echo "Stop: a DEBATE_ setting is set in this shell. Open a new terminal and paste again."; elif ! git -C "$W" merge-base --is-ancestor a792625 HEAD || ! grep -q '^enabled = .*"google_news"' "$W/config/profiles/dev.toml" || ! grep -q '^  enabled: true' "$W/config/feeds/military-ai.yaml"; then echo "Stop: the v1-e07-t09 worktree is not at the code under review. Send this line back."; else DEBATE_ENV=dev DEBATE_PROFILE_DIR="$W/config/profiles" uv run --frozen --project "$W" debate-research --json search "autonomous weapons" --topic ld-2027-jan-feb-military-ai --providers google_news,rss | uv run --frozen --project "$W" python -c 'import json, sys
 e = json.load(sys.stdin)
 err = e.get("error") or {}
 d = e.get("data") or err.get("details") or {}
@@ -173,7 +176,13 @@ branch and once with a `military-ai.yaml` that does not turn Google News on.
   at the worktree's; run offline the same way, it passes the routing check and stops only at the
   outbound-calls refusal, the last stop before a request, and `config show` in the same wiring reads the
   routing file from `env:DEBATE_MODELS__ROUTING_FILE` and ends the enabled list with `google_news`.
-* **Second run:** not yet run (waiting for the coach's printed lines).
+* **After the sync, re-checked offline** the same way (outbound calls forbidden): the block passes
+  startup on the main checkout's own routing file and stops only at the outbound-calls refusal;
+  `config show` in its wiring ends the enabled list with `google_news` and reads `models.routing_file`
+  as `.../debate-intelligence/config/model_routing.dev.yaml`. A shell with a `DEBATE_` setting, and a
+  worktree at a commit from before the sync, each stop at their guard.
+* **Second run (the PM's ruling: the first does not count; this one decides ac5 and the revert
+  rule):** not yet run (waiting for the coach's printed lines).
 
 ## Plan nodes
 
@@ -191,7 +200,7 @@ branch and once with a `military-ai.yaml` that does not turn Google News on.
 | ac2 — dev only: the dev profile enables google_news and military-ai.yaml sets google_news.enabled true; prod unchanged | PASS | `test_the_committed_profiles_enable_the_smoke_passed_providers_semantic_scholar_last_and_no_credential` pins dev's list as the six before plus `google_news`, and prod's unchanged. `test_every_committed_feed_is_coach_reviewed_or_proposed_and_google_news_is_on_only_for_military_ai` pins Google News on for `military-ai` alone. In `test_search_command.py`, the committed-profile footers show `google_news: ok, 3 results` and a Google request on dev, and neither on prod. Doctor's committed-profile rows show "Google News no key needed" on dev only. The new smoke check `test_the_dev_build_enables_google_news_and_its_military_ai_topic_turns_it_on` passes. With `dev.toml` and `military-ai.yaml` put back to their earlier versions, the profile pin, the feed-list pin and the smoke check each fail for their reason (`3 failed, 57 passed`); restored, they pass |
 | ac3 — the proposed defense and tech feeds as a table for the coach, each with its URL as found on the outlet's own page and whether it shows up in a recorded Google News military AI search; configured as proposed, awaiting review | PASS | The table above. The URLs come from the operator's survey (one GET per home page; declared `<link rel="alternate">` feeds, or feed links in the page body); the feed check is the operator's run of `feed_check --url` on 8 URLs (`8 feeds checked, 1 failed`, the Bulletin's 403); the Google columns are counted offline from the recorded search. `AWAITING_COACH_REVIEW_FEEDS` in `test_feed_config.py` pins the seven configured feeds and their review state |
 | ac4 — a warm-up step for the coach | PASS | "The warm-up search, before cutting on Monday", above |
-| ac5 — the coach's one-off live smoke (one military AI search on dev, from the main checkout with this worktree's code, counts only), its result recorded; `google_news.enabled: false` in military-ai.yaml if it fails | NOT RUN | The block is above, under "The one-off live smoke, before review". The coach's first run stopped at startup on the main checkout's newer routing file (`ROUTING_CONFIG_ERROR`), before any provider was asked; the block now reads the worktree's routing file and was re-checked offline (see "Result"). The second run's lines go in the "Result" line and here |
+| ac5 — the coach's one-off live smoke (one military AI search on dev, from the main checkout with this worktree's code, counts only), its result recorded; `google_news.enabled: false` in military-ai.yaml if it fails | NOT RUN | The block is above, under "The one-off live smoke, before review". The coach's first run stopped at startup on the main checkout's newer routing file (`ROUTING_CONFIG_ERROR`), before any provider was asked; the PM ruled it does not count. The branch was synced onto dev, and the block, re-checked offline, reads the main checkout's routing file (see "Result"). The second run decides this row |
 
 **Forbidden entries.** *Any request to Google beyond the RSS search feed*: the recording tests
 assert that the only request sent is the search URL. The provider sends no other request at all,
@@ -224,9 +233,28 @@ path, a configured Google News topic feed, and an entry with no words.
   tests that call search (`tests/integration/test_e2e_research.py`, `tests/integration/test_e2e_failures.py`)
   and every test file this branch changed → `11 passed in 5.33s` (only the two end-to-end files hold
   slow tests).
-* **The affected set is over two minutes, so it is left to the pull request's `ci` check.** With the
+* **After the sync onto dev `fb7b64e`** (`scripts/task sync`, the PM's ruling; a clean rebase of
+  17 commits, `git range-diff` showing every patch unchanged; the branch was never pushed, so the
+  script pushed nothing; dev changed neither `pyproject.toml` nor `uv.lock`, and not this task's spec):
+  * **The affected set, under working agreement 10's new rule**:
+    `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` → `284 of
+    829 test files (34.3%) chosen in 25.0 s from 18 changed files`, `11 workers [8973 items]`, and the
+    600-second bound stopped it (exit 124) with **8,801 of 8,973 tests reached (98%), 0 failed, 0
+    errors, 5 skipped**; the slow part that follows was not reached. The machine's load average was
+    about 20 over those minutes (other work on the Mac), against about 2.5 at the start. This is the
+    second case the agreement leaves to the pull request's `ci`: a run the 600-second bound stops. The
+    slow tests the bound kept it from reaching were run after the sync on their own, as CI's
+    `slow-tests` job runs them: `scripts/ci_slow_tests.py` on every test file this branch changed plus
+    `tests/integration/test_e2e_research.py` and `test_e2e_failures.py` → `11 tests, 0 failures, 0
+    errors, 0 skipped` in 4.7 s (JUnit totals).
+  * `ruff format --check .` → `2304 files already formatted`; `ruff check .` → `All checks passed!`;
+    `pyright packages/debate_core packages/debate_cli` → `0 errors, 0 warnings, 0 informations`;
+    `lint-imports` → `Contracts: 22 kept, 0 broken`; `check_thin_handlers.py` → OK;
+    `validate_specs.py` → OK.
+* **Before the sync, the affected set was left to the pull request's `ci` check** under the
+  two-minute rule of the time. With the
   first part alone it was 140 files (5,986 tests) and was stopped at 115 seconds, with 3,096 passed
-  and none failed. The dev profile and feed-list changes bring it to 282 files. Within the bound I
+  and none failed. The dev profile and feed-list changes brought it to 282 files. Within the bound I
   ran:
   * the always-run list, the docs tests, the changed test directories, every CLI test that reads the
     committed dev profile or names Google News, `tests/config`, and the smoke files that read the

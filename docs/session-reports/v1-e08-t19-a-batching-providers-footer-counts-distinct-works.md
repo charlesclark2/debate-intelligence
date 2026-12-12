@@ -187,9 +187,33 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-12
 
 **Notes:**
+
+Accepted, Goal `Succeeded`, plain `scripts/task pr`. The branch is rebased on `origin/dev` at
+b509c48 (#1012), the worktree is clean, and it has 6 commits.
+
+1. **Built as specified.** It was red first (6 failed, the one-query control passed), and the rule
+   lives in `debate_core.application`, so the presenters only pass counts through. Attributions,
+   `provider_calls` and the ranked order are unchanged, the ranked order pinned against the
+   pre-change code. The Crossref contrast test is what catches the "distinct for everyone" mutant,
+   which makes it a good test.
+2. **The feeds under the same rule: accepted.** They are the only other `MultiQuerySearchProvider`.
+   Keying the rule on `asked_together` rather than a provider name is the right generality.
+3. **Asked-alone OpenAlex, 21 to 3: accepted as the intended meaning.** The count is the distinct works
+   a provider returned in one search. A query split into lone requests inside one call is still one
+   provider answering one search, and 3 is the truthful number for the coach. Changing the pin by
+   hand, with the reason in its docstring, is right. No follow-up.
+4. **Per-digest rule (per search, summed): accepted.** It matches how non-batching providers are
+   counted.
+5. **Deviations accepted:** the smoke check (working agreement 5), the README, and no schema change,
+   since no schema describes the envelope's count.
+6. **The unnamed failure in the stopped affected-set run is acceptable to leave to CI.** It came before
+   `64b5a61`, whose pin was failing then, and every file at HEAD that reads a footer, a providers
+   entry or the count passes (970). If the PR's `ci` shows any other failure, it comes back to this
+   task before merge.
+

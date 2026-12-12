@@ -1092,3 +1092,105 @@ def test_each_committed_replayed_report_stands_beside_the_record_it_replays(name
         assert replayed[key] == recorded[key], key
     assert replayed["totals"]["calls"] == recorded["totals"]["calls"]
     assert path.with_suffix(".md").is_file()
+
+
+# --------------------------------------------------------------------------------------------
+# A candidate routing file: the provider and effort a report measured (v1-e09-t12)
+# --------------------------------------------------------------------------------------------
+
+SONNET_5_5: Final = "claude-sonnet-5-5"
+"""The model config/candidate_routing.claude-5-5.yaml routes card selection to, on anthropic_api."""
+
+
+def _candidate_routing(root: Path, effort: str) -> Path:
+    """A copy of the candidate routing file at `effort`, with the pricing file beside it, as the
+    operator keeps one per effort level outside the checkout."""
+    folder = root / f"candidate-routing-effort-{effort}"
+    folder.mkdir()
+    document = yaml.safe_load((REPO_ROOT / "config" / "candidate_routing.claude-5-5.yaml").read_text("utf-8"))
+    document["routes"]["complex_reasoning"]["effort"] = effort
+    routing_file = folder / "candidate_routing.yaml"
+    routing_file.write_text(yaml.safe_dump(document), encoding="utf-8")
+    shutil.copyfile(REPO_ROOT / "config" / "model_pricing.yaml", folder / "model_pricing.yaml")
+    return routing_file
+
+
+def test_a_candidate_routing_files_provider_and_effort_are_in_the_report_as_the_gate_matches_them(
+    tmp_path: Path,
+) -> None:
+    world = build_invented_world(tmp_path / "world", model_id=SONNET_5_5)
+    routing_file = _candidate_routing(tmp_path, "low")
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+    stem = f"{PINNED}__{SONNET_5_5}"
+    report = _report(world, stem)
+    assert report["route"] == {
+        "model_id": "claude-sonnet-5-5",
+        "inference_profile": None,
+        "region": None,
+        "max_tokens": 16384,
+        "temperature": None,
+        "provider": "anthropic_api",
+        "effort": "low",
+    }
+    assert report["answered_by"] == ["claude-sonnet-5-5"]
+    headline = (world.reports / f"{stem}.md").read_text(encoding="utf-8").splitlines()[2]
+    assert headline.startswith(
+        "card.select 1.1.0, card.markup 1.1.0, model.repair 1.0.0 on `claude-sonnet-5-5` (provider "
+        "`anthropic_api`, route `complex_reasoning`, max_tokens 16384, effort low, temperature the "
+        "route's default)."
+    )
+    import compare_evals  # noqa: PLC0415 - scripts/ is on the path above; the gate's own matcher
+
+    prod_at_low = {"model_id": "claude-sonnet-5-5", "max_tokens": 16384, "temperature": None, "effort": "low"}
+    problems = compare_evals.match_problems(report, pins={}, lock={}, route=prod_at_low, split_digest="")
+    assert [problem for problem in problems if problem.startswith("route.")] == []
+    prod_at_medium = {**prod_at_low, "effort": "medium"}
+    problems = compare_evals.match_problems(report, pins={}, lock={}, route=prod_at_medium, split_digest="")
+    assert [problem for problem in problems if problem.startswith("route.")] == [
+        "route.effort is 'low'; prod routes complex_reasoning at 'medium'"
+    ]
+
+
+def test_dev_routing_reports_bedrock_and_no_effort(world: InventedWorld) -> None:
+    assert harness.main(world.cli_arguments("--split", "all")) == 0
+    route = _report(world)["route"]
+    assert (route["provider"], route["effort"]) == ("bedrock", None)
+    headline = (world.reports / f"{STEM}.md").read_text(encoding="utf-8").splitlines()[2]
+    assert (
+        "(provider `bedrock`, route `complex_reasoning`, max_tokens 16384, effort the model's default,"
+        in headline
+    )
+
+
+def test_an_as_recorded_baseline_takes_provider_and_effort_only_when_the_report_has_them(
+    tmp_path: Path,
+) -> None:
+    baseline = REPO_ROOT / "tests" / "evals" / "baselines" / "card_spans" / f"{BASELINE_STEM}.json"
+    assert set(harness.recorded_replay(baseline).route) == {
+        "model_id",
+        "inference_profile",
+        "region",
+        "max_tokens",
+        "temperature",
+    }
+    document = json.loads(baseline.read_text(encoding="utf-8"))
+    document["route"] = {**document["route"], "provider": "anthropic_api", "effort": "medium"}
+    candidate = tmp_path / "candidate.json"
+    candidate.write_text(json.dumps(document), encoding="utf-8")
+    route = harness.recorded_replay(candidate).route
+    assert (route["provider"], route["effort"]) == ("anthropic_api", "medium")
+
+
+def test_the_last_lines_give_the_cost_and_the_splits_headline_figures(
+    world: InventedWorld, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The dev split is ld-901 and pf-901. Selection F1: ld 1, pf 2 x (64/117) / (64/117 + 1) = 128/181,
+    # macro (1 + 128/181) / 2 = 0.8536. Underline recall: ld 30/30, pf 28/48, macro 0.7917. Read-text
+    # completeness: ld 1 of 1 stretch; pf has no read stretch and is not counted. The scripted answers
+    # carry no tokens, so the cost is nothing.
+    assert harness.main(world.cli_arguments()) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert (
+        f"{STEM}__dev: cost $0.0000 (0 input, 0 output tokens); dev macro over 2 cards: selection F1 0.854, "
+        "underline recall 0.792, read-text completeness 1.000; 0 refused" in lines
+    )

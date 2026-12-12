@@ -245,7 +245,13 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
 # --------------------------------------------------------------------------------------------
 
 ROUTE_FIELDS: Final = ("model_id", "inference_profile", "region", "max_tokens", "temperature")
-"""What a report records of its route (`_route`), and what an `--as-recorded` replay takes from it."""
+"""What every report records of its route (`_route`), and what an `--as-recorded` replay takes from it."""
+CALL_FIELDS: Final = ("provider", "effort")
+"""What a report records of its route since v1-e09-t12, beside ROUTE_FIELDS: who answered the calls
+and at which effort. Sonnet 5.5 is recorded at two effort levels on one model id, and the promotion
+gate matches a report's `effort` with prod's route (`scripts/compare_evals.py`), so a report has to
+say which it measured. A report written before has neither key, and an `--as-recorded` replay of it
+takes none, so it replays exactly as before."""
 
 
 @dataclass(frozen=True)
@@ -269,7 +275,10 @@ def recorded_replay(report: Path) -> RecordedReplay:
         run, route, prompts = document["run"], document["route"], document["prompts"]
         recorded = RecordedReplay(
             route_name=run["route_name"],
-            route={field: route[field] for field in ROUTE_FIELDS},
+            route={
+                **{field: route[field] for field in ROUTE_FIELDS},
+                **{field: route[field] for field in CALL_FIELDS if field in route},
+            },
             split=run["split"],
             prompts=[
                 {"prompt_id": p["prompt_id"], "version": p["version"], "body_sha256": p["body_sha256"]}
@@ -429,6 +438,8 @@ def _route(route: ModelRoute) -> dict[str, Any]:
         "region": route.region,
         "max_tokens": route.max_tokens,
         "temperature": route.temperature,
+        "provider": route.provider.value,
+        "effort": None if route.effort is None else route.effort.value,
     }
 
 
@@ -767,9 +778,32 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         f"{stem}: {totals['cards']} cards ({totals['cases']} cases), {totals['calls']} calls, "
         f"{totals['repairs']} repairs, unsupported_text_rate {report['unsupported_text_rate']:.3f}"
     )
+    print(_figures_line(stem, report, arguments.split))
     if not_rendered:
         print(f"not rendered for the coach: {', '.join(not_rendered)}")
     return exit_status(report)
+
+
+def _figures_line(stem: str, report: Mapping[str, Any], split: str) -> str:
+    """The run's cost and its split's headline macro figures, in one line (v1-e09-t12).
+
+    What an operator pastes back from a recording, so that a choice between recordings (two effort
+    levels, say) is made on figures without anyone opening the local detail. Counts and scores only.
+    """
+    totals = report["totals"]
+    overall = report["aggregates"][split]["overall"]
+    macro = overall["macro"]
+
+    def figure(name: str) -> str:
+        value = macro.get(name)
+        return "n/a" if value is None else f"{value:.3f}"
+
+    return (
+        f"{stem}: cost ${totals['cost_usd']:.4f} ({totals['input_tokens']} input, "
+        f"{totals['output_tokens']} output tokens); {split} macro over {overall['n']} cards: selection F1 "
+        f"{figure('selection_f1')}, underline recall {figure('underline_recall')}, read-text completeness "
+        f"{figure('read_text_completeness')}; {overall['refused']} refused"
+    )
 
 
 def main(argv: Sequence[str] | None = None, *, card_seam: CardSeam | None = None) -> int:

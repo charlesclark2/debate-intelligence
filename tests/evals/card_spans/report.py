@@ -308,13 +308,18 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     run = report["run"]
     prompts = ", ".join(f"{prompt['prompt_id']} {prompt['version']}" for prompt in report["prompts"])
     temperature = "the route's default" if route.get("temperature") is None else route["temperature"]
+    # Provider and effort are in reports written since v1-e09-t12; an earlier report's line is unchanged.
+    provider = f"provider `{route['provider']}`, " if "provider" in route else ""
+    effort = ""
+    if "effort" in route:
+        effort = ", effort the model's default" if route["effort"] is None else f", effort {route['effort']}"
     unsupported = report["unsupported"]
     aggregates = report["aggregates"]
     lines = [
         "# Card span evaluation",
         "",
-        f"{prompts} on `{route.get('model_id')}` (route `{run['route_name']}`, max_tokens "
-        f"{route.get('max_tokens')}, temperature {temperature}). Split `{run['split']}`, mode "
+        f"{prompts} on `{route.get('model_id')}` ({provider}route `{run['route_name']}`, max_tokens "
+        f"{route.get('max_tokens')}{effort}, temperature {temperature}). Split `{run['split']}`, mode "
         f"`{run['mode']}`, {run['date']}, commit `{run['commit'][:12]}`. Written by "
         "`scripts/run_card_span_eval.py` (v1-e09-t03); metrics, IDs and counts only.",
         "",

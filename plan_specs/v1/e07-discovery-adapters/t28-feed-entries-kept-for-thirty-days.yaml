@@ -16,6 +16,9 @@ metadata:
 spec:
   # Filed by the PM, 2026-12-12, on the coach's word, from v1-e07-t09's follow-up ("a rolling history of
   # feed entries"). Fast-tracked for the coach's Blake Tournament cutting on Monday 2026-12-14.
+  # PM amendment 2026-12-12 (review verdict, ACCEPTED): honouring robots.txt requires reading it, so
+  # the description's last sentence and the forbidden entry on fetched URLs now name "the configured
+  # feed URLs, their paged forms and each site's robots.txt" (the session report's robots.txt Deviation).
   description: >-
     The feed cache keeps only each feed's last read, and a feed holds 2 to 4 days of entries, while
     most items a search's window reaches are older (v1-e07-t09: three quarters of a recorded Google
@@ -29,7 +32,7 @@ spec:
     reads pages until an entry is older than 30 days or a page is empty or refused, one request at a
     time under the provider's pace, never past robots.txt, and reports per feed how many days it
     reached. A feed with no paging is seeded with its current read only. Nothing is fetched beyond
-    the configured feed URLs and their paged forms; no article page is fetched.
+    the configured feed URLs, their paged forms and each site's robots.txt; no article page is fetched.
   priority: 2
   constraints:
     packages:
@@ -46,9 +49,11 @@ spec:
     # the same day and the operator feed check, each awaiting the coach's review; they are seeded with
     # the rest (ac3). ?page=N paging (The Conversation) is follow-up work. Recorded as a Deviation in the
     # session report.
+    # PM amendment 2026-12-12 (review verdict, ACCEPTED): the second entry adds each site's robots.txt,
+    # which the seed reads before its first request to a host.
     forbidden:
       - A live request in a test (recorded or hand-written feed bodies only)
-      - Fetching an article page, or any URL but a configured feed and its paged forms
+      - Fetching an article page, or any URL but the configured feed URLs, their paged forms and each site's robots.txt
       - A seed request a robots.txt disallows, or more than one request at a time to a host
       - Real feed text committed as a fixture
       - Changing which feeds are configured
@@ -72,7 +77,7 @@ spec:
         The operator's seed run on dev for the military AI feeds, from the main checkout, is recorded
         in the report as counts and days reached per feed (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

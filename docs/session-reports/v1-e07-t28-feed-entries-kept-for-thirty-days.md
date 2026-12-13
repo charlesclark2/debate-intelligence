@@ -18,11 +18,13 @@ robots.txt first and sends one request at a time at the per-host pace. Feeds wit
 parameter are read back page by page; the rest give their current read. Under the PM's scope amendment
 of 2026-12-12, the military AI topic gained twenty publisher feeds. All twenty passed a live feed check,
 so the topic now has 27 feeds, twelve of them paged. Everything the session can close passed, red
-first. The affected set hit its 600-second bound at about 91% with no failure before the cut, so its remainder, and its slow phase, are left to the PR's CI. The coach's seed run
+first. After the sync with dev on 2026-12-13, the affected set ran to the end and passed: 10,170 fast
+tests and 12 slow ones (see "Closing checks"). The coach's seed run
 on dev (ac3, 2026-12-13) reached 24 to 29 days on all twelve paged feeds, in 163 requests. **The Goal
 is `Succeeded`**. After the PM's ACCEPTED verdict, the spec's description and forbidden entry now name
-"the configured feed URLs, their paged forms and each site's robots.txt". One open point: the warm-up
-search's `google_news` returned 0 results (see "The coach's seed run").
+"the configured feed URLs, their paged forms and each site's robots.txt". The warm-up search's
+`google_news` 0 is answered: the PM's diagnostic shows 97 of 100 Google News items had no publisher URL
+the provider could resolve without asking Google, and 3 resolved by headline (see "The coach's seed run").
 
 ## Plan nodes
 
@@ -43,7 +45,10 @@ search's `google_news` returned 0 results (see "The coach's seed run").
 
 | Check | Result |
 |---|---|
-| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` (341 test files) | **Stopped at the 600-second limit** (`exit 124`). It covered 341 files and 10162 tests on 11 workers, with the load average about 12. It got through about 91% of the fast phase, and every progress line before the cut was dots: no F, E, s or x. The slow phase did not run. The set is this wide because the run reads `container.py` as one file (it now loads `debate_core.application.feed_history_seed`). **Left to the PR's CI because the run hit the 600-second limit**, not because of shared test ground. Every pinned file this branch changed passed when run by name: `test_doctor.py`, `test_installation.py`, `test_container_factories.py`, `test_bucket_mode_lock.py` and `test_feeds_command.py`, rerun after the cut → `134 passed`. The two new smoke checks also passed by name earlier |
+| *Before the sync, 2026-12-12:* `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` (341 test files) | **Stopped at the 600-second limit** (`exit 124`). It covered 341 files and 10162 tests on 11 workers, with the load average about 12. It got through about 91% of the fast phase, and every progress line before the cut was dots: no F, E, s or x. The slow phase did not run. The set is this wide because the run reads `container.py` as one file (it now loads `debate_core.application.feed_history_seed`). **Left to the PR's CI because the run hit the 600-second limit**, not because of shared test ground. Every pinned file this branch changed passed when run by name: `test_doctor.py`, `test_installation.py`, `test_container_factories.py`, `test_bucket_mode_lock.py` and `test_feeds_command.py`, rerun after the cut → `134 passed`. The two new smoke checks also passed by name earlier |
+| *After the sync, 2026-12-13:* the five files named in the PM's later review: `tests/smoke/test_search_smoke.py`, `test_feeds.py`, `test_feed_seed.py`, `packages/debate_cli/tests/test_feeds_command.py`, `packages/debate_core/tests/application/test_federated_search_articles.py` | `195 passed` for the four package files (`-n 4`, 3.8 s). The smoke file gave `19 passed` with none skipped, including v1-e07-t29's check and this branch's two |
+| *After the sync:* `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Stopped at the 600-second limit** (`exit 124`) at about 98.5%. It chose 341 of 831 test files in 27.5 s and collected 10,170 tests on 11 workers. 10,022 passed before the cut, and every progress line was dots: no F, E, s or x. The slow phase did not start. Again, the run reads `container.py` as one file |
+| *After the sync, to the end:* the same 341 files, run in the script's own two phases with a 600-second bound on each run. The selection was saved from `uv run scripts/affected_tests.py` (stdout only). The fast phase is the script's command, `.venv/bin/python -m pytest -n auto -m "not slow and not live" <files>`, run on three slices of the selection in order. The slow phase is the script's own `run_slow_tests` on the whole selection | **Passed, every test.** Slow phase: `Slow tests: 6 test files, pytest exited 0 after 7 s; passed.` (12 passed). Fast phase: files 1 to 171 → `3881 passed in 496.21s`; files 172 to 256 → `3781 passed in 76.05s`; files 257 to 341 → `2508 passed, 3 warnings in 255.77s`. That is 10,170 in all, the bounded run's count. The 3 warnings are the network-guard smoke checks tripping the guard on purpose (`pytest_socket` `UserWarning`s) |
 | `uv run --frozen ruff format --check .` | `2311 files already formatted` |
 | `uv run --frozen ruff check .` | `All checks passed!` |
 | `uv run --frozen pyright` (whole project, as CI) | `0 errors, 0 warnings, 0 informations` |
@@ -174,8 +179,33 @@ block printed only counts, days reached and stop reasons; these are its lines as
 read `ok … failed 0`. **`google_news` returned 0 results.** The printed lines cannot say why. The provider
 drops a Google News item whose publisher URL it cannot resolve from the link or by headline, and drops
 items outside the window. It logs `N of M items dropped … K resolved by headline`, but the block did not
-print that line. So the run shows the history filled, but not yet the headline match resolving anything
-through it. That needs that log line, as a follow-up below.
+print that line.
+
+**The answer (2026-12-13).** The PM gave the coach a one-off block that ran the same search with
+`google_news` alone and logging at INFO. It printed this line, from the dev data directory after the
+seed:
+
+```text
+google_news: 97 of 100 items dropped, publisher URL not resolvable without asking Google; 3 resolved by headline in a configured publisher's feed
+```
+
+* **Google returned items**: 100 of them. The provider was not failing, and Google was not returning
+  nothing.
+* **97 were dropped as designed.** The line gives the reason: their publisher URL could not be resolved
+  without asking Google. Their links are opaque Google News links, and the headline lookup found them in
+  no configured publisher's feed. The provider never asks Google to resolve a link (t09), so those items
+  cannot be cited.
+* **3 resolved by headline**, so the headline match finds publisher entries. The line counts matches
+  against the feed cache's last read and the thirty-day history together; it does not say which one
+  supplied them.
+* **The diagnostic did not print its result count** (its stdout went to `/dev/null`). Whether those 3
+  passed the search window and the duplicate check is not shown. It was also a later run than the
+  warm-up search, so Google's 100 items need not be the same ones. The warm-up's 0 fits three or fewer
+  resolved items that all fell outside the window or matched an `rss` result's URL. This run cannot tell
+  those apart.
+* **What limits `google_news` here is coverage, not the history.** 97% of the items come from
+  publishers or headlines the 27 configured feeds do not carry. More results would come from more
+  feeds, or from resolving Google's links, which t09 ruled out. Either is the PM's call.
 
 ## Files changed
 
@@ -223,10 +253,13 @@ through it. That needs that log line, as a follow-up below.
 
 ## Decisions and assumptions
 
-* **Not synced with dev.** `origin/dev` is three commits past this branch's base: `09bb460` (v1-e04-t08),
-  `b7b9021` (the PM's batch adding v1-e07-t29) and `2bd4b18` (the ROADMAP refresh). None of them touches a
-  file this branch changes, and none changes `config/`. The only difference in this task's spec is the
-  phase. With no sync, the affected-set rerun that a sync would require was not triggered.
+* **Synced with dev on 2026-12-13** (`scripts/task sync`, after the PM's later review). The branch now
+  sits on `c58082b`: v1-e07-t29 (`3aa06c3`) and the ROADMAP refresh. The rebase replayed every one of
+  this branch's commits unchanged (`git range-diff` shows `=` on each), so their hashes changed, but not
+  their content. For example, `cbd4842`, the commit the ac3 block's guard names, is now `b17b9f1`; the
+  block had already run. The only file both sides changed is `tests/smoke/test_search_smoke.py`. Both
+  sides' checks are in it: dev's copy is contained whole (0 lines removed, 46 added: this branch's two
+  checks). The reruns by name and the affected set after the sync are under "Closing checks".
 * **"Newest copy wins" means the copy from the latest read.** The rule holds even when that copy
   carries an older date or a corrected headline (pinned). One consequence: a Google News item that still
   carries a publisher's *old* headline no longer resolves by headline once the feed serves the corrected
@@ -302,11 +335,12 @@ Paste every printed line back, and the rows are recorded here for ac3.
 
 ## Follow-up work
 
-* **Why the warm-up search's `google_news` returned 0** (E07): read the run's `google_news: N of M items
-  dropped … K resolved by headline` line from the dev log, or rerun the search with that line printed.
-  This tells apart Google returning nothing, items whose headlines matched no kept entry, and items
-  outside the window. It is the one thing ac3 did not show: the headline match resolving through the
-  history.
+* **Resolved (2026-12-13): why the warm-up search's `google_news` returned 0.** The coach's diagnostic
+  printed `google_news: 97 of 100 items dropped, publisher URL not resolvable without asking Google; 3
+  resolved by headline in a configured publisher's feed`. Google returned items, and the headline match
+  resolves some of them. The rest are Google News items whose publishers or headlines no configured
+  feed carries (see "The coach's seed run"). Nothing here needs a fix. Whether to widen coverage is the
+  PM's call.
 * **`?page=N` paging for The Conversation** (E07): it serves older pages by `?page=N`. The seed already
   takes any parameter name, so this is probably `paging_parameter: page` on that feed, once its
   documentation confirms that page numbers start at 2. Left out of this task, as the PM directed.

@@ -39,7 +39,7 @@ task_classes:
     prompts:
       landscape.classify_block: 1.0.0
       landscape.classify_position: 1.3.1
-      search.expand: 1.0.0
+      search.expand: 1.1.0
 
   deep_audit:
     model_id: anthropic.claude-sonnet-4-6

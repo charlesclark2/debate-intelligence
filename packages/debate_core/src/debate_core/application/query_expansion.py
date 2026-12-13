@@ -74,7 +74,9 @@ given for an argument that takes none is refused with :class:`AgendaItemNotTaken
 ## A model's extra queries (`--expand-llm`)
 
 Off unless the request asks for it (`ExpansionRequest.use_model`), and never needed. When asked, the
-stage sends `search.expand` (:data:`EXPAND_PROMPT_ID`) through the
+stage sends `search.expand` (:data:`EXPAND_PROMPT_ID`), told the argument, its family and every need of
+that family (1.1.0, v1-e08-t11: a counterplan is asked about solvency, net benefit and competition, not
+a DA's uniqueness and internal link), through the
 :class:`~debate_core.application.structured_output.StructuredOutputGuard` on the `high_volume`
 route, with `fail_closed=False`: an expansion produces no evidence, so a failure degrades to the
 templates rather than failing the search. The answer must validate as :class:`QueryExpansion` and
@@ -98,7 +100,7 @@ from pathlib import Path
 from typing import Final
 
 import yaml
-from pydantic import Field, ValidationError
+from pydantic import Field, JsonValue, ValidationError
 
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.errors import DomainError, OutputProblem, ProviderError, error_code_of
@@ -162,8 +164,14 @@ ARGUMENT_TAXONOMY_PATH: Final = Path("config/argument_taxonomy.yaml")
 EXPAND_PROMPT_ID: Final = "search.expand"
 """The registered prompt model expansion runs (`prompts/search/expand.md`)."""
 
-EXPAND_PROMPT_VERSION: Final = "1.0.0"
-"""The version of :data:`EXPAND_PROMPT_ID` the stage runs unless it is built with another."""
+EXPAND_PROMPT_VERSION: Final = "1.1.0"
+"""The version of :data:`EXPAND_PROMPT_ID` the stage runs unless it is built with another, and the one
+`config/promoted.yaml` promotes. 1.1.0 (v1-e08-t11) is sent the argument's family and that family's
+needs; 1.0.0, still registered, listed the DA family's needs in its fixed text for every argument."""
+
+_VERSIONS_WITHOUT_FAMILY: Final = frozenset({"1.0.0"})
+"""Versions of :data:`EXPAND_PROMPT_ID` written before v1-e08-t11, which take no `family` or
+`family_needs`: a stage built at one sends what that version takes, so it still renders."""
 
 EXPANSION_TASK_CLASS: Final = TaskClass.HIGH_VOLUME
 """The task class the prompt declares and is routed as: a short, cheap call."""
@@ -579,19 +587,24 @@ class QueryExpansionStage:
             return self._fell_back(expansion, "model expansion is not configured", code=None)
         argument = self._taxonomy.find_argument(expansion.argument)
         assert argument is not None  # the expansion was resolved against this taxonomy
-        need = self._taxonomy.family_of(argument).need(expansion.need)
+        family = self._taxonomy.family_of(argument)
+        need = family.need(expansion.need)
+        variables: dict[str, JsonValue] = {
+            "argument": f"{argument.label} ({argument.kind.value})",
+            "need": need.label,
+            "need_description": need.description,
+            "query": request.query,
+            "topic": expansion.variables["topic"],
+            "template_queries": "\n".join(f"- {query.query}" for query in expansion.queries),
+            "max_queries": self._max_model_queries,
+        }
+        if self._prompt_version not in _VERSIONS_WITHOUT_FAMILY:
+            variables["family"] = family.label
+            variables["family_needs"] = "\n".join(
+                f"- {item.label}: {item.description}" for item in family.needs
+            )
         prompt = ModelPrompt(
-            prompt_id=EXPAND_PROMPT_ID,
-            prompt_version=self._prompt_version,
-            variables={
-                "argument": f"{argument.label} ({argument.kind.value})",
-                "need": need.label,
-                "need_description": need.description,
-                "query": request.query,
-                "topic": expansion.variables["topic"],
-                "template_queries": "\n".join(f"- {query.query}" for query in expansion.queries),
-                "max_queries": self._max_model_queries,
-            },
+            prompt_id=EXPAND_PROMPT_ID, prompt_version=self._prompt_version, variables=variables
         )
         try:
             result = await self._guard.generate(

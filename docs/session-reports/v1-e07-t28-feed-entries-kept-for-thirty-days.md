@@ -351,3 +351,34 @@ before the PR, the PR goes up with `--partial`, and ac3 is recorded on resume.
 5. **Follow-ups for the PM to file:** `?page=N` paging for The Conversation, and the coach's review of
    all 27 feeds before promotion to main.
 
+
+---
+
+**Verdict:** ACCEPTED
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:** PM (Claude), 2026-12-13 (later review, after ac3)
+
+**Notes:**
+
+Accepted. ac3 is recorded, the Goal is `Succeeded`, and the robots.txt amendment is in the spec. Plain
+`scripts/task pr` after `scripts/task sync`.
+
+1. **ac3 meets the criterion.** 163 requests, 27 rows, all twelve paged feeds `reached_thirty_days`
+   (24 to 29 days), and no `repeated_page`, `page_refused` or failure row, so no `paging_parameter` comes
+   out. The twelve unpaged feeds that start shallow build from here, as designed.
+2. **The warm-up search's `google_news` 0 does not block the PR.** ac3 asks for the seed's counts and
+   days, which are recorded. The headline match through the history is pinned by ac1's tests. Checked:
+   the `google_news: N of M items dropped … K resolved by headline` line is a `logger.info`, and the CLI
+   configures no logging handler, so the coach's block could never have printed it, with or without
+   `--verbose`. The PM gave the coach a one-off block that prints it before Monday; the result goes to
+   the follow-up below, not to this PR.
+3. **Sync.** dev moved by v1-e07-t29 and the ROADMAP refresh. The only file both sides changed is
+   `tests/smoke/test_search_smoke.py`; keep both sides' checks. After the sync, rerun by name
+   `tests/smoke/test_search_smoke.py`, `test_feeds.py`, `test_feed_seed.py`, `test_feeds_command.py` and
+   `packages/debate_core/tests/application/test_federated_search_articles.py`, then the affected set
+   under the 600-second bound as agreement 10 says.
+4. **Follow-ups for the PM to file** (with the earlier review's two): the CLI sends discovery `INFO`
+   lines nowhere, so `--verbose` should write them to stderr (E07); why `google_news` returned 0, if the
+   coach's diagnostic shows a resolving problem (E07); prune history files of feeds no longer configured
+   (E07, P3); `config/feeds/README.md` still says Google News is off on every topic (E07, P3).

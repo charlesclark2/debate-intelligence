@@ -39,6 +39,14 @@ Each is an :class:`ExportRefused`, raised before any repository is read. A snaps
 not stored is ``NotFound`` from the repository, and propagates: the export cannot run, which says
 nothing about the card.
 
+A .docx, single cards or a bundle, also refuses **a card whose format profile is not the one the
+document is rendered in** (`v1-e06-t11`): `verify` reads a .docx body in the profile its cards name
+(`v1-e06-t07`), so such a document could not be checked as written. The refusal is a
+:class:`FormatProfileMismatch` naming every such card by id with the profile it names, and the
+rendering profile; it is raised before any repository is read or anything is rendered, so the caller
+has no bytes to write. The comparison is of names, exactly, as `verify` looks a profile up. `cut` and
+`search --auto-cut` name one profile for both, so neither reaches it today.
+
 ## What it never writes
 
 A snapshot's text or bytes: a reference holds ids, hashes, versions, a time and a URL. Nothing about
@@ -197,6 +205,11 @@ class ExportService:
         strays = sorted(set(failures) - {card.card_id for card in cards})
         if strays:
             raise ExportRefused(f"failures were given for cards that are not exported: {', '.join(strays)}")
+        mismatched = [
+            (card.card_id, card.format_profile) for card in cards if card.format_profile != profile.name
+        ]
+        if mismatched:
+            raise FormatProfileMismatch(profile.name, mismatched)
         manifest = await self.manifest(cards)
         try:
             items = [

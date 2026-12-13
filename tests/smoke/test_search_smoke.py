@@ -472,6 +472,93 @@ def test_the_builds_search_json_names_each_dates_precision(installed_cli: Instal
         assert set(item) == RESULT_KEYS, item["title"]
 
 
+def test_the_builds_search_shows_the_fetched_article_a_results_doi_names(installed_cli: InstalledCli) -> None:
+    """v1-e07-t29: the build's own Crossref mapping, Article matching over its SQLite adapter, and its
+    search presenter, over the hand-written works body. No provider can answer offline, so the build's
+    interpreter stores, in a scratch data directory, an Article an earlier `fetch` read at the publisher's
+    page (the first work's DOI, ACCESSIBLE, one publisher snapshot), maps the body as the adapter does,
+    matches the results and prints the table's Access column and the JSON's Article fields. By hand from
+    the body: the first work, at its doi.org URL, names the fetched Article and reads ACCESSIBLE; the four
+    others are registered, UNKNOWN; nothing is stored under the first work's doi.org URL."""
+    probe = (
+        "import asyncio, json, sys, tempfile\n"
+        "from datetime import UTC, datetime\n"
+        "from pathlib import Path\n"
+        "from debate_cli.presenters.search_presenter import results_table, search_payload\n"
+        "from debate_core.application.federated_dedupe import merge_group\n"
+        "from debate_core.application.federated_ranking import RankedCandidate\n"
+        "from debate_core.application.federated_ranking_features import FEATURE_NAMES\n"
+        "from debate_core.application.federated_search_articles import ArticleMatchingStage\n"
+        "from debate_core.application.federated_search_types import (\n"
+        "    SearchOutcome, SearchRequest, SearchState)\n"
+        "from debate_core.domain import AccessStatus, Article, ArticleIdentifiers, Search, SearchStatus\n"
+        "from debate_core.integrations.discovery.crossref import candidate_from_item\n"
+        "from debate_core.integrations.local import SqliteArticleRepository, SqliteDatabase\n"
+        "from debate_core.testing.builders import build_source_snapshot\n"
+        "from debate_core.testing.fakes.clock_and_ids import FixedClock, SequentialIdGenerator\n"
+        "now = datetime(2026, 12, 3, tzinfo=UTC)\n"
+        "publisher = 'https://publisher.example.org/articles/2022.0417'\n"
+        "fetched = Article(article_id='01JSEEDEDART00000000000029', canonical_url=publisher,\n"
+        "    title='An earlier fetch', access_status=AccessStatus.ACCESSIBLE,\n"
+        "    identifiers=ArticleIdentifiers(doi='10.5555/invented.2022.0417'),\n"
+        "    created_at=now, updated_at=now)\n"
+        "items = json.load(open(sys.argv[1], encoding='utf-8'))['message']['items']\n"
+        "found = [candidate_from_item(item, now=now) for item in items]\n"
+        "ranked = tuple(\n"
+        "    RankedCandidate(\n"
+        "        candidate=merge_group([candidate]), rank=rank, total_score=0.0,\n"
+        "        lexical_score=None, features=dict.fromkeys(FEATURE_NAMES),\n"
+        "        contributions=dict.fromkeys(FEATURE_NAMES, 0.0), explanation='-',\n"
+        "    )\n"
+        "    for rank, candidate in enumerate((c for c in found if c is not None), start=1)\n"
+        ")\n"
+        "async def main(data_dir):\n"
+        "    with SqliteDatabase.open(data_dir) as database:\n"
+        "        articles = SqliteArticleRepository(database)\n"
+        "        await articles.save(fetched)\n"
+        "        await articles.save_snapshot(build_source_snapshot(article_id=fetched.article_id,\n"
+        "            owner_id=None, organization_id=None, canonical_url=publisher, retrieved_at=now))\n"
+        "        stage = ArticleMatchingStage(\n"
+        "            articles, clock=FixedClock(now), ids=SequentialIdGenerator('ART'))\n"
+        "        state = SearchState.start(\n"
+        "            '01JSEARCH00000000000000029', SearchRequest(query='carbon capture'))\n"
+        "        done = await stage.run(state.evolve(ranked_candidates=ranked))\n"
+        "        doi_url = await articles.find_by_canonical_url('https://doi.org/10.5555/invented.2022.0417')\n"
+        "    search = Search(query='carbon capture', status=SearchStatus.COMPLETE,\n"
+        "        created_at=now, updated_at=now)\n"
+        "    outcome = SearchOutcome(search=search, provider_statuses=(), candidates=(),\n"
+        "        results=done.results,\n"
+        "        provider_health=(), ranked_candidates=ranked, articles=done.articles)\n"
+        "    table = results_table(outcome)\n"
+        "    access = table.columns.index('Access')\n"
+        "    print(json.dumps({\n"
+        "        'table': [[row[1], row[access]] for row in table.rows],\n"
+        "        'json': [[item['url'], item['article_id'], item['access_status']]\n"
+        "            for item in search_payload(outcome)['results']],\n"
+        "        'stored_under_doi_url': doi_url is not None,\n"
+        "    }))\n"
+        "with tempfile.TemporaryDirectory() as scratch:\n"
+        "    asyncio.run(main(Path(scratch)))\n"
+    )
+
+    run = installed_cli.run_program([str(installed_cli.build.interpreter), "-c", probe, str(CROSSREF_BODY)])
+
+    assert run.exit_code == 0, run.output
+    printed = json.loads(run.stdout)
+    assert printed["table"] == [
+        ["Pricing carbon capture under production subsidies", "ACCESSIBLE"],
+        ["Subsidy design for capture plants", "UNKNOWN"],
+        ["Who pays for stored carbon?", "UNKNOWN"],
+        ["Capture subsidies and the cost of storage: a working paper", "UNKNOWN"],
+        ["Auctioning capture credits", "UNKNOWN"],
+    ]
+    first, *others = printed["json"]
+    assert first == ["https://doi.org/10.5555/invented.2022.0417", "01JSEEDEDART00000000000029", "ACCESSIBLE"]
+    assert [status for _, _, status in others] == ["UNKNOWN"] * 4
+    assert len({article_id for _, article_id, _ in printed["json"]}) == 5
+    assert printed["stored_under_doi_url"] is False
+
+
 def test_the_build_shows_a_saved_year_only_date_as_the_year_within_its_file(
     installed_cli: InstalledCli,
 ) -> None:

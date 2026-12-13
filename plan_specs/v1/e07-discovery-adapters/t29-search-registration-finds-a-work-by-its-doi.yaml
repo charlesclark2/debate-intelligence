@@ -50,7 +50,7 @@ spec:
         nothing user-supplied is merged and the ranking is unchanged, by tests on recorded fixtures
         against the fake and SQLite, shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

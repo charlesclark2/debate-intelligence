@@ -135,6 +135,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Final
 
+from debate_core.application.article_lookup import article_holding_a_retrieval_first
 from debate_core.application.errors import DomainError
 from debate_core.application.ports.persistence import ARTICLE_IDENTIFIER_NAMES, ArticleRepository
 from debate_core.application.ports.providers import ArticleFetcher, Clock, ContentExtractor, IdGenerator
@@ -413,19 +414,13 @@ class ArticleService:
         """The article a retrieval belongs to, by the module docstring's *Finding the article*.
 
         Candidates are asked for lazily, so an article under the canonical URL that holds a
-        retrieval costs one lookup, as before v1-e04-t08.
+        retrieval costs one lookup, as before v1-e04-t08. The choice among them is
+        :func:`~debate_core.application.article_lookup.article_holding_a_retrieval_first`, the rule a
+        search's Article matching shares (v1-e07-t29).
         """
-        first: Article | None = None
-        seen: set[str] = set()
-        async for candidate in self._candidates(canonical_url, identifiers, fetched_urls):
-            if candidate.article_id in seen:
-                continue
-            seen.add(candidate.article_id)
-            if await self._newest(candidate.article_id, ProvenanceMode.PUBLISHER_RETRIEVED) is not None:
-                return candidate
-            if first is None:
-                first = candidate
-        return first
+        return await article_holding_a_retrieval_first(
+            self._articles, self._candidates(canonical_url, identifiers, fetched_urls)
+        )
 
     async def _candidates(
         self, canonical_url: str, identifiers: ArticleIdentifiers, fetched_urls: tuple[str, ...]

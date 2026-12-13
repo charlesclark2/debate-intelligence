@@ -64,7 +64,7 @@ v2.3's extension work.
 | [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 125 | 107 | 550 |
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 105 | 88 | 386 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 27 | 24 | 131 |
-| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 59 | 50 | 182 |
+| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 59 | 51 | 182 |
 | [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 12 | 9 | 80 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 33 | 28 | 172 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 32 | 25 | 102 |
@@ -513,7 +513,7 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [Semantic Scholar goes back to HTTPS once its keyed HTTPS endpoint works, and prod enables it](plan_specs/v1/e07-discovery-adapters/t26-semantic-scholar-back-on-https-and-enabled-in-prod.yaml) `v1-e07-t26-semantic-scholar-back-on-https-and-enabled-in-prod` | Succeeded | 1 | 1.0 |
 | [OpenAlex answers a crossed search instead of refusing every query with HTTP 400](plan_specs/v1/e07-discovery-adapters/t27-openalex-answers-a-crossed-search.yaml) `v1-e07-t27-openalex-answers-a-crossed-search` | Succeeded | 1 | 2.0 |
 | [A publisher feed's entries are kept for thirty days, so search and the Google News headline match reach past a feed's last read](plan_specs/v1/e07-discovery-adapters/t28-feed-entries-kept-for-thirty-days.yaml) `v1-e07-t28-feed-entries-kept-for-thirty-days` | Pending | 1 | 4.0 |
-| [A search result whose DOI an Article already carries is matched to that Article, not registered again under its URL](plan_specs/v1/e07-discovery-adapters/t29-search-registration-finds-a-work-by-its-doi.yaml) `v1-e07-t29-search-registration-finds-a-work-by-its-doi` | Pending | 1 | 2.0 |
+| [A search result whose DOI an Article already carries is matched to that Article, not registered again under its URL](plan_specs/v1/e07-discovery-adapters/t29-search-registration-finds-a-work-by-its-doi.yaml) `v1-e07-t29-search-registration-finds-a-work-by-its-doi` | Succeeded | 1 | 2.0 |
 
 #### [E08 — Federated Research Workflows](plan_specs/v1/e08-research-workflows/epic.yaml)
 

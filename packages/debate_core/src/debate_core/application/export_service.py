@@ -66,11 +66,31 @@ from debate_core.evidence.manifest import (
     serialize_manifest,
 )
 
-__all__ = ["ExportRefused", "ExportService"]
+__all__ = ["ExportRefused", "ExportService", "FormatProfileMismatch"]
 
 
 class ExportRefused(DomainError):
     """The cards cannot be written as a manifest. Nothing was read and nothing was written."""
+
+
+class FormatProfileMismatch(ExportRefused):
+    """Cards name a format profile other than the one the .docx would be rendered in (`v1-e06-t11`).
+
+    :attr:`cards` holds each such card's id and the profile it names, in the cards' order; every one is
+    listed, not only the first.
+    """
+
+    def __init__(self, rendering_profile: str, cards: Sequence[tuple[str, str]]) -> None:
+        self.rendering_profile = rendering_profile
+        self.cards = tuple(cards)
+        named = "; ".join(
+            f"card {card_id} names format profile {named_profile!r}" for card_id, named_profile in self.cards
+        )
+        super().__init__(
+            f"{named}; the document is rendered in {rendering_profile!r}. `verify` reads a .docx body in "
+            "the profile its cards name, so every card must name the profile it is rendered in. Nothing was "
+            "written"
+        )
 
 
 class ExportService:

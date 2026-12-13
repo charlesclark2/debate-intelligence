@@ -81,6 +81,11 @@
         "body_sha256": "1251763a6ee96488c89dc21a1c5ead797467dfe6a2cfaa2cdc4c298f5c66ae4f",
         "output_schema": "debate_core.application.query_expansion.QueryExpansion",
         "task_class": "high_volume"
+      },
+      "1.1.0": {
+        "body_sha256": "74cf12ae00ced92403d19b853806623ed9d62e8323d2b181b51c98e56bce2a71",
+        "output_schema": "debate_core.application.query_expansion.QueryExpansion",
+        "task_class": "high_volume"
       }
     }
   }

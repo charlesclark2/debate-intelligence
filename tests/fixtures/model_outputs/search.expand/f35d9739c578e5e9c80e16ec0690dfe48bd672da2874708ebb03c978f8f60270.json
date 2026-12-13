@@ -1,0 +1,24 @@
+{
+  "output": {
+    "queries": [
+      {
+        "query": "autonomous weapons threat construction security studies",
+        "rationale": "Looks for scholarship on how weapons debates frame threats."
+      }
+    ]
+  },
+  "output_schema": "debate_core.application.query_expansion.QueryExpansion",
+  "prompt_id": "search.expand",
+  "prompt_version": "1.1.0",
+  "variables": {
+    "argument": "Test K (k)",
+    "family": "Test kritiks",
+    "family_needs": "- Link: How the plan's assumptions link to the kritik.\n- Alternative: What the kritik offers instead.",
+    "max_queries": 3,
+    "need": "Link",
+    "need_description": "How the plan's assumptions link to the kritik.",
+    "query": "autonomous weapons threat talk",
+    "template_queries": "- autonomous weapons threat talk kritik link",
+    "topic": "autonomous weapons threat talk"
+  }
+}

@@ -134,9 +134,29 @@ None. The promotion needs no evaluation run (`high_volume` is gated by name only
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-13
 
 **Notes:**
+
+Accepted. Plain `scripts/task pr`, no sync: the branch's base is dev's head (`c58082b`).
+
+1. **Built as specified.** search.expand 1.1.0 is registered and locked, takes `family` and
+   `family_needs`, and lists no family's needs in its fixed text. Red first (12 failures, all for the
+   reasons the criterion names), then green. The counterplan and kritik tests run on `FakeModelRouter`
+   fixtures keyed on their own family's needs, and the committed-taxonomy test covers five families.
+   Model expansion stays off by default and still falls back to the templates. No live call, no
+   evidence text.
+2. **Deviation 1, `config/promoted.yaml`: accepted.** It is what the PM's up-front ruling asked for.
+   Checked: `docs/runbooks/prompt-promotion.md` item 3 lists `high_volume` among the classes gated by name
+   only, and `test_promotion_manifest.py` refuses the constant without the pin, so the two move in one
+   PR. No operator step. The spec's packages are not amended; this review records the scope.
+3. **Deviation 2, `prompts/prompts.lock.json`: accepted.** The spec says to lock with
+   `scripts/lock_prompts.py`, which writes that file, so it is in scope.
+4. **The affected set** reached 96% with nothing red before the 600-second bound (agreement 10's second
+   case). The files that drive `--expand-llm`, slow tests included, passed by name. Left to CI.
+5. **Follow-up for the coach, not a task:** 1.1.0 sends the taxonomy's need labels and descriptions, so
+   any wording change he makes in `config/argument_taxonomy.yaml` (the theory, counterplan and kritik
+   families are still drafts for his review) reaches the prompt with no prompt change.

@@ -172,9 +172,31 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-12
 
 **Notes:**
+
+Accepted, Goal `Succeeded`, plain `scripts/task pr` after `scripts/task sync`. Dev moved with no
+overlap with this branch's files.
+
+1. **Built as specified,** with the candidate rule shared in `article_lookup.py`
+   (`article_holding_a_retrieval_first`) rather than copied, as the PM asked. Rank, scores, URL and
+   attribution are unchanged, and nothing is written to a matched Article.
+2. **Decision 1 is ruled as built (the broad reading).** It is the same candidate list as retrieve's, so
+   search and fetch agree, and duplicates registered before this task are bypassed whenever a fetched
+   copy exists. That is what the coach needs on Monday.
+3. **Decision 3 is ruled as built.** A user-copy-only Article stays a candidate but never counts as a
+   retrieval, the same as retrieve. Excluding it would make search and fetch disagree.
+4. **Decisions 2, 4 and 5 are accepted.** Matching by DOI only follows the spec.
+5. **The smoke check in `tests/smoke` is accepted** (working agreement 5). No amendment is needed for a
+   smoke file.
+6. **The affected set** reached 7,068 of 7,119 fast tests with no failure, then stopped twice at the
+   bound on the moto bucket-mode lock hang, which reproduces on dev. The slow tier passed alone. CI
+   runs the rest.
+7. **Follow-ups for the PM to file:** the intermittent hang in `test_bucket_mode_lock.py` (E40, P2,
+   since it can stall CI parts and every session's affected set), and a clean-up of discovery-only
+   duplicates (E04, P3).
+

@@ -1,0 +1,28 @@
+{
+  "output": {
+    "queries": [
+      {
+        "query": "autonomous weapons treaty verification and enforcement",
+        "rationale": "Looks for whether a treaty could be checked and enforced."
+      },
+      {
+        "query": "arms control treaty instead of domestic weapons ban",
+        "rationale": "Looks for comparisons of a treaty with acting alone."
+      }
+    ]
+  },
+  "output_schema": "debate_core.application.query_expansion.QueryExpansion",
+  "prompt_id": "search.expand",
+  "prompt_version": "1.1.0",
+  "variables": {
+    "argument": "Test CP (cp)",
+    "family": "Test counterplans",
+    "family_needs": "- Solvency: That the counterplan does what the plan does.\n- Net benefit: A reason to prefer the counterplan.\n- Competition: Why the counterplan is not done with the plan.",
+    "max_queries": 3,
+    "need": "Solvency",
+    "need_description": "That the counterplan does what the plan does.",
+    "query": "autonomous weapons treaty",
+    "template_queries": "- autonomous weapons treaty counterplan solves",
+    "topic": "autonomous weapons treaty"
+  }
+}

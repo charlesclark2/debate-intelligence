@@ -36,6 +36,7 @@ from debate_core.application.query_expansion import (
     EXPAND_PROMPT_VERSION,
     AgendaItemNotTaken,
     InvalidArgumentTaxonomy,
+    QueryExpansion,
     QueryExpansionStage,
     UnknownExpansionChoice,
     expand_with_templates,
@@ -53,7 +54,7 @@ from debate_core.domain.argument_taxonomy import (
     ReviewStatus,
 )
 from debate_core.domain.caselist.values import Event
-from debate_core.domain.model_contracts import ModelProvider, TaskClass
+from debate_core.domain.model_contracts import ModelPrompt, ModelProvider, ModelRequest, TaskClass
 from debate_core.domain.search import ExpandedQuery, QueryOrigin, SearchExpansion, WindowSource
 from debate_core.integrations.discovery.feed_config import load_feed_directory, search_topic_ids
 from debate_core.integrations.discovery.openalex import MAX_SEARCH_CHARS, works_requests
@@ -2595,10 +2596,24 @@ MALFORMED_QUERY = "rural hospital staffing"
 """The query whose fixture and repair fixture both answer with an `evidence` key the schema refuses."""
 
 
-def fixture_stage(prompts: PromptRegistry) -> tuple[QueryExpansionStage, FakeModelRouter]:
+FAMILY_NEEDS_VERSION: Final = "1.1.0"
+"""The first search.expand that sends the argument's family and that family's needs (v1-e08-t11)."""
+
+EVERY_VERSION: Final = ("1.0.0", FAMILY_NEEDS_VERSION)
+"""Every registered search.expand: 1.0.0 stays registered, and its fixtures still answer a stage built
+at it."""
+
+
+def fixture_stage(
+    prompts: PromptRegistry,
+    *,
+    taxonomy: ArgumentTaxonomy = TAXONOMY,
+    prompt_version: str = EXPAND_PROMPT_VERSION,
+) -> tuple[QueryExpansionStage, FakeModelRouter]:
     router = FakeModelRouter(MODEL_OUTPUTS)
+    guard = StructuredOutputGuard(router, prompts)
     return QueryExpansionStage(
-        TAXONOMY, clock=FixedClock(NOW), guard=StructuredOutputGuard(router, prompts)
+        taxonomy, clock=FixedClock(NOW), guard=guard, prompt_version=prompt_version
     ), router
 
 
@@ -2626,11 +2641,14 @@ def test_model_expansion_is_off_unless_the_request_asks_for_it(prompts: PromptRe
     assert ExpansionRequest(argument="test-da", need="link").use_model is False
 
 
+@pytest.mark.parametrize("version", EVERY_VERSION)
 def test_model_expansion_appends_validated_queries_with_rationale_and_prompt_metadata(
-    prompts: PromptRegistry, searches: SearchRepository
+    prompts: PromptRegistry, searches: SearchRepository, version: str
 ) -> None:
-    """The fixture answers three queries; the second repeats a template query and is asked once."""
-    stage, _ = fixture_stage(prompts)
+    """The fixture answers three queries; the second repeats a template query and is asked once.
+
+    Each version has its own fixture, keyed on the variables that version takes."""
+    stage, _ = fixture_stage(prompts, prompt_version=version)
     provider = FakeSearchProvider("openalex")
     outcome = asyncio.run(
         service_over(provider, stage, searches).search(request_for(HAPPY_QUERY, use_model=True))
@@ -2664,10 +2682,7 @@ def test_model_expansion_appends_validated_queries_with_rationale_and_prompt_met
         ),
     ]
     assert expansion.model is not None
-    assert (expansion.model.prompt_id, expansion.model.prompt_version) == (
-        EXPAND_PROMPT_ID,
-        EXPAND_PROMPT_VERSION,
-    )
+    assert (expansion.model.prompt_id, expansion.model.prompt_version) == (EXPAND_PROMPT_ID, version)
     assert expansion.model.route.task_class is TaskClass.HIGH_VOLUME
     assert (expansion.model.route.provider, expansion.model.route.model_id) == (
         ModelProvider.FAKE,
@@ -2678,10 +2693,11 @@ def test_model_expansion_appends_validated_queries_with_rationale_and_prompt_met
     assert asyncio.run(searches.get(outcome.search.search_id)).expansion == expansion
 
 
+@pytest.mark.parametrize("version", EVERY_VERSION)
 def test_model_expansion_of_a_malformed_output_falls_back_to_the_template_queries_with_a_warning(
-    prompts: PromptRegistry, caplog: pytest.LogCaptureFixture
+    prompts: PromptRegistry, caplog: pytest.LogCaptureFixture, version: str
 ) -> None:
-    stage, _ = fixture_stage(prompts)
+    stage, _ = fixture_stage(prompts, prompt_version=version)
     templates_only = expand(request_for(MALFORMED_QUERY))
     with caplog.at_level(logging.WARNING, logger="debate_core.application.query_expansion"):
         state = run_stage(stage, request_for(MALFORMED_QUERY, use_model=True))
@@ -2800,9 +2816,11 @@ def test_model_expansion_sends_the_registered_prompt_on_the_high_volume_route(
     run_stage(stage, request_for(use_model=True))
     [call] = router.calls
     assert call.task_class is TaskClass.HIGH_VOLUME
-    assert (call.prompt.prompt_id, call.prompt.prompt_version) == (EXPAND_PROMPT_ID, EXPAND_PROMPT_VERSION)
+    assert (call.prompt.prompt_id, call.prompt.prompt_version) == (EXPAND_PROMPT_ID, FAMILY_NEEDS_VERSION)
     assert call.prompt.variables == {
         "argument": "Test DA (da)",
+        "family": "Test scenarios",
+        "family_needs": "- Uniqueness: Where things stand now.\n- Impact: What happens in the end.",
         "need": "Uniqueness",
         "need_description": "Where things stand now.",
         "query": "community clinic funding",
@@ -2816,6 +2834,251 @@ def test_model_expansion_stage_takes_one_to_five_model_queries() -> None:
     for wrong in (0, 6):
         with pytest.raises(ValueError, match="max_model_queries"):
             QueryExpansionStage(TAXONOMY, clock=FixedClock(NOW), max_model_queries=wrong)
+
+
+# ---------------------------------------------------------------------------------------------
+# search.expand 1.1.0 sends the argument's family and its needs (v1-e08-t11)
+# ---------------------------------------------------------------------------------------------
+
+FAMILIES_TAXONOMY = parse_argument_taxonomy(
+    """
+schema_version: 2
+taxonomy_version: 0.1.0
+variables:
+  query: The query.
+  topic: The topic.
+families:
+  - id: test-counterplan
+    label: Test counterplans
+    kinds: [cp]
+    needs:
+      - {id: solvency, label: Solvency, description: That the counterplan does what the plan does.,
+         recency_days: 365}
+      - {id: net-benefit, label: Net benefit, description: A reason to prefer the counterplan.,
+         recency_days: 365}
+      - {id: competition, label: Competition, description: Why the counterplan is not done with the plan.,
+         recency_days: any}
+  - id: test-kritik
+    label: Test kritiks
+    kinds: [k]
+    needs:
+      - {id: link, label: Link, description: How the plan's assumptions link to the kritik.,
+         recency_days: 365}
+      - {id: alternative, label: Alternative, description: What the kritik offers instead., recency_days: any}
+arguments:
+  - id: test-cp
+    label: Test CP
+    kind: cp
+    formats: [POLICY]
+    review: awaiting_coach_review
+    templates:
+      solvency: [{text: "{query} counterplan solves"}]
+      net-benefit: [{text: "{query} net benefit"}]
+      competition: [{text: "{query} competition"}]
+  - id: test-k
+    label: Test K
+    kind: k
+    formats: [POLICY]
+    review: awaiting_coach_review
+    templates:
+      link: [{text: "{query} kritik link"}]
+      alternative: [{text: "{query} alternative"}]
+""",
+    source="FAMILIES_TAXONOMY",
+)
+"""A counterplan family and a kritik family, written here so that the coach's edits to the committed
+taxonomy never move these fixtures' keys."""
+
+COUNTERPLAN_VARIABLES: Final = {
+    "argument": "Test CP (cp)",
+    "family": "Test counterplans",
+    "family_needs": (
+        "- Solvency: That the counterplan does what the plan does.\n"
+        "- Net benefit: A reason to prefer the counterplan.\n"
+        "- Competition: Why the counterplan is not done with the plan."
+    ),
+    "need": "Solvency",
+    "need_description": "That the counterplan does what the plan does.",
+    "query": "autonomous weapons treaty",
+    "topic": "autonomous weapons treaty",
+    "template_queries": "- autonomous weapons treaty counterplan solves",
+    "max_queries": 3,
+}
+"""What a counterplan's solvency expansion sends: its own family and needs, none of the DA family's."""
+
+KRITIK_VARIABLES: Final = {
+    "argument": "Test K (k)",
+    "family": "Test kritiks",
+    "family_needs": (
+        "- Link: How the plan's assumptions link to the kritik.\n"
+        "- Alternative: What the kritik offers instead."
+    ),
+    "need": "Link",
+    "need_description": "How the plan's assumptions link to the kritik.",
+    "query": "autonomous weapons threat talk",
+    "topic": "autonomous weapons threat talk",
+    "template_queries": "- autonomous weapons threat talk kritik link",
+    "max_queries": 3,
+}
+
+DA_FAMILY_NEEDS: Final = ("Uniqueness", "Internal link")
+"""Needs only the DA family has, which 1.0.0's fixed text listed for every argument."""
+
+
+@pytest.mark.parametrize(
+    ("argument", "need", "variables", "asked"),
+    [
+        pytest.param(
+            "test-cp",
+            "solvency",
+            COUNTERPLAN_VARIABLES,
+            [
+                ("autonomous weapons treaty counterplan solves", None),
+                (
+                    "autonomous weapons treaty verification and enforcement",
+                    "Looks for whether a treaty could be checked and enforced.",
+                ),
+                (
+                    "arms control treaty instead of domestic weapons ban",
+                    "Looks for comparisons of a treaty with acting alone.",
+                ),
+            ],
+            id="counterplan",
+        ),
+        pytest.param(
+            "test-k",
+            "link",
+            KRITIK_VARIABLES,
+            [
+                ("autonomous weapons threat talk kritik link", None),
+                (
+                    "autonomous weapons threat construction security studies",
+                    "Looks for scholarship on how weapons debates frame threats.",
+                ),
+            ],
+            id="kritik",
+        ),
+    ],
+)
+def test_model_expansion_of_a_counterplan_or_kritik_asks_for_its_own_familys_needs(
+    prompts: PromptRegistry,
+    argument: str,
+    need: str,
+    variables: dict[str, Any],
+    asked: list[tuple[str, str | None]],
+) -> None:
+    """The fake router answers only the fixture keyed on exactly `variables`, so the model's queries
+    are added only when the stage sent the family's own needs; the text those variables render asks
+    for that family's parts and names none of the DA family's."""
+    stage, router = fixture_stage(prompts, taxonomy=FAMILIES_TAXONOMY)
+    state = run_stage(
+        stage, request_for(str(variables["query"]), argument=argument, need=need, use_model=True)
+    )
+
+    expansion = state.expansion
+    assert expansion is not None and expansion.warning is None
+    assert [(query.query, query.rationale) for query in expansion.queries] == asked
+    assert expansion.model is not None
+    assert (expansion.model.prompt_id, expansion.model.prompt_version) == (
+        EXPAND_PROMPT_ID,
+        FAMILY_NEEDS_VERSION,
+    )
+
+    sent = ModelPrompt(prompt_id=EXPAND_PROMPT_ID, prompt_version=FAMILY_NEEDS_VERSION, variables=variables)
+    assert router.fixtures.read(ModelRequest.build(TaskClass.HIGH_VOLUME, sent, QueryExpansion)) is not None
+    system = prompts.render(sent).system
+    assert system is not None
+    assert f"in the family {variables['family']}, whose parts are:\n{variables['family_needs']}\n" in system
+    assert [label for label in DA_FAMILY_NEEDS if label.casefold() in system.casefold()] == []
+
+
+@pytest.mark.parametrize(
+    ("argument", "need", "family", "labels"),
+    [
+        pytest.param(
+            "process-cp",
+            "solvency",
+            "Counterplans",
+            ["Solvency", "Net benefit", "Competition", "Answers (AT)"],
+            id="counterplan",
+        ),
+        pytest.param(
+            "cap-k",
+            "link",
+            "Kritiks",
+            ["Link", "Impact", "Alternative", "Framework", "Answers (AT)"],
+            id="kritik",
+        ),
+        pytest.param("util", "framework-good", "Framing", ["Framework good", "Answers (AT)"], id="framing"),
+        pytest.param(
+            "theory",
+            "interpretation",
+            "Theory",
+            ["Interpretation", "Standards", "Voters", "Answers (AT)"],
+            id="theory",
+        ),
+        pytest.param(
+            "politics-da",
+            "link",
+            "DAs and advantages",
+            ["Uniqueness", "Link", "Internal link", "Impact", "Answers (AT)"],
+            id="da",
+        ),
+    ],
+)
+def test_model_expansion_on_the_committed_taxonomy_sends_each_familys_own_needs(
+    prompts: PromptRegistry,
+    committed: ArgumentTaxonomy,
+    argument: str,
+    need: str,
+    family: str,
+    labels: list[str],
+) -> None:
+    """Each family's needs in the taxonomy's order, each with the description the coach's file gives it."""
+    router = ScriptedModelRouter([{"queries": []}])
+    stage = QueryExpansionStage(
+        committed, clock=FixedClock(NOW), guard=StructuredOutputGuard(router, prompts)
+    )
+    run_stage(stage, request_for("autonomous weapons", argument=argument, need=need, use_model=True))
+
+    [call] = router.calls
+    assert call.prompt.prompt_version == FAMILY_NEEDS_VERSION
+    assert call.prompt.variables["family"] == family
+    lines = str(call.prompt.variables["family_needs"]).split("\n")
+    assert [line.partition(": ")[0] for line in lines] == [f"- {label}" for label in labels]
+    entry = committed.find_argument(argument)
+    assert entry is not None
+    assert lines == [f"- {item.label}: {item.description}" for item in committed.family_of(entry).needs]
+
+
+def needs_named_in_the_fixed_text(
+    prompts: PromptRegistry, version: str, taxonomy: ArgumentTaxonomy
+) -> set[str]:
+    """Every need id or label of any of `taxonomy`'s families that `version`'s text names when each
+    variable renders as a bare marker, so only the fixed text can name one."""
+    registered = prompts.get(EXPAND_PROMPT_ID, version)
+    rendered = registered.render(dict.fromkeys(registered.variables, "@"))
+    text = f"{rendered.system}\n{rendered.user}".casefold()
+    words = {word for family in taxonomy.families for item in family.needs for word in (item.id, item.label)}
+    return {word.casefold() for word in words if re.search(rf"\b{re.escape(word.casefold())}\b", text)}
+
+
+def test_model_expansion_prompt_1_1_0_names_no_familys_needs_in_its_fixed_text(
+    prompts: PromptRegistry, committed: ArgumentTaxonomy
+) -> None:
+    """1.0.0's fixed text named the DA family's needs, which shows the scan can find one."""
+    assert needs_named_in_the_fixed_text(prompts, FAMILY_NEEDS_VERSION, committed) == set()
+    assert needs_named_in_the_fixed_text(prompts, "1.0.0", committed) >= {
+        "uniqueness",
+        "link",
+        "internal link",
+        "impact",
+        "answers",
+    }
+
+
+def test_model_expansion_stage_runs_1_1_0_unless_built_with_another() -> None:
+    assert EXPAND_PROMPT_VERSION == FAMILY_NEEDS_VERSION
 
 
 def test_the_committed_taxonomy_de_extinction_preset_names_its_topic_and_no_mechanisms(

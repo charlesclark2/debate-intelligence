@@ -277,3 +277,12 @@ by the PM's ruling until the Marketplace subscription works (AWS support case 17
    botocore DEBUG logging for Bedrock, clearing `ANTHROPIC_CUSTOM_HEADERS`, a per-provider price split
    if the Marketplace prices differ, and the `MAX_TEMPERATURE` docstring.
 
+## Operator records (recorded by the PM, 2026-12-14)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac6: IAM grant and budget-alarm filter for claude_platform_aws | NOT RUN (deferred) | Moved | Moved to `v1-e05-t24-claude-platform-iam-and-marketplace-budget`. The Marketplace subscription was refused at account level (AWS support case open), and dev runs on `anthropic_api`, whose spend is capped in the Claude Console. Dev's card.select has run on Sonnet 5.5 through it since v1-e09-t12 |
+
+Every other criterion passed. The Goal is `Succeeded`.

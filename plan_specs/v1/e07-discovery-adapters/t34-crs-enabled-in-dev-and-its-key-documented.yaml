@@ -1,0 +1,82 @@
+# TASK v1-e07-t34-crs-enabled-in-dev-and-its-key-documented - CRS is enabled in dev after its live smoke, and the credentials guide says the api.data.gov key asks it
+# Epic: E07 Discovery Provider Adapters | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e07-t34-crs-enabled-in-dev-and-its-key-documented
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+  annotations:
+    debate/title: "CRS is enabled in dev after its live smoke, and the credentials guide says the api.data.gov key asks it"
+spec:
+  # Filed by the PM, 2026-12-14, from v1-e07-t12's follow-ups (2026-12-11).
+  description: >-
+    v1-e07-t12 built the crs provider but left it off. After the operator's live smoke (the key
+    check, crs refresh and a search, from t12's report), enable crs in the dev profile as
+    v1-e07-t13 did for the Federal Register and GovInfo, and say in docs/guides/provider-
+    credentials.md and .env.example that the api.data.gov key also asks CRS and that crs refresh
+    fills its catalog. Prod follows the next promotion.
+  priority: 3
+  constraints:
+    packages:
+      - config/profiles
+      - docs/guides
+      - .env.example
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+    forbidden:
+      - Enabling crs in prod in this task
+      - A key written into the repository
+      - A live request in a test
+  context:
+    - kind: TaskRef
+      name: v1-e07-t12-gao-and-crs-reports
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The operator's smoke passes and is recorded (operator).
+    - id: ac2
+      description: >-
+        crs is in dev's providers, pinned by a profile test shown failing first, and the
+        guide and .env.example say what the key reaches.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e07-t34-crs-enabled-in-dev-and-its-key-documented-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+spec:
+  description: >-
+    CRS is enabled in dev after its live smoke, and the credentials guide says the api.data.gov
+    key asks it.
+  goalRef:
+    name: v1-e07-t34-crs-enabled-in-dev-and-its-key-documented
+  graph:
+    nodes:
+      - id: crs-enabled-in-dev-and-its-key-documente
+        kind: Task
+        name: CRS enabled in dev
+        description: >-
+          CRS is enabled in dev after its live smoke, and the credentials guide says the
+          api.data.gov key asks it.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: CRS enabled in dev tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests, -k, profile or providers]
+status:
+  phase: Pending

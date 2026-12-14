@@ -1133,5 +1133,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e40-t50-a-stopped-run-notice-for-a-token-error-gives-the-cloud-cure
+    - id: t51
+      kind: Task
+      name: 'The moto-backed bucket-mode lock tests no longer hang intermittently'
+      description: >-
+        The moto-backed bucket-mode lock tests no longer hang intermittently.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t51-moto-lock-tests-hang-intermittently.yaml
+        goalRef: v1-e40-t51-moto-lock-tests-hang-intermittently
+      dependsOn:
+      - t07
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t51-moto-lock-tests-hang-intermittently reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t51-moto-lock-tests-hang-intermittently
 status:
   phase: Pending

@@ -1,0 +1,81 @@
+# TASK v1-e07-t33-google-news-kept-or-turned-off - Google News is kept on the military AI topic only if it adds results the feeds do not
+# Epic: E07 Discovery Provider Adapters | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e07-t33-google-news-kept-or-turned-off
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+  annotations:
+    debate/title: "Google News is kept on the military AI topic only if it adds results the feeds do not"
+spec:
+  # Filed by the PM, 2026-12-14, from the coach's t28 diagnostic (2026-12-13): 97 of 100 Google News
+  # items dropped, 3 resolved by headline through the feed history, 0 in the final results.
+  description: >-
+    google_news resolves an item only through a configured publisher feed's headline, because
+    asking Google where a link goes is forbidden. So it can add little the rss provider has not
+    found. Proposal first, from the dev usage and search records, not new requests: how many
+    results across the coach's Blake searches came only from google_news, and what it costs in
+    time. Then either keep it, with config/feeds/README.md corrected (it still says Google News
+    is off on every topic), or turn it off for the topic.
+  priority: 3
+  constraints:
+    packages:
+      - config/feeds
+      - config/profiles
+      - packages/debate_core/tests
+      - docs
+    forbidden:
+      - Asking Google to resolve a link
+      - A live request in a test
+  context:
+    - kind: TaskRef
+      name: v1-e07-t28-feed-entries-kept-for-thirty-days
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal, with counts only, is ruled on by the PM.
+    - id: ac2
+      description: >-
+        The ruled configuration holds and config/feeds/README.md says what is true, by a
+        config test.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e07-t33-google-news-kept-or-turned-off-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+spec:
+  description: >-
+    Google News is kept on the military AI topic only if it adds results the feeds do not.
+  goalRef:
+    name: v1-e07-t33-google-news-kept-or-turned-off
+  graph:
+    nodes:
+      - id: google-news-kept-or-turned-off
+        kind: Task
+        name: Google News weighed
+        description: >-
+          Google News is kept on the military AI topic only if it adds results the feeds
+          do not.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Google News weighed tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations/discovery/test_feed_config.py]
+status:
+  phase: Pending

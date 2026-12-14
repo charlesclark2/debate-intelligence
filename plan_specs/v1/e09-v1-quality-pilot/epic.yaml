@@ -358,5 +358,45 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate
+    - id: t13
+      kind: Task
+      name: 'A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup stays on Sonnet 4.6'
+      description: >-
+        A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup
+        stays on Sonnet 4.6.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml
+        goalRef: v1-e09-t13-card-markup-for-sonnet-5-5
+      dependsOn:
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t13-card-markup-for-sonnet-5-5 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t13-card-markup-for-sonnet-5-5
+    - id: t14
+      kind: Task
+      name: 'Doctor and the first-call smoke show each prompt''s own route, not only its task class''s'
+      description: >-
+        Doctor and the first-call smoke show each prompt's own route, not only its task
+        class's.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t14-doctor-and-first-call-read-prompt-routes.yaml
+        goalRef: v1-e09-t14-doctor-and-first-call-read-prompt-routes
+      dependsOn:
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t14-doctor-and-first-call-read-prompt-routes reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t14-doctor-and-first-call-read-prompt-routes
 status:
   phase: Pending

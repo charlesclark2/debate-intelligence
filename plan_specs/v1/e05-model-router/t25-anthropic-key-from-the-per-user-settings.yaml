@@ -1,0 +1,87 @@
+# TASK v1-e05-t25-anthropic-key-from-the-per-user-settings - An installed build reads the Anthropic API key from the user's own settings, so it runs outside the checkout
+# Epic: E05 Model Router & Structured LLM Contracts | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e05-t25-anthropic-key-from-the-per-user-settings
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+  annotations:
+    debate/title: "An installed build reads the Anthropic API key from the user's own settings, so it runs outside the checkout"
+spec:
+  # Filed by the PM, 2026-12-14, from the PM's ruling 1(b) on v1-e09-t12 (2026-12-12): for Blake the
+  # coach runs the installed build from inside the main checkout so its .env supplies the key.
+  description: >-
+    The installed debate-research build finds DEBATE_PROVIDERS__ANTHROPIC_API_KEY only in the
+    environment or in the .env of a checkout around the working folder, so the coach must run it
+    from inside the main checkout. Let it also read the key from the per-user settings file the
+    installed build already reads for its profile (the same place other per-user secrets are
+    documented), with the environment still winning. Doctor says which source supplied the key
+    without printing it.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations.models
+      - packages/debate_cli
+      - packages/debate_core/tests
+      - docs/runbooks
+      - docs/guides
+    forbidden:
+      - A key printed, logged or written into the repository
+      - A live request or model call in a test
+      - Changing which provider any route uses
+  context:
+    - kind: TaskRef
+      name: v1-e05-t23-claude-platform-on-aws-provider
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Outside any checkout, an installed build with the key only in the per-user settings
+        file reaches anthropic_api; the environment wins over the file; doctor names the
+        source and masks the key, by tests shown failing first.
+    - id: ac2
+      description: >-
+        The runbook says where to put the key, and the coach's doctor --claude run from his
+        home folder passes (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e05-t25-anthropic-key-from-the-per-user-settings-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+spec:
+  description: >-
+    An installed build reads the Anthropic API key from the user's own settings, so it runs
+    outside the checkout.
+  goalRef:
+    name: v1-e05-t25-anthropic-key-from-the-per-user-settings
+  graph:
+    nodes:
+      - id: anthropic-key-from-the-per-user-settings
+        kind: Task
+        name: Key from per-user settings
+        description: >-
+          An installed build reads the Anthropic API key from the user's own settings, so
+          it runs outside the checkout.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Key from per-user settings tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests, -k, doctor or anthropic or settings]
+status:
+  phase: Pending

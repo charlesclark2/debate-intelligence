@@ -1,0 +1,87 @@
+# TASK v1-e05-t24-claude-platform-iam-and-marketplace-budget - Claude Platform on AWS has its dev IAM grant, and the model budget counts its Marketplace charges
+# Epic: E05 Model Router & Structured LLM Contracts | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e05-t24-claude-platform-iam-and-marketplace-budget
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+  annotations:
+    debate/title: "Claude Platform on AWS has its dev IAM grant, and the model budget counts its Marketplace charges"
+spec:
+  # Filed by the PM, 2026-12-14, from v1-e05-t23's ac6, which the PM deferred on 2026-12-11 (the
+  # Marketplace subscription was refused: AWS support case open). t23 closes Succeeded without it.
+  description: >-
+    v1-e05-t23 built the claude_platform_aws provider but deferred its infrastructure. Grant the
+    dev invoker permission set the Claude Platform on AWS inference action, scoped to the dev
+    workspace and models where the service allows it, and teach model_spend_budget to count the
+    Marketplace charges for it (today it filters on Service = Bedrock). Start only once the
+    coach's Marketplace subscription succeeds; until then anthropic_api serves dev and its spend
+    is capped in the Claude Console.
+  priority: 3
+  constraints:
+    packages:
+      - infrastructure/modules/bedrock_access
+      - infrastructure/modules/claude_platform_access
+      - infrastructure/modules/model_spend_budget
+      - infrastructure/envs/dev
+      - tests/infrastructure
+      - docs/runbooks
+    forbidden:
+      - A Terraform apply by a session
+      - A wildcard resource in an IAM grant where the service allows a narrower one
+      - An account id or workspace id written into the repository
+  context:
+    - kind: TaskRef
+      name: v1-e05-t23-claude-platform-on-aws-provider
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The dev invoker permission set grants the Claude Platform on AWS inference action,
+        scoped as narrowly as the service allows, and model_spend_budget counts the
+        Marketplace charges, each by a module test shown failing first.
+    - id: ac2
+      description: >-
+        The operator's dev plan, read by the PM, changes only those before its apply, and
+        one live claude_platform_aws call is priced in the usage record (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e05-t24-claude-platform-iam-and-marketplace-budget-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+spec:
+  description: >-
+    Claude Platform on AWS has its dev IAM grant, and the model budget counts its Marketplace
+    charges.
+  goalRef:
+    name: v1-e05-t24-claude-platform-iam-and-marketplace-budget
+  graph:
+    nodes:
+      - id: claude-platform-iam-and-marketplace-budg
+        kind: Task
+        name: Claude Platform IAM and budget
+        description: >-
+          Claude Platform on AWS has its dev IAM grant, and the model budget counts its
+          Marketplace charges.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Claude Platform IAM and budget tests pass
+            command: bash
+            args: [scripts/terraform_checks.sh]
+status:
+  phase: Pending

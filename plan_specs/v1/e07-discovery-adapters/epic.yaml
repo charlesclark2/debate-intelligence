@@ -671,5 +671,121 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e07-t29-search-registration-finds-a-work-by-its-doi
+    - id: t30
+      kind: Task
+      name: '--verbose writes the discovery providers'' log lines to stderr'
+      description: >-
+        --verbose writes the discovery providers' log lines to stderr.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t30-verbose-shows-discovery-log-lines.yaml
+        goalRef: v1-e07-t30-verbose-shows-discovery-log-lines
+      dependsOn:
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t30-verbose-shows-discovery-log-lines reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t30-verbose-shows-discovery-log-lines
+    - id: t31
+      kind: Task
+      name: 'The Conversation''s feed is seeded page by page with ?page=N'
+      description: >-
+        The Conversation's feed is seeded page by page with ?page=N.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t31-the-conversation-paged-by-page.yaml
+        goalRef: v1-e07-t31-the-conversation-paged-by-page
+      dependsOn:
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t31-the-conversation-paged-by-page reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t31-the-conversation-paged-by-page
+    - id: t32
+      kind: Task
+      name: 'The feed history drops the file of a feed no longer configured'
+      description: >-
+        The feed history drops the file of a feed no longer configured.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t32-feed-history-of-a-removed-feed-pruned.yaml
+        goalRef: v1-e07-t32-feed-history-of-a-removed-feed-pruned
+      dependsOn:
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t32-feed-history-of-a-removed-feed-pruned reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t32-feed-history-of-a-removed-feed-pruned
+    - id: t33
+      kind: Task
+      name: 'Google News is kept on the military AI topic only if it adds results the feeds do not'
+      description: >-
+        Google News is kept on the military AI topic only if it adds results the feeds do
+        not.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t33-google-news-kept-or-turned-off.yaml
+        goalRef: v1-e07-t33-google-news-kept-or-turned-off
+      dependsOn:
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t33-google-news-kept-or-turned-off reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t33-google-news-kept-or-turned-off
+    - id: t34
+      kind: Task
+      name: 'CRS is enabled in dev after its live smoke, and the credentials guide says the api.data.gov key asks it'
+      description: >-
+        CRS is enabled in dev after its live smoke, and the credentials guide says the
+        api.data.gov key asks it.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t34-crs-enabled-in-dev-and-its-key-documented.yaml
+        goalRef: v1-e07-t34-crs-enabled-in-dev-and-its-key-documented
+      dependsOn:
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t34-crs-enabled-in-dev-and-its-key-documented reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t34-crs-enabled-in-dev-and-its-key-documented
+    - id: t35
+      kind: Task
+      name: 'GAO reports are found from GAO''s topic feeds, kept in a local catalog'
+      description: >-
+        GAO reports are found from GAO's topic feeds, kept in a local catalog.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t35-gao-reports-from-its-topic-feeds.yaml
+        goalRef: v1-e07-t35-gao-reports-from-its-topic-feeds
+      dependsOn:
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t35-gao-reports-from-its-topic-feeds reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t35-gao-reports-from-its-topic-feeds
 status:
   phase: Pending

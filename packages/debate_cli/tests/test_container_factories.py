@@ -206,6 +206,7 @@ def arguments(tmp_path: Path) -> dict[str, tuple[object, ...]]:
         "profile: str | None": (None,),
         "model_expansion: bool": (False, True),
         "feed_topics: tuple[str, ...]": (("politics",), ()),
+        "topic: str | None": (None, "military-ai"),
         "route: TaskClass | None": (None, TaskClass.DEEP_AUDIT),
     }
 

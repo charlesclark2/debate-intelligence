@@ -1,8 +1,9 @@
 """Where every `debate-research` command is attached to the root application (v1-e01-t32).
 
 V1 fills `debate_cli/commands/` up over several epics — `verify` (E03), `fetch` (E04), `usage` (E05),
-`search` and `cut` (E08), `daily`, `config`, `crs` (v1-e07-t12), `store` (v1-e29-t05), `caselist` (E30,
-E34), `landscape` (E32), `files` (E33) and `tub` (E39) — so registration happens in one function,
+`search` and `cut` (E08), `daily`, `config`, `crs` (v1-e07-t12), `feeds` (v1-e07-t28), `store`
+(v1-e29-t05), `caselist` (E30, E34), `landscape` (E32), `files` (E33) and `tub` (E39) — so registration
+happens in one function,
 :func:`register_commands`, rather than through decorators scattered across modules. Reading it
 tells you the whole surface.
 
@@ -69,6 +70,7 @@ from debate_cli.commands import (
     cut,
     daily,
     doctor,
+    feeds,
     fetch,
     files,
     landscape,
@@ -106,6 +108,11 @@ def register_commands(app: typer.Typer) -> None:
     )
     crs_catalog.command("refresh")(crs.refresh)
     app.add_typer(crs_catalog)
+
+    # The publisher feeds' thirty-day history (v1-e07-t28): seeded once from their older pages.
+    feed_history = command_group("feeds", "The publisher feeds' thirty-day history that searches read.")
+    feed_history.command("seed")(feeds.seed)
+    app.add_typer(feed_history)
 
     disclosed_evidence = command_group("caselist", "Import, publish and check disclosed caselist evidence.")
     disclosed_evidence.command("backfile-import")(caselist_backfile.backfile_import)

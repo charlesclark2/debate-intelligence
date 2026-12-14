@@ -79,6 +79,12 @@ from debate_core.domain.enums import SourceType
 from debate_core.domain.search import SearchFilters
 from debate_core.integrations.discovery.feed_cache import CachedFeed, FeedCache
 from debate_core.integrations.discovery.feed_config import FeedConfig, FeedSource, feeds_of
+from debate_core.integrations.discovery.feed_history import (
+    FeedHistory,
+    InMemoryFeedHistory,
+    kept_entries,
+    record_read,
+)
 from debate_core.integrations.discovery.feed_parsing import FeedEntry, FeedUnreadable, ParsedFeed, parse_feed
 from debate_core.integrations.discovery.http_failures import provider_error_for_status
 from debate_core.integrations.discovery.redaction import logger
@@ -347,11 +353,13 @@ class FeedProvider:
         topics: Sequence[FeedConfig],
         cache: FeedCache,
         clock: Clock,
+        history: FeedHistory | None = None,
         max_bytes: int = MAX_FEED_BYTES,
     ) -> None:
         self._client = client
         self._clock = clock
         self._feeds = feeds_of(topics)
+        self._history: FeedHistory = history if history is not None else InMemoryFeedHistory()
         self._fetcher = FeedFetcher(
             client, cache=cache, clock=clock, provider=PROVIDER_NAME, max_bytes=max_bytes
         )
@@ -391,7 +399,8 @@ class FeedProvider:
         if self._feeds and len(failures) == len(self._feeds):
             raise failures[0][1]
         read = [(feed, outcome) for feed, outcome in outcomes if isinstance(outcome, FetchedFeed)]
-        listed = _listed_once(read)
+        searched = self._with_history(outcomes)
+        listed = _listed_once(searched)
         matched: set[int] = set()
         answers: list[tuple[CandidateResult, ...]] = []
         for query in queries:
@@ -405,29 +414,36 @@ class FeedProvider:
             candidates = [
                 candidate
                 for position in kept
-                if (candidate := self._candidate(read, listed[position])) is not None
+                if (candidate := self._candidate(searched, listed[position])) is not None
             ]
             answers.append(
                 tuple(newest_first(candidates, lambda candidate: candidate.published_at))[
                     : query.filters.max_results
                 ]
             )
-        for index, (feed, outcome) in enumerate(read):
+        fetched = {feed.url: outcome for feed, outcome in read}
+        earlier = 0
+        for index, (feed, entries) in enumerate(searched):
+            outcome = fetched.get(feed.url)
+            earlier += len(entries) - (len(outcome.entries) if outcome is not None else 0)
+            if outcome is None:
+                continue
             hits = sum(1 for position in matched if listed[position][0] == index)
             logger.info(
                 "%s: %s: %d of %d entries matched a query",
                 self.name,
                 feed.publisher,
                 hits,
-                len(outcome.entries),
+                len(entries),
             )
         unchanged = sum(1 for _, outcome in read if outcome.unchanged)
         logger.info(
-            "%s: %d feeds read, %d unchanged, %d failed",
+            "%s: %d feeds read, %d unchanged, %d failed, %d entries from earlier reads searched",
             self.name,
             len(read) - unchanged,
             unchanged,
             len(failures),
+            earlier,
         )
         elapsed_ms = (time.perf_counter() - started) * 1000
         error: str | None = None
@@ -462,10 +478,32 @@ class FeedProvider:
             standing.append(f"{feed.publisher} failing since {day}: {_reason(failure)}")
         return new, tuple(standing)
 
+    def _with_history(
+        self, outcomes: Sequence[tuple[FeedSource, FetchedFeed | ProviderError]]
+    ) -> list[tuple[FeedSource, tuple[FeedEntry, ...]]]:
+        """Each feed's entries to search: this read's, in feed order, then those kept from earlier reads.
+
+        A read joins the feed's history first (v1-e07-t28). A feed that failed is searched in its history
+        alone. An entry in both the read and the history is listed once, as the read gave it.
+        """
+        now = self._clock.now()
+        searched: list[tuple[FeedSource, tuple[FeedEntry, ...]]] = []
+        for feed, outcome in outcomes:
+            if isinstance(outcome, FetchedFeed):
+                kept = record_read(self._history, feed.url, outcome.entries, now=now)
+                read_links = {entry.link for entry in outcome.entries}
+                earlier = tuple(entry for entry in kept if entry.link not in read_links)
+                searched.append((feed, (*outcome.entries, *earlier)))
+            else:
+                searched.append((feed, kept_entries(self._history, feed.url, now=now)))
+        return searched
+
     def _candidate(
-        self, read: Sequence[tuple[FeedSource, FetchedFeed]], listing: tuple[int, int, FeedEntry]
+        self,
+        searched: Sequence[tuple[FeedSource, tuple[FeedEntry, ...]]],
+        listing: tuple[int, int, FeedEntry],
     ) -> CandidateResult | None:
-        feed, _ = read[listing[0]]
+        feed, _ = searched[listing[0]]
         return candidate_from_entry(listing[2], provider=self.name, publication=feed.publisher)
 
     async def _fetch_all(self) -> list[tuple[FeedSource, FetchedFeed | ProviderError]]:
@@ -481,16 +519,18 @@ class FeedProvider:
         return list(await asyncio.gather(*(one(feed) for feed in self._feeds)))
 
 
-def _listed_once(read: Sequence[tuple[FeedSource, FetchedFeed]]) -> list[tuple[int, int, FeedEntry]]:
-    """Every entry the feeds read list, as (feed's index, entry's index, entry), each link once.
+def _listed_once(
+    searched: Sequence[tuple[FeedSource, tuple[FeedEntry, ...]]],
+) -> list[tuple[int, int, FeedEntry]]:
+    """Every entry the feeds list, as (feed's index, entry's index, entry), each link once.
 
     In feed order, then entry order. An entry whose link was listed earlier, in the same feed or an
     earlier one, is the same entry listed twice, and is left out.
     """
     listed: list[tuple[int, int, FeedEntry]] = []
     seen_links: set[str] = set()
-    for feed_index, (_, fetched) in enumerate(read):
-        for entry_index, entry in enumerate(fetched.entries):
+    for feed_index, (_, entries) in enumerate(searched):
+        for entry_index, entry in enumerate(entries):
             if entry.link in seen_links:
                 continue
             seen_links.add(entry.link)
@@ -531,6 +571,7 @@ def feed_factory(
     clock: Clock,
     topics: Sequence[FeedConfig],
     cache: FeedCache,
+    history: FeedHistory | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> Callable[[ProviderSettings], FeedProvider]:
     """The registry's factory for `rss`: the provider over `topics`' feeds, caching in `cache`.
@@ -548,6 +589,7 @@ def feed_factory(
             topics=topics,
             cache=cache,
             clock=clock,
+            history=history,
             max_bytes=min(http.max_response_bytes, MAX_FEED_BYTES),
         )
 

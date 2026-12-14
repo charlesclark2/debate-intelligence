@@ -50,7 +50,7 @@ import time
 from base64 import urlsafe_b64decode
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Final
 from urllib.parse import urlsplit
 
@@ -65,6 +65,7 @@ from debate_core.domain.discovery import CandidateResult, ProviderQuery, Provide
 from debate_core.domain.enums import SourceType
 from debate_core.integrations.discovery.feed_cache import FeedCache
 from debate_core.integrations.discovery.feed_config import FeedConfig, FeedSource, GoogleNewsConfig, feeds_of
+from debate_core.integrations.discovery.feed_history import FeedHistory, InMemoryFeedHistory, kept_entries
 from debate_core.integrations.discovery.feed_parsing import FeedEntry
 from debate_core.integrations.discovery.feeds import (
     MAX_FEED_BYTES,
@@ -215,15 +216,26 @@ class PublisherHeadlines:
         self._links = dict(links or {})
 
     @classmethod
-    def read(cls, feeds: Sequence[FeedSource], cache: FeedCache) -> PublisherHeadlines:
+    def read(
+        cls,
+        feeds: Sequence[FeedSource],
+        cache: FeedCache,
+        history: FeedHistory | None = None,
+        *,
+        now: datetime | None = None,
+    ) -> PublisherHeadlines:
         """The headlines of `feeds` as `cache` holds them; a feed never read gives none and is not fetched."""
         links: dict[tuple[str, tuple[str, ...]], set[str]] = defaultdict(set)
         for feed in feeds:
             cached = cache.get(feed.url)
             site = _site(feed.url)
-            if cached is None or site is None:
+            if site is None:
                 continue
-            for entry in cached.entries:
+            last_read = cached.entries if cached is not None else ()
+            earlier = (
+                kept_entries(history, feed.url, now=now) if history is not None and now is not None else ()
+            )
+            for entry in (*last_read, *earlier):
                 if _site(entry.link) != site or _is_front_page(entry.link) or is_google_hosted(entry.link):
                     continue
                 tokens = title_tokens(entry.title)
@@ -326,12 +338,15 @@ class GoogleNewsRssProvider:
         topics: Sequence[FeedConfig],
         cache: FeedCache,
         clock: Clock,
+        history: FeedHistory | None = None,
         max_bytes: int = MAX_FEED_BYTES,
     ) -> None:
         self._client = client
+        self._clock = clock
         self._editions = _editions(topics)
         self._publisher_feeds = feeds_of(topics)
         self._cache = cache
+        self._history: FeedHistory = history if history is not None else InMemoryFeedHistory()
         self._fetcher = FeedFetcher(
             client, cache=cache, clock=clock, provider=PROVIDER_NAME, max_bytes=max_bytes
         )
@@ -376,7 +391,9 @@ class GoogleNewsRssProvider:
                 found_by_headline = False
                 if url is None:
                     if headlines is None:
-                        headlines = PublisherHeadlines.read(self._publisher_feeds, self._cache)
+                        headlines = PublisherHeadlines.read(
+                            self._publisher_feeds, self._cache, self._history, now=self._clock.now()
+                        )
                     url = headlines.url_for(entry)
                     found_by_headline = url is not None
                 candidate = None if url is None else candidate_at(entry, url)
@@ -423,6 +440,7 @@ def google_news_factory(
     clock: Clock,
     topics: Sequence[FeedConfig],
     cache: FeedCache,
+    history: FeedHistory | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> Callable[[ProviderSettings], GoogleNewsRssProvider]:
     """The registry's factory for `google_news`, over the same topics and cache as `rss`'s."""
@@ -434,6 +452,7 @@ def google_news_factory(
             topics=topics,
             cache=cache,
             clock=clock,
+            history=history,
             max_bytes=min(http.max_response_bytes, MAX_FEED_BYTES),
         )
 

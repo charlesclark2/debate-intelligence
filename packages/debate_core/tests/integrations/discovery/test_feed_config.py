@@ -77,10 +77,36 @@ AWAITING_COACH_REVIEW_FEEDS: Final = {
     ("military-ai", "https://www.justsecurity.org/feed/", "Just Security"),
     ("military-ai", "https://www.wired.com/feed/rss", "Wired"),
     ("military-ai", "https://www.technologyreview.com/feed/", "MIT Technology Review"),
+    ("military-ai", "https://thedefensepost.com/feed/", "The Defense Post"),
+    ("military-ai", "https://www.theguardian.com/technology/artificialintelligenceai/rss", "The Guardian"),
+    ("military-ai", "https://www.theguardian.com/world/drones/rss", "The Guardian"),
+    ("military-ai", "https://rss.politico.com/defense.xml", "Politico"),
+    ("military-ai", "https://cset.georgetown.edu/feed/", "CSET"),
+    ("military-ai", "https://arstechnica.com/ai/feed/", "Ars Technica"),
+    ("military-ai", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", "The Verge"),
+    ("military-ai", "https://www.scmp.com/rss/318199/feed", "South China Morning Post"),
+    ("military-ai", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", "The New York Times"),
+    ("military-ai", "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml", "The New York Times"),
+    ("military-ai", "https://www.defensenews.com/unmanned/feed/", "Defense News"),
+    ("military-ai", "https://www.defensenews.com/feed/", "Defense News"),
+    ("military-ai", "https://www.foreignaffairs.com/rss.xml", "Foreign Affairs"),
+    ("military-ai", "https://www.atlanticcouncil.org/feed/", "Atlantic Council"),
+    ("military-ai", "https://theintercept.com/feed/", "The Intercept"),
+    ("military-ai", "https://www.military.com/feed/", "Military.com"),
+    ("military-ai", "https://feeds.businessinsider.com/custom/all", "Business Insider"),
+    ("military-ai", "https://lieber.westpoint.edu/feed/", "Lieber Institute, Articles of War"),
+    (
+        "military-ai",
+        "https://theconversation.com/topics/artificial-intelligence-ai-90/articles.atom",
+        "The Conversation",
+    ),
+    ("military-ai", "https://responsiblestatecraft.org/feeds/feed.rss", "Responsible Statecraft"),
 }
 """The defense and tech outlets proposed for the military AI topic (v1-e07-t09, the PM's scope amendment
 of 2026-12-12): each feed found on the outlet's own home page and passed by the operator's feed check of
-2026-12-12, configured as proposed until the coach's review keeps or strikes it."""
+2026-12-12, configured as proposed until the coach's review keeps or strikes it. The twenty after MIT
+Technology Review were added under the PM's scope amendment of 2026-12-12 to v1-e07-t28, from the PM's
+survey of that day, each passed by the feed check of the same day."""
 
 
 def test_every_committed_feed_is_coach_reviewed_or_proposed_and_google_news_is_on_only_for_military_ai() -> (
@@ -115,6 +141,31 @@ def test_the_military_ai_topic_asks_govinfo_and_crs_and_reads_the_proposed_feeds
     assert topic_providers(load_feed_directory(CONFIG_FEEDS))["ld-2027-jan-feb-military-ai"] == frozenset(
         {"govinfo", "crs"}
     )
+
+
+def test_only_the_wordpress_feeds_name_a_paging_parameter() -> None:
+    """v1-e07-t28: the five first military AI outlets whose sites run WordPress, and the seven added feeds
+    the PM's survey found paging by `?paged`, page their feeds by `paged`; no other feed is paged."""
+    paged = [
+        (topic.topic, feed.url, feed.paging_parameter)
+        for topic in load_feed_directory(CONFIG_FEEDS)
+        for feed in topic.feeds
+        if feed.paging_parameter is not None
+    ]
+    assert sorted(paged) == [
+        ("military-ai", "https://arstechnica.com/ai/feed/", "paged"),
+        ("military-ai", "https://breakingdefense.com/feed/", "paged"),
+        ("military-ai", "https://cset.georgetown.edu/feed/", "paged"),
+        ("military-ai", "https://defensescoop.com/feed/", "paged"),
+        ("military-ai", "https://thedefensepost.com/feed/", "paged"),
+        ("military-ai", "https://theintercept.com/feed/", "paged"),
+        ("military-ai", "https://warontherocks.com/feed/", "paged"),
+        ("military-ai", "https://www.atlanticcouncil.org/feed/", "paged"),
+        ("military-ai", "https://www.defensenews.com/feed/", "paged"),
+        ("military-ai", "https://www.defensenews.com/unmanned/feed/", "paged"),
+        ("military-ai", "https://www.justsecurity.org/feed/", "paged"),
+        ("military-ai", "https://www.technologyreview.com/feed/", "paged"),
+    ]
 
 
 def test_a_valid_file_loads(tmp_path: Path) -> None:

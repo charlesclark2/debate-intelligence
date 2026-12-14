@@ -264,6 +264,7 @@ from debate_core.application.federated_ranking import (
 from debate_core.application.federated_search import FederatedSearchService, SearchTopics
 from debate_core.application.federated_search_articles import ArticleMatchingStage
 from debate_core.application.federated_search_types import SearchStage, StagesInOrder
+from debate_core.application.feed_history_seed import FeedHistorySeeding
 from debate_core.application.file_build_service import FileBuildService
 from debate_core.application.file_publish_service import FilePublishService
 from debate_core.application.file_quality_service import FileQualityService
@@ -1878,7 +1879,10 @@ class ServiceContainer:
         Crossref, the feeds, the Federal Register and GovInfo (`v1-e07-t13`), and not CRS until its live
         smoke passes; the built-in profiles enable none. The feed
         providers read the committed `config/feeds/` topics and keep a
-        :class:`~debate_core.integrations.discovery.feed_cache.FileFeedCache` in `<data dir>/feeds/`.
+        :class:`~debate_core.integrations.discovery.feed_cache.FileFeedCache` in `<data dir>/feeds/`, and
+        both keep each feed's entries for thirty days in a
+        :class:`~debate_core.integrations.discovery.feed_history.FileFeedHistory` in
+        `<data dir>/feed_history/` (`v1-e07-t28`).
         A name enabled with no adapter in this build is the registry's configuration error.
 
         The adapters' transport is the network in every real run. A test that replays recorded answers
@@ -1903,6 +1907,7 @@ class ServiceContainer:
         )
         from debate_core.integrations.discovery.federal_register import federal_register_factory
         from debate_core.integrations.discovery.feed_cache import FEED_CACHE_DIRECTORY, FileFeedCache
+        from debate_core.integrations.discovery.feed_history import FEED_HISTORY_DIRECTORY, FileFeedHistory
         from debate_core.integrations.discovery.feeds import feed_factory
         from debate_core.integrations.discovery.google_news_rss import google_news_factory
         from debate_core.integrations.discovery.govinfo import govinfo_factory
@@ -1926,6 +1931,7 @@ class ServiceContainer:
         clock = _PortClock(self.clock())
         version = package_version()
         cache = FileFeedCache(settings.storage.data_dir / FEED_CACHE_DIRECTORY)
+        history = FileFeedHistory(settings.storage.data_dir / FEED_HISTORY_DIRECTORY)
         factories = {
             SearchProviderName.OPENALEX: openalex_factory(
                 settings.http, version=version, clock=clock, transport=transport
@@ -1937,10 +1943,22 @@ class ServiceContainer:
                 settings.http, version=version, clock=clock, transport=transport
             ),
             SearchProviderName.RSS: feed_factory(
-                settings.http, version=version, clock=clock, topics=topics, cache=cache, transport=transport
+                settings.http,
+                version=version,
+                clock=clock,
+                topics=topics,
+                cache=cache,
+                history=history,
+                transport=transport,
             ),
             SearchProviderName.GOOGLE_NEWS: google_news_factory(
-                settings.http, version=version, clock=clock, topics=topics, cache=cache, transport=transport
+                settings.http,
+                version=version,
+                clock=clock,
+                topics=topics,
+                cache=cache,
+                history=history,
+                transport=transport,
             ),
             SearchProviderName.FEDERAL_REGISTER: federal_register_factory(
                 settings.http, version=version, clock=clock, transport=transport
@@ -1993,6 +2011,46 @@ class ServiceContainer:
             return build(settings.providers)
         except ProviderNotConfigured as error:
             raise ConfigurationError(error.reason, field="providers.api_data_gov_key") from None
+
+    def feed_topics(self) -> tuple[str, ...]:
+        """The topic names of the committed `config/feeds/` files, as `feeds seed --topic` takes them."""
+        return tuple(topic.topic for topic in self._topic_feed_lists())
+
+    def feed_history_seed(self, topic: str | None) -> FeedHistorySeeding:
+        """What `debate-research feeds seed` runs: each feed's history in `<data dir>/feed_history/`, seeded
+        once from the feed's older pages where it names a paging parameter (`v1-e07-t28`).
+
+        Over the feeds of the committed topic file named `topic`, or of every one given None; a name no file
+        has is a :class:`~debate_core.application.settings.ConfigurationError`, as the command checks first.
+        The seed asks robots.txt and the feeds one request at a time, `http.per_host_interval_seconds`
+        apart. It refuses an environment that forbids the network unless a test registered its transport
+        under `"discovery_transport"`, as the discovery providers do.
+        """
+        from debate_cli import package_version
+        from debate_core.integrations.discovery.feed_history import FEED_HISTORY_DIRECTORY, FileFeedHistory
+        from debate_core.integrations.discovery.feed_seed import feed_seed_factory
+
+        settings = self.settings
+        transport = cast(Any, self._instances.get("discovery_transport"))
+        if transport is None and not settings.allow_network:
+            raise ConfigurationError(
+                "this environment forbids outbound calls (allow_network is false), so the feed history "
+                "cannot be seeded; use an environment that allows it",
+                field="allow_network",
+            )
+        topics = self._topic_feed_lists()
+        if topic is not None:
+            topics = tuple(config for config in topics if config.topic == topic)
+            if not topics:
+                raise ConfigurationError(f"no feed topic is named {topic!r}", field="--topic")
+        return feed_seed_factory(
+            settings.http,
+            version=package_version(),
+            clock=_PortClock(self.clock()),
+            topics=topics,
+            history=FileFeedHistory(settings.storage.data_dir / FEED_HISTORY_DIRECTORY),
+            transport=transport,
+        )
 
     def _topic_feed_lists(self) -> tuple[FeedConfig, ...]:
         """The committed `config/feeds/` topic files, read and checked once per container."""

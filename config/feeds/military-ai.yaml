@@ -15,8 +15,19 @@
 # 2026-12-12 and listed after the operator's feed check of the same day, awaiting the coach's review
 # (the coach may strike any at review). Left out: the Bulletin of the Atomic Scientists, whose declared feed
 # refused the check (HTTP 403); Lawfare, whose home page refused the survey (HTTP 403); and The
-# Register, whose home page links no feed. Every search reads these feeds, whatever its topic, as it
-# reads every topic file's.
+# Register, whose home page links no feed. Twenty more were added under the PM's scope amendment of
+# 2026-12-12 (v1-e07-t28, on the coach's word), after the PM's survey of the same day, each at the URL the
+# survey found and listed after the feed check of the same day passed it (HTTP 200, every entry dated);
+# they await the coach's review too. Every search reads these feeds, whatever its topic, as it reads
+# every topic file's.
+#
+# Older pages (v1-e07-t28): of the first seven, the five outlets whose sites run WordPress, by public
+# documentation (W3Techs' site profiles, 2026-12-12), serve their feed's older pages as `?paged=N`, which
+# WordPress documents for feeds, and of the twenty added, the seven the PM's survey found paging by
+# `?paged`; `paging_parameter: paged` lets the one-time `debate-research feeds seed` read back thirty
+# days of them. MIT Technology Review uses WordPress headless, so its feed may ignore the parameter; the
+# seed then stops at the repeated page. Defense One and Wired run their own systems and document no
+# paging, so the seed takes their current read only. Searches never read older pages.
 #
 # Both need an api.data.gov key, DEBATE_PROVIDERS__API_DATA_GOV_KEY; without one the search reports each
 # not configured. CRS also needs its catalog, filled once with `debate-research crs refresh`.
@@ -41,18 +52,22 @@ feeds:
   - url: https://breakingdefense.com/feed/
     publisher: Breaking Defense
     review: awaiting_coach_review
+    paging_parameter: paged
   # Declared on its home page. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest 2026-12-11.
   - url: https://defensescoop.com/feed/
     publisher: DefenseScoop
     review: awaiting_coach_review
+    paging_parameter: paged
   # Linked from its home page. Feed check 2026-12-12: HTTP 200, 100 entries, 100 dated, newest 2026-12-11.
   - url: https://warontherocks.com/feed/
     publisher: War on the Rocks
     review: awaiting_coach_review
+    paging_parameter: paged
   # Declared on its home page. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest 2026-12-11.
   - url: https://www.justsecurity.org/feed/
     publisher: Just Security
     review: awaiting_coach_review
+    paging_parameter: paged
   # Declared on its home page; the whole site, not only its AI coverage. Feed check 2026-12-12: HTTP 200,
   # 50 entries, 50 dated, newest 2026-12-12.
   - url: https://www.wired.com/feed/rss
@@ -61,6 +76,114 @@ feeds:
   # Linked from its home page. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest 2026-12-11.
   - url: https://www.technologyreview.com/feed/
     publisher: MIT Technology Review
+    review: awaiting_coach_review
+    paging_parameter: paged
+# Linked as "RSS" on its home page; WordPress, ?paged works. Feed check 2026-12-12: HTTP 200, 10 entries, 10
+  # dated, newest 2026-12-12.
+  - url: https://thedefensepost.com/feed/
+    publisher: The Defense Post
+    review: awaiting_coach_review
+    paging_parameter: paged
+# Declared on its AI section page; no paging. Feed check 2026-12-12: HTTP 200, 20 entries, 20 dated, newest
+  # 2026-12-12.
+  - url: https://www.theguardian.com/technology/artificialintelligenceai/rss
+    publisher: The Guardian
+    review: awaiting_coach_review
+# Declared on its drones tag page; no paging (one read covers about 30 days). Feed check 2026-12-12: HTTP
+  # 200, 20 entries, 20 dated, newest 2026-12-10.
+  - url: https://www.theguardian.com/world/drones/rss
+    publisher: The Guardian
+    review: awaiting_coach_review
+# Listed on politico.com/rss; no paging (one read covers about two months). Feed check 2026-12-12: HTTP 200,
+  # 30 entries, 30 dated, newest 2026-12-11.
+  - url: https://rss.politico.com/defense.xml
+    publisher: Politico
+    review: awaiting_coach_review
+# Declared on its home page; WordPress, ?paged works. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated,
+  # newest 2026-12-11.
+  - url: https://cset.georgetown.edu/feed/
+    publisher: CSET
+    review: awaiting_coach_review
+    paging_parameter: paged
+# Declared on its AI category page; WordPress, ?paged works. Feed check 2026-12-12: HTTP 200, 20 entries, 20
+  # dated, newest 2026-12-10.
+  - url: https://arstechnica.com/ai/feed/
+    publisher: Ars Technica
+    review: awaiting_coach_review
+    paging_parameter: paged
+# Declared on its AI section page; no paging. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest
+  # 2026-12-12.
+  - url: https://www.theverge.com/rss/ai-artificial-intelligence/index.xml
+    publisher: The Verge
+    review: awaiting_coach_review
+# Listed on scmp.com/rss; no paging. Feed check 2026-12-12: HTTP 200, 50 entries, 50 dated, newest
+  # 2026-12-12.
+  - url: https://www.scmp.com/rss/318199/feed
+    publisher: South China Morning Post
+    review: awaiting_coach_review
+# Listed on nytimes.com/rss; no paging. Feed check 2026-12-12: HTTP 200, 56 entries, 56 dated, newest
+  # 2026-12-12.
+  - url: https://rss.nytimes.com/services/xml/rss/nyt/World.xml
+    publisher: The New York Times
+    review: awaiting_coach_review
+# Listed on nytimes.com/rss; no paging. Feed check 2026-12-12: HTTP 200, 27 entries, 27 dated, newest
+  # 2026-12-12.
+  - url: https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml
+    publisher: The New York Times
+    review: awaiting_coach_review
+# The redirect target of the feed linked on defensenews.com/rss-2/, which drops ?paged on redirect; ?paged
+  # works here. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest 2026-12-11.
+  - url: https://www.defensenews.com/unmanned/feed/
+    publisher: Defense News
+    review: awaiting_coach_review
+    paging_parameter: paged
+# The redirect target of the feed linked on defensenews.com/rss-2/, which drops ?paged on redirect; ?paged
+  # works here. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest 2026-12-11.
+  - url: https://www.defensenews.com/feed/
+    publisher: Defense News
+    review: awaiting_coach_review
+    paging_parameter: paged
+# Declared on its home page; no paging. Feed check 2026-12-12: HTTP 200, 20 entries, 20 dated, newest
+  # 2026-12-11.
+  - url: https://www.foreignaffairs.com/rss.xml
+    publisher: Foreign Affairs
+    review: awaiting_coach_review
+# Declared on its home page; WordPress, ?paged works. Feed check 2026-12-12: HTTP 200, 100 entries, 100
+  # dated, newest 2026-12-12.
+  - url: https://www.atlanticcouncil.org/feed/
+    publisher: Atlantic Council
+    review: awaiting_coach_review
+    paging_parameter: paged
+# Listed on theintercept.com/feeds/; WordPress, ?paged works. Feed check 2026-12-12: HTTP 200, 20 entries,
+  # 20 dated, newest 2026-12-11.
+  - url: https://theintercept.com/feed/
+    publisher: The Intercept
+    review: awaiting_coach_review
+    paging_parameter: paged
+# Linked as "RSS" in its footer; no paging. Feed check 2026-12-12: HTTP 200, 10 entries, 10 dated, newest
+  # 2026-12-12.
+  - url: https://www.military.com/feed/
+    publisher: Military.com
+    review: awaiting_coach_review
+# Declared on its section pages; no paging. Feed check 2026-12-12: HTTP 200, 20 entries, 20 dated, newest
+  # 2026-12-12.
+  - url: https://feeds.businessinsider.com/custom/all
+    publisher: Business Insider
+    review: awaiting_coach_review
+# Declared on its Articles of War page; a full feed, so no paging is needed. Feed check 2026-12-12: HTTP
+  # 200, 999 entries, 999 dated, newest 2026-12-11.
+  - url: https://lieber.westpoint.edu/feed/
+    publisher: "Lieber Institute, Articles of War"
+    review: awaiting_coach_review
+# Declared on its AI topic page; pages by ?page=N, which the seed does not read yet. Feed check 2026-12-12:
+  # HTTP 200, 25 entries, 25 dated, newest 2026-12-11.
+  - url: https://theconversation.com/topics/artificial-intelligence-ai-90/articles.atom
+    publisher: The Conversation
+    review: awaiting_coach_review
+# Declared on its home page; no paging. Feed check 2026-12-12: HTTP 200, 30 entries, 30 dated, newest
+  # 2026-12-11.
+  - url: https://responsiblestatecraft.org/feeds/feed.rss
+    publisher: Responsible Statecraft
     review: awaiting_coach_review
 search_topics: [ld-2027-jan-feb-military-ai]
 government_providers: [govinfo, crs]

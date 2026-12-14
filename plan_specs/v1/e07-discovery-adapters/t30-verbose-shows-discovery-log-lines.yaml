@@ -1,0 +1,78 @@
+# TASK v1-e07-t30-verbose-shows-discovery-log-lines - --verbose writes the discovery providers' log lines to stderr
+# Epic: E07 Discovery Provider Adapters | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e07-t30-verbose-shows-discovery-log-lines
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+  annotations:
+    debate/title: "--verbose writes the discovery providers' log lines to stderr"
+spec:
+  # Filed by the PM, 2026-12-14, from v1-e07-t28's later review (2026-12-13): the google_news drop
+  # and headline counts are logged at INFO, and the CLI sets up no logging handler, so no flag can
+  # show them.
+  description: >-
+    Discovery providers log useful counts at INFO (google_news's items dropped and resolved by
+    headline; rss's feeds read and entries from earlier reads), but debate_cli configures no
+    logging, so they reach no one. With --verbose, send debate_core's INFO lines to stderr in
+    the CLI's own detail style; without it, nothing changes. Lines must not carry titles, links
+    or evidence text.
+  priority: 3
+  constraints:
+    packages:
+      - packages/debate_cli
+      - packages/debate_cli/tests
+      - debate_core.integrations.discovery
+      - packages/debate_core/tests
+    forbidden:
+      - A live request or model call in a test
+      - A title, link or evidence text in a log line
+      - Any change to output without --verbose
+  context:
+    - kind: TaskRef
+      name: v1-e07-t28-feed-entries-kept-for-thirty-days
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        search --verbose prints google_news's and rss's count lines on stderr and stdout is
+        unchanged; without --verbose stderr gains nothing, by tests shown failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e07-t30-verbose-shows-discovery-log-lines-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+spec:
+  description: >-
+    --verbose writes the discovery providers' log lines to stderr.
+  goalRef:
+    name: v1-e07-t30-verbose-shows-discovery-log-lines
+  graph:
+    nodes:
+      - id: verbose-shows-discovery-log-lines
+        kind: Task
+        name: Verbose log lines
+        description: >-
+          --verbose writes the discovery providers' log lines to stderr.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Verbose log lines tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests, -k, verbose]
+status:
+  phase: Pending

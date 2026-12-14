@@ -15,6 +15,9 @@ metadata:
     debate/title: "The evidence bucket itself refuses an unconditional write of the run lock"
 spec:
   # Filed by the PM, 2026-10-24, from v1-e40-t04's follow-up work (the PM's rulings on its plan, 2026-10-24).
+  # PM close-out 2026-12-14: ac2 passed in dev (records of 2026-11-05). The prod statement is already in
+  # infrastructure/envs and is applied by the next promotion's prod plan, which the PM reads like any
+  # other; it is not this task's to hold open, so the Goal is Succeeded and v1-e40-t27 is ready.
   description: >-
     v1-e40-t04's lock (`reports/sync/run-lock.json`) is written only with S3 conditional writes
     (`If-Match`, `If-None-Match`), and the code fences every write. The bucket does not yet
@@ -46,7 +49,7 @@ spec:
         The operator applies dev, the PM having read the plan, and an unconditional put of
         the lock is refused while a conditional one succeeds (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

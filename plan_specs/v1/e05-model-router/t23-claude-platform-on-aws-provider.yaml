@@ -26,6 +26,9 @@ spec:
   # whichever provider the coach could set up first. The IAM and budget-alarm work of ac6 applies
   # only to claude_platform_aws; on anthropic_api the in-app BudgetGuard is the cap, and the runbook
   # says to set a matching monthly spend limit in the Claude Console.
+  # PM close-out 2026-12-14: ac6 (the IAM grant and the budget's Marketplace filter) moved to
+  # v1-e05-t24, since the Marketplace subscription was refused (AWS support case open) and dev runs on
+  # anthropic_api. Every other criterion passed (the PM's reviews of 2026-12-11), so the Goal is Succeeded.
   description: >-
     Bedrock's cross-region quotas for the 5.5 models read 0.0, and AWS will not raise them until the
     account shows sustained usage (2026-11-04). Claude Platform on AWS is operated by Anthropic and
@@ -111,10 +114,8 @@ spec:
         them, by a test.
     - id: ac6
       description: >-
-        For claude_platform_aws only: the dev invoker permission set is granted the Claude Platform on AWS inference action, scoped
-        to the dev workspace and models where the service allows it, and model_spend_budget counts the
-        Marketplace charges for it, each by a module test shown failing first; the operator's dev
-        plan, read by the PM, changes only those, before its apply (operator).
+        Moved to v1-e05-t24 by the PM (2026-12-14): the claude_platform_aws IAM grant and the
+        budget's Marketplace filter.
     - id: ac7
       description: >-
         debate-research doctor reports whether each new provider is configured and reachable
@@ -125,7 +126,7 @@ spec:
         first-call smoke, with the API-key fallback and its Console spend limit, and one live dev call on each new route succeeds with its priced cost in the
         usage record (operator, recorded in the report).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

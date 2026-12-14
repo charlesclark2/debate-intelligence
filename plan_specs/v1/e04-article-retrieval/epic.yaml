@@ -313,5 +313,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e04-t10-snapshot-canonical-url-without-tracking-parameters
+    - id: t11
+      kind: Task
+      name: 'A user''s reported status never sets the Article''s access status'
+      description: >-
+        A user's reported status never sets the Article's access status.
+      inputs:
+        specRef: plan_specs/v1/e04-article-retrieval/t11-a-reported-status-never-sets-the-articles-status.yaml
+        goalRef: v1-e04-t11-a-reported-status-never-sets-the-articles-status
+      dependsOn:
+      - t09
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e04-t11-a-reported-status-never-sets-the-articles-status reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e04-t11-a-reported-status-never-sets-the-articles-status
 status:
   phase: Pending

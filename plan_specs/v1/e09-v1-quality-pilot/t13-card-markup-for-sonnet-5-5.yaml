@@ -1,0 +1,87 @@
+# TASK v1-e09-t13-card-markup-for-sonnet-5-5 - A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup stays on Sonnet 4.6
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t13-card-markup-for-sonnet-5-5
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup stays on Sonnet 4.6"
+spec:
+  # Filed by the PM, 2026-12-14, from v1-e09-t12's case H2 (2026-12-12): Sonnet 5.5 selects better
+  # but underlines about 15% of a card against 4.6's 49%, so dev routes markup to 4.6. Coach
+  # priority: selection > underlining > highlighting. After Blake.
+  description: >-
+    On card.markup 1.1.0, Sonnet 5.5 underlines far less than Sonnet 4.6 (underline recall 0.350
+    against 0.424 on held-out). Proposal first: what in 1.1.0's wording or examples a 5.5 model
+    reads as a call for sparse underlining, and a candidate version. Record dev once per
+    candidate through the eval runner's route option and compare underline recall and precision,
+    and highlight, against 4.6 on 1.1.0. Dev's markup route moves to 5.5 only if underline
+    recall at least matches 4.6's with no loss in selection; otherwise it stays.
+  priority: 2
+  constraints:
+    packages:
+      - prompts/card
+      - debate_core.application
+      - config
+      - packages/debate_core/tests
+      - tests/fixtures
+      - docs/data
+    forbidden:
+      - A live model call by a session (the operator records)
+      - Recording held-out more than once per candidate
+      - Changing prod routing or config/promoted.yaml
+  context:
+    - kind: TaskRef
+      name: v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal is ruled on by the PM before any prompt is written.
+    - id: ac2
+      description: >-
+        The candidate is registered and locked, recorded on dev by the operator, and
+        compared against 4.6 on 1.1.0 by underline recall and precision and highlight, with
+        dev's markup route moved only on the ruled rule (operator records).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t13-card-markup-for-sonnet-5-5-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup stays on
+    Sonnet 4.6.
+  goalRef:
+    name: v1-e09-t13-card-markup-for-sonnet-5-5
+  graph:
+    nodes:
+      - id: card-markup-for-sonnet-5-5
+        kind: Task
+        name: Markup for Sonnet 5.5
+        description: >-
+          A card.markup version written for Sonnet 5.5 underlines as a coach would, or
+          markup stays on Sonnet 4.6.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Markup for Sonnet 5.5 tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, markup]
+status:
+  phase: Pending

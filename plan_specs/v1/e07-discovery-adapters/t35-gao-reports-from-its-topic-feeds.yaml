@@ -1,0 +1,80 @@
+# TASK v1-e07-t35-gao-reports-from-its-topic-feeds - GAO reports are found from GAO's topic feeds, kept in a local catalog
+# Epic: E07 Discovery Provider Adapters | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e07-t35-gao-reports-from-its-topic-feeds
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+  annotations:
+    debate/title: "GAO reports are found from GAO's topic feeds, kept in a local catalog"
+spec:
+  # Filed by the PM, 2026-12-14, from v1-e07-t12's follow-up (the GAO half its Goal was narrowed
+  # away from, 2026-12-11).
+  description: >-
+    GAO has no keyword search a program may use. Proposal first: a provider that reads GAO's
+    topic feeds (for example National Defense, Science and Technology) at most once every 420
+    seconds, keeps every entry in a local catalog, and matches it as the rss provider does, with
+    coverage growing from its first day; or asking GAO whether a listing or API exists. Check
+    GAO's terms and robots.txt from their public pages before any code.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.integrations.discovery
+      - config/feeds
+      - packages/debate_core/tests
+      - tests/fixtures
+      - docs
+    forbidden:
+      - A live request in a test
+      - Reading faster than GAO allows
+      - Scraping pages beyond the feeds
+  context:
+    - kind: TaskRef
+      name: v1-e07-t12-gao-and-crs-reports
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal, with GAO's terms checked, is ruled on by the PM before any code.
+    - id: ac2
+      description: >-
+        The ruled provider passes tests on hand-written feed bodies shown failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e07-t35-gao-reports-from-its-topic-feeds-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+spec:
+  description: >-
+    GAO reports are found from GAO's topic feeds, kept in a local catalog.
+  goalRef:
+    name: v1-e07-t35-gao-reports-from-its-topic-feeds
+  graph:
+    nodes:
+      - id: gao-reports-from-its-topic-feeds
+        kind: Task
+        name: GAO topic feeds
+        description: >-
+          GAO reports are found from GAO's topic feeds, kept in a local catalog.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: GAO topic feeds tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations/discovery, -k, gao]
+status:
+  phase: Pending

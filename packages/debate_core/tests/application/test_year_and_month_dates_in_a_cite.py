@@ -499,7 +499,7 @@ async def test_a_discovery_candidates_year_or_month_reaches_the_article_the_cite
     export = ExportService(articles=world.articles, clock=world.clock, render_docx=render_cards_docx)
     for name in PROFILES:
         profile = load_format_profile(name, REPOSITORY / FORMAT_PROFILES_DIRECTORY)
-        data = await export.export_docx([card], profile=profile)
+        data = await export.export_docx([card.evolve(format_profile=name)], profile=profile)
         paragraphs = [paragraph.text for paragraph in docx.Document(io.BytesIO(data)).paragraphs]
         assert paragraphs[1] == expected, name
 

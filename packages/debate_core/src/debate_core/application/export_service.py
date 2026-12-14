@@ -39,6 +39,14 @@ Each is an :class:`ExportRefused`, raised before any repository is read. A snaps
 not stored is ``NotFound`` from the repository, and propagates: the export cannot run, which says
 nothing about the card.
 
+A .docx, single cards or a bundle, also refuses **a card whose format profile is not the one the
+document is rendered in** (`v1-e06-t11`): `verify` reads a .docx body in the profile its cards name
+(`v1-e06-t07`), so such a document could not be checked as written. The refusal is a
+:class:`FormatProfileMismatch` naming every such card by id with the profile it names, and the
+rendering profile; it is raised before any repository is read or anything is rendered, so the caller
+has no bytes to write. The comparison is of names, exactly, as `verify` looks a profile up. `cut` and
+`search --auto-cut` name one profile for both, so neither reaches it today.
+
 ## What it never writes
 
 A snapshot's text or bytes: a reference holds ids, hashes, versions, a time and a URL. Nothing about
@@ -66,11 +74,31 @@ from debate_core.evidence.manifest import (
     serialize_manifest,
 )
 
-__all__ = ["ExportRefused", "ExportService"]
+__all__ = ["ExportRefused", "ExportService", "FormatProfileMismatch"]
 
 
 class ExportRefused(DomainError):
     """The cards cannot be written as a manifest. Nothing was read and nothing was written."""
+
+
+class FormatProfileMismatch(ExportRefused):
+    """Cards name a format profile other than the one the .docx would be rendered in (`v1-e06-t11`).
+
+    :attr:`cards` holds each such card's id and the profile it names, in the cards' order; every one is
+    listed, not only the first.
+    """
+
+    def __init__(self, rendering_profile: str, cards: Sequence[tuple[str, str]]) -> None:
+        self.rendering_profile = rendering_profile
+        self.cards = tuple(cards)
+        named = "; ".join(
+            f"card {card_id} names format profile {named_profile!r}" for card_id, named_profile in self.cards
+        )
+        super().__init__(
+            f"{named}; the document is rendered in {rendering_profile!r}. `verify` reads a .docx body in "
+            "the profile its cards name, so every card must name the profile it is rendered in. Nothing was "
+            "written"
+        )
 
 
 class ExportService:
@@ -177,6 +205,11 @@ class ExportService:
         strays = sorted(set(failures) - {card.card_id for card in cards})
         if strays:
             raise ExportRefused(f"failures were given for cards that are not exported: {', '.join(strays)}")
+        mismatched = [
+            (card.card_id, card.format_profile) for card in cards if card.format_profile != profile.name
+        ]
+        if mismatched:
+            raise FormatProfileMismatch(profile.name, mismatched)
         manifest = await self.manifest(cards)
         try:
             items = [

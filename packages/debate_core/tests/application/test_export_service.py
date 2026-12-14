@@ -13,6 +13,7 @@ carry. Every expected value is written by hand from the fixtures:
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import io
 import json
@@ -38,7 +39,7 @@ from tests.fixtures.verification.verification_world import run
 from debate_core.application.card_types import CutRequest, CutResult
 from debate_core.application.citation_service import format_cite
 from debate_core.application.errors import NotFound
-from debate_core.application.export_service import ExportRefused, ExportService
+from debate_core.application.export_service import ExportRefused, ExportService, FormatProfileMismatch
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.domain import Card, VerificationStatus
 from debate_core.domain.model_contracts import (
@@ -591,3 +592,49 @@ def test_bundle_renderer_refuses_an_empty_unverified_section_or_a_card_in_the_wr
             TEAM_DEFAULT,
             unverified_from=1,
         )
+
+
+# --------------------------------------------------------------------------------------------
+# A bundle card that names another format profile (v1-e06-t11)
+# --------------------------------------------------------------------------------------------
+
+
+def named_in(result: CutResult, format_profile: str) -> CutResult:
+    """``result`` with its card naming ``format_profile``; the card's id, and so its verdict, unchanged."""
+    return dataclasses.replace(result, card=result.card.evolve(format_profile=format_profile))
+
+
+def test_bundle_refuses_cards_whose_format_profile_is_not_the_bundles_in_either_section(
+    bundle_world: BundleWorld,
+) -> None:
+    verified, unverified = bundle_world.verified(), bundle_world.unverified(2)
+    verified[1] = named_in(verified[1], "flow")
+    unverified[1] = named_in(unverified[1], "plain")
+
+    with pytest.raises(FormatProfileMismatch) as refused:
+        bundle_world.bundle(verified, unverified)
+
+    assert refused.value.rendering_profile == "team-default"
+    assert refused.value.cards == (
+        (verified[1].card.card_id, "flow"),
+        (unverified[1].card.card_id, "plain"),
+    )
+    assert bundle_world.renderer.calls == []
+
+
+TODAYS_MATCHING_BUNDLE_SHA256 = "a4633b74abfa198f35d95d4ea1b4745af917c47880960fa2f450c066e6d5987c"
+"""SHA-256 of `export_docx_bundle`'s bytes for three VERIFIED cards and one UNVERIFIED card, span ids
+fixed, every card naming team-default and rendered in it. Measured in v1-e06-t11 on the service as it was
+before the profile check (commit bb6059a), and committed before the check was written."""
+
+
+def test_bundle_of_cards_in_the_rendering_profile_writes_todays_bytes(bundle_world: BundleWorld) -> None:
+    results = [*bundle_world.verified(), *bundle_world.unverified()]
+    fixed = [
+        dataclasses.replace(result, card=fixed_span_ids(result.card, 1 + 10 * index))
+        for index, result in enumerate(results)
+    ]
+
+    data = bundle_world.bundle(fixed[:3], fixed[3:])
+
+    assert hashlib.sha256(data).hexdigest() == TODAYS_MATCHING_BUNDLE_SHA256

@@ -338,11 +338,14 @@ def test_docx_a_paragraph_added_under_the_evidence_is_manual_edit(export: NewsEx
     )
 
 
-def test_docx_cards_naming_a_profile_this_build_lacks_cannot_be_read() -> None:
-    exported = news_export(change_card=lambda card: card.evolve(format_profile="camp-style"))
+def test_docx_cards_naming_a_profile_this_build_lacks_cannot_be_read(export: NewsExport) -> None:
+    """A document a build with a camp-style profile wrote: this build's export refuses to write one
+    (v1-e06-t11), so the manifest is rendered directly."""
+    camp_style = export.card.evolve(format_profile="camp-style")
+    manifest = export.manifest.model_copy(update={"cards": (camp_style,)})
 
     with pytest.raises(InvalidManifest) as refused:
-        verify(exported, exported.document)
+        verify(export, render_with(manifest, export))
 
     assert refused.value.json_path == "$.cards[0].format_profile"
     assert "does not have" in refused.value.problem

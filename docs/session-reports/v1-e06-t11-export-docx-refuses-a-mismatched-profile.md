@@ -103,9 +103,27 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-14
 
 **Notes:**
+
+Accepted. Commit this verdict, `scripts/task sync` (dev moved by v1-e07-t28, which shares no file with
+this branch), then plain `scripts/task pr`.
+
+1. **Built as specified and as ruled.** Red first (6 failures, all assertions), then green. Every
+   card is checked before any snapshot is read, every mismatch is listed with both profiles, nothing
+   is rendered on a refusal, and the manifest version stays 2. The SHA-256 byte pins were measured on
+   the pre-check service and committed before the check, which is the strongest proof that a matching
+   export is unchanged. The eight mutants, each caught by an assertion, are a good addition.
+2. **The bundle is covered too: accepted.** Both methods render through `_docx`, and a bundle is read
+   back by `verify` the same way.
+3. **No CLI mapping: accepted.** The trace through `cut` and `search --auto-cut` shows one `--format`
+   name sets both profiles, and the profile loader ties a profile's name to its file. The ruling's
+   "if a CLI path can reach it" did not apply.
+4. **The two changed tests: accepted.** Each rendered a document the new rule refuses; their assertions
+   are unchanged.
+5. **The affected set ran to the end inside the bound** (130 files, 4,904 passed, slow tests 11 passed).
+   The sync brings in no shared file, so no rerun is needed before the PR.

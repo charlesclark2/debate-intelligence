@@ -149,8 +149,8 @@ rather than writing an integer.
 | 4 | `CARD_UNVERIFIED` | `cut` made a card and the evidence verifier did not pass it: the card was saved and written `UNVERIFIED`, with its banner, and each reason was printed. Never `0`, and not `1`, so a script can tell a card that needs a person's look from a cut that could not run (`v1-e06-t06`). |
 | 6 | `SEARCH_PARTIAL` | `search` returned what it found while at least one provider it asked did not answer in full: it failed, timed out, was rate-limited, had its breaker open, was not configured or answered only partly. The footer names each one. A partial search with no rows is a `6` too (`v1-e08-t05`). A provider the profile enables without its key, which `search` did not name with `--providers`, is named but not counted (`v1-e07-t15`). `daily` exits `6` the same way, with its digest written (`v1-e08-t07`). |
 | 7 | `NO_RESULTS` | `search` asked every provider, every one answered in full, and nothing matched. |
-| 8 | `AUTO_CUT_SHORT` | `search --auto-cut N` (or `daily --auto-cut N`) made fewer than N VERIFIED cards: every result was tried, and the rest were inaccessible, not verified or could not be cut. What was cut is written (`v1-e08-t06`). |
-| 9 | `BUDGET_EXCEEDED` | `search --auto-cut N` stopped short of N VERIFIED cards because the budget guard refused a model call (`--max-cost`, a daily or monthly limit, or a model with no price while a limit is set). The cards already cut are written. |
+| 8 | `AUTO_CUT_SHORT` | `search --auto-cut N` (or `daily --auto-cut N`, or `find --cards N`) made fewer than N VERIFIED cards: every result was tried, and the rest were inaccessible, not verified or could not be cut. What was cut is written (`v1-e08-t06`). |
+| 9 | `BUDGET_EXCEEDED` | `search --auto-cut N` (or `daily --auto-cut N`, or `find`) stopped short of N VERIFIED cards because the budget guard refused a model call (`--max-cost`, a daily or monthly limit, or a model with no price while a limit is set). The cards already cut are written. |
 | 70 | `INTERNAL_ERROR` | A bug: an exception the CLI does not model. It is reported by its class, never its message (below). 70 is `EX_SOFTWARE` from `sysexits.h`. |
 
 Exceptions are mapped by `exit_code_for`: `ProviderError` → 3; `StoreUnavailable`,
@@ -797,6 +797,40 @@ matched.
 | `3` | No provider answered (`SEARCH_FAILED`). |
 | `6` | Partial (`SEARCH_PARTIAL`): results from the providers that answered, and the footer names each one that did not. The message counts and names only the providers that made the search partial, as `--auto-cut`'s report's `partial_providers` does (`1 of 2 providers did not answer in full: rss (error)`, `v1-e07-t24`); a provider left out of the status is in the footer and the JSON's `providers`, not in the message. |
 | `7` | Every provider asked answered, and nothing matched (`NO_RESULTS`); with `--within`, no saved result holds the words. |
+
+## `debate-research find`
+
+`debate-research find "<sentence>" --topic <id>` (`v1-e08-t31`) is `search --auto-cut` from one sentence
+saying what the card should prove. `ClaimReader` in `debate_core` sends the sentence, the topic's words
+and the taxonomy's arguments for the topic's event to `search.claim` 1.0.0 (`prompts/search/claim.md`,
+`high_volume`, locked and promoted like the others), and gets 2 to 4 search queries and, where one fits,
+the argument and need as taxonomy ids. An answer that does not validate after one repair, a model that
+cannot be asked, a call nobody recorded and a call the budget guard refuses all fall open to the
+sentence alone as the one query, with no argument, and a warning. The reading is printed on stderr
+before the search (`Argument:`, `Need:` or `none`, `Queries:`, and `Warning:` when it fell open).
+
+The search is `search`'s, run by `debate_cli.search_run.run_search` and asking the reading's queries
+(`SearchRequest.queries`); its stored query is the sentence. The cut is `search --auto-cut`'s
+(`debate_cli.search_auto_cut.auto_cut`) with `--cards N` (3 unless given), `--output` (the sentence's
+first six words, `.docx`, in the working directory, unless given), `--card-format` and `--max-cost`, and
+every card is cut for the sentence itself: the research need is the sentence, with no argument, and the
+bundle's block heading is the sentence. The inferred argument and need change nothing cut until
+`v1-e09-t17` wires cutting by argument type. The report and the JSON's `data` carry `claim`: the
+sentence, the queries, the argument and need, `fell_open`, the warning and the prompt. An unknown
+`--topic` exits `2` before the model is asked. The coach's account is
+[`docs/guides/find-the-card.md`](../../docs/guides/find-the-card.md).
+
+```console
+$ uv run debate-research find "Autonomous weapons lower the threshold for war" --topic ld-2027-jan-feb-military-ai
+$ uv run debate-research --json find "Drones make strikes cheaper" --topic ld-2027-jan-feb-military-ai --cards 1 --max-cost 0.5
+```
+
+| Exit | Means |
+|---|---|
+| `0` | `--cards` cards are VERIFIED. |
+| `1`, `3`, `7` | The search gave nothing to cut, as for `search`; the details carry `claim`, and nothing is written. |
+| `2` | A usage error: a blank sentence, an unknown `--topic` (the topics are listed) or `--card-format`, or `--cards` outside 1 to 50. Nothing is asked. |
+| `8`, `9` | As for `search --auto-cut`. |
 
 ## `debate-research daily`
 

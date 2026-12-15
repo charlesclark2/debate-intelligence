@@ -42,7 +42,7 @@ spec:
         The cause is named in the report, and the bucket_mode files run 20 times in a row
         under -n auto and 5 times with -n 0 without a hang, each run bounded by hard_stop.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t13-card-markup-for-sonnet-5-5` |
-| Session status | IN PROGRESS: built and tested; waiting on v1-e09-t16's merge, the sync, and then the operator's recordings (ac2) |
+| Session status | IN PROGRESS: built, synced after v1-e09-t16's merge, the dev-only setting added unset; waiting on the operator's dev recording, then held-out once (ac2) |
 
 ## Summary
 
@@ -21,11 +21,15 @@ with every test written red first:
 * the round summary counting a round before 1.3.0 against 100 spans;
 * each card's first and kept share in the local detail file.
 
-**What is left, in order:** v1-e09-t16 merges into dev; `scripts/task sync`; the dev-only
-`card_markup_version` setting is added, unset, in t16's pattern; the affected set runs again; then the
-operator records dev once and held-out once (the blocks come after the sync, one at a time); then the
-comparison goes into docs/data and dev's markup route moves only on the ruled rule. The Goal stays
-`InProgress`.
+**After the sync** (v1-e09-t16 merged as PR #1045; this branch rebased onto it), the dev-only
+`models.card_markup_version` setting is added in t16's pattern, unset in every profile, refused by prod,
+read where `cut` builds its `CardSelector`, with its tests red first
+([The dev-only setting](#the-dev-only-markup-version-setting-after-the-sync)).
+
+**What is left, in order:** the operator records dev once
+([Operator follow-ups](#operator-follow-ups): the setup block, then the dev block); after its result,
+held-out once; then the comparison goes into docs/data and dev's markup route moves only on the ruled
+rule (Q6). The Goal stays `InProgress`.
 
 **Where to look first:**
 
@@ -376,6 +380,36 @@ Released and locked (`prompts/prompts.lock.json`, body `7564e15c…`). `CARD_MAR
 * The invented world can answer 1.3.0's corrective call (`InventedCard.reprompt_underline`,
   `LD_REPROMPTED_CARD`).
 
+### The dev-only markup version setting (after the sync)
+
+The PM's ruling Q7, in v1-e09-t16's pattern for `card_select_version`:
+
+* `ModelSettings.card_markup_version: PromptVersion | None`, default unset (`settings.py`), and
+  `_refuse_a_card_markup_version_in_prod` beside t16's select refusal: prod names the field both ways
+  (`models.card_markup_version`, `DEBATE_MODELS__CARD_MARKUP_VERSION`) and says prod marks up with the
+  version `config/promoted.yaml` pins.
+* `config/profiles/dev.toml`: a comment under `card_select_version` saying the setting stays unset until
+  the held-out recording passes Q6, and is then set with card.markup's route. No value is set.
+* debate_cli's `container.py`: `_card_markup_version`, read where `cut` builds its `CardSelector`;
+  unset is `CARD_MARKUP_VERSION` (1.1.0), and a version no prompt file registers is refused before
+  anything is fetched or asked.
+* `test_factory.py`'s pinned list of model settings gains the name, with the same note as t16's: it says
+  which version dev's cut asks, never how it is answered.
+
+| Tests | Red (before the setting existed) | Green |
+|---|---|---|
+| `test_card_markup_version_setting.py` (new, 8), the three new cut tests, `test_factory.py`'s settings pin, t16's three select cut tests | 9 failed, 6 passed: pydantic refused the unknown name (`Extra inputs are not permitted`) and the pin lacked it. The six that passed hold what is already true: t16's three cut tests, the cut with no markup version marking up with 1.1.0, prod still refusing a select version, and the manifest's 1.1.0 pin | 15 passed; with the whole of the four files, `100 passed in 10.37s` |
+
+Mutants (each alone on the committed `31e3f82`, the files restored with `git checkout HEAD --`):
+
+| Mutant | Result |
+|---|---|
+| Prod's refusal not called | CAUGHT (1 failed) |
+| The container ignores the setting | CAUGHT (2 failed) |
+| The version not passed to the `CardSelector` | CAUGHT (2 failed) |
+| No registry check before the cut | CAUGHT (`test_a_card_markup_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call`) |
+| Prod's refusal names the select field | CAUGHT (1 failed) |
+
 ### Evidence
 
 Every count below is from a run on this branch; each expected value is worked out by hand from the
@@ -407,24 +441,26 @@ restored with `git checkout HEAD --`; no Hypothesis test is involved, so agreeme
 | The check from 1.1.0 | CAUGHT (both earlier-version cases) |
 | Half a word not enough | CAUGHT |
 | Highlights counted as underline | CAUGHT |
-| A passage edge does not end a word | SURVIVED, then CAUGHT once the test underlined only the clipped "o" (`6254d8e`) |
+| A passage edge does not end a word | SURVIVED, then CAUGHT once the test underlined only the clipped "o" (`4c113a3`) |
 | The summary's versions compared as text | CAUGHT (`1.10.0`) |
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-markup-for-sonnet-5-5` (Markup for Sonnet 5.5) | In progress | Built and tested (What was built). Its test command passes; the recordings, the comparison and the route decision wait on t16's merge and the operator. |
+| `card-markup-for-sonnet-5-5` (Markup for Sonnet 5.5) | In progress | Built and tested (What was built). Its test command passes. t16 has merged, the branch is synced and the setting added; the recordings, the comparison and the route decision wait on the operator. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal is ruled on by the PM before any prompt is written | PASS | The proposal was committed (`4ae28f7`) before any prompt; the PM's rulings of 2026-12-15 are in the spec (`ad0f64e`) and above; the prompt came after (`84fdebe`). |
-| ac2: the candidate is registered and locked, recorded on dev by the operator, and compared against 4.6 on 1.1.0 by underline recall and precision and highlight, with dev's markup route moved only on the ruled rule | NOT RUN | Registered and locked (`test_card_markup_1_3_0_is_registered_released_and_locked`). The recordings wait on t16's merge (ruling Q7) and are the operator's. |
-| Node: `uv run pytest packages/debate_core/tests -k markup` | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests -k markup -q -n 4` → `185 passed in 33.35s` |
+| ac1: the proposal is ruled on by the PM before any prompt is written | PASS | The proposal was committed (`898bdf8`) before any prompt; the PM's rulings of 2026-12-15 are in the spec (`54f73ad`) and above; the prompt came after (`97363ab`). |
+| ac2: the candidate is registered and locked, recorded on dev by the operator, and compared against 4.6 on 1.1.0 by underline recall and precision and highlight, with dev's markup route moved only on the ruled rule | NOT RUN | Registered and locked (`test_card_markup_1_3_0_is_registered_released_and_locked`). t16 has merged and the branch is synced; the recordings are the operator's ([Operator follow-ups](#operator-follow-ups)), dev first, then held-out once. |
+| Node: `uv run pytest packages/debate_core/tests -k markup` | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests -k markup -q -n 4` → `185 passed in 33.35s` before the sync; `210 passed in 8.77s` after it and the setting |
 
-Checks before this report (after the last code change, `6254d8e`; to be run again after the sync):
+Checks after the sync and the setting (after the last code change, `31e3f82`): see
+[Checks after the sync](#checks-after-the-sync). The table below is the run before the sync (after
+`4c113a3`), kept as it was:
 
 | Check | Result |
 |---|---|
@@ -444,6 +480,24 @@ Checks before this report (after the last code change, `6254d8e`; to be run agai
 | `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` |
 | `uv run --frozen pyright` (whole project, as CI) | `0 errors, 0 warnings, 0 informations` |
 
+### Checks after the sync
+
+After the sync onto dev with v1-e09-t16 (PR #1045) and the setting (`31e3f82`):
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Stopped at the 600-second limit** (`hard_stop: stopped the run at its 600-second limit`), so the rest is left to the pull request's `ci`: the second of the two cases agreement 10 names, since the branch touches no shared test ground. `851 of 851 test files (100.0%) chosen in 28.1 s from 23 changed files`: `settings.py` reaches the root conftest and `enums.py` every file. On 11 workers over 25833 items, the `not slow` pass reached 96% with no failure and no error. The slow pass was not reached. The machine's load was 5 to 7 at the start. |
+| By name, what the setting and the sync reach: `test_doctor.py`, `test_container_factories.py`, `test_version.py`, `test_settings.py`, `test_settings_environments.py`, `test_dev_routing.py`, `tests/smoke/test_cut_smoke.py`, `test_cut_command.py`, both version-setting files, `packages/debate_core/tests/integrations/models`, the re-prompt tests (`-n 6 -m "not live"`) | `1046 passed in 31.64s` |
+| `tests/evals/card_spans` (`-n 6 -m "not live"`) | `266 passed in 5.14s` |
+| `uv run --frozen ruff format --check .` | `2364 files already formatted` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen lint-imports` | `Contracts: 22 kept, 0 broken.` |
+| `uv run --frozen python scripts/check_thin_handlers.py` | `OK: 79 CLI command and API route handlers within 25 statements` |
+| `uv run --frozen pyright` (whole project, as CI) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen python scripts/check_links.py` | `OK: 4231 relative links and anchors in 767 Markdown files` |
+| `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | `OK: no '#' comments in 780 shell code blocks in 299 Markdown files` |
+| `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` |
+
 ## Files changed
 
 * **`prompts/`**: `card/markup@1.3.0.md` (new), `prompts.lock.json` (1.3.0 locked).
@@ -457,6 +511,11 @@ Checks before this report (after the last code change, `6254d8e`; to be run agai
   detail key; Deviations).
 * **`tests/evals/card_spans/`**: `runner.py`, `invented_corpus.py` and the two test files.
 * **`plan_specs/`**: this task's spec (the rulings, the packages).
+* **After the sync:** `debate_core.application` `settings.py` (the setting and prod's refusal);
+  `config/profiles/dev.toml` (a comment, no value); debate_cli's `container.py`
+  (`_card_markup_version`); `packages/debate_cli/tests/test_cut_command.py` (three tests);
+  `packages/debate_core/tests/application/test_card_markup_version_setting.py` (new);
+  `packages/debate_core/tests/integrations/models/test_factory.py` (the settings pin).
 
 ## Deviations from the spec
 
@@ -483,14 +542,101 @@ Checks before this report (after the last code change, `6254d8e`; to be run agai
   have been cut with.
 * **Errors other than `ModelOutputError`** on the second call (a budget refusal, a provider outage) are
   raised as from the first call. The proposal said so, and ruling Q8 is about an unusable answer.
+* **The sync rebased this branch**, so the commits the sections above name were rewritten: the
+  proposal is `898bdf8` (was `4ae28f7`), the rulings `54f73ad` (`ad0f64e`), the prompt `97363ab`
+  (`84fdebe`), the round summary `386ab36` (`e8b7bf3`), the detail share `e1ca952` (`a87afa1`), the
+  sharpened test `4c113a3` (`6254d8e`), the report `7b9d260` (`4ce320a`). The PM review keeps the old
+  ones.
+* **The recording blocks have no Bedrock check.** In the candidate's routing copy both card.select and
+  card.markup have a prompt route on anthropic_api, and since t16 a `model.repair` call takes the route
+  of the call it repairs (`routed_prompt_id`), so no call of the run reaches Bedrock. The harness still
+  builds a Bedrock router for the file's task classes, and building it asks for no credentials.
+* **The candidate's routing copy puts card.select back at effort medium.** Dev's routing file now has
+  card.select at high (t16, the PM's provisional ruling); ruling Q5 records select 1.1.0 at medium, so
+  that the candidate differs from the hybrid in markup only. The setup block's `sed` changes that one
+  line, and the copy is printed to show it.
+* **For the PM, before Q6 is applied:** dev now cuts with card.select 1.2.0 at high. If 1.3.0 meets Q6,
+  moving dev's markup would put it beside a select version and effort it was not recorded with. The rule
+  reads the candidate against the hybrid, as ruled; whether dev then needs a recording of the combination
+  is the PM's call when the figures are in.
 * **Two pyright errors in `tests/evals/card_spans/runner.py`** (line 265, `ParagraphRun.start` and
   `.end`) are on a line this task did not change; `tests/evals` is outside pyright's include list, so CI
   does not check it. Left alone.
 
 ## Operator follow-ups
 
-None yet. The recording blocks are written after v1-e09-t16 merges and this branch is synced (ruling
-Q7), one block at a time: dev first, then held-out once.
+**The recordings of ruling Q5:** card.select 1.1.0 and card.markup 1.3.0, both on Sonnet 5.5 at effort
+medium, recorded fresh, dev once and then held-out once. There are three blocks: a setup, run once; the
+dev recording; and, only after dev's result is back and read, the held-out recording. Each recording:
+
+* runs from the main checkout, so the Claude API key in its `.env` is read and never copied, with this
+  worktree's harness;
+* stops before any call on a Wednesday or in a shell with a `DEBATE_` override;
+* needs no AWS session: every call goes to the Claude API (Decisions and assumptions);
+* is capped at $3 by `--max-cost`, under dev's $10 a day.
+
+**What each run costs:** about $1.0 to $1.6 and 8 to 25 minutes for dev, and about $0.5 to $0.9 and 4 to
+12 minutes for held-out. Sonnet 5.5 alone on 1.1.0 cost $0.867 and $0.68. 1.3.0 asks for about three
+times the underline spans, and a card outside 25-60% gets one more markup call.
+
+**What success looks like:** `record exit=0` after two lines: the counts line, and the line giving the
+cost and the split's selection F1, underline recall and read-text completeness. Paste those three lines
+back. A run that stops prints one `stopped:` line and exits 2; paste that instead. Never paste the
+detail files: they hold card text.
+
+### Setup, once (a few seconds)
+
+This makes a copy of dev's routing file outside every checkout, in
+`~/.debate-intelligence/t13-markup-1.3.0-sonnet-5-5-medium/`, with the pricing file beside it. In the
+copy, card.select's effort is set back to medium and a `card.markup` prompt route is added on Sonnet
+5.5, at the select route's values. It prints `card.select: anthropic_api claude-sonnet-5-5, effort
+medium` and the same for `card.markup`. Running it twice gives the same file.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t13-card-markup-for-sonnet-5-5 && D=${HOME}/.debate-intelligence/t13-markup-1.3.0-sonnet-5-5-medium && mkdir -p ${D} && cp config/model_pricing.yaml ${D}/model_pricing.yaml && sed "s/^    effort: high$/    effort: medium/" config/model_routing.dev.yaml > ${D}/routing.yaml && printf '  card.markup:\n    provider: anthropic_api\n    model_id: claude-sonnet-5-5\n    max_tokens: 16384\n    timeout_seconds: 600\n    effort: medium\n' >> ${D}/routing.yaml && uv run --frozen python -c 'import sys; from pathlib import Path; from debate_core.integrations.models.routing_policy import RoutingPolicy; from debate_core.domain.model_contracts import TaskClass; policy = RoutingPolicy.load(Path(sys.argv[1])); [print(f"{prompt}: {route.provider.value} {route.model_id}, effort {route.effort.value if route.effort else None}") for prompt in ("card.select", "card.markup") for route in [policy.for_prompt(prompt).route_for(TaskClass.COMPLEX_REASONING)]]' ${D}/routing.yaml
+```
+
+I checked this offline in a scratch folder. The copy differs from dev's file in two places: card.select's
+effort line, now medium, and the added card.markup route. It prints the two lines above. I then ran the
+dev command's shape in replay mode against that empty root. It loaded the corpus, the split, both
+versions and the routing copy, and stopped at `no cassettes for the complex_reasoning route …: record
+them first`.
+
+### Dev, once
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t13-card-markup-for-sonnet-5-5; D=${HOME}/.debate-intelligence/t13-markup-1.3.0-sonnet-5-5-medium; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split dev --select-version 1.1.0 --markup-version 1.3.0 --routing-file ${D}/routing.yaml --cassettes ${D}/cassettes --detail ${D}/detail; echo "record exit=$?"; fi
+```
+
+### Held-out, once, only after dev's result is back
+
+Run it only after the dev block printed `record exit=0`, its three lines are pasted back, and the
+session has replayed dev and read its figures (cost, refusals, the shares). Run it once: the spec allows
+held-out once per candidate. It records into the same root as dev, so that `--split all` replays from
+one root. If it fails, paste the failure and wait; it is not run again.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t13-card-markup-for-sonnet-5-5; D=${HOME}/.debate-intelligence/t13-markup-1.3.0-sonnet-5-5-medium; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split held-out --select-version 1.1.0 --markup-version 1.3.0 --routing-file ${D}/routing.yaml --cassettes ${D}/cassettes --detail ${D}/detail; echo "record exit=$?"; fi
+```
+
+### After the recordings: the session's own steps
+
+These are not handed over. They are offline replays and reads of the local root, seconds each.
+
+1. Replay each split against its recording, then commit the `--split all` replay as
+   `card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json`.
+2. Read each card's first and kept underline share from the local detail, as counts and case IDs only.
+3. Run `scripts/compare_card_span_reports.py --split held-out` against two baselines:
+   * Sonnet 4.6's promoted report, on underline recall, precision and F1, highlight, and selection F1;
+   * the 1.1.0 hybrid.
+
+   Put both comparisons into docs/data, with the interval beside every point estimate.
+4. Apply Q6. Under M1, unless the precision clause sends it to the PM first, move dev's markup in one
+   commit: card.markup's prompt route in `config/model_routing.dev.yaml`, `card_markup_version =
+   "1.3.0"` in dev.toml, and `test_dev_routing.py` holding the version and the route together. Under
+   M2, nothing in dev's cutting changes.
 
 ## Follow-up work
 

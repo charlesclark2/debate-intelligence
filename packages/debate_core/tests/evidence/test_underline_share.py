@@ -1,0 +1,155 @@
+"""A markup answer's underline share, and the band outside which `card.markup` is asked again (v1-e09-t13).
+
+The share is the selection's words that are underlined, over the selection's words. A word is a maximal
+run of characters that are not whitespace, inside one passage (a passage's edge ends a word), and it
+counts as underlined when at least half its characters are, v1-e09-t15's word rule. The band is the
+PM's ruling Q1 of 2026-12-15: 25% to 60%, both edges inside.
+
+Every offset and expected share below is counted by hand from the invented paragraphs
+(`docs/process/working-agreements.md` §6).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Final
+
+import pytest
+
+from debate_core.evidence.normalization import NORMALIZER_VERSION, normalize
+from debate_core.evidence.numbered_snapshot import NumberedSnapshot
+from debate_core.evidence.selection_contract import CardSelection, MarkupSuggestion
+from debate_core.evidence.snapshot_text import SnapshotText
+from debate_core.evidence.underline_share import (
+    UNDERLINE_SHARE_HIGH,
+    UNDERLINE_SHARE_LOW,
+    distance_from_band,
+    underline_share,
+)
+
+# P1, 38 characters, 8 words:
+#   "Dry"0-3 "oak"4-7 "holds"8-13 "its"14-17 "shape"18-23 "for"24-27 "ten"28-31 "years."32-38
+P1: Final = "Dry oak holds its shape for ten years."
+# P2, 21 characters, 4 words: "Kilns"0-5 "cut"6-9 "every"10-15 "loss."16-21
+P2: Final = "Kilns cut every loss."
+SOURCE: Final = "\n\n".join((P1, P2))
+
+
+@pytest.fixture(scope="module")
+def numbered() -> NumberedSnapshot:
+    return NumberedSnapshot(SnapshotText.from_normalized(normalize(SOURCE, NORMALIZER_VERSION)))
+
+
+def _selection(*passages: tuple[int, int, int, int | None]) -> CardSelection:
+    return CardSelection.model_validate(
+        {
+            "passages": [
+                {"first_paragraph": first, "last_paragraph": last, "start_offset": start, "end_offset": end}
+                for first, start, last, end in passages
+            ],
+            "tag": {
+                "text": "Dried oak lasts",
+                "argument_role": "link",
+                "need_alignment": "direct",
+                "confidence": 0.5,
+            },
+            "rationale": "The paragraphs carry the claim.",
+            "confidence": 0.5,
+        }
+    )
+
+
+def _markup(*spans: tuple[int, int, int, str]) -> MarkupSuggestion:
+    answer: dict[str, Any] = {
+        "spans": [
+            {"paragraph": p, "start_offset": s, "end_offset": e, "style": style, "purpose": None}
+            for p, s, e, style in spans
+        ],
+        "rationale": "The marks keep the claim.",
+    }
+    return MarkupSuggestion.model_validate(answer)
+
+
+BOTH_WHOLE: Final = _selection((1, 0, 2, None))
+"""Both paragraphs whole: 12 words."""
+
+
+def test_the_band_is_the_pm_s_25_to_60_percent() -> None:
+    assert (UNDERLINE_SHARE_LOW, UNDERLINE_SHARE_HIGH) == (0.25, 0.60)
+
+
+def test_underlined_words_over_the_selection_s_words(numbered: NumberedSnapshot) -> None:
+    """ "Dry oak holds" (P1 0-13) and "Kilns cut" (P2 0-9): 5 of the 12 words."""
+    markup = _markup((1, 0, 13, "underline"), (2, 0, 9, "underline"))
+
+    assert underline_share(markup, BOTH_WHOLE, numbered) == pytest.approx(5 / 12)
+
+
+def test_highlights_do_not_count_toward_the_underline_share(numbered: NumberedSnapshot) -> None:
+    """ "Dry oak" underlined (P1 0-7), "holds its shape" only highlighted (8-23): 2 of 12."""
+    markup = _markup((1, 0, 7, "underline"), (1, 8, 23, "highlight"))
+
+    assert underline_share(markup, BOTH_WHOLE, numbered) == pytest.approx(2 / 12)
+
+
+def test_a_word_counts_when_at_least_half_its_characters_are_underlined(numbered: NumberedSnapshot) -> None:
+    """ "shape"18-23: 18-21 is 3 of 5 (in); "holds"8-13: 8-10 is 2 of 5 (out); "Kilns"0-5 with 0-3,
+    3 of 5 (in); "loss."16-21 with 16-19 is 3 of 5 (in); "cut"6-9 with 6-7 is 1 of 3 (out). Half
+    exactly is in: "years."32-38 with 32-35 is 3 of 6. So 4 of 12."""
+    markup = _markup(
+        (1, 18, 21, "underline"),
+        (1, 8, 10, "underline"),
+        (1, 32, 35, "underline"),
+        (2, 0, 3, "underline"),
+        (2, 6, 7, "underline"),
+        (2, 16, 19, "underline"),
+    )
+
+    assert underline_share(markup, BOTH_WHOLE, numbered) == pytest.approx(4 / 12)
+
+
+def test_only_the_selection_s_words_are_counted(numbered: NumberedSnapshot) -> None:
+    """The selection is P1 4-23, "oak holds its shape": 4 words. "holds its" (8-17) is 2 of them; the
+    underline outside the selection cannot happen in a guarded answer and is not asked about."""
+    selection = _selection((1, 4, 1, 23))
+    markup = _markup((1, 8, 17, "underline"))
+
+    assert underline_share(markup, selection, numbered) == pytest.approx(2 / 4)
+
+
+def test_a_passage_edge_ends_a_word(numbered: NumberedSnapshot) -> None:
+    """Two passages, P1 0-5 ("Dry o", words "Dry" and "o") and P2 0-9 ("Kilns cut"): 4 words. "Dry o"
+    underlined whole is 2 of them; the rest of "oak" outside the passage is not a word of the card."""
+    selection = _selection((1, 0, 1, 5), (2, 0, 2, 9))
+    markup = _markup((1, 0, 5, "underline"))
+
+    assert underline_share(markup, selection, numbered) == pytest.approx(2 / 4)
+
+
+def test_spans_that_overlap_are_counted_once(numbered: NumberedSnapshot) -> None:
+    """Underlines P1 0-13 and 4-23 cover "Dry oak holds its shape": 5 of 12, not more."""
+    markup = _markup((1, 0, 13, "underline"), (1, 4, 23, "underline"))
+
+    assert underline_share(markup, BOTH_WHOLE, numbered) == pytest.approx(5 / 12)
+
+
+def test_a_selection_with_no_words_has_no_share(numbered: NumberedSnapshot) -> None:
+    """P1 3-4 is the one space between "Dry" and "oak"."""
+    selection = _selection((1, 3, 1, 4))
+
+    assert underline_share(_markup((1, 3, 4, "underline")), selection, numbered) is None
+
+
+@pytest.mark.parametrize(
+    ("share", "distance"),
+    [
+        (0.25, 0.0),
+        (0.60, 0.0),
+        (0.40, 0.0),
+        (0.15, 0.10),
+        (0.0, 0.25),
+        (0.70, 0.10),
+        (1.0, 0.40),
+    ],
+)
+def test_the_distance_from_the_band_is_zero_inside_it_edges_included(share: float, distance: float) -> None:
+    assert distance_from_band(share) == pytest.approx(distance)

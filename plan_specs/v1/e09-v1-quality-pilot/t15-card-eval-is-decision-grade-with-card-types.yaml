@@ -57,7 +57,7 @@ spec:
         breaks selection and underline scores down by type, with the argument_role
         agreement.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

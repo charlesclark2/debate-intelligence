@@ -165,7 +165,8 @@ any golden fixture, `config/`, `prompts/`.
    `tests/fixtures/golden_cards/` is outside the task's `constraints.packages`, and its structure
    tests and `import_golden_card.py check` read `case.json`. The file sits beside `split.json` and
    works the same way: it names exactly the corpus's cases, and a test fails when it does not. Moving
-   the field into `case.json` later is mechanical, if the PM prefers it there (Questions).
+   the field into `case.json` later is mechanical, if the PM prefers it there. *Ruled A by the PM,
+   2026-12-14 (Q1): it stays in `card_types.json`, with no golden fixture changes.*
 2. **Token-level F1, the argument_role agreement and extraction miss read more than the committed
    reports.** Ruling 1 says to work only from the committed reports. Those reports hold character
    counts only: no offsets, no text, no role. So these three measures also read the local detail each
@@ -282,6 +283,19 @@ Q2. v1-e09-t21's ac2 ("extraction miss no worse for any card and better overall"
 Q3. ac2's coach confirmation: the proposals are in the report's "Card type proposals" table. Shall the
     task merge --partial on ac2, as t01 did on its sign-off?
 ```
+
+### PM rulings of 2026-12-14
+
+* **Q1: A.** `card_type` lives in `tests/evals/card_spans/card_types.json` beside `split.json`, one
+  entry per case with a `confirmed` true/false flag. A test fails unless the file names exactly the
+  corpus's cases (`test_the_committed_file_types_every_golden_case_and_no_other`, already on the
+  branch). No golden fixture changes. Nothing on the branch changed for this ruling.
+* **Q2: A.** The PM amends v1-e09-t21's ac2 in the next batch to "extraction miss no worse for any
+  golden card". The amendment adds a recall measure t21 can improve, on extraction-only cases (team
+  card plus snapshot, no labels) that the operator re-imports from the local team files. The
+  0-by-construction finding stands as recorded above, and this task does not edit t21.
+* **Q3: Yes.** ac2 waits on the coach's confirmation of the card type proposals, so the task closes
+  with `scripts/task pr --partial`, as t01 did. The Goal stays `InProgress`.
 
 ## PM review
 

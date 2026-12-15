@@ -440,3 +440,13 @@ Goal stays `InProgress`.
 **Merge on a green `ci`.**
 
 `scripts/task pr --partial`
+
+## Operator records (recorded by the PM, 2026-12-14)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac2: the org-root plan read by the PM changes the budget alone, in place, before its apply | NOT RUN (operator) | PASS | 2026-12-14, from the detached `model-spend-budget-apply` worktree at `origin/dev` `5f82d9d`, as `debate-admin` (break-glass role). The tfvars block printed `bedrock_monthly_budget_usd lines: 0` and `model_budget_notification_emails lines: 1`. The plan printed `No changes`, with 0 permission set or assignment lines: the budget had already been applied (the 2026-12-04 operator items), so nothing was applied. The reading, from `aws budgets describe-budgets`: `debate-shared-bedrock-monthly` (the module's name), limit 200.0 USD, 4 notices (3 actual, 1 forecast), actual 7.538, forecast 10.76 |
+
+The Goal is `Succeeded`. Prod's day and month reach prod with the next promotion.

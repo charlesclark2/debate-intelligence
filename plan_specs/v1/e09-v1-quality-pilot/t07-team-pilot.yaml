@@ -16,6 +16,9 @@ metadata:
     debate/title: Student/coach guide and team pilot
     debate/architecture-refs: §3, §14, §16, §22
 spec:
+  # Cancelled by the PM, 2026-12-14, on the coach's decision of the same day: students reach the
+  # platform through the web (evidence search pilot, E39), not the CLI, so there is no student CLI
+  # pilot. Only the coach runs the CLI. Its guides and V2 findings belong to the web pilot's tasks.
   description: >-
     Put V1 in students' hands on live topics and capture what V2 must fix. Deliverables: a student
     quickstart (install, config, first cut, reading verification statuses, why UNVERIFIED cards are not
@@ -74,7 +77,7 @@ spec:
         docs/pilot/summary.md ranks the top V2 improvements with linked feedback rows and is reviewed by
         Charlie before V2 planning.
 status:
-  phase: Pending
+  phase: Cancelled
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -386,10 +386,12 @@ changed.
 
 | Check | Result |
 |---|---|
-| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | see below |
-| `uv run scripts/validate_specs.py` | see below |
-| `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | see below |
-| `uv run --frozen python scripts/check_links.py` | see below |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, at `81dfe2c`, run to the end | `2382 passed in 235.35s`; `Affected set: 49 test files, pytest exited 0 after 243 s.`; `Slow tests: none of the selected files holds one this run takes.` (5 min 22 s in all, at load about 23) |
+| `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` |
+| `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | `OK: no '#' comments in 777 shell code blocks in 298 Markdown files (1 session reports changed since origin/dev)` |
+| `uv run --frozen python scripts/check_links.py` | `OK: 4232 relative links and anchors in 766 Markdown files` |
+
+ruff, pyright and lint-imports are not run: no Python file changed.
 
 ## Files changed
 

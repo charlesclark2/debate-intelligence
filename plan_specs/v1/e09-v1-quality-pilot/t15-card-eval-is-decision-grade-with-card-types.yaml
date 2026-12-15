@@ -1,0 +1,93 @@
+# TASK v1-e09-t15-card-eval-is-decision-grade-with-card-types - The card-span evaluation reports paired confidence intervals, an extraction-miss metric and a per-type breakdown
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t15-card-eval-is-decision-grade-with-card-types
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The card-span evaluation reports paired confidence intervals, an extraction-miss metric and a per-type breakdown"
+spec:
+  # Filed by the PM, 2026-12-15, from the card-cutting accuracy research (project files
+  # platform/card-cutting-accuracy-research.md, recommendation 8 and section 5, steps 1-2), approved
+  # by the coach 2026-12-14 as a P2 after Blake: start it once no other P1 or P2 is ready.
+  description: >-
+    The card-span eval scores 30 coach cards by character-level P/R/F1 with no interval, so
+    held-out 0.569 against 0.535 cannot be told apart (about +/-0.15 at n=10). Make it decision-
+    grade before any prompt change is judged: (1) a paired comparison of two recorded reports on
+    the same cards, with a bootstrap 95% CI clustered by article; (2) several samples per card
+    where a run records them; (3) an extraction-miss metric (how much of the coach's text is
+    absent from the snapshot at all); (4) an underline-ratio diagnostic and token-level F1
+    beside character-level; (5) a card_type label on each golden case (uniqueness, link,
+    internal-link, impact, answers, kritik), proposed from the research's labels and confirmed
+    by the coach, with a per-type breakdown and a score of the model's own argument_role guess
+    against the label. All from existing recorded reports: no new model call.
+  priority: 2
+  constraints:
+    packages:
+      - tests/evals
+      - scripts
+      - tests/scripts
+      - packages/debate_core/tests
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - A live model call by a session (the operator records)
+      - Changing a golden case's text or spans
+      - Changing what any existing metric computes
+  context:
+    - kind: TaskRef
+      name: v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The paired comparison, extraction-miss, underline-ratio and token-level F1 are
+        computed by tests on invented reports shown failing first, and the comparison of the
+        committed 1.1.0 hybrid and 4.6 held-out reports is in docs/data with its CI.
+    - id: ac2
+      description: >-
+        Every golden case carries a card_type the coach confirmed (operator), and the report
+        breaks selection and underline scores down by type, with the argument_role
+        agreement.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t15-card-eval-is-decision-grade-with-card-types-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The card-span evaluation reports paired confidence intervals, an extraction-miss metric and
+    a per-type breakdown.
+  goalRef:
+    name: v1-e09-t15-card-eval-is-decision-grade-with-card-types
+  graph:
+    nodes:
+      - id: card-eval-is-decision-grade-with-card-ty
+        kind: Task
+        name: Decision-grade eval
+        description: >-
+          The card-span evaluation reports paired confidence intervals, an extraction-miss
+          metric and a per-type breakdown.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Decision-grade eval tests pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans]
+status:
+  phase: Pending

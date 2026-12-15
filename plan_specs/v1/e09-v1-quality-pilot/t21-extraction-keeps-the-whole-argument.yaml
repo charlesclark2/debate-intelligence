@@ -1,0 +1,89 @@
+# TASK v1-e09-t21-extraction-keeps-the-whole-argument - Extraction favours recall and marks headings, captions and quotes, measured by the extraction-miss metric
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t21-extraction-keeps-the-whole-argument
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Extraction favours recall and marks headings, captions and quotes, measured by the extraction-miss metric"
+spec:
+  # Filed by the PM, 2026-12-15, from the card-cutting accuracy research (project files
+  # platform/card-cutting-accuracy-research.md, recommendation 10), approved by the coach 2026-12-14
+  # as a P2 after Blake: start it once no other P1 or P2 is ready.
+  description: >-
+    trafilatura runs with fast=True and favor_precision=True, readability only under 250
+    characters, and headings, captions and list items become plain paragraphs; pf-014 has 479
+    paragraphs. Measured by v1-e09-t15's extraction-miss metric: drop fast=True, test
+    favor_recall, fall back to readability whenever trafilatura looks wrong, label headings,
+    captions and block quotes in the numbered snapshot so the prompt can say never to start or
+    end a card on one, and drop navigation paragraphs by link density. Golden snapshots are re-
+    derived under a new extractor version, and older snapshots still verify.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.integrations
+      - debate_core.evidence
+      - packages/debate_core/tests
+      - tests/fixtures
+      - tests/evals
+      - docs/data
+      - docs/adr
+    forbidden:
+      - A live request in a test
+      - A stored snapshot changed in place
+      - Breaking verification of a card cut from an older snapshot
+  context:
+    - kind: TaskRef
+      name: v1-e09-t15-card-eval-is-decision-grade-with-card-types
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The extractor changes hold by tests on recorded pages shown failing first, under a
+        new extractor version.
+    - id: ac2
+      description: >-
+        The extraction-miss metric on the golden articles is no worse for any card and
+        better overall, recorded in docs/data.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t21-extraction-keeps-the-whole-argument-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Extraction favours recall and marks headings, captions and quotes, measured by the
+    extraction-miss metric.
+  goalRef:
+    name: v1-e09-t21-extraction-keeps-the-whole-argument
+  graph:
+    nodes:
+      - id: extraction-keeps-the-whole-argument
+        kind: Task
+        name: Extraction recall
+        description: >-
+          Extraction favours recall and marks headings, captions and quotes, measured by
+          the extraction-miss metric.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Extraction recall tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, extract]
+status:
+  phase: Pending

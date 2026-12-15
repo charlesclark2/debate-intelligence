@@ -17,21 +17,35 @@ spec:
   # Filed by the PM, 2026-12-14, from v1-e09-t12's case H2 (2026-12-12): Sonnet 5.5 selects better
   # but underlines about 15% of a card against 4.6's 49%, so dev routes markup to 4.6. Coach
   # priority: selection > underlining > highlighting. After Blake.
+  # PM amendment 2026-12-15, from the card-cutting accuracy research (recommendations 2, 3 and 4,
+  # project files platform/card-cutting-accuracy-research.md), approved by the coach 2026-12-14: the
+  # scope widens to numeric density targets, a measured re-prompt, the schema fix and the span cap,
+  # and it is measured with v1-e09-t15's paired comparison.
   description: >-
-    On card.markup 1.1.0, Sonnet 5.5 underlines far less than Sonnet 4.6 (underline recall 0.350
-    against 0.424 on held-out). Proposal first: what in 1.1.0's wording or examples a 5.5 model
-    reads as a call for sparse underlining, and a candidate version. Record dev once per
-    candidate through the eval runner's route option and compare underline recall and precision,
-    and highlight, against 4.6 on 1.1.0. Dev's markup route moves to 5.5 only if underline
-    recall at least matches 4.6's with no loss in selection; otherwise it stays.
+    On card.markup 1.1.0, Sonnet 5.5 underlines far less than Sonnet 4.6 (underline recall 0.162
+    against 0.424 on held-out; about 15% of the passage in 2.7 spans, against the coach's median 39%
+    in dozens of fragments). 1.1.0 says "underlining is usually less than half of the card" and
+    "underline longer runs", which 5.5 reads as a ceiling. Release a card.markup version for 5.5 with
+    numeric targets (underline about 35-50% of the card's words in phrase-length fragments, highlight
+    about 10-20%, all inside underlining), without those two sentences. Add a deterministic check of
+    the underline share and one corrective re-prompt, giving the measured share, when it falls
+    outside 25-60%. Fix MarkupSpan.style's schema description and the enum's docstring, which call
+    underlining the read-aloud text while the prompt says highlighting is. Raise MAX_MARKUP_SPANS from
+    100 to about 300, or make it relative to card length, so coach-style fragments fit. Record dev and
+    held-out once per candidate and compare with v1-e09-t15's paired CI against 4.6 on 1.1.0. Dev's
+    markup route moves to 5.5 only if underline recall at least matches 4.6's with no loss in
+    selection; otherwise it stays.
   priority: 2
   constraints:
     packages:
       - prompts/card
       - debate_core.application
       - config
+      - debate_core.evidence
+      - debate_core.domain
       - packages/debate_core/tests
       - tests/fixtures
+      - tests/evals
       - docs/data
     forbidden:
       - A live model call by a session (the operator records)
@@ -40,6 +54,9 @@ spec:
   context:
     - kind: TaskRef
       name: v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t15-card-eval-is-decision-grade-with-card-types
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

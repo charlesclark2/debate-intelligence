@@ -1,0 +1,103 @@
+# TASK v1-e08-t31-one-sentence-finds-and-cuts-the-card - One sentence saying what the card should prove is searched and its best cards cut
+# Epic: E08 Federated Research Workflows | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e08-t31-one-sentence-finds-and-cuts-the-card
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e08-research-workflows
+  annotations:
+    debate/title: "One sentence saying what the card should prove is searched and its best cards cut"
+spec:
+  # Filed by the PM, 2026-12-15, from the coach's ask of 2026-12-14: give the tool one sentence for
+  # the argument, and it searches and cuts the card. Today search --auto-cut (v1-e08-t30,
+  # v1-e08-t07) needs a query, a taxonomy --argument and --need ids, and --output, and cuts every
+  # card for the template heading.
+  description: >-
+    Add `debate-research find "<sentence>" --topic <id>` with --cards N (default 3), --max-cost,
+    --output and --card-format. A model step on the high_volume route, behind a new prompt
+    (search.claim 1.0.0, locked), turns the sentence into 2-4 search queries and, where it fits,
+    the taxonomy argument and need for the topic, failing open to the sentence alone as the
+    query and no argument. The federated search runs as search does, then the batch cut cuts in
+    rank order until N cards are VERIFIED or the budget stops it, each card cut for the coach's
+    sentence itself as its research need (not a template heading), into one .docx bundle with
+    its manifest and report. The argument and need it inferred are printed, so the coach sees
+    how it read him, and passed on to cutting once v1-e09-t17 wires a type.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - prompts/search
+      - packages/debate_cli
+      - packages/debate_cli/tests
+      - packages/debate_core/tests
+      - tests/fixtures
+      - tests/smoke
+      - docs/guides
+      - packages/debate_cli/README.md
+    forbidden:
+      - A live request or model call in a test
+      - Evidence text in the search.claim prompt or its answer
+      - Spending past --max-cost or the budget guard
+      - A card cut for anything but the coach's sentence
+  context:
+    - kind: TaskRef
+      name: v1-e08-t30-search-knows-the-ld-military-ai-topic
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e08-t11-expand-prompt-sends-the-familys-needs
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        find turns a sentence into queries and an optional argument and need through
+        search.claim on fake router fixtures, failing open to the sentence alone, by tests
+        shown failing first.
+    - id: ac2
+      description: >-
+        find searches and cuts in rank order until N cards are VERIFIED or --max-cost stops
+        it, each cut for the sentence, into one bundle, by tests on recorded fixtures
+        through the real container; a smoke check runs it in replay.
+    - id: ac3
+      description: >-
+        The coach's first live find on the military AI topic is recorded as counts and
+        statuses (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e08-t31-one-sentence-finds-and-cuts-the-card-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e08-research-workflows
+spec:
+  description: >-
+    One sentence saying what the card should prove is searched and its best cards cut.
+  goalRef:
+    name: v1-e08-t31-one-sentence-finds-and-cuts-the-card
+  graph:
+    nodes:
+      - id: one-sentence-finds-and-cuts-the-card
+        kind: Task
+        name: Sentence to cut cards
+        description: >-
+          One sentence saying what the card should prove is searched and its best cards
+          cut.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Sentence to cut cards tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests, -k, find]
+status:
+  phase: Pending

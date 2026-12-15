@@ -749,5 +749,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e08-t30-search-knows-the-ld-military-ai-topic
+    - id: t31
+      kind: Task
+      name: 'One sentence saying what the card should prove is searched and its best cards cut'
+      description: >-
+        One sentence saying what the card should prove is searched and its best cards cut.
+      inputs:
+        specRef: plan_specs/v1/e08-research-workflows/t31-one-sentence-finds-and-cuts-the-card.yaml
+        goalRef: v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      dependsOn:
+      - t30
+      - t11
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e08-t31-one-sentence-finds-and-cuts-the-card reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e08-t31-one-sentence-finds-and-cuts-the-card
 status:
   phase: Pending

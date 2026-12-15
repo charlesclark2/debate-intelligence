@@ -1,0 +1,91 @@
+# TASK v1-e09-t20-cite-accuracy-measured-and-quals-written - Cite accuracy is measured, dates come from htmldate, and quals are written from the author's bio
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t20-cite-accuracy-measured-and-quals-written
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Cite accuracy is measured, dates come from htmldate, and quals are written from the author's bio"
+spec:
+  # Filed by the PM, 2026-12-15, from the card-cutting accuracy research (project files
+  # platform/card-cutting-accuracy-research.md, recommendation 9), approved by the coach 2026-12-14
+  # as a P2 after Blake: start it once no other P1 or P2 is ready.
+  description: >-
+    Cites are built without a model and are not measured: the golden cites are hand-typed and
+    the eval expects CITATION_UNVERIFIED. Most news and think-tank cites have no quals, PDFs get
+    no date. First, a cite metric over the golden cards (author, date, title, publication,
+    quals, each scored). Then htmldate for page and PDF dates, and a model step that chooses
+    among harvested author and date candidates and writes quals from the byline or bio region,
+    flagged as unverified, never generating a cite from nothing.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.retrieval
+      - debate_core.integrations
+      - prompts
+      - packages/debate_core/tests
+      - tests/evals
+      - tests/fixtures
+      - docs/data
+      - pyproject.toml
+      - uv.lock
+    forbidden:
+      - A live model call by a session (the operator records)
+      - A cite field written by a model reported as verified
+      - A cite field invented with no harvested source
+  context:
+    - kind: TaskRef
+      name: v1-e09-t15-card-eval-is-decision-grade-with-card-types
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The cite metric scores each field on the golden cards by tests shown failing first,
+        and the current pipeline's score is recorded in docs/data.
+    - id: ac2
+      description: >-
+        htmldate dates and model-written quals raise the metric on dev, by the paired
+        comparison (operator records), with quals always flagged unverified.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t20-cite-accuracy-measured-and-quals-written-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Cite accuracy is measured, dates come from htmldate, and quals are written from the author's
+    bio.
+  goalRef:
+    name: v1-e09-t20-cite-accuracy-measured-and-quals-written
+  graph:
+    nodes:
+      - id: cite-accuracy-measured-and-quals-written
+        kind: Task
+        name: Cites measured
+        description: >-
+          Cite accuracy is measured, dates come from htmldate, and quals are written from
+          the author's bio.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cites measured tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, cite or citation]
+status:
+  phase: Pending

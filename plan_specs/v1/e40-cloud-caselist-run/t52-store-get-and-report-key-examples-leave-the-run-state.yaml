@@ -1,0 +1,82 @@
+# TASK v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state - store get keeps the run's state out of the local store, and the example report key moves to reports/sync-runs/
+# Epic: E40 — Weekly Caselist Run in the Cloud | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+  annotations:
+    debate/title: "store get keeps the run's state out of the local store, and the example report key moves to reports/sync-runs/"
+spec:
+  # Filed by the PM, 2026-12-15, from v1-e40-t27's follow-ups (the PM's review, 2026-12-14).
+  description: >-
+    Since v1-e40-t27 store sync never moves reports/sync/, but `store get reports/sync/run-
+    lock.json` with no --output still writes into the local store at objects/reports/sync/.
+    Refuse a reports/sync/ key into the store, pointing to --output. Move the illustrative key
+    reports/sync/2026-09-15T06-00Z.json in the object-store port's and the filesystem store's
+    docstrings, and the EvidenceObjectStore contract suite's REPORT_KEY, to a reports/sync-runs/
+    key.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_cli
+      - packages/debate_cli/tests
+      - packages/debate_core/tests
+      - docs/guides
+    forbidden:
+      - A live AWS call in a test
+      - store get refusing a key outside reports/sync/
+  context:
+    - kind: TaskRef
+      name: v1-e40-t27-store-sync-leaves-the-run-state-alone
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        store get of a reports/sync/ key with no --output refuses with the cure, with
+        --output it writes there, and the contract suite uses a reports/sync-runs/ key, by
+        tests shown failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+spec:
+  description: >-
+    store get keeps the run's state out of the local store, and the example report key moves to
+    reports/sync-runs/.
+  goalRef:
+    name: v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state
+  graph:
+    nodes:
+      - id: store-get-and-report-key-examples-leave
+        kind: Task
+        name: Store get leaves the state
+        description: >-
+          store get keeps the run's state out of the local store, and the example report
+          key moves to reports/sync-runs/.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Store get leaves the state tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests, -k, store]
+status:
+  phase: Pending

@@ -1152,5 +1152,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e40-t51-moto-lock-tests-hang-intermittently
+    - id: t52
+      kind: Task
+      name: 'store get keeps the run''s state out of the local store, and the example report key moves to reports/sync-runs/'
+      description: >-
+        store get keeps the run's state out of the local store, and the example report key
+        moves to reports/sync-runs/.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t52-store-get-and-report-key-examples-leave-the-run-state.yaml
+        goalRef: v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state
+      dependsOn:
+      - t27
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state
 status:
   phase: Pending

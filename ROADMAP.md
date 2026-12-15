@@ -558,7 +558,7 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [An end-to-end auto-cut bundle of VERIFIED cards only verifies with exit 0](plan_specs/v1/e08-research-workflows/t28-an-auto-cut-bundle-that-verifies-clean-end-to-end.yaml) `v1-e08-t28-an-auto-cut-bundle-that-verifies-clean-end-to-end` | Succeeded | 1 | 1.0 |
 | [On a crossed search, the ranking puts the coach's relevant results above the providers' own order](plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml) `v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search` | Succeeded | 2 | 4.0 |
 | [Search and auto-cut know the January-February 2027 LD military AI topic, in time for Blake](plan_specs/v1/e08-research-workflows/t30-search-knows-the-ld-military-ai-topic.yaml) `v1-e08-t30-search-knows-the-ld-military-ai-topic` | Succeeded | 2 | 4.0 |
-| [One sentence saying what the card should prove is searched and its best cards cut](plan_specs/v1/e08-research-workflows/t31-one-sentence-finds-and-cuts-the-card.yaml) `v1-e08-t31-one-sentence-finds-and-cuts-the-card` | Pending | 2 | 6.0 |
+| [One sentence saying what the card should prove is searched and its best cards cut](plan_specs/v1/e08-research-workflows/t31-one-sentence-finds-and-cuts-the-card.yaml) `v1-e08-t31-one-sentence-finds-and-cuts-the-card` | InProgress | 2 | 6.0 |
 
 
 ### v1.5 — V1 quality gate & team pilot

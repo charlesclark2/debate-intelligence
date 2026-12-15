@@ -138,8 +138,12 @@ from debate_core.application.card_selection import (  # noqa: E402
 )
 from debate_core.application.errors import DomainError  # noqa: E402
 from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
-from debate_core.application.structured_output import REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION  # noqa: E402
-from debate_core.domain.model_contracts import TaskClass  # noqa: E402
+from debate_core.application.structured_output import (  # noqa: E402
+    REPAIR_PROMPT_ID,
+    REPAIR_PROMPT_VERSION,
+    repaired_prompt_id,
+)
+from debate_core.domain.model_contracts import ModelPrompt, TaskClass  # noqa: E402
 from debate_core.evidence.card_rendering import CardToRender, CiteText, RenderRefused  # noqa: E402
 from debate_core.evidence.docx_renderer import render_cards_docx  # noqa: E402
 from debate_core.evidence.format_profile import load_format_profile  # noqa: E402
@@ -155,6 +159,7 @@ __all__ = [
     "REPLAYED_SUFFIX",
     "RecordedReplay",
     "checkout_prompts",
+    "held_to",
     "main",
     "recorded_replay",
     "replayed_stem",
@@ -451,17 +456,42 @@ def _prompt_routes(policy: RoutingPolicy) -> dict[str, dict[str, Any]]:
     }
 
 
-def _models(route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
-    """The model that answers each card prompt: its own route's, else the route's (v1-e09-t12)."""
-    return {prompt_id: str(prompt_routes.get(prompt_id, route)["model_id"]) for prompt_id in PROMPT_IDS}
+def held_to(
+    prompt_id: str,
+    repaired: str | None,
+    route: Mapping[str, Any],
+    prompt_routes: Mapping[str, Mapping[str, Any]],
+) -> Mapping[str, Any]:
+    """The route a card call's answer must come from, as the router sends it (v1-e09-t16).
+
+    A `model.repair` call whose failed prompt (`repaired`) has a route of its own goes on that route, so
+    card.select's repair is held to card.select's model. Otherwise a prompt with a route of its own is
+    held to it (v1-e09-t12), and every other call to the run's route.
+    """
+    if repaired is not None and repaired in prompt_routes:
+        return prompt_routes[repaired]
+    return prompt_routes.get(prompt_id, route)
+
+
+EFFORT_UNNAMED: Final = "medium"
+"""The effort a report's name leaves unsaid: every committed report on a route with an effort was
+recorded at it (v1-e09-t12), so their names stand."""
+
+
+def _named(route: Mapping[str, Any]) -> str:
+    """A route's model as a report's name gives it: `<model>@<effort>` at an effort other than medium,
+    so a recording at each level keeps its own name (v1-e09-t16)."""
+    effort = route.get("effort")
+    return str(route["model_id"]) + ("" if effort in (None, EFFORT_UNNAMED) else f"@{effort}")
 
 
 def _stem_model(route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]) -> str:
     """The model a report's stem names: the route's, or with prompt routes every model, the select
-    prompt's first, joined by `+`, so a hybrid's report never takes a one-model report's name."""
+    prompt's first, joined by `+`, so a hybrid's report never takes a one-model report's name. A model at
+    an effort other than medium is named with it."""
     if not prompt_routes:
-        return str(route["model_id"])
-    return "+".join(dict.fromkeys(_models(route, prompt_routes).values()))
+        return _named(route)
+    return "+".join(dict.fromkeys(_named(prompt_routes.get(p, route)) for p in PROMPT_IDS))
 
 
 def _route(route: ModelRoute) -> dict[str, Any]:
@@ -610,38 +640,66 @@ def _write_detail(folder: Path, runs: Sequence[CardRun], report: Mapping[str, An
 # --------------------------------------------------------------------------------------------
 
 
+def _effort_differs(answered: str | None, wanted: Mapping[str, Any]) -> bool:
+    """Whether an answer given at `answered` is another effort's than its route's (v1-e09-t16).
+
+    Only an answer that names an effort is compared, and only with a route that records one: a refused
+    answer names no route, Bedrock's routes and the test fakes set none, and a report written before
+    v1-e09-t12 records no effort."""
+    return answered is not None and "effort" in wanted and answered != wanted["effort"]
+
+
+def _own_route(
+    prompt_id: str, repaired: str | None, prompt_routes: Mapping[str, Mapping[str, Any]]
+) -> str | None:
+    """The prompt whose own route holds a call, as :func:`held_to` chooses it; None for the run's route."""
+    if repaired is not None and repaired in prompt_routes:
+        return repaired
+    return prompt_id if prompt_id in prompt_routes else None
+
+
 def _check_answered_by(
-    calls: Sequence[Any], model_id: str, prompt_routes: Mapping[str, Mapping[str, Any]]
+    calls: Sequence[Any], route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]
 ) -> None:
-    """Every call answered by the model its prompt's route names: the route's, or its own (v1-e09-t12)."""
-    for prompt_id, prompt_route in prompt_routes.items():
-        wanted = prompt_route["model_id"]
-        strangers = sorted(
-            {c.model_id for c in calls if c.prompt_id == prompt_id and c.model_id and c.model_id != wanted}
+    """Every call answered by the model, and at the effort, its route names (v1-e09-t12, v1-e09-t16).
+
+    A call's route is the one :func:`held_to` gives it: a repair goes with the call it repairs.
+    """
+    strangers: dict[str, set[str]] = {}
+    others: set[str] = set()
+    efforts: dict[str, tuple[set[str], Any]] = {}
+    for call in calls:
+        wanted = held_to(call.prompt_id, call.repaired, route, prompt_routes)
+        own = _own_route(call.prompt_id, call.repaired, prompt_routes)
+        if call.model_id and call.model_id != wanted["model_id"]:
+            if own is None:
+                others.add(call.model_id)
+            else:
+                strangers.setdefault(own, set()).add(call.model_id)
+        elif _effort_differs(call.effort, wanted):
+            efforts.setdefault(own or call.prompt_id, (set(), wanted["effort"]))[0].add(str(call.effort))
+    for prompt_id, models in sorted(strangers.items()):
+        raise SetupError(
+            f"{prompt_id} was answered by {', '.join(sorted(models))}, not by its route's model "
+            f"{prompt_routes[prompt_id]['model_id']}: these cassettes are another candidate's recording. To "
+            "replay a committed report recorded on them, name it with --as-recorded"
         )
-        if strangers:
-            raise SetupError(
-                f"{prompt_id} was answered by {', '.join(strangers)}, not by its route's model {wanted}: "
-                "these cassettes are another candidate's recording. To replay a committed report recorded on "
-                "them, name it with --as-recorded"
-            )
-    others = sorted(
-        {
-            c.model_id
-            for c in calls
-            if c.prompt_id not in prompt_routes and c.model_id and c.model_id != model_id
-        }
-    )
     if others:
         raise SetupError(
-            f"the cassettes were answered by {', '.join(others)}, not by the route's model {model_id}: "
-            "they are another route's recording. To replay a committed report recorded on them, name it "
-            "with --as-recorded"
+            f"the cassettes were answered by {', '.join(sorted(others))}, not by the route's model "
+            f"{route['model_id']}: they are another route's recording. To replay a committed report recorded "
+            "on them, name it with --as-recorded"
+        )
+    for prompt_id, (given, wanted_effort) in sorted(efforts.items()):
+        raise SetupError(
+            f"{prompt_id} was answered at effort {', '.join(sorted(given))}, not at its route's effort "
+            f"{wanted_effort}: these cassettes are another effort's recording. Replay them with the routing "
+            "file they were recorded with"
         )
 
 
 def _check_folder_free_of_other_models(
-    cassettes: Path, model_id: str, prompt_routes: Mapping[str, Mapping[str, Any]] | None = None
+    cassettes: Path, route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]] | None = None
 ) -> None:
     """Refuse to record into a route's folder that another model's answers fill (v1-e09-t08).
 
@@ -654,16 +712,20 @@ def _check_folder_free_of_other_models(
     (v1-e09-t09). One that names no model may be another model's, so it stops the recording.
 
     A prompt with a route of its own (v1-e09-t12) is held to that route's model; every other prompt to
-    the route's.
+    the route's; a repair to the route of the call it repairs (v1-e09-t16). The key names no effort
+    either, so an answer that names one is held to its route's effort too (v1-e09-t16): recording at
+    high into a root of medium answers would overwrite them.
     """
-    own = {prompt_id: str(route["model_id"]) for prompt_id, route in (prompt_routes or {}).items()}
+    routes = dict(prompt_routes or {})
     others: set[str] = set()
     for path in sorted(cassettes.rglob("*.json")) if cassettes.is_dir() else ():
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
             response = document["response"]
-            answered = response["model_id"] if "problems" in response else response["route"]["model_id"]
-            prompt_id = document["request"]["prompt"]["prompt_id"]
+            refused = "problems" in response
+            answered = response["model_id"] if refused else response["route"]["model_id"]
+            effort = None if refused else response["route"].get("effort")
+            prompt = ModelPrompt.model_validate(document["request"]["prompt"])
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise SetupError(f"{path} is not a cassette this harness can read: {error!r}") from error
         if answered is None:
@@ -671,19 +733,28 @@ def _check_folder_free_of_other_models(
                 f"{path} is a refused answer that names no model, so it may be another model's; "
                 "record into another --cassettes root"
             )
-        if prompt_id in own:
-            if answered != own[prompt_id]:
-                raise SetupError(
-                    f"{cassettes} holds {prompt_id} answers from {answered}; recording {own[prompt_id]} "
-                    "there would overwrite them, since a cassette's key does not name the model. Record into "
-                    "another --cassettes root"
-                )
-        elif answered != model_id:
-            others.add(str(answered))
+        repaired = repaired_prompt_id(prompt)
+        wanted = held_to(prompt.prompt_id, repaired, route, routes)
+        own = _own_route(prompt.prompt_id, repaired, routes)
+        if answered != wanted["model_id"]:
+            if own is None:
+                others.add(str(answered))
+                continue
+            raise SetupError(
+                f"{cassettes} holds {own} answers from {answered}; recording {wanted['model_id']} "
+                "there would overwrite them, since a cassette's key does not name the model. Record into "
+                "another --cassettes root"
+            )
+        if _effort_differs(effort, wanted):
+            raise SetupError(
+                f"{cassettes} holds {own or prompt.prompt_id} answers from {answered} at effort {effort}; "
+                f"recording {wanted['model_id']} at effort {wanted['effort']} there would overwrite them, "
+                "since a cassette's key names no effort. Record into another --cassettes root"
+            )
     if others:
         raise SetupError(
-            f"{cassettes} holds answers from {', '.join(sorted(others))}; recording {model_id} there "
-            "would overwrite them, since a cassette's key does not name the model. Record into another "
+            f"{cassettes} holds answers from {', '.join(sorted(others))}; recording {route['model_id']} "
+            "there would overwrite them, since a cassette's key does not name the model. Record into another "
             "--cassettes root"
         )
 
@@ -728,7 +799,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         else None
     )
     if recording:
-        _check_folder_free_of_other_models(cassettes, route["model_id"], prompt_routes)
+        _check_folder_free_of_other_models(cassettes, route, prompt_routes)
         router = _recording_router(arguments, registry, cassettes)
     else:
         if not cassettes.is_dir():
@@ -750,7 +821,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         )
     )
     answered_by = sorted({call.model_id for call in calls if call.model_id})
-    _check_answered_by(calls, route["model_id"], prompt_routes)
+    _check_answered_by(calls, route, prompt_routes)
 
     info = RunInfo(
         mode=arguments.model_mode,

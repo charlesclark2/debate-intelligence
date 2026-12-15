@@ -1135,7 +1135,8 @@ def test_a_candidate_routing_files_provider_and_effort_are_in_the_report_as_the_
     world = build_invented_world(tmp_path / "world", model_id=SONNET_5_5)
     routing_file = _candidate_routing(tmp_path, "low")
     assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
-    stem = f"{PINNED}__{SONNET_5_5}"
+    # The name says an effort other than medium (v1-e09-t16), so a report at each level keeps its own.
+    stem = f"{PINNED}__{SONNET_5_5}@low"
     report = _report(world, stem)
     assert report["route"] == {
         "model_id": "claude-sonnet-5-5",
@@ -1407,3 +1408,176 @@ def test_the_committed_hybrid_report_names_each_prompt_s_route_and_both_models()
     assert recorded.split == "all"
     assert report["answered_by"] == sorted([SONNET_5_5, SONNET_4_6])
     assert recorded.prompts[:2] == harness.checkout_prompts("1.1.0", "1.1.0")[:2]
+
+
+# --------------------------------------------------------------------------------------------
+# A repair is held to the route of the call it repairs; an answer to its route's effort (v1-e09-t16)
+# --------------------------------------------------------------------------------------------
+
+SELECT_ON_5_5_HIGH: Final = {**SELECT_ON_5_5, "effort": "high"}
+
+
+def _hybrid_routing_at(root: Path, effort: str) -> Path:
+    """The hybrid's routing copy with card.select's route at `effort`."""
+    root.mkdir(parents=True, exist_ok=True)
+    routing_file = _hybrid_routing(root)
+    document = yaml.safe_load(routing_file.read_text(encoding="utf-8"))
+    document["prompt_routes"]["card.select"]["effort"] = effort
+    routing_file.write_text(yaml.safe_dump(document), encoding="utf-8")
+    return routing_file
+
+
+def _restamp_effort(cassettes: Path, prompt_id: str, effort: str) -> int:
+    """Restamp every answer to `prompt_id` under `cassettes` as given at `effort`; how many were."""
+    count = 0
+    for path in sorted(cassettes.rglob("*.json")):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if document["request"]["prompt"]["prompt_id"] == prompt_id:
+            document["response"]["route"]["effort"] = effort
+            path.write_text(json.dumps(document), encoding="utf-8")
+            count += 1
+    return count
+
+
+def _add_repair_answer(world: InventedWorld, repaired: str, model_id: str, effort: str | None) -> None:
+    """A `model.repair` answer for `repaired`, given by `model_id` at `effort`, beside the world's answers:
+    a card.select answer refiled as the repair the guard would have sent for it."""
+    folder = world.cassettes / "complex_reasoning"
+    source = next(
+        path
+        for path in sorted(folder.rglob("*.json"))
+        if json.loads(path.read_text(encoding="utf-8"))["request"]["prompt"]["prompt_id"] == "card.select"
+    )
+    document = json.loads(source.read_text(encoding="utf-8"))
+    document["request"]["prompt"] = {
+        "prompt_id": "model.repair",
+        "prompt_version": "1.0.0",
+        "variables": {"failed_prompt": f"{repaired}@1.1.0"},
+    }
+    route = document["response"]["route"]
+    route.update(model_id=model_id, effort=effort)
+    target = folder / "model.repair" / f"{repaired}-invented.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(document), encoding="utf-8")
+
+
+def test_a_repair_is_held_to_the_route_of_the_prompt_it_repairs() -> None:
+    route = {"model_id": SONNET_4_6, "effort": None}
+    prompt_routes = {"card.select": SELECT_ON_5_5}
+
+    assert harness.held_to("model.repair", "card.select", route, prompt_routes) == SELECT_ON_5_5
+    assert harness.held_to("model.repair", "card.markup", route, prompt_routes) == route
+    assert harness.held_to("model.repair", None, route, prompt_routes) == route
+    assert harness.held_to("card.select", None, route, prompt_routes) == SELECT_ON_5_5
+    assert harness.held_to("card.markup", None, route, prompt_routes) == route
+    repair_route = {"model_id": "claude-model-r", "effort": "low"}
+    with_repair = {**prompt_routes, "model.repair": repair_route}
+    assert harness.held_to("model.repair", "card.markup", route, with_repair) == repair_route
+    assert harness.held_to("model.repair", "card.select", route, with_repair) == SELECT_ON_5_5
+
+
+def test_a_hybrid_recording_goes_on_where_card_select_s_repair_was_answered_on_card_select_s_route(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world, routing_file = _hybrid_world(tmp_path)
+    _add_repair_answer(world, "card.select", SONNET_5_5, "medium")
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    with pytest.raises(RouterReached):
+        harness.main(
+            world.cli_arguments(
+                "--split",
+                "all",
+                "--routing-file",
+                str(routing_file),
+                "--model-mode",
+                "record",
+                "--max-cost",
+                "1",
+            )
+        )
+
+
+def test_a_hybrid_recording_stops_where_card_markup_s_repair_was_answered_by_the_select_model(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world, routing_file = _hybrid_world(tmp_path)
+    _add_repair_answer(world, "card.markup", SONNET_5_5, "medium")
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    assert (
+        harness.main(
+            world.cli_arguments(
+                "--split",
+                "all",
+                "--routing-file",
+                str(routing_file),
+                "--model-mode",
+                "record",
+                "--max-cost",
+                "1",
+            )
+        )
+        == 2
+    )
+    assert f"holds answers from {SONNET_5_5}; recording {SONNET_4_6} there" in capsys.readouterr().err
+
+
+def test_a_recording_at_one_effort_never_overwrites_the_answers_given_at_another(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cassette's key names neither the model nor the effort: recording card.select at high into a root
+    of its medium answers would overwrite them."""
+    world, _ = _hybrid_world(tmp_path)
+    assert _restamp_effort(world.cassettes / "complex_reasoning", "card.select", "medium") > 0
+    routing_file = _hybrid_routing_at(tmp_path / "high", "high")
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    assert (
+        harness.main(
+            world.cli_arguments(
+                "--split",
+                "all",
+                "--routing-file",
+                str(routing_file),
+                "--model-mode",
+                "record",
+                "--max-cost",
+                "1",
+            )
+        )
+        == 2
+    )
+    assert (
+        f"holds card.select answers from {SONNET_5_5} at effort medium; recording {SONNET_5_5} at effort high"
+        in capsys.readouterr().err
+    )
+
+
+def test_a_replay_refuses_answers_given_at_another_effort_than_its_route_s(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, _ = _hybrid_world(tmp_path)
+    assert _restamp_effort(world.cassettes / "complex_reasoning", "card.select", "medium") > 0
+    routing_file = _hybrid_routing_at(tmp_path / "high", "high")
+
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 2
+    assert (
+        "card.select was answered at effort medium, not at its route's effort high" in capsys.readouterr().err
+    )
+    assert not world.reports.exists()
+
+
+def test_a_report_s_name_says_an_effort_other_than_medium_and_medium_reports_keep_their_names(
+    tmp_path: Path,
+) -> None:
+    world, _ = _hybrid_world(tmp_path)
+    assert _restamp_effort(world.cassettes / "complex_reasoning", "card.select", "high") > 0
+    routing_file = _hybrid_routing_at(tmp_path / "high", "high")
+
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+
+    stem = f"{PINNED}__{SONNET_5_5}@high+{SONNET_4_6}"
+    assert _report(world, stem)["prompt_routes"] == {"card.select": SELECT_ON_5_5_HIGH}
+    assert harness.main(world.cli_arguments("--as-recorded", str(world.reports / f"{stem}.json"))) == 0
+    assert not (world.reports / f"{HYBRID_STEM}.json").exists()

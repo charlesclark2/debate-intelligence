@@ -43,6 +43,7 @@ from debate_core.application.structured_output import (
     REPAIR_PROMPT_ID,
     REPAIR_PROMPT_VERSION,
     StructuredOutputGuard,
+    repaired_prompt_id,
 )
 from debate_core.domain import AccessStatus, Article, Card, ProvenanceMode, SourceSnapshot, SpanStyle
 from debate_core.domain.model_contracts import (
@@ -102,6 +103,12 @@ class CallRecord:
     model_id: str | None
     input_tokens: int | None
     output_tokens: int | None
+    repaired: str | None = None
+    """For a `model.repair` call, the prompt it repairs: its route is the repair's when it has one
+    (v1-e09-t16)."""
+    effort: str | None = None
+    """The effort the answer was given at, as its route reports it; `None` for a refused answer, which
+    names no route, and for a route that sets none."""
 
 
 class CountingRouter:
@@ -130,6 +137,7 @@ class CountingRouter:
                     refused.model_id,
                     usage.input_tokens if usage is not None else None,
                     usage.output_tokens if usage is not None else None,
+                    repaired=repaired_prompt_id(prompt),
                 )
             )
             raise
@@ -139,6 +147,8 @@ class CountingRouter:
                 response.route.model_id,
                 response.usage.input_tokens,
                 response.usage.output_tokens,
+                repaired=repaired_prompt_id(prompt),
+                effort=None if response.route.effort is None else response.route.effort.value,
             )
         )
         if isinstance(response.output, CardSelection):

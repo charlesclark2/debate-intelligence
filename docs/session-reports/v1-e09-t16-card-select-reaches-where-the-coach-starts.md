@@ -442,9 +442,17 @@ No change: 1.2.0 is recorded exactly as released.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
-<!-- ACCEPTED / CHANGES_REQUESTED -->
+**Verdict:** ACCEPTED (ac1 and the three rulings; ac2's recordings are next, so no pull request yet)
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-15 (Chicago)
 
 **Notes:**
+
+* Checked against the worktree: clean tree, eight commits; every changed path is in the amended `constraints.packages` (the Q1 and Q2 rulings, carried as spec comments). No live model call, no change to prod routing, `config/promoted.yaml` or card.markup.
+* ac1 PASS: 1.3.0 registered and locked, 1.2.0 unchanged (Q3); red first (16 failed, 1 error) for the repair route, the candidates and the harness; 11 mutants all caught. Q1's condition is shown by `test_prod_routes_hold.py` (69 cases, every shipped prompt and its repair on prod's real router stack). Q2's setting is built red first, left unset, refused by prod.
+* Deviations 1 and 2 accepted (scope as ruled; the repair route general, which matches `prompts/README.md`).
+* 1.3.0's figures come from the dev split only, as counts: accepted. No contract change: accepted.
+* The affected set is left to CI: the set is 845 of 845 files since `settings.py` changed, and run 4 died on a full disk caused by other work on the Mac; the 60 tests it hit pass by name. CI runs the rest.
+* The operator's nine recordings are accepted as written: the five dev blocks on one non-Wednesday day, the four held-out blocks on another, each held-out only once. The routing file's comment still says the key is read from the checkout's `.env`; since v1-e05-t25 the key lives in `~/.debate-research/dev.env`. If the first block stops on a missing key, that is the cause (no call is made), and the session fixes the reading before any other block.
+* After the recordings the session replays, commits the reports and `docs/data/card-span-select-candidates.md`, applies the rule, and appends to this report for a later review. The PM then rules on any dev move. Plain `scripts/task pr` follows that review.
+* Follow-ups for the next PM batch: the dev routing comment's key sentence; doctor showing a repair's route (joins v1-e09-t14).

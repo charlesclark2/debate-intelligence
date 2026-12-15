@@ -1407,6 +1407,17 @@ class ModelSettings(SettingsGroup):
         ),
     )
 
+    card_markup_version: PromptVersion | None = Field(
+        default=None,
+        description=(
+            "The card.markup version `cut` marks up with, in dev only; unset is the version "
+            "config/promoted.yaml pins with debate_core.application.card_selection.CARD_MARKUP_VERSION, "
+            "which prod always runs (v1-e09-t13, the PM's ruling of 2026-12-15, in v1-e09-t16's pattern). "
+            "It is set in config/profiles/dev.toml only when a candidate has passed the task's rule, and it "
+            "must name a registered card.markup version. Prod refuses it."
+        ),
+    )
+
     @field_validator("provider")
     @classmethod
     def _fake_or_routed(cls, value: ModelProvider) -> ModelProvider:
@@ -2008,6 +2019,7 @@ def load_settings(
 
     _refuse_stand_in_endpoints_outside_dev(settings, sources)
     _refuse_a_card_select_version_in_prod(settings, sources)
+    _refuse_a_card_markup_version_in_prod(settings, sources)
     settings.attach_field_sources(sources)
     return settings
 
@@ -2047,6 +2059,18 @@ def _refuse_a_card_select_version_in_prod(settings: Settings, sources: Mapping[s
             "models.card_select_version",
             sources,
             "prod selects with the card.select version config/promoted.yaml pins and no other",
+            "A version of its own is dev's trial of a candidate; prod moves only when a promotion pins it",
+        )
+
+
+def _refuse_a_card_markup_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.card_markup_version` in prod (`v1-e09-t13`): prod marks up with the card.markup version
+    config/promoted.yaml pins, and a version of its own is dev's trial of a candidate."""
+    if settings.environment is Environment.PROD and settings.models.card_markup_version is not None:
+        raise _refused_setting(
+            "models.card_markup_version",
+            sources,
+            "prod marks up with the card.markup version config/promoted.yaml pins and no other",
             "A version of its own is dev's trial of a candidate; prod moves only when a promotion pins it",
         )
 

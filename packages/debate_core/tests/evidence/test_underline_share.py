@@ -117,12 +117,13 @@ def test_only_the_selection_s_words_are_counted(numbered: NumberedSnapshot) -> N
 
 
 def test_a_passage_edge_ends_a_word(numbered: NumberedSnapshot) -> None:
-    """Two passages, P1 0-5 ("Dry o", words "Dry" and "o") and P2 0-9 ("Kilns cut"): 4 words. "Dry o"
-    underlined whole is 2 of them; the rest of "oak" outside the passage is not a word of the card."""
+    """Two passages, P1 0-5 ("Dry o", words "Dry" and "o") and P2 0-9 ("Kilns cut"): 4 words. The "o"
+    underlined (4-5) is the whole of that word, so 1 of 4; were "oak" (4-7) the word, 1 of its 3
+    characters would not count, and the share would be 0."""
     selection = _selection((1, 0, 1, 5), (2, 0, 2, 9))
-    markup = _markup((1, 0, 5, "underline"))
 
-    assert underline_share(markup, selection, numbered) == pytest.approx(2 / 4)
+    assert underline_share(_markup((1, 4, 5, "underline")), selection, numbered) == pytest.approx(1 / 4)
+    assert underline_share(_markup((1, 0, 5, "underline")), selection, numbered) == pytest.approx(2 / 4)
 
 
 def test_spans_that_overlap_are_counted_once(numbered: NumberedSnapshot) -> None:

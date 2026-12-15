@@ -321,9 +321,33 @@ Q3. ac2's coach confirmation: the proposals are in the report's "Card type propo
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-14
 
 **Notes:**
+
+* Validated against the worktree: clean tree at `399b6bf`, 13 files changed against dev, every one
+  inside `constraints.packages` apart from this report and the spec's phase. No golden case's text or
+  spans changed, no existing metric changed, and no model was called.
+* ac1 PASS on the evidence (red 57 failed, 7 passed with each pass explained; green 67; 13 mutants
+  caught; byte-identical reruns; the operator's own runs reproduced docs/data). ac2 PASS: the coach
+  confirmed every card type on 2026-12-14 in the session, five changed as recorded. The Goal is
+  `Succeeded`, so the close is a plain `scripts/task pr`, which overtakes the Q3 ruling.
+* The result is the point of the task and is accepted as recorded: on held-out, the hybrid's
+  selection F1 gain is +0.034 with a 95% interval of -0.028 to +0.116, so it is not resolved, and
+  underline recall's loss nearly is. Future prompt changes (t16 onward) are judged by this script's
+  paired interval.
+* Deviation 1 (`card_types.json`): ruled A on 2026-12-14. Deviation 2 (reading the local replay
+  detail and snapshots read-only on the operator's Mac): accepted, no model call and no cassette
+  replay, and the report-only measures run without them. Deviation 3 (the by-type breakdown in the
+  new script, not in `run_card_span_eval.py`'s report): accepted, it keeps every committed baseline
+  replaying.
+* Affected set: stopped at the 600-second limit twice, at about 97% with no failure, under machine
+  load of 28 to 46. No shared test ground. Accepted, the rest goes to the pull request's `ci`.
+* Follow-ups the PM files: the 8 new files are outside pyright's include list, so CI does not type
+  check them (E41 P3); the model's role vocabulary has no `answers` or `kritik` and never guesses
+  `internal_link`, carried to v1-e09-t17; the noise-floor second recording, offered to t16.
+* Dev moved (PM batch 12-15b and the site back-merge) with no file in common. Close: commit this
+  verdict, `scripts/task sync`, then `scripts/task pr`.

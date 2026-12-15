@@ -456,3 +456,143 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * The operator's nine recordings are accepted as written: the five dev blocks on one non-Wednesday day, the four held-out blocks on another, each held-out only once. The routing file's comment still says the key is read from the checkout's `.env`; since v1-e05-t25 the key lives in `~/.debate-research/dev.env`. If the first block stops on a missing key, that is the cause (no call is made), and the session fixes the reading before any other block.
 * After the recordings the session replays, commits the reports and `docs/data/card-span-select-candidates.md`, applies the rule, and appends to this report for a later review. The PM then rules on any dev move. Plain `scripts/task pr` follows that review.
 * Follow-ups for the next PM batch: the dev routing comment's key sentence; doctor showing a repair's route (joins v1-e09-t14).
+
+## Dev results, 2026-12-15 (appended after the PM's review)
+
+The operator ran the setup and the five dev recordings on 2026-12-15. Each printed `record exit=0`,
+and none was refused. Everything below was done offline from this worktree: no model was called, and
+nothing was committed under `tests/evals/baselines/` or `docs/data/`. Those wait for held-out, as
+does the rule. Below are scores, counts and case IDs only.
+
+### The recordings, replayed
+
+Each root was replayed on dev against its recording, into a folder outside every checkout
+(`~/.debate-intelligence/t16-select-candidates/dev-replays`). Each replay printed
+`this replay reproduces the recording`. The cost is the recording's.
+
+| Run | Calls | Repairs | card.select repairs | Cost |
+|---|---|---|---|---|
+| 1.3.0, medium | 45 | 5 | 0 | $0.9132 |
+| 1.3.0, high | 45 | 5 | 0 | $0.9386 |
+| 1.2.0, medium | 43 | 3 | 0 | $0.7971 |
+| 1.2.0, high | 44 | 4 | 0 | $1.1075 |
+| 1.1.0 again (noise sample), medium | 46 | 6 | 0 | $0.8413 |
+
+**Repairs and routes, counted from each root's cassettes.**
+
+* **card.select:** no card.select call needed a repair in any run, so this task's repair route did
+  not come into play in the recordings.
+* **The other repairs:** all 23 repaired card.markup, and each was answered by
+  `anthropic.claude-sonnet-4-6` on Bedrock, the class route.
+* **Every card.select call:** all 20 per run were answered by `claude-sonnet-5-5` on `anthropic_api`,
+  at the run's effort (medium or high).
+* **Every card.markup call:** answered by Sonnet 4.6 on Bedrock.
+
+The noise sample therefore ran exactly the committed hybrid's configuration. The committed hybrid's
+five repairs were card.markup's too.
+
+### Paired against the committed 1.1.0 hybrid, dev cards (20 cards, 20 articles)
+
+`scripts/compare_card_span_reports.py` was run with the committed split-all hybrid report as the
+baseline, `--split dev`, both arms' local detail and the snapshot copies. The method is t15's: 10,000
+resamples of the articles, seed 20261215, and a difference is resolved when its interval excludes 0.
+
+| Run | Selection F1 | Difference | 95% interval | Resolved | Underline recall difference | Underline F1 difference |
+|---|---|---|---|---|---|---|
+| hybrid 1.1.0 (baseline) | 0.530 | | | | | |
+| 1.1.0 again (noise sample) | 0.556 | +0.025 | -0.050 to +0.114 | no | +0.056 (-0.020 to +0.153) | +0.043 |
+| 1.2.0, medium | 0.539 | +0.008 | -0.106 to +0.114 | no | -0.014 | -0.004 |
+| 1.2.0, high | 0.609 | +0.079 | -0.044 to +0.219 | no | +0.041 | +0.042 |
+| 1.3.0, medium | 0.611 | +0.081 | -0.005 to +0.166 | no | +0.014 | -0.006 |
+| 1.3.0, high | 0.642 | +0.111 | +0.015 to +0.208 | yes | +0.017 | -0.002 |
+
+Token-level selection F1 agrees with character-level within 0.004 on every row. No underline
+difference is resolved.
+
+**The noise floor.** Two recordings of one configuration differ by:
+
+* +0.025 in selection F1, unresolved;
+* +0.056 in underline recall and +0.043 in underline F1, both unresolved.
+
+Card by card, 7 of the 20 cards moved by more than 0.1 in selection F1 between the two runs:
+
+* up: `ld-006`, `pf-022`, `pf-026`;
+* down: `ld-016`, `pf-010`, `policy-003`, `policy-015`.
+
+The median card moved 0.024. So a single card's change of 0.1 is within one recording's noise. Only a
+macro difference whose interval excludes 0 says more than that.
+
+**Cards that moved by more than 0.1 in selection F1 against the hybrid:**
+
+| Run | Up | Down | Within 0.1 |
+|---|---|---|---|
+| noise sample | 3 | 4 | 13 |
+| 1.2.0, medium | 6 (`ld-006`, `ld-016`, `ld-017`, `pf-011`, `pf-024`, `pf-026`) | 5 (`pf-010`, `pf-033`, `policy-003`, `policy-014`, `policy-015`) | 9 |
+| 1.2.0, high | 7 (`ld-006`, `ld-016`, `pf-011`, `pf-022`, `pf-024`, `pf-026`, `pf-033`) | 4 (`ld-003`, `policy-003`, `policy-014`, `policy-015`) | 9 |
+| 1.3.0, medium | 8 (`ld-006`, `ld-016`, `pf-008`, `pf-010`, `pf-011`, `pf-024`, `pf-026`, `policy-011`) | 2 (`policy-003`, `policy-015`) | 10 |
+| 1.3.0, high | 10 (`ld-006`, `ld-016`, `ld-017`, `pf-008`, `pf-011`, `pf-022`, `pf-024`, `pf-026`, `policy-006`, `policy-011`) | 2 (`ld-013`, `policy-015`) | 8 |
+
+`policy-015` is down in every run, the noise sample included. The coach noted that its type depends
+on which safeguards the card is about (t15).
+
+**Length, what 1.3.0 was written to change.** These are means over the 20 dev cards, and each card's
+cut length (characters) is over the coach's on the same card:
+
+| Run | Selection precision | Selection recall | Median cut over the coach's | Cards cut at least as long as the coach |
+|---|---|---|---|---|
+| hybrid 1.1.0 (committed) | 0.804 | 0.443 | 0.57 | 5 |
+| 1.1.0 again (noise sample) | 0.862 | 0.476 | 0.57 | 4 |
+| 1.2.0, medium | 0.748 | 0.507 | 0.63 | 8 |
+| 1.2.0, high | 0.844 | 0.571 | 0.67 | 7 |
+| 1.3.0, medium | 0.768 | 0.603 | 0.87 | 10 |
+| 1.3.0, high | 0.765 | 0.674 | 1.01 | 11 |
+
+**By card type,** on 1.3.0 at high against the hybrid:
+
+* selection F1 rises for link (4 cards, 0.467 to 0.571), impact (4, 0.416 to 0.534) and answers
+  (8, 0.609 to 0.757), and slightly for internal-link (3, 0.735 to 0.785);
+* the one uniqueness card is 0 in both arms;
+* the model's underlined share of its own selection falls to 0.98 times the coach's, from the
+  hybrid's 1.53.
+
+All of these types have 1 to 8 cards, so no type difference is established.
+
+**What dev can and cannot say.** 1.3.0's length and start-point figures were read off these same 20
+dev cards, so its dev gain is partly fitted to them. Effort high helps both candidates. The spec's
+rule is judged on held-out selection F1 alone, and no prompt was changed after these results.
+
+### The comparison commands
+
+From this worktree; each takes about 15 seconds. `B` is the committed hybrid, `R` the recordings'
+folder. The two variables first:
+
+```zsh
+B=tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json; R=${HOME}/.debate-intelligence/t16-select-candidates
+```
+
+Then one comparison per run. This one is 1.3.0 at high; the others change the candidate's report name
+and its detail folder:
+
+```zsh
+uv run --frozen scripts/compare_card_span_reports.py --baseline ${B} --candidate ${R}/dev-replays/card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__dev.json --split dev --detail ~/.debate-intelligence/hybrid-select-5-5-medium/detail --detail ${R}/select-1.3.0-high/detail --snapshots ~/.debate-intelligence/golden-snapshots
+```
+
+The noise sample's report has the same name as the dev detail that the committed hybrid's own folder
+keeps. So its detail folder goes first, or the script reads the hybrid's and stops ("is not of the run
+… records (ld-003)"):
+
+```zsh
+uv run --frozen scripts/compare_card_span_reports.py --baseline ${B} --candidate ${R}/dev-replays/card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6__dev.json --split dev --detail ${R}/noise-select-1.1.0-medium/detail --detail ~/.debate-intelligence/hybrid-select-5-5-medium/detail --snapshots ~/.debate-intelligence/golden-snapshots
+```
+
+### The held-out blocks need no change
+
+Each held-out block records into its candidate's own root, on the routing copy that root's dev
+recording used: same model, same effort. The harness's checks, the folder free of other models and
+efforts, therefore pass as they did for dev. None of the recordings needed a card.select repair, so
+nothing in the repair route is untested by a dev replay that held-out would newly reach. The noise
+sample has no held-out block.
+
+The name clash above affects only the comparison's `--detail` order, not any recording. The PM's
+note about where the Claude key is read did not arise: every dev block found it. The four held-out
+blocks stand as written, for Thursday 17 December or later, each run once.

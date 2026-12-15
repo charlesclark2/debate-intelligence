@@ -15,13 +15,16 @@ from __future__ import annotations
 import base64
 import inspect
 import json
+import logging
 import os
+from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, Final
 
 import pytest
 
+from debate_api.app_logging import INFO_LOGGERS
 from debate_api.configuration import CookieKeys, CookieKeysNotSet, parse_cookie_keys
 from debate_api.cookies import SESSION_COOKIE, CookieSealer, session_payload
 
@@ -32,6 +35,27 @@ DOCKERFILE: Final = Path(__file__).resolve().parents[1] / "Dockerfile"
 def world(auth_world: Any) -> Any:
     """This file's world: sign-in alone: no index, no sources and no landscape bundles (`v1-e39-t20`)."""
     return auth_world
+
+
+@pytest.fixture
+def logging_as_it_was() -> Iterator[None]:
+    """The root logger's handlers and level, and every app-log `INFO` logger's level, put back after the test.
+
+    The app factory configures the app log first (`configure_app_logging`): it adds a root handler and
+    opens the index holder's logger at `INFO`, process-wide. Left in place, a later test in the same
+    worker that captures the holder's lines inside a level block also captured its fixtures' lines
+    (`test_search_index_holder_app_log.py`, found by v1-e05-t25's affected-set run).
+    """
+    root = logging.getLogger()
+    handlers, root_level = list(root.handlers), root.level
+    levels = {name: logging.getLogger(name).level for name in INFO_LOGGERS}
+    yield
+    for handler in list(root.handlers):
+        if handler not in handlers:
+            root.removeHandler(handler)
+    root.setLevel(root_level)
+    for name, level in levels.items():
+        logging.getLogger(name).setLevel(level)
 
 
 def signed_in(world: Any, username: str = "debater.one", *groups: str) -> Any:
@@ -265,6 +289,7 @@ def test_two_32_byte_keys_are_accepted() -> None:
     assert "current" not in repr(keys) or base64.b64encode(current).decode() not in repr(keys)
 
 
+@pytest.mark.usefixtures("logging_as_it_was")
 def test_the_app_refuses_to_start_on_the_placeholder_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     """uvicorn's factory as it calls it, with Parameter Store holding Terraform's placeholder."""
     import debate_api.container as container

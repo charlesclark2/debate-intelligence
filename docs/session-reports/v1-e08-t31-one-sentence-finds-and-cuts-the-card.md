@@ -183,9 +183,34 @@ Exit 8 or 9 is also a result to record, with its statuses.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-14
 
 **Notes:**
+
+* Validated against the worktree: clean tree at d819239, 24 files changed against dev, matching "Files
+  changed". ac1 and ac2 PASS on the evidence given (red then green, six mutants caught by assertions,
+  whole command recorded then replayed with no live router). ac3 is the coach's live find, so the Goal
+  stays InProgress: close with `scripts/task pr --partial`.
+* Rulings checked in the diff: `search.claim` 1.0.0 is on `high_volume`, locked and pinned; the cut need
+  is the coach's sentence (mutant 1); the reading prints before the search; `search` and `auto_cut` are
+  shared, not forked (`search_run.py`); feeds, settings, credentials and store sync are untouched. The
+  prompt asks for queries and ids only, never evidence text.
+* Deviation 1 (`config/promoted.yaml` and `prompts/prompts.lock.json` outside `constraints.packages`):
+  accepted, both are required by the lock and promotion checks. The PM adds them to the spec's packages
+  in the next batch.
+* Deviation 2 (installed-build smoke stops before the cut): accepted. The whole command in replay is
+  covered by `test_find_command.py`; a provider stand-in for the smoke tier is a follow-up (E41 P3).
+* Decisions accepted as built: optional `--output` named from the sentence, required `--topic`,
+  arguments limited to the topic's event, a budget refusal of the reading falls open and then stops on
+  the first cut with exit 9, the reading on stderr and in `--json` as `data.claim`, concurrency 2.
+* Affected set: hit the 600-second limit at 94% with no failure, under heavy machine load, and the
+  branch touches no shared test ground. Accepted, the rest goes to the pull request's `ci`.
+* `NEVER_WRITE_A_BUCKET` gains `find` in `test_bucket_mode_lock.py`, which v1-e40-t51 is also working
+  in. Whichever merges second keeps both changes.
+* Dev moved (v1-e05-t25) with no file in common with this branch. Close: commit this verdict,
+  `scripts/task sync`, then `scripts/task pr --partial`.
+* Follow-ups the PM files: the spec's packages (deviation 1); a provider stand-in for the smoke tier;
+  passing the reading's argument and need to cutting stays with v1-e09-t17.

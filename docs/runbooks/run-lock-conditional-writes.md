@@ -42,6 +42,17 @@ written. Whether that deserves a statement of its own is a question for the PM
 a writer that reads the current entity tag and writes over it with `If-Match`: that is a
 compare-and-swap, and the policy cannot tell a holder from a tool that read first.
 
+**Nor does it cover the state files** under `reports/sync/state/` and `reports/sync/landscape/`,
+which the run writes blind. What kept writing them, and the lock, from a laptop was `store sync`: a
+`--pull` copied everything under `reports/sync/` into the data directory's `objects/`, and a later
+`--push --apply` sent the copies back, the state files over the cloud run's and the lock into this
+deny. Since `v1-e40-t27` `store sync` never moves anything under `reports/sync/`, either way and in
+either mode, and its table says how many objects it left there on a `RUN LOCK AND STATE` line. A copy
+an older pull left under `<data_dir>/objects/reports/sync/` is read by nothing, and stays where it is.
+A test in `debate_core` (`test_run_lock_key_is_the_bucket_policys.py`) reads `main.tf` as text and
+fails when `run_lock_key` and the code's `RUN_LOCK_KEY` differ, or when the deny's resource stops
+naming `local.run_lock_key`, so the deny cannot go on guarding a key nothing writes.
+
 ## When
 
 * **After `v1-e40-t07` has merged into `dev`.** Plan and apply from a checkout on `origin/dev`, never

@@ -245,7 +245,7 @@ class TestSyncPlansByDefault:
         self, buckets: S3Client, dev_data_dir: Path
     ) -> None:
         write_local_object(dev_data_dir, MANIFEST_KEY, MANIFEST_BODY)
-        put_remote_object(buckets, DEV_BUCKET, "reports/sync/old.json", b"{}")
+        put_remote_object(buckets, DEV_BUCKET, "reports/hsld26/old.json", b"{}")
 
         data = envelope_of(invoke("--json", "store", "sync"))["data"]
 
@@ -294,7 +294,7 @@ class TestSyncPlansByDefault:
 
     def test_the_prefix_filter_narrows_the_run(self, buckets: S3Client, dev_data_dir: Path) -> None:
         write_local_object(dev_data_dir, MANIFEST_KEY, MANIFEST_BODY)
-        write_local_object(dev_data_dir, "reports/sync/run.json", b"{}")
+        write_local_object(dev_data_dir, "reports/hsld26/run.json", b"{}")
 
         invoke("store", "sync", "--prefix", "manifests/", "--apply")
 
@@ -535,14 +535,14 @@ class TestSkipReasons:
         """One manifest pushed by this machine, so journaled, and one report the bucket already held."""
         write_local_object(dev_data_dir, MANIFEST_KEY, MANIFEST_BODY)
         invoke("store", "sync", "--apply")
-        write_local_object(dev_data_dir, "reports/sync/run.json", b"{}")
-        put_remote_object(buckets, DEV_BUCKET, "reports/sync/run.json", b"{}")
+        write_local_object(dev_data_dir, "reports/hsld26/run.json", b"{}")
+        put_remote_object(buckets, DEV_BUCKET, "reports/hsld26/run.json", b"{}")
 
         data = envelope_of(invoke("--json", "store", "sync"))["data"]
         table = invoke("store", "sync")
 
         assert data["skipped_reasons"] == {
-            "identical": {"count": 1, "key_prefixes": ["reports/sync"]},
+            "identical": {"count": 1, "key_prefixes": ["reports/hsld"]},
             "journaled": {"count": 1, "key_prefixes": ["manifests/hs"]},
         }
         assert "MANIFESTS:" not in flattened(table)
@@ -767,6 +767,94 @@ def assert_the_unmapped_blob_refusal(result: Result) -> None:
     error = envelope_of(result)["error"]
     assert error["code"] == "UNSYNCABLE_KEYSPACE"
     assert error["message"] == UNMAPPED_BLOB_REFUSAL
+
+
+# ------------------------------------------------------------------------------------------------
+# store sync never moves reports/sync/, the weekly run's lock and state (v1-e40-t27)
+# ------------------------------------------------------------------------------------------------
+
+RUN_LOCK = "reports/sync/run-lock.json"
+RUN_LOG = "reports/sync/state/caselist-sync-runs.jsonl"
+DOWNLOAD_LEDGER = "reports/sync/state/caselist-sync-download-starts.json"
+
+
+def run_lock_and_state_line(count: int) -> str:
+    return (
+        f"RUN LOCK AND STATE: {count} object(s) under reports/sync/ left as they are on both sides. store "
+        "sync never moves the weekly run's lock or its state: the run and its seed write them."
+    )
+
+
+def the_copies_an_earlier_pull_left(data_dir: Path) -> None:
+    for key in (RUN_LOCK, RUN_LOG, DOWNLOAD_LEDGER):
+        write_local_object(data_dir, key, b'{"an earlier pull": "copied this"}\n')
+
+
+class TestTheRunLockAndStateAreNotSynced:
+    """In local mode, which this module's installation is: the bucket holds no lock, so a push applies."""
+
+    @pytest.mark.parametrize("direction", [(), ("--pull",)])
+    def test_a_dry_run_says_what_it_left_out_by_count_on_a_line_of_its_own(
+        self, buckets: S3Client, dev_data_dir: Path, direction: tuple[str, ...]
+    ) -> None:
+        the_copies_an_earlier_pull_left(dev_data_dir)
+        put_remote_object(buckets, DEV_BUCKET, RUN_LOCK, b'{"state": "free", "the bucket\'s": true}\n')
+        put_remote_object(
+            buckets, DEV_BUCKET, "reports/sync/state/caselist-sync-openev-deliveries.json", b"{}\n"
+        )
+
+        result = invoke("store", "sync", *direction)
+
+        assert result.exit_code == ExitCode.OK, result.stdout
+        assert run_lock_and_state_line(4) in flattened(result)
+        for name in ("run-lock.json", "caselist-sync-runs", "download-starts", "openev-deliveries"):
+            assert name not in result.stdout + result.stderr
+
+    def test_the_json_counts_reports_sync_as_its_own_kind_of_skip(
+        self, buckets: S3Client, dev_data_dir: Path
+    ) -> None:
+        the_copies_an_earlier_pull_left(dev_data_dir)
+        put_remote_object(buckets, DEV_BUCKET, "reports/sync/landscape/seeded.json", b"{}\n")
+
+        for direction in ((), ("--pull",)):
+            data = envelope_of(invoke("--json", "store", "sync", *direction))["data"]
+            assert data["skipped_reasons"] == {
+                "run_lock_and_state": {"count": 4, "key_prefixes": ["reports/sync"]}
+            }
+            assert data["counts"]["would_delete"] == 0
+
+    def test_a_push_of_the_copies_an_earlier_pull_left_sends_none_of_them(
+        self, buckets: S3Client, dev_data_dir: Path
+    ) -> None:
+        """A bucket with no lock: in local mode the push applies, and it would have put a lock there."""
+        the_copies_an_earlier_pull_left(dev_data_dir)
+        write_local_object(dev_data_dir, MANIFEST_KEY, MANIFEST_BODY)
+
+        result = invoke("store", "sync", "--apply")
+
+        assert result.exit_code == ExitCode.OK, result.stdout
+        assert run_lock_and_state_line(3) in flattened(result)
+        assert remote_keys(buckets, DEV_BUCKET) == [MANIFEST_KEY]
+
+    def test_a_pull_brings_none_of_it_down(self, buckets: S3Client, dev_data_dir: Path) -> None:
+        for key in (RUN_LOCK, RUN_LOG, DOWNLOAD_LEDGER):
+            put_remote_object(buckets, DEV_BUCKET, key, b'{"the bucket\'s": true}\n')
+        put_remote_object(buckets, DEV_BUCKET, MANIFEST_KEY, MANIFEST_BODY)
+
+        result = invoke("store", "sync", "--pull", "--apply")
+
+        assert result.exit_code == ExitCode.OK, result.stdout
+        assert (dev_data_dir / "objects" / MANIFEST_KEY).read_bytes() == MANIFEST_BODY
+        assert not (dev_data_dir / "objects" / "reports" / "sync").exists()
+
+    def test_a_run_with_nothing_under_reports_sync_has_no_such_line(
+        self, buckets: S3Client, dev_data_dir: Path
+    ) -> None:
+        write_local_object(dev_data_dir, MANIFEST_KEY, MANIFEST_BODY)
+
+        result = invoke("store", "sync")
+
+        assert "RUN LOCK AND STATE" not in result.stdout + result.stderr
 
 
 class TestTheStaleCopyNoteComesBeforeThePlan:

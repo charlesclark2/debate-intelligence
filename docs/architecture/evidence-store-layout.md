@@ -139,9 +139,9 @@ copy restored from it. Four keys or prefixes hold it.
 | `reports/sync/landscape/` | The landscape's state (`v1-e40-t19`, the PM's ruling of 2026-11-25): `seeded.json`, the marker the one seed writes last; and per caselist `<caselist>/classifications.jsonl` (the classification cache: topic, taxonomy version, override digest, prompt version, item fingerprint, and a result of ids, a confidence, a method, a role and a rationale quoting only taxonomy aliases and override headings), `<caselist>/scan-acceptances.jsonl` and `<caselist>/review/<topic>-review-queue.csv` and `-placements.csv` (normalized headings with counts). No environment in the keys: the bucket is the environment's | None: no evidence text, cite, school, team code or path | `landscape state seed` (once, then only with `--replace`); the weekly run's landscape stage; `landscape report --restored-copy --publish` after the seed. A save that would lose cache entries is refused unless a taxonomy move explains them | Never. The queue and the listing are rewritten by each report; the cache grows, or drops a topic's entries only when it moves to a new taxonomy version |
 | `manifests/_run-state/` | The run-state bundle, `run-state.tar.gz`: the data directory's manifests and a compacted copy of its SQLite database | **Yes**: the manifests' paths and the database's school and team codes | A bucket-mode run, only when every snapshot it records is confirmed in the bucket and none is withheld; the seed; a removal's rewrite | Only by `caselist remove`, under `EvidenceRemoval`, which purges its noncurrent versions after its rewrite is confirmed |
 
-`store sync` skips `manifests/_run-state/` either way and on either side, as it skips
-`manifests/_suppression/` and `parsed/`: the bundle's rules are its writers', and a copy would keep
-none of them. A run never creates the lock: a bucket with no lock object has no run state, and a
+`store sync` skips `manifests/_run-state/` and everything under `reports/sync/` either way and on
+either side (`v1-e40-t27`), as it skips `manifests/_suppression/` and `parsed/`: their rules are their
+writers', and a copy would keep none of them. A run never creates the lock: a bucket with no lock object has no run state, and a
 bucket-mode command refuses it before it restores or writes anything. Neither credential needs a
 grant it did not already hold: the everyday policy reads and writes every key above, and a
 conditional write needs `s3:PutObject` alone; the removal credential's listing and deleting of

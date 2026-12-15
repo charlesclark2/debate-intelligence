@@ -885,3 +885,20 @@ which one applies. The difference cannot change a decision unless a recording la
   alone, because `settings.py` reaches the root conftest and the whole selection is affected. The pull
   request's CI runs it.
 
+## PM review (final)
+
+**Verdict:** ACCEPTED
+
+**Reviewed by / date:** PM, 2026-12-15. The session recorded the review at the PM's request, as the PM
+wrote it.
+
+**Notes:**
+
+* **Deviation 3: accepted.** `tests/smoke/test_cut_smoke.py` is added to `constraints.packages`, with
+  this ruling as a comment. Planting the answer for each card.select version a dev build may ask for
+  is the right fix, since validate-dev runs the same smoke.
+* **Threshold: the committed figure applies.** The revert condition is dev selection F1 for card.select
+  1.2.0 at high below 0.568758. The spec's comment gives only that figure.
+* `uv run scripts/validate_specs.py` → `OK: 727 files, 41 epics, 664 tasks, 22 releases`, after both
+  spec changes (commit `3db5b00`).
+

@@ -260,9 +260,15 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
-<!-- ACCEPTED / CHANGES_REQUESTED -->
+**Verdict:** ACCEPTED
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-14 (Chicago)
 
 **Notes:**
+
+* Checked against the worktree: the tree is clean; three commits on top of the start commit; changes only in `packages/debate_cli/tests/bucket_mode` (conftest plus two guard tests), the report and the Goal phase, all within `constraints.packages`. No product code changed, `tests/conftest.py` untouched, nothing forbidden used (no skip or deselect, no per-test timeout, no live AWS).
+* ac1 PASS: the cause is named (real-clock 0.5 s pacing sleeps against bounds shorter than the directory needs, a CPU figure that leaves out killed xdist workers, and the `load` scheduler's tail), and the leaked renewal thread is found and fixed. 20 of 20 `-n auto` runs and 5 of 5 `-n 0` runs passed, 351 each, every one under hard_stop with a watchdog. Both guards shown red first. Goal Succeeded stands.
+* Deviations accepted: (1) the cause is mostly not the spec's lead; (2) loop bounds of 400 s and 2,400 s, since 115 s cannot hold this directory and the watchdog would have shown a stall at any bound; (3) the loops ran in the session, per the PM's ruling; (4) the five `-n 0` runs side by side at the operator's request, the harder condition.
+* Reaching the lock's private `_stop_renewing` and `_renewer` from the fixture is accepted for now; the public stop is filed as a follow-up.
+* Dev has moved since the start: b4e2b74 (e08-t31) added one line to `test_bucket_mode_lock.py`, which this branch does not change. Sync, then run `uv run pytest packages/debate_cli/tests/bucket_mode` once under hard_stop 400 and the affected set again, then plain `scripts/task pr`.
+* Follow-ups to file in the next PM batch: `affected_tests.py --run` uses `--dist worksteal` (E41, P3); working agreement 10's 115 s bound and the bucket_mode directory (PM amends the agreement); a shared paced-clock fixture for the other CLI pull tests (E40, P3); bucket-mode botocore and moto CPU (E40, P3); a public stop for a lock's renewal (E40, P3); a note on hard_stop's TERM-then-KILL with the bucket lock.

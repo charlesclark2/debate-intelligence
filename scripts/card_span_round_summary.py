@@ -86,6 +86,10 @@ DEFAULT_BASELINE: Final = (
 )
 """The Sonnet 4.6 baseline v1-e09-t03 committed: card.select and card.markup 1.0.0."""
 DEV: Final = "dev"
+MARKUP_SPANS_RAISED_IN: Final = "1.3.0"
+"""The `card.markup` version whose span limit is `MAX_MARKUP_SPANS`, 300 (v1-e09-t13)."""
+EARLIER_MARKUP_SPAN_LIMIT: Final = 100
+"""The span limit `card.markup` 1.0.0 to 1.2.0 tell the model, and that a round on them is counted against."""
 CHANGES: Final = ("improved", "unchanged", "dropped")
 DETAIL_NAME: Final = "detail.json"
 
@@ -158,12 +162,21 @@ def card_changes(round_report: Mapping[str, Any], kept: Mapping[str, Any]) -> li
     return changes
 
 
-def span_counts(detail: Mapping[str, Mapping[str, Any]], order: Sequence[str]) -> dict[str, Any]:
-    """The most markup spans on any card, and the cards at the span limit.
+def span_counts(
+    detail: Mapping[str, Mapping[str, Any]], order: Sequence[str], markup_version: str
+) -> dict[str, Any]:
+    """The most markup spans on any card, and the cards at the span limit of `markup_version`.
 
     A card's spans are its accepted `card.markup` answer's underlines and highlights together, the
     count `MAX_MARKUP_SPANS` caps; the schema refuses more, so a card at the limit has exactly that.
+    The cap was 100 until v1-e09-t13 raised it to 300 with `card.markup` 1.3.0. A round before 1.3.0
+    told the model 100, so it is counted against 100 (the PM's ruling Q7 of 2026-12-15).
     """
+    limit = (
+        MAX_MARKUP_SPANS
+        if _version_key(markup_version) >= _version_key(MARKUP_SPANS_RAISED_IN)
+        else EARLIER_MARKUP_SPAN_LIMIT
+    )
     counts = {
         case_id: len(detail[case_id]["model"]["underline"]) + len(detail[case_id]["model"]["highlight"])
         for case_id in order
@@ -172,14 +185,23 @@ def span_counts(detail: Mapping[str, Mapping[str, Any]], order: Sequence[str]) -
     return {
         "most": most,
         "most_cards": [case_id for case_id in order if most and counts[case_id] == most],
-        "at_limit": [case_id for case_id in order if counts[case_id] >= MAX_MARKUP_SPANS],
-        "limit": MAX_MARKUP_SPANS,
+        "at_limit": [case_id for case_id in order if counts[case_id] >= limit],
+        "limit": limit,
     }
 
 
 # --------------------------------------------------------------------------------------------
 # The shape targets
 # --------------------------------------------------------------------------------------------
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def _markup_version(report: Mapping[str, Any]) -> str:
+    (version,) = [prompt["version"] for prompt in report["prompts"] if prompt["prompt_id"] == "card.markup"]
+    return str(version)
 
 
 def _median(values: Sequence[float]) -> float | None:
@@ -297,7 +319,7 @@ def summarize(
         "replaces": (None if kept_report is None else replaces_kept(ours, kept_report, theirs)),
         "kept_round": None if kept is None else kept.stem,
         "against_kept": None if kept_report is None else card_changes(ours, kept_report),
-        "spans": span_counts(round_detail, order),
+        "spans": span_counts(round_detail, order, _markup_version(ours)),
         "run": {key: ours["totals"][key] for key in ("calls", "repairs", "cost_usd")},
         "shape": {
             "coach": _coach_shape(cases, texts, order),

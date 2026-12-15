@@ -1581,3 +1581,60 @@ def test_a_report_s_name_says_an_effort_other_than_medium_and_medium_reports_kee
     assert _report(world, stem)["prompt_routes"] == {"card.select": SELECT_ON_5_5_HIGH}
     assert harness.main(world.cli_arguments("--as-recorded", str(world.reports / f"{stem}.json"))) == 0
     assert not (world.reports / f"{HYBRID_STEM}.json").exists()
+
+
+def _repair_one_selection_on(world: InventedWorld, model_id: str) -> None:
+    """Record PF_CARD again with a first selection the guard refuses and a repair that answers, then stamp
+    the selection and its repair as `model_id`'s and the markup as Sonnet 4.6's: how the hybrid repairs a
+    selection since v1-e09-t16."""
+    import asyncio  # noqa: PLC0415
+
+    from debate_core.application.card_selection import CardSelector  # noqa: PLC0415
+    from debate_core.application.structured_output import StructuredOutputGuard  # noqa: PLC0415
+    from debate_core.integrations.models.model_mode import ModelMode  # noqa: PLC0415
+    from debate_core.integrations.models.prompt_registry import PromptRegistry  # noqa: PLC0415
+    from debate_core.integrations.models.record_replay import RecordReplayModelRouter  # noqa: PLC0415
+    from debate_core.testing.fakes.model_router import ScriptedModelRouter  # noqa: PLC0415
+
+    folder = world.cassettes / "complex_reasoning"
+    answers = [PF_CARD.refused_select_answer(), PF_CARD.select_answer(), PF_CARD.markup_answer()]
+    router = RecordReplayModelRouter(
+        ScriptedModelRouter(answers, model_id=SONNET_4_6),
+        mode=ModelMode.RECORD,
+        cassette_dir=folder,
+        environ={},
+    )
+    selector = CardSelector(StructuredOutputGuard(router, PromptRegistry.load(REPO_ROOT / "prompts")))
+    loaded = world.loaded[PF_CARD.case_id]
+    selected = asyncio.run(selector.select(loaded, PF_CARD.need))
+    asyncio.run(selector.mark_up(loaded, selected, PF_CARD.need))
+    assert _answer_prompt_on(folder, "card.select", model_id) > 0
+    assert _answer_prompt_on(folder, "model.repair", model_id) == 1
+
+
+def test_a_hybrid_replay_holds_card_select_s_repair_to_card_select_s_model(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The repair went on card.select's route, so Sonnet 5.5 answering it is the hybrid's own answer; the
+    same answer held to the class route would be refused as another route's recording."""
+    world, routing_file = _hybrid_world(tmp_path)
+    _repair_one_selection_on(world, SONNET_5_5)
+
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+    report = _report(world, HYBRID_STEM)
+    assert report["totals"]["repairs"] == 1
+    assert report["answered_by"] == sorted([SONNET_5_5, SONNET_4_6])
+
+
+def test_a_hybrid_replay_refuses_card_select_s_repair_answered_by_the_class_route_s_model(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, routing_file = _hybrid_world(tmp_path)
+    _repair_one_selection_on(world, SONNET_5_5)
+    assert _answer_prompt_on(world.cassettes / "complex_reasoning", "model.repair", SONNET_4_6) == 1
+
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 2
+    assert (
+        f"card.select was answered by {SONNET_4_6}, not by its route's model {SONNET_5_5}"
+        in capsys.readouterr().err
+    )

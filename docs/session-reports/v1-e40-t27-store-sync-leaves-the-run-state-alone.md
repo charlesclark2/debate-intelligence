@@ -158,9 +158,34 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-14
 
 **Notes:**
+
+Accepted. Commit this verdict, `scripts/task sync` (dev moved by the PM's batch 2026-12-14b, which
+touches only specs and session reports), then plain `scripts/task pr`.
+
+1. **Built as specified and as ruled.** Nothing under `reports/sync/` is planned or moved, pull or
+   push, in either mode, on either side, and a destination-only key is skipped rather than deleted.
+   The dry run gives a count-only line. A push after a pull leaves the lock and state files' bytes,
+   entity tags and version counts unchanged on a versioned moto bucket. The red run showing the push's
+   own lease taken over by a stale copy is the clearest proof of the bug. The main.tf test reads the
+   Terraform as text and also pins the deny's resource, with three planted breaks. Four mutants,
+   including the trailing slash that keeps `reports/sync-runs/` moving, are each caught.
+2. **A new skip kind, `run_lock_and_state`: accepted.** It keeps it apart from `manifests/_run-state/`
+   in `--json` and in the counts.
+3. **Deviation 1, the guide and the layout doc: accepted.** Both would otherwise describe the old
+   behaviour. The guide's added `run_state` kind fixes an older omission.
+4. **Deviation 2, four example keys moved off `reports/sync/`: accepted.** They used the prefix as an
+   ordinary report, which it no longer is. They were moved in the red commit and passed there, so the
+   tests assert what they did before.
+5. **The affected set** stopped at the 600-second bound at 72% with no failure, under a load average of
+   about 32 from other sessions (agreement 10's second case). The nearest files, the bucket-mode lock
+   tests and the remove smoke pin passed by name. The moto hang (v1-e40-t51) did not occur. Left to CI.
+6. **Follow-ups the PM files (E40, p3):** `store get` of a `reports/sync/` key with no `--output`
+   refuses or points to `--output`; the illustrative `reports/sync/…` key in the object-store port, the
+   fs store and the contract suite moves to `reports/sync-runs/`. The optional stale-copy dry-run note
+   is left out.

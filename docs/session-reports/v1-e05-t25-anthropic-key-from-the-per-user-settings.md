@@ -210,9 +210,32 @@ holds no key. Once it passes, the PM can set the Goal to `Succeeded`.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-14
 
 **Notes:**
+
+Accepted. Commit this verdict, `scripts/task sync` (dev moved by specs-only PM batches), then
+`scripts/task pr --partial`: the Goal stays `InProgress` until ac2, the coach's `doctor --claude`
+from his home folder on a dev pre-release that carries this, is recorded.
+
+1. **Built as ruled.** The key is read from `~/.debate-research/dev.env` only; prod's file refuses it
+   by name with the routing reason, and a test ties that reason to the prod routing file. Precedence
+   (environment, then `.env`, then the per-user file) is pinned step by step. Doctor names the source
+   and prints no form of the key, checked down to any four consecutive characters. Red first (21
+   failures, each the missing behaviour), five mutants each caught. The loader's existing mode check
+   covers the file, and the runbook says so.
+2. **Deviation 1, `debate_core.integrations.claude_platform`: accepted.** The finding, its hint and the
+   refusal live there, and keeping the logic in debate_core is right. The PM adds the package to the
+   spec in the next batch.
+3. **Deviation 2, `debate_api/tests/test_session_lifetimes.py`: accepted.** A pre-existing logging leak
+   between tests in one worker, proven to fail without this branch, fixed test-only with the same
+   restore fixture `test_app_logging.py` uses. Good diagnosis.
+4. **The consequence noted** (any dev command from any folder now finds the key) is accepted: the
+   budget guard and the Console spend limit cap it, tests never read the real file, and sessions make
+   no real calls.
+5. **The affected set** is every file through the root conftest; it stopped at the bound at 97% with no
+   failure after the fix (agreement 10's second case). Left to CI.
+6. **Operator follow-ups 1 to 4 are accepted as written**; the PM records ac2 from step 4's row.

@@ -1,9 +1,10 @@
 """A routing file may give one prompt its own route: `prompt_routes` (v1-e09-t12; the PM, 2026-12-12).
 
-The hybrid the coach asked for cuts with `card.select` on Sonnet 5.5 (anthropic_api) and `card.markup` and
-`model.repair` on Sonnet 4.6 (Bedrock), all three declaring `complex_reasoning`. A prompt route is read only
-where a call's route is resolved: the router a call is sent to, and the budget guard's pricer. Every real
-router still resolves by task class alone, over a policy in which the prompt's route answers.
+The hybrid the coach asked for cuts with `card.select` on Sonnet 5.5 (anthropic_api) and `card.markup` on
+Sonnet 4.6 (Bedrock), both declaring `complex_reasoning`. A prompt route is read only where a call's route is
+resolved: the router a call is sent to, and the budget guard's pricer. Every real router still resolves by
+task class alone, over a policy in which the prompt's route answers. A `model.repair` call goes on the route
+of the call it repairs (v1-e09-t16): card.select's repair on Sonnet 5.5, card.markup's on Sonnet 4.6.
 
 The "real routers" are scripted fakes, each reporting a model id of its own so a test can tell which one
 answered. Nothing here reaches a model, AWS or the Claude API.
@@ -21,9 +22,11 @@ from typing import Any
 import pytest
 
 from debate_core.application.budget import UnpricedModelError
+from debate_core.application.errors import OutputProblem
 from debate_core.application.ports.model_router import ModelRouter, RoutingConfigError
 from debate_core.application.settings import ConfigurationError, Settings, load_settings
-from debate_core.domain.model_contracts import Effort, ModelPrompt, ModelProvider, TaskClass
+from debate_core.application.structured_output import repair_prompt
+from debate_core.domain.model_contracts import Effort, ModelPrompt, ModelProvider, RenderedPrompt, TaskClass
 from debate_core.integrations.models import RoutingPolicy, build_model_router
 from debate_core.testing.contracts.model_router import ContractPassage
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
@@ -33,6 +36,16 @@ LIVE = {"DEBATE_MODEL_MODE": "live"}
 SELECT = ModelPrompt(prompt_id="card.select", prompt_version="1.1.0", variables={"tag": "Warming kills"})
 MARKUP = ModelPrompt(prompt_id="card.markup", prompt_version="1.1.0", variables={"tag": "Warming kills"})
 REPAIR = ModelPrompt(prompt_id="model.repair", prompt_version="1.0.0", variables={"problems": "none"})
+PROBLEM = OutputProblem(loc=("passages",), type="missing", msg="Field required")
+
+
+def repair_of(prompt: ModelPrompt) -> ModelPrompt:
+    """The guard's own `model.repair` call for an invalid answer to `prompt` (v1-e09-t16)."""
+    return repair_prompt(prompt, RenderedPrompt(user="the request"), ContractPassage, [PROBLEM])
+
+
+SELECT_REPAIR = repair_of(SELECT)
+MARKUP_REPAIR = repair_of(MARKUP)
 
 DEFAULT_ROUTES = """
 version: 1
@@ -362,3 +375,95 @@ def test_a_hybrid_recording_replays_with_no_router_and_keeps_each_answer_s_model
     replayer = build_model_router(settings, mode="replay", environ={}, cassette_dir=cassettes)
     replayed = run(replayer.generate_structured(TaskClass.COMPLEX_REASONING, SELECT, ContractPassage))
     assert replayed.output == ContractPassage.model_validate(ANSWER)
+
+
+# ---------------------------------------------------------------------------------------------
+# A repair goes on the route of the call it repairs (v1-e09-t16)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_repair_of_card_select_goes_on_card_select_s_route_and_a_markup_repair_on_the_class_route(
+    tmp_path: Path,
+) -> None:
+    factories = spies()
+    router = build_model_router(settings_for(tmp_path), environ=LIVE, real_router=dict(factories))
+
+    for prompt in (SELECT_REPAIR, MARKUP_REPAIR):
+        run(router.generate_structured(TaskClass.COMPLEX_REASONING, prompt, ContractPassage))
+
+    assert factories[ModelProvider.ANTHROPIC_API].prompts_answered() == [["model.repair"]]
+    assert factories[ModelProvider.BEDROCK].prompts_answered() == [["model.repair"]]
+    assert usage_models(tmp_path) == [
+        ("model.repair", "claude-model-s"),
+        ("model.repair", "provider-model-a"),
+    ]
+
+
+def test_a_repair_of_a_prompt_with_no_route_of_its_own_takes_model_repair_s_route_when_the_file_has_one(
+    tmp_path: Path,
+) -> None:
+    """card.select's repair still follows card.select; card.markup's, with no route of its own, takes
+    model.repair's route; neither reaches the class route."""
+    routing = HYBRID + (
+        "  model.repair:\n    provider: anthropic_api\n    model_id: claude-model-r\n"
+        "    max_tokens: 2048\n    timeout_seconds: 90\n"
+    )
+    factories = spies()
+    router = build_model_router(settings_for(tmp_path, routing), environ=LIVE, real_router=dict(factories))
+
+    for prompt in (SELECT_REPAIR, MARKUP_REPAIR):
+        run(router.generate_structured(TaskClass.COMPLEX_REASONING, prompt, ContractPassage))
+
+    claude = factories[ModelProvider.ANTHROPIC_API]
+    answered = {
+        policy.resolve(TaskClass.COMPLEX_REASONING).model_id: [
+            call.prompt.prompt_id for call in scripted.calls
+        ]
+        for policy, scripted in claude.built
+    }
+    assert answered == {"claude-model-s": ["model.repair"], "claude-model-r": ["model.repair"]}
+    assert factories[ModelProvider.BEDROCK].prompts_answered() == [[]]
+
+
+def test_a_repair_that_does_not_say_what_it_repairs_stays_on_the_class_route(tmp_path: Path) -> None:
+    factories = spies()
+    router = build_model_router(settings_for(tmp_path), environ=LIVE, real_router=dict(factories))
+
+    run(router.generate_structured(TaskClass.COMPLEX_REASONING, REPAIR, ContractPassage))
+
+    assert factories[ModelProvider.ANTHROPIC_API].prompts_answered() == [[]]
+    assert factories[ModelProvider.BEDROCK].prompts_answered() == [["model.repair"]]
+
+
+def test_the_budget_guard_prices_a_card_select_repair_on_card_select_s_route(tmp_path: Path) -> None:
+    """claude-model-s has no price: card.select's repair is refused before it is sent, as card.select is,
+    while card.markup's repair, on the priced class route, is answered."""
+    factories = spies()
+    router = build_model_router(
+        settings_for(tmp_path, prices=PRICES, budget_usd_daily=5.0), environ=LIVE, real_router=dict(factories)
+    )
+
+    with pytest.raises(UnpricedModelError, match="claude-model-s"):
+        run(router.generate_structured(TaskClass.COMPLEX_REASONING, SELECT_REPAIR, ContractPassage))
+    run(router.generate_structured(TaskClass.COMPLEX_REASONING, MARKUP_REPAIR, ContractPassage))
+
+    assert factories[ModelProvider.ANTHROPIC_API].prompts_answered() == [[]]
+    assert factories[ModelProvider.BEDROCK].prompts_answered() == [["model.repair"]]
+
+
+def test_a_card_select_repair_is_recorded_as_card_select_s_route_s_answer(tmp_path: Path) -> None:
+    cassettes = tmp_path / "cassettes"
+    recorder = build_model_router(
+        settings_for(tmp_path), mode="record", environ={}, real_router=dict(spies()), cassette_dir=cassettes
+    )
+    for prompt in (SELECT_REPAIR, MARKUP_REPAIR):
+        run(recorder.generate_structured(TaskClass.COMPLEX_REASONING, prompt, ContractPassage))
+
+    answered = sorted(
+        (
+            document["request"]["prompt"]["variables"]["failed_prompt"],
+            document["response"]["route"]["model_id"],
+        )
+        for document in (json.loads(path.read_text(encoding="utf-8")) for path in cassettes.rglob("*.json"))
+    )
+    assert answered == [("card.markup@1.1.0", "provider-model-a"), ("card.select@1.1.0", "claude-model-s")]

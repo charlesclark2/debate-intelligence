@@ -203,8 +203,10 @@ prompt_routes:
 
 A prompt route is checked like a generative class's route, and a refusal names it as
 `prompt_routes.<prompt id>`. It answers that prompt's calls whatever task class the prompt declares;
-`model.repair` stays on the class's route unless it has one of its own. The usage log records the model
-that answered each call, and the budget prices the prompt route's model. Two things do not read prompt
+a `model.repair` call goes on the route of the call it repairs when that prompt has one (v1-e09-t16), so
+card.select's repair is answered by card.select's model; any other repair stays on the class's route
+unless `model.repair` has a route of its own. The usage log records the model that answered each call,
+and the budget prices the model of the route that answers. Two things do not read prompt
 routes yet: the first call above tries the class routes' Claude models only, and the promotion manifest
 checks the prod file's class routes only, so prod's routing file has no prompt routes (follow-up work in
 v1-e09-t12's session report).

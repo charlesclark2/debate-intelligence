@@ -56,6 +56,10 @@ generative route and named by its key in a refusal. It is read only where a call
 prompt's route answers every generative class, and the model router factory builds the prompt's real
 router over it, so every real router still resolves by task class alone.
 
+A `model.repair` call goes on the route of the call it repairs when that prompt has a route of its own
+(:func:`routed_prompt_id`, v1-e09-t16): card.select's repair is answered by card.select's model. Any other
+repair takes `model.repair`'s own prompt route when the file gives one, else the class's.
+
 ## Resolving a call
 
 :meth:`RoutingPolicy.resolve` merges a call's :class:`~debate_core.domain.model_contracts.ModelParams`
@@ -74,6 +78,7 @@ first-party Claude API while embeddings and rerank stay on Bedrock.
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Self
@@ -83,6 +88,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from debate_core.application.ports.model_router import RoutingConfigError
 from debate_core.application.settings import Settings
+from debate_core.application.structured_output import repaired_prompt_id
 from debate_core.domain.model_contracts import (
     MAX_OUTPUT_TOKENS,
     MAX_TEMPERATURE,
@@ -90,6 +96,7 @@ from debate_core.domain.model_contracts import (
     MIN_TEMPERATURE,
     Effort,
     ModelParams,
+    ModelPrompt,
     ModelProvider,
     ResolvedRoute,
     TaskClass,
@@ -104,6 +111,7 @@ __all__ = [
     "RoutingFileFinding",
     "RoutingPolicy",
     "check_routing_file",
+    "routed_prompt_id",
 ]
 
 ROUTING_SCHEMA_VERSION = 1
@@ -488,6 +496,19 @@ def check_routing_file(path: Path) -> RoutingFileFinding:
         loads=True,
         routes=tuple(sorted(task_class.value for task_class in policy.routed_task_classes)),
     )
+
+
+def routed_prompt_id(prompt: ModelPrompt, prompt_routes: Collection[str]) -> str:
+    """The prompt id whose route a call of `prompt` takes, given the ids that have one (v1-e09-t16).
+
+    A call's own, except a `model.repair` call whose failed prompt has a route of its own: that prompt's,
+    so a repair is answered by the model of the call it repairs. The router a call is sent to and the
+    budget guard's pricer both read it, so the route that answers is the route that is priced.
+    """
+    repaired = repaired_prompt_id(prompt)
+    if repaired is not None and repaired in prompt_routes:
+        return repaired
+    return prompt.prompt_id
 
 
 def _check_prompt_route(prompt_id: str, route: ModelRoute) -> None:

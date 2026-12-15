@@ -16,9 +16,12 @@ from typing import Any, Final
 
 import yaml
 
-from debate_core.domain.model_contracts import Effort, ModelProvider, TaskClass
+from debate_core.application.errors import OutputProblem
+from debate_core.application.structured_output import repair_prompt
+from debate_core.domain.model_contracts import Effort, ModelPrompt, ModelProvider, RenderedPrompt, TaskClass
+from debate_core.evidence.selection_contract import CardSelection
 from debate_core.integrations.models.prompt_registry import PromptRegistry
-from debate_core.integrations.models.routing_policy import RoutingPolicy
+from debate_core.integrations.models.routing_policy import RoutingPolicy, routed_prompt_id
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[3]
 CONFIG: Final = REPO_ROOT / "config"
@@ -71,6 +74,24 @@ def test_dev_routing_sends_card_selection_on_the_route_the_hybrid_was_measured_o
         "max_tokens": select.max_tokens,
         "effort": select.effort.value,
     }
+
+
+def test_card_select_s_repair_goes_on_card_select_s_route_and_markup_s_on_the_class_route() -> None:
+    """A repair goes on the route of the call it repairs (v1-e09-t16): card.select's repair is answered by
+    Sonnet 5.5, as card.select is; card.markup's by Sonnet 4.6, as the hybrid's five repairs were."""
+    policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
+    rendered = RenderedPrompt(user="the request")
+    problem = [OutputProblem(loc=(), type="missing", msg="invented")]
+
+    def repair_route(failed: str) -> str:
+        repair = repair_prompt(
+            ModelPrompt(prompt_id=failed, prompt_version="1.1.0"), rendered, CardSelection, problem
+        )
+        routed = routed_prompt_id(repair, policy.prompt_routes.keys())
+        return policy.for_prompt(routed).resolve(TaskClass.COMPLEX_REASONING).model_id
+
+    assert repair_route("card.select") == "claude-sonnet-5-5"
+    assert repair_route("card.markup") == "anthropic.claude-sonnet-4-6"
 
 
 def test_markup_and_repair_stay_on_the_class_route_the_hybrid_was_measured_on() -> None:

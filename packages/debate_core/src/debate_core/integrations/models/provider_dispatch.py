@@ -12,7 +12,8 @@ guard, so those wrap every provider's calls as they wrap Bedrock's::
 A routing file's prompt routes (v1-e09-t12) are dispatched one step further out, by
 :class:`PromptRouteRouter`: a prompt with a route of its own has real routers of its own, built over the
 policy :meth:`~debate_core.integrations.models.routing_policy.RoutingPolicy.for_prompt` gives it, and
-every other call goes to the class routes' routers.
+every other call goes to the class routes' routers. A `model.repair` call goes with the call it repairs
+(:func:`~debate_core.integrations.models.routing_policy.routed_prompt_id`, v1-e09-t16).
 
 `ProviderDispatchRouter` reads nothing but the policy's provider for each task class. Which model,
 region and parameters a call takes is still each router's own resolution of the same policy, so a
@@ -36,7 +37,7 @@ from debate_core.domain.model_contracts import (
     RerankResponse,
     TaskClass,
 )
-from debate_core.integrations.models.routing_policy import RoutingPolicy
+from debate_core.integrations.models.routing_policy import RoutingPolicy, routed_prompt_id
 
 __all__ = ["PromptRouteRouter", "ProviderDispatchRouter"]
 
@@ -83,7 +84,8 @@ class PromptRouteRouter:
 
     Every other call, embeddings and rerank included, goes to `classes`, the router of the file's class
     routes. Which prompt a call is of is the one thing read here: the routers it is handed were each
-    built over the policy that prompt resolves under, so each still resolves by task class alone.
+    built over the policy that prompt resolves under, so each still resolves by task class alone. A
+    `model.repair` call is of the prompt it repairs when that prompt has a router here (v1-e09-t16).
     """
 
     def __init__(self, classes: ModelRouter, prompts: Mapping[str, ModelRouter]) -> None:
@@ -101,7 +103,8 @@ class PromptRouteRouter:
         schema: type[OutputT],
         params: ModelParams | None = None,
     ) -> ModelResponse[OutputT]:
-        return await self.router_for(prompt.prompt_id).generate_structured(task_class, prompt, schema, params)
+        routed = routed_prompt_id(prompt, self._prompts.keys())
+        return await self.router_for(routed).generate_structured(task_class, prompt, schema, params)
 
     async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
         return await self._classes.embed(texts)

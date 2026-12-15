@@ -12,15 +12,16 @@ four things in this order:
    invalid answer arrives as :class:`~debate_core.application.errors.InvalidModelOutput` carrying
    its problems and none of its values, whichever router produced it.
 3. **Repairs an invalid answer exactly once** with the registered `model.repair` prompt, on the same
-   task class route and parameters (ac4). The repair request carries the failed call's own prompt,
-   rendered by the registry exactly as the call was (same id, version and variables, unchanged and
-   never re-authored), followed by `model.repair`'s instructions with the schema and the filtered
-   problems (the PM's review of 2026-10-24). It never holds anything from the answer that failed.
-   An answer that never called the schema's tool is invalid output like any other and gets the
-   same one repair (ac5). So does a schema-valid answer that the call's `check` refuses: the
-   checks that need more than the schema, such as card selection offsets against their snapshot
-   (v1-e05-t06-card-selection-contract). Its problems are the check's, and like every problem
-   they hold no part of the answer.
+   task class route and parameters (ac4). Where a routing file gives the failed call's prompt a route of
+   its own, the repair goes on that route too (:func:`repaired_prompt_id`, v1-e09-t16). The repair
+   request carries the failed call's own prompt, rendered by the registry exactly as the call was (same
+   id, version and variables, unchanged and never re-authored), followed by `model.repair`'s
+   instructions with the schema and the filtered problems (the PM's review of 2026-10-24). It never
+   holds anything from the answer that failed. An answer that never called the schema's tool is invalid
+   output like any other and gets the same one repair (ac5). So does a schema-valid answer that the
+   call's `check` refuses: the checks that need more than the schema, such as card selection offsets
+   against their snapshot (v1-e05-t06-card-selection-contract). Its problems are the check's, and like
+   every problem they hold no part of the answer.
 4. **Raises** :class:`~debate_core.application.model_errors.ModelOutputError` with `attempts=2`
    when the repair is invalid too (ac2). There is no default, partial or best-effort result on any
    path, whatever the policy says (ac3).
@@ -92,6 +93,7 @@ __all__ = [
     "StructuredResult",
     "missing_tool_call",
     "repair_prompt",
+    "repaired_prompt_id",
     "validate_model_output",
 ]
 
@@ -362,6 +364,23 @@ def repair_prompt(
             ],
         },
     )
+
+
+def repaired_prompt_id(prompt: ModelPrompt) -> str | None:
+    """The id of the prompt a `model.repair` call repairs; `None` for any other call (v1-e09-t16).
+
+    Read from the `failed_prompt` variable :func:`repair_prompt` sets, `<prompt id>@<version>`. The router
+    sends a repair on the route of the call it repairs when the routing file gives that prompt a route of
+    its own, so card.select's repair is answered by card.select's model, never another. A repair that
+    does not say what it repairs names nothing, and keeps the class route.
+    """
+    if prompt.prompt_id != REPAIR_PROMPT_ID:
+        return None
+    failed = prompt.variables.get("failed_prompt")
+    if not isinstance(failed, str):
+        return None
+    prompt_id, separator, version = failed.rpartition("@")
+    return prompt_id if separator and prompt_id and version else None
 
 
 def validate_model_output[OutputT: BaseModel](

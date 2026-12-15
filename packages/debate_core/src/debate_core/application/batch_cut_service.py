@@ -197,10 +197,12 @@ def batch_candidates(outcome: SearchOutcome) -> tuple[BatchCandidate, ...]:
 class BatchNeed:
     """What every card of a batch is cut for, and the block heading the bundle files them under."""
 
-    argument: str
-    """The argument, as the model is told it: the taxonomy's label, `Politics DA`."""
+    argument: str | None
+    """The argument, as the model is told it: the taxonomy's label, `Politics DA`. None for a need that
+    names none: a find's sentence is cut for itself alone (v1-e08-t31)."""
     need: str
-    """The need within it: the need's label and description, for the query searched."""
+    """The need within it: the need's label and description, for the query searched; for a find, the
+    coach's sentence."""
     heading: str
     """The bundle's block heading: `Politics DA — Link: health insurance`."""
 

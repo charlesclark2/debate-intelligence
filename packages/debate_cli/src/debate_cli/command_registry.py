@@ -1,7 +1,7 @@
 """Where every `debate-research` command is attached to the root application (v1-e01-t32).
 
 V1 fills `debate_cli/commands/` up over several epics — `verify` (E03), `fetch` (E04), `usage` (E05),
-`search` and `cut` (E08), `daily`, `config`, `crs` (v1-e07-t12), `feeds` (v1-e07-t28), `store`
+`search`, `find` and `cut` (E08), `daily`, `config`, `crs` (v1-e07-t12), `feeds` (v1-e07-t28), `store`
 (v1-e29-t05), `caselist` (E30, E34), `landscape` (E32), `files` (E33) and `tub` (E39) — so registration
 happens in one function,
 :func:`register_commands`, rather than through decorators scattered across modules. Reading it
@@ -73,6 +73,7 @@ from debate_cli.commands import (
     feeds,
     fetch,
     files,
+    find,
     landscape,
     landscape_cassettes,
     landscape_state,
@@ -95,6 +96,7 @@ def register_commands(app: typer.Typer) -> None:
     app.command("fetch")(fetch.fetch)
     app.command("cut")(cut.cut)
     app.command("search")(search.search)
+    app.command("find")(find.find)
     app.command("daily")(daily.daily)
     app.command("usage")(usage.usage)
 

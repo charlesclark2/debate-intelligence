@@ -76,6 +76,13 @@
         "task_class": "complex_reasoning"
       }
     },
+    "search.claim": {
+      "1.0.0": {
+        "body_sha256": "85a38ef2a8852fecf34fb9b41d14432340f99f005189dd8a53bb3a5f09fb62e0",
+        "output_schema": "debate_core.application.claim_reading.ClaimAnswer",
+        "task_class": "high_volume"
+      }
+    },
     "search.expand": {
       "1.0.0": {
         "body_sha256": "1251763a6ee96488c89dc21a1c5ead797467dfe6a2cfaa2cdc4c298f5c66ae4f",

@@ -153,6 +153,7 @@ __all__ = [
     "no_preset_warning",
     "parse_argument_taxonomy",
     "provider_queries",
+    "query_text_problems",
 ]
 
 logger = logging.getLogger(__name__)
@@ -525,20 +526,25 @@ def model_query_problems(expansion: QueryExpansion, *, max_queries: int) -> list
             )
         )
     for index, suggestion in enumerate(expansion.queries):
-        where = ("queries", index, "query")
-        text = suggestion.query
-        if any(not character.isprintable() for character in text):
-            problems.append(OutputProblem(loc=where, type="not_one_line", msg="a query is one line of text"))
-        if len(text.split()) > MAX_MODEL_QUERY_WORDS:
-            problems.append(
-                OutputProblem(
-                    loc=where, type="query_too_long", msg=f"a query has at most {MAX_MODEL_QUERY_WORDS} words"
-                )
+        problems += query_text_problems(suggestion.query, ("queries", index, "query"))
+    return problems
+
+
+def query_text_problems(text: str, where: tuple[str | int, ...]) -> list[OutputProblem]:
+    """What any query a model suggests must be, found at `where` in its answer: one line of at most
+    :data:`MAX_MODEL_QUERY_WORDS` words, and no link. `search.claim`'s queries are held to it too
+    (v1-e08-t31). The messages never quote the query."""
+    problems: list[OutputProblem] = []
+    if any(not character.isprintable() for character in text):
+        problems.append(OutputProblem(loc=where, type="not_one_line", msg="a query is one line of text"))
+    if len(text.split()) > MAX_MODEL_QUERY_WORDS:
+        problems.append(
+            OutputProblem(
+                loc=where, type="query_too_long", msg=f"a query has at most {MAX_MODEL_QUERY_WORDS} words"
             )
-        if "://" in text or "www." in text.casefold():
-            problems.append(
-                OutputProblem(loc=where, type="query_is_a_link", msg="a query is words, not a link")
-            )
+        )
+    if "://" in text or "www." in text.casefold():
+        problems.append(OutputProblem(loc=where, type="query_is_a_link", msg="a query is words, not a link"))
     return problems
 
 

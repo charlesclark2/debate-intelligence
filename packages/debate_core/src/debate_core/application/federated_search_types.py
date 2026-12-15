@@ -126,6 +126,15 @@ class SearchRequest(DomainModel):
         default=None,
         description="The argument and need to expand the query by; None asks the query as typed.",
     )
+    queries: tuple[NonEmptyText, ...] = Field(
+        default=(),
+        exclude_if=lambda queries: not queries,
+        description=(
+            "The queries to ask in place of `query`, in order: `find`'s reading of its sentence "
+            "(v1-e08-t31), whose `query` is the sentence itself. Empty asks `query`. Never with "
+            "`expansion`. Left out of the JSON when empty, so a request without them serializes as before."
+        ),
+    )
     topic_id: NonEmptyText | None = Field(
         default=None,
         exclude_if=lambda topic_id: topic_id is None,
@@ -142,6 +151,12 @@ class SearchRequest(DomainModel):
     def _check_providers_name_someone(self) -> Self:
         if self.providers is not None and not self.providers:
             raise ValueError("providers names at least one provider; leave it out to ask every enabled one")
+        return self
+
+    @model_validator(mode="after")
+    def _check_one_way_to_the_queries(self) -> Self:
+        if self.queries and self.expansion is not None:
+            raise ValueError("a search asks its own queries or its expansion's, not both")
         return self
 
     @model_validator(mode="after")
@@ -169,7 +184,8 @@ class SearchState:
     """What was asked."""
 
     queries: tuple[ProviderQuery, ...]
-    """What every provider will be asked. Starts as the request's own query; expand may change it."""
+    """What every provider will be asked. Starts as the request's own queries, or its query when it gives
+    none; expand may change it."""
 
     expansion: SearchExpansion | None = None
     """How expand turned the request into `queries`, stored with the search; None when it did not."""
@@ -201,11 +217,14 @@ class SearchState:
 
     @classmethod
     def start(cls, search_id: Ulid, request: SearchRequest) -> SearchState:
-        """The state before any stage: one query, the request's own, under its own filters."""
+        """The state before any stage: the request's own queries, or its one query, under its own filters."""
         return cls(
             search_id=search_id,
             request=request,
-            queries=(ProviderQuery(query=request.query, filters=request.filters),),
+            queries=tuple(
+                ProviderQuery(query=query, filters=request.filters)
+                for query in (request.queries or (request.query,))
+            ),
         )
 
     def evolve(

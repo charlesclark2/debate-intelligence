@@ -74,14 +74,12 @@ from typing import Annotated, Any, NoReturn
 import typer
 from pydantic import ValidationError
 
-from debate_cli.container import FederatedSearching
 from debate_cli.context import CliContext, cli_context, command_name
 from debate_cli.exit_codes import ExitCode, exit_code_for_search
 from debate_cli.options.budget import MaxCost
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, OutputMode
 from debate_cli.presenters.search_narrowing import DEFAULT_MAX_RESULTS, SearchCommandLine
 from debate_cli.presenters.search_presenter import (
-    SearchProgress,
     footer_lines,
     outcome_failure,
     results_table,
@@ -93,6 +91,7 @@ from debate_cli.search_auto_cut import (
     auto_cut,
     auto_cut_options,
 )
+from debate_cli.search_run import run_search
 from debate_cli.search_within import search_within
 from debate_core.application.federated_search_types import ExpansionRequest, SearchOutcome, SearchRequest
 from debate_core.application.settings import SearchProviderName
@@ -424,21 +423,8 @@ def _expansion(
 def _searched(
     cli: CliContext, ctx: typer.Context, request: SearchRequest, *, expand_llm: bool
 ) -> SearchOutcome:
-    """Run the search with its progress on stderr, and say why a model expansion fell back, if it did."""
-    progress = SearchProgress(cli.output, command_name(ctx))
-    progress.searching(request.query, request.providers)
-    outcome = _run(_search(cli.services.federated_search(model_expansion=expand_llm), request))
-    progress.searched(outcome)
-    expansion = outcome.search.expansion
-    if expansion is not None and expansion.warning is not None:
-        cli.output.note(f"Warning: {expansion.warning}")
-    return outcome
-
-
-async def _search(searching: FederatedSearching, request: SearchRequest) -> SearchOutcome:
-    """Run the search, closing every provider when it ends, however it ends."""
-    async with searching:
-        return await searching.service.search(request)
+    """Run the search as :func:`~debate_cli.search_run.run_search` does, on this module's `_run`."""
+    return run_search(cli, ctx, request, model_expansion=expand_llm, run=_run)
 
 
 def _write_json(path: Path, payload: dict[str, JsonValue]) -> None:

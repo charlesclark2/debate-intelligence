@@ -219,6 +219,7 @@ NEVER_WRITE_A_BUCKET: Final = {
     "fetch",
     "cut",
     "search",
+    "find",
     "daily",
     "config show",
     "crs refresh",

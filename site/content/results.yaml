@@ -92,33 +92,61 @@ results:
     placing: state qualifying leg
     students: [Marianna Troicki]
 
-  # Whitefish Bay (Blue Dukes), from Charlie on 2026-12-14.
-  - scheduleId: whitefish-bay-home-2026
+  # Whitefish Bay (Blue Dukes), from Charlie on 2026-12-14. Off the schedule since 2026-12-14.
+  - tournament: Whitefish Bay home tournament
+    date: 2026-12-05
     event: lincoln-douglas
     division: novice
     placing: first place
     students: [Daksh Chauhan]
 
-  - scheduleId: whitefish-bay-home-2026
+  - tournament: Whitefish Bay home tournament
+    date: 2026-12-05
     event: lincoln-douglas
     division: novice
     placing: top speaker
     students: [Daksh Chauhan]
 
-  - scheduleId: whitefish-bay-home-2026
+  - tournament: Whitefish Bay home tournament
+    date: 2026-12-05
     event: lincoln-douglas
     division: novice
     placing: third place
     students: [Marianna Troicki]
 
-  - scheduleId: whitefish-bay-home-2026
+  - tournament: Whitefish Bay home tournament
+    date: 2026-12-05
     event: lincoln-douglas
     division: novice
     placing: third speaker
     students: [Marianna Troicki]
 
-  - scheduleId: whitefish-bay-home-2026
+  - tournament: Whitefish Bay home tournament
+    date: 2026-12-05
     event: policy
     division: novice
     placing: third place
     students: [Ian Hubbard, Julia Sample]
+
+  # Badgerland, West Bend and Brookfield East, from Charlie on 2026-12-14.
+  - tournament: Badgerland
+    date: 2026-11-13
+    end: 2026-11-14
+    event: policy
+    division: varsity
+    placing: first place
+    students: [Astrid Clauss, Yvette Nikolova]
+
+  - tournament: West Bend High School
+    date: 2026-11-07
+    event: policy
+    division: varsity
+    placing: first place
+    students: [Astrid Clauss, Yvette Nikolova]
+
+  - tournament: Brookfield East High School
+    date: 2026-11-21
+    event: lincoln-douglas
+    division: varsity
+    placing: third speaker
+    students: [Anya Prakash]

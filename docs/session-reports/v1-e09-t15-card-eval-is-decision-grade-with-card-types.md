@@ -237,6 +237,12 @@ uv run scripts/compare_card_span_reports.py --baseline tests/evals/baselines/car
 uv run scripts/compare_card_span_reports.py --baseline tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --candidate tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json --detail ~/.debate-intelligence/golden-eval --detail ~/.debate-intelligence/hybrid-select-5-5-medium/detail --snapshots ~/.debate-intelligence/golden-snapshots
 ```
 
+**The operator ran both commands on 2026-12-14, before the coach's confirmation.** They reproduced
+`docs/data/card-span-paired-comparison.md`: every row the session checked matched, including both
+selection F1 and underline recall rows, the underline ratio, the by-type cells and the extraction miss
+totals. Both still read "0 of 10" and "0 of 30 cards' types confirmed by the coach", since no case in
+`card_types.json` is confirmed yet. The coach's answers are the open step.
+
 Success: each prints exit status 0 and a Markdown table whose by-type paragraph reads "30 of 30
 cards' types confirmed by the coach" (10 of 10 for held-out).
 

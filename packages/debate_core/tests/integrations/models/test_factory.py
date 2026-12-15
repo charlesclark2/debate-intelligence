@@ -324,7 +324,8 @@ def test_no_setting_chooses_record_replay_or_live(tmp_path: Path) -> None:
     # aws_profile (v1-e05-t08) says which credential a live call is signed with, never whether one is
     # made; claude_workspace_id (v1-e05-t23) which workspace a Claude Platform on AWS call is billed to.
     # The three budgets (v1-e05-t07, the month's v1-e05-t15) say how much may be spent, never whether
-    # a call is made live.
+    # a call is made live. card_select_version (v1-e09-t16) says which card.select version dev's cut
+    # asks, never how it is answered.
     assert set(ModelSettings.model_fields) == {
         "provider",
         "routing_file",
@@ -333,6 +334,7 @@ def test_no_setting_chooses_record_replay_or_live(tmp_path: Path) -> None:
         "budget_usd_per_run",
         "aws_profile",
         "claude_workspace_id",
+        "card_select_version",
     }
     assert [key for key in every_setting if "mode" in key.rsplit(".", 1)[-1]] == []
 

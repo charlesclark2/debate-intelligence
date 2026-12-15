@@ -691,3 +691,23 @@ effort: high on card.select's prompt route in config/model_routing.dev.yaml (dev
   met; dev is the pre-release channel, the move is two lines to undo, and the next recordings measure
   it on dev's own traffic. B is the cautious reading of the caveats above.
 ```
+
+### Checks after the held-out results
+
+* **Tests for what changed:** `… -m pytest tests/evals/card_spans` → `256 passed in 6.25s`.
+* **The docs checks:** `scripts/check_command_blocks.py --base origin/dev` → `OK: no '#' comments in
+  790 shell code blocks in 298 Markdown files`; `scripts/check_links.py` → `OK: 4220 relative links
+  and anchors in 764 Markdown files`; `scripts/docs_index.py --check-descriptions` →
+  `All 79 indexed documents under docs/ have a description`.
+* **The affected set: left to CI, because the run hits the 600-second limit.**
+  `PYTEST_ADDOPTS="-v" .venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`
+  selected `845 of 845 test files`, `25759 items`. At a load average of about 2.5 it reached 96% in
+  600 s (`exit=124`): 24,958 passed, 2 xfailed, no error and 4 failed. The slow tier did not start.
+  The 4 failures are the `-v`, not the branch:
+  * `tests/scripts/test_ci_slow_tests_the_affected_set_reaches.py`, two tests;
+  * `tests/scripts/test_validate_dev_workflow.py`, two tests.
+
+  Each runs `pytest --collect-only` in a subprocess and reads its output, and `PYTEST_ADDOPTS`
+  reaches that subprocess. Rerun by name without it → `4 passed in 9.85s`; two of them with
+  `PYTEST_ADDOPTS="-v"` → `2 failed`. The pull request's CI runs the rest.
+

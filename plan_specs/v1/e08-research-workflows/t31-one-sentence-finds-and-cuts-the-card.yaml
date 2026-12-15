@@ -33,6 +33,8 @@ spec:
     packages:
       - debate_core.application
       - prompts/search
+      - prompts/prompts.lock.json
+      - config/promoted.yaml
       - packages/debate_cli
       - packages/debate_cli/tests
       - packages/debate_core/tests
@@ -68,7 +70,7 @@ spec:
         The coach's first live find on the military AI topic is recorded as counts and
         statuses (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

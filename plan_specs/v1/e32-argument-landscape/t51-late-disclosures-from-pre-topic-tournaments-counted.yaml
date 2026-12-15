@@ -63,7 +63,7 @@ spec:
       description: >-
         The weekly report line, as ruled, by tests on synthetic stores shown failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

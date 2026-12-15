@@ -28,6 +28,7 @@ spec:
     packages:
       - debate_core.application
       - debate_core.integrations.models
+      - debate_core.integrations.claude_platform
       - packages/debate_cli
       - packages/debate_core/tests
       - docs/runbooks
@@ -51,7 +52,7 @@ spec:
         The runbook says where to put the key, and the coach's doctor --claude run from his
         home folder passes (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -456,7 +456,12 @@ def test_a_find_replays_the_whole_command_from_what_record_mode_recorded(
 ) -> None:
     """Record mode asks the stand-in and files every answer under the data directory; replay mode
     answers the reading and every cut from those files alone, with the stand-in gone, and cuts the same
-    cards from the same results."""
+    cards from the same results.
+
+    Record mode refuses to run when `CI=true`. Like the landscape evaluate tests, this test clears the
+    flag: it records the stand-in's answers into its own temporary data directory, never a committed
+    cassette."""
+    monkeypatch.delenv("CI", raising=False)
     monkeypatch.setenv("DEBATE_MODEL_MODE", "record")
     recorded = find_into(tmp_path / "recorded.docx")
     assert recorded.exit_code == ExitCode.OK, recorded.output

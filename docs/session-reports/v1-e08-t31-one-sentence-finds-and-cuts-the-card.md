@@ -91,6 +91,21 @@ The whole-repo checks all pass:
 * `uv run scripts/validate_specs.py`: OK, 725 files, and no warning names this task.
 * `uv run scripts/lock_prompts.py`: locked `search.claim@1.0.0`.
 
+**Fixed after the first CI run on the pull request.** Part `test (5)` failed one test,
+`test_a_find_replays_the_whole_command_from_what_record_mode_recorded`, with
+`RECORDING_REFUSED_ERROR`. Record mode refuses to run when `CI=true`, and this Mac sets no `CI`
+variable, so the test had passed here. The fix is one line of setup: the test clears `CI`, as the
+landscape evaluate tests do. It records a stand-in's answers into its own temporary data directory,
+never a committed cassette.
+
+Evidence:
+* Run by name with `CI=true` before the fix: 1 failed (`RECORDING_REFUSED_ERROR`), the same as CI.
+* After the fix, with `CI=true`:
+  * `test_find_command.py`, `test_find_smoke.py` and `test_claim_reading.py`: 58 passed.
+  * `test_bucket_mode_lock.py`, `test_promotion_manifest.py` and `test_search_command.py`: 239 passed.
+* The affected set was not repeated. It is the same 381 files that hit the 600-second limit above,
+  so the pull request's CI runs it.
+
 ## Files changed
 
 * **`prompts/search/claim.md`, `prompts/prompts.lock.json`, `config/promoted.yaml`:** the new prompt,

@@ -501,9 +501,16 @@ None yet.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
-<!-- ACCEPTED / CHANGES_REQUESTED -->
+**Verdict:** ACCEPTED (ac1 and the build; the sync, the dev setting and ac2's recordings are next, so no pull request yet)
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-15 (Chicago)
 
 **Notes:**
+
+* Checked against the worktree: clean tree, seven commits after the start; ac1's order holds (proposal `4ae28f7`, rulings `ad0f64e`, prompt `84fdebe`). Every changed path is in the amended packages. No live model call; prod's route, `CARD_MARKUP_VERSION` and `config/promoted.yaml` unchanged.
+* The build matches the rulings: 1.3.0 from 1.1.0's text with the numeric targets, the underline-share measure and one corrective re-prompt in the 25-60% band, the answer nearer the band kept and a card never refused for density, 300 spans, the corrected style wording (prod's 4.6 calls carry it from the merge on, as ruled in Q4), each card's first and kept share in the detail.
+* Deviation 1 CONFIRMED: `scripts/run_card_span_eval.py`'s one detail key stays in the packages. Expect it to meet t16's changes to the same script at the sync.
+* Decisions accepted, including strict "nearer" and other errors on the second call raised as from the first.
+* The affected set stopped at 600 s at 98% of the not-slow pass with no failure (every file reached via `enums.py`); the directly reached parts pass by name. Left to CI, as the report says. Run it again after the sync.
+* Next, in order: t16 merges; `scripts/task sync`; the dev-only `card_markup_version` setting, unset, red first; the affected set again; the operator's two recording blocks, one at a time; the comparison into docs/data and Q6's rule applied; then a later review and plain `scripts/task pr`.
+* The two pyright errors in `tests/evals/card_spans/runner.py` join the existing follow-up to put the eval files under pyright's include (E41, P3).

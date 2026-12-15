@@ -369,6 +369,7 @@ spec:
         goalRef: v1-e09-t13-card-markup-for-sonnet-5-5
       dependsOn:
       - t12
+      - t15
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t13-card-markup-for-sonnet-5-5 reports phase Succeeded
@@ -398,5 +399,145 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t14-doctor-and-first-call-read-prompt-routes
+    - id: t15
+      kind: Task
+      name: 'The card-span evaluation reports paired confidence intervals, an extraction-miss metric and a per-type breakdown'
+      description: >-
+        The card-span evaluation reports paired confidence intervals, an extraction-miss
+        metric and a per-type breakdown.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t15-card-eval-is-decision-grade-with-card-types.yaml
+        goalRef: v1-e09-t15-card-eval-is-decision-grade-with-card-types
+      dependsOn:
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t15-card-eval-is-decision-grade-with-card-types reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t15-card-eval-is-decision-grade-with-card-types
+    - id: t16
+      kind: Task
+      name: 'A card.select version cuts where the coach starts and as long as the coach cuts, on Sonnet 5.5'
+      description: >-
+        A card.select version cuts where the coach starts and as long as the coach cuts, on
+        Sonnet 5.5.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t16-card-select-reaches-where-the-coach-starts.yaml
+        goalRef: v1-e09-t16-card-select-reaches-where-the-coach-starts
+      dependsOn:
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t16-card-select-reaches-where-the-coach-starts reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t16-card-select-reaches-where-the-coach-starts
+    - id: t17
+      kind: Task
+      name: 'Cutting guidance chosen by card type is tested with the coach''s labels before it is wired to --need'
+      description: >-
+        Cutting guidance chosen by card type is tested with the coach's labels before it is
+        wired to --need.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml
+        goalRef: v1-e09-t17-card-type-guidance-oracle-experiment
+      dependsOn:
+      - t16
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t17-card-type-guidance-oracle-experiment reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t17-card-type-guidance-oracle-experiment
+    - id: t18
+      kind: Task
+      name: 'The model names sentences and words by id, not character offsets'
+      description: >-
+        The model names sentences and words by id, not character offsets.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml
+        goalRef: v1-e09-t18-spans-by-sentence-and-word-ids
+      dependsOn:
+      - t16
+      - t13
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t18-spans-by-sentence-and-word-ids reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t18-spans-by-sentence-and-word-ids
+    - id: t19
+      kind: Task
+      name: 'Card prompts carry a few worked examples, chosen by similarity to the need'
+      description: >-
+        Card prompts carry a few worked examples, chosen by similarity to the need.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml
+        goalRef: v1-e09-t19-few-shot-examples-for-select-and-markup
+      dependsOn:
+      - t16
+      - t13
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t19-few-shot-examples-for-select-and-markup reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t19-few-shot-examples-for-select-and-markup
+    - id: t20
+      kind: Task
+      name: 'Cite accuracy is measured, dates come from htmldate, and quals are written from the author''s bio'
+      description: >-
+        Cite accuracy is measured, dates come from htmldate, and quals are written from the
+        author's bio.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t20-cite-accuracy-measured-and-quals-written.yaml
+        goalRef: v1-e09-t20-cite-accuracy-measured-and-quals-written
+      dependsOn:
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t20-cite-accuracy-measured-and-quals-written reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t20-cite-accuracy-measured-and-quals-written
+    - id: t21
+      kind: Task
+      name: 'Extraction favours recall and marks headings, captions and quotes, measured by the extraction-miss metric'
+      description: >-
+        Extraction favours recall and marks headings, captions and quotes, measured by the
+        extraction-miss metric.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t21-extraction-keeps-the-whole-argument.yaml
+        goalRef: v1-e09-t21-extraction-keeps-the-whole-argument
+      dependsOn:
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t21-extraction-keeps-the-whole-argument reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t21-extraction-keeps-the-whole-argument
 status:
   phase: Pending

@@ -1,0 +1,98 @@
+# TASK v1-e09-t17-card-type-guidance-oracle-experiment - Cutting guidance chosen by card type is tested with the coach's labels before it is wired to --need
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t17-card-type-guidance-oracle-experiment
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Cutting guidance chosen by card type is tested with the coach's labels before it is wired to --need"
+spec:
+  # Filed by the PM, 2026-12-15, from the card-cutting accuracy research (project files
+  # platform/card-cutting-accuracy-research.md, recommendation section 5, steps 3-5), approved by
+  # the coach 2026-12-14 as a P2 after Blake: start it once no other P1 or P2 is ready.
+  description: >-
+    By the research's labels, uniqueness cards score .19 selection F1 on both models, against
+    .52-.78 for the others: the coach cuts the status-quo lede, the model looks for a claim. Add
+    a card_type_guidance block to the card.select candidate from v1-e09-t16 (one prompt, one
+    block per type, drafted from the research and corrected by the coach; no separate prompts),
+    filled from v1-e09-t15's labels. Run all 30 cards on 5.5 with 3 samples, paired against the
+    same version without the block. Go if overall selection F1 improves and no type is worse by
+    more than 0.05. If it goes, wire the type from what the debater already gives: search
+    --need's taxonomy need and --argument's family (k is kritik) for search --auto-cut and cut
+    --argument/--need, an optional --type on cut, and today's prompt when no type is known. The
+    markup block follows v1-e09-t13.
+  priority: 2
+  constraints:
+    packages:
+      - prompts/card
+      - debate_core.application
+      - debate_core.evidence
+      - packages/debate_cli
+      - packages/debate_cli/tests
+      - packages/debate_core/tests
+      - tests/evals
+      - tests/fixtures
+      - docs/data
+      - config/argument_taxonomy.yaml
+    forbidden:
+      - A live model call by a session (the operator records)
+      - A separate prompt per type
+      - The model guessing the type it is cut for
+      - Changing prod routing or config/promoted.yaml
+  context:
+    - kind: TaskRef
+      name: v1-e09-t16-card-select-reaches-where-the-coach-starts
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The coach approves the per-type guidance text (operator), and the oracle
+        experiment's paired result, overall and per type, is in docs/data (operator
+        records).
+    - id: ac2
+      description: >-
+        If it goes, the type reaches card.select from --need and --argument for both search
+        --auto-cut and cut, with the no-type fallback, by tests shown failing first; if not,
+        the report says why and nothing is wired.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t17-card-type-guidance-oracle-experiment-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Cutting guidance chosen by card type is tested with the coach's labels before it is wired to
+    --need.
+  goalRef:
+    name: v1-e09-t17-card-type-guidance-oracle-experiment
+  graph:
+    nodes:
+      - id: card-type-guidance-oracle-experiment
+        kind: Task
+        name: Type guidance tested
+        description: >-
+          Cutting guidance chosen by card type is tested with the coach's labels before it
+          is wired to --need.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Type guidance tested tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, card_type or select]
+status:
+  phase: Pending

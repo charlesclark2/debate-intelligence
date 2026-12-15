@@ -98,6 +98,10 @@ budget_usd_monthly = 100.0
 # of DebateDevBedrockInvoker, as `terraform -chdir=infrastructure/envs/dev output bedrock_profile_name`
 # reports it, written here for the same reason as storage.s3.aws_profile. A name, not a secret.
 aws_profile = "debate-dev-bedrock"
+# card_select_version: the card.select version `cut` selects with in dev (v1-e09-t16, the PM's ruling of
+# 2026-12-14). Left unset, dev selects with 1.1.0, the version config/promoted.yaml pins, as prod does.
+# It is set here, as one line such as card_select_version = "1.3.0", only after the operator has
+# recorded the candidates and the PM has ruled under that task's rule. Prod's settings refuse it.
 
 [caselist]
 # The E34 gate of docs/policies/caselist-data-use.md. Off by default in

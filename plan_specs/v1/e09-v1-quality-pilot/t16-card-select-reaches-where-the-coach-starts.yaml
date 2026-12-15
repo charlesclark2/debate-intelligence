@@ -32,15 +32,30 @@ spec:
     zero and the PM rules so.
   priority: 2
   constraints:
+    # PM ruling, 2026-12-14, Q1: A. The repair route is chosen and priced in debate_core.integrations.models,
+    # the eval harness must hold a select repair to card.select's model and two efforts apart, and one
+    # runbook sentence was wrong after the change. Condition: prod's resolved routes stay exactly as they
+    # are for every prompt, repair included, shown by a test comparing prod's routes before and after; if
+    # repair following card.select would move a prod route, the follow applies to dev only.
+    # PM ruling, 2026-12-14, Q2: A. A dev-only card.select version setting (config/profiles/dev.toml), read
+    # where cut builds its CardSelector (debate_cli's container), tests red first. It stays unset, so dev
+    # cuts with 1.1.0; tests show prod and config/promoted.yaml unchanged. Setting it is a one-line change
+    # made only after the operator records and the PM rules under this task's rule.
+    # PM ruling, 2026-12-14, Q3: A. card.select 1.2.0 is re-tested exactly as released.
     packages:
       - prompts/card
       - debate_core.application
       - debate_core.evidence
+      - debate_core.integrations.models
       - config
+      - scripts/run_card_span_eval.py
+      - packages/debate_cli/src/debate_cli/container.py
+      - packages/debate_cli/tests/test_cut_command.py
       - packages/debate_core/tests
       - tests/fixtures
       - tests/evals
       - docs/data
+      - docs/runbooks
     forbidden:
       - A live model call by a session (the operator records)
       - Recording held-out more than once per candidate and effort

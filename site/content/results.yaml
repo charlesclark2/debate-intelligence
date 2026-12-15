@@ -44,7 +44,7 @@
 season: '2026-27'
 
 # The day this file was last changed. Update it with every edit: the page shows it.
-revised: 2026-10-30
+revised: 2026-12-14
 
 # The words around the results. House style: no em dashes, and no acronym left unexplained.
 labels:
@@ -91,3 +91,34 @@ results:
     division: novice
     placing: state qualifying leg
     students: [Marianna Troicki]
+
+  # Whitefish Bay (Blue Dukes), from Charlie on 2026-12-14.
+  - scheduleId: whitefish-bay-home-2026
+    event: lincoln-douglas
+    division: novice
+    placing: first place
+    students: [Daksh Chauhan]
+
+  - scheduleId: whitefish-bay-home-2026
+    event: lincoln-douglas
+    division: novice
+    placing: top speaker
+    students: [Daksh Chauhan]
+
+  - scheduleId: whitefish-bay-home-2026
+    event: lincoln-douglas
+    division: novice
+    placing: third place
+    students: [Marianna Troicki]
+
+  - scheduleId: whitefish-bay-home-2026
+    event: lincoln-douglas
+    division: novice
+    placing: third speaker
+    students: [Marianna Troicki]
+
+  - scheduleId: whitefish-bay-home-2026
+    event: policy
+    division: novice
+    placing: third place
+    students: [Ian Hubbard, Julia Sample]

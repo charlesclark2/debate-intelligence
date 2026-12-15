@@ -56,6 +56,20 @@ students:
     consentReference: MC-2026-003
     season: '2026-27'
     dateChecked: 2026-10-27
+  # The two Policy partners named in the Whitefish Bay home tournament results: forms confirmed
+  # on file by Charlie on 2026-12-14, references assigned by him the same day.
+  - publishedName: Julia Sample
+    publishedForm: full-name-and-class-year
+    graduationYear: 2029
+    consentReference: MC-2026-004
+    season: '2026-27'
+    dateChecked: 2026-12-14
+  - publishedName: Ian Hubbard
+    publishedForm: full-name-and-class-year
+    graduationYear: 2030
+    consentReference: MC-2026-005
+    season: '2026-27'
+    dateChecked: 2026-12-14
 # Example of the shape, for when the first entry is added:
 #   - publishedName: Jordan Rivera
 #     publishedForm: full-name-and-class-year

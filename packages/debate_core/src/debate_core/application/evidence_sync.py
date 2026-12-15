@@ -42,7 +42,7 @@ cannot delete, and removing evidence is an operator procedure with its own crede
 still worth doing: it is how an operator notices that the bucket holds a corpus their laptop does
 not.
 
-## Four things a sync never moves, either way
+## Five things a sync never moves, either way
 
 * **`manifests/_suppression/`** — the suppression list and the removal log. They are append-only
   and merged as a set union by `caselist remove` and `unsuppress`
@@ -68,6 +68,15 @@ not.
   rules are theirs (saved only when every snapshot it records is confirmed, never with a manifest
   the publisher withholds), and a sync that copied it would keep none of them. Skipped whatever is
   on either side, as `parsed/` is, never `would_delete`.
+* **`reports/sync/`** — the weekly run's lock, `reports/sync/run-lock.json`, its state files under
+  `reports/sync/state/` and the landscape's state under `reports/sync/landscape/` (`v1-e40-t27`). The
+  lock changes only by compare-and-swap, and the bucket policy refuses a blind write of it
+  (`v1-e40-t07`); the state files are written by the run as it goes, and the seed. A pull used to copy
+  them into `<data_dir>/objects/reports/sync/`, which nothing reads (the data directory keeps its
+  state files at its top), and a push from that machine sent the copies back: the lock blind, which the
+  bucket refuses, stopping the push there, and the state files blind too, over the cloud run's. Skipped whatever is on either side, as `parsed/` is, never
+  `would_delete`. `reports/sync-runs/` and `reports/sync-run-details/` are not under it and move as
+  any report does.
 
 A push also leaves out **a blob that only rows at a path a removal holds name** (`v1-e30-t22`): the
 bytes a build from before `v1-e30-t13` imported at a removed file's path, which `caselist publish`
@@ -174,6 +183,7 @@ __all__ = [
     "EVIDENCE_PREFIXES",
     "JOURNAL_DIRECTORY",
     "PARSED_STORE_PREFIX",
+    "RUN_LOCK_AND_STATE_PREFIX",
     "EvidenceSyncService",
     "HeldBackDigests",
     "JournalEntry",
@@ -250,6 +260,15 @@ PARSED_STORE_PREFIX = f"{PARSED_PREFIX}/"
 """
 
 
+RUN_LOCK_AND_STATE_PREFIX = "reports/sync/"
+"""The weekly run's lock and state, which a sync plans `skipped` either way (`v1-e40-t27`).
+
+`RUN_LOCK_KEY`, every `state_key`, the backfile ledger and `LANDSCAPE_STATE_PREFIX` are under it, which
+`test_evidence_sync_leaves_the_run_state_alone.py` checks from those constants. With its slash, so that
+`reports/sync-runs/` and `reports/sync-run-details/`, the run records, are not.
+"""
+
+
 class SyncDirection(StrEnum):
     """Which way evidence is moving."""
 
@@ -321,6 +340,10 @@ class SkipKind(StrEnum):
     RUN_STATE = "run_state"
     """Under `manifests/_run-state/`, either way and on either side: the run-state bundle, which a
     bucket-mode run, the seed and a removal write, and nothing copies (`v1-e40-t04`)."""
+
+    RUN_LOCK_AND_STATE = "run_lock_and_state"
+    """Under `reports/sync/`, either way and on either side: the weekly run's lock, its state files and
+    the landscape's state, which the run and its seeds write, and nothing copies (`v1-e40-t27`)."""
 
     ANOTHER_KEYSPACE = "another_keyspace"
     """A key another keyspace's longer prefix owns, so that one plans it and this one moves nothing."""
@@ -943,6 +966,8 @@ class EvidenceSyncService:
             return _parsed_store_skip(keyspace, key, source.size), 0
         if _is_run_state_key(remote_key):
             return _run_state_skip(keyspace, key, source.size), 0
+        if _is_run_lock_and_state_key(remote_key):
+            return _run_lock_and_state_skip(keyspace, key, source.size), 0
         if keyspace.content_addressed:
             digest = keyspace.digest_of_key(key)
             if digest is not None and suppression.suppresses_source(digest):
@@ -1389,12 +1414,26 @@ def _run_state_skip(keyspace: SyncKeyspace, local_key: ObjectKey, size: int) -> 
     )
 
 
+def _run_lock_and_state_skip(keyspace: SyncKeyspace, local_key: ObjectKey, size: int) -> PlannedObject:
+    return _planned(
+        keyspace,
+        local_key,
+        SyncAction.SKIPPED,
+        size,
+        "the weekly run's lock and state are written by the run and its seeds only",
+        skip_kind=SkipKind.RUN_LOCK_AND_STATE,
+    )
+
+
 def _only_at_the_destination(keyspace: SyncKeyspace, local_key: ObjectKey, size: int) -> PlannedObject:
-    """`would_delete`, except under `parsed/` and `manifests/_run-state/`, skipped on either side."""
+    """`would_delete`, except under `parsed/`, `manifests/_run-state/` and `reports/sync/`, skipped on
+    either side."""
     if _is_parsed_store_key(keyspace.remote_key(local_key)):
         return _parsed_store_skip(keyspace, local_key, size)
     if _is_run_state_key(keyspace.remote_key(local_key)):
         return _run_state_skip(keyspace, local_key, size)
+    if _is_run_lock_and_state_key(keyspace.remote_key(local_key)):
+        return _run_lock_and_state_skip(keyspace, local_key, size)
     return _planned(keyspace, local_key, SyncAction.WOULD_DELETE, size, "absent at the source")
 
 
@@ -1469,6 +1508,10 @@ def _is_parsed_store_key(remote_key: ObjectKey) -> bool:
 
 def _is_run_state_key(remote_key: ObjectKey) -> bool:
     return remote_key.startswith(RUN_STATE_PREFIX)
+
+
+def _is_run_lock_and_state_key(remote_key: ObjectKey) -> bool:
+    return remote_key.startswith(RUN_LOCK_AND_STATE_PREFIX)
 
 
 def _stated_digest(landed: ObjectInfo, key: ObjectKey) -> Sha256Hex:

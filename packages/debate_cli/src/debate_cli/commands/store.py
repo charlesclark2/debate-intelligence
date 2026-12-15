@@ -380,7 +380,8 @@ def _outcome(report: SyncReport) -> str:
 
 def _left_behind_lines(plan: SyncPlan) -> list[str]:
     """Under the table: the manifests a push left on this machine because of the publisher (`v1-e29-t11`),
-    and the parsed store a sync never moves, either way (`v1-e29-t12`).
+    and the parsed store (`v1-e29-t12`) and the weekly run's lock and state (`v1-e40-t27`) a sync never
+    moves, either way.
 
     By kind, count and the requests the publisher's messages name, never the messages themselves,
     which `--json` carries. Every other kind of skip stays a count in the table.
@@ -391,6 +392,12 @@ def _left_behind_lines(plan: SyncPlan) -> list[str]:
             lines.append(
                 f"PARSED STORE: {reason.count} object(s) under parsed/ left as they are on both sides. "
                 "store sync never moves the parsed store: caselist parse --publish is what publishes it."
+            )
+        elif reason.kind is SkipKind.RUN_LOCK_AND_STATE:
+            lines.append(
+                f"RUN LOCK AND STATE: {reason.count} object(s) under reports/sync/ left as they are on both "
+                "sides. store sync never moves the weekly run's lock or its state: the run and its seed "
+                "write them."
             )
         elif reason.kind is SkipKind.WITHHELD_MANIFEST:
             named = f" ({', '.join(reason.request_ids)})" if reason.request_ids else ""

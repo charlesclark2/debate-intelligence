@@ -799,7 +799,9 @@ class TestTheRunLockAndStateAreNotSynced:
     ) -> None:
         the_copies_an_earlier_pull_left(dev_data_dir)
         put_remote_object(buckets, DEV_BUCKET, RUN_LOCK, b'{"state": "free", "the bucket\'s": true}\n')
-        put_remote_object(buckets, DEV_BUCKET, "reports/sync/state/caselist-sync-openev-deliveries.json", b"{}\n")
+        put_remote_object(
+            buckets, DEV_BUCKET, "reports/sync/state/caselist-sync-openev-deliveries.json", b"{}\n"
+        )
 
         result = invoke("store", "sync", *direction)
 

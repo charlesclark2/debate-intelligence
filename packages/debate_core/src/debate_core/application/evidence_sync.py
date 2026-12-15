@@ -73,10 +73,10 @@ not.
   lock changes only by compare-and-swap, and the bucket policy refuses a blind write of it
   (`v1-e40-t07`); the state files are written by the run as it goes, and the seed. A pull used to copy
   them into `<data_dir>/objects/reports/sync/`, which nothing reads (the data directory keeps its
-  state files at its top), and a push from that machine sent the copies back: the lock blind, which the
-  bucket refuses, stopping the push there, and the state files blind too, over the cloud run's. Skipped whatever is on either side, as `parsed/` is, never
-  `would_delete`. `reports/sync-runs/` and `reports/sync-run-details/` are not under it and move as
-  any report does.
+  state files at its top), and a push from that machine sent the copies back: the lock blind, which
+  the bucket refuses, stopping the push there, and the state files blind too, over the cloud run's.
+  Skipped whatever is on either side, as `parsed/` is, never `would_delete`. `reports/sync-runs/` and
+  `reports/sync-run-details/` are not under it and move as any report does.
 
 A push also leaves out **a blob that only rows at a path a removal holds name** (`v1-e30-t22`): the
 bytes a build from before `v1-e30-t13` imported at a removed file's path, which `caselist publish`

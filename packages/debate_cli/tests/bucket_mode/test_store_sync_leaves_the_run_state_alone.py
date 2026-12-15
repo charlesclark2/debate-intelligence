@@ -94,7 +94,10 @@ def test_in_bucket_mode_a_push_after_a_pull_leaves_the_buckets_lock_and_state_fi
     assert pushed["data"]["skipped_reasons"]["run_lock_and_state"]["count"] == held
     assert run_state_in_the_bucket(world) == state_before
     added = [version for version in lock_versions(world) if version not in versions_before]
-    assert sorted({lock_holder_of(world, version) for version in added}, key=str) == [None, "store sync --push"]
+    assert sorted({lock_holder_of(world, version) for version in added}, key=str) == [
+        None,
+        "store sync --push",
+    ]
     assert world.lock()["state"] == "free"
 
 

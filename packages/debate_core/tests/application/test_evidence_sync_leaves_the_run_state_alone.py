@@ -314,9 +314,14 @@ async def test_no_filter_moves_anything_under_reports_sync_and_every_neighbour_s
 
     assert moved(report) == sorted(source_neighbours)
     assert [
-        planned.remote_key for planned in report.plan.objects if planned.remote_key.startswith("reports/sync/")
+        planned.remote_key
+        for planned in report.plan.objects
+        if planned.remote_key.startswith("reports/sync/")
     ] == [planned.remote_key for planned in report.plan.objects if planned.skip_kind == RUN_LOCK_AND_STATE]
-    assert (bucket_under(s3_client, versioned, "reports/sync/"), local_under(data_dir, "reports/sync")) == before
+    assert (
+        bucket_under(s3_client, versioned, "reports/sync/"),
+        local_under(data_dir, "reports/sync"),
+    ) == before
 
 
 # ------------------------------------------------------------------------------------------------
@@ -341,7 +346,13 @@ async def test_the_skipped_breakdown_counts_reports_sync_as_its_own_kind(
     assert [(reason.kind, reason.count, reason.key_prefixes) for reason in plan.skipped_reasons] == [
         (RUN_LOCK_AND_STATE, len(RUN_STATE_KEYS), ("reports/sync",))
     ]
-    assert plan.counts == {"new": 0, "changed": 0, "skipped": len(RUN_STATE_KEYS), "would_delete": 0, "mismatched": 0}
+    assert plan.counts == {
+        "new": 0,
+        "changed": 0,
+        "skipped": len(RUN_STATE_KEYS),
+        "would_delete": 0,
+        "mismatched": 0,
+    }
 
 
 # ------------------------------------------------------------------------------------------------

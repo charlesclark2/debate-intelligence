@@ -42,31 +42,9 @@ season: '2026-27'
 
 # The day this file was last changed. Update it with every edit: the page shows it, and calendar
 # apps are given it as the time each entry was issued.
-revised: 2026-12-03
+revised: 2026-12-14
 
 tournaments:
-  - id: whitefish-bay-home-2026
-    name: Whitefish Bay home tournament
-    start: 2026-12-05
-    events: [policy, lincoln-douglas, public-forum]
-    held: in-person
-    where: Whitefish Bay, Wisconsin
-    overnight: no
-    status: conditional
-    condition: >-
-      Our team hosts this tournament. Our students compete in it only if enough families volunteer
-      to help run it and some students still need qualifying results, called legs, for the state
-      tournament.
-
-  - id: marquette-2026
-    name: Marquette University High School
-    start: 2026-12-12
-    events: [policy, lincoln-douglas, public-forum]
-    held: in-person
-    where: Milwaukee, Wisconsin
-    overnight: no
-    status: confirmed
-
   - id: blake-2026
     name: Blake
     start: 2026-12-19

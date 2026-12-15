@@ -59,7 +59,7 @@
 season: '2026-27'
 
 # The day this file was last changed. Update it with every edit: the page shows it.
-revised: 2026-12-03
+revised: 2026-12-14
 
 # The words around the results. House style: no em dashes, and no acronym left unexplained.
 labels:
@@ -168,3 +168,54 @@ results:
     division: varsity
     placing: third speaker
     students: [Yvette Nikolova]
+
+  # Whitefish Bay (Blue Dukes), from Charlie on 2026-12-14. Off the schedule since 2026-12-14.
+  - tournament: Whitefish Bay home tournament
+    date: 2026-12-05
+    event: lincoln-douglas
+    division: novice
+    placing: first place
+    students: [Daksh Chauhan]
+
+  - tournament: Whitefish Bay home tournament
+    date: 2026-12-05
+    event: lincoln-douglas
+    division: novice
+    placing: top speaker
+    students: [Daksh Chauhan]
+
+  - tournament: Whitefish Bay home tournament
+    date: 2026-12-05
+    event: lincoln-douglas
+    division: novice
+    placing: third place
+    students: [Marianna Troicki]
+
+  - tournament: Whitefish Bay home tournament
+    date: 2026-12-05
+    event: lincoln-douglas
+    division: novice
+    placing: third speaker
+    students: [Marianna Troicki]
+
+  - tournament: Whitefish Bay home tournament
+    date: 2026-12-05
+    event: policy
+    division: novice
+    placing: third place
+    students: [Ian Hubbard, Julia Sample]
+
+  - tournament: Whitefish Bay home tournament
+    date: 2026-12-05
+    event: policy
+    division: novice
+    placing: third speaker
+    students: [Ian Hubbard]
+
+  # Brookfield East, from Charlie on 2026-12-14.
+  - tournament: Brookfield East High School
+    date: 2026-11-21
+    event: lincoln-douglas
+    division: varsity
+    placing: third speaker
+    students: [Anya Prakash]

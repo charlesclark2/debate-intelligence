@@ -51,7 +51,7 @@ spec:
         The runbook says where to put the key, and the coach's doctor --claude run from his
         home folder passes (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

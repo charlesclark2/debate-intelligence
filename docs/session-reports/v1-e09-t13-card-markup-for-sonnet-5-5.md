@@ -6,32 +6,35 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t13-card-markup-for-sonnet-5-5` |
-| Session status | IN PROGRESS: stopped for the PM's ruling on the proposal (ac1). No prompt or code written yet. |
+| Session status | IN PROGRESS: built and tested; waiting on v1-e09-t16's merge, the sync, and then the operator's recordings (ac2) |
 
 ## Summary
 
-ac1 comes first: the proposal below must be ruled on by the PM before any prompt is written. It covers
-five things:
+**The PM ruled on the proposal on 2026-12-15** (all eight questions A, with Q6 amended on selection;
+[The PM's rulings](#the-pms-rulings-of-2026-12-15)), so ac1 passes. The build is done on this branch,
+with every test written red first:
 
-* the numeric targets for a new `card.markup` 1.3.0;
-* the deterministic underline-share check, with one corrective re-prompt when the share falls outside
-  25-60%;
-* the `MarkupSpan.style` schema description and the `SpanStyle` docstrings;
-* `MAX_MARKUP_SPANS`;
-* the rule for moving dev's markup route.
+* `card.markup` 1.3.0, written from 1.1.0's text with the numeric targets, released and locked;
+* the underline-share measure (`debate_core.evidence.underline_share`) and, from 1.3.0, one corrective
+  `card.markup` call outside 25-60%, keeping the second answer only when it is nearer the band;
+* `MAX_MARKUP_SPANS` 300, and the corrected `MarkupSpan.style` description and `SpanStyle` docstrings;
+* the round summary counting a round before 1.3.0 against 100 spans;
+* each card's first and kept share in the local detail file.
 
-Eight questions for the PM are at the end, in one paste-ready block.
+**What is left, in order:** v1-e09-t16 merges into dev; `scripts/task sync`; the dev-only
+`card_markup_version` setting is added, unset, in t16's pattern; the affected set runs again; then the
+operator records dev once and held-out once (the blocks come after the sync, one at a time); then the
+comparison goes into docs/data and dev's markup route moves only on the ruled rule. The Goal stays
+`InProgress`.
 
 **Where to look first:**
 
-* **The coach's own cards fall outside the 25-60% band on 11 of 30 cards.** Measured from the golden
-  fixtures, the coach underlines a median 40% of a card, with quartiles of 22% and 49%. A band check on
-  coach-like markup would therefore re-prompt about a third of cards (Q1).
-* **Recording has to wait for v1-e09-t16 to merge.** t16 sends a repair on the route of the call it
-  repairs. Without it, a markup repair in the candidate would be answered by Sonnet 4.6 on Bedrock.
-
-The prerequisites v1-e09-t12 and v1-e09-t15 are `Succeeded`
-(`uv run scripts/validate_specs.py --require-succeeded <task>`).
+* **Prod's Sonnet 4.6 calls change in one way from the merge on** (the PM's ruling Q4): every markup
+  call's schema now says "highlight: the words read aloud in the round; underline: the argument around
+  and between them, not read aloud", and allows 300 spans where it allowed 100. Prod's prompt version
+  (1.1.0), its route and `config/promoted.yaml` are unchanged, and 1.1.0 still tells the model 100.
+* **One scope addition, a Deviation:** `scripts/run_card_span_eval.py`'s detail row gains one key, so
+  that ruling Q1's shares are recorded. The report a run writes is unchanged.
 
 ## Proposal for the PM's ruling (ac1)
 
@@ -296,27 +299,174 @@ Q8. Which answer is kept after a re-prompt.
   B: always the re-prompt's when it passes the guard.
 ```
 
+## The PM's rulings of 2026-12-15
+
+Recorded as comments in the spec, above `constraints.packages`:
+
+* **Q1: A.** The band is 25-60%, with each card's first and kept share recorded.
+* **Q2: A.** 1.3.0 is written from 1.1.0's text as proposed.
+* **Q3: A.** 300, fixed in the schema.
+* **Q4: A.** The corrected style description is accepted; this report names it as a change prod's 4.6
+  calls carry from the merge on (Summary).
+* **Q5: A.** Select 1.1.0 and markup 1.3.0 are recorded fresh on 5.5 medium, dev once then held-out
+  once. No harness change to how a candidate is recorded.
+* **Q6: A, amended on selection.** Dev's markup moves to 1.3.0 on Sonnet 5.5 when, on held-out:
+  underline recall >= 0.424412 (Sonnet 4.6's); selection F1 no more than 0.01 below the current dev
+  hybrid's 0.568704 (markup must not cost selection, which the coach weights first); refused cards <=
+  Sonnet 4.6's; unsupported text rate 0. If underline precision falls by more than 0.10, the PM rules
+  first. Otherwise dev stays on the hybrid. Intervals are reported beside every point estimate.
+* **Q7: A.** `container.py`, `test_cut_command.py` and `scripts/card_span_round_summary.py` join the
+  packages; the dev-only `card_markup_version` setting is added unset, after the sync. Recording waits
+  for t16's merge.
+* **Q8: A.** The re-prompt's answer is kept only when it passes the guard and is nearer the band;
+  otherwise the first. A card is never refused for its density.
+
+## What was built
+
+### `card.markup` 1.3.0 (`prompts/card/markup@1.3.0.md`)
+
+1.1.0's text, with these changes only:
+
+* "Underlining is usually less than half of the card." and "When a card would need more, underline
+  longer runs." are gone;
+* "Underline about 35 to 50 percent of the card's words", in phrase-length fragments ("about eight
+  words is typical", "often dozens on a long card"), the connecting words between fragments unmarked;
+* "Highlight about 10 to 20 percent of the card's words, picked out of the underlining one to four
+  words at a time", still reading as the tag's claim and its reason;
+* "Give at most 300 spans in all";
+* no "Answer by calling the tool once.";
+* the user turn takes two more variables, `earlier_spans` and `earlier_underline_percent`, both `null`
+  on the first call. When set, it ends with "An earlier markup of this card underlined N percent of the
+  card's words. A coach underlines about 35 to 50 percent. Mark the card up again from the start,
+  following every rule above, so that the underlining comes nearer that range.", then the spans.
+
+Released and locked (`prompts/prompts.lock.json`, body `7564e15c…`). `CARD_MARKUP_VERSION` stays 1.1.0.
+
+### The underline-share check (`debate_core.evidence.underline_share`, `CardSelector`)
+
+* `underline_share(markup, selection, numbered)`: the selection's words underlined over its words; a
+  word is a run of non-whitespace inside one passage, counted when at least half its characters are
+  underlined (t15's rule); None for a selection with no words. `distance_from_band` is 0 inside
+  25-60%, edges included.
+* `CardSelector.mark_up_measured` returns a `MarkupOutcome` (the kept answer, the first and kept
+  shares, whether it re-asked); `mark_up` returns its kept answer, so `cut` and `CardService` are
+  unchanged. From `MARKUP_SHARE_CHECK_FROM_VERSION` (1.3.0), outside the band it calls `card.markup`
+  once more with the share as a whole percent (`round`) and the kept first answer's spans (after the snap
+  and merge, offsets and style only). It keeps the second answer only when the guard accepts it and its
+  share is strictly nearer the band; an unusable second answer (`ModelOutputError`) keeps the first.
+  Earlier versions are asked once with exactly their old variables, so every committed baseline replays
+  unchanged and `MARKUP_SNAP_AND_MERGE_REVISION` stays "1".
+
+### The schema and the cap
+
+* `MAX_MARKUP_SPANS` 300 (`selection_contract.py`), with its reason in the docstring.
+* `MarkupSpan.style`: "highlight: the words read aloud in the round; underline: the argument around and
+  between them, not read aloud. Every highlight lies inside an underline."
+* `SpanStyle.UNDERLINE`: "The argument the read words sit in, around and between them; not read aloud."
+  `SpanStyle.HIGHLIGHT`: "Read aloud in the round; always inside the underline."
+
+### The harness
+
+* `scripts/card_span_round_summary.py`: `span_counts` takes the round's markup version and counts
+  against 100 before 1.3.0 and 300 from it (`MARKUP_SPANS_RAISED_IN`, compared as numbers).
+* `tests/evals/card_spans/runner.py` keeps the selector's `MarkupOutcome`; `CardRun.underline_share`
+  holds `first`, `kept` and `reprompted`; `scripts/run_card_span_eval.py`'s detail row writes it as
+  `underline_share` (`null` before 1.3.0). A re-prompt is one more call in the card's `calls`, so the
+  committed report needs no new key.
+* The invented world can answer 1.3.0's corrective call (`InventedCard.reprompt_underline`,
+  `LD_REPROMPTED_CARD`).
+
+### Evidence
+
+Every count below is from a run on this branch; each expected value is worked out by hand from the
+invented paragraphs in the test's docstring.
+
+| Tests | Red (against a skeleton) | Green |
+|---|---|---|
+| `test_underline_share.py` (measure, band) | 12 failed, 3 passed: the skeleton returned 0.0 for every share and every distance, and 0 is right for the three in-band distances | 15 passed |
+| `test_markup_underline_share_reprompt.py` (re-prompt) | 14 failed, 5 passed: the skeleton never re-asked, which the first call's null variables, the as-far answer, the two earlier versions and a provenance check happen to satisfy. The provenance check was then replaced by one the skeleton fails (a second answer repaired once and kept, `repair_attempted` true; it asserts four calls where the skeleton makes two) | 19 passed |
+| `test_markup_contract_for_sonnet_5_5.py` (cap, wording, 1.3.0) | 5 failed, 4 passed: 301 spans was already refused at 100, and the three prompt-text tests pass because 1.3.0 had to exist for the registry to load (written before these tests) | 9 passed |
+| `test_round_summary.py` (span limit by version) | 6 failed, 27 passed: the skeleton ignored the version and counted against 300, which the three 1.3.0 cases expect | 33 passed |
+| `test_card_span_runner.py`, the two share tests | 2 failed (the detail had no `underline_share`); the call counts (3 and 2) already held | 2 passed |
+
+Each red command: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest <file> -q -n 0
+-p no:cacheprovider`.
+
+**Mutants** (12, each applied alone to the committed tree, its covering file run at `-n 0`, the file
+restored with `git checkout HEAD --`; no Hypothesis test is involved, so agreement 8 does not arise):
+
+| Mutant | Result |
+|---|---|
+| The band's low edge outside it | CAUGHT (7 failed) |
+| Only a share below the band re-asked | CAUGHT (3 failed) |
+| The second answer always kept | CAUGHT (2 failed) |
+| A tie keeps the second answer | CAUGHT (`test_a_second_answer_as_far_from_the_band_is_not_kept`) |
+| An unusable re-prompt not caught | CAUGHT (`test_an_unusable_second_answer_keeps_the_first_and_the_card`) |
+| The percent floored, not rounded | CAUGHT (3 failed) |
+| The earlier spans not sent | CAUGHT (2 failed) |
+| The check from 1.1.0 | CAUGHT (both earlier-version cases) |
+| Half a word not enough | CAUGHT |
+| Highlights counted as underline | CAUGHT |
+| A passage edge does not end a word | SURVIVED, then CAUGHT once the test underlined only the clipped "o" (`6254d8e`) |
+| The summary's versions compared as text | CAUGHT (`1.10.0`) |
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-markup-for-sonnet-5-5` (Markup for Sonnet 5.5) | Not started | Waiting on the PM's ruling of the proposal (ac1). |
+| `card-markup-for-sonnet-5-5` (Markup for Sonnet 5.5) | In progress | Built and tested (What was built). Its test command passes; the recordings, the comparison and the route decision wait on t16's merge and the operator. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal is ruled on by the PM before any prompt is written | NOT RUN | The proposal is above; it waits on the PM's ruling. |
-| ac2: the candidate is registered and locked, recorded on dev by the operator, and compared against 4.6 on 1.1.0 by underline recall and precision and highlight, with dev's markup route moved only on the ruled rule | NOT RUN | After the ruling, the build, t16's merge and the operator's recordings. |
-| Node: `uv run pytest packages/debate_core/tests -k markup` | NOT RUN | Nothing built yet. |
+| ac1: the proposal is ruled on by the PM before any prompt is written | PASS | The proposal was committed (`4ae28f7`) before any prompt; the PM's rulings of 2026-12-15 are in the spec (`ad0f64e`) and above; the prompt came after (`84fdebe`). |
+| ac2: the candidate is registered and locked, recorded on dev by the operator, and compared against 4.6 on 1.1.0 by underline recall and precision and highlight, with dev's markup route moved only on the ruled rule | NOT RUN | Registered and locked (`test_card_markup_1_3_0_is_registered_released_and_locked`). The recordings wait on t16's merge (ruling Q7) and are the operator's. |
+| Node: `uv run pytest packages/debate_core/tests -k markup` | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests -k markup -q -n 4` → `185 passed in 33.35s` |
+
+Checks before this report (after the last code change, `6254d8e`; to be run again after the sync):
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Stopped at the 600-second limit**, so the rest is left to the pull request's `ci` (the second of the two cases agreement 10 names; the branch touches no shared test ground). `846 of 846 test files (100.0%) chosen in 27.6 s from 17 changed files`: `SpanStyle`'s docstrings are in `debate_core/domain/enums.py`, which `debate_core.domain` imports, so every test file is reached. The `not slow` pass reached 98% with no failure and no error; the slow pass was not reached. The machine's load was 12 to 16 from other work during the runs after it. |
+| The parts the change reaches most directly, by name: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/evals/card_spans tests/specs tests/architecture packages/debate_cli/tests/test_cut_command.py -q -n 8 -m "not slow and not live"` | `653 passed in 16.91s` |
+| Same, `packages/debate_core/tests/integrations/models` | `682 passed in 3.60s` |
+| Same, `packages/debate_core/tests/application/test_card*.py` and `test_markup*.py` | `125 passed in 5.91s` |
+| Same, `packages/debate_core/tests/evidence packages/debate_core/tests/domain packages/debate_core/tests/integrations/models/test_prompt_lock.py packages/debate_core/tests/application/test_card_service.py` (`-n 6`) | `3357 passed in 16.73s` |
+| Same, `tests/integration/test_e2e_failures.py tests/smoke/test_cut_smoke.py tests/smoke/test_cli_smoke.py` (`-m "not live"`, slow included) | `38 passed in 16.83s` |
+| Slow tests of the card files: `tests/evals/card_spans packages/debate_core/tests/evidence packages/debate_cli/tests/test_cut_command.py -m slow` | `1 skipped`: the LibreOffice renderer check, one of the four left to validate-dev |
+| `uv run --frozen ruff format --check .` | `2352 files already formatted` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen lint-imports` | `Contracts: 22 kept, 0 broken.` |
+| `uv run --frozen python scripts/check_thin_handlers.py` | `OK: 79 CLI command and API route handlers within 25 statements` |
+| `uv run --frozen python scripts/check_links.py` | `OK: 4218 relative links and anchors in 760 Markdown files` |
+| `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | `OK: no '#' comments in 773 shell code blocks in 293 Markdown files` |
+| `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` |
+| `uv run --frozen pyright` (whole project, as CI) | `0 errors, 0 warnings, 0 informations` |
 
 ## Files changed
 
-* This report only.
+* **`prompts/`**: `card/markup@1.3.0.md` (new), `prompts.lock.json` (1.3.0 locked).
+* **`debate_core.evidence`**: `underline_share.py` (new); `selection_contract.py` (300 spans, the
+  `style` description).
+* **`debate_core.domain`**: `enums.py` (`SpanStyle`'s docstrings).
+* **`debate_core.application`**: `card_selection.py` (`mark_up_measured`, `MarkupOutcome`,
+  `MARKUP_SHARE_CHECK_FROM_VERSION`).
+* **`packages/debate_core/tests`**: three new test files (the measure, the re-prompt, the contract).
+* **`scripts/`**: `card_span_round_summary.py` (the limit by version); `run_card_span_eval.py` (one
+  detail key; Deviations).
+* **`tests/evals/card_spans/`**: `runner.py`, `invented_corpus.py` and the two test files.
+* **`plan_specs/`**: this task's spec (the rulings, the packages).
 
 ## Deviations from the spec
 
-None yet. The scope additions the proposal needs are in Q5 (option B only) and Q7.
+1. **`scripts/run_card_span_eval.py` is changed by one key**, outside the packages the PM's ruling Q7
+   named. Ruling Q1 records each card's first and kept share, and the local detail file is written by
+   that script's `_detail_row`, so it gains `underline_share` (`first`, `kept`, `reprompted`; `null`
+   before 1.3.0). Nothing else in the script changes, and Q5's ruling (record the candidate fresh, no
+   harness option to replay `card.select`) holds. Added to the spec's packages with a comment saying it
+   is the session's addition, for the PM to confirm. t16 changes the same script elsewhere
+   (`_write_detail`, the folder checks), not this function.
 
 ## Decisions and assumptions
 
@@ -325,10 +475,22 @@ None yet. The scope additions the proposal needs are in Q5 (option B only) and Q
 * The project file `platform/card-cutting-accuracy-research.md` that the spec cites is not in this
   repository or beside it, so the proposal rests on the spec's own figures, t12's report and the
   fixtures.
+* **The percent given to the model** is `round(100 * share)`, Python's rounding; a share of 1/11 is sent
+  as 9.
+* **"Nearer the band" is strict.** A second answer exactly as far from the band as the first is not kept
+  (ruling Q8 says nearer).
+* **The re-prompt's spans are the kept first answer's**, after the snap and merge: what the card would
+  have been cut with.
+* **Errors other than `ModelOutputError`** on the second call (a budget refusal, a provider outage) are
+  raised as from the first call. The proposal said so, and ruling Q8 is about an unusable answer.
+* **Two pyright errors in `tests/evals/card_spans/runner.py`** (line 265, `ParagraphRun.start` and
+  `.end`) are on a line this task did not change; `tests/evals` is outside pyright's include list, so CI
+  does not check it. Left alone.
 
 ## Operator follow-ups
 
-None yet. The recording blocks follow the ruling and the build, one block at a time.
+None yet. The recording blocks are written after v1-e09-t16 merges and this branch is synced (ruling
+Q7), one block at a time: dev first, then held-out once.
 
 ## Follow-up work
 

@@ -62,13 +62,13 @@ v2.3's extension work.
 |---|---|---|---|---|---|
 | [v1.0](plan_specs/releases/v1.0.yaml) | Foundation & verified evidence core | 3 | 55 | 55 | 252 |
 | [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 125 | 107 | 550 |
-| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 105 | 88 | 386 |
-| [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 27 | 24 | 131 |
-| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 59 | 53 | 182 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 12 | 9 | 80 |
+| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 107 | 89 | 390 |
+| [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 28 | 25 | 132 |
+| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 65 | 53 | 189 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 14 | 9 | 86 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 33 | 28 | 172 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 32 | 25 | 102 |
-| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 80 | 57 | 145 |
+| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 81 | 58 | 148 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -340,7 +340,9 @@ Weekly argument-landscape reports show which positions are being read and with w
 | [Prod's model routes, grant and first calls on the models dev already uses](plan_specs/v1/e05-model-router/t20-prod-routes-on-the-4x-models.yaml) `v1-e05-t20-prod-routes-on-the-4x-models` | InProgress | 2 | 3.0 |
 | [The model budget is $100 a month in each profile, and the account alarm watches $200](plan_specs/v1/e05-model-router/t21-the-model-budget-is-100-dollars-a-month-in-each-profile.yaml) `v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile` | InProgress | 2 | 1.0 |
 | [A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap](plan_specs/v1/e05-model-router/t22-the-day-may-spend-what-the-month-has-accrued.yaml) `v1-e05-t22-the-day-may-spend-what-the-month-has-accrued` | Succeeded | 1 | 2.0 |
-| [Claude Platform on AWS is a second model provider, so dev can route to the 5.5 models Bedrock's quotas withhold](plan_specs/v1/e05-model-router/t23-claude-platform-on-aws-provider.yaml) `v1-e05-t23-claude-platform-on-aws-provider` | InProgress | 2 | 6.0 |
+| [Claude Platform on AWS is a second model provider, so dev can route to the 5.5 models Bedrock's quotas withhold](plan_specs/v1/e05-model-router/t23-claude-platform-on-aws-provider.yaml) `v1-e05-t23-claude-platform-on-aws-provider` | Succeeded | 2 | 6.0 |
+| [Claude Platform on AWS has its dev IAM grant, and the model budget counts its Marketplace charges](plan_specs/v1/e05-model-router/t24-claude-platform-iam-and-marketplace-budget.yaml) `v1-e05-t24-claude-platform-iam-and-marketplace-budget` | Pending | 1 | 3.0 |
+| [An installed build reads the Anthropic API key from the user's own settings, so it runs outside the checkout](plan_specs/v1/e05-model-router/t25-anthropic-key-from-the-per-user-settings.yaml) `v1-e05-t25-anthropic-key-from-the-per-user-settings` | Pending | 1 | 2.0 |
 
 #### [E32 — Argument Landscape Reports](plan_specs/v1/e32-argument-landscape/epic.yaml)
 
@@ -453,6 +455,7 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [An Article found by its DOI and by a URL a snapshot was fetched from](plan_specs/v1/e04-article-retrieval/t08-article-lookup-by-identifier-and-fetched-url.yaml) `v1-e04-t08-article-lookup-by-identifier-and-fetched-url` | Succeeded | 1 | 3.0 |
 | [fetch --paste can report the access status of the user's own copy](plan_specs/v1/e04-article-retrieval/t09-reported-status-for-pasted-text.yaml) `v1-e04-t09-reported-status-for-pasted-text` | Succeeded | 1 | 1.0 |
 | [A snapshot's canonical URL drops the tracking parameters its article's does](plan_specs/v1/e04-article-retrieval/t10-snapshot-canonical-url-without-tracking-parameters.yaml) `v1-e04-t10-snapshot-canonical-url-without-tracking-parameters` | Succeeded | 2 | 1.0 |
+| [A user's reported status never sets the Article's access status](plan_specs/v1/e04-article-retrieval/t11-a-reported-status-never-sets-the-articles-status.yaml) `v1-e04-t11-a-reported-status-never-sets-the-articles-status` | Pending | 1 | 1.0 |
 
 #### [E06 — Card Cutting, Citation & Export](plan_specs/v1/e06-card-cutting/epic.yaml)
 
@@ -468,7 +471,7 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [`cut` can cut a card from the user's own stored copy of an article, with that provenance](plan_specs/v1/e06-card-cutting/t08-cut-from-a-stored-pasted-copy.yaml) `v1-e06-t08-cut-from-a-stored-pasted-copy` | Succeeded | 1 | 3.0 |
 | [`cut` refused for an unrecorded model call says to set DEBATE_MODEL_MODE=live for a real cut](plan_specs/v1/e06-card-cutting/t09-cut-replay-hint-names-live-mode.yaml) `v1-e06-t09-cut-replay-hint-names-live-mode` | Succeeded | 1 | 0.5 |
 | [`verify` warns when a deletion in a .docx body removes a negation](plan_specs/v1/e06-card-cutting/t10-verify-docx-flags-a-removed-negation.yaml) `v1-e06-t10-verify-docx-flags-a-removed-negation` | Succeeded | 1 | 1.0 |
-| [Exporting a .docx refuses a card whose format profile is not the one it renders in](plan_specs/v1/e06-card-cutting/t11-export-docx-refuses-a-mismatched-profile.yaml) `v1-e06-t11-export-docx-refuses-a-mismatched-profile` | Pending | 1 | 0.5 |
+| [Exporting a .docx refuses a card whose format profile is not the one it renders in](plan_specs/v1/e06-card-cutting/t11-export-docx-refuses-a-mismatched-profile.yaml) `v1-e06-t11-export-docx-refuses-a-mismatched-profile` | Succeeded | 1 | 0.5 |
 | [A pasted copy's cite fields can be stated when it is stored, so a card cut from it has a usable cite](plan_specs/v1/e06-card-cutting/t12-pasted-copy-cite-stated-by-the-user.yaml) `v1-e06-t12-pasted-copy-cite-stated-by-the-user` | Succeeded | 1 | 2.0 |
 | [A cite can carry a year-only or year-and-month date without inventing a day](plan_specs/v1/e06-card-cutting/t13-year-and-month-dates-in-a-cite.yaml) `v1-e06-t13-year-and-month-dates-in-a-cite` | Succeeded | 1 | 2.0 |
 | [A stated cite the domain refuses is reported as a refusal, not an internal error](plan_specs/v1/e06-card-cutting/t14-refused-stated-cite-is-a-refusal.yaml) `v1-e06-t14-refused-stated-cite-is-a-refusal` | Pending | 1 | 1.0 |
@@ -514,6 +517,12 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [OpenAlex answers a crossed search instead of refusing every query with HTTP 400](plan_specs/v1/e07-discovery-adapters/t27-openalex-answers-a-crossed-search.yaml) `v1-e07-t27-openalex-answers-a-crossed-search` | Succeeded | 1 | 2.0 |
 | [A publisher feed's entries are kept for thirty days, so search and the Google News headline match reach past a feed's last read](plan_specs/v1/e07-discovery-adapters/t28-feed-entries-kept-for-thirty-days.yaml) `v1-e07-t28-feed-entries-kept-for-thirty-days` | Succeeded | 1 | 4.0 |
 | [A search result whose DOI an Article already carries is matched to that Article, not registered again under its URL](plan_specs/v1/e07-discovery-adapters/t29-search-registration-finds-a-work-by-its-doi.yaml) `v1-e07-t29-search-registration-finds-a-work-by-its-doi` | Succeeded | 1 | 2.0 |
+| [--verbose writes the discovery providers' log lines to stderr](plan_specs/v1/e07-discovery-adapters/t30-verbose-shows-discovery-log-lines.yaml) `v1-e07-t30-verbose-shows-discovery-log-lines` | Pending | 1 | 1.0 |
+| [The Conversation's feed is seeded page by page with ?page=N](plan_specs/v1/e07-discovery-adapters/t31-the-conversation-paged-by-page.yaml) `v1-e07-t31-the-conversation-paged-by-page` | Pending | 1 | 0.5 |
+| [The feed history drops the file of a feed no longer configured](plan_specs/v1/e07-discovery-adapters/t32-feed-history-of-a-removed-feed-pruned.yaml) `v1-e07-t32-feed-history-of-a-removed-feed-pruned` | Pending | 1 | 1.0 |
+| [Google News is kept on the military AI topic only if it adds results the feeds do not](plan_specs/v1/e07-discovery-adapters/t33-google-news-kept-or-turned-off.yaml) `v1-e07-t33-google-news-kept-or-turned-off` | Pending | 1 | 1.0 |
+| [CRS is enabled in dev after its live smoke, and the credentials guide says the api.data.gov key asks it](plan_specs/v1/e07-discovery-adapters/t34-crs-enabled-in-dev-and-its-key-documented.yaml) `v1-e07-t34-crs-enabled-in-dev-and-its-key-documented` | Pending | 1 | 1.0 |
+| [GAO reports are found from GAO's topic feeds, kept in a local catalog](plan_specs/v1/e07-discovery-adapters/t35-gao-reports-from-its-topic-feeds.yaml) `v1-e07-t35-gao-reports-from-its-topic-feeds` | Pending | 1 | 3.0 |
 
 #### [E08 — Federated Research Workflows](plan_specs/v1/e08-research-workflows/epic.yaml)
 
@@ -571,6 +580,8 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused](plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml) `v1-e09-t10-overlapping-underlines-merged-before-the-guard` | Succeeded | 2 | 3.0 |
 | [card.select and card.markup 1.1.0 are the promoted versions, so the coach's auto-cuts use them](plan_specs/v1/e09-v1-quality-pilot/t11-card-prompts-1-1-0-promoted.yaml) `v1-e09-t11-card-prompts-1-1-0-promoted` | Succeeded | 2 | 2.0 |
 | [Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds](plan_specs/v1/e09-v1-quality-pilot/t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate.yaml) `v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate` | Succeeded | 2 | 3.0 |
+| [A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup stays on Sonnet 4.6](plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml) `v1-e09-t13-card-markup-for-sonnet-5-5` | Pending | 1 | 4.0 |
+| [Doctor and the first-call smoke show each prompt's own route, not only its task class's](plan_specs/v1/e09-v1-quality-pilot/t14-doctor-and-first-call-read-prompt-routes.yaml) `v1-e09-t14-doctor-and-first-call-read-prompt-routes` | Pending | 1 | 2.0 |
 
 
 ### v1.6 — Public team website
@@ -682,7 +693,7 @@ The weekly caselist run (pull, import, publish, parse, search index) runs in the
 | [A cloud run keeps its state in the evidence bucket](plan_specs/v1/e40-cloud-caselist-run/t04-run-state-on-s3.yaml) `v1-e40-t04-run-state-on-s3` | Succeeded | 1 | 5.0 |
 | [A failed or late cloud run emails the coach](plan_specs/v1/e40-cloud-caselist-run/t05-run-alerts.yaml) `v1-e40-t05-run-alerts` | Succeeded | 1 | 2.0 |
 | [Cut over: the cloud run takes the schedule and the Mac stops](plan_specs/v1/e40-cloud-caselist-run/t06-cutover.yaml) `v1-e40-t06-cutover` | Succeeded | 4 | 2.0 |
-| [The evidence bucket itself refuses an unconditional write of the run lock](plan_specs/v1/e40-cloud-caselist-run/t07-lock-writes-conditional-at-the-bucket.yaml) `v1-e40-t07-lock-writes-conditional-at-the-bucket` | InProgress | 1 | 1.0 |
+| [The evidence bucket itself refuses an unconditional write of the run lock](plan_specs/v1/e40-cloud-caselist-run/t07-lock-writes-conditional-at-the-bucket.yaml) `v1-e40-t07-lock-writes-conditional-at-the-bucket` | Succeeded | 1 | 1.0 |
 | [A week a killed run published is parsed by the next run, not left for the next import](plan_specs/v1/e40-cloud-caselist-run/t08-parse-owed.yaml) `v1-e40-t08-parse-owed` | Succeeded | 1 | 3.0 |
 | [The backfile imports run once each in the cloud, not on the operator's machine](plan_specs/v1/e40-cloud-caselist-run/t09-cloud-backfile-import.yaml) `v1-e40-t09-cloud-backfile-import` | Succeeded | 2 | 3.0 |
 | [A restored working copy that brings the raw sources a hand prod publish needs](plan_specs/v1/e40-cloud-caselist-run/t10-restore-with-sources.yaml) `v1-e40-t10-restore-with-sources` | Succeeded | 1 | 2.0 |
@@ -726,6 +737,7 @@ The weekly caselist run (pull, import, publish, parse, search index) runs in the
 | [The weekly schedule starts its pull with --scheduled, so the recent-run guard is live](plan_specs/v1/e40-cloud-caselist-run/t48-the-schedule-passes-scheduled.yaml) `v1-e40-t48-the-schedule-passes-scheduled` | Succeeded | 1 | 2.0 |
 | [A smoke check reads caselist runs --remote's backfile parser line on an installed build](plan_specs/v1/e40-cloud-caselist-run/t49-a-smoke-check-for-the-backfile-parser-line.yaml) `v1-e40-t49-a-smoke-check-for-the-backfile-parser-line` | Pending | 1 | 1.0 |
 | [A cloud run stopped on a token error, or refused its secret, emails the cure a person can act on](plan_specs/v1/e40-cloud-caselist-run/t50-a-stopped-run-notice-for-a-token-error-gives-the-cloud-cure.yaml) `v1-e40-t50-a-stopped-run-notice-for-a-token-error-gives-the-cloud-cure` | Succeeded | 1 | 2.0 |
+| [The moto-backed bucket-mode lock tests no longer hang intermittently](plan_specs/v1/e40-cloud-caselist-run/t51-moto-lock-tests-hang-intermittently.yaml) `v1-e40-t51-moto-lock-tests-hang-intermittently` | Pending | 1 | 3.0 |
 
 #### [E41 — Delivery Tooling Upkeep](plan_specs/v1/e41-delivery-tooling-upkeep/epic.yaml)
 

@@ -101,7 +101,9 @@ It reaches no network.
 
 `doctor --claude` adds a row for each Claude model provider: `anthropic_api`, whether
 `providers.anthropic_api_key` is set, and `claude_platform_aws`, whether `models.claude_workspace_id`
-is, and for each one that is, whether the provider accepts the credentials. The check lists models
+is, and for each one that is, which source supplied it (v1-e05-t25: `env:<variable>`,
+`dotenv:<path>` or `user-env:~/.debate-research/dev.env`, never the value, masked or partial) and
+whether the provider accepts the credentials. The check lists models
 (`GET /v1/models`), which generates nothing and is not billed; Claude Platform on AWS is checked in
 the region the routing file's `claude_platform_aws` routes name, signed with `models.aws_profile`'s
 keys. It never prints a value, and it never fails on a provider: a refused key is reported with the
@@ -754,7 +756,10 @@ def _claude_rows(report: Mapping[str, JsonValue]) -> list[list[str]]:
     return [
         [
             f"Claude {one['provider']}",
-            f"{one['setting']}: {one['summary']}" + (f" ({one['hint']})" if one["hint"] else ""),
+            f"{one['setting']}"
+            + (f" from {one['source']}" if one.get("source") else "")
+            + f": {one['summary']}"
+            + (f" ({one['hint']})" if one["hint"] else ""),
         ]
         for one in cast("list[Mapping[str, JsonValue]]", found)
     ]

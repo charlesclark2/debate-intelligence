@@ -14,7 +14,7 @@ import pytest
 from botocore.exceptions import NoCredentialsError
 from pydantic import JsonValue
 
-from debate_core.application.settings import Settings, load_settings
+from debate_core.application.settings import Environment, Settings, load_settings
 from debate_core.domain.model_contracts import ModelProvider
 from debate_core.integrations.claude_platform.reachability import check_claude_providers
 from debate_core.integrations.claude_platform.router import AwsKeys
@@ -138,6 +138,7 @@ def test_with_nothing_set_neither_provider_is_configured_and_nothing_is_sent(tmp
         "reachable": None,
         "summary": None,
         "hint": None,
+        "source": None,
     }
     assert "DEBATE_PROVIDERS__ANTHROPIC_API_KEY" in str(found["anthropic_api"]["hint"])
     assert (found["claude_platform_aws"]["configured"], found["claude_platform_aws"]["reachable"]) == (
@@ -157,6 +158,39 @@ def test_a_key_the_api_accepts_is_reachable_by_listing_models_only(tmp_path: Pat
     assert KEY in request.headers.get("authorization", "") + request.headers.get("x-api-key", "")
     assert (found["anthropic_api"]["configured"], found["anthropic_api"]["reachable"]) == (True, True)
     assert "GET /v1/models" in str(found["anthropic_api"]["summary"])
+
+
+def test_each_set_finding_names_the_source_that_set_it_and_never_its_value(tmp_path: Path) -> None:
+    """The source is the settings' own label (v1-e05-t25): here `cli`, the overrides these settings use."""
+    api = ModelsApi(listed())
+
+    found = check(settings_for(tmp_path, key=KEY, workspace=WORKSPACE), api)
+
+    assert found["anthropic_api"]["source"] == "cli"
+    assert found["claude_platform_aws"]["source"] == "cli"
+
+
+def test_the_source_is_the_label_settings_record_for_the_key(tmp_path: Path) -> None:
+    settings = settings_for(tmp_path, key=KEY)
+    settings.attach_field_sources(
+        {**settings.field_sources, "providers.anthropic_api_key": "user-env:~/.debate-research/dev.env"}
+    )
+
+    found = check(settings, ModelsApi(listed()))["anthropic_api"]
+
+    assert found["source"] == "user-env:~/.debate-research/dev.env"
+
+
+@pytest.mark.parametrize(("environment", "names_dev_file"), [("dev", True), ("prod", False), ("test", False)])
+def test_the_missing_key_hint_names_dev_s_per_user_file_in_dev_only(
+    tmp_path: Path, environment: str, names_dev_file: bool
+) -> None:
+    settings = settings_for(tmp_path).model_copy(update={"environment": Environment(environment)})
+
+    hint = str(check(settings, ModelsApi())["anthropic_api"]["hint"])
+
+    assert ("~/.debate-research/dev.env" in hint) is names_dev_file
+    assert "DEBATE_PROVIDERS__ANTHROPIC_API_KEY" in hint
 
 
 @pytest.mark.parametrize(("status", "kind"), [(401, "authentication_error"), (403, "permission_error")])

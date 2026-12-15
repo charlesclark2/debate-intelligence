@@ -51,7 +51,8 @@ def missing_api_key() -> ConfigurationError:
     """An anthropic_api route was asked to call, and no API key is set."""
     return ConfigurationError(
         f"a route names provider anthropic_api, and providers.anthropic_api_key is not set: put "
-        f"{API_KEY_VARIABLE} in .env or the environment ({RUNBOOK}), or route the class elsewhere",
+        f"{API_KEY_VARIABLE} in .env or the environment, or in dev in ~/.debate-research/dev.env "
+        f"({RUNBOOK}), or route the class elsewhere",
         field="providers.anthropic_api_key",
     )
 

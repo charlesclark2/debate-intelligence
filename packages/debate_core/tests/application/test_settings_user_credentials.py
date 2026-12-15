@@ -24,12 +24,15 @@ from pydantic import SecretStr
 
 from debate_core.application import settings as settings_module
 from debate_core.application.settings import (
+    DEV_ONLY_USER_CREDENTIALS,
     USER_CREDENTIAL_EXCLUSIONS,
     USER_CREDENTIAL_VARIABLES,
     ConfigurationError,
     Environment,
     ProviderSettings,
     load_settings,
+    user_credential_exclusions,
+    user_credential_variables,
     user_credentials_file,
 )
 from debate_core.application.settings import user_credentials_directory as real_user_credentials_directory
@@ -42,10 +45,17 @@ SENTINELS = (EMAIL, KEY, OTHER)
 
 CREDENTIAL_NAMES = (
     "DEBATE_PROVIDERS__CONTACT_EMAIL, DEBATE_PROVIDERS__OPENALEX_API_KEY, "
+    "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY, DEBATE_PROVIDERS__API_DATA_GOV_KEY and "
+    "DEBATE_PROVIDERS__ANTHROPIC_API_KEY"
+)
+"""What dev's file holds: the four discovery credentials and, since v1-e05-t25, the Claude API key."""
+PROD_CREDENTIAL_NAMES = (
+    "DEBATE_PROVIDERS__CONTACT_EMAIL, DEBATE_PROVIDERS__OPENALEX_API_KEY, "
     "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY and DEBATE_PROVIDERS__API_DATA_GOV_KEY"
 )
 DEV_FILE = "~/.debate-research/dev.env"
 DEV_SOURCE = f"user-env:{DEV_FILE}"
+PROD_FILE = "~/.debate-research/prod.env"
 
 
 @pytest.fixture(autouse=True)
@@ -277,7 +287,19 @@ def test_the_credentials_are_the_four_provider_names_without_semantic_scholar_in
         "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY",
         "DEBATE_PROVIDERS__API_DATA_GOV_KEY",
     )
-    assert set(USER_CREDENTIAL_EXCLUSIONS) == {
+    assert set(USER_CREDENTIAL_EXCLUSIONS) == {"DEBATE_PROVIDERS__CASELIST_TOKEN"}
+    assert set(DEV_ONLY_USER_CREDENTIALS) == {"DEBATE_PROVIDERS__ANTHROPIC_API_KEY"}
+
+
+def test_each_environment_s_file_reads_its_own_names() -> None:
+    """Dev's file reads the Claude API key too; prod's refuses it by name; test reads no file at all."""
+    assert user_credential_variables(Environment.DEV) == (
+        *USER_CREDENTIAL_VARIABLES,
+        "DEBATE_PROVIDERS__ANTHROPIC_API_KEY",
+    )
+    assert user_credential_variables(Environment.PROD) == USER_CREDENTIAL_VARIABLES
+    assert set(user_credential_exclusions(Environment.DEV)) == {"DEBATE_PROVIDERS__CASELIST_TOKEN"}
+    assert set(user_credential_exclusions(Environment.PROD)) == {
         "DEBATE_PROVIDERS__CASELIST_TOKEN",
         "DEBATE_PROVIDERS__ANTHROPIC_API_KEY",
     }
@@ -291,8 +313,14 @@ def test_every_secret_provider_setting_is_a_credential_or_excluded_by_name() -> 
         if "SecretStr" in str(field.annotation)
     }
 
-    assert secret_fields == set(USER_CREDENTIAL_VARIABLES) | set(USER_CREDENTIAL_EXCLUSIONS)
-    assert not set(USER_CREDENTIAL_VARIABLES) & set(USER_CREDENTIAL_EXCLUSIONS)
+    decided = (USER_CREDENTIAL_VARIABLES, USER_CREDENTIAL_EXCLUSIONS, DEV_ONLY_USER_CREDENTIALS)
+
+    assert secret_fields == set().union(*decided)
+    assert sum(len(names) for names in decided) == len(secret_fields)
+    for environment in (Environment.DEV, Environment.PROD):
+        read, refused = user_credential_variables(environment), user_credential_exclusions(environment)
+        assert set(read) | set(refused) == secret_fields, environment
+        assert not set(read) & set(refused), environment
 
 
 def test_a_name_that_is_not_a_credential_is_refused_by_file_and_line(home: Path, profiles: Path) -> None:
@@ -380,6 +408,97 @@ def test_every_problem_in_the_file_is_named_at_once(home: Path, profiles: Path) 
         f"{DEV_FILE} line 1 is not NAME=value. {DEV_FILE} line 2: DEBATE_HTTP__MAX_RETRIES is not a "
         f"credential; this file holds only {CREDENTIAL_NAMES}. Put it in a .env or export it."
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# The Claude API key: dev's file only (v1-e05-t25, the PM's ruling 1(b) of 2026-12-12)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_dev_s_file_supplies_the_claude_api_key_and_is_named_as_its_source(
+    home: Path, profiles: Path
+) -> None:
+    credentials(home, f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={KEY}")
+
+    settings = load_settings(environment="dev", profile_dir=profiles)
+
+    assert secret(settings.providers.anthropic_api_key) == KEY
+    assert settings.field_sources["providers.anthropic_api_key"] == DEV_SOURCE
+
+
+def test_prod_s_file_refuses_the_claude_api_key_by_name_because_prod_routes_do_not_use_it(
+    home: Path, profiles: Path
+) -> None:
+    credentials(home, f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={KEY}", environment="prod")
+
+    error = refusal(environment="prod", profile_dir=profiles)
+
+    assert str(error) == (
+        f"{PROD_FILE} line 1: DEBATE_PROVIDERS__ANTHROPIC_API_KEY is not read from this file. Prod's "
+        "routes do not use anthropic_api, so a prod run has no use for the Claude API key: put it in "
+        "~/.debate-research/dev.env, which dev runs read."
+    )
+    assert error.source == "user-env:~/.debate-research/prod.env"
+
+
+def test_prod_s_file_names_its_own_credentials_when_refusing_another_name(home: Path, profiles: Path) -> None:
+    credentials(home, "DEBATE_HTTP__MAX_RETRIES=2", environment="prod")
+
+    error = refusal(environment="prod", profile_dir=profiles)
+
+    assert str(error) == (
+        f"{PROD_FILE} line 1: DEBATE_HTTP__MAX_RETRIES is not a credential; this file holds only "
+        f"{PROD_CREDENTIAL_NAMES}. Put it in a .env or export it."
+    )
+
+
+def test_an_exported_claude_api_key_wins_over_dev_s_file(
+    home: Path, profiles: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    credentials(home, f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={KEY}")
+    (tmp_path / "work" / ".env").write_text(
+        f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={EMAIL}\n", encoding="utf-8"
+    )
+    monkeypatch.setenv("DEBATE_PROVIDERS__ANTHROPIC_API_KEY", OTHER)
+
+    settings = load_settings(environment="dev", profile_dir=profiles)
+
+    assert secret(settings.providers.anthropic_api_key) == OTHER
+    assert settings.field_sources["providers.anthropic_api_key"] == "env:DEBATE_PROVIDERS__ANTHROPIC_API_KEY"
+
+
+def test_a_dotenv_claude_api_key_wins_over_dev_s_file(home: Path, profiles: Path, tmp_path: Path) -> None:
+    credentials(home, f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={KEY}")
+    dotenv = tmp_path / "work" / ".env"
+    dotenv.write_text(f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={OTHER}\n", encoding="utf-8")
+
+    settings = load_settings(environment="dev", profile_dir=profiles)
+
+    assert secret(settings.providers.anthropic_api_key) == OTHER
+    assert settings.field_sources["providers.anthropic_api_key"] == f"dotenv:{dotenv}"
+
+
+def test_an_exported_claude_api_key_wins_over_the_dotenv(
+    home: Path, profiles: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "work" / ".env").write_text(f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={KEY}\n", encoding="utf-8")
+    monkeypatch.setenv("DEBATE_PROVIDERS__ANTHROPIC_API_KEY", OTHER)
+
+    settings = load_settings(environment="dev", profile_dir=profiles)
+
+    assert secret(settings.providers.anthropic_api_key) == OTHER
+    assert settings.field_sources["providers.anthropic_api_key"] == "env:DEBATE_PROVIDERS__ANTHROPIC_API_KEY"
+
+
+@pytest.mark.parametrize("mode", [0o640, 0o604])
+def test_dev_s_file_holding_the_claude_api_key_is_refused_unread_when_others_may_read_it(
+    home: Path, profiles: Path, mode: int
+) -> None:
+    credentials(home, f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={KEY}", mode=mode)
+
+    error = refusal(environment="dev", profile_dir=profiles)
+
+    assert str(error).endswith(f"and it was not read. Run: chmod 600 {DEV_FILE}")
 
 
 # ---------------------------------------------------------------------------------------------

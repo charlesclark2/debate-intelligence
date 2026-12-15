@@ -7,6 +7,10 @@ generates nothing and is not billed. It is sent exactly as a call would be, thro
 and base URL, and for Claude Platform on AWS signed with the same keys in the region the routing
 file's `claude_platform_aws` routes name. No value of a key, keys or workspace id is reported.
 
+A set setting's finding names the source that supplied it (v1-e05-t25), as `config show` labels it:
+`env:DEBATE_PROVIDERS__ANTHROPIC_API_KEY`, `dotenv:<path>` or `user-env:~/.debate-research/dev.env`. The
+label is a place, never a value, masked or partial.
+
 A finding's `reachable` is `True` only when the list answered; `False` when the credentials were
 refused (401, 403), could not be read, or the provider could not be reached; and `None` when there
 was nothing to check or the answer said neither (another status: the credentials were not refused,
@@ -17,7 +21,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 import anthropic
@@ -26,7 +30,12 @@ from botocore.exceptions import BotoCoreError
 from pydantic import JsonValue
 
 from debate_core.application.errors import DomainError, ModelAccessDenied
-from debate_core.application.settings import ConfigurationError, Settings
+from debate_core.application.settings import (
+    USER_CREDENTIALS_FOLDER_NAME,
+    ConfigurationError,
+    Environment,
+    Settings,
+)
 from debate_core.domain.model_contracts import ModelProvider
 from debate_core.integrations.claude_platform.errors import API_KEY_VARIABLE
 from debate_core.integrations.claude_platform.failures import (
@@ -65,6 +74,8 @@ class ClaudeProviderFinding:
     reachable: bool | None
     summary: str
     hint: str | None = None
+    source: str | None = None
+    """Where the setting's value came from, the settings' own source label; `None` when it is not set."""
 
     def as_json(self) -> dict[str, JsonValue]:
         return {
@@ -74,6 +85,7 @@ class ClaudeProviderFinding:
             "reachable": self.reachable,
             "summary": self.summary,
             "hint": self.hint,
+            "source": self.source,
         }
 
 
@@ -98,10 +110,15 @@ async def _check_both(
     settings: Settings, http_client: HttpClientFactory, credentials: CredentialSource | None
 ) -> tuple[ClaudeProviderFinding, ...]:
     async with http_client() as http:
-        return (
+        findings = (
             await _check_anthropic_api(settings, http),
             await _check_claude_platform_aws(settings, http, credentials),
         )
+    sources = settings.field_sources
+    return tuple(
+        replace(finding, source=sources.get(finding.setting)) if finding.configured else finding
+        for finding in findings
+    )
 
 
 async def _check_anthropic_api(settings: Settings, http: httpx2.AsyncClient) -> ClaudeProviderFinding:
@@ -114,7 +131,7 @@ async def _check_anthropic_api(settings: Settings, http: httpx2.AsyncClient) -> 
             configured=False,
             reachable=None,
             summary="not set, so no anthropic_api route can be called",
-            hint=f"put {API_KEY_VARIABLE} in .env or the environment",
+            hint=_where_to_put_the_key(settings.environment),
         )
     client = anthropic.AsyncAnthropic(
         api_key=key.get_secret_value(),
@@ -195,6 +212,14 @@ async def _listed(
     return ClaudeProviderFinding(
         provider, setting, configured=True, reachable=True, summary=f"{accepted} ({CHECK})"
     )
+
+
+def _where_to_put_the_key(environment: Environment) -> str:
+    """Where a missing key goes: dev's per-user file too, which no other environment reads it from."""
+    if environment is not Environment.DEV:
+        return f"put {API_KEY_VARIABLE} in .env or the environment"
+    dev_file = f"~/{USER_CREDENTIALS_FOLDER_NAME}/dev.env"
+    return f"put {API_KEY_VARIABLE} in {dev_file} (mode 600), .env or the environment"
 
 
 def _request_id(error: anthropic.APIStatusError) -> str:

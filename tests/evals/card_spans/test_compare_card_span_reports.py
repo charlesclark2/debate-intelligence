@@ -20,11 +20,13 @@ The two arms differ only in LD's characters, so only selection F1 moves, by (118
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Any, Final
 
 import pytest
+from tests.evals.card_spans.corpus import SetupError
 from tests.evals.card_spans.invented_corpus import (
     BASELINE_VERSIONS,
     LD_INSIDE_WORDS_CARD,
@@ -299,3 +301,33 @@ def test_the_paired_difference_on_the_committed_held_out_reports_is_the_differen
     assert selection["candidate_mean"] == pytest.approx(headline(HYBRID))
     assert selection["difference"] == pytest.approx(headline(HYBRID) - headline(SONNET_4_6_HELD_OUT))
     assert selection["low"] < selection["difference"] < selection["high"]
+
+
+def test_a_detail_from_another_run_than_its_report_is_refused(
+    arms: tuple[InventedWorld, Path, Path, Path], tmp_path: Path
+) -> None:
+    """The model's answers must be the ones the report scored: a detail whose scores differ is not."""
+    world, baseline, candidate, types = arms
+    other = tmp_path / "golden-eval"
+    shutil.copytree(world.detail, other)
+    detail_file = other / BASELINE_STEM / "detail.json"
+    detail = json.loads(detail_file.read_text(encoding="utf-8"))
+    detail["cards"][0]["scores"]["selection_f1"] = 0.5
+    detail_file.write_text(json.dumps(detail), encoding="utf-8")
+
+    with pytest.raises(SetupError, match="not of the run"):
+        comparison.compare_reports(
+            [baseline],
+            [candidate],
+            detail=[other],
+            snapshots=world.snapshots,
+            fixtures=world.fixtures,
+            card_types=types,
+        )
+
+
+def test_the_coach_s_text_is_split_at_its_omission_markers_in_comparison_form() -> None:
+    stretches = comparison.coach_stretches("Alpha beta … gamma “delta”", ["…", "..."])
+
+    assert [stretch.text for stretch in stretches] == ["alphabeta", 'gamma"delta"']
+    assert [len(stretch.word_ends) for stretch in stretches] == [2, 2]

@@ -98,6 +98,14 @@ budget_usd_monthly = 100.0
 # of DebateDevBedrockInvoker, as `terraform -chdir=infrastructure/envs/dev output bedrock_profile_name`
 # reports it, written here for the same reason as storage.s3.aws_profile. A name, not a secret.
 aws_profile = "debate-dev-bedrock"
+# card_select_version: the card.select version `cut` selects with in dev (v1-e09-t16, the PM's ruling of
+# 2026-12-14). Left unset, dev would select with 1.1.0, the version config/promoted.yaml pins, as prod
+# does. Prod's settings refuse it. Set to 1.2.0 by the PM's ruling of 2026-12-15: on the golden
+# evaluation's held-out split, 1.2.0 at effort high (card.select's route in model_routing.dev.yaml) was the
+# one candidate whose selection F1 beat the 1.1.0 hybrid's with the paired interval above zero
+# (docs/data/card-span-select-candidates.md). Provisional: if the next dev recordings put 1.2.0 high's
+# selection F1 below the hybrid's held-out 0.5688, the PM reverts this line and that effort.
+card_select_version = "1.2.0"
 
 [caselist]
 # The E34 gate of docs/policies/caselist-data-use.md. Off by default in

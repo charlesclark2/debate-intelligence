@@ -8,6 +8,9 @@ check gives the build what a fetch and a recorded run would have left in its dat
   it is within the re-fetch age and `cut` answers from it without asking the publisher;
 * the committed `card.select` and `card.markup` answers for that article, written as replay cassettes
   in `<data dir>/cards/model-cassettes/`, where the build's router replays from in its default mode.
+  The card.select answer is written for each version a dev build may select with: the promoted one,
+  and the one dev's profile names (`models.card_select_version`, 1.2.0 since v1-e09-t16). Those
+  versions share their variables and their contract, so the committed answer answers either.
 
 Then the build cuts the card. Its prompt registry comes from the build itself: an installed build's
 bundled `prompts/` (`scripts/stamp_build.py`), and the checkout's console script the checkout's own. A
@@ -22,6 +25,7 @@ import asyncio
 import gc
 import io
 import json
+import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -35,6 +39,7 @@ from tests.smoke.installed_build import InstalledCli
 
 from debate_cli.container import CARD_CASSETTES_DIRECTORY
 from debate_cli.exit_codes import ExitCode
+from debate_core.application.card_selection import CARD_SELECT_VERSION
 from debate_core.application.snapshot_service import SnapshotService
 from debate_core.domain import AccessStatus, Article, ArticleIdentifiers, ProvenanceMode
 from debate_core.domain.model_contracts import ModelPrompt, ModelRequest, TaskClass
@@ -55,6 +60,21 @@ EVIDENCE: Final = (
 )
 """P2's first sentence and all of P3, joined with nothing: v1-e06-t02's hand-written `EVIDENCE`."""
 RECORDED_MODEL: Final = "recorded-model"
+DEV_PROFILE: Final = Path(__file__).resolve().parents[2] / "config" / "profiles" / "dev.toml"
+"""The profile a stamped build carries a copy of, and the checkout's script reads (installed_build.py)."""
+CARD_SELECT_VERSIONS: Final = tuple(
+    dict.fromkeys(
+        (
+            CARD_SELECT_VERSION,
+            tomllib.loads(DEV_PROFILE.read_text(encoding="utf-8"))["models"].get(
+                "card_select_version", CARD_SELECT_VERSION
+            ),
+        )
+    )
+)
+"""The card.select versions a dev build may cut with: the promoted one, and the one dev's profile names."""
+PLANTED_CASSETTES: Final = len(CARD_SELECT_VERSIONS) + 1
+"""A card.select cassette for each of those versions, and one card.markup cassette."""
 
 
 class _Now:
@@ -104,26 +124,26 @@ def _plant_cassettes(data_dir: Path) -> list[Path]:
             fixture: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
             if fixture["variables"]["research_need"] != f"{NEWS_ARGUMENT}: {NEWS_NEED}":
                 continue
-            request = ModelRequest(
-                task_class=TaskClass.COMPLEX_REASONING,
-                prompt=ModelPrompt(
-                    prompt_id=fixture["prompt_id"],
-                    prompt_version=fixture["prompt_version"],
-                    variables=fixture["variables"],
-                ),
-                output_schema=fixture["output_schema"],
-            )
-            planted.append(directory.write_structured(request, _recorded_response(fixture)))
+            versions = CARD_SELECT_VERSIONS if prompt_id == "card.select" else (fixture["prompt_version"],)
+            for version in versions:
+                request = ModelRequest(
+                    task_class=TaskClass.COMPLEX_REASONING,
+                    prompt=ModelPrompt(
+                        prompt_id=fixture["prompt_id"], prompt_version=version, variables=fixture["variables"]
+                    ),
+                    output_schema=fixture["output_schema"],
+                )
+                planted.append(directory.write_structured(request, _recorded_response(fixture, version)))
     return planted
 
 
-def _recorded_response(fixture: dict[str, Any]) -> dict[str, Any]:
+def _recorded_response(fixture: dict[str, Any], version: str) -> dict[str, Any]:
     """A response as record mode writes one, around the committed answer; every other value invented."""
     return {
         "invoked_at": "2026-10-26T15:00:00Z",
         "output": fixture["output"],
         "prompt_id": fixture["prompt_id"],
-        "prompt_version": fixture["prompt_version"],
+        "prompt_version": version,
         "provider_request_id": "smoke-request",
         "route": {
             "inference_profile": None,
@@ -143,7 +163,7 @@ def _recorded_response(fixture: dict[str, Any]) -> dict[str, Any]:
 def stored_news(installed_cli: InstalledCli) -> Path:
     """The news article's snapshot and its two recorded answers, in the build's scratch data directory."""
     asyncio.run(_store_news(installed_cli.data_dir))
-    assert len(_plant_cassettes(installed_cli.data_dir)) == 2, "one cassette for each of the two calls"
+    assert len(_plant_cassettes(installed_cli.data_dir)) == PLANTED_CASSETTES
     return installed_cli.data_dir
 
 
@@ -337,7 +357,7 @@ def test_cut_from_paste_cuts_the_stored_copy_as_user_supplied_and_verify_reads_i
     The evidence verifies against the copy; the cite of user-supplied text never does, so the card is
     UNVERIFIED for that alone (exit 4), and `verify` finds the same (exit 1)."""
     snapshot = _paste_news(installed_cli)
-    assert len(_plant_cassettes(installed_cli.data_dir)) == 2
+    assert len(_plant_cassettes(installed_cli.data_dir)) == PLANTED_CASSETTES
     out = installed_cli.workdir / "evidence.docx"
 
     cut = installed_cli.run(
@@ -442,7 +462,7 @@ def test_cut_from_paste_cites_the_fields_stated_at_fetch_paste_unverified_offlin
         "publication": "The Synthetic Science Weekly",
         "published_at": "2026-09-15",
     }
-    assert len(_plant_cassettes(installed_cli.data_dir)) == 2
+    assert len(_plant_cassettes(installed_cli.data_dir)) == PLANTED_CASSETTES
     out = installed_cli.workdir / "evidence.docx"
 
     cut = installed_cli.run(
@@ -524,7 +544,7 @@ def test_cut_from_paste_cites_a_stated_year_as_a_year_offline(installed_cli: Ins
         "published_at": "2025",
         "date_precision": "year",
     }
-    assert len(_plant_cassettes(installed_cli.data_dir)) == 2
+    assert len(_plant_cassettes(installed_cli.data_dir)) == PLANTED_CASSETTES
     out = installed_cli.workdir / "evidence.docx"
 
     cut = installed_cli.run(

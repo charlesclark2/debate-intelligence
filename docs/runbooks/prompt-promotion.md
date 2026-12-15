@@ -46,9 +46,13 @@ report is the one committed. `scripts/run_card_span_eval.py --help` documents th
 the route, the cassettes root and the prompt versions.
 
 **The harness reads `config/model_routing.dev.yaml` unless told otherwise.** Since v1-e09-t12, dev
-gives `card.select` a route of its own: Sonnet 5.5 on the first-party Claude API. So the commands
-below record and replay that hybrid, and the recording needs the Claude key from the `.env` of the
-checkout it starts in ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
+gives `card.select` a route of its own: Sonnet 5.5 on the first-party Claude API, at effort high since
+v1-e09-t16 (dev cuts with card.select 1.2.0 on it, `config/profiles/dev.toml`). The harness takes the
+card prompt versions from its own options, not from dev's profile: with none given it uses the versions
+`config/promoted.yaml` pins (card.select 1.1.0). So the commands below record and replay card.select
+1.1.0 on that route, at high; add `--select-version 1.2.0` to measure dev as it cuts, and replay the
+committed 1.1.0 hybrid (effort medium) with `--as-recorded` and its report. A recording needs the Claude
+key from the `.env` of the checkout it starts in ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
 The hybrid's report names both models, and the gate never measures it: prod routes no prompt on its
 own route, and `config/promoted.yaml` names no such report. To measure a candidate whose every prompt
 goes on `complex_reasoning`'s route, add `--routing-file config/model_routing.prod.yaml`, or a copy

@@ -543,6 +543,59 @@ def test_a_need_no_model_answer_was_recorded_for_exit_code_is_1_and_saves_nothin
 
 
 # --------------------------------------------------------------------------------------------
+# models.card_select_version: the card.select version a cut runs (v1-e09-t16, the PM's Q2 ruling)
+# --------------------------------------------------------------------------------------------
+
+
+def prompts_called(router: ScriptedModelRouter) -> list[str]:
+    return [f"{call.prompt.prompt_id}@{call.prompt.prompt_version}" for call in router.calls]
+
+
+def test_a_cut_with_no_card_select_version_set_selects_with_the_promoted_1_1_0(
+    seams: Seams, out: Path
+) -> None:
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    assert prompts_called(router)[:2] == ["card.select@1.1.0", "card.markup@1.1.0"]
+
+
+def test_a_cut_with_a_card_select_version_set_selects_with_it_and_marks_up_as_before(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_VERSION", "1.3.0")
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    assert prompts_called(router)[:2] == ["card.select@1.3.0", "card.markup@1.1.0"]
+
+
+def test_a_card_select_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
+    seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_VERSION", "9.9.9")
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.card_select_version" in error["message"]
+    assert "card.select" in error["message"]
+    assert "9.9.9" in error["message"]
+    assert router.calls == []
+    assert seams.transport.requested == []
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+# --------------------------------------------------------------------------------------------
 # A refusal under the replay default names live mode (v1-e06-t09, the PM's amendment of 2026-11-14)
 # --------------------------------------------------------------------------------------------
 

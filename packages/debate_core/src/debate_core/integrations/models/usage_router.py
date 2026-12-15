@@ -40,7 +40,7 @@ from debate_core.domain.model_contracts import (
     RerankResponse,
     TaskClass,
 )
-from debate_core.integrations.models.routing_policy import RoutingPolicy
+from debate_core.integrations.models.routing_policy import RoutingPolicy, routed_prompt_id
 from debate_core.integrations.models.usage import ModelPricing, UsageLog, UsageRecord, search_units
 
 __all__ = ["RoutePricing", "UsageRecordingRouter"]
@@ -178,7 +178,8 @@ class UsageRecordingRouter:
 class RoutePricing:
     """The most a call can cost: its route's model and output cap, at the pricing file's prices.
 
-    A call's route is its prompt's own when the routing file gives it one (v1-e09-t12).
+    A call's route is its prompt's own when the routing file gives it one (v1-e09-t12), and a repair's is
+    the route of the call it repairs (v1-e09-t16), as the router sends it.
 
     The ceiling of a generative call is its route's `max_tokens` at the output price, plus its
     prompt variables at the input price, counting one token per UTF-8 byte of their JSON, which no
@@ -194,7 +195,8 @@ class RoutePricing:
     def structured_ceiling(
         self, task_class: TaskClass, prompt: ModelPrompt, params: ModelParams | None
     ) -> CallCeiling:
-        route = self._policy.for_prompt(prompt.prompt_id).resolve(task_class, params)
+        routed = routed_prompt_id(prompt, self._policy.prompt_routes.keys())
+        route = self._policy.for_prompt(routed).resolve(task_class, params)
         model_id = route.model_id
         price = self._pricing.price_for(model_id)
         # No input length: the long-prompt tier when the model has one, since the ceiling cannot see

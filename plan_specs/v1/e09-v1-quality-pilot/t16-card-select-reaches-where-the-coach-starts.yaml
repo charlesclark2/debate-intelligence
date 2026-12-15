@@ -32,15 +32,40 @@ spec:
     zero and the PM rules so.
   priority: 2
   constraints:
+    # PM ruling, 2026-12-14, Q1: A. The repair route is chosen and priced in debate_core.integrations.models,
+    # the eval harness must hold a select repair to card.select's model and two efforts apart, and one
+    # runbook sentence was wrong after the change. Condition: prod's resolved routes stay exactly as they
+    # are for every prompt, repair included, shown by a test comparing prod's routes before and after; if
+    # repair following card.select would move a prod route, the follow applies to dev only.
+    # PM ruling, 2026-12-14, Q2: A. A dev-only card.select version setting (config/profiles/dev.toml), read
+    # where cut builds its CardSelector (debate_cli's container), tests red first. It stays unset, so dev
+    # cuts with 1.1.0; tests show prod and config/promoted.yaml unchanged. Setting it is a one-line change
+    # made only after the operator records and the PM rules under this task's rule.
+    # PM ruling, 2026-12-14, Q3: A. card.select 1.2.0 is re-tested exactly as released.
+    # PM ruling on the dev move, 2026-12-15: A. card.select 1.2.0 at effort high met the rule on held-out
+    # (+0.089, interval +0.010 to +0.172); dev moves to it in this task: card_select_version = "1.2.0" in
+    # config/profiles/dev.toml and effort: high on card.select's prompt route in config/model_routing.dev.yaml,
+    # test_dev_routing.py red first for the effort; prod, prod routing and config/promoted.yaml unchanged.
+    # Provisional: if the next dev recordings put 1.2.0 high's selection F1 below 0.568758 (the committed
+    # hybrid report's held-out selection F1, the PM's threshold ruling of 2026-12-15), the PM reverts both lines.
+    # PM ruling, 2026-12-15 (final review), Deviation 3: accepted. tests/smoke/test_cut_smoke.py joins the
+    # packages: planting the answer for each card.select version a dev build may ask for is the right fix,
+    # since validate-dev runs the same smoke.
     packages:
       - prompts/card
       - debate_core.application
       - debate_core.evidence
+      - debate_core.integrations.models
       - config
+      - scripts/run_card_span_eval.py
+      - packages/debate_cli/src/debate_cli/container.py
+      - packages/debate_cli/tests/test_cut_command.py
       - packages/debate_core/tests
       - tests/fixtures
       - tests/evals
       - docs/data
+      - docs/runbooks
+      - tests/smoke/test_cut_smoke.py
     forbidden:
       - A live model call by a session (the operator records)
       - Recording held-out more than once per candidate and effort
@@ -61,7 +86,7 @@ spec:
         comparison against the 1.1.0 hybrid is in docs/data; dev moves only on the ruled
         rule (operator records).
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

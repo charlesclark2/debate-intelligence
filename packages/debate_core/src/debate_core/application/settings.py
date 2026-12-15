@@ -138,6 +138,7 @@ from pydantic_settings import (
 from debate_core.application.errors import DomainError
 from debate_core.domain.caselist import CASELIST_SLUG_PATTERN, Event
 from debate_core.domain.model_contracts import ModelProvider
+from debate_core.domain.prompt_spec import PromptVersion
 
 __all__ = [
     "BUILTIN_PROFILES",
@@ -1395,6 +1396,17 @@ class ModelSettings(SettingsGroup):
         ),
     )
 
+    card_select_version: PromptVersion | None = Field(
+        default=None,
+        description=(
+            "The card.select version `cut` selects with, in dev only; unset is the version "
+            "config/promoted.yaml pins with debate_core.application.card_selection.CARD_SELECT_VERSION, "
+            "which prod always runs (v1-e09-t16, the PM's ruling of 2026-12-14). It is set in "
+            "config/profiles/dev.toml only when a candidate has passed the task's rule, and it must name a "
+            "registered card.select version. Prod refuses it."
+        ),
+    )
+
     @field_validator("provider")
     @classmethod
     def _fake_or_routed(cls, value: ModelProvider) -> ModelProvider:
@@ -1995,6 +2007,7 @@ def load_settings(
         raise refusal from error
 
     _refuse_stand_in_endpoints_outside_dev(settings, sources)
+    _refuse_a_card_select_version_in_prod(settings, sources)
     settings.attach_field_sources(sources)
     return settings
 
@@ -2023,6 +2036,18 @@ def _refuse_stand_in_endpoints_outside_dev(settings: Settings, sources: Mapping[
             f"prod reaches OpenCaselist at {OPENCASELIST_API_BASE_URL} and nowhere else",
             "Any other value is an endpoint override, which only a smoke check on a dev installation "
             "has a use for",
+        )
+
+
+def _refuse_a_card_select_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.card_select_version` in prod (`v1-e09-t16`): prod cuts with the card.select version
+    config/promoted.yaml pins, and a version of its own is dev's trial of a candidate."""
+    if settings.environment is Environment.PROD and settings.models.card_select_version is not None:
+        raise _refused_setting(
+            "models.card_select_version",
+            sources,
+            "prod selects with the card.select version config/promoted.yaml pins and no other",
+            "A version of its own is dev's trial of a candidate; prod moves only when a promotion pins it",
         )
 
 

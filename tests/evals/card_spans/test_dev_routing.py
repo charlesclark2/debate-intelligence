@@ -1,32 +1,52 @@
-"""Dev's card cutting follows the PM's rule of 2026-12-12 on the committed held-out figures (v1-e09-t12, ac2).
+"""Dev's card cutting follows the PM's rulings on the committed held-out figures (v1-e09-t12, v1-e09-t16).
 
-The rule, on the held-out split's macro means against the report config/promoted.yaml names (Sonnet 4.6):
-the hybrid (card.select on Sonnet 5.5, card.markup and model.repair on Sonnet 4.6) goes to dev when its
-selection F1 is at least Sonnet 4.6's and its underline recall is no more than 0.10 below; otherwise dev
-stays on Sonnet 4.6. The committed reports put it in case H2: selection F1 0.569 against 0.535, underline
-recall 0.350 against 0.424, 0.074 below. So dev's routing file gives card.select the route the hybrid
-was measured on, and every class route stays where it was. Prod and config/promoted.yaml do not move.
+v1-e09-t12's rule, on the held-out split's macro means against the report config/promoted.yaml names
+(Sonnet 4.6): the hybrid (card.select on Sonnet 5.5, card.markup and model.repair on Sonnet 4.6) goes to dev
+when its selection F1 is at least Sonnet 4.6's and its underline recall is no more than 0.10 below. The
+committed reports put it in case H2: selection F1 0.569 against 0.535, underline recall 0.350 against
+0.424, 0.074 below. So dev's routing file gives card.select a route of its own on Sonnet 5.5, and every
+class route stays where it was.
+
+v1-e09-t16's rule, on held-out selection F1 against that hybrid, paired by article (t15's bootstrap, seed
+20261215): a candidate moves dev's select prompt when it improves with the interval above zero. card.select
+1.2.0 at effort high does (+0.089, +0.010 to +0.172, 10 cards), and the PM ruled the move on 2026-12-15,
+provisionally: dev cuts with 1.2.0 (config/profiles/dev.toml) at effort high, the route that candidate was
+measured on. Prod, prod routing and config/promoted.yaml do not move.
 """
 
 from __future__ import annotations
 
 import json
+import sys
+import tomllib
 from pathlib import Path
 from typing import Any, Final
 
 import yaml
 
-from debate_core.domain.model_contracts import Effort, ModelProvider, TaskClass
+from debate_core.application.errors import OutputProblem
+from debate_core.application.structured_output import repair_prompt
+from debate_core.domain.model_contracts import Effort, ModelPrompt, ModelProvider, RenderedPrompt, TaskClass
+from debate_core.evidence.selection_contract import CardSelection
 from debate_core.integrations.models.prompt_registry import PromptRegistry
-from debate_core.integrations.models.routing_policy import RoutingPolicy
+from debate_core.integrations.models.routing_policy import RoutingPolicy, routed_prompt_id
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+import compare_card_span_reports as comparison  # noqa: E402
+
 CONFIG: Final = REPO_ROOT / "config"
 REPORTS: Final = REPO_ROOT / "tests" / "evals" / "baselines" / "card_spans"
 PROMOTED_REPORT: Final = REPORTS / "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json"
 HYBRID_REPORT: Final = (
     REPORTS / "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json"
 )
+DEV_SELECT_REPORT: Final = (
+    REPORTS / "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json"
+)
+"""The candidate the PM moved dev to on 2026-12-15 (v1-e09-t16): card.select 1.2.0 on Sonnet 5.5 at high."""
 UNDERLINE_ALLOWANCE: Final = 0.10
 """How far below Sonnet 4.6's the hybrid's held-out underline recall may be and still go to dev (the PM's
 ruling of 2026-12-12 for a hybrid whose selection F1 holds)."""
@@ -50,9 +70,29 @@ def test_the_committed_held_out_figures_put_the_hybrid_in_case_h2() -> None:
     assert round(drop, 3) == 0.074
 
 
-def test_dev_routing_sends_card_selection_on_the_route_the_hybrid_was_measured_on() -> None:
+def test_the_committed_held_out_reports_meet_t16_s_rule_for_card_select_1_2_0_at_high() -> None:
+    """The move's input is the committed reports, paired by article as t15 pairs them, not typed numbers."""
+    result = comparison.compare_reports([HYBRID_REPORT], [DEV_SELECT_REPORT], split="held-out")
+    selection = result["paired"]["selection_f1"]
+
+    assert result["cards"] == 10
+    assert selection["difference"] > 0
+    assert selection["low"] > 0
+    assert round(selection["difference"], 3) == 0.089
+
+
+def test_dev_cuts_with_the_card_select_version_the_moved_candidate_was_measured_with() -> None:
+    profile = tomllib.loads((CONFIG / "profiles" / "dev.toml").read_text(encoding="utf-8"))
+    measured = json.loads(DEV_SELECT_REPORT.read_text(encoding="utf-8"))
+    versions = {prompt["prompt_id"]: prompt["version"] for prompt in measured["prompts"]}
+
+    assert profile["models"]["card_select_version"] == versions["card.select"] == "1.2.0"
+    assert versions["card.markup"] == "1.1.0"
+
+
+def test_dev_routing_sends_card_selection_on_the_route_the_moved_candidate_was_measured_on() -> None:
     policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
-    hybrid = json.loads(HYBRID_REPORT.read_text(encoding="utf-8"))
+    candidate = json.loads(DEV_SELECT_REPORT.read_text(encoding="utf-8"))
 
     assert set(policy.prompt_routes) == {"card.select"}
     select = policy.prompt_routes["card.select"]
@@ -61,10 +101,10 @@ def test_dev_routing_sends_card_selection_on_the_route_the_hybrid_was_measured_o
         "claude-sonnet-5-5",
         16384,
         600,
-        Effort.MEDIUM,
+        Effort.HIGH,
     )
     assert (select.inference_profile, select.region, select.temperature) == (None, None, None)
-    measured = hybrid["prompt_routes"]["card.select"]
+    measured = candidate["prompt_routes"]["card.select"]
     assert {name: measured[name] for name in ("model_id", "provider", "max_tokens", "effort")} == {
         "model_id": select.model_id,
         "provider": select.provider.value,
@@ -73,9 +113,26 @@ def test_dev_routing_sends_card_selection_on_the_route_the_hybrid_was_measured_o
     }
 
 
+def test_card_select_s_repair_goes_on_card_select_s_route_and_markup_s_on_the_class_route() -> None:
+    """A repair goes on the route of the call it repairs (v1-e09-t16): card.select's repair is answered by
+    Sonnet 5.5, as card.select is; card.markup's by Sonnet 4.6, as the hybrid's five repairs were."""
+    policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
+    rendered = RenderedPrompt(user="the request")
+    problem = [OutputProblem(loc=(), type="missing", msg="invented")]
+
+    def repair_route(failed: str) -> str:
+        repair = repair_prompt(
+            ModelPrompt(prompt_id=failed, prompt_version="1.1.0"), rendered, CardSelection, problem
+        )
+        routed = routed_prompt_id(repair, policy.prompt_routes.keys())
+        return policy.for_prompt(routed).resolve(TaskClass.COMPLEX_REASONING).model_id
+
+    assert repair_route("card.select") == "claude-sonnet-5-5"
+    assert repair_route("card.markup") == "anthropic.claude-sonnet-4-6"
+
+
 def test_markup_and_repair_stay_on_the_class_route_the_hybrid_was_measured_on() -> None:
     policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
-    hybrid = json.loads(HYBRID_REPORT.read_text(encoding="utf-8"))
 
     for prompt_id in ("card.markup", "model.repair"):
         route = policy.for_prompt(prompt_id).resolve(TaskClass.COMPLEX_REASONING)
@@ -86,8 +143,10 @@ def test_markup_and_repair_stay_on_the_class_route_the_hybrid_was_measured_on() 
             16384,
             None,
         ), prompt_id
-    assert hybrid["route"]["model_id"] == "anthropic.claude-sonnet-4-6"
-    assert hybrid["route"]["provider"] == "bedrock"
+    for report in (HYBRID_REPORT, DEV_SELECT_REPORT):
+        measured = json.loads(report.read_text(encoding="utf-8"))
+        assert measured["route"]["model_id"] == "anthropic.claude-sonnet-4-6", report.name
+        assert measured["route"]["provider"] == "bedrock", report.name
 
 
 def test_every_prompt_route_names_a_registered_prompt() -> None:

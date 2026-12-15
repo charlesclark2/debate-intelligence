@@ -609,6 +609,31 @@ def _committed_format_profiles() -> dict[str, ResolvedFormatProfile]:
         raise ConfigurationError(str(error), field=str(FORMAT_PROFILES_DIRECTORY)) from error
 
 
+def _card_select_version(settings: Settings, registry: PromptRegistry) -> str:
+    """The card.select version `cut` selects with: dev's `models.card_select_version` when it is set, and
+    otherwise :data:`~debate_core.application.card_selection.CARD_SELECT_VERSION`, the version
+    config/promoted.yaml pins, which prod always runs (its settings refuse the other) (`v1-e09-t16`).
+
+    A version no prompt file registers is refused here, before anything is fetched or asked.
+    """
+    from debate_core.application.card_selection import CARD_SELECT_VERSION
+    from debate_core.evidence.selection_contract import CARD_SELECT_PROMPT_ID
+    from debate_core.integrations.models.errors import UnknownPromptError
+
+    configured = settings.models.card_select_version
+    if configured is None:
+        return CARD_SELECT_VERSION
+    try:
+        registry.get(CARD_SELECT_PROMPT_ID, configured)
+    except UnknownPromptError as error:
+        raise ConfigurationError(
+            f"invalid configuration: models.card_select_version names {CARD_SELECT_PROMPT_ID}@{configured}, "
+            f"which no prompt file registers: {error}",
+            field="models.card_select_version",
+        ) from error
+    return configured
+
+
 class EvidenceStoreNotConfigured(ConfigurationError):
     """This environment names no evidence bucket, so there is nothing for `store` to talk to.
 
@@ -1736,7 +1761,7 @@ class ServiceContainer:
         The prompts are read from the committed `prompts/`: an installed build's bundled copy
         (`scripts/stamp_build.py`), or that of the source checkout this code runs from. A run with
         neither is refused before anything is fetched, as is a format profile directory that does not
-        load.
+        load, and a `models.card_select_version` no prompt file registers (`v1-e09-t16`).
 
         Crossref's transport is the network in every real run. A test registers its own under
         `"crossref_transport"` before the command runs, as `fetch`'s tests do for the fetcher.
@@ -1778,7 +1803,10 @@ class ServiceContainer:
         cards = CardService(
             articles=articles,
             snapshots=snapshots,
-            selector=CardSelector(StructuredOutputGuard(self._card_model_router(registry), registry)),
+            selector=CardSelector(
+                StructuredOutputGuard(self._card_model_router(registry), registry),
+                select_version=_card_select_version(settings, registry),
+            ),
             citations=CitationService(
                 articles=articles, snapshots=snapshots, edit_log=_NoCardEditsYet(), doi_metadata=doi_client
             ),

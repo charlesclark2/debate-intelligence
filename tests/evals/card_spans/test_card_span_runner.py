@@ -1059,13 +1059,19 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": True,
     "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": True,
     "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": True,
+    "card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": True,
+    "card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json": True,
+    "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": True,
+    "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json": True,
 }
 """Every committed card span report, and whether this checkout's replay must reproduce it; the others
 are records of what v1-e09-t09 recorded, cut before the markup snap and merge. The split-all 1.1.0
 report that config/promoted.yaml names (v1-e09-t11) was replayed again by v1-e09-t10, so it reproduces
 (the PM's ruling of 2026-12-11). Sonnet 5.5's dev report at medium effort (v1-e09-t12) was replayed
 from this checkout after the snap and merge, so it reproduces, as do its split-all report and the
-hybrid's (card.select on Sonnet 5.5, card.markup and model.repair on Sonnet 4.6)."""
+hybrid's (card.select on Sonnet 5.5, card.markup and model.repair on Sonnet 4.6). v1-e09-t16's four
+candidates (card.select 1.3.0 and 1.2.0 in the hybrid, each at effort medium and high) were replayed from
+this checkout after the snap and merge, so they reproduce."""
 
 
 def test_every_committed_report_is_listed_with_whether_it_reproduces() -> None:

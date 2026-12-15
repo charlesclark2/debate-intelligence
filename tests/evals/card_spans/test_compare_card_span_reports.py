@@ -331,3 +331,28 @@ def test_the_coach_s_text_is_split_at_its_omission_markers_in_comparison_form() 
 
     assert [stretch.text for stretch in stretches] == ["alphabeta", 'gamma"delta"']
     assert [len(stretch.word_ends) for stretch in stretches] == [2, 2]
+
+
+def test_a_refused_card_scores_zero_in_words_whatever_its_detail_holds(
+    arms: tuple[InventedWorld, Path, Path, Path], tmp_path: Path
+) -> None:
+    """As in characters, a refused card's marks are not scored: LD refused leaves PF's 11/16 alone."""
+    world, baseline, candidate, types = arms
+    refused = tmp_path / baseline.name
+    report = json.loads(baseline.read_text(encoding="utf-8"))
+    for row in report["cards"]:
+        if row["case_ids"] == ["ld-901"]:
+            row["refused"] = ["MODEL_OUTPUT_INVALID"]
+            row["counts"]["refused"] = True
+    refused.write_text(json.dumps(report), encoding="utf-8")
+
+    result = comparison.compare_reports(
+        [refused],
+        [candidate],
+        detail=[world.detail],
+        snapshots=world.snapshots,
+        fixtures=world.fixtures,
+        card_types=types,
+    )
+    assert result["paired"]["token_selection_f1"]["baseline_mean"] == pytest.approx((0 + 11 / 16) / 2)
+    assert result["paired"]["selection_f1"]["baseline_mean"] == pytest.approx((0 + PF_F1) / 2)

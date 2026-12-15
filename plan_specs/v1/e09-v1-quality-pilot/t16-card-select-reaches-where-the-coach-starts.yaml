@@ -82,7 +82,7 @@ spec:
         comparison against the 1.1.0 hybrid is in docs/data; dev moves only on the ruled
         rule (operator records).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

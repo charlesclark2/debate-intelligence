@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t16-card-select-reaches-where-the-coach-starts.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t16-card-select-reaches-where-the-coach-starts.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t16-card-select-reaches-where-the-coach-starts` |
-| Session status | PARTIAL: the code, ac1, the PM's three rulings, all nine recordings and the paired comparison are done; card.select 1.2.0 at effort high meets the dev move rule, and the move waits on the PM's ruling (the last section). The Goal stays `InProgress`. <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: the code, ac1, the PM's rulings, all nine recordings, the paired comparison and the dev move the PM ruled on 2026-12-15 (provisional) are done. The Goal is `Succeeded`. <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -30,13 +30,14 @@ a cassette's key names neither the model nor the effort. So the harness now:
 * names an effort other than medium in a report's name (`claude-sonnet-5-5@high`). Every committed
   report keeps its name.
 
-**What is left for ac2:**
-
-* the operator records nine runs (blocks under Operator follow-ups). That is dev and held-out for
-  each candidate at each effort, plus one more dev recording of the 1.1.0 hybrid for the noise floor;
-* the session replays the recordings and records the paired comparison in docs/data;
-* if a candidate passes the rule and the PM rules so, dev moves by one line in
-  `config/profiles/dev.toml` (`card_select_version = "<version>"`).
+**ac2, done.** The operator recorded the nine runs on 2026-12-15: dev and held-out for each candidate
+at each effort, plus one more dev recording of the 1.1.0 hybrid for the noise floor. The session
+replayed them and committed the four reports and the paired comparison
+(`docs/data/card-span-select-candidates.md`). card.select 1.2.0 at effort high was the one candidate
+that met the rule, and the PM ruled the move (A, 2026-12-15). Dev now cuts with card.select 1.2.0 on
+Sonnet 5.5 at effort high: two lines, in `config/profiles/dev.toml` and dev's routing file. Prod, prod
+routing and `config/promoted.yaml` are unchanged. The move is provisional; see
+[The dev move](#the-dev-move-2026-12-15-appended-after-the-pms-review).
 
 **The PM's rulings of 2026-12-14 are in** (all three A; details under
 [The PM's rulings](#the-pms-rulings-of-2026-12-14)):
@@ -53,14 +54,14 @@ a cassette's key names neither the model nor the effort. So the harness now:
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-select-reaches-where-the-coach-star` (Select reaches the coach start) | Code done; recordings pending | Red first: 16 failed and 1 import error, then green. 11 mutants, all caught (one after a test was added). After the rulings: the prod-routes test (69 cases) and the version setting (red first, 5 of 5 mutants caught). The node's own criterion passes. The comparison waits on the operator's recordings (ac2). |
+| `card-select-reaches-where-the-coach-star` (Select reaches the coach start) | Done | Red first: 16 failed and 1 import error, then green. 11 mutants, all caught (one after a test was added). After the rulings: the prod-routes test (69 cases) and the version setting (red first, 5 of 5 mutants caught). The node's own criterion passes. The recordings, the comparison and the ruled dev move close ac2. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: each candidate is registered and locked, with tests on fake fixtures shown failing first for the repair route and any contract change | PASS | **Registered and locked:** `uv run --frozen scripts/lock_prompts.py` → `locked card.select@1.3.0`. 1.2.0 was locked by v1-e09-t09. `test_each_select_candidate_is_released_and_locked_with_its_body[1.3.0/1.2.0]` passes. **Red first**, with 1.3.0's file moved aside and nothing implemented: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/application/test_repaired_prompt.py packages/debate_core/tests/application/test_card_select_candidates.py packages/debate_core/tests/integrations/models/test_prompt_routes.py tests/evals/card_spans/test_card_span_runner.py -q -n 4 --tb=line` → `16 failed, 115 passed, 1 error`. The breakdown is under [The red run](#the-red-run). **No contract change:** `CardSelection` and the other schemas are untouched (Decisions). **Green:** `… -m pytest packages/debate_core/tests/application/test_repaired_prompt.py packages/debate_core/tests/application/test_card_select_candidates.py packages/debate_core/tests/integrations/models tests/evals/card_spans -q -n 4` → `953 passed in 84.98s`. |
-| ac2: the operator records dev and held-out per candidate and effort, the paired comparison against the 1.1.0 hybrid is in docs/data, and dev moves only on the ruled rule | NOT RUN (recorded and compared on 2026-12-15; the dev move waits on the PM's ruling, see [Held-out results and the rule](#held-out-results-and-the-rule-2026-12-15-appended-after-the-pms-review)) | The recordings are live model calls, which only the operator makes. The nine blocks are under [Operator follow-ups](#operator-follow-ups). After them the session replays each root offline, commits the split-all reports, and runs `scripts/compare_card_span_reports.py` (t15's paired bootstrap, by article, seed 20261215) for each candidate against the 1.1.0 hybrid, into docs/data. Dev's move is then one line in `config/profiles/dev.toml`, made only if the rule and the PM say so (Q2 ruling). |
+| ac2: the operator records dev and held-out per candidate and effort, the paired comparison against the 1.1.0 hybrid is in docs/data, and dev moves only on the ruled rule | PASS | **Recorded:** the operator's nine recordings on 2026-12-15, each `record exit=0`, held-out once per candidate and effort; every replay reproduces its recording ([Dev results](#dev-results-2026-12-15-appended-after-the-pms-review), [Held-out results](#held-out-results-and-the-rule-2026-12-15-appended-after-the-pms-review)). **Compared:** `scripts/compare_card_span_reports.py` against the committed 1.1.0 hybrid, by article, seed 20261215, in `docs/data/card-span-select-candidates.md`. **Moved on the rule:** only 1.2.0 at high met it (held-out selection F1 +0.089, +0.010 to +0.172), and the PM ruled the move; `test_dev_routing.py` and the setting test failed first (`3 failed, 12 passed`: effort medium, no version in dev's profile), then `84 passed` with `test_prod_routes_hold.py`; prod's files have no diff against `origin/dev` ([The dev move](#the-dev-move-2026-12-15-appended-after-the-pms-review)). |
 | Node: `uv run pytest packages/debate_core/tests -k "select or selection"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run --frozen pytest packages/debate_core/tests -k "select or selection"` → `226 passed in 77.17s`; after the rulings, `250 passed in 34.07s` |
 
 ### The red run
@@ -139,8 +140,9 @@ hybrid's own answer. The other refuses it when the class route's model answered.
 
   In the spec's packages since the PM's Q1 ruling (Deviation 1).
 * **`prompts/card/select@1.3.0.md`** and **`prompts/prompts.lock.json`**: the new version, locked.
-* **`config/model_routing.dev.yaml`**: comment only. A card.select repair now goes on card.select's
-  route. None of the hybrid's five recorded repairs was card.select's.
+* **`config/model_routing.dev.yaml`**: a comment that a card.select repair now goes on card.select's
+  route (none of the hybrid's five recorded repairs was card.select's), and, by the PM's ruling of
+  2026-12-15, `effort: high` on card.select's prompt route.
 * **`scripts/run_card_span_eval.py`** (in the packages since the Q1 ruling, Deviation 1): `held_to`, the
   effort checks, and the effort in a report's name.
 * **`tests/evals/card_spans/runner.py`**: a call's record names the prompt it repairs and its effort.
@@ -149,9 +151,10 @@ hybrid's own answer. The other refuses it when the class route's model answered.
 * **`packages/debate_cli/src/debate_cli/container.py`** (Q2 ruling): where `cut` builds its
   `CardSelector`, the setting's version when it is set and `CARD_SELECT_VERSION` otherwise. A version
   no prompt file registers is refused before anything is fetched.
-* **`config/profiles/dev.toml`**: a comment naming the setting and when it is set. The setting itself
-  stays unset.
-* **The task spec**: the three rulings as a comment above `constraints.packages`, which now lists
+* **`config/profiles/dev.toml`**: the setting, with a comment. Committed unset (Q2), then set to
+  `card_select_version = "1.2.0"` by the PM's ruling of 2026-12-15, provisionally.
+* **The task spec**: the three rulings and the dev move ruling as a comment above
+  `constraints.packages`, which now lists
   `debate_core.integrations.models`, `scripts/run_card_span_eval.py`, `debate_cli`'s container,
   `test_cut_command.py` and `docs/runbooks`.
 * **Tests:**
@@ -162,11 +165,20 @@ hybrid's own answer. The other refuses it when the class route's model answered.
   * `packages/debate_cli/tests/test_cut_command.py`;
   * `tests/evals/card_spans/test_card_span_runner.py` and `test_dev_routing.py`.
 * **`docs/runbooks/claude-api-provider.md`** (in the packages since the Q1 ruling, Deviation 1): its
-  sentence on where a repair goes was wrong after this change.
+  sentence on where a repair goes was wrong after this change; a sentence that dev's route is at high
+  since the move.
+* **`docs/runbooks/prompt-promotion.md`**: it said the harness's default commands record and replay
+  the hybrid. Since the move they run card.select 1.1.0 (the harness's default version) at high, so it
+  now says which option measures dev as it cuts and how to replay the hybrid.
+* **`tests/smoke/test_cut_smoke.py`** (outside the packages, Deviation 3): plants the committed
+  card.select answer for the promoted version and for the version dev's profile names.
+* **The four candidates' reports** (`.json` and `.md`) in `tests/evals/baselines/card_spans/`, listed
+  in `COMMITTED_REPORTS_REPRODUCE`, and **`docs/data/card-span-select-candidates.md`**, the paired
+  comparison.
 
 Not changed: `config/promoted.yaml`, `config/model_routing.prod.yaml`, `config/profiles/prod.toml`,
-card.markup and its prompts, `CardSelection` and every other schema, every committed report and golden
-fixture.
+card.markup and its prompts, `CardSelection` and every other schema, every report committed before this
+task and every golden fixture.
 
 ## Deviations from the spec
 
@@ -188,6 +200,15 @@ fixture.
    prompt route when the file gives one, and the class route when it does not. `prompts/README.md`
    already said a repair "runs on that call's route"; t12's prompt routes had made that false for
    card.select.
+3. **`tests/smoke/test_cut_smoke.py`, outside `constraints.packages`, changed with the dev move.** The
+   smoke runs `cut` on the build as `dev`, with this checkout's profiles, and plants the committed
+   card.select 1.1.0 answer as its cassette. After the ruled move, dev's `cut` asks for card.select
+   1.2.0 and found no cassette: 6 of its 10 tests failed (`MISSING_FIXTURE_ERROR`, `card.select@1.2.0`).
+   validate-dev runs the same smoke against the installed pre-release after the merge, so it would fail
+   there too. The fix plants the committed answer for each card.select version a dev build may ask
+   for: the promoted 1.1.0 and the version dev's profile names. The two versions share their
+   variables and their contract. The planted count follows (3 now, 2 when dev names no other
+   version). **For the PM:** amend `constraints.packages` to include this file, or rule another fix.
 
 ## Decisions and assumptions
 
@@ -225,6 +246,9 @@ fixture.
   did.
 
 ## Operator follow-ups
+
+**None remain.** The operator ran all nine on 2026-12-15, each `record exit=0`. The blocks stay below as
+the record of what was run.
 
 Nine recordings, each with its own block. Run one, paste back its last lines, then the next. Every
 recording:
@@ -354,6 +378,15 @@ agreement 2 lets a session run.
 * **`doctor --routing-file` and the first call still read class routes only** (from v1-e09-t12's
   follow-ups). Since this task, the hybrid's card.select repairs also go to Sonnet 5.5, which doctor
   does not show.
+* **The provisional move's check.** The PM reverts both dev lines if the next dev recordings put
+  card.select 1.2.0 at high below the hybrid's held-out selection F1 (see
+  [The dev move](#the-dev-move-2026-12-15-appended-after-the-pms-review)). No task is assigned to
+  record them yet.
+* **The harness does not read dev's profile.** `scripts/run_card_span_eval.py` takes the card prompt
+  versions from its options and defaults to the promoted ones, so a plain run now measures card.select
+  1.1.0 at dev's high effort, a configuration nobody cuts with. `--select-version 1.2.0` measures dev as
+  it cuts (the promotion runbook says so). Defaulting the harness to dev's version is a possible
+  follow-up; it was not in this task's scope.
 
 ## The PM's rulings of 2026-12-14
 
@@ -710,4 +743,145 @@ effort: high on card.select's prompt route in config/model_routing.dev.yaml (dev
   Each runs `pytest --collect-only` in a subprocess and reads its output, and `PYTEST_ADDOPTS`
   reaches that subprocess. Rerun by name without it → `4 passed in 9.85s`; two of them with
   `PYTEST_ADDOPTS="-v"` → `2 failed`. The pull request's CI runs the rest.
+
+## The dev move, 2026-12-15 (appended after the PM's review)
+
+The PM ruled A on 2026-12-15: dev moves to card.select 1.2.0 at effort high in this task,
+provisionally. The ruling is a comment in the spec above `constraints.packages`.
+
+### What changed
+
+* `config/profiles/dev.toml`: `card_select_version = "1.2.0"`, with a comment giving the rule, the
+  figures and the revert condition.
+* `config/model_routing.dev.yaml`: `effort: high` on card.select's prompt route (was `medium`), with a
+  comment. Model, provider, `max_tokens` and timeout are unchanged, and so is every class route.
+* Docs: `docs/data/card-span-select-candidates.md` records the ruled, provisional move. Two runbook
+  passages were corrected (Files changed).
+
+### Red first, then green
+
+The tests were changed before the configuration:
+
+* `tests/evals/card_spans/test_dev_routing.py`:
+  * **new:** the committed held-out reports meet the rule for 1.2.0 at high. It runs
+    `compare_card_span_reports.compare_reports` on the committed hybrid and candidate reports and
+    asserts 10 cards, a difference of +0.089 and an interval low above zero;
+  * **new:** dev's profile names the card.select version the moved candidate's report was recorded
+    with (1.2.0), and that report's card.markup is 1.1.0;
+  * **changed:** dev's card.select route is the one the moved candidate was measured on, at
+    `Effort.HIGH`, compared with that report's `prompt_routes`;
+  * **changed:** card.markup and model.repair stay on the class route, as in both the hybrid's report
+    and the candidate's.
+* `packages/debate_core/tests/application/test_card_select_version_setting.py`: dev's committed
+  profile names 1.2.0; prod's and test's leave the setting unset.
+
+**Red,** on the unchanged configuration:
+`.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/evals/card_spans/test_dev_routing.py packages/debate_core/tests/application/test_card_select_version_setting.py -q -n 0 --tb=line`
+→ `3 failed, 12 passed`, each failure for its reason:
+
+* `test_dev_routing_sends_card_selection_on_the_route_the_moved_candidate_was_measured_on`: at
+  index 4, `Effort.MEDIUM` against `Effort.HIGH`;
+* `test_dev_cuts_with_the_card_select_version_the_moved_candidate_was_measured_with`:
+  `KeyError: 'card_select_version'`, absent from dev's profile;
+* `test_dev_s_committed_profile_cuts_with_card_select_1_2_0`: `assert None == '1.2.0'`.
+
+The rule test passed on the red run too. It reads committed reports, not configuration.
+
+**Green,** after the two lines, with prod's route test:
+`… -m pytest tests/evals/card_spans/test_dev_routing.py packages/debate_core/tests/application/test_card_select_version_setting.py packages/debate_core/tests/integrations/models/test_prod_routes_hold.py -q -n 0`
+→ `84 passed in 0.91s`.
+
+### Prod, prod routing and the promotion manifest are unchanged
+
+* `test_prod_and_test_profiles_leave_the_card_select_version_unset[prod]`, and
+  `test_prod_refuses_a_card_select_version_and_names_it_both_ways`;
+* `test_the_promotion_manifest_still_pins_card_select_at_1_1_0_with_the_cut_s_default`: promoted.yaml
+  pins card.select 1.1.0, equal to `CARD_SELECT_VERSION`, which prod cuts with;
+* `test_prod_routing_has_no_prompt_route`, and `test_prod_routes_hold.py`: every shipped prompt and
+  its repair, 34 calls, resolve on prod's real router stack to the route they had before;
+* `git diff origin/dev -- config/model_routing.prod.yaml config/promoted.yaml config/profiles/prod.toml prompts/card/markup*`
+  → no lines.
+
+Every other test file that reads dev's routing file or profile:
+`… -m pytest tests/evals/card_spans packages/debate_cli/tests/test_cut_command.py packages/debate_cli/tests/test_version.py packages/debate_core/tests/application/test_settings.py packages/debate_core/tests/application/test_settings_environments.py packages/debate_core/tests/application/test_settings_model_profile.py packages/debate_core/tests/integrations/models/test_factory.py packages/debate_core/tests/integrations/models/test_routing_policy.py packages/debate_core/tests/integrations/models/test_usage.py packages/debate_core/tests/integrations/models/test_prompt_routes.py tests/cli/test_launchd_install.py tests/scripts/test_run_card_span_eval_claude_routes.py tests/scripts/test_stamp_build.py -q`
+→ `861 passed in 38.34s`. The committed reports still reproduce, because `--as-recorded` takes its
+routes from the report, not from dev's routing file.
+
+### The results the move rests on, with every caveat
+
+Held-out selection F1 against the 1.1.0 hybrid's 0.568758 (10 cards, 10 articles, paired by article,
+seed 20261215):
+
+| Candidate | Held-out selection F1 | Difference | 95% interval | Rule |
+|---|---|---|---|---|
+| 1.2.0, high | 0.658 | +0.089 | +0.010 to +0.172 | met |
+| 1.3.0, high | 0.625 | +0.056 | -0.058 to +0.145 | not met; impact -0.104 (3 cards) |
+| 1.3.0, medium | 0.571 | +0.002 | -0.118 to +0.097 | not met; uniqueness -0.243 (2 cards) |
+| 1.2.0, medium | 0.523 | -0.046 | -0.165 to +0.057 | not met |
+
+On dev (20 cards, against the hybrid's 0.530): 1.2.0 high +0.079 (-0.044 to +0.219); 1.3.0 high
++0.111 (+0.015 to +0.208); 1.3.0 medium +0.081 (-0.005 to +0.166); 1.2.0 medium +0.008. A second
+recording of the hybrid itself: +0.025 (-0.050 to +0.114).
+
+The caveats the PM asked to be recorded:
+
+* **Only one candidate cleared zero.** Four candidates were tested on held-out, and one cleared zero,
+  by 0.010.
+* **The hybrid's run-to-run spread on dev is +0.025.** Two recordings of the same prompt on the same
+  route differ by that much, and 7 of 20 dev cards (`ld-006`, `pf-022`, `pf-026` up; `ld-016`,
+  `pf-010`, `policy-003`, `policy-015` down) moved by more than 0.1. The interval resamples cards, not
+  recordings, so it does not include that spread.
+* **The all-30-cards interval does not resolve.** Over all 30 cards 1.2.0 at high is +0.082, interval
+  -0.005 to +0.179.
+* **1.3.0 at high loses on impact.** It is the strongest candidate over all 30 cards (+0.093, +0.020 to
+  +0.164), but on held-out it spans zero and its impact cards fall by 0.104.
+* **1.2.0 at high costs 12% more.** $1.75 per 30 cards against the hybrid's $1.56, with the most
+  output tokens of any run.
+
+By type on held-out, 1.2.0 at high gains on uniqueness (+0.217, 2 cards), link (+0.147, 2) and
+internal-link (+0.133, 2) and holds impact (+0.003, 3). Its one answers card (`pf-001`) falls 0.111.
+
+### The move is provisional
+
+If the next dev recordings put 1.2.0 high's selection F1 below the hybrid's, the PM reverts both
+lines.
+
+**The threshold, flagged for the PM.** The ruling gives the hybrid's figure as 0.568704. The committed
+hybrid report's held-out macro selection F1 is 0.5687578793424348 (0.568758), and the paired
+comparison's baseline mean is the same. The two differ by 0.000054. This report and the comments use
+the committed figure; the spec's comment gives both. A one-line amendment to the ruling would settle
+which one applies. The difference cannot change a decision unless a recording lands between the two.
+
+### Checks after the move
+
+* **Static checks:** `uv run ruff format --check .` → `2354 files already formatted`;
+  `uv run ruff check .` → `All checks passed!`; `uv run pyright` (whole project) → `0 errors`;
+  `uv run lint-imports` → `22 kept, 0 broken`; `scripts/check_thin_handlers.py` → OK;
+  `uv run scripts/validate_specs.py` → OK. Docs: `check_links.py` → `OK: 4224 relative links and
+  anchors`; `check_command_blocks.py --base origin/dev` → `OK: no '#' comments in 790 shell code
+  blocks`; `docs_index.py --check-descriptions` → all 79 described.
+* **The affected set, first run:** `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`
+  → `845 of 845 test files`, `25761 items`. It stopped at the 600-second limit at 97% (`exit=124`,
+  02:11 to 02:21), with 6 failures pytest did not get to name.
+* **The affected set, second run, to name them.** The same command with a scratch plugin (outside the
+  repository, through `PYTHONPATH` and `PYTEST_ADDOPTS="-p failure_log"`). The plugin appended each
+  failure's id to a file as it was reported. It stopped at 97% again (02:24 to 02:34) and named 8:
+  * **6 were the dev move's.** In `tests/smoke/test_cut_smoke.py`, `cut` on the build as `dev` asked
+    for card.select 1.2.0, and the smoke had planted only the 1.1.0 answer
+    (`MISSING_FIXTURE_ERROR … card.select@1.2.0`). Fixed in the smoke (Deviation 3). Rerun by name:
+    `… -m pytest tests/smoke/test_cut_smoke.py -n 0` → `10 passed`. The whole smoke suite with the
+    CLI tests that read dev's routing and profile (`test_doctor_routing_file`, `test_doctor_claude`,
+    `test_doctor_providers`, `test_config_command`, `test_app`) → `330 passed in 189.60s`.
+  * **2 were the plugin's.** `test_affected_tests.py::test_run_runs_the_selection_and_exits_with_pytests_status`
+    and `test_ci_slow_tests_the_affected_set_reaches.py::test_a_planted_break_only_a_slow_test_sees_passes_the_parts_and_fails_the_slow_job`
+    run pytest in a subprocess, which `PYTEST_ADDOPTS` reaches. Rerun by name without the plugin, they
+    passed with the smoke tests (`6 failed, 6 passed`, the 6 failures all the smoke's, before its fix).
+  * The 3 failures in `.pytest_cache`'s `lastfailed` (`tests/integration/test_e2e_research.py`) were
+    written by another pytest process during the run, not by the main tier, which leaves `slow` tests
+    out. Rerun by name with `-m slow` → `3 passed`.
+* **The part neither run reached.** The test files in the last 3.5% of the main tier's collection
+  order, run by name: the 22 outside `tests/smoke` → `1324 passed in 22.39s`; `tests/smoke` above.
+* **Left to CI: the slow tier.** It starts after the main tier, which takes more than 600 seconds
+  alone, because `settings.py` reaches the root conftest and the whole selection is affected. The pull
+  request's CI runs it.
 

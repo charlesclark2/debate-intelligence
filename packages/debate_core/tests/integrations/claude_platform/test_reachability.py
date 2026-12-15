@@ -181,9 +181,7 @@ def test_the_source_is_the_label_settings_record_for_the_key(tmp_path: Path) -> 
     assert found["source"] == "user-env:~/.debate-research/dev.env"
 
 
-@pytest.mark.parametrize(
-    ("environment", "names_dev_file"), [("dev", True), ("prod", False), ("test", False)]
-)
+@pytest.mark.parametrize(("environment", "names_dev_file"), [("dev", True), ("prod", False), ("test", False)])
 def test_the_missing_key_hint_names_dev_s_per_user_file_in_dev_only(
     tmp_path: Path, environment: str, names_dev_file: bool
 ) -> None:

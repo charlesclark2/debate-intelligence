@@ -415,7 +415,9 @@ def test_every_problem_in_the_file_is_named_at_once(home: Path, profiles: Path) 
 # ---------------------------------------------------------------------------------------------
 
 
-def test_dev_s_file_supplies_the_claude_api_key_and_is_named_as_its_source(home: Path, profiles: Path) -> None:
+def test_dev_s_file_supplies_the_claude_api_key_and_is_named_as_its_source(
+    home: Path, profiles: Path
+) -> None:
     credentials(home, f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={KEY}")
 
     settings = load_settings(environment="dev", profile_dir=profiles)
@@ -454,7 +456,9 @@ def test_an_exported_claude_api_key_wins_over_dev_s_file(
     home: Path, profiles: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     credentials(home, f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={KEY}")
-    (tmp_path / "work" / ".env").write_text(f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={EMAIL}\n", encoding="utf-8")
+    (tmp_path / "work" / ".env").write_text(
+        f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={EMAIL}\n", encoding="utf-8"
+    )
     monkeypatch.setenv("DEBATE_PROVIDERS__ANTHROPIC_API_KEY", OTHER)
 
     settings = load_settings(environment="dev", profile_dir=profiles)

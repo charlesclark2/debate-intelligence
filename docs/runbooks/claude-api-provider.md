@@ -1,4 +1,4 @@
-<!-- docs-index: Calling Claude without Bedrock: the Claude API key in .env, its Console spend limit, doctor --claude, the first call on each Claude route, and Claude Platform on AWS's workspace and profile -->
+<!-- docs-index: Calling Claude without Bedrock: the Claude API key in ~/.debate-research/dev.env, its Console spend limit, doctor --claude, the first call on each Claude route, and Claude Platform on AWS's workspace and profile -->
 # Runbook: calling Claude on the Claude API or Claude Platform on AWS
 
 How a route reaches Claude without Bedrock. A route in a routing file may name one of two providers
@@ -21,7 +21,7 @@ paste a key, a workspace id or an account id anywhere, and none of them goes int
 
 | Provider | What it needs | State |
 |---|---|---|
-| `anthropic_api` | `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` in the checkout's `.env` | Working. The key (created in the Default Workspace) is set in the main checkout's `.env`, with a Console spend limit; the doctor accepts it, and the first call was accepted and priced on both candidate routes on 2026-12-11. The routes in `config/candidate_routing.claude-5-5.yaml` use this provider. |
+| `anthropic_api` | `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` in `~/.debate-research/dev.env` (since v1-e05-t25), a checkout's `.env` or the environment | Working. The key (created in the Default Workspace) is set in the main checkout's `.env`, with a Console spend limit; the doctor accepts it, and the first call was accepted and priced on both candidate routes on 2026-12-11. The routes in `config/candidate_routing.claude-5-5.yaml` use this provider. |
 | `claude_platform_aws` | The Marketplace subscription, a workspace id, and an IAM grant to the profile | The subscription is refused at the account level ("registration incomplete or revoked" in CloudTrail; the same calls worked on 2026-10-27). A support case is open. The IAM grant and the budget alarm's Marketplace filter are follow-up work. |
 
 Dev's own routes (`config/model_routing.dev.yaml`) stay on Bedrock's 4.x models. An evaluation
@@ -37,25 +37,72 @@ reads the candidate routes by name (`--routing-file config/candidate_routing.cla
    organization has a **Default Workspace**, and a key created in it will do: no workspace needs to
    be created. What to avoid is a key that covers all workspaces. The Console's own description is
    [Workspaces](https://platform.claude.com/docs/en/manage-claude/workspaces).
-2. Put it in the `.env` of the checkout you run commands from, as one line:
-   `DEBATE_PROVIDERS__ANTHROPIC_API_KEY=<the key>`. `.env` is in `.gitignore`. Never commit it, and
-   never paste it into a chat, an issue or a report.
+2. Put it in your per-user settings file, `~/.debate-research/dev.env`, as one line:
+   `DEBATE_PROVIDERS__ANTHROPIC_API_KEY=<the key>`. Every dev command reads that file whatever folder
+   it runs in, so an installed dev build finds the key from your home folder, outside any checkout
+   (v1-e05-t25). It is the same file that holds the search providers' keys
+   ([provider-credentials.md](../guides/provider-credentials.md)). Never commit the key, and never
+   paste it into a chat, an issue or a report.
+3. The file's permissions must be `600` (`-rw-------`): only you may read or change it. The settings
+   loader checks the open file's mode before it reads a byte. If your group or anyone else has any
+   permission on it, read or write, it reads nothing from the file, and every command that loads
+   settings stops with `~/.debate-research/dev.env has permissions -rw-r--r--, so someone other
+   than its owner can read or change it, and it was not read. Run: chmod 600
+   ~/.debate-research/dev.env`. An editor that saves by replacing the file can reset the mode; the
+   next command says so.
 
-Rules the code enforces:
+### Moving the key from the main checkout's `.env`
 
-* The key is read only from that `.env` or from the environment. The per-user credentials file
-  (`~/.debate-research/<env>.env`) refuses it by name, so it cannot sit next to the caselist
-  credentials that file holds.
+On the coach's Mac the key is in the main checkout's `.env`. This block copies only the line that
+sets the key into `~/.debate-research/dev.env`, creating the file private (mode 600) if it is not
+there, and prints how many key lines the file then holds, never the key. It stops, and says why, if
+a `DEBATE_` variable is set in the shell (it would win over the file and make the check below
+misleading), or if the file already sets the key (it never adds a second line, which the loader
+would refuse).
+
+```zsh
+if env | grep -q '^DEBATE_'; then
+  echo "STOP: a DEBATE_ variable is set in this shell. Open a new terminal, or unset it, then paste this block again."
+elif grep -qE '^(export[[:space:]]+)?DEBATE_PROVIDERS__ANTHROPIC_API_KEY=' ~/.debate-research/dev.env 2>/dev/null; then
+  echo "STOP: ~/.debate-research/dev.env already sets DEBATE_PROVIDERS__ANTHROPIC_API_KEY; this block never adds a second line."
+else
+  mkdir -p ~/.debate-research
+  test -e ~/.debate-research/dev.env || (umask 077 && touch ~/.debate-research/dev.env)
+  chmod 600 ~/.debate-research/dev.env
+  if [ -s ~/.debate-research/dev.env ] && [ -n "$(tail -c 1 ~/.debate-research/dev.env)" ]; then echo >> ~/.debate-research/dev.env; fi
+  grep -E '^(export[[:space:]]+)?DEBATE_PROVIDERS__ANTHROPIC_API_KEY=' /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence/.env >> ~/.debate-research/dev.env
+  echo "~/.debate-research/dev.env now holds $(grep -cE '^(export[[:space:]]+)?DEBATE_PROVIDERS__ANTHROPIC_API_KEY=' ~/.debate-research/dev.env) key line(s), mode $(stat -f %Sp ~/.debate-research/dev.env)"
+fi
+```
+
+It should print `1 key line(s), mode -rw-------`. `0` means the main checkout's `.env` has no such
+line: open that `.env` in an editor rather than printing it, and write the line into
+`~/.debate-research/dev.env` by hand. The checkout's own `.env` is left as it was. Commands run inside
+the main checkout go on using that copy, which wins over the file; `doctor --claude` names which one
+it used.
+
+### Rules the code enforces
+
+* The key is read from, highest first: the environment, the `.env` of the checkout you run in (or,
+  outside a checkout, of the folder you run in), then `~/.debate-research/dev.env`. A key exported
+  in the shell wins over both files, and a `.env`'s key wins over the per-user file's.
+* Only dev's per-user file holds it. `~/.debate-research/prod.env` refuses it by name, naming the
+  file and line: prod's routes (`config/model_routing.prod.yaml`) are all on Bedrock, so a prod run
+  has no use for the key. The `test` environment reads no per-user file.
 * Everywhere settings are shown (`config show`, `doctor`, error messages and logs) the key is
-  hidden. It goes out only in the request's `Authorization` header.
+  hidden. `config show` and `doctor --claude` name only its source: `env:DEBATE_PROVIDERS__ANTHROPIC_API_KEY`,
+  `dotenv:<path>` or `user-env:~/.debate-research/dev.env`. The key goes out only in the request's
+  `x-api-key` header.
 * With a route on `anthropic_api` and no key set, the command stops before any call and names the
   variable.
 * The SDK's own environment variables (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, and the rest) are
   ignored: the adapter passes the key and the address itself.
+* Every dev command on this Mac now finds the key, from any folder, a task worktree included. The
+  tool's own budget (below) and the Console's spend limit are what hold its spend, as they were for
+  commands run in the main checkout.
 
-A task worktree has no `.env`, and the key is not copied into one. To run code that exists only in a
-task worktree, run from the checkout that has the key and point `uv` at the worktree. Settings are
-read from the folder you run in:
+To run code that exists only in a task worktree, run it from that worktree, or from your home folder
+with `uv` pointed at it. With the key in the per-user file, neither needs the main checkout's `.env`:
 
 ```zsh
 uv run --frozen --project <worktree> <command>
@@ -90,12 +137,20 @@ DEBATE_ENV=dev uv run debate-research doctor --claude
 ```
 
 It prints one row for each Claude provider: whether its setting is set (the key, or the workspace
-id) and whether the provider accepts the credentials. The check is one `GET /v1/models`, which is
-not billed. It never makes a generation call. Possible answers:
+id), which source supplied it, and whether the provider accepts the credentials. The check is one
+`GET /v1/models`, which is not billed. It never makes a generation call. A set key's row names its
+source after the setting, and never the key, whole, masked or in part:
+
+```text
+providers.anthropic_api_key from user-env:~/.debate-research/dev.env: the key is accepted (GET /v1/models)
+```
+
+`from env:DEBATE_PROVIDERS__ANTHROPIC_API_KEY` means a variable exported in the shell won, and
+`from dotenv:<path>` that a `.env` did; `--json` gives the same label as `source`. Possible answers:
 
 | Row says | Meaning | What to do |
 |---|---|---|
-| `not set, so no anthropic_api route can be called` | No key in `.env` or the environment | Step 2 of [The API key](#the-api-key-anthropic_api) |
+| `not set, so no anthropic_api route can be called` | No key in the environment, a `.env` or `~/.debate-research/dev.env` | Step 2 of [The API key](#the-api-key-anthropic_api) |
 | `set; ...` with a 401 or 403 | The key is wrong, revoked, or from another organization | Create a new key in the Console and replace the line |
 | `set; ... HTTP 400 (invalid_request_error: This API key is not scoped to a workspace, ...` | The key belongs to no workspace | Create a key inside the workspace (step 1 of [The API key](#the-api-key-anthropic_api)), replace the line, and delete the old key in the Console |
 | `set; no route names claude_platform_aws, ...` | The workspace id is set, but no route gives a region to check it in | Nothing, until a routing file names the provider |
@@ -155,12 +210,15 @@ checks the prod file's class routes only, so prod's routing file has no prompt r
 v1-e09-t12's session report).
 
 A run whose routing file has a prompt route on `anthropic_api` needs the key, as a class route on it
-does. For the Blake Tournament (2026-12-19 to 21) the coach runs the installed dev build from inside the
-main checkout, so it reads that checkout's `.env` (the PM's ruling of 2026-12-11). The doctor check from
-there passes when the `anthropic_api` row reads `the key is accepted (GET /v1/models)`:
+does. Until a dev build with v1-e05-t25 is installed, the coach runs the installed dev build from
+inside the main checkout, so it reads that checkout's `.env` (the PM's ruling of 2026-12-11, for the
+Blake Tournament, 2026-12-19 to 21). A build with v1-e05-t25 reads the key from
+`~/.debate-research/dev.env` too, from any folder (the PM's ruling 1(b) of 2026-12-12). After [moving the key](#moving-the-key-from-the-main-checkouts-env)
+and installing that build, the check from the home folder passes when the `anthropic_api` row reads
+`providers.anthropic_api_key from user-env:~/.debate-research/dev.env: the key is accepted (GET /v1/models)`:
 
 ```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence && debate-research doctor --claude
+cd ~ && debate-research doctor --claude
 ```
 
 ## Claude Platform on AWS (`claude_platform_aws`)

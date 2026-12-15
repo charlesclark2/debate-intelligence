@@ -164,7 +164,7 @@ def test_plain_doctor_has_no_claude_rows_and_sends_nothing(api: ModelsApi) -> No
 
 
 def installed_build(monkeypatch: pytest.MonkeyPatch, channel: str) -> None:
-    """Make this process a published build of `channel`, as test_installation.py does, with DEBATE_ENV unset."""
+    """Make this process a published build of `channel`, as test_installation.py does; DEBATE_ENV unset."""
     info = BuildInfo(
         version="1.2.0.dev7",
         channel=channel,
@@ -179,7 +179,9 @@ def installed_build(monkeypatch: pytest.MonkeyPatch, channel: str) -> None:
     monkeypatch.delenv("DEBATE_ENV")
 
 
-def per_user_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, line: str, environment: str = "dev") -> Path:
+def per_user_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, line: str, environment: str = "dev"
+) -> Path:
     """`~/.debate-research/<environment>.env` in a home folder under tmp_path, owner-only, holding `line`."""
     home = tmp_path / "home"
     folder = home / ".debate-research"
@@ -300,7 +302,10 @@ def test_an_installed_prod_build_refuses_the_key_in_its_per_user_file_unread(
 
     assert result.exit_code != 0
     error = json.loads(result.stdout.splitlines()[0])["error"]
-    assert "~/.debate-research/prod.env line 1: DEBATE_PROVIDERS__ANTHROPIC_API_KEY is not read" in error["message"]
+    assert (
+        "~/.debate-research/prod.env line 1: DEBATE_PROVIDERS__ANTHROPIC_API_KEY is not read"
+        in error["message"]
+    )
     assert "anthropic_api" in error["message"]
     assert api.requests == []
     assert_no_fragment_of(KEY, result.stdout + result.stderr)

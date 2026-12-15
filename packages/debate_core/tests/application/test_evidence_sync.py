@@ -56,7 +56,7 @@ pytestmark = pytest.mark.anyio
 
 BLOB_PREFIX = "raw/caselist/hsld26"
 MANIFEST_KEY = "manifests/hsld26/2026-09-15.jsonl"
-REPORT_KEY = "reports/sync/2026-09-15T06-00Z.json"
+REPORT_KEY = "reports/hsld26/2026-09-15/landscape.json"
 
 
 @pytest.fixture

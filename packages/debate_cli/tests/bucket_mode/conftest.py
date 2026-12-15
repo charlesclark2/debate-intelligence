@@ -17,6 +17,12 @@ The OpenCaselist client paces its requests on a clock of the test's too, :class:
 (`v1-e40-t51`). On the real monotonic clock every request waited out the data-use policy's minimum
 interval, 0.5 s at the floor settings allow, asleep: about half of each test's time. The directory
 then ran past every bound put on it with almost no CPU in use, and that read as a hang.
+
+Nothing a test starts outlives it (`v1-e40-t51`). A run lock renews its lease on a thread of its
+own until it is released, and a test that plays a runner killed before its release leaves that thread
+running, as a killed process would not. Five real minutes later it renewed, through the dead test's
+S3 client, in whichever test the process was running then. The world ends every renewal its test
+started when the test ends: :meth:`World.end_renewals`.
 """
 
 from __future__ import annotations
@@ -42,6 +48,7 @@ from typer.testing import CliRunner, Result
 
 from debate_cli.app import create_app
 from debate_core.application.caselist.parse_workers import InProcessParseRunner
+from debate_core.application.caselist.run_lock import BucketRunLock
 from debate_core.integrations.opencaselist import OpenCaselistClient
 
 if TYPE_CHECKING:  # pragma: no cover - import for the type checker only
@@ -117,11 +124,26 @@ class World:
     pacing: PacingClock
     site: respx.MockRouter
     monkeypatch: pytest.MonkeyPatch
+    renewing: list[BucketRunLock] = field(default_factory=list[BucketRunLock])
+    """Every run lock that started renewing in this test, in order."""
     data_dir: Path = field(init=False)
     bucket: str = BUCKET
 
     def __post_init__(self) -> None:
         self.data_dir = self.root / "data"
+
+    def end_renewals(self) -> None:
+        """Stop every lock's renewal this test started, and wait for its thread: what a process's end does.
+
+        A released lock's renewal has stopped already. One a test left running, as a runner killed
+        before its release leaves it, would otherwise renew five minutes later in another test.
+        """
+        for lock in self.renewing:
+            lock._stop_renewing.set()  # pyright: ignore[reportPrivateUsage]
+            renewer = lock._renewer  # pyright: ignore[reportPrivateUsage]
+            if renewer is not None:
+                renewer.join(timeout=10)
+                assert not renewer.is_alive(), "a lock's renewal outlived the test"
 
     def use_bucket(self, name: str) -> None:
         """Point the next command at bucket `name`, which is created, versioned, if it is not there."""
@@ -278,6 +300,14 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
         return built(settings, **arguments, clock=pacing, sleep=pacing.sleep)
 
     monkeypatch.setattr(OpenCaselistClient, "from_settings", paced_by_the_test)
+    renewing: list[BucketRunLock] = []
+    start_renewing = BucketRunLock.start_renewing
+
+    def recorded(lock: BucketRunLock) -> None:
+        renewing.append(lock)
+        start_renewing(lock)
+
+    monkeypatch.setattr(BucketRunLock, "start_renewing", recorded)
     zips = build_week_zips(tmp_path / "published")
     with mock_aws(), respx.mock(assert_all_called=False) as site:
         client: S3Client = boto3.client("s3", region_name="us-east-1")  # pyright: ignore[reportUnknownMemberType]
@@ -291,6 +321,16 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
             site.get(f"{FILE_HOST}/{weekly_name(week.snapshot)}").respond(
                 200, content=zips[week.snapshot].read_bytes()
             )
-        yield World(
-            root=tmp_path, client=client, clock=clock, pacing=pacing, site=site, monkeypatch=monkeypatch
+        world = World(
+            root=tmp_path,
+            client=client,
+            clock=clock,
+            pacing=pacing,
+            site=site,
+            monkeypatch=monkeypatch,
+            renewing=renewing,
         )
+        try:
+            yield world
+        finally:
+            world.end_renewals()

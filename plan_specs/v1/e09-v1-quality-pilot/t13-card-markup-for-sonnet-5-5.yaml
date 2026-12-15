@@ -37,6 +37,24 @@ spec:
     selection; otherwise it stays.
   priority: 2
   constraints:
+    # PM rulings on the proposal, 2026-12-15 (session report, Proposal for the PM's ruling):
+    # Q1: A. The underline-share band is 25-60%, with each card's first and kept share recorded.
+    # Q2: A. card.markup 1.3.0 is written from 1.1.0's text as proposed.
+    # Q3: A. MAX_MARKUP_SPANS is 300, fixed in the schema.
+    # Q4: A. The corrected MarkupSpan.style description is accepted; the report names it as a change
+    # prod's Sonnet 4.6 calls carry from the merge on.
+    # Q5: A. select 1.1.0 + markup 1.3.0 are recorded fresh on Sonnet 5.5 medium, dev once then held-out
+    # once. No harness change.
+    # Q6: A, amended on selection. Dev's markup moves to 1.3.0 on Sonnet 5.5 when, on held-out:
+    # underline recall >= 0.424412 (Sonnet 4.6's); selection F1 no more than 0.01 below the current dev
+    # hybrid's 0.568704 (markup must not cost selection, which the coach weights first); refused cards
+    # <= Sonnet 4.6's; unsupported text rate 0. If underline precision falls by more than 0.10, the PM
+    # rules first. Otherwise dev stays on the hybrid. Intervals are reported beside every point estimate.
+    # Q7: A. container.py, test_cut_command.py and scripts/card_span_round_summary.py join the packages;
+    # the dev-only card_markup_version setting is added unset, after the sync with v1-e09-t16.
+    # Recording waits for t16's merge.
+    # Q8: A. The re-prompt's answer is kept only when it passes the guard and its share is nearer the
+    # band; otherwise the first. A card is never refused for its density.
     packages:
       - prompts/card
       - debate_core.application
@@ -44,6 +62,9 @@ spec:
       - debate_core.evidence
       - debate_core.domain
       - packages/debate_core/tests
+      - packages/debate_cli/src/debate_cli/container.py
+      - packages/debate_cli/tests/test_cut_command.py
+      - scripts/card_span_round_summary.py
       - tests/fixtures
       - tests/evals
       - docs/data

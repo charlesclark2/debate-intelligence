@@ -229,3 +229,13 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
   `scripts/task sync`, then `scripts/task pr --partial`.
 * Follow-ups the PM files: the spec's packages (deviation 1); a provider stand-in for the smoke tier;
   passing the reading's argument and need to cutting stays with v1-e09-t17.
+
+## Operator records (recorded by the PM, 2026-12-15)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac3: the coach's first live find on the military AI topic, as counts and statuses | NOT RUN (operator) | PASS | 2026-12-14 (CT), on `v1.1.0-dev.532`, `find "Autonomous weapons lower the threshold for war" --topic ld-2027-jan-feb-military-ai --max-cost 1`: `exit_code` 0; reading `threshold-for-war` / `link`, 4 queries, `fell_open` false; search PARTIAL with 20 results (Crossref and Semantic Scholar answered HTTP 429); 3 VERIFIED, 0 unverified, `stop_reason` COMPLETE; `command_cost_usd` 0.2215. One markup answer failed structured validation and was repaired |
+
+The Goal is `Succeeded`. The spec's packages gain `prompts/prompts.lock.json` and `config/promoted.yaml` (deviation 1). The 429s and the repair line are filed as v1-e08-t32; the smoke-tier provider stand-in as v1-e41-t31.

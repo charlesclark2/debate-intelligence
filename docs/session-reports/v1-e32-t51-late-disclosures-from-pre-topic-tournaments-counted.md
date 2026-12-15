@@ -609,3 +609,13 @@ passes. ac1 has its 2026-11-10 count and waits for the 2026-11-17 count, on 2026
   runbook printing `late_disclosures` (a PM doc edit).
 
 `scripts/task pr --partial`
+
+## Operator records (recorded by the PM, 2026-12-15)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac1: the counts on 2026-11-10 and 2026-11-17 recorded with their share and the topic-word check | NOT RUN (2026-11-10 done) | PASS | 2026-11-17 counted 2026-12-14 (CT) on the operator's Mac from the main clone on `dev` at `b4e2b74` (this task's worktree was gone), against an hsld26-only restore (79 manifests, `2026.11.03-docx-9`, 11,430 parsed objects): `exit 0`, `copy unchanged`, 7.6 s. hsld26 snapshot 2026-11-17: 610 disclosures (569 sources); late 232 (225 sources, 38.0%, 43 schools, 49 spellings, first seen 2026-07-14 to 2026-11-03), moved to `ld-2026-sep-oct-space-colonization`; the topic-word check on the late disclosures: 193 space words only, 3 de-extinction words only, 0 both, 31 neither, 5 not parsed. Tournament-entry spellings 5. Both triggers are met again, and the remedy (the ruled rule, option b) is already built, so no entries are proposed. The copy was deleted the same evening (`restored copies: 0`) |
+
+The Goal is `Succeeded`. Republishing the hsld26 landscape report (Operator follow-ups 3) stays an operator follow-up, not a criterion.

@@ -799,5 +799,33 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e41-t30-site-test-criteria-pass-their-filter-to-vitest
+    - id: ext-v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      kind: External
+      name: 'Prerequisite from E08: One sentence saying what the card should prove is searched and its best cards cu'
+      description: >-
+        Cross-epic prerequisite owned by v1-e08-research-workflows.
+      inputs:
+        goalRef: v1-e08-t31-one-sentence-finds-and-cuts-the-card
+        specRef: plan_specs/v1/e08-research-workflows/t31-one-sentence-finds-and-cuts-the-card.yaml
+    - id: t31
+      kind: Task
+      name: 'The smoke tier has a discovery provider stand-in, so an installed build''s search and find return results offline'
+      description: >-
+        The smoke tier has a discovery provider stand-in, so an installed build's search and
+        find return results offline.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t31-smoke-tier-provider-stand-in.yaml
+        goalRef: v1-e41-t31-smoke-tier-provider-stand-in
+      dependsOn:
+      - ext-v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t31-smoke-tier-provider-stand-in reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t31-smoke-tier-provider-stand-in
 status:
   phase: Pending

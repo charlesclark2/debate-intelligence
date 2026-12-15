@@ -1,0 +1,85 @@
+# TASK v1-e41-t31-smoke-tier-provider-stand-in - The smoke tier has a discovery provider stand-in, so an installed build's search and find return results offline
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t31-smoke-tier-provider-stand-in
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "The smoke tier has a discovery provider stand-in, so an installed build's search and find return results offline"
+spec:
+  # Filed by the PM, 2026-12-15, from v1-e08-t31's deviation 2: its installed-build smoke check
+  # stops before the cut because the recorded tier's network guard reaches no provider.
+  description: >-
+    The recorded smoke tier runs against the installed build with the network guarded, and no
+    discovery provider stand-in exists, so an installed search returns nothing and find's smoke
+    check cannot reach a cut. Add a stand-in the installed build can be pointed at in the smoke
+    tier only (recorded fixtures served locally, or a cassette-backed provider), never reachable
+    from a user's install, and extend the find and search smoke checks to cut one card in replay
+    against it.
+  priority: 3
+  constraints:
+    packages:
+      - tests/smoke
+      - tests/fixtures
+      - packages/debate_cli
+      - packages/debate_core/tests
+      - scripts
+      - docs/process
+    forbidden:
+      - A live request from the smoke tier
+      - A stand-in a user install can select
+      - Skipping an existing smoke check
+  context:
+    - kind: TaskRef
+      name: v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The installed build's search returns the stand-in's results in the smoke tier, and
+        find cuts one VERIFIED card in replay, by smoke checks shown failing first.
+    - id: ac2
+      description: >-
+        A user install cannot select the stand-in, by a test.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t31-smoke-tier-provider-stand-in-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    The smoke tier has a discovery provider stand-in, so an installed build's search and find
+    return results offline.
+  goalRef:
+    name: v1-e41-t31-smoke-tier-provider-stand-in
+  graph:
+    nodes:
+      - id: smoke-tier-provider-stand-in
+        kind: Task
+        name: Smoke provider stand-in
+        description: >-
+          The smoke tier has a discovery provider stand-in, so an installed build's search
+          and find return results offline.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Smoke provider stand-in tests pass
+            command: uv
+            args: [run, pytest, tests/smoke, -k, find or search]
+status:
+  phase: Pending

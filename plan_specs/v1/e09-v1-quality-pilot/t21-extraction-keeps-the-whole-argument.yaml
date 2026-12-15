@@ -14,6 +14,9 @@ metadata:
   annotations:
     debate/title: "Extraction favours recall and marks headings, captions and quotes, measured by the extraction-miss metric"
 spec:
+  # (PM amendment 2026-12-15, from v1-e09-t15's Q2 ruling.) Extraction miss is 0 on every golden
+  # card by construction (a case whose text its snapshot lacks was refused or retired), so ac2's
+  # gain is measured on extraction-only cases the operator re-imports.
   # Filed by the PM, 2026-12-15, from the card-cutting accuracy research (project files
   # platform/card-cutting-accuracy-research.md, recommendation 10), approved by the coach 2026-12-14
   # as a P2 after Blake: start it once no other P1 or P2 is ready.
@@ -50,8 +53,10 @@ spec:
         new extractor version.
     - id: ac2
       description: >-
-        The extraction-miss metric on the golden articles is no worse for any card and
-        better overall, recorded in docs/data.
+        The extraction-miss metric on the golden articles is no worse for any card, and
+        extraction recall on the extraction-only cases (team cards with their snapshots, no
+        labels, re-imported by the operator from the local team files) is better overall, both
+        recorded in docs/data.
 status:
   phase: Pending
 ---

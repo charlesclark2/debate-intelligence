@@ -239,3 +239,13 @@ from his home folder on a dev pre-release that carries this, is recorded.
 5. **The affected set** is every file through the root conftest; it stopped at the bound at 97% with no
    failure after the fix (agreement 10's second case). Left to CI.
 6. **Operator follow-ups 1 to 4 are accepted as written**; the PM records ac2 from step 4's row.
+
+## Operator records (recorded by the PM, 2026-12-15)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac2: doctor run from the home folder reads the key from the per-user file | NOT RUN (operator) | PASS | 2026-12-14 (CT), on `v1.1.0-dev.532`: the key line was copied into `~/.debate-research/dev.env` (1 key line, mode `-rw-------`), and `cd ~ && debate-research doctor --claude` printed `Claude anthropic_api: providers.anthropic_api_key from user-env:~/.debate-research/dev.env: the key is accepted (GET /v1/models)`. `claude_platform_aws` reports no workspace id, as expected (v1-e05-t24) |
+
+The Goal is `Succeeded`. The spec's packages gain `debate_core.integrations.claude_platform`, the deviation the PM accepted.

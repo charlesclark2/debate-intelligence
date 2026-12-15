@@ -769,5 +769,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e08-t31-one-sentence-finds-and-cuts-the-card
+    - id: t32
+      kind: Task
+      name: 'A find paces Crossref and Semantic Scholar across its queries, and a repaired model answer says it was repaired'
+      description: >-
+        A find paces Crossref and Semantic Scholar across its queries, and a repaired model
+        answer says it was repaired.
+      inputs:
+        specRef: plan_specs/v1/e08-research-workflows/t32-find-paces-its-queries-and-says-repaired.yaml
+        goalRef: v1-e08-t32-find-paces-its-queries-and-says-repaired
+      dependsOn:
+      - t31
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e08-t32-find-paces-its-queries-and-says-repaired reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e08-t32-find-paces-its-queries-and-says-repaired
 status:
   phase: Pending

@@ -1,9 +1,9 @@
-"""`models.card_select_version`: the card.select version dev cuts with, unset until the PM rules (v1-e09-t16).
+"""`models.card_select_version`: the card.select version dev cuts with (v1-e09-t16).
 
-The PM's ruling (2026-12-14, Q2): a dev-only setting names the card.select version, committed unset, so
-dev cuts with 1.1.0 until the operator has recorded the candidates and the PM has ruled under the spec's
-rule; setting it is then a one-line change to `config/profiles/dev.toml`. Prod refuses it, and the
-promotion manifest's pin and the constant pinned with it stay as they are.
+The PM's ruling (2026-12-14, Q2): a dev-only setting names the card.select version, committed unset until
+the operator had recorded the candidates and the PM had ruled under the spec's rule. The PM ruled the move
+on 2026-12-15 (provisionally): `config/profiles/dev.toml` names 1.2.0. Prod and test leave it unset, prod
+refuses it, and the promotion manifest's pin and the constant pinned with it stay at 1.1.0.
 """
 
 from __future__ import annotations
@@ -37,10 +37,13 @@ def settings_of(environment: str, tmp_path: Path, **models: object) -> Settings:
     return load_settings(environment=environment, overrides=overrides, env_file=tmp_path / "no.env")
 
 
-@pytest.mark.parametrize("environment", ["dev", "prod", "test"])
-def test_every_committed_profile_leaves_the_card_select_version_unset(
-    environment: str, tmp_path: Path
-) -> None:
+def test_dev_s_committed_profile_cuts_with_card_select_1_2_0(tmp_path: Path) -> None:
+    """The PM's ruling of 2026-12-15: dev moves to the one candidate that met the rule, provisionally."""
+    assert settings_of("dev", tmp_path).models.card_select_version == "1.2.0"
+
+
+@pytest.mark.parametrize("environment", ["prod", "test"])
+def test_prod_and_test_profiles_leave_the_card_select_version_unset(environment: str, tmp_path: Path) -> None:
     assert settings_of(environment, tmp_path).models.card_select_version is None
 
 

@@ -73,10 +73,16 @@ the PM rules so.
 | 1.2.0, medium | 0.523 | -0.046 | -0.165 to +0.057 | not met: no improvement |
 
 Only card.select 1.2.0 at effort high meets the rule. The setting `models.card_select_version` names a
-version, and dev's card.select route is at effort medium. So moving dev to this candidate is two
+version, and dev's card.select route was at effort medium. So moving dev to this candidate is two
 lines: `card_select_version = "1.2.0"` in `config/profiles/dev.toml`, and `effort: high` on
 card.select's prompt route in `config/model_routing.dev.yaml`. At medium, 1.2.0 is worse than the
-hybrid. Neither line is changed here; the PM rules on the move.
+hybrid.
+
+**The PM ruled the move on 2026-12-15, and both lines are set.** Dev cuts with card.select 1.2.0 on
+Sonnet 5.5 at effort high. Prod, prod routing and `config/promoted.yaml` are unchanged: prod still
+cuts with the 1.1.0 the promotion manifest pins, on Sonnet 4.6. **The move is provisional.** If the
+next dev recordings put 1.2.0 high's selection F1 below the hybrid's held-out 0.568758 (the committed
+report's figure), the PM reverts both lines.
 
 What weighs against reading too much into the pass:
 

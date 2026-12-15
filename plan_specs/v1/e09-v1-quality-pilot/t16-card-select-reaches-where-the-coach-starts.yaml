@@ -42,6 +42,12 @@ spec:
     # cuts with 1.1.0; tests show prod and config/promoted.yaml unchanged. Setting it is a one-line change
     # made only after the operator records and the PM rules under this task's rule.
     # PM ruling, 2026-12-14, Q3: A. card.select 1.2.0 is re-tested exactly as released.
+    # PM ruling on the dev move, 2026-12-15: A. card.select 1.2.0 at effort high met the rule on held-out
+    # (+0.089, interval +0.010 to +0.172); dev moves to it in this task: card_select_version = "1.2.0" in
+    # config/profiles/dev.toml and effort: high on card.select's prompt route in config/model_routing.dev.yaml,
+    # test_dev_routing.py red first for the effort; prod, prod routing and config/promoted.yaml unchanged.
+    # Provisional: if the next dev recordings put 1.2.0 high's selection F1 below the hybrid's held-out
+    # figure (0.568704 in the ruling; the committed report's is 0.568758), the PM reverts both lines.
     packages:
       - prompts/card
       - debate_core.application

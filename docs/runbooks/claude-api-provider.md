@@ -201,6 +201,9 @@ prompt_routes:
     effort: medium
 ```
 
+Dev's file has run card.select's route at effort high since v1-e09-t16, when dev moved to card.select
+1.2.0 (the PM's ruling of 2026-12-15, provisional; [the comparison](../data/card-span-select-candidates.md)).
+
 A prompt route is checked like a generative class's route, and a refusal names it as
 `prompt_routes.<prompt id>`. It answers that prompt's calls whatever task class the prompt declares;
 a `model.repair` call goes on the route of the call it repairs when that prompt has one (v1-e09-t16), so

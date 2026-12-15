@@ -89,10 +89,14 @@ routes:
 # command of a dev build needs that key, the coach's runs from inside the main checkout. Prod routes no
 # prompt on its own route. Since v1-e09-t16 a card.select repair goes on this route too, as every repair
 # goes on the route of the call it repairs; none of the hybrid's five recorded repairs was card.select's.
+# Effort high since the PM's ruling of 2026-12-15 (v1-e09-t16): dev selects with card.select 1.2.0
+# (config/profiles/dev.toml), which met that task's rule at high and not at medium (held-out selection F1
+# +0.089 against the hybrid, interval +0.010 to +0.172; at medium -0.046). Provisional, reverted with the
+# version if the next dev recordings put it below the hybrid's held-out selection F1.
 prompt_routes:
   card.select:
     provider: anthropic_api
     model_id: claude-sonnet-5-5
     max_tokens: 16384
     timeout_seconds: 600
-    effort: medium
+    effort: high

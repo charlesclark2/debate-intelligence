@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t16-card-select-reaches-where-the-coach-starts.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t16-card-select-reaches-where-the-coach-starts.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t16-card-select-reaches-where-the-coach-starts` |
-| Session status | PARTIAL: the code, ac1 and the PM's three rulings of 2026-12-14 are done; ac2 waits on the operator's recordings. The Goal stays `InProgress`. <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the code, ac1, the PM's three rulings, all nine recordings and the paired comparison are done; card.select 1.2.0 at effort high meets the dev move rule, and the move waits on the PM's ruling (the last section). The Goal stays `InProgress`. <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -60,7 +60,7 @@ a cassette's key names neither the model nor the effort. So the harness now:
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: each candidate is registered and locked, with tests on fake fixtures shown failing first for the repair route and any contract change | PASS | **Registered and locked:** `uv run --frozen scripts/lock_prompts.py` → `locked card.select@1.3.0`. 1.2.0 was locked by v1-e09-t09. `test_each_select_candidate_is_released_and_locked_with_its_body[1.3.0/1.2.0]` passes. **Red first**, with 1.3.0's file moved aside and nothing implemented: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/application/test_repaired_prompt.py packages/debate_core/tests/application/test_card_select_candidates.py packages/debate_core/tests/integrations/models/test_prompt_routes.py tests/evals/card_spans/test_card_span_runner.py -q -n 4 --tb=line` → `16 failed, 115 passed, 1 error`. The breakdown is under [The red run](#the-red-run). **No contract change:** `CardSelection` and the other schemas are untouched (Decisions). **Green:** `… -m pytest packages/debate_core/tests/application/test_repaired_prompt.py packages/debate_core/tests/application/test_card_select_candidates.py packages/debate_core/tests/integrations/models tests/evals/card_spans -q -n 4` → `953 passed in 84.98s`. |
-| ac2: the operator records dev and held-out per candidate and effort, the paired comparison against the 1.1.0 hybrid is in docs/data, and dev moves only on the ruled rule | NOT RUN | The recordings are live model calls, which only the operator makes. The nine blocks are under [Operator follow-ups](#operator-follow-ups). After them the session replays each root offline, commits the split-all reports, and runs `scripts/compare_card_span_reports.py` (t15's paired bootstrap, by article, seed 20261215) for each candidate against the 1.1.0 hybrid, into docs/data. Dev's move is then one line in `config/profiles/dev.toml`, made only if the rule and the PM say so (Q2 ruling). |
+| ac2: the operator records dev and held-out per candidate and effort, the paired comparison against the 1.1.0 hybrid is in docs/data, and dev moves only on the ruled rule | NOT RUN (recorded and compared on 2026-12-15; the dev move waits on the PM's ruling, see [Held-out results and the rule](#held-out-results-and-the-rule-2026-12-15-appended-after-the-pms-review)) | The recordings are live model calls, which only the operator makes. The nine blocks are under [Operator follow-ups](#operator-follow-ups). After them the session replays each root offline, commits the split-all reports, and runs `scripts/compare_card_span_reports.py` (t15's paired bootstrap, by article, seed 20261215) for each candidate against the 1.1.0 hybrid, into docs/data. Dev's move is then one line in `config/profiles/dev.toml`, made only if the rule and the PM say so (Q2 ruling). |
 | Node: `uv run pytest packages/debate_core/tests -k "select or selection"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run --frozen pytest packages/debate_core/tests -k "select or selection"` → `226 passed in 77.17s`; after the rulings, `250 passed in 34.07s` |
 
 ### The red run
@@ -596,3 +596,98 @@ sample has no held-out block.
 The name clash above affects only the comparison's `--detail` order, not any recording. The PM's
 note about where the Claude key is read did not arise: every dev block found it. The four held-out
 blocks stand as written, for Thursday 17 December or later, each run once.
+
+## Held-out results and the rule, 2026-12-15 (appended after the PM's review)
+
+The operator ran the four held-out blocks on 2026-12-15, the same day as the dev blocks. Each printed
+`record exit=0`, and none was refused. The day's dev spend was $7.24, under the $10 limit, and it was
+not a Wednesday. The PM's plan had put held-out on another day, but only to keep each day under the
+budget, which held anyway. Held-out was recorded once per candidate and effort, and no prompt changed
+after the dev results.
+
+**Replays and committed reports.**
+
+* **Held-out replays.** Each root was replayed on held-out against its recording, into
+  `~/.debate-intelligence/t16-select-candidates/heldout-replays`: `this replay reproduces the
+  recording`, four of four.
+* **Committed reports.** A `--split all` replay of each root wrote the four reports now committed in
+  `tests/evals/baselines/card_spans/` (`card.select-<1.3.0|1.2.0>+card.markup-1.1.0__claude-sonnet-5-5[@high]+anthropic.claude-sonnet-4-6`).
+  Each reproduces under `--as-recorded` from its cassettes, four of four, and none holds a URL, tag,
+  rationale or text.
+* **The committed-reports pin.** `COMMITTED_REPORTS_REPRODUCE` lists them.
+  `test_every_committed_report_is_listed_with_whether_it_reproduces` failed first with the four
+  unlisted, then passed: `-k committed_report` → `1 failed, 12 passed`, then `17 passed`.
+* **The noise sample** is not committed. Its name would be the committed hybrid's own `__dev` name,
+  which already confused the comparison script once.
+
+**Repairs, held-out.** 1.3.0 had 2 at medium and 1 at high, all card.markup's, on Bedrock Sonnet 4.6.
+1.2.0 at high had 1, card.markup's, on the same route. 1.2.0 at medium had 1 repair, and it was
+card.select's: `claude-sonnet-5-5` on `anthropic_api` answered it, at medium. That is the first
+card.select repair in any t16 recording, answered on card.select's own route as this task sends it,
+and the replay accepted it.
+
+**The paired comparison** is in `docs/data/card-span-select-candidates.md`: held-out, all 30 cards
+and dev, by card type, the per-card moves by case ID, cut length, the noise floor, and the commands.
+
+### The rule
+
+Held-out selection F1 against the hybrid's 0.569 (10 cards, 10 articles):
+
+| Candidate | Difference | 95% interval | Rule |
+|---|---|---|---|
+| 1.2.0, high | +0.089 | +0.010 to +0.172 | **met** (improves, interval above zero) |
+| 1.3.0, high | +0.056 | -0.058 to +0.145 | not met (spans zero; impact -0.104 on 3 cards) |
+| 1.3.0, medium | +0.002 | -0.118 to +0.097 | not met (spans zero; uniqueness -0.243 on 2 cards) |
+| 1.2.0, medium | -0.046 | -0.165 to +0.057 | not met |
+
+**card.select 1.2.0 at effort high meets the rule's first branch, and no other candidate meets
+either branch.** Dev has not moved: the PM's Q2 ruling sets the version only after the PM rules.
+
+Moving dev to this candidate takes two lines, not one:
+
+* `card_select_version = "1.2.0"` in `config/profiles/dev.toml`;
+* `effort: high` on card.select's prompt route in `config/model_routing.dev.yaml`, which is dev's
+  routing, not prod's.
+
+At dev's current medium effort, 1.2.0 is worse than the hybrid (-0.046 on held-out, -0.010 on all
+30).
+
+What weighs against the pass, all in the data page:
+
+* **Four looks.** Four candidates were tested and one cleared zero, by 0.010.
+* **Recording noise.** The interval resamples cards, not recordings. Two recordings of the hybrid
+  differ by +0.025 on dev, and 7 of 20 cards moved by more than 0.1 between them.
+* **Its other figures do not resolve.** Over all 30 cards 1.2.0 at high is +0.082 (-0.005 to +0.179);
+  on dev, +0.079 (-0.044 to +0.219).
+* **By type,** its one held-out answers card (`pf-001`) falls 0.111.
+* **Cost.** It costs 12% more than the hybrid per 30 cards ($1.75 against $1.56).
+
+1.3.0 at high is the strongest over all 30 cards (+0.093, +0.020 to +0.164, resolved), but the rule
+reads held-out alone, and 1.3.0's figures were read from the dev cards.
+
+**Acceptance.** ac2's recordings and comparison are done. Whether dev moves is the PM's ruling, so
+ac2 stays NOT RUN and the Goal stays `InProgress` until it is ruled and, if so, made.
+
+### Question for the PM
+
+```text
+v1-e09-t16, the dev move (session report, Held-out results and the rule)
+
+card.select 1.2.0 at effort high meets the spec's rule on held-out: selection F1 0.658 against the
+hybrid's 0.569, +0.089, interval +0.010 to +0.172 (10 cards). No other candidate meets it: 1.3.0 high
++0.056 spans zero and loses 0.104 on impact; 1.3.0 medium +0.002; 1.2.0 medium -0.046.
+Caveats: one of four candidates cleared zero, by 0.010; two recordings of the hybrid itself differ by
++0.025 on dev, which the interval does not include; 1.2.0 high over all 30 cards is +0.082
+(-0.005 to +0.179), unresolved; it costs 12% more per card.
+Moving dev to it is two lines: card_select_version = "1.2.0" in config/profiles/dev.toml, and
+effort: high on card.select's prompt route in config/model_routing.dev.yaml (dev routing only).
+
+  A (recommended): move dev to card.select 1.2.0 at effort high, both lines in this task, with the
+     dev-routing test (test_dev_routing.py) red first for the effort; prod and promoted.yaml unchanged.
+  B: hold dev on 1.1.0 at medium; a follow-up task records 1.2.0 high and 1.3.0 high again (dev and a
+     second held-out sample) before any move.
+  C: move the version only (1.2.0 at medium): not supported, it is worse than the hybrid.
+  Why A: the rule was set before the recordings so the move would not be argued after them, and it is
+  met; dev is the pre-release channel, the move is two lines to undo, and the next recordings measure
+  it on dev's own traffic. B is the cautious reading of the caveats above.
+```

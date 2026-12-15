@@ -356,3 +356,15 @@ def test_a_refused_card_scores_zero_in_words_whatever_its_detail_holds(
     )
     assert result["paired"]["token_selection_f1"]["baseline_mean"] == pytest.approx((0 + 11 / 16) / 2)
     assert result["paired"]["selection_f1"]["baseline_mean"] == pytest.approx((0 + PF_F1) / 2)
+
+
+def test_a_comparison_whose_types_are_all_confirmed_calls_none_a_proposal(
+    arms: tuple[InventedWorld, Path, Path, Path],
+) -> None:
+    result = _compare(arms, local=False)
+    assert "the rest are proposals" in comparison.render(result)
+
+    result["card_types"] = {"cards": 2, "confirmed": 2}
+    out = comparison.render(result)
+    assert "2 of 2 cards' types confirmed by the coach. Each cell" in out
+    assert "proposal" not in out

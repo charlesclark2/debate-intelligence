@@ -34,8 +34,11 @@ model underlines, over the coach's share on the same card), a breakdown by card 
 model's own `argument_role` guess scored against the type, and extraction miss (how much of the
 coach's card text, read from its `team-card.docx`, the snapshot does not hold at all).
 
-The card types are the session's proposals (`tests/evals/card_spans/card_types.json`), **not yet
-confirmed by the coach**: every by-type figure below is provisional until they are.
+The card types (`tests/evals/card_spans/card_types.json`) are the coach's, confirmed on 2026-12-14:
+26 of the session's proposals as they stood, and five changed (`ld-006` and `pf-035` to
+internal-link, `pf-010` and `pf-022` to answers, `pf-014` to uniqueness). The coach kept `policy-015`
+as answers, noting that its type depends on which safeguards the card is about. On the 30 cards there
+are 3 uniqueness, 6 link, 5 internal-link, 7 impact and 9 answers cards, and no kritik card.
 
 The two runs, from the worktree on the operator's Mac (about 15 seconds each):
 
@@ -63,12 +66,14 @@ character-level rows, the underline ratio and the by-type scores; CI can run tha
 * **Both models underline more densely than the coach.** The coach underlines a median 0.414 of the
   selection (0.369 on held-out); Sonnet 4.6 0.509 and the hybrid 0.526, about 1.45 and 1.49 times the
   coach's share on the same card.
-* **The model's own role guess names the proposed type on 14 of the 22 cards whose type it has a
-  role for**, in both arms. It never guesses `internal_link` (0 of 3 internal-link cards); its usual
-  guess for the 8 answers cards, which no role names, is `link` (6) or `uniqueness` (2).
-* **By type,** on all 30 cards, uniqueness cards select worst (selection F1 0.187 baseline, 0.255
-  hybrid; 4 cards) and answers cards best (0.704 and 0.737; 8 cards). With 3 to 8 cards a type, no
-  difference between types is established, and the types await the coach.
+* **The model's own role guess names the coach's type on 11 of the 21 cards whose type it has a
+  role for** (0.524), in both arms. It never guesses `internal_link`: Sonnet 4.6 calls the 5
+  internal-link cards `impact` (3) or `link` (2), the hybrid `link` (5). For the 9 answers cards, which
+  no role names, it guesses `link` (5) or `uniqueness` (4).
+* **By type,** on all 30 cards, link cards select worst (selection F1 0.344 baseline, 0.398 hybrid;
+  6 cards). Internal-link cards select best under Sonnet 4.6 (0.702; 5 cards) and lose most under the
+  hybrid (0.615); answers cards gain most (0.540 to 0.620; 9 cards). With 3 to 9 cards a type, no
+  difference between types is established.
 * **Extraction miss is 0** on all 30 cards (0 of 118,560 coach characters). That is by
   construction: `label_golden_card.py` refuses any case whose card text its snapshot does not hold,
   and v1-e09-t01 retired those cases (13 of them, 5 measured in round 3 with 134 to 3,208 characters
@@ -97,44 +102,44 @@ Underline ratio, the median over the cards: the share of its own selection each 
 | Baseline | 0.397 | 1.411 |
 | Candidate | 0.529 | 1.337 |
 
-By card type: 0 of 10 cards' types confirmed by the coach; the rest are proposals. Each cell is the mean over the type's cards.
+By card type: 10 of 10 cards' types confirmed by the coach. Each cell is the mean over the type's cards.
 
 | Baseline: type | n | Confirmed | Selection P | Selection R | Selection F1 | Underline P | Underline R | Underline F1 | Token selection F1 | Token underline F1 | Role named |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| uniqueness | 1 | 0 | 0.339 | 0.370 | 0.354 | 0.100 | 0.109 | 0.104 | 0.343 | 0.116 | 1 of 1 |
-| link | 3 | 0 | 0.668 | 0.375 | 0.423 | 0.556 | 0.486 | 0.481 | 0.414 | 0.481 | 2 of 3 |
-| internal-link | 1 | 0 | 1.000 | 0.124 | 0.221 | 0.714 | 0.651 | 0.681 | 0.227 | 0.684 | 0 of 1 |
-| impact | 3 | 0 | 0.748 | 0.756 | 0.647 | 0.308 | 0.307 | 0.299 | 0.655 | 0.292 | 1 of 3 |
-| answers | 2 | 0 | 0.860 | 0.725 | 0.782 | 0.475 | 0.536 | 0.456 | 0.778 | 0.453 | 0 of 0 |
+| uniqueness | 2 | 2 | 0.640 | 0.636 | 0.638 | 0.381 | 0.262 | 0.307 | 0.629 | 0.312 | 1 of 2 |
+| link | 2 | 2 | 0.502 | 0.311 | 0.300 | 0.465 | 0.442 | 0.400 | 0.292 | 0.392 | 2 of 2 |
+| internal-link | 2 | 2 | 1.000 | 0.314 | 0.445 | 0.726 | 0.612 | 0.663 | 0.443 | 0.672 | 0 of 2 |
+| impact | 3 | 3 | 0.748 | 0.756 | 0.647 | 0.308 | 0.307 | 0.299 | 0.655 | 0.292 | 1 of 3 |
+| answers | 1 | 1 | 0.778 | 0.548 | 0.643 | 0.289 | 0.657 | 0.402 | 0.642 | 0.397 | 0 of 0 |
 
 | Candidate: type | n | Confirmed | Selection P | Selection R | Selection F1 | Underline P | Underline R | Underline F1 | Token selection F1 | Token underline F1 | Role named |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| uniqueness | 1 | 0 | 0.575 | 0.370 | 0.450 | 0.251 | 0.194 | 0.218 | 0.438 | 0.228 | 1 of 1 |
-| link | 3 | 0 | 0.623 | 0.369 | 0.406 | 0.507 | 0.432 | 0.410 | 0.399 | 0.415 | 3 of 3 |
-| internal-link | 1 | 0 | 1.000 | 0.094 | 0.172 | 0.809 | 0.299 | 0.436 | 0.174 | 0.430 | 0 of 1 |
-| impact | 3 | 0 | 0.948 | 0.734 | 0.751 | 0.378 | 0.316 | 0.337 | 0.755 | 0.326 | 0 of 3 |
-| answers | 2 | 0 | 0.952 | 0.710 | 0.798 | 0.500 | 0.382 | 0.433 | 0.793 | 0.433 | 0 of 0 |
+| uniqueness | 2 | 2 | 0.740 | 0.620 | 0.669 | 0.413 | 0.309 | 0.354 | 0.660 | 0.359 | 1 of 2 |
+| link | 2 | 2 | 0.435 | 0.288 | 0.261 | 0.368 | 0.394 | 0.307 | 0.254 | 0.296 | 2 of 2 |
+| internal-link | 2 | 2 | 1.000 | 0.313 | 0.434 | 0.796 | 0.403 | 0.526 | 0.432 | 0.541 | 0 of 2 |
+| impact | 3 | 3 | 0.948 | 0.734 | 0.751 | 0.378 | 0.316 | 0.337 | 0.755 | 0.326 | 0 of 3 |
+| answers | 1 | 1 | 0.998 | 0.548 | 0.708 | 0.425 | 0.340 | 0.378 | 0.705 | 0.377 | 0 of 0 |
 
 The model's own argument_role guess against the card's type:
 
-* baseline: the guess names the card's type on 4 of the 8 cards whose type the model has a role for (0.500); 2 answers or kritik cards, which no role names; 0 with no answer to guess from.
-* candidate: the guess names the card's type on 4 of the 8 cards whose type the model has a role for (0.500); 2 answers or kritik cards, which no role names; 0 with no answer to guess from.
+* baseline: the guess names the card's type on 4 of the 9 cards whose type the model has a role for (0.444); 1 answers or kritik cards, which no role names; 0 with no answer to guess from.
+* candidate: the guess names the card's type on 3 of the 9 cards whose type the model has a role for (0.333); 1 answers or kritik cards, which no role names; 0 with no answer to guess from.
 
 | Baseline: type, by the role guessed | uniqueness | link | internal_link | impact |
 |---|---|---|---|---|
-| uniqueness | 1 | 0 | 0 | 0 |
-| link | 0 | 2 | 0 | 1 |
-| internal-link | 0 | 1 | 0 | 0 |
+| uniqueness | 1 | 1 | 0 | 0 |
+| link | 0 | 2 | 0 | 0 |
+| internal-link | 0 | 1 | 0 | 1 |
 | impact | 0 | 2 | 0 | 1 |
-| answers | 0 | 2 | 0 | 0 |
+| answers | 0 | 1 | 0 | 0 |
 
 | Candidate: type, by the role guessed | uniqueness | link | internal_link | impact |
 |---|---|---|---|---|
-| uniqueness | 1 | 0 | 0 | 0 |
-| link | 0 | 3 | 0 | 0 |
-| internal-link | 0 | 1 | 0 | 0 |
+| uniqueness | 1 | 1 | 0 | 0 |
+| link | 0 | 2 | 0 | 0 |
+| internal-link | 0 | 2 | 0 | 0 |
 | impact | 0 | 3 | 0 | 0 |
-| answers | 0 | 2 | 0 | 0 |
+| answers | 0 | 1 | 0 | 0 |
 
 Extraction miss: 0 of the coach's 55797 scored characters on these cards are not in their snapshot at all (0.0000).
 
@@ -173,44 +178,44 @@ Underline ratio, the median over the cards: the share of its own selection each 
 | Baseline | 0.509 | 1.446 |
 | Candidate | 0.526 | 1.492 |
 
-By card type: 0 of 30 cards' types confirmed by the coach; the rest are proposals. Each cell is the mean over the type's cards.
+By card type: 30 of 30 cards' types confirmed by the coach. Each cell is the mean over the type's cards.
 
 | Baseline: type | n | Confirmed | Selection P | Selection R | Selection F1 | Underline P | Underline R | Underline F1 | Token selection F1 | Token underline F1 | Role named |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| uniqueness | 4 | 0 | 0.236 | 0.365 | 0.187 | 0.075 | 0.279 | 0.109 | 0.188 | 0.111 | 4 of 4 |
-| link | 7 | 0 | 0.784 | 0.307 | 0.391 | 0.459 | 0.328 | 0.347 | 0.387 | 0.349 | 5 of 7 |
-| internal-link | 3 | 0 | 0.954 | 0.708 | 0.716 | 0.556 | 0.648 | 0.588 | 0.718 | 0.575 | 0 of 3 |
-| impact | 8 | 0 | 0.821 | 0.533 | 0.547 | 0.398 | 0.358 | 0.324 | 0.551 | 0.324 | 5 of 8 |
-| answers | 8 | 0 | 0.753 | 0.745 | 0.704 | 0.457 | 0.519 | 0.450 | 0.694 | 0.443 | 0 of 0 |
+| uniqueness | 3 | 3 | 0.473 | 0.757 | 0.507 | 0.319 | 0.510 | 0.315 | 0.504 | 0.318 | 2 of 3 |
+| link | 6 | 6 | 0.748 | 0.275 | 0.344 | 0.412 | 0.287 | 0.297 | 0.342 | 0.296 | 5 of 6 |
+| internal-link | 5 | 5 | 0.972 | 0.632 | 0.702 | 0.551 | 0.581 | 0.556 | 0.700 | 0.552 | 0 of 5 |
+| impact | 7 | 7 | 0.796 | 0.533 | 0.526 | 0.405 | 0.355 | 0.319 | 0.532 | 0.317 | 4 of 7 |
+| answers | 9 | 9 | 0.616 | 0.572 | 0.540 | 0.333 | 0.415 | 0.344 | 0.533 | 0.337 | 0 of 0 |
 
 | Candidate: type | n | Confirmed | Selection P | Selection R | Selection F1 | Underline P | Underline R | Underline F1 | Token selection F1 | Token underline F1 | Role named |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| uniqueness | 4 | 0 | 0.394 | 0.192 | 0.255 | 0.072 | 0.088 | 0.069 | 0.248 | 0.071 | 4 of 4 |
-| link | 7 | 0 | 0.811 | 0.344 | 0.441 | 0.462 | 0.324 | 0.346 | 0.440 | 0.355 | 7 of 7 |
-| internal-link | 3 | 0 | 0.931 | 0.568 | 0.620 | 0.585 | 0.414 | 0.460 | 0.623 | 0.458 | 0 of 3 |
-| impact | 8 | 0 | 0.917 | 0.489 | 0.554 | 0.442 | 0.333 | 0.335 | 0.561 | 0.333 | 3 of 8 |
-| answers | 8 | 0 | 0.863 | 0.658 | 0.737 | 0.465 | 0.433 | 0.435 | 0.733 | 0.434 | 0 of 0 |
+| uniqueness | 3 | 3 | 0.493 | 0.414 | 0.446 | 0.276 | 0.206 | 0.236 | 0.440 | 0.239 | 2 of 3 |
+| link | 6 | 6 | 0.780 | 0.313 | 0.398 | 0.408 | 0.293 | 0.301 | 0.398 | 0.305 | 6 of 6 |
+| internal-link | 5 | 5 | 0.958 | 0.517 | 0.615 | 0.595 | 0.403 | 0.466 | 0.618 | 0.469 | 0 of 5 |
+| impact | 7 | 7 | 0.905 | 0.509 | 0.559 | 0.443 | 0.343 | 0.336 | 0.565 | 0.335 | 3 of 7 |
+| answers | 9 | 9 | 0.777 | 0.532 | 0.620 | 0.354 | 0.355 | 0.338 | 0.615 | 0.338 | 0 of 0 |
 
 The model's own argument_role guess against the card's type:
 
-* baseline: the guess names the card's type on 14 of the 22 cards whose type the model has a role for (0.636); 8 answers or kritik cards, which no role names; 0 with no answer to guess from.
-* candidate: the guess names the card's type on 14 of the 22 cards whose type the model has a role for (0.636); 8 answers or kritik cards, which no role names; 0 with no answer to guess from.
+* baseline: the guess names the card's type on 11 of the 21 cards whose type the model has a role for (0.524); 9 answers or kritik cards, which no role names; 0 with no answer to guess from.
+* candidate: the guess names the card's type on 11 of the 21 cards whose type the model has a role for (0.524); 9 answers or kritik cards, which no role names; 0 with no answer to guess from.
 
 | Baseline: type, by the role guessed | uniqueness | link | internal_link | impact |
 |---|---|---|---|---|
-| uniqueness | 4 | 0 | 0 | 0 |
-| link | 0 | 5 | 0 | 2 |
-| internal-link | 0 | 2 | 0 | 1 |
-| impact | 0 | 3 | 0 | 5 |
-| answers | 2 | 6 | 0 | 0 |
+| uniqueness | 2 | 1 | 0 | 0 |
+| link | 0 | 5 | 0 | 1 |
+| internal-link | 0 | 2 | 0 | 3 |
+| impact | 0 | 3 | 0 | 4 |
+| answers | 4 | 5 | 0 | 0 |
 
 | Candidate: type, by the role guessed | uniqueness | link | internal_link | impact |
 |---|---|---|---|---|
-| uniqueness | 4 | 0 | 0 | 0 |
-| link | 0 | 7 | 0 | 0 |
-| internal-link | 0 | 3 | 0 | 0 |
-| impact | 0 | 5 | 0 | 3 |
-| answers | 2 | 6 | 0 | 0 |
+| uniqueness | 2 | 1 | 0 | 0 |
+| link | 0 | 6 | 0 | 0 |
+| internal-link | 0 | 5 | 0 | 0 |
+| impact | 0 | 4 | 0 | 3 |
+| answers | 4 | 5 | 0 | 0 |
 
 Extraction miss: 0 of the coach's 118560 scored characters on these cards are not in their snapshot at all (0.0000).
 

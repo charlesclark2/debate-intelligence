@@ -428,10 +428,11 @@ def render(result: dict[str, Any]) -> str:
             f"| {arm.capitalize()} | {_number(ratio[arm]['model_share'])} | {_number(ratio[arm]['ratio'])} |"
         )
     types = result["card_types"]
+    proposals = "; the rest are proposals" if types["confirmed"] < types["cards"] else ""
     lines += [
         "",
-        f"By card type: {types['confirmed']} of {types['cards']} cards' types confirmed by the coach; the "
-        "rest are proposals. Each cell is the mean over the type's cards.",
+        f"By card type: {types['confirmed']} of {types['cards']} cards' types confirmed by the coach"
+        f"{proposals}. Each cell is the mean over the type's cards.",
     ]
     for arm in ARMS:
         breakdown = result["by_type"][arm]

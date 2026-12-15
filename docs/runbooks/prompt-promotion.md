@@ -189,3 +189,25 @@ Compare any two committed reports under the committed thresholds; it exits 1 whe
 ```bash
 uv run scripts/compare_evals.py compare --baseline tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json --candidate tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json
 ```
+
+## Reading a difference: the paired comparison
+
+The gate compares macro means against a 2-point tolerance. A mean over 10 held-out cards moves by
+more than that by chance alone, so before a prompt or model change is judged better, compare the two
+committed reports card by card (`v1-e09-t15`). The script pairs the cards both reports hold, gives
+each metric's mean difference with a 95% bootstrap interval resampled by article from a fixed seed,
+and calls a difference resolved only when its interval excludes 0. It reads committed reports alone
+and calls no model:
+
+```bash
+uv run scripts/compare_card_span_reports.py --baseline tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --candidate tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json
+```
+
+Add `--split held-out` for the held-out cards alone. On the operator's Mac, add the local detail
+folders the two replays wrote (`--detail`, once per folder) and `--snapshots
+~/.debate-intelligence/golden-snapshots` for token-level F1, the model's `argument_role` guess against
+each card's type, and extraction miss. Give `--baseline` or `--candidate` more than once to pool
+several recordings of one configuration: each card is then scored as the mean of its samples. A
+replay of a recording is not a second sample, and the script refuses an arm that holds both. It
+prints scores, counts, card types and case IDs only. `docs/data/card-span-paired-comparison.md` holds
+the comparison of the 1.1.0 hybrid with Sonnet 4.6.

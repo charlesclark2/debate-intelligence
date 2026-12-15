@@ -53,6 +53,10 @@ spec:
     # Q7: A. container.py, test_cut_command.py and scripts/card_span_round_summary.py join the packages;
     # the dev-only card_markup_version setting is added unset, after the sync with v1-e09-t16.
     # Recording waits for t16's merge.
+    # Session addition, 2026-12-15, for Q1's recording (a Deviation in the report, for the PM to confirm):
+    # scripts/run_card_span_eval.py writes the local detail file, so its _detail_row gains one key,
+    # underline_share (first, kept, reprompted). The report is unchanged; Q5's "no harness change" is about
+    # how a candidate is recorded, which stays as it is.
     # Q8: A. The re-prompt's answer is kept only when it passes the guard and its share is nearer the
     # band; otherwise the first. A card is never refused for its density.
     packages:
@@ -65,6 +69,7 @@ spec:
       - packages/debate_cli/src/debate_cli/container.py
       - packages/debate_cli/tests/test_cut_command.py
       - scripts/card_span_round_summary.py
+      - scripts/run_card_span_eval.py
       - tests/fixtures
       - tests/evals
       - docs/data

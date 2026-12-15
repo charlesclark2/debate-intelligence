@@ -93,7 +93,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -565,6 +565,7 @@ def _detail_row(run: CardRun, scores: Mapping[str, Any]) -> dict[str, Any]:
         "unsupported": list(run.result.unsupported),
         "verifier_codes": list(run.verifier_codes),
         "snap_moved_boundaries": run.snap_moved_boundaries,
+        "underline_share": None if run.underline_share is None else asdict(run.underline_share),
         "model": {
             "passages": [list(part) for part in answer.passages],
             "underline": [list(span) for span in answer.underline],

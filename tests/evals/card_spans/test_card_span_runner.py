@@ -27,6 +27,7 @@ from tests.evals.card_spans.invented_corpus import (
     LD_CARD,
     LD_INSIDE_WORDS_CARD,
     LD_PARTIAL_WORDS_CARD,
+    LD_REPROMPTED_CARD,
     PF_CARD,
     PINNED_VERSIONS,
     REPO_ROOT,
@@ -697,6 +698,43 @@ def test_the_detail_counts_the_boundaries_each_card_s_snap_moved(tmp_path: Path)
     detail = json.loads((world.detail / ROUND_ONE_STEM / "detail.json").read_text(encoding="utf-8"))
     moved = {row["case_ids"][0]: row["snap_moved_boundaries"] for row in detail["cards"]}
     assert moved == {"ld-901": 2, "pf-901": 0}
+
+
+SHARE_CHECK: Final = ("1.1.0", "1.3.0")
+SHARE_CHECK_OPTIONS: Final = ("--select-version", "1.1.0", "--markup-version", "1.3.0")
+SHARE_CHECK_STEM: Final = "card.select-1.1.0+card.markup-1.3.0__anthropic.claude-sonnet-4-6__dev"
+
+
+def test_from_card_markup_1_3_0_the_detail_records_each_card_s_first_and_kept_underline_share(
+    tmp_path: Path,
+) -> None:
+    """The PM's ruling Q1 of 2026-12-15 (v1-e09-t13). LD underlines 1 of its passage's 11 words, is asked
+    again and keeps 5 of 11, one call more; PF underlines 10 of 21 ("cargo vessels must wait offshore",
+    "approved a new dredging budget"), inside the band, and is asked once."""
+    world = build_invented_world(tmp_path, (LD_REPROMPTED_CARD, PF_CARD), BOTH_DEV, versions=SHARE_CHECK)
+    assert harness.main(world.cli_arguments(*SHARE_CHECK_OPTIONS)) == 0
+
+    rows = _rows(_report(world, SHARE_CHECK_STEM))
+    assert {case_id: (row["calls"], row["repairs"]) for case_id, row in rows.items()} == {
+        "ld-901": (3, 0),
+        "pf-901": (2, 0),
+    }
+    detail = json.loads((world.detail / SHARE_CHECK_STEM / "detail.json").read_text(encoding="utf-8"))
+    shares = {row["case_ids"][0]: row.get("underline_share") for row in detail["cards"]}
+    assert shares == {
+        "ld-901": {"first": pytest.approx(1 / 11), "kept": pytest.approx(5 / 11), "reprompted": True},
+        "pf-901": {"first": pytest.approx(10 / 21), "kept": pytest.approx(10 / 21), "reprompted": False},
+    }
+    ld_underline = detail["cards"][0]["model"]["underline"]
+    assert [LD_CARD.text[start:end] for start, end in ld_underline] == ["added twelve hundred seasonal jobs"]
+
+
+def test_before_card_markup_1_3_0_the_detail_records_no_underline_share(tmp_path: Path) -> None:
+    world = _round_one_world(tmp_path)
+    assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
+
+    detail = json.loads((world.detail / ROUND_ONE_STEM / "detail.json").read_text(encoding="utf-8"))
+    assert [row.get("underline_share", "absent") for row in detail["cards"]] == [None, None]
 
 
 def test_the_same_answer_at_1_0_0_is_cut_as_answered_and_the_snap_moves_nothing(tmp_path: Path) -> None:

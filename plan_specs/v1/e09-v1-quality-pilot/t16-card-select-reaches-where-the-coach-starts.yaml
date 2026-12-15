@@ -46,8 +46,11 @@ spec:
     # (+0.089, interval +0.010 to +0.172); dev moves to it in this task: card_select_version = "1.2.0" in
     # config/profiles/dev.toml and effort: high on card.select's prompt route in config/model_routing.dev.yaml,
     # test_dev_routing.py red first for the effort; prod, prod routing and config/promoted.yaml unchanged.
-    # Provisional: if the next dev recordings put 1.2.0 high's selection F1 below the hybrid's held-out
-    # figure (0.568704 in the ruling; the committed report's is 0.568758), the PM reverts both lines.
+    # Provisional: if the next dev recordings put 1.2.0 high's selection F1 below 0.568758 (the committed
+    # hybrid report's held-out selection F1, the PM's threshold ruling of 2026-12-15), the PM reverts both lines.
+    # PM ruling, 2026-12-15 (final review), Deviation 3: accepted. tests/smoke/test_cut_smoke.py joins the
+    # packages: planting the answer for each card.select version a dev build may ask for is the right fix,
+    # since validate-dev runs the same smoke.
     packages:
       - prompts/card
       - debate_core.application
@@ -62,6 +65,7 @@ spec:
       - tests/evals
       - docs/data
       - docs/runbooks
+      - tests/smoke/test_cut_smoke.py
     forbidden:
       - A live model call by a session (the operator records)
       - Recording held-out more than once per candidate and effort

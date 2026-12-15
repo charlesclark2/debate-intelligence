@@ -224,6 +224,7 @@ from debate_core.application.caselist_sync import (
     why_no_search_index_stage,
 )
 from debate_core.application.citation_service import CitationService
+from debate_core.application.claim_reading import ClaimReader
 from debate_core.application.crs_catalog import CrsCatalogRefreshing
 from debate_core.application.daily_preset_config import (
     DAILY_PRESETS_PATH,
@@ -2100,6 +2101,25 @@ class ServiceContainer:
             guard = StructuredOutputGuard(self._search_model_router(registry), registry)
         providers = self.discovery_providers()
         return FederatedSearching(service=self._federated_search_over(providers, guard), providers=providers)
+
+    def search_topics(self) -> SearchTopics:
+        """The topics a search may name (`--topic`), as :meth:`federated_search` checks them: what `find`
+        refuses an unknown topic with before its model call (v1-e08-t31)."""
+        return self._search_topics()
+
+    def claim_reader(self) -> ClaimReader:
+        """What `find` reads its sentence with (v1-e08-t31): `search.claim` over the committed taxonomy,
+        through a structured-output guard over :meth:`_search_model_router`, the router `search
+        --expand-llm` asks, so a test replaces both under `"search_model_router"`. The call is routed as
+        `high_volume`; with `--max-cost` it is held to the command's one budget run, as every call is."""
+        return self.singleton("claim_reader", self._build_claim_reader)
+
+    def _build_claim_reader(self) -> ClaimReader:
+        from debate_core.integrations.models.prompt_registry import PromptRegistry
+
+        registry = PromptRegistry.load(_committed_prompts())
+        guard = StructuredOutputGuard(self._search_model_router(registry), registry)
+        return ClaimReader(self.argument_taxonomy(), guard=guard)
 
     def _search_topics(self) -> SearchTopics:
         """The topics a search may name and the government providers each enables, from the taxonomy

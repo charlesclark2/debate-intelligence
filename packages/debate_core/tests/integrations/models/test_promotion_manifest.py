@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from debate_core.application.card_selection import CARD_MARKUP_VERSION, CARD_SELECT_VERSION
+from debate_core.application.claim_reading import CLAIM_PROMPT_ID, CLAIM_PROMPT_VERSION
 from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID, CLASSIFY_BLOCK_VERSION
 from debate_core.application.landscape_model_stage import (
     CLASSIFY_POSITION_PROMPT_ID,
@@ -320,6 +321,7 @@ def test_the_committed_manifest_agrees_with_the_committed_lock_and_prod_routing_
         (CLASSIFY_POSITION_PROMPT_ID, CLASSIFY_POSITION_VERSION),
         (CLASSIFY_BLOCK_PROMPT_ID, CLASSIFY_BLOCK_VERSION),
         (EXPAND_PROMPT_ID, EXPAND_PROMPT_VERSION),
+        (CLAIM_PROMPT_ID, CLAIM_PROMPT_VERSION),
     ],
 )
 def test_every_call_site_sends_the_version_the_manifest_promotes(
@@ -342,6 +344,7 @@ def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
         CLASSIFY_POSITION_PROMPT_ID,
         CLASSIFY_BLOCK_PROMPT_ID,
         EXPAND_PROMPT_ID,
+        CLAIM_PROMPT_ID,
     }
 
     assert set(committed.pins) == tied

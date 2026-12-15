@@ -171,11 +171,20 @@ def auto_cut(
     outcome: SearchOutcome,
     search: dict[str, JsonValue],
     options: AutoCutOptions,
+    *,
+    need: BatchNeed | None = None,
+    claim: dict[str, JsonValue] | None = None,
 ) -> None:
-    """Cut the search's results into the bundle, write its report, print the table, end with the code."""
-    expansion = outcome.search.expansion
-    assert expansion is not None, "--auto-cut is refused without --argument and --need"
-    need = batch_need(cli.services.argument_taxonomy(), expansion, outcome.search.query)
+    """Cut the search's results into the bundle, write its report, print the table, end with the code.
+
+    `need` is what every card is cut for: `search --auto-cut`'s expansion's argument and need when not
+    given, and `find`'s sentence itself when it is (v1-e08-t31). `claim` is how `find` read its sentence,
+    carried as `claim` in the report and in the JSON output's data, before the search.
+    """
+    if need is None:
+        expansion = outcome.search.expansion
+        assert expansion is not None, "--auto-cut is refused without --argument and --need"
+        need = batch_need(cli.services.argument_taxonomy(), expansion, outcome.search.query)
     report, files = _run(
         cut_and_write(cli.services.batch_cutting(), batch_candidates(outcome), need, options)
     )
@@ -186,8 +195,12 @@ def auto_cut(
         AutoCutSettings(options.wanted, options.concurrency, options.card_format, options.max_cost),
         files,
     )
+    if claim is not None:
+        payload = {"claim": claim, **payload}
     write_atomically(files.report, (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     data: dict[str, JsonValue] = {"search": search, "auto_cut": payload}
+    if claim is not None:
+        data = {"claim": claim, **data}
     exit_code = exit_code_for_batch(report)
     if exit_code is ExitCode.OK or not cli.output.is_json:
         default = cli.services.replay_is_the_default()

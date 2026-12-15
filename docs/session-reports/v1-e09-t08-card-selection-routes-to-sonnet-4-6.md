@@ -452,3 +452,14 @@ Goal stays `InProgress`.
   the pull request's `ci`. 1,358 tests in the neighbourhood pass. **Merge on a green `ci`.**
 
 `scripts/task pr --partial`
+
+## Operator records (recorded by the PM, 2026-12-14)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac3, dev's plan | NOT RUN (operator) | PASS (dev) | 2026-12-14, from the `caselist-credentials-dev` worktree at `origin/dev` `50a3338`, as `debate-admin`: `Plan: 0 to add, 1 to change, 0 to destroy.`, the one change `module.evidence_search.aws_lambda_function.pilot` gaining only `TUB_EARLIER_SEASONS = hspolicy25,hsld25,hspolicy24,hsld24` (the 2026-12-08 batch's `earlier_seasons`, the one dev plan of the day as ruled). `module.bedrock_access` unchanged. The PM read the plan in place of block 1c and confirmed all four season pointers were published (2026-12-04). Applied; the recheck plan exited 0 (`No changes`) |
+| ac3, dev's real cut | NOT RUN (operator) | PASS (dev) | 2026-12-14, installed `v1.1.0-dev.524`, `doctor --claude` key accepted. One live `cut` of a War on the Rocks article: `exit 0`, `VERIFIED`, `card.select` on `claude-sonnet-5-5` (anthropic_api, since v1-e09-t12's hybrid) and `card.markup` on `anthropic.claude-sonnet-4-6`, its first answer refused by the schema and repaired; $0.0586 in all. complex_reasoning answers on Sonnet 4.6 as this task moved it, and card.select's own route is v1-e09-t12's |
+
+The dev half is complete. The Goal stays `InProgress` for prod's plan and first cut, with the promotion.

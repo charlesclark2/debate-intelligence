@@ -6,15 +6,254 @@
 | Spec | [`plan_specs/v1/e08-research-workflows/t32-find-paces-its-queries-and-says-repaired.yaml`](../../plan_specs/v1/e08-research-workflows/t32-find-paces-its-queries-and-says-repaired.yaml) |
 | Epic / release | `v1-e08-research-workflows` / `v1.4` |
 | Branch | `task/v1-e08-t32-find-paces-its-queries-and-says-repaired` |
-| Session status | PROPOSAL: stopped before building, awaiting the PM's rulings on Q1 to Q5 <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Stopped at a proposal, as the PM asked. No code is changed.** Nothing below is built until the PM
-rules on the questions under [Questions for the PM](#questions-for-the-pm). No model was called and
-no test was run.
+Built on the PM's rulings of 2026-12-16 (Q1 to Q5 all A). No model was called. No card.select or
+card.markup prompt, version, route or effort changed.
 
-What reading the code found, in short:
+* **A repaired answer says it was repaired (ac2).** The guard now holds each attempt's
+  `structured output failed validation` line until the call ends.
+  * A repair that saves the answer writes one WARNING, `structured output failed validation and was
+    repaired`, with the prompt in the record's `extra` as before.
+  * A failed repair writes today's two lines, and so does a call whose repair raises.
+
+  A find whose first `card.markup` answer was invalid now logs exactly the repaired line through the
+  real container. On the guard as it was before this task, the same test fails with the coach's line.
+* **A queued query waits out a provider's first 429 hold (Q2).** The pace listener is told the call's
+  deadline and may defer the call to a time, keeping its place in line.
+  * The wrapper defers a queued call whose turn comes inside the hold that followed the first 429 in a
+    row, when the hold ends before the call stops being worth sending.
+  * After a second 429 in a row, the queue is refused at its turn as before. So a provider that keeps
+    refusing gets at most two requests per find.
+  * `Retry-After` is honoured, and the 429'd query is never sent again.
+* **A find's pacing is pinned (ac1).** A four-query find through the real container on virtual time
+  sends Crossref's requests at 0, 1, 2 and 3 s and Semantic Scholar's at 0, 1.1, 2.2 and 3.3 s. Against a
+  planted break that gives each query a fresh pacer, every request goes at 0 s.
+* **The `Skipped:` line (ac1, Q3).** After `Ranked`, `search` and `find` print, for example,
+  `Skipped: semantic_scholar: 2 of 4 queries answered HTTP 429, 2 not sent while holding off as it
+  asked`. In JSON mode it is a `skipped` event. The counting is `debate_core`'s
+  (`application/skipped_queries.py`).
+* **The guide (Q4).** `docs/guides/find-the-card.md` gains one sentence on the line.
+
+**Q1 is still open, and it gates nothing in the spec.** The jq found no `find-first-run.json` in the
+home folder. The same record is in the dev store, and the read-only query for it is under Operator
+follow-ups. When its output is in, the session reports which query 429'd and when. C or D is built only
+if the PM asks, after that.
+
+**Look first at** `at_turn` in `resilience.py` (the hold rule, eight lines). Then at the two Semantic
+Scholar tests rewritten by hand from the night of 2026-11-11: they pinned the old refusal that Q2
+replaces.
+
+## The PM's rulings (2026-12-16)
+
+* **Q1, A:** the read-only jq goes into the report as one block. ac2 and the pacing pin test go ahead
+  meanwhile. When the output is in, report which query 429'd and when. C or D only if it shows the case
+  for it, and only after asking the PM.
+* **Q2, A:** a queued query waits out the hold when its answer can still arrive in time (10 s less the
+  2 s reserve). `Retry-After` honoured, the 429'd query never resent, at most 2 requests per provider
+  per find.
+* **Q3, A:** the `Skipped:` line on stderr after `Ranked N sources`, for `search` and `find`.
+* **Q4, A:** one sentence in `docs/guides/find-the-card.md`, recorded as a deviation.
+* **Q5, A:** `structured output failed validation and was repaired`; the prompt stays in the record's
+  `extra`; a failed repair keeps today's two lines.
+
+## Plan nodes
+
+| Node | Status | Notes |
+|---|---|---|
+| `find-paces-its-queries-and-says-repaired` (Find paces providers) | Done | The repaired line, the hold rule, the `Skipped:` line, the pacing pin, the guide sentence. Every test was red first, or red against a planted break where it pins behaviour that already held. 15 mutants, all caught by an assertion. |
+
+## Acceptance criteria
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1 — a find with four queries asks Crossref and Semantic Scholar at no more than the pacer's rate, by tests on a fake clock shown failing first, and a provider skipped for a 429 is named in the output | PASS | `test_find_command.py`, on virtual time through the real container. **Pace:** `test_a_find_of_four_queries_asks_crossref_and_semantic_scholar_no_faster_than_their_paces` → Crossref `[0.0, 1.0, 2.0, 3.0]`, Semantic Scholar `[0.0, 1.1, 2.2, 3.3]`. It is red against a planted break (a fresh `Pacer` per query in both adapters): `assert [0.0, 0.0, 0.0, 0.0] == [0.0, 1.0, 2.0, 3.0]`. **Named:** the `Skipped:` tests were red first (no line after `Ranked`; JSON `['searching', 'searched'] == [..., 'skipped']`), then green. **Hold rule:** both 429 finds were red on the pre-change wrapper (`[0.0] == [0.0, 2.25, 3.25, 4.25]`, `[0.0] == [0.0, 2.25]`), then green. Details under [Red runs](#red-runs). |
+| ac2 — a repaired answer prints that it was repaired, and a failed repair keeps today's wording, by tests shown failing first | PASS | `test_structured_output.py`: the rewritten log pin and the repaired-line test were red first (`2 failed`), then `62 passed`. The kept-wording tests fail against planted mutants ([Mutants](#mutants)). At the CLI, `test_a_find_whose_markup_answer_was_repaired_says_it_was_repaired_and_not_only_that_it_failed` fails on the guard before this task (`('structured output failed validation', 'card.markup') != ('structured output failed validation and was repaired', 'card.markup')`) and passes after. |
+| Node: `uv run pytest packages/debate_cli/tests -k find` (Find paces providers tests pass) | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run --frozen pytest packages/debate_cli/tests -k find` → `46 passed in 31.77s` |
+
+### Red runs
+
+Each run was against the branch as it then stood, or a planted break committed nowhere and restored
+from `HEAD`. All under `scripts/hard_stop.py 115`.
+
+| Tests | Against | Result |
+|---|---|---|
+| The repaired line: `test_repair_logs_…`, `test_a_repaired_answer_prints_one_line_that_says_it_was_repaired` | the guard before this task | `2 failed`: the records were `failed validation` (WARNING) and `repaired` (INFO) |
+| The hold rule in the pacer and wrapper (`test_pace.py`, five tests) | the code before the change | 2 failed on assertions (only query 0 was sent). The three listener tests failed with a `TypeError`: `turn_came` took no deadline, the API they test. |
+| `test_skipped_queries.py` | before the module existed | collection error: no `skipped_queries` module |
+| The search's `Skipped:` tests (text and JSON) | before the presenter change | `2 failed` on their assertions |
+| The two find 429 tests | the presenter before the change, the hold rule already in | `2 failed`: no `Skipped:` line (their send times already passed) |
+| The find pacing pin and both 429 finds | a fresh `Pacer` per query in Crossref and Semantic Scholar | `3 failed`: `[0.0, 0.0, 0.0, 0.0]` for each |
+| Both 429 finds | `pace.py` and `resilience.py` from `12d0eaf`, before the hold rule | `2 failed`: `[0.0] == [0.0, 2.25, 3.25, 4.25]`, `[0.0] == [0.0, 2.25]` |
+| The find repaired-line test | `structured_output.py` from `e14a9f8`, the task's start | `1 failed`, the coach's line |
+
+Tests of behaviour that did not change (a failed repair's two lines, a repair that raises, a valid first
+answer, a hold that ends after the deadline, a call asked during a hold) passed on the old code. Each
+is shown failing against a mutant below.
+
+### Mutants
+
+15 mutants, the three planted breaks of the red runs among them, each applied alone to the committed code and restored with `git checkout HEAD --`. The tree
+was clean after each run. No property-based test is involved.
+
+| Mutant | Caught by |
+|---|---|
+| A failed repair writes no lines | `test_a_failed_repair_keeps_todays_two_lines` and the sentinel test |
+| A repair that raises loses the held line | `test_a_repair_the_router_refuses_still_says_the_first_answer_failed_validation` |
+| The repaired line on a first valid answer too | `test_a_first_answer_that_is_valid_prints_nothing` |
+| The repaired line at INFO | the log pin and `test_a_repaired_answer_prints_one_line_that_says_it_was_repaired` |
+| Wait out any hold, not only the first in a row | the second-429 pace test and the night's Semantic Scholar case |
+| Wait out a hold whatever the deadline | the deadline pace test and the `Retry-After: 30` Semantic Scholar test |
+| The pacer ignores a deferral | both defer tests and both hold tests |
+| No hold check at a call's start | `test_a_call_asked_while_a_first_hold_is_on_is_still_refused_at_its_start` (plus four older tests) |
+| A fresh pacer per query (the planted break above) | the find pacing pin and both 429 finds |
+| The wrapper before the hold rule | both 429 finds |
+| The guard before this task | the find repaired-line test |
+| A held query counted as answered 429 | four tests, the find's included |
+| A query its pace never sent is not a skip | the fixed-order test |
+| Reasons in the order seen | the fixed-order test |
+| A provider missing configuration counted as failed | `test_a_provider_that_skipped_no_query_is_not_named[not configured]` |
+
+## Checks before the report
+
+**The affected set: the fast part was stopped at its 600-second bound at 98% with no failure. The slow part
+was then run on its own and passed.**
+
+* `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` chose
+  `391 of 854 test files (45.8%) … from 17 changed files`. The set is wide because the root conftest
+  imports `fake_router`, which imports `structured_output.py`.
+* The fast part was `12184 items` on 11 workers. It reached **98% with every test passing, no failure
+  and no error**. Then `hard_stop` stopped it (`exit=124`, `real 603.04`). The machine's load average
+  was 24 to 45 during the run, from other work. The branch touches no shared test ground.
+* The slow part, which the script runs after the fast one, never started. So I ran it alone, exactly as
+  the pull request's `slow-tests` job does, over the same 391 files:
+  `.venv/bin/python scripts/hard_stop.py 600 .venv/bin/python scripts/ci_slow_tests.py --test-files <the
+  391 files> --junit <scratch>` → **`12 passed in 23.74s`**, with the four tests left to validate-dev
+  deselected (`exit=0`).
+* The last 2% of the fast part is left to the pull request's `ci`. It was not identified, because a
+  stopped run prints no summary.
+
+
+| Check | Result |
+|---|---|
+| `uv run --frozen ruff format --check .` / `ruff check .` | `2374 files already formatted` / `All checks passed!` |
+| `uv run --frozen pyright` (the whole project, after the last format) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports` | `Contracts: 22 kept, 0 broken.` |
+| `uv run scripts/check_thin_handlers.py` | `OK: 79 CLI command and API route handlers within 25 statements` |
+| `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` |
+| `uv run scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` | `OK: 4266 relative links …`; `OK: no '#' comments in 778 shell code blocks …` |
+| `pytest tests/smoke/test_find_smoke.py tests/smoke/test_search_smoke.py tests/smoke/test_daily_smoke.py` | `27 passed` |
+| `pytest packages/debate_cli/tests -k "search or find or daily or cut or presenter"` | `450 passed` |
+| `pytest packages/debate_core/tests/integrations/discovery packages/debate_core/tests/application/test_skipped_queries.py` | `1367 passed` |
+
+## Files changed
+
+* **`packages/debate_core/src/debate_core/application/structured_output.py`:** the held failure lines,
+  `FAILED_MESSAGE` and `REPAIRED_MESSAGE` (ac2, Q5).
+* **`packages/debate_core/src/debate_core/application/skipped_queries.py`** (new): which queries each
+  provider skipped, by reason, and the two reason constants (Q3).
+* **`packages/debate_core/src/debate_core/integrations/discovery/`:**
+  * `pace.py`: a listener may defer a turn to a time, told the call's deadline (Q2).
+  * `resilience.py`: a queued call waits out a first hold that ends in time (Q2), and the hold's
+    wording comes from `skipped_queries`.
+  * `crossref.py`, `semantic_scholar.py`: their "not asked" wording comes from `skipped_queries`.
+    Same text.
+* **`packages/debate_cli/src/debate_cli/`:**
+  * `presenters/search_presenter.py`: the `Skipped:` line and the `skipped` event after `searched`.
+  * `commands/find.py`: the search runs on a module `_run`, which a test puts on virtual time, as
+    `search` does.
+* **Tests:**
+  * `packages/debate_core/tests/application/test_structured_output.py`: the log pin rewritten, plus
+    four new tests.
+  * `packages/debate_core/tests/application/test_skipped_queries.py` (new).
+  * `packages/debate_core/tests/integrations/discovery/test_pace.py`: the hold test rewritten to Q2,
+    plus six new tests.
+  * `packages/debate_core/tests/integrations/discovery/test_semantic_scholar.py`: two expectations
+    rewritten by hand to Q2, and the helper's unused `then_at` removed.
+  * `packages/debate_cli/tests/test_search_command.py`: the `PacedProviders` transport, a clock seam
+    and three tests.
+  * `packages/debate_cli/tests/test_find_command.py`: four tests.
+* **`docs/guides/find-the-card.md`:** one sentence (Q4, Deviation 2).
+
+## Deviations from the spec
+
+1. **The spec's premise did not hold in the code.** A find is one search, and each provider's pacer
+   already spanned its queries. So the pacing test pins what held, and it was shown failing against a
+   planted break (a fresh pacer per query), not against `dev`. What changed is what a 429 costs a
+   find's other queries (Q2). The PM ruled on this proposal (Q1 to Q5).
+2. **`docs/guides/find-the-card.md` is outside `constraints.packages`** (Q4, ruled A).
+
+## Decisions and assumptions
+
+* **The cap of two requests is the first 429 in a row.** A queued call waits out a hold only when the
+  hold followed the first 429 since the last answer. With `Retry-After: 2` on every answer, honouring
+  each hold would send all four queries. Refusing after the second 429 keeps the PM's "at most 2
+  requests per provider per find", and honours every `Retry-After`.
+* **"In time" is the pace's own deadline.** That is the time a call may still be sent, as the pacer
+  already reads it (10 s timeout less the reserve, 2 s before any answer). A hold ending at or after it
+  refuses the call at its turn, as before. A call asked while a hold is on, and not queued, is still
+  refused at its start.
+* **The footer is unchanged.** The proposal said the footer line would gain the same split. The
+  `Skipped:` line carries it, and the footer keeps its pinned shape (`rate limited on 4 of 4 queries:
+  …`). The PM may ask for the footer too.
+* **What counts as skipped:**
+  * counted: answered 429, held back, timed out, breaker open, failed, or never sent at its pace;
+  * not counted: a provider missing configuration (the footer names it with its cure), and an answer
+    that is partial for another reason (some feeds failed).
+* **The two wording constants live in `debate_core.application.skipped_queries`, not `errors.py`.**
+  `errors.py` is imported almost everywhere, so a change there widens the affected set to nearly the
+  whole suite. The wrapper and the two adapters import the constants from the new module. Their text is
+  unchanged.
+* **The test transport answers after 0.25 s.** A mock transport that answers at once never yields, so
+  the first query's 429 came back before the other three were queued, and they were refused at their
+  start. On a network every query is queued first. The core Semantic Scholar tests already answer after
+  0.25 s for this reason.
+* **The repaired-line CLI test reads log records, not stderr.** pytest installs a handler on the root
+  logger, so Python's last-resort handler, which is what prints the line for the coach, never runs
+  under pytest. The last-resort handler prints each WARNING record's message and drops anything below.
+  I checked this in a plain process: `structured output failed validation` printed alone. So the test
+  pins the records at WARNING and above.
+
+## Operator follow-ups
+
+**Q1's read of the coach's first find.** The jq of the proposal found no file:
+
+```text
+jq: error: Could not open file find-first-run.json: No such file or directory
+```
+
+It ran in the home folder. The first find wrote its JSON in whatever folder it was run from, and
+Spotlight finds no `find-first-run.json` on this Mac. The same per-call record is in the dev store,
+which every search writes. This query is read-only, takes seconds, needs no network and changes nothing.
+It prints the first find's Crossref and Semantic Scholar calls in the search's order: time, position,
+provider, outcome, milliseconds and error text, with no title or query. Then it prints the times of the
+four searches up to it, to show whether another command ran just before. Paste back everything it
+prints.
+
+```bash
+sqlite3 -readonly ~/.debate-research/dev/debate.sqlite3 <<'SQL'
+SELECT s.created_at, p.position, json_extract(p.document, '$.provider'), json_extract(p.document, '$.outcome'), round(json_extract(p.document, '$.elapsed_ms')), json_extract(p.document, '$.error') FROM searches s JOIN search_provider_statuses p ON p.search_id = s.search_id WHERE json_extract(s.document, '$.query') LIKE 'Autonomous weapons lower the threshold%' AND json_extract(p.document, '$.provider') IN ('crossref', 'semantic_scholar') ORDER BY s.created_at, p.position;
+SELECT created_at FROM searches WHERE created_at <= (SELECT max(created_at) FROM searches WHERE json_extract(document, '$.query') LIKE 'Autonomous weapons lower the threshold%') ORDER BY created_at DESC LIMIT 4;
+SQL
+```
+
+Success looks like eight rows for the first find, four per provider, then up to four times. The row
+whose error starts `HTTP 429` is the query Crossref or Semantic Scholar refused. Rows starting `holding
+off` were never sent. Nothing printed for the first query means the coach's find ran with another data
+folder (prod's is `~/.debate-research/prod`): say so.
+
+## Follow-up work
+
+* **Q1's answer.** Report which query 429'd and when, once the query above is pasted back. C (Crossref
+  spacing ×1.1) or D (a pace shared across commands) only if the record shows the case for it, and only
+  after asking the PM.
+* **The footer's split (E08, P3).** If the PM wants the footer to tell 429s from held queries as the
+  `Skipped:` line does. The footer's lines are pinned in several CLI tests.
+
+## What reading the code found (before building)
+
 
 * **The repair line is a logging artefact, and the fix is small.** The structured-output guard
   (`debate_core/application/structured_output.py`) logs `structured output failed validation` at
@@ -46,7 +285,7 @@ What reading the code found, in short:
   It does not say which queries were answered 429 and which were never sent. It also comes only after
   the cuts, about a minute after the search.
 
-## Proposal
+## The proposal (2026-12-16, as the PM ruled on it)
 
 ### 1. Pacing across a find's queries (ac1)
 
@@ -175,63 +414,6 @@ refused, so one 429 loses all four.
   failed repair's line would then change too, against "keeps today's wording".
 * **C:** log a repaired call at INFO only, so the coach sees nothing. Not recommended: the spec asks
   the line to say it was repaired.
-
-## Plan nodes
-
-<!-- One row per Plan graph node, in the order they were completed. -->
-
-| Node | Status | Notes |
-|---|---|---|
-| | | |
-
-## Acceptance criteria
-
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
-| Criterion | Status | Evidence (command → result) |
-|---|---|---|
-| | | |
-
-## Files changed
-
-<!-- Group by package or directory; one line on why each group changed. -->
-
-## Deviations from the spec
-
-1. **The spec's premise does not hold in the code (proposed, not yet ruled).** The description says a
-   find asks Crossref and Semantic Scholar faster than one search does. A find is one search, and each
-   provider's pacer already spans its queries. So ac1's "tests on a fake clock shown failing first"
-   can only be red against a planted break (a fresh pacer per query), recorded and reverted. Whether
-   the 429s came from our pace is Q1's to settle.
-2. **`docs/guides/find-the-card.md` is outside `constraints.packages`** (only if Q4 is A).
-
-## Decisions and assumptions
-
-<!-- Choices the spec left open, with the reasoning. -->
-
-## Operator follow-ups
-
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
-
-**Q1's read of the coach's first find** (read-only, a local file, no network, seconds). Run it in the
-folder the first find was run in, where `find-first-run.json` was written. It prints only provider
-names, outcomes, times in milliseconds, counts and the error text, which names a pool or a hold and no
-title, query or address. Paste back everything it prints.
-
-```bash
-jq '{calls: [.data.search.provider_calls[] | select(.provider == "crossref" or .provider == "semantic_scholar") | {provider, outcome, elapsed_ms, error}], health: [.data.search.provider_health[] | select(.provider == "crossref" or .provider == "semantic_scholar") | {provider, success_count, error_count, skipped_count, not_asked_count}]}' find-first-run.json
-```
-
-Success looks like two lists: `calls` with four entries per provider (one per query) and `health` with
-one entry each. If the file is gone, say so: Q1 then falls to B.
-
-## Follow-up work
-
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
 
 ## PM review
 

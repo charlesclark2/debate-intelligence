@@ -6,9 +6,35 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t17-card-type-guidance-oracle-experiment` |
-| Session status | BLOCKED: stopped at the guidance text's third draft, which follows the coach's second-round corrections (uniqueness may predict; no card starts mid-paragraph). Nothing is built until the coach approves it. Separately, the kritik fetch found 2 labellable cards, short of Q5's 5, so the session stopped for the PM (Q10 A, new Q12). <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | BLOCKED: built per the PM's third-round rulings and the coach's approval, and waiting for the operator's three days of recordings (ac1's paired result). card.select 1.4.0 carries the five tested paragraphs and the coach's whole-paragraph rule; kritik renders no block (Q12 A). <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
+
+**Built (2026-12-15, after the PM's third round and the coach's approval).** Nothing is recorded:
+the experiment waits for the operator's three days of recordings
+([Operator follow-ups](#operator-follow-ups)).
+
+* **card.select 1.4.0** is 1.2.0's text exactly, plus one block in the user turn when the card's type
+  is one of the five tested types. The block holds that type's coach-approved paragraph, then the
+  coach's rule for every type. With no type, and for kritik, it renders byte for byte as 1.2.0
+  (Q12 A). It is released and locked.
+* **The rule for every type follows the coach's CQ2 answer:** the card is one continuous passage of
+  whole paragraphs. When the claims are in paragraphs 1, 3 and 7, it is paragraphs 1 to 7. 28 of the
+  coach's 30 cards already are, apart from gaps of 1 to 3 words
+  ([The text 1.4.0 carries](#the-text-140-carries)).
+* **`CardType`** is in `debate_core.evidence`. `CardSelector.select` takes an optional type, sends it
+  to 1.4.0 (null when none is known), and refuses a type for an earlier version before any call.
+* **The harness** gives a 1.4.0 run each card's confirmed coach type, and stops on an unconfirmed or
+  missing one. A 1.2.0 run never opens the types file. `--sample N` names a recording, its report and
+  its detail `<name>__sample-<N>` and records the sample in the report. The comparison refuses an arm
+  holding two reports of one name (Q4 A).
+* **Tests failed first, for their reasons**, in two stages, and 11 planted breaks are each caught
+  ([Tests shown failing first](#tests-shown-failing-first-and-planted-breaks)). The plan node's
+  command passes: `279 passed`.
+* **Follow-ups for the next PM batch to file:** the kritik cards (Q12 A), the whole-paragraph start
+  for untyped cuts (Q11 A), and `pf-003`'s label (CQ1) ([Follow-up work](#follow-up-work)).
+
+The earlier rounds' summaries follow, and still hold where nothing above changes them.
 
 **The kritik fetch (2026-12-15): 2 cards, short of 5, so the session stopped (Q10 A).**
 
@@ -88,15 +114,15 @@ weakest type** ([What the labels show](#what-the-labels-show-by-type)).
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-type-guidance-oracle-experiment` (Type guidance tested) | Not started | Waiting for the coach's approval of the third draft (C4, C5, CQ1, CQ2), and the PM's Q11 (C5's reach) and Q12 (kritik, short of 5 after the fetch). |
+| `card-type-guidance-oracle-experiment` (Type guidance tested) | Built; recording waits for the operator | 1.4.0, the selector's type, the harness's types and samples, and the comparison's refusal are built and tested. The node's command passes. The experiment's result waits for the three days of recordings (ac1), and the wiring for a go (ac2). |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach approves the per-type guidance text (operator), and the oracle experiment's paired result, overall and per type, is in docs/data (operator records) | NOT RUN | The coach answered C1 to C3 on the first draft and C4 to C5 on the second. The third draft waits for approval, and nothing has been recorded. |
-| ac2: if it goes, the type reaches card.select from --need and --argument for both search --auto-cut and cut, with the no-type fallback, by tests shown failing first; if not, the report says why and nothing is wired | NOT RUN | Depends on ac1's result. |
-| Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | NOT RUN | No code yet. |
+| ac1: the coach approves the per-type guidance text (operator), and the oracle experiment's paired result, overall and per type, is in docs/data (operator records) | NOT RUN (half met) | **The coach approved the third draft on 2026-12-15**, and answered CQ1 and CQ2; 1.4.0 carries the approved text with CQ2's rule ([The text 1.4.0 carries](#the-text-140-carries)). The paired result needs the operator's three recording days ([Operator follow-ups](#operator-follow-ups)), so it is not in docs/data yet. |
+| ac2: if it goes, the type reaches card.select from --need and --argument for both search --auto-cut and cut, with the no-type fallback, by tests shown failing first; if not, the report says why and nothing is wired | NOT RUN | Depends on ac1's result. Nothing is wired: `cut` and `search --auto-cut` still call the version they used before, with no type. |
+| Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider` → `279 passed in 21.43s`. |
 
 The checks run before this report are under [Checks before the report](#checks-before-the-report).
 
@@ -139,6 +165,21 @@ The same round's coach lines were the template's placeholders, not answers; ac1'
   whether the bill passes or fails, and a midterms DA's predicts which party wins.
 * **C5, every type:** no card starts in the middle of a paragraph. When the claim is in the middle
   of a paragraph, the card includes that paragraph's start.
+
+**The PM's third round, and the coach's approval, 2026-12-15:**
+
+| Question | Ruling | What it means here |
+|---|---|---|
+| Q12, kritik short of 5 | **A** | Q5's fallback: 1.4.0 carries the five tested paragraphs, kritik renders no block, and the kritik paragraph waits in this report. No kritik set in this task. The follow-up is written under [Follow-up work](#follow-up-work) for the next PM batch to file. |
+| Q11, C5 for untyped cuts | **A** | A follow-up moves an untyped cut's start back to its paragraph's first word in code. Written under [Follow-up work](#follow-up-work) for the next PM batch. |
+
+* **The coach approved the draft** (the third: uniqueness per C4, and the paragraph-start sentence).
+* **CQ1, `pf-003`:** "should technically not start in the middle of a paragraph. If it does, that's my
+  mistake." The label is left as it is in this task: it is a held-out golden label, and changing it
+  changes every committed report's `pf-003` row. It is a follow-up.
+* **CQ2:** a card never includes only part of a paragraph, and is one stretch: "if you want claims in
+  paragraphs 1, 3, and 7 in a 10 paragraph article for one card, you need to cut the card as
+  paragraphs 1-7." 1.4.0's rule for every type says so.
 
 ## What the labels show, by type
 
@@ -327,6 +368,47 @@ paragraph inside the block, so every typed cut gets it:
 > is in the middle of a paragraph, the card still starts at that paragraph's first word, even when its
 > opening sentences are off the claim.
 
+### The text 1.4.0 carries
+
+`prompts/card/select@1.4.0.md` holds the five tested paragraphs exactly as the coach approved them in
+the third draft above. The kritik paragraph is not in it (Q12 A). The sentence for every type is the
+third draft's, widened to the coach's CQ2 answer: whole paragraphs at both ends, and one stretch.
+
+> Whatever the type, cut the card as one continuous passage of whole paragraphs: start at the
+> beginning of a paragraph (start_offset 0) and end at the end of a paragraph (end_offset null), never
+> partway through either, even when a paragraph's opening or closing sentences are off the claim.
+> When what the card needs is in paragraphs 1, 3 and 7, cut paragraphs 1 to 7, every paragraph
+> between them included.
+
+It overrides two lines of 1.2.0's system message for a typed cut: "start at the beginning of a
+sentence" when a paragraph's opening is off the claim, and "use more than one [passage] only to leave
+out a stretch that is off the argument". **The coach approved the C5 sentence; this wording of CQ2 is
+the session's.** If the coach wants it changed, that is a new version before the first recording,
+since recorded answers are keyed to the prompt's text.
+
+**CQ2 against the coach's 30 cards** (the same read-only counts as C5's, no text printed):
+
+* **One stretch from a paragraph's start to a paragraph's end:** 16 exactly. 12 more do so apart from
+  gaps of 1 to 3 words, which the coach's cut steps over, most likely reference markers left out. So
+  28 of 30 fit the rule in substance.
+* **The two that do not are held-out:** `pf-003` (CQ1, the coach's own mistake) and `pf-014`, which
+  leaves out 33 words once.
+* **1.2.0 at high** cuts one stretch from a paragraph's start to a paragraph's end on 24 of 30.
+
+**How a block renders** (tested in `packages/debate_core/tests/application/test_card_type_guidance.py`):
+
+```text
+Research need: <the need>
+
+Card type: link. <the link paragraph>
+
+<the rule for every type>
+
+The source:
+
+<the numbered source>
+```
+
 ## Kritik golden cards from the coach's Foucault 1AC
 
 **How the file was read.** The PM's file was read where it lies and never copied into the
@@ -489,7 +571,8 @@ of the six recordings.
 
 ## Samples and pairing
 
-The design is unchanged and ruled (Q1 B, Q2 A, Q4 A).
+The design is unchanged and ruled (Q1 B, Q2 A, Q4 A), and now built: `--sample N` names each
+recording, and the comparison refuses an arm that holds two reports of one name.
 
 **The two arms.** Both run dev's configuration: card.select on Sonnet 5.5 at effort high, and
 card.markup 1.1.0 on Sonnet 4.6 (Bedrock). They differ only in the select version:
@@ -499,8 +582,7 @@ card.markup 1.1.0 on Sonnet 4.6 (Bedrock). They differ only in the select versio
 
 **Recording.** Each arm has three samples. Each sample is its own `--split all` recording into its own
 folder, because a cassette's key is the prompt, its version, its variables and the schema, so samples
-of one card would share a key. Each report is named `__sample-<N>`. The kritik set, if added, is
-recorded beside each sample with `--fixtures` and `--split-file`.
+of one card would share a key. Each report is named `__sample-<N>`. There is no kritik set (Q12 A).
 
 **Pairing.** `scripts/compare_card_span_reports.py` takes three reports per arm:
 
@@ -509,36 +591,38 @@ recorded beside each sample with `--fixtures` and `--split-file`.
 * the 95% interval comes from 10,000 resamples of the articles, seed 20261215;
 * the by-type rows use the coach's types.
 
-**The fix this needs (Q4 A).** The comparison script keys an arm by report file name (line 252) and
-finds a detail by the report's stem (line 126). It is fixed red first, and refuses an arm that holds
-two reports of one name.
+**The fix (Q4 A), built.** The comparison script keys an arm by report file name and finds a detail by
+the report's stem. It now refuses an arm that holds two reports of one name, naming both paths.
+
+**The type in a guided run.** The harness reads `card_types.json` only for a version that reads a
+type. It requires the file to name exactly the corpus's cases, and every card cut to carry one
+confirmed type. All 30 are confirmed (t15). A duplicate pair carries one type.
 
 ## Cost and schedule
 
 The baseline is t16's recording of 1.2.0 at high: **$1.7506 for all 30 cards**, select and markup
 together.
 
-* **The block** adds at most about 370 input tokens to a call. That is uniqueness, the longest
-  paragraph at 216 words, plus the 42-word paragraph-start sentence, at the second draft's ratio
-  of 240 tokens to 170 words. That is $0.00074 a call at $0.002 per 1,000 input tokens, or **at most
-  $0.0222 per 30-card sample**. A guidance sample is therefore about $1.773.
-* **The experiment on the 30 cards** (Q2 A): 3 × $1.773 + 3 × $1.7506 = **$10.57**.
-* **Each day's pair** is $3.52, or $4.23 with 20% more allowed for longer cuts at markup. Q3's
-  $4.20 came from the first draft's shorter block. The recording blocks will use $4.23 unless the PM
-  says otherwise. The kritik set's share is added once it is computed.
+* **The block** adds at most about 408 input tokens to a call. The largest block is uniqueness's:
+  216 words, plus the 70-word rule for every type and the 3-word "Card type" line, at the second
+  draft's ratio of 240 tokens to 170 words. That is $0.000816 a call at $0.002 per 1,000 input
+  tokens, or **at most $0.0245 per 30-card sample**. A guidance sample is therefore about $1.775.
+* **The experiment on the 30 cards** (Q2 A): 3 × $1.775 + 3 × $1.7506 = **$10.58**.
+* **Each day's pair** is $3.53, or $4.23 with 20% more allowed for longer cuts at markup. Q3's $4.20
+  came from the first draft's shorter block, and the operator's check uses $4.23. There is no kritik
+  set to add (Q12 A).
 * **Schedule.** Three recording days, none a Wednesday, each recording capped at `--max-cost 3`.
 
 ## What happens after the approvals
 
-1. **card.select 1.4.0**, written as 1.2.0 plus the approved block and locked. A test pins that with
-   no type it renders exactly as 1.2.0 does.
-2. **A `CardType` in `debate_core.evidence`.** `CardSelector.select` takes an optional type, and
-   sends `card_type` only to a version whose template reads it.
-3. **The harness and the comparison:** the coach's type for a guided version, sample names, and the
-   refusal of two reports of one name.
-4. **The kritik set (Q8 to Q10 A):** its import, record and label steps. Its import asks
-   the coach's attestation by ID, interactively, so the operator runs it.
-5. **The operator's recordings**, one block per day for three days, with t16's guards.
+1. **Done: card.select 1.4.0**, written as 1.2.0 plus the approved block and locked. A test pins that
+   with no type, and with kritik, it renders exactly as 1.2.0 does.
+2. **Done: a `CardType` in `debate_core.evidence`.** `CardSelector.select` takes an optional type,
+   and sends `card_type` only to a version whose template reads it.
+3. **Done: the harness and the comparison:** the coach's type for a guided version, sample names,
+   and the refusal of two reports of one name.
+4. **Dropped: the kritik set** (Q12 A).
+5. **Next: the operator's recordings**, one block per day for three days, with t16's guards.
 6. **The session's replays and comparison.** The result goes into docs/data, and the rule is applied.
 7. **On a go, the wiring.** The type comes from:
    * `--need`'s need in the da/advantage family;
@@ -551,8 +635,8 @@ stays out of the markup prompts.
 
 ## Questions for the PM
 
-The coach approves the third draft and answers CQ1 and CQ2. The PM rules on Q11 and Q12. Q8 to Q10
-were ruled A in the PM's second round, and stay below for the record. Paste-ready:
+**None open.** Q1 to Q12 are ruled, and the coach approved the third draft and answered CQ1 and CQ2.
+The block below is the third round's relay, kept for the record.
 
 ```text
 v1-e09-t17, third round (session report, Questions for the PM). Q1-Q7 were ruled on 2026-12-15,
@@ -643,6 +727,63 @@ Q12. The kritik fetch (report, "What the fetch found"): 2 cards can be labelled,
   measured is lost by waiting.
 ```
 
+## Tests shown failing first, and planted breaks
+
+**Stage 1, the selector** (at `e20e92f`: 1.4.0's file and `CardType` present, the selector unchanged,
+`takes_card_type` answering False, no lock entry):
+`.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest
+packages/debate_core/tests/application/test_card_type_guidance.py -q -n 0 --tb=line` →
+`11 failed, 14 passed`. Each failure is for its reason:
+
+* the lock has no 1.4.0 entry (1);
+* `takes_card_type` answers False for 1.4.0 and 1.10.0 (2);
+* 1.4.0 refuses a call with no `card_type`, `PromptRenderError: ... missing variable(s) card_type`
+  (7: the six types and the null type);
+* `DID NOT RAISE ValueError` for a type given to 1.2.0 (1).
+
+The 14 that passed are the rendering tests, which need only the prompt file, and the checks that
+1.2.0 is sent exactly what it was before.
+
+**Stage 2, the harness and the comparison** (at `6fb632e`: the selector built, the harness's
+options parsed and unused):
+`.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest
+tests/evals/card_spans/test_card_type_guidance_samples.py -q -n 0 --tb=line` → `10 failed, 4 passed`.
+
+* the coach's type never reaches the call: the 1.4.0 replay stops, `assert 2 == 0` (1);
+* no refusal of an unconfirmed type or an uncovered case: the message lacks "not confirmed" and
+  `pf-901` (2);
+* no sample: the report is named without `__sample-2`, sample 0 and -1 are accepted, and the
+  sample-named reports the replay and comparison tests read do not exist (5);
+* the comparison's arms of sample-named reports cannot be built (2).
+
+The 4 that passed are guards that must hold either way: 1.2.0 is given no type, never opens the
+types file, swapped types find no recorded answer, and a run that is not a sample names none.
+
+A first stage-2 run had most failures for one shared reason (the guided world's calls unanswered),
+so the sample and comparison tests were moved onto 1.2.0 and 1.1.0 worlds, where each fails for its
+own (commit `Run the sample and comparison tests on unguided worlds`).
+
+**Planted breaks**, one at a time, each test file run whole, restored with `git checkout HEAD --`
+(a scratch script outside the repository):
+
+| Break | Caught by |
+|---|---|
+| `takes_card_type` from after 1.4.0 | 8 failed: the version test, and 1.4.0 refusing the selector's own call |
+| a type given to 1.2.0 dropped silently | `DID NOT RAISE ValueError` |
+| `card_type` sent to every version | 1.2.0 refuses a variable its template never uses |
+| the harness types a version that reads none | 8 failed: the 1.2.0 runs stop |
+| a run cut for an unconfirmed type | `assert 0 == 2` |
+| `--as-recorded` ignoring the report's sample | **survived at first**; the test now checks the replay's printed name and its detail folder, and catches it |
+| no sample in the name | 5 failed |
+| sample 0 accepted | `assert 0 == 2` |
+| the comparison keeping two reports of one name | `assert 0 == 2` |
+| the runner dropping the card's type | the 1.4.0 replay stops, `assert 2 == 0` |
+| kritik rendering a block | the lock's digest, and kritik's render no longer 1.2.0's |
+
+**One regression, fixed:** t16's `test_card_select_candidates.py` built its prompt at the registry's
+latest card.select, which is now 1.4.0, and 1.4.0 needs `card_type`. Its helper now names the version
+it renders. No production code asks for card.select's latest version (`git grep`).
+
 ## Checks before the report
 
 The branch changes this report and the spec: its phase, and now the PM's rulings, with both scripts
@@ -670,13 +811,24 @@ ruff, pyright and lint-imports are not run: no Python file changed.
 
 ## Files changed
 
-* **`docs/session-reports/v1-e09-t17-card-type-guidance-oracle-experiment.md`**: the proposal, now
-  revised.
-* **The task spec:** the Goal phase, set to `InProgress` at the start, and the PM's rulings of
-  2026-12-15 as comments. Both scripts were added to `constraints.packages` (Q4 A).
+* **`prompts/card/select@1.4.0.md`** (new) and **`prompts/prompts.lock.json`** (its entry).
+* **`packages/debate_core/src/debate_core/evidence/card_types.py`** (new): `CardType`.
+* **`packages/debate_core/src/debate_core/application/card_selection.py`**:
+  `CARD_TYPE_FROM_VERSION`, `takes_card_type`, and `select`'s optional type.
+* **`scripts/run_card_span_eval.py`**: `--card-types`, `--sample`, the confirmed-type check, the
+  sample's name and its record in the report.
+* **`scripts/compare_card_span_reports.py`**: the refusal of two reports of one name in an arm.
+* **`tests/evals/card_spans/runner.py`, `report.py`, `invented_corpus.py`**: the card's type through the
+  runner, `run.sample` only when set, and invented worlds with card types.
+* **Tests:** `packages/debate_core/tests/application/test_card_type_guidance.py` (new, 25),
+  `tests/evals/card_spans/test_card_type_guidance_samples.py` (new, 14), and t16's
+  `test_card_select_candidates.py` (its helper names its version).
+* **This report, and the task spec:** the PM's rulings as comments; both scripts in
+  `constraints.packages` (Q4 A).
 
-No prompt, code, config, fixture or test changed. The PM's input files were read where they lie and
-not copied into the repository.
+No config, golden fixture, committed report, routing or `config/promoted.yaml` changed. `cut` and
+`search --auto-cut` are unchanged. The PM's input files were read where they lie and not copied into
+the repository.
 
 ## Deviations from the spec
 
@@ -691,10 +843,71 @@ None so far. The scope amendment for `scripts/` was ruled (Q4 A) and is in the s
 * **Section 5's markup column is not in the block:** card.markup follows v1-e09-t13.
 * **No live fetch by the session.** Whether a source's full text can be had is the operator's fetch.
   The table above is what the cites show.
+* **A guided run cuts only for a confirmed type.** A proposed type is the session's guess, and the
+  spec forbids cutting for a guessed type. All 30 are confirmed, so this refuses nothing today.
+* **`select` refuses a type for a version that cannot read one,** rather than dropping it. A caller
+  with a type and the wrong version learns so before any call. The wiring (ac2, on a go) chooses the
+  version.
+* **`CardService` carries no type yet.** In the experiment, the harness's selector wrapper gives the
+  type to the call. Carrying it through `cut` and `search --auto-cut` is ac2's wiring.
+* **`run.sample` is written only when set**, as `replay_of` and `prompt_routes` are, so no committed
+  report changes and no pinned key set grows.
+* **The CQ2 wording is the session's,** from the coach's own words. It is locked in 1.4.0; a change
+  is a new version before the first recording.
 
 ## Operator follow-ups
 
-### Fetch the ten kritik sources (about 1 to 3 minutes)
+### Record the experiment: one pair a day, three days
+
+Three blocks, one per day, never on a Wednesday. Each records one guidance sample (card.select 1.4.0,
+the coach's types) and one baseline sample (1.2.0), all 30 cards each, on dev's routing: card.select
+on Sonnet 5.5 at effort high, card.markup on Sonnet 4.6. Each recording is capped at `--max-cost 3`
+and goes into its own cassette root under `~/.debate-intelligence/t17-type-guidance/`, outside every
+checkout. Nothing is committed by them.
+
+**Before each block (Q3 A):** on a day v1-e09-t13 also records, run the block only while t13's
+planned spend plus $4.23 stays under dev's $10.
+
+**What each takes.** About $1.78 a recording, $3.53 a pair. Expect roughly 12 to 30 minutes a
+recording, from t16's 8 to 20 minutes for its 20 dev cards. Each block stops before any call on a
+Wednesday, with a `DEBATE_` override set, or without a dev Bedrock session.
+
+**What success looks like:** two `... record exit=0` lines, each after a line ending in the run's
+cost and figures, such as `...__sample-1: cost $1.7... ; all macro over 30 cards: selection F1 ...`.
+`exit=1` means a card quoted text its snapshot does not hold (paste it, with the lines before it).
+`exit=2` means it stopped before scoring, and the line above says why. Paste back both figure lines
+and both exit lines.
+
+**Day 1:**
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=1; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
+```
+
+**Day 2:**
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=2; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
+```
+
+**Day 3:**
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=3; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
+```
+
+After the third day, the session replays each recording into its committed report (the replay
+checks it reproduces the recording). It then runs the paired comparison into docs/data and applies
+Q1 B's rule.
+
+### Fetch the ten kritik sources (done 2026-12-15)
+
+Run by the operator on 2026-12-15; the results are under
+[What the fetch found](#what-the-fetch-found-2-cards-short-of-5-stopped-for-the-pm-q10-a). Kept for the
+record; nothing more to run.
 
 **What it does.** It fetches each linked card's source as the golden importer would record it, card
 4's link once for both cards 4 and 5. Each page's snapshot goes into the dev store,
@@ -718,10 +931,9 @@ tells the PM (Q10 A).
 
 ### Fetch the Lancaster accepted manuscript for cards 4 and 5 (Q9 A)
 
-**Not to run yet.** The ten-source fetch found that robots.txt on eprints.lancs.ac.uk could not be
-read, and the fetcher treats that as a refusal. The PDF is on the same host, and cards 4 and 5 alone
-cannot reach Q5's 5. So the block waits for the PM's Q12. It is kept for the follow-up that ruling
-names.
+**Not to run in this task.** The ten-source fetch found that robots.txt on eprints.lancs.ac.uk could
+not be read, and the fetcher treats that as a refusal. The PDF is on the same host. By Q12 A it
+belongs to the kritik follow-up, which may use this block.
 
 **What it does.** It reads card 4's EPrints record page and takes the one PDF link of that record.
 It then fetches that link, the way the first block fetches the ten sources. The snapshot goes into
@@ -751,11 +963,38 @@ link as one article (Q9 A).
 
 * **`compare_card_span_reports.py` collapses same-named reports in an arm** without a word (line 252).
   This task fixes it, by Q4 A.
-* **The kritik paragraph has no independent test cards.** All 11 linked cards were read to draft it.
-  A later batch of coach-cut kritik cards, unseen by the paragraph, would be its first independent
-  test.
-* **C5 for untyped cuts** (Q11 A): CardSelector moves a cut's first passage back to its
-  paragraph's first word, measured by replaying recorded answers. On 1.2.0 at high it moves `ld-003`.
+  Built in this task.
+
+Three follow-up tasks, written for the next PM batch to file (the PM's third round):
+
+```text
+Kritik guidance is tested once five kritik golden cards are in (from v1-e09-t17, Q12 A)
+  - The golden labeller names and tolerates small breaks between a card and its article: cards 3
+    and 6 of the coach's Foucault 1AC hold 95-96% of their 6-word runs in their stored article, but
+    stop matching at 10 and 22 places (likely reference markers). Say where each break is, by
+    offset and length only, and accept a card whose breaks are each under a set length.
+  - Retry the Lancaster record page and its accepted-manuscript PDF (cards 4 and 5, one article),
+    once robots.txt on eprints.lancs.ac.uk can be read; the block is in t17's report.
+  - Card 8 is added only on the coach's attestation (its cite carries another cutter's mark).
+  - With 3, 6, 8 and 9 that is 4 cards; with 4 and 5, 6. Once 5 are in, as a separate kritik set
+    (Q8 A), card.select gets the kritik paragraph waiting in t17's report and kritik is judged as a
+    type under t17's go rule. Its reading is in-sample: the paragraph was drafted from these cards.
+
+An untyped cut starts at its paragraph's first word (from v1-e09-t17, Q11 A)
+  - CardSelector moves a cut's first passage back to its paragraph's first word (offsets only, never
+    text), for every card.select version, so the coach's C5 holds where no type is given.
+  - Measured by replaying recorded answers, with no model call: on 1.2.0 at high it moves 1 card of
+    30 (ld-003, 15 words).
+  - For the PM: the coach's CQ2 answer goes further (end at a paragraph's end; one stretch, so
+    paragraphs 1, 3 and 7 are cut as 1 to 7). Whether the move covers that too is the PM's to say;
+    on 1.2.0 at high, 24 of 30 cuts already fit it.
+
+pf-003's golden label starts at its paragraph's first word (from v1-e09-t17, CQ1)
+  - The coach's held-out pf-003 card starts 59 words into its paragraph; the coach says that is
+    their mistake. Relabel it from the paragraph's start, with the coach.
+  - Every committed card span report has a pf-003 row, so the relabel re-scores them: the task says
+    how they are replayed or marked as records, as v1-e09-t10 did for the snap.
+```
 
 ## PM review
 

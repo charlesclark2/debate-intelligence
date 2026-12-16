@@ -36,11 +36,13 @@ from debate_core.application.card_selection import (  # noqa: E402
     CARD_MARKUP_VERSION,
     CARD_SELECT_VERSION,
     CardSelector,
+    takes_card_type,
 )
 from debate_core.application.model_errors import ModelOutputError  # noqa: E402
 from debate_core.application.snapshot_service import SnapshotService  # noqa: E402
 from debate_core.application.structured_output import StructuredOutputGuard  # noqa: E402
 from debate_core.domain import AccessStatus, ProvenanceMode  # noqa: E402
+from debate_core.evidence.card_types import CardType  # noqa: E402
 from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
 from debate_core.integrations.models.prompt_registry import PromptRegistry  # noqa: E402
 from debate_core.integrations.models.record_replay import RecordReplayModelRouter  # noqa: E402
@@ -297,11 +299,17 @@ class InventedWorld:
     """Each case's snapshot as the snapshot service loads it, to record more answers against."""
     routing_file: Path | None = None
     """The routing file a run reads unless the test names another: dev's class routes alone."""
+    card_types: Mapping[str, str] = field(default_factory=dict)
+    """Each case's card type, when the world has them: recorded into a `card.select` call that reads
+    one, and written to `card_types_file` (v1-e09-t17)."""
+    card_types_file: Path | None = None
 
     def cli_arguments(self, *extra: str) -> list[str]:
         routing = ["--routing-file", str(self.routing_file)] if self.routing_file is not None else []
+        types = ["--card-types", str(self.card_types_file)] if self.card_types_file is not None else []
         return [
             *routing,
+            *types,
             "--fixtures",
             str(self.fixtures),
             "--split-file",
@@ -369,6 +377,7 @@ def _record(
     registry: PromptRegistry,
     model_id: str,
     versions: tuple[str, str] = PINNED_VERSIONS,
+    card_type: str | None = None,
 ) -> None:
     answers: list[Any]
     if card.refuse_selection:
@@ -388,8 +397,9 @@ def _record(
     selector = CardSelector(
         StructuredOutputGuard(router, registry), select_version=select_version, markup_version=markup_version
     )
+    given = CardType(card_type) if card_type is not None and takes_card_type(select_version) else None
     try:
-        selected = run(selector.select(loaded, card.need))
+        selected = run(selector.select(loaded, card.need, given))
     except ModelOutputError:
         return
     run(selector.mark_up(loaded, selected, card.need))
@@ -418,9 +428,14 @@ def build_invented_world(
     model_id: str = MODEL_ID,
     route_directory: str = ROUTE_DIRECTORY,
     versions: tuple[str, str] = PINNED_VERSIONS,
+    card_types: Mapping[str, str] | None = None,
+    confirmed: bool = True,
 ) -> InventedWorld:
     """The world, its cassettes answered by `model_id` at `versions` (`card.select`, `card.markup`)
-    and filed under `route_directory`."""
+    and filed under `route_directory`.
+
+    With `card_types` (case ID to type), the world has a card types file whose every entry is
+    `confirmed` or not, and each card's type is recorded into a `card.select` version that reads one."""
     world = InventedWorld(
         root=root,
         fixtures=root / "golden_cards",
@@ -431,7 +446,14 @@ def build_invented_world(
         detail=root / "golden-eval",
         cards={card.case_id: card for card in cards},
         routing_file=write_class_routing(root / "routing"),
+        card_types=dict(card_types or {}),
     )
+    if card_types is not None:
+        world.card_types_file = root / "card_types.json"
+        types = {case_id: {"card_type": kind, "confirmed": confirmed} for case_id, kind in card_types.items()}
+        world.card_types_file.write_text(
+            json.dumps({"format": "card-span-card-types/1", "cases": types}, indent=2), encoding="utf-8"
+        )
     registry = PromptRegistry.load(REPO_ROOT / "prompts")
     recorded: set[tuple[str, str]] = set()
     for number, card in enumerate(cards, start=1):
@@ -456,7 +478,15 @@ def build_invented_world(
         key = (card.text, card.need)
         if key not in recorded:
             recorded.add(key)
-            _record(card, loaded, world.cassettes / route_directory, registry, model_id, versions)
+            _record(
+                card,
+                loaded,
+                world.cassettes / route_directory,
+                registry,
+                model_id,
+                versions,
+                world.card_types.get(card.case_id),
+            )
     document = {"format": "card-span-split/1", "cases": {card.case_id: split[card.case_id] for card in cards}}
     world.split_file.write_text(json.dumps(document, indent=2), encoding="utf-8")
     return world
@@ -481,5 +511,13 @@ def record_versions(
         key = (card.text, card.need)
         if key not in recorded:
             recorded.add(key)
-            _record(card, world.loaded[case_id], cassettes / route_directory, registry, model_id, versions)
+            _record(
+                card,
+                world.loaded[case_id],
+                cassettes / route_directory,
+                registry,
+                model_id,
+                versions,
+                world.card_types.get(case_id),
+            )
     return cassettes

@@ -32,6 +32,7 @@ from debate_core.application.model_errors import ModelOutputError, ValidationPol
 from debate_core.application.snapshot_service import LoadedSnapshot
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass
+from debate_core.evidence.card_types import CardType
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.selection_contract import (
     CARD_MARKUP_PROMPT_ID,
@@ -55,6 +56,7 @@ from debate_core.evidence.word_edges import snap_markup, snap_selection
 __all__ = [
     "CARD_MARKUP_VERSION",
     "CARD_SELECT_VERSION",
+    "CARD_TYPE_FROM_VERSION",
     "MARKUP_SNAP_AND_MERGE_FROM_VERSION",
     "MARKUP_SHARE_CHECK_FROM_VERSION",
     "MARKUP_SNAP_AND_MERGE_REVISION",
@@ -64,6 +66,7 @@ __all__ = [
     "CardSelector",
     "MarkupOutcome",
     "markup_snap_and_merge_revision",
+    "takes_card_type",
 ]
 
 CARD_SELECT_VERSION: Final = "1.1.0"
@@ -113,6 +116,9 @@ is asked once and sent exactly the variables it always was, so the baselines rec
 unchanged, and :data:`MARKUP_SNAP_AND_MERGE_REVISION` does not change.
 """
 
+CARD_TYPE_FROM_VERSION: Final = "1.4.0"
+"""The first `card.select` version whose template reads the card's type (v1-e09-t17)."""
+
 SELECTION_POLICY: Final = ValidationPolicy(fail_closed=True)
 """Selection and markup are evidence-integrity actions: they fail closed, always."""
 
@@ -153,7 +159,9 @@ class CardSelector:
         self._select_version = select_version
         self._markup_version = markup_version
 
-    async def select(self, loaded: LoadedSnapshot, research_need: str) -> GeneratedCardSelection:
+    async def select(
+        self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
+    ) -> GeneratedCardSelection:
         """Where in `loaded` the evidence for `research_need` is, with a suggested tag.
 
         `loaded` comes from :meth:`~debate_core.application.snapshot_service.SnapshotService.load`,
@@ -314,6 +322,11 @@ class CardSelector:
 
 def _version_key(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in version.split("."))
+
+
+def takes_card_type(select_version: str) -> bool:
+    """Whether `card.select` at `select_version` reads the card's type."""
+    return False
 
 
 def _snaps(select_version: str) -> bool:

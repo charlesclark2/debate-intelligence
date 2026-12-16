@@ -103,6 +103,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tests.evals.card_spans import split as splits  # noqa: E402
+from tests.evals.card_spans.card_types import CARD_TYPES_FILE  # noqa: E402
 from tests.evals.card_spans.corpus import (  # noqa: E402
     DEFAULT_CASSETTES,
     DEFAULT_DETAIL,
@@ -222,6 +223,18 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--environment", default="dev", help="record: the settings profile (dev)")
     parser.add_argument("--fixtures", type=Path, default=FIXTURES_DIR)
     parser.add_argument("--split-file", type=Path, default=splits.SPLIT_FILE)
+    parser.add_argument(
+        "--card-types",
+        type=Path,
+        default=CARD_TYPES_FILE,
+        help="the coach's card types, each card's given to a card.select version that reads one",
+    )
+    parser.add_argument(
+        "--sample",
+        type=int,
+        metavar="N",
+        help="one of several recordings of the same versions and route: the report is named <name>__sample-<N>",
+    )
     parser.add_argument("--snapshots", type=Path, default=DEFAULT_SNAPSHOTS)
     parser.add_argument("--cassettes", type=Path, default=DEFAULT_CASSETTES)
     parser.add_argument("--reports", type=Path, default=DEFAULT_REPORTS)

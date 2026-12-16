@@ -344,6 +344,7 @@ if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see 
         OpenEvMetadataReimportInBucket,
     )
     from debate_core.application.caselist_login import ScheduledLogin, SecretText, TabroomPasswordSecret
+    from debate_core.application.cite_choice import CiteChooser
     from debate_core.domain.model_contracts import (
         EmbeddingResponse,
         ModelParams,
@@ -632,6 +633,32 @@ def _card_select_version(settings: Settings, registry: PromptRegistry) -> str:
             field="models.card_select_version",
         ) from error
     return configured
+
+
+def _cite_chooser(
+    settings: Settings, registry: PromptRegistry, guard: StructuredOutputGuard
+) -> CiteChooser | None:
+    """The cite.choose step `cut` asks for a cite (`v1-e09-t20`): only when dev's
+    `models.cite_choose_version` is set, at that version, a draft included; otherwise None, and every cite
+    is the harvested one, as prod's always is (its settings refuse the version).
+
+    A version no prompt file registers is refused here, before anything is fetched or asked.
+    """
+    from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, CiteChooser
+    from debate_core.integrations.models.errors import UnknownPromptError
+
+    configured = settings.models.cite_choose_version
+    if configured is None:
+        return None
+    try:
+        registry.get(CITE_CHOOSE_PROMPT_ID, configured)
+    except UnknownPromptError as error:
+        raise ConfigurationError(
+            f"invalid configuration: models.cite_choose_version names {CITE_CHOOSE_PROMPT_ID}@{configured}, "
+            f"which no prompt file registers: {error}",
+            field="models.cite_choose_version",
+        ) from error
+    return CiteChooser(guard=guard, prompt_version=configured)
 
 
 def _card_markup_version(settings: Settings, registry: PromptRegistry) -> str:
@@ -1786,8 +1813,10 @@ class ServiceContainer:
         The prompts are read from the committed `prompts/`: an installed build's bundled copy
         (`scripts/stamp_build.py`), or that of the source checkout this code runs from. A run with
         neither is refused before anything is fetched, as is a format profile directory that does not
-        load, and a `models.card_select_version` (`v1-e09-t16`) or `models.card_markup_version`
-        (`v1-e09-t13`) no prompt file registers.
+        load, and a `models.card_select_version` (`v1-e09-t16`), `models.card_markup_version`
+        (`v1-e09-t13`) or `models.cite_choose_version` (`v1-e09-t20`) no prompt file registers. With the
+        last set (dev only), the cite is put to `cite.choose` through the same guard and router as the
+        card's own calls.
 
         Crossref's transport is the network in every real run. A test registers its own under
         `"crossref_transport"` before the command runs, as `fetch`'s tests do for the fetcher.
@@ -1827,11 +1856,12 @@ class ServiceContainer:
             # A test's mock transport, or None: the network. `Any`, for the reason the fetcher's is.
             transport=cast(Any, self._instances.get("crossref_transport")),
         )
+        guard = StructuredOutputGuard(self._card_model_router(registry), registry)
         cards = CardService(
             articles=articles,
             snapshots=snapshots,
             selector=CardSelector(
-                StructuredOutputGuard(self._card_model_router(registry), registry),
+                guard,
                 select_version=_card_select_version(settings, registry),
                 markup_version=_card_markup_version(settings, registry),
             ),
@@ -1841,6 +1871,7 @@ class ServiceContainer:
                 edit_log=_NoCardEditsYet(),
                 doi_metadata=doi_client,
                 page_metadata=PageMetadata(),
+                chooser=_cite_chooser(settings, registry, guard),
             ),
             verifier=EvidenceVerifier(articles=articles, snapshots=snapshots, clock=clock),
             cards=SqliteCardRepository(self.database),

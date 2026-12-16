@@ -2,7 +2,8 @@
 
 :meth:`CitationService.resolve` turns an article and one of its snapshots into a
 :class:`~debate_core.domain.Citation`. Nothing in it is written or guessed by a model (architecture
-proposal §8, §19): each field is a value some source states, or it is missing.
+proposal §8, §19): each field is a value some source states, or it is missing. The one exception is
+optional and dev-only: a model's choice among the harvested values (below, `v1-e09-t20`).
 
 ## Where values come from
 
@@ -55,6 +56,18 @@ held it then; a user's text has no retrieved URL, and its snapshot's `canonical_
 Like any explicit source it is verified exactly when the platform retrieved the text, so an
 open-access PDF, or a page with no canonical link, can verify; under any other provenance it is a
 record of what the user said.
+
+## A model's choice among the harvested values (`v1-e09-t20`)
+
+A service built with a :class:`~debate_core.application.cite_choice.CiteChooser` (dev's `cut`, only
+while `models.cite_choose_version` is set) shows `cite.choose` the cite the rules derived for a page the
+platform retrieved, every author and date candidate the page and its metadata readers state, and a few
+regions of the page and its stored text (:mod:`debate_core.retrieval.cite_regions`). The model may pick
+another listed candidate, name the authors as a region writes them, and paraphrase each author's quals
+from the regions; every field it changes has the source `model`, is never verified, and names the prompt
+version and candidate or regions in `raw`. A choice that fails for any reason but a configuration error
+falls open to the derived cite, and the resolution says why (:attr:`CitationResolution.choice_warning`).
+A user's own text is never shown to it.
 
 ## A student's edits (ac5)
 

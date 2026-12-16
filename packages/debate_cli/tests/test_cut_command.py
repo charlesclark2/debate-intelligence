@@ -646,6 +646,63 @@ def test_a_card_markup_version_no_prompt_file_registers_is_refused_before_any_fe
 
 
 # --------------------------------------------------------------------------------------------
+# models.cite_choose_version: cite.choose in dev's cut, once ac2 passes (v1-e09-t20, the PM's Q8 ruling)
+# --------------------------------------------------------------------------------------------
+
+
+def test_a_cut_with_no_cite_choose_version_set_asks_no_model_for_its_cite(seams: Seams, out: Path) -> None:
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    assert "cite.choose" not in {call.prompt.prompt_id for call in router.calls}
+
+
+def test_a_cut_with_a_cite_choose_version_set_asks_it_for_the_cite_after_the_markup(
+    seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cite is resolved after the card is marked up; an empty answer agrees with the harvested cite,
+    so no field of the stored card's cite comes from the model."""
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.0.0")
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP, {}])
+    seams.router = router
+
+    cut_news(out)
+
+    assert prompts_called(router) == [
+        "card.select@1.1.0",
+        "card.markup@1.1.0",
+        "model.repair@1.0.0",
+        "cite.choose@1.0.0",
+    ]
+    assert router.calls[3].prompt.variables["url"] == NEWS_URL
+    (card,) = stored_cards(data_dir)
+    sources = {field["source"] for field in card["citation"].values() if isinstance(field, dict)}
+    assert sources and "model" not in sources
+
+
+def test_a_cite_choose_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
+    seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "9.9.9")
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.cite_choose_version" in error["message"]
+    assert "cite.choose@9.9.9" in error["message"]
+    assert router.calls == []
+    assert seams.transport.requested == []
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+# --------------------------------------------------------------------------------------------
 # A refusal under the replay default names live mode (v1-e06-t09, the PM's amendment of 2026-11-14)
 # --------------------------------------------------------------------------------------------
 

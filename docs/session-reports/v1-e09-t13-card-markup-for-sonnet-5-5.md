@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t13-card-markup-for-sonnet-5-5` |
-| Session status | IN PROGRESS: built, synced, the dev-only setting added unset; dev recorded and read (2026-12-15); waiting on the operator's held-out recording, once (ac2) |
+| Session status | COMPLETE: built, synced, recorded on dev and held-out, compared; Q6 gives case M2, so dev's markup stays on the hybrid. Goal `Succeeded` |
 
 ## Summary
 
@@ -31,17 +31,34 @@ was answered by Sonnet 5.5. Selection holds: F1 0.561 against the hybrid's 0.530
 1.3.0 underlines about as densely as the coach (the median card at 1.05 times the coach's share, against
 the hybrid's 1.53). Underline precision is 0.482 against the hybrid's 0.391, and highlight precision
 0.334 against 0.212. **Underline recall barely moves:** 0.330 against the hybrid's 0.324 and Sonnet 4.6's
-0.407, and Q6 needs 0.424412 on held-out. No difference on dev is resolved. On these figures held-out is
-unlikely to meet Q6, so dev would stay on the hybrid (M2).
+0.407, and Q6 needs 0.424412 on held-out. No difference on dev is resolved. On these figures held-out was
+unlikely to meet Q6.
+
+**Held-out is recorded and Q6 gives case M2: dev's markup stays on the hybrid**
+([Held-out and Q6](#held-out-and-q6-2026-12-15), [docs/data/card-span-markup-candidates.md](../data/card-span-markup-candidates.md)).
+On the 10 held-out cards, paired by article, the candidate against Sonnet 4.6 on 1.1.0:
+
+* selection F1 0.608 against 0.535 (+0.073, +0.002 to +0.155, resolved);
+* underline recall 0.329 against 0.424 (-0.096, -0.214 to +0.015, not resolved);
+* underline precision 0.602 against 0.435 (+0.167, +0.043 to +0.295, resolved);
+* highlight precision 0.310 against 0.166 (+0.144, +0.031 to +0.279, resolved);
+* highlight recall 0.242 against 0.280 (-0.038, -0.136 to +0.057, not resolved).
+
+Q6 needs underline recall of at least 0.424412, and the candidate's is 0.328706. Its other clauses hold:
+selection F1 0.608 against the floor of about 0.559, 0 refused cards, unsupported text 0. 1.3.0 brings
+Sonnet 5.5 to the coach's density and above Sonnet 4.6's precision, but not to Sonnet 4.6's recall.
 
 **One fix before held-out, a second Deviation:** the harness named the run
 `…__claude-sonnet-5-5+anthropic.claude-sonnet-4-6__dev` though Sonnet 4.6 answered nothing. It named
 `model.repair` by its class route, not by the route a repair is sent on. The name is now the models the
 calls are sent to (`b734657`); the committed reports' names are unchanged.
 
-**What is left, in order:** the operator records held-out once
-([Operator follow-ups](#operator-follow-ups)); then the comparison goes into docs/data and Q6 is
-applied. The Goal stays `InProgress`.
+**The held-out recording was run twice in one sense, and counts once.** Its first attempt stopped at dev's
+$10 daily limit after 12 calls, with no report. The operator re-ran it whole with the day's limit raised
+to $15 for that one command (`DEBATE_MODELS__BUDGET_USD_DAILY=15`), and agreed that the run counts as
+the one held-out recording ([Decisions](#decisions-and-assumptions)).
+
+Every acceptance criterion passes, so the Goal is `Succeeded`.
 
 **Where to look first:**
 
@@ -49,8 +66,12 @@ applied. The Goal stays `InProgress`.
   call's schema now says "highlight: the words read aloud in the round; underline: the argument around
   and between them, not read aloud", and allows 300 spans where it allowed 100. Prod's prompt version
   (1.1.0), its route and `config/promoted.yaml` are unchanged, and 1.1.0 still tells the model 100.
-* **One scope addition, a Deviation:** `scripts/run_card_span_eval.py`'s detail row gains one key, so
-  that ruling Q1's shares are recorded. The report a run writes is unchanged.
+* **Two changes to `scripts/run_card_span_eval.py`, Deviations 1 and 2:** its detail row gains one key,
+  so that ruling Q1's shares are recorded; and a report's name now names a repair by the route it is sent
+  on. The committed reports' names are unchanged.
+* **Q6's selection floor:** the ruling quotes 0.568704 as the dev hybrid's held-out selection F1, but
+  that is Sonnet 5.5 alone's. The hybrid's committed figure is 0.568758. The candidate's 0.607896 clears
+  either floor, so the case does not depend on which was meant.
 
 ## Proposal for the PM's ruling (ac1)
 
@@ -521,18 +542,85 @@ finds fewer of the coach's underlined words than 4.6 (0.546 against 0.662). At t
 underlines different words from the coach more often than 4.6 does. Q6's recall bar is 4.6's, so dev
 predicts M2. The rule is read on held-out, and Q5 rules one held-out recording.
 
+### Held-out and Q6 (2026-12-15)
+
+**The first attempt stopped.** It printed `stopped: BudgetExceededError: model call to claude-sonnet-5-5
+refused: the per-day budget is $10.0000, $9.8328 is already spent or held, $0.1672 remains, and this
+call could cost up to $0.4420`, then `record exit=2`. The month stood at $20.1149 of a $48.3871
+allowance. Before the stop it had recorded 12 calls into the root (5 card.select, 7 card.markup), and it
+wrote no report.
+
+**The override.** The settings document that an operator may raise `models.budget_usd_daily` through
+`DEBATE_MODELS__BUDGET_USD_DAILY` on their own machine (`DAILY_BUDGET_BACKSTOP_USD`'s docstring). I
+checked offline that the harness's settings, with its own `--max-cost` override, read daily 15.0,
+monthly 100.0 and per run 3.0. The block set the variable on the recording command only, so its check
+for `DEBATE_` overrides exported in the shell still ran. The day could not pass $12.83.
+
+**The run.** The operator ran it at about 22:45 on Tuesday 2026-12-15. It printed: `structured output
+failed validation` once, then `card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5__held-out: 10
+cards (11 cases), 26 calls, 1 repairs, unsupported_text_rate 0.000`, then `cost $1.3457 (249103 input,
+84753 output tokens); held-out macro over 10 cards: selection F1 0.608, underline recall 0.329, read-text
+completeness 0.355; 0 refused`, then `record exit=0`.
+
+**Replays** (offline, reports into a scratch folder):
+
+* `--split held-out`: `this replay reproduces the recording`.
+* `--split all`: `30 cards (31 cases), 77 calls, 4 repairs, unsupported_text_rate 0.000`, `cost $3.4683`,
+  and `answered_by` `["claude-sonnet-5-5"]`. It is committed as
+  `tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json` and
+  `.md`, and listed in `COMMITTED_REPORTS_REPRODUCE`.
+
+**The comparisons**, every metric with its interval, are in
+[docs/data/card-span-markup-candidates.md](../data/card-span-markup-candidates.md). They are paired by
+article, seed 20261215, held-out, against Sonnet 4.6 on 1.1.0 and against the hybrid.
+`compare_card_span_reports.py` prints intervals for selection F1, underline recall and underline F1. For
+underline precision, highlight precision and recall, underline recall within the selection and read-text
+completeness, a scratch script ran the same `compare_reports` with its metric list widened. The script
+itself is unchanged.
+
+**The share check on held-out:**
+
+* First answers: 5 of 10 below 25%, 5 inside, 0 above; median 0.229.
+* All 5 below were re-asked and their second answers kept; 3 land inside the band.
+* Kept answers: median 0.303.
+* The re-asked cases: ld-007, pf-001, pf-014, pf-021, policy-002/policy-016.
+
+**Q6 applied:**
+
+| Clause | Needed | Candidate | Holds |
+|---|---|---|---|
+| Underline recall at least Sonnet 4.6's | ≥ 0.424412 | 0.328706 | **no** |
+| Selection F1 no more than 0.01 below the dev hybrid's | ≥ 0.558758 (or 0.558704 on the ruling's quoted figure) | 0.607896 | yes |
+| Refused cards no more than Sonnet 4.6's | ≤ 0 | 0 | yes |
+| Unsupported text rate | 0 | 0 | yes |
+| Underline precision down by more than 0.10 (the PM rules first) | | up 0.167 | does not arise |
+
+**Case M2.** Dev's routing file gets no card.markup route, and `models.card_markup_version` stays unset.
+`tests/evals/card_spans/test_dev_routing.py` gains two tests:
+
+* `test_the_committed_held_out_figures_put_card_markup_1_3_0_in_case_m2` reads every clause from the
+  committed reports.
+* `test_under_case_m2_dev_marks_up_as_the_hybrid_does` holds dev's routing and profile to that case.
+
+Each was shown failing on a planted M1 move, applied alone to the committed `9289804` and restored with
+`git checkout HEAD --`:
+
+* `card_markup_version = "1.3.0"` in dev.toml: 1 failed, the M2 test.
+* A card.markup route on Sonnet 5.5 in dev's routing file: 4 failed, the M2 test and t16's three
+  markup-and-repair route tests.
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-markup-for-sonnet-5-5` (Markup for Sonnet 5.5) | In progress | Built and tested (What was built). Its test command passes. t16 has merged, the branch is synced and the setting added; the recordings, the comparison and the route decision wait on the operator. |
+| `card-markup-for-sonnet-5-5` (Markup for Sonnet 5.5) | Done | Built and tested; its test command passes. Recorded on dev and held-out, compared, and Q6 applied: case M2, dev's markup unchanged. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the proposal is ruled on by the PM before any prompt is written | PASS | The proposal was committed (`898bdf8`) before any prompt; the PM's rulings of 2026-12-15 are in the spec (`54f73ad`) and above; the prompt came after (`97363ab`). |
-| ac2: the candidate is registered and locked, recorded on dev by the operator, and compared against 4.6 on 1.1.0 by underline recall and precision and highlight, with dev's markup route moved only on the ruled rule | NOT RUN | Registered and locked (`test_card_markup_1_3_0_is_registered_released_and_locked`). t16 has merged and the branch is synced; the recordings are the operator's ([Operator follow-ups](#operator-follow-ups)), dev first, then held-out once. |
+| ac2: the candidate is registered and locked, recorded on dev by the operator, and compared against 4.6 on 1.1.0 by underline recall and precision and highlight, with dev's markup route moved only on the ruled rule | PASS | Registered and locked (`test_card_markup_1_3_0_is_registered_released_and_locked`). The operator recorded dev and held-out once each on 2026-12-15, and both replays reproduce. Compared against Sonnet 4.6 on 1.1.0 by underline recall, precision and F1, highlight precision and recall, and selection F1, every metric with its paired interval ([docs/data/card-span-markup-candidates.md](../data/card-span-markup-candidates.md)). Q6 applied from the committed reports: case M2, so dev's markup route did not move (`test_dev_routing.py`, `10 passed`). |
 | Node: `uv run pytest packages/debate_core/tests -k markup` | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests -k markup -q -n 4` → `185 passed in 33.35s` before the sync; `210 passed in 8.77s` after it and the setting |
 
 Checks after the sync and the setting (after the last code change, `31e3f82`): see
@@ -593,6 +681,9 @@ After the sync onto dev with v1-e09-t16 (PR #1045) and the setting (`31e3f82`):
   (`_card_markup_version`); `packages/debate_cli/tests/test_cut_command.py` (three tests);
   `packages/debate_core/tests/application/test_card_markup_version_setting.py` (new);
   `packages/debate_core/tests/integrations/models/test_factory.py` (the settings pin).
+* **After held-out:** `tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json`
+  and `.md` (new); `docs/data/card-span-markup-candidates.md` (new); `tests/evals/card_spans/test_card_span_runner.py`
+  (the report listed); `tests/evals/card_spans/test_dev_routing.py` (Q6's two tests).
 * **After the dev recording:** `scripts/run_card_span_eval.py` (`stem_model`, public, names a repair by
   the route it is sent on; Deviation 2) and `tests/evals/card_spans/test_card_span_runner.py` (two tests,
   eight cases).
@@ -642,6 +733,18 @@ After the sync onto dev with v1-e09-t16 (PR #1045) and the setting (`31e3f82`):
   have been cut with.
 * **Errors other than `ModelOutputError`** on the second call (a budget refusal, a provider outage) are
   raised as from the first call. The proposal said so, and ruling Q8 is about an unusable answer.
+* **The held-out recording counts once, though its first attempt made 12 calls.** That attempt stopped
+  at dev's daily limit with no report, and its answers were never read. Record mode always calls the
+  model and overwrites a cassette with the same request, so the second run re-asked those 12 calls. The
+  operator agreed on 2026-12-15 that the second run is the one held-out recording; this is for the PM to
+  confirm against the spec's "recording held-out more than once per candidate". 6 markup answers from the
+  first attempt have requests the second run did not repeat, so they stay in the local cassette folder.
+  No replay reads them: the root holds 83 answers and the split-all replay reads 77.
+* **The daily limit was raised for one command only**, to $15, by the operator's decision, through the
+  documented variable on the command line. No committed budget changed, and the monthly $100 held.
+* **The session's replays wrote their local detail into the operator's root** (`detail/` beside the
+  recordings), as the harness does by default. Their reports went to a scratch folder, and only the
+  split-all report was committed.
 * **The sync rebased this branch**, so the commits the sections above name were rewritten: the
   proposal is `898bdf8` (was `4ae28f7`), the rulings `54f73ad` (`ad0f64e`), the prompt `97363ab`
   (`84fdebe`), the round summary `386ab36` (`e8b7bf3`), the detail share `e1ca952` (`a87afa1`), the
@@ -664,6 +767,19 @@ After the sync onto dev with v1-e09-t16 (PR #1045) and the setting (`31e3f82`):
   does not check it. Left alone.
 
 ## Operator follow-ups
+
+**Nothing is outstanding.** The operator ran the setup, the dev block and the held-out block on
+2026-12-15. The held-out block's first run stopped at the daily limit, and it was re-run with the
+override below ([Held-out and Q6](#held-out-and-q6-2026-12-15)). The blocks are kept as they were run.
+
+The held-out block as re-run, with the day's limit at $15 for this one command:
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t13-card-markup-for-sonnet-5-5; D=${HOME}/.debate-intelligence/t13-markup-1.3.0-sonnet-5-5-medium; DEBATE_MODELS__BUDGET_USD_DAILY=15 uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split held-out --select-version 1.1.0 --markup-version 1.3.0 --routing-file ${D}/routing.yaml --cassettes ${D}/cassettes --detail ${D}/detail; echo "record exit=$?"; fi
+```
+
+The blocks as first handed over:
 
 **The recordings of ruling Q5:** card.select 1.1.0 and card.markup 1.3.0, both on Sonnet 5.5 at effort
 medium, recorded fresh, dev once and then held-out once. There are three blocks: a setup, run once; the
@@ -744,7 +860,17 @@ These are not handed over. They are offline replays and reads of the local root,
 
 ## Follow-up work
 
-None yet.
+* **A markup candidate aimed at recall, if the PM wants Sonnet 5.5 markup at all.** 1.3.0 fixed the
+  density, but within the selection Sonnet 5.5 finds fewer of the coach's underlined words than
+  Sonnet 4.6 (held-out 0.485 against 0.600). The first answers still fall under 25% on a third to a half
+  of the cards. Two candidates would each need a new task, with held-out once each: effort high, or a
+  1.3.1 that names what to underline inside each selected passage (the claim's warrant and the impact
+  words). Neither is proposed here.
+* **`compare_card_span_reports.py` prints intervals for three metrics.** Q6's "intervals beside every
+  point estimate" needed a scratch widening for underline precision, highlight and read text. Adding
+  those to `PAIRED_METRICS` (with a highlight-free card's `None` excluded) would make it the script's own
+  table.
+* **The six left-over answers** in the operator's local root can be deleted by hand. Nothing reads them.
 
 ## PM review
 

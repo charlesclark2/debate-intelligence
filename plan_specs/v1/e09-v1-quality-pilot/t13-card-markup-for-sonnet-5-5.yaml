@@ -97,7 +97,7 @@ spec:
         compared against 4.6 on 1.1.0 by underline recall and precision and highlight, with
         dev's markup route moved only on the ruled rule (operator records).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

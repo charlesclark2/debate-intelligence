@@ -692,11 +692,75 @@ async def test_repair_logs_the_prompt_attempts_and_error_counts_only(
     extra = ("prompt_id", "prompt_version", "attempt", "attempts", "error_count")
     logged = [(r.getMessage(), r.levelno, *(vars(r)[key] for key in extra)) for r in records]
     assert logged == [
-        ("structured output failed validation", logging.WARNING, "example.select-passage", "1.0.0", 1, 1, 1),
-        ("structured output repaired", logging.INFO, "example.select-passage", "1.0.0", 2, 2, 0),
+        (REPAIRED_LINE, logging.WARNING, "example.select-passage", "1.0.0", 2, 2, 0),
     ]
     for record in records:
         assert set(vars(record)) - standard - {"message", "asctime"} == set(extra)
+
+
+# v1-e08-t32: the CLI configures no logging handler, so Python's last-resort handler prints every
+# WARNING record's bare message on stderr and drops INFO. Until t32 a repaired answer printed only
+# its first attempt's "failed validation", which read as an error (the coach's first find,
+# 2026-12-14). What the coach sees is each WARNING-or-above record's message, so that is pinned.
+REPAIRED_LINE = "structured output failed validation and was repaired"
+FAILED_LINE = "structured output failed validation"
+
+
+def _seen_on_stderr(caplog: pytest.LogCaptureFixture) -> list[tuple[str, int, int]]:
+    """The guard's records the last-resort handler would print: message, attempt, attempts."""
+    return [
+        (record.getMessage(), vars(record)["attempt"], vars(record)["attempts"])
+        for record in caplog.records
+        if record.name == "debate_core.application.structured_output" and record.levelno >= logging.WARNING
+    ]
+
+
+async def test_a_repaired_answer_prints_one_line_that_says_it_was_repaired(
+    registry: PromptRegistry, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="debate_core.application.structured_output")
+    router = ScriptedModelRouter([INVALID, VALID])
+
+    await guarded(router, registry).generate(TASK, example_prompt(), ContractPassage, policy=FAIL_CLOSED)
+
+    assert _seen_on_stderr(caplog) == [(REPAIRED_LINE, 2, 2)]
+
+
+async def test_a_failed_repair_keeps_todays_two_lines(
+    registry: PromptRegistry, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="debate_core.application.structured_output")
+    router = ScriptedModelRouter([INVALID, INVALID])
+
+    with pytest.raises(ModelOutputError):
+        await guarded(router, registry).generate(TASK, example_prompt(), ContractPassage, policy=FAIL_CLOSED)
+
+    assert _seen_on_stderr(caplog) == [(FAILED_LINE, 1, 1), (FAILED_LINE, 2, 2)]
+
+
+async def test_a_repair_the_router_refuses_still_says_the_first_answer_failed_validation(
+    registry: PromptRegistry, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The first answer's line waits for the repair's outcome; a repair that raises must not lose it."""
+    caplog.set_level(logging.DEBUG, logger="debate_core.application.structured_output")
+    router = ScriptedModelRouter([INVALID, ProviderRateLimited("bedrock", "ThrottlingException")])
+
+    with pytest.raises(ProviderRateLimited):
+        await guarded(router, registry).generate(TASK, example_prompt(), ContractPassage, policy=FAIL_CLOSED)
+
+    assert _seen_on_stderr(caplog) == [(FAILED_LINE, 1, 1)]
+
+
+async def test_a_first_answer_that_is_valid_prints_nothing(
+    registry: PromptRegistry, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="debate_core.application.structured_output")
+
+    await guarded(ScriptedModelRouter([VALID]), registry).generate(
+        TASK, example_prompt(), ContractPassage, policy=FAIL_CLOSED
+    )
+
+    assert _seen_on_stderr(caplog) == []
 
 
 def test_repair_policy_allows_exactly_one_repair() -> None:

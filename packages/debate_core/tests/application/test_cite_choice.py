@@ -283,6 +283,7 @@ def test_a_good_answer_has_no_problems() -> None:
         == []
     )
     assert kinds(author_names=[{"region": 1, "name": "MARA QUELL"}]) == []
+    assert kinds(quals=[{"author": 1, "quals": " ".join(["fellow"] * 30), "regions": [2]}]) == []
 
 
 @pytest.mark.parametrize(

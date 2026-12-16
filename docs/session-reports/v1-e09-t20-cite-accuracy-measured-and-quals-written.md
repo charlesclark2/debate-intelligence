@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t20-cite-accuracy-measured-and-quals-written.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t20-cite-accuracy-measured-and-quals-written.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t20-cite-accuracy-measured-and-quals-written`, synced onto `dev` at `dac524a` (t17's merge) on 2026-12-16 |
-| Session status | PARTIAL: built and checked; ac2 waits for the operator's recordings (dev first). The Goal stays `InProgress` |
+| Session status | PARTIAL: built and checked; ac2 waits for the operator's recordings (dev first), which cannot run on a Wednesday. The session recommends a `--partial` close; the Goal stays `InProgress` |
 
 ## Summary
 
@@ -39,6 +39,33 @@ comparison that rules ac2. No model was called.
   `ci`. In its place I ran every test file that imports a changed module, plus the architecture and
   spec tests, to the end under the 600-second bound, before and after the sync
   ([Checks](#checks-run-before-this-report)).
+
+**Recommended: a partial close (`scripts/task pr --partial`), 2026-12-16.** The operator ran the dev
+recording block today, and it stopped before any call: "STOP: no recording on a Wednesday". The build
+is done, tested and checked, and holding it in a worktree until Thursday gains nothing:
+
+* **What merges, and what it changes:**
+  * **The deterministic arm is wired into `cut` in every environment**, as Q8 A ruled. A cut's
+    cite can now take its date from htmldate, a PDF's `/Title`, `/Author` and month dates, or a URL's
+    `/YYYY/MM/`. It names each author of a `;`-joined meta tag, and reads JSON-LD entities as
+    characters. Each new value is a heuristic and is never verified. On the golden cards this takes
+    the cite score from 0.630 to 0.672, with no field falling.
+  * **The `model` source in the domain and the three published schemas.** No build produces it: only
+    `models.cite_choose_version` can, and that setting is unset in every profile and refused in prod.
+    So no card or manifest carries it yet (Deviation 3).
+  * **`cite.choose` 1.0.0 as a draft**, unlocked and unpinned, and the eval's `--choose` step. Prod
+    routing and `config/promoted.yaml` are unchanged.
+* **What stays open, with the Goal `InProgress`:**
+  * ac2: the dev recording, then held-out, then the replay of all 30 cards and `--compare`;
+  * turning the setting on in `config/profiles/dev.toml` if the rule passes.
+
+  ac2 is NOT RUN below.
+* **How it resumes:** `scripts/task resume` recreates this worktree's path, and the dev block runs
+  from it unchanged from Thursday 2026-12-17. The cassettes go to `~/.debate-intelligence/t20-cite-choose`,
+  outside every checkout. The resumed session then:
+  1. writes the held-out block after reading dev's result;
+  2. replays all 30 cards, commits the reports and runs `--compare`;
+  3. records the result in docs/data, and sets the dev setting only if ac2's rule passes.
 
 **What to look at first:**
 
@@ -731,7 +758,7 @@ C5. Please confirm the 16 gold entries in the table "The gold entries the coach 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the cite metric scores each field on the golden cards by tests shown failing first, and the current pipeline's score is recorded in docs/data | PASS | Red against a skeleton: 53 failed, 8 passed (the 8 expect the skeleton's zero or empty answer). Green: 61 passed. `uv run scripts/run_cite_eval.py --arm baseline --split all` gives cite score 0.630 (author 0.689, date 0.783, title 0.869, publication 0.733, quals 0.077). It is recorded in [`docs/data/cite-accuracy.md`](../data/cite-accuracy.md), with the report in `tests/evals/baselines/cites/baseline__all.json`. |
-| ac2: htmldate dates and model-written quals raise the metric on dev by the paired comparison (operator records), quals always flagged unverified | NOT RUN | Needs the operator's recordings of `cite.choose` 1.0.0 ([the blocks](#the-operators-recording-blocks-dev-first-one-at-a-time)). Two parts are shown so far. The htmldate half: the deterministic arm raises the cite score +0.043 [+0.013, +0.083], with the date field going from 0.783 to 0.900, but it fails the rule's (d). The flag half: a quals the model writes is source `model`, which the domain refuses to mark verified (tests and mutants above). |
+| ac2: htmldate dates and model-written quals raise the metric on dev by the paired comparison (operator records), quals always flagged unverified | NOT RUN | Needs the operator's recordings of `cite.choose` 1.0.0 ([the blocks](#the-operators-recording-blocks-dev-first-one-at-a-time)). The dev block was run on 2026-12-16 and stopped before any call (a Wednesday). Left open for a `--partial` close. Two parts are shown so far. The htmldate half: the deterministic arm raises the cite score +0.043 [+0.013, +0.083], with the date field going from 0.783 to 0.900, but it fails the rule's (d). The flag half: a quals the model writes is source `model`, which the domain refuses to mark verified (tests and mutants above). |
 | Node: `uv run pytest packages/debate_core/tests -k "cite or citation"` | PASS | 1445 passed, 2 xfailed, before and after the sync |
 
 ## Files changed
@@ -845,7 +872,9 @@ C5. Please confirm the 16 gold entries in the table "The gold entries the coach 
 ## Operator follow-ups
 
 1. **The dev recording block** ([above](#the-operators-recording-blocks-dev-first-one-at-a-time)): about
-   $0.06, capped at $0.50, from Thursday 2026-12-17, on a day the budget leaves $0.50.
+   $0.06, capped at $0.50, from Thursday 2026-12-17, on a day the budget leaves $0.50. Tried on
+   Wednesday 2026-12-16: it printed "STOP: no recording on a Wednesday" and made no call. After a
+   `--partial` finish, `scripts/task resume` recreates the worktree it runs from.
 2. **The held-out block**, written after dev's result is read: about $0.03, capped at $0.25.
 3. **The whole selection runs on the pull request's `ci`** (agreement 10). It is not handed off as a
    command.

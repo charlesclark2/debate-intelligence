@@ -716,3 +716,18 @@ ruled on.
   * the ADR-0019 note.
 
 `scripts/task pr --partial`
+
+## Operator records (recorded by the PM, 2026-12-16)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac2 (c): the cold start stays within ADR-0019's target | PARTIAL (after-measurement NOT RUN) | PASS | The after-measurement AM1 to AM5, run by the operator 2026-12-14 to 2026-12-15 (CT), one block at a time, lid open on mains power, not on a Wednesday. See the rows below |
+| AM1, the bucket check | NOT RUN | PASS | Every store complete at `2026.11.03-docx-9` with its `occurrences.jsonl`; AM2's expected counts held |
+| AM2, the restore | NOT RUN | PASS | `exit 0` in 3,559 s; all five stores `MATCH`; 0 docx-7 directories in the copy |
+| AM3, the four season builds | NOT RUN | PASS | hspolicy25: index `823a47c2588567f0`, 53,883 documents, 432,823 occurrences, SQLite 878,616,576 bytes, gzip 322,911,459, 1,324 s, peak RSS 1.32 GB. hsld25: index `cd60dc9d91067e3e`, 37,009 documents, 363,787 occurrences, SQLite 648,847,360, gzip 242,031,879, 291 s, peak RSS 1.57 GB (its first build stopped after 487 s with exit 70 on an `OperationalError` while the disk was full; rebuilt with space freed, so not a code fault). hspolicy24: index `5cf04f6c45948f90`, 48,414 documents, 359,472 occurrences, SQLite 793,366,528, gzip 292,414,751, 705 s, peak RSS 1.19 GB. hsld24: index `262dacf2aa17c86f`, 34,135 documents, 360,762 occurrences, SQLite 610,615,296, gzip 227,460,787, 422 s, peak RSS 1.59 GB. Every index within ac1's 572 to 903 MB estimate |
+| AM4, the loads in the function's image | NOT RUN | PASS | Each of the four seasons loaded by `SearchIndexHolder` in the image (`--network none`, 2,048 MB, 1.16 CPUs): loads 2.97 to 4.07 s (estimate 3 to 6 s), peak memory at most 1.30 GB under the 2 GB cap, no OOM, storage at a swap at most 2.97 GB of 4.29 GB, searches 10 to 134 ms. Default search reads no season, so today's cold start is unchanged |
+| AM5, the deletion (policy 1.18) | NOT RUN | PASS | The restored copy (74,490 files, 46.9 GB) and the four indexes deleted; 0 markers left; 66.9 GB free afterwards |
+
+The Goal is `Succeeded`. No backfile index is published and `TUB_BACKFILE_SEASONS` stays unset: offering a season is a separate step under the evidence search runbook's Backfile seasons. This unblocks `v1-e39-t31` (the provenance line names its season).

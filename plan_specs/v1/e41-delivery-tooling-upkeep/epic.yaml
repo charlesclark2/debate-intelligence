@@ -827,5 +827,59 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e41-t31-smoke-tier-provider-stand-in
+    - id: ext-v1-e09-t15-card-eval-is-decision-grade-with-card-types
+      kind: External
+      name: 'Prerequisite from E09: The card-span evaluation reports paired confidence intervals, an extraction-miss'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t15-card-eval-is-decision-grade-with-card-types
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t15-card-eval-is-decision-grade-with-card-types.yaml
+    - id: t32
+      kind: Task
+      name: 'The card span eval files are under pyright''s include'
+      description: >-
+        tests/evals and the eval scripts are type-checked, and the errors found are fixed.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t32-eval-files-under-pyrights-include.yaml
+        goalRef: v1-e41-t32-eval-files-under-pyrights-include
+      dependsOn:
+      - ext-v1-e09-t15-card-eval-is-decision-grade-with-card-types
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t32-eval-files-under-pyrights-include reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t32-eval-files-under-pyrights-include
+    - id: ext-v1-e01-t28-affected-test-selection
+      kind: External
+      name: 'Prerequisite from E01: scripts/affected_tests.py prints the tests a branch''s changes can break'
+      description: >-
+        Cross-epic prerequisite owned by v1-e01-repo-foundation.
+      inputs:
+        goalRef: v1-e01-t28-affected-test-selection
+        specRef: plan_specs/v1/e01-repo-foundation/t28-affected-test-selection.yaml
+    - id: t33
+      kind: Task
+      name: 'affected_tests.py --run deals tests with --dist worksteal, as CI does'
+      description: >-
+        affected_tests.py --run passes --dist worksteal for both passes.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t33-affected-tests-run-uses-worksteal.yaml
+        goalRef: v1-e41-t33-affected-tests-run-uses-worksteal
+      dependsOn:
+      - ext-v1-e01-t28-affected-test-selection
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t33-affected-tests-run-uses-worksteal reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t33-affected-tests-run-uses-worksteal
 status:
   phase: Pending

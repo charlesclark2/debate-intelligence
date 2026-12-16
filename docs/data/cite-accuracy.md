@@ -116,3 +116,72 @@ Scores, then each field's source; `*` marks a verified field.
 
 pf-027's DOI is not in the local Crossref cache, so its lookup counts as failed, and its page's own
 metadata stands. No other card states a DOI.
+
+## The deterministic arm: htmldate, a PDF's metadata, month dates and harvester fixes
+
+This is the pipeline as of `b8b8e2a`, wired into `cut`. No model takes part. The report is
+`tests/evals/baselines/cites/deterministic__all.json`.
+
+What changed:
+
+* **htmldate** reads a web page's original date, with its fast search only and no date after the day
+  the page was retrieved.
+* **A PDF's document information** (`/Title`, `/Author`), the dates its first page states, and its
+  creation month.
+* **A year and month in a URL's path** (`/2022/02/`), at month precision.
+* **Two harvester fixes:** a meta author tag naming several people with ";" names each, and JSON-LD's
+  HTML entities are read as characters.
+
+Every new candidate is a heuristic. It is never verified, and it is used only where the page states
+nothing better.
+
+| Cards | Cite score | Author | Date | Title | Publication | Quals | First author right | Quals present |
+|---|---|---|---|---|---|---|---|---|
+| all 30 | **0.672** | 0.722 | 0.900 | 0.926 | 0.733 | 0.077 | 22 | 4 |
+| dev 20 | 0.691 | 0.733 | 0.900 | 0.952 | 0.750 | 0.118 | 15 | 3 |
+| held-out 10 | 0.635 | 0.700 | 0.900 | 0.874 | 0.700 | 0.000 | 7 | 1 |
+
+Every integrity count is 0.
+
+**Paired against the baseline**, card by card on all 30, with t15's bootstrap by article (seed
+20261215):
+
+| Score | Baseline | Deterministic | Difference | 95% interval |
+|---|---|---|---|---|
+| cite score, each card's own | 0.648 | 0.691 | +0.043 | [+0.013, +0.083] |
+| author | 0.689 | 0.722 | +0.033 | [+0.000, +0.100] |
+| date | 0.783 | 0.900 | +0.117 | [+0.017, +0.233] |
+| title | 0.869 | 0.926 | +0.056 | [+0.000, +0.146] |
+| publication | 0.733 | 0.733 | 0 | [0, 0] |
+| quals (26 cards) | 0.077 | 0.077 | 0 | [0, 0] |
+
+The cite score compared card by card is each card's own mean, averaged over the cards. A card whose
+gold has no quals averages four fields there. So it differs from the headline, which is the mean of
+the five field means.
+
+The cite score's rise is resolved: its interval excludes 0. ac2's rule is not met by this arm, because
+quals are present on 4 cards, as in the baseline. Quals are the model step's work.
+
+### What changed, card by card
+
+| Card | Change | Where from |
+|---|---|---|
+| pf-004 | date 0 → 1 | htmldate |
+| pf-035 | date 0 → 1 | htmldate |
+| pf-014 | date 0 → 1, at month precision | the URL's `/2022/02/` (the first page states the same month) |
+| ld-007 | author 0 → 1, title 0 → 1; the date stays 0 | `/Author`, `/Title`. The first page states January 2020 and the team cites 2021-01, the disagreement the proposal flagged. |
+| ld-009 | date 0 → 0.5, title 0 → 0.69 | The first page's first month is March 2024, the gold February 2024. `/Title` carries the meeting's place and dates. |
+| pf-008 | no score change | The title now prints an apostrophe, not `&#8217;`. |
+
+Two cautions:
+
+* **ld-009's cite now names a person as its author.** `/Author` names the file's maker, where the gold
+  is the ILO. Its author score was 0 before and is 0 now, but the cite prints a wrong name. It is
+  marked unverified, like every heuristic.
+* **htmldate can take a modified date for a published one.** An invented page whose only metadata is
+  `article:modified_time`, beside a visible date, got the modified date. It did not happen on the
+  golden pages. Wherever both htmldate and an explicit source state a date, they agree.
+
+The meta author split names pf-027's second author in a candidate. The JSON-LD's single author still
+ranks above it, so the score does not change until a step chooses between them.
+

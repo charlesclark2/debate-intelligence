@@ -120,7 +120,7 @@ weakest type** ([What the labels show](#what-the-labels-show-by-type)).
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach approves the per-type guidance text (operator), and the oracle experiment's paired result, overall and per type, is in docs/data (operator records) | NOT RUN (half met) | **The coach approved the third draft on 2026-12-15**, and answered CQ1 and CQ2; 1.4.0 carries the approved text with CQ2's rule ([The text 1.4.0 carries](#the-text-140-carries)). The paired result needs the operator's three recording days ([Operator follow-ups](#operator-follow-ups)), so it is not in docs/data yet. |
+| ac1: the coach approves the per-type guidance text (operator), and the oracle experiment's paired result, overall and per type, is in docs/data (operator records) | NOT RUN (half met) | **The coach approved the third draft on 2026-12-15**, answered CQ1 and CQ2, and after the build approved 1.4.0's wording of CQ2; 1.4.0 carries the approved text with CQ2's rule ([The text 1.4.0 carries](#the-text-140-carries)). The paired result needs the operator's three recording days ([Operator follow-ups](#operator-follow-ups)), so it is not in docs/data yet. |
 | ac2: if it goes, the type reaches card.select from --need and --argument for both search --auto-cut and cut, with the no-type fallback, by tests shown failing first; if not, the report says why and nothing is wired | NOT RUN | Depends on ac1's result. Nothing is wired: `cut` and `search --auto-cut` still call the version they used before, with no type. |
 | Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider` → `279 passed in 21.43s`. |
 
@@ -382,9 +382,10 @@ third draft's, widened to the coach's CQ2 answer: whole paragraphs at both ends,
 
 It overrides two lines of 1.2.0's system message for a typed cut: "start at the beginning of a
 sentence" when a paragraph's opening is off the claim, and "use more than one [passage] only to leave
-out a stretch that is off the argument". **The coach approved the C5 sentence; this wording of CQ2 is
-the session's.** If the coach wants it changed, that is a new version before the first recording,
-since recorded answers are keyed to the prompt's text.
+out a stretch that is off the argument". **The coach approved the C5 sentence, and on 2026-12-15 approved
+this wording of CQ2 as 1.4.0 carries it,** after the build. The wording is the session's, from the
+coach's own words, so the coach read it before any recording: recorded answers are keyed to the
+prompt's text, and a change would have been a new version.
 
 **CQ2 against the coach's 30 cards** (the same read-only counts as C5's, no text printed):
 
@@ -861,8 +862,8 @@ None so far. The scope amendment for `scripts/` was ruled (Q4 A) and is in the s
   type to the call. Carrying it through `cut` and `search --auto-cut` is ac2's wiring.
 * **`run.sample` is written only when set**, as `replay_of` and `prompt_routes` are, so no committed
   report changes and no pinned key set grows.
-* **The CQ2 wording is the session's,** from the coach's own words. It is locked in 1.4.0; a change
-  is a new version before the first recording.
+* **The CQ2 wording is the session's,** from the coach's own words, and locked in 1.4.0. The coach
+  approved it as written on 2026-12-15, before any recording.
 
 ## Operator follow-ups
 

@@ -663,6 +663,22 @@ After the sync onto dev with v1-e09-t16 (PR #1045) and the setting (`31e3f82`):
 | `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | `OK: no '#' comments in 780 shell code blocks in 299 Markdown files` |
 | `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` |
 
+### Final checks, after held-out (on `9eab3d9`)
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Stopped at the 600-second limit** again, so the rest is left to the pull request's `ci`: the second case of agreement 10, since the branch touches no shared test ground. `851 of 851 test files (100.0%) chosen in 28.9 s from 27 changed files`. On 11 workers over 25843 items, the `not slow` pass reached 96% with no failure and no error. The slow pass was not reached. The load was 3 to 5 at the end. |
+| `tests/evals/card_spans` by name (`-n 6 -m "not live"`), after the report was listed | `275 passed in 5.96s` |
+| `tests/evals/card_spans/test_dev_routing.py` | `10 passed in 0.33s` |
+| `uv run --frozen ruff format --check .` | `2366 files already formatted` |
+| `uv run --frozen ruff check .` | `All checks passed!` |
+| `uv run --frozen lint-imports` | `Contracts: 22 kept, 0 broken.` |
+| `uv run --frozen python scripts/check_thin_handlers.py` | `OK: 79 CLI command and API route handlers within 25 statements` |
+| `uv run --frozen pyright` (whole project) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen python scripts/check_links.py` | `OK: 4237 relative links and anchors in 769 Markdown files` |
+| `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | `OK: no '#' comments in 781 shell code blocks in 301 Markdown files` |
+| `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` |
+
 ## Files changed
 
 * **`prompts/`**: `card/markup@1.3.0.md` (new), `prompts.lock.json` (1.3.0 locked).

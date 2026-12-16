@@ -876,7 +876,8 @@ None so far. The scope amendment for `scripts/` was ruled (Q4 A) and is in the s
   "Model spend"), checked offline to reach the harness's settings (`10.0` without it, `16.0` with a
   test value). $18 is the day's $11.18 plus two recordings at their `--max-cost 3`, with $0.82 to spare;
   `--max-cost 3` per run and the month-to-date allowance still hold. Nothing committed changes.
-  For the PM to confirm after the fact; Day 2 and Day 3 run as written unless the coach overrides again.
+  **The PM confirmed it on 2026-12-16 as a one-time exception:** Days 2 and 3 run under dev's $10 day,
+  shared with v1-e09-t20, by Q3's rule.
 
 ## Decisions and assumptions
 
@@ -909,8 +910,9 @@ on Sonnet 5.5 at effort high, card.markup on Sonnet 4.6. Each recording is cappe
 and goes into its own cassette root under `~/.debate-intelligence/t17-type-guidance/`, outside every
 checkout. Nothing is committed by them.
 
-**Before each block (Q3 A):** on a day v1-e09-t13 also records, run the block only while t13's
-planned spend plus $4.23 stays under dev's $10.
+**Before each block (Q3 A):** dev's $10 day is shared with v1-e09-t20 (the PM's review of
+2026-12-16; v1-e09-t13 before it). On a day t20 also records, run the block only while t20's planned
+spend plus $4.23 stays under $10. No budget override: Day 1's was a one-time exception.
 
 **What each takes.** About $1.78 a recording, $3.53 a pair. Expect roughly 12 to 30 minutes a
 recording, from t16's 8 to 20 minutes for its 20 dev cards. Each block stops before any call on a
@@ -954,8 +956,9 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=1; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
 ```
 
-**Day 2:** not on Wednesday 2026-12-16; Thursday 2026-12-17 at the earliest. Run as written; if the
-day's budget refuses it, the coach's override is used as on Day 1.
+**Day 2:** not on Wednesday 2026-12-16; Thursday 2026-12-17 at the earliest. Run as written, under dev's
+$10 day; if the day's budget refuses it, run it on a later day, never with an override (the PM's
+review of 2026-12-16).
 
 
 ```zsh
@@ -1072,9 +1075,16 @@ pf-003's golden label starts at its paragraph's first word (from v1-e09-t17, CQ1
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (as a partial close)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-16. The session recorded the review at the PM's request, as the PM
+wrote it.
 
 **Notes:**
+
+* The build matches the rulings; nothing is wired, prod routing and `config/promoted.yaml` unchanged.
+* The Day 1 daily-budget override ($18, coach-approved) is CONFIRMED as a one-time exception; Days 2
+  and 3 run under dev's $10 day, shared with v1-e09-t20, per Q3's rule.
+* The affected set stopped at 600 s at 97% with no failure; the rest goes to CI.
+* ac1's paired result and ac2 stay open. The Goal stays InProgress.

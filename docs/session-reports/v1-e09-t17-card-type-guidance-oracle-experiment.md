@@ -844,6 +844,17 @@ the repository.
 
 None so far. The scope amendment for `scripts/` was ruled (Q4 A) and is in the spec.
 
+* **Day 1 records above dev's $10 a day, by the coach's override (2026-12-15).** The PM's brief says
+  the operator records within dev's $10 a day. Day 1's block, run as written, made no call: both
+  recordings stopped at `BudgetExceededError` (per-day, $11.1785 of $10 already spent or held that
+  day; the month $21.4606 of its $48.3871 accrued), each `exit=2`. The coach asked to override the
+  cost to prove the experiment out. Day 1 runs again with `DEBATE_MODELS__BUDGET_USD_DAILY=18` on each
+  recording command only: the supported operator override (`docs/process/branching-and-environments.md`,
+  "Model spend"), checked offline to reach the harness's settings (`10.0` without it, `16.0` with a
+  test value). $18 is the day's $11.18 plus two recordings at their `--max-cost 3`, with $0.82 to spare;
+  `--max-cost 3` per run and the month-to-date allowance still hold. Nothing committed changes.
+  For the PM to confirm after the fact; Day 2 and Day 3 run as written unless the coach overrides again.
+
 ## Decisions and assumptions
 
 * **The draft rests on dev-card figures**, the research's section 5 and the coach's answers.
@@ -888,7 +899,16 @@ cost and figures, such as `...__sample-1: cost $1.7... ; all macro over 30 cards
 `exit=2` means it stopped before scoring, and the line above says why. Paste back both figure lines
 and both exit lines.
 
-**Day 1:**
+**Day 1 was refused by the day's budget** (2026-12-15: $11.1785 of $10 already spent or held), and
+runs again with the coach's override, [under Deviations](#deviations-from-the-spec). The override is
+set on each recording command only, so the block's own `DEBATE_` check still passes:
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=1; DEBATE_MODELS__BUDGET_USD_DAILY=18 uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; DEBATE_MODELS__BUDGET_USD_DAILY=18 uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
+```
+
+**Day 1, as first written (refused by the day's budget):**
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment

@@ -178,16 +178,16 @@ so the guard is what the test depends on.
 
 ## Checks run before this report
 
-On this branch synced onto `dev` at `dac524a`, before this report's commit. The node command ran before the sync, and every other row after it.
+On this branch synced onto `dev` at `dac524a`, before this report's commit, except where a row says otherwise.
 
 | Check | Command | Result |
 |---|---|---|
-| The node's command | `uv run pytest packages/debate_core/tests -k "cite or citation"` | 1445 passed, 2 xfailed in 37.8 s |
+| The node's command | `uv run pytest packages/debate_core/tests -k "cite or citation"` | 1445 passed, 2 xfailed (37.8 s before the sync; 77.3 s after it, on a loaded machine) |
 | The affected set | `uv run scripts/affected_tests.py --run --slow` | refused: "The whole selection is affected: packages/debate_core/pyproject.toml is shared test ground. CI runs it on the pull request; a session does not (working agreement 10)." Before the pyproject edit (`--head` at the commit before it), it selected 864 of 864 files (100%), because the root conftest imports the settings model. |
 | In its place: every test importing a changed module, plus `tests/architecture` and `tests/specs`, CI markers then the slow tier, as `--run --slow` runs them, under `hard_stop.py 600` | the 152 paths, run through `affected_tests`' own `CI_MARKERS` and `run_slow_tests` | before the sync: 1 failed, 6310 passed in 277 s. The failure was `test_factory.py`'s pinned list of model settings, fixed in `795ca4d`, then 48 passed with its neighbours. Slow tier: 1 file, no slow items, passed. **After the sync** (154 paths, with t17's two `card_selection` test files): 6349 passed in 279 s, no failure; slow tier: 1 file, no slow items, passed |
 | Format | `ruff format --check .` | 2399 files already formatted |
 | Lint | `ruff check .` | all checks passed |
-| Types | `pyright` (whole project, as CI) | 0 errors, 0 warnings |
+| Types | `pyright` (whole project, as CI) | 0 errors, 0 warnings, under a 300-second bound. At 115 s it was stopped while another worktree's test run held the load near 50. |
 | Imports | `lint-imports` | 22 contracts kept, 0 broken. A planted `import htmldate` in `debate_core.retrieval` breaks "The extraction libraries stay inside…" with this task's edit, and is kept without it. |
 | Specs | `uv run scripts/validate_specs.py` | OK: 727 files, 41 epics, 664 tasks, 22 releases |
 | Docs | `check_command_blocks.py`, `check_links.py`, `check_thin_handlers.py` | no `#` comments in 779 blocks in 304 files, this report included (`--base origin/dev`); 4278 links and anchors; 79 handlers within 25 statements (before the sync) |
@@ -732,7 +732,7 @@ C5. Please confirm the 16 gold entries in the table "The gold entries the coach 
 |---|---|---|
 | ac1: the cite metric scores each field on the golden cards by tests shown failing first, and the current pipeline's score is recorded in docs/data | PASS | Red against a skeleton: 53 failed, 8 passed (the 8 expect the skeleton's zero or empty answer). Green: 61 passed. `uv run scripts/run_cite_eval.py --arm baseline --split all` gives cite score 0.630 (author 0.689, date 0.783, title 0.869, publication 0.733, quals 0.077). It is recorded in [`docs/data/cite-accuracy.md`](../data/cite-accuracy.md), with the report in `tests/evals/baselines/cites/baseline__all.json`. |
 | ac2: htmldate dates and model-written quals raise the metric on dev by the paired comparison (operator records), quals always flagged unverified | NOT RUN | Needs the operator's recordings of `cite.choose` 1.0.0 ([the blocks](#the-operators-recording-blocks-dev-first-one-at-a-time)). Two parts are shown so far. The htmldate half: the deterministic arm raises the cite score +0.043 [+0.013, +0.083], with the date field going from 0.783 to 0.900, but it fails the rule's (d). The flag half: a quals the model writes is source `model`, which the domain refuses to mark verified (tests and mutants above). |
-| Node: `uv run pytest packages/debate_core/tests -k "cite or citation"` | PASS | 1445 passed, 2 xfailed in 37.8 s |
+| Node: `uv run pytest packages/debate_core/tests -k "cite or citation"` | PASS | 1445 passed, 2 xfailed, before and after the sync |
 
 ## Files changed
 

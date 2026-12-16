@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t13-card-markup-for-sonnet-5-5` |
-| Session status | IN PROGRESS: built, synced after v1-e09-t16's merge, the dev-only setting added unset; waiting on the operator's dev recording, then held-out once (ac2) |
+| Session status | IN PROGRESS: built, synced, the dev-only setting added unset; dev recorded and read (2026-12-15); waiting on the operator's held-out recording, once (ac2) |
 
 ## Summary
 
@@ -26,10 +26,22 @@ with every test written red first:
 read where `cut` builds its `CardSelector`, with its tests red first
 ([The dev-only setting](#the-dev-only-markup-version-setting-after-the-sync)).
 
-**What is left, in order:** the operator records dev once
-([Operator follow-ups](#operator-follow-ups): the setup block, then the dev block); after its result,
-held-out once; then the comparison goes into docs/data and dev's markup route moves only on the ruled
-rule (Q6). The Goal stays `InProgress`.
+**Dev is recorded** ([The dev recording](#the-dev-recording-2026-12-15)). Every one of its 51 calls
+was answered by Sonnet 5.5. Selection holds: F1 0.561 against the hybrid's 0.530 on the same cards.
+1.3.0 underlines about as densely as the coach (the median card at 1.05 times the coach's share, against
+the hybrid's 1.53). Underline precision is 0.482 against the hybrid's 0.391, and highlight precision
+0.334 against 0.212. **Underline recall barely moves:** 0.330 against the hybrid's 0.324 and Sonnet 4.6's
+0.407, and Q6 needs 0.424412 on held-out. No difference on dev is resolved. On these figures held-out is
+unlikely to meet Q6, so dev would stay on the hybrid (M2).
+
+**One fix before held-out, a second Deviation:** the harness named the run
+`…__claude-sonnet-5-5+anthropic.claude-sonnet-4-6__dev` though Sonnet 4.6 answered nothing. It named
+`model.repair` by its class route, not by the route a repair is sent on. The name is now the models the
+calls are sent to (`b734657`); the committed reports' names are unchanged.
+
+**What is left, in order:** the operator records held-out once
+([Operator follow-ups](#operator-follow-ups)); then the comparison goes into docs/data and Q6 is
+applied. The Goal stays `InProgress`.
 
 **Where to look first:**
 
@@ -444,6 +456,71 @@ restored with `git checkout HEAD --`; no Hypothesis test is involved, so agreeme
 | A passage edge does not end a word | SURVIVED, then CAUGHT once the test underlined only the clipped "o" (`4c113a3`) |
 | The summary's versions compared as text | CAUGHT (`1.10.0`) |
 
+### The dev recording (2026-12-15)
+
+The operator ran the setup and dev blocks on 2026-12-15 (a Tuesday). The three lines pasted back:
+`record exit=0`, `20 cards (20 cases), 51 calls, 3 repairs, unsupported_text_rate 0.000`, and `cost
+$2.1226 (252270 input, 161803 output tokens); dev macro over 20 cards: selection F1 0.561, underline
+recall 0.330, read-text completeness 0.355; 0 refused`. The run also printed `structured output failed
+validation` three times, as many as the run's repairs.
+
+**Every call went to Sonnet 5.5.** This was read from the recorded cassettes' answering routes, model
+ids and token counts only, in the operator's root:
+
+| Prompt | Calls | Route | Input / output tokens | Cost at Sonnet 5.5's prices |
+|---|---|---|---|---|
+| card.select 1.1.0 | 20 | anthropic_api `claude-sonnet-5-5`, medium | 150420 / 6454 | $0.3654 |
+| card.markup 1.3.0 | 28 (20 first, 8 re-prompts) | the same | 89184 / 134914 | $1.5275 |
+| model.repair (all three of card.markup 1.3.0) | 3 | the same | 12666 / 20435 | $0.2297 |
+
+The report's own `answered_by` is `["claude-sonnet-5-5"]`. The cost was over the $1.0 to $1.6 estimate:
+1.3.0's markup answers ran to about 4800 output tokens a call.
+
+**The replay reproduces the recording.** It was replayed offline under the name the recording was made
+with, before the naming fix, with reports into a scratch folder:
+`card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6__dev: this replay
+reproduces the recording`. After `b734657` the same replay is named
+`card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5__dev`, and its `measurements()` equal the first
+replay's.
+
+**Dev, macro over the 20 cards**, from the replayed report and the committed reports' dev aggregates:
+
+| Who | Selection F1 | Underline P | Underline R | Underline R within the selection | Highlight P | Highlight R | Read-text completeness | Refused |
+|---|---|---|---|---|---|---|---|---|
+| Candidate: 1.3.0 on Sonnet 5.5 | 0.561 | 0.482 | 0.330 | 0.546 | 0.334 | 0.232 | 0.355 | 0 |
+| The hybrid: 1.1.0 on Sonnet 4.6 | 0.530 | 0.391 | 0.324 | 0.632 | 0.212 | 0.219 | 0.339 | 0 |
+| Sonnet 4.6 alone | 0.515 | 0.383 | 0.407 | 0.662 | 0.179 | 0.221 | 0.452 | 0 |
+| Sonnet 5.5 alone on 1.1.0 | 0.534 | 0.635 | 0.157 | 0.301 | 0.520 | 0.120 | 0.220 | 0 |
+
+**Paired, by article, seed 20261215, dev split**, from `scripts/compare_card_span_reports.py --split dev`:
+
+| Against | Metric | Baseline | Candidate | Difference | 95% interval | Resolved |
+|---|---|---|---|---|---|---|
+| The hybrid | Selection F1 | 0.530 | 0.561 | +0.030 | -0.033 to +0.100 | no |
+| The hybrid | Underline R | 0.324 | 0.330 | +0.006 | -0.115 to +0.137 | no |
+| The hybrid | Underline F1 | 0.324 | 0.335 | +0.012 | -0.066 to +0.094 | no |
+| Sonnet 4.6 | Selection F1 | 0.515 | 0.561 | +0.046 | -0.037 to +0.130 | no |
+| Sonnet 4.6 | Underline R | 0.407 | 0.330 | -0.076 | -0.224 to +0.070 | no |
+| Sonnet 4.6 | Underline F1 | 0.339 | 0.335 | -0.003 | -0.076 to +0.074 | no |
+
+**Underline density, the median card:** the coach underlines 0.416 of the selection. The candidate
+underlines 0.395, 1.049 times the coach's share on the same card. The hybrid underlines 0.496 (1.527
+times) and Sonnet 4.6 alone 0.535 (1.446 times).
+
+**The share check (Q1), from the local detail, as counts:**
+
+* First answers: median share 0.280. 8 of 20 were below 25%, 12 inside the band, none above.
+* All 8 were re-asked, and all 8 second answers were nearer the band and kept. 6 of them land inside
+  25-60%; 2 stay below.
+* Kept answers: median 0.377. 18 of 20 are inside the band and 2 below.
+* The re-asked cases: ld-009, pf-004, pf-011, pf-024, pf-026, pf-027, policy-003, policy-014.
+
+**What it says.** 1.3.0 more than doubles Sonnet 5.5's own underline recall on 1.1.0 (0.157 to 0.330),
+at near the coach's density and with better precision than either 4.6 arm. But within the selection it
+finds fewer of the coach's underlined words than 4.6 (0.546 against 0.662). At the same density, it
+underlines different words from the coach more often than 4.6 does. Q6's recall bar is 4.6's, so dev
+predicts M2. The rule is read on held-out, and Q5 rules one held-out recording.
+
 ## Plan nodes
 
 | Node | Status | Notes |
@@ -516,6 +593,9 @@ After the sync onto dev with v1-e09-t16 (PR #1045) and the setting (`31e3f82`):
   (`_card_markup_version`); `packages/debate_cli/tests/test_cut_command.py` (three tests);
   `packages/debate_core/tests/application/test_card_markup_version_setting.py` (new);
   `packages/debate_core/tests/integrations/models/test_factory.py` (the settings pin).
+* **After the dev recording:** `scripts/run_card_span_eval.py` (`stem_model`, public, names a repair by
+  the route it is sent on; Deviation 2) and `tests/evals/card_spans/test_card_span_runner.py` (two tests,
+  eight cases).
 
 ## Deviations from the spec
 
@@ -526,6 +606,26 @@ After the sync onto dev with v1-e09-t16 (PR #1045) and the setting (`31e3f82`):
    harness option to replay `card.select`) holds. Added to the spec's packages with a comment saying it
    is the session's addition, for the PM to confirm. t16 changes the same script elsewhere
    (`_write_detail`, the folder checks), not this function.
+
+2. **`scripts/run_card_span_eval.py`'s report name changes for one case** (`b734657`), found in the dev
+   recording. `stem_model` named `model.repair` by `prompt_routes.get("model.repair", route)`, the class
+   route. Since v1-e09-t16 a repair is sent on the route of the call it repairs (`held_to`). The
+   candidate puts both card prompts on Sonnet 5.5, so its name said `+anthropic.claude-sonnet-4-6`
+   though 4.6 answered nothing. The name is now built from `held_to`'s routes, for the two card prompts
+   and for a repair of each.
+   * The committed reports' names, the hybrid's and t16's `@high` ones, are unchanged:
+     `tests/evals/card_spans` passes whole (274), with its tests of every committed report.
+   * Red first: 3 of 8 new cases failed on the name, and the 5 whose names must not change passed. The
+     function was first made public with its behaviour unchanged, so the red run failed for the name and
+     not on an import.
+   * One mutant, repairs left out of the name, was CAUGHT.
+   * Every test file that imports the script passes: `tests/evals/card_spans` (`274 passed in 6.20s`), and
+     `tests/scripts/test_compare_evals.py` with `tests/scripts/test_run_card_span_eval_claude_routes.py`
+     (`74 passed in 1.55s`). Afterwards `ruff format --check`, `ruff check`, whole-project `pyright` (0
+     errors) and `validate_specs` passed. The affected set was not run again: it ran after the sync,
+     and this change reaches only those files.
+   * The file is in the spec's packages (Deviation 1); this is a second change to it, for the PM to
+     confirm.
 
 ## Decisions and assumptions
 
@@ -611,8 +711,12 @@ if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif en
 
 ### Held-out, once, only after dev's result is back
 
-Run it only after the dev block printed `record exit=0`, its three lines are pasted back, and the
-session has replayed dev and read its figures (cost, refusals, the shares). Run it once: the spec allows
+Dev's result is back and read ([The dev recording](#the-dev-recording-2026-12-15)), and the block
+below is now the one to run. Since `b734657` its lines name the run
+`card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5__held-out`, with no `+anthropic.claude-sonnet-4-6`.
+Expect about $1.0 to $1.3 and 4 to 15 minutes: dev cost $2.12 for twice the cards. Dev's settings refuse
+past $10 in a day, so add whatever else ran on dev that day. The block refuses a Wednesday, so run it
+before midnight on a Tuesday or from Thursday on. Run it once: the spec allows
 held-out once per candidate. It records into the same root as dev, so that `--split all` replays from
 one root. If it fails, paste the failure and wait; it is not run again.
 

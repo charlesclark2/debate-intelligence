@@ -29,6 +29,10 @@ If the model cannot be used (nothing was recorded for it, it could not be reache
 make sense, or the budget did not allow the call), the tool searches your sentence as it is, prints
 `Argument: none` and `Need: none`, and a `Warning:` line says why. The find still goes on.
 
+If a search provider turns queries away, for example `Skipped: crossref: 1 of 4 queries answered HTTP
+429, 3 not sent while holding off as it asked`, a `Skipped:` line after `Ranked` names it and says why,
+and the find still cuts from what the other providers found.
+
 ## What it cuts
 
 The results are cut in rank order, skipping any that are paywalled, blocked or closed to robots, until

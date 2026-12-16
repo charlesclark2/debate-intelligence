@@ -46,6 +46,14 @@ spec:
     #   paragraph waits in the report.
     # Q6 A: with the type given, the paragraph names argument_role (answers and kritik: the link
     #   aimed at). Q7 A: with no type, cut calls the version it uses today, unchanged.
+    # PM rulings, second round, 2026-12-15:
+    # Q8 A: kritik golden cards go in a separate set, tests/fixtures/golden_cards_kritik/, with its own
+    #   split and types files, grouped by article per t03's rule. The 30-card corpus, split.json,
+    #   card_types.json and the committed reports stay unchanged. "Overall" stays the 30 cards;
+    #   kritik is judged as a type (mean not worse by more than 0.05), and its reading is in-sample.
+    # Q9 A: cards 4 and 5 record the Lancaster accepted-manuscript PDF's link, as one article (one
+    #   cluster, one split), if its snapshot holds both cards' text.
+    # Q10 A: card 11 stays out unless the count is short of 5; if it is, the session stops for the PM.
     packages:
       - scripts/run_card_span_eval.py
       - scripts/compare_card_span_reports.py

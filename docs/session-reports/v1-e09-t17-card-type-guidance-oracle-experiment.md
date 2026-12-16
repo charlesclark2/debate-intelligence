@@ -6,9 +6,24 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t17-card-type-guidance-oracle-experiment` |
-| Session status | BLOCKED: stopped at the guidance text's third draft, which follows the coach's second-round corrections (uniqueness may predict; no card starts mid-paragraph). Nothing is built until the coach approves it. Separately, adding kritik golden cards waits on the operator's source fetch and the PM's choice of how they are added. <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | BLOCKED: stopped at the guidance text's third draft, which follows the coach's second-round corrections (uniqueness may predict; no card starts mid-paragraph). Nothing is built until the coach approves it. Separately, the kritik golden cards wait on the operator's two fetches (the ten sources, and the Lancaster manuscript PDF by Q9 A). The PM ruled how they are added (Q8 to Q10 A, second round). <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
+
+**The PM's second round (2026-12-15)** ruled Q8, Q9 and Q10 all A
+([The PM's rulings](#the-pms-rulings-of-2026-12-15)):
+
+* **Q8 A:** the kritik cards go into a separate set;
+* **Q9 A:** the operator's fetch of the Lancaster manuscript PDF is under
+  [Operator follow-ups](#operator-follow-ups);
+* **Q10 A:** card 11 stays out unless the count is short of 5.
+
+The spec carries all three as comments.
+
+**The coach's lines in that round** came as the template's placeholders ("approved [or:
+correction]"), not as answers. So **ac1's approval is still open.** The coach approves the third
+draft, which follows the coach's later corrections C4 and C5, and answers CQ1 and CQ2. **Q11** waits
+for the PM.
 
 **Third draft (the coach's second round, 2026-12-15).** The coach reviewed the six paragraphs and
 gave two corrections ([The coach's answers](#the-pms-rulings-of-2026-12-15)):
@@ -84,6 +99,16 @@ The checks run before this report are under [Checks before the report](#checks-b
 | Q5, kritik | **amended** | With at least 5 kritik golden cards, kritik is a tested type: 1.4.0 carries six paragraphs, under the same go rule. Otherwise kritik renders no block, and its paragraph waits in this report. |
 | Q6, argument_role | **A** | With the type given, the paragraph names the role. For answers and kritik, the model names the link the card is aimed at. |
 | Q7, no type known | **A** | `cut` calls the version it uses today, unchanged. |
+
+**The PM's second round, 2026-12-15:**
+
+| Question | Ruling | What it means here |
+|---|---|---|
+| Q8, how kritik cards are added | **A** | A separate set, `tests/fixtures/golden_cards_kritik/`, with its own split and types files, grouped by article by t03's rule. The 30-card corpus, `split.json`, `card_types.json` and the committed reports stay unchanged. "Overall" stays the 30 cards, and kritik is judged as a type: its mean not worse by more than 0.05. The report and docs/data say that this experiment's kritik reading is in-sample, because the paragraph was drafted from these cards. |
+| Q9, cards 4 and 5 | **A** | The operator fetches the Lancaster accepted-manuscript PDF ([block](#fetch-the-lancaster-accepted-manuscript-for-cards-4-and-5-q9-a)). If its snapshot holds both cards' text, both record that link as one article: one cluster, one split. |
+| Q10, card 11 | **A** | Left out unless the count is short of 5. If it is short, the session stops and tells the PM. |
+
+The same round's coach lines were the template's placeholders, not answers; ac1's approval stays open.
 
 **The coach's answers on the guidance text** (ac1's approval, first round):
 
@@ -371,12 +396,19 @@ publisher, which serves the full text only if the article is open access.
 The fetch settles it. After the fetch, the session checks each snapshot against its card's text
 offline, as counts only, and brings the count to the PM before anything is imported.
 
-### How they would be added (Q8)
+### How they are added (Q8 A)
+
+**Ruled A on 2026-12-15:** a separate kritik set. **This experiment's kritik reading is in-sample:**
+the kritik paragraph was drafted from all 11 linked cards, these included, so its kritik row says
+how well the paragraph fits the cards it came from. It does not say how the paragraph does on new
+ones. docs/data will say the same beside the kritik row.
+
+The reasoning behind the ruling:
+
 
 **Committed baselines replay against the whole corpus.** The harness replays a committed report
 against the current corpus and `split.json` (`scripts/run_card_span_eval.py`, line 772 on). A case
-added to the 30-card corpus has no cassette in any committed report's folder, and it changes the
-So adding kritik cases there would stop every committed `--split all` report from reproducing,
+added to the 30-card corpus has no cassette in any committed report's folder. So adding kritik cases there would stop every committed `--split all` report from reproducing,
 because the new cases have no recorded answers. That includes the report `config/promoted.yaml`
 names. (The harness records the split's digest in a report, but does not check it on a replay.) The harness already takes `--fixtures`
 and `--split-file`, so a separate kritik set needs no change to the gate's inputs.
@@ -445,7 +477,7 @@ together.
    sends `card_type` only to a version whose template reads it.
 3. **The harness and the comparison:** the coach's type for a guided version, sample names, and the
    refusal of two reports of one name.
-4. **If the PM rules Q8 to Q10:** the kritik set's import, record and label steps. Its import asks
+4. **The kritik set (Q8 to Q10 A):** its import, record and label steps. Its import asks
    the coach's attestation by ID, interactively, so the operator runs it.
 5. **The operator's recordings**, one block per day for three days, with t16's guards.
 6. **The session's replays and comparison.** The result goes into docs/data, and the rule is applied.
@@ -460,11 +492,12 @@ stays out of the markup prompts.
 
 ## Questions for the PM
 
-The coach approves the third draft. The PM rules on Q8 to Q11, after the fetch's count where the
-question says so. Paste-ready:
+The coach approves the third draft and answers CQ1 and CQ2. The PM rules on Q11. Q8 to Q10 were
+ruled A in the PM's second round, and stay below for the record. Paste-ready:
 
 ```text
-v1-e09-t17, third round (session report, Questions for the PM). Q1-Q7 were ruled on 2026-12-15.
+v1-e09-t17, third round (session report, Questions for the PM). Q1-Q7 were ruled on 2026-12-15,
+Q8-Q10 (all A) in the PM's second round. Open: the coach's approval with CQ1 and CQ2, and Q11.
 
 For the coach: the third draft (ac1's approval)
   Changed since your second-round corrections, both in the report under "The six paragraphs":
@@ -482,7 +515,7 @@ For the coach: the third draft (ac1's approval)
   CQ2. When a card is cut as more than one passage, does C5 apply to each passage's start, or only
        to the card's first? 1.2.0 already starts all 6 of its later passages at a paragraph.
 
-Q8. How kritik golden cards are added, once the fetch shows at least 5 can be.
+Q8 (ruled A). How kritik golden cards are added, once the fetch shows at least 5 can be.
   A (recommended): a separate kritik set, tests/fixtures/golden_cards_kritik/, with its own split
      file (t03's rule, grouped by article: if all 10 articles get in, 7 dev and 3 held-out) and
      its own types file. It is recorded beside each sample with the harness's existing --fixtures
@@ -499,7 +532,7 @@ Q8. How kritik golden cards are added, once the fetch shows at least 5 can be.
   later prompt work (t13's markup, t19's examples). Under A, this experiment's kritik reading is
   in-sample either way; the report will say so.
 
-Q9. Cards 4 and 5 (one article) record the Lancaster EPrints record page, whose stored text is the
+Q9 (ruled A). Cards 4 and 5 (one article) record the Lancaster EPrints record page, whose stored text is the
     abstract. The card's text carries a line-numbered manuscript's stray numbers.
   A (recommended): the operator opens the record page, copies the accepted manuscript PDF's link,
      and fetches it too. If its snapshot holds both cards' text, the two cases record that link.
@@ -507,7 +540,7 @@ Q9. Cards 4 and 5 (one article) record the Lancaster EPrints record page, whose 
   B: leave both out.
   Why A: it is the likeliest way to two more cards after the open pages, at the cost of one fetch.
 
-Q10. Card 11 has no link or DOI in its cite, so the importer leaves it out.
+Q10 (ruled A). Card 11 has no link or DOI in its cite, so the importer leaves it out.
   A (recommended): leave it out, unless the count is short of 5.
   B: the coach adds its source link to the cite in their file now, and the session lists the file again.
   Why A: adding a link changes the coach's card file for one card that is 6,386 words long, about six
@@ -595,10 +628,34 @@ was retrieved and stored. Exit 3 means it was not accessible, and the report giv
 mix of the two is a result: paste the ten lines back. A `STOP:` line means nothing was fetched.
 
 The session then reads the ten reports and checks each stored snapshot against its card's text,
-offline, as counts only. It brings the count to the PM with Q8 to Q10.
+offline, as counts only. If fewer than 5 cards hold up, card 11 is not added: the session stops and
+tells the PM (Q10 A).
 
-**For Q9 A, if the PM rules it:** the manuscript PDF's link from card 4's record page, fetched the
-same way. The block for it follows the ruling.
+### Fetch the Lancaster accepted manuscript for cards 4 and 5 (Q9 A)
+
+**What it does.** It reads card 4's EPrints record page and takes the one PDF link of that record.
+It then fetches that link, the way the first block fetches the ten sources. The snapshot goes into
+the local dev store, and the JSON report goes to `card-04-05-manuscript.json` beside the others.
+Nothing is imported. The block stops before any fetch in two cases:
+
+* a `DEBATE_` override is set in the shell;
+* the record page shows no PDF link, or more than one. It then prints what it found.
+
+It makes no model call. Expect under a minute.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else F=${HOME}/.debate-intelligence/t17-kritik-fetches; mkdir -p ${F}; L=$(curl -sL https://eprints.lancs.ac.uk/id/eprint/143765/ | grep -oE 'https://eprints\.lancs\.ac\.uk/id/eprint/143765/[^"<> ]+\.pdf' | sort -u); if [ "$(echo "${L}" | grep -c .)" != 1 ]; then echo "STOP: expected one PDF link on the record page, found:"; echo "${L}"; else echo "pdf ${L}"; DEBATE_ENV=dev uv run --frozen debate-research fetch "${L}" --json > ${F}/card-04-05-manuscript.json; echo "cards 04 05 exit $?"; fi; fi
+```
+
+**What success looks like:** a `pdf https://eprints.lancs.ac.uk/id/eprint/143765/….pdf` line, then
+`cards 04 05 exit 0`.
+
+* **Exit 3:** the PDF is not accessible, and the JSON gives the status.
+* **A `STOP:` line:** nothing was fetched.
+
+Paste back whatever it prints. If the snapshot holds both cards' text, cards 4 and 5 record that
+link as one article (Q9 A).
 
 ## Follow-up work
 

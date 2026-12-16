@@ -10,30 +10,37 @@
 
 ## Summary
 
-**Recommended: a partial close (`scripts/task pr --partial`), 2026-12-15.** The build is done, tested
-and checked, and Day 1 of the three recording days is in. Day 2 cannot run before Thursday 2026-12-17
-(2026-12-16 is a Wednesday), and holding the reviewed build in a worktree until then gains nothing:
+**Q13 A (the PM, 2026-12-16): the three recording days start again on the synced code.** The sync
+brought in t13's new markup answer schema, and Day 1's repairs no longer replay. Day 1 is recorded
+again, from Thursday 2026-12-17, into `~/.debate-intelligence/t17-type-guidance-synced/`. The first
+Day 1 stays outside the checkout as an uncompared record
+([After the sync with dev](#after-the-sync-with-dev-2026-12-16-appended-after-the-pms-review)).
+
+**Recommended: a partial close (`scripts/task pr --partial`), 2026-12-15; ACCEPTED 2026-12-16.** The
+build is done, tested and checked. The recordings take three separate non-Wednesday days, and holding
+the reviewed build in a worktree until then gains nothing:
 
 * **What merges:** card.select 1.4.0 (locked), `CardType`, the selector's optional type, the
   harness's types and `--sample`, and the comparison's refusal. Nothing is wired: `cut` and
   `search --auto-cut` call the version they called before, with no type, and prod routing and
   `config/promoted.yaml` are unchanged. A merge changes no cut anyone makes.
-* **What stays open, with the Goal InProgress:** ac1's paired result (Days 2 and 3, then the
-  replays and the comparison into docs/data) and ac2 (the wiring, only on a go). Both are NOT RUN
+* **What stays open, with the Goal InProgress:** ac1's paired result (Days 1 to 3 on the
+  synced code, then the replays and the comparison into docs/data) and ac2 (the wiring, only on a go). Both are NOT RUN
   below.
-* **How it resumes:** the operator runs the Day 2 and Day 3 blocks from the merged report, which
-  need only a checkout with 1.4.0 (`dev` after the merge, or `scripts/task resume`'s worktree). The
-  recordings sit outside every checkout (`~/.debate-intelligence/t17-type-guidance/`), Day 1's
-  included, so they survive the worktree's removal. Then `scripts/task resume` starts a session that
+* **How it resumes:** the operator runs one day's block at a time, each written into the report
+  after the day before it. Each block runs from this worktree's path, which `scripts/task resume`
+  recreates after a `--partial` finish. The recordings sit outside every checkout
+  (`~/.debate-intelligence/t17-type-guidance-synced/`), so they survive the worktree's removal. Then `scripts/task resume` starts a session that
   replays the six recordings, commits the reports with their `COMMITTED_REPORTS_REPRODUCE` entries,
   writes the comparison into docs/data, applies Q1 B's rule, and wires the type on a go.
 * **One check went to CI:** the affected set (849 of 849 files, through the root conftest's import
   of `settings.py`) was stopped by its 600-second bound at 97%, with no failure
   ([Checks before the report](#checks-before-the-report)).
 
-**Day 1 (2026-12-15), with the coach's budget override:** both recordings `record exit=0`, and each
-replays and reproduces. One sample each: guidance selection F1 0.620, baseline 0.556, two cards
-refused in each arm ([Operator follow-ups](#operator-follow-ups)). One sample is not the result.
+**The first Day 1 (2026-12-15), with the coach's budget override, is an uncompared record (Q13 A):**
+both recordings `record exit=0` and reproduced before the sync, but no longer replay after it. One
+sample each: guidance selection F1 0.620, baseline 0.556, two cards refused in each arm
+([Operator follow-ups](#operator-follow-ups)). They are not part of the comparison.
 
 **Built (2026-12-15, after the PM's third round and the coach's approval).**
 
@@ -904,11 +911,26 @@ None so far. The scope amendment for `scripts/` was ruled (Q4 A) and is in the s
 
 ### Record the experiment: one pair a day, three days
 
-Three blocks, one per day, never on a Wednesday. Each records one guidance sample (card.select 1.4.0,
+**Q13 A (the PM, 2026-12-16): the three days record on the synced code,** on three separate days,
+none a Wednesday, from Thursday 2026-12-17. Each block is written here after the day before it, one at
+a time. They record into a new root, `~/.debate-intelligence/t17-type-guidance-synced/`, so the
+first Day 1 in `~/.debate-intelligence/t17-type-guidance/` stays as it is: an uncompared record,
+recorded on the markup schema before t13's merge.
+
+**Day 1 on the synced code.** Thursday 2026-12-17 at the earliest. On the day, check what t20 has
+recorded or plans to: run the block only while the day's total, t20's included, stays under dev's $10
+with this pair's $4.23 added. The block also stops if Day 1 on the synced code is already recorded.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-1 ]; then echo "STOP: Day 1 on the synced code is already recorded"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance-synced; N=1; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
+```
+
+One block per day, never on a Wednesday. Each records one guidance sample (card.select 1.4.0,
 the coach's types) and one baseline sample (1.2.0), all 30 cards each, on dev's routing: card.select
 on Sonnet 5.5 at effort high, card.markup on Sonnet 4.6. Each recording is capped at `--max-cost 3`
-and goes into its own cassette root under `~/.debate-intelligence/t17-type-guidance/`, outside every
-checkout. Nothing is committed by them.
+and goes into its own cassette root under `~/.debate-intelligence/t17-type-guidance-synced/`
+(the first Day 1's under `~/.debate-intelligence/t17-type-guidance/`), outside every checkout. Nothing is committed by them.
 
 **Before each block (Q3 A):** dev's $10 day is shared with v1-e09-t20 (the PM's review of
 2026-12-16; v1-e09-t13 before it). On a day t20 also records, run the block only while t20's planned
@@ -923,6 +945,8 @@ cost and figures, such as `...__sample-1: cost $1.7... ; all macro over 30 cards
 `exit=1` means a card quoted text its snapshot does not hold (paste it, with the lines before it).
 `exit=2` means it stopped before scoring, and the line above says why. Paste back both figure lines
 and both exit lines.
+
+#### The first Day 1, on the markup schema before t13's merge (an uncompared record)
 
 **Day 1 was refused by the day's budget** (2026-12-15: $11.1785 of $10 already spent or held), and
 runs again with the coach's override, [under Deviations](#deviations-from-the-spec). The override is
@@ -956,22 +980,8 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=1; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
 ```
 
-**Day 2:** not on Wednesday 2026-12-16; Thursday 2026-12-17 at the earliest. Run as written, under dev's
-$10 day; if the day's budget refuses it, run it on a later day, never with an override (the PM's
-review of 2026-12-16).
-
-
-```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
-if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=2; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
-```
-
-**Day 3:**
-
-```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
-if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=3; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
-```
+**Days 2 and 3** are written here one at a time, after the day before them, into the synced root
+(Q13 A). The blocks written for the first Day 1's root are withdrawn.
 
 After the third day, the session replays each recording into its committed report (the replay
 checks it reproduces the recording). It then runs the paired comparison into docs/data and applies
@@ -1039,7 +1049,8 @@ link as one article (Q9 A).
   This task fixes it, by Q4 A.
   Built in this task.
 
-Three follow-up tasks, written for the next PM batch to file (the PM's third round):
+Four follow-up tasks, written for the next PM batch to file (the PM's third round, and the PM's note
+after the sync):
 
 ```text
 Kritik guidance is tested once five kritik golden cards are in (from v1-e09-t17, Q12 A)
@@ -1062,6 +1073,17 @@ An untyped cut starts at its paragraph's first word (from v1-e09-t17, Q11 A)
   - For the PM: the coach's CQ2 answer goes further (end at a paragraph's end; one stretch, so
     paragraphs 1, 3 and 7 are cut as 1 to 7). Whether the move covers that too is the PM's to say;
     on 1.2.0 at high, 24 of 30 cuts already fit it.
+
+COMMITTED_REPORTS_REPRODUCE also compares the markup answer schema (from v1-e09-t17's sync, the PM's
+note of 2026-12-16)
+  - A model.repair request carries the failed answer's JSON schema, so a change to the markup
+    answer's contract (v1-e09-t13: 300 spans, underline and highlight reworded) changes every repair's
+    cassette key. Select and markup calls still replay.
+  - t16's committed 1.2.0-high baseline no longer replays from dev since t13's merge (stops at its
+    first markup repair), while COMMITTED_REPORTS_REPRODUCE pins it True: the check compares prompt
+    bodies and the markup revision, not the schema. The other committed reports have not been checked.
+  - Make the check compare the schema the report was recorded on, then replay or mark as records the
+    reports it finds.
 
 pf-003's golden label starts at its paragraph's first word (from v1-e09-t17, CQ1)
   - The coach's held-out pf-003 card starts 59 words into its paragraph; the coach says that is
@@ -1137,7 +1159,12 @@ and the markup revision, not the repair's schema. The other committed reports we
 * **Selection is unaffected:** card.select's calls carry no markup schema.
 * **Each day's pair shares one schema,** so the arms stay balanced within a day either way.
 
-**Q13 for the PM** is in the relay below. The Day 2 and Day 3 blocks wait for its answer.
+**Q13 for the PM** is in the relay below. **Ruled A on 2026-12-16:** Day 1 is recorded again on the
+synced code, and Days 1 to 3 record on three separate non-Wednesday days from Thursday 2026-12-17, each
+day's total with t20's recordings under dev's $10. The first Day 1 stays outside the checkout, in
+`~/.debate-intelligence/t17-type-guidance/`, as an uncompared record. Its replays before the sync
+reproduced; the comparison does not read it. The new Day 1 block is under
+[Record the experiment](#record-the-experiment-one-pair-a-day-three-days).
 
 ```text
 v1-e09-t17, after the sync with dev (report: "After the sync with dev").

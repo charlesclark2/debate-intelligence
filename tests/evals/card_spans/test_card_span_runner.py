@@ -1682,3 +1682,69 @@ def test_a_hybrid_replay_refuses_card_select_s_repair_answered_by_the_class_rout
         f"card.select was answered by {SONNET_4_6}, not by its route's model {SONNET_5_5}"
         in capsys.readouterr().err
     )
+
+
+# --------------------------------------------------------------------------------------------
+# A report is named by the models that answer it: a repair by the model of the call it repairs (v1-e09-t13)
+# --------------------------------------------------------------------------------------------
+
+
+def _both_card_prompts_on_5_5(tmp_path: Path) -> tuple[InventedWorld, Path]:
+    """The hybrid's world and routing copy with card.markup on card.select's route too: card.markup 1.3.0's
+    recording of 2026-12-15, where every call, its repairs included, was answered by Sonnet 5.5."""
+    world, routing_file = _hybrid_world(tmp_path)
+    assert _answer_prompt_on(world.cassettes / "complex_reasoning", "card.markup", SONNET_5_5) > 0
+    document = yaml.safe_load(routing_file.read_text(encoding="utf-8"))
+    document["prompt_routes"]["card.markup"] = dict(document["prompt_routes"]["card.select"])
+    routing_file.write_text(yaml.safe_dump(document), encoding="utf-8")
+    return world, routing_file
+
+
+def test_a_run_with_both_card_prompts_on_one_model_is_named_by_that_model_alone(tmp_path: Path) -> None:
+    """Sonnet 4.6 is the class route's model, but no call of the run goes to it: a repair goes on the route
+    of the call it repairs, so the name says Sonnet 5.5 and nothing else."""
+    world, routing_file = _both_card_prompts_on_5_5(tmp_path)
+
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+
+    report = _report(world, f"{PINNED}__{SONNET_5_5}")
+    assert report["answered_by"] == [SONNET_5_5]
+    assert set(report["prompt_routes"]) == {"card.select", "card.markup"}
+    assert not (world.reports / f"{HYBRID_STEM}.json").exists()
+    assert not (world.reports / f"{PINNED}__{SONNET_5_5}+{SONNET_4_6}.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("prompt_routes", "named"),
+    [
+        ({}, SONNET_4_6),
+        ({"card.select": SELECT_ON_5_5}, f"{SONNET_5_5}+{SONNET_4_6}"),
+        ({"card.select": SELECT_ON_5_5, "card.markup": SELECT_ON_5_5}, SONNET_5_5),
+        ({"card.select": {**SELECT_ON_5_5, "effort": "high"}}, f"{SONNET_5_5}@high+{SONNET_4_6}"),
+        ({"card.markup": SELECT_ON_5_5}, f"{SONNET_4_6}+{SONNET_5_5}"),
+        (
+            {
+                "card.select": SELECT_ON_5_5,
+                "card.markup": SELECT_ON_5_5,
+                "model.repair": {"model_id": "claude-r"},
+            },
+            SONNET_5_5,
+        ),
+        ({"model.repair": {"model_id": "claude-r"}}, f"{SONNET_4_6}+claude-r"),
+    ],
+    ids=[
+        "one-model",
+        "the-hybrid",
+        "both-card-prompts-on-5-5",
+        "the-hybrid-at-high",
+        "markup-alone-routed",
+        "a-repair-route-no-repair-takes",
+        "a-repair-route-both-repairs-take",
+    ],
+)
+def test_a_report_s_name_holds_each_model_a_call_of_the_run_is_sent_to(
+    prompt_routes: dict[str, dict[str, Any]], named: str
+) -> None:
+    route = {"model_id": SONNET_4_6, "effort": None}
+
+    assert harness.stem_model(route, prompt_routes) == named

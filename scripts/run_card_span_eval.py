@@ -164,6 +164,7 @@ __all__ = [
     "recorded_replay",
     "replayed_stem",
     "reproduces_from_this_checkout",
+    "stem_model",
 ]
 
 PROMPT_IDS: Final = ("card.select", "card.markup", REPAIR_PROMPT_ID)
@@ -485,13 +486,22 @@ def _named(route: Mapping[str, Any]) -> str:
     return str(route["model_id"]) + ("" if effort in (None, EFFORT_UNNAMED) else f"@{effort}")
 
 
-def _stem_model(route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]) -> str:
-    """The model a report's stem names: the route's, or with prompt routes every model, the select
-    prompt's first, joined by `+`, so a hybrid's report never takes a one-model report's name. A model at
-    an effort other than medium is named with it."""
+def stem_model(route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]) -> str:
+    """The model a report's stem names: the route's, or with prompt routes every model a call of the run is
+    sent to, the select prompt's first, joined by `+`, so a hybrid's report never takes a one-model report's
+    name. A model at an effort other than medium is named with it.
+
+    A `model.repair` call is named by the route it is sent on, :func:`held_to`'s: the route of the call it
+    repairs when that prompt has one (v1-e09-t16). So a run with card.select and card.markup on one model
+    is named by that model alone, though the class route is another's (v1-e09-t13).
+    """
     if not prompt_routes:
         return _named(route)
-    return "+".join(dict.fromkeys(_named(prompt_routes.get(p, route)) for p in PROMPT_IDS))
+    card_prompts = [p for p in PROMPT_IDS if p != REPAIR_PROMPT_ID]
+    sent_to = [held_to(p, None, route, prompt_routes) for p in card_prompts] + [
+        held_to(REPAIR_PROMPT_ID, p, route, prompt_routes) for p in card_prompts
+    ]
+    return "+".join(dict.fromkeys(_named(r) for r in sent_to))
 
 
 def _route(route: ModelRoute) -> dict[str, Any]:
@@ -839,7 +849,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         prompt_routes=prompt_routes,
     )
     report = build_report([run.result for run in runs], info)
-    stem = report_stem(prompts, _stem_model(route, prompt_routes), arguments.split)
+    stem = report_stem(prompts, stem_model(route, prompt_routes), arguments.split)
     detail = detail_root / stem
     recorded = detail / RECORD_REPORT_NAME
 

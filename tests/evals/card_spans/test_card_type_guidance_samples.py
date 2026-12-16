@@ -41,8 +41,11 @@ GUIDED: Final = ("1.4.0", "1.1.0")
 UNGUIDED: Final = ("1.2.0", "1.1.0")
 BOTH_DEV: Final = {"ld-901": "dev", "pf-901": "dev"}
 TYPES: Final = {"ld-901": "link", "pf-901": "impact"}
+PINNED: Final = ("1.1.0", "1.1.0")
 GUIDED_STEM: Final = "card.select-1.4.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev"
 UNGUIDED_STEM: Final = "card.select-1.2.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev"
+PINNED_STEM: Final = "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6"
+"""Samples are named the same whatever the version: their tests run on 1.2.0, the baseline arm's."""
 
 
 def _options(versions: tuple[str, str], *extra: str) -> tuple[str, ...]:
@@ -163,11 +166,11 @@ def test_a_version_that_reads_no_type_never_reads_the_card_types_file(tmp_path: 
 
 
 def test_a_sample_s_report_and_detail_are_named_for_it_and_its_run_records_it(tmp_path: Path) -> None:
-    world = _world(tmp_path)
+    world = _world(tmp_path, UNGUIDED)
 
-    assert harness.main(world.cli_arguments(*_options(GUIDED, "--sample", "2"))) == 0
+    assert harness.main(world.cli_arguments(*_options(UNGUIDED, "--sample", "2"))) == 0
 
-    stem = f"{GUIDED_STEM}__sample-2"
+    stem = f"{UNGUIDED_STEM}__sample-2"
     assert sorted(path.name for path in world.reports.iterdir()) == [f"{stem}.json", f"{stem}.md"]
     assert (world.detail / stem / "detail.json").is_file()
     report = json.loads((world.reports / f"{stem}.json").read_text(encoding="utf-8"))
@@ -175,11 +178,11 @@ def test_a_sample_s_report_and_detail_are_named_for_it_and_its_run_records_it(tm
 
 
 def test_a_run_that_is_not_a_sample_has_no_sample_in_its_name_or_run(tmp_path: Path) -> None:
-    world = _world(tmp_path)
+    world = _world(tmp_path, UNGUIDED)
 
-    assert harness.main(world.cli_arguments(*_options(GUIDED))) == 0
+    assert harness.main(world.cli_arguments(*_options(UNGUIDED))) == 0
 
-    report = json.loads((world.reports / f"{GUIDED_STEM}.json").read_text(encoding="utf-8"))
+    report = json.loads((world.reports / f"{UNGUIDED_STEM}.json").read_text(encoding="utf-8"))
     assert "sample" not in report["run"]
 
 
@@ -187,9 +190,9 @@ def test_a_run_that_is_not_a_sample_has_no_sample_in_its_name_or_run(tmp_path: P
 def test_a_sample_is_numbered_from_one(
     tmp_path: Path, number: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    world = _world(tmp_path)
+    world = _world(tmp_path, UNGUIDED)
 
-    assert harness.main(world.cli_arguments(*_options(GUIDED, "--sample", number))) == 2
+    assert harness.main(world.cli_arguments(*_options(UNGUIDED, "--sample", number))) == 2
 
     assert "--sample" in capsys.readouterr().err
     assert not world.reports.exists()
@@ -197,28 +200,28 @@ def test_a_sample_is_numbered_from_one(
 
 def test_each_sample_replays_from_its_own_root_against_its_own_recording(tmp_path: Path) -> None:
     """Three samples, three cassette roots: each replay finds its own recording by its sample's name."""
-    world = _world(tmp_path)
+    world = _world(tmp_path, UNGUIDED)
     for number in (1, 2, 3):
-        root = record_versions(world, tmp_path / f"sample-{number}", GUIDED)
-        options = _options(GUIDED, "--cassettes", str(root), "--sample", str(number))
-        recorded = world.detail / f"{GUIDED_STEM}__sample-{number}" / "record-report.json"
+        root = record_versions(world, tmp_path / f"sample-{number}", UNGUIDED)
+        options = _options(UNGUIDED, "--cassettes", str(root), "--sample", str(number))
+        recorded = world.detail / f"{UNGUIDED_STEM}__sample-{number}" / "record-report.json"
         recorded.parent.mkdir(parents=True, exist_ok=True)
         assert harness.main(world.cli_arguments(*options)) == 0
-        shutil.copyfile(world.reports / f"{GUIDED_STEM}__sample-{number}.json", recorded)
+        shutil.copyfile(world.reports / f"{UNGUIDED_STEM}__sample-{number}.json", recorded)
 
         assert harness.main(world.cli_arguments(*options)) == 0
 
     assert sorted(path.name for path in world.reports.glob("*.json")) == [
-        f"{GUIDED_STEM}__sample-{number}.json" for number in (1, 2, 3)
+        f"{UNGUIDED_STEM}__sample-{number}.json" for number in (1, 2, 3)
     ]
 
 
 def test_a_sample_s_report_replays_as_recorded_under_its_own_name(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    world = _world(tmp_path)
-    assert harness.main(world.cli_arguments(*_options(GUIDED, "--sample", "3"))) == 0
-    report = world.reports / f"{GUIDED_STEM}__sample-3.json"
+    world = _world(tmp_path, UNGUIDED)
+    assert harness.main(world.cli_arguments(*_options(UNGUIDED, "--sample", "3"))) == 0
+    report = world.reports / f"{UNGUIDED_STEM}__sample-3.json"
     capsys.readouterr()
 
     assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
@@ -238,12 +241,12 @@ def _two_sample_arms(tmp_path: Path) -> tuple[InventedWorld, list[Path], list[Pa
     for number in (1, 2):
         assert harness.main(world.cli_arguments(*_options(UNGUIDED, "--split", "all", "--sample", str(number)))) == 0
         baseline.append(world.reports / f"{UNGUIDED_STEM.removesuffix('__dev')}__sample-{number}.json")
-    root = record_versions(world, tmp_path / "guided", GUIDED)
+    root = record_versions(world, tmp_path / "pinned", PINNED)
     candidate = []
     for number in (1, 2):
-        options = _options(GUIDED, "--cassettes", str(root), "--split", "all", "--sample", str(number))
+        options = _options(PINNED, "--cassettes", str(root), "--split", "all", "--sample", str(number))
         assert harness.main(world.cli_arguments(*options)) == 0
-        candidate.append(world.reports / f"{GUIDED_STEM.removesuffix('__dev')}__sample-{number}.json")
+        candidate.append(world.reports / f"{PINNED_STEM}__sample-{number}.json")
     return world, baseline, candidate
 
 

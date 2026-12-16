@@ -786,11 +786,20 @@ it renders. No production code asks for card.select's latest version (`git grep`
 
 ## Checks before the report
 
-The branch changes this report and the spec: its phase, and now the PM's rulings, with both scripts
-in its packages. No code has changed.
+The rows down to the build's ruff and pyright are the build's, at `85a9e4f`, after the last code
+change. The rows after them are the earlier rounds', when only this report and the spec had changed.
 
 | Check | Result |
 |---|---|
+| The build, at `85a9e4f`: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `849 of 849 test files (100.0%)` chosen: the root `conftest.py` imports `settings.py`, which names `card_selection.py`. Through an import, not shared test ground, so the script ran them: `11 workers [25808 items]`. **The 600-second bound stopped it at 97%** (`hard_stop: stopped the run at its 600-second limit`, exit 124), with 25,270 passed, no failure and no error printed, while other work on the Mac held the load average at 25 to 34. Under agreement 10 the rest goes to the pull request's `ci`; about 540 tests, which ones not known, had not reported. |
+| The build's own tests: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/application/test_card_type_guidance.py tests/evals/card_spans/test_card_type_guidance_samples.py -q` | `39 passed` |
+| The areas it changes: `tests/evals/card_spans`, the card-selection, candidate and model-integration tests, bounded at 115 s | `1135 passed, 5 failed`: the 5 were t16's `test_card_select_candidates.py`, whose helper rendered the latest card.select (now 1.4.0). With its helper naming its version: `9 passed` in that file. |
+| The plan node's command | `279 passed in 21.43s` |
+| `uv run --frozen ruff format --check .`; `uv run --frozen ruff check .` | `2362 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` (the whole project, as CI) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports`; `scripts/check_thin_handlers.py` | `Contracts: 22 kept, 0 broken.`; `OK: 79 CLI command and API route handlers within 25 statements` |
+| `uv run --frozen python scripts/lock_prompts.py --check` | exit 0 |
+| `scripts/check_command_blocks.py --base origin/dev`; `scripts/check_links.py`; `uv run scripts/validate_specs.py` | `OK: no '#' comments in 782 shell code blocks in 299 Markdown files`; `OK: 4248 relative links and anchors in 767 Markdown files`; `OK: 727 files, 41 epics, 664 tasks, 22 releases` |
 | After the kritik fetch, at `8f7749a`: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, run to the end | `49 of 847 test files (5.8%) chosen in 23.3 s from 2 changed files`; `2382 passed in 89.74s`; `Affected set: 49 test files, pytest exited 0 after 91 s.`; `Slow tests: none of the selected files holds one this run takes.` Doc checks: `OK: no '#' comments in 779 shell code blocks in 298 Markdown files`; `OK: 4238 relative links and anchors in 766 Markdown files`; `OK: 727 files, 41 epics, 664 tasks, 22 releases`. |
 | The kritik snapshot checks: two read-only scratch scripts outside the repository (`label_golden_card._align` on each stored snapshot; a 6-word-run count where it refused), each bounded by `scripts/hard_stop.py 115` | Counts only, in [What the fetch found](#what-the-fetch-found-2-cards-short-of-5-stopped-for-the-pm-q10-a). The dev store's database was opened read-only, and its size and time were unchanged before and after. |
 | The PM's second round, at `0169500`: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, run to the end | `49 of 847 test files (5.8%) chosen in 23.9 s from 2 changed files`; `2382 passed in 93.25s`; `Affected set: 49 test files, pytest exited 0 after 95 s.`; `Slow tests: none of the selected files holds one this run takes.` |
@@ -804,7 +813,7 @@ in its packages. No code has changed.
 | `uv run --frozen python scripts/check_links.py` | `OK: 4232 relative links and anchors in 766 Markdown files` |
 | `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` after the spec edit; the parsed `constraints.packages` starts with the two scripts, and the comments are not in any parsed field |
 
-ruff, pyright and lint-imports are not run: no Python file changed.
+Before the build, ruff, pyright and lint-imports were not run: no Python file had changed.
 
 **The first round's run,** for the record, at `81dfe2c`: `2382 passed in 235.35s`, 49 test files,
 `pytest exited 0 after 243 s`.

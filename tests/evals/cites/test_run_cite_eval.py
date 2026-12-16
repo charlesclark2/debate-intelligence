@@ -19,7 +19,7 @@ if str(REPO_ROOT / "scripts") not in sys.path:
 
 import run_cite_eval as harness  # noqa: E402
 
-ALL_CITE_SCORE = (1 + 2 / 3 + 11 / 12 + 1 + 0.5) / 5
+ALL_CITE_SCORE = (1 + 1 + 11 / 12 + 1 + 0.5) / 5
 
 
 @pytest.fixture

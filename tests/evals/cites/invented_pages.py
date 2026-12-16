@@ -7,8 +7,8 @@ file. Each page states its cite in a different way, so each field of the metric 
 * `ld-901`, dev: a news page whose JSON-LD names everything, with an author bio. Today's cite is right
   in every field.
 * `pf-901`, dev: a think-tank page with meta tags, OpenGraph, a byline that carries a job title, a DOI
-  meta tag and a year and month in its URL. Today's cite has no date (the URL rule takes a whole date
-  only) and no quals (a job title after a byline is not a bio).
+  meta tag, a year and month in its URL and a day in an element only htmldate reads. Its date is
+  htmldate's day, a heuristic; it has no quals (a job title after a byline is not a bio).
 * `policy-901` and `policy-902`, held-out: one report page under two case IDs, as policy-002 and
   policy-016 are in the real corpus, written by an organization. The gold title is longer than the
   page's.
@@ -121,6 +121,7 @@ PF_PAGE: Final = InventedPage(
         '<meta property="og:title" content="Harbor Dredging Costs">'
         '<meta property="og:site_name" content="Tidewater Institute">'
         '</head><body><p class="byline">By Rafael Ortiz, Senior Fellow</p>'
+        '<div class="post-date">June 3, 2024</div>'
         + "".join(f"<p>{paragraph}</p>" for paragraph in _PF_PARAGRAPHS)
         + "</body></html>"
     ),

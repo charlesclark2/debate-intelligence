@@ -6,7 +6,7 @@ The runs are the invented world's (`invented_pages.py`); each card's scores are 
 | card | author | date | title | publication | quals | cite score |
 |---|---|---|---|---|---|---|
 | ld-901 (dev) | 1 | 1 | 1 | 1 | 1 | 1 |
-| pf-901 (dev) | 1 | 0 | 1 | 1 | 0 | 0.6 |
+| pf-901 (dev) | 1 | 1 | 1 | 1 | 0 | 0.8 |
 | policy-901+902 (held-out) | 1 | 1 | 0.75 | 1 | none | 0.9375 |
 """
 
@@ -24,6 +24,7 @@ from tests.evals.cites.report import REPORT_FORMAT, build_report, card_row, deta
 from tests.evals.cites.runner import CachedDoiMetadata, CiteRun, citation_service, cite_groups
 
 from debate_core.integrations.crossref_doi import InMemoryDoiCache
+from debate_core.integrations.page_metadata import PageMetadata
 
 
 @pytest.fixture
@@ -39,7 +40,7 @@ def runs(world: InventedWorld) -> list[CiteRun]:
             read_split(world.split_file),
             read_gold(world.gold_file),
             snapshot_folder=world.snapshots,
-            make_service=citation_service(CachedDoiMetadata(InMemoryDoiCache())),
+            make_service=citation_service(CachedDoiMetadata(InMemoryDoiCache()), PageMetadata()),
         )
     )
 
@@ -63,7 +64,7 @@ def test_a_card_row_holds_its_scores_and_each_fields_source_and_nothing_else(run
     assert row["scores"] == runs[1].scores.as_json()
     assert row["fields"] == {
         "author": {"source": "meta_tag", "verified": True},
-        "date": {"source": "missing", "verified": False},
+        "date": {"source": "heuristic", "verified": False},
         "title": {"source": "opengraph", "verified": True},
         "publication": {"source": "opengraph", "verified": True},
         "quals": {"source": "missing", "verified": False},
@@ -72,17 +73,17 @@ def test_a_card_row_holds_its_scores_and_each_fields_source_and_nothing_else(run
 
 def test_the_summary_is_each_fields_mean_and_the_mean_of_those(runs: list[CiteRun]) -> None:
     summary = summarize([card_row(cite_run) for cite_run in runs])
-    # quals over the two cards whose gold has them: (1 + 0) / 2. Cite: (1 + 2/3 + 11/12 + 1 + 1/2) / 5.
+    # quals over the two cards whose gold has them: (1 + 0) / 2. Cite: (1 + 1 + 11/12 + 1 + 1/2) / 5.
     assert summary == {
         "cards": 3,
         "fields": {
             "author": 1.0,
-            "date": pytest.approx(2 / 3),
+            "date": 1.0,
             "title": pytest.approx(11 / 12),
             "publication": 1.0,
             "quals": 0.5,
         },
-        "cite_score": pytest.approx((1 + 2 / 3 + 11 / 12 + 1 + 0.5) / 5),
+        "cite_score": pytest.approx((1 + 1 + 11 / 12 + 1 + 0.5) / 5),
         "first_author": 3,
         "title_exact": 2,
         "quals_scored": 2,
@@ -100,9 +101,9 @@ def test_a_report_summarizes_all_its_cards_and_each_split_apart(runs: list[CiteR
         ["pf-901"],
         ["policy-901", "policy-902"],
     ]
-    assert report["summary"]["cite_score"] == pytest.approx((1 + 2 / 3 + 11 / 12 + 1 + 0.5) / 5)
-    # dev: ld and pf, (1 + 1/2 + 1 + 1 + 1/2) / 5; held-out: the policy card alone, no quals.
-    assert report["by_split"]["dev"]["cite_score"] == pytest.approx(0.8)
+    assert report["summary"]["cite_score"] == pytest.approx((1 + 1 + 11 / 12 + 1 + 0.5) / 5)
+    # dev: ld and pf, (1 + 1 + 1 + 1 + 1/2) / 5; held-out: the policy card alone, no quals.
+    assert report["by_split"]["dev"]["cite_score"] == pytest.approx(0.9)
     assert report["by_split"]["held-out"]["cite_score"] == pytest.approx(0.9375)
     assert report["by_split"]["held-out"]["fields"]["quals"] is None
     assert set(report["by_split"]) == {"dev", "held-out"}

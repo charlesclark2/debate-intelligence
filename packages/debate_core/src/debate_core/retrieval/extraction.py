@@ -54,6 +54,7 @@ __all__ = [
     "UnsupportedContentType",
     "UnverifiedMetadataHints",
     "document_kind",
+    "document_kind_of",
 ]
 
 
@@ -157,8 +158,13 @@ def document_kind(fetched: FetchResult) -> DocumentKind:
     signature (or only XML's), the declared `Content-Type` decides. Bytes with any other signature
     (an image, an archive) are refused whatever was declared.
     """
-    declared = (fetched.content_type or "").split(";", 1)[0].strip().lower() or None
-    sniffed = sniff_content_type(fetched.body)
+    return document_kind_of(fetched.body, fetched.content_type)
+
+
+def document_kind_of(body: bytes, content_type: str | None) -> DocumentKind:
+    """:func:`document_kind` of bytes and their declared content type, as a stored snapshot keeps them."""
+    declared = (content_type or "").split(";", 1)[0].strip().lower() or None
+    sniffed = sniff_content_type(body)
     if sniffed in _SNIFFED_KINDS:
         return _SNIFFED_KINDS[sniffed]
     if (sniffed is None or sniffed in _SNIFFED_WITHOUT_OPINION) and declared in _DECLARED_KINDS:

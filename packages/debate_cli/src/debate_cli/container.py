@@ -1808,6 +1808,7 @@ class ServiceContainer:
             SqliteCardRepository,
         )
         from debate_core.integrations.models.prompt_registry import PromptRegistry
+        from debate_core.integrations.page_metadata import PageMetadata
 
         settings = self.settings
         profiles = self.format_profiles()
@@ -1835,7 +1836,11 @@ class ServiceContainer:
                 markup_version=_card_markup_version(settings, registry),
             ),
             citations=CitationService(
-                articles=articles, snapshots=snapshots, edit_log=_NoCardEditsYet(), doi_metadata=doi_client
+                articles=articles,
+                snapshots=snapshots,
+                edit_log=_NoCardEditsYet(),
+                doi_metadata=doi_client,
+                page_metadata=PageMetadata(),
             ),
             verifier=EvidenceVerifier(articles=articles, snapshots=snapshots, clock=clock),
             cards=SqliteCardRepository(self.database),

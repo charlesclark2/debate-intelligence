@@ -12,7 +12,8 @@ copy, and its author, date, title, publication and quals are scored against the 
 2026-12-15). A pair of cases on one snapshot and one need is one card, cited once and counted once.
 
 **Arms.** `--arm` names the configuration this checkout cites with: the report is
-`<reports>/<arm>__<split>.json`. The arm is a label: what runs is this checkout's code.
+`<reports>/<arm>__<split>.json`. The arm is a label: what runs is this checkout's code, wired as `cut`
+wires it (Crossref, and the page metadata reader: htmldate and a PDF's metadata).
 
 **Folders.** The snapshots (`--snapshots`) and the detail (`--detail`) stay on this machine, outside
 every checkout: each is refused when it lies inside one, since the repository is public. Crossref
@@ -25,7 +26,9 @@ word of a page or of the gold.
 
 **Compare.** `--compare BASELINE CANDIDATE` compares two reports card by card with t15's paired
 bootstrap, prints each field and the cite score with its interval, and applies ac2's rule
-(`tests/evals/cites/comparison.py`): exit 0 when it passes, 1 when it does not.
+(`tests/evals/cites/comparison.py`): exit 0 when it passes, 1 when it does not. The cite score compared
+is each card's own (its field scores' mean), averaged over the cards; it differs from a report's
+headline, the mean of the five field means, because a card with no quals in its gold averages four.
 
 **Exit status.** 0: scored, and every integrity count is 0. 1: scored, and a field a model chose or
 wrote is shown verified or does not name its prompt. 2: stopped before scoring, with no report written:
@@ -79,6 +82,7 @@ from tests.evals.cites.report import build_report, detail_row  # noqa: E402
 from tests.evals.cites.runner import CachedDoiMetadata, CiteRun, citation_service, cite_groups  # noqa: E402
 
 from debate_core.integrations.crossref_doi import FileDoiCache  # noqa: E402
+from debate_core.integrations.page_metadata import PageMetadata  # noqa: E402
 
 __all__ = ["DEFAULT_CROSSREF", "DEFAULT_DETAIL", "DEFAULT_REPORTS", "main"]
 
@@ -148,10 +152,9 @@ def _cite(arguments: argparse.Namespace) -> list[CiteRun]:
     check_cards(gold, [group.case_ids for group in groups])
     chosen = [group for group in groups if in_split(splits[group.first.case_id], arguments.split)]
     doi_metadata = CachedDoiMetadata(FileDoiCache(arguments.crossref_cache.expanduser()))
+    make_service = citation_service(doi_metadata, PageMetadata())
     return asyncio.run(
-        cite_groups(
-            chosen, splits, gold, snapshot_folder=snapshot_folder, make_service=citation_service(doi_metadata)
-        )
+        cite_groups(chosen, splits, gold, snapshot_folder=snapshot_folder, make_service=make_service)
     )
 
 
@@ -184,6 +187,10 @@ def _compare(arguments: argparse.Namespace) -> int:
         print(f"run_cite_eval: {error}", file=sys.stderr)
         return SETUP_FAILED
     print(f"{candidate_path.name} against {baseline_path.name}, paired by card:")
+    print(
+        "  (cite_score here is each card's own, averaged over the cards; a report's headline cite score "
+        "is the mean of the five field means)"
+    )
     for name, result in compared.items():
         print(
             f"  {name:<12} {result.baseline_mean:.3f} -> {result.candidate_mean:.3f}  "

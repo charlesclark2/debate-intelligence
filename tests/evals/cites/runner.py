@@ -11,8 +11,9 @@ after its digests are checked, so nothing is written to any data directory. No c
 as when Crossref cannot be reached, so the page's own metadata stands and the report says so. A run is
 then the same on any machine that holds the same cache.
 
-**The service** comes from a factory (:data:`ServiceFactory`), so an arm can wire what `cut` would: today's
-service, or one with more readers or a model step.
+**The service** comes from a factory (:data:`ServiceFactory`), so a run wires what `cut` wires: the
+Crossref source and the page metadata reader (htmldate and a PDF's metadata, `v1-e09-t20`), and later a
+model step.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from tests.evals.cites.metrics import CardScores, score_card
 from debate_core.application.citation_service import CitationResolution, CitationService
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.doi_metadata import DoiMetadataSource, DoiWork
+from debate_core.application.ports.page_metadata import PageMetadataReader
 from debate_core.application.ports.persistence import ArticleRepository
 from debate_core.application.snapshot_service import SnapshotService
 from debate_core.domain import AccessStatus, Article, ProvenanceMode, SourceSnapshot
@@ -73,8 +75,11 @@ class CachedDoiMetadata:
         return work
 
 
-def citation_service(doi_metadata: DoiMetadataSource | None) -> ServiceFactory:
-    """Today's citation service, as the container builds it, with `doi_metadata` for Crossref."""
+def citation_service(
+    doi_metadata: DoiMetadataSource | None, page_metadata: PageMetadataReader | None = None
+) -> ServiceFactory:
+    """The citation service as the container builds it: `doi_metadata` for Crossref, and
+    `page_metadata` for what a page's bytes state beyond its markup (htmldate, a PDF's metadata)."""
 
     def make(articles: ArticleRepository, snapshot_service: SnapshotService) -> CitationService:
         return CitationService(
@@ -82,6 +87,7 @@ def citation_service(doi_metadata: DoiMetadataSource | None) -> ServiceFactory:
             snapshots=snapshot_service,
             edit_log=InMemoryCardEditLog(),
             doi_metadata=doi_metadata,
+            page_metadata=page_metadata,
         )
 
     return make

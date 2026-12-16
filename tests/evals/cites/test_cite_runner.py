@@ -7,8 +7,9 @@ against its gold. The scores below are worked out by hand from the invented page
 
 from __future__ import annotations
 
+from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import pytest
 from tests.evals.card_spans.corpus import SetupError, group_cases, read_corpus
@@ -20,7 +21,11 @@ from tests.evals.cites.runner import CachedDoiMetadata, CiteRun, citation_servic
 from debate_core.application.citation_service import CrossrefOutcome
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.doi_metadata import DoiAuthor, DoiDate, DoiWork
+from debate_core.domain.enums import CitationFieldSource
 from debate_core.integrations.crossref_doi import InMemoryDoiCache
+from debate_core.integrations.page_metadata import PageMetadata
+
+HTMLDATE: Final = f"htmldate {version('htmldate')}"
 
 
 @pytest.fixture
@@ -36,7 +41,7 @@ def cite_world(world: InventedWorld, cache: InMemoryDoiCache | None = None) -> l
             read_split(world.split_file),
             read_gold(world.gold_file),
             snapshot_folder=world.snapshots,
-            make_service=citation_service(CachedDoiMetadata(cache or InMemoryDoiCache())),
+            make_service=citation_service(CachedDoiMetadata(cache or InMemoryDoiCache()), PageMetadata()),
         )
     )
 
@@ -72,21 +77,28 @@ def test_a_page_whose_json_ld_states_everything_scores_in_full(world: InventedWo
     }
 
 
-def test_a_think_tank_page_today_has_no_date_and_no_quals(world: InventedWorld) -> None:
+def test_a_think_tank_page_takes_htmldates_day_and_has_no_quals(world: InventedWorld) -> None:
     pf_run = cite_world(world)[1]
-    # The URL's /2024/06/ is not a whole date, and "Senior Fellow" after the byline is not a bio:
-    # author 1, date 0, title 1 (og:title), publication 1 (og:site_name), quals 0 -> 3 / 5.
+    # The page's only day is in an element htmldate reads, which falls in the gold's month; "Senior
+    # Fellow" after the byline is not a bio: author 1, date 1, title 1 (og:title), publication 1
+    # (og:site_name), quals 0 -> 4 / 5.
+    date = pf_run.resolution.citation.published_at
+    assert (date.source, date.verified, date.raw) == (
+        CitationFieldSource.HEURISTIC,
+        False,
+        f"{HTMLDATE}: 2024-06-03",
+    )
     assert scores(pf_run) == {
         "author": 1.0,
         "first_author": True,
-        "date": 0.0,
+        "date": 1.0,
         "title": 1.0,
         "title_exact": True,
         "publication": 1.0,
         "quals": 0.0,
         "quals_present": False,
         "quals_words": None,
-        "cite_score": pytest.approx(0.6),
+        "cite_score": pytest.approx(0.8),
         "integrity": {"model_verified": 0, "model_unnamed": 0},
     }
     # The DOI is not in the local cache: the lookup fails offline and the page's metadata stands.
@@ -153,6 +165,6 @@ def test_a_card_with_no_gold_stops_the_run_naming_its_case(world: InventedWorld)
                 read_split(world.split_file),
                 gold,
                 snapshot_folder=world.snapshots,
-                make_service=citation_service(CachedDoiMetadata(InMemoryDoiCache())),
+                make_service=citation_service(CachedDoiMetadata(InMemoryDoiCache()), PageMetadata()),
             )
         )

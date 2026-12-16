@@ -109,6 +109,7 @@ from typing import Any, Final
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.card_edit_log import CardEditLog
 from debate_core.application.ports.doi_metadata import DoiMetadataSource, DoiWork
+from debate_core.application.ports.page_metadata import PageMetadataReader
 from debate_core.application.ports.persistence import ArticleRepository
 from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
 from debate_core.domain import Article, Card, Citation, CitationField, ProvenanceMode, SourceSnapshot
@@ -118,6 +119,7 @@ from debate_core.evidence.edits import EditKind
 from debate_core.retrieval.citation_harvest import (
     CitationCandidates,
     Harvested,
+    combine_candidates,
     harvest_page,
     harvest_url,
     parse_stated_date,
@@ -238,6 +240,8 @@ def resolve_citation(
     precision = DatePrecision.DAY
     if not published_at and (partial := _deposit_partial_date(work)) is not None:
         published_at, precision = _chosen((partial[0],), verifies), partial[1]
+    if not published_at and candidates.published_months:
+        published_at, precision = _chosen(candidates.published_months, verifies), DatePrecision.MONTH
     people = (*deposit.authors, *candidates.authors)
     organizations = (*deposit.organization_authors, *candidates.organization_authors)
     return Citation.model_validate(
@@ -454,7 +458,9 @@ class CitationService:
         snapshots: SnapshotService,
         edit_log: CardEditLog,
         doi_metadata: DoiMetadataSource | None = None,
+        page_metadata: PageMetadataReader | None = None,
     ) -> None:
+        self._page_metadata = page_metadata
         self._articles = articles
         self._snapshots = snapshots
         self._edit_log = edit_log
@@ -477,6 +483,14 @@ class CitationService:
             candidates = harvest_page(
                 source.raw_bytes, content_type=snapshot.content_type, retrieved_url=_retrieved_url(snapshot)
             )
+            if self._page_metadata is not None:
+                read = self._page_metadata.read(
+                    source.raw_bytes,
+                    content_type=snapshot.content_type,
+                    retrieved_url=_retrieved_url(snapshot),
+                    retrieved_at=snapshot.retrieved_at,
+                )
+                candidates = combine_candidates(candidates, read)
         else:
             candidates = harvest_url(snapshot.canonical_url)
             if article.title != article.canonical_url:

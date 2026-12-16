@@ -69,6 +69,7 @@ adapters (the import contracts in the workspace root).
 from __future__ import annotations
 
 import codecs
+import html
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
@@ -87,9 +88,12 @@ __all__ = [
     "ORGANIZATION_TYPES",
     "CitationCandidates",
     "Harvested",
+    "PageText",
     "StatedDate",
+    "combine_candidates",
     "harvest_page",
     "harvest_url",
+    "page_text",
     "parse_stated_date",
 ]
 
@@ -122,6 +126,9 @@ class CitationCandidates:
     title: tuple[Harvested[str], ...] = ()
     publication: tuple[Harvested[str], ...] = ()
     published_at: tuple[Harvested[datetime], ...] = ()
+    published_months: tuple[Harvested[datetime], ...] = ()
+    """Months stated with no day, each at its first day: a cite's date at month precision, taken only
+    when no source states a day and Crossref deposits no month or year (`v1-e09-t20`)."""
     canonical_url: tuple[Harvested[str], ...] = ()
     dois: tuple[str, ...] = ()
     """Bare lowercase DOIs the metadata and the URLs state, in order, once each."""
@@ -161,6 +168,8 @@ _SLASHED_DATE: Final = re.compile(r"(\d{4})/(\d{1,2})/(\d{1,2})")
 _MONTH_DAY_YEAR: Final = re.compile(r"([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})")
 _DAY_MONTH_YEAR: Final = re.compile(r"(\d{1,2})\s+([A-Za-z]+)\.?,?\s+(\d{4})")
 _URL_PATH_DATE: Final = re.compile(r"(?:^|/)(\d{4})[/-](\d{2})[/-](\d{2})(?=$|[/-])")
+_URL_PATH_MONTH: Final = re.compile(r"(?:^|/)(\d{4})/(\d{2})/(?!\d{1,2}(?:$|[/-]))(?=[^/])")
+"""A year folder and a month folder with more path after them, the next segment not a day."""
 
 
 def parse_stated_date(text: str) -> StatedDate | None:
@@ -202,6 +211,25 @@ def _whole_day(day: date) -> StatedDate:
     return StatedDate(datetime(day.year, day.month, day.day, tzinfo=UTC), day)
 
 
+def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> CitationCandidates:
+    """`first`'s candidates, then each of `more`'s that `first` does not list from the same source.
+
+    How a second reader's candidates join the harvester's (`v1-e09-t20`): after them, so the precedence
+    and the first-of-equals rule keep choosing what the page itself states.
+    """
+    return CitationCandidates(
+        authors=_once((*first.authors, *more.authors)),
+        organization_authors=_once((*first.organization_authors, *more.organization_authors)),
+        author_credentials=_once((*first.author_credentials, *more.author_credentials)),
+        title=_once((*first.title, *more.title)),
+        publication=_once((*first.publication, *more.publication)),
+        published_at=_once((*first.published_at, *more.published_at)),
+        published_months=_once((*first.published_months, *more.published_months)),
+        canonical_url=_once((*first.canonical_url, *more.canonical_url)),
+        dois=tuple(dict.fromkeys((*first.dois, *more.dois))),
+    )
+
+
 # --------------------------------------------------------------------------------------------
 # The URL alone
 # --------------------------------------------------------------------------------------------
@@ -217,10 +245,14 @@ def _with_url_heuristics(
 ) -> CitationCandidates:
     stated_urls = [retrieved_url, *(candidate.value for candidate in found.canonical_url)]
     path_dates = (_path_date(url) for url in stated_urls)
+    path_months = (_path_month(url) for url in stated_urls)
     return replace(
         found,
         title=_once((*found.title, *title_element)),
         published_at=_once((*found.published_at, *(stated for stated in path_dates if stated is not None))),
+        published_months=_once(
+            (*found.published_months, *(stated for stated in path_months if stated is not None))
+        ),
         canonical_url=_once(
             (*found.canonical_url, Harvested(_canonical(retrieved_url), _RETRIEVAL, retrieved_url))
         ),
@@ -235,6 +267,16 @@ def _path_date(url: str) -> Harvested[datetime] | None:
         None
         if stated is None or match is None
         else Harvested(stated.moment, _HEURISTIC, match[0].lstrip("/"))
+    )
+
+
+def _path_month(url: str) -> Harvested[datetime] | None:
+    """The month a URL's year and month folders name (`/2024/06/`), at its first day (`v1-e09-t20`)."""
+    match = _URL_PATH_MONTH.search(urlsplit(url).path)
+    if match is None or not 1 <= int(match[2]) <= 12:
+        return None
+    return Harvested(
+        datetime(int(match[1]), int(match[2]), 1, tzinfo=UTC), _HEURISTIC, f"{match[1]}/{match[2]}"
     )
 
 
@@ -275,6 +317,49 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     names = {name for candidate in found.authors for name in candidate.value}
     found = replace(found, author_credentials=_once((*json_ld.author_credentials, *page.bios(names))))
     return _with_url_heuristics(found, retrieved_url, page.title_element())
+
+
+@dataclass(frozen=True, slots=True)
+class PageText:
+    """What a page shows a reader about its author, for `cite.choose` (`v1-e09-t20`): each byline's
+    text and each author bio's, in page order, and the page's visible text, every whitespace run one
+    space."""
+
+    bylines: tuple[str, ...]
+    bios: tuple[str, ...]
+    visible: str
+
+
+def page_text(raw: bytes, *, content_type: str | None) -> PageText | None:
+    """The bylines, bios and visible text of the page in `raw`; None for a document that is not HTML,
+    or that does not decode."""
+    markup = _decode(raw, content_type) if _is_html(raw, content_type) else None
+    if markup is None:
+        return None
+    builder = _TreeBuilder()
+    builder.feed(markup)
+    builder.close()
+    return PageText(
+        bylines=_outermost_texts(builder.root, _BYLINE_TOKENS),
+        bios=_outermost_texts(builder.root, _BIO_TOKENS),
+        visible=builder.root.text(spaced_blocks=True),
+    )
+
+
+def _outermost_texts(root: _Element, tokens: frozenset[str]) -> tuple[str, ...]:
+    """The text of each element carrying one of `tokens` that is not inside another, in page order."""
+    found: list[str] = []
+    waiting: list[_Element] = [root]
+    while waiting:
+        element = waiting.pop()
+        if element.tag in _NOT_TEXT:
+            continue
+        if element.tokens & tokens:
+            if text := element.text(spaced_blocks=True):
+                found.append(text)
+            continue
+        waiting.extend(reversed([child for child in element.children if isinstance(child, _Element)]))
+    return tuple(found)
 
 
 def _once[ValueT](candidates: Iterable[Harvested[ValueT]]) -> tuple[Harvested[ValueT], ...]:
@@ -349,6 +434,14 @@ _VOID: Final = frozenset(
     }
 )
 _NOT_TEXT: Final = frozenset({"script", "style", "noscript", "template"})
+_BLOCKS: Final = frozenset(
+    {
+        "address", "article", "aside", "blockquote", "dd", "div", "dl", "dt", "figcaption", "figure",
+        "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main", "nav", "ol", "p",
+        "pre", "section", "table", "td", "th", "title", "tr", "ul",
+    }
+)  # fmt: skip
+"""Elements a browser shows apart from their neighbours: their text never runs into the next word."""
 
 
 @dataclass(eq=False)
@@ -372,21 +465,24 @@ class _Element:
             if isinstance(child, _Element):
                 yield from child.iter()
 
-    def text(self, *, leaving_out: frozenset[str] = frozenset()) -> str:
-        """Its text as a browser shows it, every whitespace run one space."""
-        return " ".join("".join(self._pieces(leaving_out)).split())
+    def text(self, *, leaving_out: frozenset[str] = frozenset(), spaced_blocks: bool = False) -> str:
+        """Its text as a browser shows it, every whitespace run one space; with `spaced_blocks`, a block
+        element's text is also kept apart from its neighbours' (`v1-e09-t20`)."""
+        return " ".join("".join(self._pieces(leaving_out, spaced_blocks)).split())
 
     def raw_text(self) -> str:
         """Its own text, unrendered: a script's source."""
         return "".join(child for child in self.children if isinstance(child, str))
 
-    def _pieces(self, leaving_out: frozenset[str]) -> Iterator[str]:
+    def _pieces(self, leaving_out: frozenset[str], spaced_blocks: bool = False) -> Iterator[str]:
         for child in self.children:
             if isinstance(child, str):
                 yield child
             elif child.tag not in _NOT_TEXT and child.tag not in leaving_out:
-                yield " " if child.tag == "br" else ""
-                yield from child._pieces(leaving_out)
+                apart = spaced_blocks and child.tag in _BLOCKS
+                yield " " if child.tag == "br" or apart else ""
+                yield from child._pieces(leaving_out, spaced_blocks)
+                yield " " if apart else ""
 
 
 class _TreeBuilder(HTMLParser):
@@ -424,6 +520,9 @@ class _FromOneSource:
     title: tuple[Harvested[str], ...] = ()
     publication: tuple[Harvested[str], ...] = ()
     published_at: tuple[Harvested[datetime], ...] = ()
+    published_months: tuple[Harvested[datetime], ...] = ()
+    """Months stated with no day, each at its first day: a cite's date at month precision, taken only
+    when no source states a day and Crossref deposits no month or year (`v1-e09-t20`)."""
     canonical_url: tuple[Harvested[str], ...] = ()
     dois: tuple[str, ...] = ()
 
@@ -534,7 +633,7 @@ class _Page:
         authors = _json_ld_names([item for item in stated if not _is_organization(item)])
         organizations = _json_ld_names([item for item in stated if _is_organization(item)])
         return _FromOneSource(
-            title=_texts(_JSON_LD, node.get("headline"), node.get("name")),
+            title=_texts(_JSON_LD, node.get("headline"), node.get("name"), unescape=True),
             authors=(Harvested(authors, _JSON_LD, ", ".join(authors)),) if authors else (),
             organization_authors=(
                 (Harvested(organizations, _JSON_LD, ", ".join(organizations)),) if organizations else ()
@@ -552,7 +651,14 @@ class _Page:
         authors = (
             names
             for key in _META_AUTHORS_ONE_PER_TAG
-            if (names := tuple(name for value in self._meta.get(key, []) if (name := _as_name(value))))
+            if (
+                names := tuple(
+                    name
+                    for value in self._meta.get(key, [])
+                    for part in value.split(";")
+                    if (name := _as_name(part))
+                )
+            )
         )
         return _FromOneSource(
             title=_texts(_META_TAG, *map(self._first_meta, _META_TITLE)),
@@ -646,9 +752,17 @@ def _names_in(name: str, text: str) -> bool:
 # Reading values ------------------------------------------------------------------------------------
 
 
-def _texts(source: CitationFieldSource, *values: object) -> tuple[Harvested[str], ...]:
+def _texts(
+    source: CitationFieldSource, *values: object, unescape: bool = False
+) -> tuple[Harvested[str], ...]:
+    """Each string of `values` with its white space made single; with `unescape`, its HTML entities
+    read as the characters they stand for, `raw` keeping them as written (JSON-LD, `v1-e09-t20`)."""
     stripped = (" ".join(value.split()) for value in values if isinstance(value, str))
-    return tuple(Harvested(text, source, text) for text in stripped if text)
+    return tuple(
+        Harvested(" ".join(html.unescape(text).split()) if unescape else text, source, text)
+        for text in stripped
+        if text
+    )
 
 
 def _dates(source: CitationFieldSource, *values: object) -> tuple[Harvested[datetime], ...]:
@@ -703,11 +817,15 @@ def _listed(value: object) -> list[object]:
 
 
 def _json_ld_names(value: object) -> tuple[str, ...]:
-    """Names from a JSON-LD person or organization, a list of them, or plain strings, in order."""
+    """Names from a JSON-LD person or organization, a list of them, or plain strings, in order.
+
+    A name's HTML entities are read as the characters they stand for, before it is judged a name: some
+    writers escape JSON-LD as if it were markup, and "O&#8217;Brien" holds digits (`v1-e09-t20`).
+    """
     names = (
         mapping.get("name") if (mapping := _mapping(item)) is not None else item for item in _listed(value)
     )
-    return _distinct_names(name for name in names if isinstance(name, str))
+    return _distinct_names(html.unescape(name) for name in names if isinstance(name, str))
 
 
 def _json_ld_first_names(*values: object) -> Iterator[str]:
@@ -735,7 +853,7 @@ def _json_ld_credentials(authors: object) -> tuple[Harvested[str], ...]:
             continue
         author = _mapping(item)
         name = (
-            _as_name(author.get("name", ""))
+            _as_name(html.unescape(author.get("name", "")))
             if author is not None and isinstance(author.get("name"), str)
             else None
         )

@@ -25,6 +25,31 @@ spec:
     among harvested author and date candidates and writes quals from the byline or bio region,
     flagged as unverified, never generating a cite from nothing.
   priority: 2
+  # PM rulings of 2026-12-15 on the session's proposal (session report, Questions for the PM):
+  # Q1 A: the golden cites' cutter marks are a separate E09 scrub task; this task's gold file never
+  #   copies them and the 14 cases' fixtures are not touched here.
+  # Q2 A: the gold is tests/evals/cites/cite_gold.json, written by hand from each team cite, one entry
+  #   per card with confirmed true/false; the coach confirmed every entry (C5).
+  # Q3 A: author F1 over folded surnames, date 1/0.5/0 at the gold's precision on the printed day,
+  #   title token F1, publication exact up to hand-written aliases, quals as key-phrase recall; the
+  #   cite score is the equal mean of the five; the integrity counts must be 0.
+  # Q4 A: htmldate on pages only, as a date of last resort, recorded heuristic, extensive search off,
+  #   max_date the retrieval day; PDFs get their own heuristic candidates in the PDF adapter.
+  # Q5 A: a new CitationFieldSource "model" the domain refuses to mark verified. An older build refuses
+  #   a card or DOCX manifest carrying it, so it stays dev-only until the wiring passes.
+  # Q6 A: a field the model changes from the rule's pick is unverified; agreeing changes nothing.
+  # Q7 A: cite.choose 1.0.0 on high_volume (Haiku 4.5, Bedrock); Sonnet 5.5 only as a later 1.0.1
+  #   candidate if dev's quals are poor.
+  # Q8 A: the packages below from debate_core.domain on are added. htmldate, the PDF candidates and the
+  #   harvester fixes are wired into cut now; cite.choose goes into dev's cut only after ac2's rule
+  #   passes, behind a dev-only setting added unset first.
+  # Q9 A: the four harvester fixes are in this task, test-first, scored as the deterministic arm.
+  # Q10 A: ac2 passes when the candidate's cite score is above the baseline's with the paired
+  #   interval's lower bound above 0 on all 30 cards (held-out beside it), no field's mean falls by
+  #   more than 0.02, every integrity count is 0, and quals are present on more cards.
+  # Coach, quals style: C1 B (a short paraphrase the model writes, from the bio or byline it names),
+  #   C2 A (role and institution, about 20 words an author), C3 A (each author, up to three, joined
+  #   with "; "), C4 A (a later role as the page states it).
   constraints:
     packages:
       - debate_core.application
@@ -37,6 +62,14 @@ spec:
       - docs/data
       - pyproject.toml
       - uv.lock
+      - debate_core.domain
+      - packages/debate_core/schemas/card.schema.json
+      - packages/debate_core/pyproject.toml
+      - scripts/run_cite_eval.py
+      - packages/debate_cli/src/debate_cli/container.py
+      - packages/debate_cli/tests
+      - debate_core.application.settings
+      - config/profiles/dev.toml
     forbidden:
       - A live model call by a session (the operator records)
       - A cite field written by a model reported as verified
@@ -55,7 +88,7 @@ spec:
         htmldate dates and model-written quals raise the metric on dev, by the paired
         comparison (operator records), with quals always flagged unverified.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

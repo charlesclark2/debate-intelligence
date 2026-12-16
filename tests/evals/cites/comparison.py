@@ -1,0 +1,91 @@
+"""Two cite reports compared card by card, and ac2's rule (v1-e09-t20, the PM's ruling of 2026-12-15, Q10).
+
+Each field and the cite score are compared with t15's paired bootstrap by article
+(:mod:`tests.evals.card_spans.paired_comparison`, seed 20261215, 10,000 resamples), on the cards both
+reports hold. A card whose gold has no quals is left out of the quals comparison.
+
+**ac2's rule** ("htmldate dates and model-written quals raise the metric on dev, by the paired
+comparison"), as the PM ruled it, on every card both reports hold (all 30), the held-out split reported
+beside it. It passes only when:
+
+* (a) the candidate's cite score is above the baseline's, with the paired interval's lower bound above 0;
+* (b) no field's mean falls by more than :data:`MAX_FIELD_DROP`;
+* (c) every integrity count is 0 on the candidate;
+* (d) quals are present on more cards than in the baseline.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Final
+
+from tests.evals.card_spans.paired_comparison import PairedResult, compare, pair_reports
+from tests.evals.cites.metrics import FIELDS
+
+__all__ = ["CITE_SCORE", "MAX_FIELD_DROP", "Ac2Verdict", "ac2_verdict", "compare_reports"]
+
+CITE_SCORE: Final = "cite_score"
+MAX_FIELD_DROP: Final = 0.02
+_TOLERANCE: Final = 1e-9
+"""Room for floating point, so a fall of exactly the allowance is not counted as more."""
+INTEGRITY_COUNTS: Final = ("model_verified", "model_unnamed")
+
+
+def compare_reports(
+    baseline: Mapping[str, Any], candidate: Mapping[str, Any], *, split: str | None = None
+) -> dict[str, PairedResult]:
+    """The cite score's and each field's paired comparison, on the cards both reports hold (of `split`)."""
+    results = {}
+    for name in (CITE_SCORE, *FIELDS):
+        pairing = pair_reports(
+            {"baseline": baseline},
+            {"candidate": candidate},
+            lambda row, name=name: row["scores"][name],
+            split=split,
+        )
+        results[name] = compare(pairing.cards)
+    return results
+
+
+@dataclass(frozen=True)
+class Ac2Verdict:
+    """ac2's rule applied: the cite score's comparison, each field's change, the quals counts, and why
+    it fails, if it does."""
+
+    cite_score: PairedResult
+    field_changes: Mapping[str, float]
+    """Each field's paired mean difference, candidate minus baseline."""
+    quals_present: tuple[int, int]
+    """Cards with quals in the baseline and in the candidate."""
+    failures: tuple[str, ...]
+
+    @property
+    def passed(self) -> bool:
+        return not self.failures
+
+
+def ac2_verdict(baseline: Mapping[str, Any], candidate: Mapping[str, Any]) -> Ac2Verdict:
+    """ac2's rule on every card both reports hold; see the module docstring."""
+    compared = compare_reports(baseline, candidate)
+    cite = compared[CITE_SCORE]
+    failures = []
+    if not (cite.difference > 0 and cite.low > 0):
+        failures.append(
+            f"(a) the cite score changes by {cite.difference:+.3f}, interval "
+            f"[{cite.low:+.3f}, {cite.high:+.3f}]: it must rise with the lower bound above 0"
+        )
+    changes = {name: compared[name].difference for name in FIELDS}
+    for name, change in changes.items():
+        if change < -(MAX_FIELD_DROP + _TOLERANCE):
+            failures.append(f"(b) {name} falls by {-change:.3f}, more than {MAX_FIELD_DROP}")
+    for count in INTEGRITY_COUNTS:
+        total = candidate["summary"]["integrity"][count]
+        if total:
+            failures.append(f"(c) {count} is {total} on the candidate, not 0")
+    present = (baseline["summary"]["quals_present"], candidate["summary"]["quals_present"])
+    if present[1] <= present[0]:
+        failures.append(
+            f"(d) quals are present on {present[1]} cards, as against {present[0]} in the baseline"
+        )
+    return Ac2Verdict(cite_score=cite, field_changes=changes, quals_present=present, failures=tuple(failures))

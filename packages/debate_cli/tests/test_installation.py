@@ -140,6 +140,7 @@ def test_the_container_wires_these_integrations() -> None:
         "debate_core.integrations.models.routing_policy",
         "debate_core.integrations.models.usage",
         "debate_core.integrations.opencaselist",
+        "debate_core.integrations.page_metadata",
         "debate_core.integrations.pdf_extractor",
         "debate_core.integrations.s3",
         "debate_core.integrations.s3.fencing",
@@ -286,7 +287,7 @@ def test_the_check_exits_zero_and_reports_json_for_this_checkout(capsys: pytest.
     report = json.loads(capsys.readouterr().out)
     assert report["complete"] is True
     assert report["covered"] is True
-    assert len(report["imported"]) == len(report["wired"]) == 49
+    assert len(report["imported"]) == len(report["wired"]) == 50
 
 
 # ---------------------------------------------------------------------------------------------
@@ -457,7 +458,7 @@ def test_dropping_the_extraction_extra_leaves_the_extractors_without_their_libra
     )
 
     assert gaps == {
-        "debate_core.integrations.html_extractor": {"readability-lxml", "trafilatura"},
+        "debate_core.integrations.html_extractor": {"htmldate", "readability-lxml", "trafilatura"},
         "debate_core.integrations.pdf_extractor": {"pypdf"},
     }
 
@@ -475,7 +476,7 @@ def test_once_the_docx_parser_is_wired_dropping_the_docx_extra_is_caught() -> No
         "debate_core.integrations.docx_parser": {"lxml"},
         # The file builder's writer (v1-e33-t03) reads and writes OOXML with lxml as the parser does.
         "debate_core.integrations.docx_file_writer.writer": {"lxml"},
-        "debate_core.integrations.html_extractor": {"lxml", "readability-lxml", "trafilatura"},
+        "debate_core.integrations.html_extractor": {"htmldate", "lxml", "readability-lxml", "trafilatura"},
         "debate_core.integrations.pdf_extractor": {"pypdf"},
     }
     assert undeclared_imports(_cli_dependencies(), wired) == {}

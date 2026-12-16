@@ -1418,6 +1418,17 @@ class ModelSettings(SettingsGroup):
         ),
     )
 
+    cite_choose_version: PromptVersion | None = Field(
+        default=None,
+        description=(
+            "The cite.choose version `cut` asks to choose a cite's author and date among those harvested "
+            "and write its quals, in dev only; unset, no cut asks a model for its cite (v1-e09-t20, the PM's "
+            "ruling of 2026-12-15, Q8). It is set in config/profiles/dev.toml only when the operator's "
+            "recordings pass the task's rule (ac2), and it must name a registered cite.choose version, "
+            "a draft included. Prod refuses it."
+        ),
+    )
+
     @field_validator("provider")
     @classmethod
     def _fake_or_routed(cls, value: ModelProvider) -> ModelProvider:
@@ -2020,6 +2031,7 @@ def load_settings(
     _refuse_stand_in_endpoints_outside_dev(settings, sources)
     _refuse_a_card_select_version_in_prod(settings, sources)
     _refuse_a_card_markup_version_in_prod(settings, sources)
+    _refuse_a_cite_choose_version_in_prod(settings, sources)
     settings.attach_field_sources(sources)
     return settings
 
@@ -2060,6 +2072,18 @@ def _refuse_a_card_select_version_in_prod(settings: Settings, sources: Mapping[s
             sources,
             "prod selects with the card.select version config/promoted.yaml pins and no other",
             "A version of its own is dev's trial of a candidate; prod moves only when a promotion pins it",
+        )
+
+
+def _refuse_a_cite_choose_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.cite_choose_version` in prod (`v1-e09-t20`): prod's cites are the harvested ones,
+    and a model's choice is dev's trial until a promotion says otherwise."""
+    if settings.environment is Environment.PROD and settings.models.cite_choose_version is not None:
+        raise _refused_setting(
+            "models.cite_choose_version",
+            sources,
+            "prod's cites are the harvested ones, which no model chooses among",
+            "A cite.choose version is dev's trial of the step; prod moves only when a promotion pins it",
         )
 
 

@@ -32,7 +32,9 @@ states no publication date or canonical URL that the platform could rely on, so 
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Sequence
+from datetime import UTC, date, datetime
 from io import BytesIO
 from typing import Any, Final
 
@@ -40,6 +42,8 @@ import pypdf
 from pypdf import PdfReader, apply_configuration
 from pypdf.errors import FileNotDecryptedError, LimitReachedError
 
+from debate_core.domain.enums import CitationFieldSource
+from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.extraction import (
     DocumentKind,
@@ -60,6 +64,7 @@ __all__ = [
     "DEFAULT_MAX_BYTES",
     "DEFAULT_MAX_PAGES",
     "DEFAULT_MAX_STREAM_BYTES",
+    "PdfMetadataReader",
     "LAYOUT_RULES_VERSION",
     "PdfExtractor",
 ]
@@ -206,3 +211,101 @@ def _metadata_hints(reader: PdfReader) -> UnverifiedMetadataHints:
         title=(title.strip() or None) if title else None,
         authors=(author.strip(),) if author and author.strip() else (),
     )
+
+
+class PdfMetadataReader:
+    """A PDF's cite candidates, each a heuristic (v1-e09-t20): the
+    :class:`~debate_core.application.ports.page_metadata.PageMetadataReader` for PDFs.
+
+    * `/Title` and `/Author` from the document information, as written there (`raw` names the key). A
+      file's properties can name its typist rather than its author, which is why each is only a
+      candidate of last resort, never verified.
+    * The dates the first page states, in reading order: "February 3, 2022" a day, "February 2022" a
+      month. Later pages are not read: a revision or a reference names other dates.
+    * The month of `/CreationDate`, after the first page's: a file is made in the month it is issued,
+      or later, so it is never given a day.
+
+    No date after the retrieval day, or before 1900, is a candidate. The same size and decompression
+    limits as :class:`PdfExtractor` apply; a file pypdf cannot read gives no candidate and no error.
+    """
+
+    def __init__(
+        self, *, max_bytes: int = DEFAULT_MAX_BYTES, max_stream_bytes: int = DEFAULT_MAX_STREAM_BYTES
+    ) -> None:
+        self._max_bytes = max_bytes
+        self._max_stream_bytes = max_stream_bytes
+
+    def read(
+        self, raw: bytes, *, content_type: str | None, retrieved_url: str, retrieved_at: datetime
+    ) -> CitationCandidates:
+        if sniff_content_type(raw) != "application/pdf" or len(raw) > self._max_bytes:
+            return CitationCandidates()
+        limits = dict.fromkeys(_DECODE_LIMITS, self._max_stream_bytes)
+        try:
+            with apply_configuration(**limits):
+                reader = PdfReader(BytesIO(raw), strict=False)
+                if reader.is_encrypted:
+                    return CitationCandidates()
+                info = reader.metadata
+                first_page = reader.pages[0].extract_text() if len(reader.pages) else ""
+                title = info.title if info is not None else None
+                author = info.author if info is not None else None
+                created = info.get("/CreationDate") if info is not None else None
+                created_at = info.creation_date if info is not None and created else None
+        except Exception:
+            # pypdf raises its own errors and plain ones on a malformed file; a candidate is optional.
+            return CitationCandidates()
+        latest = retrieved_at.date()
+        days, months = _first_page_dates(first_page, latest)
+        if created_at is not None and created_at.year >= _EARLIEST_YEAR and created_at.date() <= latest:
+            month = datetime(created_at.year, created_at.month, 1, tzinfo=UTC)
+            months.append(Harvested(month, _HEURISTIC, f"/CreationDate {created}"))
+        title_text = " ".join(str(title).split()) if title else ""
+        author_text = " ".join(str(author).split()) if author else ""
+        return CitationCandidates(
+            title=(Harvested(title_text, _HEURISTIC, f"/Title {title_text}"),) if title_text else (),
+            authors=(Harvested((author_text,), _HEURISTIC, f"/Author {author_text}"),) if author_text else (),
+            published_at=_distinct(days),
+            published_months=_distinct(months),
+        )
+
+
+_HEURISTIC: Final = CitationFieldSource.HEURISTIC
+_EARLIEST_YEAR: Final = 1900
+_MONTH_NAMES: Final = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)  # fmt: skip
+_STATED_DATE: Final = re.compile(rf"\b({'|'.join(_MONTH_NAMES)})\s+(?:(\d{{1,2}}),?\s+)?(\d{{4}})\b")
+"""A month written out, an optional day, and a year: "February 3, 2022" or "February 2022"."""
+
+
+def _first_page_dates(text: str, latest: date) -> tuple[list[Harvested[datetime]], list[Harvested[datetime]]]:
+    """The days and the months the first page states, in reading order, none after `latest`."""
+    days: list[Harvested[datetime]] = []
+    months: list[Harvested[datetime]] = []
+    for match in _STATED_DATE.finditer(text):
+        year, month = int(match[3]), _MONTH_NAMES.index(match[1]) + 1
+        raw = f"first page: {' '.join(match[0].split())}"
+        if match[2] is None:
+            if year >= _EARLIEST_YEAR and date(year, month, 1) <= latest:
+                months.append(Harvested(datetime(year, month, 1, tzinfo=UTC), _HEURISTIC, raw))
+            continue
+        try:
+            day = date(year, month, int(match[2]))
+        except ValueError:
+            continue
+        if year >= _EARLIEST_YEAR and day <= latest:
+            days.append(Harvested(datetime(year, month, day.day, tzinfo=UTC), _HEURISTIC, raw))
+    return days, months
+
+
+def _distinct(candidates: list[Harvested[datetime]]) -> tuple[Harvested[datetime], ...]:
+    """`candidates` in order, each date once: the first statement of it is the one kept."""
+    seen: set[datetime] = set()
+    kept: list[Harvested[datetime]] = []
+    for candidate in candidates:
+        if candidate.value not in seen:
+            seen.add(candidate.value)
+            kept.append(candidate)
+    return tuple(kept)

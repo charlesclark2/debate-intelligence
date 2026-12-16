@@ -75,6 +75,32 @@ def test_a_heuristic_guess_can_never_be_verified() -> None:
     assert "cannot be marked verified" in str(caught.value)
 
 
+def test_a_model_choice_can_never_be_verified() -> None:
+    """v1-e09-t20, the PM's Q5: a field a model chose or wrote is shown unverified, whatever it chose."""
+    chosen = CitationField[str](
+        value="Dana Whitfield", source=CitationFieldSource.MODEL, raw="cite.choose@1.0.0: region 2 [3, 17)"
+    )
+    assert chosen.is_present
+    assert chosen.verified is False
+
+    with pytest.raises(ValidationError) as caught:
+        CitationField[str](
+            value="Dana Whitfield",
+            source=CitationFieldSource.MODEL,
+            verified=True,
+            raw="cite.choose@1.0.0: region 2 [3, 17)",
+        )
+    assert "cannot be marked verified" in str(caught.value)
+
+
+@pytest.mark.parametrize("raw", [None, "", "   "])
+def test_a_model_choice_says_where_it_came_from(raw: str | None) -> None:
+    """A model's field names the prompt and the candidate or page text it came from, so none is invented."""
+    with pytest.raises(ValidationError) as caught:
+        CitationField[str](value="Dana Whitfield", source=CitationFieldSource.MODEL, raw=raw)
+    assert "names where it came from" in str(caught.value)
+
+
 def test_a_field_keeps_the_raw_text_it_was_read_from() -> None:
     field = CitationField[str](
         value="Jane Rivera",

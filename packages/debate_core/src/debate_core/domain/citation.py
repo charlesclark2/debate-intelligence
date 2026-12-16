@@ -1,10 +1,12 @@
 """A cite that carries its own provenance, field by field.
 
 Every part of a citation is a :class:`CitationField`: the value, where it was harvested from, and
-whether that source counts as verification. Nothing here is ever filled in by a model. If a
+whether that source counts as verification. Nothing here is ever generated from nothing. If a
 publication date cannot be found, the field stays missing and the export shows the gap, because a
 plausible-looking invented date is exactly the failure this platform exists to prevent
-(architecture proposal §8). For the same reason a date known only to its year or month is kept at
+(architecture proposal §8). A model may choose among harvested values, or write quals from a bio or
+byline the page states (`v1-e09-t20`); such a field's source is `model`, it is never verified, and its
+`raw` names where it came from. For the same reason a date known only to its year or month is kept at
 that precision (:attr:`Citation.published_at_precision`, `v1-e06-t13`), never completed to a day.
 """
 
@@ -64,7 +66,8 @@ class CitationField[CitationValueT](DomainModel):
 
     * a field whose source is `missing` holds no value and cannot be verified;
     * a field can only be `verified` if it has a value from a source that actually verifies it —
-      a `heuristic` guess (a date read out of a URL slug, say) never counts.
+      a `heuristic` guess (a date read out of a URL slug, say) never counts, nor does a `model` choice;
+    * a `model` field names where it came from in `raw` (`v1-e09-t20`).
     """
 
     value: CitationValueT | None = Field(default=None, description="The harvested value, if any.")
@@ -93,6 +96,10 @@ class CitationField[CitationValueT](DomainModel):
                     "a heuristic value is a guess and cannot be marked verified; "
                     "use an explicit metadata source or leave the field unverified"
                 )
+            if self.source is CitationFieldSource.MODEL:
+                raise ValueError("a value a model chose or wrote cannot be marked verified")
+        if self.source is CitationFieldSource.MODEL and not (self.raw or "").strip():
+            raise ValueError("a model's citation field names where it came from in raw")
         return self
 
     @property

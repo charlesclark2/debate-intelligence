@@ -71,6 +71,7 @@ def test_citation_field_source_values() -> None:
         "byline",
         "retrieval",
         "heuristic",
+        "model",
         "missing",
     ]
 

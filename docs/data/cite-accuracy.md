@@ -1,0 +1,232 @@
+<!-- docs-index: How accurate the platform's cites are on the golden cards, field by field (author, date, title, publication, quals), today and after each change (v1-e09-t20) -->
+# Cite accuracy on the golden cards
+
+Recorded by `v1-e09-t20-cite-accuracy-measured-and-quals-written`. Every figure comes from
+`scripts/run_cite_eval.py`, which cites each golden card with the platform's own `CitationService`, from
+its snapshot copy on the operator's Mac. That is how `debate-research cut` cites one. Crossref answers
+only from the local DOI cache, so the eval fetches nothing. The committed reports hold scores and field
+sources only, in `tests/evals/baselines/cites/`.
+
+## The metric
+
+The coach confirmed the gold on 2026-12-15 (`tests/evals/cites/cite_gold.json`). It has one entry per
+golden case, 31 cases on 30 cards, written by hand from the team cites. The scoring is in
+`tests/evals/cites/metrics.py`, under the PM's ruling of 2026-12-15 (Q2, Q3). Every score is per card
+and per field, between 0 and 1. Text is compared after folding accents, case, punctuation and HTML
+entities.
+
+| Field | Score |
+|---|---|
+| author | F1 over surnames. Name order, initials and titles do not count. An organization matches at a word F1 of 0.8 or more against its name or an alias. |
+| date | 1 when the cite's printed day agrees at the gold's precision. 0.5 when the year is right but the month or day is wrong or missing. 0 for the wrong year or no date. |
+| title | Word F1. |
+| publication | 1 when the cite's publication is the gold's or an alias, a leading "the" aside. Otherwise 0. |
+| quals | The share of the gold's key phrases found in the quals. A card whose gold has no quals is left out. |
+
+**The cite score** is the mean of the five field means. Beside it, the report counts:
+
+* the cards whose first author is right;
+* the cards whose title is exact;
+* the cards with quals.
+
+It also has two integrity counts that must be 0: a field a model chose or wrote shown as verified, and
+such a field whose `raw` does not name its prompt.
+
+```sh
+uv run scripts/run_cite_eval.py --arm baseline --split all
+```
+
+## Today's pipeline: the baseline
+
+This is the pipeline as of `d560d0a`, before any change this task makes. The report is
+`tests/evals/baselines/cites/baseline__all.json`.
+
+| Cards | Cite score | Author | Date | Title | Publication | Quals | First author right | Quals present |
+|---|---|---|---|---|---|---|---|---|
+| all 30 | **0.630** | 0.689 | 0.783 | 0.869 | 0.733 | 0.077 (26 cards) | 21 | 4 |
+| dev 20 | 0.669 | 0.733 | 0.825 | 0.917 | 0.750 | 0.118 | 15 | 3 |
+| held-out 10 | 0.555 | 0.600 | 0.700 | 0.774 | 0.700 | 0.000 | 6 | 1 |
+
+Every integrity count is 0, since no model takes part. The proposal's provisional 0.623 was scored
+against a draft of the gold. The coach's confirmed gold moves it to 0.630.
+
+### Where today's cite misses
+
+* **No metadata at all: three PDFs and two pages** (ld-007, ld-009 and pf-014; pf-033 and pf-035).
+  * The harvester reads no PDF metadata, so the three PDFs score 0 in every field.
+  * pf-033 and pf-035 state neither an author nor a date in any form the harvester reads. They are
+    left with only a title, read from the page's `<title>` or OpenGraph, with the author's or the
+    site's name attached.
+* **The wrong author candidate chosen** (ld-006, ld-017, pf-024, policy-002+016). In each, the page's
+  JSON-LD names someone other than the writer:
+  * ld-006: an editor;
+  * ld-017: the paper's own name, in Chinese characters;
+  * pf-024: a different person from the one the team cites;
+  * policy-002+016: an account abbreviation.
+
+  On ld-006 the right author is also among the harvested candidates.
+* **An author missing:** pf-027's meta author tag holds both authors joined by ";", which is not split.
+* **Dates:**
+  * pf-004 states its date in no form the harvester reads, though htmldate finds it;
+  * ld-013's JSON-LD date is two days before the date the team cites.
+* **Publications:** ld-013, pf-033 and pf-035 state none the harvester reads. ld-017 and pf-024 state one
+  that is not the gold's.
+* **Titles** lose a little where the page's title carries a site name or a subtitle the team's does
+  not, or the reverse: pf-010, pf-021, policy-015, pf-033 and pf-035.
+* **Quals:** 4 cards of 30 have any. Three come from JSON-LD job titles (ld-011, ld-013, pf-010) and one
+  from an author bio (ld-016). ld-011 and pf-010 have quals but no quals key in the gold, so of the 26
+  cards scored on quals, 24 have none.
+
+### Per card
+
+Scores, then each field's source; `*` marks a verified field.
+
+| Card | Split | Author | Date | Title | Publication | Quals | Cite score | Sources |
+|---|---|---|---|---|---|---|---|---|
+| ld-003 | dev | 1 | 1 | 1 | 1 | 0 | 0.80 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+| ld-006 | dev | 0 | 1 | 1 | 1 | 0 | 0.60 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+| ld-007 | held-out | 0 | 0 | 0 | 0 | 0 | 0.00 | all missing (PDF) |
+| ld-009 | dev | 0 | 0 | 0 | 0 | none | 0.00 | all missing (PDF) |
+| ld-011 | held-out | 1 | 1 | 1 | 1 | none | 1.00 | json_ld\* json_ld\* json_ld\* opengraph\* json_ld\* |
+| ld-013 | dev | 1 | 0.5 | 1 | 0 | 1 | 0.70 | json_ld\* json_ld\* json_ld\* missing json_ld\* |
+| ld-015 | held-out | 1 | 1 | 1 | 1 | 0 | 0.80 | json_ld\* json_ld\* json_ld\* json_ld\* missing |
+| ld-016 | dev | 1 | 1 | 1 | 1 | 1 | 1.00 | byline\* json_ld\* json_ld\* opengraph\* byline\* |
+| ld-017 | dev | 0 | 1 | 1 | 0 | 0 | 0.40 | json_ld\* json_ld\* json_ld\* json_ld\* missing |
+| pf-001 | held-out | 1 | 1 | 1 | 1 | 0 | 0.80 | json_ld\* json_ld\* json_ld\* json_ld\* missing |
+| pf-003 | held-out | 1 | 1 | 1 | 1 | 0 | 0.80 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+| pf-004 | dev | 1 | 0 | 1 | 1 | 0 | 0.60 | byline\* missing opengraph\* opengraph\* missing |
+| pf-008 | dev | 1 | 1 | 1 | 1 | none | 1.00 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+| pf-010 | dev | 1 | 1 | 0.95 | 1 | none | 0.99 | json_ld\* json_ld\* json_ld\* json_ld\* json_ld\* |
+| pf-011 | dev | 1 | 1 | 1 | 1 | 0 | 0.80 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+| pf-014 | held-out | 0 | 0 | 0 | 0 | 0 | 0.00 | all missing (PDF) |
+| pf-021 | held-out | 1 | 1 | 0.97 | 1 | 0 | 0.79 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+| pf-022 | dev | 1 | 1 | 1 | 1 | 0 | 0.80 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+| pf-024 | dev | 0 | 1 | 1 | 0 | 0 | 0.40 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+| pf-026 | dev | 1 | 1 | 1 | 1 | 0 | 0.80 | meta_tag\* json_ld\* json_ld\* opengraph\* missing |
+| pf-027 | dev | 0.67 | 1 | 1 | 1 | 0 | 0.73 | json_ld\* json_ld\* json_ld\* json_ld\* missing |
+| pf-033 | dev | 0 | 0 | 0.65 | 0 | 0 | 0.13 | missing missing heuristic missing missing |
+| pf-035 | held-out | 0 | 0 | 0.77 | 0 | 0 | 0.15 | missing missing opengraph\* missing missing |
+| policy-002+016 | held-out | 0 | 1 | 1 | 1 | 0 | 0.60 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+| policy-003 | dev | 1 | 1 | 1 | 1 | 0 | 0.80 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+| policy-005 | held-out | 1 | 1 | 1 | 1 | 0 | 0.80 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+| policy-006 | dev | 1 | 1 | 1 | 1 | 0 | 0.80 | json_ld\* json_ld\* json_ld\* json_ld\* missing |
+| policy-011 | dev | 1 | 1 | 1 | 1 | 0 | 0.80 | json_ld\* json_ld\* json_ld\* json_ld\* missing |
+| policy-014 | dev | 1 | 1 | 1 | 1 | 0 | 0.80 | json_ld\* json_ld\* json_ld\* json_ld\* missing |
+| policy-015 | dev | 1 | 1 | 0.74 | 1 | 0 | 0.75 | json_ld\* json_ld\* json_ld\* opengraph\* missing |
+
+pf-027's DOI is not in the local Crossref cache, so its lookup counts as failed, and its page's own
+metadata stands. No other card states a DOI.
+
+## The deterministic arm: htmldate, a PDF's metadata, month dates and harvester fixes
+
+This is the pipeline as of `3ad159d`, wired into `cut`. No model takes part. The report is
+`tests/evals/baselines/cites/deterministic__all.json`.
+
+What changed:
+
+* **htmldate** reads a web page's original date, with its fast search only and no date after the day
+  the page was retrieved.
+* **A PDF's document information** (`/Title`, `/Author`), the dates its first page states, and its
+  creation month.
+* **A year and month in a URL's path** (`/2022/02/`), at month precision.
+* **Two harvester fixes:** a meta author tag naming several people with ";" names each, and JSON-LD's
+  HTML entities are read as characters.
+
+Every new candidate is a heuristic. It is never verified, and it is used only where the page states
+nothing better.
+
+| Cards | Cite score | Author | Date | Title | Publication | Quals | First author right | Quals present |
+|---|---|---|---|---|---|---|---|---|
+| all 30 | **0.672** | 0.722 | 0.900 | 0.926 | 0.733 | 0.077 | 22 | 4 |
+| dev 20 | 0.691 | 0.733 | 0.900 | 0.952 | 0.750 | 0.118 | 15 | 3 |
+| held-out 10 | 0.635 | 0.700 | 0.900 | 0.874 | 0.700 | 0.000 | 7 | 1 |
+
+Every integrity count is 0.
+
+**Paired against the baseline**, card by card on all 30, with t15's bootstrap by article (seed
+20261215):
+
+| Score | Baseline | Deterministic | Difference | 95% interval |
+|---|---|---|---|---|
+| cite score, each card's own | 0.648 | 0.691 | +0.043 | [+0.013, +0.083] |
+| author | 0.689 | 0.722 | +0.033 | [+0.000, +0.100] |
+| date | 0.783 | 0.900 | +0.117 | [+0.017, +0.233] |
+| title | 0.869 | 0.926 | +0.056 | [+0.000, +0.146] |
+| publication | 0.733 | 0.733 | 0 | [0, 0] |
+| quals (26 cards) | 0.077 | 0.077 | 0 | [0, 0] |
+
+The cite score compared card by card is each card's own mean, averaged over the cards. A card whose
+gold has no quals averages four fields there. So it differs from the headline, which is the mean of
+the five field means.
+
+The cite score's rise is resolved: its interval excludes 0. ac2's rule is not met by this arm, because
+quals are present on 4 cards, as in the baseline. Quals are the model step's work.
+
+### What changed, card by card
+
+| Card | Change | Where from |
+|---|---|---|
+| pf-004 | date 0 → 1 | htmldate |
+| pf-035 | date 0 → 1 | htmldate |
+| pf-014 | date 0 → 1, at month precision | the URL's `/2022/02/` (the first page states the same month) |
+| ld-007 | author 0 → 1, title 0 → 1; the date stays 0 | `/Author`, `/Title`. The first page states January 2020 and the team cites 2021-01, the disagreement the proposal flagged. |
+| ld-009 | date 0 → 0.5, title 0 → 0.69 | The first page's first month is March 2024, the gold February 2024. `/Title` carries the meeting's place and dates. |
+| pf-008 | no score change | The title now prints an apostrophe, not `&#8217;`. |
+
+Two cautions:
+
+* **ld-009's cite now names a person as its author.** `/Author` names the file's maker, where the gold
+  is the ILO. Its author score was 0 before and is 0 now, but the cite prints a wrong name. It is
+  marked unverified, like every heuristic.
+* **htmldate can take a modified date for a published one.** An invented page whose only metadata is
+  `article:modified_time`, beside a visible date, got the modified date. It did not happen on the
+  golden pages. Wherever both htmldate and an explicit source state a date, they agree.
+
+The meta author split names pf-027's second author in a candidate. The JSON-LD's single author still
+ranks above it, so the score does not change until a step chooses between them.
+
+
+## The model step: `cite.choose` 1.0.0, waiting for the operator's recordings
+
+The step is built and tested offline. It is not yet scored, because no session calls a model, and it is
+not in any cut: `models.cite_choose_version` is unset in every profile, and prod refuses it. The prompt
+is a draft (`prompts/cite/choose.md`), so prod's promotion manifest pins no version of it.
+
+**What one call is shown,** for a page the platform retrieved:
+
+* the cite the rules chose, as author candidate 1 and date candidate 1, then every other author and date
+  candidate the page, htmldate and a PDF's metadata state, each once, with its source;
+* up to 8 numbered **regions** of the source, about 6,000 characters in all, cut by code: each byline,
+  each author bio, a window of about 400 characters either side of the first place the page names each
+  candidate's surname, and the last three paragraphs of the stored text (for a PDF, the first three as
+  well).
+
+**What it may answer,** and what the code refuses after one repair:
+
+* another author candidate by number, or the authors' full names as a region writes them, each a whole
+  run of words in the region it cites, with no digit;
+* another date candidate by number, taken at that candidate's precision;
+* for up to three person authors, quals of at most 30 words, a paraphrase of the role and institution
+  the cited regions state (the coach's ruling). Every word with a capital letter or a digit must stand
+  in a region the quals cite. No quals for an organization.
+
+A field the answer changes has the source `model` and is never verified, and its `raw` names the prompt
+version and the candidate or regions it came from. A field it leaves alone keeps its source and
+verification. A refused answer, an unreachable model or a budget refusal leaves the harvested cite.
+
+**Its size on the golden cards,** measured offline with a stand-in that agrees with every cite (which
+leaves the score at the deterministic 0.672, as it must): every one of the 30 cards gets one call;
+3 to 8 regions a call (median 4); prompts of 2,464 to 7,723 characters, 4,022 on average, about 1,000
+tokens of text plus the tool's schema. Only 4 cards offer a second author candidate and 3 a third date,
+so most of what the step can add is quals (present on 4 cards today) and names read from a region.
+
+**Cost on Haiku 4.5** (dev's `high_volume` route, $0.001 in and $0.005 out per 1,000 tokens): about
+1,500 input and up to 300 output tokens a call, so about $0.003, and $0.004 with a repair. About $0.06
+for the 20 dev cards and $0.03 for the 10 held-out cards; the recording blocks cap them at $0.50 and
+$0.25.
+
+**How it is scored:** `scripts/run_cite_eval.py --choose 1.0.0` replays the operator's cassettes (kept
+outside every checkout, since they hold page text), and `--compare` applies ac2's rule (the PM's Q10)
+against the baseline: on all 30 cards the cite score rises with its paired interval above 0, no
+field's mean falls by more than 0.02, every integrity count is 0, and quals are present on more cards.
+Only then is the setting turned on in `config/profiles/dev.toml`.

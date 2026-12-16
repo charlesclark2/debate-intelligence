@@ -38,6 +38,8 @@ from debate_core.testing.fakes.clock_and_ids import FixedClock, SequentialIdGene
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 from debate_core.testing.fakes.persistence import InMemorySnapshotStore
 
+pytestmark = pytest.mark.anyio
+
 REPO_ROOT: Final = Path(__file__).resolve().parents[4]
 PROMPTS: Final = REPO_ROOT / "prompts"
 GUIDED: Final = "1.4.0"

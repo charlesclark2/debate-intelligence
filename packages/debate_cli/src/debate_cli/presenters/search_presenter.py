@@ -103,6 +103,7 @@ from debate_core.application.federated_search import (
 )
 from debate_core.application.federated_search_types import SearchOutcome
 from debate_core.application.search_narrowing import narrowing_for, result_subjects
+from debate_core.application.skipped_queries import SkippedProvider, SkipReason, skipped_queries
 from debate_core.domain import AccessStatus, Article, SearchStatus
 from debate_core.domain.argument_taxonomy import AGENDA_VARIABLE
 from debate_core.domain.discovery import CandidateResult, DatePrecision, ProviderOutcome, ProviderStatus
@@ -116,6 +117,7 @@ __all__ = [
     "RESULT_KEYS",
     "SEARCH_FAILED_CODE",
     "SEARCH_PARTIAL_CODE",
+    "SKIP_WORDS",
     "WHERE_ENABLED",
     "ProviderSummary",
     "SearchProgress",
@@ -132,6 +134,8 @@ __all__ = [
     "provider_summaries",
     "results_table",
     "search_payload",
+    "skipped_json",
+    "skipped_line",
     "status_footer_lines",
 ]
 
@@ -631,8 +635,47 @@ def outcome_failure(
     )
 
 
+SKIP_WORDS: Final[Mapping[SkipReason, str]] = {
+    SkipReason.RATE_LIMITED: "answered HTTP 429",
+    SkipReason.HELD: "not sent while holding off as it asked",
+    SkipReason.TIMED_OUT: "timed out",
+    SkipReason.BREAKER_OPEN: "not sent while its breaker was open",
+    SkipReason.FAILED: "failed",
+    SkipReason.NOT_ASKED: "not sent in time at its pace",
+}
+"""How the `Skipped:` line says each :class:`SkipReason` (v1-e08-t32)."""
+
+
+def skipped_line(skipped: Sequence[SkippedProvider]) -> str:
+    """`Skipped: crossref: 1 of 4 queries answered HTTP 429, 3 not sent while holding off as it asked`,
+    one clause per provider, joined by semicolons."""
+    clauses: list[str] = []
+    for provider in skipped:
+        noun = "query" if provider.queries == 1 else "queries"
+        (first, first_count), *rest = provider.skipped
+        parts = [f"{first_count} of {provider.queries} {noun} {SKIP_WORDS[first]}"]
+        parts += [f"{count} {SKIP_WORDS[reason]}" for reason, count in rest]
+        clauses.append(f"{provider.provider}: {', '.join(parts)}")
+    return "Skipped: " + "; ".join(clauses)
+
+
+def skipped_json(skipped: Sequence[SkippedProvider]) -> dict[str, JsonValue]:
+    """The `skipped` event's data: each provider, its queries, and how many it skipped for each reason."""
+    return {
+        "providers": [
+            {
+                "provider": provider.provider,
+                "queries": provider.queries,
+                "skipped": {reason.value: count for reason, count in provider.skipped},
+            }
+            for provider in skipped
+        ]
+    }
+
+
 class SearchProgress:
-    """The search's two progress lines on stderr: before it asks the providers, and once it has ranked."""
+    """The search's progress lines on stderr: before it asks the providers, once it has ranked, and, when
+    a provider skipped a query, which and why (v1-e08-t32)."""
 
     def __init__(self, output: CliOutput, command: str) -> None:
         self._output = output
@@ -655,3 +698,8 @@ class SearchProgress:
             {"status": outcome.status.value, "results": len(outcome.ranked_candidates)},
             text=f"Ranked {count} {'source' if count == 1 else 'sources'} ({outcome.status.value.lower()})",
         )
+        skipped = skipped_queries(outcome.provider_statuses)
+        if skipped:
+            self._output.event_line(
+                self._command, "skipped", skipped_json(skipped), text=skipped_line(skipped)
+            )

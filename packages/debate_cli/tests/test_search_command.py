@@ -72,7 +72,7 @@ from debate_core.retrieval import canonicalize_url
 from debate_core.testing.builders import build_source_snapshot
 from debate_core.testing.fakes.clock_and_ids import FixedClock
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
-from debate_core.testing.virtual_time import run_in_virtual_time
+from debate_core.testing.virtual_time import VirtualTimeEventLoop, run_in_virtual_time
 
 from .ceiling_spending_bedrock import bedrock_stand_in, live, usage_records
 from .model_mode_hints import (
@@ -351,6 +351,9 @@ class Seams:
     crossref: CrossrefAnswers = field(default_factory=CrossrefAnswers)
     containers: list[ServiceContainer] = field(default_factory=list[ServiceContainer])
     """Every container the app built, for a test that reads the settings a command left in one."""
+    clock: Callable[[], datetime] | None = None
+    """The container's clock; None for :data:`NOW` always. A paced search needs one that moves
+    (:func:`virtual_clock`)."""
 
 
 @pytest.fixture
@@ -366,7 +369,7 @@ def seams(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Seams]:
 
     def with_seams(self: ServiceContainer, **arguments: Any) -> None:
         build(self, **arguments)
-        self.override("clock", lambda: NOW)
+        self.override("clock", seams.clock if seams.clock is not None else (lambda: NOW))
         if seams.live_models is None:
             self.override("search_model_router", seams.router)
         else:
@@ -389,6 +392,75 @@ def seams(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Seams]:
     assert seams.providers.unrecorded == [], "a request no fixture recorded"
     if seams.articles is not None:
         assert seams.articles.unrecorded == [], "an article fetch no cassette recorded"
+
+
+def virtual_clock() -> datetime:
+    """:data:`NOW` plus the virtual seconds passed, on a :class:`VirtualTimeEventLoop`, and :data:`NOW`
+    anywhere else: the clock a paced provider's pacer reads on virtual time (v1-e08-t32)."""
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return NOW
+    return NOW + timedelta(seconds=loop.time()) if isinstance(loop, VirtualTimeEventLoop) else NOW
+
+
+EMPTY_CROSSREF_WORKS: Final = {"status": "ok", "message-type": "work-list", "message": {"items": []}}
+EMPTY_SEMANTIC_SCHOLAR_PAPERS: Final = {"total": 0, "offset": 0, "data": []}
+PACED_PROVIDERS: Final = '["crossref", "semantic_scholar"]'
+"""`providers.enabled` for the paced providers' tests: Crossref and Semantic Scholar alone."""
+
+
+@dataclass
+class PacedProviders:
+    """Crossref's and Semantic Scholar's HTTP, each answering empty or with a scripted status, and when
+    each request was sent on the loop's virtual time (v1-e08-t32).
+
+    `crossref_statuses` and `semantic_scholar_statuses` are the statuses of each provider's requests in
+    the order they are sent, 200 once they run out; a 429 carries `Retry-After: retry_after`. Every
+    answer comes `answer_seconds` after its request, as over a network: a mock transport that answered
+    at once would never yield, so the first query's answer would come before the others were queued.
+    """
+
+    crossref_statuses: list[int] = field(default_factory=list[int])
+    semantic_scholar_statuses: list[int] = field(default_factory=list[int])
+    retry_after: str = "2"
+    answer_seconds: float = 0.25
+    sent: list[tuple[str, str, float]] = field(default_factory=list[tuple[str, str, float]])
+    """(provider, query, virtual second) for every request, in the order sent."""
+
+    def install(self, seams: Seams, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Enable the two providers, with a key for Semantic Scholar, over this transport and a clock
+        that moves on virtual time."""
+        monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", PACED_PROVIDERS)
+        monkeypatch.setenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY", SEMANTIC_SCHOLAR_KEY)
+        seams.registry_override = False
+        seams.providers.transport = CountingTransport(self.handle)
+        seams.clock = virtual_clock
+
+    async def handle(self, request: httpx.Request) -> httpx.Response:
+        now = asyncio.get_running_loop().time()
+        if request.url.host == CROSSREF_HOST and request.url.path == "/works":
+            self.sent.append(("crossref", request.url.params["query.bibliographic"], now))
+            await asyncio.sleep(self.answer_seconds)
+            return self._answer(self.crossref_statuses, EMPTY_CROSSREF_WORKS)
+        if request.url.host == SEMANTIC_SCHOLAR_HOST and request.url.path == "/graph/v1/paper/search":
+            self.sent.append(("semantic_scholar", request.url.params["query"], now))
+            await asyncio.sleep(self.answer_seconds)
+            return self._answer(self.semantic_scholar_statuses, EMPTY_SEMANTIC_SCHOLAR_PAPERS)
+        raise AssertionError(f"a request no paced provider answers: {request.url}")
+
+    def _answer(self, statuses: list[int], empty: dict[str, Any]) -> httpx.Response:
+        status = statuses.pop(0) if statuses else 200
+        if status == 429:
+            return httpx.Response(429, headers={"Retry-After": self.retry_after})
+        return httpx.Response(status, json=empty)
+
+    def times(self, provider: str) -> list[float]:
+        """When each of `provider`'s requests was sent, in virtual seconds from the loop's start."""
+        return [round(second, 6) for name, _, second in self.sent if name == provider]
+
+    def queries(self, provider: str) -> list[str]:
+        return [query for name, query, _ in self.sent if name == provider]
 
 
 @pytest.fixture
@@ -620,6 +692,59 @@ def test_presenter_json_puts_only_the_envelope_on_stdout_and_progress_on_stderr(
     assert envelope(result)["status"] == "ok"
     events = [json.loads(line)["event"] for line in result.stderr.splitlines() if line.startswith("{")]
     assert events == ["searching", "searched"]
+
+
+@pytest.fixture
+def crossref_refuses_once(
+    seams: Seams, on_virtual_time: None, monkeypatch: pytest.MonkeyPatch
+) -> PacedProviders:
+    """Crossref and Semantic Scholar on virtual time, Crossref's first answer a 429 (v1-e08-t32)."""
+    paced = PacedProviders(crossref_statuses=[429])
+    paced.install(seams, monkeypatch)
+    return paced
+
+
+def test_a_search_says_which_provider_was_skipped_and_why_right_after_it_ranked(
+    crossref_refuses_once: PacedProviders,
+) -> None:
+    """Written by hand (v1-e08-t32, the PM's ruling Q3). One query, Crossref answering it 429: the line
+    after `Ranked` names Crossref and why, before any table, so a person reading the progress knows
+    the search was partial and what was missing. Semantic Scholar answered, so it is not named."""
+    result = search("midterm elections")
+
+    assert result.exit_code == ExitCode.SEARCH_PARTIAL, result.output
+    lines = result.stderr.splitlines()
+    ranked = next(index for index, line in enumerate(lines) if line.startswith("Ranked "))
+    assert lines[ranked : ranked + 2] == [
+        "Ranked 0 sources (partial)",
+        "Skipped: crossref: 1 of 1 query answered HTTP 429",
+    ]
+
+
+def test_a_search_in_json_says_which_provider_was_skipped_as_an_event_after_searched(
+    crossref_refuses_once: PacedProviders,
+) -> None:
+    """Written by hand. The same, `--json`: a `skipped` event on stderr after `searched`, counting each
+    provider's skipped queries by why; stdout keeps its one envelope."""
+    result = search("midterm elections", json_output=True)
+
+    assert result.exit_code == ExitCode.SEARCH_PARTIAL, result.output
+    events = [json.loads(line) for line in result.stderr.splitlines() if line.startswith("{")]
+    assert [event.get("event") for event in events][:3] == ["searching", "searched", "skipped"]
+    assert events[2]["data"] == {
+        "providers": [{"provider": "crossref", "queries": 1, "skipped": {"rate_limited": 1}}]
+    }
+
+
+def test_a_search_every_provider_answered_says_nothing_of_skipping(
+    seams: Seams, on_virtual_time: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    PacedProviders().install(seams, monkeypatch)
+
+    result = search("midterm elections")
+
+    assert result.exit_code == ExitCode.NO_RESULTS, result.output
+    assert "Skipped" not in result.stderr
 
 
 def test_presenter_never_prints_an_abstract_or_a_feed_description(seams: Seams) -> None:

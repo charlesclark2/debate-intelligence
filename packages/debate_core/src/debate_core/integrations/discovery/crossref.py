@@ -98,6 +98,7 @@ from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.doi_metadata import DoiDate
 from debate_core.application.ports.providers import Clock
 from debate_core.application.settings import HttpSettings, ProviderSettings
+from debate_core.application.skipped_queries import NOT_ASKED_REASON
 from debate_core.domain.article import ArticleIdentifiers
 from debate_core.domain.discovery import CandidateResult, DatePrecision, ProviderQuery, ProviderResponse
 from debate_core.domain.enums import SourceType
@@ -569,7 +570,7 @@ class CrossrefProvider:
 
     def _not_asked(self, started: float) -> ProviderResponse:
         limits = self._limits
-        reason = f"{self.name}: not asked: the {limits.pool} pool allows {limits.rate_phrase()}"
+        reason = f"{self.name}: {NOT_ASKED_REASON}: the {limits.pool} pool allows {limits.rate_phrase()}"
         if limits.pool == PUBLIC_POOL.pool:
             reason += "; set a contact email for the polite pool"
         logger.info("discovery provider %s did not send a query: %s", self.name, reason)

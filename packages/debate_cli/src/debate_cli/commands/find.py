@@ -43,8 +43,9 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Coroutine
 from pathlib import Path
-from typing import Annotated, Final
+from typing import Annotated, Any, Final
 
 import typer
 
@@ -162,6 +163,7 @@ def find(
         ctx,
         SearchRequest(query=reading.sentence, queries=reading.queries, topic_id=topic),
         model_expansion=False,
+        run=_run,
     )
     payload = search_payload(outcome, command_line=SearchCommandLine(topic=topic))
     exit_code = exit_code_for_search(outcome)
@@ -210,3 +212,9 @@ def reading_json(reading: ClaimReading) -> dict[str, JsonValue]:
         if reading.model is None
         else f"{reading.model.prompt_id}@{reading.model.prompt_version}",
     }
+
+
+def _run[T](awaitable: Coroutine[Any, Any, T]) -> T:
+    """Run the search to completion: `asyncio.run`, which a test replaces to put it on virtual time
+    (v1-e08-t32), as `search`'s tests do its own `_run`."""
+    return asyncio.run(awaitable)

@@ -98,6 +98,7 @@ from debate_core.application.errors import (
     ProviderUnavailable,
 )
 from debate_core.application.ports.providers import Clock, MultiQuerySearchProvider, SearchProvider
+from debate_core.application.skipped_queries import RATE_LIMIT_HOLD_REASON
 from debate_core.domain.discovery import BreakerState, ProviderHealth, ProviderQuery, ProviderResponse
 from debate_core.integrations.discovery.pace import TurnOutcome, listening
 from debate_core.integrations.discovery.redaction import logger, protect_logs, redact_exception_chain
@@ -474,9 +475,7 @@ class ResilientProvider:
         if remaining <= 0:
             self._rate_limited_until = None
             return None
-        return ProviderRateLimited(
-            self._name, "holding off as the provider asked", retry_after_seconds=remaining
-        )
+        return ProviderRateLimited(self._name, RATE_LIMIT_HOLD_REASON, retry_after_seconds=remaining)
 
     def _skipped_at_turn(self, permit: BreakerPermit, refusal: ProviderError) -> None:
         """A paced call refused when its turn came: a skip, as at its start; nothing was sent."""

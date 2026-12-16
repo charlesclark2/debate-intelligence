@@ -402,41 +402,110 @@ async def ask_all(provider: ResilientProvider, count: int) -> list[tuple[str, fl
     return list(await asyncio.gather(*(one(number) for number in range(count))))
 
 
-def test_queued_calls_whose_turn_comes_inside_a_hold_are_skipped_and_never_sent() -> None:
-    """Written by hand. Four queries at once at one a second. The first is sent at 0 s and refused at
-    0.25 s with a 429 and no Retry-After: held 2 s lengthened by a quarter (draw 0.5), until 2.75 s.
-    The second's turn comes at 1 s, inside the hold, so it is refused there and sends nothing; it
-    takes no slot, so the third and fourth get their turns at once and are refused at 1 s too. Each
-    refusal is the hold's answer, ProviderRateLimited with the 1.75 s left, and a skip, not a failure.
-    The 0.5 s timeout counts none of the second spent queued. A fifth query asked when the hold ends
-    is sent at once and answered 0.25 s later."""
+async def ask_remembering(
+    provider: ResilientProvider, count: int
+) -> tuple[list[tuple[str, float]], list[float | None]]:
+    """`count` queries at once: how each ended and when, and each rate-limit refusal's seconds left."""
+    retry_afters: list[float | None] = []
+
+    async def remember(number: int) -> tuple[str, float]:
+        try:
+            await provider.search(query(number))
+        except ProviderRateLimited as error:
+            retry_afters.append(error.retry_after_seconds)
+            return type(error).__name__, now_seconds()
+        except ProviderError as error:
+            return type(error).__name__, now_seconds()
+        return "answer", now_seconds()
+
+    ended = list(await asyncio.gather(*(remember(number) for number in range(count))))
+    return ended, retry_afters
+
+
+def test_queued_calls_whose_turn_comes_inside_a_first_hold_wait_it_out_and_are_sent() -> None:
+    """Written by hand (v1-e08-t32, the PM's ruling Q2 of 2026-12-16; until then each was refused at its
+    turn and never sent, v1-e07-t22). Four queries at once at one a second. The first is sent at 0 s and
+    refused at 0.25 s with a 429 and no Retry-After: held 2 s lengthened by a quarter (draw 0.5), until
+    2.75 s. The second's turn comes at 1 s, inside the hold. The hold is the first 429 in a row and ends
+    before the call's deadline (30 s after it was asked), so the call keeps its place and waits: it is
+    sent at 2.75 s and answered at 3.0 s. The third and fourth follow at the pace, one second apart, at
+    3.75 and 4.75 s. The 0.5 s timeout counts none of the time queued. The 429'd query is not sent again."""
 
     async def scenario() -> tuple[list[tuple[str, float]], list[float | None], ProviderHealth, PacedAdapter]:
-        provider, adapter = wrapped(ONE_A_SECOND, ["429", 0.25], timeout_seconds=0.5, draw=0.5)
-        retry_afters: list[float | None] = []
-
-        async def remember(number: int) -> tuple[str, float]:
-            try:
-                await provider.search(query(number))
-            except ProviderRateLimited as error:
-                retry_afters.append(error.retry_after_seconds)
-                return type(error).__name__, now_seconds()
-            except ProviderError as error:
-                return type(error).__name__, now_seconds()
-            return "answer", now_seconds()
-
-        ended = list(await asyncio.gather(*(remember(number) for number in range(4))))
-        await asyncio.sleep(max(2.75 - now_seconds(), 0.0))
-        ended.append(await remember(4))
+        provider, adapter = wrapped(ONE_A_SECOND, ["429", 0.25, 0.25, 0.25], timeout_seconds=0.5, draw=0.5)
+        ended, retry_afters = await ask_remembering(provider, 4)
         return ended, retry_afters, provider.health(), adapter
 
     ended, retry_afters, health, adapter = run_in_virtual_time(scenario())
-    assert adapter.starts == [("query 0", 0.0), ("query 4", 2.75)]
-    assert ended == [("ProviderRateLimited", 0.25)] + [("ProviderRateLimited", 1.0)] * 3 + [("answer", 3.0)]
-    assert retry_afters == [None, 1.75, 1.75, 1.75]
-    assert (health.success_count, health.error_count, health.skipped_count) == (1, 1, 3)
+    assert adapter.starts == [("query 0", 0.0), ("query 1", 2.75), ("query 2", 3.75), ("query 3", 4.75)]
+    assert ended == [("ProviderRateLimited", 0.25), ("answer", 3.0), ("answer", 4.0), ("answer", 5.0)]
+    assert retry_afters == [None]
+    assert (health.success_count, health.error_count, health.skipped_count) == (3, 1, 0)
     assert (health.not_asked_count, health.consecutive_failures, health.state) == (0, 0, BreakerState.CLOSED)
-    assert health.p50_latency_ms == pytest.approx(250.0, abs=0.01)
+
+
+def test_after_a_second_429_in_a_row_queued_calls_are_skipped_so_a_refusing_provider_gets_two_requests() -> (
+    None
+):
+    """Written by hand (v1-e08-t32, Q2: at most two requests per provider per find when it keeps
+    refusing). Four queries at once at one a second, every sent call refused with a 429 0.25 s later,
+    no Retry-After, draw 0.5. The first is sent at 0 s and refused at 0.25 s, held until 2.75 s. The
+    second waits it out, is sent at 2.75 s and refused at 3.0 s: the second 429 in a row, held 4 s
+    lengthened by a quarter, until 8.0 s. The third's turn comes at 3.75 s inside that hold, which is
+    not the first in a row, so it is refused there with the 4.25 s left, and sends nothing; the fourth
+    gets its turn at once and is refused the same way. Two requests were sent, never more."""
+
+    async def scenario() -> tuple[list[tuple[str, float]], list[float | None], ProviderHealth, PacedAdapter]:
+        provider, adapter = wrapped(ONE_A_SECOND, ["429", "429"], timeout_seconds=0.5, draw=0.5)
+        ended, retry_afters = await ask_remembering(provider, 4)
+        return ended, retry_afters, provider.health(), adapter
+
+    ended, retry_afters, health, adapter = run_in_virtual_time(scenario())
+    assert adapter.starts == [("query 0", 0.0), ("query 1", 2.75)]
+    assert ended == [
+        ("ProviderRateLimited", 0.25),
+        ("ProviderRateLimited", 3.0),
+        ("ProviderRateLimited", 3.75),
+        ("ProviderRateLimited", 3.75),
+    ]
+    assert retry_afters == [None, None, pytest.approx(4.25), pytest.approx(4.25)]
+    assert (health.success_count, health.error_count, health.skipped_count) == (0, 2, 2)
+
+
+def test_queued_calls_whose_hold_ends_after_their_deadline_are_skipped_at_their_turn_as_before() -> None:
+    """Written by hand. Four queries at once at one a second, each worth sending for 2 s after it was
+    asked. The first is sent at 0 s and refused at 0.25 s, held until 2.75 s, past every other call's
+    2 s deadline. So the second's turn, at 1 s, is refused there with the 1.75 s left, as before
+    v1-e08-t32, and the third and fourth at once after it. Only the first was sent."""
+
+    async def scenario() -> tuple[list[tuple[str, float]], list[float | None], ProviderHealth, PacedAdapter]:
+        provider, adapter = wrapped(ONE_A_SECOND, ["429"], timeout_seconds=0.5, within=2.0, draw=0.5)
+        ended, retry_afters = await ask_remembering(provider, 4)
+        return ended, retry_afters, provider.health(), adapter
+
+    ended, retry_afters, health, adapter = run_in_virtual_time(scenario())
+    assert adapter.starts == [("query 0", 0.0)]
+    assert ended == [("ProviderRateLimited", 0.25)] + [("ProviderRateLimited", 1.0)] * 3
+    assert retry_afters == [None, 1.75, 1.75, 1.75]
+    assert (health.success_count, health.error_count, health.skipped_count) == (0, 1, 3)
+
+
+def test_a_call_asked_while_a_first_hold_is_on_is_still_refused_at_its_start() -> None:
+    """Written by hand. Only a call already queued when the 429 came waits the hold out. One a second:
+    the first query is sent at 0 s and refused at 0.25 s, held until 2.75 s. A query asked at 1 s,
+    with nothing queued, is refused at once, never queued and never sent."""
+
+    async def scenario() -> tuple[list[tuple[str, float]], list[float | None], PacedAdapter]:
+        provider, adapter = wrapped(ONE_A_SECOND, ["429"], timeout_seconds=0.5, draw=0.5)
+        first, _ = await ask_remembering(provider, 1)
+        await asyncio.sleep(1.0 - now_seconds())
+        second, retry_afters = await ask_remembering(provider, 1)
+        return first + second, retry_afters, adapter
+
+    ended, retry_afters, adapter = run_in_virtual_time(scenario())
+    assert adapter.starts == [("query 0", 0.0)]
+    assert ended == [("ProviderRateLimited", 0.25), ("ProviderRateLimited", 1.0)]
+    assert retry_afters == [1.75]
 
 
 def test_queued_calls_whose_turn_comes_after_the_breaker_opened_are_skipped_and_never_sent() -> None:
@@ -508,11 +577,12 @@ class RefusingListener:
     def waited(self, outcome: TurnOutcome) -> None:
         self.heard.append(f"waited {outcome.value}")
 
-    def turn_came(self) -> None:
+    def turn_came(self, deadline: datetime) -> datetime | None:
         self.heard.append(f"turn came at {now_seconds():g}")
         if self.refusals > 0:
             self.refusals -= 1
             raise ProviderRateLimited(NAME, "held at the turn")
+        return None
 
 
 def test_a_turn_its_listener_refuses_raises_the_refusal_takes_no_start_and_frees_the_next_turn() -> None:
@@ -542,3 +612,73 @@ def test_a_turn_its_listener_refuses_raises_the_refusal_takes_no_start_and_frees
     assert heard == ["waiting", "turn came at 1", "waited refused"]
     assert starts == [0.0, 1.0]
     assert bodies == []
+
+
+@dataclass
+class DeferringListener:
+    """A listener that answers its call's first turn "not before `until`" seconds, and records what it
+    hears, with the deadline each turn was given."""
+
+    until: float
+    heard: list[str] = field(default_factory=list[str])
+
+    def waiting(self) -> None:
+        self.heard.append("waiting")
+
+    def waited(self, outcome: TurnOutcome) -> None:
+        self.heard.append(f"waited {outcome.value}")
+
+    def turn_came(self, deadline: datetime) -> datetime | None:
+        before = (deadline - FAKE_EPOCH).total_seconds()
+        self.heard.append(f"turn came at {now_seconds():g}, deadline {before:g}")
+        if now_seconds() < self.until:
+            return FAKE_EPOCH + timedelta(seconds=self.until)
+        return None
+
+
+async def deferred_and_after(within: float, until: float) -> tuple[list[str], list[tuple[str, float]]]:
+    """One a second: a call released at 0 s, then at once a call whose listener defers its first turn
+    to `until`, worth sending for `within` seconds, and a third call with no listener behind it."""
+    clock = EventLoopClock()
+    pacer = Pacer(ONE_A_SECOND, clock=clock)
+    listener = DeferringListener(until=until)
+    starts: list[tuple[str, float]] = []
+
+    async def call(name: str, deferred: bool, seconds: float) -> None:
+        if deferred:
+            with listening(listener):
+                async with pacer.turn(within=seconds) as sent:
+                    starts.append((name if sent else f"{name} not asked", now_seconds()))
+        else:
+            async with pacer.turn(within=seconds) as sent:
+                starts.append((name if sent else f"{name} not asked", now_seconds()))
+
+    async with asyncio.TaskGroup() as group:
+        group.create_task(call("first", False, 30.0))
+        group.create_task(call("deferred", True, within))
+        group.create_task(call("behind", False, 30.0))
+    return listener.heard, starts
+
+
+def test_a_turn_its_listener_defers_waits_until_then_keeping_its_place_in_line() -> None:
+    """Written by hand (v1-e08-t32). The deferred call's turn comes at 1 s, and its listener, told the
+    call's deadline (30 s), answers "not before 2.5 s". The call keeps the line: it is asked again at
+    2.5 s, released, and starts then. The call behind it, which arrived later, is not let past: it
+    starts one pace after the deferred call, at 3.5 s."""
+    heard, starts = run_in_virtual_time(deferred_and_after(within=30.0, until=2.5))
+    assert heard == [
+        "waiting",
+        "turn came at 1, deadline 30",
+        "turn came at 2.5, deadline 30",
+        "waited released",
+    ]
+    assert starts == [("first", 0.0), ("deferred", 2.5), ("behind", 3.5)]
+
+
+def test_a_turn_deferred_past_its_deadline_is_not_asked_at_its_deadline() -> None:
+    """Written by hand (v1-e08-t32). The same, the deferred call worth sending for 2 s only: deferred to
+    2.5 s, it waits until its deadline at 2 s and is not asked there. The call behind starts at once,
+    at 2 s, its pace's turn having come at 1 s."""
+    heard, starts = run_in_virtual_time(deferred_and_after(within=2.0, until=2.5))
+    assert heard == ["waiting", "turn came at 1, deadline 2", "waited not_asked"]
+    assert starts == [("first", 0.0), ("deferred not asked", 2.0), ("behind", 2.0)]

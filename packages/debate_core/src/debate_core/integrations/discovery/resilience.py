@@ -34,6 +34,14 @@ A federated search asks several providers at once and must not be held hostage b
   `ProviderCircuitOpen`, a skip, the permit released with no verdict, no latency. A call whose
   breaker opened and has half-opened since it started is admitted again, and goes as the probe if no
   probe is out;
+* **lets a queued call wait out a first hold** (v1-e08-t32, the PM's ruling Q2 of 2026-12-16). On the
+  coach's first find, 2026-12-14, one 429 refused every query still queued for Crossref and Semantic
+  Scholar. Now a queued call whose turn comes inside a hold that followed the first 429 in a row, and
+  that ends before the call stops being worth sending (its pace's deadline: the timeout less the
+  answer reserve), is deferred to the hold's end, keeping its place in line, and then sent. The 429'd
+  query is never sent again, and the `Retry-After` is honoured. A hold after a second 429 in a row
+  refuses at the turn as before, so a provider that keeps refusing is sent at most two requests by
+  one search. A call asked while a hold is on, not queued, is refused at its start as before;
 * **classifies failures** into the port's error types. An adapter is supposed to translate its own
   library's exceptions; one that leaks something else is reported as
   :class:`~debate_core.application.errors.ProviderUnavailable` naming the exception's type;
@@ -359,17 +367,22 @@ class ResilientProvider:
             logger.debug("discovery provider %s skipped: circuit breaker open", self._name)
             raise
 
-        def at_turn() -> None:
-            """A paced turn has come: refuse it as the hold or the breaker would refuse a new call."""
+        def at_turn(deadline: datetime) -> datetime | None:
+            """A paced turn has come: wait out a first hold that ends by `deadline`, or refuse it as the
+            hold or the breaker would refuse a new call."""
             nonlocal permit
             held = self._hold_refusal()
             if held is not None:
+                until = self._rate_limited_until
+                if self._consecutive_rate_limits == 1 and until is not None and until < deadline:
+                    return until
                 raise held
             if permit.probe or self._breaker.state is BreakerState.CLOSED:
-                return
+                return None
             self._breaker.release(permit)
             permit = BreakerPermit(probe=False)  # released: never released twice if admit refuses
             permit = self._breaker.admit(self._name)
+            return None
 
         deadline = asyncio.timeout(self._policy.timeout_seconds)
         call = _CallTime(deadline, self._clock, at_turn)
@@ -537,7 +550,9 @@ class _CallTime:
     timeout runs on; its latency is read from the injected clock, less the time queued.
     """
 
-    def __init__(self, deadline: asyncio.Timeout, clock: Clock, at_turn: Callable[[], None]) -> None:
+    def __init__(
+        self, deadline: asyncio.Timeout, clock: Clock, at_turn: Callable[[datetime], datetime | None]
+    ) -> None:
         self._deadline = deadline
         self._clock = clock
         self._at_turn = at_turn
@@ -572,10 +587,10 @@ class _CallTime:
             self._waiting_since_loop = self._loop.time()
             self._move_deadline(None)
 
-    def turn_came(self) -> None:
-        """Ask the wrapper whether the call may still be sent; keep what it refused with."""
+    def turn_came(self, deadline: datetime) -> datetime | None:
+        """Ask the wrapper whether the call may still be sent, or when; keep what it refused with."""
         try:
-            self._at_turn()
+            return self._at_turn(deadline)
         except ProviderError as refusal:
             self._refusals.append(refusal)
             raise

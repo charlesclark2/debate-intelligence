@@ -37,11 +37,13 @@ card.markup prompt, version, route or effort changed.
   (`application/skipped_queries.py`).
 * **The guide (Q4).** `docs/guides/find-the-card.md` gains one sentence on the line.
 
-**Q1 is answered, and it meets C's condition, so a question goes back to the PM** (below,
-[Q1's answer](#q1s-answer-the-coachs-first-find-from-the-dev-store)). Crossref's third request was
-answered 429 although it was sent at Crossref's documented pace, with no hold in force. D's condition is
-not met: the search before the find was 31 hours earlier. Nothing is built for C until the PM rules. It
-gates no criterion.
+**Q1 is answered and ruled on** ([Q1's answer](#q1s-answer-the-coachs-first-find-from-the-dev-store)).
+* Crossref's third request was answered 429 although it was sent at Crossref's documented polite-pool
+  pace, with no hold in force. That meets C's condition.
+* D's condition is not met: the search before the find was 31 hours earlier.
+* The PM ruled Q6 A (2026-12-16): no further Crossref pacing in this task, and neither C nor D is built.
+  The operator reads the per-call record of the next live find on this build (Operator follow-ups). The
+  PM decides on slower polite-pool pacing from the two finds, in the next batch (Follow-up work).
 
 **Look first at** `at_turn` in `resilience.py` (the hold rule, eight lines). Then at the two Semantic
 Scholar tests rewritten by hand from the night of 2026-11-11: they pinned the old refusal that Q2
@@ -59,6 +61,11 @@ replaces.
 * **Q4, A:** one sentence in `docs/guides/find-the-card.md`, recorded as a deviation.
 * **Q5, A:** `structured output failed validation and was repaired`; the prompt stays in the record's
   `extra`; a failed repair keeps today's two lines.
+
+**Q6, ruled 2026-12-16, after Q1's answer:** A. No further Crossref pacing in this task; neither C nor D
+is built. Q2's recovery of queued queries stands. Q1's answer and the per-provider counts go into the
+report. The read-only per-call query goes in as the operator's follow-up for the next live find on this
+build. Slower polite-pool pacing (Q6's option C) is decided from two finds, filed for the next PM batch.
 
 ## Plan nodes
 
@@ -246,6 +253,35 @@ whose error starts `HTTP 429` is the query Crossref or Semantic Scholar refused.
 off` were never sent. Nothing printed for the first query means the coach's find ran with another data
 folder (prod's is `~/.debate-research/prod`): say so.
 
+**The next live find on this build: its per-call record** (Q6, for the PM's decision on slower
+polite-pool pacing). Run this right after the coach's next live `find` on a build that has this branch,
+before any other search, in any folder. It is read-only, takes seconds, needs no network and changes
+nothing. It reads the dev store, as the first find's did. It prints:
+* the latest search's query count;
+* its Crossref and Semantic Scholar calls in the search's order: time, position, provider, outcome,
+  milliseconds and error text, with no title or query;
+* the times of the four searches up to it.
+
+Paste back everything it prints.
+
+```bash
+sqlite3 -readonly ~/.debate-research/dev/debate.sqlite3 <<'SQL'
+SELECT created_at, json_array_length(json_extract(document, '$.expansion.queries')) FROM searches ORDER BY created_at DESC LIMIT 1;
+SELECT s.created_at, p.position, json_extract(p.document, '$.provider'), json_extract(p.document, '$.outcome'), round(json_extract(p.document, '$.elapsed_ms')), json_extract(p.document, '$.error') FROM searches s JOIN search_provider_statuses p ON p.search_id = s.search_id WHERE s.search_id = (SELECT search_id FROM searches ORDER BY created_at DESC LIMIT 1) AND json_extract(p.document, '$.provider') IN ('crossref', 'semantic_scholar') ORDER BY p.position;
+SELECT created_at FROM searches ORDER BY created_at DESC LIMIT 4;
+SQL
+```
+
+What to read back from it:
+* Success looks like one row per query for each of the two providers.
+* A row whose error starts `HTTP 429` is a query the provider refused.
+* With this build, a held query is sent once the hold ends, so `holding off` rows should be rarer than in
+  the first find. Each one left is a query that still was not sent: after a second 429 in a row, or a
+  hold that ended too late.
+* If the first line's count is empty, the search stored no expansion. Count the rows per provider
+  instead.
+* If the third query's first time is not the find's, another search ran after it: say so.
+
 ## Q1's answer: the coach's first find, from the dev store
 
 The operator ran the read-only query on 2026-12-16. The find is the search stored at
@@ -261,6 +297,18 @@ A call's `elapsed_ms` runs from the start of the fan-out to the call's end, queu
 | 2 | ok, ended at 0.916 s | **HTTP 429** at 1.189 s |
 | 3 | **HTTP 429** at 0.802 s | held, refused at its turn at 2.202 s (1.119 s left) |
 | 4 | held, refused at its turn at 1.046 s (2.313 s left) | held, refused at its turn at 2.202 s (1.119 s left) |
+
+**Per provider**, of its four queries:
+
+| Provider | Answered | Answered HTTP 429 | Held, never sent | Requests sent |
+|---|---|---|---|---|
+| Crossref (polite pool) | 2 | 1 (query 3) | 1 (query 4) | 3 |
+| Semantic Scholar (keyed) | 1 | 1 (query 2) | 2 (queries 3 and 4) | 2 |
+
+On this build the footer would read `crossref: rate limited on 2 of 4 queries` and
+`semantic_scholar: rate limited on 3 of 4 queries`. The `Skipped:` line would read `crossref: 1 of 4
+queries answered HTTP 429, 1 not sent while holding off as it asked` and `semantic_scholar: 1 of 4
+queries answered HTTP 429, 2 not sent while holding off as it asked`. Those are the counts before Q2.
 
 **What it shows:**
 
@@ -290,8 +338,12 @@ A call's `elapsed_ms` runs from the start of the fan-out to the call's end, queu
 
 ## Follow-up work
 
-* **C, a Crossref margin: the PM's ruling is asked** (Q6, in the session's message of 2026-12-16).
-  The record meets C's condition. Nothing is built until the ruling.
+* **Slower polite-pool pacing for Crossref (Q6's option C), for the next PM batch.** The PM rules on
+  it from two finds: the first live find (above) and the next live find on this build, read with the
+  query under Operator follow-ups. Option C as asked: 2 a second, 2 at a time. A 4-query find then sends
+  its last query at 1.5 s instead of 1.0 s, and an 11-query search at 5.0 s instead of 3.3 s, both
+  inside the 8 s send deadline. A ×1.1 margin (option B) was judged unlikely to help: on this record the
+  third request would go at 0.733 s instead of 0.667 s, still three inside a second.
 * **The footer's split (E08, P3).** If the PM wants the footer to tell 429s from held queries as the
   `Skipped:` line does. The footer's lines are pinned in several CLI tests.
 

@@ -458,7 +458,11 @@ in its packages. No code has changed.
 
 | Check | Result |
 |---|---|
-| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, run to the end | see the final run, below |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, at `791932a`, run to the end | `49 of 847 test files (5.8%) chosen in 26.4 s from 2 changed files`; `1 failed, 2381 passed in 153.37s`; `Slow tests: none of the selected files holds one this run takes.` The failure was `tests/scripts/test_parts_collect_only_their_own_files.py::test_a_part_imports_only_its_own_files_and_every_file_the_deal_does_not_name[walked-2]`, a file this branch does not touch. Its inner pytest had printed `[100%] PASSED` for every test, but did not exit within the test's 60-second subprocess timeout (`TimeoutExpired`), while other work on the Mac kept the load at 7 to 15. |
+| That test rerun by name: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest '…[walked-2]' -q -n 0` | `1 passed in 12.52s` |
+| Its file: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/scripts/test_parts_collect_only_their_own_files.py -q` | `16 passed in 12.04s` |
+| `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | `OK: no '#' comments in 778 shell code blocks in 298 Markdown files (1 session reports changed since origin/dev)` |
+| `uv run --frozen python scripts/check_links.py` | `OK: 4232 relative links and anchors in 766 Markdown files` |
 | `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` after the spec edit; the parsed `constraints.packages` starts with the two scripts, and the comments are not in any parsed field |
 
 ruff, pyright and lint-imports are not run: no Python file changed.

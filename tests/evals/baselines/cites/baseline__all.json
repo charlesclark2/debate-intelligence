@@ -3,7 +3,7 @@
   "run": {
     "arm": "baseline",
     "split": "all",
-    "commit": "f822382"
+    "commit": "d560d0a"
   },
   "cards": [
     {

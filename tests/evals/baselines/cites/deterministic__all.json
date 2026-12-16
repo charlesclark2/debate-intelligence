@@ -3,7 +3,7 @@
   "run": {
     "arm": "deterministic",
     "split": "all",
-    "commit": "b8b8e2a"
+    "commit": "3ad159d"
   },
   "cards": [
     {

@@ -38,7 +38,7 @@ uv run scripts/run_cite_eval.py --arm baseline --split all
 
 ## Today's pipeline: the baseline
 
-This is the pipeline as of `f822382`, before any change this task makes. The report is
+This is the pipeline as of `d560d0a`, before any change this task makes. The report is
 `tests/evals/baselines/cites/baseline__all.json`.
 
 | Cards | Cite score | Author | Date | Title | Publication | Quals | First author right | Quals present |
@@ -119,7 +119,7 @@ metadata stands. No other card states a DOI.
 
 ## The deterministic arm: htmldate, a PDF's metadata, month dates and harvester fixes
 
-This is the pipeline as of `b8b8e2a`, wired into `cut`. No model takes part. The report is
+This is the pipeline as of `3ad159d`, wired into `cut`. No model takes part. The report is
 `tests/evals/baselines/cites/deterministic__all.json`.
 
 What changed:

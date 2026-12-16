@@ -185,3 +185,48 @@ Two cautions:
 The meta author split names pf-027's second author in a candidate. The JSON-LD's single author still
 ranks above it, so the score does not change until a step chooses between them.
 
+
+## The model step: `cite.choose` 1.0.0, waiting for the operator's recordings
+
+The step is built and tested offline. It is not yet scored, because no session calls a model, and it is
+not in any cut: `models.cite_choose_version` is unset in every profile, and prod refuses it. The prompt
+is a draft (`prompts/cite/choose.md`), so prod's promotion manifest pins no version of it.
+
+**What one call is shown,** for a page the platform retrieved:
+
+* the cite the rules chose, as author candidate 1 and date candidate 1, then every other author and date
+  candidate the page, htmldate and a PDF's metadata state, each once, with its source;
+* up to 8 numbered **regions** of the source, about 6,000 characters in all, cut by code: each byline,
+  each author bio, a window of about 400 characters either side of the first place the page names each
+  candidate's surname, and the last three paragraphs of the stored text (for a PDF, the first three as
+  well).
+
+**What it may answer,** and what the code refuses after one repair:
+
+* another author candidate by number, or the authors' full names as a region writes them, each a whole
+  run of words in the region it cites, with no digit;
+* another date candidate by number, taken at that candidate's precision;
+* for up to three person authors, quals of at most 30 words, a paraphrase of the role and institution
+  the cited regions state (the coach's ruling). Every word with a capital letter or a digit must stand
+  in a region the quals cite. No quals for an organization.
+
+A field the answer changes has the source `model` and is never verified, and its `raw` names the prompt
+version and the candidate or regions it came from. A field it leaves alone keeps its source and
+verification. A refused answer, an unreachable model or a budget refusal leaves the harvested cite.
+
+**Its size on the golden cards,** measured offline with a stand-in that agrees with every cite (which
+leaves the score at the deterministic 0.672, as it must): every one of the 30 cards gets one call;
+3 to 8 regions a call (median 4); prompts of 2,464 to 7,723 characters, 4,022 on average, about 1,000
+tokens of text plus the tool's schema. Only 4 cards offer a second author candidate and 3 a third date,
+so most of what the step can add is quals (present on 4 cards today) and names read from a region.
+
+**Cost on Haiku 4.5** (dev's `high_volume` route, $0.001 in and $0.005 out per 1,000 tokens): about
+1,500 input and up to 300 output tokens a call, so about $0.003, and $0.004 with a repair. About $0.06
+for the 20 dev cards and $0.03 for the 10 held-out cards; the recording blocks cap them at $0.50 and
+$0.25.
+
+**How it is scored:** `scripts/run_cite_eval.py --choose 1.0.0` replays the operator's cassettes (kept
+outside every checkout, since they hold page text), and `--compare` applies ac2's rule (the PM's Q10)
+against the baseline: on all 30 cards the cite score rises with its paired interval above 0, no
+field's mean falls by more than 0.02, every integrity count is 0, and quals are present on more cards.
+Only then is the setting turned on in `config/profiles/dev.toml`.

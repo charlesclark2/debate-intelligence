@@ -12,8 +12,8 @@ as when Crossref cannot be reached, so the page's own metadata stands and the re
 then the same on any machine that holds the same cache.
 
 **The service** comes from a factory (:data:`ServiceFactory`), so a run wires what `cut` wires: the
-Crossref source and the page metadata reader (htmldate and a PDF's metadata, `v1-e09-t20`), and later a
-model step.
+Crossref source, the page metadata reader (htmldate and a PDF's metadata, `v1-e09-t20`), and, for a
+`--choose` run, the `cite.choose` step.
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ from tests.evals.cites.gold import CiteGold
 from tests.evals.cites.metrics import CardScores, score_card
 
 from debate_core.application.citation_service import CitationResolution, CitationService
+from debate_core.application.cite_choice import CiteChooser
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.doi_metadata import DoiMetadataSource, DoiWork
 from debate_core.application.ports.page_metadata import PageMetadataReader
@@ -76,10 +77,13 @@ class CachedDoiMetadata:
 
 
 def citation_service(
-    doi_metadata: DoiMetadataSource | None, page_metadata: PageMetadataReader | None = None
+    doi_metadata: DoiMetadataSource | None,
+    page_metadata: PageMetadataReader | None = None,
+    chooser: CiteChooser | None = None,
 ) -> ServiceFactory:
-    """The citation service as the container builds it: `doi_metadata` for Crossref, and
-    `page_metadata` for what a page's bytes state beyond its markup (htmldate, a PDF's metadata)."""
+    """The citation service as the container builds it: `doi_metadata` for Crossref, `page_metadata`
+    for what a page's bytes state beyond its markup (htmldate, a PDF's metadata), and `chooser` for
+    `cite.choose`, as dev's `models.cite_choose_version` wires it."""
 
     def make(articles: ArticleRepository, snapshot_service: SnapshotService) -> CitationService:
         return CitationService(
@@ -88,6 +92,7 @@ def citation_service(
             edit_log=InMemoryCardEditLog(),
             doi_metadata=doi_metadata,
             page_metadata=page_metadata,
+            chooser=chooser,
         )
 
     return make

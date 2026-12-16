@@ -4,6 +4,8 @@
     uv run scripts/run_cite_eval.py --arm baseline --split all
     uv run scripts/run_cite_eval.py --compare tests/evals/baselines/cites/baseline__all.json \
 tests/evals/baselines/cites/<candidate>__all.json
+    uv run scripts/run_cite_eval.py --arm cite.choose-1.0.0 --split dev --choose 1.0.0 \
+--model-mode record --max-cost 1
 
 Each distinct golden card (`tests/fixtures/golden_cards/`) is cited as `debate-research cut` cites one,
 by the platform's own `CitationService` over in-memory stores filled from the card's local snapshot
@@ -24,6 +26,18 @@ word of a page or of the gold.
 
 **Splits.** `--split dev` (the default), `held-out` or `all`, from the card-span eval's `split.json`.
 
+**The model step** (`--choose VERSION`). The service is also given `cite.choose` at that version, a draft
+included, as dev's `models.cite_choose_version` gives it to `cut`. Replay (`--model-mode replay`, the
+default) answers every call from the cassettes (`--cassettes`, by default
+`~/.debate-intelligence/t20-cite-choose`, outside every checkout: they hold the regions of each page)
+and calls nothing. `--model-mode record` is the operator's: it calls dev's `high_volume` route (Haiku 4.5
+on Bedrock) behind the usage log and the budget, with `--max-cost` the binding cap on the whole run, and
+writes a cassette per call. An answer refused after its repair is scored as the harvested cite and
+counted (`run.choose.fell_open`); any other fall-open (a call nobody recorded, the budget, an
+unreachable model) stops the run with no report written, since its scores would be the deterministic
+arm's under another name. The report's `run.choose` names the prompt version and status, the mode, the
+models that answered, the fall-opens and the fields the model changed.
+
 **Compare.** `--compare BASELINE CANDIDATE` compares two reports card by card with t15's paired
 bootstrap, prints each field and the cite score with its interval, and applies ac2's rule
 (`tests/evals/cites/comparison.py`): exit 0 when it passes, 1 when it does not. The cite score compared
@@ -33,7 +47,9 @@ headline, the mean of the five field means, because a card with no quals in its 
 **Exit status.** 0: scored, and every integrity count is 0. 1: scored, and a field a model chose or
 wrote is shown verified or does not name its prompt. 2: stopped before scoring, with no report written:
 a folder inside a checkout, a missing snapshot or a changed digest, a gold or split that does not
-cover the corpus.
+cover the corpus, a `--choose` version no prompt file registers, a replay with no cassettes, or a
+choice that fell open for a reason other than a refused answer; or a command line argparse refuses (a
+recording with no `--max-cost`, a model option with no `--choose`).
 """
 
 from __future__ import annotations
@@ -43,6 +59,7 @@ import asyncio
 import json
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
@@ -81,15 +98,26 @@ from tests.evals.cites.metrics import FIELDS  # noqa: E402
 from tests.evals.cites.report import build_report, detail_row  # noqa: E402
 from tests.evals.cites.runner import CachedDoiMetadata, CiteRun, citation_service, cite_groups  # noqa: E402
 
+from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, CiteChooser  # noqa: E402
+from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
+from debate_core.application.structured_output import StructuredOutputGuard  # noqa: E402
 from debate_core.integrations.crossref_doi import FileDoiCache  # noqa: E402
+from debate_core.integrations.models.errors import UnknownPromptError  # noqa: E402
+from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
+from debate_core.integrations.models.prompt_registry import PromptRegistry  # noqa: E402
+from debate_core.integrations.models.record_replay import RecordReplayModelRouter  # noqa: E402
 from debate_core.integrations.page_metadata import PageMetadata  # noqa: E402
 
-__all__ = ["DEFAULT_CROSSREF", "DEFAULT_DETAIL", "DEFAULT_REPORTS", "main"]
+__all__ = ["DEFAULT_CASSETTES", "DEFAULT_CROSSREF", "DEFAULT_DETAIL", "DEFAULT_REPORTS", "main"]
 
 DEFAULT_REPORTS: Final = REPO_ROOT / "tests" / "evals" / "baselines" / "cites"
 DEFAULT_DETAIL: Final = Path("~/.debate-intelligence/cite-eval")
 DEFAULT_CROSSREF: Final = Path("~/.debate-research/dev/crossref")
 """The DOI cache dev's `cut` fills (the dev profile's data directory)."""
+DEFAULT_CASSETTES: Final = Path("~/.debate-intelligence/t20-cite-choose")
+"""Where a `--choose` run's cassettes are kept: outside every checkout, since they hold page text."""
+REFUSED_ANSWER: Final = "INVALID_MODEL_OUTPUT"
+"""The one fall-open a run scores: the model answered, and its answer was refused after a repair."""
 INTEGRITY_FAILED: Final = 1
 SETUP_FAILED: Final = 2
 
@@ -108,9 +136,20 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--reports", type=Path, default=DEFAULT_REPORTS)
     parser.add_argument("--detail", type=Path, default=DEFAULT_DETAIL)
     parser.add_argument("--compare", nargs=2, type=Path, metavar=("BASELINE", "CANDIDATE"))
+    parser.add_argument("--choose", metavar="VERSION", help="give the service cite.choose at this version")
+    parser.add_argument("--model-mode", choices=(ModelMode.REPLAY.value, ModelMode.RECORD.value))
+    parser.add_argument("--cassettes", type=Path)
+    parser.add_argument("--max-cost", type=float, help="a recording's cap on its whole spend, in USD")
     arguments = parser.parse_args(argv)
     if arguments.compare is None and not arguments.arm:
         parser.error("--arm is required unless --compare is given")
+    model_options = (arguments.model_mode, arguments.cassettes, arguments.max_cost)
+    if arguments.choose is None and any(option is not None for option in model_options):
+        parser.error("--model-mode, --cassettes and --max-cost go with --choose")
+    if arguments.model_mode == ModelMode.RECORD.value and arguments.max_cost is None:
+        parser.error("a recording needs --max-cost, the cap on its whole spend")
+    arguments.model_mode = arguments.model_mode or ModelMode.REPLAY.value
+    arguments.cassettes = arguments.cassettes or DEFAULT_CASSETTES
     return arguments
 
 
@@ -139,7 +178,63 @@ def _figures(name: str, summary: Mapping[str, Any]) -> str:
     )
 
 
-def _cite(arguments: argparse.Namespace) -> list[CiteRun]:
+def _recording_router(
+    arguments: argparse.Namespace, registry: PromptRegistry, cassettes: Path
+) -> ModelRouter:
+    """Dev's router behind the usage log and the budget, `--max-cost` the run's cap: what `cut` calls
+    `cite.choose` through in dev, recording each call into `cassettes`."""
+    from debate_core.application.settings import load_settings
+    from debate_core.integrations.claude_platform import real_routers
+    from debate_core.integrations.models.factory import build_model_router
+
+    settings = load_settings(
+        environment="dev", overrides={"models": {"budget_usd_per_run": arguments.max_cost}}
+    )
+    return build_model_router(
+        settings, mode=ModelMode.RECORD, real_router=real_routers(registry, settings), cassette_dir=cassettes
+    )
+
+
+def _chooser(arguments: argparse.Namespace) -> tuple[CiteChooser, dict[str, Any]]:
+    """The `cite.choose` step a `--choose` run cites with, and what its report says of it."""
+    registry = PromptRegistry.load(REPO_ROOT / "prompts")
+    try:
+        prompt = registry.get(CITE_CHOOSE_PROMPT_ID, arguments.choose)
+    except UnknownPromptError as error:
+        raise SetupError(
+            f"--choose names {CITE_CHOOSE_PROMPT_ID}@{arguments.choose}, "
+            f"which no prompt file registers: {error}"
+        ) from error
+    cassettes = outside_checkout(arguments.cassettes, "cassettes")
+    if arguments.model_mode == ModelMode.RECORD.value:
+        router = _recording_router(arguments, registry, cassettes)
+    else:
+        if not cassettes.is_dir():
+            raise SetupError(f"no cassettes under {cassettes}: record them first")
+        router = RecordReplayModelRouter(None, mode=ModelMode.REPLAY, cassette_dir=cassettes)
+    chooser = CiteChooser(guard=StructuredOutputGuard(router, registry), prompt_version=arguments.choose)
+    facts = {
+        "prompt_id": CITE_CHOOSE_PROMPT_ID,
+        "version": arguments.choose,
+        "status": prompt.spec.status.value,
+        "model_mode": arguments.model_mode,
+    }
+    return chooser, facts
+
+
+def _choice_facts(runs: Sequence[CiteRun]) -> dict[str, Any]:
+    """What the model step did across `runs`: who answered, where it fell open, what it changed."""
+    answered = {run.resolution.choice_model.route.model_id for run in runs if run.resolution.choice_model}
+    fell_open = Counter(code for run in runs if (code := run.resolution.choice_code) is not None)
+    changed = Counter(field for run in runs for field in run.resolution.chosen_fields)
+    return {
+        "answered_by": sorted(answered),
+        "fell_open": dict(sorted(fell_open.items())),
+        "chosen_fields": dict(sorted(changed.items())),
+    }
+
+
+def _cite(arguments: argparse.Namespace, chooser: CiteChooser | None = None) -> list[CiteRun]:
     snapshot_folder = outside_checkout(arguments.snapshots, "snapshots")
     outside_checkout(arguments.detail, "detail")
     cases = read_corpus(arguments.fixtures)
@@ -152,20 +247,37 @@ def _cite(arguments: argparse.Namespace) -> list[CiteRun]:
     check_cards(gold, [group.case_ids for group in groups])
     chosen = [group for group in groups if in_split(splits[group.first.case_id], arguments.split)]
     doi_metadata = CachedDoiMetadata(FileDoiCache(arguments.crossref_cache.expanduser()))
-    make_service = citation_service(doi_metadata, PageMetadata())
+    make_service = citation_service(doi_metadata, PageMetadata(), chooser)
     return asyncio.run(
         cite_groups(chosen, splits, gold, snapshot_folder=snapshot_folder, make_service=make_service)
     )
 
 
 def _run(arguments: argparse.Namespace) -> int:
+    facts: dict[str, Any] = {"commit": _commit()}
     try:
-        runs = _cite(arguments)
+        chooser = None
+        if arguments.choose is not None:
+            chooser, facts["choose"] = _chooser(arguments)
+        runs = _cite(arguments, chooser)
     except (SetupError, SplitError, CiteGoldError) as error:
         print(f"run_cite_eval: {error}", file=sys.stderr)
         return SETUP_FAILED
+    if chooser is not None:
+        facts["choose"] |= _choice_facts(runs)
+        stopped = {
+            code: count for code, count in facts["choose"]["fell_open"].items() if code != REFUSED_ANSWER
+        }
+        if stopped:
+            reasons = ", ".join(f"{code} on {count} card(s)" for code, count in stopped.items())
+            print(
+                f"run_cite_eval: cite.choose fell open for a reason other than a refused answer ({reasons}); "
+                "no report is written, since its scores would be the harvested cite's",
+                file=sys.stderr,
+            )
+            return SETUP_FAILED
     stem = f"{arguments.arm}__{arguments.split}"
-    report = build_report(runs, arm=arguments.arm, split=arguments.split, facts={"commit": _commit()})
+    report = build_report(runs, arm=arguments.arm, split=arguments.split, facts=facts)
     _write_json(arguments.reports / f"{stem}.json", report)
     detail = arguments.detail.expanduser().resolve() / f"{stem}.json"
     _write_json(detail, {"run": report["run"], "cards": [detail_row(run) for run in runs]})

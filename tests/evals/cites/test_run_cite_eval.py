@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any, Final
 
 import pytest
 from tests.evals.cites.hand_reports import baseline, candidate
@@ -18,6 +19,11 @@ if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import run_cite_eval as harness  # noqa: E402
+
+from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
+from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
+from debate_core.integrations.models.record_replay import RecordReplayModelRouter  # noqa: E402
+from debate_core.testing.fakes.model_router import ScriptedModelRouter  # noqa: E402
 
 ALL_CITE_SCORE = (1 + 1 + 11 / 12 + 1 + 0.5) / 5
 
@@ -110,3 +116,171 @@ def test_compare_exits_1_and_names_each_failure_when_the_rule_fails(
     assert "ac2's rule fails" in out
     assert "(a)" in out
     assert "(d)" in out
+
+
+# ------------------------------------------------------------------------------------------------
+# The model step: --choose, recorded by the operator, replayed here (v1-e09-t20)
+# ------------------------------------------------------------------------------------------------
+
+BAD_ANSWER: Final[dict[str, Any]] = {"author_candidate": 9}
+"""No invented card offers nine author candidates: refused, repaired with the same, refused again."""
+
+
+def scripted_recording(monkeypatch: pytest.MonkeyPatch, *answers: Any) -> ScriptedModelRouter:
+    """The script's recording router, with a scripted model standing in for Bedrock."""
+    scripted = ScriptedModelRouter(answers)
+
+    def recording(arguments: Any, registry: Any, cassettes: Path) -> ModelRouter:
+        return RecordReplayModelRouter(scripted, mode=ModelMode.RECORD, cassette_dir=cassettes, environ={})
+
+    monkeypatch.setattr(harness, "_recording_router", recording)
+    return scripted
+
+
+def choose(world: InventedWorld, cassettes: Path, *extra: str) -> list[str]:
+    return world.cli_arguments(
+        "--arm",
+        "cite.choose-1.0.0",
+        "--split",
+        "all",
+        "--choose",
+        "1.0.0",
+        "--cassettes",
+        str(cassettes),
+        *extra,
+    )
+
+
+def report_of(world: InventedWorld) -> dict[str, Any]:
+    document: dict[str, Any] = json.loads(
+        (world.reports / "cite.choose-1.0.0__all.json").read_text(encoding="utf-8")
+    )
+    return document
+
+
+def test_a_recorded_choice_replays_to_the_same_report(
+    world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cassettes = tmp_path / "cassettes"
+    scripted = scripted_recording(monkeypatch, {}, {}, {})
+
+    assert harness.main(choose(world, cassettes, "--model-mode", "record", "--max-cost", "1")) == 0
+    recorded = report_of(world)
+    assert len(scripted.calls) == 3
+    assert [call.prompt.prompt_id for call in scripted.calls] == ["cite.choose"] * 3
+    assert len(list((cassettes / "cite.choose").glob("*.json"))) == 3
+
+    assert harness.main(choose(world, cassettes)) == 0
+    replayed = report_of(world)
+
+    # Every answer agrees with the harvested cite, so the scores are the deterministic arm's.
+    assert replayed["summary"] == recorded["summary"]
+    assert replayed["summary"]["cite_score"] == pytest.approx(ALL_CITE_SCORE)
+    assert recorded["run"]["choose"] == {
+        "prompt_id": "cite.choose",
+        "version": "1.0.0",
+        "status": "draft",
+        "model_mode": "record",
+        "answered_by": ["fake-model"],
+        "fell_open": {},
+        "chosen_fields": {},
+    }
+    assert replayed["run"]["choose"]["model_mode"] == "replay"
+    assert replayed["run"]["choose"]["answered_by"] == ["fake-model"]
+
+
+def test_an_answer_refused_twice_is_scored_as_the_harvested_cite_and_counted(
+    world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripted_recording(monkeypatch, BAD_ANSWER, BAD_ANSWER, {}, {})
+
+    arguments = choose(world, tmp_path / "cassettes", "--model-mode", "record", "--max-cost", "1")
+    assert harness.main(arguments) == 0
+
+    report = report_of(world)
+    assert report["summary"]["cite_score"] == pytest.approx(ALL_CITE_SCORE)
+    assert report["run"]["choose"]["fell_open"] == {"INVALID_MODEL_OUTPUT": 1}
+
+
+def test_a_field_the_model_changes_is_counted_and_never_verified(
+    world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ld-901's region 1 is its author bio, which the harvested cite takes whole as the quals; the
+    answer paraphrases it, so the quals come from the model and score as before."""
+    quals = {"author": 1, "quals": "agriculture reporter for the Valley Courier", "regions": [1]}
+    scripted_recording(monkeypatch, {"quals": [quals]}, {}, {})
+
+    arguments = choose(world, tmp_path / "cassettes", "--model-mode", "record", "--max-cost", "1")
+    assert harness.main(arguments) == 0
+
+    report = report_of(world)
+    assert report["run"]["choose"]["fell_open"] == {}
+    assert report["run"]["choose"]["chosen_fields"] == {"author_credentials": 1}
+    first = report["cards"][0]
+    assert first["case_ids"] == ["ld-901"]
+    assert first["fields"]["quals"] == {"source": "model", "verified": False}
+    assert report["summary"]["cite_score"] == pytest.approx(ALL_CITE_SCORE)
+    assert sum(report["summary"]["integrity"].values()) == 0
+
+
+def test_a_replay_with_a_call_nobody_recorded_stops_before_writing_a_report(
+    world: InventedWorld, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cassettes = tmp_path / "cassettes"
+    cassettes.mkdir()
+
+    assert harness.main(choose(world, cassettes)) == 2
+
+    err = capsys.readouterr().err
+    assert "MISSING_FIXTURE_ERROR" in err
+    assert "fell open" in err
+    assert not world.reports.exists()
+
+
+def test_a_replay_with_no_cassettes_says_to_record_them(
+    world: InventedWorld, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert harness.main(choose(world, tmp_path / "never-recorded")) == 2
+    assert "record them first" in capsys.readouterr().err
+    assert not world.reports.exists()
+
+
+def test_cassettes_inside_the_checkout_are_refused(
+    world: InventedWorld, capsys: pytest.CaptureFixture[str]
+) -> None:
+    inside = REPO_ROOT / "tests" / "evals" / "cites" / "cassettes-that-must-not-exist"
+    assert harness.main(choose(world, inside, "--model-mode", "record", "--max-cost", "1")) == 2
+    assert not inside.exists()
+    assert "inside a checkout" in capsys.readouterr().err
+
+
+def test_a_version_no_prompt_file_registers_is_refused(
+    world: InventedWorld, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    arguments = world.cli_arguments(
+        "--arm", "x", "--choose", "9.9.9", "--cassettes", str(tmp_path / "cassettes")
+    )
+    assert harness.main(arguments) == 2
+    assert "cite.choose@9.9.9" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        pytest.param(["--model-mode", "record"], id="a recording with no --max-cost"),
+        pytest.param(["--max-cost", "1"], id="--max-cost with no --choose"),
+        pytest.param(["--model-mode", "replay"], id="--model-mode with no --choose"),
+        pytest.param(["--cassettes", "/tmp/somewhere"], id="--cassettes with no --choose"),
+    ],
+)
+def test_options_that_need_another_are_refused(world: InventedWorld, extra: list[str]) -> None:
+    arguments = world.cli_arguments("--arm", "x", *extra)
+    if extra == ["--model-mode", "record"]:
+        arguments += ["--choose", "1.0.0"]
+    with pytest.raises(SystemExit) as refused:
+        harness.main(arguments)
+    assert refused.value.code == 2
+
+
+def test_the_default_cassettes_are_outside_every_checkout() -> None:
+    assert Path("~/.debate-intelligence/t20-cite-choose") == harness.DEFAULT_CASSETTES

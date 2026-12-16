@@ -908,6 +908,22 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=1; DEBATE_MODELS__BUDGET_USD_DAILY=18 uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; DEBATE_MODELS__BUDGET_USD_DAILY=18 uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
 ```
 
+**Day 1 recorded (2026-12-15, with the override).** Both recordings `record exit=0`. The session
+replayed each offline into `~/.debate-intelligence/t17-type-guidance/replays`, outside every checkout,
+and each printed `this replay reproduces the recording` (exit 0). Nothing is committed from a single
+day; the reports are committed after the third.
+
+| Sample 1 | Calls | Repairs | Cost | Selection F1 | Underline recall | Read-text completeness | Refused |
+|---|---|---|---|---|---|---|---|
+| guidance (1.4.0) | 66 | 6 | $1.5678 | 0.620 | 0.362 | 0.379 | 2 (`ld-009`, `pf-024`) |
+| baseline (1.2.0) | 64 | 4 | $1.9852 | 0.556 | 0.271 | 0.306 | 2 (`ld-016`, `pf-026`) |
+
+All macro over the 30 cards, `unsupported_text_rate 0.000` in both. One sample is not the result:
+t16's recording of the same 1.2.0 high configuration scored selection F1 0.626 with no card refused,
+so this baseline sample sits 0.070 below it, and two refused cards in each arm move a macro figure by
+several hundredths. The ruled result is the paired comparison of three samples per arm (Q1 B, Q2 A).
+The day's spend with both recordings is about $14.73 ($11.1785 before them, plus $3.5530).
+
 **Day 1, as first written (refused by the day's budget):**
 
 ```zsh
@@ -915,7 +931,9 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=1; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
 ```
 
-**Day 2:**
+**Day 2:** not on Wednesday 2026-12-16; Thursday 2026-12-17 at the earliest. Run as written; if the
+day's budget refuses it, the coach's override is used as on Day 1.
+
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment

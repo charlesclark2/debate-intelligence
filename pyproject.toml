@@ -456,16 +456,18 @@ source_modules = [
     "debate_api",
     "debate_workers",
 ]
-forbidden_modules = ["trafilatura", "readability", "pypdf"]
+forbidden_modules = ["trafilatura", "readability", "pypdf", "htmldate"]
 
 # v1-e04-t04-content-extraction. The fetch command (v1-e04-t06) will have the composition root build
 # the extractors, so the chain is by design; no command imports an extraction library itself.
+# htmldate joined both contracts in v1-e09-t20: the HTML extractor reads a page's publication date
+# with it for the cite (debate_core.integrations.html_extractor.HtmlDateReader).
 [[tool.importlinter.contracts]]
 name = "The CLI reaches the extraction libraries only through debate_core.integrations"
 type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["debate_cli"]
-forbidden_modules = ["trafilatura", "readability", "pypdf"]
+forbidden_modules = ["trafilatura", "readability", "pypdf", "htmldate"]
 
 # PM ruling 2026-10-22 (v1-e07-t05: feedparser falls back to a loose parser on a hostile feed).
 # defusedxml is the `feeds` extra: the feed providers in debate_core.integrations.discovery parse RSS

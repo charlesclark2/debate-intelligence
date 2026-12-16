@@ -103,8 +103,11 @@ feeds = [
 # `uv sync --all-packages --extra extraction`, or `pip install debate-core[extraction]`. trafilatura
 # brings lxml, which the `docx` extra names; it is not repeated here, so that each distribution
 # belongs to one extra. trafilatura is Apache-2.0 from 1.8.0 (GPL before), hence the floor. pypdf 6.0
-# is the release that caps how far one FlateDecode stream may expand (CVE-2025-55197).
+# is the release that caps how far one FlateDecode stream may expand (CVE-2025-55197). htmldate reads a
+# page's publication date for its cite (v1-e09-t20); trafilatura already brings it, and it is named
+# here because the HTML extractor imports it directly, at the version the cite eval measured.
 extraction = [
+    "htmldate>=1.11",
     "pypdf>=6.0",
     "readability-lxml>=0.8.1",
     "trafilatura>=2.0",

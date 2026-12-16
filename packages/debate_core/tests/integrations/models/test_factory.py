@@ -325,7 +325,8 @@ def test_no_setting_chooses_record_replay_or_live(tmp_path: Path) -> None:
     # made; claude_workspace_id (v1-e05-t23) which workspace a Claude Platform on AWS call is billed to.
     # The three budgets (v1-e05-t07, the month's v1-e05-t15) say how much may be spent, never whether
     # a call is made live. card_select_version (v1-e09-t16) and card_markup_version (v1-e09-t13) say which
-    # card.select and card.markup versions dev's cut asks, never how they are answered.
+    # card.select and card.markup versions dev's cut asks, and cite_choose_version (v1-e09-t20) whether and
+    # at which version dev's cut asks cite.choose, never how any of them is answered.
     assert set(ModelSettings.model_fields) == {
         "provider",
         "routing_file",
@@ -336,6 +337,7 @@ def test_no_setting_chooses_record_replay_or_live(tmp_path: Path) -> None:
         "claude_workspace_id",
         "card_select_version",
         "card_markup_version",
+        "cite_choose_version",
     }
     assert [key for key in every_setting if "mode" in key.rsplit(".", 1)[-1]] == []
 

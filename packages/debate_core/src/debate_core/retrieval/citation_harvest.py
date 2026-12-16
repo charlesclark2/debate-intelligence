@@ -88,10 +88,12 @@ __all__ = [
     "ORGANIZATION_TYPES",
     "CitationCandidates",
     "Harvested",
+    "PageText",
     "StatedDate",
     "combine_candidates",
     "harvest_page",
     "harvest_url",
+    "page_text",
     "parse_stated_date",
 ]
 
@@ -317,6 +319,49 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     return _with_url_heuristics(found, retrieved_url, page.title_element())
 
 
+@dataclass(frozen=True, slots=True)
+class PageText:
+    """What a page shows a reader about its author, for `cite.choose` (`v1-e09-t20`): each byline's
+    text and each author bio's, in page order, and the page's visible text, every whitespace run one
+    space."""
+
+    bylines: tuple[str, ...]
+    bios: tuple[str, ...]
+    visible: str
+
+
+def page_text(raw: bytes, *, content_type: str | None) -> PageText | None:
+    """The bylines, bios and visible text of the page in `raw`; None for a document that is not HTML,
+    or that does not decode."""
+    markup = _decode(raw, content_type) if _is_html(raw, content_type) else None
+    if markup is None:
+        return None
+    builder = _TreeBuilder()
+    builder.feed(markup)
+    builder.close()
+    return PageText(
+        bylines=_outermost_texts(builder.root, _BYLINE_TOKENS),
+        bios=_outermost_texts(builder.root, _BIO_TOKENS),
+        visible=builder.root.text(spaced_blocks=True),
+    )
+
+
+def _outermost_texts(root: _Element, tokens: frozenset[str]) -> tuple[str, ...]:
+    """The text of each element carrying one of `tokens` that is not inside another, in page order."""
+    found: list[str] = []
+    waiting: list[_Element] = [root]
+    while waiting:
+        element = waiting.pop()
+        if element.tag in _NOT_TEXT:
+            continue
+        if element.tokens & tokens:
+            if text := element.text(spaced_blocks=True):
+                found.append(text)
+            continue
+        waiting.extend(reversed([child for child in element.children if isinstance(child, _Element)]))
+    return tuple(found)
+
+
 def _once[ValueT](candidates: Iterable[Harvested[ValueT]]) -> tuple[Harvested[ValueT], ...]:
     """`candidates` in order, each value listed once per source."""
     seen: set[tuple[object, CitationFieldSource]] = set()
@@ -389,6 +434,14 @@ _VOID: Final = frozenset(
     }
 )
 _NOT_TEXT: Final = frozenset({"script", "style", "noscript", "template"})
+_BLOCKS: Final = frozenset(
+    {
+        "address", "article", "aside", "blockquote", "dd", "div", "dl", "dt", "figcaption", "figure",
+        "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main", "nav", "ol", "p",
+        "pre", "section", "table", "td", "th", "title", "tr", "ul",
+    }
+)  # fmt: skip
+"""Elements a browser shows apart from their neighbours: their text never runs into the next word."""
 
 
 @dataclass(eq=False)
@@ -412,21 +465,24 @@ class _Element:
             if isinstance(child, _Element):
                 yield from child.iter()
 
-    def text(self, *, leaving_out: frozenset[str] = frozenset()) -> str:
-        """Its text as a browser shows it, every whitespace run one space."""
-        return " ".join("".join(self._pieces(leaving_out)).split())
+    def text(self, *, leaving_out: frozenset[str] = frozenset(), spaced_blocks: bool = False) -> str:
+        """Its text as a browser shows it, every whitespace run one space; with `spaced_blocks`, a block
+        element's text is also kept apart from its neighbours' (`v1-e09-t20`)."""
+        return " ".join("".join(self._pieces(leaving_out, spaced_blocks)).split())
 
     def raw_text(self) -> str:
         """Its own text, unrendered: a script's source."""
         return "".join(child for child in self.children if isinstance(child, str))
 
-    def _pieces(self, leaving_out: frozenset[str]) -> Iterator[str]:
+    def _pieces(self, leaving_out: frozenset[str], spaced_blocks: bool = False) -> Iterator[str]:
         for child in self.children:
             if isinstance(child, str):
                 yield child
             elif child.tag not in _NOT_TEXT and child.tag not in leaving_out:
-                yield " " if child.tag == "br" else ""
-                yield from child._pieces(leaving_out)
+                apart = spaced_blocks and child.tag in _BLOCKS
+                yield " " if child.tag == "br" or apart else ""
+                yield from child._pieces(leaving_out, spaced_blocks)
+                yield " " if apart else ""
 
 
 class _TreeBuilder(HTMLParser):

@@ -106,6 +106,7 @@ from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Any, Final
 
+from debate_core.application.cite_choice import ChoiceOutcome, CiteChooser, cite_offer
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.card_edit_log import CardEditLog
 from debate_core.application.ports.doi_metadata import DoiMetadataSource, DoiWork
@@ -115,6 +116,7 @@ from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotSer
 from debate_core.domain import Article, Card, Citation, CitationField, ProvenanceMode, SourceSnapshot
 from debate_core.domain.citation import CITATION_FIELD_NAMES
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
+from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.edits import EditKind
 from debate_core.retrieval.citation_harvest import (
     CitationCandidates,
@@ -122,8 +124,10 @@ from debate_core.retrieval.citation_harvest import (
     combine_candidates,
     harvest_page,
     harvest_url,
+    page_text,
     parse_stated_date,
 )
+from debate_core.retrieval.cite_regions import cite_regions
 
 __all__ = [
     "CITATION_FIELD_NAMES",
@@ -196,6 +200,14 @@ class CitationResolution:
     stated_fields: tuple[str, ...] = ()
     """Fields that take the value the user stated for their copy, unverified, because it differs from
     what the rules derived (`v1-e06-t12`)."""
+    chosen_fields: tuple[str, ...] = ()
+    """Fields `cite.choose` changed, each from the source `model`, unverified (`v1-e09-t20`)."""
+    choice_warning: str | None = None
+    """Why the choice fell open and the deterministic cite stands; None when it did not."""
+    choice_code: str | None = None
+    """The error code the choice fell open on, when it did."""
+    choice_model: GeneratedArtifactMetadata | None = None
+    """The call that chose, when one did."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -459,8 +471,10 @@ class CitationService:
         edit_log: CardEditLog,
         doi_metadata: DoiMetadataSource | None = None,
         page_metadata: PageMetadataReader | None = None,
+        chooser: CiteChooser | None = None,
     ) -> None:
         self._page_metadata = page_metadata
+        self._chooser = chooser
         self._articles = articles
         self._snapshots = snapshots
         self._edit_log = edit_log
@@ -500,12 +514,43 @@ class CitationService:
         doi = dois[0] if dois else None
         work, outcome = await self._look_up(doi)
         citation = resolve_citation(candidates, work, provenance_mode=mode, accessed_at=snapshot.retrieved_at)
+        choice = ChoiceOutcome(citation=citation)
+        if mode is ProvenanceMode.PUBLISHER_RETRIEVED and self._chooser is not None:
+            choice = await self._choose(citation, candidates, source)
+            citation = choice.citation
         stated_fields: tuple[str, ...] = ()
         if snapshot.stated_citation is not None:
             citation, stated_fields = keep_student_edits(snapshot.stated_citation, citation)
         return CitationResolution(
-            citation=citation, provenance_mode=mode, doi=doi, crossref=outcome, stated_fields=stated_fields
+            citation=citation,
+            provenance_mode=mode,
+            doi=doi,
+            crossref=outcome,
+            stated_fields=stated_fields,
+            chosen_fields=choice.fields,
+            choice_warning=choice.warning,
+            choice_code=choice.code,
+            choice_model=choice.model,
         )
+
+    async def _choose(
+        self, citation: Citation, candidates: CitationCandidates, source: LoadedSnapshot
+    ) -> ChoiceOutcome:
+        """`cite.choose`'s choice for a page the platform retrieved (`v1-e09-t20`), shown the regions of
+        its bytes and its stored text that name, or may name, its authors."""
+        assert self._chooser is not None
+        snapshot, text = source.snapshot, source.normalized
+        names = [
+            *(citation.authors.value or ()),
+            *(name for candidate in candidates.authors for name in candidate.value),
+        ]
+        regions = cite_regions(
+            page_text(source.raw_bytes, content_type=snapshot.content_type),
+            [text.text[paragraph.start : paragraph.end] for paragraph in text.paragraphs],
+            names,
+        )
+        offer = cite_offer(citation, candidates, regions)
+        return await self._chooser.choose(citation, offer, url=_retrieved_url(snapshot))
 
     async def re_resolve(self, card: Card) -> CitationResolution:
         """`card`'s cite resolved again from its snapshot, keeping a student's changed fields (ac5).

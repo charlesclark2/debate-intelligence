@@ -1,0 +1,150 @@
+"""The numbered regions of a source `cite.choose` reads an author, and the quals, from (`v1-e09-t20`).
+
+A cite's author and quals are on the page, not in its metadata: in a byline, an author bio, a sentence
+that names the author ("Jane Smith is a senior fellow at ..."), or at the end of the article's text.
+:func:`cite_regions` cuts those parts of a source into a few short regions, in this order:
+
+1. each **byline**'s text, then each **bio**'s (:class:`~debate_core.retrieval.citation_harvest.PageText`);
+2. a **mention**: about :data:`MENTION_RADIUS` characters either side of the first place the page's
+   visible text names each candidate author's surname, as a whole word;
+3. the **closing** paragraphs of the snapshot's text, its last :data:`EDGE_PARAGRAPHS`; for a document
+   with no page (a PDF), its **opening** paragraphs first, where a paper names its authors.
+
+Each region is at most :data:`MAX_REGION_CHARS` characters, cut at a word; a region whose text an
+earlier one already holds is left out; at most :data:`MAX_REGIONS` are kept, and a region that would
+take the regions past :data:`MAX_REGION_CHARACTERS` in all is left out. So one call reads about a page
+of text, whatever the source's length.
+
+The regions are what the model is shown. It answers region numbers and the names and quals it read
+there; :mod:`debate_core.application.cite_choice` checks every name against its region, and every
+capitalized word and number of the quals against the regions they cite.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Final
+
+from debate_core.retrieval.citation_harvest import PageText
+
+__all__ = [
+    "EDGE_PARAGRAPHS",
+    "MAX_REGIONS",
+    "MAX_REGION_CHARACTERS",
+    "MAX_REGION_CHARS",
+    "MENTION_RADIUS",
+    "CiteRegion",
+    "RegionKind",
+    "cite_regions",
+    "surname_of",
+]
+
+MAX_REGIONS: Final = 8
+MAX_REGION_CHARS: Final = 1200
+MAX_REGION_CHARACTERS: Final = 6000
+MENTION_RADIUS: Final = 400
+EDGE_PARAGRAPHS: Final = 3
+
+_NAME_SUFFIXES: Final = frozenset({"jr", "sr", "ii", "iii", "iv", "phd", "md"})
+
+
+class RegionKind(StrEnum):
+    """Which part of the source a region is."""
+
+    BYLINE = "byline"
+    BIO = "bio"
+    MENTION = "mention"
+    OPENING = "opening"
+    CLOSING = "closing"
+
+
+@dataclass(frozen=True, slots=True)
+class CiteRegion:
+    """One region: the part of the source it is, and its text, every whitespace run one space."""
+
+    kind: RegionKind
+    text: str
+
+
+def surname_of(name: str) -> str | None:
+    """The surname a mention is found by: the last word of "Jane Smith", the first of "Smith, Jane";
+    None for a name with no word of two letters or more there."""
+    before, comma, _ = name.partition(",")
+    words = [word.strip(".") for word in before.split()]
+    words = [word for word in words if word.lower() not in _NAME_SUFFIXES]
+    if not words:
+        return None
+    surname = words[0] if comma and len(words) == 1 else words[-1]
+    return surname if sum(character.isalpha() for character in surname) >= 2 else None
+
+
+def cite_regions(
+    page: PageText | None, paragraphs: Sequence[str], names: Iterable[str]
+) -> tuple[CiteRegion, ...]:
+    """The regions of a source: see the module docstring. `page` is None for a document that is not
+    HTML; `paragraphs` are the snapshot's paragraphs, in order; `names` are every candidate author's."""
+    texts = [_one_line(text) for text in paragraphs]
+    visible = page.visible if page is not None else " ".join(texts)
+    kept: list[CiteRegion] = []
+    total = 0
+    for region in _every_region(page, texts, visible, names):
+        text = _cut(region.text, MAX_REGION_CHARS)
+        if not text or any(text in other.text for other in kept):
+            continue
+        if total + len(text) > MAX_REGION_CHARACTERS:
+            continue
+        kept.append(CiteRegion(region.kind, text))
+        total += len(text)
+        if len(kept) == MAX_REGIONS:
+            break
+    return tuple(kept)
+
+
+def _every_region(
+    page: PageText | None, texts: Sequence[str], visible: str, names: Iterable[str]
+) -> Iterator[CiteRegion]:
+    """Every region the source offers, in order, before any is cut or left out."""
+    if page is not None:
+        yield from (CiteRegion(RegionKind.BYLINE, _one_line(text)) for text in page.bylines)
+        yield from (CiteRegion(RegionKind.BIO, _one_line(text)) for text in page.bios)
+    surnames = dict.fromkeys(surname for name in names if (surname := surname_of(name)) is not None)
+    for surname in surnames:
+        if (window := _mention(visible, surname)) is not None:
+            yield CiteRegion(RegionKind.MENTION, window)
+    if page is None:
+        yield from (CiteRegion(RegionKind.OPENING, text) for text in texts[:EDGE_PARAGRAPHS])
+        closing = texts[max(EDGE_PARAGRAPHS, len(texts) - EDGE_PARAGRAPHS) :]
+    else:
+        closing = texts[-EDGE_PARAGRAPHS:]
+    yield from (CiteRegion(RegionKind.CLOSING, text) for text in closing)
+
+
+def _mention(visible: str, surname: str) -> str | None:
+    """About :data:`MENTION_RADIUS` characters either side of the first whole-word `surname`, cut at words."""
+    found = re.search(rf"(?<!\w){re.escape(surname)}(?!\w)", visible)
+    if found is None:
+        return None
+    start = max(0, found.start() - MENTION_RADIUS)
+    end = min(len(visible), found.end() + MENTION_RADIUS)
+    if start > 0 and not visible[start - 1].isspace():
+        space = visible.find(" ", start, found.start())
+        start = space + 1 if space != -1 else found.start()
+    if end < len(visible) and not visible[end].isspace():
+        space = visible.rfind(" ", found.end(), end)
+        end = space if space != -1 else found.end()
+    return visible[start:end].strip()
+
+
+def _cut(text: str, limit: int) -> str:
+    """`text`, or as many of its first words as fit in `limit` characters."""
+    if len(text) <= limit:
+        return text
+    space = text.rfind(" ", 0, limit + 1)
+    return text[:space].rstrip() if space > 0 else text[:limit]
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())

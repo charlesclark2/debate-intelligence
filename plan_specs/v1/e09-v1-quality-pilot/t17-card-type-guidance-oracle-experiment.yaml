@@ -30,7 +30,25 @@ spec:
     markup block follows v1-e09-t13.
   priority: 2
   constraints:
+    # PM rulings on the session's proposal, 2026-12-15 (session report, Questions for the PM):
+    # Q1 B: go when the mean selection F1 difference over the cards (each card the mean of its 3
+    #   samples) is above 0, no type's mean is worse by more than 0.05, and underline F1 is not
+    #   resolved worse (its interval not wholly below 0).
+    # Q2 A: 3 fresh baseline samples (card.select 1.2.0 at high), one per recording day beside a
+    #   guidance sample.
+    # Q3 A: one pair a day; on a day v1-e09-t13 also records, only while its planned spend plus
+    #   $4.20 stays under dev's $10.
+    # Q4 A: scripts/run_card_span_eval.py (a sample's report is named <name>__sample-<N>) and
+    #   scripts/compare_card_span_reports.py (an arm holding two reports of one name is refused)
+    #   are in this task's packages.
+    # Q5 amended: if at least 5 kritik golden cards can be added, kritik is a tested type and 1.4.0
+    #   carries six paragraphs under the same go rule; otherwise kritik renders no block and its
+    #   paragraph waits in the report.
+    # Q6 A: with the type given, the paragraph names argument_role (answers and kritik: the link
+    #   aimed at). Q7 A: with no type, cut calls the version it uses today, unchanged.
     packages:
+      - scripts/run_card_span_eval.py
+      - scripts/compare_card_span_reports.py
       - prompts/card
       - debate_core.application
       - debate_core.evidence

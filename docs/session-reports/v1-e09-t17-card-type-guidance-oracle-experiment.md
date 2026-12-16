@@ -6,73 +6,92 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t17-card-type-guidance-oracle-experiment` |
-| Session status | BLOCKED: stopped at the proposal, as the brief asks. Nothing is built until the coach approves the guidance text and the PM rules on the questions below. <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | BLOCKED: stopped at the revised guidance text, as the PM's rulings of 2026-12-15 ask. Nothing is built until the coach approves the revised paragraphs. Separately, adding kritik golden cards waits on the operator's source fetch and the PM's choice of how they are added. <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-This session stopped at the proposal the brief asked for, and has built nothing. It has made no model
-call, written no prompt file and changed no code. The proposal has four parts:
+The PM ruled on the first proposal on 2026-12-15
+([The PM's rulings](#the-pms-rulings-of-2026-12-15)). The coach answered the three points about the
+guidance text. This revision does four things, and still builds nothing: no prompt file, no code and
+no model call.
 
-* **The `card_type_guidance` block:** one paragraph per card type, ready for the coach to correct
-  ([The proposed guidance](#the-proposed-guidance)). The block goes on card.select 1.2.0, which dev
-  cuts with at effort high. It is new version **1.4.0**: 1.2.0's text exactly, plus the block, which
-  is chosen by the coach's type for each card.
-* **The experiment's design:** how the 3 samples per card are recorded and paired
-  ([Samples and pairing](#samples-and-pairing)). Building it needs one fix first:
-  `scripts/compare_card_span_reports.py` keys an arm's reports by file name, so three samples that
-  share a name would silently count as one.
-* **The cost:** about $10.54 over three recording days, $3.51 a day
-  ([Cost and schedule](#cost-and-schedule)).
-* **Seven questions for the PM**, each with lettered options and a recommendation, plus the items
-  the coach is asked to approve ([Questions for the PM](#questions-for-the-pm)).
+* **The six paragraphs are revised** ([The guidance, revised](#the-guidance-revised-for-the-coachs-approval)):
+  * **uniqueness:** by the coach's rule, start at the first coherent part of the article and give
+    enough context, rather than "always the lede";
+  * **answers:** include the author's setup of the view when it is present, and cut the card anyway
+    when it is absent;
+  * **kritik:** redrafted from how the coach cut the cards in the Foucault 1AC;
+  * **every paragraph** is checked against the research's section 5, which the PM supplied.
 
-**Look at this first: the research's uniqueness figure does not match the committed reports.**
-The spec cites the research as finding uniqueness at selection F1 .19 on both models. Under the
-coach-confirmed types (v1-e09-t15), the committed reports put uniqueness at:
+  They wait for the coach's approval.
+* **The spec carries the rulings.** Both scripts are now in `constraints.packages`, with the rulings
+  as comments (Q4 A).
+* **The kritik cards in the Foucault 1AC are assessed** ([Kritik golden cards](#kritik-golden-cards-from-the-coachs-foucault-1ac)):
+  * **11 of its 12 cards pass the golden importer's rules.** The 12th has no link or DOI in its cite.
+  * **Whether each source's full text can be had takes a live fetch,** which is the operator's. From
+    the cites alone, 3 are likely retrievable, 5 depend on whether the article is open access, 2 need
+    a different link, and 1 is likely paywalled.
+  * **One operator block fetches all ten sources** without adding anything to the corpus.
+* **Three new questions** cover how kritik cards join, the two cards from one article, and the card
+  with no link ([Questions for the PM](#questions-for-the-pm)).
 
-* 0.266 for Sonnet 5.5 alone on 1.1.0;
-* 0.446 for the hybrid;
-* 0.507 for Sonnet 4.6 on 1.1.0;
-* 0.591 for 1.2.0 at high, the candidate this block goes on.
-
-Under 1.2.0 at high, the weakest type is **link** (0.441), not uniqueness
-([What the labels show](#what-the-labels-show-by-type)). The research file is not in the
-repository, so this session could not reconcile the two. One likely cause: the research's figure was
-taken before the coach moved three cards between uniqueness and answers on 2026-12-14. The proposal
-therefore leans on t15's labels for every type, and on the research's finding for uniqueness.
+**The uniqueness figure.** The spec's .19 came from the research's own hand labels, which were made
+before the coach confirmed the types (PM's note). Under the coach's confirmed types, the committed
+reports put uniqueness between 0.266 and 0.591. **Link, at 0.441, is card.select 1.2.0 at high's
+weakest type** ([What the labels show](#what-the-labels-show-by-type)).
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-type-guidance-oracle-experiment` (Type guidance tested) | Not started | Waiting for the coach's approval of the guidance text and the PM's rulings. The proposal is below. |
+| `card-type-guidance-oracle-experiment` (Type guidance tested) | Not started | Waiting for the coach's approval of the revised paragraphs. The kritik cards wait on the fetch and the PM's Q8 to Q10. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach approves the per-type guidance text (operator), and the oracle experiment's paired result, overall and per type, is in docs/data (operator records) | NOT RUN | The guidance text is proposed below and waits for the coach. No recording has been made. |
+| ac1: the coach approves the per-type guidance text (operator), and the oracle experiment's paired result, overall and per type, is in docs/data (operator records) | NOT RUN | The coach answered C1 to C3 on the first draft. The revised text waits for approval, and nothing has been recorded. |
 | ac2: if it goes, the type reaches card.select from --need and --argument for both search --auto-cut and cut, with the no-type fallback, by tests shown failing first; if not, the report says why and nothing is wired | NOT RUN | Depends on ac1's result. |
 | Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | NOT RUN | No code yet. |
 
-The checks run before this report are listed under
-[Checks before the report](#checks-before-the-report).
+The checks run before this report are under [Checks before the report](#checks-before-the-report).
+
+## The PM's rulings of 2026-12-15
+
+| Question | Ruling | What it means here |
+|---|---|---|
+| Q1, the go rule | **B** | Go when all three hold: the mean selection F1 difference is above 0 (each card is the mean of its 3 samples); no type's mean is worse by more than 0.05; and underline F1 is not resolved worse (its interval is not wholly below 0). |
+| Q2, baseline samples | **A** | 3 fresh recordings of 1.2.0 at high, one each recording day beside a guidance sample. |
+| Q3, dev's $10 a day beside t13 | **A** | One pair a day. On a day t13 also records, the pair runs only while t13's planned spend plus $4.20 stays under $10. |
+| Q4, scope | **A** | Both scripts are added to `constraints.packages`, with the rulings as comments above the list. |
+| Q5, kritik | **amended** | With at least 5 kritik golden cards, kritik is a tested type: 1.4.0 carries six paragraphs, under the same go rule. Otherwise kritik renders no block, and its paragraph waits in this report. |
+| Q6, argument_role | **A** | With the type given, the paragraph names the role. For answers and kritik, the model names the link the card is aimed at. |
+| Q7, no type known | **A** | `cut` calls the version it uses today, unchanged. |
+
+**The coach's answers on the guidance text** (ac1's approval, first round):
+
+* **C1, uniqueness:** "usually start at the article's opening, but the real rule is start at the first
+  coherent part of the article and give enough context for what the article is saying beyond the
+  claims and warrants the card uses."
+* **C2, answers:** include where the author sets up the view they refute when it is present. When it
+  is absent, still cut the card: never reject the article for lacking it.
+* **C3, kritik:** redraft from how the Foucault 1AC's cards are cut, and report which of them can
+  become golden eval cards.
 
 ## What the labels show, by type
 
 **Where these figures come from.** Every number below is a score, a count or a paragraph index from:
 
 * the committed reports;
-* the golden fixtures' `expected.json` (the coach's selection offsets);
+* the golden fixtures' `expected.json`, which hold the coach's selection offsets;
 * the snapshot copies' paragraph boundaries;
-* the local detail of t16's card.select 1.2.0-at-high recording
-  (`~/.debate-intelligence/t16-select-candidates/select-1.2.0-high/detail`).
+* the local detail of t16's card.select 1.2.0-at-high recording.
 
-No card or article text is quoted. The reads were made read-only from a scratch script outside the
-repository, in seconds each, as t15's and t16's sessions did.
+No card or article text is quoted. The reads ran read-only, in seconds, from a scratch script
+outside the repository.
 
-**Selection F1 by type** (`uv run --frozen scripts/compare_card_span_reports.py`, committed reports
-only, all 30 cards, the coach's confirmed types):
+**Selection F1 by type**, from the committed reports alone (`uv run --frozen
+scripts/compare_card_span_reports.py`), over all 30 cards with the coach's confirmed types:
 
 | Type | n | 4.6, 1.1.0 | 5.5 alone, 1.1.0 | hybrid 1.1.0 | 1.2.0 at high (selection P / R) |
 |---|---|---|---|---|---|
@@ -82,39 +101,36 @@ only, all 30 cards, the coach's confirmed types):
 | impact | 7 | 0.526 | 0.392 | 0.559 | **0.608** (0.980 / 0.527) |
 | answers | 9 | 0.540 | 0.298 | 0.620 | **0.703** (0.805 / 0.722) |
 
-**Where 1.2.0 at high starts and stops, against the coach.** These are **dev cards only** (20). The
-guidance is drafted from these, as 1.3.0 was. The script's output also printed the held-out rows, so
-the session has seen them, but no sentence of the draft rests on them.
+**The research's table is not comparable with this one.** It labelled the cards from their tags:
+4 uniqueness, 10 link, 2 internal-link, 7 impact and 7 answers. The coach's confirmed types differ:
+3, 6, 5, 7 and 9. Its uniqueness .194 averages a different set of cards.
+
+**Where 1.2.0 at high starts and stops, against the coach.** These are **dev cards only**, 20 of the
+30. The guidance is drafted from them, as 1.3.0 was. The same read printed the held-out rows too, but
+no sentence of the guidance rests on them.
 
 * **Uniqueness, 1 dev card** (`pf-027`). The coach's cut starts at the article's first paragraph and
   runs 141 words. The model starts at paragraph 16 of 48, cuts 4.3 times the coach's length, and
-  scores F1 0. This is the research's finding: the coach cuts the status-quo lede, and the model looks
-  for the claim. The other two uniqueness cards are held-out.
-* **Link, 4 dev cards** (`ld-003`, `ld-016`, `pf-004`, `pf-008`). The coach starts at paragraph 1, 1,
-  2 and 6. The model starts later on all 4 (paragraphs 9, 5, 5 and 14). It cuts 0.10 to 0.60 of the
-  coach's length; the coach's cuts are 625 to 1,096 words. **Link cards are long and start early, and
-  the model starts at the effect.**
-* **Internal-link, 3 dev cards.**
-  * `ld-006`: the coach starts at paragraph 1, the model at paragraph 7, with 0.55 of the coach's
-    length.
-  * `ld-013`: an exact match.
-  * `pf-011`: the model starts one paragraph early, with 1.16 of the length.
-* **Impact, 4 dev cards** (`ld-017`, `pf-024`, `pf-033`, `policy-014`). The model starts at the
-  coach's paragraph on all 4, but stops early on all 4: 0.11, 0.43, 0.74 and 0.22 of the coach's
-  length. The coach's cuts are 351 to 2,024 words. **Impact cards run on through the consequence.**
-* **Answers, 8 dev cards.** No single pattern:
-  * the model starts later on 3, at the same paragraph on 4, and earlier on 1;
-  * it cuts shorter on 4 and longer on 3.
+  scores F1 0. This matches the research: the coach cuts the description of the present at the top,
+  and the model looks for a claim.
+* **Link, 4 dev cards.** The coach starts at paragraph 1, 1, 2 and 6, and the model later on all 4
+  (paragraphs 9, 5, 5 and 14). The model cuts 0.10 to 0.60 of the coach's length; the coach's cuts
+  are 625 to 1,096 words.
+* **Internal-link, 3 dev cards.** One starts late and short: on `ld-006` the model starts at paragraph
+  7 where the coach starts at 1, at 0.55 of the coach's length. One is an exact match, and one starts
+  a paragraph early.
+* **Impact, 4 dev cards.** The model starts at the coach's paragraph on all 4, and stops early on all
+  4, at 0.11 to 0.74 of the coach's length. The coach's cuts are 351 to 2,024 words.
+* **Answers, 8 dev cards.** No single pattern. The model starts later on 3, at the same paragraph on
+  4 and earlier on 1; it cuts shorter on 4 and longer on 3.
 
-  The answers paragraph rests on the type's definition (t15's rule) more than on a measured pattern.
-* **Kritik:** no golden card, so no figure.
-
-## The proposed guidance
+## The guidance, revised for the coach's approval
 
 ### Where the block goes
 
-**One prompt.** card.select **1.4.0** is 1.2.0's text exactly, system message included, plus one new
-variable, `card_type`, and one block in the user message, between the research need and the source:
+This part is unchanged from the first proposal. card.select **1.4.0** is 1.2.0's text exactly,
+system message included, with two additions: one new variable, `card_type`, and one block in the
+user message, between the research need and the source:
 
 ```text
 Research need: {{ research_need }}
@@ -126,304 +142,387 @@ The source:
 {{ numbered_snapshot }}
 ```
 
-* **The six paragraphs live in the prompt file**, as one Jinja `if`/`elif` over the six type ids. They
-  are locked with the prompt, as every prompt's text is. There is no separate prompt per type
-  (forbidden), and no guidance text in code.
-* **The type is always given, never guessed.** The model guessing the type is forbidden. In the
-  oracle experiment the type is the coach's, from `tests/evals/card_spans/card_types.json`. Once
-  wired, it comes from `--need` and `--argument`.
-* **The block's place.** It sits in the user message, not the system message. The system message
-  then stays the same for every card, and the only difference between the two arms is the block.
-* **The type ids** are t15's: `uniqueness`, `link`, `internal-link`, `impact`, `answers`, `kritik`.
-* **argument_role.** With the type known, the paragraph tells the model which role to answer for the
-  four types the role enum names. For answers and kritik, which the enum cannot name, the model
-  names the link the answer or criticism is aimed at. Question 6 offers the other choice.
+* **Where the text lives.** The paragraphs are in the prompt file, as one Jinja `if`/`elif` over the
+  type ids, and are locked with it. There is no prompt per type and no guidance text in code.
+* **Where the type comes from.** It is always given and never guessed: in the experiment it is the
+  coach's, from `card_types.json`, and once wired it comes from `--need` and `--argument`.
+* **The type ids** are t15's: `uniqueness`, `link`, `internal-link`, `impact`, `answers` and `kritik`.
+* **Kritik** renders a block only if Q5's condition is met.
 
-### The six paragraphs, for the coach to correct
+### What changed from the first draft, and why
 
-The coach is asked to approve or correct each paragraph. Selection matters most to the coach, so
-every paragraph is about where the cut starts and stops. Underlining and highlighting are
-card.markup's, and t13 owns markup ("The markup block follows v1-e09-t13"), so no paragraph speaks to
-them. They are still measured and reported.
+| Paragraph | Change | From |
+|---|---|---|
+| uniqueness | Starts at "the first coherent part of the article", which is usually its opening but not a heading, caption or byline. It gives enough context for what the article says beyond the card's own claims and warrants. It adds that description of the present is evidence, and to prefer the most recent facts with their dates. | C1. Section 5's uniqueness row: "Often the article's opening or news lede. Descriptive text counts. Prefer the most recent statement." |
+| link | "showing how" became "showing why", for the *because*. | Section 5: "Must include the *because*, not only the claim." |
+| internal-link | Adds "with the reasoning between them". | Section 5: "Both ends of the step (A leads to B) and the reasoning between them." |
+| impact | "the whole escalation" "to the worst result … and its size", and not only the last, most dramatic sentence. | Section 5: "the escalation story through to the terminal outcome and its magnitude … not only the scary last sentence." |
+| answers | Starts at the author's setup when it is present. When it is absent, the card is cut anyway and the absence is not counted against the source in need_alignment. | C2. Section 5: "The claim being refuted plus the author's reasons or data." |
+| kritik | Redrafted from the coach's 11 linked cards (below): long, from the author's setup of the concept, through its application, to the author's own conclusion; a news example is cut as a report. | C3. Section 5: "assumptions, representations or logic … Usually longer academic paragraphs. Keep the theory that makes it a link, not only the conclusion." |
 
-**Uniqueness** (133 words). This draft rests on the research's finding and one dev card.
+**Checked against section 5.** Each paragraph now carries its section 5 row, apart from two choices:
 
-> This is a uniqueness card. It proves what is true now: the state of things before the plan or the
-> other side's action, such as an outcome that has not happened yet or a trend that is underway. A
-> debater cuts it from where the source reports the present, and in a news story or a report that is
-> usually the opening: the first paragraphs, which say what is happening, what has just happened and
-> which way things are going. Start there, even when a later paragraph states the need's claim more
-> plainly. Stop where the source turns from describing the present to predicting, explaining causes
-> or recommending. When the description of the present is short, the card is short: do not pad it
-> with the argument that follows. In argument_role, answer uniqueness.
+* **Uniqueness follows C1 where the two differ:** "the first coherent part" replaces "the opening or
+  news lede", and the lede stays as the usual case.
+* **Section 5's markup column is left out.** It belongs to card.markup, which follows v1-e09-t13.
 
-**Link** (113 words). This draft rests on 4 dev cards: the model starts later and cuts 0.10 to 0.60
-of the coach's length.
+### The six paragraphs
+
+**Uniqueness** (170 words):
+
+> This is a uniqueness card. It proves what is true now: current facts, a trend that is underway, or
+> an outcome that has not happened yet, before the plan or the other side's action. Start the card at
+> the first coherent part of the article, usually its opening paragraphs: the first stretch of prose
+> that makes sense on its own, not a heading, a caption or a byline. Give the listener enough context
+> to follow what the article is saying, beyond the claims and warrants the card itself relies on. A
+> description of the present is evidence here: the card does not need a sentence that argues a claim,
+> so do not skip ahead to a later paragraph only because it states the need's claim more plainly.
+> Prefer the most recent facts the source gives, with their dates. Stop where the source turns from
+> describing the present to predicting, explaining causes or recommending. When that part is short,
+> the card is short: do not pad it. In argument_role, answer uniqueness.
+
+**Link** (113 words):
 
 > This is a link card. It proves that the action the need names, such as a policy, a law or a
 > decision, causes the effect the debater's argument needs. A debater cuts it long: from where the
 > source introduces the action, what it does and whom it affects, through each step by which it
-> produces the effect, to the effect itself. Start where the source first describes the action,
-> which is often near the top of the article, not at the sentence that names the effect. Run through
-> the whole mechanism: a passage that states the effect without showing how the action causes it is
-> not a link card. In argument_role, answer link.
+> produces the effect, to the effect itself. Start where the source first describes the action, which
+> is often near the top of the article, not at the sentence that names the effect. Run through the
+> whole mechanism: a passage that states the effect without showing why the action causes it is not
+> a link card. In argument_role, answer link.
 
-**Internal-link** (95 words). This draft rests on the type's definition and `ld-006`'s late start.
+**Internal-link** (100 words):
 
 > This is an internal-link card. It proves one step in the middle of a chain: that one effect leads
-> to the next. A debater cuts it from where the source sets up the cause the step starts from,
-> through the author's reasoning, to the consequence. Both ends of the step belong in the card: a
-> passage that describes only the cause, or only the consequence, does not prove the step. Start
-> where the source introduces the cause, which is often several paragraphs before the sentence that
-> states the step most plainly. In argument_role, answer internal_link.
+> to the next. A debater cuts it from where the source sets up the cause the step starts from, through
+> the author's reasoning, to the consequence. Both ends of the step belong in the card, with the
+> reasoning between them: a passage that describes only the cause, or only the consequence, does not
+> prove the step. Start where the source introduces the cause, which is often several paragraphs
+> before the sentence that states the step most plainly. In argument_role, answer internal_link.
 
-**Impact** (96 words). This draft rests on 4 dev cards: the model starts in the right place on all 4
-and stops early on all 4.
+**Impact** (104 words):
 
 > This is an impact card. It proves why the outcome at the end of the chain matters: how bad it is,
-> how many it reaches, how fast and how likely. A debater cuts it through the whole consequence: from
+> how many it reaches, how fast and how likely. A debater cuts it through the whole escalation: from
 > where the source introduces the outcome, through each way the author says it escalates or spreads,
-> to the worst result the author describes. Do not stop at the first sentence that says the outcome
-> is harmful: the paragraphs after it, which say how far it goes, are usually why the card is read.
-> In argument_role, answer impact.
+> to the worst result the author describes and its size. Do not stop at the first sentence that says
+> the outcome is harmful, and do not cut only the last and most dramatic sentence: the chain between
+> them is usually why the card is read. In argument_role, answer impact.
 
-**Answers** (123 words). This draft rests on the type's definition: the dev cards show no single
-pattern. The sentence about setting up the opposing view is a guess for the coach to confirm or cut.
+**Answers** (163 words):
 
 > This is an answers card. It responds to an argument the other side makes: it shows that the
 > argument's claim is false, that its cause does not lead to its effect, that the effect is small or
-> unlikely, or that it runs the other way. The need says which claim is answered. Cut where the
-> author argues against that claim: start where the author sets up the view they answer, when they
-> do, so a listener knows what is being refuted, and run through every reason and piece of evidence
-> the author gives against it. A passage that only states the view, or agrees with it, is not an
-> answers card. In argument_role, name the link of the chain the answer is about.
+> unlikely, or that it runs the other way. The need says which claim is answered. Cut where the author
+> argues against that claim. When the author sets up the view they answer, start there, so a listener
+> knows what is being refuted. When the source does not set it up, start where the author's answer
+> begins and cut the card all the same: a source is no weaker an answer for lacking the setup, so do
+> not count its absence against it in need_alignment. Run through every reason and piece of evidence
+> the author gives against the claim. A passage that only states the view, or agrees with it, is not
+> an answers card. In argument_role, name the link of the chain the answer is about.
 
-**Kritik** (91 words). This draft has no golden card, so the experiment cannot test it (question 5).
+**Kritik** (166 words). It ships only under Q5's condition.
 
-> This is a kritik card. It criticizes the assumptions behind the other side's argument: how it
-> frames the problem, the values it relies on or the language it uses. A debater cuts the author's
-> theory together with its application: where the author names the assumption, why it is wrong or
-> harmful, and what follows from it. Kritik authors build their argument over many paragraphs: keep
-> the reasoning whole rather than cutting the one sentence that states the conclusion. In
-> argument_role, name the link of the chain the criticism is aimed at.
+> This is a kritik card. It criticizes the assumptions, representations or logic that the other
+> side's argument, or the system it defends, relies on. Most kritik evidence is academic theory, and a
+> debater cuts it long, often a whole section of the author's argument. Start where the author sets up
+> the idea, at the opening of a section or at the paragraph that introduces the concept or turns to
+> it, not at the sentence that states the conclusion. Carry the theory through its application to the
+> case at hand, which is what makes it a link, and stop at the author's own conclusion to that part of
+> the argument. Leave out only a stretch that is off the argument. When the source is a news report
+> the kritik uses as an example, cut it as a report: from where it begins to set out the facts the
+> argument rests on, through those facts. In argument_role, name the link of the chain the criticism is
+> aimed at.
+
+## Kritik golden cards from the coach's Foucault 1AC
+
+**How the file was read.** The PM's file was read where it lies and never copied into the
+repository. A scratch copy outside the repository (same SHA-256) was read two ways:
+
+* by the golden importer's own `list` step (`scripts/import_golden_card.py list`, 1.4 s). It applies
+  the corpus's rules and prints counts only;
+* by the platform's DOCX parser, through the importer's `_parse`, for each card's length, paragraphs
+  and formatting.
+
+Nothing here quotes a card's text or tag. Each card is named by its order in the file.
+
+### How the coach cuts them, which the kritik paragraph follows
+
+* **The file:** an LD 1AC in two contentions plus an advocacy, with 12 cards.
+  * 9 are academic: 8 journal articles and 1 essay on an open web journal.
+  * 2 are news reports, used as examples (cards 2 and 12).
+  * 1 has no link.
+* **Long:** the 11 linked cards run 295 to 2,716 words, median **1,111**. The coach's dev cards in the
+  golden corpus have a median of 397.
+* **Where they start.** Every theory card starts where the author sets up the idea:
+  * at a section's heading (card 6);
+  * at a transition into the concept, such as "having shown X, I turn now to Y" (card 1);
+  * at a topic sentence that introduces it (cards 4, 5, 7, 8, 9 and 10);
+  * at a reference back to the argument so far (card 3).
+
+  None starts at a sentence that states its conclusion. Card 12, a news report, starts at its
+  article's lede. Card 2 starts where the report sets out its subject; whether that is the article's
+  opening is checked against the snapshot after the fetch.
+* **Where they end:** at the author's own concluding sentence for that part of the argument.
+* **What is kept:** the theory and its application to the case (algorithmic targeting). Three cards
+  (8, 9 and 10) leave stretches out with an omission mark.
+* **Marking:** 24% to 67% of each card's text is underlined, and the 11 linked cards carry no
+  highlighting.
+
+**In-sample.** The kritik paragraph was drafted from all 11 of these cards, so in this experiment no
+kritik card is independent of it, held-out or not.
+
+### Which can become golden eval cards
+
+A golden case needs four things:
+
+* **The coach's attestation:** the importer asks the coach, by ID, whether the coach cut or re-cut the
+  card and reviewed it for names.
+* **The full source text in a snapshot.** `record` stores a snapshot for an ACCESSIBLE fetch and drops
+  the case for any other status.
+* **The labeller finding the card's text in that snapshot.** A stored abstract page fails here.
+* **The link the importer records,** which is the cite's first `http` link, or its DOI as a
+  `doi.org` link.
+
+**Whether the full text can be had is a live fetch,** which the operator runs (the operator follow-up
+below). The table gives what the cite alone shows. "Unknown" means the DOI resolves to the
+publisher, which serves the full text only if the article is open access.
+
+| Card | Source | Words, paragraphs | Link the importer records | Expected from the cite, and why |
+|---|---|---|---|---|
+| 1 | journal, Project MUSE | 749, 1 | `muse.jhu.edu` article page | **Likely not.** MUSE serves full text to subscribers. Expect PAYWALLED, or an abstract page the labeller cannot match. |
+| 2 | news, +972 Magazine | 2,716, 38 | `972mag.com` article | **Likely yes:** an open magazine page. |
+| 3 | journal, *Digital War* (Springer) | 1,345, 3 | `doi.org/10.1057/…` | Unknown: depends on open access. |
+| 4 | journal, *Critical Studies on Security* | 1,110, 1 | `eprints.lancs.ac.uk` record page | **Not by this link:** the record page holds the abstract, and the accepted manuscript is a PDF linked from it. The card's text carries stray line numbers, as a line-numbered manuscript would, so the PDF's own link likely holds it (Q9). |
+| 5 | the same article as card 4 | 396, 1 | the same record page | As card 4. Cards 4 and 5 are one article, so one cluster in the bootstrap and one split. |
+| 6 | journal, *Ethics & International Affairs* (Cambridge) | 2,234, 10 | `doi.org/10.1017/…` | Unknown: depends on open access. |
+| 7 | journal, *Review of International Studies* (Cambridge, 2008) | 1,111, 1 | `doi.org/10.1017/…` | Unknown, likely paywalled. |
+| 8 | journal, *Perspectives on Politics* (Cambridge Core) | 576, 3, omission cut | `cambridge.org` article page | Unknown. The card's text carries Cambridge Core's reference-link residue, which suggests it was copied from that page's full text. **Its cite carries another cutter's mark than the coach's**, so it is in only if the coach answers that the coach cut or re-cut it. |
+| 9 | essay, *transversal* (eipcp) | 1,162, 1, omission cut | `transversal.at` page | **Likely yes:** an open web journal. |
+| 10 | journal, *European Journal of International Relations* (SAGE) | 1,141, 1, omission cut | `doi.org/10.1177/…` | Unknown: depends on open access. |
+| 11 | journal | 6,386, 35 | none | **No.** The cite has no link or DOI, so the importer leaves it out ("no link or DOI in the cite") and nothing can fetch its source (Q10). |
+| 12 | news, NBC News | 295, 7 | `nbcnews.com` article | **Likely yes:** an open news page. |
+
+**What that adds up to:**
+
+* **likely retrievable:** 3 cards (2, 9 and 12);
+* **depends on open access:** 5 cards (3, 6, 7, 8 and 10), card 8 also on the coach's answer;
+* **retrievable only by the PDF's link:** 2 cards from one article (4 and 5);
+* **likely not:** 1 (card 1);
+* **not a candidate:** 1 (card 11).
+
+**Reaching Q5's 5 cards therefore needs at least two of the open-access five, or the manuscript PDF.**
+The fetch settles it. After the fetch, the session checks each snapshot against its card's text
+offline, as counts only, and brings the count to the PM before anything is imported.
+
+### How they would be added (Q8)
+
+**Committed baselines replay against the whole corpus.** The harness replays a committed report
+against the current corpus and `split.json` (`scripts/run_card_span_eval.py`, line 772 on). A case
+added to the 30-card corpus has no cassette in any committed report's folder, and it changes the
+So adding kritik cases there would stop every committed `--split all` report from reproducing,
+because the new cases have no recorded answers. That includes the report `config/promoted.yaml`
+names. (The harness records the split's digest in a report, but does not check it on a replay.) The harness already takes `--fixtures`
+and `--split-file`, so a separate kritik set needs no change to the gate's inputs.
+
+**If every candidate gets in** (10 articles), t03's split rule gives these counts. The rule groups
+cases by article, and holds out a third of the groups, rounded half up, within each (event, source
+type) stratum:
+
+* **LD journal:** 7 articles, 2 held out;
+* **LD news:** 2 articles, 1 held out;
+* **LD unknown:** 1 article (card 9), none held out.
+
+That is **7 dev articles and 3 held-out**. With fewer cards, the same rule runs on the ones that get
+in.
+
+**The kritik set's cost is not computed yet.** It depends on each source's length, so the session
+computes it from the snapshots after the fetch. Each card adds one select and one markup call to each
+of the six recordings.
 
 ## Samples and pairing
+
+The design is unchanged and ruled (Q1 B, Q2 A, Q4 A).
 
 **The two arms.** Both run dev's configuration: card.select on Sonnet 5.5 at effort high, and
 card.markup 1.1.0 on Sonnet 4.6 (Bedrock). They differ only in the select version:
 
 * **guidance:** card.select 1.4.0, with each card's type from `card_types.json`;
-* **baseline:** card.select 1.2.0, with no block.
+* **baseline:** card.select 1.2.0.
 
-**Three samples, three roots.** A cassette's key is the prompt, its version, its variables and the
-schema (`fixture_key.py`). Three samples of one card would share a key, so each sample is its own
-recording into its own folder, `~/.debate-intelligence/t17-card-type-guidance/<arm>-sample-<N>/`, with
-cassettes and detail. Each recording covers all 30 cards (`--split all`).
+**Recording.** Each arm has three samples. Each sample is its own `--split all` recording into its own
+folder, because a cassette's key is the prompt, its version, its variables and the schema, so samples
+of one card would share a key. Each report is named `__sample-<N>`. The kritik set, if added, is
+recorded beside each sample with `--fixtures` and `--split-file`.
 
-**Pairing** uses t15's `scripts/compare_card_span_reports.py`, given three `--baseline` and three
-`--candidate` reports:
+**Pairing.** `scripts/compare_card_span_reports.py` takes three reports per arm:
 
-* each card's score in an arm is the mean of its 3 samples;
-* the difference is the guidance mean less the baseline mean, card by card;
+* each card is scored as the mean of its samples;
+* the difference is taken card by card;
 * the 95% interval comes from 10,000 resamples of the articles, seed 20261215;
-* it gives the by-type rows from the coach's types, for selection and for underline.
+* the by-type rows use the coach's types.
 
-docs/data gets the result for all 30 cards, which the rule reads. It also gets dev and held-out
-separately.
-
-**A fix is needed before the comparison can read samples.** `compare_card_span_reports.py` builds
-each arm as `{path.name: report}` (line 252). Its detail lookup also finds a report's detail by the
-report's stem, taking the first folder that holds one (line 126). Three recordings of one
-configuration get the same file name, so today the arm would silently keep one sample, and every
-sample would read the same detail. t15 tested several samples only with invented reports of
-different names. The proposed fix:
-
-* the harness names a sample's report `<name>__sample-<N>`;
-* the comparison refuses an arm that holds two reports of one name.
-
-Both are tested red first, and both are in `scripts/` (question 4).
-
-**What the guidance arm records.** Each card's report row needs the type it was cut for. A new report
-key breaks the whole-dict pins and the replays of committed baselines (t15's Deviation 3). So the
-type is not written into the report: the version (1.4.0) says the arm is guided, and the types come
-from `card_types.json` at the commit that recorded it.
+**The fix this needs (Q4 A).** The comparison script keys an arm by report file name (line 252) and
+finds a detail by the report's stem (line 126). It is fixed red first, and refuses an arm that holds
+two reports of one name.
 
 ## Cost and schedule
 
-The cost is from t16's recording of 1.2.0 at high, which cost **$1.7506 for all 30 cards**: dev
-$1.1075 and held-out $0.6431, select and markup together.
+The baseline is t16's recording of 1.2.0 at high: **$1.7506 for all 30 cards**, select and markup
+together.
 
-* **The block adds** at most about 190 input tokens to a select call (133 words for uniqueness, the
-  longest). At $0.002 per 1,000 input tokens, that is under $0.0004 a call, or **about $0.01 per
-  30-card sample**. A guidance sample is therefore about $1.762 ($1.7506 plus $0.0114).
-* **Option A, the recommended one** (3 fresh baseline samples): 3 × $1.762 + 3 × $1.7506 =
-  **$10.54**.
-* **Option B** (t16's recording as baseline sample 1, plus 2 fresh): 3 × $1.762 + 2 × $1.7506 =
-  **$8.79**.
-* **Longer cuts cost more at markup.** Allowing 20% more for that, A could reach about $12.6.
-* **The cap:** each recording is capped at `--max-cost 3`.
-
-**Schedule.** Dev refuses a call past $10 in a day, so the recordings run as **one pair a day over
-three days**: one guidance sample and one baseline sample, about $3.51 (at most about $4.20). Each
-day alternates which arm goes first, so both arms see the same model on the same day. No recording
-runs on a Wednesday.
-
-**Time.** t16's dev recordings took 8 to 20 minutes and held-out about half that, so a 30-card
-recording takes about 15 to 30 minutes, and a pair 30 to 60 minutes. t13 is recording card.markup on
-dev beside this task, against the same $10 a day (question 3).
+* **The block** adds at most about 240 input tokens to a call, for uniqueness, the longest at 170
+  words. That is $0.00048 a call at $0.002 per 1,000 input tokens, or **at most $0.0144 per 30-card
+  sample**. A guidance sample is therefore about $1.765.
+* **The experiment on the 30 cards** (Q2 A): 3 × $1.765 + 3 × $1.7506 = **$10.55**.
+* **Each day's pair** is $3.52, or $4.22 with 20% more allowed for longer cuts at markup. Q3's
+  $4.20 came from the first draft's shorter block. The recording blocks will use $4.22 unless the PM
+  says otherwise. The kritik set's share is added once it is computed.
+* **Schedule.** Three recording days, none a Wednesday, each recording capped at `--max-cost 3`.
 
 ## What happens after the approvals
 
-These steps follow the coach's approval and the PM's rulings, in order. Each step's tests fail first.
-
-1. **card.select 1.4.0**, written as 1.2.0 plus the approved block, and locked with
-   `scripts/lock_prompts.py`. A test pins that its text, with no type, renders exactly as 1.2.0 does.
-2. **A `CardType` of the six ids in `debate_core.evidence`.** `CardSelector.select` takes an
-   optional type, and sends `card_type` only to a version whose template reads it.
-3. **The harness** passes the coach's type for a guided version, names samples (question 4), and the
-   comparison refuses an arm with two reports of one name.
-4. **The operator's recordings**, one block per day, three days, each with t16's guards: not on a
-   Wednesday, no `DEBATE_` override in the shell, the dev Bedrock session present, and the $3 cap.
-5. **The session's replays and comparison**, then the paired result in docs/data, and the rule.
-6. **Only on a go: the wiring.** The type comes from:
-   * `--need`'s taxonomy need in the da/advantage family, whose needs are exactly uniqueness, link,
-     internal-link, impact and answers;
+1. **card.select 1.4.0**, written as 1.2.0 plus the approved block and locked. A test pins that with
+   no type it renders exactly as 1.2.0 does.
+2. **A `CardType` in `debate_core.evidence`.** `CardSelector.select` takes an optional type, and
+   sends `card_type` only to a version whose template reads it.
+3. **The harness and the comparison:** the coach's type for a guided version, sample names, and the
+   refusal of two reports of one name.
+4. **If the PM rules Q8 to Q10:** the kritik set's import, record and label steps. Its import asks
+   the coach's attestation by ID, interactively, so the operator runs it.
+5. **The operator's recordings**, one block per day for three days, with t16's guards.
+6. **The session's replays and comparison.** The result goes into docs/data, and the rule is applied.
+7. **On a go, the wiring.** The type comes from:
+   * `--need`'s need in the da/advantage family;
    * `--argument`'s family, where `k` is kritik;
    * an optional `--type` on `cut`;
-   * today's prompt when no type is known (question 7).
+   * no type: today's version (Q7 A).
 
-   Framework, theory and cp needs name no card type, so they take the fallback. The setting that
-   names the guided version on dev joins t16's `models.card_select_version` pattern, and prod
-   refuses it.
-
-v1-e09-t13 is changing `container.py` beside this task. The wiring step expects to sync with it there,
-and stays out of the markup prompts.
+v1-e09-t13 is changing `container.py` beside this task. The wiring expects to sync with it there, and
+stays out of the markup prompts.
 
 ## Questions for the PM
 
-The coach (as the operator) approves the guidance text; the PM rules on the rest. Paste-ready:
+The coach approves the revised text. The PM rules on Q8 to Q10, after the fetch's count where the
+question says so. Paste-ready:
 
 ```text
-v1-e09-t17 questions (session report, Questions for the PM). Nothing is built until these come back.
+v1-e09-t17, second round (session report, Questions for the PM). Q1-Q7 were ruled on 2026-12-15.
 
-For the coach: the guidance text (ac1's approval)
-  The six paragraphs are in the report under "The six paragraphs, for the coach to correct".
-  For each: approve, or give the correction. Three points the session is least sure of:
-  C1. Uniqueness: do you start at the article's opening (the lede) even when a later paragraph states
-      the claim more plainly? The draft says yes, from the research and dev card pf-027.
-  C2. Answers: do you include where the author sets up the view they refute? The draft says "when
-      they do"; the dev cards show no single pattern, so this is a guess.
-  C3. Kritik: is the paragraph right? No golden card is a kritik card, so nothing will test it (Q5).
+For the coach: the revised paragraphs (ac1's approval)
+  All six are in the report under "The six paragraphs". Approve, or give a correction, for each.
+  What changed: uniqueness follows C1 (first coherent part, enough context, most recent facts);
+  answers follows C2 (the setup when present, the card cut anyway when absent); kritik is redrafted
+  from the Foucault 1AC's cards (long, from the author's setup of the concept through its
+  application to the author's own conclusion; a news example cut through the facts it reports).
+  Link, internal-link
+  and impact gained section 5's wording (the "because", the reasoning between the two ends, the
+  escalation to the outcome's size).
 
-Q1. What counts as "overall selection F1 improves" (the go rule)?
-  A: as the spec reads: the mean difference over all 30 cards, each card the mean of its 3 samples,
-     is above 0, and no type's mean is worse by more than 0.05.
-  B (recommended): A, plus underline F1 over all 30 not resolved worse (its interval not wholly
-     below 0).
-  C: t16's rule: improves with its interval above 0; when the interval spans 0, the PM rules if no
-     type is worse by more than 0.05.
-  Why B: this decides whether to build the wiring, not a promotion, which the gate still decides
-  later. At 30 cards a real gain of a few hundredths may not resolve, so C could stop a block that
-  helps. Underlining matters to the coach second, so a selection gain that costs underline should
-  not go.
+Q8. How kritik golden cards are added, once the fetch shows at least 5 can be.
+  A (recommended): a separate kritik set, tests/fixtures/golden_cards_kritik/, with its own split
+     file (t03's rule, grouped by article: if all 10 articles get in, 7 dev and 3 held-out) and
+     its own types file. It is recorded beside each sample with the harness's existing --fixtures
+     and --split-file. The 30-card corpus, split.json, card_types.json and every committed report
+     stay as they are. "Overall" in the go rule stays the 30 cards, comparable with t15 and t16,
+     and kritik is judged as a type: its mean not worse by more than 0.05.
+  B: as A, with every kritik card in dev. The kritik paragraph was drafted from all of them, so no
+     kritik card is independent of it in this experiment.
+  C: into the main corpus and split.json, by its "a later case is added by hand" clause. Every
+     committed --split all report, the one config/promoted.yaml names included, then stops
+     reproducing (the new cases have no recorded answers) until the harness learns to replay only
+     a report's own cases.
+  Why A: nothing the promotion gate reads changes, and the held-out kritik cards stay held out for
+  later prompt work (t13's markup, t19's examples). Under A, this experiment's kritik reading is
+  in-sample either way; the report will say so.
 
-Q2. Baseline samples: where do 1.2.0 at high's 3 samples come from?
-  A (recommended): 3 fresh recordings, one on each recording day beside a guidance sample. About
-     $10.54 in all, $3.51 a day.
-  B: t16's 1.2.0-high recording as sample 1, plus 2 fresh. About $8.79, but sample 1 is from other
-     days (t16's dev and held-out were recorded on different days) than every guidance sample.
-  Why A: pairing by day keeps day-to-day drift out of the difference, for $1.75.
+Q9. Cards 4 and 5 (one article) record the Lancaster EPrints record page, whose stored text is the
+    abstract. The card's text carries a line-numbered manuscript's stray numbers.
+  A (recommended): the operator opens the record page, copies the accepted manuscript PDF's link,
+     and fetches it too. If its snapshot holds both cards' text, the two cases record that link.
+     They form one article: one cluster, one split.
+  B: leave both out.
+  Why A: it is the likeliest way to two more cards after the open pages, at the cost of one fetch.
 
-Q3. Sharing dev's $10 a day with v1-e09-t13's markup recordings.
-  A (recommended): t17 records one pair a day (about $3.51, at most about $4.20). On a day t13 also
-     records, the operator runs t17's block only when t13's planned spend plus $4.20 stays under $10.
-  B: t17 and t13 never record on the same day.
-  Why A: it is the fastest, and a day's total stays under the cap with margin. Each block also
-  stops at its own $3 cap.
-
-Q4. Scope: the sample fix is in scripts/, outside the spec's packages.
-    scripts/run_card_span_eval.py has to name a sample's report <name>__sample-<N>, and
-    scripts/compare_card_span_reports.py has to refuse an arm that holds two reports of one name.
-    Today it keys an arm by file name (line 252), so three samples would silently count as one.
-  A (recommended): add both scripts to constraints.packages, as t16's Q1 ruling did for the harness.
-  B: keep the scripts unchanged; each sample's reports are copied under distinct names by hand
-     before comparing.
-  Why A: B relies on hand steps to keep a silent collapse from happening, and the collapse would
-  give an experiment with 1 sample that reads like 3.
-
-Q5. Kritik: no golden card, so the oracle cannot test its paragraph.
-  A (recommended): 1.4.0 carries the five tested paragraphs, and a kritik type renders no block (the
-     fallback) until labelled kritik cards exist.
-  B: ship the kritik paragraph untested, used only when --argument's family is k.
-  Why A: nothing measured says it helps, and the go rule cannot see it.
-
-Q6. argument_role when the type is given.
-  A (recommended): the paragraph tells the model the role for uniqueness, link, internal-link and
-     impact. For answers and kritik the model names the link the answer or criticism is aimed at.
-  B: leave 1.2.0's role instructions alone, and the model still guesses its role.
-  Why A: the spec forbids the model guessing the type it is cut for. A guessed role beside a given
-  type can only disagree with it. The t15 role-agreement figure becomes trivial for the guided arm;
-  the session will say so in docs/data.
-
-Q7. Only on a go: what "today's prompt when no type is known" means in the wiring.
-  A (recommended): call the version cut already uses (dev's models.card_select_version, 1.2.0;
-     otherwise the promoted 1.1.0) unchanged. A cut with no type sends exactly today's request and
-     replays today's cassettes.
-  B: call 1.4.0 with card_type null. The rendered text equals 1.2.0's, but the version and key are
-     new, so every no-type cut needs new cassettes.
-  Why A: a no-type cut stays byte-identical to today, and prod is untouched either way.
-
-Also for the PM: the spec cites the research's uniqueness F1 as .19 on both models. Under the coach's
-confirmed types the committed reports give 0.266 to 0.591, and link (0.441) is 1.2.0-high's weakest
-type. If section 5 of the research is pasted into the session, the uniqueness paragraph can be
-checked against it before the coach reads it.
+Q10. Card 11 has no link or DOI in its cite, so the importer leaves it out.
+  A (recommended): leave it out, unless the count is short of 5.
+  B: the coach adds its source link to the cite in his file now, and the session lists the file again.
+  Why A: adding a link changes the coach's card file for one card that is 6,386 words long, about six
+  times the others' median. It is worth that only if it decides whether kritik is tested.
 ```
 
 ## Checks before the report
 
-The branch changes this report and the spec's phase (from the task's start commit). No code has
-changed.
+The branch changes this report and the spec: its phase, and now the PM's rulings, with both scripts
+in its packages. No code has changed.
 
 | Check | Result |
 |---|---|
-| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, at `81dfe2c`, run to the end | `2382 passed in 235.35s`; `Affected set: 49 test files, pytest exited 0 after 243 s.`; `Slow tests: none of the selected files holds one this run takes.` (5 min 22 s in all, at load about 23) |
-| `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` |
-| `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | `OK: no '#' comments in 777 shell code blocks in 298 Markdown files (1 session reports changed since origin/dev)` |
-| `uv run --frozen python scripts/check_links.py` | `OK: 4232 relative links and anchors in 766 Markdown files` |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, run to the end | see the final run, below |
+| `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` after the spec edit; the parsed `constraints.packages` starts with the two scripts, and the comments are not in any parsed field |
 
 ruff, pyright and lint-imports are not run: no Python file changed.
 
+**The first round's run,** for the record, at `81dfe2c`: `2382 passed in 235.35s`, 49 test files,
+`pytest exited 0 after 243 s`.
+
 ## Files changed
 
-* **`docs/session-reports/v1-e09-t17-card-type-guidance-oracle-experiment.md`**: this proposal.
-* **The task spec**: its Goal phase, set to `InProgress` by the task's start commit.
+* **`docs/session-reports/v1-e09-t17-card-type-guidance-oracle-experiment.md`**: the proposal, now
+  revised.
+* **The task spec:** the Goal phase, set to `InProgress` at the start, and the PM's rulings of
+  2026-12-15 as comments. Both scripts were added to `constraints.packages` (Q4 A).
 
-No prompt, code, config, fixture or test changed.
+No prompt, code, config, fixture or test changed. The PM's input files were read where they lie and
+not copied into the repository.
 
 ## Deviations from the spec
 
-None so far. Question 4 asks for a scope amendment (`scripts/`) before the build.
+None so far. The scope amendment for `scripts/` was ruled (Q4 A) and is in the spec.
 
 ## Decisions and assumptions
 
-* **The research file is not in the repository.** The proposal uses the spec's summary of its
-  section 5, and t15's labels and the committed reports for every figure.
-* **The draft rests on dev-card figures.** Held-out rows were printed by the same read, but no
-  sentence of the draft rests on them, as 1.3.0's figures came from dev alone.
-* **1.4.0 is 1.2.0 plus the block, with nothing else changed**, so the experiment measures the block
-  alone. 1.3.0 is not the base: dev cuts with 1.2.0 at high by the PM's ruling of 2026-12-15.
-* **Markup is untouched.** The guidance is about selection, and the markup block follows t13.
+* **The draft rests on dev-card figures**, the research's section 5 and the coach's answers.
+  Held-out rows were printed by the same read, but no sentence rests on them. The exception is the
+  kritik paragraph: it was drafted from all 11 linked kritik cards, as the PM asked (C3).
+* **1.4.0 is 1.2.0 plus the block, with nothing else changed.**
+* **Section 5's markup column is not in the block:** card.markup follows v1-e09-t13.
+* **No live fetch by the session.** Whether a source's full text can be had is the operator's fetch.
+  The table above is what the cites show.
 
 ## Operator follow-ups
 
-None yet. The recording blocks are written after the coach's approval and the PM's rulings, one per
-day for three days.
+### Fetch the ten kritik sources (about 1 to 3 minutes)
+
+**What it does.** It fetches each linked card's source as the golden importer would record it, card
+4's link once for both cards 4 and 5. Each page's snapshot goes into the dev store,
+`~/.debate-research/dev`, which is local. Nothing is imported or labelled, and no case or fixture
+changes. Outside every checkout it writes one JSON report per card, under
+`~/.debate-intelligence/t17-kritik-fetches/`. The block stops before any fetch if a `DEBATE_`
+override is set in the shell. It makes no model call, so the Wednesday rule does not apply.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else F=${HOME}/.debate-intelligence/t17-kritik-fetches; mkdir -p ${F}; for P in "01 https://muse.jhu.edu/article/39984" "02 https://www.972mag.com/lavender-ai-israeli-army-gaza/" "03 https://doi.org/10.1057/s42984-025-00105-7" "04 https://eprints.lancs.ac.uk/id/eprint/143765/" "06 https://doi.org/10.1017/S0892679423000291" "07 https://doi.org/10.1017/S0260210508008024" "08 https://www.cambridge.org/core/journals/perspectives-on-politics/article/power-to-kill-life-itself-michel-foucault-biopolitics-and-the-political-challenge-of-human-extinction/7454AF989D55CDD4ECE9F0751C835D2A" "09 https://transversal.at/transversal/0806/butler/en" "10 https://doi.org/10.1177/1354066112474479" "12 https://www.nbcnews.com/tech/tech-news/microsoft-ends-israel-military-units-access-cloud-service-rcna233723"; do N=${P%% *}; L=${P#* }; DEBATE_ENV=dev uv run --frozen debate-research fetch "${L}" --json > ${F}/card-${N}.json; echo "card ${N} exit $?"; done; fi
+```
+
+**What success looks like:** ten lines, `card 01 exit …` to `card 12 exit …`. Exit 0 means the page
+was retrieved and stored. Exit 3 means it was not accessible, and the report gives the status. Any
+mix of the two is a result: paste the ten lines back. A `STOP:` line means nothing was fetched.
+
+The session then reads the ten reports and checks each stored snapshot against its card's text,
+offline, as counts only. It brings the count to the PM with Q8 to Q10.
+
+**For Q9 A, if the PM rules it:** the manuscript PDF's link from card 4's record page, fetched the
+same way. The block for it follows the ruling.
 
 ## Follow-up work
 
-* **`compare_card_span_reports.py` collapses same-named reports in an arm** without a word (line 252),
-  and finds every same-named report's detail in the first folder that holds one (line 126). This task
-  fixes it if question 4 is ruled A. Otherwise it belongs to E41.
+* **`compare_card_span_reports.py` collapses same-named reports in an arm** without a word (line 252).
+  This task fixes it, by Q4 A.
+* **The kritik paragraph has no independent test cards.** All 11 linked cards were read to draft it.
+  A later batch of coach-cut kritik cards, unseen by the paragraph, would be its first independent
+  test.
 
 ## PM review
 

@@ -126,21 +126,31 @@ was clean after each run. No property-based test is involved.
 
 ## Checks before the report
 
-**The affected set: the fast part was stopped at its 600-second bound at 98% with no failure. The slow part
-was then run on its own and passed.**
+**The affected set: the fast part was stopped at its 600-second bound three times, at 98%, 98% and 99%,
+with no failure in any of them. The slow part was then run on its own and passed.**
 
 * `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` chose
   `391 of 854 test files (45.8%) … from 17 changed files`. The set is wide because the root conftest
   imports `fake_router`, which imports `structured_output.py`.
-* The fast part was `12184 items` on 11 workers. It reached **98% with every test passing, no failure
-  and no error**. Then `hard_stop` stopped it (`exit=124`, `real 603.04`). The machine's load average
-  was 24 to 45 during the run, from other work. The branch touches no shared test ground.
+* The fast part was `12184 items` on 11 workers. Every test that ran passed, with no failure and no
+  error. `hard_stop` stopped each of the three runs at its limit (`exit=124`):
+
+  | Run | Started | Reached | Time |
+  |---|---|---|---|
+  | First, before the report | not recorded | 98% | `real 603.04` |
+  | Second, after the PM's Q6 ruling | load 1.7 | 98% | `real 600.31` |
+  | Third, once the load had fallen back | load 6 | 99% | `real 601.76` |
+
+  The load average went up to 24 to 45 during each run. Most of that was the run's own 11 workers:
+  between runs the busiest other process used under one core. On this Mac the selection needs a little
+  more than 600 seconds, so it is not a load from other work that a quieter moment would fix. The
+  branch touches no shared test ground.
 * The slow part, which the script runs after the fast one, never started. So I ran it alone, exactly as
   the pull request's `slow-tests` job does, over the same 391 files:
   `.venv/bin/python scripts/hard_stop.py 600 .venv/bin/python scripts/ci_slow_tests.py --test-files <the
   391 files> --junit <scratch>` → **`12 passed in 23.74s`**, with the four tests left to validate-dev
   deselected (`exit=0`).
-* The last 2% of the fast part is left to the pull request's `ci`. It was not identified, because a
+* The last 1% to 2% of the fast part is left to the pull request's `ci`. It was not identified, because a
   stopped run prints no summary.
 
 

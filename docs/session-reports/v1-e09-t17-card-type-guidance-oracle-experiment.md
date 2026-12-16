@@ -6,9 +6,21 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t17-card-type-guidance-oracle-experiment` |
-| Session status | BLOCKED: stopped at the guidance text's third draft, which follows the coach's second-round corrections (uniqueness may predict; no card starts mid-paragraph). Nothing is built until the coach approves it. Separately, the kritik golden cards wait on the operator's two fetches (the ten sources, and the Lancaster manuscript PDF by Q9 A). The PM ruled how they are added (Q8 to Q10 A, second round). <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | BLOCKED: stopped at the guidance text's third draft, which follows the coach's second-round corrections (uniqueness may predict; no card starts mid-paragraph). Nothing is built until the coach approves it. Separately, the kritik fetch found 2 labellable cards, short of Q5's 5, so the session stopped for the PM (Q10 A, new Q12). <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
+
+**The kritik fetch (2026-12-15): 2 cards, short of 5, so the session stopped (Q10 A).**
+
+* **Retrieved:** five of the ten sources (cards 3, 6, 7, 8, 9). Card 7's is the abstract only.
+* **Matched by the golden labeller:** cards 8 and 9 only, and card 8 still needs the coach's
+  attestation.
+* **Refused by the labeller:** cards 3 and 6 hold 95-96% of the card's text, but the labeller stops
+  at small breaks.
+* **Not run:** Q9's Lancaster fetch would hit the same unreadable robots.txt as card 4's record page.
+
+New Q12 asks the PM to choose: the recommendation is Q5's fallback, with five tested paragraphs and
+kritik left to a follow-up ([What the fetch found](#what-the-fetch-found-2-cards-short-of-5-stopped-for-the-pm-q10-a)).
 
 **The PM's second round (2026-12-15)** ruled Q8, Q9 and Q10 all A
 ([The PM's rulings](#the-pms-rulings-of-2026-12-15)):
@@ -76,7 +88,7 @@ weakest type** ([What the labels show](#what-the-labels-show-by-type)).
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-type-guidance-oracle-experiment` (Type guidance tested) | Not started | Waiting for the coach's approval of the third draft (C4, C5, CQ1, CQ2). The kritik cards wait on the fetch and the PM's Q8 to Q10, and C5's reach on Q11. |
+| `card-type-guidance-oracle-experiment` (Type guidance tested) | Not started | Waiting for the coach's approval of the third draft (C4, C5, CQ1, CQ2), and the PM's Q11 (C5's reach) and Q12 (kritik, short of 5 after the fetch). |
 
 ## Acceptance criteria
 
@@ -396,6 +408,53 @@ publisher, which serves the full text only if the article is open access.
 The fetch settles it. After the fetch, the session checks each snapshot against its card's text
 offline, as counts only, and brings the count to the PM before anything is imported.
 
+### What the fetch found: 2 cards, short of 5 (stopped for the PM, Q10 A)
+
+The operator ran the ten-source fetch on 2026-12-15. Its JSON reports are in
+`~/.debate-intelligence/t17-kritik-fetches/`, and the snapshots are in the local dev store. The
+session then ran two read-only checks:
+
+* **The golden labeller's own matching** (`label_golden_card._align`, the step that writes a case's
+  offsets), on each stored snapshot against its card, through `import_golden_card._parse`.
+* **Where it refused, a word-run count:** the share of the card's 6-word runs that the snapshot
+  holds anywhere, and how many times a run stops matching.
+
+Both printed counts only. Nothing was imported, and no card or article text was printed.
+
+| Card | Fetch | Snapshot | The labeller on the card's text |
+|---|---|---|---|
+| 1 | exit 3, ERROR: the page was a "verification required" page, 29 words | none | no snapshot |
+| 2 | exit 3, BLOCKED: 403 with a Cloudflare challenge | none | no snapshot |
+| 3 | exit 0, ACCESSIBLE | 16,821 words, 221 paragraphs | **Refused:** it matched the first 228 of the card's 7,664 characters, then lost its place. The snapshot holds 96% of the card's 6-word runs, but the card stops matching at 10 places. |
+| 4, 5 | exit 3, ROBOTS_DISALLOWED: robots.txt on eprints.lancs.ac.uk could not be read (`robots_unreachable`), which the fetcher treats as a refusal | none | no snapshot |
+| 6 | exit 0, ACCESSIBLE | 7,685 words, 76 paragraphs | **Refused:** it matched the first 620 of the card's 12,433 characters. The snapshot holds 95% of the card's 6-word runs, and the card stops matching at 22 places. |
+| 7 | exit 0, ACCESSIBLE | 163 words, 2 paragraphs: the abstract | **Refused:** none of the card's text is in it. |
+| 8 | exit 0, ACCESSIBLE | 11,714 words, 58 paragraphs | **Found:** 2 segments, no cut the cutter did not mark. The card starts at the first character of paragraph 14 of 58. It is still in only if the coach attests to it. |
+| 9 | exit 0, ACCESSIBLE | 9,239 words, 60 paragraphs | **Found:** 5 segments, no cut the cutter did not mark. The card starts at the first character of paragraph 23 of 60. |
+| 10 | exit 3, BLOCKED: 403 with a Cloudflare challenge (SAGE) | none | no snapshot |
+| 12 | exit 3, PAYWALLED: Piano's metering script | none | no snapshot |
+
+**The count is 2 (cards 8 and 9), and card 8 also needs the coach's attestation.** That is short of
+Q5's 5, so the session stops here, as Q10 A asks. Card 11 is not added, and no kritik case is
+imported.
+
+**What the paths to 5 would take.** None is available within this task:
+
+* **Cards 3 and 6** have their article's full text stored. The labeller refuses them because it
+  needs every word of the card in the article's order, and the card stops matching at 10 and 22
+  places. Only 2 and 1 of the cards' words are absent from the article entirely. So the breaks are
+  most likely where the article's extracted text and the card differ in small ways, such as
+  reference markers or citations kept on one side and not the other. Telling which would need the
+  texts side by side, which the session does not print. Labelling them needs a change to the
+  labeller, which is outside this task's packages.
+* **Cards 4 and 5** depend on eprints.lancs.ac.uk's robots.txt. Its manuscript PDF is on the same
+  host, so Q9's fetch is refused the same way while robots.txt cannot be read. Even with both
+  cards, the count is 4.
+* **Card 11** needs its link added to the coach's file, and a fetch of a source nothing has tried
+  yet.
+
+The question is the new Q12 under [Questions for the PM](#questions-for-the-pm).
+
 ### How they are added (Q8 A)
 
 **Ruled A on 2026-12-15:** a separate kritik set. **This experiment's kritik reading is in-sample:**
@@ -492,12 +551,12 @@ stays out of the markup prompts.
 
 ## Questions for the PM
 
-The coach approves the third draft and answers CQ1 and CQ2. The PM rules on Q11. Q8 to Q10 were
-ruled A in the PM's second round, and stay below for the record. Paste-ready:
+The coach approves the third draft and answers CQ1 and CQ2. The PM rules on Q11 and Q12. Q8 to Q10
+were ruled A in the PM's second round, and stay below for the record. Paste-ready:
 
 ```text
 v1-e09-t17, third round (session report, Questions for the PM). Q1-Q7 were ruled on 2026-12-15,
-Q8-Q10 (all A) in the PM's second round. Open: the coach's approval with CQ1 and CQ2, and Q11.
+Q8-Q10 (all A) in the PM's second round. Open: the coach's approval with CQ1 and CQ2, Q11 and Q12.
 
 For the coach: the third draft (ac1's approval)
   Changed since your second-round corrections, both in the report under "The six paragraphs":
@@ -560,6 +619,28 @@ Q11. C5 (no card starts mid-paragraph) reaches only typed cuts: the sentence is 
   Why A: the coach states C5 as absolute, and a prompt only makes it likely. Moving the start in code
   makes it certain, at no cost. Keeping it out of this experiment leaves the comparison measuring the
   guidance alone.
+
+Q12. The kritik fetch (report, "What the fetch found"): 2 cards can be labelled, cards 8 and 9, and
+     card 8 only with the coach's attestation. That is short of Q5's 5, so the session stopped
+     (Q10 A).
+     - Cards 3 and 6 have their full text stored. The labeller refuses them at small breaks: 10 and
+       22 places, with 95-96% of the cards' 6-word runs in the article.
+     - Cards 4 and 5: Lancaster's robots.txt could not be read, so Q9's PDF fetch would be refused
+       the same way. Even with them, the count is 4.
+     - Cards 1, 2, 10 and 12: verification page, Cloudflare challenge or paywall.
+     - Card 7: the abstract only.
+  A (recommended): Q5's fallback. 1.4.0 carries the five tested paragraphs, a kritik type renders
+     no block, and the kritik paragraph waits in this report. No kritik set is added in this task.
+     A follow-up task makes the labeller name and tolerate those breaks, re-tries Lancaster, and
+     takes the coach's attestation for card 8. With 3, 6, 8 and 9 that is 4 cards; with 4 and 5,
+     6. The kritik paragraph is tested once 5 are in.
+  B: hold this task until that labeller change lands, then run the experiment with six paragraphs.
+  C: add cards 8 and 9 now as a 2-card kritik set, recorded beside each sample but outside the go
+     rule, as a reading only.
+  Why A: the five-type experiment needs nothing from the kritik cards, and B holds it for a tool
+  change outside this task's packages. Under C, two in-sample cards from two articles give no
+  interval worth reading. The kritik paragraph was drafted from these cards anyway, so nothing
+  measured is lost by waiting.
 ```
 
 ## Checks before the report
@@ -634,6 +715,11 @@ offline, as counts only. If fewer than 5 cards hold up, card 11 is not added: th
 tells the PM (Q10 A).
 
 ### Fetch the Lancaster accepted manuscript for cards 4 and 5 (Q9 A)
+
+**Not to run yet.** The ten-source fetch found that robots.txt on eprints.lancs.ac.uk could not be
+read, and the fetcher treats that as a refusal. The PDF is on the same host, and cards 4 and 5 alone
+cannot reach Q5's 5. So the block waits for the PM's Q12. It is kept for the follow-up that ruling
+names.
 
 **What it does.** It reads card 4's EPrints record page and takes the one PDF link of that record.
 It then fetches that link, the way the first block fetches the ten sources. The snapshot goes into

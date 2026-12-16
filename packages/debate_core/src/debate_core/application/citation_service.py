@@ -136,6 +136,7 @@ __all__ = [
     "keep_student_edits",
     "resolve_citation",
     "stated_citation",
+    "stated_day",
 ]
 
 logger = logging.getLogger(__name__)
@@ -552,7 +553,7 @@ def _retrieved_url(snapshot: SourceSnapshot) -> str:
 
 def format_cite(citation: Citation, *, provenance_mode: ProvenanceMode) -> FormattedCite:
     """The short cite and the full cite line for `citation`; see the module docstring."""
-    day = _stated_day(citation.published_at)
+    day = stated_day(citation.published_at)
     short = f"{_short_name(citation)} {f'{day.year % 100:02d}' if day is not None else NO_DATE}"
     precision = citation.published_at_precision
     parts: list[str] = []
@@ -608,7 +609,7 @@ def _listed(names: Sequence[str]) -> str:
     return f"{', '.join(names[:-1])}, and {names[-1]}"
 
 
-def _stated_day(published: CitationField[datetime]) -> date | None:
+def stated_day(published: CitationField[datetime]) -> date | None:
     """The day the source named: the stated date's own day when the raw text is a date that gives
     this instant (a late-evening time west of UTC is the next day in UTC), else the UTC day."""
     if published.value is None:

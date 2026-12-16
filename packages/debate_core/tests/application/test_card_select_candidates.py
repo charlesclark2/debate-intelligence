@@ -36,8 +36,10 @@ def registry() -> PromptRegistry:
 def _system(registry: PromptRegistry, version: str) -> str:
     rendered = registry.render(
         registry.prompt(
-            CARD_SELECT_PROMPT_ID, {"research_need": "a need", "numbered_snapshot": "[P1] text"}
-        ).model_copy(update={"prompt_version": version})
+            CARD_SELECT_PROMPT_ID,
+            {"research_need": "a need", "numbered_snapshot": "[P1] text"},
+            version=version,
+        )
     )
     assert rendered.system is not None
     return rendered.system

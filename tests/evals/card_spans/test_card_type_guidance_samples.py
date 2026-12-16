@@ -112,7 +112,9 @@ def test_a_guided_run_replays_only_the_type_it_was_recorded_with(tmp_path: Path)
         json.dumps(
             {
                 "format": "card-span-card-types/1",
-                "cases": {case_id: {"card_type": kind, "confirmed": True} for case_id, kind in swapped.items()},
+                "cases": {
+                    case_id: {"card_type": kind, "confirmed": True} for case_id, kind in swapped.items()
+                },
             }
         ),
         encoding="utf-8",
@@ -239,7 +241,10 @@ def _two_sample_arms(tmp_path: Path) -> tuple[InventedWorld, list[Path], list[Pa
     world = _world(tmp_path, UNGUIDED)
     baseline = []
     for number in (1, 2):
-        assert harness.main(world.cli_arguments(*_options(UNGUIDED, "--split", "all", "--sample", str(number)))) == 0
+        assert (
+            harness.main(world.cli_arguments(*_options(UNGUIDED, "--split", "all", "--sample", str(number))))
+            == 0
+        )
         baseline.append(world.reports / f"{UNGUIDED_STEM.removesuffix('__dev')}__sample-{number}.json")
     root = record_versions(world, tmp_path / "pinned", PINNED)
     candidate = []

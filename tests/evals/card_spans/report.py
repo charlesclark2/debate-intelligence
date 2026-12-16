@@ -95,6 +95,9 @@ class RunInfo:
     prompt_routes: Mapping[str, Mapping[str, Any]] | None = None
     """The card prompts sent on routes of their own, each route's fields (v1-e09-t12); a report with
     none has no `prompt_routes` key, as before."""
+    sample: int | None = None
+    """Which of several recordings of the same versions and route this run is, from 1 (v1-e09-t17); a
+    report that is none has no `sample` key, as before."""
 
 
 def _mean(values: Sequence[float | None]) -> float | None:
@@ -215,6 +218,7 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
             "commit": run.commit,
             "markup_snap_and_merge": run.markup_snap_and_merge,
             **({"replay_of": run.replay_of} if run.replay_of is not None else {}),
+            **({"sample": run.sample} if run.sample is not None else {}),
         },
         "prompts": [dict(prompt) for prompt in run.prompts],
         "route": dict(run.route),

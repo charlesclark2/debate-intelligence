@@ -118,6 +118,23 @@ def _read_json(path: Path, what: str) -> dict[str, Any]:
         raise SetupError(f"{what} {path} cannot be read: {error!r}") from error
 
 
+def _refuse_one_name_twice(arm: str, paths: Sequence[Path]) -> None:
+    """Refuse an arm holding two reports of one file name (v1-e09-t17, the PM's ruling Q4 A).
+
+    An arm is read by report name, and a report's local detail is found by it, so two samples under
+    one name would silently be read as one. A sample's report is named `<name>__sample-<N>`.
+    """
+    seen: dict[str, Path] = {}
+    for path in paths:
+        if path.name in seen:
+            raise SetupError(
+                f"the {arm} arm holds two reports named {path.name} ({seen[path.name]} and {path}): an arm "
+                "is read by report name, so they would count as one sample; record each sample with "
+                "--sample N, which names it <name>__sample-<N>"
+            )
+        seen[path.name] = path
+
+
 def _detail(
     folders: Sequence[Path], report: Path, rows: Sequence[Mapping[str, Any]]
 ) -> dict[tuple[str, ...], Any]:
@@ -248,6 +265,8 @@ def compare_reports(
     types = read_card_types(card_types)
     check_covers(types, list(cases))
     articles = {case.case_id: case.record.normalized_text_sha256 for case in corpus}
+    for arm, paths_of_arm in (("baseline", baseline), ("candidate", candidate)):
+        _refuse_one_name_twice(arm, paths_of_arm)
     reports = {
         arm: {path.name: _read_json(path, "the report") for path in paths}
         for arm, paths in (("baseline", baseline), ("candidate", candidate))

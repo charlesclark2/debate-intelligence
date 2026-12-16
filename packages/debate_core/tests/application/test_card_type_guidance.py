@@ -205,7 +205,8 @@ def test_select_1_4_0_answers_cuts_a_source_that_does_not_set_up_the_view(regist
 
 
 @pytest.mark.parametrize(
-    ("version", "reads"), [("1.0.0", False), ("1.2.0", False), ("1.3.0", False), (GUIDED, True), ("1.10.0", True)]
+    ("version", "reads"),
+    [("1.0.0", False), ("1.2.0", False), ("1.3.0", False), (GUIDED, True), ("1.10.0", True)],
 )
 def test_a_select_version_reads_the_type_from_1_4_0_on(version: str, reads: bool) -> None:
     assert CARD_TYPE_FROM_VERSION == GUIDED

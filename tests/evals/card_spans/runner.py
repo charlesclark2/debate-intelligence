@@ -12,6 +12,10 @@ it, and a fresh verification may give no reason but the team's unverified cite
 (:func:`~tests.evals.card_spans.metrics.evidence_problems`). `card_seam` is the test seam for ac3: it
 may change the card after the cut and before these checks.
 
+A `card.select` version that reads the card's type (`card.select` 1.4.0 on, v1-e09-t17) is given each
+card's: the coach's, from the card types file, passed by the entry script. `CardService` does not carry
+a type yet, so the selector the harness wraps gives it to the call.
+
 The router is given whole: replay over the local cassette folder, or the recording router the entry
 script builds. Every call it answers is counted, with its tokens, and priced from
 `config/model_pricing.yaml` when the model has a price.
@@ -59,6 +63,7 @@ from debate_core.domain.model_contracts import (
     RerankResponse,
     TaskClass,
 )
+from debate_core.evidence.card_types import CardType
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.selection_contract import CardSelection, GeneratedCardMarkup, GeneratedCardSelection
 from debate_core.evidence.word_edges import boundaries_inside_words
@@ -169,16 +174,18 @@ class CountingRouter:
 
 
 class _RecordingSelector:
-    """The production selector, keeping its answers so the harness can score them."""
+    """The production selector, keeping its answers so the harness can score them, and giving each
+    selection the card's type when the run has one."""
 
-    def __init__(self, inner: CardSelector) -> None:
+    def __init__(self, inner: CardSelector, card_type: CardType | None = None) -> None:
         self.inner = inner
+        self.card_type = card_type
         self.selected: GeneratedCardSelection | None = None
         self.marked: GeneratedCardMarkup | None = None
         self.outcome: MarkupOutcome | None = None
 
     async def select(self, loaded: LoadedSnapshot, research_need: str) -> GeneratedCardSelection:
-        self.selected = await self.inner.select(loaded, research_need)
+        self.selected = await self.inner.select(loaded, research_need, self.card_type)
         return self.selected
 
     async def mark_up(
@@ -325,6 +332,7 @@ async def _cut(
     pricing: ModelPricing | None,
     card_seam: CardSeam | None,
     versions: PromptVersions,
+    card_type: CardType | None = None,
 ) -> CardRun:
     case = group.first
     text = load_text(case, snapshot_folder)
@@ -344,7 +352,7 @@ async def _cut(
     verifier = EvidenceVerifier(articles=articles, snapshots=snapshot_service, clock=clock)
     guard = StructuredOutputGuard(router, registry, repair_prompt_version=versions.repair)
     selector = _RecordingSelector(
-        CardSelector(guard, select_version=versions.select, markup_version=versions.markup)
+        CardSelector(guard, select_version=versions.select, markup_version=versions.markup), card_type
     )
     first_selection = len(router.selections)
     service = CardService(
@@ -440,11 +448,14 @@ async def run_groups(
     pricing: ModelPricing | None = None,
     card_seam: CardSeam | None = None,
     versions: PromptVersions | None = None,
+    card_types: Mapping[tuple[str, ...], CardType] | None = None,
 ) -> tuple[list[CardRun], list[CallRecord]]:
     """Cut and score every card in `groups`, one at a time; the runs, and every call made.
 
     `versions` are the `card.select`, `card.markup` and `model.repair` versions the cut asks for: by
     default the ones `CardSelector` and the guard are pinned to, which are what `cut` runs.
+    `card_types` gives each card, by its case IDs, the type its selection is given; a card it does not
+    name, or every card when it is None, is given none.
 
     Raises :class:`~tests.evals.card_spans.corpus.SetupError` for a snapshot that is missing or whose
     digests differ, and lets the router's own errors through (an unrecorded call in replay, a budget
@@ -466,6 +477,7 @@ async def run_groups(
                 pricing=pricing,
                 card_seam=card_seam,
                 versions=versions or PromptVersions(),
+                card_type=(card_types or {}).get(group.case_ids),
             )
         )
     return runs, counting.calls

@@ -6,13 +6,36 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t17-card-type-guidance-oracle-experiment` |
-| Session status | BLOCKED: built per the PM's third-round rulings and the coach's approval, and waiting for the operator's three days of recordings (ac1's paired result). card.select 1.4.0 carries the five tested paragraphs and the coach's whole-paragraph rule; kritik renders no block (Q12 A). <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built per the PM's third-round rulings and the coach's approval, and Day 1 of three recorded (2026-12-15). card.select 1.4.0 carries the five tested paragraphs and the coach's whole-paragraph rule; kritik renders no block (Q12 A). ac1's paired result and ac2 stay open, so the session recommends a `--partial` close; the Goal stays InProgress. <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Built (2026-12-15, after the PM's third round and the coach's approval).** Nothing is recorded:
-the experiment waits for the operator's three days of recordings
-([Operator follow-ups](#operator-follow-ups)).
+**Recommended: a partial close (`scripts/task pr --partial`), 2026-12-15.** The build is done, tested
+and checked, and Day 1 of the three recording days is in. Day 2 cannot run before Thursday 2026-12-17
+(2026-12-16 is a Wednesday), and holding the reviewed build in a worktree until then gains nothing:
+
+* **What merges:** card.select 1.4.0 (locked), `CardType`, the selector's optional type, the
+  harness's types and `--sample`, and the comparison's refusal. Nothing is wired: `cut` and
+  `search --auto-cut` call the version they called before, with no type, and prod routing and
+  `config/promoted.yaml` are unchanged. A merge changes no cut anyone makes.
+* **What stays open, with the Goal InProgress:** ac1's paired result (Days 2 and 3, then the
+  replays and the comparison into docs/data) and ac2 (the wiring, only on a go). Both are NOT RUN
+  below.
+* **How it resumes:** the operator runs the Day 2 and Day 3 blocks from the merged report, which
+  need only a checkout with 1.4.0 (`dev` after the merge, or `scripts/task resume`'s worktree). The
+  recordings sit outside every checkout (`~/.debate-intelligence/t17-type-guidance/`), Day 1's
+  included, so they survive the worktree's removal. Then `scripts/task resume` starts a session that
+  replays the six recordings, commits the reports with their `COMMITTED_REPORTS_REPRODUCE` entries,
+  writes the comparison into docs/data, applies Q1 B's rule, and wires the type on a go.
+* **One check went to CI:** the affected set (849 of 849 files, through the root conftest's import
+  of `settings.py`) was stopped by its 600-second bound at 97%, with no failure
+  ([Checks before the report](#checks-before-the-report)).
+
+**Day 1 (2026-12-15), with the coach's budget override:** both recordings `record exit=0`, and each
+replays and reproduces. One sample each: guidance selection F1 0.620, baseline 0.556, two cards
+refused in each arm ([Operator follow-ups](#operator-follow-ups)). One sample is not the result.
+
+**Built (2026-12-15, after the PM's third round and the coach's approval).**
 
 * **card.select 1.4.0** is 1.2.0's text exactly, plus one block in the user turn when the card's type
   is one of the five tested types. The block holds that type's coach-approved paragraph, then the
@@ -114,13 +137,13 @@ weakest type** ([What the labels show](#what-the-labels-show-by-type)).
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-type-guidance-oracle-experiment` (Type guidance tested) | Built; recording waits for the operator | 1.4.0, the selector's type, the harness's types and samples, and the comparison's refusal are built and tested. The node's command passes. The experiment's result waits for the three days of recordings (ac1), and the wiring for a go (ac2). |
+| `card-type-guidance-oracle-experiment` (Type guidance tested) | Built; Day 1 of 3 recorded | 1.4.0, the selector's type, the harness's types and samples, and the comparison's refusal are built and tested. The node's command passes. The experiment's result waits for the three days of recordings (ac1), and the wiring for a go (ac2). |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach approves the per-type guidance text (operator), and the oracle experiment's paired result, overall and per type, is in docs/data (operator records) | NOT RUN (half met) | **The coach approved the third draft on 2026-12-15**, answered CQ1 and CQ2, and after the build approved 1.4.0's wording of CQ2; 1.4.0 carries the approved text with CQ2's rule ([The text 1.4.0 carries](#the-text-140-carries)). The paired result needs the operator's three recording days ([Operator follow-ups](#operator-follow-ups)), so it is not in docs/data yet. |
+| ac1: the coach approves the per-type guidance text (operator), and the oracle experiment's paired result, overall and per type, is in docs/data (operator records) | NOT RUN (half met) | **The coach approved the third draft on 2026-12-15**, answered CQ1 and CQ2, and after the build approved 1.4.0's wording of CQ2; 1.4.0 carries the approved text with CQ2's rule ([The text 1.4.0 carries](#the-text-140-carries)). Day 1 is recorded and reproduces; the paired result needs Days 2 and 3 ([Operator follow-ups](#operator-follow-ups)), so it is not in docs/data yet. Left open for a `--partial` close. |
 | ac2: if it goes, the type reaches card.select from --need and --argument for both search --auto-cut and cut, with the no-type fallback, by tests shown failing first; if not, the report says why and nothing is wired | NOT RUN | Depends on ac1's result. Nothing is wired: `cut` and `search --auto-cut` still call the version they used before, with no type. |
 | Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider` → `279 passed in 21.43s`. |
 

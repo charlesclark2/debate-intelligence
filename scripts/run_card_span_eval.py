@@ -78,6 +78,16 @@ card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json \
 --cassettes ~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0 \
 --write-replayed
 
+**The card's type, and samples** (v1-e09-t17). A `card.select` version that reads a card's type
+(1.4.0 on) is given each card's from `--card-types` (the coach's, `tests/evals/card_spans/card_types.json`
+by default): the file must name exactly the corpus's cases, and every card the run cuts must carry a
+type the coach has confirmed, or the run stops. A version that reads no type is given none and never
+opens the file. `--sample N` names one of several recordings of the same versions and route, each into
+its own cassette root (a cassette's key is the call, and the samples of one card are one call): the
+report, the recording and the detail are `<name>__sample-<N>`, and the report's run records the
+sample, so `--as-recorded` replays it under its own name. The paired comparison reads each arm's
+samples by those names.
+
 The local detail folder (`<detail>/<report stem>/`; `<report stem>__replayed/` for a record's
 replay) holds `detail.json`, the model's offsets, tags and rationales per card, and `lowest-f1/`, the
 five cards with the lowest selection F1 rendered as DOCX beside the case's `expected.docx`: how the
@@ -103,12 +113,20 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tests.evals.card_spans import split as splits  # noqa: E402
+from tests.evals.card_spans.card_types import (  # noqa: E402
+    CARD_TYPES_FILE,
+    CardTypeError,
+    check_covers,
+    read_card_types,
+    type_of_card,
+)
 from tests.evals.card_spans.corpus import (  # noqa: E402
     DEFAULT_CASSETTES,
     DEFAULT_DETAIL,
     DEFAULT_SNAPSHOTS,
     EXPECTED_DOCX_NAME,
     FIXTURES_DIR,
+    CardGroup,
     GoldenCase,
     SetupError,
     group_cases,
@@ -135,6 +153,7 @@ from debate_core.application.card_selection import (  # noqa: E402
     CARD_MARKUP_VERSION,
     CARD_SELECT_VERSION,
     markup_snap_and_merge_revision,
+    takes_card_type,
 )
 from debate_core.application.errors import DomainError  # noqa: E402
 from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
@@ -145,6 +164,7 @@ from debate_core.application.structured_output import (  # noqa: E402
 )
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass  # noqa: E402
 from debate_core.evidence.card_rendering import CardToRender, CiteText, RenderRefused  # noqa: E402
+from debate_core.evidence.card_types import CardType  # noqa: E402
 from debate_core.evidence.docx_renderer import render_cards_docx  # noqa: E402
 from debate_core.evidence.format_profile import load_format_profile  # noqa: E402
 from debate_core.evidence.manifest import MANIFEST_VERSION, CardManifest, SnapshotReference  # noqa: E402
@@ -185,6 +205,8 @@ RECORD_REPORT_NAME: Final = "record-report.json"
 LOWEST_FOLDER: Final = "lowest-f1"
 REPLAYED_SUFFIX: Final = "__replayed"
 """What a replayed report's name adds to its record's: `<record stem>__replayed.json` (v1-e09-t10)."""
+SAMPLE_SUFFIX: Final = "__sample-"
+"""What a sample's name adds: `<name>__sample-<N>` (v1-e09-t17, the PM's ruling Q4 A of 2026-12-15)."""
 
 
 def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -222,6 +244,18 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--environment", default="dev", help="record: the settings profile (dev)")
     parser.add_argument("--fixtures", type=Path, default=FIXTURES_DIR)
     parser.add_argument("--split-file", type=Path, default=splits.SPLIT_FILE)
+    parser.add_argument(
+        "--card-types",
+        type=Path,
+        default=CARD_TYPES_FILE,
+        help="the coach's card types, each card's given to a card.select version that reads one",
+    )
+    parser.add_argument(
+        "--sample",
+        type=int,
+        metavar="N",
+        help="one of several recordings of the same versions and route; names the report <name>__sample-<N>",
+    )
     parser.add_argument("--snapshots", type=Path, default=DEFAULT_SNAPSHOTS)
     parser.add_argument("--cassettes", type=Path, default=DEFAULT_CASSETTES)
     parser.add_argument("--reports", type=Path, default=DEFAULT_REPORTS)
@@ -274,6 +308,8 @@ class RecordedReplay:
     """For a replayed report, the file name of the record it replays."""
     prompt_routes: Mapping[str, Mapping[str, Any]] = field(default_factory=dict[str, Mapping[str, Any]])
     """The card prompts the run sent on routes of their own, each route's fields; none before v1-e09-t12."""
+    sample: int | None = None
+    """Which recording of its versions and route the report is, from 1; None before v1-e09-t17."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -295,6 +331,7 @@ def recorded_replay(report: Path) -> RecordedReplay:
                 prompt_id: _recorded_route(prompt_route)
                 for prompt_id, prompt_route in (document.get("prompt_routes") or {}).items()
             },
+            sample=run.get("sample"),
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise SetupError(f"{report} is not a card span report this harness can replay: {error!r}") from error
@@ -377,6 +414,10 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
         if given is not None and given != wanted:
             raise SetupError(f"{report} records the {wanted} {option}, not {given}: leave --{option} out")
     arguments.route, arguments.split = recorded.route_name, recorded.split
+    if arguments.sample is not None and arguments.sample != recorded.sample:
+        named = "no sample" if recorded.sample is None else f"sample {recorded.sample}"
+        raise SetupError(f"{report} records {named}, not sample {arguments.sample}: leave --sample out")
+    arguments.sample = recorded.sample
     try:
         versions = _versions_of(recorded.prompts)
     except KeyError as error:
@@ -772,6 +813,8 @@ def _check_folder_free_of_other_models(
 
 def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     as_recorded = _resolve_as_recorded(arguments)
+    if arguments.sample is not None and arguments.sample < 1:
+        raise SetupError(f"--sample numbers a recording from 1, not {arguments.sample}")
     recording = arguments.model_mode == "record"
     if recording and arguments.max_cost is None:
         raise SetupError("a recording needs --max-cost, the cap on the whole run, in USD")
@@ -801,6 +844,9 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         policy = _policy(arguments.routing_file, arguments.route)
         route = _route(policy.route_for(TaskClass.COMPLEX_REASONING))
         prompt_routes = _prompt_routes(policy)
+    card_types = (
+        _card_types(arguments.card_types, cases, groups) if takes_card_type(versions.select) else None
+    )
     pricing = ModelPricing.load(arguments.routing_file.parent / PRICING_FILE_NAME)
     revision = markup_snap_and_merge_revision(versions.markup)
     record_only = as_recorded is not None and not reproduces_from_this_checkout(as_recorded)
@@ -829,6 +875,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             pricing=pricing,
             card_seam=card_seam,
             versions=versions,
+            card_types=card_types,
         )
     )
     answered_by = sorted({call.model_id for call in calls if call.model_id})
@@ -847,9 +894,12 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         markup_snap_and_merge=revision,
         replay_of=replay_of,
         prompt_routes=prompt_routes,
+        sample=arguments.sample,
     )
     report = build_report([run.result for run in runs], info)
     stem = report_stem(prompts, stem_model(route, prompt_routes), arguments.split)
+    if arguments.sample is not None:
+        stem = f"{stem}{SAMPLE_SUFFIX}{arguments.sample}"
     detail = detail_root / stem
     recorded = detail / RECORD_REPORT_NAME
 
@@ -937,6 +987,27 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     return exit_status(report)
 
 
+def _card_types(
+    path: Path, cases: Sequence[GoldenCase], groups: Sequence[CardGroup]
+) -> dict[tuple[str, ...], CardType]:
+    """Each card's type for a version that reads one: the coach's, confirmed, or the run stops.
+
+    The file must name exactly the corpus's cases, as the comparison's does, and every card this run
+    cuts must carry one type its coach has confirmed: a proposed type is the session's guess, and the
+    model is never cut for a guessed type (v1-e09-t17's forbidden list).
+    """
+    types = read_card_types(path)
+    check_covers(types, [case.case_id for case in cases])
+    by_card = {group.case_ids: type_of_card(group.case_ids, types) for group in groups}
+    unconfirmed = sorted(case_id for key, kind in by_card.items() if not kind.confirmed for case_id in key)
+    if unconfirmed:
+        raise SetupError(
+            f"the card types file {path} gives {', '.join(unconfirmed)} a type the coach has not confirmed; "
+            "a card is cut only for a confirmed type"
+        )
+    return {key: CardType(kind.card_type) for key, kind in by_card.items()}
+
+
 def _figures_line(stem: str, report: Mapping[str, Any], split: str) -> str:
     """The run's cost and its split's headline macro figures, in one line (v1-e09-t12).
 
@@ -964,7 +1035,7 @@ def main(argv: Sequence[str] | None = None, *, card_seam: CardSeam | None = None
     arguments = _arguments(argv)
     try:
         return _run(arguments, card_seam)
-    except (SetupError, splits.SplitError) as error:
+    except (SetupError, splits.SplitError, CardTypeError) as error:
         print(f"stopped: {error}", file=sys.stderr)
     except DomainError as error:
         code = getattr(error, "code", None)

@@ -1,0 +1,1191 @@
+# Session report: v1-e09-t17-card-type-guidance-oracle-experiment
+
+| | |
+|---|---|
+| Task | `v1-e09-t17-card-type-guidance-oracle-experiment` — Cutting guidance chosen by card type is tested with the coach's labels before it is wired to --need |
+| Spec | [`plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml) |
+| Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
+| Branch | `task/v1-e09-t17-card-type-guidance-oracle-experiment` |
+| Session status | PARTIAL: built per the PM's third-round rulings and the coach's approval, and Day 1 of three recorded (2026-12-15). card.select 1.4.0 carries the five tested paragraphs and the coach's whole-paragraph rule; kritik renders no block (Q12 A). ac1's paired result and ac2 stay open, so the session recommends a `--partial` close; the Goal stays InProgress. <!-- COMPLETE / PARTIAL / BLOCKED --> |
+
+## Summary
+
+**Q13 A (the PM, 2026-12-16): the three recording days start again on the synced code.** The sync
+brought in t13's new markup answer schema, and Day 1's repairs no longer replay. Day 1 is recorded
+again, from Thursday 2026-12-17, into `~/.debate-intelligence/t17-type-guidance-synced/`. The first
+Day 1 stays outside the checkout as an uncompared record
+([After the sync with dev](#after-the-sync-with-dev-2026-12-16-appended-after-the-pms-review)).
+
+**Recommended: a partial close (`scripts/task pr --partial`), 2026-12-15; ACCEPTED 2026-12-16.** The
+build is done, tested and checked. The recordings take three separate non-Wednesday days, and holding
+the reviewed build in a worktree until then gains nothing:
+
+* **What merges:** card.select 1.4.0 (locked), `CardType`, the selector's optional type, the
+  harness's types and `--sample`, and the comparison's refusal. Nothing is wired: `cut` and
+  `search --auto-cut` call the version they called before, with no type, and prod routing and
+  `config/promoted.yaml` are unchanged. A merge changes no cut anyone makes.
+* **What stays open, with the Goal InProgress:** ac1's paired result (Days 1 to 3 on the
+  synced code, then the replays and the comparison into docs/data) and ac2 (the wiring, only on a go). Both are NOT RUN
+  below.
+* **How it resumes:** the operator runs one day's block at a time, each written into the report
+  after the day before it. Each block runs from this worktree's path, which `scripts/task resume`
+  recreates after a `--partial` finish. The recordings sit outside every checkout
+  (`~/.debate-intelligence/t17-type-guidance-synced/`), so they survive the worktree's removal. Then `scripts/task resume` starts a session that
+  replays the six recordings, commits the reports with their `COMMITTED_REPORTS_REPRODUCE` entries,
+  writes the comparison into docs/data, applies Q1 B's rule, and wires the type on a go.
+* **One check went to CI:** the affected set (849 of 849 files, through the root conftest's import
+  of `settings.py`) was stopped by its 600-second bound at 97%, with no failure
+  ([Checks before the report](#checks-before-the-report)).
+
+**The first Day 1 (2026-12-15), with the coach's budget override, is an uncompared record (Q13 A):**
+both recordings `record exit=0` and reproduced before the sync, but no longer replay after it. One
+sample each: guidance selection F1 0.620, baseline 0.556, two cards refused in each arm
+([Operator follow-ups](#operator-follow-ups)). They are not part of the comparison.
+
+**Built (2026-12-15, after the PM's third round and the coach's approval).**
+
+* **card.select 1.4.0** is 1.2.0's text exactly, plus one block in the user turn when the card's type
+  is one of the five tested types. The block holds that type's coach-approved paragraph, then the
+  coach's rule for every type. With no type, and for kritik, it renders byte for byte as 1.2.0
+  (Q12 A). It is released and locked.
+* **The rule for every type follows the coach's CQ2 answer:** the card is one continuous passage of
+  whole paragraphs. When the claims are in paragraphs 1, 3 and 7, it is paragraphs 1 to 7. 28 of the
+  coach's 30 cards already are, apart from gaps of 1 to 3 words
+  ([The text 1.4.0 carries](#the-text-140-carries)).
+* **`CardType`** is in `debate_core.evidence`. `CardSelector.select` takes an optional type, sends it
+  to 1.4.0 (null when none is known), and refuses a type for an earlier version before any call.
+* **The harness** gives a 1.4.0 run each card's confirmed coach type, and stops on an unconfirmed or
+  missing one. A 1.2.0 run never opens the types file. `--sample N` names a recording, its report and
+  its detail `<name>__sample-<N>` and records the sample in the report. The comparison refuses an arm
+  holding two reports of one name (Q4 A).
+* **Tests failed first, for their reasons**, in two stages, and 11 planted breaks are each caught
+  ([Tests shown failing first](#tests-shown-failing-first-and-planted-breaks)). The plan node's
+  command passes: `279 passed`.
+* **Follow-ups for the next PM batch to file:** the kritik cards (Q12 A), the whole-paragraph start
+  for untyped cuts (Q11 A), and `pf-003`'s label (CQ1) ([Follow-up work](#follow-up-work)).
+
+The earlier rounds' summaries follow, and still hold where nothing above changes them.
+
+**The kritik fetch (2026-12-15): 2 cards, short of 5, so the session stopped (Q10 A).**
+
+* **Retrieved:** five of the ten sources (cards 3, 6, 7, 8, 9). Card 7's is the abstract only.
+* **Matched by the golden labeller:** cards 8 and 9 only, and card 8 still needs the coach's
+  attestation.
+* **Refused by the labeller:** cards 3 and 6 hold 95-96% of the card's text, but the labeller stops
+  at small breaks.
+* **Not run:** Q9's Lancaster fetch would hit the same unreadable robots.txt as card 4's record page.
+
+New Q12 asks the PM to choose: the recommendation is Q5's fallback, with five tested paragraphs and
+kritik left to a follow-up ([What the fetch found](#what-the-fetch-found-2-cards-short-of-5-stopped-for-the-pm-q10-a)).
+
+**The PM's second round (2026-12-15)** ruled Q8, Q9 and Q10 all A
+([The PM's rulings](#the-pms-rulings-of-2026-12-15)):
+
+* **Q8 A:** the kritik cards go into a separate set;
+* **Q9 A:** the operator's fetch of the Lancaster manuscript PDF is under
+  [Operator follow-ups](#operator-follow-ups);
+* **Q10 A:** card 11 stays out unless the count is short of 5.
+
+The spec carries all three as comments.
+
+**The coach's lines in that round** came as the template's placeholders ("approved [or:
+correction]"), not as answers. So **ac1's approval is still open.** The coach approves the third
+draft, which follows the coach's later corrections C4 and C5, and answers CQ1 and CQ2. **Q11** waits
+for the PM.
+
+**Third draft (the coach's second round, 2026-12-15).** The coach reviewed the six paragraphs and
+gave two corrections ([The coach's answers](#the-pms-rulings-of-2026-12-15)):
+
+* **Uniqueness may predict.** A uniqueness card shows the status quo, and that includes where it is
+  heading: whether a bill passes, who wins the midterms. The paragraph now says so, and stops where
+  the source turns to what a new action would change, not where it turns to the future.
+* **No card starts mid-paragraph.** One sentence now follows the paragraph of every type: the card
+  starts at a paragraph's first word, even when the claim is in the middle of the paragraph.
+  It overrides 1.2.0's own "unless" clause, which lets a card start at a sentence.
+
+The rule matches the labels: 28 of the coach's 30 cards start at a paragraph's first word. One of
+the two others, `pf-003`, starts after the first 59 words of its paragraph, and the coach is asked
+about it. 1.2.0 at high starts mid-paragraph on 1 card of 30. The sentence reaches only typed cuts,
+so new Q11 asks how the rule is made to hold for every cut.
+
+The rest of this summary is the second draft's, and still holds.
+
+The PM ruled on the first proposal on 2026-12-15
+([The PM's rulings](#the-pms-rulings-of-2026-12-15)). The coach answered the three points about the
+guidance text. This revision does four things, and still builds nothing: no prompt file, no code and
+no model call.
+
+* **The six paragraphs are revised** ([The guidance, revised](#the-guidance-revised-for-the-coachs-approval)):
+  * **uniqueness:** by the coach's rule, start at the first coherent part of the article and give
+    enough context, rather than "always the lede";
+  * **answers:** include the author's setup of the view when it is present, and cut the card anyway
+    when it is absent;
+  * **kritik:** redrafted from how the coach cut the cards in the Foucault 1AC;
+  * **every paragraph** is checked against the research's section 5, which the PM supplied.
+
+  They wait for the coach's approval.
+* **The spec carries the rulings.** Both scripts are now in `constraints.packages`, with the rulings
+  as comments (Q4 A).
+* **The kritik cards in the Foucault 1AC are assessed** ([Kritik golden cards](#kritik-golden-cards-from-the-coachs-foucault-1ac)):
+  * **11 of its 12 cards pass the golden importer's rules.** The 12th has no link or DOI in its cite.
+  * **Whether each source's full text can be had takes a live fetch,** which is the operator's. From
+    the cites alone, 3 are likely retrievable, 5 depend on whether the article is open access, 2 need
+    a different link, and 1 is likely paywalled.
+  * **One operator block fetches all ten sources** without adding anything to the corpus.
+* **Three new questions** cover how kritik cards join, the two cards from one article, and the card
+  with no link ([Questions for the PM](#questions-for-the-pm)).
+
+**The uniqueness figure.** The spec's .19 came from the research's own hand labels, which were made
+before the coach confirmed the types (PM's note). Under the coach's confirmed types, the committed
+reports put uniqueness between 0.266 and 0.591. **Link, at 0.441, is card.select 1.2.0 at high's
+weakest type** ([What the labels show](#what-the-labels-show-by-type)).
+
+## Plan nodes
+
+| Node | Status | Notes |
+|---|---|---|
+| `card-type-guidance-oracle-experiment` (Type guidance tested) | Built; Day 1 of 3 recorded | 1.4.0, the selector's type, the harness's types and samples, and the comparison's refusal are built and tested. The node's command passes. The experiment's result waits for the three days of recordings (ac1), and the wiring for a go (ac2). |
+
+## Acceptance criteria
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the coach approves the per-type guidance text (operator), and the oracle experiment's paired result, overall and per type, is in docs/data (operator records) | NOT RUN (half met) | **The coach approved the third draft on 2026-12-15**, answered CQ1 and CQ2, and after the build approved 1.4.0's wording of CQ2; 1.4.0 carries the approved text with CQ2's rule ([The text 1.4.0 carries](#the-text-140-carries)). Day 1 is recorded and reproduces; the paired result needs Days 2 and 3 ([Operator follow-ups](#operator-follow-ups)), so it is not in docs/data yet. Left open for a `--partial` close. |
+| ac2: if it goes, the type reaches card.select from --need and --argument for both search --auto-cut and cut, with the no-type fallback, by tests shown failing first; if not, the report says why and nothing is wired | NOT RUN | Depends on ac1's result. Nothing is wired: `cut` and `search --auto-cut` still call the version they used before, with no type. |
+| Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider` → `279 passed in 21.43s`. |
+
+The checks run before this report are under [Checks before the report](#checks-before-the-report).
+
+## The PM's rulings of 2026-12-15
+
+| Question | Ruling | What it means here |
+|---|---|---|
+| Q1, the go rule | **B** | Go when all three hold: the mean selection F1 difference is above 0 (each card is the mean of its 3 samples); no type's mean is worse by more than 0.05; and underline F1 is not resolved worse (its interval is not wholly below 0). |
+| Q2, baseline samples | **A** | 3 fresh recordings of 1.2.0 at high, one each recording day beside a guidance sample. |
+| Q3, dev's $10 a day beside t13 | **A** | One pair a day. On a day t13 also records, the pair runs only while t13's planned spend plus $4.20 stays under $10. |
+| Q4, scope | **A** | Both scripts are added to `constraints.packages`, with the rulings as comments above the list. |
+| Q5, kritik | **amended** | With at least 5 kritik golden cards, kritik is a tested type: 1.4.0 carries six paragraphs, under the same go rule. Otherwise kritik renders no block, and its paragraph waits in this report. |
+| Q6, argument_role | **A** | With the type given, the paragraph names the role. For answers and kritik, the model names the link the card is aimed at. |
+| Q7, no type known | **A** | `cut` calls the version it uses today, unchanged. |
+
+**The PM's second round, 2026-12-15:**
+
+| Question | Ruling | What it means here |
+|---|---|---|
+| Q8, how kritik cards are added | **A** | A separate set, `tests/fixtures/golden_cards_kritik/`, with its own split and types files, grouped by article by t03's rule. The 30-card corpus, `split.json`, `card_types.json` and the committed reports stay unchanged. "Overall" stays the 30 cards, and kritik is judged as a type: its mean not worse by more than 0.05. The report and docs/data say that this experiment's kritik reading is in-sample, because the paragraph was drafted from these cards. |
+| Q9, cards 4 and 5 | **A** | The operator fetches the Lancaster accepted-manuscript PDF ([block](#fetch-the-lancaster-accepted-manuscript-for-cards-4-and-5-q9-a)). If its snapshot holds both cards' text, both record that link as one article: one cluster, one split. |
+| Q10, card 11 | **A** | Left out unless the count is short of 5. If it is short, the session stops and tells the PM. |
+
+The same round's coach lines were the template's placeholders, not answers; ac1's approval stays open.
+
+**The coach's answers on the guidance text** (ac1's approval, first round):
+
+* **C1, uniqueness:** "usually start at the article's opening, but the real rule is start at the first
+  coherent part of the article and give enough context for what the article is saying beyond the
+  claims and warrants the card uses."
+* **C2, answers:** include where the author sets up the view they refute when it is present. When it
+  is absent, still cut the card: never reject the article for lacking it.
+* **C3, kritik:** redraft from how the Foucault 1AC's cards are cut, and report which of them can
+  become golden eval cards.
+
+**The coach's answers on the second draft** (ac1's approval, second round, 2026-12-15):
+
+* **C4, uniqueness may predict:** uniqueness should show the status quo, but a card that says it
+  will continue into the future is not disqualified. An agenda politics DA's uniqueness predicts
+  whether the bill passes or fails, and a midterms DA's predicts which party wins.
+* **C5, every type:** no card starts in the middle of a paragraph. When the claim is in the middle
+  of a paragraph, the card includes that paragraph's start.
+
+**The PM's third round, and the coach's approval, 2026-12-15:**
+
+| Question | Ruling | What it means here |
+|---|---|---|
+| Q12, kritik short of 5 | **A** | Q5's fallback: 1.4.0 carries the five tested paragraphs, kritik renders no block, and the kritik paragraph waits in this report. No kritik set in this task. The follow-up is written under [Follow-up work](#follow-up-work) for the next PM batch to file. |
+| Q11, C5 for untyped cuts | **A** | A follow-up moves an untyped cut's start back to its paragraph's first word in code. Written under [Follow-up work](#follow-up-work) for the next PM batch. |
+
+* **The coach approved the draft** (the third: uniqueness per C4, and the paragraph-start sentence).
+* **CQ1, `pf-003`:** "should technically not start in the middle of a paragraph. If it does, that's my
+  mistake." The label is left as it is in this task: it is a held-out golden label, and changing it
+  changes every committed report's `pf-003` row. It is a follow-up.
+* **CQ2:** a card never includes only part of a paragraph, and is one stretch: "if you want claims in
+  paragraphs 1, 3, and 7 in a 10 paragraph article for one card, you need to cut the card as
+  paragraphs 1-7." 1.4.0's rule for every type says so.
+
+## What the labels show, by type
+
+**Where these figures come from.** Every number below is a score, a count or a paragraph index from:
+
+* the committed reports;
+* the golden fixtures' `expected.json`, which hold the coach's selection offsets;
+* the snapshot copies' paragraph boundaries;
+* the local detail of t16's card.select 1.2.0-at-high recording.
+
+No card or article text is quoted. The reads ran read-only, in seconds, from a scratch script
+outside the repository.
+
+**Selection F1 by type**, from the committed reports alone (`uv run --frozen
+scripts/compare_card_span_reports.py`), over all 30 cards with the coach's confirmed types:
+
+| Type | n | 4.6, 1.1.0 | 5.5 alone, 1.1.0 | hybrid 1.1.0 | 1.2.0 at high (selection P / R) |
+|---|---|---|---|---|---|
+| uniqueness | 3 | 0.507 | 0.266 | 0.446 | **0.591** (0.667 / 0.543) |
+| link | 6 | 0.344 | 0.274 | 0.398 | **0.441** (0.875 / 0.400) |
+| internal-link | 5 | 0.702 | 0.517 | 0.615 | **0.754** (0.972 / 0.715) |
+| impact | 7 | 0.526 | 0.392 | 0.559 | **0.608** (0.980 / 0.527) |
+| answers | 9 | 0.540 | 0.298 | 0.620 | **0.703** (0.805 / 0.722) |
+
+**The research's table is not comparable with this one.** It labelled the cards from their tags:
+4 uniqueness, 10 link, 2 internal-link, 7 impact and 7 answers. The coach's confirmed types differ:
+3, 6, 5, 7 and 9. Its uniqueness .194 averages a different set of cards.
+
+**Where 1.2.0 at high starts and stops, against the coach.** These are **dev cards only**, 20 of the
+30. The guidance is drafted from them, as 1.3.0 was. The same read printed the held-out rows too, but
+no sentence of the guidance rests on them.
+
+* **Uniqueness, 1 dev card** (`pf-027`). The coach's cut starts at the article's first paragraph and
+  runs 141 words. The model starts at paragraph 16 of 48, cuts 4.3 times the coach's length, and
+  scores F1 0. This matches the research: the coach cuts the description of the present at the top,
+  and the model looks for a claim.
+* **Link, 4 dev cards.** The coach starts at paragraph 1, 1, 2 and 6, and the model later on all 4
+  (paragraphs 9, 5, 5 and 14). The model cuts 0.10 to 0.60 of the coach's length; the coach's cuts
+  are 625 to 1,096 words.
+* **Internal-link, 3 dev cards.** One starts late and short: on `ld-006` the model starts at paragraph
+  7 where the coach starts at 1, at 0.55 of the coach's length. One is an exact match, and one starts
+  a paragraph early.
+* **Impact, 4 dev cards.** The model starts at the coach's paragraph on all 4, and stops early on all
+  4, at 0.11 to 0.74 of the coach's length. The coach's cuts are 351 to 2,024 words.
+* **Answers, 8 dev cards.** No single pattern. The model starts later on 3, at the same paragraph on
+  4 and earlier on 1; it cuts shorter on 4 and longer on 3.
+
+## The guidance, revised for the coach's approval
+
+### Where the block goes
+
+This part is unchanged from the first proposal. card.select **1.4.0** is 1.2.0's text exactly,
+system message included, with two additions: one new variable, `card_type`, and one block in the
+user message, between the research need and the source:
+
+```text
+Research need: {{ research_need }}
+{% if card_type %}
+Card type: {{ card_type }}. <the paragraph for that type, from the six below>
+<the paragraph-start sentence, the same for every type>
+{% endif %}
+The source:
+
+{{ numbered_snapshot }}
+```
+
+* **Where the text lives.** The paragraphs are in the prompt file, as one Jinja `if`/`elif` over the
+  type ids, and are locked with it. There is no prompt per type and no guidance text in code.
+* **Where the type comes from.** It is always given and never guessed: in the experiment it is the
+  coach's, from `card_types.json`, and once wired it comes from `--need` and `--argument`.
+* **The type ids** are t15's: `uniqueness`, `link`, `internal-link`, `impact`, `answers` and `kritik`.
+* **Kritik** renders a block only if Q5's condition is met.
+
+### What changed from the first draft, and why
+
+| Paragraph | Change | From |
+|---|---|---|
+| uniqueness | Starts at "the first coherent part of the article", which is usually its opening but not a heading, caption or byline. It gives enough context for what the article says beyond the card's own claims and warrants. It adds that description of the present is evidence, and to prefer the most recent facts with their dates. | C1. Section 5's uniqueness row: "Often the article's opening or news lede. Descriptive text counts. Prefer the most recent statement." |
+| link | "showing how" became "showing why", for the *because*. | Section 5: "Must include the *because*, not only the claim." |
+| internal-link | Adds "with the reasoning between them". | Section 5: "Both ends of the step (A leads to B) and the reasoning between them." |
+| impact | "the whole escalation" "to the worst result … and its size", and not only the last, most dramatic sentence. | Section 5: "the escalation story through to the terminal outcome and its magnitude … not only the scary last sentence." |
+| answers | Starts at the author's setup when it is present. When it is absent, the card is cut anyway and the absence is not counted against the source in need_alignment. | C2. Section 5: "The claim being refuted plus the author's reasons or data." |
+| kritik | Redrafted from the coach's 11 linked cards (below): long, from the author's setup of the concept, through its application, to the author's own conclusion; a news example is cut as a report. | C3. Section 5: "assumptions, representations or logic … Usually longer academic paragraphs. Keep the theory that makes it a link, not only the conclusion." |
+
+**The third draft's changes** (the coach's second round):
+
+| Paragraph | Change | From |
+|---|---|---|
+| uniqueness | Proves where things stand *and where they are heading* without the plan, with predictions as examples: a bill passing or failing, a party winning an election, a trend continuing. A forecast of the status quo's own course belongs in the card. It prefers the most recent facts *and forecasts*. The stopping point moves: no longer where the source turns to predicting or explaining causes, but where it turns to what a new action would change, or to recommending one. | C4. Section 5 says "the status quo *now*"; C4 widens it, and the coach's answer wins where they differ. |
+| every type | A new sentence after the type's paragraph: start at a paragraph's first word, even when the claim is mid-paragraph and the paragraph's opening sentences are off it. | C5. It overrides 1.2.0's system-message rule, "Start at the beginning of a paragraph … unless that paragraph's opening or closing sentences are off the claim; then start at the beginning of a sentence", for the start of a typed cut. |
+
+**C5 against the labels and the model** (counts from the same read-only scratch script, on all 30
+cards; no text printed):
+
+* **The coach:** 28 of 30 cards start at a paragraph's first word in the snapshot.
+  * `policy-011` (answers, dev) starts 2 words in, after a dateline, a dash included.
+  * `pf-003` (internal-link, held-out) starts 59 words into a 144-word paragraph (the article's
+    median is 132), after a sentence ends. So the snapshot did not run two paragraphs together.
+    Its start is the one real exception, and the coach is asked about it.
+* **1.2.0 at high** starts mid-paragraph on 1 card of 30 (`ld-003`, link, dev, 15 words in). Its
+  later passages, 6 on 4 cards, all start at a paragraph's first word.
+* **What C5 can move, then, is small:** the sentence makes an absolute rule hold rather than fixing a
+  common miss.
+
+**Checked against section 5.** Each paragraph now carries its section 5 row, apart from two choices:
+
+* **Uniqueness follows C1 where the two differ:** "the first coherent part" replaces "the opening or
+  news lede", and the lede stays as the usual case.
+* **Section 5's markup column is left out.** It belongs to card.markup, which follows v1-e09-t13.
+
+### The six paragraphs
+
+**Uniqueness** (216 words; third draft, C4):
+
+> This is a uniqueness card. It proves where things stand and where they are heading without the
+> plan or the other side's action: current facts, a trend that is underway, and what the status quo
+> will bring. Uniqueness often predicts: whether a bill will pass or fail, which party will win an
+> election, whether a trend will continue. A forecast of the status quo's own course belongs in the
+> card as much as a description of the present. Start the card at the first coherent part of the
+> article, usually its opening paragraphs: the first stretch of prose that makes sense on its own, not
+> a heading, a caption or a byline. Give the listener enough context to follow what the article is
+> saying, beyond the claims and warrants the card itself relies on. The card does not need a sentence
+> that argues a claim, so do not skip ahead to a later paragraph only because it states the need's
+> claim more plainly. Prefer the most recent facts and forecasts the source gives, with their dates.
+> Stop where the source turns from the status quo and its course to what a new action would change, or
+> to recommending one. When that part is short, the card is short: do not pad it. In argument_role,
+> answer uniqueness.
+
+**Link** (113 words):
+
+> This is a link card. It proves that the action the need names, such as a policy, a law or a
+> decision, causes the effect the debater's argument needs. A debater cuts it long: from where the
+> source introduces the action, what it does and whom it affects, through each step by which it
+> produces the effect, to the effect itself. Start where the source first describes the action, which
+> is often near the top of the article, not at the sentence that names the effect. Run through the
+> whole mechanism: a passage that states the effect without showing why the action causes it is not
+> a link card. In argument_role, answer link.
+
+**Internal-link** (100 words):
+
+> This is an internal-link card. It proves one step in the middle of a chain: that one effect leads
+> to the next. A debater cuts it from where the source sets up the cause the step starts from, through
+> the author's reasoning, to the consequence. Both ends of the step belong in the card, with the
+> reasoning between them: a passage that describes only the cause, or only the consequence, does not
+> prove the step. Start where the source introduces the cause, which is often several paragraphs
+> before the sentence that states the step most plainly. In argument_role, answer internal_link.
+
+**Impact** (104 words):
+
+> This is an impact card. It proves why the outcome at the end of the chain matters: how bad it is,
+> how many it reaches, how fast and how likely. A debater cuts it through the whole escalation: from
+> where the source introduces the outcome, through each way the author says it escalates or spreads,
+> to the worst result the author describes and its size. Do not stop at the first sentence that says
+> the outcome is harmful, and do not cut only the last and most dramatic sentence: the chain between
+> them is usually why the card is read. In argument_role, answer impact.
+
+**Answers** (163 words):
+
+> This is an answers card. It responds to an argument the other side makes: it shows that the
+> argument's claim is false, that its cause does not lead to its effect, that the effect is small or
+> unlikely, or that it runs the other way. The need says which claim is answered. Cut where the author
+> argues against that claim. When the author sets up the view they answer, start there, so a listener
+> knows what is being refuted. When the source does not set it up, start where the author's answer
+> begins and cut the card all the same: a source is no weaker an answer for lacking the setup, so do
+> not count its absence against it in need_alignment. Run through every reason and piece of evidence
+> the author gives against the claim. A passage that only states the view, or agrees with it, is not
+> an answers card. In argument_role, name the link of the chain the answer is about.
+
+**Kritik** (166 words). It ships only under Q5's condition.
+
+> This is a kritik card. It criticizes the assumptions, representations or logic that the other
+> side's argument, or the system it defends, relies on. Most kritik evidence is academic theory, and a
+> debater cuts it long, often a whole section of the author's argument. Start where the author sets up
+> the idea, at the opening of a section or at the paragraph that introduces the concept or turns to
+> it, not at the sentence that states the conclusion. Carry the theory through its application to the
+> case at hand, which is what makes it a link, and stop at the author's own conclusion to that part of
+> the argument. Leave out only a stretch that is off the argument. When the source is a news report
+> the kritik uses as an example, cut it as a report: from where it begins to set out the facts the
+> argument rests on, through those facts. In argument_role, name the link of the chain the criticism is
+> aimed at.
+
+**Every type: the paragraph-start sentence** (42 words; third draft, C5). It follows the type's
+paragraph inside the block, so every typed cut gets it:
+
+> Whatever the type, start the card at the beginning of a paragraph. When the sentence that matters
+> is in the middle of a paragraph, the card still starts at that paragraph's first word, even when its
+> opening sentences are off the claim.
+
+### The text 1.4.0 carries
+
+`prompts/card/select@1.4.0.md` holds the five tested paragraphs exactly as the coach approved them in
+the third draft above. The kritik paragraph is not in it (Q12 A). The sentence for every type is the
+third draft's, widened to the coach's CQ2 answer: whole paragraphs at both ends, and one stretch.
+
+> Whatever the type, cut the card as one continuous passage of whole paragraphs: start at the
+> beginning of a paragraph (start_offset 0) and end at the end of a paragraph (end_offset null), never
+> partway through either, even when a paragraph's opening or closing sentences are off the claim.
+> When what the card needs is in paragraphs 1, 3 and 7, cut paragraphs 1 to 7, every paragraph
+> between them included.
+
+It overrides two lines of 1.2.0's system message for a typed cut: "start at the beginning of a
+sentence" when a paragraph's opening is off the claim, and "use more than one [passage] only to leave
+out a stretch that is off the argument". **The coach approved the C5 sentence, and on 2026-12-15 approved
+this wording of CQ2 as 1.4.0 carries it,** after the build. The wording is the session's, from the
+coach's own words, so the coach read it before any recording: recorded answers are keyed to the
+prompt's text, and a change would have been a new version.
+
+**CQ2 against the coach's 30 cards** (the same read-only counts as C5's, no text printed):
+
+* **One stretch from a paragraph's start to a paragraph's end:** 16 exactly. 12 more do so apart from
+  gaps of 1 to 3 words, which the coach's cut steps over, most likely reference markers left out. So
+  28 of 30 fit the rule in substance.
+* **The two that do not are held-out:** `pf-003` (CQ1, the coach's own mistake) and `pf-014`, which
+  leaves out 33 words once.
+* **1.2.0 at high** cuts one stretch from a paragraph's start to a paragraph's end on 24 of 30.
+
+**How a block renders** (tested in `packages/debate_core/tests/application/test_card_type_guidance.py`):
+
+```text
+Research need: <the need>
+
+Card type: link. <the link paragraph>
+
+<the rule for every type>
+
+The source:
+
+<the numbered source>
+```
+
+## Kritik golden cards from the coach's Foucault 1AC
+
+**How the file was read.** The PM's file was read where it lies and never copied into the
+repository. A scratch copy outside the repository (same SHA-256) was read two ways:
+
+* by the golden importer's own `list` step (`scripts/import_golden_card.py list`, 1.4 s). It applies
+  the corpus's rules and prints counts only;
+* by the platform's DOCX parser, through the importer's `_parse`, for each card's length, paragraphs
+  and formatting.
+
+Nothing here quotes a card's text or tag. Each card is named by its order in the file.
+
+### How the coach cuts them, which the kritik paragraph follows
+
+* **The file:** an LD 1AC in two contentions plus an advocacy, with 12 cards.
+  * 9 are academic: 8 journal articles and 1 essay on an open web journal.
+  * 2 are news reports, used as examples (cards 2 and 12).
+  * 1 has no link.
+* **Long:** the 11 linked cards run 295 to 2,716 words, median **1,111**. The coach's dev cards in the
+  golden corpus have a median of 397.
+* **Where they start.** Every theory card starts where the author sets up the idea:
+  * at a section's heading (card 6);
+  * at a transition into the concept, such as "having shown X, I turn now to Y" (card 1);
+  * at a topic sentence that introduces it (cards 4, 5, 7, 8, 9 and 10);
+  * at a reference back to the argument so far (card 3).
+
+  None starts at a sentence that states its conclusion. Card 12, a news report, starts at its
+  article's lede. Card 2 starts where the report sets out its subject; whether that is the article's
+  opening is checked against the snapshot after the fetch.
+* **Where they end:** at the author's own concluding sentence for that part of the argument.
+* **What is kept:** the theory and its application to the case (algorithmic targeting). Three cards
+  (8, 9 and 10) leave stretches out with an omission mark.
+* **Marking:** 24% to 67% of each card's text is underlined, and the 11 linked cards carry no
+  highlighting.
+
+**In-sample.** The kritik paragraph was drafted from all 11 of these cards, so in this experiment no
+kritik card is independent of it, held-out or not.
+
+### Which can become golden eval cards
+
+A golden case needs four things:
+
+* **The coach's attestation:** the importer asks the coach, by ID, whether the coach cut or re-cut the
+  card and reviewed it for names.
+* **The full source text in a snapshot.** `record` stores a snapshot for an ACCESSIBLE fetch and drops
+  the case for any other status.
+* **The labeller finding the card's text in that snapshot.** A stored abstract page fails here.
+* **The link the importer records,** which is the cite's first `http` link, or its DOI as a
+  `doi.org` link.
+
+**Whether the full text can be had is a live fetch,** which the operator runs (the operator follow-up
+below). The table gives what the cite alone shows. "Unknown" means the DOI resolves to the
+publisher, which serves the full text only if the article is open access.
+
+| Card | Source | Words, paragraphs | Link the importer records | Expected from the cite, and why |
+|---|---|---|---|---|
+| 1 | journal, Project MUSE | 749, 1 | `muse.jhu.edu` article page | **Likely not.** MUSE serves full text to subscribers. Expect PAYWALLED, or an abstract page the labeller cannot match. |
+| 2 | news, +972 Magazine | 2,716, 38 | `972mag.com` article | **Likely yes:** an open magazine page. |
+| 3 | journal, *Digital War* (Springer) | 1,345, 3 | `doi.org/10.1057/…` | Unknown: depends on open access. |
+| 4 | journal, *Critical Studies on Security* | 1,110, 1 | `eprints.lancs.ac.uk` record page | **Not by this link:** the record page holds the abstract, and the accepted manuscript is a PDF linked from it. The card's text carries stray line numbers, as a line-numbered manuscript would, so the PDF's own link likely holds it (Q9). |
+| 5 | the same article as card 4 | 396, 1 | the same record page | As card 4. Cards 4 and 5 are one article, so one cluster in the bootstrap and one split. |
+| 6 | journal, *Ethics & International Affairs* (Cambridge) | 2,234, 10 | `doi.org/10.1017/…` | Unknown: depends on open access. |
+| 7 | journal, *Review of International Studies* (Cambridge, 2008) | 1,111, 1 | `doi.org/10.1017/…` | Unknown, likely paywalled. |
+| 8 | journal, *Perspectives on Politics* (Cambridge Core) | 576, 3, omission cut | `cambridge.org` article page | Unknown. The card's text carries Cambridge Core's reference-link residue, which suggests it was copied from that page's full text. **Its cite carries another cutter's mark than the coach's**, so it is in only if the coach answers that the coach cut or re-cut it. |
+| 9 | essay, *transversal* (eipcp) | 1,162, 1, omission cut | `transversal.at` page | **Likely yes:** an open web journal. |
+| 10 | journal, *European Journal of International Relations* (SAGE) | 1,141, 1, omission cut | `doi.org/10.1177/…` | Unknown: depends on open access. |
+| 11 | journal | 6,386, 35 | none | **No.** The cite has no link or DOI, so the importer leaves it out ("no link or DOI in the cite") and nothing can fetch its source (Q10). |
+| 12 | news, NBC News | 295, 7 | `nbcnews.com` article | **Likely yes:** an open news page. |
+
+**What that adds up to:**
+
+* **likely retrievable:** 3 cards (2, 9 and 12);
+* **depends on open access:** 5 cards (3, 6, 7, 8 and 10), card 8 also on the coach's answer;
+* **retrievable only by the PDF's link:** 2 cards from one article (4 and 5);
+* **likely not:** 1 (card 1);
+* **not a candidate:** 1 (card 11).
+
+**Reaching Q5's 5 cards therefore needs at least two of the open-access five, or the manuscript PDF.**
+The fetch settles it. After the fetch, the session checks each snapshot against its card's text
+offline, as counts only, and brings the count to the PM before anything is imported.
+
+### What the fetch found: 2 cards, short of 5 (stopped for the PM, Q10 A)
+
+The operator ran the ten-source fetch on 2026-12-15. Its JSON reports are in
+`~/.debate-intelligence/t17-kritik-fetches/`, and the snapshots are in the local dev store. The
+session then ran two read-only checks:
+
+* **The golden labeller's own matching** (`label_golden_card._align`, the step that writes a case's
+  offsets), on each stored snapshot against its card, through `import_golden_card._parse`.
+* **Where it refused, a word-run count:** the share of the card's 6-word runs that the snapshot
+  holds anywhere, and how many times a run stops matching.
+
+Both printed counts only. Nothing was imported, and no card or article text was printed.
+
+| Card | Fetch | Snapshot | The labeller on the card's text |
+|---|---|---|---|
+| 1 | exit 3, ERROR: the page was a "verification required" page, 29 words | none | no snapshot |
+| 2 | exit 3, BLOCKED: 403 with a Cloudflare challenge | none | no snapshot |
+| 3 | exit 0, ACCESSIBLE | 16,821 words, 221 paragraphs | **Refused:** it matched the first 228 of the card's 7,664 characters, then lost its place. The snapshot holds 96% of the card's 6-word runs, but the card stops matching at 10 places. |
+| 4, 5 | exit 3, ROBOTS_DISALLOWED: robots.txt on eprints.lancs.ac.uk could not be read (`robots_unreachable`), which the fetcher treats as a refusal | none | no snapshot |
+| 6 | exit 0, ACCESSIBLE | 7,685 words, 76 paragraphs | **Refused:** it matched the first 620 of the card's 12,433 characters. The snapshot holds 95% of the card's 6-word runs, and the card stops matching at 22 places. |
+| 7 | exit 0, ACCESSIBLE | 163 words, 2 paragraphs: the abstract | **Refused:** none of the card's text is in it. |
+| 8 | exit 0, ACCESSIBLE | 11,714 words, 58 paragraphs | **Found:** 2 segments, no cut the cutter did not mark. The card starts at the first character of paragraph 14 of 58. It is still in only if the coach attests to it. |
+| 9 | exit 0, ACCESSIBLE | 9,239 words, 60 paragraphs | **Found:** 5 segments, no cut the cutter did not mark. The card starts at the first character of paragraph 23 of 60. |
+| 10 | exit 3, BLOCKED: 403 with a Cloudflare challenge (SAGE) | none | no snapshot |
+| 12 | exit 3, PAYWALLED: Piano's metering script | none | no snapshot |
+
+**The count is 2 (cards 8 and 9), and card 8 also needs the coach's attestation.** That is short of
+Q5's 5, so the session stops here, as Q10 A asks. Card 11 is not added, and no kritik case is
+imported.
+
+**What the paths to 5 would take.** None is available within this task:
+
+* **Cards 3 and 6** have their article's full text stored. The labeller refuses them because it
+  needs every word of the card in the article's order, and the card stops matching at 10 and 22
+  places. Only 2 and 1 of the cards' words are absent from the article entirely. So the breaks are
+  most likely where the article's extracted text and the card differ in small ways, such as
+  reference markers or citations kept on one side and not the other. Telling which would need the
+  texts side by side, which the session does not print. Labelling them needs a change to the
+  labeller, which is outside this task's packages.
+* **Cards 4 and 5** depend on eprints.lancs.ac.uk's robots.txt. Its manuscript PDF is on the same
+  host, so Q9's fetch is refused the same way while robots.txt cannot be read. Even with both
+  cards, the count is 4.
+* **Card 11** needs its link added to the coach's file, and a fetch of a source nothing has tried
+  yet.
+
+The question is the new Q12 under [Questions for the PM](#questions-for-the-pm).
+
+### How they are added (Q8 A)
+
+**Ruled A on 2026-12-15:** a separate kritik set. **This experiment's kritik reading is in-sample:**
+the kritik paragraph was drafted from all 11 linked cards, these included, so its kritik row says
+how well the paragraph fits the cards it came from. It does not say how the paragraph does on new
+ones. docs/data will say the same beside the kritik row.
+
+The reasoning behind the ruling:
+
+
+**Committed baselines replay against the whole corpus.** The harness replays a committed report
+against the current corpus and `split.json` (`scripts/run_card_span_eval.py`, line 772 on). A case
+added to the 30-card corpus has no cassette in any committed report's folder. So adding kritik cases there would stop every committed `--split all` report from reproducing,
+because the new cases have no recorded answers. That includes the report `config/promoted.yaml`
+names. (The harness records the split's digest in a report, but does not check it on a replay.) The harness already takes `--fixtures`
+and `--split-file`, so a separate kritik set needs no change to the gate's inputs.
+
+**If every candidate gets in** (10 articles), t03's split rule gives these counts. The rule groups
+cases by article, and holds out a third of the groups, rounded half up, within each (event, source
+type) stratum:
+
+* **LD journal:** 7 articles, 2 held out;
+* **LD news:** 2 articles, 1 held out;
+* **LD unknown:** 1 article (card 9), none held out.
+
+That is **7 dev articles and 3 held-out**. With fewer cards, the same rule runs on the ones that get
+in.
+
+**The kritik set's cost is not computed yet.** It depends on each source's length, so the session
+computes it from the snapshots after the fetch. Each card adds one select and one markup call to each
+of the six recordings.
+
+## Samples and pairing
+
+The design is unchanged and ruled (Q1 B, Q2 A, Q4 A), and now built: `--sample N` names each
+recording, and the comparison refuses an arm that holds two reports of one name.
+
+**The two arms.** Both run dev's configuration: card.select on Sonnet 5.5 at effort high, and
+card.markup 1.1.0 on Sonnet 4.6 (Bedrock). They differ only in the select version:
+
+* **guidance:** card.select 1.4.0, with each card's type from `card_types.json`;
+* **baseline:** card.select 1.2.0.
+
+**Recording.** Each arm has three samples. Each sample is its own `--split all` recording into its own
+folder, because a cassette's key is the prompt, its version, its variables and the schema, so samples
+of one card would share a key. Each report is named `__sample-<N>`. There is no kritik set (Q12 A).
+
+**Pairing.** `scripts/compare_card_span_reports.py` takes three reports per arm:
+
+* each card is scored as the mean of its samples;
+* the difference is taken card by card;
+* the 95% interval comes from 10,000 resamples of the articles, seed 20261215;
+* the by-type rows use the coach's types.
+
+**The fix (Q4 A), built.** The comparison script keys an arm by report file name and finds a detail by
+the report's stem. It now refuses an arm that holds two reports of one name, naming both paths.
+
+**The type in a guided run.** The harness reads `card_types.json` only for a version that reads a
+type. It requires the file to name exactly the corpus's cases, and every card cut to carry one
+confirmed type. All 30 are confirmed (t15). A duplicate pair carries one type.
+
+## Cost and schedule
+
+The baseline is t16's recording of 1.2.0 at high: **$1.7506 for all 30 cards**, select and markup
+together.
+
+* **The block** adds at most about 408 input tokens to a call. The largest block is uniqueness's:
+  216 words, plus the 70-word rule for every type and the 3-word "Card type" line, at the second
+  draft's ratio of 240 tokens to 170 words. That is $0.000816 a call at $0.002 per 1,000 input
+  tokens, or **at most $0.0245 per 30-card sample**. A guidance sample is therefore about $1.775.
+* **The experiment on the 30 cards** (Q2 A): 3 × $1.775 + 3 × $1.7506 = **$10.58**.
+* **Each day's pair** is $3.53, or $4.23 with 20% more allowed for longer cuts at markup. Q3's $4.20
+  came from the first draft's shorter block, and the operator's check uses $4.23. There is no kritik
+  set to add (Q12 A).
+* **Schedule.** Three recording days, none a Wednesday, each recording capped at `--max-cost 3`.
+
+## What happens after the approvals
+
+1. **Done: card.select 1.4.0**, written as 1.2.0 plus the approved block and locked. A test pins that
+   with no type, and with kritik, it renders exactly as 1.2.0 does.
+2. **Done: a `CardType` in `debate_core.evidence`.** `CardSelector.select` takes an optional type,
+   and sends `card_type` only to a version whose template reads it.
+3. **Done: the harness and the comparison:** the coach's type for a guided version, sample names,
+   and the refusal of two reports of one name.
+4. **Dropped: the kritik set** (Q12 A).
+5. **Next: the operator's recordings**, one block per day for three days, with t16's guards.
+6. **The session's replays and comparison.** The result goes into docs/data, and the rule is applied.
+7. **On a go, the wiring.** The type comes from:
+   * `--need`'s need in the da/advantage family;
+   * `--argument`'s family, where `k` is kritik;
+   * an optional `--type` on `cut`;
+   * no type: today's version (Q7 A).
+
+v1-e09-t13 is changing `container.py` beside this task. The wiring expects to sync with it there, and
+stays out of the markup prompts.
+
+## Questions for the PM
+
+**None open.** Q1 to Q12 are ruled, and the coach approved the third draft and answered CQ1 and CQ2.
+The block below is the third round's relay, kept for the record.
+
+```text
+v1-e09-t17, third round (session report, Questions for the PM). Q1-Q7 were ruled on 2026-12-15,
+Q8-Q10 (all A) in the PM's second round. Open: the coach's approval with CQ1 and CQ2, Q11 and Q12.
+
+For the coach: the third draft (ac1's approval)
+  Changed since your second-round corrections, both in the report under "The six paragraphs":
+  - Uniqueness (C4): proves where things stand and where they are heading without the plan, with a
+    bill passing or failing, a party winning an election and a trend continuing as examples. It
+    stops where the source turns to what a new action would change, or to recommending one, no
+    longer where it turns to the future.
+  - Every type (C5): one sentence after the type's paragraph. The card starts at a paragraph's first
+    word, even when the sentence that matters is mid-paragraph.
+  Link, internal-link, impact, answers and kritik are unchanged from the second draft.
+  Approve, or correct, the two changes. Two short questions on C5:
+  CQ1. Your card pf-003 (internal-link, held-out) starts after the first 59 words of its
+       paragraph, at a sentence. It is the one card of your 30 that does. Is that card an
+       exception to C5, or should its label start at the paragraph's first word?
+  CQ2. When a card is cut as more than one passage, does C5 apply to each passage's start, or only
+       to the card's first? 1.2.0 already starts all 6 of its later passages at a paragraph.
+
+Q8 (ruled A). How kritik golden cards are added, once the fetch shows at least 5 can be.
+  A (recommended): a separate kritik set, tests/fixtures/golden_cards_kritik/, with its own split
+     file (t03's rule, grouped by article: if all 10 articles get in, 7 dev and 3 held-out) and
+     its own types file. It is recorded beside each sample with the harness's existing --fixtures
+     and --split-file. The 30-card corpus, split.json, card_types.json and every committed report
+     stay as they are. "Overall" in the go rule stays the 30 cards, comparable with t15 and t16,
+     and kritik is judged as a type: its mean not worse by more than 0.05.
+  B: as A, with every kritik card in dev. The kritik paragraph was drafted from all of them, so no
+     kritik card is independent of it in this experiment.
+  C: into the main corpus and split.json, by its "a later case is added by hand" clause. Every
+     committed --split all report, the one config/promoted.yaml names included, then stops
+     reproducing (the new cases have no recorded answers) until the harness learns to replay only
+     a report's own cases.
+  Why A: nothing the promotion gate reads changes, and the held-out kritik cards stay held out for
+  later prompt work (t13's markup, t19's examples). Under A, this experiment's kritik reading is
+  in-sample either way; the report will say so.
+
+Q9 (ruled A). Cards 4 and 5 (one article) record the Lancaster EPrints record page, whose stored text is the
+    abstract. The card's text carries a line-numbered manuscript's stray numbers.
+  A (recommended): the operator opens the record page, copies the accepted manuscript PDF's link,
+     and fetches it too. If its snapshot holds both cards' text, the two cases record that link.
+     They form one article: one cluster, one split.
+  B: leave both out.
+  Why A: it is the likeliest way to two more cards after the open pages, at the cost of one fetch.
+
+Q10 (ruled A). Card 11 has no link or DOI in its cite, so the importer leaves it out.
+  A (recommended): leave it out, unless the count is short of 5.
+  B: the coach adds its source link to the cite in their file now, and the session lists the file again.
+  Why A: adding a link changes the coach's card file for one card that is 6,386 words long, about six
+  times the others' median. It is worth that only if it decides whether kritik is tested.
+
+Q11. C5 (no card starts mid-paragraph) reaches only typed cuts: the sentence is in the type's block,
+     and an untyped cut sends 1.2.0 unchanged (Q7 A), whose rule lets a card start at a sentence.
+  A (recommended): this experiment carries C5 in the block only, so it tests one change. A follow-up
+     task makes it hold for every cut: CardSelector moves a cut's first passage back to its
+     paragraph's first word. That moves offsets only, never text. Its effect on the 30 cards is
+     measured by replaying recorded answers, with no model call. On 1.2.0 at high it moves 1 card,
+     ld-003.
+  B: the same move in this task, applied to both arms. The baseline is then no longer exactly what
+     dev cuts with, and the change reaches every cut, untyped ones included, beyond this spec's
+     scope.
+  C: prompt only. Typed cuts follow C5, and untyped cuts keep 1.2.0's sentence-start allowance.
+  Why A: the coach states C5 as absolute, and a prompt only makes it likely. Moving the start in code
+  makes it certain, at no cost. Keeping it out of this experiment leaves the comparison measuring the
+  guidance alone.
+
+Q12. The kritik fetch (report, "What the fetch found"): 2 cards can be labelled, cards 8 and 9, and
+     card 8 only with the coach's attestation. That is short of Q5's 5, so the session stopped
+     (Q10 A).
+     - Cards 3 and 6 have their full text stored. The labeller refuses them at small breaks: 10 and
+       22 places, with 95-96% of the cards' 6-word runs in the article.
+     - Cards 4 and 5: Lancaster's robots.txt could not be read, so Q9's PDF fetch would be refused
+       the same way. Even with them, the count is 4.
+     - Cards 1, 2, 10 and 12: verification page, Cloudflare challenge or paywall.
+     - Card 7: the abstract only.
+  A (recommended): Q5's fallback. 1.4.0 carries the five tested paragraphs, a kritik type renders
+     no block, and the kritik paragraph waits in this report. No kritik set is added in this task.
+     A follow-up task makes the labeller name and tolerate those breaks, re-tries Lancaster, and
+     takes the coach's attestation for card 8. With 3, 6, 8 and 9 that is 4 cards; with 4 and 5,
+     6. The kritik paragraph is tested once 5 are in.
+  B: hold this task until that labeller change lands, then run the experiment with six paragraphs.
+  C: add cards 8 and 9 now as a 2-card kritik set, recorded beside each sample but outside the go
+     rule, as a reading only.
+  Why A: the five-type experiment needs nothing from the kritik cards, and B holds it for a tool
+  change outside this task's packages. Under C, two in-sample cards from two articles give no
+  interval worth reading. The kritik paragraph was drafted from these cards anyway, so nothing
+  measured is lost by waiting.
+```
+
+## Tests shown failing first, and planted breaks
+
+**Stage 1, the selector** (at `e20e92f`: 1.4.0's file and `CardType` present, the selector unchanged,
+`takes_card_type` answering False, no lock entry):
+`.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest
+packages/debate_core/tests/application/test_card_type_guidance.py -q -n 0 --tb=line` →
+`11 failed, 14 passed`. Each failure is for its reason:
+
+* the lock has no 1.4.0 entry (1);
+* `takes_card_type` answers False for 1.4.0 and 1.10.0 (2);
+* 1.4.0 refuses a call with no `card_type`, `PromptRenderError: ... missing variable(s) card_type`
+  (7: the six types and the null type);
+* `DID NOT RAISE ValueError` for a type given to 1.2.0 (1).
+
+The 14 that passed are the rendering tests, which need only the prompt file, and the checks that
+1.2.0 is sent exactly what it was before.
+
+**Stage 2, the harness and the comparison** (at `6fb632e`: the selector built, the harness's
+options parsed and unused):
+`.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest
+tests/evals/card_spans/test_card_type_guidance_samples.py -q -n 0 --tb=line` → `10 failed, 4 passed`.
+
+* the coach's type never reaches the call: the 1.4.0 replay stops, `assert 2 == 0` (1);
+* no refusal of an unconfirmed type or an uncovered case: the message lacks "not confirmed" and
+  `pf-901` (2);
+* no sample: the report is named without `__sample-2`, sample 0 and -1 are accepted, and the
+  sample-named reports the replay and comparison tests read do not exist (5);
+* the comparison's arms of sample-named reports cannot be built (2).
+
+The 4 that passed are guards that must hold either way: 1.2.0 is given no type, never opens the
+types file, swapped types find no recorded answer, and a run that is not a sample names none.
+
+A first stage-2 run had most failures for one shared reason (the guided world's calls unanswered),
+so the sample and comparison tests were moved onto 1.2.0 and 1.1.0 worlds, where each fails for its
+own (commit `Run the sample and comparison tests on unguided worlds`).
+
+**Planted breaks**, one at a time, each test file run whole, restored with `git checkout HEAD --`
+(a scratch script outside the repository):
+
+| Break | Caught by |
+|---|---|
+| `takes_card_type` from after 1.4.0 | 8 failed: the version test, and 1.4.0 refusing the selector's own call |
+| a type given to 1.2.0 dropped silently | `DID NOT RAISE ValueError` |
+| `card_type` sent to every version | 1.2.0 refuses a variable its template never uses |
+| the harness types a version that reads none | 8 failed: the 1.2.0 runs stop |
+| a run cut for an unconfirmed type | `assert 0 == 2` |
+| `--as-recorded` ignoring the report's sample | **survived at first**; the test now checks the replay's printed name and its detail folder, and catches it |
+| no sample in the name | 5 failed |
+| sample 0 accepted | `assert 0 == 2` |
+| the comparison keeping two reports of one name | `assert 0 == 2` |
+| the runner dropping the card's type | the 1.4.0 replay stops, `assert 2 == 0` |
+| kritik rendering a block | the lock's digest, and kritik's render no longer 1.2.0's |
+
+**One regression, fixed:** t16's `test_card_select_candidates.py` built its prompt at the registry's
+latest card.select, which is now 1.4.0, and 1.4.0 needs `card_type`. Its helper now names the version
+it renders. No production code asks for card.select's latest version (`git grep`).
+
+## Checks before the report
+
+The rows down to the build's ruff and pyright are the build's, at `85a9e4f`, after the last code
+change. The rows after them are the earlier rounds', when only this report and the spec had changed.
+
+| Check | Result |
+|---|---|
+| The build, at `85a9e4f`: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `849 of 849 test files (100.0%)` chosen: the root `conftest.py` imports `settings.py`, which names `card_selection.py`. Through an import, not shared test ground, so the script ran them: `11 workers [25808 items]`. **The 600-second bound stopped it at 97%** (`hard_stop: stopped the run at its 600-second limit`, exit 124), with 25,270 passed, no failure and no error printed, while other work on the Mac held the load average at 25 to 34. Under agreement 10 the rest goes to the pull request's `ci`; about 540 tests, which ones not known, had not reported. |
+| The build's own tests: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/application/test_card_type_guidance.py tests/evals/card_spans/test_card_type_guidance_samples.py -q` | `39 passed` |
+| The areas it changes: `tests/evals/card_spans`, the card-selection, candidate and model-integration tests, bounded at 115 s | `1135 passed, 5 failed`: the 5 were t16's `test_card_select_candidates.py`, whose helper rendered the latest card.select (now 1.4.0). With its helper naming its version: `9 passed` in that file. |
+| The plan node's command | `279 passed in 21.43s` |
+| `uv run --frozen ruff format --check .`; `uv run --frozen ruff check .` | `2362 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` (the whole project, as CI) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports`; `scripts/check_thin_handlers.py` | `Contracts: 22 kept, 0 broken.`; `OK: 79 CLI command and API route handlers within 25 statements` |
+| `uv run --frozen python scripts/lock_prompts.py --check` | exit 0 |
+| `scripts/check_command_blocks.py --base origin/dev`; `scripts/check_links.py`; `uv run scripts/validate_specs.py` | `OK: no '#' comments in 782 shell code blocks in 299 Markdown files`; `OK: 4248 relative links and anchors in 767 Markdown files`; `OK: 727 files, 41 epics, 664 tasks, 22 releases` |
+| After the kritik fetch, at `8f7749a`: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, run to the end | `49 of 847 test files (5.8%) chosen in 23.3 s from 2 changed files`; `2382 passed in 89.74s`; `Affected set: 49 test files, pytest exited 0 after 91 s.`; `Slow tests: none of the selected files holds one this run takes.` Doc checks: `OK: no '#' comments in 779 shell code blocks in 298 Markdown files`; `OK: 4238 relative links and anchors in 766 Markdown files`; `OK: 727 files, 41 epics, 664 tasks, 22 releases`. |
+| The kritik snapshot checks: two read-only scratch scripts outside the repository (`label_golden_card._align` on each stored snapshot; a 6-word-run count where it refused), each bounded by `scripts/hard_stop.py 115` | Counts only, in [What the fetch found](#what-the-fetch-found-2-cards-short-of-5-stopped-for-the-pm-q10-a). The dev store's database was opened read-only, and its size and time were unchanged before and after. |
+| The PM's second round, at `0169500`: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, run to the end | `49 of 847 test files (5.8%) chosen in 23.9 s from 2 changed files`; `2382 passed in 93.25s`; `Affected set: 49 test files, pytest exited 0 after 95 s.`; `Slow tests: none of the selected files holds one this run takes.` |
+| The PM's second round: `scripts/check_command_blocks.py --base origin/dev`, `scripts/check_links.py`, `uv run scripts/validate_specs.py`; the Q9 block's link selection run offline on three made-up pages (one link, none, two) | `OK: no '#' comments in 779 shell code blocks in 298 Markdown files (1 session reports changed since origin/dev)`; `OK: 4236 relative links and anchors in 766 Markdown files`; `OK: 727 files, 41 epics, 664 tasks, 22 releases`; the spec's comments parse into no field. The link selection fetched on one link and printed `STOP:` on none and on two. |
+| Third draft, at `f43cc5a`: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, run to the end | `49 of 847 test files (5.8%) chosen in 23.7 s from 2 changed files`; `2382 passed in 81.36s`; `Affected set: 49 test files, pytest exited 0 after 83 s.`; `Slow tests: none of the selected files holds one this run takes.` |
+| Third draft: `scripts/check_command_blocks.py --base origin/dev`, `scripts/check_links.py`, `uv run scripts/validate_specs.py` | `OK: no '#' comments in 778 shell code blocks in 298 Markdown files (1 session reports changed since origin/dev)`; `OK: 4233 relative links and anchors in 766 Markdown files`; `OK: 727 files, 41 epics, 664 tasks, 22 releases` |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, at `791932a`, run to the end | `49 of 847 test files (5.8%) chosen in 26.4 s from 2 changed files`; `1 failed, 2381 passed in 153.37s`; `Slow tests: none of the selected files holds one this run takes.` The failure was `tests/scripts/test_parts_collect_only_their_own_files.py::test_a_part_imports_only_its_own_files_and_every_file_the_deal_does_not_name[walked-2]`, a file this branch does not touch. Its inner pytest had printed `[100%] PASSED` for every test, but did not exit within the test's 60-second subprocess timeout (`TimeoutExpired`), while other work on the Mac kept the load at 7 to 15. |
+| That test rerun by name: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest '…[walked-2]' -q -n 0` | `1 passed in 12.52s` |
+| Its file: `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/scripts/test_parts_collect_only_their_own_files.py -q` | `16 passed in 12.04s` |
+| `uv run --frozen python scripts/check_command_blocks.py --base origin/dev` | `OK: no '#' comments in 778 shell code blocks in 298 Markdown files (1 session reports changed since origin/dev)` |
+| `uv run --frozen python scripts/check_links.py` | `OK: 4232 relative links and anchors in 766 Markdown files` |
+| `uv run scripts/validate_specs.py` | `OK: 727 files, 41 epics, 664 tasks, 22 releases` after the spec edit; the parsed `constraints.packages` starts with the two scripts, and the comments are not in any parsed field |
+
+Before the build, ruff, pyright and lint-imports were not run: no Python file had changed.
+
+**The first round's run,** for the record, at `81dfe2c`: `2382 passed in 235.35s`, 49 test files,
+`pytest exited 0 after 243 s`.
+
+## Files changed
+
+* **`prompts/card/select@1.4.0.md`** (new) and **`prompts/prompts.lock.json`** (its entry).
+* **`packages/debate_core/src/debate_core/evidence/card_types.py`** (new): `CardType`.
+* **`packages/debate_core/src/debate_core/application/card_selection.py`**:
+  `CARD_TYPE_FROM_VERSION`, `takes_card_type`, and `select`'s optional type.
+* **`scripts/run_card_span_eval.py`**: `--card-types`, `--sample`, the confirmed-type check, the
+  sample's name and its record in the report.
+* **`scripts/compare_card_span_reports.py`**: the refusal of two reports of one name in an arm.
+* **`tests/evals/card_spans/runner.py`, `report.py`, `invented_corpus.py`**: the card's type through the
+  runner, `run.sample` only when set, and invented worlds with card types.
+* **Tests:** `packages/debate_core/tests/application/test_card_type_guidance.py` (new, 25),
+  `tests/evals/card_spans/test_card_type_guidance_samples.py` (new, 14), and t16's
+  `test_card_select_candidates.py` (its helper names its version).
+* **This report, and the task spec:** the PM's rulings as comments; both scripts in
+  `constraints.packages` (Q4 A).
+
+No config, golden fixture, committed report, routing or `config/promoted.yaml` changed. `cut` and
+`search --auto-cut` are unchanged. The PM's input files were read where they lie and not copied into
+the repository.
+
+## Deviations from the spec
+
+None so far. The scope amendment for `scripts/` was ruled (Q4 A) and is in the spec.
+
+* **Day 1 records above dev's $10 a day, by the coach's override (2026-12-15).** The PM's brief says
+  the operator records within dev's $10 a day. Day 1's block, run as written, made no call: both
+  recordings stopped at `BudgetExceededError` (per-day, $11.1785 of $10 already spent or held that
+  day; the month $21.4606 of its $48.3871 accrued), each `exit=2`. The coach asked to override the
+  cost to prove the experiment out. Day 1 runs again with `DEBATE_MODELS__BUDGET_USD_DAILY=18` on each
+  recording command only: the supported operator override (`docs/process/branching-and-environments.md`,
+  "Model spend"), checked offline to reach the harness's settings (`10.0` without it, `16.0` with a
+  test value). $18 is the day's $11.18 plus two recordings at their `--max-cost 3`, with $0.82 to spare;
+  `--max-cost 3` per run and the month-to-date allowance still hold. Nothing committed changes.
+  **The PM confirmed it on 2026-12-16 as a one-time exception:** Days 2 and 3 run under dev's $10 day,
+  shared with v1-e09-t20, by Q3's rule.
+
+## Decisions and assumptions
+
+* **The draft rests on dev-card figures**, the research's section 5 and the coach's answers.
+  Held-out rows were printed by the same read, but no sentence rests on them. The exception is the
+  kritik paragraph: it was drafted from all 11 linked kritik cards, as the PM asked (C3).
+* **1.4.0 is 1.2.0 plus the block, with nothing else changed.**
+* **Section 5's markup column is not in the block:** card.markup follows v1-e09-t13.
+* **No live fetch by the session.** Whether a source's full text can be had is the operator's fetch.
+  The table above is what the cites show.
+* **A guided run cuts only for a confirmed type.** A proposed type is the session's guess, and the
+  spec forbids cutting for a guessed type. All 30 are confirmed, so this refuses nothing today.
+* **`select` refuses a type for a version that cannot read one,** rather than dropping it. A caller
+  with a type and the wrong version learns so before any call. The wiring (ac2, on a go) chooses the
+  version.
+* **`CardService` carries no type yet.** In the experiment, the harness's selector wrapper gives the
+  type to the call. Carrying it through `cut` and `search --auto-cut` is ac2's wiring.
+* **`run.sample` is written only when set**, as `replay_of` and `prompt_routes` are, so no committed
+  report changes and no pinned key set grows.
+* **The CQ2 wording is the session's,** from the coach's own words, and locked in 1.4.0. The coach
+  approved it as written on 2026-12-15, before any recording.
+
+## Operator follow-ups
+
+### Record the experiment: one pair a day, three days
+
+**Q13 A (the PM, 2026-12-16): the three days record on the synced code,** on three separate days,
+none a Wednesday, from Thursday 2026-12-17. Each block is written here after the day before it, one at
+a time. They record into a new root, `~/.debate-intelligence/t17-type-guidance-synced/`, so the
+first Day 1 in `~/.debate-intelligence/t17-type-guidance/` stays as it is: an uncompared record,
+recorded on the markup schema before t13's merge.
+
+**Day 1 on the synced code.** Thursday 2026-12-17 at the earliest. On the day, check what t20 has
+recorded or plans to: run the block only while the day's total, t20's included, stays under dev's $10
+with this pair's $4.23 added. The block also stops if Day 1 on the synced code is already recorded.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-1 ]; then echo "STOP: Day 1 on the synced code is already recorded"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance-synced; N=1; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
+```
+
+One block per day, never on a Wednesday. Each records one guidance sample (card.select 1.4.0,
+the coach's types) and one baseline sample (1.2.0), all 30 cards each, on dev's routing: card.select
+on Sonnet 5.5 at effort high, card.markup on Sonnet 4.6. Each recording is capped at `--max-cost 3`
+and goes into its own cassette root under `~/.debate-intelligence/t17-type-guidance-synced/`
+(the first Day 1's under `~/.debate-intelligence/t17-type-guidance/`), outside every checkout. Nothing is committed by them.
+
+**Before each block (Q3 A):** dev's $10 day is shared with v1-e09-t20 (the PM's review of
+2026-12-16; v1-e09-t13 before it). On a day t20 also records, run the block only while t20's planned
+spend plus $4.23 stays under $10. No budget override: Day 1's was a one-time exception.
+
+**What each takes.** About $1.78 a recording, $3.53 a pair. Expect roughly 12 to 30 minutes a
+recording, from t16's 8 to 20 minutes for its 20 dev cards. Each block stops before any call on a
+Wednesday, with a `DEBATE_` override set, or without a dev Bedrock session.
+
+**What success looks like:** two `... record exit=0` lines, each after a line ending in the run's
+cost and figures, such as `...__sample-1: cost $1.7... ; all macro over 30 cards: selection F1 ...`.
+`exit=1` means a card quoted text its snapshot does not hold (paste it, with the lines before it).
+`exit=2` means it stopped before scoring, and the line above says why. Paste back both figure lines
+and both exit lines.
+
+#### The first Day 1, on the markup schema before t13's merge (an uncompared record)
+
+**Day 1 was refused by the day's budget** (2026-12-15: $11.1785 of $10 already spent or held), and
+runs again with the coach's override, [under Deviations](#deviations-from-the-spec). The override is
+set on each recording command only, so the block's own `DEBATE_` check still passes:
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=1; DEBATE_MODELS__BUDGET_USD_DAILY=18 uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; DEBATE_MODELS__BUDGET_USD_DAILY=18 uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
+```
+
+**Day 1 recorded (2026-12-15, with the override).** Both recordings `record exit=0`. The session
+replayed each offline into `~/.debate-intelligence/t17-type-guidance/replays`, outside every checkout,
+and each printed `this replay reproduces the recording` (exit 0). Nothing is committed from a single
+day; the reports are committed after the third.
+
+| Sample 1 | Calls | Repairs | Cost | Selection F1 | Underline recall | Read-text completeness | Refused |
+|---|---|---|---|---|---|---|---|
+| guidance (1.4.0) | 66 | 6 | $1.5678 | 0.620 | 0.362 | 0.379 | 2 (`ld-009`, `pf-024`) |
+| baseline (1.2.0) | 64 | 4 | $1.9852 | 0.556 | 0.271 | 0.306 | 2 (`ld-016`, `pf-026`) |
+
+All macro over the 30 cards, `unsupported_text_rate 0.000` in both. One sample is not the result:
+t16's recording of the same 1.2.0 high configuration scored selection F1 0.626 with no card refused,
+so this baseline sample sits 0.070 below it, and two refused cards in each arm move a macro figure by
+several hundredths. The ruled result is the paired comparison of three samples per arm (Q1 B, Q2 A).
+The day's spend with both recordings is about $14.73 ($11.1785 before them, plus $3.5530).
+
+**Day 1, as first written (refused by the day's budget):**
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance; N=1; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi
+```
+
+**Days 2 and 3** are written here one at a time, after the day before them, into the synced root
+(Q13 A). The blocks written for the first Day 1's root are withdrawn.
+
+After the third day, the session replays each recording into its committed report (the replay
+checks it reproduces the recording). It then runs the paired comparison into docs/data and applies
+Q1 B's rule.
+
+### Fetch the ten kritik sources (done 2026-12-15)
+
+Run by the operator on 2026-12-15; the results are under
+[What the fetch found](#what-the-fetch-found-2-cards-short-of-5-stopped-for-the-pm-q10-a). Kept for the
+record; nothing more to run.
+
+**What it does.** It fetches each linked card's source as the golden importer would record it, card
+4's link once for both cards 4 and 5. Each page's snapshot goes into the dev store,
+`~/.debate-research/dev`, which is local. Nothing is imported or labelled, and no case or fixture
+changes. Outside every checkout it writes one JSON report per card, under
+`~/.debate-intelligence/t17-kritik-fetches/`. The block stops before any fetch if a `DEBATE_`
+override is set in the shell. It makes no model call, so the Wednesday rule does not apply.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else F=${HOME}/.debate-intelligence/t17-kritik-fetches; mkdir -p ${F}; for P in "01 https://muse.jhu.edu/article/39984" "02 https://www.972mag.com/lavender-ai-israeli-army-gaza/" "03 https://doi.org/10.1057/s42984-025-00105-7" "04 https://eprints.lancs.ac.uk/id/eprint/143765/" "06 https://doi.org/10.1017/S0892679423000291" "07 https://doi.org/10.1017/S0260210508008024" "08 https://www.cambridge.org/core/journals/perspectives-on-politics/article/power-to-kill-life-itself-michel-foucault-biopolitics-and-the-political-challenge-of-human-extinction/7454AF989D55CDD4ECE9F0751C835D2A" "09 https://transversal.at/transversal/0806/butler/en" "10 https://doi.org/10.1177/1354066112474479" "12 https://www.nbcnews.com/tech/tech-news/microsoft-ends-israel-military-units-access-cloud-service-rcna233723"; do N=${P%% *}; L=${P#* }; DEBATE_ENV=dev uv run --frozen debate-research fetch "${L}" --json > ${F}/card-${N}.json; echo "card ${N} exit $?"; done; fi
+```
+
+**What success looks like:** ten lines, `card 01 exit …` to `card 12 exit …`. Exit 0 means the page
+was retrieved and stored. Exit 3 means it was not accessible, and the report gives the status. Any
+mix of the two is a result: paste the ten lines back. A `STOP:` line means nothing was fetched.
+
+The session then reads the ten reports and checks each stored snapshot against its card's text,
+offline, as counts only. If fewer than 5 cards hold up, card 11 is not added: the session stops and
+tells the PM (Q10 A).
+
+### Fetch the Lancaster accepted manuscript for cards 4 and 5 (Q9 A)
+
+**Not to run in this task.** The ten-source fetch found that robots.txt on eprints.lancs.ac.uk could
+not be read, and the fetcher treats that as a refusal. The PDF is on the same host. By Q12 A it
+belongs to the kritik follow-up, which may use this block.
+
+**What it does.** It reads card 4's EPrints record page and takes the one PDF link of that record.
+It then fetches that link, the way the first block fetches the ten sources. The snapshot goes into
+the local dev store, and the JSON report goes to `card-04-05-manuscript.json` beside the others.
+Nothing is imported. The block stops before any fetch in two cases:
+
+* a `DEBATE_` override is set in the shell;
+* the record page shows no PDF link, or more than one. It then prints what it found.
+
+It makes no model call. Expect under a minute.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else F=${HOME}/.debate-intelligence/t17-kritik-fetches; mkdir -p ${F}; L=$(curl -sL https://eprints.lancs.ac.uk/id/eprint/143765/ | grep -oE 'https://eprints\.lancs\.ac\.uk/id/eprint/143765/[^"<> ]+\.pdf' | sort -u); if [ "$(echo "${L}" | grep -c .)" != 1 ]; then echo "STOP: expected one PDF link on the record page, found:"; echo "${L}"; else echo "pdf ${L}"; DEBATE_ENV=dev uv run --frozen debate-research fetch "${L}" --json > ${F}/card-04-05-manuscript.json; echo "cards 04 05 exit $?"; fi; fi
+```
+
+**What success looks like:** a `pdf https://eprints.lancs.ac.uk/id/eprint/143765/….pdf` line, then
+`cards 04 05 exit 0`.
+
+* **Exit 3:** the PDF is not accessible, and the JSON gives the status.
+* **A `STOP:` line:** nothing was fetched.
+
+Paste back whatever it prints. If the snapshot holds both cards' text, cards 4 and 5 record that
+link as one article (Q9 A).
+
+## Follow-up work
+
+* **`compare_card_span_reports.py` collapses same-named reports in an arm** without a word (line 252).
+  This task fixes it, by Q4 A.
+  Built in this task.
+
+Four follow-up tasks, written for the next PM batch to file (the PM's third round, and the PM's note
+after the sync):
+
+```text
+Kritik guidance is tested once five kritik golden cards are in (from v1-e09-t17, Q12 A)
+  - The golden labeller names and tolerates small breaks between a card and its article: cards 3
+    and 6 of the coach's Foucault 1AC hold 95-96% of their 6-word runs in their stored article, but
+    stop matching at 10 and 22 places (likely reference markers). Say where each break is, by
+    offset and length only, and accept a card whose breaks are each under a set length.
+  - Retry the Lancaster record page and its accepted-manuscript PDF (cards 4 and 5, one article),
+    once robots.txt on eprints.lancs.ac.uk can be read; the block is in t17's report.
+  - Card 8 is added only on the coach's attestation (its cite carries another cutter's mark).
+  - With 3, 6, 8 and 9 that is 4 cards; with 4 and 5, 6. Once 5 are in, as a separate kritik set
+    (Q8 A), card.select gets the kritik paragraph waiting in t17's report and kritik is judged as a
+    type under t17's go rule. Its reading is in-sample: the paragraph was drafted from these cards.
+
+An untyped cut starts at its paragraph's first word (from v1-e09-t17, Q11 A)
+  - CardSelector moves a cut's first passage back to its paragraph's first word (offsets only, never
+    text), for every card.select version, so the coach's C5 holds where no type is given.
+  - Measured by replaying recorded answers, with no model call: on 1.2.0 at high it moves 1 card of
+    30 (ld-003, 15 words).
+  - For the PM: the coach's CQ2 answer goes further (end at a paragraph's end; one stretch, so
+    paragraphs 1, 3 and 7 are cut as 1 to 7). Whether the move covers that too is the PM's to say;
+    on 1.2.0 at high, 24 of 30 cuts already fit it.
+
+COMMITTED_REPORTS_REPRODUCE also compares the markup answer schema (from v1-e09-t17's sync, the PM's
+note of 2026-12-16)
+  - A model.repair request carries the failed answer's JSON schema, so a change to the markup
+    answer's contract (v1-e09-t13: 300 spans, underline and highlight reworded) changes every repair's
+    cassette key. Select and markup calls still replay.
+  - t16's committed 1.2.0-high baseline no longer replays from dev since t13's merge (stops at its
+    first markup repair), while COMMITTED_REPORTS_REPRODUCE pins it True: the check compares prompt
+    bodies and the markup revision, not the schema. The other committed reports have not been checked.
+  - Make the check compare the schema the report was recorded on, then replay or mark as records the
+    reports it finds.
+
+pf-003's golden label starts at its paragraph's first word (from v1-e09-t17, CQ1)
+  - The coach's held-out pf-003 card starts 59 words into its paragraph; the coach says that is
+    their mistake. Relabel it from the paragraph's start, with the coach.
+  - Every committed card span report has a pf-003 row, so the relabel re-scores them: the task says
+    how they are replayed or marked as records, as v1-e09-t10 did for the snap.
+```
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** ACCEPTED (as a partial close)
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:** PM, 2026-12-16. The session recorded the review at the PM's request, as the PM
+wrote it.
+
+**Notes:**
+
+* The build matches the rulings; nothing is wired, prod routing and `config/promoted.yaml` unchanged.
+* The Day 1 daily-budget override ($18, coach-approved) is CONFIRMED as a one-time exception; Days 2
+  and 3 run under dev's $10 day, shared with v1-e09-t20, per Q3's rule.
+* The affected set stopped at 600 s at 97% with no failure; the rest goes to CI.
+* ac1's paired result and ac2 stay open. The Goal stays InProgress.
+
+## After the sync with dev (2026-12-16, appended after the PM's review)
+
+The operator's `scripts/task sync` stopped twice on conflicts with v1-e09-t13's merge (`d6ed0d0`).
+The session resolved both and the rebase finished (23 commits on `origin/dev`):
+
+* **`card_selection.py`:** t13's `MARKUP_SHARE_CHECK_FROM_VERSION` and this task's
+  `CARD_TYPE_FROM_VERSION` were added at the same place. Both are kept, and both are exported.
+* **`scripts/run_card_span_eval.py`:** t13 renamed `_stem_model` to `stem_model`. The sample
+  suffix now follows `stem_model`'s stem.
+
+**Checks after the sync:**
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/application/test_card_type_guidance.py packages/debate_core/tests/application/test_card_select_candidates.py tests/evals/card_spans -q -p no:cacheprovider` | `325 passed in 7.18s` |
+| `uv run --frozen python scripts/lock_prompts.py --check`; `ruff format --check .`; `ruff check .` | exit 0; `2371 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports`; `scripts/check_thin_handlers.py` | `Contracts: 22 kept, 0 broken.`; `OK: 79 CLI command and API route handlers within 25 statements` |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, after the sync | `853 of 853 test files (100.0%) chosen in 27.8 s from 14 changed files`, through the root conftest's import of `settings.py` as before: `11 workers [25889 items]`. **The 600-second bound stopped it at 98%** (exit 124), with 25,414 passed and no failure or error printed, at a load average of 20 to 42 from other work on the Mac. The rest goes to the pull request's `ci` (agreement 10). |
+
+### Day 1 no longer replays from the synced branch
+
+Day 1's two recordings were replayed again on the synced code, as before, into a folder outside
+every checkout. Each stopped at its first markup repair with exit 2 and
+`MissingFixtureError: no recorded answer for prompt model.repair@1.0.0`. Before the sync, both
+reproduced.
+
+**The cause is t13's change to the markup answer's schema, not this branch.** t13 raised
+`MAX_MARKUP_SPANS` from 100 to 300 and reworded `MarkupSpan.style`'s description (highlight is now
+"the words read aloud", underline "the argument around and between them"). A `model.repair` request
+carries the answer's whole JSON schema as a variable, so every markup repair's cassette key changed.
+The markup and select calls themselves still replay. This branch does not change
+`selection_contract.py` (`git diff origin/dev HEAD` on it is empty).
+
+**t16's committed baseline is affected the same way.** `--as-recorded` on
+`card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json`, from
+t16's cassettes and into a scratch folder, stopped at the same error (exit 2). That report is pinned as
+reproducing in `COMMITTED_REPORTS_REPRODUCE`, and the pin test still passes: it compares prompt bodies
+and the markup revision, not the repair's schema. The other committed reports were not checked.
+
+**What it means for the experiment.**
+
+* **The go rule reads underline F1** (Q1 B), and the schema the markup model sees now describes
+  underline and highlight differently. A Day 1 recorded on the old schema and Days 2 and 3 on the new
+  one would mix two markups in each arm.
+* **Selection is unaffected:** card.select's calls carry no markup schema.
+* **Each day's pair shares one schema,** so the arms stay balanced within a day either way.
+
+**Q13 for the PM** is in the relay below. **Ruled A on 2026-12-16:** Day 1 is recorded again on the
+synced code, and Days 1 to 3 record on three separate non-Wednesday days from Thursday 2026-12-17, each
+day's total with t20's recordings under dev's $10. The first Day 1 stays outside the checkout, in
+`~/.debate-intelligence/t17-type-guidance/`, as an uncompared record. Its replays before the sync
+reproduced; the comparison does not read it. The new Day 1 block is under
+[Record the experiment](#record-the-experiment-one-pair-a-day-three-days).
+
+```text
+v1-e09-t17, after the sync with dev (report: "After the sync with dev").
+
+Q13. t13's merge changed the markup answer's schema (300 spans; underline/highlight reworded). A
+     model.repair request carries that schema, so Day 1's markup repairs no longer replay from the
+     synced branch (both recordings: MissingFixtureError on model.repair, exit 2). Selection calls
+     are unaffected. Q1 B's go rule reads underline F1.
+  A (recommended): re-record Day 1 on the synced code, so all three days share one schema. The old
+     Day 1 stays outside the checkout as a record, uncompared. Cost: one more pair, about $3.55,
+     under dev's $10 day shared with v1-e09-t20. Three non-Wednesday days from Thursday 2026-12-17.
+  B: keep Day 1. Commit its reports as records that do not reproduce (pinned False), replayed from
+     the pre-sync commit; Days 2 and 3 record on the new schema. Selection is comparable across days;
+     the underline reading mixes two schemas, balanced across the arms within each day.
+  Why A: the go rule's underline clause then reads one markup, and every committed report reproduces
+  from the merged checkout, for $3.55.
+
+Also for the PM, not this task's to fix: t16's committed 1.2.0-high baseline
+(card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json) no
+longer replays from dev since t13's merge, for the same reason, while COMMITTED_REPORTS_REPRODUCE
+still pins it True: the pin compares prompt bodies and the markup revision, not the repair's schema.
+A follow-up could add the markup schema to what the pin compares, and replay or re-record the
+reports it then marks. The other committed reports were not checked.
+```

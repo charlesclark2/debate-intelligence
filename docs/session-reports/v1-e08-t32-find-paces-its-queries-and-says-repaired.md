@@ -37,10 +37,11 @@ card.markup prompt, version, route or effort changed.
   (`application/skipped_queries.py`).
 * **The guide (Q4).** `docs/guides/find-the-card.md` gains one sentence on the line.
 
-**Q1 is still open, and it gates nothing in the spec.** The jq found no `find-first-run.json` in the
-home folder. The same record is in the dev store, and the read-only query for it is under Operator
-follow-ups. When its output is in, the session reports which query 429'd and when. C or D is built only
-if the PM asks, after that.
+**Q1 is answered, and it meets C's condition, so a question goes back to the PM** (below,
+[Q1's answer](#q1s-answer-the-coachs-first-find-from-the-dev-store)). Crossref's third request was
+answered 429 although it was sent at Crossref's documented pace, with no hold in force. D's condition is
+not met: the search before the find was 31 hours earlier. Nothing is built for C until the PM rules. It
+gates no criterion.
 
 **Look first at** `at_turn` in `resilience.py` (the hold rule, eight lines). Then at the two Semantic
 Scholar tests rewritten by hand from the night of 2026-11-11: they pinned the old refusal that Q2
@@ -218,7 +219,8 @@ was then run on its own and passed.**
 
 ## Operator follow-ups
 
-**Q1's read of the coach's first find.** The jq of the proposal found no file:
+**Q1's read of the coach's first find: done 2026-12-16; the answer is above.** The jq of the proposal
+found no file:
 
 ```text
 jq: error: Could not open file find-first-run.json: No such file or directory
@@ -244,11 +246,52 @@ whose error starts `HTTP 429` is the query Crossref or Semantic Scholar refused.
 off` were never sent. Nothing printed for the first query means the coach's find ran with another data
 folder (prod's is `~/.debate-research/prod`): say so.
 
+## Q1's answer: the coach's first find, from the dev store
+
+The operator ran the read-only query on 2026-12-16. The find is the search stored at
+`2026-12-15T02:58:32.759446` (UTC), 2026-12-14 in the coach's time. It asked six providers per query,
+four queries, 24 calls. A call's position is `query × 6 + provider`, so Crossref is at 1, 7, 13 and 19,
+and Semantic Scholar at 4, 10, 16 and 22.
+
+A call's `elapsed_ms` runs from the start of the fan-out to the call's end, queue time included.
+
+| Query | Crossref | Semantic Scholar |
+|---|---|---|
+| 1 | ok, ended at 0.593 s | ok, ended at 0.712 s |
+| 2 | ok, ended at 0.916 s | **HTTP 429** at 1.189 s |
+| 3 | **HTTP 429** at 0.802 s | held, refused at its turn at 2.202 s (1.119 s left) |
+| 4 | held, refused at its turn at 1.046 s (2.313 s left) | held, refused at its turn at 2.202 s (1.119 s left) |
+
+**What it shows:**
+
+* **Crossref 429'd its third query, at its pace.**
+  * Crossref was on the polite pool, so a contact email was set. Its third query ended at 0.802 s,
+    before its second at 0.916 s, so two were in flight at once. The public pool allows one.
+  * The polite pool's pace is 3 a second, 3 at a time. Its starts are a third of a second apart, so the
+    third query was sent at about 0.667 s, with no hold in force, and answered 429 about 0.135 s later.
+  * The 429 named no `Retry-After`. The fourth query was refused at 1.046 s with 2.313 s left, so the
+    hold ran until 3.359 s. That is 2.557 s from the 429: the first-429 hold of 2 s, lengthened by its
+    jitter.
+  * The sending times are inferred from the pace and the end times; the store keeps no send time. Under
+    the PM's rule this is C's condition: a later Crossref query 429'd at pace.
+* **Semantic Scholar 429'd its second query, at its pace.** It was sent 1.1 s after the first, at the
+  keyed pace with its 0.1 s margin, and answered 429 at 1.189 s, with no `Retry-After`. The hold ran
+  until 3.321 s, so queries 3 and 4 were refused when their turns came at 2.2 s. The pace already keeps
+  a margin, so this is Semantic Scholar throttling at its end, as on 2026-12-03. C is Crossref's only.
+* **No command ran just before (D is not shown).** The search stored before the find was at
+  `2026-12-13T19:24:05`, 31 h 34 min earlier. A non-search command that asked Crossref, such as a cut's
+  DOI lookups, would not appear here. The find's own reading, just before its search, asks no provider.
+* **What Q2 would have changed on this record (inferred, not run):**
+  * Crossref's fourth query waits out the hold and is sent at about 3.36 s, inside its deadline of 8 to
+    9 s. Crossref loses one query instead of two.
+  * Semantic Scholar's third query is sent at about 3.32 s and its fourth 1.1 s later. Semantic Scholar
+    loses one query instead of three, if those two are answered. If the third is answered 429 too, the
+    fourth is refused: two requests after the first.
+
 ## Follow-up work
 
-* **Q1's answer.** Report which query 429'd and when, once the query above is pasted back. C (Crossref
-  spacing ×1.1) or D (a pace shared across commands) only if the record shows the case for it, and only
-  after asking the PM.
+* **C, a Crossref margin: the PM's ruling is asked** (Q6, in the session's message of 2026-12-16).
+  The record meets C's condition. Nothing is built until the ruling.
 * **The footer's split (E08, P3).** If the PM wants the footer to tell 429s from held queries as the
   `Skipped:` line does. The footer's lines are pinned in several CLI tests.
 

@@ -140,14 +140,29 @@ def test_a_card_s_spans_are_its_underlines_and_highlights_and_the_limit_is_named
         "pf-004": _marked(60, 40),
         "x-1": _marked(3, 1),
     }
-    counts = summary.span_counts(detail, ["ld-017", "pf-004", "pf-033"])
+    counts = summary.span_counts(detail, ["ld-017", "pf-004", "pf-033"], "1.1.0")
     assert counts == {
         "most": 100,
         "most_cards": ["ld-017", "pf-004"],
         "at_limit": ["ld-017", "pf-004"],
         "limit": 100,
     }
-    assert summary.span_counts(detail, ["pf-033"])["at_limit"] == []
+    assert summary.span_counts(detail, ["pf-033"], "1.1.0")["at_limit"] == []
+
+
+@pytest.mark.parametrize("markup_version", ["1.0.0", "1.1.0", "1.2.0"])
+def test_a_round_before_card_markup_1_3_0_is_counted_against_its_limit_of_100(markup_version: str) -> None:
+    """Those versions tell the model 100 spans, so 100 is their limit whatever the schema allows now."""
+    counts = summary.span_counts({"ld-017": _marked(60, 40)}, ["ld-017"], markup_version)
+    assert (counts["at_limit"], counts["limit"]) == (["ld-017"], 100)
+
+
+@pytest.mark.parametrize("markup_version", ["1.3.0", "1.10.0", "2.0.0"])
+def test_a_round_from_card_markup_1_3_0_is_counted_against_300(markup_version: str) -> None:
+    """From 1.3.0 the limit is 300 (v1-e09-t13): 200 + 99 is one under it, 200 + 100 at it."""
+    detail = {"ld-017": _marked(200, 100), "pf-033": _marked(200, 99), "pf-004": _marked(60, 40)}
+    counts = summary.span_counts(detail, ["ld-017", "pf-004", "pf-033"], markup_version)
+    assert (counts["most"], counts["at_limit"], counts["limit"]) == (300, ["ld-017"], 300)
 
 
 # --------------------------------------------------------------------------------------------

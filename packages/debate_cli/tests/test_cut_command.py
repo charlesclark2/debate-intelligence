@@ -596,6 +596,56 @@ def test_a_card_select_version_no_prompt_file_registers_is_refused_before_any_fe
 
 
 # --------------------------------------------------------------------------------------------
+# models.card_markup_version: the card.markup version a cut runs (v1-e09-t13, the PM's Q7 ruling)
+# --------------------------------------------------------------------------------------------
+
+
+def test_a_cut_with_no_card_markup_version_set_marks_up_with_the_promoted_1_1_0(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_VERSION", "1.2.0")
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    assert prompts_called(router)[:2] == ["card.select@1.2.0", "card.markup@1.1.0"]
+
+
+def test_a_cut_with_a_card_markup_version_set_marks_up_with_it_and_selects_as_before(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.3.0")
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    assert prompts_called(router)[:2] == ["card.select@1.1.0", "card.markup@1.3.0"]
+
+
+def test_a_card_markup_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
+    seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "9.9.9")
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.card_markup_version" in error["message"]
+    assert "card.markup" in error["message"]
+    assert "9.9.9" in error["message"]
+    assert router.calls == []
+    assert seams.transport.requested == []
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+# --------------------------------------------------------------------------------------------
 # A refusal under the replay default names live mode (v1-e06-t09, the PM's amendment of 2026-11-14)
 # --------------------------------------------------------------------------------------------
 

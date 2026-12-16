@@ -31,7 +31,12 @@ from tests.evals.card_spans.metrics import ModelMarks, Range, count_case, eviden
 from tests.evals.card_spans.report import CardResult
 from tests.evals.card_spans.split import in_split
 
-from debate_core.application.card_selection import CARD_MARKUP_VERSION, CARD_SELECT_VERSION, CardSelector
+from debate_core.application.card_selection import (
+    CARD_MARKUP_VERSION,
+    CARD_SELECT_VERSION,
+    CardSelector,
+    MarkupOutcome,
+)
 from debate_core.application.card_service import CardService
 from debate_core.application.card_types import CardFailureReason, CutRequest
 from debate_core.application.citation_service import CitationService
@@ -73,6 +78,7 @@ __all__ = [
     "CountingRouter",
     "ModelAnswer",
     "PromptVersions",
+    "UnderlineShare",
     "run_groups",
     "select_groups",
 ]
@@ -169,6 +175,7 @@ class _RecordingSelector:
         self.inner = inner
         self.selected: GeneratedCardSelection | None = None
         self.marked: GeneratedCardMarkup | None = None
+        self.outcome: MarkupOutcome | None = None
 
     async def select(self, loaded: LoadedSnapshot, research_need: str) -> GeneratedCardSelection:
         self.selected = await self.inner.select(loaded, research_need)
@@ -177,7 +184,8 @@ class _RecordingSelector:
     async def mark_up(
         self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
     ) -> GeneratedCardMarkup:
-        self.marked = await self.inner.mark_up(loaded, selected, research_need)
+        self.outcome = await self.inner.mark_up_measured(loaded, selected, research_need)
+        self.marked = self.outcome.generated
         return self.marked
 
 
@@ -207,6 +215,20 @@ class CardRun:
     verifier_codes: tuple[str, ...] = field(default=())
     snap_moved_boundaries: int = 0
     """How many passage starts and ends the selection snap moved to a word's edge (v1-e09-t09)."""
+    underline_share: UnderlineShare | None = None
+    """The markup answer's first and kept underline share, from `card.markup` 1.3.0 (v1-e09-t13)."""
+
+
+@dataclass(frozen=True)
+class UnderlineShare:
+    """One card's underline shares, for the local detail file only (the PM's ruling Q1, v1-e09-t13)."""
+
+    first: float | None
+    """The first markup answer's share of the selection's words underlined."""
+    kept: float | None
+    """The kept answer's share: the corrective re-prompt's when it was nearer 25-60%."""
+    reprompted: bool
+    """Whether `card.markup` was asked a second time."""
 
 
 def select_groups(groups: Sequence[CardGroup], splits: Mapping[str, str], chosen: str) -> list[CardGroup]:
@@ -397,7 +419,15 @@ async def _cut(
         snapshot=snapshot,
         verifier_codes=verifier_codes,
         snap_moved_boundaries=snap_moved,
+        underline_share=_underline_share(selector.outcome),
     )
+
+
+def _underline_share(outcome: MarkupOutcome | None) -> UnderlineShare | None:
+    """The shares a markup answer was measured at, or None for a version that measures none."""
+    if outcome is None or (outcome.first_share is None and not outcome.reprompted):
+        return None
+    return UnderlineShare(first=outcome.first_share, kept=outcome.kept_share, reprompted=outcome.reprompted)
 
 
 async def run_groups(

@@ -125,10 +125,10 @@ class SpanStyle(StrEnum):
     """How a marked region of a card's evidence is rendered on export."""
 
     UNDERLINE = "underline"
-    """Read aloud in the round."""
+    """The argument the read words sit in, around and between them; not read aloud."""
 
     HIGHLIGHT = "highlight"
-    """Emphasised within the underlined text."""
+    """Read aloud in the round; always inside the underline."""
 
 
 class SpanPurpose(StrEnum):

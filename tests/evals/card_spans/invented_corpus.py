@@ -98,6 +98,9 @@ class InventedCard:
     model_passage: tuple[int, int, int, int | None] | None = None
     """The model's one passage as (first paragraph, start offset, last paragraph, end offset), when it
     is not `model_paragraphs` whole: how a card answers with a boundary inside a word."""
+    reprompt_underline: tuple[tuple[int, str], ...] | None = None
+    """The underline `card.markup` 1.3.0 answers when asked again (v1-e09-t13); None: no second answer."""
+    reprompt_highlight: tuple[tuple[int, str], ...] = ()
 
     @property
     def text(self) -> str:
@@ -138,8 +141,19 @@ class InventedCard:
         return answer
 
     def markup_answer(self) -> dict[str, Any]:
+        return self._markup(self.model_underline, self.model_highlight)
+
+    def reprompt_answer(self) -> dict[str, Any] | None:
+        """The answer to `card.markup` 1.3.0's corrective call, when the card has one (v1-e09-t13)."""
+        if self.reprompt_underline is None:
+            return None
+        return self._markup(self.reprompt_underline, self.reprompt_highlight)
+
+    def _markup(
+        self, underline: tuple[tuple[int, str], ...], highlight: tuple[tuple[int, str], ...]
+    ) -> dict[str, Any]:
         spans = []
-        for style, marks in (("underline", self.model_underline), ("highlight", self.model_highlight)):
+        for style, marks in (("underline", underline), ("highlight", highlight)):
             for number, phrase in marks:
                 start, end = at(self.paragraphs[number - 1], phrase)
                 spans.append(
@@ -226,6 +240,22 @@ Paragraph 2 is "The"0-3 "subsidy"4-11 "program"12-19 "added"20-25 "twelve"26-32 
 "seasonal"41-49 "jobs"50-54 "across"55-61 "the"62-65 "valley"66-72 ".". As answered, the passage holds
 56 scored characters ("ubsidy" to "vall"); widened to whole words, 4 to 72, it holds 59 ("subsidy" to
 "valley"), the whole paragraph's 63 less "The" and the full stop.
+"""
+
+LD_REPROMPTED_CARD: Final = InventedCard(
+    **{
+        **LD_CARD.__dict__,
+        "model_underline": ((2, "jobs"),),
+        "model_highlight": ((2, "jobs"),),
+        "reprompt_underline": ((2, "added twelve hundred seasonal jobs"),),
+        "reprompt_highlight": ((2, "seasonal jobs"),),
+    }
+)
+"""The LD card underlining one word of eleven at first (1/11, below 25%), and five when asked again (5/11).
+
+Paragraph 2, the model's passage, is "The subsidy program added twelve hundred seasonal jobs across the
+valley.": 11 words. `card.markup` 1.3.0 asks again with 9 percent and keeps the second answer, nearer
+the band (v1-e09-t13).
 """
 
 LD_PARTIAL_WORDS_CARD: Final = InventedCard(
@@ -345,6 +375,9 @@ def _record(
         answers = [card.refused_select_answer(), card.refused_select_answer()]
     else:
         answers = [card.select_answer(), card.markup_answer()]
+        reprompt = card.reprompt_answer()
+        if reprompt is not None:
+            answers.append(reprompt)
     router = RecordReplayModelRouter(
         ScriptedModelRouter(answers, model_id=model_id),
         mode=ModelMode.RECORD,

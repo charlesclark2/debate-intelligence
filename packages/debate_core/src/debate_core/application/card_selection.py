@@ -22,10 +22,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Final
 
+from pydantic import JsonValue
+
 from debate_core.application.errors import OutputProblem
-from debate_core.application.model_errors import ValidationPolicy
+from debate_core.application.model_errors import ModelOutputError, ValidationPolicy
 from debate_core.application.snapshot_service import LoadedSnapshot
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass
@@ -46,17 +49,20 @@ from debate_core.evidence.selection_guard import (
     selection_problems,
 )
 from debate_core.evidence.span_merge import merge_same_style_spans
+from debate_core.evidence.underline_share import distance_from_band, underline_share
 from debate_core.evidence.word_edges import snap_markup, snap_selection
 
 __all__ = [
     "CARD_MARKUP_VERSION",
     "CARD_SELECT_VERSION",
     "MARKUP_SNAP_AND_MERGE_FROM_VERSION",
+    "MARKUP_SHARE_CHECK_FROM_VERSION",
     "MARKUP_SNAP_AND_MERGE_REVISION",
     "SELECTION_POLICY",
     "SELECTION_SNAP_FROM_VERSION",
     "SELECTION_TASK_CLASS",
     "CardSelector",
+    "MarkupOutcome",
     "markup_snap_and_merge_revision",
 ]
 
@@ -98,11 +104,39 @@ what a cut keeps: the card span harness then checks a report cut under another r
 record of what was recorded, and its replayed report beside it is written again.
 """
 
+MARKUP_SHARE_CHECK_FROM_VERSION: Final = "1.3.0"
+"""The first `card.markup` version whose answers have their underline share checked (v1-e09-t13).
+
+From it on, :meth:`CardSelector.mark_up_measured` measures the kept answer's underline share and asks
+`card.markup` once more when it falls outside 25-60% (the PM's rulings of 2026-12-15). An earlier version
+is asked once and sent exactly the variables it always was, so the baselines recorded on it replay
+unchanged, and :data:`MARKUP_SNAP_AND_MERGE_REVISION` does not change.
+"""
+
 SELECTION_POLICY: Final = ValidationPolicy(fail_closed=True)
 """Selection and markup are evidence-integrity actions: they fail closed, always."""
 
 SELECTION_TASK_CLASS: Final = TaskClass.COMPLEX_REASONING
 """The task class both prompts declare and are routed as."""
+
+
+@dataclass(frozen=True)
+class MarkupOutcome:
+    """A markup answer as kept, with its underline shares (v1-e09-t13).
+
+    The shares are measured from `card.markup` :data:`MARKUP_SHARE_CHECK_FROM_VERSION` on, and are None
+    before it or for a selection with no words. They are what a run records beside its cards; nothing
+    stores them.
+    """
+
+    generated: GeneratedCardMarkup
+    """The kept answer: the first, or the corrective re-prompt's when it is nearer the band."""
+    first_share: float | None
+    """The first answer's underline share, as kept after the snap and merge."""
+    kept_share: float | None
+    """The kept answer's underline share."""
+    reprompted: bool
+    """Whether `card.markup` was asked a second time, whichever answer was kept."""
 
 
 class CardSelector:
@@ -159,7 +193,13 @@ class CardSelector:
     async def mark_up(
         self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
     ) -> GeneratedCardMarkup:
-        """What to underline and highlight in `selected`, which was made from `loaded`.
+        """What to underline and highlight in `selected`: :meth:`mark_up_measured`'s kept answer."""
+        return (await self.mark_up_measured(loaded, selected, research_need)).generated
+
+    async def mark_up_measured(
+        self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
+    ) -> MarkupOutcome:
+        """What to underline and highlight in `selected`, which was made from `loaded`, with its shares.
 
         The model is shown only the paragraphs the selection touches, numbered as in the whole
         snapshot, and the selection's passages as numbers. Raises `ValueError` when `selected` is
@@ -177,6 +217,15 @@ class CardSelector:
         own answer pass where the snapped one does not (a span widened past a selection that is not on
         word edges, as a `card.select` 1.0.0 selection may be), the model's answer is kept as given. An
         answer from an earlier version is used exactly as answered.
+
+        From `card.markup` :data:`MARKUP_SHARE_CHECK_FROM_VERSION` on, the kept answer's underline share
+        (:func:`~debate_core.evidence.underline_share.underline_share`) is measured. Outside the band
+        (25-60%, edges inside), `card.markup` is asked once more, with the share as a whole percent and
+        the answer's spans; it is the same prompt, so it takes the same route and the same guard. Its
+        answer is kept only when the guard accepts it and its share is nearer the band than the first's
+        (the PM's rulings Q1 and Q8 of 2026-12-15, v1-e09-t13). When the second answer is unusable
+        (`ModelOutputError`), the first, which passed, is kept: a card is never refused for its density.
+        Any other error is raised as from the first call.
         """
         snapshot_id = loaded.snapshot.snapshot_id
         if selected.snapshot_id != snapshot_id:
@@ -202,16 +251,13 @@ class CardSelector:
             for passage in selection.passages
             for number in range(passage.first_paragraph, passage.last_paragraph + 1)
         }
-        prompt = ModelPrompt(
-            prompt_id=CARD_MARKUP_PROMPT_ID,
-            prompt_version=self._markup_version,
-            variables={
-                "research_need": _need(research_need),
-                "tag": selection.tag.text,
-                "passages": json.dumps(passages, indent=2),
-                "numbered_passages": numbered.render(touched),
-            },
-        )
+        variables: dict[str, JsonValue] = {
+            "research_need": _need(research_need),
+            "tag": selection.tag.text,
+            "passages": json.dumps(passages, indent=2),
+            "numbered_passages": numbered.render(touched),
+        }
+        checks_share = _checks_share(self._markup_version)
         tidies = _snaps_and_merges(self._markup_version)
 
         def tidied(markup: MarkupSuggestion) -> MarkupSuggestion | None:
@@ -232,15 +278,38 @@ class CardSelector:
                 return ()
             return _as_output_problems(own)
 
-        result = await self._guard.generate(
-            SELECTION_TASK_CLASS, prompt, MarkupSuggestion, policy=SELECTION_POLICY, attempt_check=check
-        )
-        kept = tidied(result.output)
-        return GeneratedCardMarkup(
-            snapshot_id=snapshot_id,
-            markup=result.output if kept is None else kept,
-            metadata=result.metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
-        )
+        async def ask(earlier: MarkupSuggestion | None, share: float | None) -> GeneratedCardMarkup:
+            asked = dict(variables)
+            if checks_share:
+                asked["earlier_spans"] = None if earlier is None else _earlier_spans(earlier)
+                asked["earlier_underline_percent"] = None if share is None else round(100 * share)
+            prompt = ModelPrompt(
+                prompt_id=CARD_MARKUP_PROMPT_ID, prompt_version=self._markup_version, variables=asked
+            )
+            result = await self._guard.generate(
+                SELECTION_TASK_CLASS, prompt, MarkupSuggestion, policy=SELECTION_POLICY, attempt_check=check
+            )
+            kept = tidied(result.output)
+            return GeneratedCardMarkup(
+                snapshot_id=snapshot_id,
+                markup=result.output if kept is None else kept,
+                metadata=result.metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
+            )
+
+        first = await ask(None, None)
+        if not checks_share:
+            return MarkupOutcome(first, first_share=None, kept_share=None, reprompted=False)
+        first_share = underline_share(first.markup, selection, numbered)
+        if first_share is None or distance_from_band(first_share) == 0:
+            return MarkupOutcome(first, first_share=first_share, kept_share=first_share, reprompted=False)
+        try:
+            second = await ask(first.markup, first_share)
+        except ModelOutputError:
+            return MarkupOutcome(first, first_share=first_share, kept_share=first_share, reprompted=True)
+        second_share = underline_share(second.markup, selection, numbered)
+        if second_share is not None and distance_from_band(second_share) < distance_from_band(first_share):
+            return MarkupOutcome(second, first_share=first_share, kept_share=second_share, reprompted=True)
+        return MarkupOutcome(first, first_share=first_share, kept_share=first_share, reprompted=True)
 
 
 def _version_key(version: str) -> tuple[int, ...]:
@@ -271,4 +340,25 @@ def _need(research_need: str) -> str:
 def _as_output_problems(problems: Sequence[GuardProblem]) -> tuple[OutputProblem, ...]:
     return tuple(
         OutputProblem(loc=problem.loc, type=problem.type.value, msg=problem.msg) for problem in problems
+    )
+
+
+def _checks_share(markup_version: str) -> bool:
+    """Whether an answer from `card.markup` at `markup_version` has its underline share checked."""
+    return _version_key(markup_version) >= _version_key(MARKUP_SHARE_CHECK_FROM_VERSION)
+
+
+def _earlier_spans(markup: MarkupSuggestion) -> str:
+    """The spans of an earlier answer for a corrective re-prompt: paragraph, offsets and style, no text."""
+    return json.dumps(
+        [
+            {
+                "paragraph": span.paragraph,
+                "start_offset": span.start_offset,
+                "end_offset": span.end_offset,
+                "style": span.style.value,
+            }
+            for span in markup.spans
+        ],
+        indent=2,
     )

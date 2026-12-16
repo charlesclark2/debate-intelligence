@@ -80,8 +80,14 @@ MAX_RATIONALE_CHARACTERS: Final = 1000
 MAX_PASSAGES: Final = 12
 """Most passages one selection may name. A card is one passage, or a few with cuts between them."""
 
-MAX_MARKUP_SPANS: Final = 100
-"""Most underline and highlight spans one markup answer may name."""
+MAX_MARKUP_SPANS: Final = 300
+"""Most underline and highlight spans one markup answer may name.
+
+300 since v1-e09-t13 (the PM's ruling Q3 of 2026-12-15), 100 before: a coach underlines in many
+phrase-length fragments, and the densest golden card has 133 runs. A fixed limit, because a JSON schema's
+`maxItems` is one; a limit relative to the card would be a guard problem, which refuses the card after
+its repair. `card.markup` 1.0.0 to 1.2.0 still tell the model 100.
+"""
 
 ParagraphNumber = Annotated[int, Field(ge=1, description="The paragraph's number, N in its [PN] label.")]
 """The number a paragraph is shown with in the numbered snapshot, counted from 1."""
@@ -180,7 +186,12 @@ class MarkupSpan(DomainModel):
     end_offset: Annotated[int, Field(ge=1)] = Field(
         description="Where the span ends (exclusive), in the paragraph's text."
     )
-    style: SpanStyle = Field(description="Underline (read aloud) or highlight (emphasised).")
+    style: SpanStyle = Field(
+        description=(
+            "highlight: the words read aloud in the round; underline: the argument around and between them, "
+            "not read aloud. Every highlight lies inside an underline."
+        )
+    )
     purpose: SpanPurpose | None = Field(
         default=None, description="What argumentative work the marked words do, when the model can say."
     )

@@ -27,6 +27,7 @@ from tests.evals.card_spans.invented_corpus import (
     LD_CARD,
     LD_INSIDE_WORDS_CARD,
     LD_PARTIAL_WORDS_CARD,
+    LD_REPROMPTED_CARD,
     PF_CARD,
     PINNED_VERSIONS,
     REPO_ROOT,
@@ -699,6 +700,43 @@ def test_the_detail_counts_the_boundaries_each_card_s_snap_moved(tmp_path: Path)
     assert moved == {"ld-901": 2, "pf-901": 0}
 
 
+SHARE_CHECK: Final = ("1.1.0", "1.3.0")
+SHARE_CHECK_OPTIONS: Final = ("--select-version", "1.1.0", "--markup-version", "1.3.0")
+SHARE_CHECK_STEM: Final = "card.select-1.1.0+card.markup-1.3.0__anthropic.claude-sonnet-4-6__dev"
+
+
+def test_from_card_markup_1_3_0_the_detail_records_each_card_s_first_and_kept_underline_share(
+    tmp_path: Path,
+) -> None:
+    """The PM's ruling Q1 of 2026-12-15 (v1-e09-t13). LD underlines 1 of its passage's 11 words, is asked
+    again and keeps 5 of 11, one call more; PF underlines 10 of 21 ("cargo vessels must wait offshore",
+    "approved a new dredging budget"), inside the band, and is asked once."""
+    world = build_invented_world(tmp_path, (LD_REPROMPTED_CARD, PF_CARD), BOTH_DEV, versions=SHARE_CHECK)
+    assert harness.main(world.cli_arguments(*SHARE_CHECK_OPTIONS)) == 0
+
+    rows = _rows(_report(world, SHARE_CHECK_STEM))
+    assert {case_id: (row["calls"], row["repairs"]) for case_id, row in rows.items()} == {
+        "ld-901": (3, 0),
+        "pf-901": (2, 0),
+    }
+    detail = json.loads((world.detail / SHARE_CHECK_STEM / "detail.json").read_text(encoding="utf-8"))
+    shares = {row["case_ids"][0]: row.get("underline_share") for row in detail["cards"]}
+    assert shares == {
+        "ld-901": {"first": pytest.approx(1 / 11), "kept": pytest.approx(5 / 11), "reprompted": True},
+        "pf-901": {"first": pytest.approx(10 / 21), "kept": pytest.approx(10 / 21), "reprompted": False},
+    }
+    ld_underline = detail["cards"][0]["model"]["underline"]
+    assert [LD_CARD.text[start:end] for start, end in ld_underline] == ["added twelve hundred seasonal jobs"]
+
+
+def test_before_card_markup_1_3_0_the_detail_records_no_underline_share(tmp_path: Path) -> None:
+    world = _round_one_world(tmp_path)
+    assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
+
+    detail = json.loads((world.detail / ROUND_ONE_STEM / "detail.json").read_text(encoding="utf-8"))
+    assert [row.get("underline_share", "absent") for row in detail["cards"]] == [None, None]
+
+
 def test_the_same_answer_at_1_0_0_is_cut_as_answered_and_the_snap_moves_nothing(tmp_path: Path) -> None:
     world = build_invented_world(
         tmp_path, (LD_INSIDE_WORDS_CARD,), {"ld-901": "dev"}, versions=BASELINE_VERSIONS
@@ -1063,6 +1101,7 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     "card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json": True,
     "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": True,
     "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json": True,
+    "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": True,
 }
 """Every committed card span report, and whether this checkout's replay must reproduce it; the others
 are records of what v1-e09-t09 recorded, cut before the markup snap and merge. The split-all 1.1.0
@@ -1071,7 +1110,8 @@ report that config/promoted.yaml names (v1-e09-t11) was replayed again by v1-e09
 from this checkout after the snap and merge, so it reproduces, as do its split-all report and the
 hybrid's (card.select on Sonnet 5.5, card.markup and model.repair on Sonnet 4.6). v1-e09-t16's four
 candidates (card.select 1.3.0 and 1.2.0 in the hybrid, each at effort medium and high) were replayed from
-this checkout after the snap and merge, so they reproduce."""
+this checkout after the snap and merge, so they reproduce. v1-e09-t13's candidate (card.markup 1.3.0 on
+Sonnet 5.5, card.select 1.1.0 on it too) was recorded and replayed from this checkout, so it reproduces."""
 
 
 def test_every_committed_report_is_listed_with_whether_it_reproduces() -> None:
@@ -1644,3 +1684,69 @@ def test_a_hybrid_replay_refuses_card_select_s_repair_answered_by_the_class_rout
         f"card.select was answered by {SONNET_4_6}, not by its route's model {SONNET_5_5}"
         in capsys.readouterr().err
     )
+
+
+# --------------------------------------------------------------------------------------------
+# A report is named by the models that answer it: a repair by the model of the call it repairs (v1-e09-t13)
+# --------------------------------------------------------------------------------------------
+
+
+def _both_card_prompts_on_5_5(tmp_path: Path) -> tuple[InventedWorld, Path]:
+    """The hybrid's world and routing copy with card.markup on card.select's route too: card.markup 1.3.0's
+    recording of 2026-12-15, where every call, its repairs included, was answered by Sonnet 5.5."""
+    world, routing_file = _hybrid_world(tmp_path)
+    assert _answer_prompt_on(world.cassettes / "complex_reasoning", "card.markup", SONNET_5_5) > 0
+    document = yaml.safe_load(routing_file.read_text(encoding="utf-8"))
+    document["prompt_routes"]["card.markup"] = dict(document["prompt_routes"]["card.select"])
+    routing_file.write_text(yaml.safe_dump(document), encoding="utf-8")
+    return world, routing_file
+
+
+def test_a_run_with_both_card_prompts_on_one_model_is_named_by_that_model_alone(tmp_path: Path) -> None:
+    """Sonnet 4.6 is the class route's model, but no call of the run goes to it: a repair goes on the route
+    of the call it repairs, so the name says Sonnet 5.5 and nothing else."""
+    world, routing_file = _both_card_prompts_on_5_5(tmp_path)
+
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+
+    report = _report(world, f"{PINNED}__{SONNET_5_5}")
+    assert report["answered_by"] == [SONNET_5_5]
+    assert set(report["prompt_routes"]) == {"card.select", "card.markup"}
+    assert not (world.reports / f"{HYBRID_STEM}.json").exists()
+    assert not (world.reports / f"{PINNED}__{SONNET_5_5}+{SONNET_4_6}.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("prompt_routes", "named"),
+    [
+        ({}, SONNET_4_6),
+        ({"card.select": SELECT_ON_5_5}, f"{SONNET_5_5}+{SONNET_4_6}"),
+        ({"card.select": SELECT_ON_5_5, "card.markup": SELECT_ON_5_5}, SONNET_5_5),
+        ({"card.select": {**SELECT_ON_5_5, "effort": "high"}}, f"{SONNET_5_5}@high+{SONNET_4_6}"),
+        ({"card.markup": SELECT_ON_5_5}, f"{SONNET_4_6}+{SONNET_5_5}"),
+        (
+            {
+                "card.select": SELECT_ON_5_5,
+                "card.markup": SELECT_ON_5_5,
+                "model.repair": {"model_id": "claude-r"},
+            },
+            SONNET_5_5,
+        ),
+        ({"model.repair": {"model_id": "claude-r"}}, f"{SONNET_4_6}+claude-r"),
+    ],
+    ids=[
+        "one-model",
+        "the-hybrid",
+        "both-card-prompts-on-5-5",
+        "the-hybrid-at-high",
+        "markup-alone-routed",
+        "a-repair-route-no-repair-takes",
+        "a-repair-route-both-repairs-take",
+    ],
+)
+def test_a_report_s_name_holds_each_model_a_call_of_the_run_is_sent_to(
+    prompt_routes: dict[str, dict[str, Any]], named: str
+) -> None:
+    route = {"model_id": SONNET_4_6, "effort": None}
+
+    assert harness.stem_model(route, prompt_routes) == named

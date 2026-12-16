@@ -12,6 +12,12 @@ v1-e09-t16's rule, on held-out selection F1 against that hybrid, paired by artic
 1.2.0 at effort high does (+0.089, +0.010 to +0.172, 10 cards), and the PM ruled the move on 2026-12-15,
 provisionally: dev cuts with 1.2.0 (config/profiles/dev.toml) at effort high, the route that candidate was
 measured on. Prod, prod routing and config/promoted.yaml do not move.
+
+v1-e09-t13's rule (the PM's ruling Q6 of 2026-12-15), on held-out macro means: dev's markup moves to
+card.markup 1.3.0 on Sonnet 5.5 only when its underline recall is at least Sonnet 4.6's, its selection F1 no
+more than 0.01 below the hybrid's, its refused cards no more than Sonnet 4.6's and its unsupported text rate
+0. The committed candidate's underline recall is 0.329 against 0.424, so it does not (case M2): dev's markup
+stays on 1.1.0 on Sonnet 4.6, with no card.markup route and no card_markup_version.
 """
 
 from __future__ import annotations
@@ -47,6 +53,10 @@ DEV_SELECT_REPORT: Final = (
     REPORTS / "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json"
 )
 """The candidate the PM moved dev to on 2026-12-15 (v1-e09-t16): card.select 1.2.0 on Sonnet 5.5 at high."""
+MARKUP_CANDIDATE_REPORT: Final = REPORTS / "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json"
+"""v1-e09-t13's candidate: card.select 1.1.0 and card.markup 1.3.0, both on Sonnet 5.5 at medium."""
+SELECTION_ALLOWANCE: Final = 0.01
+"""How far below the hybrid's held-out selection F1 the markup candidate's may be (v1-e09-t13, Q6)."""
 UNDERLINE_ALLOWANCE: Final = 0.10
 """How far below Sonnet 4.6's the hybrid's held-out underline recall may be and still go to dev (the PM's
 ruling of 2026-12-12 for a hybrid whose selection F1 holds)."""
@@ -159,3 +169,39 @@ def test_every_prompt_route_names_a_registered_prompt() -> None:
 def test_prod_routing_has_no_prompt_route() -> None:
     """The promotion manifest does not read prompt routes yet (follow-up work): prod has none."""
     assert RoutingPolicy.load(CONFIG / "model_routing.prod.yaml").prompt_routes == {}
+
+
+def _held_out_overall(report: Path) -> dict[str, Any]:
+    return json.loads(report.read_text(encoding="utf-8"))["aggregates"]["held-out"]["overall"]
+
+
+def test_the_committed_held_out_figures_put_card_markup_1_3_0_in_case_m2() -> None:
+    """Q6's inputs are the committed reports: every clause but underline recall holds, and that one fails."""
+    candidate, sonnet_4_6 = _held_out_overall(MARKUP_CANDIDATE_REPORT), _held_out_overall(PROMOTED_REPORT)
+    hybrid = _held_out(HYBRID_REPORT)
+    measured = json.loads(MARKUP_CANDIDATE_REPORT.read_text(encoding="utf-8"))
+
+    assert {prompt["prompt_id"]: prompt["version"] for prompt in measured["prompts"]}[
+        "card.markup"
+    ] == "1.3.0"
+    assert measured["answered_by"] == ["claude-sonnet-5-5"]
+    assert candidate["macro"]["selection_f1"] >= hybrid["selection_f1"] - SELECTION_ALLOWANCE
+    assert candidate["refused"] <= sonnet_4_6["refused"]
+    assert measured["unsupported_text_rate"] == 0
+    assert candidate["macro"]["underline_recall"] < sonnet_4_6["macro"]["underline_recall"]
+    assert (
+        round(candidate["macro"]["underline_recall"], 3),
+        round(sonnet_4_6["macro"]["underline_recall"], 3),
+    ) == (
+        0.329,
+        0.424,
+    )
+
+
+def test_under_case_m2_dev_marks_up_as_the_hybrid_does() -> None:
+    """No card.markup route and no card_markup_version: dev marks up with 1.1.0 on Sonnet 4.6."""
+    policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
+    profile = tomllib.loads((CONFIG / "profiles" / "dev.toml").read_text(encoding="utf-8"))
+
+    assert "card.markup" not in policy.prompt_routes
+    assert "card_markup_version" not in profile["models"]

@@ -634,6 +634,31 @@ def _card_select_version(settings: Settings, registry: PromptRegistry) -> str:
     return configured
 
 
+def _card_markup_version(settings: Settings, registry: PromptRegistry) -> str:
+    """The card.markup version `cut` marks up with: dev's `models.card_markup_version` when it is set, and
+    otherwise :data:`~debate_core.application.card_selection.CARD_MARKUP_VERSION`, the version
+    config/promoted.yaml pins, which prod always runs (its settings refuse the other) (`v1-e09-t13`).
+
+    A version no prompt file registers is refused here, before anything is fetched or asked.
+    """
+    from debate_core.application.card_selection import CARD_MARKUP_VERSION
+    from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID
+    from debate_core.integrations.models.errors import UnknownPromptError
+
+    configured = settings.models.card_markup_version
+    if configured is None:
+        return CARD_MARKUP_VERSION
+    try:
+        registry.get(CARD_MARKUP_PROMPT_ID, configured)
+    except UnknownPromptError as error:
+        raise ConfigurationError(
+            f"invalid configuration: models.card_markup_version names {CARD_MARKUP_PROMPT_ID}@{configured}, "
+            f"which no prompt file registers: {error}",
+            field="models.card_markup_version",
+        ) from error
+    return configured
+
+
 class EvidenceStoreNotConfigured(ConfigurationError):
     """This environment names no evidence bucket, so there is nothing for `store` to talk to.
 
@@ -1761,7 +1786,8 @@ class ServiceContainer:
         The prompts are read from the committed `prompts/`: an installed build's bundled copy
         (`scripts/stamp_build.py`), or that of the source checkout this code runs from. A run with
         neither is refused before anything is fetched, as is a format profile directory that does not
-        load, and a `models.card_select_version` no prompt file registers (`v1-e09-t16`).
+        load, and a `models.card_select_version` (`v1-e09-t16`) or `models.card_markup_version`
+        (`v1-e09-t13`) no prompt file registers.
 
         Crossref's transport is the network in every real run. A test registers its own under
         `"crossref_transport"` before the command runs, as `fetch`'s tests do for the fetcher.
@@ -1806,6 +1832,7 @@ class ServiceContainer:
             selector=CardSelector(
                 StructuredOutputGuard(self._card_model_router(registry), registry),
                 select_version=_card_select_version(settings, registry),
+                markup_version=_card_markup_version(settings, registry),
             ),
             citations=CitationService(
                 articles=articles, snapshots=snapshots, edit_log=_NoCardEditsYet(), doi_metadata=doi_client

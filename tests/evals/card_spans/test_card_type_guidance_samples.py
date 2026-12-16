@@ -223,12 +223,15 @@ def test_a_sample_s_report_replays_as_recorded_under_its_own_name(
 ) -> None:
     world = _world(tmp_path, UNGUIDED)
     assert harness.main(world.cli_arguments(*_options(UNGUIDED, "--sample", "3"))) == 0
-    report = world.reports / f"{UNGUIDED_STEM}__sample-3.json"
+    stem = f"{UNGUIDED_STEM}__sample-3"
+    report = world.reports / f"{stem}.json"
+    shutil.rmtree(world.detail)
     capsys.readouterr()
 
     assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
 
-    assert f"this replay reproduces {report}" in capsys.readouterr().out
+    assert f"{stem}: this replay reproduces {report}" in capsys.readouterr().out
+    assert sorted(path.name for path in world.detail.iterdir()) == [stem], "the detail of sample 3, by name"
     assert harness.main(world.cli_arguments("--as-recorded", str(report), "--sample", "1")) == 2
 
 

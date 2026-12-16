@@ -894,9 +894,22 @@ C5. Please confirm the 16 gold entries in the table "The gold entries the coach 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (as a partial close)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-16. The session recorded the review at the PM's request, as the PM
+wrote it.
 
 **Notes:**
+
+* ac1 PASS. The deterministic arm wired into cut per Q8 A (+0.043 [+0.013, +0.083], no field falls)
+  is accepted; ac2 stays open for the operator's dev then held-out recordings of cite.choose 1.0.0.
+* Deviations 1-12 CONFIRMED.
+  * 1: C1 B's checked paraphrase is what the coach ruled.
+  * 3: acceptable while models.cite_choose_version is unset everywhere; before it is set in dev, the
+    report names the exposure again.
+  * 7: falling open on a budget refusal is accepted because the eval refuses to score any fall-open.
+  * 8: the draft prompt is released and locked by the PM only if ac2 passes.
+  * 11: the whole selection is left to the PR's CI under agreement 10.
+* Recording runs on a non-Wednesday, after t17's recording that day when both run, within dev's $10.
+* Commit, leave the Goal InProgress.

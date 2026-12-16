@@ -131,7 +131,7 @@
       "type": "object"
     },
     "CitationFieldSource": {
-      "description": "Where one citation field's value was harvested from.\n\nRecorded per field so an export can mark exactly which parts of a cite are unverified. A model\nis never a source: authors, credentials, publications and dates are harvested deterministically\nor left missing (architecture proposal §8).",
+      "description": "Where one citation field's value was harvested from.\n\nRecorded per field so an export can mark exactly which parts of a cite are unverified. Authors,\ncredentials, publications and dates are harvested deterministically or left missing (architecture\nproposal §8). A model may only choose among what was harvested, or write quals from a bio or byline\nthe page states, and every field it touches is `model` and never verified (`v1-e09-t20`).",
       "enum": [
         "meta_tag",
         "json_ld",
@@ -140,6 +140,7 @@
         "byline",
         "retrieval",
         "heuristic",
+        "model",
         "missing"
       ],
       "title": "CitationFieldSource",

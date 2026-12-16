@@ -155,16 +155,27 @@ search_results = st.builds(
 
 
 def citation_fields[T](values: st.SearchStrategy[T]) -> st.SearchStrategy[CitationField[T]]:
-    """Citation fields that satisfy the provenance invariants: missing, present or verified."""
+    """Citation fields that satisfy the provenance invariants: missing, present, a model's, or verified."""
     missing = st.just(CitationField[T]())
     harvested = st.builds(
         CitationField[T],
         value=values,
         source=st.sampled_from(
-            [source for source in CitationFieldSource if source is not CitationFieldSource.MISSING]
+            [
+                source
+                for source in CitationFieldSource
+                if source not in (CitationFieldSource.MISSING, CitationFieldSource.MODEL)
+            ]
         ),
         verified=st.just(False),
         raw=optional_text,
+    )
+    chosen_by_a_model = st.builds(
+        CitationField[T],
+        value=values,
+        source=st.just(CitationFieldSource.MODEL),
+        verified=st.just(False),
+        raw=non_empty_text,
     )
     verified = st.builds(
         CitationField[T],
@@ -173,13 +184,14 @@ def citation_fields[T](values: st.SearchStrategy[T]) -> st.SearchStrategy[Citati
             [
                 source
                 for source in CitationFieldSource
-                if source not in (CitationFieldSource.MISSING, CitationFieldSource.HEURISTIC)
+                if source
+                not in (CitationFieldSource.MISSING, CitationFieldSource.HEURISTIC, CitationFieldSource.MODEL)
             ]
         ),
         verified=st.just(True),
         raw=optional_text,
     )
-    return missing | harvested | verified
+    return missing | harvested | chosen_by_a_model | verified
 
 
 citations = st.builds(

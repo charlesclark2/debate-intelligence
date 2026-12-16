@@ -174,9 +174,10 @@ class DatePrecision(StrEnum):
 class CitationFieldSource(StrEnum):
     """Where one citation field's value was harvested from.
 
-    Recorded per field so an export can mark exactly which parts of a cite are unverified. A model
-    is never a source: authors, credentials, publications and dates are harvested deterministically
-    or left missing (architecture proposal §8).
+    Recorded per field so an export can mark exactly which parts of a cite are unverified. Authors,
+    credentials, publications and dates are harvested deterministically or left missing (architecture
+    proposal §8). A model may only choose among what was harvested, or write quals from a bio or byline
+    the page states, and every field it touches is `model` and never verified (`v1-e09-t20`).
     """
 
     META_TAG = "meta_tag"
@@ -202,6 +203,11 @@ class CitationFieldSource(StrEnum):
 
     HEURISTIC = "heuristic"
     """Inferred from a weaker signal such as a URL slug. Never counts as verified."""
+
+    MODEL = "model"
+    """Chosen by a model among the harvested candidates, or quals a model wrote from a bio or byline the
+    page states (`v1-e09-t20`). Never counts as verified, and `raw` always names the prompt and what it
+    chose from. A build before `v1-e09-t20` refuses a card or DOCX manifest that carries it."""
 
     MISSING = "missing"
     """No value was found. The cite shows the gap instead of inventing a value."""

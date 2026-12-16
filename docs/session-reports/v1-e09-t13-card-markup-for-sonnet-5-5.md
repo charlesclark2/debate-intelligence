@@ -906,3 +906,18 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * The affected set stopped at 600 s at 98% of the not-slow pass with no failure (every file reached via `enums.py`); the directly reached parts pass by name. Left to CI, as the report says. Run it again after the sync.
 * Next, in order: t16 merges; `scripts/task sync`; the dev-only `card_markup_version` setting, unset, red first; the affected set again; the operator's two recording blocks, one at a time; the comparison into docs/data and Q6's rule applied; then a later review and plain `scripts/task pr`.
 * The two pyright errors in `tests/evals/card_spans/runner.py` join the existing follow-up to put the eval files under pyright's include (E41, P3).
+
+**Verdict:** ACCEPTED (final)
+
+**Reviewed by / date:** PM, 2026-12-15 (Chicago)
+
+**Notes:**
+
+* Q6 applied correctly: case M2, so dev's markup stays on the hybrid. Either selection floor (0.568758 or the ruling's quoted 0.568704) gives the same case.
+* Deviation 1 stays CONFIRMED. Deviation 2 CONFIRMED: `stem_model` names a repair by the route it is sent on.
+* The held-out rerun counts as the one held-out recording: the first attempt stopped at the daily limit with no report, and its answers were never read. The one-command $15 daily override is accepted.
+* The affected set stopped at 600 s at 96% of the not-slow pass with no failure; the rest is left to CI.
+* Follow-ups for the next PM batch:
+  * a recall-aimed markup candidate (effort high, or 1.3.1 naming what to underline in each passage), held-out once each, only if the PM files it;
+  * `PAIRED_METRICS` widened to underline precision, highlight and read text;
+  * the two `runner.py` pyright errors stay with the E41 P3 follow-up.

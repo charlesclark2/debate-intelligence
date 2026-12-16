@@ -1172,5 +1172,64 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state
+    - id: t53
+      kind: Task
+      name: 'The CLI pull tests pace on a shared fake clock, not the real one'
+      description: >-
+        A shared fake-clock fixture paces every CLI pull test, so none sleeps on the real
+        clock.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t53-cli-pull-tests-pace-on-a-fake-clock.yaml
+        goalRef: v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock
+      dependsOn:
+      - t51
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock
+    - id: t54
+      kind: Task
+      name: 'The bucket-mode tests spend less CPU on botocore sessions and moto''s version listing'
+      description: >-
+        Bucket-mode tests share botocore's loader and page less, and the directory's time is
+        recorded before and after.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t54-bucket-mode-tests-reuse-botocore-sessions.yaml
+        goalRef: v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions
+      dependsOn:
+      - t51
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions
+    - id: t55
+      kind: Task
+      name: 'A run lock''s renewal can be stopped through a public call, without a write'
+      description: >-
+        The run lock offers a public stop for its renewal, used by the bucket-mode fixture.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t55-a-locks-renewal-stops-without-a-write.yaml
+        goalRef: v1-e40-t55-a-locks-renewal-stops-without-a-write
+      dependsOn:
+      - t51
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t55-a-locks-renewal-stops-without-a-write reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t55-a-locks-renewal-stops-without-a-write
 status:
   phase: Pending

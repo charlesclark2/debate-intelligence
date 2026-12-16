@@ -1,0 +1,108 @@
+# TASK v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in - Kritik guidance is tested once five kritik golden cards are in
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Kritik guidance is tested once five kritik golden cards are in"
+spec:
+  # Filed by the PM, 2026-12-16, from v1-e09-t17's Q12 A (session report, Follow-up work), with Q8
+  # A's separate kritik set.
+  description: >-
+    v1-e09-t17 drafted a kritik paragraph for card.select's type guidance from the coach's
+    Foucault 1AC, but only 2 of its cards could be labelled (cards 8 and 9), short of 5, so
+    1.4.0 renders no kritik block. First, the golden labeller names and tolerates small breaks
+    between a card and its article: cards 3 and 6 hold 95-96% of their 6-word runs in their
+    stored article but stop matching at 10 and 22 places (likely reference markers). It says
+    where each break is, by offset and length only, and accepts a card whose breaks are each
+    under a set length, which the session proposes with the counts. Second, retry the Lancaster
+    record page and its accepted-manuscript PDF (cards 4 and 5, one article) once robots.txt on
+    eprints.lancs.ac.uk can be read; the block is in t17's report. Third, card 8 is added only
+    on the coach's attestation, since its cite carries another cutter's mark. With 3, 6, 8 and 9
+    that is 4 cards; with 4 and 5, 6. Once 5 are in, they form a separate kritik set
+    (tests/fixtures/golden_cards_kritik/, its own split and types files, t17's Q8 A),
+    card.select gets the kritik paragraph waiting in t17's report as a new version, and kritik
+    is judged as a type under t17's go rule. The reading is in-sample, since the paragraph was
+    drafted from these cards, and the report says so. If fewer than 5 can be added, the task
+    stops for the PM with the count.
+  priority: 2
+  constraints:
+    packages:
+      - scripts/label_golden_card.py
+      - scripts/import_golden_card.py
+      - tests/scripts
+      - tests/fixtures/golden_cards_kritik
+      - tests/evals/card_spans
+      - prompts/card
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/data
+    forbidden:
+      - Changing the 30-card corpus, split.json, card_types.json or any committed report
+      - Changing an existing card.select or card.markup version, a route or an effort
+      - A fetch that robots.txt refuses or that could not read robots.txt
+      - A live model call by a session (the operator records)
+  context:
+    - kind: TaskRef
+      name: v1-e09-t17-card-type-guidance-oracle-experiment
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The labeller reports each break by offset and length and accepts a card whose breaks
+        are all under the ruled length, by tests on made-up text shown failing first; cards
+        3 and 6 label, or the report says why not.
+    - id: ac2
+      description: >-
+        At least 5 kritik cards are in a separate kritik set with its own split and types
+        files, with card 8 only on the coach's attestation; else the task stops for the PM
+        with the count.
+    - id: ac3
+      description: >-
+        card.select's kritik paragraph, as a new version, is recorded against the base on
+        the kritik set (operator) and judged under t17's go rule as a type, reported as
+        in-sample.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The labeller tolerates small breaks, Lancaster is retried, card 8 is added on the coach's
+    attestation, and the kritik paragraph is tested once five kritik cards are in.
+  goalRef:
+    name: v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+  graph:
+    nodes:
+      - id: kritik-guidance-tested-once-five-kritik-cards-are-in
+        kind: Task
+        name: Kritik cards and guidance
+        description: >-
+          The labeller tolerates small breaks, Lancaster is retried, card 8 is added on
+          the coach's attestation, and the kritik paragraph is tested once five kritik
+          cards are in.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Kritik cards and guidance tests pass
+            command: uv
+            args: [run, pytest, tests/scripts, tests/evals/card_spans, -k, kritik or label]
+status:
+  phase: Pending

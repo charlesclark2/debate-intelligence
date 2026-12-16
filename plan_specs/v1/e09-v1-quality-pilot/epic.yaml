@@ -539,5 +539,150 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t21-extraction-keeps-the-whole-argument
+    - id: t22
+      kind: Task
+      name: 'A cutter''s mark written as a bare word or initials after a cite''s closing bracket is scrubbed from the golden cards'
+      description: >-
+        The golden-card scrub removes a cutter's mark written as a bare word or initials
+        after a cite's closing bracket, and the 14 cases found are re-scrubbed.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml
+        goalRef: v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed
+      dependsOn:
+      - t01
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed
+    - id: t23
+      kind: Task
+      name: 'The committed-reports pin compares the markup answer schema a repair carries, and the reports it then marks are replayed or re-recorded'
+      description: >-
+        The committed-reports pin compares the markup answer schema a repair carries, and
+        the reports it marks are replayed, re-recorded or pinned as records.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t23-committed-reports-pin-compares-the-markup-answer-schema.yaml
+        goalRef: v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema
+      dependsOn:
+      - t13
+      - t16
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema
+    - id: t24
+      kind: Task
+      name: 'Kritik guidance is tested once five kritik golden cards are in'
+      description: >-
+        The labeller tolerates small breaks, Lancaster is retried, card 8 is added on the
+        coach's attestation, and the kritik paragraph is tested once five kritik cards are
+        in.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml
+        goalRef: v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+      dependsOn:
+      - t17
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+    - id: t25
+      kind: Task
+      name: 'Every cut starts at its paragraph''s first word, typed or not'
+      description: >-
+        CardSelector moves every cut's first passage back to its paragraph's first word,
+        offsets only, measured by replay.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t25-a-cut-starts-at-its-paragraphs-first-word.yaml
+        goalRef: v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word
+      dependsOn:
+      - t17
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word
+    - id: t26
+      kind: Task
+      name: 'A card.markup candidate aimed at underline recall on Sonnet 5.5, held-out once'
+      description: >-
+        Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1),
+        recorded on dev and held-out once each, against t13's thresholds.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml
+        goalRef: v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+      dependsOn:
+      - t13
+      - t17
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t26-a-markup-candidate-aimed-at-underline-recall reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+    - id: t27
+      kind: Task
+      name: 'The paired comparison prints intervals for underline precision, highlight and read text'
+      description: >-
+        PAIRED_METRICS gains underline precision, highlight and read text, with
+        highlight-free cards left out of highlight.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t27-paired-metrics-cover-underline-precision-highlight-and-read-text.yaml
+        goalRef: v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text
+      dependsOn:
+      - t17
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text
+    - id: t28
+      kind: Task
+      name: 'pf-003''s golden label starts at its paragraph''s first word'
+      description: >-
+        pf-003 is relabelled from its paragraph's first word with the coach, and the
+        committed reports are replayed or pinned.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t28-pf-003s-label-starts-at-its-paragraphs-first-word.yaml
+        goalRef: v1-e09-t28-pf-003s-label-starts-at-its-paragraphs-first-word
+      dependsOn:
+      - t17
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t28-pf-003s-label-starts-at-its-paragraphs-first-word reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t28-pf-003s-label-starts-at-its-paragraphs-first-word
 status:
   phase: Pending

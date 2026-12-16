@@ -57,8 +57,10 @@ spec:
         After the ruling, a backfile card is found, shows its season and its provenance
         line, and is gone within five minutes of a removal; the cold start stays within
         ADR-0019's target; tests shown failing first.
+        (PM record 2026-12-16.) ac2 (c) measured by the operator's after-measurement AM1 to AM5,
+        2026-12-14 to 2026-12-15 (CT); recorded in the session report's Operator records.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

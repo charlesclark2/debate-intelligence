@@ -20,6 +20,11 @@ spec:
     and model.repair stay on Sonnet 4.6. Doctor, the promotion manifest's summary and the first-
     call smoke still read only the task-class routes, so they report card.select on 4.6. Make
     each read prompt_routes and show a prompt's route where it differs from its class's.
+    (PM amendment 2026-12-16, from v1-e09-t16's PM review.) Since v1-e09-t16 a prompt's repairs
+    follow its prompt route, so card.select's repairs go to Sonnet 5.5 on dev: doctor and the
+    first-call smoke show the repair's route too. Also correct the comment in
+    config/model_routing.dev.yaml that says the Claude key is read from the checkout's .env:
+    since v1-e05-t25 it lives in ~/.debate-research/dev.env. A comment only; no route changes.
   priority: 3
   constraints:
     packages:
@@ -29,6 +34,7 @@ spec:
       - scripts
       - tests/scripts
       - docs/runbooks
+      - config/model_routing.dev.yaml
     forbidden:
       - A live request or model call in a test
       - Changing a route
@@ -41,6 +47,11 @@ spec:
       description: >-
         doctor, the promotion summary and the first-call smoke each name card.select's own
         route on dev's routing file, by tests shown failing first.
+    - id: ac2
+      description: >-
+        doctor and the first-call smoke name card.select's repair route on dev's routing
+        file, by tests shown failing first, and dev's routing comment names
+        ~/.debate-research/dev.env as where the key is read.
 status:
   phase: Pending
 ---

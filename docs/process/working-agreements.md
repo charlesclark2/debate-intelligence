@@ -357,6 +357,17 @@ tests its changes reach, and the whole selection runs once per merge instead (`v
   at a load near 50 after its alarm (`v1-e41-t05`). The group kill reaches all of them, and the
   limit still goes on `.venv/bin/python`, which skips uv's sync. A process that starts its own
   session or process group escapes the kill; pytest, xdist and the subprocesses of a test do not.
+  * **`packages/debate_cli/tests/bucket_mode` does not fit the 115-second bound** (the PM's note of
+    2026-12-16, from `v1-e40-t51`). Run whole under `-n auto` it takes 120 to 312 seconds on the
+    operator's Mac, CPU-bound, so a stop at 115 seconds there looks like a hang and is not one. A
+    session that changes that directory runs the files it changed at 115 seconds, and the whole
+    directory, when it must, at 400 (`hard_stop.py 400`). The affected set's 600 seconds is
+    unchanged.
+  * **A stop that reads "then sent KILL" can be harmless.** A test that runs a command holding the
+    bucket lock turns the group's TERM into `RunTerminated` inside pytest
+    (`debate_cli/bucket_lock.py`'s SIGTERM handler), and pytest carries on, so the stop needs the KILL
+    5 seconds later. The run was still stopped at its limit; read it as a timeout, not a crash
+    (`v1-e40-t51`).
 * **Tests that share process-wide state are checked in one process.** A logging filter, a logger's
   handlers or any module-level registry is shared by every test in an xdist worker, so a test can
   pass or fail, or a leak can be hidden, by which other suite ran first. When a task's tests assert

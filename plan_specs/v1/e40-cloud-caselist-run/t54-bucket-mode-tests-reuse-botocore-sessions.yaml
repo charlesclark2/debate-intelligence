@@ -1,0 +1,77 @@
+# TASK v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions - The bucket-mode tests spend less CPU on botocore sessions and moto's version listing
+# Epic: E40 — Weekly Caselist Run in the Cloud | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+  annotations:
+    debate/title: "The bucket-mode tests spend less CPU on botocore sessions and moto's version listing"
+spec:
+  # Filed by the PM, 2026-12-16, from v1-e40-t51's follow-ups (the PM's review, 2026-12-14).
+  description: >-
+    packages/debate_cli/tests/bucket_mode takes 120-312 s under -n auto once the sleeps are
+    gone, CPU-bound: each command builds new botocore sessions, each re-listing every service
+    model on disk (11,538 listdir calls in one test), and moto's list_object_versions
+    deep-copies the whole bucket on each page, which makes the longest tests (13-46 s under
+    xdist). Cut that cost (a shared botocore loader or session per test process, fewer pages or
+    objects where a test does not need them), and record the directory's time before and after.
+  priority: 3
+  constraints:
+    packages:
+      - packages/debate_cli/tests
+      - debate_cli
+    forbidden:
+      - Live AWS in a test
+      - Skipping or deselecting a test
+      - Weakening what a test asserts
+  context:
+    - kind: TaskRef
+      name: v1-e40-t51-moto-lock-tests-hang-intermittently
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The bucket_mode directory's wall time under -n auto falls, measured before and after
+        on the same machine, with the same tests passing.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+spec:
+  description: >-
+    Bucket-mode tests share botocore's loader and page less, and the directory's time is
+    recorded before and after.
+  goalRef:
+    name: v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions
+  graph:
+    nodes:
+      - id: bucket-mode-tests-reuse-botocore-sessions
+        kind: Task
+        name: Bucket-mode CPU
+        description: >-
+          Bucket-mode tests share botocore's loader and page less, and the directory's
+          time is recorded before and after.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Bucket-mode CPU tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests/bucket_mode]
+status:
+  phase: Pending

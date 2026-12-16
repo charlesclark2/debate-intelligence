@@ -1,0 +1,74 @@
+# TASK v1-e40-t55-a-locks-renewal-stops-without-a-write - A run lock's renewal can be stopped through a public call, without a write
+# Epic: E40 — Weekly Caselist Run in the Cloud | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e40-t55-a-locks-renewal-stops-without-a-write
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+  annotations:
+    debate/title: "A run lock's renewal can be stopped through a public call, without a write"
+spec:
+  # Filed by the PM, 2026-12-16, from v1-e40-t51's follow-ups (the PM's review, 2026-12-14).
+  description: >-
+    v1-e40-t51's fixture stops a lock's renewal thread by reaching its private _stop_renewing
+    and _renewer, which the PM accepted for now. Give the lock a public way to stop renewing
+    without writing to the lock, and use it in the fixture.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+    forbidden:
+      - A write to the lock object from the stop
+      - Live AWS in a test
+  context:
+    - kind: TaskRef
+      name: v1-e40-t51-moto-lock-tests-hang-intermittently
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A public call stops the renewal thread without a write, and the fixture no longer
+        reaches a private name, by tests shown failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e40-t55-a-locks-renewal-stops-without-a-write-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+spec:
+  description: >-
+    The run lock offers a public stop for its renewal, used by the bucket-mode fixture.
+  goalRef:
+    name: v1-e40-t55-a-locks-renewal-stops-without-a-write
+  graph:
+    nodes:
+      - id: a-locks-renewal-stops-without-a-write
+        kind: Task
+        name: Public renewal stop
+        description: >-
+          The run lock offers a public stop for its renewal, used by the bucket-mode
+          fixture.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Public renewal stop tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests/bucket_mode, -k, lock]
+status:
+  phase: Pending

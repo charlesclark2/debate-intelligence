@@ -1088,3 +1088,77 @@ wrote it.
   and 3 run under dev's $10 day, shared with v1-e09-t20, per Q3's rule.
 * The affected set stopped at 600 s at 97% with no failure; the rest goes to CI.
 * ac1's paired result and ac2 stay open. The Goal stays InProgress.
+
+## After the sync with dev (2026-12-16, appended after the PM's review)
+
+The operator's `scripts/task sync` stopped twice on conflicts with v1-e09-t13's merge (`d6ed0d0`).
+The session resolved both and the rebase finished (23 commits on `origin/dev`):
+
+* **`card_selection.py`:** t13's `MARKUP_SHARE_CHECK_FROM_VERSION` and this task's
+  `CARD_TYPE_FROM_VERSION` were added at the same place. Both are kept, and both are exported.
+* **`scripts/run_card_span_eval.py`:** t13 renamed `_stem_model` to `stem_model`. The sample
+  suffix now follows `stem_model`'s stem.
+
+**Checks after the sync:**
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/application/test_card_type_guidance.py packages/debate_core/tests/application/test_card_select_candidates.py tests/evals/card_spans -q -p no:cacheprovider` | `325 passed in 7.18s` |
+| `uv run --frozen python scripts/lock_prompts.py --check`; `ruff format --check .`; `ruff check .` | exit 0; `2371 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports`; `scripts/check_thin_handlers.py` | `Contracts: 22 kept, 0 broken.`; `OK: 79 CLI command and API route handlers within 25 statements` |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, after the sync | `853 of 853 test files (100.0%) chosen in 27.8 s from 14 changed files`, through the root conftest's import of `settings.py` as before: `11 workers [25889 items]`. **The 600-second bound stopped it at 98%** (exit 124), with 25,414 passed and no failure or error printed, at a load average of 20 to 42 from other work on the Mac. The rest goes to the pull request's `ci` (agreement 10). |
+
+### Day 1 no longer replays from the synced branch
+
+Day 1's two recordings were replayed again on the synced code, as before, into a folder outside
+every checkout. Each stopped at its first markup repair with exit 2 and
+`MissingFixtureError: no recorded answer for prompt model.repair@1.0.0`. Before the sync, both
+reproduced.
+
+**The cause is t13's change to the markup answer's schema, not this branch.** t13 raised
+`MAX_MARKUP_SPANS` from 100 to 300 and reworded `MarkupSpan.style`'s description (highlight is now
+"the words read aloud", underline "the argument around and between them"). A `model.repair` request
+carries the answer's whole JSON schema as a variable, so every markup repair's cassette key changed.
+The markup and select calls themselves still replay. This branch does not change
+`selection_contract.py` (`git diff origin/dev HEAD` on it is empty).
+
+**t16's committed baseline is affected the same way.** `--as-recorded` on
+`card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json`, from
+t16's cassettes and into a scratch folder, stopped at the same error (exit 2). That report is pinned as
+reproducing in `COMMITTED_REPORTS_REPRODUCE`, and the pin test still passes: it compares prompt bodies
+and the markup revision, not the repair's schema. The other committed reports were not checked.
+
+**What it means for the experiment.**
+
+* **The go rule reads underline F1** (Q1 B), and the schema the markup model sees now describes
+  underline and highlight differently. A Day 1 recorded on the old schema and Days 2 and 3 on the new
+  one would mix two markups in each arm.
+* **Selection is unaffected:** card.select's calls carry no markup schema.
+* **Each day's pair shares one schema,** so the arms stay balanced within a day either way.
+
+**Q13 for the PM** is in the relay below. The Day 2 and Day 3 blocks wait for its answer.
+
+```text
+v1-e09-t17, after the sync with dev (report: "After the sync with dev").
+
+Q13. t13's merge changed the markup answer's schema (300 spans; underline/highlight reworded). A
+     model.repair request carries that schema, so Day 1's markup repairs no longer replay from the
+     synced branch (both recordings: MissingFixtureError on model.repair, exit 2). Selection calls
+     are unaffected. Q1 B's go rule reads underline F1.
+  A (recommended): re-record Day 1 on the synced code, so all three days share one schema. The old
+     Day 1 stays outside the checkout as a record, uncompared. Cost: one more pair, about $3.55,
+     under dev's $10 day shared with v1-e09-t20. Three non-Wednesday days from Thursday 2026-12-17.
+  B: keep Day 1. Commit its reports as records that do not reproduce (pinned False), replayed from
+     the pre-sync commit; Days 2 and 3 record on the new schema. Selection is comparable across days;
+     the underline reading mixes two schemas, balanced across the arms within each day.
+  Why A: the go rule's underline clause then reads one markup, and every committed report reproduces
+  from the merged checkout, for $3.55.
+
+Also for the PM, not this task's to fix: t16's committed 1.2.0-high baseline
+(card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json) no
+longer replays from dev since t13's merge, for the same reason, while COMMITTED_REPORTS_REPRODUCE
+still pins it True: the pin compares prompt bodies and the markup revision, not the repair's schema.
+A follow-up could add the markup schema to what the pin compares, and replay or re-record the
+reports it then marks. The other committed reports were not checked.
+```

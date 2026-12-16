@@ -5,47 +5,244 @@
 | Task | `v1-e09-t20-cite-accuracy-measured-and-quals-written` — Cite accuracy is measured, dates come from htmldate, and quals are written from the author's bio |
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t20-cite-accuracy-measured-and-quals-written.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t20-cite-accuracy-measured-and-quals-written.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
-| Branch | `task/v1-e09-t20-cite-accuracy-measured-and-quals-written` |
-| Session status | PROPOSAL: waiting for the PM's rulings and the coach's answers. Nothing is built; the Goal stays `InProgress` |
+| Branch | `task/v1-e09-t20-cite-accuracy-measured-and-quals-written`, synced onto `dev` at `dac524a` (t17's merge) on 2026-12-16 |
+| Session status | PARTIAL: built and checked; ac2 waits for the operator's recordings (dev first). The Goal stays `InProgress` |
 
 ## Summary
 
-This is the proposal the task starts with. No code, test, prompt or fixture has changed, and no model
-was called. Everything below comes from reading the repository and from one read-only offline
-measurement on the operator's Mac (method in [What was measured](#what-was-measured-for-it)).
+Everything the rulings of 2026-12-15 asked a session to do is built, tested red first and checked. What
+is left is the operator's two recordings of `cite.choose` 1.0.0, dev first and then held-out, and the
+comparison that rules ac2. No model was called.
 
-**What the measurement says.** Today's cite was scored against a draft gold that I wrote by hand from
-each team cite. That gold is not confirmed by the coach yet, so every figure is provisional:
-
-* author 0.66 (first author right on 20 of 30 cards), date 0.78, title 0.86, publication 0.73;
-* quals 0.08: the cite has quals on 4 of 30 cards, and the team wrote quals on 25;
-* an equal-weight cite score of 0.62.
-
-**The proposal:**
-
-* **A cite metric** over a hand-written, coach-confirmed gold file. Each of the five fields is scored
-  per card, with stated rules for name order, date precision and near-misses.
-* **htmldate as a date of last resort** on HTML pages. On these pages it fills 2 of 3 missing dates,
-  agrees with all 24 dates the page already states, and gives no wrong date. PDFs get their own date
-  candidates, because htmldate reads only HTML.
-* **One model call per cut card, `cite.choose` 1.0.0, on `high_volume` (Haiku 4.5).** It answers only
-  candidate numbers and offsets into the page's own byline and bio text, never free text. Every field
-  it changes is unverified.
-* **Recording costs pennies.** About $0.10 for the dev split and $0.05 for held-out, each capped at
-  $1, which leaves t17's share of dev's $10 a day intact.
+* **ac1 passes.** The cite metric scores author, date, title, publication and quals against the
+  coach-confirmed gold. Its tests failed first against a skeleton (53 failed, 8 passed), then passed
+  (61). Today's pipeline scores **0.630** on the 30 golden cards, recorded in
+  [`docs/data/cite-accuracy.md`](../data/cite-accuracy.md).
+* **The deterministic arm is wired into `cut`:** htmldate, a PDF's metadata, month dates, and the
+  harvester fixes. It raises the cite score to **0.672**, paired +0.043 [+0.013, +0.083] on all 30 cards.
+  The date field goes from 0.783 to 0.900. It fails ac2's rule only on (d): quals are present on 4
+  cards, as before, because quals are the model step's work.
+* **The model step `cite.choose` 1.0.0 is built.** It runs on `high_volume`, which is Haiku 4.5 on
+  Bedrock. It chooses among the harvested author and date candidates, or reads the author's name in a
+  region of the page. It writes quals as a short paraphrase (the coach's C1 B) that every capitalized
+  word and number of which must stand in the regions it cites.
+  * Every field it changes has the new source `model` (Q5), which the domain refuses to mark verified.
+  * Any failure leaves the harvested cite.
+  * The prompt is a draft, and it reaches `cut` only through `models.cite_choose_version`, a dev-only
+    setting. Every profile leaves it unset, and prod refuses it.
+* **Recording costs pennies.** About $0.06 for the 20 dev cards (capped at $0.50) and $0.03 for the 10
+  held-out cards (capped at $0.25), out of dev's $10 a day shared with t17. The dev block is
+  [below](#the-operators-recording-blocks-dev-first-one-at-a-time). It cannot run today, a Wednesday.
+* **The whole affected selection was not run**, because the script refuses it. This task edits
+  `packages/debate_core/pyproject.toml`, which it calls shared test ground, and the settings model,
+  which reaches the root conftest (864 of 864 files). Under agreement 10 that run is the pull request's
+  `ci`. In its place I ran every test file that imports a changed module, plus the architecture and
+  spec tests, to the end under the 600-second bound, before and after the sync
+  ([Checks](#checks-run-before-this-report)).
 
 **What to look at first:**
 
-1. [Q1](#questions-for-the-pm): 14 of the 31 committed golden cites still end in what look like
-   debaters' names or initials, in `expected.json` and `team-card.docx`. The repository is public.
-   This is outside this task; it needs a decision now.
-2. Q5 and Q6: how a field a model touched is recorded. It is never verified either way. The choice
-   is between a new source value (a change to the published card schema) and the existing
-   `heuristic`.
-3. Q8, scope: any change to what `cut` produces needs `debate_cli`'s container. That file is outside
-   this task's packages.
+1. [Deviations](#deviations-from-the-spec), especially two:
+   * the coach's C1 B changed the design from spans to a checked paraphrase;
+   * two published schemas outside the listed packages were regenerated with the new source value.
+2. ac2's rule: [the recording blocks](#the-operators-recording-blocks-dev-first-one-at-a-time) and what
+   the session does after them.
 
-## Proposal for the PM's ruling
+## The rulings of 2026-12-15, and how each was applied
+
+| Ruling | Applied as |
+|---|---|
+| C1 B: quals are a short paraphrase a model writes | `CiteChoice.quals` is text of at most 30 words, checked: every word with a capital letter or a digit (a possessive 's aside) must stand in a region the quals cite, and the code refuses the answer otherwise. A field nothing on the page states stays missing (the spec's forbidden "invented with no harvested source"). |
+| C2 A: role and institution, about 20 words | the prompt asks for about 20; the check refuses more than 30 |
+| C3 A: up to three authors, "; " | at most 3 quals; several authors print as "Name, quals; Name, quals" in author order |
+| C4 A: a later role as the page states it | the prompt takes the role as stated; quals are never verified |
+| C5: the gold confirmed | `tests/evals/cites/cite_gold.json`, every entry `confirmed`; three readings are noted under Deviations |
+| Q1 A: the scrub fix is the PM's own task | the gold copies no cutter mark; the 14 cases' fixtures are untouched |
+| Q2 A, Q3 A | the gold file and the metric as proposed |
+| Q4 A | htmldate is the last resort on pages, `heuristic`, fast search, original date, no date after the retrieval day. PDFs get `/Title`, `/Author`, their first page's dates and their creation month. |
+| Q5 A | `CitationFieldSource.MODEL`: never verified, and a non-empty `raw` that names the prompt version is required. The three published schemas carrying the enum are regenerated, and a build before this one refuses a card or a DOCX manifest that carries `model` ([Deviations](#deviations-from-the-spec)). It stays dev-only, because only the dev-only setting can produce it. |
+| Q6 A | a field the model changes becomes `model`, unverified; a choice that agrees changes nothing |
+| Q7 A | `task_class: high_volume`, Haiku 4.5 on Bedrock; no routing change |
+| Q8 A | the packages added to the spec with the rulings as comments; the deterministic arm wired into `cut`; `cite.choose` behind `models.cite_choose_version`, unset everywhere |
+| Q9 A | the harvester fixes test-first, scored as the deterministic arm |
+| Q10 A | `tests/evals/cites/comparison.py` applies (a) to (d) on all 30 cards; `--compare` prints held-out beside it |
+
+## What was built
+
+Commit IDs are on this branch after its sync onto `dev` at `dac524a`.
+
+| Commit | What |
+|---|---|
+| `63bb247` | the rulings in the spec, and the packages Q8 adds |
+| `95570c3` | `CitationFieldSource.MODEL`: never verified, raw required; three schemas regenerated |
+| `ff644a2` | the gold the coach confirmed, and the metric (`tests/evals/cites/gold.py`, `metrics.py`) |
+| `d560d0a` | the eval: runner (the platform's own `CitationService` on each snapshot copy), report, paired comparison with ac2's rule, `scripts/run_cite_eval.py` |
+| `ee004b8` | today's score, 0.630, in docs/data (ac1) |
+| `3ad159d` | the deterministic arm, wired into `cut`. A `PageMetadataReader` port, with htmldate in `html_extractor` and the PDF's metadata in `pdf_extractor`. A month channel for a URL's `/YYYY/MM/` and a PDF's months. A meta author tag split on ";". JSON-LD entities read as characters. |
+| `de86ffa` | the deterministic arm's score, 0.672, in docs/data |
+| `8457fd1`, `d8fd165`, `29e6e2b` | `cite.choose` 1.0.0 (draft). `retrieval/cite_regions.py` cuts the regions. `application/cite_choice.py` holds the schema, its checks, and how an answer is applied. `CitationService` gains an optional chooser that falls open. |
+| `ec664b8` | `models.cite_choose_version`: dev-only, unset, refused in prod. When it is set, `cut`'s `CitationService` gets a `CiteChooser` on the card guard. |
+| `05b2eae` | the eval's model step: `--choose`, replay by default, record with `--max-cost` |
+| `29d3d41` | htmldate in debate_core's `extraction` extra and in both extraction import contracts |
+| `dc6a9fb` | the model step's design, size and cost in docs/data |
+| `795ca4d` | `cite_choose_version` in `test_factory.py`'s pinned list of model settings |
+| `2b2ff4c` | the two committed reports re-run at their rebased commits after the sync: every score and source is unchanged, and only the commit stamps change |
+
+## The figures
+
+All 30 golden cards, from [`docs/data/cite-accuracy.md`](../data/cite-accuracy.md):
+
+| Arm | Cite score | Author | Date | Title | Publication | Quals | Quals present | Integrity |
+|---|---|---|---|---|---|---|---|---|
+| baseline (today) | 0.630 | 0.689 | 0.783 | 0.869 | 0.733 | 0.077 | 4 | 0 |
+| deterministic | 0.672 | 0.722 | 0.900 | 0.926 | 0.733 | 0.077 | 4 | 0 |
+| + `cite.choose` 1.0.0 | waiting for the recordings | | | | | | | |
+
+The proposal's ceiling estimate, the gold's quals phrases found near the author's name on the page,
+was 0.80 for quals. The model step is where that gain would come from.
+
+**ac2's rule on the deterministic arm**, as `--compare` prints it:
+* (a) passes: +0.043 [+0.013, +0.083];
+* (b) passes: no field falls;
+* (c) passes: every integrity count is 0;
+* (d) fails: quals present on 4 → 4 cards.
+
+So the rule can tell the deterministic arm from the model step, and the model step's arm must add
+quals to pass.
+
+**The model step's size on the golden cards**, measured offline with a scripted stand-in that agrees
+with every cite. The score stays at 0.672, as it must.
+* every card gets one call;
+* 3 to 8 regions a call (median 4);
+* prompts of 2,464 to 7,723 characters (mean 4,022);
+* 4 cards offer a second author candidate, and 3 offer a third date.
+
+**Cost** at `config/model_pricing.yaml`'s Haiku 4.5 prices ($0.001 in, $0.005 out per 1,000 tokens):
+* about 1,500 input and up to 300 output tokens a call: about $0.003, or $0.004 with a repair;
+* about $0.06 for dev and $0.03 for held-out;
+* in a cut, about $0.004 a card beside card.select and card.markup.
+
+## Tests written red first
+
+Each set was run against a skeleton that refuses nothing or answers nothing, then made green.
+
+| Tests | Red | Green | The red-run passes, explained |
+|---|---|---|---|
+| domain: the `model` source (`test_citation.py`, `test_enums.py`) | 5 failed, 33 passed | 38 | the 33 are the files' existing tests |
+| the metric and the gold (`tests/evals/cites/test_cite_metrics.py`, `test_cite_gold.py`) | 53 failed, 8 passed | 61 | the 8 expect the skeleton's zero or empty answer |
+| the eval harness (runner, report, comparison, script) | 28 failed, 62 passed | 90 | the one new pass: an empty report holds no page text |
+| the deterministic arm (`test_page_metadata_readers.py`, `test_page_metadata_in_a_cite.py`, `test_month_dates_and_split_authors.py`) | 14 failed, 23 passed | 37 (neighbours 1205 passed) | the pass: a user's text is not read, which a reader-free skeleton also satisfies |
+| `cite.choose` (`test_cite_regions.py`, `test_cite_choice.py`, `test_cite_choice_in_a_cite.py`) | 63 failed, 8 passed | 71 | the 8 are cases where doing nothing is the right answer |
+| the setting and `cut` (`test_cite_choose_version_setting.py`, three in `test_cut_command.py`) | 9 failed, 9 passed | 86 with the card.select and card.markup setting tests beside them | not itemized at the time |
+| the eval's model step (`test_run_cite_eval.py`) | 8 failed, 12 passed | 102 in `tests/evals/cites` | 4 option-refusal cases passed only because argparse refused the options as unknown |
+
+Two tests were added after mutants: the 30-word quals boundary, and a name's region at the boundary
+(region 5 of 4). In the `cut` test with the setting on, the recorded calls are `card.select@1.1.0`, `card.markup@1.1.0`,
+`model.repair@1.0.0` and `cite.choose@1.0.0`, in that order: the cite is resolved after the markup.
+With the setting unset, `cut` makes no `cite.choose` call.
+
+**Mutants on `cite.choose`'s rules: 20 of 20 caught.** Each was planted in the source and run against
+the three test files:
+
+| Caught | Mutant |
+|---|---|
+| ✓ | authors take the offer's source, not `model` |
+| ✓ | old credentials kept when the authors change |
+| ✓ | no out-of-range author candidate check |
+| ✓ | a candidate and names both allowed |
+| ✓ | a region out of range allowed for a name (caught as an `IndexError` at the line the guard protects) |
+| ✓ | digits allowed in a name |
+| ✓ | a surname alone allowed |
+| ✓ | no out-of-range date candidate check |
+| ✓ | quals allowed for an organization |
+| ✓ | an author's quals given twice allowed |
+| ✓ | quals regions out of range allowed (caught as an `IndexError`, as above) |
+| ✓ | the quals length off by one |
+| ✓ | quals checked against every region, not the cited ones |
+| ✓ | numbers in quals unchecked |
+| ✓ | a date the cite holds counts as changed |
+| ✓ | a chosen day is the UTC day, not the stated day |
+| ✓ | one author's quals printed like several |
+| ✓ | the choice asked of a user's own text |
+| ✓ | a region already held is kept again |
+| ✓ | the regions' total ignored |
+
+At first two survived:
+* **"the opening and closing paragraphs overlap" was an equivalent mutant.** A region already held is
+  left out anyway, so I removed the rule (`29e6e2b`).
+* **"a name's region off by one" survived because the test sat away from the boundary.** I moved it to
+  region 5 of 4.
+
+Two of the catches crash rather than misbehave. Each crashes at the line the removed guard protects,
+so the guard is what the test depends on.
+
+## Checks run before this report
+
+On this branch synced onto `dev` at `dac524a`, before this report's commit. The node command ran before the sync, and every other row after it.
+
+| Check | Command | Result |
+|---|---|---|
+| The node's command | `uv run pytest packages/debate_core/tests -k "cite or citation"` | 1445 passed, 2 xfailed in 37.8 s |
+| The affected set | `uv run scripts/affected_tests.py --run --slow` | refused: "The whole selection is affected: packages/debate_core/pyproject.toml is shared test ground. CI runs it on the pull request; a session does not (working agreement 10)." Before the pyproject edit (`--head` at the commit before it), it selected 864 of 864 files (100%), because the root conftest imports the settings model. |
+| In its place: every test importing a changed module, plus `tests/architecture` and `tests/specs`, CI markers then the slow tier, as `--run --slow` runs them, under `hard_stop.py 600` | the 152 paths, run through `affected_tests`' own `CI_MARKERS` and `run_slow_tests` | before the sync: 1 failed, 6310 passed in 277 s. The failure was `test_factory.py`'s pinned list of model settings, fixed in `795ca4d`, then 48 passed with its neighbours. Slow tier: 1 file, no slow items, passed. **After the sync** (154 paths, with t17's two `card_selection` test files): 6349 passed in 279 s, no failure; slow tier: 1 file, no slow items, passed |
+| Format | `ruff format --check .` | 2399 files already formatted |
+| Lint | `ruff check .` | all checks passed |
+| Types | `pyright` (whole project, as CI) | 0 errors, 0 warnings |
+| Imports | `lint-imports` | 22 contracts kept, 0 broken. A planted `import htmldate` in `debate_core.retrieval` breaks "The extraction libraries stay inside…" with this task's edit, and is kept without it. |
+| Specs | `uv run scripts/validate_specs.py` | OK: 727 files, 41 epics, 664 tasks, 22 releases |
+| Docs | `check_command_blocks.py`, `check_links.py`, `check_thin_handlers.py` | no `#` comments in 779 blocks in 304 files, this report included (`--base origin/dev`); 4278 links and anchors; 79 handlers within 25 statements (before the sync) |
+| After the sync, the reports reproduce | both arms run again from detached checkouts of `d560d0a` and `3ad159d` | every score and source identical; only the commit stamp changes (`2b2ff4c`) |
+| The dry replay of the model step | `scripts/run_cite_eval.py --choose 1.0.0 --split dev` with an empty cassette root | exit 2: "cite.choose fell open for a reason other than a refused answer (MISSING_FIXTURE_ERROR on 20 card(s)); no report is written". With a missing root it says "no cassettes under …: record them first". The recording router builds offline from the worktree and calls nothing. |
+
+## The operator's recording blocks (dev first, one at a time)
+
+**Dev's daily budget.** Dev's $10 a day is shared with t17, whose recording days have cost about $3.55
+each, under caps of $6. This block is capped at **$0.50** and expected to cost about **$0.06**. The
+budget guard refuses a call past dev's $10, or past the cap. A refused call stops the run with exit 2
+and writes no report, so nothing is half-scored. If t17 records the same day, run this block after
+t17's.
+
+**Dev split, 20 cards: about $0.06 (cap $0.50), about 1 to 2 minutes.** Run it on any day but a
+Wednesday, in a new terminal, from this task's worktree. It stops before any call in these cases:
+* on a Wednesday;
+* when a `DEBATE_` override is set;
+* when there is no dev Bedrock session.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t20-cite-accuracy-measured-and-quals-written
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else uv run --frozen scripts/run_cite_eval.py --arm cite.choose-1.0.0 --split dev --choose 1.0.0 --model-mode record --max-cost 0.5; echo "record exit=$?"; fi
+```
+
+**What success looks like:** three figure lines, then a `report:` line, then `record exit=0`. The first
+figure line begins `cite.choose-1.0.0__dev: cite score`, and the next two are indented `dev:` and
+`held-out:` lines.
+
+* The cassettes go to `~/.debate-intelligence/t20-cite-choose`, outside every checkout, because they
+  hold page text.
+* The report goes to `tests/evals/baselines/cites/cite.choose-1.0.0__dev.json`, scores only. Leave it
+  in place; the session replays and commits.
+* `exit=1` means a model-written field shows as verified or does not name its prompt. Paste it.
+* `exit=2` means the run stopped before scoring, and the line above says why.
+
+**Paste back** the figure lines and the `record exit=` line only, never the detail file.
+
+**Held-out, 10 cards: about $0.03 (cap $0.25).** Its block is written here after the session has read
+dev's result, one block at a time. It runs into the same cassette root.
+
+**After both,** the session does three things, offline:
+1. It replays `--split all` from the cassettes into `cite.choose-1.0.0__all.json`.
+2. It runs `--compare tests/evals/baselines/cites/baseline__all.json
+   tests/evals/baselines/cites/cite.choose-1.0.0__all.json`, which applies ac2's rule.
+3. It records the result and the spend from dev's usage log in docs/data.
+
+Only if the rule passes does the session set `cite_choose_version = "1.0.0"` in
+`config/profiles/dev.toml`, as the PM's Q8 ruling has it. Releasing and locking the prompt is the PM's
+call then, because the promotion manifest refuses a released prompt that prod does not pin. If the rule
+fails, the session sets nothing, and the PM decides on a 1.0.1, Sonnet 5.5 among the options (Q7).
+
+## The proposal, as the PM and the coach ruled on it (kept for the record)
+
+The proposal of 2026-12-15 follows as written, before any build. [The rulings](#the-rulings-of-2026-12-15-and-how-each-was-applied) say what each answer changed. The figures in it are the provisional ones against a draft gold. Where the build departs from it, [Deviations](#deviations-from-the-spec) says so: the coach's C1 B, the draft prompt, the fall-open on budget errors and the revised cost.
 
 ### What was measured for it
 
@@ -372,7 +569,7 @@ Not inside, and needed (Q8):
 4. **Recording:** the dev block, then held-out, then the comparison and the rule.
 5. **The wiring Q8 allows.** Then the affected set to the end, under 600 s, and the report.
 
-## Questions for the PM
+## Questions for the PM (answered 2026-12-15)
 
 Paste-ready for the PM:
 
@@ -492,7 +689,7 @@ cards' team cites state each field plainly.
 | `policy-005` | date | Fall 2024 | 2024 |
 | `policy-015` | publication, title | written testimony to a congressional committee | Paragon Health Institute; the testimony's own title |
 
-## Questions for the coach (quals style)
+## Questions for the coach (answered 2026-12-15)
 
 The coach approves these. Paste-ready:
 
@@ -527,49 +724,141 @@ C5. Please confirm the 16 gold entries in the table "The gold entries the coach 
 
 | Node | Status | Notes |
 |---|---|---|
-| `cite-accuracy-measured-and-quals-written` (Cites measured) | Not started | Waiting for the rulings above |
+| `cite-accuracy-measured-and-quals-written` (Cites measured) | Built; ac2 open | Its command passes (1445 passed, 2 xfailed). ac2 waits for the operator's recordings. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the cite metric scores each field on the golden cards by tests shown failing first, and the current pipeline's score is recorded in docs/data | NOT RUN | Proposal stage. The provisional offline estimate above (cite score 0.623) is against an unconfirmed draft gold and is not the recorded score. |
-| ac2: htmldate dates and model-written quals raise the metric on dev by the paired comparison (operator records), quals always flagged unverified | NOT RUN | Proposal stage; needs the operator's recordings |
-| Node: `uv run pytest packages/debate_core/tests -k "cite or citation"` | NOT RUN | Proposal stage |
+| ac1: the cite metric scores each field on the golden cards by tests shown failing first, and the current pipeline's score is recorded in docs/data | PASS | Red against a skeleton: 53 failed, 8 passed (the 8 expect the skeleton's zero or empty answer). Green: 61 passed. `uv run scripts/run_cite_eval.py --arm baseline --split all` gives cite score 0.630 (author 0.689, date 0.783, title 0.869, publication 0.733, quals 0.077). It is recorded in [`docs/data/cite-accuracy.md`](../data/cite-accuracy.md), with the report in `tests/evals/baselines/cites/baseline__all.json`. |
+| ac2: htmldate dates and model-written quals raise the metric on dev by the paired comparison (operator records), quals always flagged unverified | NOT RUN | Needs the operator's recordings of `cite.choose` 1.0.0 ([the blocks](#the-operators-recording-blocks-dev-first-one-at-a-time)). Two parts are shown so far. The htmldate half: the deterministic arm raises the cite score +0.043 [+0.013, +0.083], with the date field going from 0.783 to 0.900, but it fails the rule's (d). The flag half: a quals the model writes is source `model`, which the domain refuses to mark verified (tests and mutants above). |
+| Node: `uv run pytest packages/debate_core/tests -k "cite or citation"` | PASS | 1445 passed, 2 xfailed in 37.8 s |
 
 ## Files changed
 
-* `docs/session-reports/v1-e09-t20-cite-accuracy-measured-and-quals-written.md`: this proposal.
+* **The domain:**
+  * `domain/enums.py`: `CitationFieldSource.MODEL`, and the docstring that said a model is never a
+    source;
+  * `domain/citation.py`: `model` is refused as verified, and its `raw` is required;
+  * the three schemas that publish the enum.
+* **The deterministic arm:**
+  * `application/ports/page_metadata.py`;
+  * `integrations/page_metadata.py`, `integrations/html_extractor.py` (htmldate) and
+    `integrations/pdf_extractor.py` (`/Title`, `/Author`, first-page dates, the creation month);
+  * `retrieval/citation_harvest.py`: the month channel, the meta author split, JSON-LD entities, and
+    `page_text`;
+  * `retrieval/extraction.py`.
+* **The model step:**
+  * `retrieval/cite_regions.py`;
+  * `application/cite_choice.py`;
+  * `application/citation_service.py`, which gains the optional chooser;
+  * `prompts/cite/choose.md`, a draft.
+* **The setting:**
+  * `application/settings.py`: `models.cite_choose_version`, refused in prod;
+  * `config/profiles/dev.toml`: a comment only, so the setting stays unset;
+  * `packages/debate_cli/src/debate_cli/container.py`: `_cite_chooser`, and one guard shared by the
+    selector and the citation service.
+* **Tests:**
+  * debate_core's new tests, listed in the red-run table;
+  * `test_roundtrip.py`;
+  * `test_factory.py`'s pinned list;
+  * debate_cli's `test_cut_command.py`;
+  * the two pinned integration lists, `test_doctor.py` and `test_installation.py`, which gain
+    `page_metadata`.
+* **The eval:**
+  * `tests/evals/cites/`: the gold, the metric, the runner, the report, the comparison, the invented
+    pages and their tests;
+  * `scripts/run_cite_eval.py`;
+  * the two committed reports.
+* **Packaging:**
+  * `packages/debate_core/pyproject.toml`: htmldate in the `extraction` extra;
+  * the root `pyproject.toml`: htmldate in both extraction import contracts;
+  * `uv.lock`: 2 lines.
+* **Docs:** `docs/data/cite-accuracy.md`, the spec (the rulings and packages), and this report.
 
 ## Deviations from the spec
 
-None yet. Q8 asks for the scope the proposal needs beyond `constraints.packages`.
+1. **The coach's C1 B changed the model step from spans to a checked paraphrase.** The proposal had
+   the model answer only candidate numbers and offsets, so it could never write text. Under C1 B it
+   writes quals of at most 30 words, and code checks them:
+   * every word with a capital letter or a digit must stand in a region the quals cite;
+   * names must be whole runs of words in the region they cite;
+   * no quals for an organization.
+
+   So a quals can hold a lower-case word the page does not use ("former", "scholar"), but not a name,
+   an institution or a figure the page does not state. The spec forbids "a cite field invented with no
+   harvested source". Quals are written only from cited regions of the harvested page, and a field
+   nothing states stays missing. CLAUDE.md's evidence rule is untouched: the regions are metadata
+   regions, the bylines and bios, and the model writes no evidence text.
+2. **Two schemas outside `constraints.packages` were regenerated:** `citation.schema.json` and
+   `source_snapshot.schema.json`, beside the listed `card.schema.json`. All three publish the source
+   enum, and the schema tests require each to match the model.
+3. **Q5's consequence, as the PM asked:** a build before this one refuses a card, or a DOCX manifest,
+   that carries a field with source `model`, because its enum does not know the value. Only the
+   dev-only setting can produce one, and it is unset everywhere. So until it is turned on, no card
+   carries `model`. After that, a dev tester's file read by an older or prod build is refused whole.
+4. **Three gold entries are readings the coach's confirmation did not settle in words:**
+   * `pf-010`: the page's author, A.W. Geiger, in place of the team's misspelt surname;
+   * `ld-013`: the cite's 2026-01-16, where the page states 01-14;
+   * `pf-026`: the team's later role, under C4 A.
+
+   Each entry's `note` says so.
+5. **The URL-slug author fix (Q9's third) was dropped.** `policy-014` already scores 1 on its author,
+   because the metric compares surnames, so the fix would change no score. Only the printed name
+   would change, and that is left for a later task.
+6. **`ld-009`'s cite now names a person.** The PDF's `/Author` is the file's maker, not the ILO. Its
+   score was 0 and stays 0, and the field is a heuristic, so it is unverified. This is recorded in
+   docs/data.
+7. **The step falls open on budget refusals too.** The proposal said budget and provider errors would
+   propagate. As built, `CiteChooser` falls open on an invalid answer, a budget refusal or any domain
+   error, including a missing cassette. Only a `ConfigurationError` propagates. A card is never refused
+   for its cite, and the eval stops with no report on any fall-open but a refused answer, so a scored
+   run is never the harvested cite under the model's name.
+8. **The prompt is a draft, unlocked and unpinned.** The proposal said "released and locked before
+   any recording". The promotion manifest test refuses a released prompt that `config/promoted.yaml`
+   does not pin, and pinning it for prod is outside this task and against Q8. Drafts are fetched by
+   their exact version, so the recordings and the dev setting both name 1.0.0.
+9. **The cite call is not added to the card's `generated_by`.** It is budgeted, recorded and logged
+   like the card's calls, and the spend tally reads the usage log. `generated_by` lists the calls that
+   produced the card's text.
+10. **The region rule for overlapping opening and closing paragraphs was removed.** It was an
+    equivalent mutant: a region already held is left out anyway.
+11. **The affected set: a targeted run in place of the whole selection.** The script refuses the
+    whole selection (see [Checks](#checks-run-before-this-report)).
+12. **The committed reports' commit stamps name this branch's commits.** `d560d0a` and `3ad159d` will
+    not be on `dev` after a squash merge. docs/data names them the same way. A later reader can
+    reproduce a report from the merged code, where the scores are the same.
 
 ## Decisions and assumptions
 
-* **The measurement read the local snapshot copies read-only**, in seconds, with no model and no
-  network, as t15's accepted Deviation 2 did. Its script and draft gold stayed in the scratchpad, and
-  its figures are provisional until the coach confirms the gold.
-* **Title and publication are left to deterministic rules.** The spec's model step chooses authors
-  and dates and writes quals. Publication misses stay measured, as the PDFs, the non-Latin site name
-  and the missing `og:site_name` do. They are a candidate for a later step.
-* **The source research file `platform/card-cutting-accuracy-research.md` is not in the repository.**
-  The operator gave its finding in the task prompt, and the measurement above confirms each part:
-  * cites are built without a model and never measured;
-  * the golden cites are typed by hand;
-  * most news and think-tank cites lack quals;
-  * PDFs get no date.
+* **Region cutting reads the raw page, not the snapshot text.** trafilatura drops bylines (the
+  proposal's finding), so `page_text` re-parses the raw bytes and keeps bylines and bios apart. It
+  puts spaces at block boundaries, so "author" and "Mara" do not glue together. The harvester's own
+  text is unchanged.
+* **The cite is resolved after the markup in `cut`,** as it was before. `cite.choose` is the card's
+  last call, on the same guard, so the run's cap covers it.
+* **A date the model picks is printed on the stated day.** It is stored at UTC midnight of that day,
+  so a cite prints the day the page states, as the metric scores it.
+* **The eval reads the local snapshot copies read-only,** as t15's accepted Deviation 2 did. The
+  Crossref cache is the only DOI source, so it fetches nothing.
 
 ## Operator follow-ups
 
-None yet. The recording blocks come after the build (section 5 gives their plan and costs).
+1. **The dev recording block** ([above](#the-operators-recording-blocks-dev-first-one-at-a-time)): about
+   $0.06, capped at $0.50, from Thursday 2026-12-17, on a day the budget leaves $0.50.
+2. **The held-out block**, written after dev's result is read: about $0.03, capped at $0.25.
+3. **The whole selection runs on the pull request's `ci`** (agreement 10). It is not handed off as a
+   command.
 
 ## Follow-up work
 
-* **Q1, the cutter marks in 14 committed golden cites**, belongs to an E09 fix of
-  `import_golden_card.py`'s scrub.
-* **Publication** on non-Latin site names, re-hosted pages and pages with no `og:site_name` (`ld-013`,
-  `ld-017`, `pf-024`, `pf-033`, `pf-035`).
+* **The cutter marks in 14 committed golden cites** go to the PM's own E09 task (Q1 A).
+* **Publication** on non-Latin site names, re-hosted pages and pages with no `og:site_name`: `ld-013`,
+  `ld-017`, `pf-024`, `pf-033`, `pf-035`.
+* **htmldate can take a page's modified date** where `article:modified_time` is its only metadata.
+  This was seen on an invented page, never on the golden ones.
+* **The URL-slug author's printed name** (`policy-014`), per Deviation 5.
+* **If dev's quals are poor:** a 1.0.1, with Sonnet 5.5 as the PM's named candidate (Q7).
 
 ## PM review
 

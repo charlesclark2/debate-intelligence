@@ -297,9 +297,9 @@ def test_a_good_answer_has_no_problems() -> None:
             id="a candidate and names",
         ),
         pytest.param(
-            {"author_names": [{"region": 9, "name": "Mara Quell"}]},
+            {"author_names": [{"region": 5, "name": "Mara Quell"}]},
             [(("author_names", 0, "region"), "out_of_range")],
-            id="region 9 of 4",
+            id="region 5 of 4",
         ),
         pytest.param(
             {"author_names": [{"region": 1, "name": "Mara Que"}]},

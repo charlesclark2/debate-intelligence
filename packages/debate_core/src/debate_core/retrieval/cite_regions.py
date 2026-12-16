@@ -116,10 +116,7 @@ def _every_region(
             yield CiteRegion(RegionKind.MENTION, window)
     if page is None:
         yield from (CiteRegion(RegionKind.OPENING, text) for text in texts[:EDGE_PARAGRAPHS])
-        closing = texts[max(EDGE_PARAGRAPHS, len(texts) - EDGE_PARAGRAPHS) :]
-    else:
-        closing = texts[-EDGE_PARAGRAPHS:]
-    yield from (CiteRegion(RegionKind.CLOSING, text) for text in closing)
+    yield from (CiteRegion(RegionKind.CLOSING, text) for text in texts[-EDGE_PARAGRAPHS:])
 
 
 def _mention(visible: str, surname: str) -> str | None:

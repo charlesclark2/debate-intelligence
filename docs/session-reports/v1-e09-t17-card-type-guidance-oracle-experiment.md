@@ -6,9 +6,26 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t17-card-type-guidance-oracle-experiment` |
-| Session status | BLOCKED: stopped at the revised guidance text, as the PM's rulings of 2026-12-15 ask. Nothing is built until the coach approves the revised paragraphs. Separately, adding kritik golden cards waits on the operator's source fetch and the PM's choice of how they are added. <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | BLOCKED: stopped at the guidance text's third draft, which follows the coach's second-round corrections (uniqueness may predict; no card starts mid-paragraph). Nothing is built until the coach approves it. Separately, adding kritik golden cards waits on the operator's source fetch and the PM's choice of how they are added. <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
+
+**Third draft (the coach's second round, 2026-12-15).** The coach reviewed the six paragraphs and
+gave two corrections ([The coach's answers](#the-pms-rulings-of-2026-12-15)):
+
+* **Uniqueness may predict.** A uniqueness card shows the status quo, and that includes where it is
+  heading: whether a bill passes, who wins the midterms. The paragraph now says so, and stops where
+  the source turns to what a new action would change, not where it turns to the future.
+* **No card starts mid-paragraph.** One sentence now follows the paragraph of every type: the card
+  starts at a paragraph's first word, even when the claim is in the middle of the paragraph.
+  It overrides 1.2.0's own "unless" clause, which lets a card start at a sentence.
+
+The rule matches the labels: 28 of the coach's 30 cards start at a paragraph's first word. One of
+the two others, `pf-003`, starts after the first 59 words of its paragraph, and the coach is asked
+about it. 1.2.0 at high starts mid-paragraph on 1 card of 30. The sentence reaches only typed cuts,
+so new Q11 asks how the rule is made to hold for every cut.
+
+The rest of this summary is the second draft's, and still holds.
 
 The PM ruled on the first proposal on 2026-12-15
 ([The PM's rulings](#the-pms-rulings-of-2026-12-15)). The coach answered the three points about the
@@ -44,13 +61,13 @@ weakest type** ([What the labels show](#what-the-labels-show-by-type)).
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-type-guidance-oracle-experiment` (Type guidance tested) | Not started | Waiting for the coach's approval of the revised paragraphs. The kritik cards wait on the fetch and the PM's Q8 to Q10. |
+| `card-type-guidance-oracle-experiment` (Type guidance tested) | Not started | Waiting for the coach's approval of the third draft (C4, C5, CQ1, CQ2). The kritik cards wait on the fetch and the PM's Q8 to Q10, and C5's reach on Q11. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach approves the per-type guidance text (operator), and the oracle experiment's paired result, overall and per type, is in docs/data (operator records) | NOT RUN | The coach answered C1 to C3 on the first draft. The revised text waits for approval, and nothing has been recorded. |
+| ac1: the coach approves the per-type guidance text (operator), and the oracle experiment's paired result, overall and per type, is in docs/data (operator records) | NOT RUN | The coach answered C1 to C3 on the first draft and C4 to C5 on the second. The third draft waits for approval, and nothing has been recorded. |
 | ac2: if it goes, the type reaches card.select from --need and --argument for both search --auto-cut and cut, with the no-type fallback, by tests shown failing first; if not, the report says why and nothing is wired | NOT RUN | Depends on ac1's result. |
 | Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | NOT RUN | No code yet. |
 
@@ -77,6 +94,14 @@ The checks run before this report are under [Checks before the report](#checks-b
   is absent, still cut the card: never reject the article for lacking it.
 * **C3, kritik:** redraft from how the Foucault 1AC's cards are cut, and report which of them can
   become golden eval cards.
+
+**The coach's answers on the second draft** (ac1's approval, second round, 2026-12-15):
+
+* **C4, uniqueness may predict:** uniqueness should show the status quo, but a card that says it
+  will continue into the future is not disqualified. An agenda politics DA's uniqueness predicts
+  whether the bill passes or fails, and a midterms DA's predicts which party wins.
+* **C5, every type:** no card starts in the middle of a paragraph. When the claim is in the middle
+  of a paragraph, the card includes that paragraph's start.
 
 ## What the labels show, by type
 
@@ -136,6 +161,7 @@ user message, between the research need and the source:
 Research need: {{ research_need }}
 {% if card_type %}
 Card type: {{ card_type }}. <the paragraph for that type, from the six below>
+<the paragraph-start sentence, the same for every type>
 {% endif %}
 The source:
 
@@ -160,6 +186,26 @@ The source:
 | answers | Starts at the author's setup when it is present. When it is absent, the card is cut anyway and the absence is not counted against the source in need_alignment. | C2. Section 5: "The claim being refuted plus the author's reasons or data." |
 | kritik | Redrafted from the coach's 11 linked cards (below): long, from the author's setup of the concept, through its application, to the author's own conclusion; a news example is cut as a report. | C3. Section 5: "assumptions, representations or logic … Usually longer academic paragraphs. Keep the theory that makes it a link, not only the conclusion." |
 
+**The third draft's changes** (the coach's second round):
+
+| Paragraph | Change | From |
+|---|---|---|
+| uniqueness | Proves where things stand *and where they are heading* without the plan, with predictions as examples: a bill passing or failing, a party winning an election, a trend continuing. A forecast of the status quo's own course belongs in the card. It prefers the most recent facts *and forecasts*. The stopping point moves: no longer where the source turns to predicting or explaining causes, but where it turns to what a new action would change, or to recommending one. | C4. Section 5 says "the status quo *now*"; C4 widens it, and the coach's answer wins where they differ. |
+| every type | A new sentence after the type's paragraph: start at a paragraph's first word, even when the claim is mid-paragraph and the paragraph's opening sentences are off it. | C5. It overrides 1.2.0's system-message rule, "Start at the beginning of a paragraph … unless that paragraph's opening or closing sentences are off the claim; then start at the beginning of a sentence", for the start of a typed cut. |
+
+**C5 against the labels and the model** (counts from the same read-only scratch script, on all 30
+cards; no text printed):
+
+* **The coach:** 28 of 30 cards start at a paragraph's first word in the snapshot.
+  * `policy-011` (answers, dev) starts 2 words in, after a dateline, a dash included.
+  * `pf-003` (internal-link, held-out) starts 59 words into a 144-word paragraph (the article's
+    median is 132), after a sentence ends. So the snapshot did not run two paragraphs together.
+    Its start is the one real exception, and the coach is asked about it.
+* **1.2.0 at high** starts mid-paragraph on 1 card of 30 (`ld-003`, link, dev, 15 words in). Its
+  later passages, 6 on 4 cards, all start at a paragraph's first word.
+* **What C5 can move, then, is small:** the sentence makes an absolute rule hold rather than fixing a
+  common miss.
+
 **Checked against section 5.** Each paragraph now carries its section 5 row, apart from two choices:
 
 * **Uniqueness follows C1 where the two differ:** "the first coherent part" replaces "the opening or
@@ -168,18 +214,21 @@ The source:
 
 ### The six paragraphs
 
-**Uniqueness** (170 words):
+**Uniqueness** (216 words; third draft, C4):
 
-> This is a uniqueness card. It proves what is true now: current facts, a trend that is underway, or
-> an outcome that has not happened yet, before the plan or the other side's action. Start the card at
-> the first coherent part of the article, usually its opening paragraphs: the first stretch of prose
-> that makes sense on its own, not a heading, a caption or a byline. Give the listener enough context
-> to follow what the article is saying, beyond the claims and warrants the card itself relies on. A
-> description of the present is evidence here: the card does not need a sentence that argues a claim,
-> so do not skip ahead to a later paragraph only because it states the need's claim more plainly.
-> Prefer the most recent facts the source gives, with their dates. Stop where the source turns from
-> describing the present to predicting, explaining causes or recommending. When that part is short,
-> the card is short: do not pad it. In argument_role, answer uniqueness.
+> This is a uniqueness card. It proves where things stand and where they are heading without the
+> plan or the other side's action: current facts, a trend that is underway, and what the status quo
+> will bring. Uniqueness often predicts: whether a bill will pass or fail, which party will win an
+> election, whether a trend will continue. A forecast of the status quo's own course belongs in the
+> card as much as a description of the present. Start the card at the first coherent part of the
+> article, usually its opening paragraphs: the first stretch of prose that makes sense on its own, not
+> a heading, a caption or a byline. Give the listener enough context to follow what the article is
+> saying, beyond the claims and warrants the card itself relies on. The card does not need a sentence
+> that argues a claim, so do not skip ahead to a later paragraph only because it states the need's
+> claim more plainly. Prefer the most recent facts and forecasts the source gives, with their dates.
+> Stop where the source turns from the status quo and its course to what a new action would change, or
+> to recommending one. When that part is short, the card is short: do not pad it. In argument_role,
+> answer uniqueness.
 
 **Link** (113 words):
 
@@ -233,6 +282,13 @@ The source:
 > the kritik uses as an example, cut it as a report: from where it begins to set out the facts the
 > argument rests on, through those facts. In argument_role, name the link of the chain the criticism is
 > aimed at.
+
+**Every type: the paragraph-start sentence** (42 words; third draft, C5). It follows the type's
+paragraph inside the block, so every typed cut gets it:
+
+> Whatever the type, start the card at the beginning of a paragraph. When the sentence that matters
+> is in the middle of a paragraph, the card still starts at that paragraph's first word, even when its
+> opening sentences are off the claim.
 
 ## Kritik golden cards from the coach's Foucault 1AC
 
@@ -371,12 +427,13 @@ two reports of one name.
 The baseline is t16's recording of 1.2.0 at high: **$1.7506 for all 30 cards**, select and markup
 together.
 
-* **The block** adds at most about 240 input tokens to a call, for uniqueness, the longest at 170
-  words. That is $0.00048 a call at $0.002 per 1,000 input tokens, or **at most $0.0144 per 30-card
-  sample**. A guidance sample is therefore about $1.765.
-* **The experiment on the 30 cards** (Q2 A): 3 × $1.765 + 3 × $1.7506 = **$10.55**.
-* **Each day's pair** is $3.52, or $4.22 with 20% more allowed for longer cuts at markup. Q3's
-  $4.20 came from the first draft's shorter block. The recording blocks will use $4.22 unless the PM
+* **The block** adds at most about 370 input tokens to a call. That is uniqueness, the longest
+  paragraph at 216 words, plus the 42-word paragraph-start sentence, at the second draft's ratio
+  of 240 tokens to 170 words. That is $0.00074 a call at $0.002 per 1,000 input tokens, or **at most
+  $0.0222 per 30-card sample**. A guidance sample is therefore about $1.773.
+* **The experiment on the 30 cards** (Q2 A): 3 × $1.773 + 3 × $1.7506 = **$10.57**.
+* **Each day's pair** is $3.52, or $4.23 with 20% more allowed for longer cuts at markup. Q3's
+  $4.20 came from the first draft's shorter block. The recording blocks will use $4.23 unless the PM
   says otherwise. The kritik set's share is added once it is computed.
 * **Schedule.** Three recording days, none a Wednesday, each recording capped at `--max-cost 3`.
 
@@ -403,21 +460,27 @@ stays out of the markup prompts.
 
 ## Questions for the PM
 
-The coach approves the revised text. The PM rules on Q8 to Q10, after the fetch's count where the
+The coach approves the third draft. The PM rules on Q8 to Q11, after the fetch's count where the
 question says so. Paste-ready:
 
 ```text
-v1-e09-t17, second round (session report, Questions for the PM). Q1-Q7 were ruled on 2026-12-15.
+v1-e09-t17, third round (session report, Questions for the PM). Q1-Q7 were ruled on 2026-12-15.
 
-For the coach: the revised paragraphs (ac1's approval)
-  All six are in the report under "The six paragraphs". Approve, or give a correction, for each.
-  What changed: uniqueness follows C1 (first coherent part, enough context, most recent facts);
-  answers follows C2 (the setup when present, the card cut anyway when absent); kritik is redrafted
-  from the Foucault 1AC's cards (long, from the author's setup of the concept through its
-  application to the author's own conclusion; a news example cut through the facts it reports).
-  Link, internal-link
-  and impact gained section 5's wording (the "because", the reasoning between the two ends, the
-  escalation to the outcome's size).
+For the coach: the third draft (ac1's approval)
+  Changed since your second-round corrections, both in the report under "The six paragraphs":
+  - Uniqueness (C4): proves where things stand and where they are heading without the plan, with a
+    bill passing or failing, a party winning an election and a trend continuing as examples. It
+    stops where the source turns to what a new action would change, or to recommending one, no
+    longer where it turns to the future.
+  - Every type (C5): one sentence after the type's paragraph. The card starts at a paragraph's first
+    word, even when the sentence that matters is mid-paragraph.
+  Link, internal-link, impact, answers and kritik are unchanged from the second draft.
+  Approve, or correct, the two changes. Two short questions on C5:
+  CQ1. Your card pf-003 (internal-link, held-out) starts after the first 59 words of its
+       paragraph, at a sentence. It is the one card of your 30 that does. Is that card an
+       exception to C5, or should its label start at the paragraph's first word?
+  CQ2. When a card is cut as more than one passage, does C5 apply to each passage's start, or only
+       to the card's first? 1.2.0 already starts all 6 of its later passages at a paragraph.
 
 Q8. How kritik golden cards are added, once the fetch shows at least 5 can be.
   A (recommended): a separate kritik set, tests/fixtures/golden_cards_kritik/, with its own split
@@ -446,9 +509,24 @@ Q9. Cards 4 and 5 (one article) record the Lancaster EPrints record page, whose 
 
 Q10. Card 11 has no link or DOI in its cite, so the importer leaves it out.
   A (recommended): leave it out, unless the count is short of 5.
-  B: the coach adds its source link to the cite in his file now, and the session lists the file again.
+  B: the coach adds its source link to the cite in their file now, and the session lists the file again.
   Why A: adding a link changes the coach's card file for one card that is 6,386 words long, about six
   times the others' median. It is worth that only if it decides whether kritik is tested.
+
+Q11. C5 (no card starts mid-paragraph) reaches only typed cuts: the sentence is in the type's block,
+     and an untyped cut sends 1.2.0 unchanged (Q7 A), whose rule lets a card start at a sentence.
+  A (recommended): this experiment carries C5 in the block only, so it tests one change. A follow-up
+     task makes it hold for every cut: CardSelector moves a cut's first passage back to its
+     paragraph's first word. That moves offsets only, never text. Its effect on the 30 cards is
+     measured by replaying recorded answers, with no model call. On 1.2.0 at high it moves 1 card,
+     ld-003.
+  B: the same move in this task, applied to both arms. The baseline is then no longer exactly what
+     dev cuts with, and the change reaches every cut, untyped ones included, beyond this spec's
+     scope.
+  C: prompt only. Typed cuts follow C5, and untyped cuts keep 1.2.0's sentence-start allowance.
+  Why A: the coach states C5 as absolute, and a prompt only makes it likely. Moving the start in code
+  makes it certain, at no cost. Keeping it out of this experiment leaves the comparison measuring the
+  guidance alone.
 ```
 
 ## Checks before the report
@@ -527,6 +605,8 @@ same way. The block for it follows the ruling.
 * **The kritik paragraph has no independent test cards.** All 11 linked cards were read to draft it.
   A later batch of coach-cut kritik cards, unseen by the paragraph, would be its first independent
   test.
+* **C5 for untyped cuts** (Q11 A): CardSelector moves a cut's first passage back to its
+  paragraph's first word, measured by replaying recorded answers. On 1.2.0 at high it moves `ld-003`.
 
 ## PM review
 

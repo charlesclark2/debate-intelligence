@@ -273,6 +273,23 @@ def test_a_workspace_is_checked_signed_in_the_routes_region(tmp_path: Path) -> N
     assert "us-west-2" in str(found["summary"])
 
 
+def test_a_workspace_reached_only_by_a_prompt_route_is_checked_in_that_route_s_region(tmp_path: Path) -> None:
+    """v1-e09-t14: a prompt's own route names a region too; every class here is on Bedrock."""
+    routing = BEDROCK_ONLY + (
+        "prompt_routes:\n  card.select:\n    provider: claude_platform_aws\n    model_id: claude-model-a\n"
+        "    region: eu-west-1\n    max_tokens: 4096\n    timeout_seconds: 60\n"
+    )
+    api = ModelsApi(listed())
+
+    found = check(settings_for(tmp_path, routing, workspace=WORKSPACE), api)["claude_platform_aws"]
+
+    assert [(request.url.host, request.url.path) for request in api.requests] == [
+        ("aws-external-anthropic.eu-west-1.api.aws", "/v1/models")
+    ]
+    assert (found["configured"], found["reachable"]) == (True, True)
+    assert "eu-west-1" in str(found["summary"])
+
+
 def test_no_usable_aws_credentials_is_unreachable_and_nothing_is_sent(tmp_path: Path) -> None:
     def no_credentials() -> AwsKeys:
         raise NoCredentialsError()

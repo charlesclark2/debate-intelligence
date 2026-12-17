@@ -35,6 +35,12 @@ and main through git, and the head's changed paths from `git diff main...head`.
   commands that make one. When main has no manifest yet, the absolute rules alone gate.
 * A diff that changes `config/eval_thresholds.yaml` and also a card prompt or the card model fails,
   unless the pull request carries the `coach-approved` label, which Charlie applies.
+* Prompt routes (v1-e09-t14): a prod routing file's `prompt_routes` give a prompt a route of its own
+  (v1-e09-t12), and its repair goes there too (v1-e09-t16). The summary names each, at the head and at
+  main. One for card.select, card.markup or model.repair fails unless the report the head's manifest
+  names records that prompt on the same route: the card section matches a report against
+  complex_reasoning's route alone, so it never measured that route. A change to one also counts as a card
+  change. One for any other prompt is gated by name only.
 
 Exit status: 0 passed; 1 a rule failed; 2 an input could not be read.
 """
@@ -593,6 +599,7 @@ class _State:
     routes: Mapping[str, Any]
     lock: Mapping[tuple[str, str], str]
     thresholds_text: str | None
+    prompt_routes: Mapping[str, Any] = field(default_factory=dict[str, Any])
 
     def card(self) -> Mapping[str, Any]:
         return ((self.manifest or {}).get("task_classes") or {}).get(CARD_CLASS) or {}
@@ -609,6 +616,16 @@ class _State:
         evaluation = self.card().get("golden_evaluation") or {}
         report = evaluation.get("report")
         return str(report) if report else None
+
+    def prompt_route(self, prompt_id: str) -> dict[str, Any] | None:
+        """`prompt_id`'s own route in prod's routing file, as ROUTE_FIELDS; None when it has none."""
+        route = self.prompt_routes.get(prompt_id)
+        return None if route is None else {name: route.get(name) for name in ROUTE_FIELDS}
+
+    def class_of(self, prompt_id: str) -> str | None:
+        """The class the manifest pins `prompt_id` under, or None."""
+        classes = (self.manifest or {}).get("task_classes") or {}
+        return next((str(name) for name in classes if prompt_id in self.pins(str(name))), None)
 
 
 def _text(tree: Tree, path: str) -> str | None:
@@ -652,6 +669,7 @@ def _state(tree: Tree, *, require_manifest: bool) -> _State:
         routes=routing.get("routes") or {},
         lock=lock,
         thresholds_text=_text(tree, THRESHOLDS_FILE),
+        prompt_routes=routing.get("prompt_routes") or {},
     )
 
 
@@ -704,6 +722,68 @@ def _named_changes(main: _State, head: _State) -> list[str]:
     return lines
 
 
+def _prompt_route_lines(main: _State, head: _State) -> list[str]:
+    """Each prompt prod's routing file gives a route of its own, at the head and at main."""
+    lines: list[str] = []
+    for prompt_id in sorted(set(head.prompt_routes) | set(main.prompt_routes)):
+        at_head, at_main = head.prompt_route(prompt_id), main.prompt_route(prompt_id)
+        if at_main is None:
+            before = "none"
+        elif at_main == at_head:
+            before = "the same"
+        else:
+            before = _prompt_route_text(main, prompt_id, at_main)
+        named_only = prompt_id not in (*CARD_PROMPTS, REPAIR_PROMPT) and at_head != at_main
+        lines.append(
+            f"* `{prompt_id}`: "
+            + (
+                _prompt_route_text(head, prompt_id, at_head)
+                if at_head is not None
+                else f"none, on {head.class_of(prompt_id) or 'its class'}'s route"
+            )
+            + f". main: {before}"
+            + (", gated by name only" if named_only else "")
+            + "."
+        )
+    return lines
+
+
+def _prompt_route_text(state: _State, prompt_id: str, route: Mapping[str, Any]) -> str:
+    text = _route_text(route) + (f", effort {route['effort']}" if route.get("effort") is not None else "")
+    if prompt_id == REPAIR_PROMPT:
+        return f"{text}, for the repair of each prompt without a route of its own"
+    task_class = state.class_of(prompt_id)
+    replaced = f", in place of {task_class}'s {_route_text(state.route(task_class))}" if task_class else ""
+    return f"{text}{replaced}; its repair goes there too"
+
+
+def _unmatched_prompt_routes(head_tree: Tree, head: _State) -> list[str]:
+    """Each card prompt the head's prod file gives a route of its own that its card report did not record."""
+    problems: list[str] = []
+    path = head.report_path()
+    report = (_json(head_tree, path) if path else None) or {}
+    recorded_routes = report.get("prompt_routes") or {}
+    for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT):
+        route = head.prompt_route(prompt_id)
+        if route is None:
+            continue
+        recorded = recorded_routes.get(prompt_id)
+        if recorded is not None and {name: recorded.get(name) for name in ROUTE_FIELDS} == route:
+            continue
+        records = (
+            f"{_route_text(recorded)}" + (f", effort {recorded['effort']}" if recorded.get("effort") else "")
+            if recorded is not None
+            else f"no route of its own for {prompt_id}"
+        )
+        problems.append(
+            f"{PROD_ROUTING_FILE} gives {prompt_id} a route of its own (`{route['model_id']}`), and "
+            f"`{path}`, the card report {PROMOTED_FILE} names, was not matched against it: it records "
+            f"{records}. The card "
+            f"section matches a report against {CARD_CLASS}'s route alone"
+        )
+    return problems
+
+
 def _route_text(route: Mapping[str, Any]) -> str:
     if route.get("model_id") is None:
         return "not routed"
@@ -736,11 +816,17 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
     named = _named_changes(main, head)
     if named:
         sections.append("**No golden evaluation:**\n\n" + "\n".join(named))
+    prompt_routes = _prompt_route_lines(main, head)
+    if prompt_routes:
+        sections.append(f"**Prompt routes in `{PROD_ROUTING_FILE}`:**\n\n" + "\n".join(prompt_routes))
+    problems.extend(_unmatched_prompt_routes(head_tree, head))
 
     head_pins, main_pins = head.pins(CARD_CLASS), main.pins(CARD_CLASS)
     card_pins_changed = any(head_pins.get(p) != main_pins.get(p) for p in CARD_PROMPTS)
     card_prompts_changed = card_pins_changed or any(path.startswith(CARD_PROMPT_PATHS) for path in relevant)
-    card_model_changed = head.route(CARD_CLASS) != main.route(CARD_CLASS)
+    card_model_changed = head.route(CARD_CLASS) != main.route(CARD_CLASS) or any(
+        head.prompt_route(p) != main.prompt_route(p) for p in (*CARD_PROMPTS, REPAIR_PROMPT)
+    )
     repair_changed = main.manifest is not None and head_pins.get(REPAIR_PROMPT) != main_pins.get(
         REPAIR_PROMPT
     )

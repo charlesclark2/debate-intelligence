@@ -37,6 +37,9 @@ spec:
       - tests/scripts
       - docs/runbooks
       - config/model_routing.dev.yaml
+      # PM ruling 2026-12-17 (Q1 A): the routes are read in these two, so they join the list.
+      - debate_core.integrations.models
+      - debate_core.integrations.claude_platform
     forbidden:
       - A live request or model call in a test
       - Changing a route
@@ -55,7 +58,7 @@ spec:
         file, by tests shown failing first, and dev's routing comment names
         ~/.debate-research/dev.env as where the key is read.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

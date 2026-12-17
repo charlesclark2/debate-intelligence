@@ -21,12 +21,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from tests.fixtures.model_routing import EXAMPLE_ROUTING_FILE
 from typer.testing import CliRunner, Result
 
+from debate_cli import container
 from debate_cli.app import create_app
 from debate_cli.container import ServiceContainer
 from debate_cli.exit_codes import ExitCode
+from debate_core.application.settings import ConfigurationError
 
 runner = CliRunner()
 
@@ -39,6 +42,8 @@ BAD_ROUTING_FILES = {
     ),
     "routes.high_volume.temperature": f"version: 1\nroutes:\n  high_volume:\n{ROUTE}    temperature: 1.5\n",
 }
+DEV_ROUTING_FILE = EXAMPLE_ROUTING_FILE.parent / "model_routing.dev.yaml"
+"""Dev's committed routing file: card.select on a route of its own since v1-e09-t12."""
 EXAMPLE_ROUTES = ["complex_reasoning", "deep_audit", "embeddings", "high_volume", "rerank"]
 """What `config/model_routing.example.yaml` routes, read from the file, sorted."""
 
@@ -177,6 +182,7 @@ def test_doctor_routing_file_passes_and_lists_what_a_good_file_routes(routing_fi
         "routes": EXAMPLE_ROUTES,
         "field": None,
         "problem": None,
+        "prompt_routes": [],
     }
 
 
@@ -187,3 +193,104 @@ def test_doctor_routing_file_row_as_a_person_sees_it(routing_file: Path) -> None
 
     assert exit_code == ExitCode.OK, text
     assert f"Routing file {routing_file}: loads; routes {', '.join(EXAMPLE_ROUTES)}" in text
+    assert "Prompt route" not in text
+
+
+# ------------------------------------------------------------------------------------------------
+# Dev's file: card.select's own route and its repair's (v1-e09-t14)
+# ------------------------------------------------------------------------------------------------
+
+
+def dev_routes() -> tuple[dict[str, Any], dict[str, Any]]:
+    """card.select's prompt route and complex_reasoning's class route, read from dev's file as plain YAML."""
+    document = yaml.safe_load(DEV_ROUTING_FILE.read_text(encoding="utf-8"))
+    return document["prompt_routes"]["card.select"], document["routes"]["complex_reasoning"]
+
+
+def test_doctor_routing_file_names_card_select_s_own_route_and_its_repair_s_on_dev_s_file(
+    routing_file: Path,
+) -> None:
+    shutil.copyfile(DEV_ROUTING_FILE, routing_file)
+    select, complex_reasoning = dev_routes()
+    route = {
+        "provider": select["provider"],
+        "model_id": select["model_id"],
+        "effort": select.get("effort"),
+        "max_tokens": select["max_tokens"],
+        "task_class": "complex_reasoning",
+        "class_route": {"provider": complex_reasoning["provider"], "model_id": complex_reasoning["model_id"]},
+    }
+
+    exit_code, envelope = doctor("--routing-file")
+
+    assert exit_code == ExitCode.OK, envelope
+    found = envelope["data"]["routing_file"]
+    assert (found["loads"], found["routes"]) == (True, EXAMPLE_ROUTES)
+    assert found["prompt_routes"] == [
+        {"prompt": "card.select", "repair_of": None, **route},
+        {"prompt": "model.repair", "repair_of": "card.select", **route},
+    ]
+    assert route["provider"] != route["class_route"]["provider"]
+
+
+def test_doctor_routing_file_rows_for_dev_s_prompt_route_as_a_person_sees_it(routing_file: Path) -> None:
+    shutil.copyfile(DEV_ROUTING_FILE, routing_file)
+    select, complex_reasoning = dev_routes()
+    own = f"{select['provider']} {select['model_id']}, effort {select['effort']}"
+
+    exit_code, text = as_a_person_sees_it("--routing-file")
+
+    assert exit_code == ExitCode.OK, text
+    assert (
+        f"Prompt route card.select: {own}, in place of complex_reasoning's "
+        f"{complex_reasoning['provider']} {complex_reasoning['model_id']}"
+    ) in text
+    assert f"Prompt route card.select's repair (model.repair): on card.select's route, {own}" in text
+    assert text.count("Prompt route") == 2
+
+
+def test_doctor_routing_file_row_for_model_repair_s_own_route(routing_file: Path) -> None:
+    """A repair keeps its call's class, so model.repair's own route names the repairs it serves, no class."""
+    text = EXAMPLE_ROUTING_FILE.read_text(encoding="utf-8") + (
+        "\nprompt_routes:\n  model.repair:\n    provider: anthropic_api\n    model_id: claude-model-e\n"
+        "    max_tokens: 8192\n    timeout_seconds: 300\n"
+    )
+    routing_file.write_text(text, encoding="utf-8")
+
+    exit_code, shown = as_a_person_sees_it("--routing-file")
+
+    assert exit_code == ExitCode.OK, shown
+    assert (
+        "Prompt route model.repair: anthropic_api claude-model-e, for the repair of each prompt without a "
+        "route of its own"
+    ) in shown
+    assert shown.count("Prompt route") == 1
+
+
+def test_doctor_routing_file_that_does_not_load_reports_no_prompt_route(routing_file: Path) -> None:
+    routing_file.write_text(BAD_ROUTING_FILES["routes.high_volume.model_id"], encoding="utf-8")
+
+    exit_code, envelope = doctor("--routing-file")
+
+    assert exit_code == ExitCode.DOMAIN_FAILURE
+    assert envelope["error"]["details"]["routing_file"]["prompt_routes"] == []
+
+
+def test_doctor_routing_file_on_a_build_with_no_prompts_names_the_route_and_no_class(
+    routing_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A build that carries no prompts cannot say which class a prompt route replaces; it still passes."""
+    shutil.copyfile(DEV_ROUTING_FILE, routing_file)
+    select, _ = dev_routes()
+
+    def no_prompts() -> Path:
+        raise ConfigurationError("no prompts/ directory", field="prompts")
+
+    monkeypatch.setattr(container, "_committed_prompts", no_prompts)
+
+    exit_code, text = as_a_person_sees_it("--routing-file")
+
+    assert exit_code == ExitCode.OK, text
+    own = f"{select['provider']} {select['model_id']}, effort {select['effort']}"
+    assert f"Prompt route card.select: {own} Prompt route" in text
+    assert "in place of" not in text

@@ -5,7 +5,8 @@ For each Claude provider, one finding: whether the setting it needs is set (the 
 accepts the credentials. The check is `GET /v1/models` with a limit of one: it lists models,
 generates nothing and is not billed. It is sent exactly as a call would be, through the same client
 and base URL, and for Claude Platform on AWS signed with the same keys in the region the routing
-file's `claude_platform_aws` routes name. No value of a key, keys or workspace id is reported.
+file's `claude_platform_aws` routes name, a prompt's own route included (v1-e09-t14). No value of a
+key, keys or workspace id is reported.
 
 A set setting's finding names the source that supplied it (v1-e05-t25), as `config show` labels it:
 `env:DEBATE_PROVIDERS__ANTHROPIC_API_KEY`, `dotenv:<path>` or `user-env:~/.debate-research/dev.env`. The
@@ -239,7 +240,8 @@ def _refused(provider: ModelProvider, setting: str, error: DomainError) -> Claud
 
 
 def _regions(settings: Settings) -> list[str]:
-    """The regions the routing file's claude_platform_aws routes name, sorted; none if it does not load."""
+    """The regions the routing file's claude_platform_aws routes name, its prompts' own routes included
+    (v1-e09-t14), sorted; none if it does not load."""
     try:
         policy = RoutingPolicy.load(settings.models.routing_file)
     except (OSError, ConfigurationError):
@@ -247,7 +249,7 @@ def _regions(settings: Settings) -> list[str]:
     return sorted(
         {
             route.region
-            for route in policy.routes.values()
+            for route in (*policy.routes.values(), *policy.prompt_routes.values())
             if route.provider is ModelProvider.CLAUDE_PLATFORM_AWS and route.region is not None
         }
     )

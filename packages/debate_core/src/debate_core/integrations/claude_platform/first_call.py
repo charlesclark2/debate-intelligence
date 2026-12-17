@@ -12,6 +12,14 @@ names a model::
 Platform on AWS, in the same region) are one target, and its row names every route it serves. Routes
 to Bedrock are left out: `debate_core.integrations.bedrock.first_call` asks those.
 
+**A prompt's own route is a route too** (v1-e09-t14). A routing file's `prompt_routes` give a prompt a
+route of its own (v1-e09-t12), and its repairs go on that route (v1-e09-t16), so dev's card.select and its
+repair are answered by Sonnet 5.5 on anthropic_api while every class of dev's file is on Bedrock. A row
+names such a prompt and its repair: `card.select, card.select's repair (model.repair)`. The router sends a
+call to a prompt's route by the prompt's id, so a target only a prompt route reaches is asked as that
+prompt, at version `first-call` (:data:`FIRST_CALL_VERSION`), and the usage log records it so. Its repair
+is named, not called: it goes to the same router by the rule the unit tests hold (`routed_prompt_id`).
+
 Each call goes through the router every command builds (`build_model_router`, in live mode), so it
 is priced from the pricing file beside the routing file, written to the usage log under
 `storage.data_dir` and held to the budget like any other call: a model the pricing file has no entry
@@ -20,10 +28,9 @@ tokens and cost of the usage records the call wrote: never the key, never the an
 failed call names the error the adapter translated it to, whose text names a setting, never its
 value.
 
-Settings, and so the key, are read as every command reads them: from the `.env` of the checkout
-around the working folder. A task worktree has none, and the key is never copied into one, so the
-runbook runs this from the checkout that has the key with `uv run --project <worktree>`
-(docs/runbooks/claude-api-provider.md).
+Settings, and so the key, are read as every command reads them. Since v1-e05-t25 dev's key lives in
+the per-user file `~/.debate-research/dev.env`, which a run from any folder reads; a checkout's `.env`
+or the environment can still set it (docs/runbooks/claude-api-provider.md).
 
 The prompt wording below is a diagnostic's, not a production prompt: production prompts come only
 from the prompt registry (v1-e05-t04).
@@ -46,6 +53,7 @@ from pydantic import BaseModel, ConfigDict
 from debate_core.application.errors import DomainError, ModelAccessDenied, ModelRequestRejected
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.settings import Settings, load_settings
+from debate_core.application.structured_output import REPAIR_PROMPT_ID
 from debate_core.domain.model_contracts import (
     ModelParams,
     ModelPrompt,
@@ -62,9 +70,11 @@ from debate_core.integrations.models.usage import PRICING_FILE_NAME, UsageLog, U
 
 __all__ = [
     "ACCEPTED",
+    "FIRST_CALL_VERSION",
     "PROBE_MAX_TOKENS",
     "Finding",
     "ProbeAnswer",
+    "Served",
     "claude_targets",
     "diagnostic_routers",
     "main",
@@ -78,6 +88,9 @@ PROBE_MAX_TOKENS: Final = 2048
 
 ACCEPTED: Final = "accepted"
 REFUSED: Final = "refused"
+
+FIRST_CALL_VERSION: Final = "first-call"
+"""The version a probe sent as a prompt with a route of its own carries, so the usage log tells it apart."""
 
 _PROMPT: Final = ModelPrompt(prompt_id="claude.first-call", prompt_version="1.0.0")
 _USER_TEXT: Final = 'Reply with the JSON object {"colour": "blue"} and nothing else.'
@@ -99,7 +112,8 @@ class Finding:
     """What one Claude target answered to its one call, and what the usage log recorded for it."""
 
     routes: tuple[str, ...]
-    """Every task class the target serves."""
+    """Every route the target serves: task classes, then prompts with a route of their own, and their
+    repairs."""
     provider: str
     model_id: str
     outcome: str
@@ -162,16 +176,50 @@ def diagnostic_routers(settings: Settings) -> dict[ModelProvider, RealRouterFact
     return factories
 
 
-def claude_targets(policy: RoutingPolicy) -> dict[Target, list[TaskClass]]:
-    """Each Claude model the policy routes a generative class to, with every class it serves."""
-    targets: dict[Target, list[TaskClass]] = {}
-    for task_class in sorted(policy.routed_task_classes, key=list(TaskClass).index):
-        if not task_class.is_generative:
-            continue
+@dataclass(frozen=True, slots=True)
+class Served:
+    """One route a target serves: its name in the row, and the call that reaches it."""
+
+    label: str
+    task_class: TaskClass
+    prompt: ModelPrompt
+
+
+def claude_targets(policy: RoutingPolicy) -> dict[Target, list[Served]]:
+    """Each Claude model the policy routes a generative class or a prompt to, with every route it serves.
+
+    Class routes come first, in task class order, then prompt routes in prompt order, each prompt followed by
+    its repair. A target is called once, with the first route it serves.
+    """
+    generative = [
+        task_class
+        for task_class in sorted(policy.routed_task_classes, key=list(TaskClass).index)
+        if task_class.is_generative
+    ]
+    targets: dict[Target, list[Served]] = {}
+    for task_class in generative:
         route = policy.resolve(task_class)
         if route.provider in CLAUDE_PROVIDERS:
-            targets.setdefault((route.provider, route.model_id, route.region), []).append(task_class)
+            served = Served(task_class.value, task_class, _PROMPT)
+            targets.setdefault((route.provider, route.model_id, route.region), []).append(served)
+    for prompt_id, route in sorted(policy.prompt_routes.items()):
+        if route.provider not in CLAUDE_PROVIDERS:
+            continue
+        # A prompt's route answers every generative class the file routes (RoutingPolicy.for_prompt), and the
+        # file routes at least one: a call on the first reaches it.
+        probe = ModelPrompt(prompt_id=prompt_id, prompt_version=FIRST_CALL_VERSION)
+        for label in _prompt_labels(prompt_id):
+            targets.setdefault((route.provider, route.model_id, route.region), []).append(
+                Served(label, generative[0], probe)
+            )
     return targets
+
+
+def _prompt_labels(prompt_id: str) -> tuple[str, ...]:
+    """A prompt route's names in a row: the prompt and its repair, or what model.repair's own route serves."""
+    if prompt_id == REPAIR_PROMPT_ID:
+        return (f"{REPAIR_PROMPT_ID} (each repair of a prompt without a route of its own)",)
+    return (prompt_id, f"{prompt_id}'s repair ({REPAIR_PROMPT_ID})")
 
 
 def run_first_call(
@@ -192,15 +240,15 @@ def run_first_call(
 
 
 async def _call_each(
-    router: ModelRouter, targets: Mapping[Target, Sequence[TaskClass]], log: _KeptUsage
+    router: ModelRouter, targets: Mapping[Target, Sequence[Served]], log: _KeptUsage
 ) -> list[Finding]:
     params = ModelParams(max_tokens=PROBE_MAX_TOKENS)
     findings: list[Finding] = []
-    for (provider, model_id, _region), task_classes in targets.items():
-        routes = tuple(task_class.value for task_class in task_classes)
+    for (provider, model_id, _region), served in targets.items():
+        routes = tuple(one.label for one in served)
         before = len(log.kept)
         try:
-            await router.generate_structured(task_classes[0], _PROMPT, ProbeAnswer, params)
+            await router.generate_structured(served[0].task_class, served[0].prompt, ProbeAnswer, params)
         except DomainError as error:
             outcome = _outcome(error)
         else:
@@ -281,7 +329,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print()
     findings = run_first_call(settings, real_routers=diagnostic_routers(settings))
     if not findings:
-        print(f"{routing_file} routes no generative task class to a Claude provider.")
+        print(f"{routing_file} routes no generative task class and no prompt to a Claude provider.")
         return 1
     print(render_table(findings))
     print()

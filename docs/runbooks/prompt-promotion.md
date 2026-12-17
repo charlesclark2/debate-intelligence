@@ -52,9 +52,11 @@ card prompt versions from its own options, not from dev's profile: with none giv
 `config/promoted.yaml` pins (card.select 1.1.0). So the commands below record and replay card.select
 1.1.0 on that route, at high; add `--select-version 1.2.0` to measure dev as it cuts, and replay the
 committed 1.1.0 hybrid (effort medium) with `--as-recorded` and its report. A recording needs the Claude
-key from the `.env` of the checkout it starts in ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
+key, which dev reads from `~/.debate-research/dev.env` since v1-e05-t25, or from the `.env` of the checkout
+it starts in ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
 The hybrid's report names both models, and the gate never measures it: prod routes no prompt on its
-own route, and `config/promoted.yaml` names no such report. To measure a candidate whose every prompt
+own route, and `config/promoted.yaml` names no such report. A prod prompt route for a card prompt fails
+the check unless that report records it (step 7). To measure a candidate whose every prompt
 goes on `complex_reasoning`'s route, add `--routing-file config/model_routing.prod.yaml`, or a copy
 of dev's file without `prompt_routes`.
 
@@ -108,8 +110,8 @@ On every pull request into `main`, and on a dispatch of any branch:
 3. **Classes with no golden evaluation** are `high_volume`, `deep_audit`, `embeddings`, `rerank`, and
    `model.repair` inside `complex_reasoning`. These are **gated by name only**: the summary lists each
    change to their models or pins, and the check passes them.
-4. **Card selection.** When the card prompts' pins, `complex_reasoning`'s prod route, the repair
-   prompt or the named report differ from main's, the report the head names must **match** the head's
+4. **Card selection.** When the card prompts' pins, `complex_reasoning`'s prod route, a card prompt's
+   or `model.repair`'s own prod route (step 7), the repair prompt or the named report differ from main's, the report the head names must **match** the head's
    promoted state:
    * it is a replay of split `all`;
    * its split digest is `tests/evals/card_spans/split.json`'s, and equals the baseline's;
@@ -132,6 +134,17 @@ On every pull request into `main`, and on a dispatch of any branch:
 6. **A first promotion.** When `main` has no `config/promoted.yaml`, the candidate must still match.
    The absolute rules gate it (unsupported text and the event floors), with no 2-point comparison and
    no refusal comparison, and the summary says so.
+7. **Prompt routes** (v1-e09-t14). A prod routing file's `prompt_routes` give a prompt a route of its own,
+   and its repair goes there too ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
+   The summary lists each under **Prompt routes in `config/model_routing.prod.yaml`**, with the class route
+   it takes the place of and main's route for the same prompt (`none`, `the same`, or main's). For
+   `card.select`, `card.markup` or `model.repair` the check fails unless the report the head's
+   `config/promoted.yaml` names records that prompt on the same route (`prompt_routes.<prompt id>`: model,
+   `max_tokens`, `temperature`, `effort`): step 4 matches a report against `complex_reasoning`'s route
+   alone, so it never measured that route. A report that does record it still fails step 4's
+   `answered_by`, since the check does not yet match a report answered by two models. A prompt route for
+   any other prompt is gated by name only. Prod's routing file has no prompt route today, and
+   `packages/debate_core/tests/integrations/models/test_prod_routes_hold.py` fails on one.
 
 ## The thresholds: `config/eval_thresholds.yaml`
 
@@ -159,7 +172,7 @@ A change to `config/eval_thresholds.yaml` takes effect from the promotion **afte
 carries it, because the check reads main's thresholds.
 
 A promotion whose diff from `main` changes the thresholds **and** a card prompt or
-`complex_reasoning`'s model fails unless the pull request carries the label **`coach-approved`**.
+`complex_reasoning`'s model (a card prompt's own prod route included) fails unless the pull request carries the label **`coach-approved`**.
 "A card prompt" means a card pin, or any file under `prompts/card/`.
 
 * **Only Charlie applies `coach-approved`**, after the coach has agreed to the threshold change. The

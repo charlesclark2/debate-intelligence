@@ -76,8 +76,17 @@ not YAML or does not match the schema fails it, with the refusal every command t
 would stop with (`v1-e05-t03` ac6), naming the file and the offending key. The check is
 :func:`~debate_core.integrations.models.routing_policy.check_routing_file`; this module only renders it.
 
+A file that loads also shows each prompt it gives a route of its own (`v1-e09-t14`): a `Prompt route`
+row for the prompt, naming the class route it takes the place of, and one for its repair, which goes on
+the same route (`v1-e09-t16`). On dev's file that is card.select and its repair on Sonnet 5.5, where
+card.markup stays on complex_reasoning's Sonnet 4.6. A prompt on its class's route has no row. The class a
+prompt declares comes from the prompts the build carries; the findings are
+:func:`~debate_core.integrations.models.prompt_route_findings.prompt_route_findings`'s, under
+`routing_file.prompt_routes` in `--json`.
+
 Like the options above it is an option because it loads settings, and plain `doctor` must not: a
-bad routing file does not stop plain `doctor`, on purpose. It reads one file and reaches no network.
+bad routing file does not stop plain `doctor`, on purpose. It reads the routing file and the prompt
+files, and reaches no network.
 
 ## The providers' credentials, when asked (`v1-e41-t22`)
 
@@ -105,7 +114,8 @@ is, and for each one that is, which source supplied it (v1-e05-t25: `env:<variab
 `dotenv:<path>` or `user-env:~/.debate-research/dev.env`, never the value, masked or partial) and
 whether the provider accepts the credentials. The check lists models
 (`GET /v1/models`), which generates nothing and is not billed; Claude Platform on AWS is checked in
-the region the routing file's `claude_platform_aws` routes name, signed with `models.aws_profile`'s
+the region the routing file's `claude_platform_aws` routes name (a prompt's own route included,
+v1-e09-t14), signed with `models.aws_profile`'s
 keys. It never prints a value, and it never fails on a provider: a refused key is reported with the
 setting to check. The rows are
 :func:`~debate_core.integrations.claude_platform.claude_provider_findings`'s; this module only
@@ -257,7 +267,8 @@ def doctor(
             "--routing-file",
             help=(
                 "Also check the model-routing file this environment's settings name "
-                "(models.routing_file): whether it loads, and which task classes it routes. Fails "
+                "(models.routing_file): whether it loads, which task classes it routes, and each "
+                "prompt it gives a route of its own, with its repair's route. Fails "
                 "on a file that is missing, is not YAML or does not match the schema, naming the "
                 "offending key. Loads settings and reads that file; without this option doctor "
                 "does neither."
@@ -313,7 +324,7 @@ def doctor(
     report = environment_report(cli.services)
     if routing_file:
         cli.output.detail("loading the model-routing file the settings name")
-        report[ROUTING_FILE] = cast("JsonValue", cli.services.routing_file_finding().as_json())
+        report[ROUTING_FILE] = routing_file_report(cli.services)
     if evidence_profiles:
         cli.output.detail("asking AWS which permission set each configured evidence profile is signed in as")
         report[EVIDENCE_PROFILES] = evidence_profile_findings(cli.services)
@@ -339,6 +350,14 @@ def doctor(
             failure = replace(failure, details=_failed_facts(report))
         cli.output.failure(failure, command=command_name(ctx))
         raise typer.Exit(code=failure.exit_code)
+
+
+def routing_file_report(services: ServiceContainer) -> JsonValue:
+    """`--routing-file`'s part of the report: whether the file loads, and the prompts it gives a route of
+    their own, each with its repair's (`v1-e09-t14`). A file that does not load gives none."""
+    finding = services.routing_file_finding()
+    prompt_routes = services.prompt_route_findings() if finding.loads else []
+    return cast("JsonValue", finding.as_json() | {"prompt_routes": prompt_routes})
 
 
 def claude_report(services: ServiceContainer, detail: Callable[[str], None]) -> dict[str, JsonValue]:
@@ -724,9 +743,29 @@ def _routing_file_rows(report: Mapping[str, JsonValue]) -> list[list[str]]:
         return []
     found = _routing_file(report)
     if found.get("loads") is True:
-        return [["Routing file", f"{found['routing_file']}: loads; routes {_as_text(found['routes'])}"]]
+        prompt_routes = cast("list[Mapping[str, JsonValue]]", found.get("prompt_routes") or [])
+        return [["Routing file", f"{found['routing_file']}: loads; routes {_as_text(found['routes'])}"]] + [
+            ["Prompt route", _prompt_route_text(one)] for one in prompt_routes
+        ]
     where = f" at {found['field']}" if found.get("field") else ""
     return [["Routing file", f"{found['routing_file']}: does not load{where}"]]
+
+
+def _prompt_route_text(one: Mapping[str, JsonValue]) -> str:
+    """One call on a prompt's own route: the prompt, or the prompt a repair repairs, then the route, and the
+    class route it takes the place of (`v1-e09-t14`)."""
+    route = f"{one['provider']} {one['model_id']}" + (f", effort {one['effort']}" if one["effort"] else "")
+    if one["repair_of"] is not None:
+        return f"{one['repair_of']}'s repair ({one['prompt']}): on {one['repair_of']}'s route, {route}"
+    if one["prompt"] == "model.repair":
+        return f"{one['prompt']}: {route}, for the repair of each prompt without a route of its own"
+    class_route = one["class_route"]
+    if not isinstance(class_route, Mapping):
+        return f"{one['prompt']}: {route}"
+    return (
+        f"{one['prompt']}: {route}, in place of {one['task_class']}'s "
+        f"{class_route['provider']} {class_route['model_id']}"
+    )
 
 
 def _provider_rows(report: Mapping[str, JsonValue]) -> list[list[str]]:

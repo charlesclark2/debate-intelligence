@@ -151,7 +151,7 @@ def test_first_search_reads_events_in_time_order_whatever_order_the_file_holds(
     assert (code, lines) == (0, TWO_TABS_REPORT)
 
 
-def test_first_search_over_eight_seconds_without_parts_or_a_query_says_so(
+def test_first_search_card_page_over_eight_seconds_without_parts_is_not_called_a_search(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Round one, on an image older than the parts line: a card page was the first to need the index,
@@ -168,17 +168,51 @@ def test_first_search_over_eight_seconds_without_parts_or_a_query_says_so(
     code, lines = run(tmp_path, events, capsys)
 
     assert lines == [
-        "Environment 1: the first search after the environment had served another request (case i)",
+        "Environment 1: the first page to need the index was not a search (a card's), "
+        "after the environment had served another request (case i)",
         "  cold start: before this window",
         f"  index {INDEX}: {SQLITE} SQLite bytes from a {GZIP}-byte object",
         "  index load: 9.40 s",
         "  load parts: not in the log (the function's image is older than v1-e39-t32)",
-        "  query: none in this request (another page loaded the index); the rest of the request: 210 ms",
-        "  first search: 9.61 s, against ADR-0019 (c) 7's 8 s: over by 1.61 s",
-        "  load per GB of SQLite: 9.01 s; at 1700000000 bytes: load 15.32 s, first search 15.53 s, "
+        "  query: none, this request was not a search; the rest of the request: 210 ms",
+        "  first page: 9.61 s, against ADR-0019 (c) 7's 8 s: over by 1.61 s",
+        "  load per GB of SQLite: 9.01 s; at 1700000000 bytes: load 15.32 s, first page 15.53 s, "
         "over 8 s by 7.53 s",
-        "First searches measured: 1, on 1 environment in the window.",
+        "First searches measured: 0, and 1 first page that was not a search, on 1 environment in the window.",
     ]
+    assert code == 0
+
+
+def test_first_search_card_page_as_a_new_environments_first_request_is_case_two_not_a_search(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Round two's environment 1, had the cached card's tab been the environment's first request: the
+    card page waits for the cold start and the load, and is still not a search. Beside it, a search."""
+    events = [
+        start(STREAM_C, 5_000, "c-card"),
+        loaded(STREAM_C, 12_000, "7.00"),
+        parts(STREAM_C, 12_001, PARTS_A),
+        report(STREAM_C, 12_300, "c-card", "7300.00", init="2000.00"),
+        *two_tabs()[2:],
+    ]
+
+    code, lines = run(tmp_path, events, capsys)
+
+    assert lines[:8] == [
+        "Environment 1: the first page to need the index was not a search (a card's), "
+        "as a new environment's first request (case ii)",
+        "  cold start: Init Duration 2000 ms, on this request",
+        f"  index {INDEX}: {SQLITE} SQLite bytes from a {GZIP}-byte object",
+        "  index load: 7.00 s",
+        f"  load parts: {PARTS_A}",
+        "  query: none, this request was not a search; the rest of the request: 300 ms",
+        "  first page: 7.30 s, against ADR-0019 (c) 7's 8 s: within; with the cold start: 9.30 s",
+        "  load per GB of SQLite: 6.71 s; at 1700000000 bytes: load 11.41 s, first page 11.71 s, "
+        "over 8 s by 3.71 s",
+    ]
+    assert lines[-1] == (
+        "First searches measured: 2, and 1 first page that was not a search, on 3 environments in the window."
+    )
     assert code == 0
 
 
@@ -281,3 +315,24 @@ def test_first_search_from_a_file_that_is_not_there_exits_two(
 ) -> None:
     assert first_search_wait.main([str(tmp_path / "missing.json")]) == 2
     assert capsys.readouterr().out == ""
+
+
+def test_first_search_none_when_two_card_pages_loaded_the_index_counts_them_apart(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    events = [
+        start(STREAM_A, 1_000, "a-card"),
+        loaded(STREAM_A, 8_000, "6.96"),
+        report(STREAM_A, 8_200, "a-card", "7200.00", init="2000.00"),
+        start(STREAM_B, 2_000, "b-card"),
+        loaded(STREAM_B, 9_500, "7.50"),
+        report(STREAM_B, 9_700, "b-card", "7700.00"),
+    ]
+
+    code, lines = run(tmp_path, events, capsys)
+
+    assert lines[-1] == (
+        "First searches measured: 0, and 2 first pages that were not a search, "
+        "on 2 environments in the window."
+    )
+    assert code == 0

@@ -15,7 +15,9 @@ holder's `search index <id> loaded in <s> s ...` line), and reports:
 
 * **the case**: (ii) when that request was the environment's first, its `REPORT` carrying `Init
   Duration`, so the student waited for the cold start too; (i) when the environment had served
-  another request first, such as sign-in;
+  another request first, such as sign-in. Every search logs its query, so a loading request without
+  one was a page that is not a search, a card's (in round two, a tab left open on a card), and is
+  named as that, a first page rather than a first search, and counted apart;
 * **the cold start**: `Init Duration`, on this request or an earlier one, or before the window;
 * **the load**, its SQLite and gzip bytes, and its parts (`v1-e39-t32`'s `load parts` line; an image
   before that task logs none);
@@ -57,6 +59,12 @@ WEEKLY_WARNING_SQLITE_BYTES: Final = 1_700_000_000
 """The weekly stage's warning on the index's SQLite bytes (ADR-0019 (c) 6, amended 2026-10-22)."""
 
 BYTES_PER_GB: Final = 1_000_000_000
+
+SEARCH: Final = "search"
+"""An environment whose first load was a search's: its request logged the query."""
+
+OTHER_PAGE: Final = "other page"
+"""An environment whose first load was a page's that is not a search (a card's): no query logged."""
 
 MEASURED: Final = 0
 NOTHING_MEASURED: Final = 1
@@ -189,35 +197,51 @@ def _request(lines: list[str], duration_ms: float | None, init_ms: float | None)
     return Request(duration_ms=duration_ms, init_ms=init_ms, load=load, query_ms=query)
 
 
-def _environment_lines(number: int, requests: list[Request]) -> tuple[list[str], bool]:
-    """What one environment reports, and whether it measured a first search."""
+def _environment_lines(number: int, requests: list[Request]) -> tuple[list[str], str | None]:
+    """What one environment reports, and what it measured: `SEARCH`, `OTHER_PAGE` or `None`."""
     cold = requests[0].init_ms if requests else None
     request = next((one for one in requests if one.load is not None), None)
     if request is None:
         started = (
             f"cold start: Init Duration {cold:.0f} ms" if cold is not None else "no cold start in this window"
         )
-        return [f"Environment {number}: no index load in this window; {started}"], False
+        return [f"Environment {number}: no index load in this window; {started}"], None
     load = request.load
     assert load is not None
     if request.duration_ms is None:
         return [
             f"Environment {number}: an index load whose REPORT line is not in the window yet; "
             "read the log again in a minute"
-        ], False
+        ], None
     if load.replacement:
         return [
             f"Environment {number}: a new index replacing the loaded one, not a cold start; "
             f"index load {load.seconds:.2f} s"
-        ], False
+        ], None
 
-    # Lambda writes `Init Duration` only on an environment's first request.
+    # Lambda writes `Init Duration` only on an environment's first request. Every search logs its
+    # query, so a load without one was a page that is not a search: a card's, the only other that
+    # needs the index.
     first_request = request.init_ms is not None
-    if first_request:
+    searched = request.query_ms is not None
+    what = "first search" if searched else "first page"
+    if searched and first_request:
         heading = "a search as a new environment's first request (case ii)"
+    elif searched:
+        heading = "the first search after the environment had served another request (case i)"
+    elif first_request:
+        heading = (
+            "the first page to need the index was not a search (a card's), "
+            "as a new environment's first request (case ii)"
+        )
+    else:
+        heading = (
+            "the first page to need the index was not a search (a card's), "
+            "after the environment had served another request (case i)"
+        )
+    if first_request:
         cold_start = f"Init Duration {request.init_ms:.0f} ms, on this request"
     else:
-        heading = "the first search after the environment had served another request (case i)"
         cold_start = (
             f"Init Duration {cold:.0f} ms, on an earlier request"
             if cold is not None
@@ -229,15 +253,9 @@ def _environment_lines(number: int, requests: list[Request]) -> tuple[list[str],
     else:
         parts = ", ".join(f"{name} {ms} ms" for name, ms in zip(PART_NAMES, load.parts_ms, strict=True))
     rest_ms = request.duration_ms - load.seconds * 1000 - (request.query_ms or 0)
-    query = (
-        f"{request.query_ms} ms"
-        if request.query_ms is not None
-        else "none in this request (another page loaded the index)"
-    )
+    query = f"{request.query_ms} ms" if searched else "none, this request was not a search"
     first_search = request.duration_ms / 1000
-    verdict = (
-        f"first search: {first_search:.2f} s, against ADR-0019 (c) 7's {ADR_FIRST_SEARCH_SECONDS:.0f} s: "
-    )
+    verdict = f"{what}: {first_search:.2f} s, against ADR-0019 (c) 7's {ADR_FIRST_SEARCH_SECONDS:.0f} s: "
     verdict += _against(first_search, "")
     if first_request and request.init_ms is not None:
         verdict += f"; with the cold start: {(request.duration_ms + request.init_ms) / 1000:.2f} s"
@@ -253,9 +271,9 @@ def _environment_lines(number: int, requests: list[Request]) -> tuple[list[str],
         f"  query: {query}; the rest of the request: {rest_ms:.0f} ms",
         f"  {verdict}",
         f"  load per GB of SQLite: {per_gb:.2f} s; at {WEEKLY_WARNING_SQLITE_BYTES} bytes: "
-        f"load {projected_load:.2f} s, first search {projected_search:.2f} s, "
+        f"load {projected_load:.2f} s, {what} {projected_search:.2f} s, "
         + _against(projected_search, f" {ADR_FIRST_SEARCH_SECONDS:.0f} s"),
-    ], True
+    ], SEARCH if searched else OTHER_PAGE
 
 
 def _against(seconds: float, named: str) -> str:
@@ -268,15 +286,21 @@ def report_lines(events: list[LogEvent]) -> tuple[list[str], int]:
     """The report on one round's events, and the exit status it ends with."""
     found = environments(events)
     lines: list[str] = []
-    measured = 0
+    kinds: list[str] = []
     for number, requests in enumerate(found, start=1):
-        written, counted = _environment_lines(number, requests)
+        written, kind = _environment_lines(number, requests)
         lines += written
-        measured += counted
-    if measured == 0:
+        if kind is not None:
+            kinds.append(kind)
+    if not kinds:
         return [*lines, _NOTHING_MEASURED], NOTHING_MEASURED
     noun = "environment" if len(found) == 1 else "environments"
-    return [*lines, f"First searches measured: {measured}, on {len(found)} {noun} in the window."], MEASURED
+    summary = f"First searches measured: {kinds.count(SEARCH)}"
+    if OTHER_PAGE in kinds:
+        others = kinds.count(OTHER_PAGE)
+        pages = "first page that was" if others == 1 else "first pages that were"
+        summary += f", and {others} {pages} not a search"
+    return [*lines, f"{summary}, on {len(found)} {noun} in the window."], MEASURED
 
 
 def main(argv: list[str] | None = None) -> int:

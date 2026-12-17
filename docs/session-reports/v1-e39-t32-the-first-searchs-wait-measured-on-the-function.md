@@ -591,6 +591,44 @@ cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktr
 
 The deploy itself (R2-3) follows once the dry run's lines are back, then round two's two blocks.
 
+**R2-2's answer** (operator, 2026-12-17): `checkout d1424f5a44b2e3b8d46d249b545935e03600e34f, holds
+2c47d65`; both wheels built; `Dry run complete. debate-dev-tub:d1424f5a44b2e3b8d46d249b545935e03600e34f
+built; nothing was pushed and no AWS call was made.`; `exit 0`. The tag carries no `-uncommitted-`.
+
+**What else reaches dev with this deploy.** The function moves from `0d81c54` to `d1424f5`, 365 commits.
+Read from git (`git diff --stat 0d81c54 d1424f5 -- packages/debate_api/src infrastructure ...`), the app
+changes in them are t18's backfile seasons (`8b6e712`, PR #912) and t32's timing line. Neither stops
+the new image from starting on the function as it is configured now:
+* t18's `TUB_EARLIER_SEASONS` is optional. Unset, the search page is today's. Set, as t18's Terraform
+  sets it on dev (`hspolicy25,hsld25,hspolicy24,hsld24`), each season's index is read only when a
+  student picks it. A default search still loads `current.json`'s index, which is what round two
+  measures.
+* The index source still reads `reports/tub/search/current.json`. t18 only added a pointer key per
+  season.
+* No other Terraform change touches the function (`infrastructure/modules/evidence_search/main.tf`
+  changes only that variable).
+
+If `/healthz` fails after the push, the function still names the new digest. The image to go back to
+is the one R2-1 read: `debate-dev-tub@sha256:ef3f45026fbdda77190aad7b020b45ea53b56114c56b338a91b0ffd60d3b2fd6`.
+
+**Block R2-3: the dev deploy.** About 3 minutes: the script builds again (cached), pushes as
+`debate-dev-tub-deployer`, points `debate-dev-tub` at the new digest, and checks `/healthz` through
+CloudFront. The cost is one image in ECR, a few cents a month. The deployer profile needs a live sign-in
+(`aws sso login --sso-session debate`); the script says so if it has none.
+
+The block stops, with a message, if `tub-deploy-dev` is not at `d1424f5`, has local changes, Docker is
+not running, or `TUB_DEPLOY_PROFILE` is set. Success ends with `{"status":"ok"}`,
+`Deployed d1424f5a44b2e3b8d46d249b545935e03600e34f to dev: https://tub.dev.wfbdebate.com/`, a
+`Function debate-dev-tub runs ...@sha256:<digest>` line and `exit 0`.
+
+```bash
+cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/tub-deploy-dev"; if [ "$(git rev-parse HEAD)" != "d1424f5a44b2e3b8d46d249b545935e03600e34f" ]; then echo "STOP: tub-deploy-dev is not at d1424f5"; elif [ -n "$(git status --porcelain)" ]; then echo "STOP: tub-deploy-dev has local changes"; elif ! docker info > /dev/null 2>&1; then echo "STOP: Docker is not running; start Docker Desktop and run this again"; elif env | grep -q '^TUB_DEPLOY_PROFILE='; then echo "STOP: TUB_DEPLOY_PROFILE is set; unset it first"; else scripts/tub_deploy.sh dev; echo "exit $?"; fi
+```
+
+The deploy replaces every environment, so round two is cold as long as nobody else uses dev between the
+deploy and the searches. Round two's first block (the start time and the two-tab searches) follows once
+the deploy's last lines are back.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

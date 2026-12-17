@@ -133,6 +133,19 @@ def forty_minutes_later(monkeypatch: pytest.MonkeyPatch) -> FixedClock:
     return clock
 
 
+@pytest.fixture
+def a_second_per_read(monkeypatch: pytest.MonkeyPatch) -> FixedClock:
+    """The command's clock from now, a second further on at each read, so two pulls get two run ids.
+
+    A run's id is the second it started. Two pulls in one test were kept seconds apart by the client's
+    pacing, asleep on the real clock; on the test's clock (`v1-e40-t53`) they can start in the same
+    second, share an id, and each be shown with the other's details.
+    """
+    clock = FixedClock(datetime.now(UTC).replace(microsecond=0), step=timedelta(seconds=1))
+    monkeypatch.setattr(ServiceContainer, "clock", lambda self: clock.now)
+    return clock
+
+
 def spend_allowance(data_dir: Path, downloads: int, *, at: datetime) -> None:
     """Record `downloads` bulk downloads started at `at`, as an earlier run would have."""
     ledger = DownloadLedger(data_dir / DOWNLOAD_LEDGER_FILENAME)
@@ -264,7 +277,9 @@ def test_a_pull_leaves_one_record_that_runs_then_shows(installation: Path, site:
     assert [one["run_id"] for one in as_json("caselist", "runs")["data"]["runs"]] == [record.run_id]
 
 
-def test_runs_shows_what_the_newest_runs_parse_stage_did(installation: Path, site: respx.MockRouter) -> None:
+def test_runs_shows_what_the_newest_runs_parse_stage_did(
+    installation: Path, site: respx.MockRouter, a_second_per_read: FixedClock
+) -> None:
     """`v1-e34-t17` ac5's reading: the stage's counts, in `caselist runs --last 1`.
 
     By hand from the fixture: one caselist, whose three weeklies hold fourteen distinct bodies, of
@@ -352,7 +367,7 @@ def test_runs_shows_the_nine_parse_counts_kept_beside_a_record_each_under_its_ow
 
 
 def test_runs_shows_what_a_real_pulls_parse_stage_counted_and_that_the_next_one_did_not_run(
-    installation: Path, site: respx.MockRouter
+    installation: Path, site: respx.MockRouter, a_second_per_read: FixedClock
 ) -> None:
     """Through the command, both ways. The counts are the ones the caption test above derives by
     hand from the fixture: one caselist parsed in full, fourteen bodies of which a PDF and a legacy

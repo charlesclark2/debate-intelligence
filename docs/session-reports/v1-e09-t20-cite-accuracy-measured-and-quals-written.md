@@ -919,7 +919,7 @@ wrote it.
 | | |
 |---|---|
 | Branch | `task/v1-e09-t20-cite-accuracy-measured-and-quals-written`, recreated by `scripts/task resume` from `origin/dev` at `a074dc0` (t29's merge) |
-| Session status | PARTIAL: ac2 waits for the operator's dev recording, which runs today after t17's Day 1. The Goal stays `InProgress`. Not to be merged before Friday 2026-12-18's promotion; nothing pushed, no pull request |
+| Session status | COMPLETE: both recordings made, ac2's rule passes, dev's profile names `cite.choose` 1.0.0, and the Goal is `Succeeded` ([the result](#held-out-recorded-2026-12-17-ac2s-rule-passes-and-devs-cut-asks-citechoose-100)). Not to be merged before Friday 2026-12-18's promotion; nothing pushed, no pull request |
 
 ### Summary
 
@@ -1096,33 +1096,34 @@ outside this task's packages, so it is not changed here.
 | Criterion | Status | Evidence |
 |---|---|---|
 | ac1 | PASS (2026-12-16, unchanged) | The deterministic arm's report reproduces from today's dev, as above. The baseline's committed report is not re-run: its code is the pre-t20 pipeline. |
-| ac2 | NOT RUN | Dev is recorded and clears [the bar](#when-devs-result-warrants-held-out): +0.075 [+0.027, +0.130] on the dev cards against the deterministic arm, and quals on 3 → 14 ([the result](#dev-recorded-2026-12-17-the-result-and-the-held-out-block)). Still open: the operator's held-out recording, then the replay of all 30 and `--compare` against the baseline. No session can record. |
+| ac2 | PASS | Both splits recorded by the operator, all 30 replayed, `--compare` against the baseline: "ac2's rule passes", +0.113 [+0.064, +0.164], quals on 4 → 18 cards, integrity 0, every model-written quals `model` and unverified ([the result](#held-out-recorded-2026-12-17-ac2s-rule-passes-and-devs-cut-asks-citechoose-100)). |
 | Node: `uv run pytest packages/debate_core/tests -k "cite or citation"` | PASS | 1445 passed, 2 xfailed |
 
 The Goal stays `InProgress`.
 
 ### For the PM, 2026-12-17
 
-Neither item blocks today's recording. Paste-ready:
+Updated after both recordings. The held-out bar in the first version of this relay was applied as
+written: dev cleared it, and held-out was recorded. One question is left, and it blocks nothing.
+Paste-ready:
 
 ```text
-v1-e09-t20, resumed 2026-12-17
+v1-e09-t20, resumed 2026-12-17 (after both recordings; ac2's rule passes)
 
-1. The held-out bar. Held-out is recorded only if dev's recording clears ac2's (a)-(d) on the 20 dev
-   cards against the deterministic arm (cite score above 0.691, quals on more than 3 of 20, no field
-   down more than 0.02, integrity 0).
-  A (recommended): as written.
-  B: record held-out whatever dev shows (one read per prompt version is then spent on a prompt dev
-     may show weak).
-
-2. run.repair_schemas for the cite eval. A cite run does not write it (t23 added it to the card-span
-   eval only). CiteChoice's schema is unchanged since t20 merged (SHA-256 b3327e22... on both), and a
-   later change stops a replay with exit 2 rather than mis-scoring it.
-  A (recommended): add it after the recordings, by replay, in the session that commits the
-     cite.choose reports (as t23 did for its 15): no recording waits on it.
-  B: add it before today's recording (a code change in tests/evals/cites and run_cite_eval.py,
-     tests red first; the recording moves later today).
+1. run.repair_schemas for the cite eval. A cite run does not write it (t23 added it to the card-span
+   eval only). CiteChoice's schema is unchanged since t20 first merged (SHA-256 b3327e22... on both),
+   and a later change stops a replay with exit 2 rather than mis-scoring it. 11 of the 30 recorded
+   answers were repaired, so the committed cite.choose reports do depend on it.
+  A (recommended): a follow-up: the cite report gains run.repair_schemas test-first, and the three
+     committed cite.choose-1.0.0 reports get it by replay, as t23 did for its 15. Nothing waits on it.
+  B: this task, before its pull request (tests/evals/cites and run_cite_eval.py; one more round).
   C: leave the cite eval without it.
+
+For information, no question:
+* cite.choose 1.0.0 is still a draft. Releasing and locking it is yours (Deviation 8); prod never asks
+  it until config/promoted.yaml pins it.
+* Deviation 3's exposure is named again in the report before the dev setting merges, as asked.
+* The repair rate (11 of 30) is where a 1.0.1 would start, if you want one.
 ```
 
 ### Dev recorded, 2026-12-17: the result, and the held-out block
@@ -1268,7 +1269,40 @@ card.select and card.markup's $0.05 or so.
 **Left to the PM, outside ac2:** releasing and locking the prompt (Deviation 8). Until then it stays a
 draft, and `config/promoted.yaml` pins no version of it, so prod never asks it.
 
-AFFECTED_RUN_2
+### Checks on the final tree, 2026-12-17
+
+On this branch at `bfe0f1c`: the three `cite.choose` reports, docs/data, the dev profile line and its
+test. After that only this report changed.
+
+| Check | Command | Result |
+|---|---|---|
+| The affected set, first run | `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 287 of 870 test files (33.0%), because the profile change reaches every test that loads dev's profile. 8,925 tests on 11 workers. **Stopped at the 600-second bound** (exit 124) at about 99%, with the slow tier not begun. The machine's load rose from 25 to 41 during it, from other work. One `F` at about 77%, unnamed because the run was stopped. |
+| The affected set, run again once the load fell to 9 | the same command | **1 failed, 8922 passed, 2 xfailed** in 563.6 s: the main tier ran to the end. The one failure is `test_task_restart.py::test_an_existing_accepted_report_still_reads_accepted[v1-e09-t20-…]`, this report's empty PM review, [as above](#checks-run-on-2026-12-17). The slow tier began with about 35 s left and was stopped at 600 s. |
+| The slow tier, alone | `affected_tests.run_slow_tests` over the same 287 files, from a scratch driver, under `hard_stop.py 600` | 2 test files; **1 passed** in 18.8 s; pytest exit 0. |
+| The setting's tests | `test_cite_choose_version_setting.py` against the unset profile, then the set one | red `1 failed, 7 passed` (`assert None == '1.0.0'`), then green; 154 passed with its neighbours |
+| Format, lint, types | `ruff format`, `ruff check`, `pyright` on the changed test file | unchanged, all passed, 0 errors. No other Python changed. |
+| Docs | `check_command_blocks.py --base origin/dev`, `check_links.py`, after this report's last edit | no `#` comments in 796 blocks in 306 files; 4363 links and anchors in 783 files |
+| Specs | `uv run scripts/task_helper.py set-phase v1-e09-t20-cite-accuracy-measured-and-quals-written Succeeded`, then `uv run scripts/validate_specs.py` | OK: 740 files, 41 epics, 677 tasks, 22 releases |
+
+**Two departures from agreement 10, both forced by the bound:**
+* The affected set ran twice, not once. The first run was stopped by the bound under another session's
+  load, and it could not name its one failure.
+* The slow tier ran apart from the main tier. Together the two need about 585 s, so in one run the
+  slow tier was the part the bound cut.
+
+Every test the set selects has now run to the end. The only failure is the one the PM's verdict
+clears.
+
+### Acceptance criteria, final
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| ac1: the cite metric scores each field on the golden cards by tests shown failing first, and the current pipeline's score is recorded in docs/data | PASS | 2026-12-16, unchanged; the deterministic arm's report reproduces from today's dev |
+| ac2: htmldate dates and model-written quals raise the metric on dev, by the paired comparison (operator records), with quals always flagged unverified | **PASS** | `--compare baseline__all.json cite.choose-1.0.0__all.json`: "ac2's rule passes", exit 0. Cite score +0.113 [+0.064, +0.164] on 30 cards (held-out beside it: +0.140 [+0.060, +0.220]). Date +0.117 (htmldate's share). Quals +0.288 [+0.135, +0.462]. Quals present 4 → 18. No field falls, integrity 0. All 17 model-written quals have source `model`, unverified. Recorded in [docs/data](../data/cite-accuracy.md#citechoose-100-recorded-ac2s-rule-passes). The dev setting is on, as Q8 A rules. |
+| Node: `uv run pytest packages/debate_core/tests -k "cite or citation"` | PASS | 1445 passed, 2 xfailed, before the setting and again after it (16.8 s) |
+
+**The Goal is `Succeeded`.** Every criterion has passed, and no criterion waits on a recording, a
+device or a sign-off. Releasing the prompt is the PM's own call, outside the criteria (Deviation 8).
 
 ## PM review
 

@@ -313,7 +313,7 @@ def doctor(
     report = environment_report(cli.services)
     if routing_file:
         cli.output.detail("loading the model-routing file the settings name")
-        report[ROUTING_FILE] = cast("JsonValue", cli.services.routing_file_finding().as_json())
+        report[ROUTING_FILE] = routing_file_report(cli.services)
     if evidence_profiles:
         cli.output.detail("asking AWS which permission set each configured evidence profile is signed in as")
         report[EVIDENCE_PROFILES] = evidence_profile_findings(cli.services)
@@ -339,6 +339,14 @@ def doctor(
             failure = replace(failure, details=_failed_facts(report))
         cli.output.failure(failure, command=command_name(ctx))
         raise typer.Exit(code=failure.exit_code)
+
+
+def routing_file_report(services: ServiceContainer) -> JsonValue:
+    """`--routing-file`'s part of the report: whether the file loads, and the prompts it gives a route of their
+    own, each with its repair's (`v1-e09-t14`). A file that does not load gives none."""
+    finding = services.routing_file_finding()
+    prompt_routes = services.prompt_route_findings() if finding.loads else []
+    return cast("JsonValue", finding.as_json() | {"prompt_routes": prompt_routes})
 
 
 def claude_report(services: ServiceContainer, detail: Callable[[str], None]) -> dict[str, JsonValue]:
@@ -724,9 +732,29 @@ def _routing_file_rows(report: Mapping[str, JsonValue]) -> list[list[str]]:
         return []
     found = _routing_file(report)
     if found.get("loads") is True:
-        return [["Routing file", f"{found['routing_file']}: loads; routes {_as_text(found['routes'])}"]]
+        prompt_routes = cast("list[Mapping[str, JsonValue]]", found.get("prompt_routes") or [])
+        return [["Routing file", f"{found['routing_file']}: loads; routes {_as_text(found['routes'])}"]] + [
+            ["Prompt route", _prompt_route_text(one)] for one in prompt_routes
+        ]
     where = f" at {found['field']}" if found.get("field") else ""
     return [["Routing file", f"{found['routing_file']}: does not load{where}"]]
+
+
+def _prompt_route_text(one: Mapping[str, JsonValue]) -> str:
+    """One call on a prompt's own route: the prompt, or the prompt a repair repairs, then the route, and the
+    class route it takes the place of (`v1-e09-t14`)."""
+    route = f"{one['provider']} {one['model_id']}" + (f", effort {one['effort']}" if one["effort"] else "")
+    if one["repair_of"] is not None:
+        return f"{one['repair_of']}'s repair ({one['prompt']}): on {one['repair_of']}'s route, {route}"
+    if one["prompt"] == "model.repair":
+        return f"{one['prompt']}: {route}, for the repair of each prompt without a route of its own"
+    class_route = one["class_route"]
+    if not isinstance(class_route, Mapping):
+        return f"{one['prompt']}: {route}"
+    return (
+        f"{one['prompt']}: {route}, in place of {one['task_class']}'s "
+        f"{class_route['provider']} {class_route['model_id']}"
+    )
 
 
 def _provider_rows(report: Mapping[str, JsonValue]) -> list[list[str]]:

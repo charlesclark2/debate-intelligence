@@ -2806,6 +2806,26 @@ class ServiceContainer:
             return RoutingFileFinding.refused(refused)
         return check_routing_file(settings.models.routing_file)
 
+    def prompt_route_findings(self) -> list[JsonValue]:
+        """Each prompt the routing file gives a route of its own, and its repair's (`v1-e09-t14`).
+
+        Asked of `doctor --routing-file` once the file loads. The class each prompt declares comes from the
+        prompts this build carries, read as `cut` reads them; a build that carries none still lists each prompt
+        route, naming no class. Not a service: nothing is built or kept.
+        """
+        from debate_core.integrations.models.prompt_registry import PromptRegistry
+        from debate_core.integrations.models.prompt_route_findings import prompt_route_findings
+        from debate_core.integrations.models.routing_policy import RoutingPolicy
+
+        policy = RoutingPolicy.from_settings(self.settings)
+        try:
+            registry = PromptRegistry.load(_committed_prompts())
+        except ConfigurationError:
+            classes = {}
+        else:
+            classes = {registered.spec.prompt_id: registered.spec.task_class for registered in registry.prompts}
+        return [cast("JsonValue", one.as_json()) for one in prompt_route_findings(policy, classes)]
+
     def evidence_profile_check(self) -> EvidenceProfileCheck:
         """Build the check of every evidence profile this environment is configured with (`v1-e34-t22`).
 

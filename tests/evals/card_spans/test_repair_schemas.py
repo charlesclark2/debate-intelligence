@@ -110,6 +110,29 @@ def test_a_run_that_repaired_both_prompts_records_both_schemas(tmp_path: Path) -
     }
 
 
+def test_a_repair_whose_answer_was_refused_still_records_the_schema_it_carried(tmp_path: Path) -> None:
+    """A refused answer is filed under its call's key too, the repair's schema and all (v1-e05-t10's
+    shape), and replays as the router's refusal: PF's markup repair is refused, and the card with it."""
+    world = _world(tmp_path, repair_markup=True)
+    [repair] = (world.cassettes / "complex_reasoning" / "model.repair").glob("*.json")
+    document = json.loads(repair.read_text(encoding="utf-8"))
+    document["response"] = {
+        "model_id": document["response"]["route"]["model_id"],
+        "output": document["response"]["output"],
+        "problems": [{"loc": ["spans", 0], "type": "invented", "msg": "invented"}],
+        "prompt_id": "model.repair",
+        "prompt_version": "1.0.0",
+        "usage": document["response"]["usage"],
+    }
+    repair.write_text(json.dumps(document), encoding="utf-8")
+    assert harness.main(world.cli_arguments()) == 0
+
+    report = _report(world)
+    assert _repairs(report) == {"ld-901": 0, "pf-901": 1}
+    assert report["aggregates"]["all"]["overall"]["refused"] == 1
+    assert report["run"].get("repair_schemas") == {"card.markup": MARKUP_SCHEMA_SINCE_T13}
+
+
 def test_a_run_with_no_repair_records_no_repair_schemas(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

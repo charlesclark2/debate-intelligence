@@ -1096,7 +1096,7 @@ outside this task's packages, so it is not changed here.
 | Criterion | Status | Evidence |
 |---|---|---|
 | ac1 | PASS (2026-12-16, unchanged) | The deterministic arm's report reproduces from today's dev, as above. The baseline's committed report is not re-run: its code is the pre-t20 pipeline. |
-| ac2 | NOT RUN | Waits for the operator's dev recording ([the block](#the-operators-dev-recording-block-today-after-t17s-day-1)), then held-out if dev clears [the bar](#when-devs-result-warrants-held-out), then the replay of all 30 and `--compare`. No session can record. |
+| ac2 | NOT RUN | Dev is recorded and clears [the bar](#when-devs-result-warrants-held-out): +0.075 [+0.027, +0.130] on the dev cards against the deterministic arm, and quals on 3 → 14 ([the result](#dev-recorded-2026-12-17-the-result-and-the-held-out-block)). Still open: the operator's held-out recording, then the replay of all 30 and `--compare` against the baseline. No session can record. |
 | Node: `uv run pytest packages/debate_core/tests -k "cite or citation"` | PASS | 1445 passed, 2 xfailed |
 
 The Goal stays `InProgress`.
@@ -1124,6 +1124,82 @@ v1-e09-t20, resumed 2026-12-17
      tests red first; the recording moves later today).
   C: leave the cite eval without it.
 ```
+
+### Dev recorded, 2026-12-17: the result, and the held-out block
+
+**The operator ran the dev block after t17's Day 1.** Before it, dev's usage showed $3.57 spent
+today and $6.43 left. Eight answers printed "structured output failed validation and was repaired",
+and none fell open. It ended `record exit=0`:
+
+```text
+cite.choose-1.0.0__dev: cite score 0.773 (author 0.883, date 0.900, title 0.952, publication 0.750, quals 0.382) on 20 cards; first author right on 18, quals on 14; integrity 0
+```
+
+**Checked offline by the session:**
+
+| Check | Command | Result |
+|---|---|---|
+| The recording replays | `run_cite_eval.py --arm cite.choose-1.0.0 --split dev --choose 1.0.0` (replay) into scratch folders, compared key by key with the recorded report | `format`, `cards`, `summary`, `by_split` identical; `run.choose` identical but for `model_mode`. Integrity 0. |
+| What the model did | the report's `run.choose` | Every answer came from `anthropic.claude-haiku-4-5-20251001-v1:0`. Nothing fell open. The model changed quals (`author_credentials`) on 13 cards and authors on 4. |
+| Paired, against the deterministic arm on the same 20 cards | `run_cite_eval.py --arm deterministic --split dev` (scratch), then `--compare` it with `cite.choose-1.0.0__dev.json` | cite score (each card's own) 0.710 → 0.785, **+0.075 [+0.027, +0.130]**; author **+0.150 [+0.017, +0.300]**; date, title and publication +0.000; quals **+0.265 [+0.059, +0.471]** on 17 cards; quals present on **3 → 14** cards; `--compare` exit 0 |
+| The spend | `env DEBATE_ENV=dev debate-research --json usage`, the Haiku rows | `cite.choose` 20 calls, $0.0574; `model.repair` 8 calls, $0.0368: **$0.094**, under the $0.50 cap. The day: $3.66, $6.34 left. |
+
+**The bar for held-out is cleared on all four:**
+1. exit 0, integrity 0;
+2. quals on 14 of 20 cards, against 3;
+3. dev cite score 0.773, against 0.691;
+4. no field falls: author 0.733 → 0.883, quals 0.118 → 0.382, and date, title and publication unchanged.
+
+That is not ac2 itself, which is judged on all 30 cards against the baseline.
+
+**Two things to know before held-out:**
+* **8 of the 20 answers needed a repair (40%).** Every repair was saved. The spend was $0.094 against
+  the $0.06 estimate, which counted a repair on about one call in five. Why the first answers failed
+  is in the detail file on this machine, and is read before a 1.0.1, if one comes.
+* **The prompt is unchanged since dev.** Held-out is recorded once, on the same draft 1.0.0, and read once.
+
+**The held-out block: 10 cards, about $0.05 (cap $0.25), about a minute.** At dev's rate it is about
+$0.0047 a card. Run it from the same worktree, today or on any day but a Wednesday. It records into the
+same cassette root.
+
+It stops before any call in each of these cases:
+* on a Wednesday;
+* when a `DEBATE_` override is set;
+* while a card-span recording is running;
+* when the dev report is missing (dev comes first);
+* when the held-out report already exists (held-out is recorded once);
+* without a dev Bedrock session;
+* when less than $0.25 is left of the day or of the month's accrued allowance.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t20-cite-accuracy-measured-and-quals-written
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif pgrep -f run_card_span_eval.py >/dev/null; then echo "STOP: a card-span recording is still running; wait for its record exit= lines"; elif [ ! -e tests/evals/baselines/cites/cite.choose-1.0.0__dev.json ]; then echo "STOP: the dev report of cite.choose 1.0.0 is missing; dev is recorded first"; elif [ -e tests/evals/baselines/cites/cite.choose-1.0.0__held-out.json ]; then echo "STOP: the held-out split of cite.choose 1.0.0 is already recorded"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif ! env DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json, sys; d = json.load(sys.stdin)["data"]; day = d["totals"]["estimated_cost_usd"] or 0; left = min(d["limits"]["daily_remaining_usd"], d["limits"]["accrued_remaining_usd"]); print(f"dev usage: {day:.2f} USD spent today; {left:.2f} USD left of the day and of the month accrued"); sys.exit(0 if left >= 0.25 else 1)'; then echo "STOP: dev usage could not be read, or under 0.25 USD is left of the day or the month"; else uv run --frozen scripts/run_cite_eval.py --arm cite.choose-1.0.0 --split held-out --choose 1.0.0 --model-mode record --max-cost 0.25; echo "record exit=$?"; fi
+```
+
+**What success looks like,** in order:
+* a `dev usage:` line;
+* perhaps a few "was repaired" warnings;
+* two figure lines: the first begins `cite.choose-1.0.0__held-out: cite score`, the second is an indented
+  `held-out:` line;
+* a `report:` line;
+* `record exit=0`.
+
+`exit=1` and `exit=2` mean what they meant for dev.
+
+**Paste back** the `dev usage:` line, both figure lines, the `record exit=` line, and how many `fell
+open` lines there were, if any.
+
+**Then the session, offline:**
+1. replays all 30 cards into `cite.choose-1.0.0__all.json` and commits it;
+2. runs `--compare tests/evals/baselines/cites/baseline__all.json tests/evals/baselines/cites/cite.choose-1.0.0__all.json`, which applies ac2's rule;
+3. records the result and the spend in `docs/data/cite-accuracy.md`.
+
+Only if the rule passes does it set `cite_choose_version = "1.0.0"` in `config/profiles/dev.toml`,
+naming Deviation 3's exposure again as the PM's review of 2026-12-16 asked. The prompt's release and
+lock stay the PM's call.
+
+**Committed now:** `tests/evals/baselines/cites/cite.choose-1.0.0__dev.json`, the recorded report.
+It holds scores, sources and counts only. Its `run.commit` is this branch's `14e8ffa`.
 
 ## PM review
 

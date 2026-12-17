@@ -31,7 +31,9 @@ spec:
     does not reproduce, with the reason. config/promoted.yaml's report gets the same treatment,
     and the PM rules before it is re-recorded. No prompt, route, effort or answer contract
     changes.
-  priority: 2
+  # PM, 2026-12-17, on the coach's approval of the priority audit: P2 -> P1. A committed baseline is
+  # pinned as reproducing and does not, and t26 and t28 wait on this task.
+  priority: 1
   constraints:
     packages:
       - tests/evals/card_spans

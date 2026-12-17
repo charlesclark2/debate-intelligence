@@ -25,7 +25,9 @@ spec:
     first-call smoke show the repair's route too. Also correct the comment in
     config/model_routing.dev.yaml that says the Claude key is read from the checkout's .env:
     since v1-e05-t25 it lives in ~/.debate-research/dev.env. A comment only; no route changes.
-  priority: 3
+  # PM, 2026-12-17, on the coach's approval of the priority audit: P3 -> P2. Doctor reports
+  # card.select on the wrong model, which misleads every route check.
+  priority: 2
   constraints:
     packages:
       - debate_core.application

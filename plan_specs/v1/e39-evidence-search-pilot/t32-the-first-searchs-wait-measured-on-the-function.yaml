@@ -23,7 +23,9 @@ spec:
     search's wait after a cold start on dev's function (operator-run, counts and times only),
     against (c) 7, and say whether the load needs work (for example one hash, or a cheaper
     decompress) before the index grows further. Stop for the PM's ruling before any change.
-  priority: 3
+  # PM, 2026-12-17, on the coach's approval of the priority audit: P3 -> P2, measured before the
+  # student pilot (v1-e39-t10) and before the indexes grow.
+  priority: 2
   constraints:
     packages: [debate_core.application, debate_api, packages/debate_api/tests, scripts, docs/runbooks]
     forbidden:

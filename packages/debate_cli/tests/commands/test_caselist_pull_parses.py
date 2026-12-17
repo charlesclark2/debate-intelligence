@@ -46,12 +46,17 @@ from debate_core.domain.caselist import SnapshotDate, SourceDocument
 from debate_core.domain.debate_files import ParsedDocument, ParseFailure
 from debate_core.integrations.docx_parser import DOCX_PARSER_VERSION, DebateDocxParser
 
+from ..paced_by_a_test_clock import PacingClock, pace_opencaselist_on_a_test_clock
+
 API = "https://api.opencaselist.example.invalid/v1"
 FILE_HOST = "https://files.opencaselist.example.invalid"
 WEEK_1, WEEK_2, WEEK_3 = (week.snapshot for week in WEEKS)
 
 FIRST_TWO_WEEKS = ("verbatim", "wiki", "pdf", "cardmirror", "doc", "broken")
 """The six distinct sources 09-01 and 09-08 hold, by the fixture's short names."""
+
+MIN_REQUEST_INTERVAL = 0.5
+"""`DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS` here: the floor settings allow."""
 
 runner = CliRunner()
 
@@ -89,7 +94,13 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
 
 
 @pytest.fixture
-def installation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Path]:
+def pacing(monkeypatch: pytest.MonkeyPatch) -> PacingClock:
+    """The clock this test's OpenCaselist client paces its requests on, moved by its waits (`v1-e40-t53`)."""
+    return pace_opencaselist_on_a_test_clock(monkeypatch)
+
+
+@pytest.fixture
+def installation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, pacing: PacingClock) -> Iterator[Path]:
     """A `test` environment of this test's own: the API on, a token in the environment, no bucket."""
     for name in list(os.environ):
         if name.startswith("DEBATE_"):
@@ -101,7 +112,7 @@ def installation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Pa
         "DEBATE_ALLOW_NETWORK": "true",
         "DEBATE_CASELIST__API_ENABLED": "true",
         "DEBATE_CASELIST__API_BASE_URL": API,
-        "DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS": "0.5",
+        "DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS": str(MIN_REQUEST_INTERVAL),
         "DEBATE_PROVIDERS__CASELIST_TOKEN": f"fixture-token-{secrets.token_hex(8)}",
         "DEBATE_CASELIST__FULL_ARCHIVE_ROTATION": "false",
     }.items():
@@ -372,3 +383,26 @@ def test_a_parse_stage_over_the_failure_rate_is_reported_and_the_run_still_exits
     ]
     assert envelope["data"]["parse"]["failed"] == 1
     assert envelope["data"]["run_record"]["outcome"] == "incomplete"
+
+
+# ------------------------------------------------------------------------------------------------
+# The pacing, on the test's clock (`v1-e40-t53`)
+# ------------------------------------------------------------------------------------------------
+
+
+def test_a_pull_keeps_the_minimum_interval_between_its_requests_on_the_tests_clock(
+    installation: Path, site: respx.MockRouter, asked: list[str], pacing: PacingClock
+) -> None:
+    """The pull keeps the policy's minimum interval between its requests, on the test's clock.
+
+    The test's clock moves only when the client waits, so every request after the first waited the
+    whole interval on it, and none slept. A client paced on the real clock again leaves it at zero.
+    """
+    listing(site, WEEK_1, WEEK_2)
+    envelope = pull("--caselist", CASELIST)
+
+    assert envelope["exit_code"] == ExitCode.OK, envelope
+    requests = len(site.calls)
+    assert requests >= 3, "a listing and two downloads at least"
+    assert pacing.now == pytest.approx(MIN_REQUEST_INTERVAL * (requests - 1))
+    assert pacing.waited == pytest.approx(pacing.now)

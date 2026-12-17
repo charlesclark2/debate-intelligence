@@ -14,9 +14,10 @@ Each run names its data directory by `DEBATE_STORAGE__DATA_DIR`, so one test can
 directory and on an empty one against the same bucket.
 
 The OpenCaselist client paces its requests on a clock of the test's too, :class:`PacingClock`
-(`v1-e40-t51`). On the real monotonic clock every request waited out the data-use policy's minimum
-interval, 0.5 s at the floor settings allow, asleep: about half of each test's time. The directory
-then ran past every bound put on it with almost no CPU in use, and that read as a hang.
+(`v1-e40-t51`), from the CLI tests' shared `paced_by_a_test_clock.py` since `v1-e40-t53`. On the
+real monotonic clock every request waited out the data-use policy's minimum interval, 0.5 s at the
+floor settings allow, asleep: about half of each test's time. The directory then ran past every
+bound put on it with almost no CPU in use, and that read as a hang.
 
 Nothing a test starts outlives it (`v1-e40-t51`). A run lock renews its lease on a thread of its
 own until it is released, and a test that plays a runner killed before its release leaves that thread
@@ -27,7 +28,6 @@ started when the test ends: :meth:`World.end_renewals`.
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
 import os
@@ -49,7 +49,8 @@ from typer.testing import CliRunner, Result
 from debate_cli.app import create_app
 from debate_core.application.caselist.parse_workers import InProcessParseRunner
 from debate_core.application.caselist.run_lock import BucketRunLock
-from debate_core.integrations.opencaselist import OpenCaselistClient
+
+from ..paced_by_a_test_clock import PacingClock, pace_opencaselist_on_a_test_clock
 
 if TYPE_CHECKING:  # pragma: no cover - import for the type checker only
     from mypy_boto3_s3.client import S3Client
@@ -91,27 +92,6 @@ class TestClock:
 
     def advance(self, by: timedelta) -> None:
         self.now += by
-
-
-@dataclass
-class PacingClock:
-    """The monotonic seconds the OpenCaselist client paces its requests by, moved on by its own waits.
-
-    The pacer still keeps the policy's minimum interval and download window between every two
-    requests, and the transport still waits between retries; each wait moves this clock on instead of
-    sleeping. `waited` is the seconds asked for, which the real clock would have slept.
-    """
-
-    now: float = 0.0
-    waited: float = 0.0
-
-    def __call__(self) -> float:
-        return self.now
-
-    async def sleep(self, seconds: float) -> None:
-        self.now += max(seconds, 0.0)
-        self.waited += max(seconds, 0.0)
-        await asyncio.sleep(0)
 
 
 @dataclass
@@ -293,13 +273,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
     monkeypatch.setattr("debate_cli.container.ProcessPoolParseRunner", lambda **_: InProcessParseRunner())
     clock = TestClock()
     monkeypatch.setattr("debate_cli.container._utc_now", clock)
-    pacing = PacingClock()
-    built = OpenCaselistClient.from_settings
-
-    def paced_by_the_test(settings: Any, **arguments: Any) -> OpenCaselistClient:
-        return built(settings, **arguments, clock=pacing, sleep=pacing.sleep)
-
-    monkeypatch.setattr(OpenCaselistClient, "from_settings", paced_by_the_test)
+    pacing = pace_opencaselist_on_a_test_clock(monkeypatch)
     renewing: list[BucketRunLock] = []
     start_renewing = BucketRunLock.start_renewing
 

@@ -150,6 +150,19 @@ line on a backfile card's page, now repeats what the line says.
 * (A) Leave it. **Recommended**: the pilot's tests pin the whole line; `scripts/` is outside the spec.
 * (B) Tighten it to the season form (adds `scripts/` to the spec).
 
+### The PM's rulings of 2026-12-17
+
+* **Q1: A.** The sidecar follows `occurrence_provenance_line`; `FILE_BUILDER_VERSION` becomes
+  `2026.12.16-file-writer-5`; `debate_core.integrations` joins `constraints.packages`.
+* **Q2: A.** From writer `-5` on, `provenance-complete` requires `[Disclosed: <slug> (<slug's season>)
+  <snapshot>`; today's form is accepted from earlier writers, keyed on the sidecar's `builder_version`.
+  `debate_core.evidence` joins `constraints.packages`.
+* **Q3: A.** A slug not shaped letters then two digits gets no season: today's line.
+* **Q4: A.** The "Earlier season" label stays.
+* **Q5: A.** `scripts/tub_dev_journey.py` is left as it is.
+
+The spec's `constraints.packages` carries the two additions, with a comment naming these rulings.
+
 ## Plan nodes
 
 <!-- One row per Plan graph node, in the order they were completed. -->

@@ -41,7 +41,7 @@ dev is the pre-production validation environment.)
 | **V2+ (AWS)** | Separate AWS account/state (`infrastructure/envs/dev`), dev Cognito pool, dev domain | `infrastructure/envs/prod`, prod Cognito pool, prod domain |
 | Data | Cloud dev (V2+): synthetic/test accounts and scrubbed fixtures only — **never real student data**. V1 dev channel: runs on the tester's own machine against public sources; nothing leaves it | Real users (students may be minors — §14) |
 | Model spend | $100 a month, a day up to what the month has accrued, under a $10 backstop; replay router where possible | $100 a month, a day up to what the month has accrued, under a $10 backstop (E19 sets production quotas) |
-| Deploy | Automatic on merge to `dev` | Automatic on merge to `main`, **after** the `production` environment approval |
+| Deploy | V1: the dev pre-release builds on merge to `dev`; every AWS deploy is the operator's command. V2+ plan (`v2-e12-t07`): automatic on merge to `dev` | V1: nothing deploys on a merge to `main`; the operator plans and applies prod, deploys the site and the search function, and cuts the stable tag ([dev-to-main-promotion.md](../runbooks/dev-to-main-promotion.md)). V2+ plan (`v2-e12-t07`): automatic on merge to `main`, **after** the `production` environment approval |
 
 ## What "validated in dev" means
 

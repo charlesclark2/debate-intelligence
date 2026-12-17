@@ -1200,6 +1200,8 @@ lock stay the PM's call.
 
 **Committed now:** `tests/evals/baselines/cites/cite.choose-1.0.0__dev.json`, the recorded report.
 It holds scores, sources and counts only. Its `run.commit` is this branch's `14e8ffa`.
+With it committed, `tests/evals/cites` and `tests/evals/card_spans` pass: 435 passed in 8.6 s, under
+`hard_stop.py 115`.
 
 ## PM review
 

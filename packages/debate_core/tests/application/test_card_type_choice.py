@@ -155,8 +155,8 @@ def test_cut_with_no_argument_keeps_the_card_type_given(
 def test_cut_with_an_argument_outside_the_kritik_family_keeps_the_card_type_given(
     taxonomy: ArgumentTaxonomy, argument: str
 ) -> None:
-    assert cut_card_type(taxonomy, argument, CardType.IMPACT) is CardType.IMPACT
     assert cut_card_type(taxonomy, argument, None) is None
+    assert cut_card_type(taxonomy, argument, CardType.IMPACT) is CardType.IMPACT
 
 
 @pytest.mark.parametrize("argument", ["cap-k", "Cap K", "security-k"])

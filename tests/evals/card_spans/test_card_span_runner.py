@@ -1088,23 +1088,29 @@ REPRODUCES: Final = harness.ReplayState.REPRODUCES
 A_RECORD_REPLAYED_BESIDE_IT: Final = harness.ReplayState.RECORD
 DOES_NOT_REPLAY: Final = harness.ReplayState.DOES_NOT_REPLAY
 
+ROUND_ONE_SONNET_4_6: Final = "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6"
+"""The stem of v1-e09-t09's first round on Sonnet 4.6, and of config/promoted.yaml's report."""
+ROUND_TWO_SONNET_4_6: Final = "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6"
+HYBRID_MARKUP: Final = "+anthropic.claude-sonnet-4-6"
+"""What a hybrid's stem adds for card.markup and its repairs on Sonnet 4.6."""
+
 COMMITTED_REPORTS_REPRODUCE: Final = {
     "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": REPRODUCES,
     f"{BASELINE_STEM}.json": DOES_NOT_REPLAY,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json": DOES_NOT_REPLAY,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json": DOES_NOT_REPLAY,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev__replayed.json": DOES_NOT_REPLAY,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out.json": DOES_NOT_REPLAY,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out__replayed.json": DOES_NOT_REPLAY,
-    "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev.json": DOES_NOT_REPLAY,
-    "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev__replayed.json": DOES_NOT_REPLAY,
+    f"{ROUND_ONE_SONNET_4_6}.json": DOES_NOT_REPLAY,
+    f"{ROUND_ONE_SONNET_4_6}__dev.json": DOES_NOT_REPLAY,
+    f"{ROUND_ONE_SONNET_4_6}__dev__replayed.json": DOES_NOT_REPLAY,
+    f"{ROUND_ONE_SONNET_4_6}__held-out.json": DOES_NOT_REPLAY,
+    f"{ROUND_ONE_SONNET_4_6}__held-out__replayed.json": DOES_NOT_REPLAY,
+    f"{ROUND_TWO_SONNET_4_6}__dev.json": DOES_NOT_REPLAY,
+    f"{ROUND_TWO_SONNET_4_6}__dev__replayed.json": DOES_NOT_REPLAY,
     "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": REPRODUCES,
     "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": REPRODUCES,
-    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": DOES_NOT_REPLAY,
-    "card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": DOES_NOT_REPLAY,
-    "card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json": DOES_NOT_REPLAY,
-    "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": DOES_NOT_REPLAY,
-    "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json": DOES_NOT_REPLAY,
+    f"card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
+    f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
+    f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
     "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": REPRODUCES,
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
@@ -1129,7 +1135,9 @@ BEFORE_T13_MARKUP_SCHEMA: Final = (
     "it made replays from 54f73ad, dev before v1-e09-t13's merge (v1-e09-t23, verified for each)"
 )
 COMMITTED_REPORTS_THAT_DO_NOT_REPLAY: Final = {
-    name: BEFORE_T13_MARKUP_SCHEMA for name, state in COMMITTED_REPORTS_REPRODUCE.items() if state is DOES_NOT_REPLAY
+    name: BEFORE_T13_MARKUP_SCHEMA
+    for name, state in COMMITTED_REPORTS_REPRODUCE.items()
+    if state is DOES_NOT_REPLAY
 }
 """Why each committed report that does not replay from this checkout does not: a record, with its reason."""
 
@@ -1147,24 +1155,20 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
         "card.select": SELECTION_SCHEMA
     },
     f"{BASELINE_STEM}.json": _BOTH_BEFORE_T13,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json": _BOTH_BEFORE_T13,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json": _BOTH_BEFORE_T13,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev__replayed.json": _BOTH_BEFORE_T13,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out.json": _BOTH_BEFORE_T13,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out__replayed.json": _BOTH_BEFORE_T13,
-    "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev.json": _BOTH_BEFORE_T13,
-    "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev__replayed.json": _BOTH_BEFORE_T13,
+    f"{ROUND_ONE_SONNET_4_6}.json": _BOTH_BEFORE_T13,
+    f"{ROUND_ONE_SONNET_4_6}__dev.json": _BOTH_BEFORE_T13,
+    f"{ROUND_ONE_SONNET_4_6}__dev__replayed.json": _BOTH_BEFORE_T13,
+    f"{ROUND_ONE_SONNET_4_6}__held-out.json": _BOTH_BEFORE_T13,
+    f"{ROUND_ONE_SONNET_4_6}__held-out__replayed.json": _BOTH_BEFORE_T13,
+    f"{ROUND_TWO_SONNET_4_6}__dev.json": _BOTH_BEFORE_T13,
+    f"{ROUND_TWO_SONNET_4_6}__dev__replayed.json": _BOTH_BEFORE_T13,
     "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": {},
     "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": {},
-    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": _MARKUP_BEFORE_T13,
-    "card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": _MARKUP_BEFORE_T13,
-    "card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json": (
-        _MARKUP_BEFORE_T13
-    ),
-    "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": _BOTH_BEFORE_T13,
-    "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json": (
-        _MARKUP_BEFORE_T13
-    ),
+    f"card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": _MARKUP_BEFORE_T13,
+    f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": _MARKUP_BEFORE_T13,
+    f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": (_MARKUP_BEFORE_T13),
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": _BOTH_BEFORE_T13,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": (_MARKUP_BEFORE_T13),
     "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": {"card.markup": MARKUP_SCHEMA_SINCE_T13},
 }
 """The answer schemas each committed report's repairs carried, by the prompt repaired, written by hand from

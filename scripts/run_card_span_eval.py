@@ -401,7 +401,9 @@ def checkout_repair_schema(prompt_id: str, version: str) -> str:
     """The SHA-256 of the answer schema this checkout's repair of `prompt_id` at `version` carries."""
     schema = PromptRegistry.load(REPO_ROOT / "prompts").get(prompt_id, version).schema
     failed = ModelPrompt(prompt_id=prompt_id, prompt_version=version, variables={})
-    carried = repair_prompt(failed, RenderedPrompt(system="unsent", user="unsent"), schema, ()).variables["json_schema"]
+    carried = repair_prompt(failed, RenderedPrompt(system="unsent", user="unsent"), schema, ()).variables[
+        "json_schema"
+    ]
     assert isinstance(carried, str)
     return hashlib.sha256(carried.encode("utf-8")).hexdigest()
 
@@ -519,8 +521,9 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
     mismatches = repair_schema_mismatches(recorded)
     if mismatches:
         carried = "; ".join(
-            f"its {prompt_id} repairs carried the answer schema {digest}, and this checkout's carry {checkout}"
-            for prompt_id, digest, checkout in mismatches
+            f"its {prompt_id} repairs carried the answer schema {recorded_digest}, and this checkout's carry "
+            f"{checkout}"
+            for prompt_id, recorded_digest, checkout in mismatches
         )
         raise SetupError(
             f"{report} does not replay from this checkout: {carried}. A repair's cassette key covers the "

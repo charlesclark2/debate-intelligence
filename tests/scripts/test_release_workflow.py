@@ -194,7 +194,7 @@ def test_uv_s_cache_is_not_restored_into_a_release() -> None:
         if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")
     ]
     assert len(setups) == 2
-    assert all(step["with"] == {"enable-cache": False} for step in setups)
+    assert all(step["with"] == {"enable-cache": False, "version": "0.11.7"} for step in setups)
 
 
 # --------------------------------------------------------------------------------------------

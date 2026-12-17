@@ -15,18 +15,27 @@ Every value is synthetic: invented tags, cites, words and the caselist slug `hsl
 from __future__ import annotations
 
 import gzip
+import hashlib
 import logging
+import random
+import zlib
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Final
+from types import SimpleNamespace
+from typing import IO, Any, Final
 
 import pytest
 
+import debate_core.application.search_index_holder as holder_module
 from debate_core.application.evidence_search import EvidenceSearchService
 from debate_core.application.ports.search_index import IndexedOccurrence, SearchDocument
 from debate_core.application.ports.search_index_reader import SearchIndexReader
-from debate_core.application.search_index_holder import POINTER_RECHECK_INTERVAL, SearchIndexHolder
+from debate_core.application.search_index_holder import (
+    POINTER_RECHECK_INTERVAL,
+    SearchIndexHolder,
+    SearchIndexUnavailable,
+)
 from debate_core.domain.evidence_search import SearchPage
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
@@ -257,6 +266,11 @@ def test_a_cold_load_logs_its_time_its_file_and_object_bytes_and_the_directory_t
             f"search index {index.index_id} loaded in 1.25 s: {sqlite_bytes} bytes from a "
             f"{object_bytes}-byte object; {sqlite_bytes} bytes in its directory",
         ),
+        (
+            logging.INFO,
+            f"search index {index.index_id} load parts: manifest 500 ms, reading the object 500 ms, "
+            "gunzip 0 ms, object sha256 0 ms, file sha256 0 ms, file writes 0 ms, open 250 ms",
+        ),
         (logging.INFO, "search answered in 42 ms"),
     ]
 
@@ -292,6 +306,11 @@ def test_at_a_replacement_the_directory_total_is_the_peak_both_files_before_the_
             logging.INFO,
             f"search index {second.index_id} loaded in 2.00 s: {second_bytes} bytes from a "
             f"{second_object_bytes}-byte object; {first_bytes + second_bytes} bytes in its directory",
+        ),
+        (
+            logging.INFO,
+            f"search index {second.index_id} load parts: manifest 500 ms, reading the object 1250 ms, "
+            "gunzip 0 ms, object sha256 0 ms, file sha256 0 ms, file writes 0 ms, open 250 ms",
         ),
         (logging.INFO, f"search index {first.index_id} closed and deleted"),
         (logging.INFO, "search answered in 10 ms"),
@@ -339,3 +358,212 @@ def test_a_lease_that_only_reads_a_card_logs_no_search_time(
         assert search.card("hsld26", f"{1:064x}") is not None
 
     assert holder_lines(caplog) == []
+
+
+# The load's parts (`v1-e39-t32`) -----------------------------------------------------------------
+#
+# Each step of a load takes its own rate on the test's timer, per byte it handles: the bucket per
+# byte it sends, each sha256 per byte it is given, the inflater per byte it gives out, the file per
+# byte written. The object's hash sees the gzip bytes and the file's hash the SQLite bytes, so a
+# figure booked to the wrong step shows as a wrong number, never as a coincidence.
+
+MANIFEST_SECONDS: Final = 0.04
+FIRST_BYTE_SECONDS: Final = 0.3
+READ_PER_BYTE: Final = 1e-6
+HASH_PER_BYTE: Final = 2e-6
+INFLATE_PER_BYTE: Final = 3e-6
+WRITE_PER_BYTE: Final = 5e-6
+OPEN_SECONDS: Final = 0.07
+
+
+def invented_words(count: int) -> str:
+    """Synthetic words that compress poorly enough for the object to span several reads."""
+    pick = random.Random(32)
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    return " ".join("".join(pick.choice(letters) for _ in range(pick.randint(3, 9))) for _ in range(count))
+
+
+class TimedSha256:
+    """`hashlib.sha256`, taking HASH_PER_BYTE on the test's timer for every byte `update` is given."""
+
+    def __init__(self, timer: AdvancingTimer, data: bytes = b"") -> None:
+        self._timer = timer
+        self._hash = hashlib.sha256(data)
+
+    def update(self, data: bytes) -> None:
+        self._timer.advance(len(data) * HASH_PER_BYTE)
+        self._hash.update(data)
+
+    def hexdigest(self) -> str:
+        return self._hash.hexdigest()
+
+
+class TimedInflater:
+    """`zlib.decompressobj`, taking INFLATE_PER_BYTE on the test's timer for every byte it gives out."""
+
+    def __init__(self, timer: AdvancingTimer, wbits: int) -> None:
+        self._timer = timer
+        self._inflater = zlib.decompressobj(wbits=wbits)
+
+    def decompress(self, data: bytes, max_length: int = 0) -> bytes:
+        out = self._inflater.decompress(data, max_length)
+        self._timer.advance(len(out) * INFLATE_PER_BYTE)
+        return out
+
+    @property
+    def eof(self) -> bool:
+        return self._inflater.eof
+
+    @property
+    def unconsumed_tail(self) -> bytes:
+        return self._inflater.unconsumed_tail
+
+    @property
+    def unused_data(self) -> bytes:
+        return self._inflater.unused_data
+
+
+class TimedFile:
+    """A file being written, taking WRITE_PER_BYTE on the test's timer for every byte written."""
+
+    def __init__(self, handle: IO[bytes], timer: AdvancingTimer) -> None:
+        self._handle = handle
+        self._timer = timer
+
+    def write(self, data: bytes) -> int:
+        self._timer.advance(len(data) * WRITE_PER_BYTE)
+        return self._handle.write(data)
+
+    def __enter__(self) -> TimedFile:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self._handle.close()
+
+
+@pytest.fixture
+def timed_steps(monkeypatch: pytest.MonkeyPatch, timings: Timings) -> None:
+    """The holder's hashes, inflater and partial file, each taking its rate on the test's timer."""
+    timer = timings.timer
+    monkeypatch.setattr(
+        holder_module,
+        "hashlib",
+        SimpleNamespace(sha256=lambda data=b"": TimedSha256(timer, data)),
+    )
+    monkeypatch.setattr(
+        holder_module,
+        "zlib",
+        SimpleNamespace(
+            decompressobj=lambda wbits: TimedInflater(timer, wbits),
+            MAX_WBITS=zlib.MAX_WBITS,
+            error=zlib.error,
+        ),
+    )
+    real_open = Path.open
+
+    def open_path(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        handle = real_open(path, mode, *args, **kwargs)
+        return TimedFile(handle, timer) if path.suffix == ".part" else handle
+
+    monkeypatch.setattr(Path, "open", open_path)
+    timings.set(
+        manifest=MANIFEST_SECONDS,
+        first_byte=FIRST_BYTE_SECONDS,
+        per_byte=READ_PER_BYTE,
+        open_file=OPEN_SECONDS,
+        search=0.015,
+    )
+
+
+def ms(seconds: float) -> str:
+    return f"{seconds * 1000:.0f}"
+
+
+@pytest.mark.usefixtures("timed_steps")
+def test_first_search_load_parts_give_each_steps_time_on_a_line_after_the_load_line(
+    make_holder: Callable[[], SearchIndexHolder],
+    bucket: TimedBucket,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    index, sqlite_bytes = published(tmp_path / "first", document(1, invented_words(4000)))
+    object_bytes = len(index.objects[index.object_key])
+    assert object_bytes > 3 * 4096, "the object spans several reads of the in-memory bucket"
+    bucket.publish(index)
+    reading = FIRST_BYTE_SECONDS + object_bytes * READ_PER_BYTE
+    parts = (
+        MANIFEST_SECONDS,
+        reading,
+        sqlite_bytes * INFLATE_PER_BYTE,
+        object_bytes * HASH_PER_BYTE,
+        sqlite_bytes * HASH_PER_BYTE,
+        sqlite_bytes * WRITE_PER_BYTE,
+        OPEN_SECONDS,
+    )
+    holder = make_holder()
+
+    with caplog.at_level(logging.INFO, logger=HOLDER_LOGGER), holder.lease() as search:
+        search.search(QUERY_WORD)
+
+    assert holder_lines(caplog) == [
+        (
+            logging.INFO,
+            f"search index {index.index_id} loaded in {sum(parts):.2f} s: {sqlite_bytes} bytes from a "
+            f"{object_bytes}-byte object; {sqlite_bytes} bytes in its directory",
+        ),
+        (
+            logging.INFO,
+            f"search index {index.index_id} load parts: manifest {ms(parts[0])} ms, "
+            f"reading the object {ms(parts[1])} ms, gunzip {ms(parts[2])} ms, "
+            f"object sha256 {ms(parts[3])} ms, file sha256 {ms(parts[4])} ms, "
+            f"file writes {ms(parts[5])} ms, open {ms(parts[6])} ms",
+        ),
+        (logging.INFO, "search answered in 15 ms"),
+    ]
+
+
+@pytest.mark.usefixtures("timed_steps")
+def test_first_search_load_parts_are_logged_once_per_load_not_per_search(
+    make_holder: Callable[[], SearchIndexHolder],
+    bucket: TimedBucket,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    index, _ = published(tmp_path / "first", document(1, "zephyr granite"))
+    bucket.publish(index)
+    holder = make_holder()
+
+    with caplog.at_level(logging.INFO, logger=HOLDER_LOGGER):
+        for _ in range(3):
+            with holder.lease() as search:
+                search.search(QUERY_WORD)
+
+    parts = [message for _, message in holder_lines(caplog) if " load parts: " in message]
+    assert len(parts) == 1, parts
+
+
+@pytest.mark.usefixtures("timed_steps")
+def test_first_search_load_refused_logs_neither_a_load_nor_its_parts(
+    make_holder: Callable[[], SearchIndexHolder],
+    bucket: TimedBucket,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An object that does not inflate to the file the pointer names loads nothing, so has no load time."""
+    index, _ = published(tmp_path / "first", document(1, "zephyr granite"))
+    bucket.publish(index)
+    damaged = bytearray(bucket.objects[index.object_key])
+    damaged[len(damaged) // 2] ^= 0xFF
+    bucket.objects[index.object_key] = bytes(damaged)
+    holder = make_holder()
+
+    with (
+        caplog.at_level(logging.INFO, logger=HOLDER_LOGGER),
+        pytest.raises(SearchIndexUnavailable),
+        holder.lease(),
+    ):
+        pass
+
+    messages = [message for _, message in holder_lines(caplog)]
+    assert messages, "the refusal is logged"
+    assert not [message for message in messages if " loaded in " in message or " load parts: " in message]

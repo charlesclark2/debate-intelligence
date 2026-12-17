@@ -124,3 +124,27 @@ def test_a_search_through_the_app_logs_the_load_and_the_search_time_and_never_th
     assert re.fullmatch(rf"INFO {HOLDER}: search answered in \d+ ms", answered), answered
     for word in ("zephyr", "hsld26", "Maple Grove", "debater.one", "q="):
         assert word not in app_log.getvalue(), word
+
+
+def test_the_first_search_on_a_cold_app_logs_its_load_parts_after_its_load_and_never_the_query(
+    app_log: io.StringIO, world: Any
+) -> None:
+    """`v1-e39-t32`: the load's parts reach the app log, one line right after the load line, once."""
+    world.signed_in_student()
+
+    for words in ("zephyr", "granite"):
+        assert world.browser.get("/search", params={"q": words, "caselist": "hsld26"}).status_code == 200
+
+    lines = app_log.getvalue().splitlines()
+    loads = [number for number, line in enumerate(lines) if " loaded in " in line]
+    parts = [number for number, line in enumerate(lines) if " load parts: " in line]
+    assert len(loads) == 1, lines
+    assert parts == [loads[0] + 1], lines
+    assert re.fullmatch(
+        rf"INFO {HOLDER}: search index {world.index.index_id} load parts: manifest \d+ ms, "
+        r"reading the object \d+ ms, gunzip \d+ ms, object sha256 \d+ ms, file sha256 \d+ ms, "
+        r"file writes \d+ ms, open \d+ ms",
+        lines[parts[0]],
+    ), lines[parts[0]]
+    for word in ("zephyr", "granite", "hsld26", "Maple Grove", "debater.one", "q="):
+        assert word not in app_log.getvalue(), word

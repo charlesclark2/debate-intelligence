@@ -12,7 +12,8 @@ ADR-0019 (c) 6 and 7 are measured by.
   lists ("What a refusal looks like in the app log") keep their words, now with their level and
   logger in front.
 * **`INFO` from the index holder alone** (:data:`INFO_LOGGERS`): `search index <id> loaded in ...`
-  with its time and its bytes on `/tmp`, `... closed and deleted`, and `search answered in <n> ms`.
+  with its time and its bytes on `/tmp`, `search index <id> load parts: ...` with the time of each
+  step of that load (`v1-e39-t32`), `... closed and deleted`, and `search answered in <n> ms`.
   They name an index id, a time and a size, never a query, a card or a user (gate item 4,
   :mod:`debate_core.application.search_index_holder`).
 

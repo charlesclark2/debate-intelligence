@@ -1,0 +1,521 @@
+# Session report: v1-e39-t32-the-first-searchs-wait-measured-on-the-function
+
+| | |
+|---|---|
+| Task | `v1-e39-t32-the-first-searchs-wait-measured-on-the-function` — The first search's wait after a cold start is measured on the function itself |
+| Spec | [`plan_specs/v1/e39-evidence-search-pilot/t32-the-first-searchs-wait-measured-on-the-function.yaml`](../../plan_specs/v1/e39-evidence-search-pilot/t32-the-first-searchs-wait-measured-on-the-function.yaml) |
+| Epic / release | `v1-e39-evidence-search-pilot` / `v1.7` |
+| Branch | `task/v1-e39-t32-the-first-searchs-wait-measured-on-the-function` |
+| Session status | PARTIAL: built and tested; the measurement (ac1) is the operator's, then the PM's ruling <!-- COMPLETE / PARTIAL / BLOCKED --> |
+
+## Summary
+
+Built under the PM's rulings of 2026-12-17. Nothing is measured on dev yet: that is the operator's
+work, in two rounds. **ac1 is open, so the Goal stays `InProgress`**, and the session status is
+PARTIAL.
+
+* **The per-part line.** After each index load, the holder now writes a second app-log line, `search
+  index <id> load parts: ...`. It gives the time spent reading the object, in gunzip, in each sha256,
+  in the file writes and in the open. The existing load line is unchanged, word for word.
+* **`scripts/first_search_wait.py`** reads one round's log events from a file and reports each
+  environment's first search, case (i) or (ii), against ADR-0019 (c) 7's 8 s. It also gives the load
+  per GB of SQLite and a projection to 1.7 GB.
+* **The runbook and the data doc.** The runbook has the two-block procedure, and the data doc has a
+  table for each round's figures.
+* **Tests.** Every new test ran red first (16 failed, at their assertions), then green. All 22 planted
+  mutants were caught, each at an assertion.
+* **Round one** (2026-12-17, today's image) is recorded. The first search waited **11.75 s** after
+  sign-in and **11.18 s (13.68 s with the cold start)** as a new environment's first request,
+  **over (c) 7's 8 s by 3.2 to 3.8 s**. The load was 10.94 to 11.39 s of it, for an index that is
+  now 1.35 GB of SQLite. Tab 1's browser waited 11.9 s. The load needs work; round two's parts, after
+  this branch merges and dev is deployed, say which part, and then the PM rules.
+
+## Proposal (before building)
+
+### What the student waits for, and where each part is on record
+
+Two cases. The second is the classroom one, because students searching at the same moment make Lambda
+start new environments.
+
+| Case | The wait the student sees | Read from |
+|---|---|---|
+| (i) An environment's first search, after it has already served sign-in or the empty page | the index load, then the query, then the render: the search request's `Duration` | `REPORT` of the request that logged the load line |
+| (ii) A search that is a new environment's first request | the cold start (Python, FastAPI, the adapter, two Parameter Store reads), then all of (i) | that `REPORT`'s `Init Duration` plus its `Duration` |
+
+Inside that wait, per environment:
+
+* **The cold start**: `Init Duration`, on the environment's first `REPORT`.
+* **The index load**: the holder's existing line, which covers the manifest read through the read-only
+  open, with the SQLite and gzip byte counts.
+* **The first query**: the holder's `search answered in <n> ms`.
+* **The rest** (the suppression list and pointer reads, rendering, the adapter): `Duration` minus the
+  load minus the query.
+
+**What today's lines cannot show.** `SearchIndexHolder._download` runs in one thread. It reads a 1 MiB
+chunk from S3, then inflates it, hashes the object and the file, and writes it, then reads the next
+chunk. So the download and the CPU work add up, apart from what the kernel's socket buffer overlaps.
+ADR-0019 (c) 7 assumed they overlap. In `v1-e39-t18`, the CPU part alone took 6.96 s for the 1.04 GB
+index on this Mac's cores at 1.16 CPUs. At 1,250 Mbps the 387,288,605-byte object downloads in about
+2.48 s. Added together, that is about 9.44 s before the query and the render, already above the 8 s
+top of (c) 7's band, and Graviton cores may be slower. That figure is an estimate. The measurement
+replaces it.
+
+### What I propose to build (only under the rulings)
+
+1. **A load-parts line** after the existing load line, which stays exactly as it is, so the runbook's
+   Logs Insights query and its tests still hold:
+   `search index <id> load parts: manifest <s> s, reading the object <s> s, gunzip <s> s, object sha256 <s> s, file sha256 <s> s, file writes <s> s, open <s> s`.
+   It is timed with the holder's existing `timer`, around each step of `_download`. The timer calls
+   cost microseconds against seconds of loading. The line holds times and an index id only, so gate
+   item 4 holds. The holder's logger is already the one `INFO` logger the app log lets through, so
+   `app_logging` changes only in its docstring. The two sha256 figures are separate so the PM can see
+   what dropping either hash saves. "Reading the object" is the time spent waiting on S3, so it tells
+   network apart from CPU. That is the number that says whether overlapping the read with the inflate
+   would pay.
+2. **`scripts/first_search_wait.py`**: reads the JSON of one `aws logs filter-log-events` call (from a
+   file) and prints one row per environment. A row gives the case, the init, the load and its parts,
+   the query, the request's `Duration`, the student's wait, and that wait against (c) 7. It also gives
+   seconds per GB of SQLite and the wait projected to the weekly warning's 1,700,000,000 bytes. It
+   prints numbers and the index id, never a message's text. It is tested offline on hand-written log
+   events. It makes no AWS call: the operator's block makes the one read.
+3. **The runbook**, `docs/runbooks/evidence-search.md`: "Measuring the pilot from the app log" gains
+   the parts line and a "First search after a cold start" procedure (the blocks below), and "What a
+   refusal looks like in the app log" gains a row for the parts line.
+
+Not touched: the load's behaviour, the index format, Terraform, the image, any prompt, model route or
+effort (`card.select`, `card.markup`, `cite.choose` are untouched, and no model is called).
+
+### How a cold start is produced, with no AWS write by the session
+
+* **Round 1, today's image (no build):** at a time when dev has had no use for at least an hour. Each
+  environment's first `REPORT` shows whether it was cold, so a warm round is recognised and repeated
+  rather than recorded.
+* **Round 2, after this branch merges:** the operator's dev deploy (the runbook's Step 8,
+  `scripts/tub_deploy.sh dev`) replaces every environment. Step 8's health check warms one of them,
+  and that one serves sign-in.
+* **Both cases in one round:** sign in, open a second tab on the empty search page, and search in tab
+  1 (case (i)). Within three seconds, while tab 1 is still loading the index, search in tab 2. An
+  environment serves one request at a time, so Lambda has to start a new one for tab 2 (case (ii)).
+  The log stream and `Init Duration` confirm which case each request was.
+* Optionally, the operator notes Chrome DevTools' timing for tab 1's search request, to show that the
+  felt wait is the server's. That reading is from a Mac. A Chromebook adds only its own render of a
+  page under 150 KB.
+
+### What is recorded, and where
+
+* The operator's read of the lines, then the figures: in this report's operator records, in both
+  rounds.
+* The dev row of `docs/data/evidence-search-pilot.md`'s "Measured from the app log" table, if Q3 (A).
+* The procedure: in the runbook (in `constraints.packages`).
+* What follows: a recommendation in this report on whether the load needs work, and which change
+  (dropping one hash, overlapping the read with the inflate on a reader thread, a faster gzip inflater
+  that keeps the published object as it is, or a different compression that changes the index format).
+  Each comes with the figure it saves. Per the spec, nothing changes before the PM rules.
+
+### The operator's blocks, cost and time
+
+They run only after the ruling. Each round costs under a tenth of a cent: two environments × about
+14 s × 2 GB is about 56 GB-s at arm64's $0.0000133334, so about $0.00075, inside the free tier. On
+top of that come four small S3 reads (the object download inside the region is free) and one log
+read. A round takes about 5 minutes after the hour without dev use. Round 2 adds the deploy, about 3
+minutes. The blocks are below, under [Operator follow-ups](#operator-follow-ups).
+
+### Files I will touch (under Q1 (B) or (C))
+
+* `packages/debate_core/src/debate_core/application/search_index_holder.py`: the parts line and its
+  docstring section.
+* `packages/debate_core/tests/application/test_search_index_holder_app_log.py`: red first. The parts
+  add up to no more than the load. Each S3 read wait is exact under a scripted clock. The existing
+  line is unchanged. No query is in either line.
+* `packages/debate_api/tests/test_app_logging.py`: red first. The first search through a cold app
+  writes the parts line to the app log with its level and logger, and never the query. The names carry
+  `first_search`.
+* `packages/debate_api/src/debate_api/app_logging.py`: its docstring only.
+* `scripts/first_search_wait.py` (new) and `tests/scripts/test_first_search_wait.py` (new, hand-written
+  events, red first).
+* `docs/runbooks/evidence-search.md` as above. `docs/data/evidence-search-pilot.md` only under Q3 (A).
+* This report, and the spec's `constraints.packages` only if a ruling widens it.
+
+**The node's criterion passes today with nothing built.** `uv run pytest packages/debate_api/tests -k
+"cold or first_search"` already selects 4 unrelated tests
+(`test_a_season_setting_the_app_cannot_read_stops_its_cold_start[...]`, 4 of 1,194). The new tests
+carry `first_search` in their names so the criterion selects them too (Q5).
+
+### Questions for the PM
+
+**Q1. What is built before the measurement?**
+* (A) Nothing. Round 1 only, from today's lines. The parts line is built only if the load needs work.
+  This is cheapest and answers "within (c) 7?" this week. Which part is slow stays an estimate from the
+  Mac.
+* (B) Build the parts line and the script, merge, deploy dev, and measure once (round 2). This answers
+  both questions in one round, but waits for the merge and a deploy.
+* (C) Both: round 1 now, from the raw lines I compute by hand, and round 2 after the deploy, with the
+  parts. **Recommended.** The pilot gets its answer before `v1-e39-t10`, the parts come with the next
+  dev deploy, and the parts line stays in place for prod's beta as the index grows.
+
+**Q2. How the lines become figures.**
+* (A) `scripts/first_search_wait.py`, tested on hand-written events, for round 2 and later prod reads.
+  **Recommended:** pairing a load line with the `REPORT` that follows it in the same stream is
+  error-prone by hand, and a figure in a report should come from computed values.
+* (B) The operator pastes the raw lines and the session computes, as round 1 does under (C).
+* (C) Logs Insights queries in the console. Pairing by stream and by order is awkward there.
+
+**Q3. Where dev's figures are recorded.**
+* (A) This report, plus the dev row of `docs/data/evidence-search-pilot.md`, which `v1-e39-t10` set up
+  for exactly these figures. This adds `docs/data` to `constraints.packages`. **Recommended.**
+* (B) This report and the runbook only, with the data table left to the PM.
+
+**Q4. Which cases are measured.**
+* (A) Both (i) and (ii), with the two-tab method, and tab 1's DevTools timing noted. **Recommended:**
+  (ii) is the classroom's case, and the timing ties the server's figure to the browser.
+* (B) Only (i), the first search after sign-in.
+
+**Q5. The target, and the node's criterion.**
+(c) 7's band is "6 to 8 s at the 1 GB ceiling". `v1-e39-t18`, in a reading the PM accepted, took it to
+mean the first search's wait, with init's 1 to 2 s on top. Today's index is already past 1 GB.
+* (A) Judge the measured wait against 8 s as it is (stricter, since the index is past 1 GB). Report
+  seconds per GB and the wait projected to 1,700,000,000 bytes: at the Mac's 6.96 s per 1.04 GB,
+  about 11.3 s of CPU alone. The node's criterion stays, and the new tests carry `first_search`.
+  **Recommended.**
+* (B) Scale the band to today's size before judging, or narrow the criterion to the new test files.
+
+### The PM's rulings of 2026-12-17
+
+* **Q1: C.** Round one now, from today's log lines. Build the per-part load line (the S3 read, gunzip,
+  each sha256, the file writes, the open), and measure round two after the next dev deploy, which the
+  operator runs.
+* **Q2: A.** `scripts/first_search_wait.py`, tested offline on hand-written log events.
+* **Q3: A.** This report, plus the dev row of `docs/data/evidence-search-pilot.md`. `docs/data` joins
+  `constraints.packages`, which the spec now records with a comment naming the ruling.
+* **Q4: A.** Both cases: the first search after sign-in, and a new environment's first request (two
+  tabs), with tab 1's DevTools timing.
+* **Q5: A.** Judged against 8 s as written, with seconds per GB and a projection to 1.7 GB. The new
+  tests carry `first_search` in their names.
+* Every test is red first. The whole affected set runs to the end (`hard_stop.py 600
+  affected_tests.py --run --slow`) before the report and after any sync. No push, no pull request.
+
+## Plan nodes
+
+<!-- One row per Plan graph node, in the order they were completed. -->
+
+| Node | Status | Notes |
+|---|---|---|
+| the-first-searchs-wait-measured-on-the-f | PARTIAL | Built, red then green, 22 of 22 mutants caught; the measurement and the ruling on it are open (ac1) |
+
+## Acceptance criteria
+
+<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the first search's wait on dev's function is measured and recorded against ADR-0019 (c) 7, and what follows is ruled by the PM | NOT RUN (round one recorded) | Round one is measured and recorded ([Round one](#round-one-todays-image-on-dev-2026-12-17): 11.75 s and 11.18 s, over 8 s). Still needs round two, after this branch merges and dev is deployed, then the PM's ruling. The blocks are in [Operator follow-ups](#operator-follow-ups); the figures go in [the data doc's table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start) and here |
+| Node: "First-search wait tests pass" (`uv run pytest packages/debate_api/tests -k "cold or first_search"`) | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_api/tests -k "cold or first_search" -q` → `5 passed in 5.95s`: the 4 season tests it already selected, and `test_the_first_search_on_a_cold_app_logs_its_load_parts_after_its_load_and_never_the_query` |
+
+## How it was built
+
+### The tests first
+
+* **`0653395`, a commit of its own.** The four existing `v1-e39-t10` app-log tests drove the holder
+  with a timer that answers a fixed list of readings, so they pinned how often the holder reads its
+  timer. They now read an `AdvancingTimer`, which stands still until a fake moves it: the bucket (per
+  manifest read, before the first byte, per byte, at the object's end), the reader's open, and the
+  search. The words and values they pin are unchanged. They passed on the unchanged holder (4 passed)
+  before anything else moved.
+* **`e92037b`, the red run.** The skeleton was the script with its names and no behaviour; the holder
+  was unchanged.
+  * Holder (`test_search_index_holder_app_log.py`): **4 failed, 3 passed**. The two existing tests and
+    the two new parts tests failed for lack of the parts line, at their list comparisons. The refused
+    load, the passage search and the card-only lease passed on the old code, as the guards they are.
+  * API (`test_app_logging.py`): **1 failed, 9 passed**. The new
+    `test_the_first_search_on_a_cold_app_logs_its_load_parts_after_its_load_and_never_the_query`
+    failed at `parts == [loads[0] + 1]`.
+  * Script (`tests/scripts/test_first_search_wait.py`): **11 failed, 1 passed**. Each failed at a
+    comparison with hand-written lines or an exit status. The test that the script never prints a
+    message, stream or request id passed on a skeleton that prints nothing; mutant S9 below shows it
+    failing.
+  * Together, `16 failed, 13 passed`, every failure at an assertion.
+* **How each part is pinned.** In the holder's parts tests, each step takes its own rate per byte on
+  the test's clock:
+
+  | Step | What the fake does | Rate |
+  |---|---|---|
+  | reading the object | the bucket, for each byte it sends | 1 µs a byte, plus 0.3 s before the first byte and 0.02 s at the end |
+  | object sha256 | sees the gzip bytes | 2 µs a byte |
+  | file sha256 | sees the SQLite bytes | 2 µs a byte |
+  | gunzip | for each byte it gives out | 3 µs a byte |
+  | file writes | for each byte written | 5 µs a byte |
+  | manifest, open | fixed | 0.04 s and 0.07 s |
+
+  So each part's expected figure is worked out by hand from the fixture's own sizes. A time booked to
+  the wrong step shows as a wrong number. The fixture's object spans several reads, which the test
+  asserts first.
+* **The script's events are written by hand**, in `filter-log-events --output json`'s shape, with two
+  streams' requests interleaved in time. The expected figures were worked out by hand, for example
+  6.96 / 1.043304448 = 6.67 s per GB, × 1.7 = 11.34 s.
+
+### Green
+
+`2c47d65` and `9b9e55d`, with every run bounded by `hard_stop.py 115`:
+
+* the three test files → `29 passed`;
+* those, plus every `test_search_index_holder*.py`, `test_season_indexes.py` and the whole
+  `packages/debate_api/tests` → `1252 passed in 11.19s`.
+
+### Mutants: 22 of 22 caught
+
+Each mutant was planted alone. Its test files ran under `-n 0` with a fresh
+`HYPOTHESIS_STORAGE_DIRECTORY`, and the file was restored from `HEAD` after each run. The tree was
+clean after the last. Every catch was an assertion, none a crash.
+
+The first pass left three to deal with:
+* **The final read (H2) survived.** The fake bucket ended its object in no time, so it now takes 0.02 s
+  there.
+* **One mutant (H8) was mine and ineffective.** It set a variable nothing read; it was replaced with
+  the version below.
+* **S1 ("case (ii) for any first request in the window") crashed on a `None`** instead of failing an
+  assertion. That showed its position check was redundant, because Lambda writes `Init Duration` only
+  on an environment's first request. So case (ii) is now that field alone, and S1 is "case (ii)
+  never".
+
+| Mutant | Caught by |
+|---|---|
+| H1 a read inside the loop not counted | 3 failed (the parts lines) |
+| H2 the read that finds the object's end not counted | 1 failed (`..._give_each_steps_time_...`) |
+| H3 the object's sha256 booked to the file's | 1 failed |
+| H4 gunzip booked to reading | 1 failed |
+| H5 the writes not counted | 1 failed |
+| H6 the open not measured | 3 failed |
+| H7 the manifest not measured | 3 failed |
+| H8 the load line's total leaves out the open | 3 failed |
+| H9 the parts in seconds, not milliseconds | 3 failed |
+| H10 the parts line written inside the download, before its checks | 5 failed, among them the refused load |
+| H11 the parts line before the load line | 4 failed, among them the API's order check |
+| S1 case (ii) never | 2 failed |
+| S2 every event read as one stream | 3 failed |
+| S3 the file's order, not time order | 1 failed (`..._in_time_order_...`) |
+| S4 a replacement taken for a cold start | 1 failed |
+| S5 the load per GB of gzip, not SQLite | 3 failed |
+| S6 the rest of the request keeps the query | 2 failed |
+| S7 case (i)'s cold start read from the wrong request | 2 failed |
+| S8 a load with no `REPORT` yet dropped | 1 failed |
+| S9 the stream's name printed in the heading | 7 failed, among them `..._never_prints_a_message_a_stream_or_a_request_id` |
+| S10 a warm round exits 0 | 3 failed |
+| S11 the cold start not added in case (ii) | 2 failed |
+
+Not tested: a first search of exactly 8.00 s (`<=` against `<`). It is one comparison, and it stated
+nowhere which side the band's edge falls on.
+
+### The whole-repo checks and the affected set
+
+* `uv run ruff check .` → `All checks passed!`; `uv run ruff format --check .` → `2413 files already formatted`
+* `uv run pyright` (the whole project, as CI) → `0 errors, 0 warnings, 0 informations`
+* `uv run lint-imports` → `Contracts: 22 kept, 0 broken.`; `uv run scripts/check_thin_handlers.py` → `OK: 79 ... within 25 statements`
+* `uv run scripts/validate_specs.py` → `OK: 740 files, 41 epics, 677 tasks, 22 releases` (Goal left `InProgress`)
+* `uv run scripts/check_links.py` → `OK: 4320 relative links and anchors in 781 Markdown files`;
+  `scripts/docs_index.py --check-descriptions` → `All 82 indexed documents under docs/ have a description`;
+  `scripts/check_command_blocks.py --base origin/dev` → `OK: no '#' comments in 782 shell code blocks ...`;
+  `pre-commit run check-merge-conflict --all-files` → `Passed`
+**The affected set, run to the end**, at `bef04fd`. The selection was 373 of 870 test files
+(42.9%), chosen in 28.4 s from 10 changed files. The holder is imported across the API and the CLI.
+* **The first run was stopped by its bound.**
+  `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` was stopped
+  at its 600-second limit (exit 124) during pytest's session teardown. It had reported 9,146 of the
+  9,162 fast tests, every one passed, with no failure and no error. The slow phase had not started.
+  The Mac's load average rose to 21 during the run.
+* **So each half was run to the end on its own,** over the same saved selection
+  (`affected_tests.py` stdout, 373 files):
+  * **The slow tests:** `affected_tests.run_slow_tests` over that list, the function `--slow` calls,
+    under `hard_stop.py 600` → `42 passed in 21.70s`, then `Slow tests: 8 test files, pytest exited 0
+    after 24 s; passed.`
+  * **The fast tests:** `.venv/bin/python scripts/hard_stop.py 600 .venv/bin/python -m pytest -n auto
+    -m "not slow and not live"` over the list, the script's own command → **`9162 passed, 3 warnings
+    in 554.65s`**, exit 0. The 3 warnings are the network-guard smoke tests' own deliberate refusals
+    (`pytest_socket` "A test tried to use socket..."), unrelated to this change.
+* No sync was made, so there is no second run.
+
+## Round one: today's image on dev, 2026-12-17
+
+Run by the operator from 06:03:25 UTC (00:03 in Chicago) with the two blocks under [Operator
+follow-ups](#operator-follow-ups): sign-in, then two tabs searched within three seconds of each other.
+`scripts/first_search_wait.py` read the window's events and exited 0 with `First searches measured: 2,
+on 2 environments in the window.` Recorded in [the data doc's
+table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start).
+
+| | Environment 1, case (i): after sign-in | Environment 2, case (ii): a new environment's first request |
+|---|---|---|
+| Cold start (`Init Duration`) | before the window | 2,501 ms, on this request |
+| Index | `ff205f4a3c8344b2`: 1,349,345,280 SQLite bytes, 500,731,041 gzip | the same |
+| Index load | 11.39 s | 10.94 s |
+| Load parts | not in the log (image before this task) | the same |
+| Query; rest of the request | 39 ms; 317 ms | 37 ms; 206 ms |
+| **First search** (`Duration`) | **11.75 s, over 8 s by 3.75 s** | **11.18 s, over by 3.18 s**; **13.68 s with the cold start** |
+| Load per GB of SQLite | 8.44 s | 8.11 s |
+| At 1,700,000,000 SQLite bytes: load, first search | 14.35 s, 14.71 s (over by 6.71 s) | 13.78 s, 14.03 s (over by 6.03 s) |
+| Chrome DevTools, tab 1 | *Waiting for server response* 11.9 s (total not recorded) | not timed |
+
+**What it says**, from these figures and earlier ones, worked out here:
+* **Both cases are over (c) 7's 8 s,** by 3.2 to 3.8 s. In the classroom's case the student waits
+  13.68 s.
+* **The wait is the server's.** Tab 1's browser waited 11.9 s for a request the function took 11.75 s
+  over, so CloudFront and the network add about 0.15 s. A Chromebook would wait the same, plus its own
+  render.
+* **The load is nearly the whole wait.** The query is 37 to 39 ms, and the rest of the request 206 to
+  317 ms.
+* **The index has grown 29.3% since `v1-e39-t18`'s measurement.** It was 1,043,304,448 SQLite bytes
+  and 387,288,605 gzip on 2026-11-10. The gzip object is 62.6% of the 800 MB revisit trigger, and two
+  copies at a swap are 62.8% of the 4,096 MB of storage.
+* **Lambda's cores are not slower than the Mac's, as far as one round shows.** Two estimates added
+  together: t18's CPU rate in the image on this Mac (6.96 s for 1.04 GB), scaled to today's file, is
+  about 9.00 s, and the download at 1,250 Mbps about 3.20 s, about 12.21 s in all. The function took
+  10.94 to 11.39 s. Whether that is faster cores or the kernel overlapping some of the download is
+  for round two's parts to say.
+* **No timeout is near.** At the weekly warning's 1.7 GB, case (ii) projects to about 16.5 s (14.03
+  s plus the 2.50 s cold start), under the function's and CloudFront's 30 s.
+* **Environment 1's cold start was before the window.** Its first request came before 06:03:25 (a
+  request to the pilot before block 1, for example). That does not change case (i)'s wait, which
+  never includes the cold start.
+
+**So the load needs work.** Which change, and what each saves, waits for round two's parts (the PM's
+Q1 C). The candidates:
+* overlap the S3 read with the CPU work: at most the read's share, about 3 s if the read is serial
+  today;
+* drop one of the two hashes: that hash's share;
+* a faster gzip inflater that leaves the published object as it is: part of gunzip's share;
+* another compression: a change of index format, for the build and the function both.
+
+## Files changed
+
+<!-- Group by package or directory; one line on why each group changed. -->
+
+* `packages/debate_core/src/debate_core/application/search_index_holder.py`: `_LoadParts` and
+  `_Stopwatch`. Each step of `_load` and `_download` is timed on the holder's timer, and the `load
+  parts` line follows the load line, whose words and wall-clock total are unchanged. The docstring's
+  "What the app log learns" now names three lines.
+* `packages/debate_api/src/debate_api/app_logging.py`: docstring only. The holder's logger was already
+  the one `INFO` logger the app log lets through.
+* `scripts/first_search_wait.py` (new): the round's report from one `filter-log-events` read.
+* Tests:
+  * `packages/debate_core/tests/application/test_search_index_holder_app_log.py`: the advancing timer,
+    the parts line in the existing tests, and three `first_search` tests.
+  * `packages/debate_api/tests/test_app_logging.py`: one `first_search` test.
+  * `tests/scripts/test_first_search_wait.py` (new): 9 tests, 12 cases.
+* `docs/runbooks/evidence-search.md`: "The first search after a cold start (`v1-e39-t32`)" under
+  "Measuring the pilot from the app log", and the parts line in the app log's table.
+* `docs/data/evidence-search-pilot.md`: "The first search after a cold start", an empty table for the
+  rounds (Q3 A).
+* The spec: `docs/data` in `constraints.packages` (Q3 A), with a comment naming the ruling.
+
+## Deviations from the spec
+
+* **`constraints.packages` gains `docs/data`** by the PM's ruling Q3 (A), as recorded in the spec.
+* **`tests/scripts/test_first_search_wait.py`** is outside the packages as listed. It is the test of
+  `scripts/first_search_wait.py`, in the place every script's tests live (`scripts` is in the list).
+* **The node's criterion selected 4 unrelated tests before this task** (`-k "cold or first_search"`
+  matches `..._stops_its_cold_start`). Per Q5 (A) it stays, and the new tests carry `first_search`, so
+  it now runs them as well.
+* **ADR-0019 (c) 7's "decompression and hashing overlapped" is not what the code does.** The holder
+  reads, inflates, hashes and writes one chunk after another in one thread. That is not changed here
+  (the spec: stop for the PM's ruling before any change to the load). The parts line measures it.
+
+## Decisions and assumptions
+
+<!-- Choices the spec left open, with the reasoning. -->
+
+* **The parts go on a line of their own, after the load line.** The runbook's Logs Insights `parse`
+  and `v1-e39-t10`'s tests read the load line word for word, so it is unchanged.
+* **The parts in whole milliseconds, the total in seconds as before.** A hash of the object is a few
+  hundred milliseconds on today's index. Whole milliseconds show it, and an integer is easy for a
+  `parse` to read.
+* **Where the small costs go.** *Reading the object* is the wait for each chunk, the first request's
+  latency included, and the final read that finds the end. The file's opening, closing, chmod and
+  rename count as *file writes*. The load line's total is still the wall clock from the manifest read
+  to the open, so the parts add up to it, give or take the few microseconds between steps.
+* **Case (ii) is the request whose `REPORT` carries `Init Duration`**, which Lambda writes only on an
+  environment's first request.
+* **A load into a directory already holding an index** is a new pointer's replacement, not a cold
+  start, and the script names it and does not measure it.
+* **The projection to 1.7 GB is linear in the SQLite bytes.** The load's CPU parts are per byte, and
+  so is the download.
+* **Round one's two blocks** are those already handed over in the proposal, plus a run of the script
+  from this worktree, so its figures are computed and not worked out by hand from pasted lines.
+
+## Operator follow-ups
+
+<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
+command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+
+No `#` comments are in the blocks (working agreement 9). Each round costs well under a cent and takes
+about 5 minutes. All it changes is the log it reads.
+
+**Round one, on today's image** (Q1 C, now). Start it only when nobody has used dev for at least an
+hour.
+
+**Block 1: note the start** (local, about a second). Success: a `start` line.
+
+```bash
+cd "${HOME}"; date -u +%s > "${HOME}/t32-start-seconds"; echo "start $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+```
+
+Then, in Chrome:
+
+1. Open `https://tub.dev.wfbdebate.com/` and sign in.
+2. Open a second tab on `https://tub.dev.wfbdebate.com/search`.
+3. Open DevTools' Network panel in tab 1, and search `nuclear war` there.
+4. Within three seconds, while tab 1 is still waiting, search `climate change` in tab 2.
+5. When both result pages are shown, note tab 1's search request's *Waiting for server response* and
+   its total, from its Timing tab.
+
+**Block 2: read the round and report it** (read-only, `debate-admin`, a few seconds). It runs the
+script from this task's worktree. Success: `exit 0`, an `Environment` section in `(case i)` and one
+in `(case ii)`, and `First searches measured: 2`. The parts line says *not in the log*, since today's
+image predates it. Paste the output back with tab 1's two DevTools figures. It holds figures and an
+index id only. `exit 1` with `No first search in this window` means dev was warm: wait another hour
+and run both blocks again.
+
+```bash
+cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e39-t32-the-first-searchs-wait-measured-on-the-function"; S="$(cat "${HOME}/t32-start-seconds")"; J="$(mktemp)"; aws logs filter-log-events --profile debate-admin --region us-east-1 --log-group-name debate-dev-tub-app --start-time "$((S * 1000))" --output json > "${J}" && uv run scripts/first_search_wait.py "${J}"; echo "exit $?"; rm -f "${J}"
+```
+
+If round one's lines were already read with the proposal's raw-lines block, paste those lines instead,
+and the figures will be worked out from them.
+
+**Round two, after this branch merges** (Q1 C). Deploy dev as the evidence search runbook's [Step
+8](../runbooks/evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront)
+says, from an up-to-date dev worktree. Then run the runbook's [The first search after a cold
+start](../runbooks/evidence-search.md#the-first-search-after-a-cold-start-v1-e39-t32) at once: its
+two blocks, with the searches between them. The deploy replaces every environment, so the round is
+cold. Success: `exit 0`, both cases, and every `load parts:` line with seven figures. Paste the
+output back with tab 1's DevTools figures.
+
+**After round two:** the figures go into the data doc's table and here. Then comes the recommendation
+on whether the load needs work, each candidate change with the figure it saves, for the PM's ruling.
+
+## Follow-up work
+
+<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
+The PM decides whether they become spec changes or new tasks. -->
+
+* **ADR-0019 (c) 7 says the download overlaps decompression and hashing; the holder does them one
+  after another.** Whether to overlap them, drop a hash, or inflate faster waits for round two's parts
+  and the PM's ruling (this task's ac1). The ADR's sentence is the PM's to correct either way.
+* **The prod beta's first-search figures**: the same procedure on `debate-prod-tub-app` after the
+  beta's first week, beside the "Measured from the app log" row (`v1-e39-t10`).
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** ACCEPTED
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:** PM, 2026-12-17
+
+**Notes:** Accepted as a partial close.
+
+- Round one accepted: 11.75 s after sign-in, 11.18 s (13.68 s with the cold start) as a new
+  environment's first request; over 8 s; the wait is the index load, on the server side. Projection at
+  1.7 GB about 14 s / 16.5 s.
+- Build accepted: 22 of 22 mutants caught; the affected set passed (9,162 + 42).
+- Open: round two after the next dev deploy (per-part times); the PM picks the load fix from it. The
+  Goal stays `InProgress`.

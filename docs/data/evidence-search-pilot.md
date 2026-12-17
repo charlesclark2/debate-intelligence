@@ -88,6 +88,22 @@ bytes as logged.
 A replacement is a load line whose directory total is above its own SQLite bytes; with none in the
 range, the peak column says *no replacement* rather than a number.
 
+## The first search after a cold start
+
+`v1-e39-t32`: what a student waits for on an environment's first search, against ADR-0019 (c) 7's
+8 s (the PM's ruling of 2026-12-17: as written, though the index is past the 1 GB the band was set
+at). Each row is one environment of one round of
+[the runbook's procedure](../runbooks/evidence-search.md#the-first-search-after-a-cold-start-v1-e39-t32),
+as `scripts/first_search_wait.py` prints it: case (i) the first search after sign-in, case (ii) a
+search as a new environment's first request. Times in seconds unless marked; the load's parts in
+milliseconds, from images with `v1-e39-t32`'s parts line. The DevTools column is tab 1's *Waiting for
+server response* and total, in a Mac's Chrome.
+
+| Round, date | Image digest | Case | Init Duration (ms) | SQLite bytes, gzip bytes | Index load | Load parts (ms): manifest, reading, gunzip, object sha256, file sha256, writes, open | Query (ms) | First search, against 8 s | With the cold start | Load per GB; at 1.7 GB, load and first search | DevTools (tab 1) |
+|---|---|---|---:|---|---:|---|---:|---|---:|---|---|
+| 1, 2026-12-17 06:03 UTC | dev's image before `v1-e39-t32` (digest not recorded) | (i) | before the window | 1349345280, 500731041 | 11.39 | not in the log | 39 | 11.75, over by 3.75 | | 8.44 s; 14.35 and 14.71 | waiting 11.9 s; total not recorded |
+| 1, 2026-12-17 06:03 UTC | the same | (ii) | 2501 | 1349345280, 500731041 | 10.94 | not in the log | 37 | 11.18, over by 3.18 | 13.68 | 8.11 s; 13.78 and 14.03 | (tab 2, not timed) |
+
 ## The coach's beta
 
 [The checklist](../runbooks/evidence-search.md#the-coachs-beta-v1-e39-t10), on prod, once every item of

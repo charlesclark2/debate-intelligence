@@ -1411,6 +1411,67 @@ fields @timestamp, @message
 Record each as [docs/data/evidence-search-pilot.md](../data/evidence-search-pilot.md) asks: dev after
 the journey, and prod after the beta's first week.
 
+### The first search after a cold start (`v1-e39-t32`)
+
+What a student waits for on the first search an environment answers, measured on the function
+itself. The wait is the server's: a Chromebook waits for one HTML response, as any device does
+(ADR-0019 (c) 8). It has two cases:
+
+* **(i) the first search after sign-in.** The environment has already started on the sign-in or the
+  empty search page, so the search waits for the index load, the query and the render: its
+  request's `Duration` in the `REPORT` line.
+* **(ii) a search that is a new environment's first request.** That is the classroom's case: students
+  searching at the same moment make Lambda start new environments. The search also waits for the
+  cold start, the same `REPORT` line's `Init Duration`.
+
+Since `v1-e39-t32` the holder writes a second line after each load,
+`search index <id> load parts: manifest <n> ms, reading the object <n> ms, gunzip <n> ms, object sha256 <n> ms, file sha256 <n> ms, file writes <n> ms, open <n> ms`.
+*Reading the object* is the wait for the bucket's chunks; the rest is the function's own work, one
+step after another in one thread, so the parts add up to the load. An image built before that task
+writes no parts line; the round still measures the wait.
+
+`scripts/first_search_wait.py` reads one round's events from a file, pairs each environment's first
+load with its own `REPORT` line, and prints, per environment, the case, the cold start, the load and
+its parts, the query, and the first search against (c) 7's 8 s, with the load per GB of SQLite and
+both projected to the weekly warning's 1,700,000,000 bytes. It prints figures and the index id, never
+a log line, a stream or a request id, and makes no AWS call. It exits 0 when it measured a first
+search, 1 when the round was warm or unfinished, and 2 when the file is not one read's events.
+
+A round is two blocks, with the searches between them. It needs an environment with no index yet:
+start it right after a deploy (Step 8's own health check starts the environment that serves sign-in),
+or when nobody has used the pilot for at least an hour. A warm round says so, and is run again later.
+Each round costs well under a cent: two environments' cold loads, about 56 GB-s of arm64 compute, in
+the free tier, plus a few small bucket reads and one log read.
+
+**Operator command** (expected runtime about a second)
+Where: your Mac, anywhere
+```bash
+cd "${HOME}"; date -u +%s > "${HOME}/first-search-start-seconds"; echo "start $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+```
+Success looks like a `start` line. Then, in Chrome:
+
+1. Open the pilot (`https://tub.dev.wfbdebate.com/` on dev) and sign in.
+2. Open a second tab on its `/search` page.
+3. Open DevTools' Network panel in tab 1, and search `nuclear war` there.
+4. Within three seconds, while tab 1 is still waiting, search `climate change` in tab 2. An
+   environment answers one request at a time, so tab 2's search starts a new one (case (ii)).
+5. When both result pages are shown, note tab 1's search request's *Waiting for server response* and
+   its total, from the request's Timing tab.
+
+**Operator command** (expected runtime a few seconds; read-only)
+Where: `$WT`, a checkout that holds `scripts/first_search_wait.py`
+```bash
+cd "$WT"; S="$(cat "${HOME}/first-search-start-seconds")"; J="$(mktemp)"; aws logs filter-log-events --profile debate-admin --region us-east-1 --log-group-name debate-dev-tub-app --start-time "$((S * 1000))" --output json > "${J}" && uv run scripts/first_search_wait.py "${J}"; echo "exit $?"; rm -f "${J}"
+```
+Success looks like `exit 0`, two `Environment` sections, one `(case i)` and one `(case ii)`, and
+`First searches measured: 2`. `exit 1` with `No first search in this window` means the round was warm:
+wait an hour without using the pilot, then run both blocks again. On prod, read
+`debate-prod-tub-app` with a profile that reads the prod account's logs.
+
+Record each environment's lines, with the date, the image's digest and tab 1's DevTools figures, in
+[the first-search table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start). They
+hold no card, school or team.
+
 ## Promoting the pilot to prod
 
 The prod work is spread over several tasks' operator follow-ups. This is the one list, in order,
@@ -2312,6 +2373,7 @@ beside the button.
 | App log line (`WARNING` unless marked) | What happened | What to do |
 |---|---|---|
 | `search index <id> loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its directory` (`INFO`) | An environment fetched and checked an index, in that time, and has `<t>` bytes on `/tmp` (`v1-e39-t10`) | Nothing; [the app log's measurements](#measuring-the-pilot-from-the-app-log-v1-e39-t10) read it |
+| `search index <id> load parts: manifest <n> ms, reading the object <n> ms, gunzip <n> ms, object sha256 <n> ms, file sha256 <n> ms, file writes <n> ms, open <n> ms` (`INFO`) | Right after each load line: where that load's time went (`v1-e39-t32`) | Nothing; [the first search after a cold start](#the-first-search-after-a-cold-start-v1-e39-t32) reads it |
 | `search answered in <n> ms` (`INFO`) | A search was answered in that time | Nothing; the query-time measurement reads it |
 | `search index <id> closed and deleted` (`INFO`) | A newer index replaced it, or the environment closed it | Nothing |
 | `the published search index was refused: the pointer is not a search index pointer this build reads` | `current.json` is not a pointer, or names keys outside its own index's directory | Publish again with `tub index publish`. If it says `current.json is not a pointer this build reads ... cannot be compared`, the shrink guard cannot read the current index either: compare the newest index's counts with the last run's `search_index` row, then publish with `--allow-shrink "<reason>"` ([the shrink guard](caselist-scheduled-sync.md#the-shrink-guard)) |

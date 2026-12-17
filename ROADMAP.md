@@ -62,13 +62,13 @@ v2.3's extension work.
 |---|---|---|---|---|---|
 | [v1.0](plan_specs/releases/v1.0.yaml) | Foundation & verified evidence core | 3 | 55 | 55 | 252 |
 | [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 125 | 107 | 550 |
-| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 107 | 90 | 390 |
+| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 107 | 92 | 390 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 28 | 25 | 132 |
-| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 66 | 53 | 195 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 21 | 9 | 124 |
+| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 67 | 54 | 198 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 28 | 12 | 146 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 33 | 28 | 172 |
-| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 32 | 25 | 102 |
-| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 82 | 59 | 149 |
+| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 32 | 26 | 102 |
+| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 88 | 60 | 163 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -342,7 +342,7 @@ Weekly argument-landscape reports show which positions are being read and with w
 | [A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap](plan_specs/v1/e05-model-router/t22-the-day-may-spend-what-the-month-has-accrued.yaml) `v1-e05-t22-the-day-may-spend-what-the-month-has-accrued` | Succeeded | 1 | 2.0 |
 | [Claude Platform on AWS is a second model provider, so dev can route to the 5.5 models Bedrock's quotas withhold](plan_specs/v1/e05-model-router/t23-claude-platform-on-aws-provider.yaml) `v1-e05-t23-claude-platform-on-aws-provider` | Succeeded | 2 | 6.0 |
 | [Claude Platform on AWS has its dev IAM grant, and the model budget counts its Marketplace charges](plan_specs/v1/e05-model-router/t24-claude-platform-iam-and-marketplace-budget.yaml) `v1-e05-t24-claude-platform-iam-and-marketplace-budget` | Pending | 1 | 3.0 |
-| [An installed build reads the Anthropic API key from the user's own settings, so it runs outside the checkout](plan_specs/v1/e05-model-router/t25-anthropic-key-from-the-per-user-settings.yaml) `v1-e05-t25-anthropic-key-from-the-per-user-settings` | InProgress | 1 | 2.0 |
+| [An installed build reads the Anthropic API key from the user's own settings, so it runs outside the checkout](plan_specs/v1/e05-model-router/t25-anthropic-key-from-the-per-user-settings.yaml) `v1-e05-t25-anthropic-key-from-the-per-user-settings` | Succeeded | 1 | 2.0 |
 
 #### [E32 — Argument Landscape Reports](plan_specs/v1/e32-argument-landscape/epic.yaml)
 
@@ -398,7 +398,7 @@ Weekly argument-landscape reports show which positions are being read and with w
 | [A landscape model call can be recorded from a synthetic card with a command](plan_specs/v1/e32-argument-landscape/t48-landscape-report-records-a-synthetic-cassette.yaml) `v1-e32-t48-landscape-report-records-a-synthetic-cassette` | Pending | 1 | 2.0 |
 | [Prompt 1.3.0 and stage one: a card defending its own side's position reads it, and an answer is never the position it answers](plan_specs/v1/e32-argument-landscape/t49-prompt-1-3-0-own-side-answers-and-the-coachs-rulings.yaml) `v1-e32-t49-prompt-1-3-0-own-side-answers-and-the-coachs-rulings` | Succeeded | 1 | 4.0 |
 | [A second labelled sample, held out from tuning, before the bar is read as met](plan_specs/v1/e32-argument-landscape/t50-a-second-labelled-sample-held-out.yaml) `v1-e32-t50-a-second-labelled-sample-held-out` | Succeeded | 4 | 3.0 |
-| [Late disclosures from tournaments before the de-extinction topic are counted on 2026-11-10 and 2026-11-17, and weekly after](plan_specs/v1/e32-argument-landscape/t51-late-disclosures-from-pre-topic-tournaments-counted.yaml) `v1-e32-t51-late-disclosures-from-pre-topic-tournaments-counted` | InProgress | 1 | 2.0 |
+| [Late disclosures from tournaments before the de-extinction topic are counted on 2026-11-10 and 2026-11-17, and weekly after](plan_specs/v1/e32-argument-landscape/t51-late-disclosures-from-pre-topic-tournaments-counted.yaml) `v1-e32-t51-late-disclosures-from-pre-topic-tournaments-counted` | Succeeded | 1 | 2.0 |
 | [A seeded taxonomy is reviewed by the coach one question at a time, and the decisions are applied by one command](plan_specs/v1/e32-argument-landscape/t52-guided-taxonomy-review-and-apply.yaml) `v1-e32-t52-guided-taxonomy-review-and-apply` | Pending | 2 | 4.0 |
 | [generic-k's description, rewritten as v1-e32-t49 proposed, for the coach's review](plan_specs/v1/e32-argument-landscape/t53-generic-k-description-for-the-coachs-review.yaml) `v1-e32-t53-generic-k-description-for-the-coachs-review` | Succeeded | 1 | 1.0 |
 | [The per-school view names, under each position, the rounds whose disclosed file holds it](plan_specs/v1/e32-argument-landscape/t54-school-view-names-the-rounds-each-position-was-read-in.yaml) `v1-e32-t54-school-view-names-the-rounds-each-position-was-read-in` | Succeeded | 2 | 4.0 |
@@ -558,7 +558,8 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [An end-to-end auto-cut bundle of VERIFIED cards only verifies with exit 0](plan_specs/v1/e08-research-workflows/t28-an-auto-cut-bundle-that-verifies-clean-end-to-end.yaml) `v1-e08-t28-an-auto-cut-bundle-that-verifies-clean-end-to-end` | Succeeded | 1 | 1.0 |
 | [On a crossed search, the ranking puts the coach's relevant results above the providers' own order](plan_specs/v1/e08-research-workflows/t29-the-ranking-beats-provider-order-on-a-crossed-search.yaml) `v1-e08-t29-the-ranking-beats-provider-order-on-a-crossed-search` | Succeeded | 2 | 4.0 |
 | [Search and auto-cut know the January-February 2027 LD military AI topic, in time for Blake](plan_specs/v1/e08-research-workflows/t30-search-knows-the-ld-military-ai-topic.yaml) `v1-e08-t30-search-knows-the-ld-military-ai-topic` | Succeeded | 2 | 4.0 |
-| [One sentence saying what the card should prove is searched and its best cards cut](plan_specs/v1/e08-research-workflows/t31-one-sentence-finds-and-cuts-the-card.yaml) `v1-e08-t31-one-sentence-finds-and-cuts-the-card` | InProgress | 2 | 6.0 |
+| [One sentence saying what the card should prove is searched and its best cards cut](plan_specs/v1/e08-research-workflows/t31-one-sentence-finds-and-cuts-the-card.yaml) `v1-e08-t31-one-sentence-finds-and-cuts-the-card` | Succeeded | 2 | 6.0 |
+| [A find paces Crossref and Semantic Scholar across its queries, and a repaired model answer says it was repaired](plan_specs/v1/e08-research-workflows/t32-find-paces-its-queries-and-says-repaired.yaml) `v1-e08-t32-find-paces-its-queries-and-says-repaired` | Pending | 1 | 3.0 |
 
 
 ### v1.5 — V1 quality gate & team pilot
@@ -581,15 +582,22 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused](plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml) `v1-e09-t10-overlapping-underlines-merged-before-the-guard` | Succeeded | 2 | 3.0 |
 | [card.select and card.markup 1.1.0 are the promoted versions, so the coach's auto-cuts use them](plan_specs/v1/e09-v1-quality-pilot/t11-card-prompts-1-1-0-promoted.yaml) `v1-e09-t11-card-prompts-1-1-0-promoted` | Succeeded | 2 | 2.0 |
 | [Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds](plan_specs/v1/e09-v1-quality-pilot/t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate.yaml) `v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate` | Succeeded | 2 | 3.0 |
-| [A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup stays on Sonnet 4.6](plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml) `v1-e09-t13-card-markup-for-sonnet-5-5` | Pending | 2 | 4.0 |
+| [A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup stays on Sonnet 4.6](plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml) `v1-e09-t13-card-markup-for-sonnet-5-5` | Succeeded | 2 | 4.0 |
 | [Doctor and the first-call smoke show each prompt's own route, not only its task class's](plan_specs/v1/e09-v1-quality-pilot/t14-doctor-and-first-call-read-prompt-routes.yaml) `v1-e09-t14-doctor-and-first-call-read-prompt-routes` | Pending | 1 | 2.0 |
-| [The card-span evaluation reports paired confidence intervals, an extraction-miss metric and a per-type breakdown](plan_specs/v1/e09-v1-quality-pilot/t15-card-eval-is-decision-grade-with-card-types.yaml) `v1-e09-t15-card-eval-is-decision-grade-with-card-types` | Pending | 1 | 4.0 |
-| [A card.select version cuts where the coach starts and as long as the coach cuts, on Sonnet 5.5](plan_specs/v1/e09-v1-quality-pilot/t16-card-select-reaches-where-the-coach-starts.yaml) `v1-e09-t16-card-select-reaches-where-the-coach-starts` | Pending | 1 | 4.0 |
-| [Cutting guidance chosen by card type is tested with the coach's labels before it is wired to --need](plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml) `v1-e09-t17-card-type-guidance-oracle-experiment` | Pending | 1 | 4.0 |
+| [The card-span evaluation reports paired confidence intervals, an extraction-miss metric and a per-type breakdown](plan_specs/v1/e09-v1-quality-pilot/t15-card-eval-is-decision-grade-with-card-types.yaml) `v1-e09-t15-card-eval-is-decision-grade-with-card-types` | Succeeded | 1 | 4.0 |
+| [A card.select version cuts where the coach starts and as long as the coach cuts, on Sonnet 5.5](plan_specs/v1/e09-v1-quality-pilot/t16-card-select-reaches-where-the-coach-starts.yaml) `v1-e09-t16-card-select-reaches-where-the-coach-starts` | Succeeded | 1 | 4.0 |
+| [Cutting guidance chosen by card type is tested with the coach's labels before it is wired to --need](plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml) `v1-e09-t17-card-type-guidance-oracle-experiment` | InProgress | 1 | 4.0 |
 | [The model names sentences and words by id, not character offsets](plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml) `v1-e09-t18-spans-by-sentence-and-word-ids` | Pending | 2 | 8.0 |
 | [Card prompts carry a few worked examples, chosen by similarity to the need](plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml) `v1-e09-t19-few-shot-examples-for-select-and-markup` | Pending | 2 | 6.0 |
-| [Cite accuracy is measured, dates come from htmldate, and quals are written from the author's bio](plan_specs/v1/e09-v1-quality-pilot/t20-cite-accuracy-measured-and-quals-written.yaml) `v1-e09-t20-cite-accuracy-measured-and-quals-written` | Pending | 1 | 6.0 |
+| [Cite accuracy is measured, dates come from htmldate, and quals are written from the author's bio](plan_specs/v1/e09-v1-quality-pilot/t20-cite-accuracy-measured-and-quals-written.yaml) `v1-e09-t20-cite-accuracy-measured-and-quals-written` | InProgress | 1 | 6.0 |
 | [Extraction favours recall and marks headings, captions and quotes, measured by the extraction-miss metric](plan_specs/v1/e09-v1-quality-pilot/t21-extraction-keeps-the-whole-argument.yaml) `v1-e09-t21-extraction-keeps-the-whole-argument` | Pending | 1 | 6.0 |
+| [A cutter's mark written as a bare word or initials after a cite's closing bracket is scrubbed from the golden cards](plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml) `v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed` | Pending | 1 | 3.0 |
+| [The committed-reports pin compares the markup answer schema a repair carries, and the reports it then marks are replayed or re-recorded](plan_specs/v1/e09-v1-quality-pilot/t23-committed-reports-pin-compares-the-markup-answer-schema.yaml) `v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema` | Pending | 2 | 3.0 |
+| [Kritik guidance is tested once five kritik golden cards are in](plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) `v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` | Pending | 1 | 6.0 |
+| [Every cut starts at its paragraph's first word, typed or not](plan_specs/v1/e09-v1-quality-pilot/t25-a-cut-starts-at-its-paragraphs-first-word.yaml) `v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word` | Pending | 1 | 3.0 |
+| [A card.markup candidate aimed at underline recall on Sonnet 5.5, held-out once](plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml) `v1-e09-t26-a-markup-candidate-aimed-at-underline-recall` | Pending | 3 | 4.0 |
+| [The paired comparison prints intervals for underline precision, highlight and read text](plan_specs/v1/e09-v1-quality-pilot/t27-paired-metrics-cover-underline-precision-highlight-and-read-text.yaml) `v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text` | Pending | 1 | 1.0 |
+| [pf-003's golden label starts at its paragraph's first word](plan_specs/v1/e09-v1-quality-pilot/t28-pf-003s-label-starts-at-its-paragraphs-first-word.yaml) `v1-e09-t28-pf-003s-label-starts-at-its-paragraphs-first-word` | Pending | 2 | 2.0 |
 
 
 ### v1.6 — Public team website
@@ -670,7 +678,7 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [tub index prune: the runbook's prune of superseded index versions as one command](plan_specs/v1/e39-evidence-search-pilot/t15-tub-index-prune.yaml) `v1-e39-t15-tub-index-prune` | Succeeded | 1 | 2.0 |
 | [Open on OpenEv: a camp card links to its camp file](plan_specs/v1/e39-evidence-search-pilot/t16-open-on-openev.yaml) `v1-e39-t16-open-on-openev` | Succeeded | 1 | 3.0 |
 | [The landscape report and its school view on the pilot, for signed-in team members](plan_specs/v1/e39-evidence-search-pilot/t17-landscape-pages.yaml) `v1-e39-t17-landscape-pages` | Succeeded | 2 | 6.0 |
-| [Backfile seasons searchable on the pilot, without slowing its cold start](plan_specs/v1/e39-evidence-search-pilot/t18-backfiles-in-the-pilot-index.yaml) `v1-e39-t18-backfiles-in-the-pilot-index` | InProgress | 2 | 4.0 |
+| [Backfile seasons searchable on the pilot, without slowing its cold start](plan_specs/v1/e39-evidence-search-pilot/t18-backfiles-in-the-pilot-index.yaml) `v1-e39-t18-backfiles-in-the-pilot-index` | Succeeded | 2 | 4.0 |
 | [A rebuilt index identical to the published one records the suppression list it was checked against](plan_specs/v1/e39-evidence-search-pilot/t19-identical-rebuild-records-its-suppression-list.yaml) `v1-e39-t19-identical-rebuild-records-its-suppression-list` | Succeeded | 1 | 2.0 |
 | [The pilot API's test world split by surface, so a change selects only the tests it reaches](plan_specs/v1/e39-evidence-search-pilot/t20-api-conftest-split-by-surface.yaml) `v1-e39-t20-api-conftest-split-by-surface` | Succeeded | 1 | 2.0 |
 | [The tub deploy test records each stub call alone, as the caselist run's does](plan_specs/v1/e39-evidence-search-pilot/t21-one-call-recorder-for-deploy-tests.yaml) `v1-e39-t21-one-call-recorder-for-deploy-tests` | Succeeded | 0 | 1.0 |
@@ -745,8 +753,11 @@ The weekly caselist run (pull, import, publish, parse, search index) runs in the
 | [The weekly schedule starts its pull with --scheduled, so the recent-run guard is live](plan_specs/v1/e40-cloud-caselist-run/t48-the-schedule-passes-scheduled.yaml) `v1-e40-t48-the-schedule-passes-scheduled` | Succeeded | 1 | 2.0 |
 | [A smoke check reads caselist runs --remote's backfile parser line on an installed build](plan_specs/v1/e40-cloud-caselist-run/t49-a-smoke-check-for-the-backfile-parser-line.yaml) `v1-e40-t49-a-smoke-check-for-the-backfile-parser-line` | Pending | 1 | 1.0 |
 | [A cloud run stopped on a token error, or refused its secret, emails the cure a person can act on](plan_specs/v1/e40-cloud-caselist-run/t50-a-stopped-run-notice-for-a-token-error-gives-the-cloud-cure.yaml) `v1-e40-t50-a-stopped-run-notice-for-a-token-error-gives-the-cloud-cure` | Succeeded | 1 | 2.0 |
-| [The moto-backed bucket-mode lock tests no longer hang intermittently](plan_specs/v1/e40-cloud-caselist-run/t51-moto-lock-tests-hang-intermittently.yaml) `v1-e40-t51-moto-lock-tests-hang-intermittently` | Pending | 1 | 3.0 |
+| [The moto-backed bucket-mode lock tests no longer hang intermittently](plan_specs/v1/e40-cloud-caselist-run/t51-moto-lock-tests-hang-intermittently.yaml) `v1-e40-t51-moto-lock-tests-hang-intermittently` | Succeeded | 1 | 3.0 |
 | [store get keeps the run's state out of the local store, and the example report key moves to reports/sync-runs/](plan_specs/v1/e40-cloud-caselist-run/t52-store-get-and-report-key-examples-leave-the-run-state.yaml) `v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state` | Pending | 1 | 1.0 |
+| [The CLI pull tests pace on a shared fake clock, not the real one](plan_specs/v1/e40-cloud-caselist-run/t53-cli-pull-tests-pace-on-a-fake-clock.yaml) `v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock` | Pending | 1 | 2.0 |
+| [The bucket-mode tests spend less CPU on botocore sessions and moto's version listing](plan_specs/v1/e40-cloud-caselist-run/t54-bucket-mode-tests-reuse-botocore-sessions.yaml) `v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions` | Pending | 1 | 3.0 |
+| [A run lock's renewal can be stopped through a public call, without a write](plan_specs/v1/e40-cloud-caselist-run/t55-a-locks-renewal-stops-without-a-write.yaml) `v1-e40-t55-a-locks-renewal-stops-without-a-write` | Pending | 1 | 2.0 |
 
 #### [E41 — Delivery Tooling Upkeep](plan_specs/v1/e41-delivery-tooling-upkeep/epic.yaml)
 
@@ -782,6 +793,9 @@ The weekly caselist run (pull, import, publish, parse, search index) runs in the
 | [The IANA time zone database ships with the build on every platform, not only Windows](plan_specs/v1/e41-delivery-tooling-upkeep/t28-tzdata-installed-on-every-platform.yaml) `v1-e41-t28-tzdata-installed-on-every-platform` | Succeeded | 1 | 0.5 |
 | [A pull request's ci runs the slow tests its affected set reaches](plan_specs/v1/e41-delivery-tooling-upkeep/t29-a-pull-requests-ci-runs-the-slow-tests-it-reaches.yaml) `v1-e41-t29-a-pull-requests-ci-runs-the-slow-tests-it-reaches` | Succeeded | 1 | 2.0 |
 | [A site task's test criterion hands vitest its filter, not a literal --](plan_specs/v1/e41-delivery-tooling-upkeep/t30-site-test-criteria-pass-their-filter-to-vitest.yaml) `v1-e41-t30-site-test-criteria-pass-their-filter-to-vitest` | Pending | 1 | 1.0 |
+| [The smoke tier has a discovery provider stand-in, so an installed build's search and find return results offline](plan_specs/v1/e41-delivery-tooling-upkeep/t31-smoke-tier-provider-stand-in.yaml) `v1-e41-t31-smoke-tier-provider-stand-in` | Pending | 1 | 4.0 |
+| [The card span eval files are under pyright's include](plan_specs/v1/e41-delivery-tooling-upkeep/t32-eval-files-under-pyrights-include.yaml) `v1-e41-t32-eval-files-under-pyrights-include` | Pending | 1 | 2.0 |
+| [affected_tests.py --run deals tests with --dist worksteal, as CI does](plan_specs/v1/e41-delivery-tooling-upkeep/t33-affected-tests-run-uses-worksteal.yaml) `v1-e41-t33-affected-tests-run-uses-worksteal` | Pending | 1 | 1.0 |
 
 
 ## V2

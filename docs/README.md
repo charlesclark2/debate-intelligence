@@ -18,6 +18,9 @@ regenerates it on `dev` ([`v1-e01-t16`](../plan_specs/v1/e01-repo-foundation/t16
 | [data/2026-27-tournament-schedule.md](data/2026-27-tournament-schedule.md) | The 2026-27 season's tournaments as given on 2026-09-30: the seed for `site/content/tournaments.yaml`, which is now the source of record |
 | [data/academic-case-sources.md](data/academic-case-sources.md) | Candidate claims and sources for the website home page's academic case, and why some kinds of finding are not used |
 | [data/built-file-metadata.md](data/built-file-metadata.md) | Published built files under the evidence bucket's files/ prefix: the key layout, the metadata.json contract the V2 debate tub indexes, and the lookups by source, school or team for takedowns |
+| [data/card-span-markup-candidates.md](data/card-span-markup-candidates.md) | card.markup 1.3.0 on Sonnet 5.5 paired against Sonnet 4.6 on 1.1.0 and the 1.1.0 hybrid on the golden cards, with the underline-share check's counts and the dev move rule applied (v1-e09-t13) |
+| [data/card-span-paired-comparison.md](data/card-span-paired-comparison.md) | The 1.1.0 hybrid against Sonnet 4.6 on the golden cards, paired card by card with bootstrap intervals, by card type, with extraction miss (v1-e09-t15) |
+| [data/card-span-select-candidates.md](data/card-span-select-candidates.md) | card.select 1.3.0 and 1.2.0 on Sonnet 5.5, at effort medium and high, paired against the 1.1.0 hybrid on the golden cards, with the noise floor and the dev move rule applied (v1-e09-t16) |
 | [data/caselist-backfile-seasons.md](data/caselist-backfile-seasons.md) | Earlier seasons' caselists as backfiles (`v1-e34-t34`): what the API serves from 2021-22 on, complete-archive sizes, and each import's counts; aggregates only |
 | [data/caselist-backfill-2026-09.md](data/caselist-backfill-2026-09.md) | Counts from the one-off caselist and camp-file backfill (`v1-e30-t06`), recorded by the operator; aggregates only |
 | [data/caselist-cloud-run-comparison.md](data/caselist-cloud-run-comparison.md) | The cutover's comparison of a dev cloud run with the Mac's offline reproduction of its parse and index: counts only (v1-e40-t06) |
@@ -26,6 +29,7 @@ regenerates it on `dev` ([`v1-e01-t16`](../plan_specs/v1/e01-repo-foundation/t16
 | [data/caselist-rebuild-memory.md](data/caselist-rebuild-memory.md) | The aggregate rebuild's main-process memory before and after it read cards source by source, and what its peak grows with |
 | [data/caselist-removal-requests.md](data/caselist-removal-requests.md) | The register of caselist and OpenEv removal requests, one row per request id; no school, team code, filename or name |
 | [data/caselist-sync-runs.md](data/caselist-sync-runs.md) | Counts from each weekly `caselist pull`, recorded by the operator; aggregates only |
+| [data/cite-accuracy.md](data/cite-accuracy.md) | How accurate the platform's cites are on the golden cards, field by field (author, date, title, publication, quals), today and after each change (v1-e09-t20) |
 | [data/debate-file-style-survey.md](data/debate-file-style-survey.md) | Which Word styles real team, caselist and camp `.docx` files use, and the share of files per template family |
 | [data/evidence-search-pilot.md](data/evidence-search-pilot.md) | The student search pilot's evidence: early sessions, the promotion checklist, the beta and the go or no-go |
 | [data/federated-ranking-labelled-searches.md](data/federated-ranking-labelled-searches.md) | The coach's labelled federated searches and each ranking change's nDCG@10 on them (counts and scores only) |

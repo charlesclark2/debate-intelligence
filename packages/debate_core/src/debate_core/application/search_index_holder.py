@@ -69,9 +69,9 @@ Each loaded index keeps the parser version its manifest names, and every lease h
 parser found the card in, so a download is built only when the function's own parser is the same
 one: the card page and the download route ask, and switch download off when it is not.
 
-## What the app log learns (`v1-e39-t10`)
+## What the app log learns (`v1-e39-t10`, `v1-e39-t32`)
 
-Two `INFO` lines, which the function's logging configuration sends to its app log
+Three `INFO` lines, which the function's logging configuration sends to its app log
 (:mod:`debate_api.app_logging`), say how the pilot performs and nothing about who used it or for
 what:
 
@@ -79,9 +79,16 @@ what:
   once per index an environment fetches. The time runs from the manifest's read to the reader's open,
   the fetch a cold start or a new pointer waits for. The directory's total is taken before the old
   index is deleted, so at a replacement it is the peak the holder puts on `/tmp`: both SQLite files.
+* `search index <id> load parts: manifest <n> ms, reading the object <n> ms, gunzip <n> ms, object
+  sha256 <n> ms, file sha256 <n> ms, file writes <n> ms, open <n> ms`, right after each load line
+  (`v1-e39-t32`): where the load's time went. *Reading the object* is the time spent waiting for the
+  bucket's next chunk, the first one's request included; the other parts are this process's own work
+  on each chunk, one after another in this one thread, so the parts add up to the load. They say
+  whether a first search's wait is the network or the CPU, and what dropping one of the two hashes
+  would save.
 * `search answered in <n> ms`, once per search a lease answers, the index already loaded. Not even
   the search's mode: a passage search's words could be any word, that one included. No query, card,
-  cursor, filter or user is in either line.
+  cursor, filter or user is in any of the three lines.
 
 ## What never waits
 
@@ -290,6 +297,52 @@ ReaderOpener = Callable[[Path, str], ClosableSearchIndexReader]
 """Opens one checked index file, read-only, given its path and index id."""
 
 
+@dataclass(slots=True)
+class _LoadParts:
+    """The seconds each step of one load took, for its `load parts` line (`v1-e39-t32`)."""
+
+    manifest: float = 0.0
+    reading: float = 0.0
+    gunzip: float = 0.0
+    object_sha256: float = 0.0
+    file_sha256: float = 0.0
+    writes: float = 0.0
+    open: float = 0.0
+
+    def milliseconds(self) -> tuple[float, ...]:
+        return tuple(
+            seconds * 1000
+            for seconds in (
+                self.manifest,
+                self.reading,
+                self.gunzip,
+                self.object_sha256,
+                self.file_sha256,
+                self.writes,
+                self.open,
+            )
+        )
+
+
+class _Stopwatch:
+    """Laps on the holder's timer: each lap is the time since the one before it, or since the start."""
+
+    __slots__ = ("_mark", "_start", "_timer")
+
+    def __init__(self, timer: Callable[[], float]) -> None:
+        self._timer = timer
+        self._start = self._mark = timer()
+
+    def lap(self) -> float:
+        now = self._timer()
+        elapsed, self._mark = now - self._mark, now
+        return elapsed
+
+    def since_start(self) -> float:
+        """The time from the start to the last lap."""
+        return self._mark - self._start
+
+
 @dataclass(eq=False, slots=True)
 class _LoadedIndex:
     """One index file in use, and how many requests are reading it."""
@@ -465,10 +518,13 @@ class SearchIndexHolder:
 
     def _load(self, pointer: SearchIndexPointer) -> _LoadedIndex:
         index_id = pointer.index_id
-        started = self._timer()
+        parts = _LoadParts()
+        watch = _Stopwatch(self._timer)
         manifest = self._manifest(pointer)
+        parts.manifest = watch.lap()
         path = self._directory / f"{index_id}-{uuid.uuid4().hex}{_INDEX_FILE_SUFFIX}"
-        self._download(pointer, manifest, path)
+        self._download(pointer, manifest, path, parts)
+        watch.lap()  # the download, whose parts `_download` took itself
         try:
             reader = self._open_reader(path, index_id)
         except UnreadableSearchIndex:
@@ -478,13 +534,20 @@ class SearchIndexHolder:
             reader.close()
             path.unlink(missing_ok=True)
             raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_INDEX, index_id)
+        parts.open = watch.lap()
         logger.info(
             "search index %s loaded in %.2f s: %d bytes from a %d-byte object; %d bytes in its directory",
             index_id,
-            self._timer() - started,
+            watch.since_start(),
             path.stat().st_size,
             manifest.gzip_object.bytes,
             self._directory_bytes(),
+        )
+        logger.info(
+            "search index %s load parts: manifest %.0f ms, reading the object %.0f ms, gunzip %.0f ms, "
+            "object sha256 %.0f ms, file sha256 %.0f ms, file writes %.0f ms, open %.0f ms",
+            index_id,
+            *parts.milliseconds(),
         )
         return _LoadedIndex(
             index_id=index_id,
@@ -519,33 +582,47 @@ class SearchIndexHolder:
             raise SearchIndexRefused(SearchIndexRefusal.MANIFEST_DISAGREES, index_id)
         return manifest
 
-    def _download(self, pointer: SearchIndexPointer, manifest: SearchIndexManifest, path: Path) -> None:
-        """The object through gunzip and sha256 into `path`, or nothing at `path` and an error."""
+    def _download(
+        self, pointer: SearchIndexPointer, manifest: SearchIndexManifest, path: Path, parts: _LoadParts
+    ) -> None:
+        """The object through gunzip and sha256 into `path`, or nothing at `path` and an error.
+
+        Each step's time is added to its part in `parts`: waiting for a chunk to `reading`, the
+        file's opening, writes, closing and rename to `writes`.
+        """
         index_id = pointer.index_id
         object_limit, file_limit = manifest.gzip_object.bytes, manifest.sqlite_file.bytes
         compressed, inflated = hashlib.sha256(), hashlib.sha256()
         inflater = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
         received = written = 0
         partial = path.with_suffix(_PARTIAL_FILE_SUFFIX)
+        watch = _Stopwatch(self._timer)
         chunks = self._source.stream_object(pointer.object_key)
         try:
             with partial.open("xb") as out:
+                parts.writes += watch.lap()
                 for chunk in chunks:
+                    parts.reading += watch.lap()
                     received += len(chunk)
                     if received > object_limit:
                         raise SearchIndexRefused(SearchIndexRefusal.OBJECT_DIGEST_MISMATCH, index_id)
                     compressed.update(chunk)
+                    parts.object_sha256 += watch.lap()
                     pending = chunk
                     while pending:
                         if inflater.eof:
                             raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id)
                         data = inflater.decompress(pending, _INFLATE_CHUNK)
+                        parts.gunzip += watch.lap()
                         written += len(data)
                         if written > file_limit:
                             raise SearchIndexRefused(SearchIndexRefusal.INDEX_DIGEST_MISMATCH, index_id)
                         inflated.update(data)
+                        parts.file_sha256 += watch.lap()
                         out.write(data)
+                        parts.writes += watch.lap()
                         pending = inflater.unconsumed_tail or inflater.unused_data
+                parts.reading += watch.lap()
             if not inflater.eof:
                 raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id)
             if received != object_limit or compressed.hexdigest() != pointer.object_sha256:
@@ -554,6 +631,7 @@ class SearchIndexHolder:
                 raise SearchIndexRefused(SearchIndexRefusal.INDEX_DIGEST_MISMATCH, index_id)
             os.chmod(partial, 0o444)
             partial.rename(path)
+            parts.writes += watch.lap()
         except zlib.error:
             partial.unlink(missing_ok=True)
             raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id) from None

@@ -450,11 +450,15 @@ def timed_steps(monkeypatch: pytest.MonkeyPatch, timings: Timings) -> None:
         "hashlib",
         SimpleNamespace(sha256=lambda data=b"": TimedSha256(timer, data)),
     )
+
+    def decompressobj(wbits: int) -> TimedInflater:
+        return TimedInflater(timer, wbits)
+
     monkeypatch.setattr(
         holder_module,
         "zlib",
         SimpleNamespace(
-            decompressobj=lambda wbits: TimedInflater(timer, wbits),
+            decompressobj=decompressobj,
             MAX_WBITS=zlib.MAX_WBITS,
             error=zlib.error,
         ),

@@ -561,7 +561,35 @@ Paste the four lines back.
 cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e39-t32-the-first-searchs-wait-measured-on-the-function"; U="$(aws lambda get-function --profile debate-admin --region us-east-1 --function-name debate-dev-tub --query 'Code.ResolvedImageUri' --output text)"; echo "image ${U}"; D="${U##*@}"; T="$(aws ecr describe-images --profile debate-admin --region us-east-1 --repository-name debate-dev-tub --image-ids imageDigest="${D}" --query 'imageDetails[0].imageTags' --output text)"; P="$(aws ecr describe-images --profile debate-admin --region us-east-1 --repository-name debate-dev-tub --image-ids imageDigest="${D}" --query 'imageDetails[0].imagePushedAt' --output text)"; echo "tags ${T}; pushed ${P}"; C="${T%%[[:space:]]*}"; C="${C%%-uncommitted-*}"; if git cat-file -e "${C}^{commit}" 2>/dev/null; then if git merge-base --is-ancestor 2c47d65 "${C}"; then echo "HOLDS t32's timing: commit ${C}"; else echo "LACKS t32's timing: commit ${C} is before 2c47d65"; fi; else echo "commit ${C} is not in this clone"; fi
 ```
 
-The next block, the deploy or round two, follows once R2-1's lines are back.
+**R2-1's answer** (operator, 2026-12-17): dev's function runs
+`debate-dev-tub@sha256:ef3f45026fbdda77190aad7b020b45ea53b56114c56b338a91b0ffd60d3b2fd6`, tagged
+`0d81c542b7bfa23d1f1d815a9c8dcfd66e408ab7`, pushed 2026-11-12T00:02:30-06:00. The block's verdict:
+`LACKS t32's timing: commit 0d81c542... is before 2c47d65`. So dev is deployed first.
+
+**Where the deploy is built.** The image is tagged with the checkout's commit, so it is built from
+`tub-deploy-dev`, the worktree the 2026-11-12 deploy used. That worktree is clean (no `git status
+--porcelain` lines) and still at `0d81c54`. It is moved to `d1424f5`, origin/dev's head, which holds
+`2c47d65` and whose affected set passed above. It is not built from this task branch, whose report
+commit is not on dev. The dry run comes first, then the deploy (working agreement 11).
+
+**Block R2-2: the dry run.** About 4 minutes: `uv sync`, then the image build. Docker Desktop must be
+running. No AWS call and no push.
+
+The block stops, with a message, on any of these:
+* the worktree has local changes;
+* Docker is not running;
+* `TUB_DEPLOY_PROFILE` is set, since the deploy must use its own profile.
+
+Success looks like `checkout d1424f5a44b2e3b8d46d249b545935e03600e34f, holds 2c47d65`, then
+`Dry run complete. debate-dev-tub:d1424f5a44b2e3b8d46d249b545935e03600e34f built; nothing was pushed
+and no AWS call was made.` and `exit 0`. A tag carrying `-uncommitted-` means the checkout was not
+clean: stop there. Paste the last lines back.
+
+```bash
+cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/tub-deploy-dev"; if [ -n "$(git status --porcelain)" ]; then echo "STOP: tub-deploy-dev has local changes"; elif ! docker info > /dev/null 2>&1; then echo "STOP: Docker is not running; start Docker Desktop and run this again"; elif env | grep -q '^TUB_DEPLOY_PROFILE='; then echo "STOP: TUB_DEPLOY_PROFILE is set; unset it first"; else git fetch --quiet origin && git checkout --quiet --detach d1424f5a44b2e3b8d46d249b545935e03600e34f && git merge-base --is-ancestor 2c47d65 HEAD && echo "checkout $(git rev-parse HEAD), holds 2c47d65" && uv sync --all-packages --quiet && scripts/tub_deploy.sh dev --dry-run; echo "exit $?"; fi
+```
+
+The deploy itself (R2-3) follows once the dry run's lines are back, then round two's two blocks.
 
 ## PM review
 

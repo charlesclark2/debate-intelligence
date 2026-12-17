@@ -375,6 +375,16 @@ the pilot's next promotion: [Before you start](#before-you-start), steps 1 to 4,
 plan names `arn:aws:s3:::debate-prod-evidence-a7508de8/reports/sync/run-lock.json`. Step 5 is dev's
 alone, and step 6 has nothing to read in prod.
 
+**Prod already has the deny.** The statement was on `main` at `3f82761` (promotion #810), and that
+promotion's prod apply of 2026-11-03 left a plan reading `No changes.`
+([evidence-search.md, step 11](evidence-search.md#step-11--prod)). So step 2's plan check cannot
+print `PLAN OK` in prod: there is no policy change left to plan. The prod pass is step 1's probe
+alone, with `ENVIRONMENT=prod`, run from a checkout of `main`, not `origin/dev`. It should answer as
+step 4 does, with prod's absent lock: `lock: absent`, `(BadDigest)`, `(AccessDenied) explicit deny
+in a resource-based policy`, `(NoSuchKey)`, `lock unchanged: absent`. A `(BadDigest)` on request 2
+means the deny is not there: tell the PM, and plan from a checkout of `main`
+([dev-to-main-promotion.md](dev-to-main-promotion.md)).
+
 ## The record
 
 Dates and results only: no account ids (this repository is public).

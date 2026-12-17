@@ -755,7 +755,10 @@ git status --porcelain | grep -v 'owner.auto.tfvars' | head -3
 Success looks like `ok: <the worktree> at origin/main <commit>, prod routes on the 4.x models`, and
 nothing after it. Make the worktree first, if `git worktree list` does not show it, from the kept
 `dev-preview` worktree: `git worktree add --detach ../bedrock-access-prod origin/main`. When the
-promotion's own worktree plans prod, use that one instead, so there is one prod plan.
+promotion's own worktree plans prod, use that one instead, so there is one prod plan, and skip this
+block there: set `WT` to it and run only the call block below. `git switch --detach` would take
+`prod-deploy` off the `main` branch, which the site and search deploys require
+([dev-to-main-promotion.md](dev-to-main-promotion.md), F12).
 
 **Prod's first calls**, after the apply and step 4:
 

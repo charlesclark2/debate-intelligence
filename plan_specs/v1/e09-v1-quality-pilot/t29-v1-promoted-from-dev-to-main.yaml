@@ -15,9 +15,12 @@ metadata:
     debate/title: "V1 is promoted from dev to main, and prod catches up"
 spec:
   # Filed by the PM, 2026-12-17, on the coach's approval of the priority audit: main was last
-  # promoted on 2026-11-02, and every prod half below waits on this promotion. Planned after the
-  # Blake tournament (Dec 19-21), about Dec 22-23, so the student pilot (v1-e39-t10)
-  # can run its week before V1 is called ready around 2027-01-01.
+  # promoted on 2026-11-02, and every prod half below waits on this promotion, so the student
+  # pilot (v1-e39-t10) can run its week before V1 is called ready around 2027-01-01.
+  # PM ruling 2026-12-17 (replacing "after the Blake tournament, about Dec 22-23"): promoted as soon
+  # as V1 is ready, target Fri 2026-12-18, fallback Tue 2026-12-22 if a Thursday read-only check
+  # fails or Friday's window does not fit; the hand publish (v1-e40-t16) on Tue 2026-12-22, not
+  # during Blake (Dec 19-21). The order is docs/runbooks/dev-to-main-promotion.md.
   description: >-
     Main was last promoted on 2026-11-02, so prod lacks search, find, auto-cut on the promoted card
     prompts and the evidence search pilot's newer work. Run one promotion of dev into main by
@@ -59,7 +62,7 @@ spec:
       description: >-
         protect-main requires prompt-promotion again, read back from the ruleset.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

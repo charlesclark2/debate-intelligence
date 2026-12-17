@@ -95,6 +95,27 @@ wiring; the promotion gate still decides any promotion.
 * **The model's own role names the type it was given.** Given the type, card.select's `argument_role`
   matches it on 63 of 63 typed cards, against 29 of 63 for the baseline, which is not given one.
 
+## Known limits (PM ruling Q17 A, 2026-12-17)
+
+The PM ruled go, as Q1 B says, and recorded two readings as known limits of 1.4.0. Neither changes
+the verdict; both are what a later revision starts from.
+
+* **Held-out does not show the gain.** Held-out selection F1 is −0.029 (−0.217 to +0.107). One card
+  makes it: `pf-014`, a uniqueness card, falls −0.771. The other nine held-out cards average +0.053.
+* **Answers' underlining is a little worse.** Answers' underline F1 falls 0.052 (0.430 to 0.378). The
+  rule reads underline over the 30 cards only, where it is +0.003.
+
+### The coach's answer on `pf-014`
+
+Asked where a uniqueness card's "first coherent part of the article" begins, the coach answered: it
+begins where the first claim or warrant the card uses is made, not necessarily at the article's
+opening. On `pf-014`, guidance samples 1 and 3 both cut characters 1,630 to 12,112 of the snapshot,
+near the article's opening. The coach's card and every baseline cut start past character 124,000.
+The answer rules that reading out.
+
+1.4.0's uniqueness paragraph is not revised in v1-e09-t17. Revising it to the coach's answer is a
+follow-up for v1-e09-t19 or v1-e09-t25, which the PM assigns in the next batch.
+
 ## All 30 cards
 
 30 cards both arms hold, from 30 articles. Samples per card: baseline 3, candidate 3. Only the baseline holds: none; only the candidate: none. Each interval is the 95% percentile interval of 10000 resamples of the articles, seed 20261215; a difference is resolved when its interval excludes 0.

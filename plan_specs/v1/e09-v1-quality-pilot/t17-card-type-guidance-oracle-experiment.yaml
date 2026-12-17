@@ -54,6 +54,14 @@ spec:
     # Q9 A: cards 4 and 5 record the Lancaster accepted-manuscript PDF's link, as one article (one
     #   cluster, one split), if its snapshot holds both cards' text.
     # Q10 A: card 11 stays out unless the count is short of 5; if it is, the session stops for the PM.
+    # PM rulings, 2026-12-17 (the wiring, after the go):
+    # Q18 A: a new models.card_select_typed_version, refused by prod's settings; unset sends no type.
+    #   Dev's profile sets 1.4.0, so config/profiles/dev.toml is in this task's packages, and so is
+    #   tests/smoke/test_cut_smoke.py for cut --type.
+    # Q19 A: search --auto-cut: a kritik-family argument gives kritik, else a need named for a card
+    #   type gives that type, else none. cut: a new --type; a kritik-family --argument gives kritik;
+    #   free-text --need gives none; a --type contradicting a kritik --argument exits 2. daily
+    #   --auto-cut stays untyped.
     packages:
       - scripts/run_card_span_eval.py
       - scripts/compare_card_span_reports.py
@@ -67,6 +75,8 @@ spec:
       - tests/fixtures
       - docs/data
       - config/argument_taxonomy.yaml
+      - config/profiles/dev.toml
+      - tests/smoke/test_cut_smoke.py
     forbidden:
       - A live model call by a session (the operator records)
       - A separate prompt per type

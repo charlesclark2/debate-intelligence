@@ -482,6 +482,10 @@ All of these ran after the last code change and after the sync.
 * **The sync.** `origin/dev` moved during the session by the PM batch (#1053, `7d6fdc1`), which also
   edits this spec's priority. `scripts/task sync` rebased the unpushed branch cleanly, so nothing was
   pushed. The spec carries both edits, and every check above was run after the sync.
+* **Dev moved once more after the checks:** #1054 (v1-e39-t31, `0e28c0a`). It shares no file with this
+  branch (`comm` of the two `--name-only` diffs is empty), so I did not sync again. The sync that
+  `scripts/task pr` needs, and the docs-refresh commit that follows every merge, will need the
+  affected set run again after it, by the PM's instruction.
 * **The runbook's key sentences** follow the spec's statement that the key lives in
   `~/.debate-research/dev.env` since v1-e05-t25. That covers the provider table in
   `claude-api-provider.md` and the recording note in `prompt-promotion.md`.

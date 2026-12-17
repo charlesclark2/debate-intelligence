@@ -661,7 +661,12 @@ def test_an_earlier_writers_provenance_line_without_a_season_passes(standard: Ch
 @pytest.mark.parametrize("version", EARLIER_WRITERS)
 def test_an_earlier_writers_provenance_line_with_a_season_fails(standard: Checked, version: str) -> None:
     """No earlier writer wrote a season, so a sidecar of one that names it was not written by it."""
-    assert _provenance(standard, 1, version=version, provenance_line=SEASONED_MAPLE) == [
+    entries = [
+        entry.evolve(provenance_line=entry.provenance_line.replace(" (2026-27)", ""))
+        for entry in standard[0].manifest.cards
+    ]
+    entries[0] = entries[0].evolve(provenance_line=SEASONED_MAPLE)
+    assert _not_passing(check_provenance(entries, standard[1], builder_version=version)) == [
         (CheckStatus.FAIL, 1, NO_SNAPSHOT)
     ]
 

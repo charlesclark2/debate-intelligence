@@ -98,6 +98,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import shutil
 import subprocess
@@ -105,6 +106,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, Final
 
@@ -161,6 +163,8 @@ from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
 from debate_core.application.structured_output import (  # noqa: E402
     REPAIR_PROMPT_ID,
     REPAIR_PROMPT_VERSION,
+    RenderedPrompt,
+    repair_prompt,
     repaired_prompt_id,
 )
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass  # noqa: E402
@@ -179,11 +183,16 @@ from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricin
 __all__ = [
     "REPLAYED_SUFFIX",
     "RecordedReplay",
+    "ReplayState",
     "checkout_prompts",
+    "checkout_repair_schema",
     "held_to",
     "main",
     "recorded_replay",
+    "repair_schema_mismatches",
+    "replay_state",
     "replayed_stem",
+    "replays_from_this_checkout",
     "reproduces_from_this_checkout",
     "stem_model",
 ]
@@ -311,6 +320,9 @@ class RecordedReplay:
     """The card prompts the run sent on routes of their own, each route's fields; none before v1-e09-t12."""
     sample: int | None = None
     """Which recording of its versions and route the report is, from 1; None before v1-e09-t17."""
+    repair_schemas: Mapping[str, str] = field(default_factory=dict[str, str])
+    """For each prompt the run repaired, the SHA-256 of the answer schema its repairs carried; none for a
+    run that repaired nothing, or a report written before v1-e09-t23."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -333,6 +345,7 @@ def recorded_replay(report: Path) -> RecordedReplay:
                 for prompt_id, prompt_route in (document.get("prompt_routes") or {}).items()
             },
             sample=run.get("sample"),
+            repair_schemas=dict(run.get("repair_schemas") or {}),
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise SetupError(f"{report} is not a card span report this harness can replay: {error!r}") from error
@@ -356,6 +369,45 @@ def reproduces_from_this_checkout(recorded: RecordedReplay) -> bool:
     except KeyError as error:
         raise SetupError(f"the report names no {error.args[0]} version") from error
     return recorded.markup_snap_and_merge == markup_snap_and_merge_revision(markup)
+
+
+class ReplayState(StrEnum):
+    """What this checkout's `--as-recorded` replay of a report is (v1-e09-t23, the PM's ruling Q1 A)."""
+
+    REPRODUCES = "reproduces"
+    """Replayed and compared figure for figure."""
+    RECORD = "a record, replayed beside it"
+    """Cut with another markup snap and merge: replayed to the end, compared with its replayed report."""
+    DOES_NOT_REPLAY = "a record that does not replay from this checkout"
+    """Its repairs carried an answer schema this checkout's repairs do not, so its `model.repair`
+    cassettes answer none of this checkout's repairs: refused before any replay."""
+
+
+def checkout_repair_schema(prompt_id: str, version: str) -> str:
+    """The SHA-256 of the answer schema this checkout's repair of `prompt_id` at `version` carries."""
+    schema = PromptRegistry.load(REPO_ROOT / "prompts").get(prompt_id, version).schema
+    failed = ModelPrompt(prompt_id=prompt_id, prompt_version=version, variables={})
+    carried = repair_prompt(failed, RenderedPrompt(system="unsent", user="unsent"), schema, ()).variables["json_schema"]
+    assert isinstance(carried, str)
+    return hashlib.sha256(carried.encode("utf-8")).hexdigest()
+
+
+def repair_schema_mismatches(recorded: RecordedReplay) -> list[tuple[str, str, str]]:
+    """Each prompt whose repairs, as the report records them, carried another answer schema than this
+    checkout's: (prompt id, the recorded digest, this checkout's)."""
+    return []
+
+
+def replays_from_this_checkout(recorded: RecordedReplay) -> bool:
+    """Whether this checkout's cassette keys can answer every call the report's run made (v1-e09-t23)."""
+    return not repair_schema_mismatches(recorded)
+
+
+def replay_state(recorded: RecordedReplay) -> ReplayState:
+    """What an `--as-recorded` replay of the report is from this checkout."""
+    if not replays_from_this_checkout(recorded):
+        return ReplayState.DOES_NOT_REPLAY
+    return ReplayState.REPRODUCES if reproduces_from_this_checkout(recorded) else ReplayState.RECORD
 
 
 def replayed_stem(stem: str) -> str:

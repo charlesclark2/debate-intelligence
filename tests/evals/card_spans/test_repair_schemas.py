@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Any, Final
@@ -28,6 +29,8 @@ from tests.evals.card_spans.invented_corpus import (
     InventedWorld,
     build_invented_world,
 )
+
+from debate_core.evidence.selection_contract import MarkupSuggestion
 
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -118,3 +121,123 @@ def test_a_run_with_no_repair_records_no_repair_schemas(
     assert _repairs(report) == {"ld-901": 0, "pf-901": 0}
     assert "repair_schemas" not in report["run"]
     assert "its repairs carried" not in capsys.readouterr().out
+
+
+# --------------------------------------------------------------------------------------------
+# --as-recorded refuses, before it replays, a report whose repairs carried another schema
+# --------------------------------------------------------------------------------------------
+
+
+def _recorded(tmp_path: Path, **repairs: bool) -> tuple[InventedWorld, Path]:
+    world = _world(tmp_path, **repairs)
+    assert harness.main(world.cli_arguments()) == 0
+    return world, world.reports / f"{DEV_STEM}.json"
+
+
+def _carried(report: Path, prompt_id: str, digest: str) -> None:
+    """Rewrite the report as one whose `prompt_id` repairs carried the schema `digest`."""
+    document = json.loads(report.read_text(encoding="utf-8"))
+    document["run"]["repair_schemas"][prompt_id] = digest
+    report.write_text(json.dumps(document, indent=2), encoding="utf-8")
+
+
+def test_a_report_whose_markup_repairs_carried_the_schema_before_t13_is_refused_up_front(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Its cassettes answer this checkout here, so without the check it would replay and reproduce."""
+    world, report = _recorded(tmp_path, repair_markup=True)
+    _carried(report, "card.markup", MARKUP_SCHEMA_BEFORE_T13)
+    detail = world.detail / DEV_STEM
+    shutil.rmtree(detail)
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
+    err = capsys.readouterr().err
+    assert f"{report} does not replay from this checkout" in err
+    assert (
+        f"its card.markup repairs carried the answer schema {MARKUP_SCHEMA_BEFORE_T13}, and this checkout's "
+        f"carry {MARKUP_SCHEMA_SINCE_T13}"
+    ) in err
+    assert not detail.exists(), "refused before the replay wrote its detail"
+
+
+def test_a_report_whose_selection_repairs_carried_another_schema_is_refused_up_front(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, report = _recorded(tmp_path, repair_selection=True, repair_markup=True)
+    other = "0" * 64
+    _carried(report, "card.select", other)
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
+    err = capsys.readouterr().err
+    assert f"its card.select repairs carried the answer schema {other}, and this checkout's carry " in err
+    assert SELECTION_SCHEMA in err
+    assert "card.markup repairs" not in err
+
+
+def test_a_schema_changed_since_the_recording_is_refused_before_the_replay_reaches_a_repair(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A planted change to the markup answer's schema: v1-e09-t13's kind. Without the check the replay
+    stops part-way, at its first markup repair, with MissingFixtureError."""
+    world, report = _recorded(tmp_path, repair_markup=True)
+    unchanged = MarkupSuggestion.model_json_schema()
+
+    def changed(*_: object, **__: object) -> dict[str, Any]:
+        return {**unchanged, "description": "a markup answer, reworded"}
+
+    monkeypatch.setattr(MarkupSuggestion, "model_json_schema", changed)
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
+    err = capsys.readouterr().err
+    assert f"{report} does not replay from this checkout" in err
+    assert f"its card.markup repairs carried the answer schema {MARKUP_SCHEMA_SINCE_T13}" in err
+    assert "MissingFixtureError" not in err
+
+
+def test_write_replayed_is_refused_for_a_report_that_does_not_replay(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, report = _recorded(tmp_path, repair_markup=True)
+    _carried(report, "card.markup", MARKUP_SCHEMA_BEFORE_T13)
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report), "--write-replayed")) == 2
+    assert f"{report} does not replay from this checkout" in capsys.readouterr().err
+    assert not (world.reports / f"{DEV_STEM}__replayed.json").exists()
+
+
+def test_a_report_whose_repairs_carried_this_checkout_s_schemas_replays_and_reproduces(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, report = _recorded(tmp_path, repair_selection=True, repair_markup=True)
+    recorded = harness.recorded_replay(report)
+    assert harness.replay_state(recorded) is harness.ReplayState.REPRODUCES
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    assert f"{DEV_STEM}: this replay reproduces {report}" in capsys.readouterr().out
+
+
+def test_a_report_that_names_no_repair_schemas_replays_as_before(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A report written before v1-e09-t23 names none: nothing is compared, and the replay decides."""
+    world, report = _recorded(tmp_path, repair_markup=True)
+    document = json.loads(report.read_text(encoding="utf-8"))
+    del document["run"]["repair_schemas"]
+    report.write_text(json.dumps(document, indent=2), encoding="utf-8")
+    assert harness.replay_state(harness.recorded_replay(report)) is harness.ReplayState.REPRODUCES
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    assert f"{DEV_STEM}: this replay reproduces {report}" in capsys.readouterr().out
+
+
+def test_the_checkout_s_repair_schemas_are_the_ones_its_repairs_carry() -> None:
+    """What the comparison reads of this checkout, taken through `repair_prompt` itself."""
+    assert harness.checkout_repair_schema("card.markup", "1.1.0") == MARKUP_SCHEMA_SINCE_T13
+    assert harness.checkout_repair_schema("card.markup", "1.3.0") == MARKUP_SCHEMA_SINCE_T13
+    assert harness.checkout_repair_schema("card.select", "1.2.0") == SELECTION_SCHEMA

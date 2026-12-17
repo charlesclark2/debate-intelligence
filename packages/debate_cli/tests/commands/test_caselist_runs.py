@@ -40,8 +40,13 @@ from debate_core.application.sync_runs import (
 )
 from debate_core.testing.fakes.clock_and_ids import FixedClock
 
+from ..paced_by_a_test_clock import PacingClock, pace_opencaselist_on_a_test_clock
+
 API = "https://api.opencaselist.example.invalid/v1"
 FILE_HOST = "https://files.opencaselist.example.invalid"
+
+MIN_REQUEST_INTERVAL = 0.5
+"""`DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS` here: the floor settings allow."""
 
 runner = CliRunner()
 
@@ -51,7 +56,13 @@ def weekly_name(day: date) -> str:
 
 
 @pytest.fixture
-def installation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Path]:
+def pacing(monkeypatch: pytest.MonkeyPatch) -> PacingClock:
+    """The clock this test's OpenCaselist client paces its requests on, moved by its waits (`v1-e40-t53`)."""
+    return pace_opencaselist_on_a_test_clock(monkeypatch)
+
+
+@pytest.fixture
+def installation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, pacing: PacingClock) -> Iterator[Path]:
     """A `test` environment: the API on, a fixture token in the environment, no bucket."""
     for name in list(os.environ):
         if name.startswith("DEBATE_"):
@@ -63,7 +74,7 @@ def installation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Pa
         "DEBATE_ALLOW_NETWORK": "true",
         "DEBATE_CASELIST__API_ENABLED": "true",
         "DEBATE_CASELIST__API_BASE_URL": API,
-        "DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS": "0.5",
+        "DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS": str(MIN_REQUEST_INTERVAL),
         "DEBATE_PROVIDERS__CASELIST_TOKEN": f"fixture-token-{secrets.token_hex(8)}",
         # The parse stage is on, as it is for the agent (`v1-e34-t17`). One worker, so that a pull
         # here starts one process and not the machine's cores less one.
@@ -621,3 +632,25 @@ def test_runs_shows_the_banners_own_words_beside_the_verdict(installation: Path)
         (retried.run_id, "retry", None),
         (older.run_id, None, None),
     ]
+
+
+# ------------------------------------------------------------------------------------------------
+# The pacing, on the test's clock (`v1-e40-t53`)
+# ------------------------------------------------------------------------------------------------
+
+
+def test_a_pull_keeps_the_minimum_interval_between_its_requests_on_the_tests_clock(
+    installation: Path, site: respx.MockRouter, pacing: PacingClock
+) -> None:
+    """The pull keeps the policy's minimum interval between its requests, on the test's clock.
+
+    The test's clock moves only when the client waits, so every request after the first waited the
+    whole interval on it, and none slept. A client paced on the real clock again leaves it at zero.
+    """
+    pulled = as_json("caselist", "pull", "--caselist", SYNTHETIC_CASELIST)
+
+    assert pulled["exit_code"] == ExitCode.OK, pulled
+    requests = len(site.calls)
+    assert requests >= 3, "a listing and two downloads at least"
+    assert pacing.now == pytest.approx(MIN_REQUEST_INTERVAL * (requests - 1))
+    assert pacing.waited == pytest.approx(pacing.now)

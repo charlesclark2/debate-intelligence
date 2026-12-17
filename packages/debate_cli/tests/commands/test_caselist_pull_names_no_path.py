@@ -40,6 +40,8 @@ from debate_cli.app import create_app
 from debate_cli.exit_codes import ExitCode
 from debate_core.application.caselist_sync import LOCK_FILENAME, RUN_SUMMARY_DIRECTORY, RunLock
 
+from ..paced_by_a_test_clock import PacingClock, pace_opencaselist_on_a_test_clock
+
 API = "https://api.opencaselist.example.invalid/v1"
 FILE_HOST = "https://files.opencaselist.example.invalid"
 
@@ -55,6 +57,9 @@ path and the `docs/runbooks/…` a hint cites are not taken for one."""
 
 WIDE = {"COLUMNS": "1000"}
 """Wide enough that Rich wraps no reason, so that a path is never split across two lines."""
+
+MIN_REQUEST_INTERVAL = 0.5
+"""`DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS` here: the floor settings allow."""
 
 runner = CliRunner()
 
@@ -91,7 +96,13 @@ class Probe:
 
 
 @pytest.fixture
-def probe(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Probe]:
+def pacing(monkeypatch: pytest.MonkeyPatch) -> PacingClock:
+    """The clock this test's OpenCaselist client paces its requests on, moved by its waits (`v1-e40-t53`)."""
+    return pace_opencaselist_on_a_test_clock(monkeypatch)
+
+
+@pytest.fixture
+def probe(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, pacing: PacingClock) -> Iterator[Probe]:
     """A `test` environment of this test's own, as `test_caselist_pull.py` builds it, in the probe's
     data directory and with `HOME` under the other probe. No bucket, so the publish stage is skipped."""
     for name in list(os.environ):
@@ -107,7 +118,7 @@ def probe(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Probe]:
         "DEBATE_ALLOW_NETWORK": "true",
         "DEBATE_CASELIST__API_ENABLED": "true",
         "DEBATE_CASELIST__API_BASE_URL": API,
-        "DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS": "0.5",
+        "DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS": str(MIN_REQUEST_INTERVAL),
         "DEBATE_PROVIDERS__CASELIST_TOKEN": f"fixture-token-{secrets.token_hex(8)}",
         "DEBATE_CASELIST__FULL_ARCHIVE_ROTATION": "false",
         "DEBATE_CASELIST__PARSE_IMPORTED_SOURCES": "false",
@@ -262,3 +273,25 @@ def test_a_run_another_runs_lock_refused_prints_no_path_on_this_machine(
         "directory); this run did nothing. Wait for it to finish, or remove the lock file if no process "
         "holds it."
     )
+
+
+# ------------------------------------------------------------------------------------------------
+# The pacing, on the test's clock (`v1-e40-t53`)
+# ------------------------------------------------------------------------------------------------
+
+
+def test_a_pull_keeps_the_minimum_interval_between_its_requests_on_the_tests_clock(
+    probe: Probe, site: respx.MockRouter, pacing: PacingClock
+) -> None:
+    """The pull keeps the policy's minimum interval between its requests, on the test's clock.
+
+    The test's clock moves only when the client waits, so every request after the first waited the
+    whole interval on it, and none slept. A client paced on the real clock again leaves it at zero.
+    """
+    result = invoke("--json", "caselist", "pull", "--caselist", SYNTHETIC_CASELIST)
+
+    assert result.exit_code == ExitCode.OK, printed(result)
+    requests = len(site.calls)
+    assert requests >= 3, "a listing and two downloads at least"
+    assert pacing.now == pytest.approx(MIN_REQUEST_INTERVAL * (requests - 1))
+    assert pacing.waited == pytest.approx(pacing.now)

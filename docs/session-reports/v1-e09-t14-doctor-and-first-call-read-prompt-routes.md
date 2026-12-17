@@ -243,6 +243,43 @@ Why A: one call per model is the module's rule, and the unit tests already prove
   Sonnet 5.5, under $0.02, run from any folder now that the key is in `~/.debate-research/dev.env`.
   This needs your approval first.
 
+### The PM's rulings (2026-12-17)
+
+* **Q1 A.** `debate_core.integrations.models` and `debate_core.integrations.claude_platform` join
+  `constraints.packages`. The spec is amended in this branch, with the ruling as a comment above the
+  two entries.
+* **Q2 A.** Doctor shows prompt routes under `--routing-file` only.
+* **Q3 A, guarded.** The summary names prod's prompt routes at the head and at main. The gate fails
+  only when the head gives card.select, card.markup or model.repair a route of its own that the card
+  report was not matched against. Before building, I had to state whether the rule would fail the
+  coming dev-to-main promotion, `v1-e09-t29` (below).
+* **Q4 A.** One probe, sent as card.select at version `first-call`. Its repair is named in the same
+  row.
+* **Q5 A.** Doctor `--claude`'s region lookup reads prompt routes. The Bedrock first call is
+  unchanged, and its case is a follow-up.
+* **Q6 A.** No live call.
+
+### Q3's rule and the coming promotion (v1-e09-t29), checked before building
+
+**It would not fail the promotion.** The rule fires only when the head's prod file gives card.select,
+card.markup or model.repair a route of its own. Neither side of the promotion has one:
+
+* `config/model_routing.prod.yaml` holds no `prompt_routes` key on `origin/dev` (`84d203a`), on
+  `origin/main` (`47a9e62`), or on the PM's unmerged `specs/pm-batch-2026-12-17` (`8b63fb2`), which
+  files t29: `git show <ref>:config/model_routing.prod.yaml | grep -c prompt_routes` gives 0 for each.
+* `config/promoted.yaml` on dev names the class-route report,
+  `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json`, and records no prompt
+  route.
+* Today's gate, dev against main, passes:
+  `uv run scripts/compare_evals.py gate --main-ref origin/main --head-ref origin/dev` → `### Prompt
+  promotion: pass`, exit 0. The candidate is that report, `matched`.
+
+Dev's own `prompt_routes: card.select` is in `config/model_routing.dev.yaml`, which the gate never
+reads as prod's. t29 forbids changing a route in the promotion. `test_prod_routes_hold.py` already
+fails dev's tests on any prod prompt route. So the rule can fire only on a later pull request that
+moves a prompt route into prod, which is where it is meant to fire. After building, the same gate
+command is run again and must still pass (Acceptance criteria).
+
 ## Plan nodes
 
 | Node | Status | Notes |

@@ -40,6 +40,8 @@ spec:
     packages:
       - scripts/import_golden_card.py
       - tests/scripts
+      # PM ruling 2026-12-17 (Q1 A): the importer's tests and their README live in tests/golden.
+      - tests/golden
       - tests/fixtures/golden_cards
     forbidden:
       - Any debater's name or initials written into a spec, report, test or commit message (shapes and case IDs only)
@@ -97,6 +99,12 @@ spec:
           - type: test_passes
             name: Cutter mark scrubbed tests pass
             command: uv
-            args: [run, pytest, tests/scripts, -k, golden]
+            # PM ruling 2026-12-17 (Q1 A): the importer's tests and the replay check, not tests/scripts -k golden.
+            args:
+              - run
+              - pytest
+              - tests/golden/test_import_golden_card.py
+              - tests/golden/test_fixture_scrubbed.py
+              - tests/golden/test_docx_goldens.py
 status:
   phase: Pending

@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed` |
-| Session status | IN PROGRESS: stopped at the proposal, waiting for the coach's case-by-case confirmation (ac1) and the PM's rulings <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: PM rulings received 2026-12-17 (Q2 still open); waiting for the coach's case-by-case confirmation (ac1) <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -22,8 +22,8 @@ card-span or cite report changes, and the cassettes v1-e09-t17 records do not ch
 model request carries the team cite.
 
 **What the coach does next:** fill in the last column of the table under
-[The 14 endings](#the-14-endings-for-the-coach-to-confirm). **What the PM does next:** rule on
-[Q1 to Q4](#questions-for-the-pm).
+[The 14 endings](#the-14-endings-for-the-coach-to-confirm). The PM ruled on Q1, Q3 and Q4 on
+2026-12-17 ([PM rulings](#pm-rulings-2026-12-17)). Q2 depends on the coach's call on ld-011.
 
 ## Proposal for the coach's confirmation (ac1)
 
@@ -237,6 +237,23 @@ to sync with t20; history is not rewritten (the coach's call).
 Reply with: Q1 A/B, Q2 A/B/C, Q3 A/B, Q4 A/B.
 ```
 
+## PM rulings (2026-12-17)
+
+Quoted from the PM's message:
+
+* **Q1: A.** "Add tests/golden (and its README) to constraints.packages; the node's criterion
+  becomes uv run pytest tests/golden/test_import_golden_card.py tests/golden/test_fixture_scrubbed.py
+  tests/golden/test_docx_goldens.py. Record it as a deviation." The session wrote this into the
+  task spec, with a `# PM ruling` comment above each changed entry, and `validate_specs.py` passes.
+* **Q2: open.** The ruling arrived with both choices still in brackets: A if ld-011 is a mark (rule 3
+  also takes one capitalised word inside the bracket after a link or a full date), C if it is not
+  (leave it). It follows the coach's call on ld-011.
+* **Q3: A.** "Remove only the mark; keep the ] and everything before it."
+* **Q4: A.** "The session runs label_golden_card.py --render-expected and --check itself, recorded
+  under Deviations; the coach reviews every changed expected.docx in the PR."
+* **FYI items accepted:** `scrub-cites` (a dry run without `--execute`), the cite check in `check`,
+  and no history rewrite.
+
 ## Plan nodes
 
 | Node | Status | Notes |
@@ -259,8 +276,15 @@ Reply with: Q1 A/B, Q2 A/B/C, Q3 A/B, Q4 A/B.
 
 ## Deviations from the spec
 
-None yet. Q1 (the test path) and Q4 (who regenerates `expected.docx`) would each become one,
-depending on the rulings.
+* **Test location (PM ruling Q1 A, 2026-12-17).** `constraints.packages` gains `tests/golden`. The
+  node's criterion becomes `uv run pytest tests/golden/test_import_golden_card.py
+  tests/golden/test_fixture_scrubbed.py tests/golden/test_docx_goldens.py`, in place of
+  `uv run pytest tests/scripts -k golden`, which selected 4 unrelated tests.
+* **Who regenerates `expected.docx` (PM ruling Q4 A, 2026-12-17).** ac3 marks the regeneration
+  (operator). The session runs `label_golden_card.py --render-expected` and `--check` itself, under
+  working agreement 2: the run takes about 5 s, reads the snapshots already on the operator's Mac
+  and writes only the worktree. The coach still reviews every changed `expected.docx` in the pull
+  request.
 
 ## Decisions and assumptions
 
@@ -271,7 +295,8 @@ depending on the rulings.
 
 ## Operator follow-ups
 
-Needed only under Q4 B, and only after the session has committed the re-scrub. Each step takes a
+None: the PM chose Q4 A, so the session runs these itself. The blocks are kept for reference. They
+were needed only under Q4 B, and only after the session has committed the re-scrub. Each step takes a
 few seconds.
 
 First, a read-only check. Expect `differ` to equal the number of cases the coach confirmed, each

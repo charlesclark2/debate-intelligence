@@ -46,7 +46,7 @@ spec:
         slug's starting year, wherever it is shown, and a camp card's line is unchanged, by
         tests shown failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

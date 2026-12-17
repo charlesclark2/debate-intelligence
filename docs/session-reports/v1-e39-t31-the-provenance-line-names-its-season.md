@@ -6,16 +6,19 @@
 | Spec | [`plan_specs/v1/e39-evidence-search-pilot/t31-the-provenance-line-names-its-season.yaml`](../../plan_specs/v1/e39-evidence-search-pilot/t31-the-provenance-line-names-its-season.yaml) |
 | Epic / release | `v1-e39-evidence-search-pilot` / `v1.7` |
 | Branch | `task/v1-e39-t31-the-provenance-line-names-its-season` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Stopped at the proposal, as briefed: nothing is built yet.** The [proposal](#proposal-before-building)
-says where a disclosed card's season comes from, the exact line after the slug for every season the
-dev tub serves, the files to touch, and five questions for the PM. The finding to read first: the
-sidecar of every built file is composed by the same function, and `files check` requires its line to
-open `[Disclosed: <slug> <snapshot>`, so the season would fail `provenance-complete` on every newly
-built file. Fixing that needs two modules outside `constraints.packages` (Q1, Q2).
+A disclosed card's provenance line now names its season after the caselist slug, from the slug's two
+digits as the year the season starts: `[Disclosed: hspolicy25 (2025-26) 2026-06-30 — ...]`, for current
+and backfile cards alike, on the pilot's results and card pages and in every newly built file's sidecar.
+A camp card's line is unchanged, and a caselist name not shaped letters then two digits keeps today's
+line (Q3). The season rule moved into `debate_core.domain.season`, so the line, the search page's season
+choice and `files check` read one rule. Per the PM's rulings of 2026-12-17, the writer is now
+`2026.12.16-file-writer-5` (Q1) and `files check` requires the season from `-5` on while files from the
+four earlier writers still check (Q2). Tests ran red against a skeleton first (61 failed, 465 passed,
+each at its assertion), then green; all 20 planted mutants were caught. The affected set (867 files, 26,205 tests) ran under its 600-second bound to 96% with no failure and was stopped there, with the Mac at a load average of about 24 from other programs; its last 4% is left to the pull request's `ci` (working agreement 10).
 
 ## Proposal (before building)
 
@@ -169,7 +172,7 @@ The spec's `constraints.packages` carries the two additions, with a comment nami
 
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| the-provenance-line-names-its-season | DONE | Proposal, rulings, skeleton, red run, build, mutants, affected set |
 
 ## Acceptance criteria
 
@@ -177,33 +180,171 @@ The spec's `constraints.packages` carries the two additions, with a comment nami
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: every disclosed card's line names its season after the slug, from the slug's starting year, wherever it is shown; a camp card's line unchanged; tests shown failing first | PASS | [The red run](#the-red-run) (61 failed, 465 passed on `d66759e`'s skeleton), then [green](#green-and-the-neighbouring-tests); where it is shown: the results page and card page (`test_search_pages.py`, `test_search_pages_seasons.py`, `test_search_pages_follow_ups.py`, the Chromium suite), the sidecar (`test_writer.py`, `test_built_files_without_the_line.py`), `files check` (`test_structure.py`); camp unchanged (`test_search_provenance_line_is_the_policys_line_for_a_camp_card`, the camp sidecars compared byte for byte) |
+| Node: "Season in the line tests pass" (`uv run pytest packages/debate_core/tests packages/debate_api/tests -k provenance`) | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests packages/debate_api/tests -k provenance` → `238 passed in 45.59s` |
+
+## How it was built
+
+### The skeleton and the red run
+
+`d66759e` added the names the tests need, with no behaviour: `slug_season_words` answering `None`,
+`UNSEASONED_LINE_WRITERS`, and `check_provenance`'s `builder_version` keyword (passed by
+`FileQualityService`, ignored). The tests were written by hand against the proposal's table: the line
+for each of the seven caselists the dev tub serves, the season from the slug and never the snapshot
+(`hsld24` read on 2026-09-15 is still 2024-25), `hspolicy99` and `hspolicy00` at the century's edge,
+six names with no season (`testcaselist`, `hsld2026`, `HSLD26`, `hsld6`, `26`, `hs-ld26`), the sidecar
+under writer `-5`, and `files check` under each writer.
+
+#### The red run
+
+`.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -n auto -q --tb=line` over the 11
+changed test files → **61 failed, 465 passed in 6.61s**. Every failure was at an assertion: the line or
+words compared with their hand-written form (49), `files check`'s findings (12, including the writer
+version `'2026.10.24-file-writer-4' == '2026.12.16-file-writer-5'`), and two `str.index` lookups of the
+expected line in the card page, which raise `ValueError: substring not found` when the line is absent.
+The tests that passed on the skeleton are guards whose answer the change must not move: the camp line,
+the earlier writers' lines checking, and a non-slug caselist's line.
+
+### Green, and the neighbouring tests
+
+All bounded at 115 s with `scripts/hard_stop.py`:
+
+* the 11 changed files → `526 passed in 6.33s` once one test was corrected (below);
+* `packages/debate_core/tests/integrations/docx_file_writer`, `.../evidence/file_checks`,
+  `.../application/test_file_*.py`, `packages/debate_cli/tests/commands/test_files*.py`,
+  `packages/debate_cli/tests/test_files_check_findings_presenter.py`, `packages/debate_core/tests/domain`
+  → `1942 passed in 16.61s`;
+* `packages/debate_api/tests` → `1164 passed in 12.17s`;
+* `-m slow` over `browser/test_search_pages_in_chromium.py` and `browser/test_tub_dev_journey.py` →
+  `30 passed in 29.30s`.
+
+**One test was wrong, not the code.** `test_an_earlier_writers_provenance_line_with_a_season_fails`
+planted the season in card 1 under an earlier writer, but the other three cards, built now, carry the
+season too and failed with it. It now takes the season out of every card but the one it plants it in.
+It passed on the skeleton as a guard; the mutant "check asks every writer for the season" shows it fails
+for its reason.
+
+### Mutants
+
+Twenty, each committed state restored from HEAD after its run (`git checkout HEAD -- <file>`, tree clean
+before and after), each against the test files of the module it breaks, `-n 4`, a fresh Hypothesis
+directory each. **All 20 caught**:
+
+| Mutant | Caught by |
+|---|---|
+| No season in the line | 19 failed: the line tests |
+| The season from the snapshot's year | 16 failed: the season-from-the-slug and per-season tests |
+| The season before the slug | 19 failed |
+| The season after the snapshot | 19 failed |
+| A camp line gets a season | 1 failed: `test_search_provenance_line_is_the_policys_line_for_a_camp_card` |
+| The slug rule unanchored | 31 failed, among them the no-season tests |
+| The slug rule case-blind | 2 failed: `HSLD26` in both no-season tests |
+| The season raised a year | 29 failed |
+| The season written with an en dash | 29 failed |
+| The season as the year it ends | 29 failed |
+| `files check` never asks for the season | 22 failed |
+| `files check` asks every writer for it | 8 failed: both earlier-writer tests |
+| `files check` asks only writer `-5` | 2 failed: the unknown writers in `..._without_its_season_fails_from_writer_5_on` |
+| `files check` forgets `-4` wrote no season | 3 failed |
+| `files check` accepts either form from `-5` | 3 failed |
+| `files check` accepts any bracketed season | 4 failed: `..._naming_another_season_than_its_slugs_fails` |
+| One message for both forms | 8 failed |
+| The writer stays at `-4` | 12 failed |
+| The search page's words diverge from the line's | 2 failed, among them `test_the_search_pages_season_words_are_the_provenance_lines` |
+| The copy carries the card's line | 10 failed, among them `test_the_copy_is_the_tag_the_cite_then_the_card_with_no_provenance_line`, whose `FEATURED_LINE` now holds the season |
+
+The last one answers the proposal's worry: the copy tests' `FEATURED_LINE` moved with the line, so
+"the copy holds no provenance line" still fails on the line the pilot now shows.
+
+### The affected set and the whole-repo checks
+
+* `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, once, after
+  the last code change (`a7e11bd` plus the pyright-only test fix), 2026-12-16 21:56 to 22:06: **867 test
+  files, 26,205 tests, stopped at its 600-second limit at 96%** (`hard_stop: stopped the run at its
+  600-second limit`, exit 124). Up to the stop: **25,344 passed, 2 xfailed, no failure and no error**.
+  The Mac's load average was 23 to 26 throughout, from other programs (Word, a virtual machine), not this
+  run. The set is wide because `debate_core.domain.evidence_search` and `debate_core.domain.season` are
+  imported across the tree. This is the agreement's second case, a run the bound stops: the remaining 4%
+  is the pull request's `ci`. No sync was made, so there is no second run.
+
+* `uv run ruff format --check .` and `uv run ruff check .` → `2403 files already formatted`, `All checks passed!`
+* `uv run pyright packages/debate_core packages/debate_api packages/debate_cli` → `0 errors, 0 warnings,
+  0 informations` (after making the test helper's writer version positional-only, `**changes` being able
+  to carry it otherwise)
+* `uv run lint-imports` → `Contracts: 22 kept, 0 broken.`
+* `uv run scripts/validate_specs.py` → `OK: 739 files, 41 epics, 676 tasks, 22 releases` (after setting the Goal `Succeeded`)
+* `uv run scripts/check_command_blocks.py` → `OK: no '#' comments in 778 shell code blocks in 304 Markdown files (1 session reports changed since origin/dev)` (with `--base origin/dev`)
 
 ## Files changed
 
 <!-- Group by package or directory; one line on why each group changed. -->
 
+* `debate_core/domain/season.py`: `slug_season_words` and `SEASON_SLUG_PATTERN`, the season rule moved
+  from the application layer so the domain's line can read it.
+* `debate_core/domain/evidence_search.py`: `occurrence_provenance_line` names a disclosed card's season
+  after its slug; docstring examples.
+* `debate_core/application/season_indexes.py`: `is_season` and `season_words` read the domain's pattern
+  and words; its docstring no longer says the line is unchanged.
+* `debate_core/domain/caselist/values.py`: `CaselistSlug`'s docstring said the two digits are the year the
+  season ends; corrected to starts (comment only).
+* `debate_core/integrations/docx_file_writer/writer.py` (Q1): `FILE_BUILDER_VERSION` to
+  `2026.12.16-file-writer-5`, with its history comment; the sidecar line's docstring.
+* `debate_core/evidence/file_checks/structure.py` (Q2): `UNSEASONED_LINE_WRITERS`, and
+  `check_provenance(..., builder_version=)` requiring the season from any other writer.
+* `debate_core/application/file_quality_service.py`: passes the sidecar's `builder_version` to the check.
+* Tests: `debate_core/tests/domain/test_evidence_search_query.py`, `test_season.py`;
+  `application/test_evidence_search.py`, `test_season_indexes.py`;
+  `evidence/file_checks/test_structure.py`; `integrations/docx_file_writer/test_writer.py`,
+  `test_built_files_without_the_line.py` (the recorded sidecars stay as recorded; each disclosed line's
+  season is one more hand-written difference, `SIDECAR_LINES`); `debate_api/tests/test_search_pages.py`,
+  `test_search_pages_seasons.py`, `test_search_pages_follow_ups.py`, `test_copy_card.py`,
+  `browser/test_search_pages_in_chromium.py`.
+* The spec: `constraints.packages` gains `debate_core.integrations` and `debate_core.evidence` (the PM's
+  Q1 and Q2), with a comment naming the rulings; the Goal is `Succeeded`.
+
 ## Deviations from the spec
 
-None.
+* **`constraints.packages` widened by the PM's rulings** (Q1 A, Q2 A, 2026-12-17): the writer and the
+  file checks, which the spec's description did not name. Recorded in the spec.
+* **"The CLI's listings"**: no CLI command prints the line. Its only CLI surfaces are `files build`
+  (the sidecar) and `files check`, both covered.
 
 ## Decisions and assumptions
 
 <!-- Choices the spec left open, with the reasoning. -->
+
+* **The rule's name in the domain** is `slug_season_words`, answering `None` for a name with no season,
+  so the line needs no exception handling; `season_indexes.season_words` keeps refusing a non-season
+  slug, as the season shelf needs.
+* **The check's message.** A sidecar of writer `-5` or later reads "the provenance line does not name
+  the card's caselist, its season and first snapshot"; an earlier writer's, and a caselist with no
+  season, keep "... caselist and first snapshot", so the message never asks for a season there is none of.
+* **An earlier writer's sidecar that names a season fails.** None of them wrote one, so such a line was
+  not written by the writer the sidecar names.
+* **An unknown writer version is held to the season**, failing toward the stricter check: only the four
+  named earlier writers are exempt.
+* **No index rebuild.** The pilot composes the line from the index's stored fields when it serves a
+  page, so the change shows on dev and prod with the next deploy of the function, for every season
+  already published.
+* **`backfile_survey.season_label(start_year)`** is a second spelling of the same words, from a start
+  year rather than a slug; left as it is (outside the line's path).
 
 ## Operator follow-ups
 
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
-None.
+None. Files built before this change keep passing `files check`; rebuilding one gives its sidecar the
+season, under writer `-5`.
 
 ## Follow-up work
 
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-None.
+* `scripts/tub_dev_journey.py` still checks only that the card page's line starts `[Disclosed: <slug> `
+  (Q5 A: left as it is). If the journey should prove the season on dev, that is a line in E39's next
+  task that touches `scripts/`.
 
 ## PM review
 

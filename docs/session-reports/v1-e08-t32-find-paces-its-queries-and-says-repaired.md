@@ -531,3 +531,20 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 **Reviewed by / date:**
 
 **Notes:**
+
+## PM review, 2026-12-17
+
+**Verdict:** ACCEPTED
+
+**Reviewed by / date:** PM, 2026-12-17
+
+**Notes:** Accepted (complete).
+
+- ac1 and ac2 PASS; the node's criterion passes (46 passed). Red runs and 15 mutants accepted.
+- Deviations 1 and 2 CONFIRMED (the pacing pin red against a planted break; the guide sentence per Q4 A).
+- Decisions accepted: the 2-request cap counts from the first 429 in a row; "in time" is the pacer's
+  deadline; the footer stays unchanged; constants live in skipped_queries.
+- The affected set's fast part stopped at 600 s at 98-99% with no failure; the slow part passed alone
+  (12 passed). The rest is left to CI.
+- Follow-ups for the next PM batch: Q6 C (slower Crossref polite-pool pacing) decided from two finds;
+  the footer's 429/held split (E08, P3).

@@ -6,11 +6,19 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed` |
-| Session status | IN PROGRESS: PM rulings received 2026-12-17 (Q2 still open); waiting for the coach's case-by-case confirmation (ac1) <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE, no change needed: the coach confirmed none of the 14 endings is a mark; the Goal is left InProgress for the PM to close (Q5) <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-The session stopped at the proposal, as ac1 requires: no code, test or fixture has changed yet.
+**Outcome (2026-12-17): the coach confirmed, case by case, that none of the 14 endings is a
+cutter's mark.** Every one is the cite's own text. So no shape is confirmed and the rule stays as it
+is, and no fixture is re-scrubbed or regenerated. Q2 resolves to C (ld-011 is left as it is). The
+branch changes only this report and the spec (Q1). The amended node command passes, `check` is
+clean, and the whole affected set passed. ac1 passes. ac2 and ac3 have nothing to act on, so the
+Goal stays InProgress for the PM to close (Q5).
+
+What follows is the proposal as the coach reviewed it. The session stopped there, as ac1 requires,
+before any code, test or fixture changed.
 Every ending below is given by its shape and case ID only. No suspected mark's text is written here
 or anywhere else in the repository.
 
@@ -21,9 +29,8 @@ three tracked files: the case's `expected.json`, `team-card.docx` and `expected.
 card-span or cite report changes, and the cassettes v1-e09-t17 records do not change, because no
 model request carries the team cite.
 
-**What the coach does next:** fill in the last column of the table under
-[The 14 endings](#the-14-endings-for-the-coach-to-confirm). The PM ruled on Q1, Q3 and Q4 on
-2026-12-17 ([PM rulings](#pm-rulings-2026-12-17)). Q2 depends on the coach's call on ld-011.
+The coach's answers are in the table's last column. The PM ruled on Q1, Q3 and Q4 on 2026-12-17
+([PM rulings](#pm-rulings-2026-12-17)).
 
 ## Proposal for the coach's confirmation (ac1)
 
@@ -55,20 +62,20 @@ mark*.
 
 | Case | Where the ending sits | Shape of the ending | Rule | Cite then ends | Coach |
 |---|---|---|---|---|---|
-| ld-003 | directly after the cite's closing `)`, with no space | `//` then `<low11>-<low2>` (a hyphenated lower-case pair; not elsewhere in the cite; the long word is not a dictionary word) | 1: `//` mark (today's rule stops at 5 letters) | `…/)` | |
-| ld-006 | after the closing `)` and a space | `<low3>-\|<low3>\|`: two 3-letter lower-case words joined by `-\|` and closed by `\|` | 2: words after a bracket | `…/)` | |
-| ld-009 | after `]` and a space; the bracket ends with the link | one `<low5>` word. It is an ordinary dictionary word and is not elsewhere in the cite | 2 | `…]` | |
-| ld-011 | **inside** the closing `]`, after the link and a comma | one `<Cap7>` word, not elsewhere in the cite and not a dictionary word | 3, only with Q2 A (a capitalised word inside the bracket) | link, then `]` | |
-| pf-004 | after `]` and a space; the bracket ends with an access date `99-99-9999` | one `<low7>` word | 2 | `… 99-99-9999]` | |
-| pf-008 | after the link (no bracket), a space and `//` | `//<low7>` | 1 (today's rule stops at 5 letters) | the link | |
-| pf-010 | after `]` (access date) and a space | one `<low6>` word | 2 | `… 99-99-9999]` | |
-| pf-011 | after `]` (access date) and a space | `<CAPS2> + <low4>`: two capitals, a plus sign, a lower-case word | 2 | `… 9-9-9999]` | |
-| pf-021 | **inside** the closing `]`, after the link and a comma | `<low2> + <low2>`: two 2-letter lower-case words joined by a plus sign | 3 | link, then `]` | |
-| pf-024 | **inside** the closing `]`, after the link and a space | `//<low2>`, a space and one emoji | 3 (the emoji goes with the mark) | link, then `]` | |
-| pf-026 | after `]` (access date) and a space | one `<low7>` word | 2 | `… 99-99-9999]` | |
-| pf-027 | after `]` (access date) and a space | one `<low4>` word | 2 | `… 99-99-9999]` | |
-| pf-035 | after `]` (the bracket ends with a year) and a space | one `<low6>` word | 2 | `…, 9999]` | |
-| policy-015 | after the closing `)` and a space | one `<low3>` word | 2 | `…/)` | |
+| ld-003 | directly after the cite's closing `)`, with no space | `//` then `<low11>-<low2>` (a hyphenated lower-case pair; not elsewhere in the cite; the long word is not a dictionary word) | 1: `//` mark (today's rule stops at 5 letters) | `…/)` | not a mark |
+| ld-006 | after the closing `)` and a space | `<low3>-\|<low3>\|`: two 3-letter lower-case words joined by `-\|` and closed by `\|` | 2: words after a bracket | `…/)` | not a mark |
+| ld-009 | after `]` and a space; the bracket ends with the link | one `<low5>` word. It is an ordinary dictionary word and is not elsewhere in the cite | 2 | `…]` | not a mark |
+| ld-011 | **inside** the closing `]`, after the link and a comma | one `<Cap7>` word, not elsewhere in the cite and not a dictionary word | 3, only with Q2 A (a capitalised word inside the bracket) | link, then `]` | not a mark |
+| pf-004 | after `]` and a space; the bracket ends with an access date `99-99-9999` | one `<low7>` word | 2 | `… 99-99-9999]` | not a mark |
+| pf-008 | after the link (no bracket), a space and `//` | `//<low7>` | 1 (today's rule stops at 5 letters) | the link | not a mark |
+| pf-010 | after `]` (access date) and a space | one `<low6>` word | 2 | `… 99-99-9999]` | not a mark |
+| pf-011 | after `]` (access date) and a space | `<CAPS2> + <low4>`: two capitals, a plus sign, a lower-case word | 2 | `… 9-9-9999]` | not a mark |
+| pf-021 | **inside** the closing `]`, after the link and a comma | `<low2> + <low2>`: two 2-letter lower-case words joined by a plus sign | 3 | link, then `]` | not a mark |
+| pf-024 | **inside** the closing `]`, after the link and a space | `//<low2>`, a space and one emoji | 3 (the emoji goes with the mark) | link, then `]` | not a mark |
+| pf-026 | after `]` (access date) and a space | one `<low7>` word | 2 | `… 99-99-9999]` | not a mark |
+| pf-027 | after `]` (access date) and a space | one `<low4>` word | 2 | `… 99-99-9999]` | not a mark |
+| pf-035 | after `]` (the bracket ends with a year) and a space | one `<low6>` word | 2 | `…, 9999]` | not a mark |
+| policy-015 | after the closing `)` and a space | one `<low3>` word | 2 | `…/)` | not a mark |
 
 For ld-009, the dictionary match can mean either reading: an ordinary word typed after the cite, or a
 name that is also a word. Only the coach can tell.
@@ -245,34 +252,101 @@ Quoted from the PM's message:
   becomes uv run pytest tests/golden/test_import_golden_card.py tests/golden/test_fixture_scrubbed.py
   tests/golden/test_docx_goldens.py. Record it as a deviation." The session wrote this into the
   task spec, with a `# PM ruling` comment above each changed entry, and `validate_specs.py` passes.
-* **Q2: open.** The ruling arrived with both choices still in brackets: A if ld-011 is a mark (rule 3
-  also takes one capitalised word inside the bracket after a link or a full date), C if it is not
-  (leave it). It follows the coach's call on ld-011.
+* **Q2: C.** The ruling arrived with both choices in brackets, to follow the coach's call on
+  ld-011. The coach called ld-011 not a mark, so C applies: leave it.
 * **Q3: A.** "Remove only the mark; keep the ] and everything before it."
 * **Q4: A.** "The session runs label_golden_card.py --render-expected and --check itself, recorded
   under Deviations; the coach reviews every changed expected.docx in the PR."
 * **FYI items accepted:** `scrub-cites` (a dry run without `--execute`), the cite check in `check`,
   and no history rewrite.
 
+## The coach's confirmation (ac1, 2026-12-17)
+
+The coach is also the operator. They read the 14 endings in their own terminal, from a read-only
+command that printed the last 45 characters of each cite and wrote nothing. They replied by case ID
+only:
+
+* **Marks:** none.
+* **Not marks:** ld-003, ld-006, ld-009, ld-011, pf-004, pf-008, pf-010, pf-011, pf-021, pf-024,
+  pf-026, pf-027, pf-035, policy-015. The coach wrote pf-004 as "pf-0004", and the session reads it
+  as pf-004, the only case with that number.
+
+**What follows:**
+
+* **No shape is confirmed.** `strip_cutter_mark` is not widened. Each part of the proposed rule
+  would strip only endings the coach has now called cite text.
+* **No fixture changes.** No case is re-scrubbed, no `expected.json`, `team-card.docx` or
+  `expected.docx` changes, and so nothing is regenerated.
+* **No report or recording moves.** No card-span or cite report changes, and no recording changes.
+* **Nothing to sync.** `cite_gold.json` holds no mark and needs nothing.
+* **Not built.** The `scrub-cites` subcommand and the cite check in `check` were accepted as FYI for
+  the re-scrub. With nothing to re-scrub, they are not built. With today's rule, a cite check would
+  pass on every case and could only fail on a hand edit.
+
+## Question for the PM after the coach's confirmation
+
+Paste-ready for the PM:
+
+```text
+v1-e09-t22, after the coach's confirmation (2026-12-17)
+
+The coach confirmed, case by case, that none of the 14 endings is a cutter's mark (all are the
+cites' own text). So no shape is confirmed: strip_cutter_mark is unchanged and no fixture is
+re-scrubbed or regenerated. The branch holds only the session report and the Q1 spec amendment.
+Q2 resolves to C. The amended node command passes (168 passed), import_golden_card.py check is
+clean, and the affected set passed (49 files, 2389 passed, 125 s).
+
+Q5. How the task closes. ac1 passes; ac2 ("removes each confirmed shape ... check finds no confirmed
+    mark left") and ac3 ("the confirmed cases ... re-scrubbed ... expected.docx regenerated") have
+    no confirmed case to act on.
+  A (recommended): amend ac2 and ac3 to say none was confirmed and nothing changes; the session sets
+     the Goal Succeeded and the PR carries the report and the spec amendment only.
+  B: Cancelled, with the coach's confirmation as the reason (the report still merges).
+  C: as A, plus tests on made-up cites that pin the 14 shapes as kept, so a later widening of the
+     rule (the one t20's Q1 suggested) cannot strip them; red first against the prototype rule.
+  Why A: the P1 concern is closed by the coach's own reading, and the report records it; C guards a
+  rule nobody is changing.
+
+Reply with: Q5 A/B/C.
+```
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-cutters-mark-after-the-cites-bracket-is-scrubbed` (Cutter mark scrubbed) | IN PROGRESS | Stopped at the proposal; waiting for the coach's confirmation (ac1) and the PM's rulings. |
+| `a-cutters-mark-after-the-cites-bracket-is-scrubbed` (Cutter mark scrubbed) | DONE, no change | The coach confirmed no ending is a mark, so the rule is unchanged and nothing is re-scrubbed. The node's amended criterion passes. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach confirms which of the 14 endings are marks, as shapes and case IDs, before any change | NOT RUN | Waiting for the coach: the table above has the coach's column empty. |
-| ac2: `strip_cutter_mark` removes each confirmed shape and keeps a cite's own text (made-up cites, red first); `check` passes and finds no confirmed mark | NOT RUN | Waits on ac1. |
-| ac3: confirmed cases re-scrubbed, no span, offset or snapshot changed; `expected.docx` regenerated and reviewed by the coach (operator) | NOT RUN | Waits on ac1 and Q4. |
-| Node: Cutter mark scrubbed tests pass (`uv run pytest tests/scripts -k golden`) | NOT RUN | Waits on ac1. As written it selects 4 unrelated tests (Q1). |
+| ac1: the coach confirms which of the 14 endings are marks, as shapes and case IDs, before any change | PASS | The coach's reply of 2026-12-17, by case ID: no marks, all 14 not marks ([the coach's confirmation](#the-coachs-confirmation-ac1-2026-12-17)). It came before any code or fixture change; the branch's only commits before it are the report and the spec. |
+| ac2: `strip_cutter_mark` removes each confirmed shape and keeps a cite's own text (made-up cites, red first); `check` passes and finds no confirmed mark | NOT RUN: nothing to act on | No shape was confirmed, so there is no rule change to test red. The part that can run passes: `.venv/bin/python scripts/import_golden_card.py check` → `docx checked: 62, other files checked: 64`, `denylist: off`, `clean`. There is no confirmed mark to find. The PM decides how to close it (Q5). |
+| ac3: confirmed cases re-scrubbed, no span, offset or snapshot changed; `expected.docx` regenerated and reviewed by the coach (operator) | NOT RUN: nothing to act on | No case was confirmed, so no file was re-scrubbed or regenerated, and no span, offset or snapshot changed (`git diff --stat origin/dev...HEAD` lists the report and the spec only). Q5. |
+| Node: Cutter mark scrubbed tests pass (amended by Q1 A: `uv run pytest tests/golden/test_import_golden_card.py tests/golden/test_fixture_scrubbed.py tests/golden/test_docx_goldens.py`) | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -q` over the three files → `168 passed in 43.59s`. |
+
+**Checks before the report:**
+
+* **Affected set:** `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py
+  --run --slow` → `2389 passed in 121.59s`, then "Affected set: 49 test files, pytest exited 0 after
+  125 s" and "Slow tests: none of the selected files holds one this run takes". It ran to the end
+  (2 min 31 s wall clock, at a load average near 6).
+* **`uv run ruff format --check .`** → `2400 files already formatted`.
+* **`uv run ruff check .`** → `All checks passed!`.
+* **`uv run lint-imports`** → `Contracts: 22 kept, 0 broken.`
+* **`uv run scripts/validate_specs.py`** → `OK: 739 files, 41 epics, 676 tasks, 22 releases`.
+* **`uv run scripts/check_command_blocks.py --base origin/dev`** → OK.
+* **Pyright:** not run, because no Python file changed.
+
+**Dev:** it has moved only by the bot's refresh of `ROADMAP.md` and `docs/README.md` (`fbc677b`), so
+the session did not sync.
 
 ## Files changed
 
 * `docs/session-reports/v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.md`: this
-  proposal.
+  report, with the proposal, the PM's rulings and the coach's confirmation.
+* `plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml`:
+  Q1 A (`tests/golden` in `constraints.packages`, and the node's criterion).
 
 ## Deviations from the spec
 
@@ -280,11 +354,8 @@ Quoted from the PM's message:
   node's criterion becomes `uv run pytest tests/golden/test_import_golden_card.py
   tests/golden/test_fixture_scrubbed.py tests/golden/test_docx_goldens.py`, in place of
   `uv run pytest tests/scripts -k golden`, which selected 4 unrelated tests.
-* **Who regenerates `expected.docx` (PM ruling Q4 A, 2026-12-17).** ac3 marks the regeneration
-  (operator). The session runs `label_golden_card.py --render-expected` and `--check` itself, under
-  working agreement 2: the run takes about 5 s, reads the snapshots already on the operator's Mac
-  and writes only the worktree. The coach still reviews every changed `expected.docx` in the pull
-  request.
+* **Who regenerates `expected.docx` (PM ruling Q4 A, 2026-12-17).** This was ruled but never
+  applied: with no case confirmed, nothing was regenerated.
 
 ## Decisions and assumptions
 

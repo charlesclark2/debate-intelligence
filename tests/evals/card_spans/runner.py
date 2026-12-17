@@ -23,6 +23,7 @@ script builds. Every call it answers is counted, with its tokens, and priced fro
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -78,12 +79,14 @@ from debate_core.testing.fakes.persistence import (
 )
 
 __all__ = [
+    "CallRecord",
     "CardRun",
     "CardSeam",
     "CountingRouter",
     "ModelAnswer",
     "PromptVersions",
     "UnderlineShare",
+    "carried_schema",
     "run_groups",
     "select_groups",
 ]
@@ -120,6 +123,18 @@ class CallRecord:
     effort: str | None = None
     """The effort the answer was given at, as its route reports it; `None` for a refused answer, which
     names no route, and for a route that sets none."""
+    repair_schema: str | None = None
+    """For a `model.repair` call, the SHA-256 of the answer schema it carried, its `json_schema` variable
+    as sent (v1-e09-t23): the schema is part of the repair's cassette key, so a report records it."""
+
+
+def carried_schema(prompt: ModelPrompt) -> str | None:
+    """The SHA-256 of the answer schema a `model.repair` call carries, its `json_schema` variable exactly
+    as sent; `None` for any other call (v1-e09-t23)."""
+    if prompt.prompt_id != REPAIR_PROMPT_ID:
+        return None
+    schema = prompt.variables.get("json_schema")
+    return hashlib.sha256(schema.encode("utf-8")).hexdigest() if isinstance(schema, str) else None
 
 
 class CountingRouter:
@@ -149,6 +164,7 @@ class CountingRouter:
                     usage.input_tokens if usage is not None else None,
                     usage.output_tokens if usage is not None else None,
                     repaired=repaired_prompt_id(prompt),
+                    repair_schema=carried_schema(prompt),
                 )
             )
             raise
@@ -160,6 +176,7 @@ class CountingRouter:
                 response.usage.output_tokens,
                 repaired=repaired_prompt_id(prompt),
                 effort=None if response.route.effort is None else response.route.effort.value,
+                repair_schema=carried_schema(prompt),
             )
         )
         if isinstance(response.output, CardSelection):

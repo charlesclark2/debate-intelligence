@@ -1084,50 +1084,139 @@ def test_write_replayed_for_a_report_this_checkout_reproduces_is_refused(
     assert sorted(path.name for path in world.reports.iterdir()) == [f"{STEM}.json", f"{STEM}.md"]
 
 
+REPRODUCES: Final = harness.ReplayState.REPRODUCES
+A_RECORD_REPLAYED_BESIDE_IT: Final = harness.ReplayState.RECORD
+DOES_NOT_REPLAY: Final = harness.ReplayState.DOES_NOT_REPLAY
+
+ROUND_ONE_SONNET_4_6: Final = "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6"
+"""The stem of v1-e09-t09's first round on Sonnet 4.6, and of config/promoted.yaml's report."""
+ROUND_TWO_SONNET_4_6: Final = "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6"
+HYBRID_MARKUP: Final = "+anthropic.claude-sonnet-4-6"
+"""What a hybrid's stem adds for card.markup and its repairs on Sonnet 4.6."""
+
 COMMITTED_REPORTS_REPRODUCE: Final = {
-    "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": True,
-    f"{BASELINE_STEM}.json": True,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json": True,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json": False,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev__replayed.json": True,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out.json": False,
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__held-out__replayed.json": True,
-    "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev.json": False,
-    "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev__replayed.json": True,
-    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": True,
-    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": True,
-    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": True,
-    "card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": True,
-    "card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json": True,
-    "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json": True,
-    "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json": True,
-    "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": True,
+    "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": REPRODUCES,
+    f"{BASELINE_STEM}.json": DOES_NOT_REPLAY,
+    f"{ROUND_ONE_SONNET_4_6}.json": DOES_NOT_REPLAY,
+    f"{ROUND_ONE_SONNET_4_6}__dev.json": DOES_NOT_REPLAY,
+    f"{ROUND_ONE_SONNET_4_6}__dev__replayed.json": DOES_NOT_REPLAY,
+    f"{ROUND_ONE_SONNET_4_6}__held-out.json": DOES_NOT_REPLAY,
+    f"{ROUND_ONE_SONNET_4_6}__held-out__replayed.json": DOES_NOT_REPLAY,
+    f"{ROUND_TWO_SONNET_4_6}__dev.json": DOES_NOT_REPLAY,
+    f"{ROUND_TWO_SONNET_4_6}__dev__replayed.json": DOES_NOT_REPLAY,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": REPRODUCES,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": REPRODUCES,
+    f"card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
+    f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
+    f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
+    "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": REPRODUCES,
 }
-"""Every committed card span report, and whether this checkout's replay must reproduce it; the others
-are records of what v1-e09-t09 recorded, cut before the markup snap and merge. The split-all 1.1.0
-report that config/promoted.yaml names (v1-e09-t11) was replayed again by v1-e09-t10, so it reproduces
-(the PM's ruling of 2026-12-11). Sonnet 5.5's dev report at medium effort (v1-e09-t12) was replayed
-from this checkout after the snap and merge, so it reproduces, as do its split-all report and the
-hybrid's (card.select on Sonnet 5.5, card.markup and model.repair on Sonnet 4.6). v1-e09-t16's four
-candidates (card.select 1.3.0 and 1.2.0 in the hybrid, each at effort medium and high) were replayed from
-this checkout after the snap and merge, so they reproduce. v1-e09-t13's candidate (card.markup 1.3.0 on
-Sonnet 5.5, card.select 1.1.0 on it too) was recorded and replayed from this checkout, so it reproduces."""
+"""Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
+
+* **Reproduces:** replayed and compared figure for figure. Haiku 4.5's 1.0.0 baseline (its repairs are
+  all card.select's), Sonnet 5.5's dev and split-all reports at medium effort (no repairs), and
+  v1-e09-t13's candidate (card.markup 1.3.0 on Sonnet 5.5, recorded on today's markup schema).
+* **A record that does not replay from this checkout** (v1-e09-t23, the PM's rulings Q4 A and Q5 A of
+  2026-12-17): the other 13. Each made a card.markup repair that carried `MarkupSuggestion`'s schema from
+  before v1-e09-t13, which raised the span cap to 300 and reworded underline and highlight; a repair's
+  cassette key covers its variables, the schema among them, so none of their markup repairs is answered.
+  Their reason is in COMMITTED_REPORTS_THAT_DO_NOT_REPLAY. They include the split-all 1.1.0 report that
+  config/promoted.yaml names (v1-e09-t11, replayed again by v1-e09-t10), v1-e09-t09's three records cut
+  before the markup snap and merge with their replayed reports, the hybrid of v1-e09-t12, and
+  v1-e09-t16's four candidates, dev's 1.2.0 at high among them. Nothing was re-recorded: v1-e09-t17's
+  1.2.0-high baseline samples are the current-schema measurement of dev's configuration.
+* **A record, replayed beside it** (v1-e09-t10): none since v1-e09-t13. v1-e09-t09's records were.
+"""
+
+BEFORE_T13_MARKUP_SCHEMA: Final = (
+    "its card.markup repairs carried MarkupSuggestion's answer schema from before v1-e09-t13; every call "
+    "it made replays from 54f73ad, dev before v1-e09-t13's merge (v1-e09-t23, verified for each)"
+)
+COMMITTED_REPORTS_THAT_DO_NOT_REPLAY: Final = {
+    name: BEFORE_T13_MARKUP_SCHEMA
+    for name, state in COMMITTED_REPORTS_REPRODUCE.items()
+    if state is DOES_NOT_REPLAY
+}
+"""Why each committed report that does not replay from this checkout does not: a record, with its reason."""
+
+SELECTION_SCHEMA: Final = "d2012ad0437ec219d840e5c1c2ffb3ec80d5c2080f0b988329151ee670498a2d"
+"""`CardSelection`'s schema as a repair carries it, unchanged since v1-e05-t06 (from the cassettes)."""
+MARKUP_SCHEMA_SINCE_T13: Final = "cb8da6363a675bc395f8d83aceead8674c3242b143adfa81d706e762e6e24007"
+"""`MarkupSuggestion`'s schema as a repair carries it since v1-e09-t13 (from the cassettes)."""
+MARKUP_SCHEMA_BEFORE_T13: Final = "c55a434a52fc27e1684afb38c985399f42505941d9c652a0ac339f0bddff74b3"
+"""`MarkupSuggestion`'s schema as a repair carried it before v1-e09-t13 (from the cassettes)."""
+_BOTH_BEFORE_T13: Final = {"card.markup": MARKUP_SCHEMA_BEFORE_T13, "card.select": SELECTION_SCHEMA}
+_MARKUP_BEFORE_T13: Final = {"card.markup": MARKUP_SCHEMA_BEFORE_T13}
+
+COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
+    "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": {
+        "card.select": SELECTION_SCHEMA
+    },
+    f"{BASELINE_STEM}.json": _BOTH_BEFORE_T13,
+    f"{ROUND_ONE_SONNET_4_6}.json": _BOTH_BEFORE_T13,
+    f"{ROUND_ONE_SONNET_4_6}__dev.json": _BOTH_BEFORE_T13,
+    f"{ROUND_ONE_SONNET_4_6}__dev__replayed.json": _BOTH_BEFORE_T13,
+    f"{ROUND_ONE_SONNET_4_6}__held-out.json": _BOTH_BEFORE_T13,
+    f"{ROUND_ONE_SONNET_4_6}__held-out__replayed.json": _BOTH_BEFORE_T13,
+    f"{ROUND_TWO_SONNET_4_6}__dev.json": _BOTH_BEFORE_T13,
+    f"{ROUND_TWO_SONNET_4_6}__dev__replayed.json": _BOTH_BEFORE_T13,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": {},
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": {},
+    f"card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": _MARKUP_BEFORE_T13,
+    f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": _MARKUP_BEFORE_T13,
+    f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": (_MARKUP_BEFORE_T13),
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": _BOTH_BEFORE_T13,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": (_MARKUP_BEFORE_T13),
+    "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": {"card.markup": MARKUP_SCHEMA_SINCE_T13},
+}
+"""The answer schemas each committed report's repairs carried, by the prompt repaired, written by hand from
+the operator's cassettes: each root's `model.repair` cassettes by `failed_prompt` and the SHA-256 of their
+`json_schema` (v1-e09-t23's session report, the cassette table). A report with no repair carries none."""
 
 
 def test_every_committed_report_is_listed_with_whether_it_reproduces() -> None:
     assert sorted(path.name for path in harness.DEFAULT_REPORTS.glob("*.json")) == sorted(
         COMMITTED_REPORTS_REPRODUCE
     )
+    assert sorted(COMMITTED_REPORTS_REPAIR_SCHEMAS) == sorted(COMMITTED_REPORTS_REPRODUCE)
 
 
 @pytest.mark.parametrize("name", sorted(COMMITTED_REPORTS_REPRODUCE))
 def test_which_committed_reports_reproduce_from_this_checkout(name: str) -> None:
     path = harness.DEFAULT_REPORTS / name
     assert path.is_file()
+    assert harness.replay_state(harness.recorded_replay(path)) is COMMITTED_REPORTS_REPRODUCE[name]
+
+
+@pytest.mark.parametrize("name", sorted(COMMITTED_REPORTS_REPAIR_SCHEMAS))
+def test_each_committed_report_records_the_answer_schemas_its_repairs_carried(name: str) -> None:
+    document = json.loads((harness.DEFAULT_REPORTS / name).read_text(encoding="utf-8"))
+    expected = COMMITTED_REPORTS_REPAIR_SCHEMAS[name]
+    assert document["run"].get("repair_schemas", {}) == expected
+    assert ("repair_schemas" in document["run"]) is (document["totals"]["repairs"] > 0)
+
+
+@pytest.mark.parametrize("name", sorted(COMMITTED_REPORTS_THAT_DO_NOT_REPLAY))
+def test_a_committed_report_that_does_not_replay_is_refused_before_its_replay(
+    name: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Up front, naming the prompt and both digests: no cassette, snapshot or detail folder is read."""
+    path = harness.DEFAULT_REPORTS / name
+    missing = tmp_path / "not-there"
+    arguments = ["--as-recorded", str(path), "--cassettes", str(missing), "--snapshots", str(missing)]
+    capsys.readouterr()
+
+    assert harness.main([*arguments, "--detail", str(missing)]) == 2
+    err = capsys.readouterr().err
+    assert f"{path} does not replay from this checkout" in err
     assert (
-        harness.reproduces_from_this_checkout(harness.recorded_replay(path))
-        is COMMITTED_REPORTS_REPRODUCE[name]
-    )
+        f"its card.markup repairs carried the answer schema {MARKUP_SCHEMA_BEFORE_T13}, and this checkout's "
+        f"carry {MARKUP_SCHEMA_SINCE_T13}"
+    ) in err
+    assert "card.select repairs" not in err
+    assert not missing.exists()
 
 
 @pytest.mark.parametrize(

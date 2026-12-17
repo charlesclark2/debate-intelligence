@@ -53,7 +53,9 @@ card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.js
     uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
 card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json
 
-The promoted 1.1.0 report (v1-e09-t11), from v1-e09-t09's cassettes root:
+The promoted 1.1.0 report (v1-e09-t11), from v1-e09-t09's cassettes root. Since v1-e09-t13 it and
+Sonnet 4.6's baseline are records that do not replay from this checkout (below), and these two
+commands stop; run from `54f73ad` they reproduce:
 
     uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
 card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --cassettes \
@@ -78,6 +80,18 @@ card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json \
 --cassettes ~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0 \
 --write-replayed
 
+**A record that does not replay from this checkout** (v1-e09-t23). A `model.repair` request carries the
+failed answer's whole JSON schema, so a change to an answer's schema changes every repair's cassette
+key: since v1-e09-t13 changed `MarkupSuggestion` (300 spans, underline and highlight reworded), 13
+committed reports stop at their first markup repair. A report records, for each prompt its run
+repaired, the SHA-256 of the schema its repairs carried (`run.repair_schemas`; none for a run with no
+repair). `--as-recorded` compares it with what this checkout's repair of that prompt carries, and
+refuses a report whose repairs carried another before it replays anything (exit 2, naming the prompt
+and both digests); `--write-replayed` is refused with it. Such a report is a record of what was
+recorded: it replays from a commit whose repairs carry its schema (`54f73ad`, dev before v1-e09-t13's
+merge, for the 13), and is recorded again only on the PM's ruling. A run that repaired prints the
+schemas, one line per prompt.
+
 **The card's type, and samples** (v1-e09-t17). A `card.select` version that reads a card's type
 (1.4.0 on) is given each card's from `--card-types` (the coach's, `tests/evals/card_spans/card_types.json`
 by default): the file must name exactly the corpus's cases, and every card the run cuts must carry a
@@ -98,6 +112,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import shutil
 import subprocess
@@ -105,6 +120,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, Final
 
@@ -142,6 +158,7 @@ from tests.evals.card_spans.report import (  # noqa: E402
     report_stem,
 )
 from tests.evals.card_spans.runner import (  # noqa: E402
+    CallRecord,
     CardRun,
     CardSeam,
     PromptVersions,
@@ -160,6 +177,8 @@ from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
 from debate_core.application.structured_output import (  # noqa: E402
     REPAIR_PROMPT_ID,
     REPAIR_PROMPT_VERSION,
+    RenderedPrompt,
+    repair_prompt,
     repaired_prompt_id,
 )
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass  # noqa: E402
@@ -178,11 +197,16 @@ from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricin
 __all__ = [
     "REPLAYED_SUFFIX",
     "RecordedReplay",
+    "ReplayState",
     "checkout_prompts",
+    "checkout_repair_schema",
     "held_to",
     "main",
     "recorded_replay",
+    "repair_schema_mismatches",
+    "replay_state",
     "replayed_stem",
+    "replays_from_this_checkout",
     "reproduces_from_this_checkout",
     "stem_model",
 ]
@@ -310,6 +334,9 @@ class RecordedReplay:
     """The card prompts the run sent on routes of their own, each route's fields; none before v1-e09-t12."""
     sample: int | None = None
     """Which recording of its versions and route the report is, from 1; None before v1-e09-t17."""
+    repair_schemas: Mapping[str, str] = field(default_factory=dict[str, str])
+    """For each prompt the run repaired, the SHA-256 of the answer schema its repairs carried; none for a
+    run that repaired nothing, or a report written before v1-e09-t23."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -332,6 +359,7 @@ def recorded_replay(report: Path) -> RecordedReplay:
                 for prompt_id, prompt_route in (document.get("prompt_routes") or {}).items()
             },
             sample=run.get("sample"),
+            repair_schemas=dict(run.get("repair_schemas") or {}),
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise SetupError(f"{report} is not a card span report this harness can replay: {error!r}") from error
@@ -355,6 +383,55 @@ def reproduces_from_this_checkout(recorded: RecordedReplay) -> bool:
     except KeyError as error:
         raise SetupError(f"the report names no {error.args[0]} version") from error
     return recorded.markup_snap_and_merge == markup_snap_and_merge_revision(markup)
+
+
+class ReplayState(StrEnum):
+    """What this checkout's `--as-recorded` replay of a report is (v1-e09-t23, the PM's ruling Q1 A)."""
+
+    REPRODUCES = "reproduces"
+    """Replayed and compared figure for figure."""
+    RECORD = "a record, replayed beside it"
+    """Cut with another markup snap and merge: replayed to the end, compared with its replayed report."""
+    DOES_NOT_REPLAY = "a record that does not replay from this checkout"
+    """Its repairs carried an answer schema this checkout's repairs do not, so its `model.repair`
+    cassettes answer none of this checkout's repairs: refused before any replay."""
+
+
+def checkout_repair_schema(prompt_id: str, version: str) -> str:
+    """The SHA-256 of the answer schema this checkout's repair of `prompt_id` at `version` carries."""
+    schema = PromptRegistry.load(REPO_ROOT / "prompts").get(prompt_id, version).schema
+    failed = ModelPrompt(prompt_id=prompt_id, prompt_version=version, variables={})
+    carried = repair_prompt(failed, RenderedPrompt(system="unsent", user="unsent"), schema, ()).variables[
+        "json_schema"
+    ]
+    assert isinstance(carried, str)
+    return hashlib.sha256(carried.encode("utf-8")).hexdigest()
+
+
+def repair_schema_mismatches(recorded: RecordedReplay) -> list[tuple[str, str, str]]:
+    """Each prompt whose repairs, as the report records them, carried another answer schema than this
+    checkout's: (prompt id, the recorded digest, this checkout's)."""
+    named = {prompt["prompt_id"]: prompt["version"] for prompt in recorded.prompts}
+    mismatches = []
+    for prompt_id, digest in sorted(recorded.repair_schemas.items()):
+        if prompt_id not in named:
+            raise SetupError(f"the report names repairs of {prompt_id}, a prompt it does not record")
+        checkout = checkout_repair_schema(prompt_id, named[prompt_id])
+        if checkout != digest:
+            mismatches.append((prompt_id, digest, checkout))
+    return mismatches
+
+
+def replays_from_this_checkout(recorded: RecordedReplay) -> bool:
+    """Whether this checkout's cassette keys can answer every call the report's run made (v1-e09-t23)."""
+    return not repair_schema_mismatches(recorded)
+
+
+def replay_state(recorded: RecordedReplay) -> ReplayState:
+    """What an `--as-recorded` replay of the report is from this checkout."""
+    if not replays_from_this_checkout(recorded):
+        return ReplayState.DOES_NOT_REPLAY
+    return ReplayState.REPRODUCES if reproduces_from_this_checkout(recorded) else ReplayState.RECORD
 
 
 def replayed_stem(stem: str) -> str:
@@ -440,6 +517,19 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
         raise SetupError(
             f"{report} was recorded with {named}; this checkout has not got those versions with those "
             "bodies, so its cassettes do not answer this checkout's calls"
+        )
+    mismatches = repair_schema_mismatches(recorded)
+    if mismatches:
+        carried = "; ".join(
+            f"its {prompt_id} repairs carried the answer schema {recorded_digest}, and this checkout's carry "
+            f"{checkout}"
+            for prompt_id, recorded_digest, checkout in mismatches
+        )
+        raise SetupError(
+            f"{report} does not replay from this checkout: {carried}. A repair's cassette key covers the "
+            "schema it carries, so its model.repair cassettes answer none of this checkout's repairs. It is "
+            "a record of what was recorded: replay it from a commit whose repairs carry that schema, or "
+            "record it again"
         )
     if arguments.write_replayed and reproduces_from_this_checkout(recorded):
         raise SetupError(f"{report} reproduces from this checkout; it needs no replayed report")
@@ -880,6 +970,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     )
     answered_by = sorted({call.model_id for call in calls if call.model_id})
     _check_answered_by(calls, route, prompt_routes)
+    repair_schemas = _repair_schemas(calls)
 
     info = RunInfo(
         mode=arguments.model_mode,
@@ -895,6 +986,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         replay_of=replay_of,
         prompt_routes=prompt_routes,
         sample=arguments.sample,
+        repair_schemas=repair_schemas,
     )
     report = build_report([run.result for run in runs], info)
     stem = report_stem(prompts, stem_model(route, prompt_routes), arguments.split)
@@ -982,9 +1074,21 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         f"{totals['repairs']} repairs, unsupported_text_rate {report['unsupported_text_rate']:.3f}"
     )
     print(_figures_line(stem, report, arguments.split))
+    for prompt_id, digest in repair_schemas.items():
+        print(f"{stem}: its repairs carried {prompt_id}'s answer schema {digest}")
     if not_rendered:
         print(f"not rendered for the coach: {', '.join(not_rendered)}")
     return exit_status(report)
+
+
+def _repair_schemas(calls: Sequence[CallRecord]) -> dict[str, str]:
+    """For each prompt the run repaired, the SHA-256 of the answer schema its repairs carried, as each
+    `model.repair` request sent it (v1-e09-t23). One process sends one schema per prompt."""
+    return {
+        call.repaired: call.repair_schema
+        for call in sorted(calls, key=lambda call: call.repaired or "")
+        if call.repaired is not None and call.repair_schema is not None
+    }
 
 
 def _card_types(

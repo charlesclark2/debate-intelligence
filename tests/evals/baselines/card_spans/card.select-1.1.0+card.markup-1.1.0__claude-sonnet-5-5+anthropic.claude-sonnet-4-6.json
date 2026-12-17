@@ -7,7 +7,10 @@
     "route_name": "complex_reasoning",
     "date": "2026-12-12",
     "commit": "8becf006ce309d2d52bccdd68e9bcd36fcd0349d",
-    "markup_snap_and_merge": "1"
+    "markup_snap_and_merge": "1",
+    "repair_schemas": {
+      "card.markup": "c55a434a52fc27e1684afb38c985399f42505941d9c652a0ac339f0bddff74b3"
+    }
   },
   "prompts": [
     {

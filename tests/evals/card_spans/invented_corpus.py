@@ -103,6 +103,12 @@ class InventedCard:
     reprompt_underline: tuple[tuple[int, str], ...] | None = None
     """The underline `card.markup` 1.3.0 answers when asked again (v1-e09-t13); None: no second answer."""
     reprompt_highlight: tuple[tuple[int, str], ...] = ()
+    repair_selection: bool = False
+    """The first selection answered is one the guard refuses, and the repair answers `select_answer`
+    (v1-e09-t23): a `model.repair` call that carries card.select's answer schema."""
+    repair_markup: bool = False
+    """The first markup answered is one the guard refuses, and the repair answers `markup_answer`
+    (v1-e09-t23): a `model.repair` call that carries card.markup's answer schema."""
 
     @property
     def text(self) -> str:
@@ -144,6 +150,15 @@ class InventedCard:
 
     def markup_answer(self) -> dict[str, Any]:
         return self._markup(self.model_underline, self.model_highlight)
+
+    def refused_markup_answer(self) -> dict[str, Any]:
+        """A markup answer the guard refuses: its one span lies in a paragraph the page does not have."""
+        return {
+            "spans": [
+                {"paragraph": 9, "start_offset": 0, "end_offset": 4, "style": "underline", "purpose": None}
+            ],
+            "rationale": self.markup_rationale,
+        }
 
     def reprompt_answer(self) -> dict[str, Any] | None:
         """The answer to `card.markup` 1.3.0's corrective call, when the card has one (v1-e09-t13)."""
@@ -383,7 +398,12 @@ def _record(
     if card.refuse_selection:
         answers = [card.refused_select_answer(), card.refused_select_answer()]
     else:
-        answers = [card.select_answer(), card.markup_answer()]
+        answers = [
+            *([card.refused_select_answer()] if card.repair_selection else []),
+            card.select_answer(),
+            *([card.refused_markup_answer()] if card.repair_markup else []),
+            card.markup_answer(),
+        ]
         reprompt = card.reprompt_answer()
         if reprompt is not None:
             answers.append(reprompt)

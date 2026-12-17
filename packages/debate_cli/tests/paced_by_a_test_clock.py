@@ -21,8 +21,11 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from typing import Any
 
 import pytest
+
+from debate_core.integrations.opencaselist import OpenCaselistClient
 
 __all__ = ["PacingClock", "pace_opencaselist_on_a_test_clock"]
 
@@ -51,4 +54,10 @@ class PacingClock:
 def pace_opencaselist_on_a_test_clock(monkeypatch: pytest.MonkeyPatch) -> PacingClock:
     """Build every OpenCaselist client of this test on one :class:`PacingClock`, and return it."""
     pacing = PacingClock()
+    built = OpenCaselistClient.from_settings
+
+    def paced_by_the_test(settings: Any, **arguments: Any) -> OpenCaselistClient:
+        return built(settings, **arguments, clock=pacing, sleep=pacing.sleep)
+
+    monkeypatch.setattr(OpenCaselistClient, "from_settings", paced_by_the_test)
     return pacing

@@ -651,6 +651,46 @@ cd "${HOME}"; date -u +%s > "${HOME}/first-search-start-seconds"; echo "start $(
 
 The read (R2-5) follows once the `start` line and tab 1's two figures are back.
 
+**R2-4's answer** (operator, 2026-12-17): the round started at 2026-12-17T18:09:02Z. Tab 1's DevTools
+showed 206 ms waiting for the server, which no cold load can produce; R2-5's read below says why.
+
+**R2-5: the read** (the runbook's read block, run from this worktree, read-only, `debate-admin`).
+Its output, whole (it holds no card, school or team):
+
+```text
+Environment 1: the first search after the environment had served another request (case i)
+  cold start: Init Duration 2270 ms, on an earlier request
+  index ff205f4a3c8344b2: 1349345280 SQLite bytes from a 500731041-byte object
+  index load: 10.82 s
+  load parts: manifest 78 ms, reading the object 1006 ms, gunzip 6806 ms, object sha256 409 ms, file sha256 950 ms, file writes 1551 ms, open 20 ms
+  query: none in this request (another page loaded the index); the rest of the request: 266 ms
+  first search: 11.09 s, against ADR-0019 (c) 7's 8 s: over by 3.09 s
+  load per GB of SQLite: 8.02 s; at 1700000000 bytes: load 13.63 s, first search 13.90 s, over 8 s by 5.90 s
+Environment 2: a search as a new environment's first request (case ii)
+  cold start: Init Duration 2296 ms, on this request
+  index ff205f4a3c8344b2: 1349345280 SQLite bytes from a 500731041-byte object
+  index load: 10.58 s
+  load parts: manifest 51 ms, reading the object 765 ms, gunzip 6853 ms, object sha256 458 ms, file sha256 937 ms, file writes 1515 ms, open 2 ms
+  query: 29 ms; the rest of the request: 284 ms
+  first search: 10.89 s, against ADR-0019 (c) 7's 8 s: over by 2.89 s; with the cold start: 13.19 s
+  load per GB of SQLite: 7.84 s; at 1700000000 bytes: load 13.33 s, first search 13.64 s, over 8 s by 5.64 s
+First searches measured: 2, on 2 environments in the window.
+exit 0
+```
+
+**The parts.** Each environment's seven parts add up to its load to the millisecond (10,820 ms and
+10,581 ms). Gunzip is most of it in both: 6,806 and 6,853 ms, 63% and 65% of the load. The rest:
+file writes 1.5 s, the file's sha256 0.9 s, reading the object 0.8 to 1.0 s, the object's sha256 0.4 to
+0.5 s, the manifest and open under 0.1 s. The index is round one's (`ff205f4a3c8344b2`), and the loads
+match round one's within 0.6 s (10.94 and 11.39 s there).
+
+**Environment 1's load came from a request with no `search answered` line.** Only a search or a card
+page loads the index (`search_pages.py`: `search_page` leases only with words, and always logs the
+query; `card_page` leases without one). So the request that loaded environment 1's index was either
+not a search, or a search whose query line did not land in it. Tab 1's 206 ms then fits a search on
+an environment already holding the index. Which request it was is read next (R2-6), from each
+request's shape only: its time, duration, cold start, and each line's level and logger, never its text.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

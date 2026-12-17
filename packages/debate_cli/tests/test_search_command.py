@@ -2456,10 +2456,12 @@ def test_auto_cut_s_report_and_json_are_unchanged_by_the_card_type(
     cutting.card_router = EveryPageRouter()
     typed = envelope(auto_cut(tmp_path / "typed" / "bundle.docx", json_output=True))["data"]["auto_cut"]
 
+    per_run = {"bundle", "manifest", "report", "search_id", "entries"}
+    """Each run's own files, search and card ids: everything else is the same whether typed or not."""
     assert set(typed) == set(untyped)
-    assert [typed[key] for key in ("block", "argument", "need")] == [
-        untyped[key] for key in ("block", "argument", "need")
-    ]
+    assert {key: typed[key] for key in set(typed) - per_run} == {
+        key: untyped[key] for key in set(untyped) - per_run
+    }
 
 
 def test_two_auto_cut_runs_into_one_directory_keep_both_reports_each_beside_its_own_bundle(

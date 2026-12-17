@@ -40,6 +40,8 @@ spec:
     packages:
       - scripts/import_golden_card.py
       - tests/scripts
+      # PM ruling 2026-12-17 (Q1 A): the importer's tests and their README live in tests/golden.
+      - tests/golden
       - tests/fixtures/golden_cards
     forbidden:
       - Any debater's name or initials written into a spec, report, test or commit message (shapes and case IDs only)
@@ -55,18 +57,19 @@ spec:
       description: >-
         The coach confirms, case by case, which of the 14 endings are cutters' marks
         (recorded as shapes and case IDs only), before any change.
+    # PM ruling 2026-12-17 (Q5 A): the coach confirmed no case as a mark, so ac2 and ac3 record that
+    # nothing changes. The earlier wording asked for a rule change and a re-scrub of confirmed cases.
     - id: ac2
       description: >-
-        strip_cutter_mark removes each confirmed shape and keeps a cite's own text, by tests
-        on made-up cites shown failing first; import_golden_card.py check passes on every
-        golden case and finds no confirmed mark left.
+        The coach confirmed no case as a mark (2026-12-17), so strip_cutter_mark is unchanged;
+        import_golden_card.py check passes on every golden case.
     - id: ac3
       description: >-
-        The confirmed cases' expected.json and team-card.docx are re-scrubbed with no span,
-        offset or snapshot changed; the operator regenerates their expected.docx and the
-        coach reviews them in the pull request (operator).
+        The coach confirmed no case as a mark (2026-12-17), so no golden fixture changes: no
+        expected.json, team-card.docx or expected.docx is re-scrubbed or regenerated, and no
+        span, offset or snapshot changes.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan
@@ -97,6 +100,12 @@ spec:
           - type: test_passes
             name: Cutter mark scrubbed tests pass
             command: uv
-            args: [run, pytest, tests/scripts, -k, golden]
+            # PM ruling 2026-12-17 (Q1 A): the importer's tests and the replay check, not tests/scripts -k golden.
+            args:
+              - run
+              - pytest
+              - tests/golden/test_import_golden_card.py
+              - tests/golden/test_fixture_scrubbed.py
+              - tests/golden/test_docx_goldens.py
 status:
   phase: Pending

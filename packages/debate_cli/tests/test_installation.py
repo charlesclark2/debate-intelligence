@@ -136,6 +136,7 @@ def test_the_container_wires_these_integrations() -> None:
         "debate_core.integrations.models.factory",
         "debate_core.integrations.models.model_mode",
         "debate_core.integrations.models.prompt_registry",
+        "debate_core.integrations.models.prompt_route_findings",
         "debate_core.integrations.models.record_replay",
         "debate_core.integrations.models.routing_policy",
         "debate_core.integrations.models.usage",
@@ -287,7 +288,7 @@ def test_the_check_exits_zero_and_reports_json_for_this_checkout(capsys: pytest.
     report = json.loads(capsys.readouterr().out)
     assert report["complete"] is True
     assert report["covered"] is True
-    assert len(report["imported"]) == len(report["wired"]) == 50
+    assert len(report["imported"]) == len(report["wired"]) == 51
 
 
 # ---------------------------------------------------------------------------------------------

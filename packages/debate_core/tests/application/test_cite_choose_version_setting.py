@@ -1,8 +1,9 @@
 """`models.cite_choose_version`: the cite.choose version dev's cut asks for its cite, or none (v1-e09-t20).
 
 The PM's ruling (2026-12-15, Q8): `cite.choose` goes into dev's cut only after ac2's rule passes, behind a
-dev-only setting added unset first, in v1-e09-t16's pattern for card.select. Every profile leaves it unset,
-so no cut asks a model for its cite, and prod refuses it.
+dev-only setting added unset first, in v1-e09-t16's pattern for card.select. ac2's rule passed on the
+operator's recordings of 2026-12-17 (docs/data/cite-accuracy.md), so dev's profile names 1.0.0 and dev's cut
+asks it for every cite; prod and test leave it unset, and prod refuses it.
 """
 
 from __future__ import annotations
@@ -35,11 +36,13 @@ def settings_of(environment: str, tmp_path: Path, **models: object) -> Settings:
     return load_settings(environment=environment, overrides=overrides, env_file=tmp_path / "no.env")
 
 
-@pytest.mark.parametrize("environment", ["dev", "prod", "test"])
-def test_every_committed_profile_leaves_the_cite_choose_version_unset(
-    environment: str, tmp_path: Path
-) -> None:
-    """Unset until the operator's recordings pass ac2's rule (Q8, Q10)."""
+def test_dev_asks_cite_choose_1_0_0_since_ac2s_rule_passed(tmp_path: Path) -> None:
+    """Set once the operator's recordings passed ac2's rule (Q8, Q10), on 2026-12-17."""
+    assert settings_of("dev", tmp_path).models.cite_choose_version == "1.0.0"
+
+
+@pytest.mark.parametrize("environment", ["prod", "test"])
+def test_prod_and_test_profiles_leave_the_cite_choose_version_unset(environment: str, tmp_path: Path) -> None:
     assert settings_of(environment, tmp_path).models.cite_choose_version is None
 
 

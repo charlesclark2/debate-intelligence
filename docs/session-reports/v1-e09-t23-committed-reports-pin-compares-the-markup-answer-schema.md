@@ -6,25 +6,39 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t23-committed-reports-pin-compares-the-markup-answer-schema.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t23-committed-reports-pin-compares-the-markup-answer-schema.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema` |
-| Session status | IN PROGRESS: stopped at the proposal for the PM, nothing built <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Stopped at the proposal, as asked; no code, test or report has changed.** The problem is wider than
-t17 found. **13 of the 17 committed card span reports no longer replay from dev**, not only t16's
-1.2.0-high baseline. That includes `config/promoted.yaml`'s report and the 1.1.0 hybrid whose selection F1 t26's
-threshold quotes. 10 of the 13 are pinned as reproducing; the other 3 are records pinned False. Every one stops at its first
-card.markup repair with `MissingFixtureError` on `model.repair@1.0.0`. The cause is t13's change to
-`MarkupSuggestion`'s schema and nothing else. With only that schema swapped back, all 13 replay at
-this checkout, and all 16 pre-t13 reports replay from `54f73ad`, dev's last commit before t13's merge.
-The proposal below:
+**The pin now compares the answer schema a repair carries, and the 13 committed reports it marks are
+records that do not replay from this checkout** (the PM's rulings of 2026-12-17, A on Q1 to Q5).
 
-* each report records the answer schema its repairs carried;
-* the harness compares it with this checkout's and refuses a mismatch before it replays;
-* the pin gains a third state for a record that does not replay from this checkout;
-* the 13 are pinned as such records, at no model cost.
+* **Each report records what its repairs carried.** A run writes `run.repair_schemas`: for each
+  prompt it repaired, the SHA-256 of the `json_schema` its `model.repair` calls carried, measured from
+  the calls themselves.
+* **The harness compares it first.** `--as-recorded` refuses a report whose repairs carried another
+  schema than this checkout's, before any replay, naming the prompt and both digests. `--write-replayed`
+  is refused with it.
+* **The pin has three states:** reproduces, a record replayed beside it, and a record that does not
+  replay from this checkout, with its reason.
+* **15 committed reports carry the key,** each value measured by replaying the report with the new
+  harness; the test's expected digests are written by hand from the cassette table.
+* **Four reproduce and 13 are records** (the table below). The 13 include t16's 1.2.0-high and
+  `config/promoted.yaml`'s 1.1.0 report. Nothing was re-recorded and no model was called.
 
-Five questions for the PM are in the relay at the end of the proposal.
+**Evidence.**
+
+* **Red first.** 3 recording tests failed on the old harness, and 30 pin and refusal tests failed on a
+  schema-blind skeleton, t16's 1.2.0-high among them (ac1).
+* **Planted changes.** `MAX_MARKUP_SPANS` 300 → 301, and a reworded `style` description, each flip
+  t13's pin.
+* **Mutants.** 7 run: 6 caught at once; the seventh, a refused repair left unrecorded, survived, and a
+  new test now catches it.
+* **The affected set** ran to the end under 600 s: `4900 passed, 2 xfailed`, and its slow tests
+  passed.
+
+**For the PM first:** I proposed writing the key into 14 reports, but 15 made a repair, and all 15
+carry it (Deviation 1).
 
 ## Proposal for the PM (2026-12-16, before any build)
 
@@ -296,50 +310,178 @@ before a ruling, and anything ruled re-recorded runs Friday or later.
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| `committed-reports-pin-compares-the-markup-answer-schema` | NOT STARTED | Stopped at the proposal for the PM's rulings (Q1 to Q5), as the session's instructions asked |
+| `committed-reports-pin-compares-the-markup-answer-schema` | DONE | Built in the order below, each part shown red first; the node's command passes: `uv run pytest tests/evals/card_spans -k committed_report` → `49 passed in 3.02s` |
+
+**How it was built, in commit order:**
+
+| Commit | What |
+|---|---|
+| `90d3179` | The proposal (above), before any build |
+| `7baa570` | Recording tests, red; invented cards learn a selection repair and a markup repair that answer |
+| `eb83a10` | A run records `run.repair_schemas` (`CallRecord.repair_schema`, `RunInfo.repair_schemas`, one printed line per prompt) |
+| `8f2258c` | `run.repair_schemas` written into the 15 committed reports that made a repair, measured by replay |
+| `e86ea47` | Pin and refusal tests, red, on a skeleton whose comparison is schema-blind (`ReplayState`, `checkout_repair_schema`) |
+| `cfc218c` | The comparison and the up-front refusal |
+| `3c0e239` | The harness's docstring |
+| `e6fe8a9` | A test for a repair whose answer was refused, from the surviving mutant |
+| `5b877d3` | `docs/data/card-span-committed-reports.md` |
+| `7d6bc5b` | The pin's long report names built from three named stems (line length) |
+| `e715ba9` | Goal Succeeded |
+
+### The red runs
+
+* **Recording, on the old harness** (`7baa570`): `.venv/bin/python scripts/hard_stop.py 115
+  .venv/bin/python -m pytest tests/evals/card_spans/test_repair_schemas.py -q -n 0 --tb=line` →
+  `3 failed, 1 passed`.
+  * Each failure is at its `run.repair_schemas` assertion (`assert None == {...}`), after the card's
+    repair count had held.
+  * The pass is the "no repair, no key" test, which the old harness meets by writing nothing. A mutant
+    that writes the key empty is caught by it (below).
+* **Pin and refusal, on the schema-blind skeleton** (`e86ea47`): the same command over
+  `test_repair_schemas.py` and `test_card_span_runner.py`, `-k "committed_report or repair_schema or
+  refused or replays or reproduces or checkout_s"` → `30 failed, 61 passed`. All are assertions:
+  * **13** at `test_which_committed_reports_reproduce_from_this_checkout`: 10 `REPRODUCES is
+    DOES_NOT_REPLAY`, among them **t16's 1.2.0-high (ac1)**, and 3 `RECORD is DOES_NOT_REPLAY`, the
+    snap-and-merge records.
+  * **13** at the committed-report refusal's message assertion. They exit 2 on the missing folder the
+    test names, not on the schema.
+  * **4** invented-world refusals. Two exit 0 where 2 is wanted. The changed-schema test and the
+    `--write-replayed` test exit 2 at `MissingFixtureError`, without the message.
+* **The hand-written schema test on the reports before the backfill**: with `eb83a10`'s reports
+  checked out, `-k each_committed_report_records` → `15 failed, 2 passed`. The 15 are the reports
+  that made a repair. The reports were restored with `git checkout HEAD --`, and `git status` was
+  clean.
+
+### The planted schema changes (ac1)
+
+Each was planted in `selection_contract.py` on the committed tree, then run with
+`… -m pytest tests/evals/card_spans -k committed_report`, then restored with `git checkout HEAD --`:
+
+| Plant | Result |
+|---|---|
+| `MAX_MARKUP_SPANS: Final = 301` | `14 failed, 35 passed`: t13's 1.3.0 pin flips from reproduces to does not replay, and the 13 refusals fail on the checkout digest they name. The Haiku and Sonnet 5.5 pins hold: no markup repair |
+| `style`'s description, "read aloud" → "spoken aloud" | `14 failed, 35 passed`, the same 14 |
+
+### Mutants (7, on the new logic)
+
+Each was applied to the committed tree and run against `test_repair_schemas.py` and
+`test_card_span_runner.py` (`-n 4`), then restored from HEAD. The scratch script is outside the
+checkout.
+
+| Mutant | Result |
+|---|---|
+| The up-front refusal removed | CAUGHT (17 failed) |
+| Repairs keyed by `model.repair`, not the prompt repaired | CAUGHT (5 failed) |
+| The digest taken over the schema's name, not its text | CAUGHT (6 failed) |
+| `repair_schemas` written when empty | CAUGHT (1 failed) |
+| card.select's repairs never compared | CAUGHT (1 failed) |
+| The report's recorded schemas not read | CAUGHT (30 failed) |
+| A refused repair's schema not recorded | **SURVIVED**, then CAUGHT |
+
+**How the survivor was closed.** Its first test used invented answers that the guard refuses. Those
+never reach the router's refusal path, so the test passed under the mutant too. The test in `e6fe8a9`
+instead files the repair's cassette as a refused answer (v1-e05-t10's shape, usage kept), which the
+replay router raises. That test fails under the mutant (`assert None == {'card.markup': …}`) and
+passes on HEAD.
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the pin's test fails on today's tree for t16's 1.2.0-high baseline, passes once the schema is compared, by a test shown failing first and a planted schema change | NOT RUN | Waits for the rulings; the plan is under [Tests, red first, and the planted change](#tests-red-first-and-the-planted-change) |
-| ac2: every committed report checked with --as-recorded and listed as reproduces, replayed, re-recorded or pinned as a record; the pin's test passes | NOT RUN | The check itself is done, offline, for all 17 ([Every committed report](#every-committed-report)); the listing in the pin waits for Q4 and Q5 |
-| Node: `uv run pytest tests/evals/card_spans -k committed_report` | NOT RUN | Nothing built yet |
+| ac1: the pin's test fails on today's tree for t16's 1.2.0-high baseline, and passes once the schema is compared and that report is dealt with, by a test shown failing first and a planted schema change that flips it | PASS | **Red:** on the schema-blind skeleton (`e86ea47`), `test_which_committed_reports_reproduce_from_this_checkout[card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json]` failed at `assert <ReplayState.REPRODUCES> is <ReplayState.DOES_NOT_REPLAY>`, with 29 others ([The red runs](#the-red-runs)). **Green:** after `cfc218c`, `tests/evals/card_spans` → `333 passed`. **Planted:** `MAX_MARKUP_SPANS` 301, and a reworded `style` description, each flip t13's pin ([The planted schema changes](#the-planted-schema-changes-ac1)). **On the real cassettes:** `--as-recorded` on the 1.2.0-high report exits 2 before replaying, naming `c55a434a…` and `cb8da636…`; t13's report still prints `this replay reproduces` |
+| ac2: every committed card span report is checked with --as-recorded and listed as reproduces, replayed, re-recorded (operator) or pinned as a record with its reason; the pin's test passes | PASS | All 17 were checked offline three ways ([Every committed report](#every-committed-report)), and again with the new harness to measure `repair_schemas`. **Listed:** 4 reproduce, and 13 are pinned as records that do not replay from this checkout, each with the reason `BEFORE_T13_MARKUP_SCHEMA`: their markup repairs carried the pre-v1-e09-t13 schema, and every call replays from `54f73ad`, verified for each. None replayed and none re-recorded (Q4 A, Q5 A). Listed in `COMMITTED_REPORTS_REPRODUCE` and `COMMITTED_REPORTS_THAT_DO_NOT_REPLAY`, and in `docs/data/card-span-committed-reports.md`. **The pin's test:** `uv run pytest tests/evals/card_spans -k committed_report` → `49 passed in 3.02s` |
+| Node: `uv run pytest tests/evals/card_spans -k committed_report` | PASS | `49 passed in 3.02s` |
+
+### Checks before the report
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, after the last code change | `121 of 868 test files (13.9%) chosen in 25.7 s from 24 changed files`; `4900 passed, 2 xfailed in 160.93s`; slow tests: `2 test files, pytest exited 0 after 20 s; passed` (`1 passed`). Exit 0, 211 s in all, **to the end** |
+| `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/evals/card_spans -q -n 4` | `333 passed in 10.85s` |
+| `uv run --frozen ruff format --check .`; `uv run --frozen ruff check .` | `2407 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` (whole project, after the last format) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports`; `uv run --frozen python scripts/check_thin_handlers.py` | `Contracts: 22 kept, 0 broken.`; `OK: 79 CLI command and API route handlers within 25 statements` |
+| `uv run scripts/validate_specs.py` | `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+| `docs_index.py --check-descriptions`; `check_links.py`; `check_command_blocks.py --base origin/dev` | `All 82 indexed documents under docs/ have a description`; `OK: 4308 relative links and anchors in 779 Markdown files`; `OK: no '#' comments in 778 shell code blocks in 305 Markdown files (1 session reports changed since origin/dev)` |
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* **`scripts/run_card_span_eval.py`.** New pieces:
+  * `RecordedReplay.repair_schemas`, read from the report;
+  * `ReplayState`, the pin's three states;
+  * `checkout_repair_schema`, this checkout's digest, taken through `structured_output.repair_prompt`
+    on the prompt's registered schema;
+  * `repair_schema_mismatches`, `replays_from_this_checkout` and `replay_state`;
+  * the up-front refusal in `_resolve_as_recorded`;
+  * `_repair_schemas`, built from the run's calls;
+  * one printed line per repaired prompt, and the docstring.
+* **`tests/evals/card_spans/runner.py`.** `CallRecord.repair_schema` and `carried_schema`: the SHA-256
+  of a repair request's own `json_schema` variable, refused answers included.
+* **`tests/evals/card_spans/report.py`.** `RunInfo.repair_schemas`, written last in `run` and only
+  when set.
+* **`tests/evals/card_spans/invented_corpus.py`.** `InventedCard.repair_selection` and
+  `repair_markup`, with `refused_markup_answer`: a repair that answers, for either prompt.
+* **`tests/evals/card_spans/test_repair_schemas.py`** (new). Recording (5 tests), refusal (4), the two
+  that still replay, and this checkout's digests.
+* **`tests/evals/card_spans/test_card_span_runner.py`.** The pin is three-state, with
+  `COMMITTED_REPORTS_THAT_DO_NOT_REPLAY` (each record's reason) and `COMMITTED_REPORTS_REPAIR_SCHEMAS`
+  (hand-written). New tests: the schemas each report records, and the up-front refusal of the 13.
+* **`tests/evals/baselines/card_spans/*.json`.** `run.repair_schemas` in the 15 reports that made a
+  repair. Nothing else changes in them, and no `.md` changes.
+* **`docs/data/card-span-committed-reports.md`** (new). Each committed report, whether it replays from
+  dev and why, and Q3's sentence on figures recorded before 2026-12-15.
+* **The spec's Goal** set to `Succeeded`, and this report.
 
-Only this report, so far.
+**Not changed:** any prompt, version, route, effort or routing file; `selection_contract.py`;
+`config/promoted.yaml`; any other task's spec.
 
 ## Deviations from the spec
 
-None.
+1. **15 reports carry `run.repair_schemas`, not the 14 of Q2's ruling.**
+   * My proposal said 14 because it counted three Sonnet 5.5 medium reports without a repair. There
+     are two: dev and split-all. Their `totals.repairs` is 0, and every other report's is above 0.
+   * The ruling's rule, "the reports that made a repair", gives 15, and that rule is what was applied.
+   * The test checks it both ways: the key is present exactly when `totals.repairs > 0`.
+2. **None of the 13 is "replayed".** The spec's outcomes are reproduces, replayed, re-recorded or
+   pinned as a record. Each of the 13 made a card.markup repair on the old schema, so none can replay
+   from this checkout, and the PM ruled them records (Q4 A, Q5 A).
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **The pin's state for v1-e09-t09's three snap-and-merge records** (`__dev`, `__held-out`, and the
+  1.2.0 `__dev`) moves from "a record, replayed beside it" to "does not replay". Their replayed reports
+  beside them do not replay either. So the middle state pins no committed report today; the harness
+  and its invented-world tests keep it.
+* **The digest is of the text a repair sends,** measured from each `model.repair` request's
+  `json_schema` variable. It is never recomputed from the schema class. This checkout's side is taken
+  through `repair_prompt` itself, so the formula exists in one place.
+* **A refused repair counts.** Its cassette is filed under the same schema-bearing key.
+* **A report that names no `repair_schemas`,** one written before this task, replays exactly as before:
+  nothing is compared, and the replay decides.
+* **The refusal runs before any folder is read,** so CI can pin it on the committed reports without
+  their cassettes.
+* **The measurement that filled the 15 reports** ran on this Mac with a scratch wrapper outside the
+  checkout. The wrapper swaps `MarkupSuggestion`'s schema back to `54f73ad`'s for the 13 that do not
+  replay; it was used only to read the printed digests. Each value equals one of the three digests
+  found in every repair cassette on the Mac.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
-
-None yet. A re-recording comes only on a ruling of Q4 B, C or D or Q5 B, and runs Friday
-2026-12-18 or later.
+None. Nothing was re-recorded (Q4 A, Q5 A), and every check above ran in the session.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **`_figures_line` stops on a run whose cost is unknown** (E09 upkeep). A refused answer whose router
+  reported no usage gives the run a `None` cost, and printing it raises `TypeError: unsupported format
+  string passed to NoneType.__format__` after the report is written. It was seen with an invented
+  cassette. No cassette on the Mac is known to lack usage; this was not checked across all of them.
+  Not this task's.
+* **v1-e09-t26** decides whether to record a fresh 1.1.0 hybrid on today's schema, or to compare
+  against the committed record (Q4 A).
+* **v1-e09-t28's relabel** can re-score only the four reports that replay. Its ac2 already allows
+  pinning the other 13 as records.
 
 ## PM review
 

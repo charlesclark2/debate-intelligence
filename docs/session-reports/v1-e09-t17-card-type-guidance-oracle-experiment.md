@@ -1310,7 +1310,20 @@ lines. The session then replays both recordings offline and writes Day 2's block
 
 ### Checks before the report
 
-CHECKS_PLACEHOLDER
+All after the last code change (`8fc0386`) and the report's first commit (`c34815f`).
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `42 of 869 test files (4.8%) chosen in 24.7 s from 2 changed files`; `11 workers [2195 items]`; **`1 failed, 2194 passed in 72.67s`**, ran to the end. `Slow tests: none of the selected files holds one this run takes.` |
+| The one failure | `tests/scripts/test_task_restart.py::test_an_existing_accepted_report_still_reads_accepted[v1-e09-t17-card-type-guidance-oracle-experiment]`: `assert 'PENDING' == 'ACCEPTED'`. The test reads each report whose first verdict is ACCEPTED by the last-verdict rule. This report's last verdict is now the new, empty review's PENDING, which the resume brief requires. It passes once the PM's verdict is ACCEPTED. `task_helper.report_verdict` on this report reads `PENDING` as committed, and `ACCEPTED` with that one word changed. `scripts/task pr` refuses before then anyway, so the pull request's `ci` sees ACCEPTED. Not changed in code: t14's and e08-t32's reports were in the same state between their sessions and their reviews. |
+| `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/evals/card_spans/test_card_type_guidance_samples.py -q -p no:cacheprovider -k "both_arms or either_arm"` | `3 passed in 12.14s`; with `MAX_MARKUP_SPANS` planted at 301, `3 failed` at the digest assertions |
+| The plan node's command | `287 passed in 41.57s` |
+| `uv run --frozen ruff format --check .`; `uv run --frozen ruff check .` | `2410 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` (the whole project, as CI) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports`; `uv run --frozen python scripts/check_thin_handlers.py` | `Contracts: 22 kept, 0 broken.`; `OK: 79 CLI command and API route handlers within 25 statements` |
+| `uv run scripts/validate_specs.py` | `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+| `scripts/check_command_blocks.py --base origin/dev`; `scripts/docs_index.py --check-descriptions`; `scripts/check_links.py` | OK, no comments in 784 shell code blocks in 305 Markdown files, 1 session report changed since origin/dev; `All 82 indexed documents under docs/ have a description`; `OK: 4315 relative links and anchors in 780 Markdown files` |
+| The Day 1 block | `zsh -n` parses it; the block in this report is byte-identical to the one tested; its budget gate was run alone, as above |
 
 ### Files changed
 

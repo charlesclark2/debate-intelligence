@@ -913,3 +913,226 @@ wrote it.
   * 11: the whole selection is left to the PR's CI under agreement 10.
 * Recording runs on a non-Wednesday, after t17's recording that day when both run, within dev's $10.
 * Commit, leave the Goal InProgress.
+
+## Resumed 2026-12-17: today's dev checked for recording, and the dev block
+
+| | |
+|---|---|
+| Branch | `task/v1-e09-t20-cite-accuracy-measured-and-quals-written`, recreated by `scripts/task resume` from `origin/dev` at `a074dc0` (t29's merge) |
+| Session status | PARTIAL: ac2 waits for the operator's dev recording, which runs today after t17's Day 1. The Goal stays `InProgress`. Not to be merged before Friday 2026-12-18's promotion; nothing pushed, no pull request |
+
+### Summary
+
+Nothing in `cite.choose`'s path changed since t20 merged, so the dev block runs today as written on
+2026-12-16, with three guards added. No model was called, and no code changed in this session.
+
+* **The sync was a no-op.** The worktree was recreated from `origin/dev`'s tip, `a074dc0`, which
+  already holds every merge since t20's (`55adfea`): v1-e08-t32 (#1050), t22 (#1052), the PM's spec
+  batch (#1053), v1-e39-t31 (#1054), t14 (#1055), t23 (#1056), v1-e39-t32 (#1057) and t29 (#1058).
+  `git log HEAD..origin/dev` is empty.
+* **`cite.choose` 1.0.0 still records on today's dev.**
+  * The answer schema its repair carries is unchanged: its SHA-256 is `b3327e22…` both on t20's merged
+    tree and today.
+  * The recording router the operator's command builds was built here offline, with sockets blocked
+    and no call. It routes to Haiku 4.5 on Bedrock, caps the run at $0.50, and creates no cassette folder.
+  * The dry replay still stops before scoring, and the deterministic arm reproduces its committed
+    report card for card.
+* **`run.repair_schemas` is not written by a cite run.** t23 added it to the card-span eval
+  (`scripts/run_card_span_eval.py`, `tests/evals/card_spans/report.py`). The cite eval has its own
+  report and never imports the card-span runner. This does not block recording: what such a field would
+  pin, `CiteChoice`'s schema, is the same as when t20 merged. If that schema ever changes, a repaired
+  call's cassette stops replaying, and the run stops with exit 2 and writes no report; it is never
+  scored under the wrong schema. The digest can also be added later by replay, as t23 did for its 15
+  reports ([For the PM](#for-the-pm-2026-12-17)).
+* **Expected cost: about $0.06, capped at $0.50.** t17's Day 1, recording as this was written, is
+  about $3.55 and capped at $6. So today's total is expected near $3.6, and at most $6.50 by the caps,
+  under dev's $10. The block reads dev's usage before calling and stops unless $0.50 is left.
+* **The affected set ran to the end** under the 600-second bound: 1928 passed and 1 failed. The failure
+  is a test that requires this report to read ACCEPTED, and this section's empty PM review makes it
+  read PENDING; the PM's verdict clears it ([Checks](#checks-run-on-2026-12-17)).
+
+### `cite.choose` 1.0.0 on today's dev: what was checked
+
+Each row was run on this branch at `a074dc0`, offline.
+
+| Check | How | Result |
+|---|---|---|
+| Nothing on the path changed since t20 merged | `git diff --stat 55adfea HEAD --` over `cite_choice.py`, `citation_service.py`, `debate_core/retrieval`, `prompts`, `integrations/models`, `settings.py`, `budget.py`, `config/profiles`, `config/model_pricing.yaml`, `tests/evals/cites`, `tests/fixtures/golden_cards`, the card-span split and corpus reader | One file changed: t14's new `integrations/models/prompt_route_findings.py`, which `doctor` reads and the eval does not import. Two other changes reach the path. `structured_output.py` changed its log lines only (v1-e08-t32). `config/model_routing.dev.yaml` changed in a comment only (t14). t22 merged its proposal and spec only, so the golden fixtures are as t20 left them. |
+| The schema a repair carries | SHA-256 of `json_schema` as `repair_prompt` renders it for `CiteChoice` (t23's `carried_schema` form), on `git archive 55adfea` and on today's tree | `b3327e223cfd3783cf35bf51645320b130fe7b9d80c2d76f23cfb3d0d55b06ab` on both |
+| The operator's recording router | a scratch script calls `run_cite_eval._recording_router` with the block's own arguments, with `socket.connect`, `getaddrinfo` and `create_connection` refusing, and no `DEBATE_` variable set | `RecordReplayModelRouter` built. Prompt `cite.choose` 1.0.0, draft, `high_volume`. Environment dev, run cap $0.50, daily $10.0, `cite_choose_version` unset. Route: Bedrock, `anthropic.claude-haiku-4-5-20251001-v1:0` through `us.anthropic.claude-haiku-4-5-20251001-v1:0`, `max_tokens` 2048. No cassette folder created. |
+| The dry replay | `run_cite_eval.py --arm cite.choose-1.0.0 --split dev --choose 1.0.0` with an empty cassette folder and a scratch `--reports` | exit 2: "cite.choose fell open for a reason other than a refused answer (MISSING_FIXTURE_ERROR on 20 card(s)); no report is written". As on 2026-12-16. |
+| The comparison's base still reproduces | `run_cite_eval.py --arm deterministic --split all` into scratch folders, compared key by key with the committed `deterministic__all.json` | `format`, `cards`, `summary` and `by_split` identical; only `run.commit` differs (`3ad159d` → `a074dc0`). Cite score 0.672, integrity 0. |
+| The node's command | `uv run pytest packages/debate_core/tests -k "cite or citation"` (as `.venv/bin/python -m pytest … -n auto` under `hard_stop.py 115`) | 1445 passed, 2 xfailed in 50.4 s |
+| The cite eval and the guard | `tests/evals/cites` and `test_structured_output.py`, under `hard_stop.py 115` | 164 passed in 13.4 s |
+| The setting and `cut` | `test_cite_choose_version_setting.py` and debate_cli's `test_cut_command.py`, under `hard_stop.py 115` | 71 passed in 5.2 s |
+| No cassette exists yet | `ls ~/.debate-intelligence/t20-cite-choose` | no such folder |
+
+A repaired answer now prints one WARNING line, "structured output failed validation and was repaired"
+(v1-e08-t32), where it printed two lines before. The block's description of a successful run says so.
+
+### Today's spend, read from dev's usage log
+
+`env DEBATE_ENV=dev debate-research --json usage` reads `~/.debate-research/dev/usage/` locally. On
+Thursday 2026-12-17 it showed:
+
+* **00:37 CST:** $2.40 in 80 calls, all of them t17's Day 1: card.select on Sonnet 5.5, card.markup
+  and model.repair on Sonnet 4.6. `guided-sample-1` started at 00:27 and `baseline-sample-1` at 00:36,
+  under `~/.debate-intelligence/t17-type-guidance-synced/`.
+* **A few minutes later:** $3.25 spent, with $6.75 left of the day and of the month's accrued allowance,
+  and t17's baseline sample still running.
+
+| | Expected | Cap |
+|---|---|---|
+| t17's Day 1, both samples (t17's report: $1.57 + $1.99 on the first Day 1) | about $3.55 | $6 (two `--max-cost 3`) |
+| This dev block, 20 calls of about 1,500 tokens in and up to 300 out at Haiku 4.5's prices | about $0.06 | $0.50 |
+| **The day** | **about $3.6** | **$6.50**, under dev's $10 |
+
+### The operator's dev recording block (today, after t17's Day 1)
+
+**Run it after t17's Day 1 block has printed both of its `record exit=` lines.** It costs about $0.06,
+capped at $0.50, and takes about 1 to 2 minutes. Use a new terminal, with this task's worktree recreated
+by `scripts/task resume`, and run it today, Thursday.
+
+It stops before any call in each of these cases:
+* on a Wednesday;
+* when a `DEBATE_` override is set in the shell;
+* while a card-span recording (t17's) is still running;
+* when the dev report of `cite.choose` 1.0.0 already exists (dev is recorded once);
+* without a dev Bedrock session;
+* when dev's usage cannot be read, or less than $0.50 is left of the day or of the month's accrued
+  allowance.
+
+The usage read sets `DEBATE_ENV=dev` for that one command only.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t20-cite-accuracy-measured-and-quals-written
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif pgrep -f run_card_span_eval.py >/dev/null; then echo "STOP: a card-span recording (t17's) is still running; wait for its record exit= lines"; elif [ -e tests/evals/baselines/cites/cite.choose-1.0.0__dev.json ]; then echo "STOP: the dev split of cite.choose 1.0.0 is already recorded"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif ! env DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json, sys; d = json.load(sys.stdin)["data"]; day = d["totals"]["estimated_cost_usd"] or 0; left = min(d["limits"]["daily_remaining_usd"], d["limits"]["accrued_remaining_usd"]); print(f"dev usage: {day:.2f} USD spent today; {left:.2f} USD left of the day and of the month accrued"); sys.exit(0 if left >= 0.5 else 1)'; then echo "STOP: dev usage could not be read, or under 0.50 USD is left of the day or the month"; else uv run --frozen scripts/run_cite_eval.py --arm cite.choose-1.0.0 --split dev --choose 1.0.0 --model-mode record --max-cost 0.5; echo "record exit=$?"; fi
+```
+
+**What success looks like,** in order:
+* a `dev usage:` line;
+* perhaps a few WARNING lines, "structured output failed validation and was repaired", one for each
+  answer a repair saved (normal);
+* three figure lines: the first begins `cite.choose-1.0.0__dev: cite score`, and the next two are
+  indented `dev:` and `held-out:` lines;
+* a `report:` line;
+* `record exit=0`.
+
+A line "cite.choose fell open; the cite keeps its harvested values" means one answer was refused even
+after its repair. That card is scored as harvested and counted; the run goes on.
+
+* `exit=1`: a model-written field shows as verified, or does not name its prompt. Paste the lines.
+* `exit=2`: the run stopped before scoring, and the line above it says why. No report is written.
+  A call the budget refused is one such stop.
+
+**Paste back:**
+* the `dev usage:` line;
+* the three figure lines;
+* the `record exit=` line;
+* how many `fell open` lines there were, if any.
+
+Never paste the detail file. Leave the report where it is written,
+`tests/evals/baselines/cites/cite.choose-1.0.0__dev.json`. The cassettes go to
+`~/.debate-intelligence/t20-cite-choose`, outside every checkout.
+
+**Then the session, offline:**
+* replays the dev split from the cassettes, to check the recording reproduces;
+* reads `cite.choose`'s spend from dev's usage log;
+* applies the bar below, and writes the held-out block only if dev clears it.
+
+### When dev's result warrants held-out
+
+The rule in ac2 is judged on all 30 cards against the baseline. Before that, held-out is read once per
+prompt version, so it is recorded only for a prompt dev shows working. The bar is judged on the 20 dev
+cards, paired by card, against the deterministic arm on the same cards: the same code without
+`cite.choose`. That arm's dev figures are cite score 0.691, quals 0.118, and quals present on 3 of 20.
+Held-out is recorded only if all four hold:
+
+1. the recording exits 0, so every integrity count is 0;
+2. quals are present on more than 3 of the 20 dev cards;
+3. the dev cite score is above 0.691;
+4. no field's dev mean falls more than 0.02 below the deterministic arm's (author 0.733, date 0.900,
+   title 0.952, publication 0.750, quals 0.118).
+
+These are ac2's (a) to (d) applied to dev alone, against the arm that already holds htmldate. If dev
+clears the bar, the held-out block (about $0.03, capped at $0.25) is written here, one block at a time,
+and can run the same day within the $10. If dev misses the bar, no held-out is recorded: the session
+records dev's result in docs/data, and the PM decides on a 1.0.1, with Sonnet 5.5 among the options
+(Q7). `config/profiles/dev.toml` is set only after ac2's rule passes on all 30, as before.
+
+### Checks run on 2026-12-17
+
+On this branch at `a074dc0`, with this section the only change.
+
+| Check | Command | Result |
+|---|---|---|
+| The affected set, to the end | `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | ran to the end: 32 test files, **1 failed, 1928 passed** in 63.9 s (pytest exit 1 after 65 s); slow tier: none of the selected files holds a slow test this run takes. The one failure is this report's empty PM review, explained below. |
+| The checks in the section above | as listed there | all as listed |
+| Docs | `check_command_blocks.py`, `check_links.py` | no `#` comments in 795 blocks in 306 files, this report included (`--base origin/dev`); 4359 links and anchors in 783 files |
+| Specs | `uv run scripts/validate_specs.py` | OK: 740 files, 41 epics, 677 tasks, 22 releases |
+
+**What the affected set covers.** For a change to this report alone it selects 32 of 870 test
+files (3.7%): `tests/architecture`, `tests/specs`, the docs and scripts checks, and the CLI's wiring
+tests. None reaches the cite code. That code is unchanged since t20's merge, and it was checked
+above by the node's command and the cite tests. Ruff, pyright and lint-imports were not run, because
+no code changed.
+
+**The one failure, `test_task_restart.py::test_an_existing_accepted_report_still_reads_accepted[v1-e09-t20-cite-accuracy-measured-and-quals-written]`,
+is this report's empty PM review, and the PM's verdict clears it.**
+* The test takes every report whose first `**Verdict:**` line is ACCEPTED, and requires it to read
+  ACCEPTED by today's rule, which reads the last verdict.
+* This report's first review is ACCEPTED (2026-12-16). Its last is the new, empty one the brief requires,
+  so it reads PENDING.
+* Shown with `task_helper.report_verdict`: PENDING as committed, ACCEPTED with the last review's
+  verdict filled in.
+* Rerun by name (`-n 0` under `hard_stop.py 115`): `1 failed, 459 passed`, the same single case.
+
+It is the same for any resumed report while its new review is pending. `scripts/task pr` opens no pull
+request until that last verdict is ACCEPTED, so the pull request's `ci` reads it passing. The test is
+outside this task's packages, so it is not changed here.
+
+### Acceptance criteria, 2026-12-17
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| ac1 | PASS (2026-12-16, unchanged) | The deterministic arm's report reproduces from today's dev, as above. The baseline's committed report is not re-run: its code is the pre-t20 pipeline. |
+| ac2 | NOT RUN | Waits for the operator's dev recording ([the block](#the-operators-dev-recording-block-today-after-t17s-day-1)), then held-out if dev clears [the bar](#when-devs-result-warrants-held-out), then the replay of all 30 and `--compare`. No session can record. |
+| Node: `uv run pytest packages/debate_core/tests -k "cite or citation"` | PASS | 1445 passed, 2 xfailed |
+
+The Goal stays `InProgress`.
+
+### For the PM, 2026-12-17
+
+Neither item blocks today's recording. Paste-ready:
+
+```text
+v1-e09-t20, resumed 2026-12-17
+
+1. The held-out bar. Held-out is recorded only if dev's recording clears ac2's (a)-(d) on the 20 dev
+   cards against the deterministic arm (cite score above 0.691, quals on more than 3 of 20, no field
+   down more than 0.02, integrity 0).
+  A (recommended): as written.
+  B: record held-out whatever dev shows (one read per prompt version is then spent on a prompt dev
+     may show weak).
+
+2. run.repair_schemas for the cite eval. A cite run does not write it (t23 added it to the card-span
+   eval only). CiteChoice's schema is unchanged since t20 merged (SHA-256 b3327e22... on both), and a
+   later change stops a replay with exit 2 rather than mis-scoring it.
+  A (recommended): add it after the recordings, by replay, in the session that commits the
+     cite.choose reports (as t23 did for its 15): no recording waits on it.
+  B: add it before today's recording (a code change in tests/evals/cites and run_cite_eval.py,
+     tests red first; the recording moves later today).
+  C: leave the cite eval without it.
+```
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

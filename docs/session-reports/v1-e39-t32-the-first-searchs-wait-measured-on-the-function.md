@@ -774,9 +774,24 @@ with `--network none`). That would turn the table's last column into figures bef
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-17
 
-**Notes:**
+**Notes:** Accepted (complete).
+
+- ac1 PASS: measured and recorded against (c) 7 in two rounds. Round two (image d1424f5, digest
+  1782bf3a): case (ii) search 10.89 s, 13.19 s with the cold start; first card page after sign-in
+  11.09 s; case (i) search stands from round one (11.75 s). Load parts: gunzip 6.81/6.85 s (63-65%),
+  file writes ~1.5 s, file sha256 ~0.95 s, read 0.8-1.0 s, object sha256 ~0.4 s.
+- The PM's ruling on what follows: the fix must change the inflate (6.8 + 0.3 + 2.3 = 9.4 s > 8 s with
+  every other part at zero). It goes to v1-e39-t33, which first benchmarks gzip, zlib-ng and zstd
+  offline on today's 501 MB object in the arm64 run image (--network none), then proposes; overlapping
+  read/hash/write in threads and dropping the file sha256 are added on top. Correcting ADR-0019 (c) 7's
+  "overlapped" sentence goes with t33.
+- 814b094 (the card-page labelling fix) accepted: red 2 failed, green 14 passed, 8 of 8 mutants
+  caught; runbook updated.
+- The dev deploy to d1424f5 (R2-3) recorded, with the rollback digest ef3f4502.
+- Follow-up: first_search_wait.py's __doc__ pyright error outside CI scope (E41 P3).
+- Set the Goal to Succeeded.

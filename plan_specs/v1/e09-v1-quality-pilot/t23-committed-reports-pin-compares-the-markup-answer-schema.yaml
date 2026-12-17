@@ -63,7 +63,7 @@ spec:
         report as reproduces, replayed, re-recorded (operator) or pinned as a record with
         its reason; the pin's test passes.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

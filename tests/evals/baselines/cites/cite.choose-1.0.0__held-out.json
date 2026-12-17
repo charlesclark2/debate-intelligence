@@ -1,0 +1,514 @@
+{
+  "format": "cite-eval/1",
+  "run": {
+    "arm": "cite.choose-1.0.0",
+    "split": "held-out",
+    "commit": "e378eb6",
+    "choose": {
+      "prompt_id": "cite.choose",
+      "version": "1.0.0",
+      "status": "draft",
+      "model_mode": "record",
+      "answered_by": [
+        "anthropic.claude-haiku-4-5-20251001-v1:0"
+      ],
+      "fell_open": {},
+      "chosen_fields": {
+        "author_credentials": 4
+      }
+    }
+  },
+  "cards": [
+    {
+      "case_ids": [
+        "ld-007"
+      ],
+      "split": "held-out",
+      "crossref": "no_doi",
+      "scores": {
+        "author": 1.0,
+        "first_author": true,
+        "date": 0.0,
+        "title": 1.0,
+        "title_exact": true,
+        "publication": 0.0,
+        "quals": 0.0,
+        "quals_present": false,
+        "quals_words": null,
+        "cite_score": 0.4,
+        "integrity": {
+          "model_verified": 0,
+          "model_unnamed": 0
+        }
+      },
+      "fields": {
+        "author": {
+          "source": "heuristic",
+          "verified": false
+        },
+        "date": {
+          "source": "heuristic",
+          "verified": false
+        },
+        "title": {
+          "source": "heuristic",
+          "verified": false
+        },
+        "publication": {
+          "source": "missing",
+          "verified": false
+        },
+        "quals": {
+          "source": "missing",
+          "verified": false
+        }
+      }
+    },
+    {
+      "case_ids": [
+        "ld-011"
+      ],
+      "split": "held-out",
+      "crossref": "no_doi",
+      "scores": {
+        "author": 1.0,
+        "first_author": true,
+        "date": 1.0,
+        "title": 1.0,
+        "title_exact": true,
+        "publication": 1.0,
+        "quals": null,
+        "quals_present": true,
+        "quals_words": 18,
+        "cite_score": 1.0,
+        "integrity": {
+          "model_verified": 0,
+          "model_unnamed": 0
+        }
+      },
+      "fields": {
+        "author": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "date": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "title": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "publication": {
+          "source": "opengraph",
+          "verified": true
+        },
+        "quals": {
+          "source": "model",
+          "verified": false
+        }
+      }
+    },
+    {
+      "case_ids": [
+        "ld-015"
+      ],
+      "split": "held-out",
+      "crossref": "no_doi",
+      "scores": {
+        "author": 1.0,
+        "first_author": true,
+        "date": 1.0,
+        "title": 1.0,
+        "title_exact": true,
+        "publication": 1.0,
+        "quals": 0.0,
+        "quals_present": false,
+        "quals_words": null,
+        "cite_score": 0.8,
+        "integrity": {
+          "model_verified": 0,
+          "model_unnamed": 0
+        }
+      },
+      "fields": {
+        "author": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "date": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "title": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "publication": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "quals": {
+          "source": "missing",
+          "verified": false
+        }
+      }
+    },
+    {
+      "case_ids": [
+        "pf-001"
+      ],
+      "split": "held-out",
+      "crossref": "no_doi",
+      "scores": {
+        "author": 1.0,
+        "first_author": true,
+        "date": 1.0,
+        "title": 1.0,
+        "title_exact": true,
+        "publication": 1.0,
+        "quals": 0.0,
+        "quals_present": false,
+        "quals_words": null,
+        "cite_score": 0.8,
+        "integrity": {
+          "model_verified": 0,
+          "model_unnamed": 0
+        }
+      },
+      "fields": {
+        "author": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "date": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "title": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "publication": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "quals": {
+          "source": "missing",
+          "verified": false
+        }
+      }
+    },
+    {
+      "case_ids": [
+        "pf-003"
+      ],
+      "split": "held-out",
+      "crossref": "no_doi",
+      "scores": {
+        "author": 1.0,
+        "first_author": true,
+        "date": 1.0,
+        "title": 1.0,
+        "title_exact": true,
+        "publication": 1.0,
+        "quals": 1.0,
+        "quals_present": true,
+        "quals_words": 17,
+        "cite_score": 1.0,
+        "integrity": {
+          "model_verified": 0,
+          "model_unnamed": 0
+        }
+      },
+      "fields": {
+        "author": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "date": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "title": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "publication": {
+          "source": "opengraph",
+          "verified": true
+        },
+        "quals": {
+          "source": "model",
+          "verified": false
+        }
+      }
+    },
+    {
+      "case_ids": [
+        "pf-014"
+      ],
+      "split": "held-out",
+      "crossref": "no_doi",
+      "scores": {
+        "author": 0.0,
+        "first_author": false,
+        "date": 1.0,
+        "title": 0.0,
+        "title_exact": false,
+        "publication": 0.0,
+        "quals": 0.0,
+        "quals_present": false,
+        "quals_words": null,
+        "cite_score": 0.2,
+        "integrity": {
+          "model_verified": 0,
+          "model_unnamed": 0
+        }
+      },
+      "fields": {
+        "author": {
+          "source": "missing",
+          "verified": false
+        },
+        "date": {
+          "source": "heuristic",
+          "verified": false
+        },
+        "title": {
+          "source": "missing",
+          "verified": false
+        },
+        "publication": {
+          "source": "missing",
+          "verified": false
+        },
+        "quals": {
+          "source": "missing",
+          "verified": false
+        }
+      }
+    },
+    {
+      "case_ids": [
+        "pf-021"
+      ],
+      "split": "held-out",
+      "crossref": "no_doi",
+      "scores": {
+        "author": 1.0,
+        "first_author": true,
+        "date": 1.0,
+        "title": 0.9696969696969697,
+        "title_exact": false,
+        "publication": 1.0,
+        "quals": 1.0,
+        "quals_present": true,
+        "quals_words": 11,
+        "cite_score": 0.9939393939393939,
+        "integrity": {
+          "model_verified": 0,
+          "model_unnamed": 0
+        }
+      },
+      "fields": {
+        "author": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "date": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "title": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "publication": {
+          "source": "opengraph",
+          "verified": true
+        },
+        "quals": {
+          "source": "model",
+          "verified": false
+        }
+      }
+    },
+    {
+      "case_ids": [
+        "pf-035"
+      ],
+      "split": "held-out",
+      "crossref": "no_doi",
+      "scores": {
+        "author": 0.0,
+        "first_author": false,
+        "date": 1.0,
+        "title": 0.7692307692307693,
+        "title_exact": false,
+        "publication": 0.0,
+        "quals": 0.0,
+        "quals_present": false,
+        "quals_words": null,
+        "cite_score": 0.3538461538461538,
+        "integrity": {
+          "model_verified": 0,
+          "model_unnamed": 0
+        }
+      },
+      "fields": {
+        "author": {
+          "source": "missing",
+          "verified": false
+        },
+        "date": {
+          "source": "heuristic",
+          "verified": false
+        },
+        "title": {
+          "source": "opengraph",
+          "verified": true
+        },
+        "publication": {
+          "source": "missing",
+          "verified": false
+        },
+        "quals": {
+          "source": "missing",
+          "verified": false
+        }
+      }
+    },
+    {
+      "case_ids": [
+        "policy-002",
+        "policy-016"
+      ],
+      "split": "held-out",
+      "crossref": "no_doi",
+      "scores": {
+        "author": 0.0,
+        "first_author": false,
+        "date": 1.0,
+        "title": 1.0,
+        "title_exact": true,
+        "publication": 1.0,
+        "quals": 0.0,
+        "quals_present": false,
+        "quals_words": null,
+        "cite_score": 0.6,
+        "integrity": {
+          "model_verified": 0,
+          "model_unnamed": 0
+        }
+      },
+      "fields": {
+        "author": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "date": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "title": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "publication": {
+          "source": "opengraph",
+          "verified": true
+        },
+        "quals": {
+          "source": "missing",
+          "verified": false
+        }
+      }
+    },
+    {
+      "case_ids": [
+        "policy-005"
+      ],
+      "split": "held-out",
+      "crossref": "no_doi",
+      "scores": {
+        "author": 1.0,
+        "first_author": true,
+        "date": 1.0,
+        "title": 1.0,
+        "title_exact": true,
+        "publication": 1.0,
+        "quals": 1.0,
+        "quals_present": true,
+        "quals_words": 29,
+        "cite_score": 1.0,
+        "integrity": {
+          "model_verified": 0,
+          "model_unnamed": 0
+        }
+      },
+      "fields": {
+        "author": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "date": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "title": {
+          "source": "json_ld",
+          "verified": true
+        },
+        "publication": {
+          "source": "opengraph",
+          "verified": true
+        },
+        "quals": {
+          "source": "model",
+          "verified": false
+        }
+      }
+    }
+  ],
+  "summary": {
+    "cards": 10,
+    "fields": {
+      "author": 0.7,
+      "date": 0.9,
+      "title": 0.8738927738927739,
+      "publication": 0.7,
+      "quals": 0.3333333333333333
+    },
+    "cite_score": 0.7014452214452215,
+    "first_author": 7,
+    "title_exact": 7,
+    "quals_scored": 9,
+    "quals_present": 4,
+    "integrity": {
+      "model_verified": 0,
+      "model_unnamed": 0
+    }
+  },
+  "by_split": {
+    "held-out": {
+      "cards": 10,
+      "fields": {
+        "author": 0.7,
+        "date": 0.9,
+        "title": 0.8738927738927739,
+        "publication": 0.7,
+        "quals": 0.3333333333333333
+      },
+      "cite_score": 0.7014452214452215,
+      "first_author": 7,
+      "title_exact": 7,
+      "quals_scored": 9,
+      "quals_present": 4,
+      "integrity": {
+        "model_verified": 0,
+        "model_unnamed": 0
+      }
+    }
+  }
+}

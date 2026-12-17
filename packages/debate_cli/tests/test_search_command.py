@@ -2448,17 +2448,43 @@ def test_auto_cut_with_no_typed_version_set_sends_no_card_type(cutting: Seams, t
 def test_auto_cut_s_report_and_json_are_unchanged_by_the_card_type(
     cutting: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The type reaches card.select only: the report's keys are pinned whole elsewhere (smoke)."""
+    """The type reaches card.select only (v1-e09-t17): the report keeps the keys it had, and a run with the
+    typed version set reports what a run without it does, but for its own files and ids."""
     (tmp_path / "untyped").mkdir()
     (tmp_path / "typed").mkdir()
     untyped = envelope(auto_cut(tmp_path / "untyped" / "bundle.docx", json_output=True))["data"]["auto_cut"]
     monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_TYPED_VERSION", "1.4.0")
     cutting.card_router = EveryPageRouter()
     typed = envelope(auto_cut(tmp_path / "typed" / "bundle.docx", json_output=True))["data"]["auto_cut"]
-
     per_run = {"bundle", "manifest", "report", "search_id", "entries"}
-    """Each run's own files, search and card ids: everything else is the same whether typed or not."""
-    assert set(typed) == set(untyped)
+
+    assert (
+        set(typed)
+        == set(untyped)
+        == {
+            "argument",
+            "block",
+            "bundle",
+            "card_format",
+            "command_cost_usd",
+            "complete",
+            "concurrency",
+            "cost_usd",
+            "entries",
+            "manifest",
+            "max_cost_usd",
+            "need",
+            "partial_providers",
+            "query",
+            "report",
+            "search_id",
+            "search_status",
+            "stop_reason",
+            "unverified",
+            "verified",
+            "wanted",
+        }
+    )
     assert {key: typed[key] for key in set(typed) - per_run} == {
         key: untyped[key] for key in set(untyped) - per_run
     }

@@ -85,7 +85,7 @@ def test_dev_s_file_gives_card_select_s_own_route_and_its_repair_s_in_place_of_c
     document = dev_document()
     select = document["prompt_routes"]["card.select"]
     complex_reasoning = document["routes"]["complex_reasoning"]
-    own = {
+    own: dict[str, Any] = {
         "provider": select["provider"],
         "model_id": select["model_id"],
         "effort": select.get("effort"),
@@ -174,7 +174,9 @@ def test_each_prompt_route_is_followed_by_its_repair_in_prompt_order(tmp_path: P
 
     found = prompt_route_findings(policy, CLASSES)
 
-    assert [(one.prompt, one.repair_of, one.model_id, one.task_class, one.class_model_id) for one in found] == [
+    assert [
+        (one.prompt, one.repair_of, one.model_id, one.task_class, one.class_model_id) for one in found
+    ] == [
         ("card.select", None, "claude-model-d", "complex_reasoning", "provider-model-a"),
         ("model.repair", "card.select", "claude-model-d", "complex_reasoning", "provider-model-a"),
         ("search.claim", None, "claude-model-c", "high_volume", "provider-model-b"),
@@ -185,7 +187,9 @@ def test_each_prompt_route_is_followed_by_its_repair_in_prompt_order(tmp_path: P
 
 def test_model_repair_s_own_route_is_one_finding_with_no_class_it_replaces(tmp_path: Path) -> None:
     """A repair keeps the class of the call it repairs, so model.repair's route replaces no one class."""
-    policy = routing(CLASS_ROUTES + "prompt_routes:\n  model.repair:\n" + claude_route("claude-model-e"), tmp_path)
+    policy = routing(
+        CLASS_ROUTES + "prompt_routes:\n  model.repair:\n" + claude_route("claude-model-e"), tmp_path
+    )
 
     found = prompt_route_findings(policy, CLASSES)
 
@@ -206,7 +210,9 @@ def test_model_repair_s_own_route_is_one_finding_with_no_class_it_replaces(tmp_p
 
 def test_a_prompt_whose_class_is_unknown_names_no_class_route(tmp_path: Path) -> None:
     """A build that carries no prompts still shows each prompt route, without the class it replaces."""
-    policy = routing(CLASS_ROUTES + "prompt_routes:\n  card.select:\n" + claude_route("claude-model-d"), tmp_path)
+    policy = routing(
+        CLASS_ROUTES + "prompt_routes:\n  card.select:\n" + claude_route("claude-model-d"), tmp_path
+    )
 
     found = prompt_route_findings(policy, {})
 
@@ -221,7 +227,9 @@ def test_a_prompt_whose_class_this_file_does_not_route_names_its_class_and_no_cl
     tmp_path: Path,
 ) -> None:
     policy = routing(
-        CLASS_ROUTES.split("  high_volume:")[0] + "prompt_routes:\n  search.claim:\n" + claude_route("claude-model-f"),
+        CLASS_ROUTES.split("  high_volume:")[0]
+        + "prompt_routes:\n  search.claim:\n"
+        + claude_route("claude-model-f"),
         tmp_path,
     )
 

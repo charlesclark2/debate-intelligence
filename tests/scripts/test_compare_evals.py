@@ -879,8 +879,8 @@ def test_dev_s_card_select_route_as_prod_s_is_named_and_fails_the_gate_unmatched
     assert f"**Prompt routes in `{ce.PROD_ROUTING_FILE}`:**" in summary
     assert (
         f"* `card.select`: `{DEV_SELECT['model_id']}` at max_tokens {DEV_SELECT['max_tokens']}, effort "
-        f"{DEV_SELECT['effort']}, in place of complex_reasoning's `{MODEL}` at max_tokens 4096; its repair goes "
-        "there too. main: none."
+        f"{DEV_SELECT['effort']}, in place of complex_reasoning's `{MODEL}` at max_tokens 4096; its repair "
+        "goes there too. main: none."
     ) in summary
     assert (
         f"{ce.PROD_ROUTING_FILE} gives card.select a route of its own (`{DEV_SELECT['model_id']}`), and "
@@ -938,7 +938,12 @@ def test_a_prompt_route_main_already_has_is_said_to_be_the_same() -> None:
 
 
 def test_a_route_of_its_own_for_another_prompt_is_named_and_gated_by_name_only() -> None:
-    expand = {"provider": "anthropic_api", "model_id": "claude-model-x", "max_tokens": 512, "timeout_seconds": 60}
+    expand = {
+        "provider": "anthropic_api",
+        "model_id": "claude-model-x",
+        "max_tokens": 512,
+        "timeout_seconds": 60,
+    }
     head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes({"search.expand": expand})})
 
     result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])

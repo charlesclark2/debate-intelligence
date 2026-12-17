@@ -454,7 +454,8 @@ def test_main_on_dev_s_file_prints_card_select_s_row_and_exits_0(
 
     output = capsys.readouterr().out
     assert (
-        f"| {', '.join(CARD_SELECT_ROW)} | {select['provider']} | `{select['model_id']}` | accepted |" in output
+        f"| {', '.join(CARD_SELECT_ROW)} | {select['provider']} | `{select['model_id']}` | accepted |"
+        in output
     )
     assert KEY not in output
     assert SECRET_ANSWER not in output

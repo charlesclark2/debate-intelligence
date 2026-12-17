@@ -353,8 +353,8 @@ def doctor(
 
 
 def routing_file_report(services: ServiceContainer) -> JsonValue:
-    """`--routing-file`'s part of the report: whether the file loads, and the prompts it gives a route of their
-    own, each with its repair's (`v1-e09-t14`). A file that does not load gives none."""
+    """`--routing-file`'s part of the report: whether the file loads, and the prompts it gives a route of
+    their own, each with its repair's (`v1-e09-t14`). A file that does not load gives none."""
     finding = services.routing_file_finding()
     prompt_routes = services.prompt_route_findings() if finding.loads else []
     return cast("JsonValue", finding.as_json() | {"prompt_routes": prompt_routes})

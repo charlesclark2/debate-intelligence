@@ -1,22 +1,22 @@
-"""Each prompt a routing file gives a route of its own, and its repair's route: what doctor shows (v1-e09-t14).
+"""Each prompt a routing file gives a route of its own, and its repair's: what doctor shows (v1-e09-t14).
 
-Since v1-e09-t12 a routing file's `prompt_routes` give a prompt a route of its own, and since v1-e09-t16 a
-`model.repair` call goes on the route of the call it repairs when that prompt has one
-(:func:`~debate_core.integrations.models.routing_policy.routed_prompt_id`). `doctor --routing-file` named the
-task classes a file routes, so on dev's file it never said that card.select and its repair go to Sonnet 5.5
-while card.markup stays on complex_reasoning's Sonnet 4.6.
+Since v1-e09-t12 a routing file's `prompt_routes` give a prompt a route of its own, and since
+v1-e09-t16 a `model.repair` call goes on the route of the call it repairs when that prompt has one
+(:func:`~debate_core.integrations.models.routing_policy.routed_prompt_id`). `doctor --routing-file`
+named the task classes a file routes, so on dev's file it never said that card.select and its repair
+go to Sonnet 5.5 while card.markup stays on complex_reasoning's Sonnet 4.6.
 
-A finding is one call that takes a prompt's own route: the prompt's own calls, then its repairs, each with the
-class route it takes the place of. A prompt with no route of its own takes its class's route, and so does its
-repair, so neither has a finding: doctor shows a prompt's route only where it differs from its class's (the PM's
-ruling of 2026-12-17, Q2). A `model.repair` route of its own is one finding with no class: a repair keeps the
-class of the call it repairs, so it replaces no one class's route.
+A finding is one call that takes a prompt's own route: the prompt's own calls, then its repairs, each
+with the class route it takes the place of. A prompt with no route of its own takes its class's route,
+and so does its repair, so neither has a finding: doctor shows a prompt's route only where it differs
+from its class's (the PM's ruling of 2026-12-17, Q2). A `model.repair` route of its own is one finding
+with no class: a repair keeps the class of the call it repairs, so it replaces no one class's route.
 
-The class a prompt declares comes from the prompt registry the build carries, passed in by the caller. A prompt
-it does not know still has its findings, naming no class.
+The class a prompt declares comes from the prompt registry the build carries, passed in by the caller.
+A prompt it does not know still has its findings, naming no class.
 
-Kept out of `routing_policy`, which the root test conftest reaches through settings, so that a change here
-reaches only the tests that read it.
+Kept out of `routing_policy`, which the root test conftest reaches through settings, so that a change
+here reaches only the tests that read it.
 """
 
 from __future__ import annotations

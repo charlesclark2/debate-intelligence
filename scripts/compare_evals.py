@@ -776,8 +776,9 @@ def _unmatched_prompt_routes(head_tree: Tree, head: _State) -> list[str]:
             else f"no route of its own for {prompt_id}"
         )
         problems.append(
-            f"{PROD_ROUTING_FILE} gives {prompt_id} a route of its own (`{route['model_id']}`), and `{path}`, the "
-            f"card report {PROMOTED_FILE} names, was not matched against it: it records {records}. The card "
+            f"{PROD_ROUTING_FILE} gives {prompt_id} a route of its own (`{route['model_id']}`), and "
+            f"`{path}`, the card report {PROMOTED_FILE} names, was not matched against it: it records "
+            f"{records}. The card "
             f"section matches a report against {CARD_CLASS}'s route alone"
         )
     return problems

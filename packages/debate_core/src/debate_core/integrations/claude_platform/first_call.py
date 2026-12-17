@@ -112,7 +112,8 @@ class Finding:
     """What one Claude target answered to its one call, and what the usage log recorded for it."""
 
     routes: tuple[str, ...]
-    """Every route the target serves: task classes, then prompts with a route of their own and their repairs."""
+    """Every route the target serves: task classes, then prompts with a route of their own, and their
+    repairs."""
     provider: str
     model_id: str
     outcome: str

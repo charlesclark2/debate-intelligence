@@ -1548,6 +1548,32 @@ lines (or the `NOT RUN:` line). The session then:
 3. runs the paired comparison into docs/data;
 4. applies Q1 B's rule, and on a go, wires the type (ac2).
 
+### Resumed again 2026-12-17, 11:08 CST: synced onto dev; Day 3 is next
+
+The operator resumed the session with the brief for Day 2. **Day 2 was already recorded** (00:55 to
+01:14 CST, above), and its block now stops with `STOP: Day 2 on the synced code is already recorded`.
+So no Day 2 block was handed out. The next block is Day 3's, for Friday 2026-12-18, under
+[Operator: Day 3](#operator-day-3-on-the-synced-code-friday-2026-12-18-guidance-first), unchanged.
+`scripts/task resume` did not recreate the worktree: this session's 7 commits and all four recordings
+(`~/.debate-intelligence/t17-type-guidance-synced/`) were in place.
+
+**The sync.** dev had moved to `d1424f5`: v1-e09-t20 (#1059) and v1-e40-t53 (#1060). `scripts/task
+sync` rebased the 7 commits cleanly, with no push, since the branch is not on origin. This task's spec
+is unchanged on dev. The one change that could reach a recording is dev's profile, which now sets
+`cite_choose_version = "1.0.0"` for `cut`. The card span harness builds its own `CitationService` with
+no cite chooser (`tests/evals/card_spans/runner.py`), and nothing in `tests/evals/card_spans` or
+`scripts/run_card_span_eval.py` names cite.choose. So Day 3 records exactly as Days 1 and 2 did.
+
+| Check, after the sync | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `42 of 870 test files (4.8%) chosen in 26.1 s from 2 changed files`; `11 workers [2201 items]`; **`1 failed, 2200 passed in 94.56s`**, ran to the end. The one failure is the expected `test_an_existing_accepted_report_still_reads_accepted[v1-e09-t17-…]`, which reads this report's PENDING review. `Slow tests: none of the selected files holds one this run takes.` |
+| `ruff format --check .`; `ruff check .` | `2417 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` | `0 errors, 0 warnings, 0 informations` |
+| `lint-imports`; `scripts/validate_specs.py` | `Contracts: 22 kept, 0 broken.`; `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+| `DEBATE_ENV=dev debate-research --json usage` (the local log only) | $6.92 spent today, $3.08 left: Day 3's block would stop on its budget check today, as Q14 A's Friday schedule needs |
+
+Per the PM, the branch is not merged before Friday's promotion.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

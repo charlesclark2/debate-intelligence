@@ -58,7 +58,7 @@ spec:
         file, by tests shown failing first, and dev's routing comment names
         ~/.debate-research/dev.env as where the key is read.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -6,31 +6,54 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t14-doctor-and-first-call-read-prompt-routes.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t14-doctor-and-first-call-read-prompt-routes.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t14-doctor-and-first-call-read-prompt-routes` |
-| Session status | IN PROGRESS: proposal only, waiting for the PM's rulings <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Nothing is built yet.** As the PM asked, this session stopped at a proposal. The proposal covers
-what doctor, the first-call smoke and the promotion summary will print for each prompt, where each
-reads its route, the files I will change, and six questions.
+Doctor, the Claude first call and the prompt-promotion gate now read `prompt_routes`. On dev's
+committed routing file:
 
-The gap is wider than the spec's description says. On dev's routing file today:
+* **`doctor --routing-file`** adds two `Prompt route` rows. One is card.select on anthropic_api
+  `claude-sonnet-5-5`, effort high, in place of complex_reasoning's bedrock Sonnet 4.6. The other is
+  card.select's repair, on card.select's route. `--json` gives them under
+  `routing_file.prompt_routes`.
+* **The Claude first call** asks Sonnet 5.5 once, in a row naming `card.select, card.select's repair
+  (model.repair)`. Before, it found no Claude route in dev's file and exited 1.
+* **The gate** lists prod's prompt routes at the head and at main. It fails a card.select,
+  card.markup or model.repair route of its own that the named card report did not record.
+* **`doctor --claude`** checks Claude Platform on AWS in a prompt route's region too.
 
-* `doctor --routing-file` names task classes only, with no model, so it says nothing about card.select;
-* the Claude first call finds no Claude target at all, so it asks no model and exits 1;
-* the prompt-promotion gate never reads `prompt_routes`.
+card.markup, cite.choose and their repairs use their classes' routes, so they get no row (Q2 A).
+
+**The gate does not change the coming promotion (v1-e09-t29).** I checked this before building it, as
+the PM asked:
+
+* prod's routing file has no prompt route on dev or on main;
+* the new gate's summary for dev against main is byte-identical to the old one: pass, exit 0;
+* the guard rule itself is held by five planted breaks, all caught.
+
+**Nothing else moved:**
+
+* dev's routing file changed in its comment only, which now names `~/.debate-research/dev.env`. It
+  parses to the same routes.
+* No prompt, version, route or effort changed.
+* No model was called.
+
+Every new test was run red first. Twelve planted breaks were all caught.
 
 **What the PM should look at first:**
 
-* **Q1:** the code to change is in `debate_core.integrations`, which the spec's packages do not list;
-* **Q3:** what "the promotion summary" should do when prod's file has a prompt route.
+* the gate's new rule (Decisions, "The gate's prompt-route rule");
+* the first call's usage-log entry: one probe recorded as `card.select` at version `first-call`
+  (Q4 A).
 
-No route, prompt, version or effort changes. The only change to `config/model_routing.dev.yaml` is
-the comment about where the key is read.
+## The proposal and the PM's rulings
 
-## Proposal (2026-12-16)
+The proposal as it went to the PM on 2026-12-16, then the rulings of 2026-12-17.
 
-### What each one reads today
+### Proposal (2026-12-16)
+
+#### What each one reads today
 
 I read the code, then measured offline: dev's profile, a scratch `HOME`, no network.
 
@@ -41,7 +64,7 @@ I read the code, then measured offline: dev's profile, a scratch `HOME`, no netw
 | Promotion summary (`scripts/compare_evals.py gate`, the `prompt-promotion` job's summary) | `config/model_routing.prod.yaml`'s `routes` only, read from git at the head and at main | Prod has no prompt route today. If it gained one, the summary would not name it. The card section would then match the class route's report, Sonnet 4.6's, against a promotion that cuts on another model, and pass. |
 | `doctor --claude`, region for `claude_platform_aws` | `reachability._regions`, which reads class routes only | Nothing changes on dev, which routes nothing to `claude_platform_aws`. A prompt route there would get "no route names claude_platform_aws". |
 
-### What each will print, prompt by prompt, on dev's routing file
+#### What each will print, prompt by prompt, on dev's routing file
 
 Each prompt's route below follows the rules the router applies (`PromptRouteRouter`,
 `routed_prompt_id`). A prompt with a route of its own uses that route, and so does its repair. Any
@@ -108,7 +131,7 @@ alone, so it cannot measure a promotion that gives card.select, card.markup or m
 its own yet. A prompt route on any other prompt is named and gated by name only, as a class's model
 change is today.
 
-### Files I will touch
+#### Files I will touch
 
 **New code:**
 
@@ -162,7 +185,7 @@ change is today.
 `test_prod_routes_hold.py`, which fails if prod's file gives any prompt a route of its own. The Bedrock
 first call is also unchanged (Q5).
 
-### Questions for the PM
+#### Questions for the PM
 
 **Q1. Packages.**
 
@@ -284,45 +307,209 @@ command is run again and must still pass (Acceptance criteria).
 
 | Node | Status | Notes |
 |---|---|---|
-| `doctor-and-first-call-read-prompt-routes` | Not started | Proposal above; waiting for Q1 to Q6 |
+| `doctor-and-first-call-read-prompt-routes` | Done | Built in this order, each part red first: findings, doctor, first call, region, gate, then the dev comment and the runbooks |
 
 ## Acceptance criteria
 
+Commit ids are after `scripts/task sync` onto `origin/dev` `7d6fdc1`.
+
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: doctor, the promotion summary and the first-call smoke name card.select's own route on dev's routing file, by tests shown failing first | NOT RUN | Proposal only |
-| ac2: doctor and the first-call smoke name card.select's repair route on dev's routing file, by tests shown failing first; dev's routing comment names `~/.debate-research/dev.env` | NOT RUN | Proposal only |
-| Node: `uv run pytest packages/debate_cli/tests -k "doctor or routes"` | NOT RUN | Proposal only |
+| ac1: doctor, the promotion summary and the first-call smoke each name card.select's own route on dev's routing file, by tests shown failing first | PASS | See [ac1's evidence](#ac1-evidence-card-selects-own-route-on-devs-file). |
+| ac2: doctor and the first-call smoke name card.select's repair route on dev's routing file, by tests shown failing first; dev's routing comment names `~/.debate-research/dev.env` | PASS | See [ac2's evidence](#ac2-evidence-card-selects-repair-route-and-the-key-comment). |
+| Node: `uv run pytest packages/debate_cli/tests -k "doctor or routes"` | PASS | Under `hard_stop.py 115`: `135 passed in 14.90s`, before the sync. Rerun after the sync: `135 passed in 12.05s`. |
+
+### ac1 evidence: card select's own route on dev's file
+
+Each surface's tests read dev's committed routing file:
+
+* **Doctor:** `test_doctor_routing_file.py`.
+  * Red against the unchanged doctor: `5 failed, 8 passed`.
+  * Green: `14 passed`.
+  * The test `…names_card_select_s_own_route_and_its_repair_s_on_dev_s_file` holds the JSON. The test
+    `…rows_for_dev_s_prompt_route_as_a_person_sees_it` holds the row
+    `Prompt route card.select: anthropic_api claude-sonnet-5-5, effort high, in place of
+    complex_reasoning's bedrock anthropic.claude-sonnet-4-6`.
+* **Promotion summary:** `test_compare_evals.py`.
+  * Red: `10 failed, 73 passed`. With dev's card.select route planted as prod's, the old gate printed
+    "Card selection's promoted state is unchanged" and passed.
+  * Green: `83 passed`.
+  * The summary now reads `* \`card.select\`: \`claude-sonnet-5-5\` at max_tokens 16384, effort high,
+    in place of complex_reasoning's … ; its repair goes there too. main: none.`
+* **First call:** `test_first_call.py`.
+  * Red: `6 failed, 13 passed`. Dev's file found no target.
+  * Green: `19 passed`.
+  * One call goes to the route's model, with its effort, recorded as `card.select@first-call` and
+    priced. `main` prints the row and exits 0.
+* **The findings doctor renders:** `test_prompt_route_findings.py`.
+  * Red against a skeleton that returned nothing: `7 failed, 2 passed`. The 2 that passed are the
+    files with no prompt route.
+  * Green: `9 passed`.
+
+### ac2 evidence: card select's repair route and the key comment
+
+* **Doctor:** the same tests hold the repair. The JSON row is `{"prompt": "model.repair",
+  "repair_of": "card.select", …}`, and the table row is `Prompt route card.select's repair
+  (model.repair): on card.select's route, anthropic_api claude-sonnet-5-5, effort high`.
+  * One findings test checks each row against the route the router itself resolves for that call
+    (`routed_prompt_id`, `for_prompt`).
+* **First call:** the row reads `card.select, card.select's repair (model.repair)`. These tests were
+  in the same red and green runs as ac1.
+* **The comment:** `grep -c 'dev.env' config/model_routing.dev.yaml` → `2`. The changed sentence
+  reads: the key "is read from ~/.debate-research/dev.env since v1-e05-t25, from any folder". Dev's
+  file parses to the same document as before (`parsed routes identical: True`).
+
+### Planted breaks
+
+Each planted break ran the tests of the file it changed, and every file was restored after:
+
+| Break | Result |
+|---|---|
+| Gate: guard ignores what the report records | CAUGHT (1 failed) |
+| Gate: guard compares model_id only | CAUGHT (2 failed) |
+| Gate: guard never runs | CAUGHT (6 failed) |
+| Gate: a card prompt route change is not a card change | CAUGHT (2 failed) |
+| Gate: guard skips model.repair | CAUGHT (1 failed) |
+| Findings drop the repair | CAUGHT (9 failed) |
+| Findings name complex_reasoning's route for every class | CAUGHT (2 failed) |
+| Doctor shows no prompt-route row | CAUGHT (3 failed) |
+| First call skips prompt routes | CAUGHT (5 failed) |
+| First call sends the probe as its own diagnostic prompt | CAUGHT (4 failed) |
+| First call names no repair | CAUGHT (3 failed) |
+| Region lookup ignores prompt routes | CAUGHT (1 failed) |
+
+### Checks before the report
+
+All of these ran after the last code change and after the sync.
+
+* **The affected set:** `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`
+  → the whole selection, 314 test files, run to the end in two passes:
+
+  1. **One run, stopped.** It stopped at its 600-second limit (exit 124) about 97% through the fast
+     tests, with no failure before the stop. The load average reached about 50 to 69 while it ran
+     every test on every core, and the slow tier never started.
+  2. **The same selection in three bounded parts:**
+     * the 288 files outside `bucket_mode`, run with CI's markers under `hard_stop.py 600` →
+       `8647 passed, 3 warnings in 475.32s`. The warnings come from the network-guard smoke tests'
+       deliberate socket blocks.
+     * the 26 `bucket_mode` files under `hard_stop.py 400`, as working agreement 10 allows that
+       directory → `351 passed in 135.74s`.
+     * the slow tier, run with the script's own `run_slow_tests` over the 314 files under
+       `hard_stop.py 600` → `Slow tests: 6 test files, pytest exited 0 after 7 s; passed` (12
+       passed)..
+* **Format and lint:** `uv run ruff format --check .` → `2406 files already formatted`;
+  `uv run ruff check .` → `All checks passed!`.
+* **Types:** `uv run pyright`, the whole project as CI runs it → `0 errors, 0 warnings, 0
+  informations`.
+* **Imports and handlers:** `uv run lint-imports` → `Contracts: 22 kept, 0 broken`;
+  `scripts/check_thin_handlers.py` → `79 … within 25 statements`.
+* **Docs:** `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` and
+  `scripts/docs_index.py --check-descriptions` → OK.
+* **Specs:** `uv run scripts/validate_specs.py` → `OK`.
+* **The gate on real refs:** `uv run scripts/compare_evals.py gate --main-ref origin/main --head-ref
+  origin/dev` and `--head-ref HEAD` → both `### Prompt promotion: pass`, exit 0, no prompt-route
+  section. Dev's summary is byte-identical to the one taken before the change.
 
 ## Files changed
 
-This report only.
+* **`debate_core.integrations.models`:** `prompt_route_findings.py` (new) holds each prompt route and
+  its repair's, with the class route each replaces.
+* **`debate_core.integrations.claude_platform`:**
+  * `first_call.py`: prompt routes are targets, a row names the prompt and its repair, and the probe
+    carries the prompt id at version `first-call`. The docstring's key sentence follows v1-e05-t25.
+  * `reachability.py`: the region lookup reads prompt routes.
+* **`packages/debate_cli`:**
+  * `doctor.py`: the `Prompt route` rows, the JSON key, and the help and docstrings.
+  * `container.py`: `prompt_route_findings()` reads the build's prompt classes.
+* **`scripts/compare_evals.py`:** the prompt-route section, the guarded rule, and a card prompt route
+  change counting as a card change.
+* **Tests:**
+  * `test_prompt_route_findings.py` (new);
+  * `test_doctor_routing_file.py`, `test_first_call.py`, `test_reachability.py`,
+    `test_compare_evals.py`;
+  * `test_doctor.py` and `test_installation.py`, whose pinned list of the container's integrations
+    gains `prompt_route_findings` (51).
+* **`config/model_routing.dev.yaml`:** the key sentence of the comment only.
+* **`docs/runbooks`:**
+  * `claude-api-provider.md`: where the key lives, dev's prompt route, what each check shows, and what
+    still reads class routes only;
+  * `prompt-promotion.md`: step 7, prompt routes.
+* **The spec:** `constraints.packages`, per Q1 A. Also this report.
 
 ## Deviations from the spec
 
-None yet. Q1, and Q3 if the answer is D, would amend the spec.
+* **Scope amended by the PM's ruling (Q1 A, 2026-12-17).** `debate_core.integrations.models` and
+  `debate_core.integrations.claude_platform` were added to `constraints.packages` in this branch
+  (`d294690`), with the ruling as a comment above them.
 
 ## Decisions and assumptions
 
-* **Prerequisite.** `v1-e09-t12` is `Succeeded`
-  (`uv run scripts/validate_specs.py --require-succeeded v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate`).
-* **"The first-call smoke" is the Claude first call**
-  (`debate_core.integrations.claude_platform.first_call`). That is the module v1-e09-t12's follow-up
-  named, and no test under `tests/smoke` makes a first call.
-* **cite.choose is described as dev runs it.** It is a draft on high_volume, with no prompt route,
-  and dev leaves `models.cite_choose_version` unset. It appears in no new row. v1-e09-t17's and
-  v1-e09-t20's recordings are unaffected: no prompt, version, route or effort changes.
-* **Affected-set reach, measured with a throwaway comment in each file and restored after.**
-  `routing_policy.py` alone reaches 337 files. The planned files without it reach 313, and with it 382.
-  None reaches the whole selection, so the run before the report fits the 600-second bound.
+* **The gate's prompt-route rule** (Q3 A, guarded).
+  * **When it fails.** The head's prod file gives card.select, card.markup or model.repair a route of
+    its own, and the report the head's `config/promoted.yaml` names does not record that prompt under
+    `prompt_routes` with the same `model_id`, `max_tokens`, `temperature` and `effort`.
+  * **Why.** The card section matches a report against complex_reasoning's route alone, so it never
+    measured that route.
+  * **A report that does record the route.** It is not failed by this rule. It still fails the
+    existing `answered_by` match, because the gate does not match a report answered by two models
+    (Follow-up work).
+  * **Two fail-toward-more extensions.**
+    * A change to a card prompt's own route counts as a card change, so the card section runs rather
+      than saying "unchanged".
+    * The `coach-approved` label rule reads "complex_reasoning's model" as including a card prompt's
+      own prod route.
+  * **Other prompts.** A prompt route for any other prompt is named and gated by name only.
+* **Doctor's JSON** (Q2 A).
+  * `routing_file.prompt_routes` is always present: `[]` for a file with no prompt route, and for a
+    file that does not load.
+  * The one test that pinned the object whole gained the key. No smoke test pins it (grepped).
+* **Doctor on a build with no prompts.** It names each prompt route with no "in place of" and still
+  passes. This was shown red with the fallback taken out (`CONFIGURATION_ERROR`, exit 1).
+* **The first call's probe** (Q4 A).
+  * **How it reaches the route.** A target that only a prompt route reaches is asked as that prompt at
+    version `first-call`, on the first generative class the file routes. A prompt route answers every
+    generative class, and the router dispatches by prompt id.
+  * **Repairs.** The repair is named in the row and not called.
+  * **A dedicated `model.repair` route.** It is named `model.repair (each repair of a prompt without a
+    route of its own)`.
+  * **A shared model.** A prompt route to a model a class route already calls joins that row, so each
+    model is still asked once.
+  * **The message with no Claude target** now reads "routes no generative task class and no prompt to
+    a Claude provider".
+* **Placement.** The findings live in a new module, outside `routing_policy.py`. An edit there widens
+  the affected set from about 313 to 382 test files, because the root conftest reaches it through
+  settings.
+* **The sync.** `origin/dev` moved during the session by the PM batch (#1053, `7d6fdc1`), which also
+  edits this spec's priority. `scripts/task sync` rebased the unpushed branch cleanly, so nothing was
+  pushed. The spec carries both edits, and every check above was run after the sync.
+* **The runbook's key sentences** follow the spec's statement that the key lives in
+  `~/.debate-research/dev.env` since v1-e05-t25. That covers the provider table in
+  `claude-api-provider.md` and the recording note in `prompt-promotion.md`.
 
 ## Operator follow-ups
 
-None.
+None. No live call was made (Q6 A).
 
 ## Follow-up work
 
-None yet.
+* **The Bedrock first call reads class routes only** (Q5 A, for the PM to file in E05 or the upkeep
+  epic). `debate_core.integrations.bedrock.first_call` builds its targets from `policy.resolve(task_class)`.
+  So a prompt route to a Bedrock model gets no first call, and no probe of what that model accepts.
+  * No prompt route goes to Bedrock today, and dev's card.markup model is already asked as
+    `dev complex_reasoning`.
+  * The change would mirror the Claude one: prompt-route targets with their own rows, keyed like class
+    targets, and sent as the prompt at version `first-call`.
+  * It runs six probes per Claude target, so its tests are larger.
+* **The gate cannot yet match a hybrid report** (Q3 C). A promotion that puts a card prompt route into
+  prod's file fails today, by design:
+  * if its report did not record the route, by this task's rule;
+  * if it did, by `answered_by` not being one model.
+  * Before any such promotion, `match_problems` needs to compare `prompt_routes` and accept the models
+    those routes name as `answered_by`. `test_prod_routes_hold.py` would need its ruling revisited at
+    the same time.
+* **The promotion manifest's consistency check** (`promotion_manifest.py`,
+  `PromotionManifest.consistency_problems`) still reads prod's class routes only. It is unchanged,
+  because prod has no prompt route and the tests above hold that; it belongs with the item above.
 
 ## PM review
 

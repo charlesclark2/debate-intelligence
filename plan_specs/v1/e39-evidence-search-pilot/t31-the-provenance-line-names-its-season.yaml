@@ -27,7 +27,10 @@ spec:
     and results, the CLI's listings) follows, and the pinned lines in tests move.
   priority: 2
   constraints:
-    packages: [debate_core.domain, debate_core.application, packages/debate_core/tests, debate_api, packages/debate_api/tests, debate_cli, packages/debate_cli/tests]
+    # PM rulings of 2026-12-17 on the proposal: Q1 A adds debate_core.integrations (the E33 writer,
+    # whose sidecar line follows occurrence_provenance_line, FILE_BUILDER_VERSION -5); Q2 A adds
+    # debate_core.evidence (files check requires the season from writer -5 on).
+    packages: [debate_core.domain, debate_core.application, debate_core.integrations, debate_core.evidence, packages/debate_core/tests, debate_api, packages/debate_api/tests, debate_cli, packages/debate_cli/tests]
     forbidden:
       - A field about a person, school or team added to the line
       - A camp card's line changed
@@ -43,7 +46,7 @@ spec:
         slug's starting year, wherever it is shown, and a camp card's line is unchanged, by
         tests shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -28,7 +28,7 @@ SEASON_A_CARD: Final = 9001
 SEASON_B_CARD: Final = 9101
 JUST_UNDER: Final = timedelta(minutes=5) - timedelta(seconds=1)
 SEASON_A_LINE: Final = (
-    "[Disclosed: hsxx25 2026-09-15 — Maple Grove QX, Neg vs. Invented Invitational Round 4]"
+    "[Disclosed: hsxx25 (2025-26) 2026-09-15 — Maple Grove QX, Neg vs. Invented Invitational Round 4]"
 )
 """Season A's featured card's representative's provenance line, as every disclosed card's is written."""
 

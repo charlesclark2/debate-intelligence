@@ -404,7 +404,7 @@ def test_a_disclosed_card_links_to_its_teams_page_on_opencaselist_in_a_new_tab_w
         '<span class="new-tab"> (opens in a new tab)</span></a>'
     ]
     head = page.split("<!--card-body-->")[0]
-    line = "[Disclosed: hsld26 2026-09-15 — Cedarbrook LM, Neg vs. Invented Invitational Round 4]"
+    line = "[Disclosed: hsld26 (2026-27) 2026-09-15 — Cedarbrook LM, Neg vs. Invented Invitational Round 4]"
     assert head.index(f'<p class="provenance">{line}</p>') < head.index('<p class="source-link">')
 
 

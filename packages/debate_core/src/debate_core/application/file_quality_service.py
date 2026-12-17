@@ -227,7 +227,9 @@ class FileQualityService:
                 sources = await self._read_sources(manifest.cards)
                 results += check_identity(manifest.cards, document.cards, sources)
                 results += check_alignment(manifest.cards, document.cards)
-                results += check_provenance(manifest.cards, document)
+                results += check_provenance(
+                    manifest.cards, document, builder_version=manifest.builder_version
+                )
             results += check_suppression(
                 manifest.cards, suppressions_in_force(await self._suppression.entries())
             )

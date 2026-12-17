@@ -34,7 +34,9 @@ from debate_core.domain.file_provenance import formatting_sha256
 from debate_core.domain.search_card_html import HIGHLIGHT_COLOURS
 from debate_core.domain.style_profile import RunEmphasis
 
-FEATURED_LINE = "[Disclosed: hsld26 2026-09-15 — Maple Grove QX, Neg vs. Invented Invitational Round 4]"
+FEATURED_LINE = (
+    "[Disclosed: hsld26 (2026-27) 2026-09-15 — Maple Grove QX, Neg vs. Invented Invitational Round 4]"
+)
 CAMP_LINE = "[OpenEv: Cascade Institute 2026 — Policy, Invented Adv CP]"
 UNDERTAG_PARAGRAPH = "color:#385623;font-size:12pt"
 """The paragraph style the provenance line was copied in until policy 1.11: the template's `Undertag`."""

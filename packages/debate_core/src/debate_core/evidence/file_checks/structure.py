@@ -48,12 +48,14 @@ from typing import Final
 from debate_core.domain.debate_files import FileSection, ParsedCard, ParsedDocument
 from debate_core.domain.file_provenance import FileProvenanceEntry
 from debate_core.domain.file_recipe import CAMP_STORE
+from debate_core.domain.season import slug_season_words
 from debate_core.domain.style_profile import StructuralUnit, StyleProfile
 from debate_core.evidence.file_checks.report import CheckResult, CheckStatus, QualityCheck
 from debate_core.evidence.fingerprints import card_fingerprint
 from debate_core.evidence.near_duplicates import cluster_near_duplicates
 
 __all__ = [
+    "UNSEASONED_LINE_WRITERS",
     "SuppressionsInForce",
     "card_fingerprints",
     "check_alignment",
@@ -409,6 +411,20 @@ def check_alignment(entries: Sequence[FileProvenanceEntry], cards: Sequence[Pars
 # ------------------------------------------------------------------------------------------------
 
 
+#: The writers whose sidecar line names no season: every writer before `2026.12.16-file-writer-5`
+#: (`v1-e39-t31`). A sidecar from one of them is checked for today's form, `[Disclosed: <slug>
+#: <snapshot>`; from any other writer, the next ones and one this check does not know included, for the
+#: season after the slug (the PM's Q2 ruling of 2026-12-17). Named here, as the writer's history, because
+#: the evidence layer does not import the adapter.
+UNSEASONED_LINE_WRITERS: Final = frozenset(
+    {
+        "2026.10.19-file-writer-1",
+        "2026.10.19-file-writer-2",
+        "2026.10.22-file-writer-3",
+        "2026.10.24-file-writer-4",
+    }
+)
+
 #: How a provenance line opens, in either of the policy's forms (Attribution rule 2).
 _LINE_OPENINGS: Final = ("[Disclosed: ", "[OpenEv: ")
 
@@ -437,7 +453,7 @@ def _camp_provenance(entry: FileProvenanceEntry) -> tuple[list[str], list[str]]:
     return problems, warnings
 
 
-def _caselist_provenance(entry: FileProvenanceEntry) -> tuple[list[str], list[str]]:
+def _caselist_provenance(entry: FileProvenanceEntry, *, seasoned: bool) -> tuple[list[str], list[str]]:
     problems: list[str] = []
     warnings: list[str] = []
     if entry.disclosure_digest is None:
@@ -455,8 +471,15 @@ def _caselist_provenance(entry: FileProvenanceEntry) -> tuple[list[str], list[st
         if entry.round is None:
             warnings.append("the disclosure on record names no round")
     line = entry.provenance_line
-    if not (line.startswith(f"[Disclosed: {entry.caselist} {entry.snapshot}") and line.endswith("]")):
-        problems.append("the provenance line does not name the card's caselist and first snapshot")
+    season = slug_season_words(entry.caselist) if seasoned else None
+    if season is None:
+        opening = f"[Disclosed: {entry.caselist} {entry.snapshot}"
+        missing = "the provenance line does not name the card's caselist and first snapshot"
+    else:
+        opening = f"[Disclosed: {entry.caselist} ({season}) {entry.snapshot}"
+        missing = "the provenance line does not name the card's caselist, its season and first snapshot"
+    if not (line.startswith(opening) and line.endswith("]")):
+        problems.append(missing)
     if (
         entry.school is not None
         and entry.team_code is not None
@@ -466,7 +489,9 @@ def _caselist_provenance(entry: FileProvenanceEntry) -> tuple[list[str], list[st
     return problems, warnings
 
 
-def check_provenance(entries: Sequence[FileProvenanceEntry], document: ParsedDocument) -> list[CheckResult]:
+def check_provenance(
+    entries: Sequence[FileProvenanceEntry], document: ParsedDocument, *, builder_version: str
+) -> list[CheckResult]:
     """Each card's provenance is its complete sidecar entry, and the file's text holds no provenance line.
 
     Complete (PM ruling, 2026-10-19): a camp card names its camp year, event and file title; a caselist
@@ -476,8 +501,14 @@ def check_provenance(entries: Sequence[FileProvenanceEntry], document: ParsedDoc
     requires, so a sidecar without them fails the sidecar check. A document card with no sidecar entry
     has no provenance on record and fails (Attribution rule 5); so does a provenance line in the file's
     text (rule 2, since policy version 1.11).
+
+    A caselist card's line opens with its caselist, then from writer `-5` on its season in words, then
+    its first snapshot: `[Disclosed: hspolicy25 (2025-26) 2026-06-30` (data-use policy 1.24). A sidecar
+    whose `builder_version` is in :data:`UNSEASONED_LINE_WRITERS` is checked for the opening its writer
+    wrote, with no season; a caselist whose name is not letters then two digits has no season to name.
     """
     check = QualityCheck.PROVENANCE_COMPLETE
+    seasoned = builder_version not in UNSEASONED_LINE_WRITERS
     results: list[CheckResult] = []
     lines = frozenset(entry.provenance_line for entry in entries)
     held = [section for section in document.sections if _holds_a_provenance_line(section.text, lines)]
@@ -486,7 +517,7 @@ def check_provenance(entries: Sequence[FileProvenanceEntry], document: ParsedDoc
         if entry.caselist == CAMP_STORE:
             problems, warnings = _camp_provenance(entry)
         else:
-            problems, warnings = _caselist_provenance(entry)
+            problems, warnings = _caselist_provenance(entry, seasoned=seasoned)
         card = document.cards[entry.position - 1] if entry.position <= len(document.cards) else None
         if card is not None:
             first, last = card.provenance.first_element_index, card.provenance.last_element_index

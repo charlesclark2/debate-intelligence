@@ -30,8 +30,10 @@ PAGE_BUDGET = 150 * 1024
 """ADR-0019 (b) 1: a page weighs under 150 KB before the card body, its script and stylesheet included."""
 
 WORLD_LINKED_PATH = f"/cards/hsld26/{26:064x}"
-FEATURED_LINE = "[Disclosed: hsld26 2026-09-15 — Maple Grove QX, Neg vs. Invented Invitational Round 4]"
-OTHER_LINE = "[Disclosed: hsld26 2026-09-15 — Riverbend ZT, Aff vs. Invented Invitational Round 4]"
+FEATURED_LINE = (
+    "[Disclosed: hsld26 (2026-27) 2026-09-15 — Maple Grove QX, Neg vs. Invented Invitational Round 4]"
+)
+OTHER_LINE = "[Disclosed: hsld26 (2026-27) 2026-09-15 — Riverbend ZT, Aff vs. Invented Invitational Round 4]"
 CAMP_LINE = "[OpenEv: Cascade Institute 2026 — Policy, Invented Adv CP]"
 
 

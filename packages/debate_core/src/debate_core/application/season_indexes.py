@@ -39,12 +39,12 @@ A caselist slug's two digits are the year its season starts (`docs/data/caselist
 "the API's `year` agrees for all 15"), so `hspolicy25` is the 2025-26 season and `hsld24` the
 2024-25 one. :func:`season_words` gives `2025-26`, :func:`season_label` the slug with them,
 `hspolicy25 (2025-26)`, which is what the search page and a card's page name the season by. The
-provenance line itself is unchanged: a season in its words awaits the data-use policy's owner.
+words are the domain's :func:`~debate_core.domain.season.slug_season_words`, which a disclosed card's
+provenance line names after its slug too (data-use policy 1.24, `v1-e39-t31`).
 """
 
 from __future__ import annotations
 
-import re
 import threading
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
@@ -53,6 +53,7 @@ from typing import Final
 from debate_core.application.errors import DomainError
 from debate_core.application.search_index_holder import ScreenedSearch, SearchIndexHolder
 from debate_core.domain.search_index import SEARCH_INDEX_PREFIX
+from debate_core.domain.season import SEASON_SLUG_PATTERN, slug_season_words
 
 __all__ = [
     "SEASON_POINTER_PREFIX",
@@ -71,13 +72,10 @@ SEASON_POINTER_PREFIX: Final = f"{SEARCH_INDEX_PREFIX}seasons/"
 
 SEASON_POINTER_SUFFIX: Final = ".json"
 
-_SEASON: Final = re.compile(r"^[a-z]+(?P<year>[0-9]{2})$")
-"""A caselist slug with its season's two digits: `hspolicy25`, `hsld24`."""
-
 
 def is_season(slug: str) -> bool:
     """Whether `slug` is a caselist slug a season index can be named by: lower-case letters, two digits."""
-    return _SEASON.match(slug) is not None
+    return SEASON_SLUG_PATTERN.match(slug) is not None
 
 
 def _checked(slug: str) -> str:
@@ -103,11 +101,10 @@ def season_of_pointer_key(key: str) -> str | None:
 
 def season_words(season: str) -> str:
     """The season in words, `2025-26` for `hspolicy25`: the year it starts, then the next one's two digits."""
-    match = _SEASON.match(_checked(season))
-    if match is None:  # pragma: no cover - `_checked` refused it already
+    words = slug_season_words(_checked(season))
+    if words is None:  # pragma: no cover - `_checked` refused it already
         raise ValueError(season)
-    start = 2000 + int(match["year"])
-    return f"{start}-{(start + 1) % 100:02d}"
+    return words
 
 
 def season_label(season: str) -> str:

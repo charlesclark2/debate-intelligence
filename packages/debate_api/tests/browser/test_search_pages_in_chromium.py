@@ -61,7 +61,7 @@ VIEWPORTS: Final = {
 }
 
 FEATURED_LINE: Final = (
-    "[Disclosed: hsld26 2026-09-15 — Maple Grove QX, Neg vs. Invented Invitational Round 4]"
+    "[Disclosed: hsld26 (2026-27) 2026-09-15 — Maple Grove QX, Neg vs. Invented Invitational Round 4]"
 )
 
 RECORDER: Final = """

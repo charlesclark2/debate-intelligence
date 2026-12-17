@@ -1189,3 +1189,146 @@ still pins it True: the pin compares prompt bodies and the markup revision, not 
 A follow-up could add the markup schema to what the pin compares, and replay or re-record the
 reports it then marks. The other committed reports were not checked.
 ```
+
+## Resumed 2026-12-17: both arms confirmed on today's schema, and Day 1's block on the synced code
+
+**Session status: PARTIAL.** The Goal stays InProgress. Nothing has been recorded yet: this session
+checked that both arms record on today's answer schemas, and wrote Day 1's block. ac1's paired result
+and ac2 stay open.
+
+### The sync
+
+Nothing to sync. `scripts/task resume` created this branch from `origin/dev` at `412eb70`, t23's
+merge (#1056). That commit already holds t14 (#1055), e39-t31 (#1054), e08-t32 (#1050), t22 (#1052) and
+t20's partial (#1049). After `git fetch origin dev`, `git log HEAD..origin/dev` printed nothing.
+
+### Both arms record on today's answer schemas
+
+Since t23, every run writes `run.repair_schemas`: the SHA-256 of the answer schema each repaired
+prompt's `model.repair` calls carried. The committed-reports pin has three states: reproduces; a
+record, replayed beside it; and a record that does not replay from this checkout. Checked offline,
+with no model call:
+
+* **Dev's routing is unchanged:** card.select on anthropic_api `claude-sonnet-5-5` at effort high;
+  card.markup and its repairs on bedrock `anthropic.claude-sonnet-4-6`. The day's two reports will be
+  named `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-1`
+  and the same with `1.2.0`.
+* **This checkout's repair schemas** (`checkout_repair_schema`):
+  * card.select 1.2.0 and card.select 1.4.0 both carry `d2012ad0…8a2d`, `CardSelection`'s, unchanged
+    since v1-e05-t06. 1.4.0 adds a variable, not a schema.
+  * card.markup 1.1.0 carries `cb8da636…4007`, `MarkupSuggestion`'s since t13.
+* **New tests** (`8fc0386`, in `tests/evals/card_spans/test_card_type_guidance_samples.py`):
+  * one asserts the three digests above, written by hand from t23's cassette table;
+  * one runs for each arm, over the invented corpus. With the card's selection and markup both
+    repaired, a `--sample 1` run's report names both of today's digests, `replay_state` is
+    `REPRODUCES`, and `--as-recorded` replays it and says it reproduces.
+
+  `3 passed in 12.14s`.
+* **The tests fail on a planted schema change.** `MAX_MARKUP_SPANS` 300 → 301 (t23's own planted
+  change), on the committed tree: `3 failed`, each at a digest assertion. The checkout's
+  `ec0fc3c4…` is not `cb8da636…` (line 253), and both arms' `run.repair_schemas` differ (line 268).
+  The file was restored with `git checkout HEAD --`, and `git status` was clean.
+
+**How the Day 1 to 3 reports will be pinned.** After Day 3, each recording is replayed from its
+cassette root into `tests/evals/baselines/card_spans/`, and the six reports are committed. Each goes
+into `COMMITTED_REPORTS_REPRODUCE` as `REPRODUCES`, and into `COMMITTED_REPORTS_REPAIR_SCHEMAS` with
+the digests its repairs carried: `{}` for a sample with no repair (it then has no key). If either
+schema changes on dev before then, the new test fails on the sync. That says the days would mix schemas
+again, before anything is committed. A recording writes no report into the checkout: only
+`record-report.json` in its detail folder, outside every checkout.
+
+### Day 1's cost, with t20's dev recording
+
+Dev's $10 day is shared with t20's dev recording, which the PM's review of t20 runs after t17's on a
+day both record.
+
+| Recording | Expected | Cap |
+|---|---|---|
+| t17 Day 1, guidance (card.select 1.4.0) | about $1.78 | `--max-cost 3` |
+| t17 Day 1, baseline (card.select 1.2.0 at high) | about $1.78 | `--max-cost 3` |
+| t20 dev split (cite.choose 1.0.0, Haiku 4.5) | about $0.06 ($0.10 with repairs) | `--max-cost 0.5` |
+| **The day** | **about $3.61** | $6.50 at the caps |
+
+The first Day 1's pair cost $3.5530 ($1.5678 and $1.9852), so the plan's $3.53 a pair holds. At
+00:17 CST today, `DEBATE_ENV=dev debate-research --json usage` showed $0.00 spent today, $10.00 left
+under the daily backstop and $29.83 under the month-to-date allowance. That only read the local usage
+log. With no other dev spend, the day ends near $3.61 of $10, and at most $6.50 under the caps.
+
+**The block checks the budget itself.** It reads `debate-research --json usage` and starts the pair
+only while today's backstop and the month-to-date allowance both have at least $4.73 left: Q3's
+$4.23 for the pair, plus t20's $0.50 cap. Tested against today's figures (`dev budget left before
+the pair: 10.00 USD`), a short day (`short 4.50`) and a usage command that prints no JSON (stops).
+Any other dev spend before the block, t13's or anyone's, counts against the $4.73.
+
+### Operator: Day 1 on the synced code (Thursday 2026-12-17 or later, not a Wednesday)
+
+Run it from this worktree, before t20's dev block when both record that day. It stops before any call
+in any of these cases:
+
+* on a Wednesday;
+* with a `DEBATE_` override set in the shell;
+* without a dev Bedrock session;
+* if Day 1 on the synced code is already recorded;
+* if dev has under $4.73 left today or in the month-to-date allowance.
+
+It then records one guidance sample (card.select 1.4.0, the coach's types) and one baseline sample
+(card.select 1.2.0), all 30 cards each, into `~/.debate-intelligence/t17-type-guidance-synced/`,
+outside every checkout. There is no budget override (Day 1's was a one-time exception). Expect about
+$3.55 and roughly 25 to 60 minutes for the two recordings.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-1 ]; then echo "STOP: Day 1 on the synced code is already recorded"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance-synced; N=1; B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | uv run --frozen --project ${W} python -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.73 else "short", f"{m:.2f}")'); if [ "${B%% *}" != ok ]; then echo "STOP: dev has under 4.73 USD left today or in the month-to-date allowance [${B}], the pair's 4.23 plus t20's 0.50 cap"; else echo "dev budget left before the pair: ${B:3} USD"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi; fi
+```
+
+**What success looks like:** a `dev budget left before the pair: … USD` line, then, for each recording:
+
+* a line ending in its figures, such as
+  `…__sample-1: cost $1.7… ; all macro over 30 cards: selection F1 …`;
+* one `its repairs carried card.markup's answer schema cb8da636…` line, and one for card.select's
+  `d2012ad0…`, for each prompt it repaired (none if it made no repair);
+* `guided sample 1 record exit=0`, then `baseline sample 1 record exit=0`.
+
+What the other lines mean:
+
+* `exit=1`: a card quoted text its snapshot does not hold. Paste it, with the lines before it.
+* `exit=2`: the run stopped before scoring, and the line above says why. A `per-day` refusal names
+  the budget.
+* A `STOP:` line: no call was made.
+
+**Paste back:** the budget line, both figure lines, the `its repairs carried` lines and both exit
+lines. The session then replays both recordings offline and writes Day 2's block, one day at a time
+(Q13 A).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the coach's approval, and the paired result in docs/data | NOT RUN (half met) | The coach's approval stands (2026-12-15). The paired result needs Days 1 to 3 on the synced code, none recorded yet. The Day 1 block is above. Needs the operator's recordings on three non-Wednesday days. |
+| ac2: on a go, the type wired from `--need` and `--argument` with the no-type fallback; otherwise the report says why | NOT RUN | Depends on ac1's result. Nothing is wired. |
+| Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider -q` → `287 passed in 41.57s` |
+
+### Checks before the report
+
+CHECKS_PLACEHOLDER
+
+### Files changed
+
+* `tests/evals/card_spans/test_card_type_guidance_samples.py`: the two tests above (3 cases).
+* This report.
+
+### Deviations
+
+None. No code, prompt, routing, spec or committed report changed.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

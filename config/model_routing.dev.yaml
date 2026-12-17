@@ -85,8 +85,8 @@ routes:
 # selected at macro F1 0.569 against Sonnet 4.6's 0.535 and underlined at recall 0.350 against 0.424,
 # 0.074 below: inside the 0.10 the rule allows. Sonnet 5.5 alone underlined at 0.162. The reports are in
 # tests/evals/baselines/card_spans/. The route is on the first-party Claude API, whose key is read from
-# the .env of the checkout a run starts in (docs/runbooks/claude-api-provider.md), so every live model
-# command of a dev build needs that key, the coach's runs from inside the main checkout. Prod routes no
+# ~/.debate-research/dev.env since v1-e05-t25, from any folder (docs/runbooks/claude-api-provider.md), so
+# every live model command of a dev build needs that key. Prod routes no
 # prompt on its own route. Since v1-e09-t16 a card.select repair goes on this route too, as every repair
 # goes on the route of the call it repairs; none of the hybrid's five recorded repairs was card.select's.
 # Effort high since the PM's ruling of 2026-12-15 (v1-e09-t16): dev selects with card.select 1.2.0

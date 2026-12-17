@@ -21,11 +21,13 @@ paste a key, a workspace id or an account id anywhere, and none of them goes int
 
 | Provider | What it needs | State |
 |---|---|---|
-| `anthropic_api` | `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` in `~/.debate-research/dev.env` (since v1-e05-t25), a checkout's `.env` or the environment | Working. The key (created in the Default Workspace) is set in the main checkout's `.env`, with a Console spend limit; the doctor accepts it, and the first call was accepted and priced on both candidate routes on 2026-12-11. The routes in `config/candidate_routing.claude-5-5.yaml` use this provider. |
+| `anthropic_api` | `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` in `~/.debate-research/dev.env` (since v1-e05-t25), a checkout's `.env` or the environment | Working. The key (created in the Default Workspace) lives in `~/.debate-research/dev.env` since v1-e05-t25, with a Console spend limit; the doctor accepts it, and the first call was accepted and priced on both candidate routes on 2026-12-11. The routes in `config/candidate_routing.claude-5-5.yaml` use this provider. |
 | `claude_platform_aws` | The Marketplace subscription, a workspace id, and an IAM grant to the profile | The subscription is refused at the account level ("registration incomplete or revoked" in CloudTrail; the same calls worked on 2026-10-27). A support case is open. The IAM grant and the budget alarm's Marketplace filter are follow-up work. |
 
-Dev's own routes (`config/model_routing.dev.yaml`) stay on Bedrock's 4.x models. An evaluation
-reads the candidate routes by name (`--routing-file config/candidate_routing.claude-5-5.yaml`).
+Dev's class routes (`config/model_routing.dev.yaml`) stay on Bedrock's 4.x models. Dev's card.select,
+and its repair, go to Sonnet 5.5 on this provider by a route of its own
+([prompt routes](#a-prompt-on-a-route-of-its-own-prompt_routes)). An evaluation reads the candidate routes
+by name (`--routing-file config/candidate_routing.claude-5-5.yaml`).
 
 ## The API key (`anthropic_api`)
 
@@ -171,6 +173,13 @@ tokens and the priced cost from the usage records: never the key, and never the 
 if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; else DEBATE_ENV=dev uv run python -m debate_core.integrations.claude_platform.first_call --routing-file config/candidate_routing.claude-5-5.yaml; echo "first call exit=$?"; fi
 ```
 
+Without `--routing-file` it reads `models.routing_file`, dev's file. Since v1-e09-t14 a prompt's own
+route is a target too: on dev's file every class route is on Bedrock, so the run makes one call, to
+card.select's Sonnet 5.5, in a row that names `card.select, card.select's repair (model.repair)`. The
+router sends a call to a prompt's route by the prompt's id, so that call is sent as `card.select` at
+version `first-call`, and the usage log records it so; its repair goes to the same model and is named,
+not called. Before v1-e09-t14 the run found no Claude route in dev's file and exited 1.
+
 Exit 0 means every call was accepted. Each costs a fraction of a cent; the output cap is 2,048
 tokens a call. A row that is not `accepted` names the error:
 
@@ -209,10 +218,27 @@ A prompt route is checked like a generative class's route, and a refusal names i
 a `model.repair` call goes on the route of the call it repairs when that prompt has one (v1-e09-t16), so
 card.select's repair is answered by card.select's model; any other repair stays on the class's route
 unless `model.repair` has a route of its own. The usage log records the model that answered each call,
-and the budget prices the model of the route that answers. Two things do not read prompt
-routes yet: the first call above tries the class routes' Claude models only, and the promotion manifest
-checks the prod file's class routes only, so prod's routing file has no prompt routes (follow-up work in
-v1-e09-t12's session report).
+and the budget prices the model of the route that answers.
+
+Since v1-e09-t14 the checks read prompt routes too:
+
+* `doctor --routing-file` shows a `Prompt route` row for each prompt whose route differs from its class's,
+  and one for its repair; `--json` gives them under `routing_file.prompt_routes`. On dev's file:
+
+  ```text
+  Prompt route   card.select: anthropic_api claude-sonnet-5-5, effort high, in place of complex_reasoning's bedrock anthropic.claude-sonnet-4-6
+  Prompt route   card.select's repair (model.repair): on card.select's route, anthropic_api claude-sonnet-5-5, effort high
+  ```
+
+  A prompt on its class's route, card.markup and cite.choose on dev, has no row.
+* The first call above asks each prompt route's Claude model.
+* `doctor --claude` checks Claude Platform on AWS in a prompt route's region as well as a class route's.
+* The prompt-promotion check names prod's prompt routes, and fails one for a card prompt that the card
+  report was not matched against ([prompt-promotion.md](prompt-promotion.md#what-the-check-does), step 7).
+
+Two still do not: the Bedrock first call (`debate_core.integrations.bedrock.first_call`) asks the class
+routes' Bedrock models only, and the promotion manifest's consistency check reads the prod file's class
+routes only. Prod's routing file has no prompt route, and `test_prod_routes_hold.py` fails on one.
 
 A run whose routing file has a prompt route on `anthropic_api` needs the key, as a class route on it
 does. Until a dev build with v1-e05-t25 is installed, the coach runs the installed dev build from

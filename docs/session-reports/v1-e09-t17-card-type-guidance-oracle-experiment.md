@@ -1194,8 +1194,10 @@ reports it then marks. The other committed reports were not checked.
 
 **Session status: PARTIAL.** The Goal stays InProgress. This session checked that both arms record on
 today's answer schemas, and wrote Day 1's block. The operator recorded Day 1 on the synced code on
-2026-12-17, and both recordings reproduce offline. Day 2's block is written. ac1's paired result and
-ac2 stay open.
+2026-12-17, and both recordings reproduce offline. The PM then ruled Q14 A: the remaining days need
+not be separate, so Day 2 records today with the baseline first, and Day 3 on Friday 2026-12-18 with
+the guidance sample first. Day 2's block is written. ac1's paired result and ac2 stay open. Per the
+PM, this branch does not merge before Friday's promotion.
 
 ### The sync
 
@@ -1305,7 +1307,7 @@ lines. The session then replays both recordings offline and writes Day 2's block
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach's approval, and the paired result in docs/data | NOT RUN (half met) | The coach's approval stands (2026-12-15). Day 1 of 3 on the synced code is recorded and reproduces ([Day 1 on the synced code, recorded](#day-1-on-the-synced-code-recorded-2026-12-17)). The paired result needs Days 2 and 3, on two more separate non-Wednesday days. |
+| ac1: the coach's approval, and the paired result in docs/data | NOT RUN (half met) | The coach's approval stands (2026-12-15). Day 1 of 3 on the synced code is recorded and reproduces ([Day 1 on the synced code, recorded](#day-1-on-the-synced-code-recorded-2026-12-17)). The paired result needs Day 2 (today, 2026-12-17, Q14 A) and Day 3 (Friday 2026-12-18). |
 | ac2: on a go, the type wired from `--need` and `--argument` with the no-type fallback; otherwise the report says why | NOT RUN | Depends on ac1's result. Nothing is wired. |
 | Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider -q` → `287 passed in 41.57s` |
 
@@ -1333,7 +1335,14 @@ All after the last code change (`8fc0386`) and the report's first commit (`c3481
 
 ### Deviations
 
-None. No code, prompt, routing, spec or committed report changed.
+* **The recording days are no longer separate (the PM's ruling Q14 A, 2026-12-17).** Q13 A recorded
+  Days 1 to 3 "on three separate non-Wednesday days". Q14 A drops "separate days" and keeps "a pair
+  together": both arms of a day's pair are recorded back to back on the same day. Day 2 records on
+  2026-12-17, the same day as Day 1, with the baseline first. Day 3 records on Friday 2026-12-18 with
+  the guidance sample first, so the arms alternate. No backstop override; the block starts only with
+  at least $4.73 left today. A recording refused at the backstop stops with no report, and is recorded
+  again on the next non-Wednesday day into a fresh root. t20's dev recording runs after Day 2 today.
+  No code, prompt, routing, spec or committed report changed.
 
 ### Day 1 on the synced code, recorded 2026-12-17
 
@@ -1370,39 +1379,80 @@ not the result; the ruled result is the paired comparison of three (Q1 B, Q2 A).
   under the daily backstop and $26.25 under the month-to-date allowance. t20's dev block ($0.50 cap)
   fits today.
 
-### Operator: Day 2 on the synced code (Friday 2026-12-18 or later; not a Wednesday, not Day 1's day)
+### Q14: may the remaining days run on the same day as another? (ruled A, 2026-12-17)
 
-The same block as Day 1's, with `N=2` and two more guards. It stops before any call in any of these
-cases:
+The session asked after Day 1, because Day 2's first block refused to run on Day 1's day. The relay's
+finding: the separate days came from dev's $10 daily backstop, since three pairs (about $10.6) do not
+fit in one day (the original proposal's schedule and Q3 A: "it is the fastest"). The statistical reason,
+Q2 A's "pairing by day keeps day-to-day drift out of the difference", needs each baseline sample
+recorded beside its guidance sample, not the pairs on different days.
+
+**The PM's ruling, 2026-12-17: Q14 A.** Drop "separate days" from Q13 A; keep "a pair together"
+(both arms of a day's pair recorded back to back on the same day). Day 2 runs today, baseline first;
+Day 3 runs Friday 2026-12-18, guidance first, so the arms alternate. Day 2's block is rewritten
+without the same-day guard and keeps the budget check (start only with at least $4.73 left today).
+The change is recorded under Deviations as the PM's ruling. No backstop override. If a call is
+refused at the backstop, that recording stops with no report, and it is recorded again on the next
+non-Wednesday day into a fresh root. t20's dev recording runs after Day 2 today. The branch is not
+merged before Friday's promotion.
+
+The first Day 2 block (written after Day 1, with a same-day guard and the guidance sample first) is
+withdrawn. It was never run.
+
+### Operator: Day 2 on the synced code (today, 2026-12-17; baseline first)
+
+Run it from this worktree before t20's dev recording. It records the baseline sample (card.select
+1.2.0) first. The guidance sample (1.4.0, the coach's types) runs only if the baseline exits 0, so a
+pair is never left half recorded on one day.
+
+It stops before any call in any of these cases:
 
 * on a Wednesday;
 * with a `DEBATE_` override set in the shell;
 * without a dev Bedrock session;
 * if Day 1 on the synced code is not recorded;
-* on the local day Day 1 was recorded, read from its baseline cassette folder's date (2026-12-17);
-* if Day 2 is already recorded;
-* if dev has under $4.73 left today or in the month-to-date allowance.
+* if any of Day 2 is already recorded;
+* if dev has under $4.73 left today or in the month-to-date allowance (the pair's $4.23 plus t20's
+  $0.50 cap).
 
-On a day t20 also records, run this one first. The new guards were tested on their own: today's
-folders stop with `STOP: Day 1 was recorded today; Day 2 records on another day`, a missing Day 1 stops,
-and a Day 1 dated the day before lets the run through. The block parses under `zsh -n` and holds no
-`#`. Expect about $3.55 and 25 to 60 minutes.
+At 00:52 CST dev had $6.30 left today ($3.70 spent), so the check passes with $1.57 to spare. Expect about
+$3.55 and 25 to 60 minutes. Today would then end near $7.25, and about $7.31 with t20's dev recording.
+
+**How it was tested,** with no AWS or model call:
+
+* It parses under `zsh -n` and holds no `#`.
+* A copy with the STS check replaced by `true` and the two recordings by stubs ran the budget check
+  against today's usage log (`dev budget left before the pair: 6.30 USD`):
+  * with a baseline that exits 2, it printed `baseline sample 2 record exit=2` and `NOT RUN: the
+    guidance sample, because the baseline exited 2; paste the lines above`;
+  * with a baseline that exits 0, it ran the guidance stub.
+* Against a stand-in root, it stopped with `STOP: Day 1 on the synced code is not recorded`, and,
+  with `baseline-sample-2` present, `STOP: Day 2 on the synced code is already recorded, in part or
+  whole`.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
-if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ ! -d ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-1 ] || [ ! -d ${HOME}/.debate-intelligence/t17-type-guidance-synced/baseline-sample-1 ]; then echo "STOP: Day 1 on the synced code is not recorded"; elif [ "$(date -r ${HOME}/.debate-intelligence/t17-type-guidance-synced/baseline-sample-1 +%F)" = "$(date +%F)" ]; then echo "STOP: Day 1 was recorded today; Day 2 records on another day"; elif [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-2 ]; then echo "STOP: Day 2 on the synced code is already recorded"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance-synced; N=2; B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | uv run --frozen --project ${W} python -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.73 else "short", f"{m:.2f}")'); if [ "${B%% *}" != ok ]; then echo "STOP: dev has under 4.73 USD left today or in the month-to-date allowance [${B}], the pair's 4.23 plus t20's 0.50 cap"; else echo "dev budget left before the pair: ${B:3} USD"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi; fi
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ ! -d ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-1 ] || [ ! -d ${HOME}/.debate-intelligence/t17-type-guidance-synced/baseline-sample-1 ]; then echo "STOP: Day 1 on the synced code is not recorded"; elif [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/baseline-sample-2 ] || [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-2 ]; then echo "STOP: Day 2 on the synced code is already recorded, in part or whole"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance-synced; N=2; B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | uv run --frozen --project ${W} python -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.73 else "short", f"{m:.2f}")'); if [ "${B%% *}" != ok ]; then echo "STOP: dev has under 4.73 USD left today or in the month-to-date allowance [${B}], the pair's 4.23 plus t20's 0.50 cap"; else echo "dev budget left before the pair: ${B:3} USD"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; E=$?; echo "baseline sample ${N} record exit=${E}"; if [ "${E}" != 0 ]; then echo "NOT RUN: the guidance sample, because the baseline exited ${E}; paste the lines above"; else uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; fi; fi; fi
 ```
 
-**What success looks like:** as for Day 1, with `__sample-2` in every name:
+**What success looks like:**
 
-* the `dev budget left before the pair: … USD` line;
-* each recording's figures line and its `its repairs carried …` lines;
-* `guided sample 2 record exit=0`, then `baseline sample 2 record exit=0`.
+* `dev budget left before the pair: … USD`;
+* the baseline's figures line, any `its repairs carried …` lines, and `baseline sample 2 record exit=0`;
+* the same for the guidance sample, ending in `guided sample 2 record exit=0`.
 
-The exit codes mean what they did for Day 1.
+What the other lines mean:
+
+* `exit=1` means a card quoted text its snapshot does not hold.
+* `exit=2` means the run stopped before scoring, and the line above says why. A `per-day` refusal is
+  the backstop. That recording is then recorded again on the next non-Wednesday day into a fresh root
+  (Q14 A), and the session writes that block.
+* A `NOT RUN:` line means the baseline did not exit 0, so the guidance sample was not started.
+* A `STOP:` line means no call was made.
 
 **Paste back** the budget line, both figures lines, the `its repairs carried` lines and both exit
-lines. The session then replays both recordings and writes Day 3's block.
+lines (or the `NOT RUN:` line). The session then replays both and writes Day 3's block, guidance first,
+for Friday.
 
 ## PM review
 

@@ -1197,8 +1197,11 @@ today's answer schemas, and wrote Day 1's block. The operator recorded Day 1 on 
 2026-12-17, and both recordings reproduce offline. The PM then ruled Q14 A: the remaining days need
 not be separate, so Day 2 records today with the baseline first, and Day 3 on Friday 2026-12-18 with
 the guidance sample first. Day 2 was recorded on 2026-12-17 and reproduces offline. Q16 A then moved
-Day 3 to the same day, under the PM's second and last one-time override, a $13 day. Day 3's block is
-written. ac1's paired result and ac2 stay open. Per the
+Day 3 to the same day, under the PM's second and last one-time override, a $13 day. Day 3 was
+recorded at 11:34 to 11:48 CST. The six samples are committed and pinned, and the paired comparison
+is in docs/data. **Q1 B's rule says go** (+0.068 selection F1 over the 30 cards, not resolved). The
+gain is the dev cards' (+0.117, resolved); held-out falls −0.029, from one uniqueness card. **ac1
+passes.** ac2's wiring waits on the PM's rulings Q17 to Q19, below; the Goal stays InProgress. Per the
 PM, this branch does not merge before Friday's promotion.
 
 ### The sync
@@ -1309,8 +1312,8 @@ lines. The session then replays both recordings offline and writes Day 2's block
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach's approval, and the paired result in docs/data | NOT RUN (half met) | The coach's approval stands (2026-12-15). Day 1 of 3 on the synced code is recorded and reproduces ([Day 1 on the synced code, recorded](#day-1-on-the-synced-code-recorded-2026-12-17)). Day 2 is recorded and reproduces too ([Day 2 on the synced code, recorded](#day-2-on-the-synced-code-recorded-2026-12-17)). The paired result needs Day 3, today under the one-time $13 day (Q16 A). |
-| ac2: on a go, the type wired from `--need` and `--argument` with the no-type fallback; otherwise the report says why | NOT RUN | Depends on ac1's result. Nothing is wired. |
+| ac1: the coach's approval, and the paired result in docs/data | PASS | The coach approved the guidance text on 2026-12-15. The paired result, overall and per type, is in [`docs/data/card-type-guidance-experiment.md`](../data/card-type-guidance-experiment.md): three samples per arm, all recorded on 2026-12-17 and committed ([Day 3, the six reports and the comparison](#day-3-recorded-the-six-reports-committed-and-the-comparison-go-by-q1-b)). |
+| ac2: on a go, the type wired from `--need` and `--argument` with the no-type fallback; otherwise the report says why | NOT RUN | The result is a go by Q1 B. The wiring waits on the PM's rulings Q17 to Q19 (below): the held-out reading, which version a typed cut calls (a dev profile change outside the spec's packages), and how `cut`'s free-text `--argument` and `--need` give a type. Nothing is wired. |
 | Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider -q` → `287 passed in 41.57s` |
 
 ### Checks before the report
@@ -1608,6 +1611,99 @@ root, under the $10 day (Q14 A, Q16 A).
 1. replays the six recordings into the committed reports and pins them;
 2. runs the paired comparison into docs/data and applies Q1 B;
 3. on a go, builds ac2's wiring test-first.
+
+### Day 3 recorded, the six reports committed, and the comparison: go by Q1 B
+
+**Day 3** ran at 11:34 to 11:48 CST, guidance first, under the one-time $13 day. It printed `dev
+budget left before the pair, under the one-time 13 USD day: 6.08 USD`, then both recordings, each
+`record exit=0`:
+
+| Sample 3 | Calls | Repairs | Cost | Selection F1 | Underline recall | Read-text completeness | Refused |
+|---|---|---|---|---|---|---|---|
+| guidance (1.4.0) | 66 | 6 | $1.7910 | 0.624 | 0.353 | 0.407 | 1 (`ld-009`, answers) |
+| baseline (1.2.0) | 68 | 8 | $1.7757 | 0.619 | 0.389 | 0.431 | 0 |
+
+Both carried only card.markup's schema since t13 (`cb8da636…4007`), and both replayed offline and
+reproduced. The day's usage log afterwards showed $10.49 spent, within the one-time $13, with $19.34
+left in the month-to-date allowance. The six recordings cost $10.3499 together.
+
+**The six reports, committed** (`df3eaf1`):
+
+* Each was replayed from its cassette root into `tests/evals/baselines/card_spans/` (`…@high+anthropic.claude-sonnet-4-6__sample-1` to `-3`,
+  for 1.4.0 and 1.2.0), with `--detail` on the recording's folder. Each printed `this replay
+  reproduces the recording`, exit 0. They hold scores, counts and case IDs only.
+* **Pinned as reproducing.** `COMMITTED_REPORTS_REPRODUCE` lists each as `REPRODUCES`, and
+  `COMMITTED_REPORTS_REPAIR_SCHEMAS` gives each `{"card.markup": MARKUP_SCHEMA_SINCE_T13}`, by hand. 23
+  committed reports now: 10 reproduce, 13 records.
+* **Red first:** before the entries, `-k committed_report` gave `1 failed, 47 passed`, at the listing
+  test, for the six unlisted files. After them: `60 passed`.
+* **Planted:** one guidance sample's `repair_schemas` set to the pre-t13 digest gave `2 failed`: its
+  state `DOES_NOT_REPLAY`, not `REPRODUCES`, and the wrong digest. It was restored with `git checkout
+  HEAD --`.
+* `docs/data/card-span-committed-reports.md` lists the six.
+
+**The comparison** (`scripts/compare_card_span_reports.py`, three reports per arm, with the local
+detail). It is written up in [`docs/data/card-type-guidance-experiment.md`](../data/card-type-guidance-experiment.md):
+
+| Q1 B's clause | Measured | Holds |
+|---|---|---|
+| Mean selection F1 difference over the 30 cards above 0 | +0.068 (−0.015 to +0.145) | yes |
+| No type's mean selection F1 worse by more than 0.05 | uniqueness −0.026 (the only one worse); link +0.090, internal-link +0.028, impact +0.165, answers +0.032 | yes |
+| Underline F1 not resolved worse | +0.003 (−0.056 to +0.066) | yes |
+
+**Go, by the rule as ruled.** The per-type figures were recomputed from the six reports, as each card's
+mean of its samples, and match the script's.
+
+**What the rule does not read, and the PM should:**
+
+* **The gain is in-sample.** The guidance paragraphs were drafted from the 20 dev cards' figures (this
+  report's "Decisions and assumptions"). On dev, selection F1 is +0.117 (+0.044 to +0.199), resolved.
+  On the 10 held-out cards it is −0.029 (−0.217 to +0.107).
+* **One card makes the held-out drop.** `pf-014`, a uniqueness card, falls −0.771. In two of its three
+  guidance samples card.select cut an 8,849-character stretch that shares no character with the
+  coach's 3,174-character card. The third shares 1,860 characters. Every baseline sample cut the
+  coach's card (F1 1.0, 1.0, 0.970). The other nine held-out cards average +0.053, and eight of the ten
+  are level or better. It is a case for the coach on the uniqueness paragraph ("start at the first
+  coherent part of the article").
+* **Answers' underline F1 falls 0.052** (0.430 to 0.378). The rule reads underline over the 30 only.
+* **The underline density moves to the coach's:** 0.994 of the coach's against the baseline's 1.200.
+* **Refusals:** three in the guidance arm and two in the baseline, each a failed card.markup repair.
+  With them left out of each card's mean (a check, not the rule), dev is +0.122 and held-out −0.007.
+
+**Checks after the six reports, the pin and the docs** (12:13 CST):
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `103 of 870 test files (11.8%) chosen in 24.8 s from 17 changed files`; `11 workers [4429 items]`; **`1 failed, 4426 passed, 2 xfailed in 100.62s`**, ran to the end. The one failure is the expected `test_an_existing_accepted_report_still_reads_accepted[v1-e09-t17-…]` (this report's PENDING review). Slow tests: `2 test files, pytest exited 0 after 15 s; passed.` |
+| The plan node's command, `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider -q` | `287 passed in 21.77s` |
+| `ruff format --check .`; `ruff check .` | `2424 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` | `0 errors, 0 warnings, 0 informations` |
+| `lint-imports`; `scripts/validate_specs.py` | `Contracts: 22 kept, 0 broken.`; `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+| `docs_index.py --check-descriptions`; `check_links.py`; `check_command_blocks.py --base origin/dev` | `All 84 indexed documents under docs/ have a description`; `OK: 4369 relative links and anchors in 791 Markdown files`; OK, no comments in 804 shell code blocks |
+
+### What the wiring needs decided (Q17 to Q19, for the PM)
+
+Building ac2 test-first turned up three things the spec does not settle. Each changes what is built,
+so they go to the PM before the build. The relay below carries them; nothing is wired yet.
+
+* **The held-out reading (Q17).** The rule says go. The out-of-sample split does not show the gain,
+  though one card explains it.
+* **Which version a typed cut calls, and where that is set (Q18).**
+  * Q7 A keeps an untyped cut on today's version. Dev's `models.card_select_version` is 1.2.0; prod
+    cuts with the promoted 1.1.0 and refuses that setting. Neither version reads a type, and
+    `CardSelector` refuses a type for a version that cannot read one.
+  * So a typed cut needs a version of its own. Making it reach card.select in dev means changing
+    `config/profiles/dev.toml`, which is not in `constraints.packages`.
+  * A typed cut in prod that called 1.4.0 would change what prod cuts without a promotion.
+* **How `cut` gives a type (Q19).**
+  * `cut --argument` and `cut --need` are free text: `--argument "Conservation DA"`, and `--need` the
+    claim itself. Neither is a taxonomy id, so `cut --need` names no type.
+  * `search --argument` and `--need` are taxonomy ids:
+    * the DA and advantage family's needs are `uniqueness`, `link`, `internal-link`, `impact` and
+      `answers`, the five tested types by name;
+    * the kritik family's (`k`) are `link`, `impact`, `alternative`, `framework` and `answers`;
+    * framework, theory and counterplan needs (`framework-good`, `interpretation`, `standards`,
+      `voters`, `solvency`, `net-benefit`, `competition`) are not card types.
 
 ## PM review
 

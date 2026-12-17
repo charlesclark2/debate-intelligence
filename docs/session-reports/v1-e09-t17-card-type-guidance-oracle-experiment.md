@@ -1897,9 +1897,24 @@ not among the 119.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-17. The session recorded the review at the PM's request, as the PM
+wrote it.
 
 **Notes:**
+
+* ac1 PASS per Q17 A: go by Q1 B (selection F1 +0.068 [−0.015, +0.145]; no type worse than 0.05;
+  underline not worse). The paired result, the known limits and the coach's `pf-014` answer are in
+  `docs/data/card-type-guidance-experiment.md`.
+* ac2 PASS: red 75 failed / 71 passed / 1 error on the skeleton, green 146 passed, the changed files in
+  full 757 + 218 passed, 13 of 13 planted breaks caught. The node passes (365 passed).
+* Deviations CONFIRMED: the packages gain `config/profiles/dev.toml` and
+  `tests/smoke/test_cut_smoke.py` (Q18 A); the type refusal moves from `select()` to the selector's
+  construction and the container (Q18 A's "unset sends no type"); the whole default selection is left
+  to the pull request's `ci` (agreement 10), with the 119 directly reached files run to the end (3067
+  passed) and their slow tests (12 passed).
+* Day 3's one-time $13 override (Q16 A) is recorded; the $10 backstop holds for every later recording.
+* Follow-ups are already filed in PM batch 2026-12-17b: the kritik set, the untyped cut's start in
+  code, the `pf-003` label, and the `pf-014` uniqueness rule for v1-e09-t19 or v1-e09-t25.

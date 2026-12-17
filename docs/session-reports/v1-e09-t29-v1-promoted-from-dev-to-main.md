@@ -6,35 +6,62 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t29-v1-promoted-from-dev-to-main` |
-| Session status | PARTIAL: stopped at the proposal, for the PM's ruling <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the runbook is written to the PM's rulings; Thursday's operator checks, then Friday's promotion, are next <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-As asked, this session stopped at a proposal. Nothing is changed outside this report: no runbook,
-no spec, no prompt, no route, no push, no AWS call and no model call. The proposal below gives the
-promotion checklist in order, which steps belong to the operator, the command blocks, and the cost,
-time, risk and rollback of each step. It ends with nine questions for the PM.
+The PM ruled the proposal on 2026-12-17, with Q1 and Q5 amended to promote as soon as V1 is ready:
+a target of Friday Dec 18, a fallback of Tuesday Dec 22. The checklist is now
+[`docs/runbooks/dev-to-main-promotion.md`](../runbooks/dev-to-main-promotion.md) (Q6 A). It holds
+the order every promotion follows, the rollback piece by piece, and December's steps, from
+Thursday's read-only checks to what waits on a stable tag, with a record table. The same commit
+corrects three documents the proposal found wrong (Q6 A).
 
-What the PM should read first:
+**Thursday's checks.**
 
-* **No stable tag can be cut in this window.** The version source is `1.1.0`, and
-  `check_stable_release.py` refuses `v1.1.0` while release v1.1's epics (E29, E30, E31, E34) are
-  `Pending` and its CHANGELOG section says "Not yet released". So three prod halves wait on
-  `v1-e09-t06`, not on this promotion: t08's first prod cut, t02's prod apply B (the deploy script
-  refuses a dev pre-release for prod), and t06's own install. ac2 allows "the reason it waits"
-  (Q3).
-* **The promotion changes nothing in prod by itself.** No workflow deploys on a merge to `main`.
-  Prod moves only through the operator's prod plan and apply, `site_deploy.sh prod`,
-  `tub_deploy.sh prod` and the hand publish. Each of those is a step below, and each can be held.
-* **The prompt-promotion gate passes dev against main today**, by the first-promotion path (main
-  has no `config/promoted.yaml`). It needs no `coach-approved` label, because main has no
-  thresholds file. Prod selects on Sonnet 4.6 with card.select 1.1.0 and has no prompt route.
-* **Dec 23 is a Wednesday.** The spec plans the promotion for "about Dec 22-23". The prod plan and
-  apply, t16's publish and t07's probe all refuse a Wednesday. I propose Tuesday Dec 22 for the
-  promotion, and the next non-Wednesday day for the hand publish (Q1).
-* **The consent references need no separate step.** `dev..main` holds no commit that `dev` lacks,
-  so the promotion's merge takes dev's `site/content/media-consent.yaml` whole: Yvette MC-2026-004,
-  Astrid 005, Julia 006, Ian 007. They reach the public site with the prod site deploy.
+* **The prod build of dev's site passes offline**, run by the session. The runbook's T1 run from
+  `dev-preview` is the operator's record.
+* **The prod baseline plan (T2) and the dev preview (T3) are the operator's.** Their blocks are
+  under Operator follow-ups.
+
+Nothing has been pushed, merged, deployed, applied or called. Since the ruling, no prompt, route or
+spec has changed. The Goal stays `InProgress`: ac1 waits on the PM's read of the runbook, and ac2
+and ac3 on Friday's steps.
+
+**What in V1 is not ready for Friday** (the PM's question):
+
+* **A stable release.** No tag can be cut. The version source is `1.1.0`, and
+  `check_stable_release.py` refuses `v1.1.0` while E29, E30, E31 and E34 are `Pending` and the
+  CHANGELOG says "Not yet released". So the coach's CLI install, t08's prod cut and t02's prod run
+  image wait on `v1-e09-t06` (Q3 A). Friday promotes `main` and prod's infrastructure, site and
+  routes. It cannot put prod's routes into anyone's installed CLI.
+* **The student beta on prod.** It needs the hand publish (t16), then evidence-search.md's items 9
+  to 12. "The next non-Wednesday day after the merge" is Saturday Dec 19, the first day of Blake,
+  so the publish realistically falls on Tuesday Dec 22 or later (Deviations).
+* **Nothing I can see blocks Friday's promotion itself.** The gate passes, the site's prod build
+  passes, and `main` holds nothing `dev` lacks. Three things on the day can still stop it: T2 (drift),
+  `ci`'s whole selection on the PR, which no session has run, and `validate-dev` on Friday's head.
+  Each is a stop in the runbook.
+
+## The PM's rulings (2026-12-17)
+
+As they reached the session, which records them unchanged:
+
+> PM amendment, 2026-12-17, replacing Q1 and Q5. The coach wants the promotion as soon as V1 is
+> ready, not after Blake.
+> Q1 (amended): the earliest ready day, target Fri 2026-12-18: merge, prod plan/apply, site deploy
+> (after the coach's phone check of the dev preview), the prompt-promotion re-add and t20's first
+> calls. If any read-only check on Thursday fails or the window doesn't fit Friday, stop and tell
+> the PM; the fallback is Tue 12-22. t16's hand publish on the next non-Wednesday day after the
+> merge.
+> Q5 (amended): Thursday 12-17: the runbook, the prod build of dev's site and the read-only prod
+> baseline plan (expect "No changes."); report what they show before any Friday step. Say in the
+> report what in V1 is not ready for Friday, if anything.
+> Q2's dev hold starts at Friday's validate-dev reading; t17 and t20 don't merge before then. Other
+> rulings stand.
+
+"Other rulings stand": no other ruling text reached the session, so I built on the proposal's
+recommendations, Q2 to Q4 and Q6 to Q9 all **A**. The PM corrects this if that is not what was meant.
 
 ## The proposal (2026-12-16), for the PM's ruling
 
@@ -399,20 +426,35 @@ merge costs the next promotion a revert of the revert.
 
 | Node | Status | Notes |
 |---|---|---|
-| `promotion-checklist` | IN PROGRESS | The proposal is above. The runbook follows the PM's ruling. |
-| `promotion-and-prod-halves` | NOT STARTED | Depends on the ruled checklist. |
+| `promotion-checklist` | WRITTEN, for the PM's read | The proposal was ruled on 2026-12-17. [`docs/runbooks/dev-to-main-promotion.md`](../runbooks/dev-to-main-promotion.md) follows the ruling. |
+| `promotion-and-prod-halves` | NOT STARTED | Thursday's checks T1 to T3, then Friday's F1 to F13, all the operator's. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the promotion checklist is in docs/runbooks, ruled by the PM before the promotion, and lists each prod half with its task, order and check, the prompt-promotion re-add and the consent references | NOT RUN | The proposal is above, awaiting the ruling. No runbook is written yet. |
-| ac2: the promotion PR merged with validate-dev green, prod deployed, prod's smoke passed, and each prod half's check recorded (or the reason it waits) | NOT RUN | The operator's, after the ruling (P3 to P15, N1, N2). |
-| ac3: protect-main requires prompt-promotion again, read back from the ruleset | NOT RUN | The operator's, at P8, after the merge. |
-| Node `promotion-checklist`: Checklist ruled | NOT RUN | Awaiting the PM. |
-| Node `promotion-and-prod-halves`: Prod caught up | NOT RUN | After the ruling. |
+| ac1: the promotion checklist is in docs/runbooks, ruled by the PM before the promotion, and lists each prod half with its task, order and check, the prompt-promotion re-add and the consent references | NOT RUN | The runbook is written to the ruling of 2026-12-17. It lists every prod half with its task, step, order and check ("The prod halves at a glance"), the re-add (F6) and the consent references (F10). It passes once the PM has read the written runbook before Friday. |
+| ac2: the promotion PR merged with validate-dev green, prod deployed, prod's smoke passed, and each prod half's check recorded (or the reason it waits) | NOT RUN | Friday's F1 to F12, then the hand publish. The reasons t08, t02 and t06 wait are in the runbook ("Later"). |
+| ac3: protect-main requires prompt-promotion again, read back from the ruleset | NOT RUN | The operator's, at F6, after the merge. |
+| Node `promotion-checklist`: Checklist ruled | NOT RUN | The proposal is ruled; the PM's read of the runbook closes it. |
+| Node `promotion-and-prod-halves`: Prod caught up | NOT RUN | Friday onward. |
 
-Measurements taken for the proposal (local, read-only, no network):
+**Thursday's check the session could run itself.** The prod build of `dev`'s site, offline, in this
+worktree. Its `site/` is identical to `origin/dev` (`git diff --quiet origin/dev HEAD -- site`).
+`pnpm --dir site install --frozen-lockfile --offline` (3.2 s), then
+`NEXT_TELEMETRY_DISABLED=1 SITE_ENV=prod SITE_URL=https://wfbdebate.com .venv/bin/python
+scripts/hard_stop.py 115 pnpm --dir site build` → exit 0:
+
+* 20 static pages, `/donate` among them;
+* no guard warning or error;
+* the `postbuild` check: `donate page check: passed (policy 1.0, check instructions shown verbatim,
+  no payment link).`
+
+The consent and publishing guards are fatal in a prod build, so they passed on dev's references.
+The operator's T1 runs the same build from `dev-preview` as the runbook's record. T2 and T3 need AWS,
+so they are the operator's.
+
+Measurements for the proposal (local, read-only, no network):
 
 * `git rev-list --count origin/main..origin/dev` → `391`; `origin/dev..origin/main` → `0`.
 * `git log --first-parent origin/main..origin/dev` → 234 merges, 128 task ids.
@@ -423,45 +465,112 @@ Measurements taken for the proposal (local, read-only, no network):
 * `DOCX_PARSER_VERSION`: `origin/main` `2026.10.27-docx-7`, `origin/dev` `2026.11.03-docx-9`.
 * `packages/debate_cli/pyproject.toml` version `1.1.0`; the only stable tag is `v1.0.0`; E29, E30,
   E31 and E34 are `Pending`.
-* The checks before this report: `uv run scripts/affected_tests.py` chose 49 of 868 test files from
-  the 2 changed files, and `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py
-  --run --slow` ran them to the end: `2394 passed in 111.50s`, exit 0. No selected file held a slow
-  test. Also `scripts/check_command_blocks.py --base origin/dev` (OK, 785 blocks),
-  `scripts/check_links.py` (OK, 4312 links) and `scripts/validate_specs.py` (OK, 677 tasks), all
-  exit 0. No Python changed, so ruff, pyright and lint-imports have nothing new to check.
 * `prod-deploy` is on `main` at `47a9e62`, holds `infrastructure/envs/prod/owner.auto.tfvars`
   (checked for existence only), and has an initialised `envs/prod`.
 
+**The checks before this report**, after the last change:
+
+* `uv run scripts/affected_tests.py` chose 102 of 868 test files from 6 changed files.
+* `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` ran to
+  the end: `3851 passed in 218.58s`, exit 0.
+* The slow tier reached two files. Their only slow tests are the two Lambda-image SQLite checks
+  that are left to validate-dev, so `no tests ran`, which the script reads as passed.
+* The proposal's earlier run, on the report alone: 49 files, `2394 passed in 111.50s`.
+* `scripts/check_command_blocks.py --base origin/dev`: OK, 798 blocks.
+* `scripts/check_links.py`: OK, 4336 links and anchors.
+* `scripts/validate_specs.py`: OK.
+* No Python changed, so ruff, pyright and lint-imports have nothing new to check.
+
 ## Files changed
 
-* `docs/session-reports/v1-e09-t29-v1-promoted-from-dev-to-main.md`: this proposal.
+* `docs/runbooks/dev-to-main-promotion.md` (new): the promotion's order, the rollback, and
+  December's checklist with its record.
+* `docs/process/branching-and-environments.md`: the Environments table's Deploy row. In V1 nothing
+  deploys on a merge; the automatic deploy is V2's plan.
+* `docs/runbooks/bedrock-access.md`: in the promotion's own worktree, skip the prod worktree block,
+  so `prod-deploy` stays on `main`.
+* `docs/runbooks/run-lock-conditional-writes.md`: prod has had the deny since 2026-11-03, so the
+  prod pass is the probe alone, from `main`.
+* `docs/session-reports/v1-e09-t29-v1-promoted-from-dev-to-main.md`: this report.
 
 ## Deviations from the spec
 
-None so far. The spec places the promotion "about Dec 22-23", and Dec 23 is a Wednesday, the day
-every prod step refuses. Q1 proposes Dec 22.
+* **Timing.** The spec's comment plans the promotion "after the Blake tournament … about Dec
+  22-23". The PM's amendment of 2026-12-17 moves it to Friday Dec 18, with Dec 22 as the fallback.
+  I left the spec unchanged; amending it is the PM's.
+* **The hand publish's day.** The ruling puts it on "the next non-Wednesday day after the merge".
+  After a Friday merge that is Saturday Dec 19, the first day of Blake. The publish takes 1.5 to 2.5
+  hours of the operator's attention, so the runbook names Tuesday Dec 22 as the first day after
+  Blake, and leaves Saturday to the coach's choice. The PM rules if Saturday is meant.
 
 ## Decisions and assumptions
 
-* **Stopped at a proposal**, as asked. No runbook, spec or code is changed until the ruling.
-* **Research was split** across three read-only reading passes (model routes, cloud caselist, and
-  release, pilot and site). I checked the claims the checklist rests on myself: the routing files
-  the prod grant reads, the image digest default, the prod `envs` diff, the parser versions, the
-  stable-release epics rule, and the consent diff.
-* **Cost estimates** for N2's S3 transfer are not measured. Every other figure is from the cited
-  report or runbook.
+* **"Other rulings stand"** is read as the proposal's recommendations: Q2 to Q4 and Q6 to Q9, all
+  **A**. No other ruling text reached the session.
+* **The runbook cites the long check blocks by section rather than copying them**, so each has one
+  copy. The new blocks are only those no runbook had: the baseline plan, the head reading, the
+  pull request, the sweep, the merge, the promotion's plan and apply, and the consent record.
+* **The pull request's body is written on Friday from F1's output**, because the task list and
+  the dev build depend on Friday's head.
+* **Research was split** across three read-only reading passes. I checked the claims the
+  checklist rests on myself.
+* **Cost estimates** for the hand publish's S3 transfer are not measured. Every other figure comes
+  from the cited report or runbook.
 
 ## Operator follow-ups
 
-None to run yet. B3 and B4 run after the PM's ruling, and the rest on the ruled day.
+Thursday Dec 17, all read-only for prod: T1, T2 and T3 of
+[the runbook](../runbooks/dev-to-main-promotion.md#thursday-2026-12-17-the-read-only-checks), in
+order. Paste each result back before any Friday step.
+
+**T1. The prod build of `dev`'s site** (~1 min). Where: `dev-preview`. Success looks like the build
+completing, then `donate page check: passed (…)`.
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/dev-preview
+git fetch origin
+git switch --detach origin/dev
+pnpm --dir site install --frozen-lockfile
+SITE_ENV=prod SITE_URL=https://wfbdebate.com pnpm --dir site build
+```
+
+**T2. Prod's baseline plan, not saved** (~2 min). Where: `prod-deploy`. Success looks like `main`'s
+head on the log line, nothing from `git status`, then `No changes.` Anything else: send the `Plan:`
+line and `grep -E '^  # ' /tmp/prod-baseline-plan.txt` to the PM, and stop.
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/prod-deploy
+git pull --ff-only
+git log -1 --oneline
+git status --porcelain
+aws sso login --sso-session debate
+if env | grep -qE '^(TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a Terraform override is set in this shell"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod plan -input=false -no-color | tee /tmp/prod-baseline-plan.txt | tail -3; fi
+grep -E '^Plan:|No changes|must be replaced|will be destroyed' /tmp/prod-baseline-plan.txt
+```
+
+**T3. The dev preview, for the coach's phone check** (~5 min). Where: `dev-preview`, after T1. It
+changes the dev site only. Success looks like `Deployed <sha> to dev: https://dev.wfbdebate.com`,
+then `All N checks passed.`, then the commit to keep for Friday.
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/dev-preview
+aws sso login --sso-session debate
+scripts/site_deploy.sh dev
+uv run scripts/site_smoke.py --env dev --url https://dev.wfbdebate.com --expect-sha "$(git rev-parse HEAD)"
+git rev-parse HEAD
+```
+
+Friday's blocks (F1 to F13) are in the runbook, each to be run on the PM's go after Thursday's
+results.
 
 ## Follow-up work
 
 * The promotion template's checklist should name `prompt-promotion` (`.github/`, outside this task;
   t04's follow-up).
-* Release numbering and the coach's install (`v1-e09-t06`, Q3).
-* bedrock-access.md's prod first-call worktree block and run-lock-conditional-writes.md's prod pass,
-  if Q6 is not A.
+* Release numbering and the coach's install (`v1-e09-t06`, Q3): no stable tag can be cut until
+  it is settled.
+* The stale figures in t08's report ($3 a day) and t20's ($50 a month), and t02's open row
+  (`17 to add`): the PM's, in those tasks' records.
 
 ## PM review
 

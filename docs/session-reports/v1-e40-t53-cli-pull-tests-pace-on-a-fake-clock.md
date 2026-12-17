@@ -313,8 +313,8 @@ the test's clock nothing else moves it, so every wait is the whole interval.
 | ac1: no real-clock pacing sleep, by a guard test shown failing first | PASS | Five guards, red against the do-nothing helper (`5 failed`, `assert 0.0 == 2.0 ± 2.0e-06`), green after (`5 passed in 1.54s`), and each red alone with its own call site disabled ("The red runs"). The probe after: 0.021 s really spent across 183 waits in the four files, 0.19 s across bucket_mode's 1,126, none in the six other API files. |
 | ac1: wall time before and after recorded | PASS | "Before and after": serial 91.6 s → 9.3 s; `-n auto` 14.70 s → 4.39 s; bucket_mode 129.88 s → 114.30 s (already paced; load noise). |
 | Node criterion: `uv run pytest packages/debate_cli/tests/commands -k caselist` | PASS | On `4a632e0`, `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_cli/tests/commands -k caselist` → `271 passed in 20.52s`, exit 0. |
-| Affected set before the report | AFFECTED_STATUS | AFFECTED_EVIDENCE |
-| Whole-repo checks | PASS | On `4a632e0`: `ruff format --check .` → `2417 files already formatted`; `ruff check .` → `All checks passed!`; `pyright` (whole project) → `0 errors, 0 warnings, 0 informations`; `lint-imports` → `Contracts: 22 kept, 0 broken.`; `uv run scripts/validate_specs.py` → VALIDATE. |
+| Affected set before the report | PASS | After the last code change (`4a632e0`), at load 17.8 at the start and 45.9 at the end: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` → `97 of 870 test files (11.1%) chosen in 24.0 s from 8 changed files`, `3540 passed in 245.73s`, "Slow tests: none of the selected files holds one this run takes.", exit 0. The branch touches no shared test ground. |
+| Whole-repo checks | PASS | On `4a632e0`: `ruff format --check .` → `2417 files already formatted`; `ruff check .` → `All checks passed!`; `pyright` (whole project) → `0 errors, 0 warnings, 0 informations`; `lint-imports` → `Contracts: 22 kept, 0 broken.`; `uv run scripts/validate_specs.py` → `OK: 740 files, 41 epics, 677 tasks, 22 releases`, after the Goal phase was set to Succeeded. |
 
 ## Files changed
 

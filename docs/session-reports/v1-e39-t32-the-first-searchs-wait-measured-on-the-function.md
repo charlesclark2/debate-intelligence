@@ -691,6 +691,84 @@ not a search, or a search whose query line did not land in it. Tab 1's 206 ms th
 an environment already holding the index. Which request it was is read next (R2-6), from each
 request's shape only: its time, duration, cold start, and each line's level and logger, never its text.
 
+**R2-6: each request's shape.** A one-off read (`request_shapes.py`, in the session's scratchpad, not
+committed; tried first on hand-written events with a planted `WARNING` text, which it did not print). It
+prints per request its start after the window's start, `Duration`, `Init Duration`, and each line as a
+Lambda platform word or `<LEVEL> <logger> [loaded|parts|answered|closed|other]`. Read-only,
+`debate-admin`, run by the operator. In seconds after 23:29:12Z, when environment 1 started (the
+operator's start file says 18:09:02Z; nothing reached the function in between, so the round was cold):
+
+| Seconds | Environment 1 | Environment 2 |
+|---:|---|---|
+| 0.0 | cold start 2,270 ms, then a 5 ms request | |
+| 24.4 | 525 ms, no app line | |
+| 25.1 | 11,086 ms: `loaded`, `parts`, no `answered` | |
+| 36.2, 40.8, 44.1 | 4, 16 and 5 ms, no app line | 36.6: cold start 2,296 ms, then 10,893 ms: `loaded`, `parts`, `answered` |
+| 59.4, 70.0 | | 84 and 86 ms: `answered` each |
+
+The operator's account matches: the first page was a tab left on a card, sent to sign-in and back.
+So environment 1's load was a card page's, after sign-in, and tab 1's search was one of environment 2's
+two warm searches (84 or 86 ms on the function, 206 ms in the browser). Environment 2 is a true case
+(ii): a search as a new environment's first request.
+
+**What round two measured.**
+* **Case (ii), a search: 10.89 s, 13.19 s with the cold start**, over 8 s by 2.89 s (5.19 s with it).
+* **The first page after sign-in was a card's: 11.09 s**, over 8 s by 3.09 s. A student who follows a
+  card link after a cold start waits this long, so it is a real first wait, but it is not a search.
+  Case (i) as a search stands from round one: 11.75 s, on the same index and an image whose load did the
+  same work.
+* **The load, by part**, from both environments: gunzip 6.81 and 6.85 s (63 to 65% of the load); file
+  writes 1.55 and 1.52 s; the file's sha256 0.95 and 0.94 s; reading the object 1.01 and 0.77 s; the
+  object's sha256 0.41 and 0.46 s; the manifest and open under 0.1 s.
+
+**The script called the card page a first search.** That was this task's mistake. It had a test
+pinning the same wording for a card page, and called that page's request case (i), a first search. Fixed
+in `814b094`, test first:
+* Red: the card-page test's expected lines now say `the first page to need the index was not a search
+  (a card's)`, `query: none, this request was not a search`, `first page: ...`, and a summary counting
+  it apart (`First searches measured: 0, and 1 first page that was not a search, ...`). A second test
+  puts a card page as a new environment's first request (case (ii)) beside a two-tab round, with figures
+  worked out by hand (7.00 s at 1,043,304,448 bytes is 6.71 s per GB, 11.41 s at 1.7 GB, first page
+  11.71 s). `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest
+  tests/scripts/test_first_search_wait.py -q -n 0 --tb=line` → `2 failed, 11 passed`, both at the
+  heading's wording.
+* Green: `13 passed`; then a third test for two such pages' plural wording → `14 passed in 0.13s`.
+* Mutants, eight, each run against the test file and the file restored after (scratchpad
+  `mutants.py`): searched always; the card page's case (ii) heading as case (i); the summary dropping
+  other pages; the verdict always `first search`; the plural always singular; the search count counting
+  every kind; every kind a search; the query line ignoring whether it searched. **8 of 8 caught, each
+  at an assertion** (1 to 3 tests failing each; no other error).
+* The runbook's procedure now says to sign in from a new tab, not one left on a card, and what the
+  new heading and summary mean.
+* `uv run ruff format` / `ruff check` on both files: clean. `uv run pyright` (the whole project, as
+  CI): `0 errors`. Pyright on `scripts/first_search_wait.py` named directly reports
+  `"splitlines" is not a known attribute of "None"` at `__doc__.splitlines()`. That line predates this
+  fix (the same error on `HEAD~1`'s file) and is outside CI's pyright scope (`[tool.pyright] include`
+  is `packages`, `tests/architecture`, `tests/smoke`).
+
+**Recorded** in [the first-search table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start):
+round two's two rows, and round one's image digest, now known from R2-1 (`ef3f4502...`, commit
+`0d81c542`; dev ran it from 2026-11-12 until round two's deploy).
+
+### The load fix: what round two's parts say, for the PM
+
+Gunzip alone is 6.8 s. Everything else together is 4.0 s. With the cold start (2.3 s) and the rest of
+the request (0.3 s), case (ii) cannot get within 8 s while gunzip stays at 6.8 s, even if every other part
+went to zero (6.8 + 0.3 + 2.3 = 9.4 s). So the fix has to change how the bytes are inflated. Removing
+other parts can only add to that.
+
+| Change | What it removes, from round two's parts | Changes the index format | Measured? |
+|---|---|---|---|
+| Overlap reading, hashing and writing with gunzip, in threads (zlib and hashlib release the GIL on large buffers) | up to 3.9 s of the 4.0 s besides gunzip; the load becomes about gunzip's 6.8 s | no | no |
+| Drop the file's sha256 (the object's sha256 already checks the bytes the file is inflated from) | 0.95 s | the manifest's file digest goes unused | no |
+| A faster inflater for the same gzip (zlib-ng or ISA-L, as a wheel for arm64) | some of the 6.8 s; how much on Graviton is unknown | no | no |
+| Compress the index with zstd instead of gzip | most of the 6.8 s, if zstd inflates as fast here as it usually does (several times gzip's speed) | yes: publish, manifest and holder; a new dependency in `debate_core` | no |
+
+None of these is measured. The parts show where the time goes, not how fast a different
+inflater would be on this function. Offline, a measurement would inflate today's 501 MB object with
+gzip, zlib-ng and zstd in the local arm64 run image (the `debate-dev-caselist-run` image,
+with `--network none`). That would turn the table's last column into figures before anything changes on the function.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

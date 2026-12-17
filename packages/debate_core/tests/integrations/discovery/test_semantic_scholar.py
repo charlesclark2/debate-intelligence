@@ -1214,12 +1214,11 @@ def every_answer_refused(
     status: int = 429,
     retry_after: str | None = None,
     draw: Callable[[], float],
-    then_at: float | None = None,
 ) -> Coroutine[Any, Any, tuple[list[float], list[tuple[str, float]], ProviderHealth]]:
     """Eight queries at once to the keyless adapter in the registry's wrapper, every answer `status`.
 
     When each request reached Semantic Scholar, how each query ended (the error's type) and when, on
-    the loop's virtual time, and the health after; with `then_at`, a ninth query asked at that second.
+    the loop's virtual time, and the health after.
     """
 
     async def search() -> tuple[list[float], list[tuple[str, float]], ProviderHealth]:
@@ -1250,28 +1249,28 @@ def every_answer_refused(
             return "answer", (clock.now() - NOW).total_seconds()
 
         ended = list(await asyncio.gather(*(one(query) for query in queries(8))))
-        if then_at is not None:
-            await asyncio.sleep(then_at - (clock.now() - NOW).total_seconds())
-            ended.append(await one(CARBON_CAPTURE))
         return sent, ended, provider.health()
 
     return search()
 
 
-def test_the_nights_case_sends_one_request_and_none_inside_its_hold() -> None:
+def test_the_nights_case_sends_two_requests_and_none_inside_the_second_hold() -> None:
     """Written by hand. Eight queries at once at one every 1.1 s, every answer a 429 with no Retry-After
     a quarter second after its request, the default 10 s timeout. The first is sent at 0 s and
     refused at 0.25 s: held 2 s lengthened by a quarter (draw 0.5), until 2.75 s. The second's turn
-    comes at 1.1 s, inside the hold: refused, never sent, and the six behind it get their turns at once
-    and are refused at 1.1 s too. One failure, seven skips, the breaker closed. On 2026-11-11 all of
-    them were sent, a second apart. A ninth query asked when the hold ends, at 2.75 s, is sent then;
-    its 429 at 3 s is the second in a row, held 4 s lengthened by a quarter, until 8 s."""
-    sent, ended, health = run_in_virtual_time(every_answer_refused(draw=lambda: 0.5, then_at=2.75))
+    comes at 1.1 s, inside that first hold, which ends long before the call stops being worth sending:
+    it waits, keeping its place, and is sent at 2.75 s (v1-e08-t32; until then it was refused at its
+    turn). Its 429 at 3 s is the second in a row, held 4 s lengthened by a quarter, until 8 s. The
+    third's turn comes at 3.85 s, a pace after the second was sent, inside that hold: refused, never
+    sent, and the five behind it at once. Two failures, six skips, the breaker closed. On 2026-11-11 all
+    eight were sent, a second apart."""
+    sent, ended, health = run_in_virtual_time(every_answer_refused(draw=lambda: 0.5))
     assert sent == [0.0, 2.75]
-    assert ended == [("ProviderRateLimited", 0.25)] + [("ProviderRateLimited", 1.1)] * 7 + [
-        ("ProviderRateLimited", 3.0)
-    ]
-    assert (health.error_count, health.skipped_count, health.success_count) == (2, 7, 0)
+    assert (
+        ended
+        == [("ProviderRateLimited", 0.25), ("ProviderRateLimited", 3.0)] + [("ProviderRateLimited", 3.85)] * 6
+    )
+    assert (health.error_count, health.skipped_count, health.success_count) == (2, 6, 0)
     assert (health.consecutive_failures, health.state) == (2, BreakerState.CLOSED)
     assert health.rate_limited_until == NOW + timedelta(seconds=8)
 
@@ -1308,10 +1307,11 @@ def test_a_retry_after_holds_semantic_scholar_for_its_seconds_and_its_queue_is_r
 
 
 def test_the_nights_search_names_semantic_scholar_rate_limited_on_every_query() -> None:
-    """Through the registry and the fan-out, every answer a 429 with no Retry-After: one request, and
-    every one of the eight queries is recorded `rate_limited`, so the footer names the provider rate
-    limited and a search with no other provider fails. The first hold is at least 2 s, so the count
-    does not depend on the draw."""
+    """Through the registry and the fan-out, every answer a 429 with no Retry-After: two requests, the
+    second sent once the first hold ended (v1-e08-t32), and every one of the eight queries is recorded
+    `rate_limited`, so the footer names the provider rate limited and a search with no other provider
+    fails. The first hold is 2 to 3 s and the second at least 4 s, longer than the 1.1 s pace, so the
+    count does not depend on the draw."""
 
     async def search() -> tuple[list[str], SearchState]:
         clock = EventLoopClock(NOW)
@@ -1335,7 +1335,7 @@ def test_the_nights_search_names_semantic_scholar_rate_limited_on_every_query() 
         return asked, await stage.run(state)
 
     asked, searched = run_in_virtual_time(search())
-    assert asked == ["capture query 1"]
+    assert asked == ["capture query 1", "capture query 2"]
     statuses = searched.provider_statuses
     assert [status.outcome for status in statuses] == [ProviderOutcome.RATE_LIMITED] * 8
     assert search_status(statuses) is SearchStatus.FAILED

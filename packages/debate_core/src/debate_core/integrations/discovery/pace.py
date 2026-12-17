@@ -37,6 +37,13 @@ so the next call in line gets its look at once, tells the listener the wait ende
 :attr:`TurnOutcome.REFUSED`, and raises the listener's exception from the `async with`. The block's
 body, the adapter's send, never runs. A turn taken with no listener is never refused.
 
+**A turn deferred** (v1-e08-t32). The listener is told the call's deadline, and may answer with a time
+instead: the call is not sent before then. It keeps its place at the head of the line, so no call
+behind it is released first, and the pacer asks the listener again at that time, or, when the time is
+past the deadline, waits until the deadline and answers it "not asked". The wrapper defers a call
+whose turn comes inside a provider's first rate-limit hold, when the hold ends before the deadline,
+instead of refusing it.
+
 **When a call is too late to send.** An adapter usually wants a call sent only while its answer
 could still come back within the wrapper's timeout. :class:`AnswerTimes` keeps the time each answer
 took and gives the **reserve** to keep back for one: the median of the last
@@ -180,10 +187,13 @@ class PaceListener(Protocol):
         """The call left the queue, and how."""
         ...
 
-    def turn_came(self) -> None:
-        """The call's turn has come and it is about to be released: raise to refuse it.
+    def turn_came(self, deadline: datetime) -> datetime | None:
+        """The call's turn has come and it is about to be released: raise to refuse it, or defer it.
 
-        Whatever this raises is raised from the turn's `async with`, and nothing is sent.
+        `deadline` is when the call stops being worth sending. Whatever this raises is raised from the
+        turn's `async with`, and nothing is sent. A time returned defers the call to then: it keeps its
+        place in line and is asked again then, or, past `deadline`, is not asked (v1-e08-t32). `None`
+        releases it.
         """
         ...
 
@@ -248,8 +258,10 @@ class Pacer:
                 concurrency = self._pace.concurrency
                 free = concurrency is None or self._in_flight < concurrency
                 if free and now >= ready_at:
-                    if listener is not None:
-                        _ask(listener)
+                    not_before = None if listener is None else _ask(listener, deadline)
+                    if not_before is not None and not_before > now:
+                        await self._sleep((min(not_before, deadline) - now).total_seconds())
+                        continue
                     self._start(now)
                     return True
                 if free:
@@ -295,10 +307,11 @@ class _Refused(Exception):
         self.refusal = refusal
 
 
-def _ask(listener: PaceListener) -> None:
-    """The listener's last word on a call whose turn has come: :class:`_Refused` if it refuses."""
+def _ask(listener: PaceListener, deadline: datetime) -> datetime | None:
+    """The listener's last word on a call whose turn has come: :class:`_Refused` if it refuses, the time
+    it defers the call to, or `None`."""
     try:
-        listener.turn_came()
+        return listener.turn_came(deadline)
     except Exception as refusal:
         raise _Refused(refusal) from None
 

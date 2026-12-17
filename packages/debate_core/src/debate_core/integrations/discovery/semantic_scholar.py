@@ -120,6 +120,7 @@ from pydantic import SecretStr, ValidationError
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.providers import Clock
 from debate_core.application.settings import HttpSettings, ProviderSettings
+from debate_core.application.skipped_queries import NOT_ASKED_REASON
 from debate_core.domain.article import ArticleIdentifiers
 from debate_core.domain.discovery import CandidateResult, DatePrecision, ProviderQuery, ProviderResponse
 from debate_core.domain.enums import SourceType
@@ -467,7 +468,7 @@ class SemanticScholarProvider:
         return self._timeout_seconds - self.reserve_seconds
 
     def _not_asked(self, started: float) -> ProviderResponse:
-        reason = f"{self.name}: not asked: the pace is {_rate_phrase(self._pace)}"
+        reason = f"{self.name}: {NOT_ASKED_REASON}: the pace is {_rate_phrase(self._pace)}"
         if self._api_key is None:
             reason += "; an API key would identify this caller but raises nothing today"
         logger.info("discovery provider %s did not send a query: %s", self.name, reason)

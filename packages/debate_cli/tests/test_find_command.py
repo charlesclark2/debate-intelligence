@@ -15,21 +15,24 @@ Expected lines, queries, ids and report fields are written by hand (working agre
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Final
 
 import pytest
 from pydantic import BaseModel
-from tests.fixtures.card.every_page_router import EVERY_PAGE_TAG, EveryPageRouter
+from tests.fixtures.card.every_page_router import EVERY_PAGE_MARKUP, EVERY_PAGE_TAG, EveryPageRouter
 from typer.testing import CliRunner, Result
 
 from debate_cli.app import create_app
+from debate_cli.commands import find as find_command
 from debate_cli.commands.find import default_output
 from debate_cli.exit_codes import ExitCode
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.claim_reading import CLAIM_PROMPT_ID
 from debate_core.application.errors import ProviderUnavailable
+from debate_core.application.structured_output import REPAIR_PROMPT_ID
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
@@ -38,9 +41,10 @@ from debate_core.domain.model_contracts import (
     RerankResponse,
     TaskClass,
 )
-from debate_core.evidence.selection_contract import CARD_SELECT_PROMPT_ID
+from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID, CARD_SELECT_PROMPT_ID
 from debate_core.integrations import bedrock
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
+from debate_core.testing.virtual_time import run_in_virtual_time
 
 from .ceiling_spending_bedrock import MODEL_CLAIM, usage_records
 from .test_search_command import (
@@ -48,6 +52,7 @@ from .test_search_command import (
     SECTION,
     TO_THE_LAST_CENT,
     VERIFYING_PAGES,
+    PacedProviders,
     Seams,
     bundle_paragraphs,
     joined,
@@ -485,3 +490,153 @@ def test_a_find_replays_the_whole_command_from_what_record_mode_recorded(
     assert second["verified"] == 3
     assert second["claim"] == first["claim"]
     assert second["cost_usd"] == 0.0
+
+
+# ------------------------------------------------------------------------------------------------
+# Pacing Crossref and Semantic Scholar across a find's queries (v1-e08-t32, ac1)
+# ------------------------------------------------------------------------------------------------
+
+FOUR_QUERIES: Final = (
+    "autonomous weapons threshold for war",
+    "military AI escalation risk",
+    "lethal autonomy deterrence stability",
+    "AI arms race crisis instability",
+)
+FOUR_READING: Final[dict[str, Any]] = {
+    "queries": list(FOUR_QUERIES),
+    "argument": "threshold-for-war",
+    "need": "link",
+}
+
+
+@pytest.fixture
+def paced(finding: Seams, monkeypatch: pytest.MonkeyPatch) -> PacedProviders:
+    """A find read into four queries, searched on virtual time over Crossref (the public pool: no contact
+    email) and Semantic Scholar (keyed), each answering with nothing unless a test scripts a status."""
+    finding.router = ScriptedModelRouter([FOUR_READING])
+    providers = PacedProviders()
+    providers.install(finding, monkeypatch)
+    monkeypatch.setattr(find_command, "_run", run_in_virtual_time)
+    return providers
+
+
+def test_a_find_of_four_queries_asks_crossref_and_semantic_scholar_no_faster_than_their_paces(
+    paced: PacedProviders, tmp_path: Path
+) -> None:
+    """Written by hand. A find is one search, and each provider's pacer spans all of its queries:
+    Crossref's public pool one a second, one at a time, so its four requests go at 0, 1, 2 and 3 s, each
+    answered 0.25 s later; Semantic Scholar one every 1.1 s, at 0, 1.1, 2.2 and 3.3 s. Each query is
+    asked of each once, in the reading's order. Both answer with nothing, so nothing is skipped and
+    nothing matched (exit 7)."""
+    result = find_into(tmp_path / "find.docx")
+
+    assert result.exit_code == ExitCode.NO_RESULTS, result.output
+    assert paced.times("crossref") == [0.0, 1.0, 2.0, 3.0]
+    assert paced.times("semantic_scholar") == [0.0, 1.1, 2.2, 3.3]
+    assert paced.queries("crossref") == list(FOUR_QUERIES)
+    assert paced.queries("semantic_scholar") == list(FOUR_QUERIES)
+    assert "Skipped" not in result.stderr
+
+
+def test_a_find_whose_crossref_answers_one_429_sends_its_other_queries_once_the_hold_ends(
+    paced: PacedProviders, tmp_path: Path
+) -> None:
+    """Written by hand (the PM's ruling Q2). Crossref answers its first request, sent at 0 s, at 0.25 s
+    with a 429 and Retry-After: 2, so it is held until 2.25 s. The second query's turn comes at 1 s,
+    inside that first hold, which ends long before the query stops being worth sending (8 s: the 10 s
+    timeout less the 2 s reserve): it waits, and is sent at 2.25 s; the third and fourth follow at the
+    pace, at 3.25 and 4.25 s. The 429'd query is not sent again. Semantic Scholar is untouched. The line
+    after `Ranked` names the one query Crossref refused; the search is partial with no results, so
+    nothing is cut (exit 8)."""
+    paced.crossref_statuses = [429]
+
+    result = find_into(tmp_path / "find.docx")
+
+    assert result.exit_code == ExitCode.AUTO_CUT_SHORT, result.output
+    assert paced.times("crossref") == [0.0, 2.25, 3.25, 4.25]
+    assert paced.queries("crossref") == list(FOUR_QUERIES)
+    assert paced.times("semantic_scholar") == [0.0, 1.1, 2.2, 3.3]
+    assert "Skipped: crossref: 1 of 4 queries answered HTTP 429" in result.stderr.splitlines()
+
+
+def test_a_find_whose_semantic_scholar_keeps_answering_429_sends_it_two_requests_and_says_so(
+    paced: PacedProviders, tmp_path: Path
+) -> None:
+    """Written by hand (Q2: at most two requests per provider per find). Semantic Scholar answers every
+    request 0.25 s after it with a 429 and Retry-After: 2. The first query, sent at 0 s, is held until
+    2.25 s; the second waits it out and is sent at 2.25 s, and its 429 at 2.5 s is the second in a row,
+    held until 4.5 s. The third's turn comes at 3.35 s, a pace after the second, inside that hold:
+    refused, never sent, and the fourth at once. Two requests; the line says two were answered 429 and
+    two not sent."""
+    paced.semantic_scholar_statuses = [429, 429, 429, 429]
+
+    result = find_into(tmp_path / "find.docx")
+
+    assert result.exit_code == ExitCode.AUTO_CUT_SHORT, result.output
+    assert paced.times("semantic_scholar") == [0.0, 2.25]
+    assert paced.queries("semantic_scholar") == list(FOUR_QUERIES[:2])
+    assert paced.times("crossref") == [0.0, 1.0, 2.0, 3.0]
+    skipped = "semantic_scholar: 2 of 4 queries answered HTTP 429, 2 not sent while holding off as it asked"
+    assert f"Skipped: {skipped}" in result.stderr.splitlines()
+
+
+# ------------------------------------------------------------------------------------------------
+# A repaired answer says it was repaired (v1-e08-t32, ac2)
+# ------------------------------------------------------------------------------------------------
+
+
+class MarkupRepairedOnce:
+    """`EveryPageRouter`, but the first `card.markup` answer does not fit its schema, and the repair's
+    answer is the every-page markup: what a coach's find met on 2026-12-14."""
+
+    def __init__(self) -> None:
+        self._every = EveryPageRouter()
+        self._scripted = ScriptedModelRouter()
+        self._broken = False
+        self.prompts: list[str] = []
+
+    async def generate_structured[OutputT: BaseModel](
+        self,
+        task_class: TaskClass,
+        prompt: ModelPrompt,
+        schema: type[OutputT],
+        params: ModelParams | None = None,
+    ) -> ModelResponse[OutputT]:
+        self.prompts.append(prompt.prompt_id)
+        if prompt.prompt_id == CARD_MARKUP_PROMPT_ID and not self._broken:
+            self._broken = True
+            # Enqueued and taken in one step, as EveryPageRouter does: no other cut's call can take it.
+            self._scripted.enqueue({"not_a_markup_field": True})
+            return await self._scripted.generate_structured(task_class, prompt, schema, params)
+        if prompt.prompt_id == REPAIR_PROMPT_ID:
+            self._scripted.enqueue(EVERY_PAGE_MARKUP)
+            return await self._scripted.generate_structured(task_class, prompt, schema, params)
+        return await self._every.generate_structured(task_class, prompt, schema, params)
+
+    async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
+        raise AssertionError("cutting a card embeds nothing")
+
+    async def rerank(self, query: str, documents: Sequence[str]) -> RerankResponse:
+        raise AssertionError("cutting a card reranks nothing")
+
+
+def test_a_find_whose_markup_answer_was_repaired_says_it_was_repaired_and_not_only_that_it_failed(
+    finding: Seams, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Through the real container. The CLI configures no logging handler, so what the coach sees on stderr
+    is each WARNING record's message: one, saying the markup answer failed validation and was repaired,
+    and none saying only that it failed. The cut still verifies three cards."""
+    caplog.set_level(logging.DEBUG, logger="debate_core.application.structured_output")
+    router = MarkupRepairedOnce()
+    finding.card_router = router
+
+    result = find_into(tmp_path / "bundle.docx")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert router.prompts.count(REPAIR_PROMPT_ID) == 1
+    seen = [
+        (record.getMessage(), vars(record)["prompt_id"])
+        for record in caplog.records
+        if record.name == "debate_core.application.structured_output" and record.levelno >= logging.WARNING
+    ]
+    assert seen == [("structured output failed validation and was repaired", CARD_MARKUP_PROMPT_ID)]

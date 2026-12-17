@@ -54,7 +54,7 @@ spec:
         A repaired answer prints that it was repaired, and a failed repair keeps today's
         wording, by tests shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

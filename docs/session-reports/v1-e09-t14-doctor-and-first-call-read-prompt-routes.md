@@ -526,3 +526,25 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 **Reviewed by / date:**
 
 **Notes:**
+
+**Verdict:** ACCEPTED
+
+**Reviewed by / date:** PM (Claude), 2026-12-17
+
+**Notes:**
+
+Accepted (complete).
+
+1. ac1 and ac2 PASS, and the node's criterion passes (135 passed). The red runs and the 12 of 12
+   planted breaks are accepted.
+2. Q3's guard is satisfied. Prod has no prompt route on dev, on main or in the batch, and the gate for
+   dev against main passes, byte-identical. The rule and its two fail-toward-more extensions are
+   accepted.
+3. The deviation (packages, per Q1 A) is CONFIRMED. The decisions are accepted.
+4. The affected set ran whole in bounded parts after the sync (8647 + 351 + 12 passed). Dev moved
+   again with v1-e39-t31, which shares no file. Rerun the affected set after the sync that
+   `scripts/task pr` makes.
+5. Follow-ups for the next PM batch:
+   * the Bedrock first call reads prompt routes (E05);
+   * the gate matches a hybrid report, and the manifest's consistency check reads prompt routes,
+     before any promotion carries a card prompt route to prod.

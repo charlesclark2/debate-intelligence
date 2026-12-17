@@ -370,9 +370,15 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
-<!-- ACCEPTED / CHANGES_REQUESTED -->
+**Verdict:** ACCEPTED
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-17
 
 **Notes:**
+
+* ACCEPTED (complete).
+* ac1 PASS on all three parts: one shared helper (`paced_by_a_test_clock.py`) used by the four files and bucket_mode's world; five guards red against the do-nothing helper and red again per call site, green after; wall time 91.6 s -> 9.3 s serial, 14.70 s -> 4.39 s `-n auto`, bucket_mode within load noise. The node's criterion passes (271 passed).
+* The two changes beyond the proposal's list are CONFIRMED: `a_second_per_read` for `test_caselist_runs.py`'s two two-pull tests (the run-id collision the old sleeps hid), and the parse stage off in that file's guard. Neither skips, deselects or times out a test.
+* Decisions accepted, including keeping the 0.5 s interval as `MIN_REQUEST_INTERVAL` and the probe left in the scratchpad.
+* The affected set ran to the end (3540 passed, exit 0); whole-repo checks clean.
+* Follow-ups for the next PM batch: `tests/smoke` caselist tests pace on the real clock (`test_caselist_pull_in_process.py` can take the helper), E40/E41; run ids to the second, noted under E40, no action.

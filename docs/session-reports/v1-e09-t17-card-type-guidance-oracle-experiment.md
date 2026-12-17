@@ -1192,9 +1192,10 @@ reports it then marks. The other committed reports were not checked.
 
 ## Resumed 2026-12-17: both arms confirmed on today's schema, and Day 1's block on the synced code
 
-**Session status: PARTIAL.** The Goal stays InProgress. Nothing has been recorded yet: this session
-checked that both arms record on today's answer schemas, and wrote Day 1's block. ac1's paired result
-and ac2 stay open.
+**Session status: PARTIAL.** The Goal stays InProgress. This session checked that both arms record on
+today's answer schemas, and wrote Day 1's block. The operator recorded Day 1 on the synced code on
+2026-12-17, and both recordings reproduce offline. Day 2's block is written. ac1's paired result and
+ac2 stay open.
 
 ### The sync
 
@@ -1304,7 +1305,7 @@ lines. The session then replays both recordings offline and writes Day 2's block
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach's approval, and the paired result in docs/data | NOT RUN (half met) | The coach's approval stands (2026-12-15). The paired result needs Days 1 to 3 on the synced code, none recorded yet. The Day 1 block is above. Needs the operator's recordings on three non-Wednesday days. |
+| ac1: the coach's approval, and the paired result in docs/data | NOT RUN (half met) | The coach's approval stands (2026-12-15). Day 1 of 3 on the synced code is recorded and reproduces ([Day 1 on the synced code, recorded](#day-1-on-the-synced-code-recorded-2026-12-17)). The paired result needs Days 2 and 3, on two more separate non-Wednesday days. |
 | ac2: on a go, the type wired from `--need` and `--argument` with the no-type fallback; otherwise the report says why | NOT RUN | Depends on ac1's result. Nothing is wired. |
 | Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider -q` → `287 passed in 41.57s` |
 
@@ -1333,6 +1334,75 @@ All after the last code change (`8fc0386`) and the report's first commit (`c3481
 ### Deviations
 
 None. No code, prompt, routing, spec or committed report changed.
+
+### Day 1 on the synced code, recorded 2026-12-17
+
+The operator ran the Day 1 block above between about 00:20 and 00:45 CST. It printed `dev budget left
+before the pair: 10.00 USD`, then both recordings, each `record exit=0`:
+
+| Sample 1 | Calls | Repairs | Cost | Selection F1 | Underline recall | Read-text completeness | Refused |
+|---|---|---|---|---|---|---|---|
+| guidance (1.4.0) | 63 | 3 | $1.9794 | 0.588 | 0.339 | 0.393 | 2 (`pf-001`, answers; `pf-004`, link) |
+| baseline (1.2.0) | 67 | 7 | $1.5859 | 0.561 | 0.318 | 0.380 | 0 |
+
+All macro over the 30 cards (31 cases), `unsupported_text_rate 0.000` in both. One sample per arm is
+not the result; the ruled result is the paired comparison of three (Q1 B, Q2 A).
+
+* **Both repaired only card.markup, on today's schema.** Each printed `its repairs carried
+  card.markup's answer schema cb8da6363a675bc395f8d83aceead8674c3242b143adfa81d706e762e6e24007`, and no
+  card.select line.
+* **The guided arm's two refusals are at card.markup.** Both are `MODEL_OUTPUT_INVALID` after a failed
+  repair. A refused card.select repair would have recorded card.select's schema too (t23), and none
+  is recorded. card.markup 1.1.0 is the same in both arms. The guided arm's card.select answers are
+  what it marks up, though, so the refusals are not separable from the arm. A refused card scores 0 on
+  every metric (`tests/evals/card_spans/metrics.py`), so they count against the guided arm's figures.
+  The first Day 1, on the old schema, refused two cards in each arm, other cards each time.
+* **Both reproduce offline.** Each was replayed from its cassette root into
+  `~/.debate-intelligence/t17-type-guidance-synced/replays/`, outside every checkout:
+  `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python scripts/run_card_span_eval.py --split all --select-version <1.4.0 or 1.2.0> --sample 1 --cassettes <root>/<guided or baseline>-sample-1/cassettes --detail <root>/detail --reports <root>/replays`.
+  Each printed `this replay reproduces the recording`, with exit 0, and the same figures, calls,
+  repairs and cost as the recording.
+* **t23's pin would list both as reproducing.** On each replayed report, `replay_state` is
+  `reproduces`, `run.repair_schemas` is `{"card.markup": "cb8da636…4007"}` and `run.sample` is 1.
+  Nothing is committed from a single day; the six reports are committed after Day 3.
+* **Spend.** The pair cost $3.5653 by the reports. Afterwards, at 00:45 CST,
+  `debate-research --json usage` showed $3.5737 spent today by the usage log's estimate, $6.43 left
+  under the daily backstop and $26.25 under the month-to-date allowance. t20's dev block ($0.50 cap)
+  fits today.
+
+### Operator: Day 2 on the synced code (Friday 2026-12-18 or later; not a Wednesday, not Day 1's day)
+
+The same block as Day 1's, with `N=2` and two more guards. It stops before any call in any of these
+cases:
+
+* on a Wednesday;
+* with a `DEBATE_` override set in the shell;
+* without a dev Bedrock session;
+* if Day 1 on the synced code is not recorded;
+* on the local day Day 1 was recorded, read from its baseline cassette folder's date (2026-12-17);
+* if Day 2 is already recorded;
+* if dev has under $4.73 left today or in the month-to-date allowance.
+
+On a day t20 also records, run this one first. The new guards were tested on their own: today's
+folders stop with `STOP: Day 1 was recorded today; Day 2 records on another day`, a missing Day 1 stops,
+and a Day 1 dated the day before lets the run through. The block parses under `zsh -n` and holds no
+`#`. Expect about $3.55 and 25 to 60 minutes.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ ! -d ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-1 ] || [ ! -d ${HOME}/.debate-intelligence/t17-type-guidance-synced/baseline-sample-1 ]; then echo "STOP: Day 1 on the synced code is not recorded"; elif [ "$(date -r ${HOME}/.debate-intelligence/t17-type-guidance-synced/baseline-sample-1 +%F)" = "$(date +%F)" ]; then echo "STOP: Day 1 was recorded today; Day 2 records on another day"; elif [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-2 ]; then echo "STOP: Day 2 on the synced code is already recorded"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance-synced; N=2; B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | uv run --frozen --project ${W} python -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.73 else "short", f"{m:.2f}")'); if [ "${B%% *}" != ok ]; then echo "STOP: dev has under 4.73 USD left today or in the month-to-date allowance [${B}], the pair's 4.23 plus t20's 0.50 cap"; else echo "dev budget left before the pair: ${B:3} USD"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi; fi
+```
+
+**What success looks like:** as for Day 1, with `__sample-2` in every name:
+
+* the `dev budget left before the pair: … USD` line;
+* each recording's figures line and its `its repairs carried …` lines;
+* `guided sample 2 record exit=0`, then `baseline sample 2 record exit=0`.
+
+The exit codes mean what they did for Day 1.
+
+**Paste back** the budget line, both figures lines, the `its repairs carried` lines and both exit
+lines. The session then replays both recordings and writes Day 3's block.
 
 ## PM review
 

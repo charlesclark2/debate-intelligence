@@ -6,7 +6,11 @@
     "split_digest": "0ed2ad971d5bd4c76bc61a5c8f01149ee04c7856fb4049d3cbaafd9d11105821",
     "route_name": "complex_reasoning",
     "date": "2026-12-08",
-    "commit": "094735ff95d8be827420bb56325684d0079e7721"
+    "commit": "094735ff95d8be827420bb56325684d0079e7721",
+    "repair_schemas": {
+      "card.markup": "c55a434a52fc27e1684afb38c985399f42505941d9c652a0ac339f0bddff74b3",
+      "card.select": "d2012ad0437ec219d840e5c1c2ffb3ec80d5c2080f0b988329151ee670498a2d"
+    }
   },
   "prompts": [
     {

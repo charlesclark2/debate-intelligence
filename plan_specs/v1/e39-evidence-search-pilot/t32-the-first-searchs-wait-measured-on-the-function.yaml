@@ -27,7 +27,9 @@ spec:
   # student pilot (v1-e39-t10) and before the indexes grow.
   priority: 2
   constraints:
-    packages: [debate_core.application, debate_api, packages/debate_api/tests, scripts, docs/runbooks]
+    # PM ruling 2026-12-17 (Q3 A): docs/data joins, for the dev row of
+    # docs/data/evidence-search-pilot.md's "Measured from the app log" table.
+    packages: [debate_core.application, debate_api, packages/debate_api/tests, scripts, docs/runbooks, docs/data]
     forbidden:
       - A card, school or team in what is printed
       - A deploy by a session

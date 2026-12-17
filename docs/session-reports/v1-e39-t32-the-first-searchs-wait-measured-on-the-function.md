@@ -170,6 +170,21 @@ mean the first search's wait, with init's 1 to 2 s on top. Today's index is alre
   **Recommended.**
 * (B) Scale the band to today's size before judging, or narrow the criterion to the new test files.
 
+### The PM's rulings of 2026-12-17
+
+* **Q1: C.** Round one now, from today's log lines. Build the per-part load line (the S3 read, gunzip,
+  each sha256, the file writes, the open), and measure round two after the next dev deploy, which the
+  operator runs.
+* **Q2: A.** `scripts/first_search_wait.py`, tested offline on hand-written log events.
+* **Q3: A.** This report, plus the dev row of `docs/data/evidence-search-pilot.md`. `docs/data` joins
+  `constraints.packages`, which the spec now records with a comment naming the ruling.
+* **Q4: A.** Both cases: the first search after sign-in, and a new environment's first request (two
+  tabs), with tab 1's DevTools timing.
+* **Q5: A.** Judged against 8 s as written, with seconds per GB and a projection to 1.7 GB. The new
+  tests carry `first_search` in their names.
+* Every test is red first. The whole affected set runs to the end (`hard_stop.py 600
+  affected_tests.py --run --slow`) before the report and after any sync. No push, no pull request.
+
 ## Plan nodes
 
 <!-- One row per Plan graph node, in the order they were completed. -->

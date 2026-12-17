@@ -395,7 +395,15 @@ def checkout_repair_schema(prompt_id: str, version: str) -> str:
 def repair_schema_mismatches(recorded: RecordedReplay) -> list[tuple[str, str, str]]:
     """Each prompt whose repairs, as the report records them, carried another answer schema than this
     checkout's: (prompt id, the recorded digest, this checkout's)."""
-    return []
+    named = {prompt["prompt_id"]: prompt["version"] for prompt in recorded.prompts}
+    mismatches = []
+    for prompt_id, digest in sorted(recorded.repair_schemas.items()):
+        if prompt_id not in named:
+            raise SetupError(f"the report names repairs of {prompt_id}, a prompt it does not record")
+        checkout = checkout_repair_schema(prompt_id, named[prompt_id])
+        if checkout != digest:
+            mismatches.append((prompt_id, digest, checkout))
+    return mismatches
 
 
 def replays_from_this_checkout(recorded: RecordedReplay) -> bool:
@@ -493,6 +501,18 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
         raise SetupError(
             f"{report} was recorded with {named}; this checkout has not got those versions with those "
             "bodies, so its cassettes do not answer this checkout's calls"
+        )
+    mismatches = repair_schema_mismatches(recorded)
+    if mismatches:
+        carried = "; ".join(
+            f"its {prompt_id} repairs carried the answer schema {digest}, and this checkout's carry {checkout}"
+            for prompt_id, digest, checkout in mismatches
+        )
+        raise SetupError(
+            f"{report} does not replay from this checkout: {carried}. A repair's cassette key covers the "
+            "schema it carries, so its model.repair cassettes answer none of this checkout's repairs. It is "
+            "a record of what was recorded: replay it from a commit whose repairs carry that schema, or "
+            "record it again"
         )
     if arguments.write_replayed and reproduces_from_this_checkout(recorded):
         raise SetupError(f"{report} reproduces from this checkout; it needs no replayed report")

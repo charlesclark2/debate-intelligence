@@ -655,13 +655,16 @@ def test_runs_shows_the_banners_own_words_beside_the_verdict(installation: Path)
 
 
 def test_a_pull_keeps_the_minimum_interval_between_its_requests_on_the_tests_clock(
-    installation: Path, site: respx.MockRouter, pacing: PacingClock
+    installation: Path, site: respx.MockRouter, pacing: PacingClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The pull keeps the policy's minimum interval between its requests, on the test's clock.
 
     The test's clock moves only when the client waits, so every request after the first waited the
     whole interval on it, and none slept. A client paced on the real clock again leaves it at zero.
+    The parse stage makes no request, so it is off here: its worker process, still exiting when a
+    test ends straight after the pull, could outlive the test.
     """
+    monkeypatch.setenv("DEBATE_CASELIST__PARSE_IMPORTED_SOURCES", "false")
     pulled = as_json("caselist", "pull", "--caselist", SYNTHETIC_CASELIST)
 
     assert pulled["exit_code"] == ExitCode.OK, pulled

@@ -540,7 +540,7 @@ UNSEASONED_MAPLE: Final = (
 
 
 def _provenance(
-    standard: Checked, position: int, *, version: str = WRITER_5, **changes: object
+    standard: Checked, position: int, version: str = WRITER_5, /, **changes: object
 ) -> list[tuple[CheckStatus, int | None, str]]:
     entries = list(standard[0].manifest.cards)
     entries[position - 1] = entries[position - 1].evolve(**changes)
@@ -631,7 +631,7 @@ def test_the_earlier_writers_are_the_four_before_the_season_in_the_provenance_li
 @pytest.mark.parametrize("version", [WRITER_5, "2027.01.04-file-writer-6", "an-unknown-writer"])
 def test_a_provenance_line_without_its_season_fails_from_writer_5_on(standard: Checked, version: str) -> None:
     """The PM's Q2 ruling (A): writer `-5` and every writer not known to predate it name the season."""
-    assert _provenance(standard, 1, version=version, provenance_line=UNSEASONED_MAPLE) == [
+    assert _provenance(standard, 1, version, provenance_line=UNSEASONED_MAPLE) == [
         (CheckStatus.FAIL, 1, NO_SEASON)
     ]
 

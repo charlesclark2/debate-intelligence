@@ -21,7 +21,9 @@ spec:
     v1-e07-t13 did for the Federal Register and GovInfo, and say in docs/guides/provider-
     credentials.md and .env.example that the api.data.gov key also asks CRS and that crs refresh
     fills its catalog. Prod follows the next promotion.
-  priority: 3
+  # PM, 2026-12-17, on the coach's approval of the priority audit: P3 -> P2, CRS reports for the
+  # LD military-AI topic.
+  priority: 2
   constraints:
     packages:
       - config/profiles

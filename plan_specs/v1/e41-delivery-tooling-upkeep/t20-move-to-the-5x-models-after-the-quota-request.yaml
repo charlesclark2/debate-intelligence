@@ -14,6 +14,9 @@ metadata:
   annotations:
     debate/title: "The move to the 5.x models, once the account's Bedrock quotas allow them"
 spec:
+  # Cancelled by the PM, 2026-12-17, on the coach's approval of the priority audit: the 5.x models
+  # are reached through the anthropic_api provider (v1-e05-t23, v1-e09-t12), so a Bedrock quota is
+  # no longer the path to them. A later move of prod's routes is its own task.
   # Filed by the PM, 2026-11-04, from Charlie's decision of 2026-11-04: a future task after 2026-12-01 to move to the updated 5.x models.
   description: >-
     v1.2 ships on Claude Haiku 4.5 and Sonnet 4.6 (v1-e05-t20) because the account's
@@ -61,7 +64,7 @@ spec:
         route, the spend budget's lists, and the landscape evaluation re-recorded on the new
         routes (operator).
 status:
-  phase: Blocked
+  phase: Cancelled
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

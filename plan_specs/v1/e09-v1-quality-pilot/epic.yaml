@@ -35,7 +35,8 @@ spec:
       Prompt/model promotion requires an evaluation comparison in CI.
   - id: ac3
     description: >-
-      Students install the CLI with one command and a pilot produces a feedback log that informs V2.
+      The coach installs the CLI with one command from a stable tag; students reach the platform through the
+      web pilot (E39), not the CLI (PM amendment 2026-12-17).
 status:
   phase: Pending
 ---
@@ -684,5 +685,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t28-pf-003s-label-starts-at-its-paragraphs-first-word
+    - id: t29
+      kind: Task
+      name: 'V1 is promoted from dev to main, and prod catches up'
+      description: >-
+        One dev to main promotion by a ruled checklist, then the prod halves that wait on it.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml
+        goalRef: v1-e09-t29-v1-promoted-from-dev-to-main
+      dependsOn:
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t29-v1-promoted-from-dev-to-main reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t29-v1-promoted-from-dev-to-main
 status:
   phase: Pending

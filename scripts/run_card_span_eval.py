@@ -53,7 +53,9 @@ card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.js
     uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
 card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json
 
-The promoted 1.1.0 report (v1-e09-t11), from v1-e09-t09's cassettes root:
+The promoted 1.1.0 report (v1-e09-t11), from v1-e09-t09's cassettes root. Since v1-e09-t13 it and
+Sonnet 4.6's baseline are records that do not replay from this checkout (below), and these two
+commands stop; run from `54f73ad` they reproduce:
 
     uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
 card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --cassettes \
@@ -77,6 +79,18 @@ reports are written from the round's cassette root:
 card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json \
 --cassettes ~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0 \
 --write-replayed
+
+**A record that does not replay from this checkout** (v1-e09-t23). A `model.repair` request carries the
+failed answer's whole JSON schema, so a change to an answer's schema changes every repair's cassette
+key: since v1-e09-t13 changed `MarkupSuggestion` (300 spans, underline and highlight reworded), 13
+committed reports stop at their first markup repair. A report records, for each prompt its run
+repaired, the SHA-256 of the schema its repairs carried (`run.repair_schemas`; none for a run with no
+repair). `--as-recorded` compares it with what this checkout's repair of that prompt carries, and
+refuses a report whose repairs carried another before it replays anything (exit 2, naming the prompt
+and both digests); `--write-replayed` is refused with it. Such a report is a record of what was
+recorded: it replays from a commit whose repairs carry its schema (`54f73ad`, dev before v1-e09-t13's
+merge, for the 13), and is recorded again only on the PM's ruling. A run that repaired prints the
+schemas, one line per prompt.
 
 **The card's type, and samples** (v1-e09-t17). A `card.select` version that reads a card's type
 (1.4.0 on) is given each card's from `--card-types` (the coach's, `tests/evals/card_spans/card_types.json`

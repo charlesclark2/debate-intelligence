@@ -1309,9 +1309,23 @@ device or a sign-off. Releasing the prompt is the PM's own call, outside the cri
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-17. The session recorded the review at the PM's request, as the PM
+wrote it.
 
 **Notes:**
+
+* ac1 and ac2 PASS: --compare baseline__all vs cite.choose-1.0.0__all, "ac2's rule passes", +0.113
+  [+0.064, +0.164]; quals present 4 -> 18; no field falls; integrity 0; all 17 model-written quals
+  source model, unverified. Node passes (1445 passed, 2 xfailed).
+* Dev setting cite_choose_version = "1.0.0" accepted per Q8 A, with Deviation 3's exposure as restated.
+  The branch merges only after Friday's promotion (v1-e09-t29) validate-dev reading.
+* Q1 (resumed): A. Follow-up for the next PM batch: the cite report gains run.repair_schemas
+  test-first; the three committed cite.choose-1.0.0 reports get it by replay.
+* The prompt stays a draft (Deviation 8); release/lock and a 1.0.1 aimed at the repair rate (11 of 30)
+  are deferred to the PM.
+* The two departures from agreement 10 (two affected-set runs; slow tier run apart) accepted; every
+  selected test has run to the end.
+* Commit. Don't push or open a PR.

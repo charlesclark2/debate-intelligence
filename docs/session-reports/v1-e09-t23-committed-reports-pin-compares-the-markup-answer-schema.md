@@ -488,9 +488,18 @@ None. Nothing was re-recorded (Q4 A, Q5 A), and every check above ran in the ses
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-17. The session recorded the review at the PM's request, as the PM
+wrote it.
 
 **Notes:**
+
+* ac1 and ac2 PASS; the node's criterion passes (49 passed). Red runs, both planted schema changes and
+  7 mutants (the survivor closed by e6fe8a9) accepted.
+* Deviation 1 CONFIRMED: the ruling's rule ("the reports that made a repair") gives 15; the proposal's
+  14 was a miscount. Deviation 2 CONFIRMED (Q4 A, Q5 A).
+* Decisions accepted, including the three snap-and-merge records moving to does-not-replay.
+* The affected set ran to the end (4900 passed, slow passed).
+* Follow-up for the next PM batch: _figures_line raises on a run whose cost is unknown (E09 upkeep).

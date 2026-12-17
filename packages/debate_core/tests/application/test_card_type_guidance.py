@@ -6,8 +6,10 @@ type, then the coach's rule for every type (one continuous passage of whole para
 and for kritik, which no golden card tests yet (the PM's ruling Q12 A of 2026-12-15), it renders
 exactly as 1.2.0 does.
 
-`CardSelector` sends the type only to a version whose template reads it, and refuses a type for one
-that cannot: a caller that has a type and the wrong version learns so, rather than cutting without it.
+`CardSelector` sends the type only to a version whose template reads it. Since the PM's ruling Q18 A
+(2026-12-17) a cut whose type is known selects with `models.card_select_typed_version` when it is set,
+and an untyped cut with the version it uses today; unset, no type is sent. A typed version that reads
+no type is refused when the selector is built, before any call.
 """
 
 from __future__ import annotations

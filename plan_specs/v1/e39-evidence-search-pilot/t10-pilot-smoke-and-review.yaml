@@ -55,6 +55,14 @@ spec:
     covers the result count, the back link, the openCaselist link and passage search
     (v1-e39-t11, t13), and that a copied card carries no provenance line (data-use policy
     version 1.11).
+    (PM amendment 2026-12-17, the coach's student pilot plan.) The student pilot is five testers,
+    three varsity and two novice debaters, during winter break (state preparation), on prod. It
+    starts after the promotion (v1-e09-t29) and the first-search wait fix (v1-e39-t33), and only
+    after the coach's beta. The pilot is search, Copy card and download only: students do not cut
+    cards on the tub in this pilot. While it runs, the coach cuts new cards on a tester's request
+    from the CLI; docs/data/evidence-search-pilot.md records those requests as counts (asked, cut,
+    days to turn around), never the sentences or names, as evidence for E42, where students cut
+    their own cards (v1-e42-t06 extends this pilot to web cutting once E42 reaches prod).
   priority: 1
   constraints:
     # PM amendment 2026-10-21: validate-dev's wiring and its test.
@@ -71,6 +79,13 @@ spec:
     - kind: TaskRef
       name: v1-e39-t08-card-download
       relation: dependsOn
+    # PM amendment 2026-12-17: the pilot waits for the promotion and the first-search wait fix.
+    - kind: TaskRef
+      name: v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t29-v1-promoted-from-dev-to-main
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
@@ -82,7 +97,9 @@ spec:
     - id: ac3
       description: >-
         The student pilot has run for at least a week; docs/data/evidence-search-pilot.md
-        records its tallies, themes and the go or no-go.
+        records its tallies, themes and the go or no-go. (PM amendment 2026-12-17) Five testers,
+        three varsity and two novice, on search, Copy card and download only, with the coach's
+        CLI cuts on request counted.
     - id: ac4
       description: >-
         (PM amendment 2026-10-21) validate-dev's pilot smoke checks need no account and no

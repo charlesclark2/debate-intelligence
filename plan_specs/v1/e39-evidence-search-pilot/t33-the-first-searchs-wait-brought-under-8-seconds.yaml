@@ -1,0 +1,88 @@
+# TASK v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds - The first search after a cold start waits under ADR-0019's 8 seconds again
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "The first search after a cold start waits under ADR-0019's 8 seconds again"
+spec:
+  # Filed by the PM, 2026-12-17, from v1-e39-t32's round one (the PM's review, 2026-12-17). P2: the coach wants
+  # it landed before the student pilot (v1-e39-t10).
+  description: >-
+    v1-e39-t32 measured the first search after a cold start on dev's function at 11.75 s after
+    sign-in and 11.18 s (13.68 s with the cold start) as a new environment's first request, over
+    ADR-0019 (c) 7's 8 s, with the index at 1.35 GB of SQLite; the wait is the index load. Its
+    round two, after the next dev deploy, times each part (the S3 read, gunzip, each sha256, the
+    writes, the open), and the PM picks the change from it: overlapping the read with the CPU
+    work, dropping one hash, a faster inflater over the same published object, or another
+    compression. Build the ruled change, show the figures that justify it, deploy dev
+    (operator), and measure again by t32's blocks. Correct ADR-0019 (c) 7's sentence to what the
+    holder does. A change of index format, if ruled, changes the build and the function together
+    and is published by the normal path.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_api
+      - packages/debate_api/tests
+      - packages/debate_core/tests
+      - scripts
+      - docs/runbooks
+      - docs/data
+      - docs/adr
+    forbidden:
+      - "A card, school or team in what is printed"
+      - "A deploy by a session"
+      - "Dropping an integrity check the ADR requires without the PM's ruling"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t32-the-first-searchs-wait-measured-on-the-function
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The change the PM ruled from t32's round two is built, by tests shown failing first, with the index's integrity checks as ruled.
+    - id: ac2
+      description: >-
+        The first search's wait on dev's function after the deploy is recorded beside t32's figures, and is under 8 s or the PM rules what follows (operator records).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    The index load gets faster by the ruled change, measured again on dev.
+  goalRef:
+    name: v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds
+  graph:
+    nodes:
+      - id: the-first-searchs-wait-brought-under-8-s
+        kind: Task
+        name: Faster index load
+        description: >-
+          The index load gets faster by the ruled change, measured again on dev.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Index load tests pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests, packages/debate_core/tests, -k, index_holder or cold or first_search]
+status:
+  phase: Pending

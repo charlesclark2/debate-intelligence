@@ -1,0 +1,81 @@
+# TASK v1-e09-t32-cite-report-records-its-repair-schemas - The cite eval's report records run.repair_schemas, and the three cite.choose 1.0.0 reports carry it
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t32-cite-report-records-its-repair-schemas
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The cite eval's report records run.repair_schemas, and the three cite.choose 1.0.0 reports carry it"
+spec:
+  # Filed by the PM, 2026-12-17, from v1-e09-t20's Q1 (resumed) A (the PM's review, 2026-12-17).
+  description: >-
+    v1-e09-t23 added run.repair_schemas to the card-span eval only. The cite eval has its own report
+    (tests/evals/cites/report.py, scripts/run_cite_eval.py) and does not write it, though 11 of the
+    30 recorded cite.choose answers were repaired, so the committed reports depend on CiteChoice's
+    schema (SHA-256 b3327e22... today). Add run.repair_schemas to the cite report test-first, as
+    t23 did, and give the three committed cite.choose-1.0.0 reports the field by replay, with no
+    model call. A replay whose schema differs still stops with exit 2.
+  priority: 3
+  constraints:
+    packages:
+      - tests/evals
+      - scripts/run_cite_eval.py
+      - tests/scripts
+      - docs/data
+    forbidden:
+      - "A live model call"
+      - "Changing a committed report other than adding the field by replay"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t20-cite-accuracy-measured-and-quals-written
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A cite run writes run.repair_schemas, by tests shown failing first.
+    - id: ac2
+      description: >-
+        The three committed cite.choose-1.0.0 reports carry it by replay, and every other figure in them is unchanged.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t32-cite-report-records-its-repair-schemas-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The cite report records its repair schemas; the committed reports get them by replay.
+  goalRef:
+    name: v1-e09-t32-cite-report-records-its-repair-schemas
+  graph:
+    nodes:
+      - id: cite-report-records-its-repair-schemas
+        kind: Task
+        name: Cite repair schemas
+        description: >-
+          The cite report records its repair schemas; the committed reports get them by replay.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cite report tests pass
+            command: uv
+            args: [run, pytest, tests/evals/cites]
+status:
+  phase: Pending

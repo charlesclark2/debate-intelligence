@@ -1,0 +1,69 @@
+# TASK v1-e39-t34-dev-journey-checks-the-provenance-lines-season - The dev journey checks that the card page's provenance line names its season
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t34-dev-journey-checks-the-provenance-lines-season
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "The dev journey checks that the card page's provenance line names its season"
+spec:
+  # Filed by the PM, 2026-12-17, from v1-e39-t31's follow-up (the PM's review, 2026-12-17).
+  description: >-
+    scripts/tub_dev_journey.py checks only that the card page's line starts
+    `[Disclosed: <slug> `. v1-e39-t31 added the season after the slug. Make the journey check the
+    season too, so a dev run proves it.
+  priority: 3
+  constraints:
+    packages:
+      - scripts/tub_dev_journey.py
+      - tests/scripts
+    forbidden:
+      - "A real card, school or team in a fixture"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t31-the-provenance-line-names-its-season
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The journey fails on a card page whose line lacks the season, by a test shown failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t34-dev-journey-checks-the-provenance-lines-season-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    The dev journey checks the season.
+  goalRef:
+    name: v1-e39-t34-dev-journey-checks-the-provenance-lines-season
+  graph:
+    nodes:
+      - id: dev-journey-checks-the-provenance-lines
+        kind: Task
+        name: Journey season check
+        description: >-
+          The dev journey checks the season.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Journey tests pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, journey]
+status:
+  phase: Pending

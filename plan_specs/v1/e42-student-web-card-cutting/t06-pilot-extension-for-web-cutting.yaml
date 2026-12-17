@@ -1,0 +1,82 @@
+# TASK v1-e42-t06-pilot-extension-for-web-cutting - The student pilot's five testers cut cards on prod, and the go or no-go for the team is recorded
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t06-pilot-extension-for-web-cutting
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The student pilot's five testers cut cards on prod, and the go or no-go for the team is recorded"
+spec:
+  # Filed by the PM, 2026-12-17, from the coach's approval of 2026-12-17: students cut a card in the web UI,
+  # the V1.1 headline feature (project files platform/priority-audit-2026-12-16.md, V1.1 sketch).
+  description: >-
+    After the promotion that carries E42 to prod and the coach's own check on prod, the five
+    pilot testers of v1-e39-t10 (3 varsity, 2 novice) are granted cutting for at least a week.
+    docs/data/evidence-search-pilot.md (or a section beside it) records, as tallies and themes and
+    never names or sentences: jobs, verified cards, failures by reason, caps hit, spend per day,
+    and the coach's read of a sample of the cards. Then the go or no-go for the whole team, and
+    the caps for it.
+  priority: 2
+  constraints:
+    packages:
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "A real student's name, username, sentence or feedback quoted with an identity"
+      - "A grant beyond the five testers before the go"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t05-web-cutting-smoke-and-dev-journey
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e39-t10-pilot-smoke-and-review
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t29-v1-promoted-from-dev-to-main
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The five testers' week of web cutting on prod is recorded as tallies and themes, with spend per day under the caps (operator).
+    - id: ac2
+      description: >-
+        The go or no-go for the whole team, and its caps, is recorded.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t06-pilot-extension-for-web-cutting-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The pilot's testers cut on prod; the decision is recorded.
+  goalRef:
+    name: v1-e42-t06-pilot-extension-for-web-cutting
+  graph:
+    nodes:
+      - id: pilot-extension-for-web-cutting
+        kind: Task
+        name: Web cutting pilot
+        description: >-
+          The pilot's testers cut on prod; the decision is recorded.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: custom
+            name: Pilot recorded
+            description: The coach's week of tallies and the go or no-go are in docs/data.
+status:
+  phase: Pending

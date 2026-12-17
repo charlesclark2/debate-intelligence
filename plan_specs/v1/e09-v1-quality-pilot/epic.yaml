@@ -489,6 +489,7 @@ spec:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml
         goalRef: v1-e09-t19-few-shot-examples-for-select-and-markup
       dependsOn:
+      - t17
       - t16
       - t13
       acceptanceCriteria:
@@ -704,5 +705,84 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t29-v1-promoted-from-dev-to-main
+    - id: t30
+      kind: Task
+      name: 'The promotion gate and the manifest check read prompt routes, so a card prompt route can reach prod'
+      description: >-
+        The gate matches a hybrid report and the manifest check reads prompt routes.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t30-promotion-gate-matches-a-hybrid-report.yaml
+        goalRef: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      dependsOn:
+      - t14
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t30-promotion-gate-matches-a-hybrid-report reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t30-promotion-gate-matches-a-hybrid-report
+    - id: t31
+      kind: Task
+      name: 'The card-span eval''s figures line prints a run whose cost is unknown'
+      description: >-
+        _figures_line handles an unknown cost.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t31-figures-line-survives-an-unknown-cost.yaml
+        goalRef: v1-e09-t31-figures-line-survives-an-unknown-cost
+      dependsOn:
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t31-figures-line-survives-an-unknown-cost reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t31-figures-line-survives-an-unknown-cost
+    - id: t32
+      kind: Task
+      name: 'The cite eval''s report records run.repair_schemas, and the three cite.choose 1.0.0 reports carry it'
+      description: >-
+        The cite report records its repair schemas; the committed reports get them by replay.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t32-cite-report-records-its-repair-schemas.yaml
+        goalRef: v1-e09-t32-cite-report-records-its-repair-schemas
+      dependsOn:
+      - t20
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t32-cite-report-records-its-repair-schemas reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t32-cite-report-records-its-repair-schemas
+    - id: t33
+      kind: Task
+      name: 'The promotion PR template''s checklist names the prompt-promotion check'
+      description: >-
+        The promotion template names prompt-promotion.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t33-promotion-template-names-prompt-promotion.yaml
+        goalRef: v1-e09-t33-promotion-template-names-prompt-promotion
+      dependsOn:
+      - t04
+      - t29
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t33-promotion-template-names-prompt-promotion reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t33-promotion-template-names-prompt-promotion
 status:
   phase: Pending

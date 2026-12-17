@@ -291,6 +291,14 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t09-weekly-index-refresh
+    - id: ext-v1-e09-t29-v1-promoted-from-dev-to-main
+      kind: External
+      name: 'Prerequisite from E09: V1 is promoted from dev to main, and prod catches up'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t29-v1-promoted-from-dev-to-main
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml
     - id: t10
       kind: Task
       name: 'Dev smoke checks, the coach''s beta and the student pilot'
@@ -300,6 +308,8 @@ spec:
         specRef: plan_specs/v1/e39-evidence-search-pilot/t10-pilot-smoke-and-review.yaml
         goalRef: v1-e39-t10-pilot-smoke-and-review
       dependsOn:
+      - ext-v1-e09-t29-v1-promoted-from-dev-to-main
+      - t33
       - t07
       - t08
       acceptanceCriteria:
@@ -770,5 +780,43 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t32-the-first-searchs-wait-measured-on-the-function
+    - id: t33
+      kind: Task
+      name: 'The first search after a cold start waits under ADR-0019''s 8 seconds again'
+      description: >-
+        The index load gets faster by the ruled change, measured again on dev.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t33-the-first-searchs-wait-brought-under-8-seconds.yaml
+        goalRef: v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds
+      dependsOn:
+      - t32
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds
+    - id: t34
+      kind: Task
+      name: 'The dev journey checks that the card page''s provenance line names its season'
+      description: >-
+        The dev journey checks the season.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t34-dev-journey-checks-the-provenance-lines-season.yaml
+        goalRef: v1-e39-t34-dev-journey-checks-the-provenance-lines-season
+      dependsOn:
+      - t31
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t34-dev-journey-checks-the-provenance-lines-season reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t34-dev-journey-checks-the-provenance-lines-season
 status:
   phase: Pending

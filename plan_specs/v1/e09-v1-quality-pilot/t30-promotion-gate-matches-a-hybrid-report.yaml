@@ -1,0 +1,95 @@
+# TASK v1-e09-t30-promotion-gate-matches-a-hybrid-report - The promotion gate and the manifest check read prompt routes, so a card prompt route can reach prod
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The promotion gate and the manifest check read prompt routes, so a card prompt route can reach prod"
+spec:
+  # Filed by the PM, 2026-12-17, from v1-e09-t14's follow-ups (the PM's review, 2026-12-17). P2: after the
+  # promotion prod selects on Sonnet 4.6, while dev selects with card.select 1.2.0 at high; this is
+  # what lets prod (the coach's stable install and E42's web cutting) carry dev's card prompt routes.
+  description: >-
+    Prod has no prompt route, and the gate cannot carry one there today: a promotion that puts a
+    card prompt route into prod's routing file fails, if its golden report did not record the
+    route by v1-e09-t14's rule, and if it did, because answered_by is not one model. Before any
+    promotion carries a card prompt route to prod: match_problems compares prompt_routes and
+    accepts the models those routes name as answered_by (a hybrid report), with
+    test_prod_routes_hold.py's ruling revisited at the same time; and the promotion manifest's
+    consistency check (promotion_manifest.py, PromotionManifest.consistency_problems) reads prod's
+    prompt routes as well as its class routes. The session proposes the rule before building and
+    the PM rules. Moving a route in prod is not this task: that is a promotion of its own, run by
+    the coach.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.evidence
+      - packages/debate_core/tests
+      - scripts
+      - tests/scripts
+      - tests/evals
+      - .github/workflows
+      - docs/runbooks
+    forbidden:
+      - "Changing config/model_routing.prod.yaml or config/promoted.yaml"
+      - "A live model call by a session"
+      - "Loosening the gate for a report that is not hybrid"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t14-doctor-and-first-call-read-prompt-routes
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t04-prompt-promotion-gate
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The gate accepts a hybrid report whose prompt_routes match the candidate routing and refuses one that does not, by tests shown failing first, with every earlier gate test unchanged.
+    - id: ac2
+      description: >-
+        The manifest's consistency check reads prod's prompt routes, by tests shown failing first.
+    - id: ac3
+      description: >-
+        The gate for dev against main still passes, read back in the report.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t30-promotion-gate-matches-a-hybrid-report-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The gate matches a hybrid report and the manifest check reads prompt routes.
+  goalRef:
+    name: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+  graph:
+    nodes:
+      - id: promotion-gate-matches-a-hybrid-report
+        kind: Task
+        name: Hybrid gate
+        description: >-
+          The gate matches a hybrid report and the manifest check reads prompt routes.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Gate tests pass
+            command: uv
+            args: [run, pytest, tests/scripts, packages/debate_core/tests, -k, promotion or gate or manifest]
+status:
+  phase: Pending

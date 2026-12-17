@@ -56,7 +56,7 @@ spec:
         Operator-run: the next weekly run's parse stage duration, and a by-hand full
         rebuild, recorded in docs/data/caselist-parse-report.md.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan
@@ -89,4 +89,4 @@ spec:
             command: uv
             args: [run, pytest, packages/debate_core/tests, -k, card_stats or rebuild or occurrence]
 status:
-  phase: Pending
+  phase: Succeeded

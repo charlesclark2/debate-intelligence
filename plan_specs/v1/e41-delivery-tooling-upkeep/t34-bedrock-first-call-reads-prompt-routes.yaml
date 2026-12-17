@@ -1,0 +1,77 @@
+# TASK v1-e41-t34-bedrock-first-call-reads-prompt-routes - The Bedrock first call probes each prompt's own route, not only its task class's
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t34-bedrock-first-call-reads-prompt-routes
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "The Bedrock first call probes each prompt's own route, not only its task class's"
+spec:
+  # Filed by the PM, 2026-12-17, from v1-e09-t14's follow-ups (the PM's review, 2026-12-17). It belongs to
+  # E05's Bedrock first call, but E05 ships in v1.2 and t14 in v1.5, so it joins the upkeep epic
+  # (plan_specs/README.md, Dependencies).
+  description: >-
+    debate_core.integrations.bedrock.first_call builds its targets from
+    policy.resolve(task_class) only, so a prompt route to a Bedrock model gets no first call and
+    no probe of what that model accepts. v1-e09-t14 made the Claude first call read prompt routes.
+    Mirror it for Bedrock: prompt-route targets get their own rows, keyed like class targets, and
+    are sent as the prompt at version `first-call`. No prompt route goes to Bedrock today, so the
+    tests build one in a fixture routing file.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.integrations
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+    forbidden:
+      - "A live model call in a test"
+      - "Changing a route in config/model_routing.dev.yaml or config/model_routing.prod.yaml"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t14-doctor-and-first-call-read-prompt-routes
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A prompt route to a Bedrock model gets its own first-call rows, keyed like a class target's, by tests shown failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t34-bedrock-first-call-reads-prompt-routes-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    The Bedrock first call probes prompt-route targets as the Claude one does.
+  goalRef:
+    name: v1-e41-t34-bedrock-first-call-reads-prompt-routes
+  graph:
+    nodes:
+      - id: bedrock-first-call-reads-prompt-routes
+        kind: Task
+        name: Bedrock prompt-route probes
+        description: >-
+          The Bedrock first call probes prompt-route targets as the Claude one does.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Bedrock first-call tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, first_call]
+status:
+  phase: Pending

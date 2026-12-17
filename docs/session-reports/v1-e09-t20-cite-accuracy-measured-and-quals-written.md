@@ -1203,6 +1203,73 @@ It holds scores, sources and counts only. Its `run.commit` is this branch's `14e
 With it committed, `tests/evals/cites` and `tests/evals/card_spans` pass: 435 passed in 8.6 s, under
 `hard_stop.py 115`.
 
+### Held-out recorded, 2026-12-17: ac2's rule passes, and dev's cut asks `cite.choose` 1.0.0
+
+**The operator ran the held-out block.** Before it, dev's usage showed $3.66 spent today and $6.34
+left. Three answers printed "was repaired", and none fell open. It ended `record exit=0`:
+
+```text
+cite.choose-1.0.0__held-out: cite score 0.701 (author 0.700, date 0.900, title 0.874, publication 0.700, quals 0.333) on 10 cards; first author right on 7, quals on 4; integrity 0
+```
+
+pypdf also printed four "fontTools is required to fully parse the encoding of a CFF Type1 font"
+warnings for one held-out PDF. The replay prints the same four, and its report is identical to the
+recording, so they change nothing the eval reads.
+
+**Checked offline, then committed:**
+
+| Check | Command | Result |
+|---|---|---|
+| Held-out replays | `run_cite_eval.py --arm cite.choose-1.0.0 --split held-out --choose 1.0.0` (replay) into scratch folders, compared with the recorded report | exit 0; `format`, `cards`, `summary`, `by_split` identical. `run.choose`: Haiku 4.5, nothing fell open, quals changed on 4 cards. |
+| All 30, replayed | `run_cite_eval.py --arm cite.choose-1.0.0 --split all --choose 1.0.0` | exit 0: cite score **0.749** (author 0.822, date 0.900, title 0.926, publication 0.733, quals 0.365); first author right on 25, quals on 18; integrity 0. Committed as `cite.choose-1.0.0__all.json` (`2975561`). |
+| **ac2's rule** | `run_cite_eval.py --compare tests/evals/baselines/cites/baseline__all.json tests/evals/baselines/cites/cite.choose-1.0.0__all.json` | **"ac2's rule passes"**, exit 0. Cite score 0.648 → 0.761, **+0.113 [+0.064, +0.164]** on 30 cards. Author +0.133 [+0.033, +0.256], date +0.117 [+0.017, +0.233], title +0.056 [+0.000, +0.146], publication 0, quals +0.288 [+0.135, +0.462] on 26. Quals present on **4 → 18** cards. |
+| Held-out beside it | the same comparison on the 10 held-out cards of each report | against the baseline: +0.140 [+0.060, +0.220]. Against the deterministic arm: +0.060 [+0.000, +0.120], quals the only gain. Quals present 1 → 4. `--compare`'s "quals present" line reads the whole report's summary, so on these cut-down copies it prints 4 → 18; the held-out figure is `by_split`'s. |
+| The model's own share | `--compare` of `deterministic__all.json` with `cite.choose-1.0.0__all.json` | +0.070 [+0.032, +0.113] on 30 cards; author +0.100 [+0.011, +0.211]; quals +0.288; date, title and publication 0 |
+| Card by card | each report's `cards`, deterministic against `cite.choose` | No card's field score falls. Authors changed on 4 cards. Quals changed on 17: 10 hit the gold, 5 miss it, 2 have no gold. 11 cards whose gold has quals still have none ([docs/data](../data/cite-accuracy.md#citechoose-100-recorded-ac2s-rule-passes)). |
+| Spend | `env DEBATE_ENV=dev debate-research --json usage`, the Haiku rows | `cite.choose` 30 calls, $0.0876; `model.repair` 11 calls, $0.0495. **$0.137 for both recordings**: dev $0.094, held-out $0.043. About $0.0046 a card. Dev's day stood at $3.70 after both, t17's Day 1 included. |
+
+**Quals are always flagged unverified,** the second half of ac2. Every one of the 17 cards whose quals
+the model wrote carries quals with source `model` and `verified: false`, and every integrity count is 0.
+On three of them (`ld-011`, `ld-013`, `ld-016`) the rules had harvested quals and marked them verified,
+and the model's rewrite took the mark away, as Q6 A rules. `author_credentials` is not a required
+field, so no card's status changes.
+
+**A repair rate to note.** 11 of 30 answers needed a repair (dev 8 of 20, held-out 3 of 10), against
+the one in five the estimate assumed, and every repair saved its answer. It doubles the calls on those
+cards and is where a 1.0.1 would start. It is not ac2's question.
+
+**The setting, as Q8 A rules: `cite_choose_version = "1.0.0"` in `config/profiles/dev.toml` (`a8375a7`).**
+* `test_cite_choose_version_setting.py`'s "every profile leaves it unset" became two tests: dev asks
+  1.0.0, and prod and test leave it unset. Shown red first against the unset profile:
+  `1 failed, 7 passed`, failing on `assert None == '1.0.0'`. Then green.
+* With the profile set, these pass: that file, `test_card_select_version_setting.py`,
+  `test_settings_environments.py`, `tests/evals/card_spans/test_dev_routing.py`, `test_factory.py` and
+  debate_cli's `test_cut_command.py`. 154 passed in 14.7 s under `hard_stop.py 115`.
+* ruff format and check, and pyright on the changed test file: clean, 0 errors.
+* Prod's settings still refuse the setting, as before.
+
+**Deviation 3's exposure, named again, as the PM's review of 2026-12-16 asked before the setting is
+set in dev.** Once this merges into `dev`, every card a dev build cuts asks `cite.choose`. Its cite then
+carries the source `model` on any field the model changed: quals on most cards, an author on some.
+* A build from before v1-e09-t20's first merge into `dev` (`55adfea`, 2026-12-16) does not know the value
+  `model`. It refuses such a card, or a DOCX manifest carrying one, whole.
+* Friday's promotion (v1-e09-t29) merges `dev` into `main`, and `dev` already holds `55adfea`. t29's
+  ruling holds t17 and t20 until after Friday's validate-dev reading. So by the time this setting can
+  reach `dev`, `main`'s builds know the value too.
+* What stays exposed is any installed build older than `55adfea`: a tester's dev install not yet
+  updated, or a prod install not yet moved to the promoted build. Either refuses a dev cut file that
+  carries `model`.
+* This rests on t29's runbook as written on 2026-12-17. If the promotion moves to Tuesday 12-22
+  (t29's fallback), this branch waits with it.
+
+**What a dev cut costs now:** one more call a card, about $0.005 with repairs at today's rate, beside
+card.select and card.markup's $0.05 or so.
+
+**Left to the PM, outside ac2:** releasing and locking the prompt (Deviation 8). Until then it stays a
+draft, and `config/promoted.yaml` pins no version of it, so prod never asks it.
+
+AFFECTED_RUN_2
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

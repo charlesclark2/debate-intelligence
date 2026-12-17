@@ -314,4 +314,4 @@ calls on those cards, which is where a 1.0.1 would start.
 | **both** | 30 and 11; 98,360 tokens in, 7,740 out | **$0.137** |
 
 That is about $0.0046 a card, repairs included, against the $0.004 estimated. Dev's day, with
-v1-e09-t17's Day 1 recorded first, ended at $3.70 of its $10.
+v1-e09-t17's Day 1 recorded first, stood at $3.70 of its $10 after both.

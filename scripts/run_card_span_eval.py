@@ -142,6 +142,7 @@ from tests.evals.card_spans.report import (  # noqa: E402
     report_stem,
 )
 from tests.evals.card_spans.runner import (  # noqa: E402
+    CallRecord,
     CardRun,
     CardSeam,
     PromptVersions,
@@ -880,6 +881,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     )
     answered_by = sorted({call.model_id for call in calls if call.model_id})
     _check_answered_by(calls, route, prompt_routes)
+    repair_schemas = _repair_schemas(calls)
 
     info = RunInfo(
         mode=arguments.model_mode,
@@ -895,6 +897,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         replay_of=replay_of,
         prompt_routes=prompt_routes,
         sample=arguments.sample,
+        repair_schemas=repair_schemas,
     )
     report = build_report([run.result for run in runs], info)
     stem = report_stem(prompts, stem_model(route, prompt_routes), arguments.split)
@@ -982,9 +985,21 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         f"{totals['repairs']} repairs, unsupported_text_rate {report['unsupported_text_rate']:.3f}"
     )
     print(_figures_line(stem, report, arguments.split))
+    for prompt_id, digest in repair_schemas.items():
+        print(f"{stem}: its repairs carried {prompt_id}'s answer schema {digest}")
     if not_rendered:
         print(f"not rendered for the coach: {', '.join(not_rendered)}")
     return exit_status(report)
+
+
+def _repair_schemas(calls: Sequence[CallRecord]) -> dict[str, str]:
+    """For each prompt the run repaired, the SHA-256 of the answer schema its repairs carried, as each
+    `model.repair` request sent it (v1-e09-t23). One process sends one schema per prompt."""
+    return {
+        call.repaired: call.repair_schema
+        for call in sorted(calls, key=lambda call: call.repaired or "")
+        if call.repaired is not None and call.repair_schema is not None
+    }
 
 
 def _card_types(

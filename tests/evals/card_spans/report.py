@@ -98,6 +98,9 @@ class RunInfo:
     sample: int | None = None
     """Which of several recordings of the same versions and route this run is, from 1 (v1-e09-t17); a
     report that is none has no `sample` key, as before."""
+    repair_schemas: Mapping[str, str] | None = None
+    """For each prompt the run repaired, the SHA-256 of the answer schema its `model.repair` calls
+    carried (v1-e09-t23); a run that repaired nothing has no `repair_schemas` key."""
 
 
 def _mean(values: Sequence[float | None]) -> float | None:
@@ -219,6 +222,7 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
             "markup_snap_and_merge": run.markup_snap_and_merge,
             **({"replay_of": run.replay_of} if run.replay_of is not None else {}),
             **({"sample": run.sample} if run.sample is not None else {}),
+            **({"repair_schemas": dict(sorted(run.repair_schemas.items()))} if run.repair_schemas else {}),
         },
         "prompts": [dict(prompt) for prompt in run.prompts],
         "route": dict(run.route),

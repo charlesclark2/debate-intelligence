@@ -506,16 +506,8 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
-<!-- ACCEPTED / CHANGES_REQUESTED -->
-
-**Reviewed by / date:**
-
-**Notes:**
-
-## PM review, 2026-12-17
-
 **Verdict:** ACCEPTED
+<!-- ACCEPTED / CHANGES_REQUESTED -->
 
 **Reviewed by / date:** PM, 2026-12-17
 

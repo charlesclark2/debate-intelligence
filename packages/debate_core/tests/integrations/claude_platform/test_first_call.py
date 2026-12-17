@@ -377,4 +377,148 @@ def test_main_exits_1_when_no_route_goes_to_a_claude_provider(
     routing.write_text(yaml.safe_dump(bedrock_only), encoding="utf-8")
 
     assert first_call.main(["--routing-file", str(routing)]) == 1
-    assert "routes no generative task class to a Claude provider" in capsys.readouterr().out
+    assert "routes no generative task class and no prompt to a Claude provider" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------------------------------------
+# A prompt's own route: dev's card.select and its repair (v1-e09-t14)
+# ------------------------------------------------------------------------------------------------
+
+REPOSITORY_CONFIG = Path(__file__).resolve().parents[5] / "config"
+DEV_ROUTING_FILE = REPOSITORY_CONFIG / "model_routing.dev.yaml"
+CARD_SELECT_ROW = ("card.select", "card.select's repair (model.repair)")
+
+
+def dev_select_route() -> dict[str, Any]:
+    """card.select's prompt route in dev's committed routing file, read as plain YAML."""
+    route: dict[str, Any] = yaml.safe_load(DEV_ROUTING_FILE.read_text(encoding="utf-8"))["prompt_routes"][
+        "card.select"
+    ]
+    return route
+
+
+def dev_routing(directory: Path) -> Path:
+    """Dev's committed routing file, with the committed pricing file beside it."""
+    directory.mkdir(parents=True, exist_ok=True)
+    routing = directory / DEV_ROUTING_FILE.name
+    routing.write_text(DEV_ROUTING_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+    pricing = (REPOSITORY_CONFIG / PRICING_FILE_NAME).read_text(encoding="utf-8")
+    (directory / PRICING_FILE_NAME).write_text(pricing, encoding="utf-8")
+    return routing
+
+
+def test_dev_s_file_calls_card_select_s_own_route_once_and_names_its_repair(tmp_path: Path) -> None:
+    """Every class of dev's file is on Bedrock, which is never called; card.select's route is."""
+    select = dev_select_route()
+    api = MessagesApi()
+    routing = dev_routing(tmp_path / "config")
+
+    findings = run_first_call(
+        settings_for(tmp_path, routing, **NO_BUDGET), real_routers=routers(api), environ={}
+    )
+
+    assert [(finding.routes, finding.provider, finding.model_id) for finding in findings] == [
+        (CARD_SELECT_ROW, select["provider"], select["model_id"])
+    ]
+    assert findings[0].outcome == ACCEPTED
+    assert api.models_called() == [select["model_id"]]
+    sent = json.loads(api.requests[0].content)
+    assert sent["output_config"]["effort"] == select["effort"]
+    assert sent["max_tokens"] == first_call.PROBE_MAX_TOKENS
+
+
+def test_dev_s_probe_is_recorded_as_card_select_at_version_first_call_and_priced(tmp_path: Path) -> None:
+    """Under dev's budget the call is priced at card.select's own route, from the file beside the routing."""
+    select = dev_select_route()
+    routing = dev_routing(tmp_path / "config")
+
+    findings = run_first_call(
+        settings_for(tmp_path, routing, budget_usd_daily=1.0), real_routers=routers(MessagesApi()), environ={}
+    )
+
+    assert [finding.outcome for finding in findings] == [ACCEPTED]
+    assert [
+        (line["prompt_id"], line["prompt_version"], line["model_id"], line["estimated_cost_usd"] is not None)
+        for line in usage_lines(tmp_path)
+    ] == [("card.select", "first-call", select["model_id"], True)]
+
+
+def test_main_on_dev_s_file_prints_card_select_s_row_and_exits_0(
+    main_routing: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    select = dev_select_route()
+    stand_in_routers(monkeypatch, MessagesApi())
+    routing = dev_routing(main_routing.parent / "dev")
+
+    assert first_call.main(["--routing-file", str(routing)]) == 0
+
+    output = capsys.readouterr().out
+    assert (
+        f"| {', '.join(CARD_SELECT_ROW)} | {select['provider']} | `{select['model_id']}` | accepted |" in output
+    )
+    assert KEY not in output
+    assert SECRET_ANSWER not in output
+
+
+def test_a_prompt_route_to_a_model_a_class_route_calls_joins_that_row(tmp_path: Path) -> None:
+    """Each model is asked once: card.select's route to claude-model-b is high_volume's target too."""
+    routing = {
+        **ROUTING,
+        "prompt_routes": {
+            "card.select": {
+                "provider": "anthropic_api",
+                "model_id": "claude-model-b",
+                "max_tokens": 16384,
+                "timeout_seconds": 600,
+                "effort": "high",
+            }
+        },
+    }
+    path = write_routing(tmp_path / "config")
+    path.write_text(yaml.safe_dump(routing), encoding="utf-8")
+    api = MessagesApi()
+
+    findings = run_first_call(
+        settings_for(tmp_path, path, **NO_BUDGET), real_routers=routers(api), environ={}
+    )
+
+    assert [(finding.routes, finding.model_id) for finding in findings] == [
+        (("complex_reasoning", "deep_audit"), "claude-model-a"),
+        (("high_volume", *CARD_SELECT_ROW), "claude-model-b"),
+    ]
+    assert api.models_called() == ["claude-model-a", "claude-model-b"]
+
+
+def test_model_repair_s_own_route_is_named_for_the_repairs_it_serves(tmp_path: Path) -> None:
+    routing = {
+        "version": 1,
+        "routes": {
+            "complex_reasoning": {
+                "provider": "bedrock",
+                "model_id": "anthropic.claude-model-c",
+                "region": "us-east-1",
+                "max_tokens": 16384,
+                "timeout_seconds": 600,
+            }
+        },
+        "prompt_routes": {
+            "model.repair": {
+                "provider": "anthropic_api",
+                "model_id": "claude-model-e",
+                "max_tokens": 8192,
+                "timeout_seconds": 300,
+            }
+        },
+    }
+    path = write_routing(tmp_path / "config")
+    path.write_text(yaml.safe_dump(routing), encoding="utf-8")
+    api = MessagesApi()
+
+    findings = run_first_call(
+        settings_for(tmp_path, path, **NO_BUDGET), real_routers=routers(api), environ={}
+    )
+
+    assert [(finding.routes, finding.model_id) for finding in findings] == [
+        (("model.repair (each repair of a prompt without a route of its own)",), "claude-model-e")
+    ]
+    assert api.models_called() == ["claude-model-e"]

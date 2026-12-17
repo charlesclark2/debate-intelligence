@@ -101,7 +101,8 @@ server response* and total, in a Mac's Chrome.
 
 | Round, date | Image digest | Case | Init Duration (ms) | SQLite bytes, gzip bytes | Index load | Load parts (ms): manifest, reading, gunzip, object sha256, file sha256, writes, open | Query (ms) | First search, against 8 s | With the cold start | Load per GB; at 1.7 GB, load and first search | DevTools (tab 1) |
 |---|---|---|---:|---|---:|---|---:|---|---:|---|---|
-| | | | | | | | | | | | |
+| 1, 2026-12-17 06:03 UTC | dev's image before `v1-e39-t32` (digest not recorded) | (i) | before the window | 1349345280, 500731041 | 11.39 | not in the log | 39 | 11.75, over by 3.75 | | 8.44 s; 14.35 and 14.71 | waiting 11.9 s; total not recorded |
+| 1, 2026-12-17 06:03 UTC | the same | (ii) | 2501 | 1349345280, 500731041 | 10.94 | not in the log | 37 | 11.18, over by 3.18 | 13.68 | 8.11 s; 13.78 and 14.03 | (tab 2, not timed) |
 
 ## The coach's beta
 

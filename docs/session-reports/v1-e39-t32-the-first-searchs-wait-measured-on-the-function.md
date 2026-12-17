@@ -24,8 +24,11 @@ PARTIAL.
   table for each round's figures.
 * **Tests.** Every new test ran red first (16 failed, at their assertions), then green. All 22 planted
   mutants were caught, each at an assertion.
-* **Next.** Round one runs now, on today's image (which writes no parts line). Round two runs after
-  this branch merges and the operator deploys dev. Then the PM rules on whether the load needs work.
+* **Round one** (2026-12-17, today's image) is recorded. The first search waited **11.75 s** after
+  sign-in and **11.18 s (13.68 s with the cold start)** as a new environment's first request,
+  **over (c) 7's 8 s by 3.2 to 3.8 s**. The load was 10.94 to 11.39 s of it, for an index that is
+  now 1.35 GB of SQLite. Tab 1's browser waited 11.9 s. The load needs work; round two's parts, after
+  this branch merges and dev is deployed, say which part, and then the PM rules.
 
 ## Proposal (before building)
 
@@ -205,7 +208,7 @@ mean the first search's wait, with init's 1 to 2 s on top. Today's index is alre
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the first search's wait on dev's function is measured and recorded against ADR-0019 (c) 7, and what follows is ruled by the PM | NOT RUN | Needs the operator's two rounds on dev (round two after this branch merges and dev is deployed), then the PM's ruling. The blocks are in [Operator follow-ups](#operator-follow-ups); the figures go in [the data doc's table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start) and here |
+| ac1: the first search's wait on dev's function is measured and recorded against ADR-0019 (c) 7, and what follows is ruled by the PM | NOT RUN (round one recorded) | Round one is measured and recorded ([Round one](#round-one-todays-image-on-dev-2026-12-17): 11.75 s and 11.18 s, over 8 s). Still needs round two, after this branch merges and dev is deployed, then the PM's ruling. The blocks are in [Operator follow-ups](#operator-follow-ups); the figures go in [the data doc's table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start) and here |
 | Node: "First-search wait tests pass" (`uv run pytest packages/debate_api/tests -k "cold or first_search"`) | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_api/tests -k "cold or first_search" -q` → `5 passed in 5.95s`: the 4 season tests it already selected, and `test_the_first_search_on_a_cold_app_logs_its_load_parts_after_its_load_and_never_the_query` |
 
 ## How it was built
@@ -329,6 +332,56 @@ nowhere which side the band's edge falls on.
     in 554.65s`**, exit 0. The 3 warnings are the network-guard smoke tests' own deliberate refusals
     (`pytest_socket` "A test tried to use socket..."), unrelated to this change.
 * No sync was made, so there is no second run.
+
+## Round one: today's image on dev, 2026-12-17
+
+Run by the operator from 06:03:25 UTC (00:03 in Chicago) with the two blocks under [Operator
+follow-ups](#operator-follow-ups): sign-in, then two tabs searched within three seconds of each other.
+`scripts/first_search_wait.py` read the window's events and exited 0 with `First searches measured: 2,
+on 2 environments in the window.` Recorded in [the data doc's
+table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start).
+
+| | Environment 1, case (i): after sign-in | Environment 2, case (ii): a new environment's first request |
+|---|---|---|
+| Cold start (`Init Duration`) | before the window | 2,501 ms, on this request |
+| Index | `ff205f4a3c8344b2`: 1,349,345,280 SQLite bytes, 500,731,041 gzip | the same |
+| Index load | 11.39 s | 10.94 s |
+| Load parts | not in the log (image before this task) | the same |
+| Query; rest of the request | 39 ms; 317 ms | 37 ms; 206 ms |
+| **First search** (`Duration`) | **11.75 s, over 8 s by 3.75 s** | **11.18 s, over by 3.18 s**; **13.68 s with the cold start** |
+| Load per GB of SQLite | 8.44 s | 8.11 s |
+| At 1,700,000,000 SQLite bytes: load, first search | 14.35 s, 14.71 s (over by 6.71 s) | 13.78 s, 14.03 s (over by 6.03 s) |
+| Chrome DevTools, tab 1 | *Waiting for server response* 11.9 s (total not recorded) | not timed |
+
+**What it says**, from these figures and earlier ones, worked out here:
+* **Both cases are over (c) 7's 8 s,** by 3.2 to 3.8 s. In the classroom's case the student waits
+  13.68 s.
+* **The wait is the server's.** Tab 1's browser waited 11.9 s for a request the function took 11.75 s
+  over, so CloudFront and the network add about 0.15 s. A Chromebook would wait the same, plus its own
+  render.
+* **The load is nearly the whole wait.** The query is 37 to 39 ms, and the rest of the request 206 to
+  317 ms.
+* **The index has grown 29.3% since `v1-e39-t18`'s measurement.** It was 1,043,304,448 SQLite bytes
+  and 387,288,605 gzip on 2026-11-10. The gzip object is 62.6% of the 800 MB revisit trigger, and two
+  copies at a swap are 62.8% of the 4,096 MB of storage.
+* **Lambda's cores are not slower than the Mac's, as far as one round shows.** Two estimates added
+  together: t18's CPU rate in the image on this Mac (6.96 s for 1.04 GB), scaled to today's file, is
+  about 9.00 s, and the download at 1,250 Mbps about 3.20 s, about 12.21 s in all. The function took
+  10.94 to 11.39 s. Whether that is faster cores or the kernel overlapping some of the download is
+  for round two's parts to say.
+* **No timeout is near.** At the weekly warning's 1.7 GB, case (ii) projects to about 16.5 s (14.03
+  s plus the 2.50 s cold start), under the function's and CloudFront's 30 s.
+* **Environment 1's cold start was before the window.** Its first request came before 06:03:25 (a
+  request to the pilot before block 1, for example). That does not change case (i)'s wait, which
+  never includes the cold start.
+
+**So the load needs work.** Which change, and what each saves, waits for round two's parts (the PM's
+Q1 C). The candidates:
+* overlap the S3 read with the CPU work: at most the read's share, about 3 s if the read is serial
+  today;
+* drop one of the two hashes: that hash's share;
+* a faster gzip inflater that leaves the published object as it is: part of gunzip's share;
+* another compression: a change of index format, for the build and the function both.
 
 ## Files changed
 

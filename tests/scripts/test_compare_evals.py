@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "compare_evals.py"
@@ -838,6 +839,134 @@ def test_a_head_manifest_that_disagrees_with_the_prod_routing_file_fails() -> No
 
     assert not result.passed
     assert OTHER_MODEL in result.summary
+
+
+# Prompt routes in prod's routing file (v1-e09-t14) -----------------------------------------------
+
+DEV_PROMPT_ROUTES: dict[str, Any] = yaml.safe_load(
+    (REPO_ROOT / "config" / "model_routing.dev.yaml").read_text(encoding="utf-8")
+)["prompt_routes"]
+"""Dev's committed prompt routes: card.select on a route of its own since v1-e09-t12."""
+DEV_SELECT = DEV_PROMPT_ROUTES["card.select"]
+
+
+def with_prompt_routes(prompt_routes: dict[str, Any], **route: Any) -> str:
+    """Prod's routing file, with `prompt_routes` added."""
+    return routing(**route) + yaml.safe_dump({"prompt_routes": prompt_routes})
+
+
+def recorded(route: dict[str, Any]) -> dict[str, Any]:
+    """A routing file's route as a card report records it under `prompt_routes`."""
+    return {
+        "model_id": route["model_id"],
+        "inference_profile": route.get("inference_profile"),
+        "region": route.get("region"),
+        "max_tokens": route.get("max_tokens"),
+        "temperature": route.get("temperature"),
+        "provider": route["provider"],
+        "effort": route.get("effort"),
+    }
+
+
+def test_dev_s_card_select_route_as_prod_s_is_named_and_fails_the_gate_unmatched() -> None:
+    """The class-route report was never matched against card.select's own route, so it cannot pass it."""
+    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES)})
+
+    result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
+
+    assert not result.passed
+    summary = " ".join(result.summary.split())
+    assert f"**Prompt routes in `{ce.PROD_ROUTING_FILE}`:**" in summary
+    assert (
+        f"* `card.select`: `{DEV_SELECT['model_id']}` at max_tokens {DEV_SELECT['max_tokens']}, effort "
+        f"{DEV_SELECT['effort']}, in place of complex_reasoning's `{MODEL}` at max_tokens 4096; its repair goes "
+        "there too. main: none."
+    ) in summary
+    assert (
+        f"{ce.PROD_ROUTING_FILE} gives card.select a route of its own (`{DEV_SELECT['model_id']}`), and "
+        f"`{CURRENT}`, the card report config/promoted.yaml names, was not matched against it"
+    ) in summary
+    assert "promoted state is unchanged" not in summary
+
+
+@pytest.mark.parametrize("prompt_id", ["card.markup", "model.repair"])
+def test_a_route_of_its_own_for_card_markup_or_the_repair_fails_the_gate_unmatched(prompt_id: str) -> None:
+    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes({prompt_id: DEV_SELECT})})
+
+    result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
+
+    assert not result.passed
+    assert f"gives {prompt_id} a route of its own" in " ".join(result.summary.split())
+
+
+def test_a_card_report_that_records_the_same_prompt_route_is_not_failed_by_the_prompt_route_rule() -> None:
+    """The guard: only a route the report was not matched against fails it here. (The report's
+    answered_by still fails the match: the gate does not yet match a hybrid, v1-e09-t14's Q3 C.)"""
+    report = invented_report() | {"prompt_routes": {"card.select": recorded(DEV_SELECT)}}
+    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES), CURRENT: report})
+
+    result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
+
+    summary = " ".join(result.summary.split())
+    assert f"* `card.select`: `{DEV_SELECT['model_id']}`" in summary
+    assert "was not matched against it" not in summary
+
+
+@pytest.mark.parametrize(
+    ("field", "value"), [("model_id", "claude-model-other"), ("effort", "low"), ("max_tokens", 8192)]
+)
+def test_a_card_report_recording_another_prompt_route_is_failed_naming_what_it_records(
+    field: str, value: Any
+) -> None:
+    report = invented_report() | {"prompt_routes": {"card.select": recorded(DEV_SELECT) | {field: value}}}
+    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES), CURRENT: report})
+
+    result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
+
+    assert not result.passed
+    summary = " ".join(result.summary.split())
+    assert "gives card.select a route of its own" in summary
+    assert "was not matched against it" in summary
+
+
+def test_a_prompt_route_main_already_has_is_said_to_be_the_same() -> None:
+    files = {ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES)}
+
+    result = gate(tree_files(**files), tree_files(**files), [ce.PROD_ROUTING_FILE])
+
+    assert "its repair goes there too. main: the same." in " ".join(result.summary.split())
+
+
+def test_a_route_of_its_own_for_another_prompt_is_named_and_gated_by_name_only() -> None:
+    expand = {"provider": "anthropic_api", "model_id": "claude-model-x", "max_tokens": 512, "timeout_seconds": 60}
+    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes({"search.expand": expand})})
+
+    result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
+
+    assert result.passed, result.summary
+    assert (
+        "* `search.expand`: `claude-model-x` at max_tokens 512, in place of high_volume's "
+        "`invented.model-small` at max_tokens 512; its repair goes there too. main: none, gated by name only."
+    ) in " ".join(result.summary.split())
+
+
+def test_a_prompt_route_main_had_and_the_head_drops_is_named() -> None:
+    main = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES)})
+
+    result = gate(tree_files(), main, [ce.PROD_ROUTING_FILE])
+
+    summary = " ".join(result.summary.split())
+    assert f"* `card.select`: none, on complex_reasoning's route. main: `{DEV_SELECT['model_id']}`" in summary
+    assert "promoted state is unchanged" not in summary
+
+
+def test_a_prod_file_with_no_prompt_route_at_either_end_has_no_prompt_route_section() -> None:
+    head = tree_files(**MODEL_MOVE, **{CANDIDATE: invented_report(model=OTHER_MODEL, held_out=(0.41, 0.31))})
+
+    result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE, ce.PROMOTED_FILE, CANDIDATE])
+
+    assert result.passed, result.summary
+    assert "Prompt routes" not in result.summary
 
 
 # The command line, over a real git repository ---------------------------------------------------

@@ -250,16 +250,67 @@ async def test_the_selector_sends_a_version_that_reads_no_type_exactly_what_it_s
     assert set(request.prompt.variables) == {"research_need", "numbered_snapshot"}
 
 
-async def test_the_selector_refuses_a_type_for_a_version_that_cannot_read_one(
+def _typed_selector(
+    router: ScriptedModelRouter, registry: PromptRegistry, version: str, typed: str | None
+) -> CardSelector:
+    return CardSelector(
+        StructuredOutputGuard(router, registry), select_version=version, typed_select_version=typed
+    )
+
+
+@pytest.mark.parametrize("card_type", list(CardType))
+async def test_a_typed_cut_selects_with_the_typed_version_and_sends_it_the_card_type(
+    registry: PromptRegistry, loaded: LoadedSnapshot, card_type: CardType
+) -> None:
+    """The PM's ruling Q18 A: with `models.card_select_typed_version` set, a cut whose type is known is
+    selected by that version, given the type."""
+    router = ScriptedModelRouter([SELECTION])
+
+    await _typed_selector(router, registry, UNGUIDED, GUIDED).select(loaded, NEED, card_type)
+
+    [request] = router.calls
+    assert request.prompt.prompt_version == GUIDED
+    assert request.prompt.variables["card_type"] == card_type.value
+
+
+async def test_an_untyped_cut_selects_with_the_version_it_uses_today_unchanged_when_a_typed_one_is_set(
     registry: PromptRegistry, loaded: LoadedSnapshot
+) -> None:
+    """Q7 A: with no type, a cut calls the version it uses today, exactly as before."""
+    router = ScriptedModelRouter([SELECTION])
+
+    await _typed_selector(router, registry, UNGUIDED, GUIDED).select(loaded, NEED)
+
+    [request] = router.calls
+    assert request.prompt.prompt_version == UNGUIDED
+    assert set(request.prompt.variables) == {"research_need", "numbered_snapshot"}
+
+
+@pytest.mark.parametrize("version", ["1.1.0", UNGUIDED])
+async def test_with_no_typed_version_set_a_card_type_is_sent_nowhere(
+    registry: PromptRegistry, loaded: LoadedSnapshot, version: str
+) -> None:
+    """Q18 A: unset sends no type. Prod's cut, which may not set one, cuts a typed card as it always did."""
+    router = ScriptedModelRouter([SELECTION])
+
+    await _typed_selector(router, registry, version, None).select(loaded, NEED, CardType.LINK)
+
+    [request] = router.calls
+    assert request.prompt.prompt_version == version
+    assert set(request.prompt.variables) == {"research_need", "numbered_snapshot"}
+
+
+@pytest.mark.parametrize("typed", ["1.1.0", UNGUIDED, "1.3.0"])
+def test_a_typed_version_that_reads_no_card_type_is_refused_before_any_call(
+    registry: PromptRegistry, typed: str
 ) -> None:
     router = ScriptedModelRouter([SELECTION])
 
-    with pytest.raises(ValueError, match=r"card\.select 1\.2\.0 reads no card type") as refused:
-        await _selector(router, registry, UNGUIDED).select(loaded, NEED, CardType.LINK)
+    with pytest.raises(ValueError, match=rf"card\.select {typed} reads no card type") as refused:
+        _typed_selector(router, registry, UNGUIDED, typed)
 
     assert "1.4.0" in str(refused.value)
-    assert router.calls == [], "refused before any call"
+    assert router.calls == []
 
 
 def test_the_card_types_are_the_research_s_six() -> None:

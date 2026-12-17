@@ -205,3 +205,30 @@ def test_under_case_m2_dev_marks_up_as_the_hybrid_does() -> None:
 
     assert "card.markup" not in policy.prompt_routes
     assert "card_markup_version" not in profile["models"]
+
+
+HYBRID_MARKUP: Final = "anthropic.claude-sonnet-4-6"
+"""card.markup's and model.repair's model in dev, the Sonnet 4.6 half of the hybrid."""
+TYPED_SAMPLES: Final = tuple(
+    REPORTS / f"card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+{HYBRID_MARKUP}__sample-{n}.json"
+    for n in (1, 2, 3)
+)
+"""v1-e09-t17's guidance arm: card.select 1.4.0 at high, three samples, which the go was measured on."""
+
+
+def test_dev_types_its_cuts_with_the_card_select_version_and_route_the_typed_go_was_measured_on() -> None:
+    """v1-e09-t17 (the PM's rulings Q17 A and Q18 A of 2026-12-17): the guidance arm went by Q1 B, so a
+    dev cut whose type is known selects with its version, on the route its samples were recorded on;
+    an untyped cut keeps the version it had."""
+    profile = tomllib.loads((CONFIG / "profiles" / "dev.toml").read_text(encoding="utf-8"))
+    measured = [json.loads(sample.read_text(encoding="utf-8")) for sample in TYPED_SAMPLES]
+    versions = [
+        {prompt["prompt_id"]: prompt["version"] for prompt in report["prompts"]} for report in measured
+    ]
+    route = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml").prompt_routes["card.select"]
+
+    assert profile["models"]["card_select_typed_version"] == "1.4.0"
+    assert [version["card.select"] for version in versions] == ["1.4.0"] * 3
+    assert [version["card.markup"] for version in versions] == ["1.1.0"] * 3
+    assert profile["models"]["card_select_version"] == "1.2.0"
+    assert (route.model_id, route.effort) == ("claude-sonnet-5-5", Effort.HIGH)

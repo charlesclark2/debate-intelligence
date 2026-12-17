@@ -159,10 +159,17 @@ class CardSelector:
         *,
         select_version: str = CARD_SELECT_VERSION,
         markup_version: str = CARD_MARKUP_VERSION,
+        typed_select_version: str | None = None,
     ) -> None:
+        """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one
+        whose type is (`v1-e09-t17`, the PM's ruling Q18 A). It must read the type: a version before
+        :data:`CARD_TYPE_FROM_VERSION` raises `ValueError` here, before any call."""
+        if typed_select_version is not None and not takes_card_type(typed_select_version):
+            raise ValueError(_reads_no_card_type(typed_select_version))
         self._guard = guard
         self._select_version = select_version
         self._markup_version = markup_version
+        self._typed_select_version = typed_select_version
 
     async def select(
         self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
@@ -179,8 +186,10 @@ class CardSelector:
         at them. A selection from an earlier version is used exactly as answered.
 
         `card_type` is the type the card is cut for, as the debater or the coach gives it, never a
-        guess. From `card.select` :data:`CARD_TYPE_FROM_VERSION` on it is sent, null when None; an
-        earlier version cannot read one, so a type given for it raises `ValueError` before any call.
+        guess. With a type and a typed version set, the typed version selects; otherwise the select
+        version does, as before. The version selecting is sent the type when it reads one
+        (:data:`CARD_TYPE_FROM_VERSION` on), null when None; a version that reads none is sent nothing,
+        so with no typed version set a type is sent nowhere (Q18 A: unset sends no type).
         """
         numbered = NumberedSnapshot(loaded.normalized)
         words = SnapshotWords(loaded.normalized.text)
@@ -188,16 +197,10 @@ class CardSelector:
             "research_need": _need(research_need),
             "numbered_snapshot": numbered.render(),
         }
-        if takes_card_type(self._select_version):
+        version = self._version_for(card_type)
+        if takes_card_type(version):
             variables["card_type"] = None if card_type is None else card_type.value
-        elif card_type is not None:
-            raise ValueError(
-                f"{CARD_SELECT_PROMPT_ID} {self._select_version} reads no card type; "
-                f"{CARD_TYPE_FROM_VERSION} is the first version that does"
-            )
-        prompt = ModelPrompt(
-            prompt_id=CARD_SELECT_PROMPT_ID, prompt_version=self._select_version, variables=variables
-        )
+        prompt = ModelPrompt(prompt_id=CARD_SELECT_PROMPT_ID, prompt_version=version, variables=variables)
         result = await self._guard.generate(
             SELECTION_TASK_CLASS,
             prompt,
@@ -206,7 +209,7 @@ class CardSelector:
             check=lambda selection: _as_output_problems(selection_problems(selection, numbered, words)),
         )
         selection = result.output
-        if _snaps(self._select_version):
+        if _snaps(version):
             selection = snap_selection(selection, numbered)
         return GeneratedCardSelection(
             snapshot_id=loaded.snapshot.snapshot_id,
@@ -215,6 +218,13 @@ class CardSelector:
                 snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=()
             ),
         )
+
+    def _version_for(self, card_type: CardType | None) -> str:
+        """The card.select version that selects a card of `card_type`: the typed one for a known type,
+        when it is set; otherwise the select version."""
+        if card_type is not None and self._typed_select_version is not None:
+            return self._typed_select_version
+        return self._select_version
 
     async def mark_up(
         self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
@@ -345,6 +355,13 @@ def _version_key(version: str) -> tuple[int, ...]:
 def takes_card_type(select_version: str) -> bool:
     """Whether `card.select` at `select_version` reads the card's type (:data:`CARD_TYPE_FROM_VERSION`)."""
     return _version_key(select_version) >= _version_key(CARD_TYPE_FROM_VERSION)
+
+
+def _reads_no_card_type(select_version: str) -> str:
+    return (
+        f"{CARD_SELECT_PROMPT_ID} {select_version} reads no card type; "
+        f"{CARD_TYPE_FROM_VERSION} is the first version that does"
+    )
 
 
 def _snaps(select_version: str) -> bool:

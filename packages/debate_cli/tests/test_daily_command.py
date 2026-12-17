@@ -1110,6 +1110,23 @@ def test_each_auto_cut_card_is_cut_for_the_need_its_search_was_for(cutting: Seam
     ]
 
 
+def test_daily_auto_cut_stays_untyped_with_a_card_select_typed_version_set(
+    cutting: Seams, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1-e09-t17, the PM's ruling Q19 A: `daily --auto-cut` sends no card type, even for a need a search
+    would type (uniqueness), and selects with the version it uses today."""
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_TYPED_VERSION", "1.4.0")
+
+    result = daily("politics", "--date", "2026-09-17", "--auto-cut", "2")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    router = cutting.card_router
+    assert router is not None
+    assert len(router.selections) == 2
+    assert [selection.prompt_version for selection in router.selections] == ["1.1.0", "1.1.0"]
+    assert all("card_type" not in selection.variables for selection in router.selections)
+
+
 def test_auto_cut_with_no_new_results_is_short_and_writes_no_bundle(cutting: Seams, tmp_path: Path) -> None:
     assert daily("politics", "--date", "2026-09-17").exit_code == ExitCode.OK
 

@@ -57,7 +57,8 @@ class EveryPageRouter:
 
     `refuse` maps a 1-based `card.select` call number to the exception that call raises instead, so a
     test can have the third cut's first call refused by the budget guard. `prompts` keeps every
-    structured call's prompt id, in the order the calls were made.
+    structured call's prompt id, in the order the calls were made, and `selections` every `card.select`
+    prompt whole, its version and variables with it (v1-e09-t17).
     """
 
     def __init__(self, *, refuse: dict[int, Exception] | None = None) -> None:
@@ -65,6 +66,7 @@ class EveryPageRouter:
         self._refuse = dict(refuse or {})
         self._selections = 0
         self.prompts: list[str] = []
+        self.selections: list[ModelPrompt] = []
 
     async def generate_structured[OutputT: BaseModel](
         self,
@@ -75,6 +77,7 @@ class EveryPageRouter:
     ) -> ModelResponse[OutputT]:
         self.prompts.append(prompt.prompt_id)
         if prompt.prompt_id == CARD_SELECT_PROMPT_ID:
+            self.selections.append(prompt)
             self._selections += 1
             refused = self._refuse.get(self._selections)
             if refused is not None:

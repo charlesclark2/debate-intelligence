@@ -13,6 +13,7 @@ paragraphs and written down (working agreement 6).
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Final
 
@@ -60,6 +61,7 @@ from debate_core.domain import (
 )
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
 from debate_core.domain.model_contracts import ModelProvider, TaskClass
+from debate_core.evidence.card_types import CardType
 from debate_core.evidence.selection_contract import (
     GeneratedCardMarkup,
     GeneratedCardSelection,
@@ -460,6 +462,43 @@ async def test_the_model_is_asked_for_the_need_within_its_argument_before_a_veri
     assert str(world.router.calls[0].variables["numbered_snapshot"]).startswith("[P1] A private laboratory")
 
 
+class CardTypeSpy:
+    """The production selector, keeping the card type each selection was asked with (v1-e09-t17)."""
+
+    def __init__(self, inner: CardSelector) -> None:
+        self.inner = inner
+        self.card_types: list[CardType | None] = []
+
+    async def select(
+        self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
+    ) -> GeneratedCardSelection:
+        self.card_types.append(card_type)
+        return await self.inner.select(loaded, research_need, card_type)
+
+    async def mark_up(
+        self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
+    ) -> GeneratedCardMarkup:
+        return await self.inner.mark_up(loaded, selected, research_need)
+
+
+def test_a_request_is_cut_for_no_card_type_unless_given_one() -> None:
+    assert CutRequest(snapshot_id=SNAPSHOT, need="a need", owner_id=STUDENT).card_type is None
+
+
+@pytest.mark.parametrize("card_type", [None, CardType.LINK, CardType.KRITIK])
+async def test_the_request_s_card_type_is_the_one_card_select_is_asked_with(
+    card_type: CardType | None,
+) -> None:
+    plain = CardWorld()
+    spy = CardTypeSpy(CardSelector(StructuredOutputGuard(plain.router, plain.registry)))
+    world = CardWorld(plain.router.inner, selector=spy)
+    source = await world.add_page("news-article")
+
+    await world.card_service.cut_card(replace(news_request(source.snapshot.snapshot_id), card_type=card_type))
+
+    assert spy.card_types == [card_type]
+
+
 # =============================================================================================
 # Every failure after the snapshot exists is saved UNVERIFIED with its reason (ac2), and an
 # inaccessible snapshot is rejected before any model call (ac3)
@@ -562,8 +601,10 @@ class SelectionOffTheEnd:
         self.inner = inner
         self.marked_up = False
 
-    async def select(self, loaded: LoadedSnapshot, research_need: str) -> GeneratedCardSelection:
-        selected = await self.inner.select(loaded, research_need)
+    async def select(
+        self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
+    ) -> GeneratedCardSelection:
+        selected = await self.inner.select(loaded, research_need, card_type)
         passages = (SelectedPassage(first_paragraph=9, last_paragraph=9),)
         return selected.evolve(selection=selected.selection.evolve(passages=passages))
 
@@ -580,8 +621,10 @@ class MarkupAcrossTheCut:
     def __init__(self, inner: CardSelector) -> None:
         self.inner = inner
 
-    async def select(self, loaded: LoadedSnapshot, research_need: str) -> GeneratedCardSelection:
-        return await self.inner.select(loaded, research_need)
+    async def select(
+        self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
+    ) -> GeneratedCardSelection:
+        return await self.inner.select(loaded, research_need, card_type)
 
     async def mark_up(
         self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str

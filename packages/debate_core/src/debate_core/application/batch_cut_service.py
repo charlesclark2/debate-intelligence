@@ -72,6 +72,7 @@ from typing import Final, Protocol
 
 from debate_core.application.article_fetch import SOURCE_NOT_ACCESSIBLE_CODE, FetchReport
 from debate_core.application.budget import BudgetExceededError, UnpricedModelError
+from debate_core.application.card_type_choice import search_card_type
 from debate_core.application.card_types import CutRequest, CutResult
 from debate_core.application.errors import DomainError, error_code_of, reported_error_message
 from debate_core.application.federated_search_types import SearchOutcome
@@ -79,6 +80,7 @@ from debate_core.domain import AccessStatus, Ulid, VerificationStatus
 from debate_core.domain.argument_taxonomy import ArgumentTaxonomy
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
 from debate_core.domain.search import SearchExpansion
+from debate_core.evidence.card_types import CardType
 
 __all__ = [
     "BUDGET_EXCEEDED_CODE",
@@ -98,6 +100,7 @@ __all__ = [
     "SpendTally",
     "batch_candidates",
     "batch_need",
+    "typed_batch_need",
 ]
 
 KNOWN_INACCESSIBLE: Final = frozenset(
@@ -205,6 +208,9 @@ class BatchNeed:
     coach's sentence."""
     heading: str
     """The bundle's block heading: `Politics DA — Link: health insurance`."""
+    card_type: CardType | None = None
+    """The type every card is cut for, which card.select is given (v1-e09-t17): `search --auto-cut`'s,
+    from :func:`typed_batch_need`. None for a find's sentence and for daily's needs, which stay untyped."""
 
 
 def batch_need(taxonomy: ArgumentTaxonomy, expansion: SearchExpansion, query: str) -> BatchNeed:
@@ -220,6 +226,12 @@ def batch_need(taxonomy: ArgumentTaxonomy, expansion: SearchExpansion, query: st
         need=f"{need.label} for {query}: {need.description}",
         heading=f"{argument.label} — {need.label}: {query}",
     )
+
+
+def typed_batch_need(taxonomy: ArgumentTaxonomy, expansion: SearchExpansion, query: str) -> BatchNeed:
+    """:func:`batch_need`, with the card type `search --auto-cut` cuts for (v1-e09-t17, the PM's ruling
+    Q19 A). :func:`batch_need` itself stays untyped: `daily --auto-cut`'s digest shares it."""
+    return replace(batch_need(taxonomy, expansion, query), card_type=search_card_type(taxonomy, expansion))
 
 
 @dataclass(frozen=True, slots=True)
@@ -450,6 +462,7 @@ class BatchCutService:
                     owner_id=request.owner_id,
                     argument=need.argument,
                     format_profile=request.format_profile,
+                    card_type=need.card_type,
                 )
             )
         except (BudgetExceededError, UnpricedModelError) as refused:

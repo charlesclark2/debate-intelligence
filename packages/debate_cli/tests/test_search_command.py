@@ -2325,6 +2325,22 @@ def auto_cut(out: Path, *options: str, wanted: int = 3, json_output: bool = Fals
     )
 
 
+def auto_cut_for(out: Path, argument: str, need: str) -> Result:
+    return search(
+        "health insurance",
+        "--argument",
+        argument,
+        "--need",
+        need,
+        "--providers",
+        "openalex",
+        "--auto-cut",
+        "1",
+        "--output",
+        str(out),
+    )
+
+
 def bundle_paragraphs(path: Path) -> list[str]:
     return [paragraph.text for paragraph in docx.Document(io.BytesIO(path.read_bytes())).paragraphs]
 
@@ -2370,6 +2386,80 @@ def test_auto_cut_writes_three_verified_cards_under_one_block_heading_and_a_matc
     assert report["block"] == BLOCK
     assert EVIDENCE_WORD not in result.stdout
     assert EVIDENCE_WORD not in (tmp_path / "bundle.report.json").read_text(encoding="utf-8")
+
+
+# The card type each cut is cut for (v1-e09-t17, the PM's rulings Q18 A and Q19 A of 2026-12-17)
+
+
+@pytest.mark.parametrize(
+    ("argument", "need", "card_type"),
+    [
+        ("politics-da", "link", "link"),
+        ("politics-da", "uq", "uniqueness"),
+        ("politics-da", "answers", "answers"),
+        ("cap-k", "link", "kritik"),
+        ("cap-k", "alternative", "kritik"),
+    ],
+)
+def test_auto_cut_selects_each_card_with_the_typed_version_given_its_card_type(
+    cutting: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argument: str, need: str, card_type: str
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_TYPED_VERSION", "1.4.0")
+    router = EveryPageRouter()
+    cutting.card_router = router
+
+    result = auto_cut_for(tmp_path / "bundle.docx", argument, need)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert router.selections
+    assert {selection.prompt_version for selection in router.selections} == {"1.4.0"}
+    assert [selection.variables["card_type"] for selection in router.selections] == [card_type] * len(
+        router.selections
+    )
+
+
+@pytest.mark.parametrize(("argument", "need"), [("theory", "interpretation"), ("util", "framework-good")])
+def test_auto_cut_for_a_need_that_is_no_card_type_selects_as_it_did_with_no_card_type(
+    cutting: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argument: str, need: str
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_TYPED_VERSION", "1.4.0")
+    router = EveryPageRouter()
+    cutting.card_router = router
+
+    result = auto_cut_for(tmp_path / "bundle.docx", argument, need)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert router.selections
+    assert {selection.prompt_version for selection in router.selections} == {"1.1.0"}
+    assert all("card_type" not in selection.variables for selection in router.selections)
+
+
+def test_auto_cut_with_no_typed_version_set_sends_no_card_type(cutting: Seams, tmp_path: Path) -> None:
+    router = EveryPageRouter()
+    cutting.card_router = router
+
+    result = auto_cut_for(tmp_path / "bundle.docx", "politics-da", "link")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert {selection.prompt_version for selection in router.selections} == {"1.1.0"}
+    assert all("card_type" not in selection.variables for selection in router.selections)
+
+
+def test_auto_cut_s_report_and_json_are_unchanged_by_the_card_type(
+    cutting: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The type reaches card.select only: the report's keys are pinned whole elsewhere (smoke)."""
+    (tmp_path / "untyped").mkdir()
+    (tmp_path / "typed").mkdir()
+    untyped = envelope(auto_cut(tmp_path / "untyped" / "bundle.docx", json_output=True))["data"]["auto_cut"]
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_TYPED_VERSION", "1.4.0")
+    cutting.card_router = EveryPageRouter()
+    typed = envelope(auto_cut(tmp_path / "typed" / "bundle.docx", json_output=True))["data"]["auto_cut"]
+
+    assert set(typed) == set(untyped)
+    assert [typed[key] for key in ("block", "argument", "need")] == [
+        untyped[key] for key in ("block", "argument", "need")
+    ]
 
 
 def test_two_auto_cut_runs_into_one_directory_keep_both_reports_each_beside_its_own_bundle(

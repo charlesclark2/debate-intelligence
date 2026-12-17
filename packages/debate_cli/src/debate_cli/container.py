@@ -635,6 +635,40 @@ def _card_select_version(settings: Settings, registry: PromptRegistry) -> str:
     return configured
 
 
+def _card_select_typed_version(settings: Settings, registry: PromptRegistry) -> str | None:
+    """The card.select version a cut whose type is known selects with: dev's
+    `models.card_select_typed_version`, or None, and then no cut sends a type (`v1-e09-t17`, the PM's
+    ruling Q18 A). Prod's settings refuse it.
+
+    A version no prompt file registers, or one that reads no card type, is refused here, before anything
+    is fetched or asked.
+    """
+    from debate_core.application.card_selection import CARD_TYPE_FROM_VERSION, takes_card_type
+    from debate_core.evidence.selection_contract import CARD_SELECT_PROMPT_ID
+    from debate_core.integrations.models.errors import UnknownPromptError
+
+    configured = settings.models.card_select_typed_version
+    if configured is None:
+        return None
+    try:
+        registry.get(CARD_SELECT_PROMPT_ID, configured)
+    except UnknownPromptError as error:
+        raise ConfigurationError(
+            "invalid configuration: models.card_select_typed_version names "
+            f"{CARD_SELECT_PROMPT_ID}@{configured}, "
+            f"which no prompt file registers: {error}",
+            field="models.card_select_typed_version",
+        ) from error
+    if not takes_card_type(configured):
+        raise ConfigurationError(
+            "invalid configuration: models.card_select_typed_version names "
+            f"{CARD_SELECT_PROMPT_ID}@{configured}, "
+            f"which reads no card type; {CARD_TYPE_FROM_VERSION} is the first version that does",
+            field="models.card_select_typed_version",
+        )
+    return configured
+
+
 def _cite_chooser(
     settings: Settings, registry: PromptRegistry, guard: StructuredOutputGuard
 ) -> CiteChooser | None:
@@ -1864,6 +1898,7 @@ class ServiceContainer:
                 guard,
                 select_version=_card_select_version(settings, registry),
                 markup_version=_card_markup_version(settings, registry),
+                typed_select_version=_card_select_typed_version(settings, registry),
             ),
             citations=CitationService(
                 articles=articles,

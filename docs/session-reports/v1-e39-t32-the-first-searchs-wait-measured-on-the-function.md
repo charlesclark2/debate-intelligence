@@ -512,3 +512,18 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 **Reviewed by / date:**
 
 **Notes:**
+
+## PM review, 2026-12-17
+
+**Verdict:** ACCEPTED
+
+**Reviewed by / date:** PM, 2026-12-17
+
+**Notes:** Accepted as a partial close.
+
+- Round one accepted: 11.75 s after sign-in, 11.18 s (13.68 s with the cold start) as a new
+  environment's first request; over 8 s; the wait is the index load, on the server side. Projection at
+  1.7 GB about 14 s / 16.5 s.
+- Build accepted: 22 of 22 mutants caught; the affected set passed (9,162 + 42).
+- Open: round two after the next dev deploy (per-part times); the PM picks the load fix from it. The
+  Goal stays `InProgress`.

@@ -76,8 +76,17 @@ not YAML or does not match the schema fails it, with the refusal every command t
 would stop with (`v1-e05-t03` ac6), naming the file and the offending key. The check is
 :func:`~debate_core.integrations.models.routing_policy.check_routing_file`; this module only renders it.
 
+A file that loads also shows each prompt it gives a route of its own (`v1-e09-t14`): a `Prompt route`
+row for the prompt, naming the class route it takes the place of, and one for its repair, which goes on
+the same route (`v1-e09-t16`). On dev's file that is card.select and its repair on Sonnet 5.5, where
+card.markup stays on complex_reasoning's Sonnet 4.6. A prompt on its class's route has no row. The class a
+prompt declares comes from the prompts the build carries; the findings are
+:func:`~debate_core.integrations.models.prompt_route_findings.prompt_route_findings`'s, under
+`routing_file.prompt_routes` in `--json`.
+
 Like the options above it is an option because it loads settings, and plain `doctor` must not: a
-bad routing file does not stop plain `doctor`, on purpose. It reads one file and reaches no network.
+bad routing file does not stop plain `doctor`, on purpose. It reads the routing file and the prompt
+files, and reaches no network.
 
 ## The providers' credentials, when asked (`v1-e41-t22`)
 
@@ -105,7 +114,8 @@ is, and for each one that is, which source supplied it (v1-e05-t25: `env:<variab
 `dotenv:<path>` or `user-env:~/.debate-research/dev.env`, never the value, masked or partial) and
 whether the provider accepts the credentials. The check lists models
 (`GET /v1/models`), which generates nothing and is not billed; Claude Platform on AWS is checked in
-the region the routing file's `claude_platform_aws` routes name, signed with `models.aws_profile`'s
+the region the routing file's `claude_platform_aws` routes name (a prompt's own route included,
+v1-e09-t14), signed with `models.aws_profile`'s
 keys. It never prints a value, and it never fails on a provider: a refused key is reported with the
 setting to check. The rows are
 :func:`~debate_core.integrations.claude_platform.claude_provider_findings`'s; this module only
@@ -257,7 +267,8 @@ def doctor(
             "--routing-file",
             help=(
                 "Also check the model-routing file this environment's settings name "
-                "(models.routing_file): whether it loads, and which task classes it routes. Fails "
+                "(models.routing_file): whether it loads, which task classes it routes, and each "
+                "prompt it gives a route of its own, with its repair's route. Fails "
                 "on a file that is missing, is not YAML or does not match the schema, naming the "
                 "offending key. Loads settings and reads that file; without this option doctor "
                 "does neither."

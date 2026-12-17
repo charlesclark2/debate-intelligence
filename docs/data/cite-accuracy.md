@@ -186,11 +186,13 @@ The meta author split names pf-027's second author in a candidate. The JSON-LD's
 ranks above it, so the score does not change until a step chooses between them.
 
 
-## The model step: `cite.choose` 1.0.0, waiting for the operator's recordings
+## The model step: `cite.choose` 1.0.0
 
-The step is built and tested offline. It is not yet scored, because no session calls a model, and it is
-not in any cut: `models.cite_choose_version` is unset in every profile, and prod refuses it. The prompt
-is a draft (`prompts/cite/choose.md`), so prod's promotion manifest pins no version of it.
+The step was built and tested offline on 2026-12-16, and recorded by the operator on 2026-12-17: dev's
+20 cards first, then held-out's 10 ([its result](#citechoose-100-recorded-ac2s-rule-passes)). Since
+ac2's rule passed, `models.cite_choose_version` is `1.0.0` in `config/profiles/dev.toml`, so dev's `cut`
+asks it for every cite. Prod refuses the setting. The prompt is a draft (`prompts/cite/choose.md`), so
+prod's promotion manifest pins no version of it; its release and lock are the PM's.
 
 **What one call is shown,** for a page the platform retrieved:
 
@@ -230,3 +232,86 @@ outside every checkout, since they hold page text), and `--compare` applies ac2'
 against the baseline: on all 30 cards the cite score rises with its paired interval above 0, no
 field's mean falls by more than 0.02, every integrity count is 0, and quals are present on more cards.
 Only then is the setting turned on in `config/profiles/dev.toml`.
+
+### `cite.choose` 1.0.0, recorded: ac2's rule passes
+
+The operator recorded dev's 20 cards, then held-out's 10, on Thursday 2026-12-17, on dev's
+`high_volume` route: Haiku 4.5 on Bedrock (`anthropic.claude-haiku-4-5-20251001-v1:0`). Both ended
+`record exit=0`. The session replayed each split from the cassettes, offline, and got reports identical
+to the recorded ones. It then replayed all 30 into `tests/evals/baselines/cites/cite.choose-1.0.0__all.json`.
+The split reports sit beside it: `cite.choose-1.0.0__dev.json` and `cite.choose-1.0.0__held-out.json`.
+
+| Cards | Cite score | Author | Date | Title | Publication | Quals | First author right | Quals present |
+|---|---|---|---|---|---|---|---|---|
+| all 30 | **0.749** | 0.822 | 0.900 | 0.926 | 0.733 | 0.365 | 25 | 18 |
+| dev 20 | 0.773 | 0.883 | 0.900 | 0.952 | 0.750 | 0.382 | 18 | 14 |
+| held-out 10 | 0.701 | 0.700 | 0.900 | 0.874 | 0.700 | 0.333 | 7 | 4 |
+
+Every integrity count is 0. Nothing fell open. The model changed quals on 17 cards and authors on 4.
+Every field it changed has the source `model` and is unverified, every quals included.
+
+**Paired against the baseline** (ac2's rule, Q10), card by card, with t15's bootstrap by article (seed
+20261215):
+
+| Score | All 30 | Held-out 10 |
+|---|---|---|
+| cite score, each card's own | 0.648 → 0.761, **+0.113 [+0.064, +0.164]** | 0.575 → 0.715, +0.140 [+0.060, +0.220] |
+| author | +0.133 [+0.033, +0.256] | +0.100 [+0.000, +0.300] |
+| date | +0.117 [+0.017, +0.233] | +0.200 [+0.000, +0.500] |
+| title | +0.056 [+0.000, +0.146] | +0.100 [+0.000, +0.300] |
+| publication | 0 | 0 |
+| quals | +0.288 [+0.135, +0.462] on 26 cards | +0.333 [+0.000, +0.667] on 9 cards |
+| quals present | 4 → 18 | 1 → 4 |
+
+**ac2's rule passes on all 30 cards:**
+* (a) the cite score rises with its interval above 0;
+* (b) no field falls;
+* (c) every integrity count is 0;
+* (d) quals are present on 18 cards, against 4.
+
+**The model step's own share, against the deterministic arm** (the same code without `cite.choose`):
+
+| Score | All 30 | Dev 20 | Held-out 10 |
+|---|---|---|---|
+| cite score, each card's own | +0.070 [+0.032, +0.113] | +0.075 [+0.027, +0.130] | +0.060 [+0.000, +0.120] |
+| author | +0.100 [+0.011, +0.211] | +0.150 [+0.017, +0.300] | 0 |
+| quals | +0.288 [+0.135, +0.462] | +0.265 [+0.059, +0.471] | +0.333 [+0.000, +0.667] |
+| date, title, publication | 0 | 0 | 0 |
+
+On held-out alone the step's own gain is quals only, and its interval reaches 0. Ten cards are too few
+to resolve it, as the proposal expected; Q10 judges all 30 for that reason. The date and title gains
+over the baseline are the deterministic arm's (htmldate, a PDF's metadata, the harvester fixes).
+
+**Card by card, against the deterministic arm.** No card's field score falls.
+* **Authors, 4 cards.** The model reads the writer's name from a byline region on `ld-006`, `pf-024`
+  and `pf-033`, where the rules had picked an editor or the site. On `pf-027` it adds the second author.
+* **Quals, 17 cards:**
+  * 10 hit the gold's key phrases. 8 had no quals before: `ld-003`, `ld-006`, `pf-003`, `pf-004`,
+    `pf-021`, `pf-024`, `policy-005`, and `pf-011` at half. 2 had quals the rules harvested, which the
+    model rewrote and which still score 1: `ld-013` and `ld-016`.
+  * 5 get quals that miss the gold's phrases: `pf-026` (the gold's later role, C4), `pf-027`, `pf-033`,
+    `policy-006` and `policy-011`.
+  * 2 get quals where the gold has none, which are counted and not scored: `pf-008`, and `ld-011`,
+    whose harvested quals the model rewrote.
+  * **On the three rewritten cards the quals lose their verification.** On `ld-011`, `ld-013` and
+    `ld-016` the rules had taken quals from JSON-LD or a byline, verified. The model's rewrite is
+    `model`, unverified, as Q6 A rules for any field the model changes. `author_credentials` is not a
+    required field, so no card's status changes.
+  * 11 cards whose gold has quals still have none: `ld-007`, `ld-015`, `ld-017`, `pf-001`, `pf-014`,
+    `pf-022`, `pf-035`, `policy-002`, `policy-003`, `policy-014` and `policy-015`. Among them are the
+    three PDFs, and the four pages the proposal found with no key phrase near the author's name.
+
+**Repairs.** 11 of 30 answers needed one: 8 of dev's 20 and 3 of held-out's 10. Every repair was
+saved, and none fell open. The prompt's first answers fail its checks often enough to double the
+calls on those cards, which is where a 1.0.1 would start.
+
+**Spend,** from dev's usage log (`debate-research --json usage`):
+
+| | Calls | Cost |
+|---|---|---|
+| dev, 20 cards | 20 `cite.choose`, 8 `model.repair` | $0.094 |
+| held-out, 10 cards | 10 `cite.choose`, 3 `model.repair` | $0.043 |
+| **both** | 30 and 11; 98,360 tokens in, 7,740 out | **$0.137** |
+
+That is about $0.0046 a card, repairs included, against the $0.004 estimated. Dev's day, with
+v1-e09-t17's Day 1 recorded first, stood at $3.70 of its $10 after both.

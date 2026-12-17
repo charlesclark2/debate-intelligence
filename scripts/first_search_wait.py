@@ -192,13 +192,12 @@ def _request(lines: list[str], duration_ms: float | None, init_ms: float | None)
 def _environment_lines(number: int, requests: list[Request]) -> tuple[list[str], bool]:
     """What one environment reports, and whether it measured a first search."""
     cold = requests[0].init_ms if requests else None
-    loading = next(((position, one) for position, one in enumerate(requests) if one.load is not None), None)
-    if loading is None:
+    request = next((one for one in requests if one.load is not None), None)
+    if request is None:
         started = (
             f"cold start: Init Duration {cold:.0f} ms" if cold is not None else "no cold start in this window"
         )
         return [f"Environment {number}: no index load in this window; {started}"], False
-    position, request = loading
     load = request.load
     assert load is not None
     if request.duration_ms is None:
@@ -212,7 +211,8 @@ def _environment_lines(number: int, requests: list[Request]) -> tuple[list[str],
             f"index load {load.seconds:.2f} s"
         ], False
 
-    first_request = position == 0 and request.init_ms is not None
+    # Lambda writes `Init Duration` only on an environment's first request.
+    first_request = request.init_ms is not None
     if first_request:
         heading = "a search as a new environment's first request (case ii)"
         cold_start = f"Init Duration {request.init_ms:.0f} ms, on this request"

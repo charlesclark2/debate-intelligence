@@ -69,7 +69,8 @@ class AdvancingTimer:
 
 class TimedBucket(InMemorySearchIndexSource):
     """The bucket, taking the time a test gives it: per manifest read, before the object's first byte,
-    and per byte of the object, each advanced on the test's timer while the holder waits for it."""
+    per byte of the object, and to say the object has ended, each advanced on the test's timer while
+    the holder waits for it."""
 
     def __init__(self, timer: AdvancingTimer) -> None:
         super().__init__()
@@ -77,6 +78,7 @@ class TimedBucket(InMemorySearchIndexSource):
         self.manifest_seconds = 0.0
         self.first_byte_seconds = 0.0
         self.seconds_per_byte = 0.0
+        self.end_seconds = 0.0
 
     def read_object(self, key: str, *, max_bytes: int) -> bytes:
         self.timer.advance(self.manifest_seconds)
@@ -90,6 +92,7 @@ class TimedBucket(InMemorySearchIndexSource):
                 first = False
             self.timer.advance(len(chunk) * self.seconds_per_byte)
             yield chunk
+        self.timer.advance(self.end_seconds)
 
 
 class TimedSearchService(EvidenceSearchService):
@@ -121,12 +124,14 @@ class Timings:
         manifest: float = 0.0,
         first_byte: float = 0.0,
         per_byte: float = 0.0,
+        end: float = 0.0,
         open_file: float = 0.0,
         search: float = 0.0,
     ) -> None:
         self.bucket.manifest_seconds = manifest
         self.bucket.first_byte_seconds = first_byte
         self.bucket.seconds_per_byte = per_byte
+        self.bucket.end_seconds = end
         self.open_seconds = open_file
         self.search_seconds = search
 
@@ -370,6 +375,7 @@ def test_a_lease_that_only_reads_a_card_logs_no_search_time(
 MANIFEST_SECONDS: Final = 0.04
 FIRST_BYTE_SECONDS: Final = 0.3
 READ_PER_BYTE: Final = 1e-6
+END_SECONDS: Final = 0.02
 HASH_PER_BYTE: Final = 2e-6
 INFLATE_PER_BYTE: Final = 3e-6
 WRITE_PER_BYTE: Final = 5e-6
@@ -474,6 +480,7 @@ def timed_steps(monkeypatch: pytest.MonkeyPatch, timings: Timings) -> None:
         manifest=MANIFEST_SECONDS,
         first_byte=FIRST_BYTE_SECONDS,
         per_byte=READ_PER_BYTE,
+        end=END_SECONDS,
         open_file=OPEN_SECONDS,
         search=0.015,
     )
@@ -494,7 +501,7 @@ def test_first_search_load_parts_give_each_steps_time_on_a_line_after_the_load_l
     object_bytes = len(index.objects[index.object_key])
     assert object_bytes > 3 * 4096, "the object spans several reads of the in-memory bucket"
     bucket.publish(index)
-    reading = FIRST_BYTE_SECONDS + object_bytes * READ_PER_BYTE
+    reading = FIRST_BYTE_SECONDS + object_bytes * READ_PER_BYTE + END_SECONDS
     parts = (
         MANIFEST_SECONDS,
         reading,

@@ -336,7 +336,7 @@ Send the PM `/tmp/bedrock-first-call-prod.md`.
 **F13.** The PM lifts the hold on `dev`. The session records F1 to F12 here and in the tasks'
 reports.
 
-### The next non-Wednesday day the operator has: the hand publish (`v1-e40-t16`)
+### Tuesday 2026-12-22: the hand publish (`v1-e40-t16`)
 
 This is [caselist-cutover.md's "Until the promotion: prod is published by hand"](caselist-cutover.md#until-the-promotion-prod-is-published-by-hand),
 steps 1 to 8. Step
@@ -346,8 +346,9 @@ prod's first index, at `2026.11.03-docx-9`.
 * It needs 20 GB free, the dev lock free, and no backfile rebuild running.
 * It takes ~1.5 to 2.5 hours: the restore is 15 to 25 minutes, and each store's publish more.
 * It downloads ~15 GB from the dev bucket and makes ~18,000 PUTs to prod's, under $2 (an estimate).
-* Saturday to Monday are Blake. Wednesday Dec 23 is excluded. The first day after Blake is Tuesday
-  Dec 22.
+* The PM set Tuesday Dec 22 (2026-12-17), not Saturday Dec 19: Saturday to Monday are Blake, and
+  Wednesday Dec 23 is the cloud run's day. If the promotion itself falls back to Tuesday, the PM
+  sets this step's day.
 * It completes the pilot's items 7 and 8 (docs/data/evidence-search-pilot.md). Item 6 is the merge.
 
 On the same day or any later one:

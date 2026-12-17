@@ -577,9 +577,47 @@ results.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-17
 
 **Notes:**
+
+Accepted as a partial close.
+
+* **Rulings.** Q2 to Q4 and Q6 to Q9 are A, as the session read them. Q1 and Q5 are as amended:
+  target Fri 12-18, fallback Tue 12-22.
+* **ac1: PASS.** The PM has read the runbook as reported: the order, the prod halves with their
+  task, step and check, the re-add at F6, and the consent record at F10.
+* **Deviation 1:** amend the spec's timing comment to the ruling in this branch.
+* **Deviation 2: CONFIRMED.** The hand publish (N2) is Tue 12-22, not Saturday.
+* **Section 9's fixes are accepted.** Items 2, 5, 7 and 8 go to the next PM batch.
+* **Still open.** ac2, ac3 and the second node stay open for Thursday's T1 to T3 and Friday's F1
+  to F13. The Goal stays `InProgress`.
+
+Commit. Don't push or open a PR.
+
+## After the PM review
+
+Done by the session in this branch:
+
+* The spec's timing comment now records the ruling (Deviation 1).
+* The runbook's hand publish is dated Tuesday 2026-12-22 (Deviation 2).
+* The PM's review is in the template's PM review slot, not appended after it. An appended second
+  review leaves the empty `PENDING` slot counted as an earlier review. Then
+  `scripts/task pr --partial` reads only the appended section for open items, and finds none; two
+  tests in `tests/scripts/test_task_restart.py` failed on it. The PR body would also show the empty
+  slot. The PM's text is unchanged.
+
+ac2 and ac3 stay NOT RUN until Thursday's T1 to T3 and Friday's F1 to F13 are recorded.
+
+Checks after these changes:
+
+* `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` chose
+  102 of 868 files and ran them to the end: `3853 passed in 259.74s`, exit 0. The slow tier reached
+  only the two Lambda-image SQLite checks left to validate-dev.
+* The run before the fix, with the appended review: `2 failed, 3850 passed`. Both failures were in
+  `test_task_restart.py`, on this report.
+* `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` and
+  `scripts/validate_specs.py`: OK.

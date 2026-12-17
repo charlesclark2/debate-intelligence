@@ -16,6 +16,7 @@ import dataclasses
 import json
 import re
 from datetime import date
+from typing import Final
 
 import pytest
 from hypothesis import given, settings
@@ -463,16 +464,17 @@ def disclosure(side: Side, tournament: str | None, round_raw: str | None) -> Dis
             Side.AFF,
             "Invented Invitational",
             "Round 4",
-            "[Disclosed: hsld26 2026-09-15 — Maple Grove QX, Aff vs. Invented Invitational Round 4]",
+            "[Disclosed: hsld26 (2026-27) 2026-09-15 — "
+            "Maple Grove QX, Aff vs. Invented Invitational Round 4]",
         ),
-        (Side.NEG, None, None, "[Disclosed: hsld26 2026-09-15 — Maple Grove QX, Neg]"),
+        (Side.NEG, None, None, "[Disclosed: hsld26 (2026-27) 2026-09-15 — Maple Grove QX, Neg]"),
         (
             Side.UNKNOWN,
             "Invented Invitational",
             None,
-            "[Disclosed: hsld26 2026-09-15 — Maple Grove QX, Invented Invitational]",
+            "[Disclosed: hsld26 (2026-27) 2026-09-15 — Maple Grove QX, Invented Invitational]",
         ),
-        (Side.UNKNOWN, None, None, "[Disclosed: hsld26 2026-09-15 — Maple Grove QX]"),
+        (Side.UNKNOWN, None, None, "[Disclosed: hsld26 (2026-27) 2026-09-15 — Maple Grove QX]"),
     ],
 )
 def test_search_provenance_line_is_the_policys_line_for_a_disclosed_card(
@@ -497,9 +499,137 @@ def test_search_provenance_line_is_the_policys_line_for_a_disclosed_card(
 
 def test_search_provenance_line_without_a_disclosure_or_past_the_limit() -> None:
     assert occurrence_provenance_line(caselist="hsld26", snapshot="2026-09-15", provenance=True) == (
-        "[Disclosed: hsld26 2026-09-15]"
+        "[Disclosed: hsld26 (2026-27) 2026-09-15]"
     )
     assert occurrence_provenance_line(caselist="hsld26", snapshot="2026-09-15", provenance=False) is None
+
+
+#: The line for each caselist the dev tub serves (v1-e39-t31's proposal, ruled on 2026-12-17), written by
+#: hand from data-use policy 1.24's rule: the season, from the slug's two digits as the year it starts,
+#: between the slug and the snapshot. The backfiles' snapshots are their archives' dates
+#: (`docs/data/caselist-backfile-seasons.md`); school, team and tournament are the policy's invented ones.
+DEV_SEASON_LINES: Final = (
+    (
+        "hsld26",
+        "2026-09-15",
+        Side.AFF,
+        "[Disclosed: hsld26 (2026-27) 2026-09-15 — Maple Grove QX, Aff vs. Riverbend Invitational Round 4]",
+    ),
+    (
+        "hspolicy26",
+        "2026-09-15",
+        Side.NEG,
+        "[Disclosed: hspolicy26 (2026-27) 2026-09-15 — "
+        "Maple Grove QX, Neg vs. Riverbend Invitational Round 4]",
+    ),
+    (
+        "hspf26",
+        "2026-09-15",
+        Side.PRO,
+        "[Disclosed: hspf26 (2026-27) 2026-09-15 — Maple Grove QX, Pro vs. Riverbend Invitational Round 4]",
+    ),
+    (
+        "hspolicy25",
+        "2026-06-30",
+        Side.AFF,
+        "[Disclosed: hspolicy25 (2025-26) 2026-06-30 — "
+        "Maple Grove QX, Aff vs. Riverbend Invitational Round 4]",
+    ),
+    (
+        "hsld25",
+        "2026-06-30",
+        Side.NEG,
+        "[Disclosed: hsld25 (2025-26) 2026-06-30 — Maple Grove QX, Neg vs. Riverbend Invitational Round 4]",
+    ),
+    (
+        "hspolicy24",
+        "2025-05-06",
+        Side.AFF,
+        "[Disclosed: hspolicy24 (2024-25) 2025-05-06 — "
+        "Maple Grove QX, Aff vs. Riverbend Invitational Round 4]",
+    ),
+    (
+        "hsld24",
+        "2025-07-01",
+        Side.NEG,
+        "[Disclosed: hsld24 (2024-25) 2025-07-01 — Maple Grove QX, Neg vs. Riverbend Invitational Round 4]",
+    ),
+)
+
+
+@pytest.mark.parametrize(("caselist", "snapshot", "side", "line"), DEV_SEASON_LINES)
+def test_search_provenance_line_names_each_dev_season_after_its_slug(
+    caselist: str, snapshot: str, side: Side, line: str
+) -> None:
+    assert (
+        occurrence_provenance_line(
+            caselist=caselist,
+            snapshot=snapshot,
+            provenance=True,
+            side=side.value,
+            school="Maple Grove",
+            team_code="QX",
+            tournament="Riverbend Invitational",
+            round_label="Round 4",
+        )
+        == line
+    )
+
+
+@pytest.mark.parametrize(
+    ("caselist", "snapshot", "line"),
+    [
+        ("hsld24", "2025-07-01", "[Disclosed: hsld24 (2024-25) 2025-07-01]"),
+        ("hspolicy25", "2026-06-30", "[Disclosed: hspolicy25 (2025-26) 2026-06-30]"),
+        ("hspf26", "2026-09-15", "[Disclosed: hspf26 (2026-27) 2026-09-15]"),
+    ],
+)
+def test_search_provenance_line_with_no_disclosure_on_record_names_its_season(
+    caselist: str, snapshot: str, line: str
+) -> None:
+    assert occurrence_provenance_line(caselist=caselist, snapshot=snapshot, provenance=True) == line
+
+
+@pytest.mark.parametrize(
+    ("caselist", "snapshot", "line"),
+    [
+        ("hsld24", "2026-09-15", "[Disclosed: hsld24 (2024-25) 2026-09-15]"),
+        ("hsld26", "2025-07-01", "[Disclosed: hsld26 (2026-27) 2025-07-01]"),
+        ("hspolicy99", "2026-09-15", "[Disclosed: hspolicy99 (2099-00) 2026-09-15]"),
+        ("hspolicy00", "2026-09-15", "[Disclosed: hspolicy00 (2000-01) 2026-09-15]"),
+    ],
+)
+def test_search_provenance_line_season_comes_from_the_slug_never_the_snapshot(
+    caselist: str, snapshot: str, line: str
+) -> None:
+    """The forbidden list: a season is never raised or invented; it is the slug's starting year only."""
+    assert occurrence_provenance_line(caselist=caselist, snapshot=snapshot, provenance=True) == line
+
+
+@pytest.mark.parametrize("caselist", ["testcaselist", "hsld2026", "HSLD26", "hsld6", "26", "hs-ld26"])
+def test_search_provenance_line_of_a_slug_without_two_digits_names_no_season(caselist: str) -> None:
+    """The PM's Q3 ruling (A): a caselist not shaped letters then two digits keeps today's line."""
+    assert (
+        occurrence_provenance_line(
+            caselist=caselist,
+            snapshot="2026-09-15",
+            provenance=True,
+            side=Side.AFF.value,
+            school="Maple Grove",
+            team_code="QX",
+            tournament="Riverbend Invitational",
+            round_label="Round 4",
+        )
+        == f"[Disclosed: {caselist} 2026-09-15 — Maple Grove QX, Aff vs. Riverbend Invitational Round 4]"
+    )
+    assert occurrence_provenance_line(caselist=caselist, snapshot="2026-09-15", provenance=True) == (
+        f"[Disclosed: {caselist} 2026-09-15]"
+    )
+
+
+def test_search_provenance_line_of_a_card_past_the_limit_names_nothing_for_any_season() -> None:
+    for caselist, snapshot, _side, _line in DEV_SEASON_LINES:
+        assert occurrence_provenance_line(caselist=caselist, snapshot=snapshot, provenance=False) is None
 
 
 def test_search_provenance_line_is_the_policys_line_for_a_camp_card() -> None:

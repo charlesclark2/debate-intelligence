@@ -108,8 +108,12 @@ SOURCE_TWO = build_docx(
 ALLOWED_ANALYTIC = "The moratorium trades a small saving for a large risk."
 
 #: The sidecar's provenance line for each team of the standard file, from the policy's example form.
-MAPLE = "[Disclosed: hspolicy26 2026-09-15 — Maple Grove QX, Aff vs. Riverbend Invitational Round 4]"
-CEDAR = "[Disclosed: hspolicy26 2026-09-15 — Cedar Hollow ZaLu, Neg vs. Riverbend Invitational Semis]"
+MAPLE = (
+    "[Disclosed: hspolicy26 (2026-27) 2026-09-15 — Maple Grove QX, Aff vs. Riverbend Invitational Round 4]"
+)
+CEDAR = (
+    "[Disclosed: hspolicy26 (2026-27) 2026-09-15 — Cedar Hollow ZaLu, Neg vs. Riverbend Invitational Semis]"
+)
 
 
 @dataclasses.dataclass
@@ -269,7 +273,7 @@ def test_assembly_writes_no_line_for_a_card_with_no_disclosure_on_record_and_the
     built = _build(world, cards, [("Prices", [{"fingerprint": cards[0].fingerprint}])], built_at)
     assert [text for style, text in _paragraphs(built.file.docx) if style == "Undertag"] == []
     entry = built.file.manifest.cards[0]
-    assert entry.provenance_line == "[Disclosed: hspolicy26 2026-09-15]"
+    assert entry.provenance_line == "[Disclosed: hspolicy26 (2026-27) 2026-09-15]"
     assert (entry.school, entry.team_code, entry.side, entry.tournament, entry.round) == (None,) * 5
     assert entry.disclosure_digest is not None
 
@@ -279,17 +283,17 @@ def test_assembly_writes_no_line_for_a_card_with_no_disclosure_on_record_and_the
     [
         (
             SyntheticDisclosure(),
-            "[Disclosed: hspolicy26 2026-09-15 — Maple Grove QX, Aff vs. Riverbend Invitational Round 4]",
+            MAPLE,
         ),
         (
             SyntheticDisclosure(tournament=None, round=None),
-            "[Disclosed: hspolicy26 2026-09-15 — Maple Grove QX, Aff]",
+            "[Disclosed: hspolicy26 (2026-27) 2026-09-15 — Maple Grove QX, Aff]",
         ),
         (
             SyntheticDisclosure(side=Side.UNKNOWN),
-            "[Disclosed: hspolicy26 2026-09-15 — Maple Grove QX, Riverbend Invitational Round 4]",
+            "[Disclosed: hspolicy26 (2026-27) 2026-09-15 — Maple Grove QX, Riverbend Invitational Round 4]",
         ),
-        (None, "[Disclosed: hspolicy26 2026-09-15]"),
+        (None, "[Disclosed: hspolicy26 (2026-27) 2026-09-15]"),
     ],
     ids=["every-field", "no-tournament-or-round", "side-unknown", "no-disclosure"],
 )
@@ -629,7 +633,7 @@ def test_provenance_marks_an_overridden_tag_as_the_coachs_with_the_original_tags
 
 def test_provenance_names_the_versions_that_built_the_file_and_the_files_own_hash(standard: Built) -> None:
     manifest = standard.file.manifest
-    assert manifest.builder_version == FILE_BUILDER_VERSION
+    assert manifest.builder_version == FILE_BUILDER_VERSION == "2026.12.16-file-writer-5"
     assert manifest.parser_version == DOCX_PARSER_VERSION == "2026.11.03-docx-9"
     assert manifest.style_profile_version == "2026.09.20-verbatim-1"
     assert manifest.recipe_hash == standard.resolved.recipe_hash

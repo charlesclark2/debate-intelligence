@@ -23,6 +23,7 @@ from debate_core.domain.style_profile import StyleProfile
 from debate_core.evidence.file_checks.identity import SourceCardReading
 from debate_core.evidence.file_checks.report import CheckResult, CheckStatus, QualityCheck
 from debate_core.evidence.file_checks.structure import (
+    UNSEASONED_LINE_WRITERS,
     SuppressionsInForce,
     card_fingerprints,
     check_alignment,
@@ -515,16 +516,41 @@ def test_a_card_under_other_headings_than_the_sidecar_says_fails(standard: Check
 # ------------------------------------------------------------------------------------------------
 
 
+#: The writer that first names the season in its sidecar's lines (`v1-e39-t31`, the PM's Q1 ruling).
+WRITER_5: Final = "2026.12.16-file-writer-5"
+
+#: Every writer before it, each of which wrote the line with no season (the writer's version history).
+EARLIER_WRITERS: Final = (
+    "2026.10.19-file-writer-1",
+    "2026.10.19-file-writer-2",
+    "2026.10.22-file-writer-3",
+    "2026.10.24-file-writer-4",
+)
+
+NO_SEASON: Final = "the provenance line does not name the card's caselist, its season and first snapshot"
+NO_SNAPSHOT: Final = "the provenance line does not name the card's caselist and first snapshot"
+
+#: Card 1 of the standard file, `hspolicy26` first disclosed on 2026-09-15, by hand from its fixture.
+SEASONED_MAPLE: Final = (
+    "[Disclosed: hspolicy26 (2026-27) 2026-09-15 — Maple Grove QX, Aff vs. Riverbend Invitational Round 4]"
+)
+UNSEASONED_MAPLE: Final = (
+    "[Disclosed: hspolicy26 2026-09-15 — Maple Grove QX, Aff vs. Riverbend Invitational Round 4]"
+)
+
+
 def _provenance(
-    standard: Checked, position: int, **changes: object
+    standard: Checked, position: int, *, version: str = WRITER_5, **changes: object
 ) -> list[tuple[CheckStatus, int | None, str]]:
     entries = list(standard[0].manifest.cards)
     entries[position - 1] = entries[position - 1].evolve(**changes)
-    return _not_passing(check_provenance(entries, standard[1]))
+    return _not_passing(check_provenance(entries, standard[1], builder_version=version))
 
 
 def test_every_card_of_the_standard_file_has_complete_provenance_and_no_line(standard: Checked) -> None:
-    results = check_provenance(standard[0].manifest.cards, standard[1])
+    results = check_provenance(
+        standard[0].manifest.cards, standard[1], builder_version=standard[0].manifest.builder_version
+    )
     assert [(result.card_position, result.status) for result in results] == [
         (1, CheckStatus.PASS),
         (2, CheckStatus.PASS),
@@ -560,21 +586,96 @@ def test_a_card_with_no_disclosure_on_record_is_complete(
 
     built, document, _sources = build(source_bytes[:1], layout, disclosed=False)
     assert all(entry.school is None and entry.disclosure_digest for entry in built.manifest.cards)
-    assert _not_passing(check_provenance(built.manifest.cards, document)) == []
+    assert (
+        _not_passing(
+            check_provenance(built.manifest.cards, document, builder_version=built.manifest.builder_version)
+        )
+        == []
+    )
 
 
 def test_a_provenance_line_not_in_the_policys_form_fails(standard: Checked) -> None:
-    line = "[Disclosed: hsld26 2026-09-15 — Maple Grove QX, Aff vs. Riverbend Invitational Round 4]"
-    assert _provenance(standard, 1, provenance_line=line) == [
-        (CheckStatus.FAIL, 1, "the provenance line does not name the card's caselist and first snapshot"),
-    ]
+    line = "[Disclosed: hsld26 (2026-27) 2026-09-15 — Maple Grove QX, Aff vs. Riverbend Invitational Round 4]"
+    assert _provenance(standard, 1, provenance_line=line) == [(CheckStatus.FAIL, 1, NO_SEASON)]
 
 
 def test_a_line_that_does_not_name_the_team_on_record_fails(standard: Checked) -> None:
     """PM amendment to ac4, 2026-10-20: a card whose disclosure names a team carries a line naming it."""
-    line = "[Disclosed: hspolicy26 2026-09-15 — Cedar Hollow ZaLu, Aff vs. Riverbend Invitational Round 4]"
+    line = (
+        "[Disclosed: hspolicy26 (2026-27) 2026-09-15 — Cedar Hollow ZaLu, Aff vs. "
+        "Riverbend Invitational Round 4]"
+    )
     assert _provenance(standard, 2, provenance_line=line) == [
         (CheckStatus.FAIL, 2, "the provenance line does not name the school and team code on record"),
+    ]
+
+
+def test_the_standard_file_is_built_by_writer_5_with_its_season_in_each_provenance_line(
+    standard: Checked,
+) -> None:
+    """The PM's Q1 ruling of 2026-12-17: the sidecar follows the line, under writer `-5`."""
+    manifest = standard[0].manifest
+    assert manifest.builder_version == WRITER_5
+    assert manifest.cards[0].provenance_line == SEASONED_MAPLE
+    assert all(
+        entry.provenance_line.startswith("[Disclosed: hspolicy26 (2026-27) 2026-09-15")
+        for entry in manifest.cards
+    )
+
+
+def test_the_earlier_writers_are_the_four_before_the_season_in_the_provenance_line() -> None:
+    assert frozenset(EARLIER_WRITERS) == UNSEASONED_LINE_WRITERS
+    assert WRITER_5 not in UNSEASONED_LINE_WRITERS
+
+
+@pytest.mark.parametrize("version", [WRITER_5, "2027.01.04-file-writer-6", "an-unknown-writer"])
+def test_a_provenance_line_without_its_season_fails_from_writer_5_on(standard: Checked, version: str) -> None:
+    """The PM's Q2 ruling (A): writer `-5` and every writer not known to predate it name the season."""
+    assert _provenance(standard, 1, version=version, provenance_line=UNSEASONED_MAPLE) == [
+        (CheckStatus.FAIL, 1, NO_SEASON)
+    ]
+
+
+@pytest.mark.parametrize("season", ["2025-26", "2027-28", "2026-2027", "2026–27"])
+def test_a_provenance_line_naming_another_season_than_its_slugs_fails(standard: Checked, season: str) -> None:
+    """The forbidden list: a season raised or invented. Only the slug's own season passes."""
+    line = SEASONED_MAPLE.replace("(2026-27)", f"({season})")
+    assert _provenance(standard, 1, provenance_line=line) == [(CheckStatus.FAIL, 1, NO_SEASON)]
+
+
+def test_a_provenance_line_with_its_season_passes_from_writer_5(standard: Checked) -> None:
+    assert _provenance(standard, 1, provenance_line=SEASONED_MAPLE) == []
+
+
+@pytest.mark.parametrize("version", EARLIER_WRITERS)
+def test_an_earlier_writers_provenance_line_without_a_season_passes(standard: Checked, version: str) -> None:
+    """The PM's Q2 ruling (A): files built before the season keep checking, keyed on the writer."""
+    entries = [
+        entry.evolve(provenance_line=entry.provenance_line.replace(" (2026-27)", ""))
+        for entry in standard[0].manifest.cards
+    ]
+    assert entries[0].provenance_line == UNSEASONED_MAPLE
+    assert _not_passing(check_provenance(entries, standard[1], builder_version=version)) == []
+
+
+@pytest.mark.parametrize("version", EARLIER_WRITERS)
+def test_an_earlier_writers_provenance_line_with_a_season_fails(standard: Checked, version: str) -> None:
+    """No earlier writer wrote a season, so a sidecar of one that names it was not written by it."""
+    assert _provenance(standard, 1, version=version, provenance_line=SEASONED_MAPLE) == [
+        (CheckStatus.FAIL, 1, NO_SNAPSHOT)
+    ]
+
+
+@pytest.mark.parametrize("caselist", ["testcaselist", "hspolicy2026"])
+def test_a_provenance_line_of_a_caselist_without_two_digits_names_no_season(
+    standard: Checked, caselist: str
+) -> None:
+    """The PM's Q3 ruling (A): a caselist not shaped letters then two digits has no season to name."""
+    plain = UNSEASONED_MAPLE.replace("hspolicy26", caselist)
+    seasoned = SEASONED_MAPLE.replace("hspolicy26", caselist)
+    assert _provenance(standard, 1, caselist=caselist, provenance_line=plain) == []
+    assert _provenance(standard, 1, caselist=caselist, provenance_line=seasoned) == [
+        (CheckStatus.FAIL, 1, NO_SNAPSHOT)
     ]
 
 
@@ -611,16 +712,16 @@ def test_a_built_file_whose_card_holds_its_provenance_line_fails(
         card.provenance.first_element_index + (1 if index >= 2 else 0)
         for index, card in enumerate(standard[1].cards)
     ], "the line joins card 2 and moves the cards after it by one paragraph"
-    assert _not_passing(check_provenance(entries, document)) == [
-        (CheckStatus.FAIL, 2, "the card's text holds a provenance line, which a built file never carries")
-    ]
+    assert _not_passing(
+        check_provenance(entries, document, builder_version=standard[0].manifest.builder_version)
+    ) == [(CheckStatus.FAIL, 2, "the card's text holds a provenance line, which a built file never carries")]
 
 
 @pytest.mark.parametrize(
     "text",
     [
         "[OpenEv: Cascade Institute 2031 — Policy, Climate Adv CP]",
-        "As the card below says, [Disclosed: hspolicy26 2026-09-15 — Maple Grove QX, Aff vs. "
+        "As the card below says, [Disclosed: hspolicy26 (2026-27) 2026-09-15 — Maple Grove QX, Aff vs. "
         "Riverbend Invitational Round 4] is who read it.",
     ],
     ids=["the-policys-form", "a-sidecar-line-inside-other-text"],
@@ -630,7 +731,9 @@ def test_a_provenance_line_outside_any_card_fails_with_its_paragraph(
 ) -> None:
     analytic = paragraph_xml(run_xml(text), style="Analytic")
     document = read(_with_paragraph(standard[0].docx, "Disclosed cards (FILE_IMPORT)", analytic))
-    results = check_provenance(standard[0].manifest.cards, document)
+    results = check_provenance(
+        standard[0].manifest.cards, document, builder_version=standard[0].manifest.builder_version
+    )
     failing = [
         (result.card_position, result.paragraph_index, result.message)
         for result in results
@@ -642,9 +745,9 @@ def test_a_provenance_line_outside_any_card_fails_with_its_paragraph(
 def test_a_card_with_no_sidecar_entry_fails_provenance(standard: Checked) -> None:
     """Attribution rule 5: a card with no provenance on record may not be in a built file."""
     entries = [entry for entry in standard[0].manifest.cards if entry.position != 3]
-    assert _not_passing(check_provenance(entries, standard[1])) == [
-        (CheckStatus.FAIL, 3, "the document's card has no sidecar entry, so no provenance on record")
-    ]
+    assert _not_passing(
+        check_provenance(entries, standard[1], builder_version=standard[0].manifest.builder_version)
+    ) == [(CheckStatus.FAIL, 3, "the document's card has no sidecar entry, so no provenance on record")]
 
 
 def _camp(entry: FileProvenanceEntry, **changes: object) -> FileProvenanceEntry:
@@ -685,15 +788,25 @@ def test_a_camp_card_names_its_year_event_and_file_title(
     standard: Checked, changes: dict[str, object], message: str
 ) -> None:
     entries = list(standard[0].manifest.cards)
-    complete = _not_passing(check_provenance([_camp(entries[0])], standard[1]))
-    incomplete = _not_passing(check_provenance([_camp(entries[0], **changes)], standard[1]))
+    complete = _not_passing(
+        check_provenance(
+            [_camp(entries[0])], standard[1], builder_version=standard[0].manifest.builder_version
+        )
+    )
+    incomplete = _not_passing(
+        check_provenance(
+            [_camp(entries[0], **changes)], standard[1], builder_version=standard[0].manifest.builder_version
+        )
+    )
     assert (CheckStatus.FAIL, 1, message) in incomplete
     assert (CheckStatus.FAIL, 1, message) not in complete
 
 
 def test_a_camp_line_must_be_the_policys_openev_form(standard: Checked) -> None:
     entry = _camp(standard[0].manifest.cards[0], provenance_line="[Disclosed: openev 2031-policy]")
-    messages = _not_passing(check_provenance([entry], standard[1]))
+    messages = _not_passing(
+        check_provenance([entry], standard[1], builder_version=standard[0].manifest.builder_version)
+    )
     assert (CheckStatus.FAIL, 1, "the provenance line does not name the card's camp release") in messages
 
 

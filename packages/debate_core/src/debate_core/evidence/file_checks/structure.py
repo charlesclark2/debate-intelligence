@@ -54,6 +54,7 @@ from debate_core.evidence.fingerprints import card_fingerprint
 from debate_core.evidence.near_duplicates import cluster_near_duplicates
 
 __all__ = [
+    "UNSEASONED_LINE_WRITERS",
     "SuppressionsInForce",
     "card_fingerprints",
     "check_alignment",
@@ -409,6 +410,16 @@ def check_alignment(entries: Sequence[FileProvenanceEntry], cards: Sequence[Pars
 # ------------------------------------------------------------------------------------------------
 
 
+#: Skeleton (v1-e39-t31): the writers whose sidecar line names no season.
+UNSEASONED_LINE_WRITERS: Final = frozenset(
+    {
+        "2026.10.19-file-writer-1",
+        "2026.10.19-file-writer-2",
+        "2026.10.22-file-writer-3",
+        "2026.10.24-file-writer-4",
+    }
+)
+
 #: How a provenance line opens, in either of the policy's forms (Attribution rule 2).
 _LINE_OPENINGS: Final = ("[Disclosed: ", "[OpenEv: ")
 
@@ -466,7 +477,9 @@ def _caselist_provenance(entry: FileProvenanceEntry) -> tuple[list[str], list[st
     return problems, warnings
 
 
-def check_provenance(entries: Sequence[FileProvenanceEntry], document: ParsedDocument) -> list[CheckResult]:
+def check_provenance(
+    entries: Sequence[FileProvenanceEntry], document: ParsedDocument, *, builder_version: str
+) -> list[CheckResult]:
     """Each card's provenance is its complete sidecar entry, and the file's text holds no provenance line.
 
     Complete (PM ruling, 2026-10-19): a camp card names its camp year, event and file title; a caselist

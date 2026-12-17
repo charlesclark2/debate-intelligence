@@ -14,7 +14,9 @@ disclosure on record. Each test builds the same request again and compares:
 * **the sidecar**, byte for byte, but for `docx_sha256`, which is the new file's own hash, and
   `builder_version`, now the running writer's: `2026.10.22-file-writer-3` when this was written,
   `2026.10.24-file-writer-4` since `v1-e33-t03`, which changes a draft recipe's bytes alone; and the
-  one line `v1-e33-t05` adds after `recipe_hash`, `"recipe_status": "ready",`, the recipe's status.
+  one line `v1-e33-t05` adds after `recipe_hash`, `"recipe_status": "ready",`, the recipe's status;
+  and each disclosed card's `provenance_line`, which names its season after the slug since
+  `2026.12.16-file-writer-5` (`v1-e39-t31`, data-use policy 1.24), by hand in `SIDECAR_LINES`.
 
 The header's last sentence pointed the reader below each cite, to the line. It goes with the line,
 rather than pointing to the sidecar, because a download of the file carries no sidecar (PM ruling,
@@ -107,7 +109,24 @@ NO_DISCLOSURE = "[Disclosed: hspolicy26 2026-09-15]"
 
 #: The writer version the recorded sidecars hold, and the running writer's, as the sidecars record them.
 RECORDED_VERSION: Final = "2026.10.19-file-writer-2"
-BUILDER_VERSION: Final = "2026.10.24-file-writer-4"
+BUILDER_VERSION: Final = "2026.12.16-file-writer-5"
+
+#: The line the running writer's sidecar holds for each recorded line, by hand from data-use policy 1.24
+#: (`v1-e39-t31`): a disclosed card's season after its slug, `hspolicy26` being 2026-27; a camp card's
+#: line unchanged.
+SIDECAR_LINES: Final[dict[str, str]] = {
+    MAPLE: (
+        "[Disclosed: hspolicy26 (2026-27) 2026-09-15 — "
+        "Maple Grove QX, Aff vs. Riverbend Invitational Round 4]"
+    ),
+    CEDAR: (
+        "[Disclosed: hspolicy26 (2026-27) 2026-09-15 — "
+        "Cedar Hollow ZaLu, Neg vs. Riverbend Invitational Semis]"
+    ),
+    NO_DISCLOSURE: "[Disclosed: hspolicy26 (2026-27) 2026-09-15]",
+    CAMP_LINE: CAMP_LINE,
+    CAMP_LINE_WITHOUT_A_RECORD: CAMP_LINE_WITHOUT_A_RECORD,
+}
 
 _DISCLOSED_ONLY = " Who disclosed each card is below its cite."
 _WITH_A_CAMP_CARD = " Where each card came from is below its cite."
@@ -331,8 +350,16 @@ def test_the_sidecar_is_the_recorded_one_byte_for_byte_but_the_files_own_hash_an
         .replace(RECORDED_VERSION.encode(), BUILDER_VERSION.encode())
         .replace(recipe_hash_line, recipe_hash_line + b'  "recipe_status": "ready",\n')
     )
+    for old, new in SIDECAR_LINES.items():
+        expected = expected.replace(_line_key(old), _line_key(new))
     assert built.manifest_json == expected
-    assert [entry.provenance_line for entry in built.manifest.cards] == list(LINES[name].values())
+    assert [entry.provenance_line for entry in built.manifest.cards] == [
+        SIDECAR_LINES[line] for line in LINES[name].values()
+    ]
+
+
+def _line_key(line: str) -> bytes:
+    return f'"provenance_line": "{line}"'.encode()
 
 
 def test_no_paragraph_of_the_built_file_holds_a_provenance_line(

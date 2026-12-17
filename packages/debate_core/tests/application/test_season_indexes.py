@@ -25,6 +25,7 @@ from debate_core.application.season_indexes import (
     season_pointer_key,
     season_words,
 )
+from debate_core.domain.season import slug_season_words
 
 SEASON_A: Final = "hsxx25"
 SEASON_B: Final = "hsyy24"
@@ -271,3 +272,10 @@ def test_a_cart_of_several_indexes_leases_the_current_one_first_then_each_season
         "hsxx25 looks up hsxx25/a1",
         "let go hsxx25",
     ]
+
+
+def test_the_search_pages_season_words_are_the_provenance_lines() -> None:
+    """One rule: the season shelf and the search page read the domain's words (`v1-e39-t31`)."""
+    for slug in ("hsld26", "hspolicy25", "hsld24"):
+        assert season_words(slug) == slug_season_words(slug)
+        assert season_label(slug) == f"{slug} ({slug_season_words(slug)})"

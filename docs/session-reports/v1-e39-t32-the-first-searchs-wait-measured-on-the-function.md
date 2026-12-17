@@ -769,6 +769,24 @@ inflater would be on this function. Offline, a measurement would inflate today's
 gzip, zlib-ng and zstd in the local arm64 run image (the `debate-dev-caselist-run` image,
 with `--network none`). That would turn the table's last column into figures before anything changes on the function.
 
+### Checks at the close
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the first search's wait on dev's function measured and recorded against ADR-0019 (c) 7, and what follows ruled by the PM | PASS | Round two above (R2-5, R2-6) and round one; recorded in the data doc's first-search table; the PM's ruling of 2026-12-17 in the review below (the inflate fix goes to `v1-e39-t33`) |
+| Node: `uv run pytest packages/debate_api/tests -k "cold or first_search"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_api/tests -k "cold or first_search" -q` on `a521cb3` → `5 passed in 4.01s` |
+| The affected set, to the end | PASS | `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` on `a521cb3` (the final tree) → `108 of 870 test files (12.4%) chosen ... from 6 changed files`, `3960 passed in 366.85s`, `Affected set: 108 test files, pytest exited 0 after 372 s.`, `Slow tests: 2 test files, pytest exited 5 after 17 s; passed.` (the two slow files' only slow tests are deselected on a Mac) |
+| `uv run scripts/validate_specs.py` | PASS | `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+
+The run before it, on `9d79f00` (102 files), ended `1 failed, 3803 passed`: `tests/scripts/test_task_restart.py::test_an_existing_accepted_report_still_reads_accepted[v1-e39-t32-...]`,
+`'PENDING' == 'ACCEPTED'`. That test walks every report whose first verdict is ACCEPTED and checks
+that its last one still is, so it fails on any resumed report while its new review is empty. With the
+review filled, the file passed (`989 passed in 19.76s`), and the rerun above includes it.
+
+Dev gained two commits since this session's start (`ce25b47`, PM batch 2026-12-17b): specs and other
+tasks' docs, none of this branch's files (`comm` of the two name lists, C collation, is empty), so
+no sync was run.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

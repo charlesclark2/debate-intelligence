@@ -1328,6 +1328,19 @@ All after the last code change (`8fc0386`) and the report's first commit (`c3481
 | `scripts/check_command_blocks.py --base origin/dev`; `scripts/docs_index.py --check-descriptions`; `scripts/check_links.py` | OK, no comments in 784 shell code blocks in 305 Markdown files, 1 session report changed since origin/dev; `All 82 indexed documents under docs/ have a description`; `OK: 4315 relative links and anchors in 780 Markdown files` |
 | The Day 1 block | `zsh -n` parses it; the block in this report is byte-identical to the one tested; its budget gate was run alone, as above |
 
+**After the sync with dev (2026-12-17, after Q14).** dev had moved to `a074dc0`: v1-e09-t29 (#1058,
+the promotion runbook) and v1-e39-t32 (#1057). Neither touches a file of this task, and this task's
+spec is unchanged on dev. `scripts/task sync` rebased the 5 commits cleanly, with no push: the branch
+is not on origin.
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `42 of 870 test files (4.8%) chosen in 25.0 s from 2 changed files` (`test_card_type_guidance_samples.py` among them); `11 workers [2199 items]`; **`1 failed, 2198 passed in 95.19s`**, ran to the end. The one failure is the same expected one, `test_an_existing_accepted_report_still_reads_accepted[v1-e09-t17-…]`, which reads this report's PENDING review. `Slow tests: none of the selected files holds one this run takes.` |
+| `ruff format --check .`; `ruff check .` | `2415 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` | `0 errors, 0 warnings, 0 informations` |
+| `lint-imports`; `scripts/validate_specs.py` | `Contracts: 22 kept, 0 broken.`; `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+| `check_command_blocks.py --base origin/dev`; `check_links.py` | OK, no comments in 800 shell code blocks; `OK: 4356 relative links and anchors in 783 Markdown files` |
+
 ### Files changed
 
 * `tests/evals/card_spans/test_card_type_guidance_samples.py`: the two tests above (3 cases).

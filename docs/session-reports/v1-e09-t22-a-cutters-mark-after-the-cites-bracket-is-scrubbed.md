@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed` |
-| Session status | COMPLETE, no change needed: the coach confirmed none of the 14 endings is a mark; the Goal is left InProgress for the PM to close (Q5) <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE, no change needed: the coach confirmed none of the 14 endings is a mark; Goal Succeeded under the PM's Q5 A ruling (2026-12-17) <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -14,8 +14,9 @@
 cutter's mark.** Every one is the cite's own text. So no shape is confirmed and the rule stays as it
 is, and no fixture is re-scrubbed or regenerated. Q2 resolves to C (ld-011 is left as it is). The
 branch changes only this report and the spec (Q1). The amended node command passes, `check` is
-clean, and the whole affected set passed. ac1 passes. ac2 and ac3 have nothing to act on, so the
-Goal stays InProgress for the PM to close (Q5).
+clean, and the whole affected set passed. The PM ruled Q5 A the same day: ac2 and ac3 were amended to record
+that no case was confirmed and nothing changes. All three criteria pass, and the Goal is
+`Succeeded`.
 
 What follows is the proposal as the coach reviewed it. The session stopped there, as ac1 requires,
 before any code, test or fixture changed.
@@ -259,6 +260,10 @@ Quoted from the PM's message:
   under Deviations; the coach reviews every changed expected.docx in the PR."
 * **FYI items accepted:** `scrub-cites` (a dry run without `--execute`), the cite check in `check`,
   and no history rewrite.
+* **Q5: A** (the ruling after the coach's confirmation, also 2026-12-17). "Amend ac2 and ac3 to say
+  the coach confirmed no case as a mark (2026-12-17) and nothing changes; set the Goal Succeeded.
+  The PR carries the report and the spec amendment only. Q2 resolves to C." The session amended both
+  criteria in the spec, with a `# PM ruling` comment above them, and set the Goal `Succeeded`.
 
 ## The coach's confirmation (ac1, 2026-12-17)
 
@@ -314,15 +319,15 @@ Reply with: Q5 A/B/C.
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-cutters-mark-after-the-cites-bracket-is-scrubbed` (Cutter mark scrubbed) | DONE, no change | The coach confirmed no ending is a mark, so the rule is unchanged and nothing is re-scrubbed. The node's amended criterion passes. |
+| `a-cutters-mark-after-the-cites-bracket-is-scrubbed` (Cutter mark scrubbed) | DONE, no change | The coach confirmed no ending is a mark, so the rule is unchanged and nothing is re-scrubbed. The node's amended criterion passes. The Goal is set `Succeeded` under Q5 A. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the coach confirms which of the 14 endings are marks, as shapes and case IDs, before any change | PASS | The coach's reply of 2026-12-17, by case ID: no marks, all 14 not marks ([the coach's confirmation](#the-coachs-confirmation-ac1-2026-12-17)). It came before any code or fixture change; the branch's only commits before it are the report and the spec. |
-| ac2: `strip_cutter_mark` removes each confirmed shape and keeps a cite's own text (made-up cites, red first); `check` passes and finds no confirmed mark | NOT RUN: nothing to act on | No shape was confirmed, so there is no rule change to test red. The part that can run passes: `.venv/bin/python scripts/import_golden_card.py check` → `docx checked: 62, other files checked: 64`, `denylist: off`, `clean`. There is no confirmed mark to find. The PM decides how to close it (Q5). |
-| ac3: confirmed cases re-scrubbed, no span, offset or snapshot changed; `expected.docx` regenerated and reviewed by the coach (operator) | NOT RUN: nothing to act on | No case was confirmed, so no file was re-scrubbed or regenerated, and no span, offset or snapshot changed (`git diff --stat origin/dev...HEAD` lists the report and the spec only). Q5. |
+| ac2, as amended by Q5 A: the coach confirmed no case as a mark (2026-12-17), so `strip_cutter_mark` is unchanged; `import_golden_card.py check` passes on every golden case | PASS | `scripts/import_golden_card.py` is unchanged on the branch (`git diff --stat origin/dev...HEAD` lists the report and the spec only). `.venv/bin/python scripts/import_golden_card.py check` → `docx checked: 62, other files checked: 64`, `denylist: off`, `clean`. As first written, the criterion asked for a rule change tested red first; no shape was confirmed, so there was none to make. |
+| ac3, as amended by Q5 A: the coach confirmed no case as a mark (2026-12-17), so no golden fixture changes | PASS | `git diff --stat origin/dev...HEAD -- tests/fixtures` prints nothing. No `expected.json`, `team-card.docx` or `expected.docx` was re-scrubbed or regenerated, and no span, offset or snapshot changed. |
 | Node: Cutter mark scrubbed tests pass (amended by Q1 A: `uv run pytest tests/golden/test_import_golden_card.py tests/golden/test_fixture_scrubbed.py tests/golden/test_docx_goldens.py`) | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -q` over the three files → `168 passed in 43.59s`. |
 
 **Checks before the report:**
@@ -356,6 +361,9 @@ the session did not sync.
   `uv run pytest tests/scripts -k golden`, which selected 4 unrelated tests.
 * **Who regenerates `expected.docx` (PM ruling Q4 A, 2026-12-17).** This was ruled but never
   applied: with no case confirmed, nothing was regenerated.
+* **ac2 and ac3 rewritten (PM ruling Q5 A, 2026-12-17).** As first written, they asked for a widened
+  rule tested red first, a re-scrub of the confirmed cases and their `expected.docx` regenerated. They
+  now record that the coach confirmed no case as a mark and that nothing changes.
 
 ## Decisions and assumptions
 
@@ -404,9 +412,11 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-17 (written in by the session at the PM's instruction)
 
-**Notes:**
+**Notes:** Q5 A. ac2 and ac3 are amended to say the coach confirmed no case as a mark (2026-12-17)
+and nothing changes; the Goal is set Succeeded. The PR carries the report and the spec amendment
+only. Q2 resolves to C.

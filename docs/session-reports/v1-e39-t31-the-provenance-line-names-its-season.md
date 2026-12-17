@@ -357,3 +357,19 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 **Reviewed by / date:**
 
 **Notes:**
+
+## PM review, 2026-12-17
+
+**Verdict:** ACCEPTED
+
+**Reviewed by / date:** PM, 2026-12-17
+
+**Notes:** Accepted (complete).
+
+- ac1 PASS; the node's criterion passes (238 passed). Red run on the skeleton and 20 of 20 mutants
+  accepted; the corrected earlier-writer test accepted.
+- Deviations CONFIRMED: constraints.packages widened per Q1 A and Q2 A; no CLI command prints the
+  line, so files build and files check are its CLI surfaces.
+- Decisions accepted, including an unknown writer held to the season and no index rebuild.
+- The affected set stopped at 600 s at 96% with no failure under outside load; the rest is left to CI.
+- Follow-up noted: tub_dev_journey.py's season check goes to E39's next task touching scripts/.

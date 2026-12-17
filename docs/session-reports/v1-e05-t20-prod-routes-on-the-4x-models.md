@@ -378,3 +378,10 @@ which the PM amends in the next batch, and ac3 is the operator's, so the Goal st
   If `scripts/task pr` asks, `scripts/task sync`.
 
 `scripts/task pr --partial`
+
+## PM correction (2026-12-17)
+
+Added by the PM from v1-e09-t29's section 9 (item 2). Nothing above is changed. The budget figures
+in this report are out of date: prod's profile is now a **$10 daily backstop and $100 a month**
+(`config/profiles/prod.toml`, `models.budget_usd_daily` and `models.budget_usd_monthly`), the same
+as dev's. The largest card reservation, $0.685776, still fits.

@@ -1,0 +1,80 @@
+# TASK v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock - The caselist smoke tests stop waiting on the real clock where they can
+# Epic: E40 — Weekly Caselist Run in the Cloud | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+  annotations:
+    debate/title: "The caselist smoke tests stop waiting on the real clock where they can"
+spec:
+  # Filed by the PM, 2026-12-17, from v1-e40-t53's follow-ups (the PM's review, 2026-12-17).
+  description: >-
+    v1-e40-t53 moved the CLI pull tests onto a shared fake clock (91.6 s to 9.3 s serial).
+    The smoke tests in tests/smoke still pace on the real clock: test_caselist_pull.py,
+    test_caselist_pull_in_process.py, test_caselist_runs.py and
+    test_caselist_camp_identity_smoke.py set min_request_interval_seconds = 0.5.
+    test_caselist_pull_in_process.py runs in process and takes the paced_by_a_test_clock helper as
+    t53's files do. For the three that run the installed CLI in a subprocess, the session measures
+    their paced wait first and proposes either a smaller interval through the smoke harness's
+    settings or leaving them, with the seconds each saves; the PM rules before any change. A test
+    that runs two pulls and compares them needs a stepping clock (run ids are to the second; see
+    E40's note).
+  priority: 3
+  constraints:
+    packages:
+      - tests/smoke
+      - packages/debate_cli/tests
+    forbidden:
+      - "Skipping, deselecting or timing out a smoke test"
+      - "A change to the client's production pacing"
+  context:
+    - kind: TaskRef
+      name: v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        test_caselist_pull_in_process.py paces on the shared test clock, by a guard shown failing first, and its wall time before and after is in the report.
+    - id: ac2
+      description: >-
+        The subprocess smoke tests' paced wait is measured, and they change only as the PM rules.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+spec:
+  description: >-
+    The in-process caselist smoke test takes the shared test clock; the others are measured first.
+  goalRef:
+    name: v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock
+  graph:
+    nodes:
+      - id: smoke-caselist-tests-pace-on-a-test-cloc
+        kind: Task
+        name: Smoke tests on a test clock
+        description: >-
+          The in-process caselist smoke test takes the shared test clock; the others are measured first.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Caselist smoke tests pass
+            command: uv
+            args: [run, pytest, tests/smoke, -k, caselist_pull or caselist_runs or camp_identity]
+status:
+  phase: Pending

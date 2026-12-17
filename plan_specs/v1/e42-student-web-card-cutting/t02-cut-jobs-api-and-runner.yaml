@@ -1,0 +1,92 @@
+# TASK v1-e42-t02-cut-jobs-api-and-runner - A cut job: the tub accepts a sentence or a link, runs find and cut in a worker, and keeps the result
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t02-cut-jobs-api-and-runner
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "A cut job: the tub accepts a sentence or a link, runs find and cut in a worker, and keeps the result"
+spec:
+  # Filed by the PM, 2026-12-17, from the coach's approval of 2026-12-17: students cut a card in the web UI,
+  # the V1.1 headline feature (project files platform/priority-audit-2026-12-16.md, V1.1 sketch).
+  description: >-
+    By ADR-0021: an API route on the tub function takes a signed-in student's sentence (or link)
+    and an optional card type, creates a job record and hands it to the worker; the worker runs
+    the CLI's find and cut application services (no second pipeline) with the routes the ADR
+    names, verifies the card as the CLI does, and stores the result for the student; a status
+    route returns the job's state, its failure reason in plain words, and the card. Infrastructure
+    (the worker function, its queue or invoke, the job table, roles) in Terraform for dev and
+    prod, applied by the coach. Tests run on the fake or replay router; no live call in CI.
+  priority: 2
+  constraints:
+    packages:
+      - debate_api
+      - debate_core.application
+      - debate_workers
+      - packages/debate_api/tests
+      - packages/debate_core/tests
+      - packages/debate_workers/tests
+      - infrastructure
+      - docs/runbooks
+    forbidden:
+      - "A live model call in a test"
+      - "An apply or deploy by a session"
+      - "A second find or cut pipeline beside the CLI's"
+      - "A job readable by another student"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t01-web-cutting-adr-and-proposal
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A job from a sentence and a job from a link each reach a verified card or a named failure, on the replay router, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A student reads only their own jobs, by tests.
+    - id: ac3
+      description: >-
+        The dev plan for the worker and its job table is read by the PM before the coach applies it (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t02-cut-jobs-api-and-runner-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The cut job route, the worker and the job record.
+  goalRef:
+    name: v1-e42-t02-cut-jobs-api-and-runner
+  graph:
+    nodes:
+      - id: cut-jobs-api-and-runner
+        kind: Task
+        name: Cut jobs
+        description: >-
+          The cut job route, the worker and the job record.
+        estimatedEffort: 8h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cut job tests pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests, packages/debate_workers/tests, -k, cut_job]
+status:
+  phase: Pending

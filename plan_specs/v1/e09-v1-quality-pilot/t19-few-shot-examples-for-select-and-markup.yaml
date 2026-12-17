@@ -23,6 +23,15 @@ spec:
     licensed, check the licence and record it) picked by similarity to the need, showing real
     underline and highlight density. Held-out cards never appear as examples. Measure with
     v1-e09-t15's paired CI.
+    (PM amendment 2026-12-17, the coach's uniqueness rule from pf-014 in v1-e09-t17's recordings.)
+    This task also revises the uniqueness paragraph of v1-e09-t17's card-type block, in the next
+    version of the typed card.select prompt: a uniqueness card starts where the first claim or
+    warrant the card uses is made, with enough context before it to read on its own, and not
+    necessarily at the article's opening. The coach approves the paragraph's words before any
+    recording, a uniqueness example (if one is shown) follows the same rule, and the paired
+    comparison reports the uniqueness cards (pf-014 among them) apart. v1-e09-t25's move of a
+    cut's first passage to its paragraph's first word stays consistent with it: the paragraph is
+    the one where that first claim or warrant is made, never an earlier one.
   priority: 2
   constraints:
     packages:
@@ -45,6 +54,10 @@ spec:
     - kind: TaskRef
       name: v1-e09-t13-card-markup-for-sonnet-5-5
       relation: dependsOn
+    # PM amendment 2026-12-17: the uniqueness paragraph revised here is t17's.
+    - kind: TaskRef
+      name: v1-e09-t17-card-type-guidance-oracle-experiment
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
@@ -54,6 +67,11 @@ spec:
       description: >-
         The paired comparison is in docs/data, and dev moves only on the ruled rule
         (operator records).
+    - id: ac3
+      description: >-
+        (PM amendment 2026-12-17) The typed card.select's uniqueness paragraph carries the coach's
+        rule (start where the first claim or warrant used is made), approved by the coach in
+        words, with the uniqueness cards' paired result reported apart.
 status:
   phase: Pending
 ---

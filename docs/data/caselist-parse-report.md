@@ -168,6 +168,27 @@ figures do and do not show, is in that task's session report under "Corpus-scale
   old one, locally and in both buckets. Retention of superseded version directories is noted for a
   later task.
 
+## The incremental rebuild, measured (`v1-e31-t10` ac4, operator-run, 2026-12-17)
+
+Recorded by the PM, 2026-12-17. Parser `2026.11.03-docx-9`.
+
+**A weekly run placed from the state.** Dev run `20261216T120916Z`: parse stage **1,027.1 s** for 3
+caselists, with 1,060 sources attempted and 29,129 skipped as parsed already (122 unsupported, 4
+failed, 17,967 cards, 1,072 objects uploaded, no full parse). Each followed caselist's
+`placement-state.sqlite` has a version from every weekly run since 2026-11-19/20, so this run had a
+state to place from. hspolicy26's state was 266,862,592 bytes. The run prints no rebuild line (see
+the session report's deviation), so its "N of M placed sources read" is not recorded.
+
+**A by-hand full rebuild matches it byte for byte.** hspolicy26 was restored from dev into a copy
+(8,514 sources, 8,418 parsed) and rebuilt in full with `DEBATE_PARSE__INCREMENTAL_REBUILD=false` on
+`v1.1.0-dev.532`: `rebuilt in full (TURNED_OFF)`, **710 s** for the whole command, 275,615 cards,
+320,076 occurrences, 36,740 clusters. The `occurrences.jsonl` SHA-256 equals the one the weekly
+placement wrote (`a7c768ab…a99de`). Nothing was published, and the copy was deleted.
+
+For scale: the rebuild alone took 473 s for hspolicy26 on 2026-10-11, at about a third of today's
+sources. The run no longer pays a full rebuild every week. Stage 2 (`v1-e31-t39`) removes the
+re-clustering of every body that is still left.
+
 ## What the refusals and the empty tags were (`v1-e31-t09`)
 
 Diagnosed on 2026-10-10 by reading the dev data directory's blobs and parsed store in place,

@@ -1,0 +1,81 @@
+# TASK v1-e42-t05-web-cutting-smoke-and-dev-journey - Smoke checks and an operator-run dev journey for web cutting
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t05-web-cutting-smoke-and-dev-journey
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "Smoke checks and an operator-run dev journey for web cutting"
+spec:
+  # Filed by the PM, 2026-12-17, from the coach's approval of 2026-12-17: students cut a card in the web UI,
+  # the V1.1 headline feature (project files platform/priority-audit-2026-12-16.md, V1.1 sketch).
+  description: >-
+    validate-dev's account-free checks gain the cut page's sign-in redirect and the job routes'
+    refusals without a session. An operator-run journey against dev (the operator types the code,
+    as v1-e39-t10's does): sign in as a granted synthetic student, cut from one sentence and one
+    link, copy, download, hit the student cap, and see the coach's off switch refuse. Costs and
+    times are recorded as counts in docs/data, never the sentences.
+  priority: 2
+  constraints:
+    packages:
+      - tests/smoke
+      - scripts
+      - tests/scripts
+      - docs/runbooks
+      - docs/data
+      - .github/workflows
+    forbidden:
+      - "A stored TOTP seed"
+      - "Smoke checks in PR CI"
+      - "A real student account in the journey"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t04-cut-pages
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        validate-dev runs the account-free web-cutting checks, by the workflow's own test.
+    - id: ac2
+      description: >-
+        The dev journey has run and its counts, costs and times are recorded (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t05-web-cutting-smoke-and-dev-journey-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    Smoke checks and the dev journey for web cutting.
+  goalRef:
+    name: v1-e42-t05-web-cutting-smoke-and-dev-journey
+  graph:
+    nodes:
+      - id: web-cutting-smoke-and-dev-journey
+        kind: Task
+        name: Web cutting smoke
+        description: >-
+          Smoke checks and the dev journey for web cutting.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Smoke checks collect
+            command: uv
+            args: [run, pytest, tests/smoke, --collect-only, -q]
+status:
+  phase: Pending

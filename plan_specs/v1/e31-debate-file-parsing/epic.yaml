@@ -949,5 +949,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e31-t41-placement-state-versions-expire-in-days
+    - id: t42
+      kind: Task
+      name: 'caselist parse prints its rebuild line, on the CLI and in the weekly run''s log'
+      description: >-
+        The rebuild line reaches stderr and the run record.
+      inputs:
+        specRef: plan_specs/v1/e31-debate-file-parsing/t42-caselist-parse-logs-its-rebuild-line.yaml
+        goalRef: v1-e31-t42-caselist-parse-logs-its-rebuild-line
+      dependsOn:
+      - t10
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e31-t42-caselist-parse-logs-its-rebuild-line reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e31-t42-caselist-parse-logs-its-rebuild-line
 status:
   phase: Pending

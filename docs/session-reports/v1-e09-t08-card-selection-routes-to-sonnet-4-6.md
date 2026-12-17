@@ -463,3 +463,10 @@ Added by the PM. Nothing above is changed, and this section is not a review.
 | ac3, dev's real cut | NOT RUN (operator) | PASS (dev) | 2026-12-14, installed `v1.1.0-dev.524`, `doctor --claude` key accepted. One live `cut` of a War on the Rocks article: `exit 0`, `VERIFIED`, `card.select` on `claude-sonnet-5-5` (anthropic_api, since v1-e09-t12's hybrid) and `card.markup` on `anthropic.claude-sonnet-4-6`, its first answer refused by the schema and repaired; $0.0586 in all. complex_reasoning answers on Sonnet 4.6 as this task moved it, and card.select's own route is v1-e09-t12's |
 
 The dev half is complete. The Goal stays `InProgress` for prod's plan and first cut, with the promotion.
+
+## PM correction (2026-12-17)
+
+Added by the PM from v1-e09-t29's section 9 (item 2). Nothing above is changed. The budget figures
+in this report are out of date: prod's profile is now a **$10 daily backstop and $100 a month**
+(`config/profiles/prod.toml`, `models.budget_usd_daily` and `models.budget_usd_monthly`), the same
+as dev's. The largest card reservation, $0.685776, still fits.

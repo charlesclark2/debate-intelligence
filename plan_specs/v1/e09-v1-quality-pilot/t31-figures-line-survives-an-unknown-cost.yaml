@@ -1,0 +1,72 @@
+# TASK v1-e09-t31-figures-line-survives-an-unknown-cost - The card-span eval's figures line prints a run whose cost is unknown
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t31-figures-line-survives-an-unknown-cost
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The card-span eval's figures line prints a run whose cost is unknown"
+spec:
+  # Filed by the PM, 2026-12-17, from v1-e09-t23's follow-up (the PM's review, 2026-12-17).
+  description: >-
+    scripts/run_card_span_eval.py's _figures_line formats the run's cost. A refused answer whose
+    router reported no usage gives the run a None cost, and printing it raises TypeError after the
+    report is written (seen with an invented cassette). Print the cost as unknown instead, and
+    check that no committed report's run is affected.
+  priority: 3
+  constraints:
+    packages:
+      - scripts/run_card_span_eval.py
+      - tests/evals
+      - tests/scripts
+    forbidden:
+      - "A change to a committed report"
+      - "A live model call"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A run with an unknown cost prints its figures line with the cost shown as unknown, by a test shown failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t31-figures-line-survives-an-unknown-cost-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    _figures_line handles an unknown cost.
+  goalRef:
+    name: v1-e09-t31-figures-line-survives-an-unknown-cost
+  graph:
+    nodes:
+      - id: figures-line-survives-an-unknown-cost
+        kind: Task
+        name: Unknown cost printed
+        description: >-
+          _figures_line handles an unknown cost.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Figures line tests pass
+            command: uv
+            args: [run, pytest, tests/evals, tests/scripts, -k, figures]
+status:
+  phase: Pending

@@ -1,0 +1,75 @@
+# TASK v1-e09-t33-promotion-template-names-prompt-promotion - The promotion PR template's checklist names the prompt-promotion check
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t33-promotion-template-names-prompt-promotion
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The promotion PR template's checklist names the prompt-promotion check"
+spec:
+  # Filed by the PM, 2026-12-17, from v1-e09-t29's section 9 item 8 (the PM's review, 2026-12-17), also
+  # v1-e09-t04's follow-up.
+  description: >-
+    The promotion template (.github/PULL_REQUEST_TEMPLATE/promotion.md) does not name the
+    `prompt-promotion` check that protect-main requires again from the promotion's F6. Add it to
+    the checklist, beside validate-dev, with what a red result means and where the runbook
+    (docs/runbooks/dev-to-main-promotion.md) says to look.
+  priority: 3
+  constraints:
+    packages:
+      - .github/PULL_REQUEST_TEMPLATE
+      - tests/scripts
+      - docs/runbooks
+    forbidden:
+      - "A change to a ruleset or a workflow"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t04-prompt-promotion-gate
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t29-v1-promoted-from-dev-to-main
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The promotion template's checklist names prompt-promotion, checked by a test.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t33-promotion-template-names-prompt-promotion-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The promotion template names prompt-promotion.
+  goalRef:
+    name: v1-e09-t33-promotion-template-names-prompt-promotion
+  graph:
+    nodes:
+      - id: promotion-template-names-prompt-promotio
+        kind: Task
+        name: Template names the check
+        description: >-
+          The promotion template names prompt-promotion.
+        estimatedEffort: 0.5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Template tests pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, template or promotion]
+status:
+  phase: Pending

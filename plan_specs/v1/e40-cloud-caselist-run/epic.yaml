@@ -20,6 +20,9 @@ spec:
   # Filed by the PM, 2026-10-22, from Charlie's decision of 2026-10-22: the weekly run moves off the
   # coach's Mac so that an unplugged laptop on a Wednesday night never stops the debaters seeing
   # updated evidence.
+  # PM note 2026-12-17, from v1-e40-t53's follow-up: run ids are only to the second. Two runs started
+  # in one second share an id and each other's details. A scheduled run never does (a week apart,
+  # behind the run lock); a test or a manual double run that starts two pulls needs a stepping clock.
   description: >-
     Run the weekly caselist run (E34's pull, import and publish, E31's parse and E39's search
     index stage) in the team's AWS account on a schedule, so the coach's Mac is no longer the
@@ -1231,5 +1234,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e40-t55-a-locks-renewal-stops-without-a-write
+    - id: t56
+      kind: Task
+      name: 'The caselist smoke tests stop waiting on the real clock where they can'
+      description: >-
+        The in-process caselist smoke test takes the shared test clock; the others are measured first.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t56-smoke-caselist-tests-pace-on-a-test-clock.yaml
+        goalRef: v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock
+      dependsOn:
+      - t53
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock
 status:
   phase: Pending

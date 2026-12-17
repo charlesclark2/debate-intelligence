@@ -519,3 +519,58 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 - Build accepted: 22 of 22 mutants caught; the affected set passed (9,162 + 42).
 - Open: round two after the next dev deploy (per-part times); the PM picks the load fix from it. The
   Goal stays `InProgress`.
+
+## Resumed 2026-12-17: round two, starting with which image dev runs
+
+Session status: PARTIAL. Round two has not run yet, so ac1 stays open and the Goal stays
+`InProgress`.
+
+**The sync.** `scripts/task resume` built this branch from origin/dev at `d1424f5` (PR #1060). After
+`git fetch origin` it is 0 commits behind, so there was nothing to bring in. t32's own merge into dev is
+`842c105` (PR #1057), and the commit that adds the per-part line is `2c47d65`.
+
+**Does dev's function run an image with t32's timing? Not yet known for certain; the evidence says no.**
+* The newest `debate-dev-tub` image this Mac has built (`docker image ls`, local and read-only) is
+  `0d81c542b7bfa23d1f1d815a9c8dcfd66e408ab7`, built 2026-11-12. `scripts/tub_deploy.sh` builds every
+  image on the operator's Mac and tags it with its commit, so a deploy since t32 merged would normally
+  have left a newer image here.
+* Round one, at 06:03 UTC today, found no `load parts` line, so dev ran a pre-t32 image then.
+* Which image the function runs is the function's to say, and that is an AWS read, so it goes to the
+  operator (block R2-1 below). The block names the image's digest, its commit tag and push time, and
+  whether that commit holds `2c47d65`. If it says LACKS, the next block is the dev deploy. If it says
+  HOLDS, the next block is round two itself.
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the first search's wait on dev's function measured and recorded against ADR-0019 (c) 7, and ruled by the PM | NOT RUN | Round one is recorded above. Round two (the per-part times) waits for a dev image that holds `2c47d65`: block R2-1, then the deploy if needed, then the round |
+| Node: `uv run pytest packages/debate_api/tests -k "cold or first_search"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_api/tests -k "cold or first_search" -q` → `5 passed in 6.94s` (on `d1424f5`) |
+| Affected set after the sync | PASS | `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` → `389 passed in 65.64s`, `Affected set: 11 test files, pytest exited 0 after 67 s.`, `Slow tests: none of the selected files holds one this run takes.` (the always-run files; the branch changes nothing yet) |
+
+### Operator follow-ups (round two)
+
+**Block R2-1: which image dev's function runs.** Read-only, `debate-admin`, a few seconds; run it from
+this task's worktree, which holds dev's history. It prints `image`, `tags ... pushed ...`, then one
+verdict line:
+* `HOLDS t32's timing: commit <sha>` means round two can run on the image as it is.
+* `LACKS t32's timing: commit <sha> is before 2c47d65` means dev needs a deploy first.
+* `... is not in this clone` means run `git fetch origin` in the worktree and repeat.
+
+Paste the four lines back.
+
+```bash
+cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e39-t32-the-first-searchs-wait-measured-on-the-function"; U="$(aws lambda get-function --profile debate-admin --region us-east-1 --function-name debate-dev-tub --query 'Code.ResolvedImageUri' --output text)"; echo "image ${U}"; D="${U##*@}"; T="$(aws ecr describe-images --profile debate-admin --region us-east-1 --repository-name debate-dev-tub --image-ids imageDigest="${D}" --query 'imageDetails[0].imageTags' --output text)"; P="$(aws ecr describe-images --profile debate-admin --region us-east-1 --repository-name debate-dev-tub --image-ids imageDigest="${D}" --query 'imageDetails[0].imagePushedAt' --output text)"; echo "tags ${T}; pushed ${P}"; C="${T%%[[:space:]]*}"; C="${C%%-uncommitted-*}"; if git cat-file -e "${C}^{commit}" 2>/dev/null; then if git merge-base --is-ancestor 2c47d65 "${C}"; then echo "HOLDS t32's timing: commit ${C}"; else echo "LACKS t32's timing: commit ${C} is before 2c47d65"; fi; else echo "commit ${C} is not in this clone"; fi
+```
+
+The next block, the deploy or round two, follows once R2-1's lines are back.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

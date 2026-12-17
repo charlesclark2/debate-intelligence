@@ -11,6 +11,7 @@ would otherwise read as one sample.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import shutil
 import sys
@@ -233,6 +234,47 @@ def test_a_sample_s_report_replays_as_recorded_under_its_own_name(
     assert f"{stem}: this replay reproduces {report}" in capsys.readouterr().out
     assert sorted(path.name for path in world.detail.iterdir()) == [stem], "the detail of sample 3, by name"
     assert harness.main(world.cli_arguments("--as-recorded", str(report), "--sample", "1")) == 2
+
+
+# --------------------------------------------------------------------------------------------
+# Both arms record on today's answer schemas (Day 1 on the synced code, 2026-12-17)
+# --------------------------------------------------------------------------------------------
+
+SELECTION_SCHEMA: Final = "d2012ad0437ec219d840e5c1c2ffb3ec80d5c2080f0b988329151ee670498a2d"
+"""`CardSelection`'s schema as a repair carries it (v1-e09-t23's cassette table): 1.4.0's is 1.2.0's."""
+MARKUP_SCHEMA_SINCE_T13: Final = "cb8da6363a675bc395f8d83aceead8674c3242b143adfa81d706e762e6e24007"
+"""`MarkupSuggestion`'s schema as a repair carries it since v1-e09-t13 (v1-e09-t23's cassette table)."""
+
+
+def test_both_arms_repairs_carry_the_answer_schemas_this_checkout_s_repairs_carry() -> None:
+    """The guided arm's card.select 1.4.0 adds a variable, not a schema: its repairs carry 1.2.0's."""
+    assert harness.checkout_repair_schema("card.select", GUIDED[0]) == SELECTION_SCHEMA
+    assert harness.checkout_repair_schema("card.select", UNGUIDED[0]) == SELECTION_SCHEMA
+    assert harness.checkout_repair_schema("card.markup", GUIDED[1]) == MARKUP_SCHEMA_SINCE_T13
+
+
+@pytest.mark.parametrize(("versions", "stem"), [(GUIDED, GUIDED_STEM), (UNGUIDED, UNGUIDED_STEM)])
+def test_a_sample_of_either_arm_that_repaired_both_prompts_is_pinned_as_reproducing(
+    tmp_path: Path, versions: tuple[str, str], stem: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A sample recorded on the synced code is what v1-e09-t23's pin lists as reproducing: its report
+    names today's schemas for both prompts' repairs, and it replays as recorded from this checkout."""
+    repaired = dataclasses.replace(PF_CARD, repair_selection=True, repair_markup=True)
+    world = build_invented_world(tmp_path, (LD_CARD, repaired), BOTH_DEV, versions=versions, card_types=TYPES)
+    assert harness.main(world.cli_arguments(*_options(versions, "--sample", "1"))) == 0
+    report = world.reports / f"{stem}__sample-1.json"
+    document = json.loads(report.read_text(encoding="utf-8"))
+    assert document["totals"]["repairs"] == 2
+    assert document["run"]["repair_schemas"] == {
+        "card.markup": MARKUP_SCHEMA_SINCE_T13,
+        "card.select": SELECTION_SCHEMA,
+    }
+    assert harness.replay_state(harness.recorded_replay(report)) is harness.ReplayState.REPRODUCES
+    shutil.rmtree(world.detail)
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 0
+    assert f"{stem}__sample-1: this replay reproduces {report}" in capsys.readouterr().out
 
 
 # --------------------------------------------------------------------------------------------

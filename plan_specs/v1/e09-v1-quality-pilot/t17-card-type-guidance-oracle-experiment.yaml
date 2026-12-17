@@ -98,7 +98,7 @@ spec:
         --auto-cut and cut, with the no-type fallback, by tests shown failing first; if not,
         the report says why and nothing is wired.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

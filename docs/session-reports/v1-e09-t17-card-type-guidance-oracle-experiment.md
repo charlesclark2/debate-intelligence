@@ -1192,7 +1192,7 @@ reports it then marks. The other committed reports were not checked.
 
 ## Resumed 2026-12-17: both arms confirmed on today's schema, and Day 1's block on the synced code
 
-**Session status: PARTIAL.** The Goal stays InProgress. This session checked that both arms record on
+**Session status: COMPLETE.** This session checked that both arms record on
 today's answer schemas, and wrote Day 1's block. The operator recorded Day 1 on the synced code on
 2026-12-17, and both recordings reproduce offline. The PM then ruled Q14 A: the remaining days need
 not be separate, so Day 2 records today with the baseline first, and Day 3 on Friday 2026-12-18 with
@@ -1201,8 +1201,13 @@ Day 3 to the same day, under the PM's second and last one-time override, a $13 d
 recorded at 11:34 to 11:48 CST. The six samples are committed and pinned, and the paired comparison
 is in docs/data. **Q1 B's rule says go** (+0.068 selection F1 over the 30 cards, not resolved). The
 gain is the dev cards' (+0.117, resolved); held-out falls −0.029, from one uniqueness card. **ac1
-passes.** ac2's wiring waits on the PM's rulings Q17 to Q19, below; the Goal stays InProgress. Per the
-PM, this branch does not merge before Friday's promotion.
+passes** (the PM's ruling Q17 A). After the PM's rulings Q17 to Q19, **ac2 passes**: the card type
+reaches card.select from `cut --type`, a kritik `cut --argument` and `search --auto-cut`'s argument
+and need, through a dev-only `models.card_select_typed_version` (1.4.0) that prod refuses; untyped cuts
+and `daily --auto-cut` are unchanged. The tests were run red first and every guard was shown failing
+against a planted break. Every criterion passes, so the Goal is set to **Succeeded**. The affected set
+is the whole default selection and is left to the pull request's `ci` (Deviations). Per the PM, this
+branch does not merge before Friday's promotion; nothing is pushed.
 
 ### The sync
 
@@ -1704,6 +1709,188 @@ so they go to the PM before the build. The relay below carries them; nothing is 
     * the kritik family's (`k`) are `link`, `impact`, `alternative`, `framework` and `answers`;
     * framework, theory and counterplan needs (`framework-good`, `interpretation`, `standards`,
       `voters`, `solvency`, `net-benefit`, `competition`) are not card types.
+
+### The PM's rulings Q17 to Q19 (2026-12-17)
+
+* **Q17 A.** Go, as Q1 B rules; ac1 passes. The held-out reading (−0.029; `pf-014` −0.771, the other nine
+  +0.053) and answers' underline F1 (−0.052) are recorded in docs/data as known limits. The coach
+  answered `pf-014`: a uniqueness card's "first coherent part of the article" begins where the first
+  claim or warrant the card uses is made, not necessarily at the article's opening. That answer is
+  recorded in docs/data. Revising 1.4.0's uniqueness paragraph to it is a follow-up for v1-e09-t19 or
+  v1-e09-t25 in the PM's next batch, not this task.
+* **Q18 A.** A new `models.card_select_typed_version`. Prod's settings refuse it, and unset sends no
+  type. Dev's profile sets 1.4.0. `config/profiles/dev.toml` and `tests/smoke/test_cut_smoke.py` join
+  `constraints.packages`.
+* **Q19 A.** `search --auto-cut`: a kritik-family argument gives kritik; otherwise a need named for a
+  card type gives that type; otherwise none. `cut`: a new `--type`; a kritik-family `--argument` gives
+  kritik; free-text `--need` gives none; a `--type` that contradicts a kritik `--argument` exits 2.
+  `daily --auto-cut` stays untyped.
+
+Every test red first. Not merged before Friday's promotion; nothing pushed.
+
+### docs/data: the known limits and the coach's answer (Q17 A)
+
+[`docs/data/card-type-guidance-experiment.md`](../data/card-type-guidance-experiment.md) gains a
+"Known limits" section with the two readings above, and the coach's answer on `pf-014`. Checked against
+the recordings before it was written: guidance samples 1 and 3 cut characters 1,630 to 12,112 of
+`pf-014`'s snapshot, near the article's opening; the coach's card and all three baseline cuts start at
+character 124,605. The revision is left to t19 or t25, as ruled. Commit `6103c47`.
+
+### ac2: the type reaches card.select from `cut` and `search --auto-cut`
+
+What is built (commit `efe9db1`, then three test commits below):
+
+* **`models.card_select_typed_version`** in `debate_core.application.settings`, refused in prod in
+  v1-e09-t16's pattern (named both ways, with `config/promoted.yaml`). Dev's profile sets `"1.4.0"`
+  beside `card_select_version = "1.2.0"`, which untyped cuts keep. The container refuses a typed
+  version that no prompt file registers, or one that reads no type (`CONFIGURATION_ERROR`, exit 1,
+  before any fetch or call).
+* **`CardSelector`** takes `typed_select_version`. A cut with a type, when it is set, selects with that
+  version and sends the type. Otherwise the select version selects, as before: it is sent the type
+  only if it reads one (the eval harness's 1.4.0 arm), and a version that reads none is sent nothing.
+  So with no typed version set, a type is sent nowhere. The earlier refusal of a type for a version
+  that reads none is replaced by this rule (see Deviations). A typed version that reads no type
+  raises `ValueError` when the selector is built.
+* **`CutRequest.card_type`**, which CardService passes to `select`; **`BatchNeed.card_type`**, which
+  each batch cut's request carries. The `CardSelecting` protocol's `select` takes the type; the eval
+  harness's selector, which gives the run's type itself, and the two test fakes follow it.
+* **`debate_core.application.card_type_choice`** holds Q19 A's two rules, on the taxonomy:
+  `search_card_type` (kritik for an argument of kind `k`, else the need id when it names a card type,
+  else None) and `cut_card_type` (kritik for an `--argument` the taxonomy resolves to a kritik by id
+  or alias, else `--type`; `CardTypeContradiction` for any other `--type` with a kritik argument).
+* **`search --auto-cut`** builds its need with the new `typed_batch_need`. `batch_need`, which daily's
+  digest uses, stays untyped. The report and the JSON output are unchanged: the type reaches
+  card.select only.
+* **`cut --type TYPE`** (uniqueness, link, internal-link, impact, answers or kritik). The handler
+  resolves the type before anything is fetched; a contradiction is a `--type` usage error (exit 2).
+  The handler is 22 statements of 25.
+
+#### The red run (against a skeleton that accepts everything and changes nothing)
+
+The skeleton had the new names and fields: the setting with no prod refusal and not in dev's profile,
+the selector's parameter unused, both rules answering "no type" and refusing nothing, `typed_batch_need`
+returning `batch_need`, `--type` accepted and dropped, and the container passing no typed version.
+
+`.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -n 6 -q --tb=line -p no:cacheprovider <the 11 changed test files> -k "card_type or typed or kritik or untyped or no_setting_chooses or type_a_kritik or unknown_type or installed_with_its_options"`
+→ **`75 failed, 71 passed, 1 error in 6.01s`**. Every failure was at the behaviour under test:
+
+| Failures | Reason |
+|---|---|
+| 29 rule cases in `test_card_type_choice.py` | `assert None is <CardType.…>` (14 kritik, 8 needs named for a type, the typed need), the counterplan table, and `DID NOT RAISE CardTypeContradiction` (5) |
+| 11 selector cases | 8 met the skeleton's old rule refusing a type at 1.1.0 or 1.2.0 (`ValueError: card.select 1.2.0 reads no card type`), the rule Q18 A replaces; 3 `DID NOT RAISE ValueError` for a typed version that reads none |
+| 3 setting cases | `assert None == '1.4.0'` (dev's profile) and `DID NOT RAISE ConfigurationError` (prod, both ways) |
+| 2 CardService and 1 batch case | `assert [None] == [<CardType.LINK…>]`, `[None, None] == [None, <CardType.LINK…>]` |
+| 1 dev routing pin | `KeyError: 'card_select_typed_version'` (dev's profile names none) |
+| 21 `cut` cases | 9 `assert '1.1.0' == '1.4.0'`; 10 contradictions not refused (the cut fetched); 2 typed versions not refused |
+| 5 `search --auto-cut` cases | `assert {'1.1.0'} == {'1.4.0'}` |
+| 2 smoke checks, and 1 teardown error | dev's profile names no typed version; the contradicted cut went on to fetch, which the network guard refused (the error is that guard's teardown check) |
+
+One correction to that run: the 9 `cut` cases with `--type` failed for a second reason as well. Their
+fixture set the typed version before the `seams` fixture cleared every `DEBATE_` variable. The fixture
+now depends on `seams`, and those 9 cases, with the smoke check, were shown failing for the type alone
+by the planted break `cut-drops-the-type` below.
+
+20 new test functions (41 cases) passed on the skeleton, because they pin what the code already did:
+an untyped cut unchanged, no type sent with no typed version set, daily untyped, needs and arguments
+that give no type, `cut` keeping the `--type` it is given, an unknown `--type` refused, the setting's
+parsing and profiles, the report unchanged. Each is shown failing below against a planted break of
+its own rule, but one: `DEBATE_MODELS__CARD_SELECT_TYPED_VERSION` reaching the setting is
+pydantic-settings' own plumbing, and every typed `cut` and `search` test sets the version through it.
+
+#### Green
+
+The same command after the implementation: **`146 passed in 5.72s`**. Every changed test file in
+full: `757 passed in 22.64s` (the debate_core card, batch, setting and factory files,
+`tests/evals/card_spans`, the `cut`, `daily` and `find` command tests and the cut smoke checks), and
+`218 passed in 8.30s` (the `search` command, presenter and digest tests).
+
+#### Planted breaks
+
+Each break was one replacement in the committed code. The tests that should catch it ran with
+`.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -n 6 -q --tb=line -p no:cacheprovider
+<files> -k <selection>`, and the file was restored with `git checkout HEAD -- <file>`. Every catch is
+an assertion failure; none is a crash.
+
+| Break | Caught by | Result |
+|---|---|---|
+| `cut` drops the type (`card_type=None` in its request) | the 9 typed and kritik `cut` cases, and the smoke check | `10 failed`, `assert '1.1.0' == '1.4.0'`, and the smoke check's call list |
+| The typed version selects untyped cuts too | the untyped selector case; `cut` with no type; `search` needs with no type (2); `daily` | `5 failed`, e.g. `assert ['1.4.0', '1.4.0'] == ['1.1.0', '1.1.0']` |
+| With no typed version set, a typed cut still goes to 1.4.0 | the selector (2), `cut` and `search` cases with no typed version | `4 failed`, `assert '1.4.0' == '1.1.0'` |
+| `batch_need` (daily's) is typed | the shared-need rule case; `daily` | `2 failed` |
+| Every need gives a type (link by default) | the no-type needs (4), the counterplan table, `search` (2) | `7 failed`, `assert <CardType.LINK: 'link'> is None` |
+| Every taxonomy argument is a kritik in `cut` | the non-kritik argument cases (3) | `3 failed`, `assert <CardType.KRITIK: 'kritik'> is None` |
+| A request defaults to a type | the request default case | `1 failed` |
+| Dev's untyped version moved to 1.4.0 | the setting case | `1 failed`, `assert '1.4.0' == '1.2.0'` |
+| The typed version is any string | the setting's version case | `1 failed`, `DID NOT RAISE ConfigurationError` |
+| The auto-cut report carries the type | the report key pin | `1 failed`, the key set |
+| `cut` drops `--type` for a non-kritik argument | the rule's keep-the-given cases (14 that passed on the skeleton), the typed `cut` cases | `21 failed`, `assert None is <CardType.LINK: 'link'>` |
+| `--type` takes any string | the unknown-type case | `1 failed`: the cut went on to fetch instead of exiting 2 |
+| The test profile sets a typed version | the profile case | `1 failed`, `assert '1.4.0' is None` |
+
+Two tests were strengthened by their breaks. The report test first compared a typed run with an
+untyped one, which a key carrying the type in both would pass; it now pins the report's 21 keys whole
+(`5502131`, after `23027b9`). The non-kritik `cut` case first checked a typed cut, so the break
+failed it by refusing, not at an assertion; it now checks the untyped cut first (`d563569`).
+
+### Acceptance criteria, after the wiring
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the coach's approval, and the paired result in docs/data | PASS | The PM's ruling Q17 A ("Go, as Q1 B rules; ac1 PASS"). The paired result, overall and per type, with its known limits and the coach's `pf-014` answer: [`docs/data/card-type-guidance-experiment.md`](../data/card-type-guidance-experiment.md). |
+| ac2: on a go, the type reaches card.select from `--need` and `--argument` for `search --auto-cut` and `cut`, with the no-type fallback, by tests shown failing first | PASS | [ac2 above](#ac2-the-type-reaches-cardselect-from-cut-and-search---auto-cut): the red run (`75 failed, 71 passed, 1 error`), green (`146 passed`; the changed files in full `757 passed` and `218 passed`), and 13 planted breaks, each caught at an assertion. |
+| Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider -q` → `365 passed in 18.38s` |
+
+### Checks before the report
+
+After the last code change (`d563569`; the commit after it changes a test docstring only).
+
+| Check | Result |
+|---|---|
+| `uv run scripts/affected_tests.py` (listing only) | `872 of 872 test files (100.0%)`: the whole default selection. The root conftest imports `debate_core.application.settings`, which changed. **Not run:** agreement 10 says a session never runs the whole default selection, and that run is the pull request's `ci` (see Deviations). The same 872 come back for this branch with settings.py put back, because settings.py's field descriptions name `debate_core.application.card_selection`, which changed. |
+| The files the changes reach directly, and the always-run list: 119 files (every test file that imports a changed module, the card world, the every-page router or the card span harness; every test that reads dev's profile or `ModelSettings`; `tests/architecture`, `tests/specs`, `test_app.py`, `test_help_rendering.py`, `test_container_factories.py`), `.venv/bin/python scripts/hard_stop.py 600 .venv/bin/python -m pytest -n auto -q -m "not slow and not live" <the 119>` | **`3067 passed in 187.51s`**, ran to the end |
+| Their slow tests, by `affected_tests.run_slow_tests` (validate-dev's markers, the four left to it deselected), `hard_stop.py 115` | `12 passed in 9.87s`; `Slow tests: 4 test files, pytest exited 0 after 11 s; passed.` |
+| `test_version.py`, `test_config_command.py`, `test_search_presenter_not_configured.py` (configuration shown) | `48 passed in 2.36s` |
+| The plan node's command | `365 passed in 18.38s` |
+| `uv run --frozen ruff format --check .`; `uv run --frozen ruff check .` | `2427 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` (the whole project, as CI) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports`; `uv run --frozen python scripts/check_thin_handlers.py` | `Contracts: 22 kept, 0 broken.`; `OK: 79 CLI command and API route handlers within 25 statements` (`cut`: 22) |
+| `uv run scripts/validate_specs.py` | `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+| `docs_index.py --check-descriptions`; `check_links.py`; `check_command_blocks.py --base origin/dev` | `All 84 indexed documents under docs/ have a description`; `OK: 4372 relative links and anchors in 791 Markdown files`; OK, no comments in 804 shell code blocks |
+
+`tests/scripts/test_task_restart.py::test_an_existing_accepted_report_still_reads_accepted[v1-e09-t17-…]`
+still fails until the PM's verdict below reads ACCEPTED, as in the earlier runs of this session; it is
+not among the 119.
+
+### Files changed in the wiring
+
+* `debate_core.application`: `card_type_choice.py` (new), `card_selection.py`, `card_types.py`,
+  `card_service.py`, `batch_cut_service.py`, `settings.py`.
+* `packages/debate_cli`: `commands/cut.py`, `search_auto_cut.py`, `container.py`.
+* `config/profiles/dev.toml`: `card_select_typed_version = "1.4.0"`.
+* Tests: `test_card_select_typed_version_setting.py` and `test_card_type_choice.py` (new);
+  `test_card_type_guidance.py`, `test_card_service.py`, `test_batch_cut_service.py`, `test_factory.py`
+  (the settings field pin); `test_cut_command.py`, `test_search_command.py`, `test_daily_command.py`;
+  `tests/evals/card_spans/test_dev_routing.py`, `tests/evals/card_spans/runner.py` (its selector takes
+  the protocol's new parameter); `tests/fixtures/card/every_page_router.py` (a `selections` list of
+  each card.select prompt); `tests/smoke/test_cut_smoke.py`.
+* `docs/data/card-type-guidance-experiment.md`; the spec (the PM's amendment); this report.
+
+### Deviations in the wiring
+
+* **The spec's packages gain `config/profiles/dev.toml` and `tests/smoke/test_cut_smoke.py`** (the PM's
+  ruling Q18 A), with the rulings Q18 A and Q19 A written as comments above the list.
+* **The selector no longer refuses a type for a version that reads none.** This task's earlier
+  session made `CardSelector.select` raise `ValueError` for a type given to a version before 1.4.0.
+  Q18 A's "unset sends no type" needs the opposite: with no typed version set (prod), a typed cut
+  selects as it always did. The refusal moves to the selector's construction, for a typed version
+  that reads no type, and the container refuses such a setting first. The test of the old refusal is
+  replaced by the tests of the new rule.
+* **The affected set before the report is the whole default selection, so it is left to the pull
+  request's `ci`.** The PM asked for the affected set run to the end under 600 seconds. Agreement 10
+  makes the whole selection CI's ("A session never runs the whole default selection"), and v1-e09-t16,
+  which added a `ModelSettings` field too, left it the same way. In its place the 119 files the
+  changes reach directly ran to the end, with their slow tests. A `ModelSettings` field cannot live
+  anywhere but settings.py, so any task that adds one will meet this.
 
 ## PM review
 

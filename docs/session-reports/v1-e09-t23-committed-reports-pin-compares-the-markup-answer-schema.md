@@ -268,6 +268,32 @@ Not asked: no prompt, version, route, effort or contract changes; no model call;
 before a ruling, and anything ruled re-recorded runs Friday or later.
 ```
 
+### The PM's rulings (2026-12-17)
+
+* **Q1: A.** `run.repair_schemas`, the SHA-256 of the `json_schema` each prompt's `model.repair` calls
+  carried, for card.select and card.markup, measured from the calls. `--as-recorded` refuses a
+  mismatch up front, naming both digests. The pin gains a third state, "a record that does not
+  replay from this checkout", with its reason.
+* **Q2: A.** The key is written into the 14 reports that made a repair, with values from a replay
+  by the new harness. The test's expected digests are written by hand from the cassette table.
+  Nothing else in those files changes.
+* **Q3: A.** Haiku 1.0.0 and Sonnet 5.5's dev and all reports reproduce. docs/data says once that
+  figures recorded before 2026-12-15 measured markup under the old wording.
+* **Q4: A.** All 13 are pinned as records that do not replay from this checkout, with the reason:
+  their markup repairs carry the schema from before v1-e09-t13, and they replay from `54f73ad`,
+  verified for each. Nothing is re-recorded.
+  * **t17's 1.2.0-high baseline samples** (card.select 1.2.0 on Sonnet 5.5 at high, card.markup
+    1.1.0 on Sonnet 4.6, from Thursday 2026-12-17, on the new schema) become the current-schema
+    measurement of dev's configuration. The committed 1.2.0-high report stays a record of the
+    measurement t16's ruling was made on.
+  * **t26 decides** whether to record a fresh 1.1.0 hybrid on the new schema to compare its
+    candidates against, or to compare against the committed record.
+* **Q5: A.** `config/promoted.yaml`'s 1.1.0 report is pinned as a record that does not replay, and
+  is not re-recorded.
+* Every test is shown red first. The whole affected set runs to the end, under
+  `hard_stop.py 600 … affected_tests.py --run --slow`, before the report and after any sync. No
+  push and no pull request.
+
 ## Plan nodes
 
 <!-- One row per Plan graph node, in the order they were completed. -->

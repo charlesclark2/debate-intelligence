@@ -629,6 +629,28 @@ The deploy replaces every environment, so round two is cold as long as nobody el
 deploy and the searches. Round two's first block (the start time and the two-tab searches) follows once
 the deploy's last lines are back.
 
+**R2-3's answer** (operator, 2026-12-17): pushed
+`debate-dev-tub@sha256:1782bf3a380e08353c2b0d0c206ae4bc802ff2d7d1b832adb5b74a46eadda888` as
+`debate-dev-tub-deployer`; `/healthz` answered `{"status":"ok"}`; `Deployed
+d1424f5a44b2e3b8d46d249b545935e03600e34f to dev`; `exit 0`. Dev's function now runs an image that holds
+`2c47d65`, t32's per-part line.
+
+**Block R2-4: the start time, then the two-tab searches.** About a second for the block. Run it before
+anyone uses dev, so the first searches load the index cold. It prints a `start` line. Then, in Chrome:
+
+1. Open `https://tub.dev.wfbdebate.com/` and sign in.
+2. Open a second tab on its `/search` page.
+3. Open DevTools' Network panel in tab 1, and search `nuclear war` there.
+4. Within three seconds, while tab 1 is still waiting, search `climate change` in tab 2.
+5. When both result pages show, note tab 1's search request's *Waiting for server response* and its
+   total, from the request's Timing tab.
+
+```bash
+cd "${HOME}"; date -u +%s > "${HOME}/first-search-start-seconds"; echo "start $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+```
+
+The read (R2-5) follows once the `start` line and tab 1's two figures are back.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

@@ -319,6 +319,8 @@ The coach's ruling of 2026-12-17: serving the models to students is approved "be
 2. **`t02`'s packages and `t03`'s are wider than the ADR's table said.** Both need `debate_core.integrations` for the job table. `t03` also needs
    `infrastructure`, for the coach's permission to set the switch, and `docs/process`, which states the $10 and $100.
 3. **The policy changes in this pull request,** not in one of its own as the draft said, on the PM's instruction.
+4. **One file outside the task's packages:** `tests/docs/test_annual_purge_runbook.py`, two lines. It maps each retention row of the policy
+   to a row of the annual purge runbook, so a policy version that adds rows must change it.
 
 ### Files changed since the rulings
 
@@ -326,11 +328,22 @@ The coach's ruling of 2026-12-17: serving the models to students is approved "be
 - `plan_specs/v1/e42-student-web-card-cutting/`: `epic.yaml`, `t02` to `t06` amended, `t07` new.
 - `plan_specs/v1/e37-calendar-and-announcements/`: `epic.yaml`, `t19` new.
 - `docs/adr/0021-students-cut-a-card-on-the-tub.md`: its PM rulings section.
+- `docs/runbooks/annual-purge.md` and `tests/docs/test_annual_purge_runbook.py`: policy 1.25's two retention rows.
 - This report.
 
 ### Checks after the rulings
 
-@@CHECKS2@@
+| Check | Result |
+|---|---|
+| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, on `c1021c7` | exit 1: 1 failed, 3012 passed. `test_the_runbook_covers_every_row_of_the_policys_retention_table`: the annual purge runbook had no row for the policy's two new retention rows |
+| The same, on `b2c9169`, with the two rows added | exit 0: **4557 passed** in 255.70 s, 4 min 59 s in all. Its slow step took 2 files, "pytest exited 5 after 14 s; passed" (no slow test in them to run) |
+| That test alone, with its map changed and the runbook not yet | failed, naming the missing web-cut row; 25 passed in the file once the rows were added |
+| `validate_specs.py` | exit 0: OK, 759 files, 42 epics, 694 tasks |
+| `check_links.py`, `check_command_blocks.py --base origin/dev`, `docs_index.py --check-descriptions` | exit 0 each |
+| `ruff format --check .`, `ruff check .`, pyright on the changed test file | clean |
+
+`origin/dev` had not moved at `c93d294`, so there was no sync. After the last run only this report changed, and the document checks
+were run again on it.
 
 ## PM review
 

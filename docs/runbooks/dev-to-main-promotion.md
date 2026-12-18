@@ -261,10 +261,12 @@ git status --porcelain
 aws sso login --sso-session debate
 if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday"; elif env | grep -qE '^(TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a Terraform override is set in this shell"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod init -input=false >/dev/null && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod plan -input=false -no-color -out=v1-promotion.tfplan | tee /tmp/v1-promotion-prod-plan.txt | tail -3; fi
 grep -E '^Plan:|must be replaced|will be destroyed' /tmp/v1-promotion-prod-plan.txt
-grep -E '^  # ' /tmp/v1-promotion-prod-plan.txt
+grep -E '^  # ' /tmp/v1-promotion-prod-plan.txt | sed -E 's/(invokers\[")[^"]*/\1<user>/'
 ```
 
-What the PM expects to read. This comes from the diff of 2026-12-16 and T2's result of 2026-12-17,
+The last line replaces your user name with `<user>`, so its output can be pasted.
+
+What to expect. This comes from the diff of 2026-12-16 and T2's result of 2026-12-17,
 not from a measured plan:
 
 * `module.bedrock_access`'s inline policy updated, 22 resources to 10 (`v1-e05-t20`);
@@ -272,12 +274,16 @@ not from a measured plan:
 * the cloud run's `launch_refused` event rule and target created;
 * its `schedule_failed` alarm and the alerts topic's policy updated;
 * `evidence_removal`'s inline policy updated (`school_rounds.csv`);
-* the alerts topic's email subscription created again. T2 found it deleted outside Terraform, most
-  likely because AWS drops an email subscription nobody confirms. After F9, AWS sends the coach a new
-  confirmation email: follow its link once ([caselist-run-alerts.md, step
-  4](caselist-run-alerts.md#step-4--the-coach-confirms-the-subscription)).
+* the alerts topic's email subscription created again. T2 found it removed outside Terraform,
+  probably because it was never confirmed (unverified). The PM accepted that on 2026-12-17. The plan
+  may also say `aws_sns_topic_subscription.coach has been deleted`: that is the same drift, not a
+  destroy.
 
-That is about `4 to add, 4 to change, 0 to destroy`. Nothing is destroyed or replaced.
+That is about `4 to add, 4 to change, 0 to destroy`.
+
+**The operator reads the real plan against this list before F9.** Any destroy or replacement stops
+the run: a `Plan:` line that does not end `0 to destroy`, or any `will be destroyed` or
+`must be replaced` line. Do not go on to F9; send the lines to the PM.
 
 Then the Bedrock check, in the same shell:
 
@@ -304,6 +310,23 @@ if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday"; 
 
 Success looks like `Apply complete!` with the plan's totals. Then T2's block again, which should
 read `No changes.`
+
+**After F9: the coach confirms the alerts subscription.** AWS emails the coach an `AWS Notification -
+Subscription Confirmation` message from `no-reply@sns.amazonaws.com` within a few minutes of the
+apply. Look in spam if it is missing. The coach follows **Confirm subscription** once, the same day:
+until then no prod run alert reaches anyone, and an unconfirmed subscription can lapse again. Check
+that the message names `debate-prod-caselist-run-alerts`. Then the operator checks it. Expected
+runtime ~1 min.
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/prod-deploy
+TOPIC=$(AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod output -raw caselist_alert_topic_arn)
+SUBSCRIPTION=$(aws sns list-subscriptions-by-topic --profile debate-admin --region us-east-1 --topic-arn "$TOPIC" --query 'Subscriptions[].SubscriptionArn' --output text)
+case "$SUBSCRIPTION" in *PendingConfirmation*) echo "Not confirmed: the link has not been followed yet";; arn:aws:sns:*) echo "Confirmed";; *) echo "STOP: no subscription on the topic";; esac
+```
+
+Success looks like `Confirmed`. `Not confirmed` means the coach follows the link and the operator
+runs the block again. `STOP` goes to the PM.
 
 **F10. The prod site.** Run [team-website.md's "Deploy prod" block](team-website.md#deploy-prod) from `prod-deploy` after the
 coach's phone check (T3). Expected runtime ~5 min. Success looks like `clean, on main, and equal to
@@ -393,13 +416,14 @@ Dates and results only: no account ids, no user names (this repository is public
 | Step | Date | Result |
 |---|---|---|
 | T1 prod build of `dev`'s site | | |
-| T2 prod baseline plan | 2026-12-17 | Not clean: `2 to add, 0 to change, 0 to destroy`. The Bedrock invoker assignment (F7's line was already in `prod-deploy`'s variables file), and the alerts topic's email subscription, deleted outside Terraform. Two warnings: nobody is named as prod's caselist password writer or run deployer (`v1-e40-t02`). |
+| T2 prod baseline plan | 2026-12-17 | Not clean: `2 to add, 0 to change, 0 to destroy`. The Bedrock invoker assignment (F7's line was already in `prod-deploy`'s variables file), and the alerts topic's email subscription, removed outside Terraform, probably never confirmed (unverified). The PM accepted both the same day (ruling A). Two warnings: nobody is named as prod's caselist password writer or run deployer (`v1-e40-t02`). |
 | T3 dev preview, the coach's phone check | | |
 | F1 head, pre-release, `validate-dev`, gate | 2026-12-17, 19:44 CT | PASS. `c93d294`, `v1.1.0-dev.554`, `validate-dev` `success`, `0`, `### Prompt promotion: pass`. `site/` unchanged since the preview (`d1424f5`). |
 | F3 to F5 checks, sweep, merge | | |
 | F6 `prompt-promotion` required, read back | | |
 | F8 prod plan, the PM's read | | |
 | F9 apply, then `No changes.` | | |
+| After F9: the coach confirms the alerts subscription, `Confirmed` | | |
 | F10 prod site, smoke, consent references | | |
 | F11, F12 prod profile, first calls | | |
 | The hand publish (`v1-e40-t16`) | | |

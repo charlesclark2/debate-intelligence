@@ -627,17 +627,35 @@ Checks after these changes:
 **Where it stands.** F1 passed on 2026-12-17 at 19:44 CT, as the operator reported it, and the hold
 on `dev` is on. The session wrote F2's pull request body from that head. F2 onward is the operator's.
 
-**T2 was not clean, and the PM's answer to it has not reached this session.** The saved output
-(`/tmp/prod-baseline-plan.txt`, 2026-12-17 11:00) reads `Plan: 2 to add, 0 to change, 0 to destroy`:
+**T2 was not clean, and the PM accepted it (ruling A, 2026-12-17).** The saved output
+(`/tmp/prod-baseline-plan.txt`, 2026-12-17 11:00) reads `Plan: 2 to add, 0 to change, 0 to destroy`
+where the runbook expected `No changes.` Both additions are recorded as deviations below.
 
-* the Bedrock invoker assignment, expected, because F7's line was already in the variables file;
-* the alerts topic's email subscription, deleted outside Terraform. The apply creates it again, and
-  the coach then confirms it once by email. Prod schedules no caselist run, so no run alert was
-  missed.
+The runbook now says, as ruled:
 
-The runbook stops Friday's steps on drift until the PM has read it. Opening the pull request changes
-nothing in prod, so F2 can go ahead; F9 cannot without the PM's word. F8's expected plan is now about
-`4 to add, 4 to change, 0 to destroy`, and the runbook says so.
+* F8 expects about `4 to add, 4 to change, 0 to destroy`. This is an estimate, not a measured plan.
+* The operator reads the real plan before F9, and any destroy stops the run. The PM's own read before
+  F9 stays as it was.
+* After F9, the coach confirms AWS's subscription email, and a block checks that the subscription
+  shows `Confirmed`. The record has a row for it.
+
+The session also made F8's list of changes print `<user>` in place of the operator's user name, which
+the invoker assignment's address carries.
+
+### Deviations recorded on 2026-12-17
+
+* **The baseline plan adds the Bedrock invoker assignment.** Expected: its line was already in
+  `prod-deploy`'s variables file, before F7 would have added it. F9 creates it.
+* **The baseline plan adds the run alerts' email subscription.** It was removed outside Terraform,
+  probably because it was never confirmed (unverified). F9 recreates it and the coach confirms it.
+  Prod schedules no caselist run, so no run alert was missed.
+
+### Follow-up for the next PM batch
+
+* A check that the alerts subscription is confirmed. Today nothing reports an unconfirmed one: T2
+  showed the loss only once the subscription was gone.
+
+### What else T2 showed, and where each criterion stands
 
 **Also from T2, for `v1-e40-t02`:** prod's variables file names no caselist password writer and no run
 deployer, so both permission sets have nobody assigned.

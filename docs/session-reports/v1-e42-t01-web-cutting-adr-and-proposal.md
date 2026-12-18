@@ -416,9 +416,25 @@ investigated. A slower moment would stop the run before it ends.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-17. The session recorded the review at the PM's request, as the PM
+wrote it.
 
 **Notes:**
+
+* ac1 PASS: ADR-0021 Accepted (Q1-Q10 A, Q11 A, Q12 A, Q13 accepted). ac2 PASS: coach approved policy
+  1.25 on 2026-12-17. Node PASS. Set the Goal to Succeeded.
+* Deviations CONFIRMED: the eighth item (coach's wfbdebate.com requirement); a link needs a sentence
+  (Q5); the tub reserves at submission, not the worker; Lambda's limit is 1,800 s, the worker keeps
+  900 s; the proposal sits in the report; e37-t19 doesn't list this task as a prerequisite (v1.6 stays
+  open until it lands); t02 and t03 have wider packages; the policy changes in this PR;
+  `tests/docs/test_annual_purge_runbook.py`, two lines.
+* e37-t20 stays Blocked until the coach approves its wording and web cutting is ready for the first
+  grant.
+* Follow-ups for the next PM batch: the affected set nearing its 600 s bound (4:59 vs 9:34 for the same
+  4,557 tests); recheck the quoted Anthropic pages on the live sites before the statement is published;
+  the arm64 Lambda price.
+* Coach due-outs (before the first prod grant): send the school note (AI tool + no extra content filter)
+  and record its date and answer in open question 6; approve e37-t20's wording.

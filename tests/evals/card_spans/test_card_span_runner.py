@@ -688,13 +688,14 @@ def test_a_version_this_checkout_does_not_have_is_refused_by_name(
 
 
 def test_the_detail_counts_the_boundaries_each_card_s_snap_moved(tmp_path: Path) -> None:
-    """1.1.0 widens the LD passage, s|ubsidy to vall|ey, to whole words: 59 scored characters, not 56."""
+    """1.1.0 widens LD's edges between its passages, Th|e and pr|ogram, to whole words: 56 scored
+    characters, not 53."""
     world = _round_one_world(tmp_path)
     assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
 
     rows = _rows(_report(world, ROUND_ONE_STEM))
-    assert rows["ld-901"]["counts"]["selection_model"] == 59
-    assert rows["ld-901"]["counts"]["selection_both"] == 59
+    assert rows["ld-901"]["counts"]["selection_model"] == 56
+    assert rows["ld-901"]["counts"]["selection_both"] == 56
     detail = json.loads((world.detail / ROUND_ONE_STEM / "detail.json").read_text(encoding="utf-8"))
     moved = {row["case_ids"][0]: row["snap_moved_boundaries"] for row in detail["cards"]}
     assert moved == {"ld-901": 2, "pf-901": 0}
@@ -737,13 +738,15 @@ def test_before_card_markup_1_3_0_the_detail_records_no_underline_share(tmp_path
     assert [row.get("underline_share", "absent") for row in detail["cards"]] == [None, None]
 
 
-def test_the_same_answer_at_1_0_0_is_cut_as_answered_and_the_snap_moves_nothing(tmp_path: Path) -> None:
+def test_the_same_answer_at_1_0_0_keeps_its_edges_between_passages_and_the_snap_moves_nothing(
+    tmp_path: Path,
+) -> None:
     world = build_invented_world(
         tmp_path, (LD_INSIDE_WORDS_CARD,), {"ld-901": "dev"}, versions=BASELINE_VERSIONS
     )
     assert harness.main(world.cli_arguments(*BASELINE_OPTIONS)) == 0
 
-    assert _rows(_report(world, f"{BASELINE_STEM}__dev"))["ld-901"]["counts"]["selection_model"] == 56
+    assert _rows(_report(world, f"{BASELINE_STEM}__dev"))["ld-901"]["counts"]["selection_model"] == 53
     detail = json.loads((world.detail / f"{BASELINE_STEM}__dev" / "detail.json").read_text(encoding="utf-8"))
     assert [row["snap_moved_boundaries"] for row in detail["cards"]] == [0]
 

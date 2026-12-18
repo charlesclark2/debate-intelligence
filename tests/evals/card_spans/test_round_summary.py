@@ -213,7 +213,7 @@ def _summarize(world: InventedWorld, round_report: Path, baseline: Path, **optio
 def test_the_keep_rule_reads_both_reports_dev_aggregates(rounds: tuple[InventedWorld, Path, Path]) -> None:
     """Selection F1 per card, by hand (precision 1 on LD, recall 1 on PF):
 
-    * LD, 1.0.0: 56 of the coach's 63, F1 112/119; 1.1.0, snapped: 59 of 63, F1 118/122.
+    * LD, 1.0.0: 53 of the coach's 63, F1 106/116; 1.1.0, snapped: 56 of 63, F1 112/119.
     * PF, either: 64 of the model's 117, all of the coach's 64, F1 128/181.
 
     The one read stretch (LD's "twelve hundred seasonal jobs") is under the model's underlining in
@@ -222,8 +222,8 @@ def test_the_keep_rule_reads_both_reports_dev_aggregates(rounds: tuple[InventedW
     world, round_report, baseline = rounds
     keep = _summarize(world, round_report, baseline)["keep"]
 
-    assert keep["selection_f1"]["baseline"] == pytest.approx((112 / 119 + 128 / 181) / 2)
-    assert keep["selection_f1"]["round"] == pytest.approx((118 / 122 + 128 / 181) / 2)
+    assert keep["selection_f1"]["baseline"] == pytest.approx((106 / 116 + 128 / 181) / 2)
+    assert keep["selection_f1"]["round"] == pytest.approx((112 / 119 + 128 / 181) / 2)
     assert keep["selection_f1"]["rises"] is True
     assert (keep["read_text_completeness"]["baseline"], keep["read_text_completeness"]["round"]) == (1.0, 1.0)
     assert keep["read_text_completeness"]["rises"] is False
@@ -238,10 +238,10 @@ def test_the_shape_targets_are_counted_on_the_round_s_dev_cards(
 
     * tags: the coach's (the needs) 36 and 35; the model's 37 ("Farm aid brings more work to the
       countryside") and 38 ("Clearing sediment keeps freight routes open") in both runs;
-    * cut, as a share of the coach's: LD 56/63 at 1.0.0 and 59/63 at 1.1.0, PF 117/64;
+    * cut, as a share of the coach's: LD 53/63 at 1.0.0 and 56/63 at 1.1.0, PF 117/64;
     * highlight, as a share of the cut: the coach's LD 25/63, PF 0/64; the model's "seasonal jobs" (12)
-      of LD's 56 or 59, and "wait offshore" (12) of PF's 117;
-    * the LD passage starts and ends inside a word at 1.0.0, and the 1.1.0 snap moved both.
+      of LD's 53 or 56, and "wait offshore" (12) of PF's 117;
+    * LD's two passages meet inside words at 1.0.0 ("Th|e", "pr|ogram"), and the 1.1.0 snap moved both edges.
     """
     world, round_report, baseline = rounds
     shape = _summarize(world, round_report, baseline)["shape"]
@@ -252,10 +252,10 @@ def test_the_shape_targets_are_counted_on_the_round_s_dev_cards(
     for run in ("baseline", "round"):
         assert shape[run]["tag_scored_characters"] == 37.5
         assert shape[run]["no_overlap"] == []
-    assert shape["baseline"]["cut_share"] == pytest.approx((56 / 63 + 117 / 64) / 2)
-    assert shape["round"]["cut_share"] == pytest.approx((59 / 63 + 117 / 64) / 2)
-    assert shape["baseline"]["highlight_share"] == pytest.approx((12 / 56 + 12 / 117) / 2)
-    assert shape["round"]["highlight_share"] == pytest.approx((12 / 59 + 12 / 117) / 2)
+    assert shape["baseline"]["cut_share"] == pytest.approx((53 / 63 + 117 / 64) / 2)
+    assert shape["round"]["cut_share"] == pytest.approx((56 / 63 + 117 / 64) / 2)
+    assert shape["baseline"]["highlight_share"] == pytest.approx((12 / 53 + 12 / 117) / 2)
+    assert shape["round"]["highlight_share"] == pytest.approx((12 / 56 + 12 / 117) / 2)
     assert shape["baseline"]["inside_word"] == ["ld-901"]
     assert shape["round"]["inside_word"] == []
     assert (shape["baseline"]["snap_moved"], shape["baseline"]["snap_moved_cards"]) == (0, [])
@@ -320,15 +320,15 @@ def test_a_round_report_with_no_detail_beside_it_stops_with_exit_two(
 def test_the_round_is_compared_with_the_kept_round_card_by_card(
     rounds: tuple[InventedWorld, Path, Path],
 ) -> None:
-    """The baseline stands in for the kept round: LD rises from 112/119 to 118/122, PF holds at 128/181."""
+    """The baseline stands in for the kept round: LD rises from 106/116 to 112/119, PF holds at 128/181."""
     world, round_report, baseline = rounds
     changes = _summarize(world, round_report, baseline, kept=baseline)["against_kept"]
     assert [(row["case_id"], row["change"]) for row in changes] == [
         ("ld-901", "improved"),
         ("pf-901", "unchanged"),
     ]
-    assert changes[0]["kept"] == pytest.approx(112 / 119)
-    assert changes[0]["round"] == pytest.approx(118 / 122)
+    assert changes[0]["kept"] == pytest.approx(106 / 116)
+    assert changes[0]["round"] == pytest.approx(112 / 119)
     assert changes[1]["kept"] == changes[1]["round"] == pytest.approx(128 / 181)
     assert _summarize(world, round_report, baseline)["against_kept"] is None
 
@@ -363,7 +363,7 @@ def test_the_printed_summary_names_each_card_against_the_kept_round_and_the_span
     out = capsys.readouterr().out
 
     assert f"Against the kept round {BASELINE_STEM}, card by card (selection F1)" in out
-    assert "  ld-901: kept 0.9412, round 0.9672, improved" in out
+    assert "  ld-901: kept 0.9138, round 0.9412, improved" in out
     assert "  pf-901: kept 0.7072, round 0.7072, unchanged" in out
     assert "  improved 1, unchanged 1, dropped 0" in out
     assert "  most on any card: 3, on pf-901; at the 100-span limit: none" in out

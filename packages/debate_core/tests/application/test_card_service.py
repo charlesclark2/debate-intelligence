@@ -922,9 +922,12 @@ async def test_an_open_access_pdf_is_cut_into_a_verified_card_with_its_retrieved
     )
 
     assert (result.is_verified, result.reasons) == (True, ())
+    # The model answered the paragraph's second sentence; the cut is the whole paragraph (v1-e09-t25).
     assert result.card.evidence_text == (
-        "We ask whether the promise creates a moral hazard: if extinction can be undone, the urgency of "
-        "protecting living populations may fade."
+        "De-extinction promises to reverse losses that conservation once treated as final. We ask whether "
+        "the promise creates a moral hazard: if extinction can be undone, the urgency of protecting living "
+        "populations may fade. We find that the cost-effective path for most agencies remains habitat "
+        "protection, and that long-term funding for revival programs competes directly with it."
     )
     url = result.card.citation.canonical_url
     assert (url.value, url.source.value, url.verified) == (

@@ -3,8 +3,10 @@
 The rule is the PM's ruling 2 of 2026-12-03: a boundary is inside a word when the characters on both
 sides of it are letters or digits; a start moves back and an end forward only through the one word
 they fall in; passages that then overlap or touch are joined; and a selection from `card.select` 1.0.0
-is used exactly as answered. Until the PM's amendment of 2026-12-10 a markup span was never moved; from
-`card.markup` 1.1.0 on the model's spans are widened by the same rule (v1-e09-t10,
+is not snapped. Every version's cut then moves to its outer paragraphs' edges (v1-e09-t25,
+`test_paragraph_edges.py`), so the selector tests below look at the edges between two passages. Until
+the PM's amendment of 2026-12-10 a markup span was never moved; from `card.markup` 1.1.0 on the model's
+spans are widened by the same rule (v1-e09-t10,
 `test_markup_snap.py`), and a 1.0.0 answer is still used as given.
 
 Every offset below is counted by hand from the invented paragraphs, and every expected slice is
@@ -276,7 +278,19 @@ INSIDE_WORDS_SELECTION: Final = {
     "rationale": "The first paragraph names the work the mill does.",
     "confidence": 0.7,
 }
-"""mi|lls grind bar|ley: both ends inside a word; snapped, P1 6-24, "mills grind barley"."""
+"""mi|lls grind bar|ley: both ends inside a word. The cut is P1 whole at every version (v1-e09-t25)."""
+
+INNER_EDGES_SELECTION: Final = {
+    **INSIDE_WORDS_SELECTION,
+    "passages": [passage(1, 0, 8), passage(1, 21, None)],
+}
+"""Tidal mi|lls ... bar|ley near the old quay.: the two edges between the passages are inside words, and
+the outer ones are the paragraph's own, which no move changes (v1-e09-t25)."""
+
+INNER_EDGES_MARKUP: Final = {
+    "spans": [{"paragraph": 1, "start_offset": 0, "end_offset": 5, "style": "underline", "purpose": None}],
+    "rationale": "The mark keeps what drives the mill.",
+}
 
 INSIDE_WORD_MARKUP: Final = {
     "spans": [
@@ -296,9 +310,13 @@ def registry() -> PromptRegistry:
 
 
 def _cut(
-    loaded: LoadedSnapshot, registry: PromptRegistry, select_version: str, markup_version: str
+    loaded: LoadedSnapshot,
+    registry: PromptRegistry,
+    select_version: str,
+    markup_version: str,
+    answers: tuple[Any, Any] = (INNER_EDGES_SELECTION, INNER_EDGES_MARKUP),
 ) -> tuple[Any, Any, ScriptedModelRouter]:
-    router = ScriptedModelRouter([INSIDE_WORDS_SELECTION, INSIDE_WORD_MARKUP])
+    router = ScriptedModelRouter(list(answers))
     selector = CardSelector(
         StructuredOutputGuard(router, registry), select_version=select_version, markup_version=markup_version
     )
@@ -312,11 +330,12 @@ def test_card_select_1_1_0_s_passages_are_snapped_before_the_markup_call_is_aske
 ) -> None:
     selected, _, router = _cut(loaded, registry, "1.1.0", "1.1.0")
 
-    assert passages_of(selected.selection) == [(1, 6, 1, 24)]
+    assert passages_of(selected.selection) == [(1, 0, 1, 11), (1, 18, 1, None)]
     markup_call = router.calls[1].prompt
     assert (markup_call.prompt_id, markup_call.prompt_version) == ("card.markup", "1.1.0")
     assert json.loads(str(markup_call.variables["passages"])) == [
-        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 6, "end_offset": 24}
+        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 0, "end_offset": 11},
+        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 18, "end_offset": 43},
     ]
 
 
@@ -325,7 +344,7 @@ def test_a_selector_built_with_no_versions_cuts_with_1_1_0_and_snaps_the_selecti
 ) -> None:
     """v1-e09-t11: the selector `cut` builds (the container passes no versions) runs the promoted
     1.1.0 prompts, so its passages are widened to whole words before the markup call is asked."""
-    router = ScriptedModelRouter([INSIDE_WORDS_SELECTION, INSIDE_WORD_MARKUP])
+    router = ScriptedModelRouter([INNER_EDGES_SELECTION, INNER_EDGES_MARKUP])
     selector = CardSelector(StructuredOutputGuard(router, registry))
 
     selected = asyncio.run(selector.select(loaded, NEED))
@@ -335,22 +354,23 @@ def test_a_selector_built_with_no_versions_cuts_with_1_1_0_and_snaps_the_selecti
         ("card.select", "1.1.0"),
         ("card.markup", "1.1.0"),
     ]
-    assert passages_of(selected.selection) == [(1, 6, 1, 24)]
+    assert passages_of(selected.selection) == [(1, 0, 1, 11), (1, 18, 1, None)]
     assert json.loads(str(router.calls[1].prompt.variables["passages"])) == [
-        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 6, "end_offset": 24}
+        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 0, "end_offset": 11},
+        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 18, "end_offset": 43},
     ]
 
 
-def test_a_card_select_1_0_0_selection_is_used_exactly_as_answered(
+def test_a_card_select_1_0_0_selection_is_not_snapped(
     loaded: LoadedSnapshot, registry: PromptRegistry
 ) -> None:
-    """The golden baselines were recorded on 1.0.0, and a selector built with it still cuts what it
-    always has: no snap."""
+    """The golden baselines were recorded on 1.0.0: an edge between two passages stays as answered."""
     selected, _, router = _cut(loaded, registry, "1.0.0", "1.0.0")
 
-    assert passages_of(selected.selection) == [(1, 8, 1, 21)]
+    assert passages_of(selected.selection) == [(1, 0, 1, 8), (1, 21, 1, None)]
     assert json.loads(str(router.calls[1].prompt.variables["passages"])) == [
-        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 8, "end_offset": 21}
+        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 0, "end_offset": 8},
+        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 21, "end_offset": 43},
     ]
 
 
@@ -365,7 +385,8 @@ def test_a_card_select_1_0_0_selection_is_used_exactly_as_answered(
 def test_a_markup_span_inside_a_word_is_moved_only_from_card_markup_1_1_0(
     loaded: LoadedSnapshot, registry: PromptRegistry, version: str, kept: list[tuple[int, int, int, str]]
 ) -> None:
-    _, marked, _ = _cut(loaded, registry, version, version)
+    answers = (INSIDE_WORDS_SELECTION, INSIDE_WORD_MARKUP)
+    _, marked, _ = _cut(loaded, registry, version, version, answers)
 
     assert [
         (span.paragraph, span.start_offset, span.end_offset, span.style.value) for span in marked.markup.spans

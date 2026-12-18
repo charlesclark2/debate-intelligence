@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t29-v1-promoted-from-dev-to-main` |
-| Session status | PARTIAL: the runbook is written to the PM's rulings; Thursday's operator checks, then Friday's promotion, are next <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 

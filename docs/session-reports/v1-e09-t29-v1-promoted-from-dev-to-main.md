@@ -802,6 +802,24 @@ expected changes and nothing else:
 
 Open: the runbook's Bedrock plan check (`PLAN OK`), and the PM's read and word for F9.
 
+### F8 closed: the Bedrock check passes, and the PM's word for F9
+
+The operator ran the runbook's `BEDROCKPOLICYUPDATE` check on the saved plan, and the PM ruled. As
+the ruling reached the session, recorded unchanged:
+
+> PM ruling, 2026-12-18 (v1-e09-t29). F8 -> F9: A, GO. Apply the saved plan v1-promotion.tfplan as
+> read: 4 to add, 4 to change, 0 to destroy, nothing replaced. Bedrock check: "PLAN OK:
+> module.bedrock_access: 1 policy update, and your assignment created; bedrock:InvokeModel on 10
+> resources, 6 Claude models through the 2 profiles; 12 removed, none added; changes outside
+> module.bedrock_access: 6; permission sets or account assignments created in the whole plan: 1, none
+> destroyed or replaced". Accepted as read: items 1-8, including the alerts topic policy (item 7)
+> shown as "known after apply", whose code change adds only the launch_refused rule as a publisher;
+> check the applied policy text after F9 and record it. The two warnings (no caselist password
+> writer, no run deployer) stay on the next PM batch. F6 recorded: protect-main requires all five
+> checks, prompt-promotion included. After F9, the coach confirms the alerts subscription email and
+> the subscription shows Confirmed. Then continue to F12 and send the PM the record of prod's first
+> Bedrock calls before F13.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

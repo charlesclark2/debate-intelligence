@@ -423,7 +423,7 @@ Dates and results only: no account ids, no user names (this repository is public
 | F4, F5 sign-off, sweep, merge | 2026-12-18 | PASS. The sweep is green; #1067 merged into `main` as `a42b615`, with the same files as `dev`'s `c93d294`. |
 | F6 `prompt-promotion` required, read back | 2026-12-18 | PASS. The read-back lists all five checks. |
 | F7 `prod-deploy` at the merge, the invoker line | 2026-12-18 | PASS. `a42b615`, a clean tree, `1`. |
-| F8 prod plan, the PM's read | 2026-12-18 | `4 to add, 4 to change, 0 to destroy`, as expected. The Bedrock check and the PM's read are open. |
+| F8 prod plan, the PM's read | 2026-12-18 | `4 to add, 4 to change, 0 to destroy`, as expected. `PLAN OK`, 12 removed, none added, 6 changes outside `module.bedrock_access`. The PM read it: GO. |
 | F9 apply, then `No changes.` | | |
 | After F9: the coach confirms the alerts subscription, `Confirmed` | | |
 | F10 prod site, smoke, consent references | | |

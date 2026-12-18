@@ -420,7 +420,7 @@ Dates and results only: no account ids, no user names (this repository is public
 | T3 dev preview, the coach's phone check | 2026-12-18 | PASS. Preview at `d1424f5`, whose `site/` is the same as `c93d294`'s. Smoke check: `All 47 checks passed.`, no page with a gap. Phone check: everything looked good. |
 | F1 head, pre-release, `validate-dev`, gate | 2026-12-17, 19:44 CT | PASS. `c93d294`, `v1.1.0-dev.554`, `validate-dev` `success`, `0`, `### Prompt promotion: pass`. `site/` unchanged since the preview (`d1424f5`). |
 | F2, F3 the pull request, its checks | 2026-12-18 | PASS. PR #1067: 45 successful, 5 skipped, none failing, `prompt-promotion` among the passes. |
-| F4, F5 sign-off, sweep, merge | | |
+| F4, F5 sign-off, sweep, merge | 2026-12-18 | PASS. The sweep is green; #1067 merged into `main` as `a42b615`, with the same files as `dev`'s `c93d294`. |
 | F6 `prompt-promotion` required, read back | | |
 | F8 prod plan, the PM's read | | |
 | F9 apply, then `No changes.` | | |

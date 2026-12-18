@@ -762,6 +762,15 @@ jobs finished green, and the first found nothing on `main` that `dev` lacks. Rea
 #1067's checks were 45 successful, 5 skipped, none failing. `dev` was at `c93d294` and `main` at
 `47a9e62`, both unmoved since F1.
 
+### F5: merged. F6: not in place yet
+
+The operator merged #1067 on 2026-12-18 with a merge commit, `a42b615`, whose parents are `47a9e62`
+and `c93d294`. `git diff --stat origin/main origin/dev` printed nothing, and `dev` is still at
+`c93d294`.
+
+F6's first read-back listed `ci`, `promotion-source`, `back-merge` and `validate-dev`, without
+`prompt-promotion`. So ac3 is not met, and the step is to be done again.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

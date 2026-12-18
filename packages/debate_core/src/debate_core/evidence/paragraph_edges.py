@@ -8,7 +8,7 @@ and its end forward to its last paragraph's last one.
 **The cut's two outer edges only.** The cut starts at its first passage's start and ends at its last
 passage's end, first and last in the snapshot's order whatever order the model wrote them in. An edge
 between two passages is left where it was, so a cut of several passages may still leave part of a
-paragraph out in the middle: that is a known limit (`docs/data/card-span-committed-reports.md`), and
+paragraph out in the middle: that is a known limit (`docs/data/card-span-paragraph-edges.md`), and
 no passages are joined here.
 
 **Never out of its paragraph.** A start moves back inside the paragraph it is in and an end forward

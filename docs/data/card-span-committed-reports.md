@@ -1,14 +1,14 @@
-<!-- docs-index: Which committed card span reports replay from dev, and why 13 are records that do not -->
+<!-- docs-index: Which committed card span reports replay from dev, and why 20 are records that do not -->
 # Committed card span reports: which replay from dev
 
 The card span evaluation's committed reports (`tests/evals/baselines/card_spans/`) are replays of
 recordings kept on the operator's Mac. This page says, for each one, whether dev can replay it today.
 It is checked offline by `scripts/run_card_span_eval.py --as-recorded`. The pin
 `COMMITTED_REPORTS_REPRODUCE` (`tests/evals/card_spans/test_card_span_runner.py`) holds the same
-answer. Measured on 2026-12-17 (v1-e09-t23); v1-e09-t17's six samples, recorded and committed the
-same day on today's schema, were added after it.
+answer. Measured on 2026-12-17 (v1-e09-t23, then v1-e09-t25). **3 of the 23 reports reproduce; 20 are
+records**, for one or both of two reasons.
 
-## Why 13 no longer replay
+## Reason 1: the markup repairs' schema (13 reports, v1-e09-t23)
 
 * **The schema is in the key.** A `model.repair` call carries the failed answer's whole JSON schema
   as a variable, and a cassette's key covers a call's variables. So a change to an answer's schema
@@ -27,38 +27,56 @@ same day on today's schema, were added after it.
 | `MarkupSuggestion`, before v1-e09-t13 | `c55a434a52fc27e1684afb38c985399f42505941d9c652a0ac339f0bddff74b3` |
 | `MarkupSuggestion`, since v1-e09-t13 | `cb8da6363a675bc395f8d83aceead8674c3242b143adfa81d706e762e6e24007` |
 
+## Reason 2: a card cut partway through a paragraph (18 reports, v1-e09-t25)
+
+* **The cut moves.** Since v1-e09-t25 every cut starts at its first paragraph's start and ends at its last
+  paragraph's end ([card-span-paragraph-edges.md](card-span-paragraph-edges.md)).
+* **card.markup is asked about the moved cut,** so a moved card's recorded markup answers no call this
+  checkout makes. One such card stops a report's replay.
+* **What a report records.** The number of its cards cut partway through a paragraph
+  (`run.cards_cut_partway_through_a_paragraph`, absent for none). `--as-recorded` refuses a report that has
+  any, before it replays. The counts were added to the 18 reports from a replay of their card.select
+  answers; no score changed. No run since the move has any.
+* **Seven reports stop for this reason alone,** and eleven of the 13 above have it too.
+
 ## Every committed report
 
 "Record" means a report that does not replay from this checkout. It stands as the record of what was
-measured. Every call it made replays from `54f73ad`, dev's last commit before v1-e09-t13's merge: each
-of the 13 was replayed from that tree, offline, and reproduced (or, for the three marked
-"(snap-and-merge record)", replayed to the end).
+measured, and replays from an earlier commit:
 
-| Report | Repairs carried | From dev |
-|---|---|---|
-| `card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0` | card.select only | reproduces |
-| `card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6` | card.select, card.markup before t13 | record |
-| `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6` (`config/promoted.yaml`'s) | card.select, card.markup before t13 | record |
-| `…anthropic.claude-sonnet-4-6__dev` (snap-and-merge record) | card.select, card.markup before t13 | record |
-| `…anthropic.claude-sonnet-4-6__dev__replayed` | card.select, card.markup before t13 | record |
-| `…anthropic.claude-sonnet-4-6__held-out` (snap-and-merge record) | card.select, card.markup before t13 | record |
-| `…anthropic.claude-sonnet-4-6__held-out__replayed` | card.select, card.markup before t13 | record |
-| `card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev` (snap-and-merge record) | card.select, card.markup before t13 | record |
-| `card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev__replayed` | card.select, card.markup before t13 | record |
-| `card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev` | none | reproduces |
-| `card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5` | none | reproduces |
-| `card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6` (the 1.1.0 hybrid) | card.markup before t13 | record |
-| `card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5` (v1-e09-t13's candidate) | card.markup since t13 | reproduces |
-| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6` | card.select, card.markup before t13 | record |
-| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6` (dev's) | card.markup before t13 | record |
-| `card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6` | card.markup before t13 | record |
-| `card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6` | card.markup before t13 | record |
-| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-1` (the guidance arm, v1-e09-t17) | card.markup since t13 | reproduces |
-| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-2` (the guidance arm, v1-e09-t17) | card.markup since t13 | reproduces |
-| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-3` (the guidance arm, v1-e09-t17) | card.markup since t13 | reproduces |
-| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-1` (the baseline arm, v1-e09-t17) | card.markup since t13 | reproduces |
-| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-2` (the baseline arm, v1-e09-t17) | card.markup since t13 | reproduces |
-| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-3` (the baseline arm, v1-e09-t17) | card.markup since t13 | reproduces |
+* **The 13 with reason 1:** from `54f73ad`, dev's last commit before v1-e09-t13's merge. Each was replayed
+  from that tree, offline, and reproduced (or, for the three marked "(snap-and-merge record)", replayed to
+  the end).
+* **The 7 with reason 2 alone:** from `c93d294`, dev before v1-e09-t25. Each was replayed from that tree,
+  offline, and reproduced.
+
+"Cut partway" is the number of its cards cut partway through a paragraph.
+
+| Report | Repairs carried | Cut partway | From dev |
+|---|---|---|---|
+| `card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0` | card.select only | 10 | record (reason 2) |
+| `card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6` | card.select, card.markup before t13 | 10 | record (reasons 1, 2) |
+| `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6` (`config/promoted.yaml`'s) | card.select, card.markup before t13 | 2 | record (reasons 1, 2) |
+| `…anthropic.claude-sonnet-4-6__dev` (snap-and-merge record) | card.select, card.markup before t13 | 1 | record (reasons 1, 2) |
+| `…anthropic.claude-sonnet-4-6__dev__replayed` | card.select, card.markup before t13 | 1 | record (reasons 1, 2) |
+| `…anthropic.claude-sonnet-4-6__held-out` (snap-and-merge record) | card.select, card.markup before t13 | 1 | record (reasons 1, 2) |
+| `…anthropic.claude-sonnet-4-6__held-out__replayed` | card.select, card.markup before t13 | 1 | record (reasons 1, 2) |
+| `card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev` (snap-and-merge record) | card.select, card.markup before t13 | 1 | record (reasons 1, 2) |
+| `card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6__dev__replayed` | card.select, card.markup before t13 | 1 | record (reasons 1, 2) |
+| `card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev` | none | 1 | record (reason 2) |
+| `card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5` | none | 1 | record (reason 2) |
+| `card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6` (the 1.1.0 hybrid) | card.markup before t13 | 0 | record (reason 1) |
+| `card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5` (v1-e09-t13's candidate) | card.markup since t13 | 1 | record (reason 2) |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6` | card.select, card.markup before t13 | 1 | record (reasons 1, 2) |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6` (dev's) | card.markup before t13 | 3 | record (reasons 1, 2) |
+| `card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6` | card.markup before t13 | 0 | record (reason 1) |
+| `card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6` | card.markup before t13 | 1 | record (reasons 1, 2) |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-1` (the guidance arm, v1-e09-t17) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-2` (the guidance arm, v1-e09-t17) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-3` (the guidance arm, v1-e09-t17) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-1` (the baseline arm, v1-e09-t17) | card.markup since t13 | 1 | record (reason 2) |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-2` (the baseline arm, v1-e09-t17) | card.markup since t13 | 2 | record (reason 2) |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-3` (the baseline arm, v1-e09-t17) | card.markup since t13 | 3 | record (reason 2) |
 
 ## What a record still serves
 
@@ -68,8 +86,8 @@ of the 13 was replayed from that tree, offline, and reproduced (or, for the thre
   `config/promoted.yaml`'s among them.
 * **Dev's configuration** is card.select 1.2.0 on Sonnet 5.5 at high, with card.markup 1.1.0 on Sonnet
   4.6. Its current-schema measurement is v1-e09-t17's three 1.2.0-high baseline samples, recorded from
-  2026-12-17 on today's schema. The committed 1.2.0-high report stays the record that v1-e09-t16's
-  ruling was made on.
+  2026-12-17 on today's schema and cut before v1-e09-t25's move. The committed 1.2.0-high report stays
+  the record that v1-e09-t16's ruling was made on.
 * **v1-e09-t26** decides whether to record a fresh 1.1.0 hybrid on today's schema to compare its
   candidates against, or to compare against the committed record.
 
@@ -77,6 +95,6 @@ of the 13 was replayed from that tree, offline, and reproduced (or, for the thre
 
 Figures recorded before 2026-12-15 measured card.markup under the pre-v1-e09-t13 schema wording. The
 schema reaches the model with every markup call, not only with a repair. That is true of every report
-above except v1-e09-t13's candidate, including the three others that still replay: a first markup call's key
-covers the schema's name, not its text, so those answers replay under today's wording without having
-been given under it.
+above except v1-e09-t13's candidate and v1-e09-t17's six samples. A first markup call's key covers the
+schema's name, not its text, so such an answer can replay under today's wording without having been given
+under it.

@@ -261,10 +261,11 @@ answered, the cut holds 53 (all but "e", "subsidy" and "pr"); widened to whole w
 but "subsidy"), in one piece from "program" on, so the marked words lie inside it at either version.
 """
 
-LD_PARTWAY_CARD: Final = InventedCard(**{**LD_CARD.__dict__, "model_passages": ((2, 12, 2, 54),)})
-"""The LD card again, answered from "program" (12) to "jobs" (54): partway through its paragraph at both
-ends, on word edges. As answered it holds 37 scored characters (7, 5, 6, 7, 8 and 4); as `CardSelector`
-cuts it since v1-e09-t25 it is the whole paragraph, 63.
+LD_PARTWAY_CARD: Final = InventedCard(**{**LD_CARD.__dict__, "model_passages": ((2, 13, 2, 53),)})
+"""The LD card again, answered from "p|rogram" (13) to "job|s" (53): partway through its paragraph at
+both ends, and inside a word at both. Snapped to whole words it runs from "program" (12) to "jobs" (54)
+and holds 37 scored characters (7, 5, 6, 7, 8 and 4), as card.select 1.1.0 cut it before v1-e09-t25;
+since then it is the whole paragraph at every version, 63.
 """
 
 LD_REPROMPTED_CARD: Final = InventedCard(

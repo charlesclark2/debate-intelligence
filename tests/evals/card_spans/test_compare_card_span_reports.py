@@ -9,7 +9,8 @@ Every figure is worked out by hand from the invented paragraphs
   characters, 11 words, all the coach's selection). The model selects 53 characters at 1.0.0 and 56
   at 1.1.0, all the coach's: selection F1 106/116, then 112/119. In words, both runs hold 10 of the
   11 ("subsidy" is out; "The" is 2 or 3 of its 3 characters and "program" 5 or 7 of its 7, at least
-  half): F1 20/21 in both. The coach and the model underline "added twelve hundred seasonal jobs" (30 characters, 5 words).
+  half): F1 20/21 in both. The coach and the model underline "added twelve hundred seasonal jobs" (30
+  characters, 5 words).
 * **PF** (paragraph 2, 64 characters and 11 words, is the coach's; the model selects paragraphs 2 and
   3, 117 characters and 21 words). Selection F1 128/181 in characters, 11/16 in words. The coach
   underlines 48 characters (9 words); the model 28 of them (5 words) and 26 more (5): underline

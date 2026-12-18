@@ -94,8 +94,7 @@ From it on, each span the model answers is widened to whole words
 (:func:`~debate_core.evidence.word_edges.snap_markup`, the PM's amendment of 2026-12-10), and then
 overlapping or touching spans of one style are joined
 (:func:`~debate_core.evidence.span_merge.merge_same_style_spans`), before the guard. 1.0.0 is used
-exactly as answered, so a selector pinned to it, as production's is, marks what it always has, and the
-golden baselines recorded on it replay unchanged.
+exactly as answered.
 """
 
 MARKUP_SNAP_AND_MERGE_REVISION: Final = "1"
@@ -115,8 +114,8 @@ MARKUP_SHARE_CHECK_FROM_VERSION: Final = "1.3.0"
 
 From it on, :meth:`CardSelector.mark_up_measured` measures the kept answer's underline share and asks
 `card.markup` once more when it falls outside 25-60% (the PM's rulings of 2026-12-15). An earlier version
-is asked once and sent exactly the variables it always was, so the baselines recorded on it replay
-unchanged, and :data:`MARKUP_SNAP_AND_MERGE_REVISION` does not change.
+is asked once and sent exactly the variables it always was, and
+:data:`MARKUP_SNAP_AND_MERGE_REVISION` does not change.
 """
 
 CARD_TYPE_FROM_VERSION: Final = "1.4.0"

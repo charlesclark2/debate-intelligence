@@ -64,12 +64,13 @@ card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --cassette
 `CardSelector` widens the model's markup spans to whole words and merges overlapping same-style spans
 before the guard; a report names the revision of that snap and merge its cut ran
 (`run.markup_snap_and_merge`; none in a report written before it). A report cut with the revision
-this checkout runs at its `card.markup` version reproduces, figure for figure: every 1.0.0 baseline,
-which no snap touches. One cut with another, as v1-e09-t09's 1.1.0 and 1.2.0 rounds were, is a record
-of what was recorded: `--as-recorded` replays it to the end, every call answered from its cassettes,
-does not compare its figures, and compares the replay instead with its replayed report beside it,
-`<report stem>__replayed.json` (`run.replay_of` names the record), when there is one; exit 0, or 2
-when the replayed report does not reproduce. `--write-replayed` writes that replayed report and its
+this checkout runs at its `card.markup` version reproduces, figure for figure, unless its cassettes do not
+answer this checkout's calls (the two reasons below). One cut with another, as v1-e09-t09's 1.1.0 and 1.2.0
+rounds were, is a record of what was recorded: `--as-recorded` replays it to the end, every call answered
+from its cassettes, does not compare its figures, and compares the replay instead with its replayed report
+beside it, `<report stem>__replayed.json` (`run.replay_of` names the record), when there is one; exit 0, or
+2 when the replayed report does not reproduce.
+`--write-replayed` writes that replayed report and its
 Markdown beside the record, which stays as it was. A plain replay never overwrites a record, and never
 compares itself with a recording cut with another revision; both stop with exit 2. The three replayed
 reports are written from the round's cassette root:
@@ -386,7 +387,8 @@ def reproduces_from_this_checkout(recorded: RecordedReplay) -> bool:
     """Whether this checkout's replay of a report must reproduce its figures (v1-e09-t10).
 
     It must when the report's cut ran the markup snap and merge this checkout runs at the report's
-    `card.markup` version: none at 1.0.0, so every baseline from before v1-e09-t10 still reproduces.
+    `card.markup` version, and its cassettes answer this checkout's calls
+    (:func:`replays_from_this_checkout`, which :func:`replay_state` asks first).
     A report cut with another (v1-e09-t09's 1.1.0 and 1.2.0 rounds, cut with none) is a record of what
     was recorded, and its replay by this checkout is the replayed report beside it.
     """

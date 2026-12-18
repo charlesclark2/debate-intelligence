@@ -397,3 +397,16 @@ Added by the PM. Nothing above is changed, and this section is not a review.
 | Operator follow-up 1: the owed weeks and what they need (not a criterion) | not run | run | 2026-11-06, from the main clone. Run-state bundle 11,751,521 bytes. Prod lacks hsld26's 2026-10-20, 10-27 and 11-03, hspolicy26's 2026-10-20, 10-27, 11-03 and full/2026-10-20, hspf26's 2026-10-20, 10-27, 11-04 and full/2026-10-20; openev's two manifests (2026-ld, 2026-policy) are in prod under another digest, prod holding 104 of the 105 sources they name. The hand publish copy 15,462,781,868 bytes (parsed 11,147,679,654, owed sources 4,303,350,693); hspolicy25's copy (Q4 (i)) 17,395,979,390 bytes; 78,961,410,048 free |
 
 The first prod session republishes openev's two manifests at step 5. The Goal stays `InProgress` until ac2.
+
+## Promotion record (2026-12-18, `v1-e09-t29`)
+
+Added by `v1-e09-t29`'s session from the operator's results. Nothing above is changed, and this
+section is not a review. The promotion's whole record is in
+[dev-to-main-promotion.md](../runbooks/dev-to-main-promotion.md#the-record).
+
+| Step | Result | Record |
+|---|---|---|
+| Promotion item 6: the promotion carrying `2026.11.03-docx-9` | done | #1067 merged into `main` as `a42b615` |
+| ac2: the hand publish | NOT RUN | Set by the PM for Tuesday 2026-12-22, after the Blake tournament and not on a Wednesday |
+
+The Goal stays `InProgress` until ac2.

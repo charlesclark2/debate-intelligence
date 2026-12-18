@@ -428,7 +428,8 @@ Dates and results only: no account ids, no user names (this repository is public
 | After F9: the coach confirms the alerts subscription, `Confirmed` | 2026-12-18 | PASS. `Confirmed`. |
 | F10 prod site, smoke, consent references | 2026-12-18 | PASS. `a42b615` deployed, invalidation `I5VN9B5MCBP8438ARBWQ4ZIK8Y`, `All 47 checks passed.` The consent references on `main` are MC-2026-004 to 007, as listed in F10. |
 | F11 prod profile | 2026-12-18 | PASS. `AWSReservedSSO_DebateProdBedrockInvoker`. |
-| F12 prod's first calls | | |
+| F12 prod's first calls | 2026-12-18 | PASS, the PM's read. `first call exit=0`: 15 accepted, 1 refused (`effort low` on Haiku 4.5, a probe), 7470 input and 538 output tokens. |
+| F13 the hold on `dev` | 2026-12-18 | Lifted by the PM. |
 | The hand publish (`v1-e40-t16`) | | |
 | The spend names (`v1-e05-t20` step 7) | | |
 | `v1-e40-t07`'s prod probe (optional) | | |

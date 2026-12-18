@@ -363,3 +363,18 @@ Added by the PM. Nothing above is changed, and this section is not a review.
 | ac4: the journey, J7 and J8 rerun after v1-e30-t33 | J7 and J8 rerun after v1-e30-t33 | PASS | 2026-11-06/07, from dev.380: J2 to J10 again. J6 passed every step (card path recorded in the operator's terminal); J7's dry run planned the seed's one file and three bucket tables only, and --execute (RM-2026-91) rewrote 2 aggregates without 3 rows with nothing rebuilt; J8 passed; J9 put e95f10c1a8fda754 back; J10 left no copy |
 
 The journey has now passed end to end in dev, the removal included.
+
+## Promotion record (2026-12-18, `v1-e09-t29`)
+
+Added by `v1-e09-t29`'s session from the operator's results. Nothing above is changed, and this
+section is not a review. The promotion's whole record is in
+[dev-to-main-promotion.md](../runbooks/dev-to-main-promotion.md#the-record).
+
+| Step | Result | Record |
+|---|---|---|
+| Promotion item 6: the promotion carrying `2026.11.03-docx-9` | done | #1067 merged into `main` as `a42b615` |
+| Items 7 and 8: prod's parsed store and first index | NOT RUN | `v1-e40-t16`'s hand publish, Tuesday 2026-12-22 |
+| ac2: the coach's beta on prod | NOT RUN | After items 7 and 8, then items 9 to 12 |
+
+The table in `docs/data/evidence-search-pilot.md` still shows item 6 open: that file is outside
+`v1-e09-t29`'s packages. The Goal stays `InProgress`.

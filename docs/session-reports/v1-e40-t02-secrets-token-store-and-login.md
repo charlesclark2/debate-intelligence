@@ -811,3 +811,17 @@ says prod's plan is `17 to add`. Apply A rode in #810's prod apply on 2026-11-03
 (`docs/runbooks/evidence-search.md`), so prod's plan at the promotion will not be 17 to add. This
 record does not say whether prod's `owner.auto.tfvars` named the secret writer and the run deployer
 then; the promotion's P10 step shows it, and that reading replaces the `17 to add` check.
+
+## Promotion record (2026-12-18, `v1-e09-t29`)
+
+Added by `v1-e09-t29`'s session from the operator's results. Nothing above is changed, and this
+section is not a review. The promotion's whole record is in
+[dev-to-main-promotion.md](../runbooks/dev-to-main-promotion.md#the-record).
+
+| Step | Result | Record |
+|---|---|---|
+| What is left of prod's apply A | nothing | The promotion's prod plan (`4 to add, 4 to change, 0 to destroy`) created none of this task's resources, and the plan after its apply read `No changes.` This reading replaces the `17 to add` check |
+| Who may write the password and deploy the run | nobody yet | Prod's variables file sets neither `caselist_credential_writer_user_names` nor `caselist_run_deployer_user_names`. Terraform warns about both. They are on the PM's next batch, before apply B |
+| Prod's apply B, the password, the first login | NOT RUN | Wait for a stable tag, for the run image, and then for E40's move of the run's home |
+
+ac2's prod half stays open. The Goal stays `InProgress`.

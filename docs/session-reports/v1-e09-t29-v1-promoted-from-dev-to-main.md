@@ -856,6 +856,103 @@ runbook's F10 lists.
 **F11.** The new profile `debate-prod-bedrock` signs in as
 `AWSReservedSSO_DebateProdBedrockInvoker`.
 
+### F12 and F13: prod's first calls are accepted, and the hold is lifted
+
+As the ruling reached the session, recorded unchanged:
+
+> PM ruling, 2026-12-18 (v1-e09-t29). F12 -> F13: A. Record ACCEPTED: first call exit=0; sonnet-4-6
+> (complex_reasoning, deep_audit) and haiku-4-5 (high_volume) adapter calls accepted;
+> titan-embed-text-v2 (1024 dims) and cohere rerank-v3-5 accepted; 15 accepted, 7470 in / 538 out
+> tokens. The one refusal (haiku-4-5 "effort low": model does not support effort) is a probe, not
+> the adapter's call; record as a deviation. Follow-up for the next PM batch: a test that no prod
+> route or prompt sends effort to a model that refuses it (high_volume/haiku-4-5). F9-F11 recorded as
+> reported (plan after apply "No changes."; alerts policy 8 rules + 2 alarms incl. launch-refused;
+> subscription Confirmed; site a42b615 "All 47 checks passed.", consent refs MC-2026-004 to 007;
+> DebateProdBedrockInvoker). F13: the hold on dev is LIFTED. Write the resumed report for PM review
+> (ac2, ac3).
+
+The session read the saved output (`/tmp/bedrock-first-call-prod.md`), and it agrees with the ruling.
+
+## Resumed 2026-12-18: the report for the PM's review of ac2 and ac3
+
+**V1 is promoted.** #1067 merged `dev` into `main` as `a42b615`. Prod's Terraform and website are at
+that merge, prod's Bedrock routes answer, and `protect-main` requires `prompt-promotion` again. One
+piece of prod has not caught up: its evidence search index, which is Tuesday's hand publish.
+
+### Acceptance criteria
+
+The PM ruled that ac2 and ac3 stay NOT RUN until this review. The evidence for each is complete:
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1 | PASS | The PM's review of 2026-12-17. |
+| ac2: promotion merged with validate-dev green | NOT RUN until the PM's review | `gh pr checks 1067` → 45 successful, none failing, `validate-dev` on `v1.1.0-dev.554`; `gh pr merge 1067 --merge` → `a42b615`. |
+| ac2: prod deploys | NOT RUN until the PM's review | `terraform apply v1-promotion.tfplan` → `4 added, 4 changed, 0 destroyed`, then `No changes.`; `site_deploy.sh prod` → `Deployed a42b615… to prod`. |
+| ac2: prod's smoke passes | NOT RUN until the PM's review | `site_smoke.py --env prod` → `All 47 checks passed.` |
+| ac2: each prod half's check recorded in its task, or the reason it waits | NOT RUN until the PM's review | A dated record in each of the five tasks' reports; the table below. |
+| ac3: protect-main requires prompt-promotion, read back | NOT RUN until the PM's review | `gh api …/rules/branches/main` → `ci`, `promotion-source`, `back-merge`, `validate-dev`, `prompt-promotion`. |
+| Node `promotion-checklist` | PASS | The PM's review of 2026-12-17. |
+| Node `promotion-and-prod-halves` | NOT RUN until the PM's review | Prod deploys, the smoke passes and the check is required, as above. |
+
+| Prod half | Done on 2026-12-18 | What it waits for |
+|---|---|---|
+| `v1-e05-t20` prod routes on the 4.x models | grant, assignment, profile, first calls | the spend names, from 2026-12-19 |
+| `v1-e09-t08` card selection on Sonnet 4.6 | the plan | a stable tag, for prod's first cut |
+| `v1-e40-t02` token store and login | the plan shows nothing left of apply A | a stable tag, then apply B |
+| `v1-e40-t16` prod re-parse | the merge it waited for | the hand publish, Tuesday 2026-12-22 |
+| `v1-e39-t10` prod beta | the merge it waited for | the hand publish, then its items 9 to 12 |
+
+### Question for the PM: does this task close now?
+
+* **A (recommended):** ac2 and ac3 PASS, and the Goal becomes `Succeeded`.
+* **B:** ac3 PASS, and ac2 stays open until the hand publish is recorded. The Goal stays
+  `InProgress`, and the task needs another session after Tuesday.
+
+Why A: ac2 asks for each half's check "or the reason it waits", and both are recorded. What is left
+belongs to other tasks that are still open, so nothing is lost by closing this one.
+
+### Deviations
+
+* **T2's two**, the invoker assignment and the alerts subscription: recorded above, both closed by F9
+  and the coach's confirmation.
+* **Prod's first calls had one refusal:** `effort low` on Haiku 4.5, "This model does not support the
+  effort parameter." It is a probe, not the adapter's own call, and dev's run had the same refusal.
+  No route in `config/model_routing.prod.yaml` sets an effort today.
+* **Records in five other tasks' reports.** `docs/session-reports` is not in this task's packages,
+  but ac2 and the runbook's F13 put each half's record in its task. Each is a section added at the
+  end, with nothing above it changed.
+* **One `git fetch origin` by the session**, on 2026-12-18 after F13. Network calls are the
+  operator's. It was read-only, and it found `dev` and `main` unmoved.
+
+### Files changed since the last review
+
+* `docs/runbooks/dev-to-main-promotion.md`: the record, F8's expected plan and masked output, and the
+  coach's confirmation after F9.
+* This report, and the promotion record in the reports of `v1-e05-t20`, `v1-e09-t08`, `v1-e40-t02`,
+  `v1-e40-t16` and `v1-e39-t10`.
+
+### Operator follow-ups
+
+1. **The spend names** (`v1-e05-t20` step 7), any day from 2026-12-19 except the first of a month:
+   the block in [that report](v1-e05-t20-prod-routes-on-the-4x-models.md#operator-follow-ups), with
+   `WT` set to `prod-deploy`. It should print `SPEND NAMES OK: nothing to add`.
+2. **The hand publish** (`v1-e40-t16`), Tuesday 2026-12-22:
+   [caselist-cutover.md](../runbooks/caselist-cutover.md#until-the-promotion-prod-is-published-by-hand),
+   steps 1 to 8, about 1.5 to 2.5 hours.
+
+### For the next PM batch
+
+* A test that no prod route or prompt sends an effort to a model that refuses it.
+* A check that the run alerts subscription is confirmed.
+* Prod's caselist password writer and run deployer, before `v1-e40-t02`'s apply B.
+* Release numbering, and whose Mac gets the stable install (`v1-e09-t06`).
+* The promotion template's checklist should name `prompt-promotion`: already filed as `v1-e09-t33`.
+* Item 6 in `docs/data/evidence-search-pilot.md`'s promotion table is done as of 2026-12-18.
+
+### Checks
+
+CHECKS_PLACEHOLDER
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

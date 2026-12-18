@@ -24,11 +24,29 @@ spec:
     route returns the job's state, its failure reason in plain words, and the card. Infrastructure
     (the worker function, its queue or invoke, the job table, roles) in Terraform for dev and
     prod, applied by the coach. Tests run on the fake or replay router; no live call in CI.
+    (PM amendment 2026-12-17, from the rulings on v1-e42-t01.) Split in two: the fetcher's
+    public-address check is v1-e42-t07, done first, and no link is accepted before it. A link always
+    comes with a sentence, since the pipeline cuts an article for an argument (Q5). The tub's
+    function writes the job record and invokes the worker function asynchronously with the job's id
+    alone: retry attempts 0, event age 600 s, timeout 900 s, reserved concurrency 3 (Q1). The worker
+    claims the job with a conditional write before any spending, tries at most 3 articles for one
+    VERIFIED card, and keeps ADR-0021 (1)'s deadlines. It runs prod's routing file and the promoted
+    prompts in dev and prod, and refuses a route whose provider is not Bedrock (Q6). It does not ask
+    Semantic Scholar (Q10). It signs its calls with its own role, not the AWS profile a config
+    profile names. Jobs and results are kept 7 days and the app refuses one past its time (Q7). The
+    tub's function gains the job table, the result bucket's reads and the one invoke; the worker
+    gets no evidence bucket and no Cognito. The record for the student is read by its owner alone.
   priority: 2
   constraints:
     packages:
       - debate_api
       - debate_core.application
+      # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021): the table, bucket and invoke adapters, the worker's settings and the
+      # worker image's deploy.
+      - debate_core.integrations
+      - config
+      - scripts
+      - tests/scripts
       - debate_workers
       - packages/debate_api/tests
       - packages/debate_core/tests
@@ -40,6 +58,10 @@ spec:
       - "An apply or deploy by a session"
       - "A second find or cut pipeline beside the CLI's"
       - "A job readable by another student"
+      # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+      - "A model permission on the tub's own function"
+      - "A web cut on a model provider other than Bedrock"
+      - "A second run of a job that has already been claimed"
   context:
     - kind: TaskRef
       name: v1-e42-t01-web-cutting-adr-and-proposal
@@ -47,16 +69,31 @@ spec:
     - kind: TaskRef
       name: v1-e08-t31-one-sentence-finds-and-cuts-the-card
       relation: dependsOn
+    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021): the address check comes before any link is accepted.
+    - kind: TaskRef
+      name: v1-e42-t07-links-lead-to-public-addresses-only
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
-        A job from a sentence and a job from a link each reach a verified card or a named failure, on the replay router, by tests shown failing first.
+        A job from a sentence and a job from a link with its sentence each reach a verified card or a named failure, on the replay router, by tests shown failing first.
     - id: ac2
       description: >-
         A student reads only their own jobs, by tests.
     - id: ac3
       description: >-
         The dev plan for the worker and its job table is read by the PM before the coach applies it (operator).
+    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+    - id: ac4
+      description: >-
+        A second delivery of the same job makes no model call, a route whose provider is not Bedrock
+        is refused before any call, and a job past its 7 days is not readable, by tests shown
+        failing first.
+    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+    - id: ac5
+      description: >-
+        Terraform tests assert both roles entry by entry: the tub's function has no model
+        permission, and the worker has no evidence bucket and no Cognito permission.
 status:
   phase: Pending
 ---

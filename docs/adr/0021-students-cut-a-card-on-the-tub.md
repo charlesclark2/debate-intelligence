@@ -448,3 +448,30 @@ It also keeps what a minor wrote for months beside an account. V2 decides that w
 | Lambda's free 400,000 GB-seconds a month, and $0.0000166667 per GB-second in the page's examples. The `arm64` rate did not load, so this is used as an upper bound, as ADR-0019 did | [Lambda pricing](https://aws.amazon.com/lambda/pricing/) |
 | What Bedrock retention mode `none` means; no mode shares content with model providers | [Bedrock data retention](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html) |
 | Products serving minors must follow Anthropic's additional guidelines; the policy covers access through cloud providers | [Usage policy](https://www.anthropic.com/legal/aup), [Guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors) |
+
+## PM rulings (2026-12-17)
+
+The PM ruled on the proposal's ten questions, each as recommended, so nothing in the decision above changes:
+
+| Question | Ruling |
+|---|---|
+| 1. Handing over a job | A: an asynchronous Lambda call, no retries |
+| 2. The environment's limits | A: a fixed web share off the CLI's budget (prod's CLI $7 and $70, dev's $8 and $90), with no month-to-date allowance on the web's share |
+| 3. The pilot's caps | A: 5 cuts and $1.50 a student a day, $3 a day and $30 a month for the team, $0.75 a job |
+| 4. Who may cut | A: a `card-cutting` Cognito group the coach adds |
+| 5. A link with no sentence | A: not allowed |
+| 6. Models and prompts | A: prod's in both environments, Bedrock only. Card types wait for a promotion after `v1-e09-t30` |
+| 7. How long a job is kept | A: 7 days, deletable sooner |
+| 8. Telling the school | A: the coach tells the activities director and IT before any prod grant |
+| 9. The way in | A: a "Debater login" footer link on wfbdebate.com to tub.wfbdebate.com |
+| 10. Semantic Scholar | A: not at first |
+
+Also on 2026-12-17:
+
+- **The spec changes are approved and made.** The fetcher's address check is its own task,
+  [`v1-e42-t07`](../../plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml), before `t02`. `t02`
+  to `t06` are amended. The website link is
+  [`v1-e37-t19`](../../plan_specs/v1/e37-calendar-and-announcements/t19-a-debater-login-link-in-the-footer.yaml).
+- **The coach approved the data-use policy's version 1.25** as drafted, and it is in
+  [the policy](../policies/caselist-data-use.md#e42--students-cut-a-card-on-the-tub-v19). Its E42 gate still has to be met before any student
+  is granted cutting in prod.

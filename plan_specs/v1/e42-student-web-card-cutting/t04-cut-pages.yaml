@@ -23,6 +23,16 @@ spec:
     words, and the card with Copy card (formatting kept, no provenance line) and the Verbatim
     .docx download through the E33 writer, as E39's card page does. The page shows the student's
     remaining cuts for the day. Only students the coach granted cutting see it.
+    (PM amendment 2026-12-17, from the rulings on v1-e42-t01.) The sentence is required, with a link
+    or without one (Q5). A cut from a sentence alone also needs a topic, so the page has a topic
+    picker. The type picker shows only where the environment has a typed prompt configured, which is
+    nowhere until a promotion after v1-e09-t30 (Q6); tests cover both cases. The student can delete
+    a job (Q7). The card's page shows the article's title, publication, author, date, link and the
+    date it was fetched, and says that an AI model chose the passage and wrote the tag, that the
+    words were checked against the article, and that the student must check the cite. The form says
+    not to type anyone's name or paste another team's card (the data-use policy's E42 gate, item 6).
+    Only a VERIFIED card can be copied or downloaded. Messages are ADR-0021 (2)'s and (6)'s, in cuts
+    and never dollars.
   priority: 2
   constraints:
     packages:
@@ -35,6 +45,9 @@ spec:
       - "A provenance line in a copied or downloaded card"
       - "The page shown to a student without the cutting grant"
       - "A model call from the page itself"
+      # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+      - "A card type offered where no typed prompt is configured"
+      - "The text of an UNVERIFIED card shown to a student"
   context:
     - kind: TaskRef
       name: v1-e42-t02-cut-jobs-api-and-runner
@@ -52,6 +65,12 @@ spec:
     - id: ac2
       description: >-
         A copied and a downloaded card carry no provenance line, and a student without the grant gets no page, by tests.
+    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+    - id: ac3
+      description: >-
+        The form and the card's page say that an AI model is used, the card's page shows the article
+        it came from, the type picker is absent without a typed prompt, and a student can delete a
+        job, by tests shown failing first.
 status:
   phase: Pending
 ---

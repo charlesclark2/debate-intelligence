@@ -466,5 +466,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log
+    - id: t19
+      kind: Task
+      name: 'A Debater login link in the website''s footer opens the tub at tub.wfbdebate.com'
+      description: >-
+        A Debater login link in the footer opens the tub.
+      inputs:
+        specRef: plan_specs/v1/e37-calendar-and-announcements/t19-a-debater-login-link-in-the-footer.yaml
+        goalRef: v1-e37-t19-a-debater-login-link-in-the-footer
+      dependsOn:
+      - ext-v1-e36-t04-core-pages
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e37-t19-a-debater-login-link-in-the-footer reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e37-t19-a-debater-login-link-in-the-footer
 status:
   phase: Pending

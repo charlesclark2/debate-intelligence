@@ -1,0 +1,103 @@
+# TASK v1-e37-t19-a-debater-login-link-in-the-footer - A Debater login link in the website's footer opens the tub at tub.wfbdebate.com
+# Epic: E37 — Calendar & Announcements (Coach-Editable) | Release: v1.6 (Public team website) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e37-t19-a-debater-login-link-in-the-footer
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.6
+    debate/epic: v1-e37-calendar-and-announcements
+  annotations:
+    debate/title: "A Debater login link in the website's footer opens the tub at tub.wfbdebate.com"
+spec:
+  # Filed 2026-12-17 on the PM's approval of ADR-0021's spec changes (v1-e42-t01, Q9 A), from the coach's requirement of
+  # 2026-12-17. v1-e42-t01 is not a prerequisite here: it ships in v1.9 and this epic in v1.6, and this file merges with it.
+  description: >-
+    Students reach the tub from the team website: a "Debater login" link in the footer of every
+    page, to the tub's own host (ADR-0021 (8)). Opening it signed out leads to the tub's sign-in and
+    back. The site already has the label (site.yaml's debaterLoginLabel) and a build flag,
+    SITE_DEBATER_LOGIN, off by default, that puts the link in the header and points it at /app/. The
+    header holds nine links and has no room for a tenth, so move the link to the footer, beside the
+    Instagram link and outside the utility navigation, keep the flag and its default, and take the
+    address from configuration: https://tub.wfbdebate.com/ in prod and
+    https://tub.dev.wfbdebate.com/ in dev. The link's words say it is for team members. With the
+    flag off, nothing of it is in the export. This replaces v1-e36-t04's rule that no login link is
+    active before the V2 app exists (the PM's ruling Q9 A). Turning the flag on in prod is the
+    operator's step in the team-website runbook, when the search pilot opens to the whole team; it
+    does not wait for web cutting. Draft two corrections to the website publishing policy for the
+    coach to approve: wfbdebate.com is the public site, where the policy still says wfbdebate.org;
+    and the tub's sign-in pages are named as covered by the data-use policy.
+  priority: 2
+  constraints:
+    packages:
+      - site/content
+      - site/src
+      - site/tests
+      - site/README.md
+      - scripts
+      - tests/scripts
+      - docs/runbooks
+      - docs/policies
+    forbidden:
+      - "The link active in prod before the search pilot opens to the whole team"
+      - "A website policy change the coach has not approved"
+      - "A form, script, iframe, cookie or request to the tub from a page of the site"
+      - "A tenth link in the header"
+  context:
+    - kind: TaskRef
+      name: v1-e36-t04-core-pages
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e37-t15-news-in-the-header-and-the-footer
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        With the flag on, the footer of every page carries one Debater login link to the
+        environment's tub host, and the header is unchanged; with it off, the default, neither the
+        label nor the address is in the built export, by tests shown failing first.
+    - id: ac2
+      description: >-
+        `pnpm --dir site lint`, `typecheck`, `test` and `build` pass offline, and the third-party
+        and cookie checks pass unchanged.
+    - id: ac3
+      description: >-
+        The runbook says when and how the operator turns the link on and off, and the website
+        policy's two corrections are drafted in the report for the coach.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e37-t19-a-debater-login-link-in-the-footer-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.6
+    debate/epic: v1-e37-calendar-and-announcements
+spec:
+  description: >-
+    The Debater login link moves to the footer and opens the tub.
+  goalRef:
+    name: v1-e37-t19-a-debater-login-link-in-the-footer
+  graph:
+    nodes:
+      - id: debater-login-footer-link
+        kind: Task
+        name: Footer login link
+        description: >-
+          The Debater login link moves to the footer and opens the tub.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Site tests pass
+            command: pnpm
+            args: [--dir, site, test]
+status:
+  phase: Pending

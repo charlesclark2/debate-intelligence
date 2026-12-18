@@ -211,6 +211,127 @@ For the PM to place. None is started.
 - **After `v1-e09-t30`:** if prod's `card.select` moves to Anthropic's own API, web cutting needs a policy version and a key in AWS
   before it can follow.
 
+## PM rulings (2026-12-17)
+
+This section was added after the rulings. The text above is unchanged, so where the two differ, this one is current.
+
+| Question | Ruling | In the PM's words |
+|---|---|---|
+| 1 | A | "async Lambda invoke, no retries" |
+| 2 | A | "fixed web share off the CLI budget: prod CLI $7/$70, dev $8/$90; no month-to-date allowance on the web share" |
+| 3 | A | "5 cuts and $1.50 per student per day, team $3/day and $30/month, $0.75 per job" |
+| 4 | A | "card-cutting Cognito group the coach adds" |
+| 5 | A | "no link without a sentence" |
+| 6 | A | "prod's models and prompts in both environments, Bedrock only; card types wait for a promotion after v1-e09-t30" |
+| 7 | A | "jobs kept 7 days, deletable sooner" |
+| 8 | A | "the coach tells the activities director and IT before any prod grant; record it as a due-out" |
+| 9 | A | "\"Debater login\" footer link on wfbdebate.com to tub.wfbdebate.com" |
+| 10 | A | "no Semantic Scholar on the web at first" |
+
+**Spec changes: "APPROVED: split t02, amend t03-t06, add the website link task in E37."** Made in this branch:
+
+- `v1-e42-t07-links-lead-to-public-addresses-only`, new: the fetcher's address check, split from `t02`. `t02` now waits for it.
+- `t02` to `t06` and the epic: amended, each change marked with the ruling.
+- `v1-e37-t19-a-debater-login-link-in-the-footer`, new.
+
+### The coach's approval of data-use policy 1.25 (ac2)
+
+Relayed to this session on 2026-12-17: "Coach APPROVED data-use policy 1.25 as drafted (2026-12-17, ac2). Apply it to
+docs/policies/caselist-data-use.md now, with the version bump and changelog line, and record the approval in the report."
+
+Applied as drafted, with the header, the approval paragraph and the approval tables. The draft had two blanks to fill:
+
+- **The approval date** is 2026-12-17.
+- **The school's answer** (open question 6) is not known yet. It reads: "The coach tells the activities director and IT before any
+  student is granted cutting in prod, and the answer and its date are recorded here." The approval table lists it as open.
+
+### Due-out: telling the school
+
+| What | Who | By | Recorded in |
+|---|---|---|---|
+| Tell the activities director and IT that students will use an AI tool to cut cards | The coach | Before any student is granted cutting in prod | The policy's open question 6: the date and the answer. `v1-e42-t06`'s ac3 checks it before the first grant |
+
+### Draft: the public statement on students and AI
+
+Written for: parents and students reading wfbdebate.com. For the coach to review; it is not published anywhere.
+
+The coach's ruling of 2026-12-17: serving the models to students is approved "because the use is purely academic".
+
+> **Students and AI**
+>
+> Our debaters use a team research tool to prepare for practice and tournaments. One part of it uses artificial intelligence
+> (AI). A student writes an argument in a sentence, and the tool finds a published article and picks out a passage that
+> supports it. The quoted words are the article's own, and students are taught to check the source before they use it.
+>
+> We use it for schoolwork only. Each student needs an account from the coach, and the tool tells students when they are using
+> AI.
+>
+> We send the AI service the student's sentence and the article, and never the student's name. We keep a student's request for
+> seven days.
+>
+> We follow the laws that protect children's safety and privacy online, including the Children's Online Privacy Protection Act
+> (COPPA).
+>
+> Questions? Please write to the coach through our contact page.
+
+**The coach should settle these before it is published:**
+
+1. **"Purely academic" does not exempt us.** Anthropic's guidelines for organizations serving minors, dated March 16, 2026, and its
+   usage policy, effective December 8, 2026, make no exception for academic use in the text read. The academic purpose is worth
+   stating, and the guidelines still apply.
+2. **The sentence about the law is a claim only the coach and the school can make.** The guidelines say compliance "should be clearly
+   stated on the organization's website or similar public-facing documentation". This session has not checked it and is not a lawyer.
+   COPPA concerns children under 13, so confirm that no account goes to one.
+3. **"Students are taught to check the source"** has to be true. One short talk before the pilot would make it so.
+4. **Publish it when it becomes true,** before the first student is granted cutting in prod. Until then the team's students do not use
+   this part.
+
+**How the design meets the measures the guidelines list:**
+
+| Measure | Status |
+|---|---|
+| Only intended users have access | Covered: the coach makes each account, with a password and a second factor, and grants cutting per student |
+| Users are told it is AI | Covered by `t04`: on the form and on the card's page |
+| Monitoring and reporting | Partly: every job is audited and the coach sees counts per account, but by the policy nobody reads the sentences. A student reports a problem to the coach |
+| Guidance for students on safe use | Partly: the page's instructions. The coach's talk completes it |
+| Content moderation and filtering | **Not designed.** Students cannot chat with the model, and a card holds only an article's words and a tag. But any public article can come back, including one on a disturbing subject. Nothing filters it beyond the model's own refusals |
+| Anthropic's child-safety system prompt | Not obtained. The guidelines say Anthropic "may provide" one to be used |
+
+### Two questions still open
+
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| 11 | Where does the statement go? | **A.** A short page linked in the website's footer, in a small E37 task of its own, published before the first prod grant. **B.** Inside `v1-e37-t19`. **C.** A paragraph on an existing page | **A.** The login link goes live when the search pilot opens, which may be before web cutting, and the statement would not be true yet |
+| 12 | Does the pilot need a content filter beyond the model's own refusals? | **A.** No for the five testers: the coach reads a sample of their cards (`t06`) and decides for the team. **B.** Yes: add one to `t02` before any student | **A.** The words are from published articles and the topics are the season's. The coach should know of the gap when telling the school |
+
+### Acceptance criteria after the rulings
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| ac1: the ADR is accepted by the PM | NOT RUN | All ten questions are ruled as recommended and the spec changes approved. The message does not say the ADR is accepted, so its Status is still Proposed and the Goal `InProgress`. The PM's word, or a verdict of ACCEPTED, closes it |
+| ac2: the coach approves the policy amendment | PASS | Approved 2026-12-17, relayed as quoted above. The policy is at version 1.25 |
+| node: ADR-0021 exists | PASS | Unchanged |
+
+### Deviations since the rulings
+
+1. **`v1-e37-t19` does not list this task as a prerequisite.** It ships in v1.6 and this one in v1.9, and `validate_specs.py` refuses that. Its
+   spec merges with the ruling it needs. While it is open, v1.6 cannot be marked `Succeeded`.
+2. **`t02`'s packages and `t03`'s are wider than the ADR's table said.** Both need `debate_core.integrations` for the job table. `t03` also needs
+   `infrastructure`, for the coach's permission to set the switch, and `docs/process`, which states the $10 and $100.
+3. **The policy changes in this pull request,** not in one of its own as the draft said, on the PM's instruction.
+
+### Files changed since the rulings
+
+- `docs/policies/caselist-data-use.md`: version 1.25.
+- `plan_specs/v1/e42-student-web-card-cutting/`: `epic.yaml`, `t02` to `t06` amended, `t07` new.
+- `plan_specs/v1/e37-calendar-and-announcements/`: `epic.yaml`, `t19` new.
+- `docs/adr/0021-students-cut-a-card-on-the-tub.md`: its PM rulings section.
+- This report.
+
+### Checks after the rulings
+
+@@CHECKS2@@
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

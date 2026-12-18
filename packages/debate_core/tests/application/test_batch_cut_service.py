@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 import pytest
@@ -45,6 +45,7 @@ from debate_core.application.query_expansion import ARGUMENT_TAXONOMY_PATH, load
 from debate_core.domain import AccessStatus, ArticleIdentifiers, ProvenanceMode, VerificationStatus
 from debate_core.domain.model_contracts import ModelParams, ModelPrompt, ModelResponse, TaskClass
 from debate_core.domain.search import ExpandedQuery, QueryOrigin, SearchExpansion, WindowSource
+from debate_core.evidence.card_types import CardType
 
 pytestmark = pytest.mark.anyio
 
@@ -255,6 +256,22 @@ async def test_each_cut_is_asked_for_the_searchs_argument_and_need_by_the_owner(
     )
     assert request.owner_id == STUDENT
     assert request.format_profile == "team-default"
+
+
+async def test_each_cut_is_asked_for_the_card_type_of_the_need_it_is_cut_for() -> None:
+    """v1-e09-t17: `search --auto-cut`'s need carries its card type; a candidate's own need, daily's,
+    carries none, so its cut is untyped (Q19 A)."""
+    run = batch(PAGES)
+    own = BatchNeed(argument="Midterms DA", need="Uniqueness for Senate", heading="Midterms DA — Uniqueness")
+    candidates = [
+        BatchCandidate(rank=1, url=url("news"), title="Result 1", need=own),
+        BatchCandidate(rank=2, url=url("think-tank"), title="Result 2"),
+    ]
+    typed = replace(NEED, card_type=CardType.LINK)
+
+    await run.service.cut(BatchCutRequest(candidates=candidates, wanted=2, need=typed, owner_id=STUDENT))
+
+    assert [request.card_type for request in run.cutting.requests] == [None, CardType.LINK]
 
 
 async def test_a_candidate_with_its_own_need_is_cut_for_it_and_the_others_for_the_requests() -> None:

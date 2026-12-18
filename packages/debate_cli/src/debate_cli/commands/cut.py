@@ -74,9 +74,11 @@ from debate_cli.presenters.cut_presenter import (
 )
 from debate_core.application.article_fetch import ArticleFetch, FetchReport
 from debate_core.application.article_service import NoUserSuppliedCopy
+from debate_core.application.card_type_choice import CardTypeContradiction, cut_card_type
 from debate_core.application.card_types import CutRequest, CutResult
 from debate_core.domain import AccessStatus
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
+from debate_core.evidence.card_types import CardType
 from debate_core.evidence.docx_manifest_part import read_embedded_manifest_bytes
 from debate_core.evidence.format_profile import ResolvedFormatProfile
 from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID, CARD_SELECT_PROMPT_ID
@@ -107,6 +109,17 @@ def cut(
             "--format", metavar="PROFILE", help="The team format profile: team-default, flow or plain."
         ),
     ] = DEFAULT_FORMAT_PROFILE,
+    card_type: Annotated[
+        CardType | None,
+        typer.Option(
+            "--type",
+            metavar="TYPE",
+            help=(
+                "The card's type: uniqueness, link, internal-link, impact, answers or kritik. "
+                "An --argument that is a K is kritik."
+            ),
+        ),
+    ] = None,
     from_paste: Annotated[
         bool,
         typer.Option(
@@ -141,6 +154,7 @@ def cut(
         cli.output = CliOutput(OutputMode.JSON, verbose=cli.output.verbose)
     profile = _profile(cli, format_profile)
     _check_output(output)
+    cut_for = _card_type(cli, argument, card_type)
     cutting = cli.services.card_cutting()
 
     def request_for(snapshot_id: str) -> CutRequest:
@@ -150,6 +164,7 @@ def cut(
             owner_id=LOCAL_OWNER_ID,
             argument=argument,
             format_profile=format_profile,
+            card_type=cut_for,
         )
 
     progress = CutProgress(cli.output, command_name(ctx))
@@ -204,6 +219,17 @@ def _profile(cli: CliContext, name: str) -> ResolvedFormatProfile:
             param_hint="--format",
         )
     return profiles[name]
+
+
+def _card_type(cli: CliContext, argument: str | None, given: CardType | None) -> CardType | None:
+    """The type the card is cut for (`v1-e09-t17`, the PM's ruling Q19 A): `--type`, or kritik for a
+    kritik `--argument`; a `--type` the argument contradicts is a usage error, before anything is fetched."""
+    if argument is None:
+        return given
+    try:
+        return cut_card_type(cli.services.argument_taxonomy(), argument, given)
+    except CardTypeContradiction as contradiction:
+        raise typer.BadParameter(str(contradiction), param_hint="--type") from contradiction
 
 
 def _check_output(output: Path) -> None:

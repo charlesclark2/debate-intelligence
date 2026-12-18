@@ -596,6 +596,154 @@ def test_a_card_select_version_no_prompt_file_registers_is_refused_before_any_fe
 
 
 # --------------------------------------------------------------------------------------------
+# --type and models.card_select_typed_version: the card type a cut is cut for (v1-e09-t17, the PM's
+# rulings Q18 A and Q19 A of 2026-12-17)
+# --------------------------------------------------------------------------------------------
+
+TYPED_VERSION: Final = "1.4.0"
+"""The card.select version dev's profile selects a typed cut with: the one the go was measured on."""
+
+
+def select_call(router: ScriptedModelRouter) -> tuple[str, dict[str, Any]]:
+    """The version and variables of the cut's one card.select call."""
+    [call] = [call for call in router.calls if call.prompt.prompt_id == "card.select"]
+    return call.prompt.prompt_version, dict(call.prompt.variables)
+
+
+def cut_for(out: Path, argument: str, *options: str, json_output: bool = False) -> Result:
+    return cut(
+        NEWS_URL,
+        "--need",
+        NEWS_NEED,
+        "--argument",
+        argument,
+        "--output",
+        str(out),
+        *options,
+        json_output=json_output,
+    )
+
+
+@pytest.fixture
+def typed_version_set(seams: Seams, monkeypatch: pytest.MonkeyPatch) -> Seams:
+    """`seams`, with dev's typed version set after it has cleared every inherited DEBATE_ variable."""
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_TYPED_VERSION", TYPED_VERSION)
+    return seams
+
+
+@pytest.mark.parametrize("card_type", ["uniqueness", "link", "internal-link", "impact", "answers", "kritik"])
+@pytest.mark.usefixtures("typed_version_set")
+def test_a_cut_with_type_selects_with_the_typed_version_given_that_card_type(
+    seams: Seams, out: Path, card_type: str
+) -> None:
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out, "--type", card_type)
+
+    version, variables = select_call(router)
+    assert version == TYPED_VERSION
+    assert variables["card_type"] == card_type
+
+
+@pytest.mark.parametrize("argument", ["cap-k", "Cap K", "capitalism-k"])
+@pytest.mark.usefixtures("typed_version_set")
+def test_a_cut_for_a_kritik_argument_is_cut_as_kritik_card_type(
+    seams: Seams, out: Path, argument: str
+) -> None:
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_for(out, argument)
+
+    version, variables = select_call(router)
+    assert version == TYPED_VERSION
+    assert variables["card_type"] == "kritik"
+
+
+@pytest.mark.usefixtures("typed_version_set")
+def test_a_cut_with_no_type_selects_with_the_version_it_uses_today_with_no_card_type(
+    seams: Seams, out: Path
+) -> None:
+    """Free-text --need and an --argument the taxonomy does not know give no type (Q19 A)."""
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    version, variables = select_call(router)
+    assert version == "1.1.0"
+    assert "card_type" not in variables
+
+
+def test_a_cut_with_type_and_no_typed_version_set_sends_no_card_type(seams: Seams, out: Path) -> None:
+    """Q18 A: unset sends no type, so a build whose settings name none (prod's) cuts as it always did."""
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out, "--type", "link")
+
+    version, variables = select_call(router)
+    assert version == "1.1.0"
+    assert "card_type" not in variables
+
+
+@pytest.mark.parametrize("card_type", ["uniqueness", "link", "internal-link", "impact", "answers"])
+@pytest.mark.parametrize("json_output", [False, True])
+@pytest.mark.usefixtures("typed_version_set")
+def test_a_type_a_kritik_argument_contradicts_is_a_usage_error_before_any_fetch_or_call(
+    seams: Seams, data_dir: Path, out: Path, card_type: str, json_output: bool
+) -> None:
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_for(out, "cap-k", "--type", card_type, json_output=json_output)
+
+    assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+    said = " ".join(result.output.split())
+    assert "--type" in said
+    assert f"--type {card_type}" in said
+    assert "kritik" in said
+    assert router.calls == []
+    assert seams.transport.requested == []
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+def test_an_unknown_type_is_a_usage_error_naming_the_types(seams: Seams, out: Path) -> None:
+    result = cut_news(out, "--type", "inherency")
+
+    assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+    assert "internal-link" in result.output
+    assert seams.transport.requested == []
+
+
+@pytest.mark.parametrize(
+    ("configured", "why"),
+    [("9.9.9", "which no prompt file registers"), ("1.2.0", "reads no card type")],
+)
+def test_a_card_select_typed_version_that_cannot_select_a_typed_card_is_refused_before_any_fetch_or_call(
+    seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch, configured: str, why: str
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_TYPED_VERSION", configured)
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.card_select_typed_version" in error["message"]
+    assert f"card.select@{configured}" in error["message"]
+    assert why in error["message"]
+    assert router.calls == []
+    assert seams.transport.requested == []
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+# --------------------------------------------------------------------------------------------
 # models.card_markup_version: the card.markup version a cut runs (v1-e09-t13, the PM's Q7 ruling)
 # --------------------------------------------------------------------------------------------
 

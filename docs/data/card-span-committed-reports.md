@@ -5,7 +5,8 @@ The card span evaluation's committed reports (`tests/evals/baselines/card_spans/
 recordings kept on the operator's Mac. This page says, for each one, whether dev can replay it today.
 It is checked offline by `scripts/run_card_span_eval.py --as-recorded`. The pin
 `COMMITTED_REPORTS_REPRODUCE` (`tests/evals/card_spans/test_card_span_runner.py`) holds the same
-answer. Measured on 2026-12-17 (v1-e09-t23).
+answer. Measured on 2026-12-17 (v1-e09-t23); v1-e09-t17's six samples, recorded and committed the
+same day on today's schema, were added after it.
 
 ## Why 13 no longer replay
 
@@ -52,6 +53,12 @@ of the 13 was replayed from that tree, offline, and reproduced (or, for the thre
 | `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6` (dev's) | card.markup before t13 | record |
 | `card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6` | card.markup before t13 | record |
 | `card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6` | card.markup before t13 | record |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-1` (the guidance arm, v1-e09-t17) | card.markup since t13 | reproduces |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-2` (the guidance arm, v1-e09-t17) | card.markup since t13 | reproduces |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-3` (the guidance arm, v1-e09-t17) | card.markup since t13 | reproduces |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-1` (the baseline arm, v1-e09-t17) | card.markup since t13 | reproduces |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-2` (the baseline arm, v1-e09-t17) | card.markup since t13 | reproduces |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-3` (the baseline arm, v1-e09-t17) | card.markup since t13 | reproduces |
 
 ## What a record still serves
 

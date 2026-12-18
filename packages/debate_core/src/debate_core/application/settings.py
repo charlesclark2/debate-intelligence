@@ -1407,6 +1407,16 @@ class ModelSettings(SettingsGroup):
         ),
     )
 
+    card_select_typed_version: PromptVersion | None = Field(
+        default=None,
+        description=(
+            "The card.select version `cut` and `search --auto-cut` select with when the card's type is "
+            "known, in dev only (v1-e09-t17, the PM's ruling Q18 A of 2026-12-17); it must name a "
+            "registered card.select version that reads the type. Unset, no cut sends a type, and a cut "
+            "selects with the version it uses today. Prod refuses it."
+        ),
+    )
+
     card_markup_version: PromptVersion | None = Field(
         default=None,
         description=(
@@ -2030,6 +2040,7 @@ def load_settings(
 
     _refuse_stand_in_endpoints_outside_dev(settings, sources)
     _refuse_a_card_select_version_in_prod(settings, sources)
+    _refuse_a_card_select_typed_version_in_prod(settings, sources)
     _refuse_a_card_markup_version_in_prod(settings, sources)
     _refuse_a_cite_choose_version_in_prod(settings, sources)
     settings.attach_field_sources(sources)
@@ -2072,6 +2083,21 @@ def _refuse_a_card_select_version_in_prod(settings: Settings, sources: Mapping[s
             sources,
             "prod selects with the card.select version config/promoted.yaml pins and no other",
             "A version of its own is dev's trial of a candidate; prod moves only when a promotion pins it",
+        )
+
+
+def _refuse_a_card_select_typed_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.card_select_typed_version` in prod (`v1-e09-t17`, the PM's ruling Q18 A): prod cuts
+    with the card.select version config/promoted.yaml pins whatever the card's type, and a typed version
+    is dev's trial until a promotion pins it."""
+    if settings.environment is Environment.PROD and settings.models.card_select_typed_version is not None:
+        raise _refused_setting(
+            "models.card_select_typed_version",
+            sources,
+            "prod selects with the card.select version config/promoted.yaml pins and no other, "
+            "whatever the card's type",
+            "A typed version is dev's trial of v1-e09-t17's guidance; prod moves only when a promotion "
+            "pins it",
         )
 
 

@@ -1093,6 +1093,22 @@ ROUND_ONE_SONNET_4_6: Final = "card.select-1.1.0+card.markup-1.1.0__anthropic.cl
 ROUND_TWO_SONNET_4_6: Final = "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6"
 HYBRID_MARKUP: Final = "+anthropic.claude-sonnet-4-6"
 """What a hybrid's stem adds for card.markup and its repairs on Sonnet 4.6."""
+TYPE_GUIDANCE_SAMPLE: Final = (
+    "card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high" + HYBRID_MARKUP + "__sample-"
+)
+"""v1-e09-t17's guidance arm, one report per sample: card.select 1.4.0 given the coach's type."""
+TYPE_GUIDANCE_BASELINE_SAMPLE: Final = (
+    "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high" + HYBRID_MARKUP + "__sample-"
+)
+"""v1-e09-t17's baseline arm, one report per sample: dev's card.select 1.2.0 at high, recorded beside it."""
+TYPE_GUIDANCE_SAMPLES: Final = tuple(
+    f"{stem}{number}.json"
+    for stem in (TYPE_GUIDANCE_SAMPLE, TYPE_GUIDANCE_BASELINE_SAMPLE)
+    for number in (1, 2, 3)
+)
+"""The six samples of v1-e09-t17's paired experiment, recorded 2026-12-17 on the markup schema since
+v1-e09-t13: three days of one pair each, replayed and committed after the third (the PM's rulings Q13 A,
+Q14 A and Q16 A)."""
 
 COMMITTED_REPORTS_REPRODUCE: Final = {
     "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": REPRODUCES,
@@ -1112,12 +1128,14 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
     f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
     "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": REPRODUCES,
+    **dict.fromkeys(TYPE_GUIDANCE_SAMPLES, REPRODUCES),
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
 * **Reproduces:** replayed and compared figure for figure. Haiku 4.5's 1.0.0 baseline (its repairs are
   all card.select's), Sonnet 5.5's dev and split-all reports at medium effort (no repairs), and
-  v1-e09-t13's candidate (card.markup 1.3.0 on Sonnet 5.5, recorded on today's markup schema).
+  v1-e09-t13's candidate (card.markup 1.3.0 on Sonnet 5.5, recorded on today's markup schema), and
+  v1-e09-t17's six samples (card.select 1.4.0 and 1.2.0 at high, three each, on the same schema).
 * **A record that does not replay from this checkout** (v1-e09-t23, the PM's rulings Q4 A and Q5 A of
   2026-12-17): the other 13. Each made a card.markup repair that carried `MarkupSuggestion`'s schema from
   before v1-e09-t13, which raised the span cap to 300 and reworded underline and highlight; a repair's
@@ -1170,6 +1188,7 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
     f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": _BOTH_BEFORE_T13,
     f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": (_MARKUP_BEFORE_T13),
     "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": {"card.markup": MARKUP_SCHEMA_SINCE_T13},
+    **dict.fromkeys(TYPE_GUIDANCE_SAMPLES, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
 }
 """The answer schemas each committed report's repairs carried, by the prompt repaired, written by hand from
 the operator's cassettes: each root's `model.repair` cassettes by `failed_prompt` and the SHA-256 of their

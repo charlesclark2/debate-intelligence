@@ -138,7 +138,7 @@ class CardService:
             updated_at=now,
         )
         cut = _Cut(card)
-        selected = await cut.answer(self._selector.select(loaded, request.research_need))
+        selected = await cut.answer(self._selector.select(loaded, request.research_need, request.card_type))
         if selected is not None:
             cut.generated.append(selected.metadata)
             cut.card = cut.card.evolve(tag=selected.selection.tag.text)

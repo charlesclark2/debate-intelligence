@@ -1189,3 +1189,732 @@ still pins it True: the pin compares prompt bodies and the markup revision, not 
 A follow-up could add the markup schema to what the pin compares, and replay or re-record the
 reports it then marks. The other committed reports were not checked.
 ```
+
+## Resumed 2026-12-17: both arms confirmed on today's schema, and Day 1's block on the synced code
+
+**Session status: COMPLETE.** This session checked that both arms record on
+today's answer schemas, and wrote Day 1's block. The operator recorded Day 1 on the synced code on
+2026-12-17, and both recordings reproduce offline. The PM then ruled Q14 A: the remaining days need
+not be separate, so Day 2 records today with the baseline first, and Day 3 on Friday 2026-12-18 with
+the guidance sample first. Day 2 was recorded on 2026-12-17 and reproduces offline. Q16 A then moved
+Day 3 to the same day, under the PM's second and last one-time override, a $13 day. Day 3 was
+recorded at 11:34 to 11:48 CST. The six samples are committed and pinned, and the paired comparison
+is in docs/data. **Q1 B's rule says go** (+0.068 selection F1 over the 30 cards, not resolved). The
+gain is the dev cards' (+0.117, resolved); held-out falls −0.029, from one uniqueness card. **ac1
+passes** (the PM's ruling Q17 A). After the PM's rulings Q17 to Q19, **ac2 passes**: the card type
+reaches card.select from `cut --type`, a kritik `cut --argument` and `search --auto-cut`'s argument
+and need, through a dev-only `models.card_select_typed_version` (1.4.0) that prod refuses; untyped cuts
+and `daily --auto-cut` are unchanged. The tests were run red first and every guard was shown failing
+against a planted break. Every criterion passes, so the Goal is set to **Succeeded**. The affected set
+is the whole default selection and is left to the pull request's `ci` (Deviations). Per the PM, this
+branch does not merge before Friday's promotion; nothing is pushed.
+
+### The sync
+
+Nothing to sync. `scripts/task resume` created this branch from `origin/dev` at `412eb70`, t23's
+merge (#1056). That commit already holds t14 (#1055), e39-t31 (#1054), e08-t32 (#1050), t22 (#1052) and
+t20's partial (#1049). After `git fetch origin dev`, `git log HEAD..origin/dev` printed nothing.
+
+### Both arms record on today's answer schemas
+
+Since t23, every run writes `run.repair_schemas`: the SHA-256 of the answer schema each repaired
+prompt's `model.repair` calls carried. The committed-reports pin has three states: reproduces; a
+record, replayed beside it; and a record that does not replay from this checkout. Checked offline,
+with no model call:
+
+* **Dev's routing is unchanged:** card.select on anthropic_api `claude-sonnet-5-5` at effort high;
+  card.markup and its repairs on bedrock `anthropic.claude-sonnet-4-6`. The day's two reports will be
+  named `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-1`
+  and the same with `1.2.0`.
+* **This checkout's repair schemas** (`checkout_repair_schema`):
+  * card.select 1.2.0 and card.select 1.4.0 both carry `d2012ad0…8a2d`, `CardSelection`'s, unchanged
+    since v1-e05-t06. 1.4.0 adds a variable, not a schema.
+  * card.markup 1.1.0 carries `cb8da636…4007`, `MarkupSuggestion`'s since t13.
+* **New tests** (`8fc0386`, in `tests/evals/card_spans/test_card_type_guidance_samples.py`):
+  * one asserts the three digests above, written by hand from t23's cassette table;
+  * one runs for each arm, over the invented corpus. With the card's selection and markup both
+    repaired, a `--sample 1` run's report names both of today's digests, `replay_state` is
+    `REPRODUCES`, and `--as-recorded` replays it and says it reproduces.
+
+  `3 passed in 12.14s`.
+* **The tests fail on a planted schema change.** `MAX_MARKUP_SPANS` 300 → 301 (t23's own planted
+  change), on the committed tree: `3 failed`, each at a digest assertion. The checkout's
+  `ec0fc3c4…` is not `cb8da636…` (line 253), and both arms' `run.repair_schemas` differ (line 268).
+  The file was restored with `git checkout HEAD --`, and `git status` was clean.
+
+**How the Day 1 to 3 reports will be pinned.** After Day 3, each recording is replayed from its
+cassette root into `tests/evals/baselines/card_spans/`, and the six reports are committed. Each goes
+into `COMMITTED_REPORTS_REPRODUCE` as `REPRODUCES`, and into `COMMITTED_REPORTS_REPAIR_SCHEMAS` with
+the digests its repairs carried: `{}` for a sample with no repair (it then has no key). If either
+schema changes on dev before then, the new test fails on the sync. That says the days would mix schemas
+again, before anything is committed. A recording writes no report into the checkout: only
+`record-report.json` in its detail folder, outside every checkout.
+
+### Day 1's cost, with t20's dev recording
+
+Dev's $10 day is shared with t20's dev recording, which the PM's review of t20 runs after t17's on a
+day both record.
+
+| Recording | Expected | Cap |
+|---|---|---|
+| t17 Day 1, guidance (card.select 1.4.0) | about $1.78 | `--max-cost 3` |
+| t17 Day 1, baseline (card.select 1.2.0 at high) | about $1.78 | `--max-cost 3` |
+| t20 dev split (cite.choose 1.0.0, Haiku 4.5) | about $0.06 ($0.10 with repairs) | `--max-cost 0.5` |
+| **The day** | **about $3.61** | $6.50 at the caps |
+
+The first Day 1's pair cost $3.5530 ($1.5678 and $1.9852), so the plan's $3.53 a pair holds. At
+00:17 CST today, `DEBATE_ENV=dev debate-research --json usage` showed $0.00 spent today, $10.00 left
+under the daily backstop and $29.83 under the month-to-date allowance. That only read the local usage
+log. With no other dev spend, the day ends near $3.61 of $10, and at most $6.50 under the caps.
+
+**The block checks the budget itself.** It reads `debate-research --json usage` and starts the pair
+only while today's backstop and the month-to-date allowance both have at least $4.73 left: Q3's
+$4.23 for the pair, plus t20's $0.50 cap. Tested against today's figures (`dev budget left before
+the pair: 10.00 USD`), a short day (`short 4.50`) and a usage command that prints no JSON (stops).
+Any other dev spend before the block, t13's or anyone's, counts against the $4.73.
+
+### Operator: Day 1 on the synced code (Thursday 2026-12-17 or later, not a Wednesday)
+
+Run it from this worktree, before t20's dev block when both record that day. It stops before any call
+in any of these cases:
+
+* on a Wednesday;
+* with a `DEBATE_` override set in the shell;
+* without a dev Bedrock session;
+* if Day 1 on the synced code is already recorded;
+* if dev has under $4.73 left today or in the month-to-date allowance.
+
+It then records one guidance sample (card.select 1.4.0, the coach's types) and one baseline sample
+(card.select 1.2.0), all 30 cards each, into `~/.debate-intelligence/t17-type-guidance-synced/`,
+outside every checkout. There is no budget override (Day 1's was a one-time exception). Expect about
+$3.55 and roughly 25 to 60 minutes for the two recordings.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-1 ]; then echo "STOP: Day 1 on the synced code is already recorded"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance-synced; N=1; B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | uv run --frozen --project ${W} python -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.73 else "short", f"{m:.2f}")'); if [ "${B%% *}" != ok ]; then echo "STOP: dev has under 4.73 USD left today or in the month-to-date allowance [${B}], the pair's 4.23 plus t20's 0.50 cap"; else echo "dev budget left before the pair: ${B:3} USD"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi; fi
+```
+
+**What success looks like:** a `dev budget left before the pair: … USD` line, then, for each recording:
+
+* a line ending in its figures, such as
+  `…__sample-1: cost $1.7… ; all macro over 30 cards: selection F1 …`;
+* one `its repairs carried card.markup's answer schema cb8da636…` line, and one for card.select's
+  `d2012ad0…`, for each prompt it repaired (none if it made no repair);
+* `guided sample 1 record exit=0`, then `baseline sample 1 record exit=0`.
+
+What the other lines mean:
+
+* `exit=1`: a card quoted text its snapshot does not hold. Paste it, with the lines before it.
+* `exit=2`: the run stopped before scoring, and the line above says why. A `per-day` refusal names
+  the budget.
+* A `STOP:` line: no call was made.
+
+**Paste back:** the budget line, both figure lines, the `its repairs carried` lines and both exit
+lines. The session then replays both recordings offline and writes Day 2's block, one day at a time
+(Q13 A).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the coach's approval, and the paired result in docs/data | PASS | The coach approved the guidance text on 2026-12-15. The paired result, overall and per type, is in [`docs/data/card-type-guidance-experiment.md`](../data/card-type-guidance-experiment.md): three samples per arm, all recorded on 2026-12-17 and committed ([Day 3, the six reports and the comparison](#day-3-recorded-the-six-reports-committed-and-the-comparison-go-by-q1-b)). |
+| ac2: on a go, the type wired from `--need` and `--argument` with the no-type fallback; otherwise the report says why | NOT RUN | The result is a go by Q1 B. The wiring waits on the PM's rulings Q17 to Q19 (below): the held-out reading, which version a typed cut calls (a dev profile change outside the spec's packages), and how `cut`'s free-text `--argument` and `--need` give a type. Nothing is wired. |
+| Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider -q` → `287 passed in 41.57s` |
+
+### Checks before the report
+
+All after the last code change (`8fc0386`) and the report's first commit (`c34815f`).
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `42 of 869 test files (4.8%) chosen in 24.7 s from 2 changed files`; `11 workers [2195 items]`; **`1 failed, 2194 passed in 72.67s`**, ran to the end. `Slow tests: none of the selected files holds one this run takes.` |
+| The one failure | `tests/scripts/test_task_restart.py::test_an_existing_accepted_report_still_reads_accepted[v1-e09-t17-card-type-guidance-oracle-experiment]`: `assert 'PENDING' == 'ACCEPTED'`. The test reads each report whose first verdict is ACCEPTED by the last-verdict rule. This report's last verdict is now the new, empty review's PENDING, which the resume brief requires. It passes once the PM's verdict is ACCEPTED. `task_helper.report_verdict` on this report reads `PENDING` as committed, and `ACCEPTED` with that one word changed. `scripts/task pr` refuses before then anyway, so the pull request's `ci` sees ACCEPTED. Not changed in code: t14's and e08-t32's reports were in the same state between their sessions and their reviews. |
+| `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/evals/card_spans/test_card_type_guidance_samples.py -q -p no:cacheprovider -k "both_arms or either_arm"` | `3 passed in 12.14s`; with `MAX_MARKUP_SPANS` planted at 301, `3 failed` at the digest assertions |
+| The plan node's command | `287 passed in 41.57s` |
+| `uv run --frozen ruff format --check .`; `uv run --frozen ruff check .` | `2410 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` (the whole project, as CI) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports`; `uv run --frozen python scripts/check_thin_handlers.py` | `Contracts: 22 kept, 0 broken.`; `OK: 79 CLI command and API route handlers within 25 statements` |
+| `uv run scripts/validate_specs.py` | `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+| `scripts/check_command_blocks.py --base origin/dev`; `scripts/docs_index.py --check-descriptions`; `scripts/check_links.py` | OK, no comments in 784 shell code blocks in 305 Markdown files, 1 session report changed since origin/dev; `All 82 indexed documents under docs/ have a description`; `OK: 4315 relative links and anchors in 780 Markdown files` |
+| The Day 1 block | `zsh -n` parses it; the block in this report is byte-identical to the one tested; its budget gate was run alone, as above |
+
+**After the sync with dev (2026-12-17, after Q14).** dev had moved to `a074dc0`: v1-e09-t29 (#1058,
+the promotion runbook) and v1-e39-t32 (#1057). Neither touches a file of this task, and this task's
+spec is unchanged on dev. `scripts/task sync` rebased the 5 commits cleanly, with no push: the branch
+is not on origin.
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `42 of 870 test files (4.8%) chosen in 25.0 s from 2 changed files` (`test_card_type_guidance_samples.py` among them); `11 workers [2199 items]`; **`1 failed, 2198 passed in 95.19s`**, ran to the end. The one failure is the same expected one, `test_an_existing_accepted_report_still_reads_accepted[v1-e09-t17-…]`, which reads this report's PENDING review. `Slow tests: none of the selected files holds one this run takes.` |
+| `ruff format --check .`; `ruff check .` | `2415 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` | `0 errors, 0 warnings, 0 informations` |
+| `lint-imports`; `scripts/validate_specs.py` | `Contracts: 22 kept, 0 broken.`; `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+| `check_command_blocks.py --base origin/dev`; `check_links.py` | OK, no comments in 800 shell code blocks; `OK: 4356 relative links and anchors in 783 Markdown files` |
+
+### Files changed
+
+* `tests/evals/card_spans/test_card_type_guidance_samples.py`: the two tests above (3 cases).
+* This report.
+
+### Deviations
+
+* **The recording days are no longer separate (the PM's ruling Q14 A, 2026-12-17).** Q13 A recorded
+  Days 1 to 3 "on three separate non-Wednesday days". Q14 A drops "separate days" and keeps "a pair
+  together": both arms of a day's pair are recorded back to back on the same day. Day 2 records on
+  2026-12-17, the same day as Day 1, with the baseline first. Day 3 records on Friday 2026-12-18 with
+  the guidance sample first, so the arms alternate. No backstop override; the block starts only with
+  at least $4.73 left today. A recording refused at the backstop stops with no report, and is recorded
+  again on the next non-Wednesday day into a fresh root. t20's dev recording runs after Day 2 today.
+  No code, prompt, routing, spec or committed report changed.
+* **Day 3 records on 2026-12-17 under a one-time daily backstop of $13 (the PM's ruling Q16 A,
+  2026-12-17).** Q14 A had Day 3 on Friday 2026-12-18 under dev's $10 with no override. Q16 A moves it
+  to the same day, guidance first, with `DEBATE_MODELS__BUDGET_USD_DAILY=13` set on the two recording
+  commands only, never in the shell. The block starts only with at least $6.00 left under the
+  override, and still refuses a `DEBATE_` override set in the shell. `--max-cost 3` holds per
+  recording. **This is the PM's second and last one-time override; the $10 backstop holds for every
+  later recording.** The first was Day 1's $18 of 2026-12-15.
+
+### Day 1 on the synced code, recorded 2026-12-17
+
+The operator ran the Day 1 block above between about 00:20 and 00:45 CST. It printed `dev budget left
+before the pair: 10.00 USD`, then both recordings, each `record exit=0`:
+
+| Sample 1 | Calls | Repairs | Cost | Selection F1 | Underline recall | Read-text completeness | Refused |
+|---|---|---|---|---|---|---|---|
+| guidance (1.4.0) | 63 | 3 | $1.9794 | 0.588 | 0.339 | 0.393 | 2 (`pf-001`, answers; `pf-004`, link) |
+| baseline (1.2.0) | 67 | 7 | $1.5859 | 0.561 | 0.318 | 0.380 | 0 |
+
+All macro over the 30 cards (31 cases), `unsupported_text_rate 0.000` in both. One sample per arm is
+not the result; the ruled result is the paired comparison of three (Q1 B, Q2 A).
+
+* **Both repaired only card.markup, on today's schema.** Each printed `its repairs carried
+  card.markup's answer schema cb8da6363a675bc395f8d83aceead8674c3242b143adfa81d706e762e6e24007`, and no
+  card.select line.
+* **The guided arm's two refusals are at card.markup.** Both are `MODEL_OUTPUT_INVALID` after a failed
+  repair. A refused card.select repair would have recorded card.select's schema too (t23), and none
+  is recorded. card.markup 1.1.0 is the same in both arms. The guided arm's card.select answers are
+  what it marks up, though, so the refusals are not separable from the arm. A refused card scores 0 on
+  every metric (`tests/evals/card_spans/metrics.py`), so they count against the guided arm's figures.
+  The first Day 1, on the old schema, refused two cards in each arm, other cards each time.
+* **Both reproduce offline.** Each was replayed from its cassette root into
+  `~/.debate-intelligence/t17-type-guidance-synced/replays/`, outside every checkout:
+  `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python scripts/run_card_span_eval.py --split all --select-version <1.4.0 or 1.2.0> --sample 1 --cassettes <root>/<guided or baseline>-sample-1/cassettes --detail <root>/detail --reports <root>/replays`.
+  Each printed `this replay reproduces the recording`, with exit 0, and the same figures, calls,
+  repairs and cost as the recording.
+* **t23's pin would list both as reproducing.** On each replayed report, `replay_state` is
+  `reproduces`, `run.repair_schemas` is `{"card.markup": "cb8da636…4007"}` and `run.sample` is 1.
+  Nothing is committed from a single day; the six reports are committed after Day 3.
+* **Spend.** The pair cost $3.5653 by the reports. Afterwards, at 00:45 CST,
+  `debate-research --json usage` showed $3.5737 spent today by the usage log's estimate, $6.43 left
+  under the daily backstop and $26.25 under the month-to-date allowance. t20's dev block ($0.50 cap)
+  fits today.
+
+### Q14: may the remaining days run on the same day as another? (ruled A, 2026-12-17)
+
+The session asked after Day 1, because Day 2's first block refused to run on Day 1's day. The relay's
+finding: the separate days came from dev's $10 daily backstop, since three pairs (about $10.6) do not
+fit in one day (the original proposal's schedule and Q3 A: "it is the fastest"). The statistical reason,
+Q2 A's "pairing by day keeps day-to-day drift out of the difference", needs each baseline sample
+recorded beside its guidance sample, not the pairs on different days.
+
+**The PM's ruling, 2026-12-17: Q14 A.** Drop "separate days" from Q13 A; keep "a pair together"
+(both arms of a day's pair recorded back to back on the same day). Day 2 runs today, baseline first;
+Day 3 runs Friday 2026-12-18, guidance first, so the arms alternate. Day 2's block is rewritten
+without the same-day guard and keeps the budget check (start only with at least $4.73 left today).
+The change is recorded under Deviations as the PM's ruling. No backstop override. If a call is
+refused at the backstop, that recording stops with no report, and it is recorded again on the next
+non-Wednesday day into a fresh root. t20's dev recording runs after Day 2 today. The branch is not
+merged before Friday's promotion.
+
+The first Day 2 block (written after Day 1, with a same-day guard and the guidance sample first) is
+withdrawn. It was never run.
+
+### Operator: Day 2 on the synced code (today, 2026-12-17; baseline first)
+
+Run it from this worktree before t20's dev recording. It records the baseline sample (card.select
+1.2.0) first. The guidance sample (1.4.0, the coach's types) runs only if the baseline exits 0, so a
+pair is never left half recorded on one day.
+
+It stops before any call in any of these cases:
+
+* on a Wednesday;
+* with a `DEBATE_` override set in the shell;
+* without a dev Bedrock session;
+* if Day 1 on the synced code is not recorded;
+* if any of Day 2 is already recorded;
+* if dev has under $4.73 left today or in the month-to-date allowance (the pair's $4.23 plus t20's
+  $0.50 cap).
+
+At 00:52 CST dev had $6.30 left today ($3.70 spent), so the check passes with $1.57 to spare. Expect about
+$3.55 and 25 to 60 minutes. Today would then end near $7.25, and about $7.31 with t20's dev recording.
+
+**How it was tested,** with no AWS or model call:
+
+* It parses under `zsh -n` and holds no `#`.
+* A copy with the STS check replaced by `true` and the two recordings by stubs ran the budget check
+  against today's usage log (`dev budget left before the pair: 6.30 USD`):
+  * with a baseline that exits 2, it printed `baseline sample 2 record exit=2` and `NOT RUN: the
+    guidance sample, because the baseline exited 2; paste the lines above`;
+  * with a baseline that exits 0, it ran the guidance stub.
+* Against a stand-in root, it stopped with `STOP: Day 1 on the synced code is not recorded`, and,
+  with `baseline-sample-2` present, `STOP: Day 2 on the synced code is already recorded, in part or
+  whole`.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ ! -d ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-1 ] || [ ! -d ${HOME}/.debate-intelligence/t17-type-guidance-synced/baseline-sample-1 ]; then echo "STOP: Day 1 on the synced code is not recorded"; elif [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/baseline-sample-2 ] || [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-2 ]; then echo "STOP: Day 2 on the synced code is already recorded, in part or whole"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance-synced; N=2; B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | uv run --frozen --project ${W} python -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.73 else "short", f"{m:.2f}")'); if [ "${B%% *}" != ok ]; then echo "STOP: dev has under 4.73 USD left today or in the month-to-date allowance [${B}], the pair's 4.23 plus t20's 0.50 cap"; else echo "dev budget left before the pair: ${B:3} USD"; uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; E=$?; echo "baseline sample ${N} record exit=${E}"; if [ "${E}" != 0 ]; then echo "NOT RUN: the guidance sample, because the baseline exited ${E}; paste the lines above"; else uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; echo "guided sample ${N} record exit=$?"; fi; fi; fi
+```
+
+**What success looks like:**
+
+* `dev budget left before the pair: … USD`;
+* the baseline's figures line, any `its repairs carried …` lines, and `baseline sample 2 record exit=0`;
+* the same for the guidance sample, ending in `guided sample 2 record exit=0`.
+
+What the other lines mean:
+
+* `exit=1` means a card quoted text its snapshot does not hold.
+* `exit=2` means the run stopped before scoring, and the line above says why. A `per-day` refusal is
+  the backstop. That recording is then recorded again on the next non-Wednesday day into a fresh root
+  (Q14 A), and the session writes that block.
+* A `NOT RUN:` line means the baseline did not exit 0, so the guidance sample was not started.
+* A `STOP:` line means no call was made.
+
+**Paste back** the budget line, both figures lines, the `its repairs carried` lines and both exit
+lines (or the `NOT RUN:` line). The session then replays both and writes Day 3's block, guidance first,
+for Friday.
+
+### Day 2 on the synced code, recorded 2026-12-17
+
+The operator ran the Day 2 block above at about 00:55 to 01:14 CST, baseline first. It printed `dev
+budget left before the pair: 6.30 USD`, then both recordings, each `record exit=0`:
+
+| Sample 2 | Calls | Repairs | Cost | Selection F1 | Underline recall | Read-text completeness | Refused |
+|---|---|---|---|---|---|---|---|
+| baseline (1.2.0) | 67 | 7 | $1.5831 | 0.524 | 0.322 | 0.359 | 2 (`ld-009`, answers; `pf-026`, answers) |
+| guidance (1.4.0) | 67 | 7 | $1.6348 | 0.697 | 0.372 | 0.438 | 0 |
+
+All macro over the 30 cards (31 cases), `unsupported_text_rate 0.000` in both.
+
+* **Both repaired only card.markup, on today's schema** (`cb8da636…4007`), and no card.select repair
+  was recorded. The baseline's two refusals are `MODEL_OUTPUT_INVALID` after a failed card.markup
+  repair, as the guidance sample's two were on Day 1. Across the four synced samples, each arm has
+  had one sample with two refused cards; every refusal so far is at card.markup.
+* **Both reproduce offline.** Each was replayed into `~/.debate-intelligence/t17-type-guidance-synced/replays/`
+  with the Day 1 command and `--sample 2`. Each printed `this replay reproduces the recording`, with
+  exit 0. On each replayed report, `replay_state` is `reproduces`, `run.repair_schemas` is
+  `{"card.markup": "cb8da636…4007"}`, and `run.sample` is 2.
+* **Two samples per arm are not the result.** The macro figures so far are 0.588 and 0.697 for
+  guidance, and 0.561 and 0.524 for the baseline. They are unpaired sample figures, and the two
+  refusal-hit samples sit one in each arm. Q1 B's rule reads the per-card paired difference over three
+  samples, each type's mean, and underline F1's interval. None of that is computed before Day 3.
+* **Spend.** The pair cost $3.2179 by the reports. Afterwards, at 01:14 CST, `debate-research --json
+  usage` showed $6.92 spent today, $3.08 left under the daily backstop and $22.90 under the
+  month-to-date allowance. t20's dev recording ($0.50 cap) runs after Day 2 today (Q14 A) and fits.
+
+### Operator: Day 3 on the synced code (Friday 2026-12-18; guidance first)
+
+**Withdrawn by Q16 A (2026-12-17), never run.** Day 3 records today under a one-time override; the block
+is under [Operator: Day 3, today](#operator-day-3-on-the-synced-code-today-2026-12-17-guidance-first-one-time-13-day).
+The withdrawn block differed only in using dev's $10 day and a $4.73 check.
+
+### Resumed again 2026-12-17, 11:08 CST: synced onto dev; Day 3 is next
+
+The operator resumed the session with the brief for Day 2. **Day 2 was already recorded** (00:55 to
+01:14 CST, above), and its block now stops with `STOP: Day 2 on the synced code is already recorded`.
+So no Day 2 block was handed out. The next block is Day 3's, for Friday 2026-12-18, under
+[Operator: Day 3](#operator-day-3-on-the-synced-code-friday-2026-12-18-guidance-first), unchanged.
+`scripts/task resume` did not recreate the worktree: this session's 7 commits and all four recordings
+(`~/.debate-intelligence/t17-type-guidance-synced/`) were in place.
+
+**The sync.** dev had moved to `d1424f5`: v1-e09-t20 (#1059) and v1-e40-t53 (#1060). `scripts/task
+sync` rebased the 7 commits cleanly, with no push, since the branch is not on origin. This task's spec
+is unchanged on dev. The one change that could reach a recording is dev's profile, which now sets
+`cite_choose_version = "1.0.0"` for `cut`. The card span harness builds its own `CitationService` with
+no cite chooser (`tests/evals/card_spans/runner.py`), and nothing in `tests/evals/card_spans` or
+`scripts/run_card_span_eval.py` names cite.choose. So Day 3 records exactly as Days 1 and 2 did.
+
+| Check, after the sync | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `42 of 870 test files (4.8%) chosen in 26.1 s from 2 changed files`; `11 workers [2201 items]`; **`1 failed, 2200 passed in 94.56s`**, ran to the end. The one failure is the expected `test_an_existing_accepted_report_still_reads_accepted[v1-e09-t17-…]`, which reads this report's PENDING review. `Slow tests: none of the selected files holds one this run takes.` |
+| `ruff format --check .`; `ruff check .` | `2417 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` | `0 errors, 0 warnings, 0 informations` |
+| `lint-imports`; `scripts/validate_specs.py` | `Contracts: 22 kept, 0 broken.`; `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+| `DEBATE_ENV=dev debate-research --json usage` (the local log only) | $6.92 spent today, $3.08 left: Day 3's block would stop on its budget check today, as Q14 A's Friday schedule needs |
+
+Per the PM, the branch is not merged before Friday's promotion.
+
+### Q16: Day 3 today, under a one-time override (ruled A, 2026-12-17)
+
+The session's relay found that Friday's date for Day 3 came only from the daily backstop. Dev had
+$3.08 left today against a pair's $3.55 expected and $6.00 at its caps, with no statistical or cost
+reason to wait.
+
+**The PM's ruling, 2026-12-17: Q16 A.** Day 3 today, guidance first, with
+`DEBATE_MODELS__BUDGET_USD_DAILY=13` set on the two recording commands only (never in the shell). The
+block checks at least $6.00 left under the override, and still refuses a `DEBATE_` override set in the
+shell; `--max-cost 3` per recording. It is recorded under Deviations as the PM's second and last
+one-time override; the $10 backstop holds for every later recording. Then: the paired comparison, Q1 B's
+go/no-go and the docs/data write-up; on a go, ac2's wiring test-first. The whole affected set runs to
+the end before the report and after any sync. No merge before Friday's promotion.
+
+**The override, checked offline at 11:32 CST** (local reads only, no model call):
+
+* `debate-research --json usage` gives `daily 10.0`, $3.08 left without the override, and `daily 13.0`,
+  $6.08 left with it. The month-to-date allowance has $22.90 left either way.
+* The harness's own `load_settings(environment="dev", …)`, as `scripts/run_card_span_eval.py` calls it,
+  gives `budget_usd_daily 10.0` without the override and `13.0` with it; `budget_usd_per_run` is 3.0
+  either way.
+* At $6.08, the block's check passes by $0.08: any other dev spend before it stops the block.
+
+### Operator: Day 3 on the synced code (today, 2026-12-17; guidance first; one-time $13 day)
+
+Run it from this worktree. It records the guidance sample (card.select 1.4.0, the coach's types)
+first; the baseline (1.2.0) runs only if the guidance sample exits 0. It stops before any call in any
+of these cases:
+
+* on a Wednesday;
+* with a `DEBATE_` override set in the shell (the override goes on the recording commands only);
+* without a dev Bedrock session;
+* if Day 2 on the synced code is not recorded;
+* if any of Day 3 is already recorded;
+* if dev has under $6.00 left under the one-time $13 day, or in the month-to-date allowance.
+
+Expect about $3.55, a day total near $10.47, and at most $12.92 at the caps. It takes 25 to 60 minutes.
+
+**How it was tested,** with no AWS or model call:
+
+* It parses under `zsh -n` and holds no `#`.
+* The override is set three times: on the usage read and on each recording.
+* In a copy with the STS check replaced by `true` and each recording by a stub that prints the
+  override it sees, run against the real usage log:
+  * the budget line read `6.08 USD`;
+  * both stubs saw `budget=13`, and afterwards the shell held no `DEBATE_` variable;
+  * a guidance stub exiting 2 printed `NOT RUN: the baseline sample, because the guidance sample
+    exited 2; paste the lines above`;
+  * with the override exported in the shell, it stopped with `STOP: DEBATE_ overrides are set in this
+    shell:` and the variable's name.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ ! -d ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-2 ] || [ ! -d ${HOME}/.debate-intelligence/t17-type-guidance-synced/baseline-sample-2 ]; then echo "STOP: Day 2 on the synced code is not recorded"; elif [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/guided-sample-3 ] || [ -e ${HOME}/.debate-intelligence/t17-type-guidance-synced/baseline-sample-3 ]; then echo "STOP: Day 3 on the synced code is already recorded, in part or whole"; else W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t17-card-type-guidance-oracle-experiment; R=${HOME}/.debate-intelligence/t17-type-guidance-synced; N=3; B=$(DEBATE_MODELS__BUDGET_USD_DAILY=13 DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | uv run --frozen --project ${W} python -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=6.00 else "short", f"{m:.2f}")'); if [ "${B%% *}" != ok ]; then echo "STOP: dev has under 6.00 USD left under the one-time 13 USD day or in the month-to-date allowance [${B}], the two recordings' 3.00 caps"; else echo "dev budget left before the pair, under the one-time 13 USD day: ${B:3} USD"; DEBATE_MODELS__BUDGET_USD_DAILY=13 uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.4.0 --sample ${N} --cassettes ${R}/guided-sample-${N}/cassettes --detail ${R}/detail; E=$?; echo "guided sample ${N} record exit=${E}"; if [ "${E}" != 0 ]; then echo "NOT RUN: the baseline sample, because the guidance sample exited ${E}; paste the lines above"; else DEBATE_MODELS__BUDGET_USD_DAILY=13 uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 3 --split all --select-version 1.2.0 --sample ${N} --cassettes ${R}/baseline-sample-${N}/cassettes --detail ${R}/detail; echo "baseline sample ${N} record exit=$?"; fi; fi; fi
+```
+
+**What success looks like:**
+
+* `dev budget left before the pair, under the one-time 13 USD day: … USD`;
+* the guidance sample's figures line, any `its repairs carried …` lines, and `guided sample 3 record
+  exit=0`;
+* the same for the baseline, ending in `baseline sample 3 record exit=0`.
+
+A `per-day` refusal now names the $13 day. It is re-recorded on the next non-Wednesday day into a fresh
+root, under the $10 day (Q14 A, Q16 A).
+
+**Paste back** the budget line, both figures lines, the `its repairs carried` lines and both exit lines
+(or the `NOT RUN:` or `STOP:` line). The session then:
+
+1. replays the six recordings into the committed reports and pins them;
+2. runs the paired comparison into docs/data and applies Q1 B;
+3. on a go, builds ac2's wiring test-first.
+
+### Day 3 recorded, the six reports committed, and the comparison: go by Q1 B
+
+**Day 3** ran at 11:34 to 11:48 CST, guidance first, under the one-time $13 day. It printed `dev
+budget left before the pair, under the one-time 13 USD day: 6.08 USD`, then both recordings, each
+`record exit=0`:
+
+| Sample 3 | Calls | Repairs | Cost | Selection F1 | Underline recall | Read-text completeness | Refused |
+|---|---|---|---|---|---|---|---|
+| guidance (1.4.0) | 66 | 6 | $1.7910 | 0.624 | 0.353 | 0.407 | 1 (`ld-009`, answers) |
+| baseline (1.2.0) | 68 | 8 | $1.7757 | 0.619 | 0.389 | 0.431 | 0 |
+
+Both carried only card.markup's schema since t13 (`cb8da636…4007`), and both replayed offline and
+reproduced. The day's usage log afterwards showed $10.49 spent, within the one-time $13, with $19.34
+left in the month-to-date allowance. The six recordings cost $10.3499 together.
+
+**The six reports, committed** (`df3eaf1`):
+
+* Each was replayed from its cassette root into `tests/evals/baselines/card_spans/` (`…@high+anthropic.claude-sonnet-4-6__sample-1` to `-3`,
+  for 1.4.0 and 1.2.0), with `--detail` on the recording's folder. Each printed `this replay
+  reproduces the recording`, exit 0. They hold scores, counts and case IDs only.
+* **Pinned as reproducing.** `COMMITTED_REPORTS_REPRODUCE` lists each as `REPRODUCES`, and
+  `COMMITTED_REPORTS_REPAIR_SCHEMAS` gives each `{"card.markup": MARKUP_SCHEMA_SINCE_T13}`, by hand. 23
+  committed reports now: 10 reproduce, 13 records.
+* **Red first:** before the entries, `-k committed_report` gave `1 failed, 47 passed`, at the listing
+  test, for the six unlisted files. After them: `60 passed`.
+* **Planted:** one guidance sample's `repair_schemas` set to the pre-t13 digest gave `2 failed`: its
+  state `DOES_NOT_REPLAY`, not `REPRODUCES`, and the wrong digest. It was restored with `git checkout
+  HEAD --`.
+* `docs/data/card-span-committed-reports.md` lists the six.
+
+**The comparison** (`scripts/compare_card_span_reports.py`, three reports per arm, with the local
+detail). It is written up in [`docs/data/card-type-guidance-experiment.md`](../data/card-type-guidance-experiment.md):
+
+| Q1 B's clause | Measured | Holds |
+|---|---|---|
+| Mean selection F1 difference over the 30 cards above 0 | +0.068 (−0.015 to +0.145) | yes |
+| No type's mean selection F1 worse by more than 0.05 | uniqueness −0.026 (the only one worse); link +0.090, internal-link +0.028, impact +0.165, answers +0.032 | yes |
+| Underline F1 not resolved worse | +0.003 (−0.056 to +0.066) | yes |
+
+**Go, by the rule as ruled.** The per-type figures were recomputed from the six reports, as each card's
+mean of its samples, and match the script's.
+
+**What the rule does not read, and the PM should:**
+
+* **The gain is in-sample.** The guidance paragraphs were drafted from the 20 dev cards' figures (this
+  report's "Decisions and assumptions"). On dev, selection F1 is +0.117 (+0.044 to +0.199), resolved.
+  On the 10 held-out cards it is −0.029 (−0.217 to +0.107).
+* **One card makes the held-out drop.** `pf-014`, a uniqueness card, falls −0.771. In two of its three
+  guidance samples card.select cut an 8,849-character stretch that shares no character with the
+  coach's 3,174-character card. The third shares 1,860 characters. Every baseline sample cut the
+  coach's card (F1 1.0, 1.0, 0.970). The other nine held-out cards average +0.053, and eight of the ten
+  are level or better. It is a case for the coach on the uniqueness paragraph ("start at the first
+  coherent part of the article").
+* **Answers' underline F1 falls 0.052** (0.430 to 0.378). The rule reads underline over the 30 only.
+* **The underline density moves to the coach's:** 0.994 of the coach's against the baseline's 1.200.
+* **Refusals:** three in the guidance arm and two in the baseline, each a failed card.markup repair.
+  With them left out of each card's mean (a check, not the rule), dev is +0.122 and held-out −0.007.
+
+**Checks after the six reports, the pin and the docs** (12:13 CST):
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `103 of 870 test files (11.8%) chosen in 24.8 s from 17 changed files`; `11 workers [4429 items]`; **`1 failed, 4426 passed, 2 xfailed in 100.62s`**, ran to the end. The one failure is the expected `test_an_existing_accepted_report_still_reads_accepted[v1-e09-t17-…]` (this report's PENDING review). Slow tests: `2 test files, pytest exited 0 after 15 s; passed.` |
+| The plan node's command, `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider -q` | `287 passed in 21.77s` |
+| `ruff format --check .`; `ruff check .` | `2424 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` | `0 errors, 0 warnings, 0 informations` |
+| `lint-imports`; `scripts/validate_specs.py` | `Contracts: 22 kept, 0 broken.`; `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+| `docs_index.py --check-descriptions`; `check_links.py`; `check_command_blocks.py --base origin/dev` | `All 84 indexed documents under docs/ have a description`; `OK: 4369 relative links and anchors in 791 Markdown files`; OK, no comments in 804 shell code blocks |
+
+### What the wiring needs decided (Q17 to Q19, for the PM)
+
+Building ac2 test-first turned up three things the spec does not settle. Each changes what is built,
+so they go to the PM before the build. The relay below carries them; nothing is wired yet.
+
+* **The held-out reading (Q17).** The rule says go. The out-of-sample split does not show the gain,
+  though one card explains it.
+* **Which version a typed cut calls, and where that is set (Q18).**
+  * Q7 A keeps an untyped cut on today's version. Dev's `models.card_select_version` is 1.2.0; prod
+    cuts with the promoted 1.1.0 and refuses that setting. Neither version reads a type, and
+    `CardSelector` refuses a type for a version that cannot read one.
+  * So a typed cut needs a version of its own. Making it reach card.select in dev means changing
+    `config/profiles/dev.toml`, which is not in `constraints.packages`.
+  * A typed cut in prod that called 1.4.0 would change what prod cuts without a promotion.
+* **How `cut` gives a type (Q19).**
+  * `cut --argument` and `cut --need` are free text: `--argument "Conservation DA"`, and `--need` the
+    claim itself. Neither is a taxonomy id, so `cut --need` names no type.
+  * `search --argument` and `--need` are taxonomy ids:
+    * the DA and advantage family's needs are `uniqueness`, `link`, `internal-link`, `impact` and
+      `answers`, the five tested types by name;
+    * the kritik family's (`k`) are `link`, `impact`, `alternative`, `framework` and `answers`;
+    * framework, theory and counterplan needs (`framework-good`, `interpretation`, `standards`,
+      `voters`, `solvency`, `net-benefit`, `competition`) are not card types.
+
+### The PM's rulings Q17 to Q19 (2026-12-17)
+
+* **Q17 A.** Go, as Q1 B rules; ac1 passes. The held-out reading (−0.029; `pf-014` −0.771, the other nine
+  +0.053) and answers' underline F1 (−0.052) are recorded in docs/data as known limits. The coach
+  answered `pf-014`: a uniqueness card's "first coherent part of the article" begins where the first
+  claim or warrant the card uses is made, not necessarily at the article's opening. That answer is
+  recorded in docs/data. Revising 1.4.0's uniqueness paragraph to it is a follow-up for v1-e09-t19 or
+  v1-e09-t25 in the PM's next batch, not this task.
+* **Q18 A.** A new `models.card_select_typed_version`. Prod's settings refuse it, and unset sends no
+  type. Dev's profile sets 1.4.0. `config/profiles/dev.toml` and `tests/smoke/test_cut_smoke.py` join
+  `constraints.packages`.
+* **Q19 A.** `search --auto-cut`: a kritik-family argument gives kritik; otherwise a need named for a
+  card type gives that type; otherwise none. `cut`: a new `--type`; a kritik-family `--argument` gives
+  kritik; free-text `--need` gives none; a `--type` that contradicts a kritik `--argument` exits 2.
+  `daily --auto-cut` stays untyped.
+
+Every test red first. Not merged before Friday's promotion; nothing pushed.
+
+### docs/data: the known limits and the coach's answer (Q17 A)
+
+[`docs/data/card-type-guidance-experiment.md`](../data/card-type-guidance-experiment.md) gains a
+"Known limits" section with the two readings above, and the coach's answer on `pf-014`. Checked against
+the recordings before it was written: guidance samples 1 and 3 cut characters 1,630 to 12,112 of
+`pf-014`'s snapshot, near the article's opening; the coach's card and all three baseline cuts start at
+character 124,605. The revision is left to t19 or t25, as ruled. Commit `6103c47`.
+
+### ac2: the type reaches card.select from `cut` and `search --auto-cut`
+
+What is built (commit `efe9db1`, then three test commits below):
+
+* **`models.card_select_typed_version`** in `debate_core.application.settings`, refused in prod in
+  v1-e09-t16's pattern (named both ways, with `config/promoted.yaml`). Dev's profile sets `"1.4.0"`
+  beside `card_select_version = "1.2.0"`, which untyped cuts keep. The container refuses a typed
+  version that no prompt file registers, or one that reads no type (`CONFIGURATION_ERROR`, exit 1,
+  before any fetch or call).
+* **`CardSelector`** takes `typed_select_version`. A cut with a type, when it is set, selects with that
+  version and sends the type. Otherwise the select version selects, as before: it is sent the type
+  only if it reads one (the eval harness's 1.4.0 arm), and a version that reads none is sent nothing.
+  So with no typed version set, a type is sent nowhere. The earlier refusal of a type for a version
+  that reads none is replaced by this rule (see Deviations). A typed version that reads no type
+  raises `ValueError` when the selector is built.
+* **`CutRequest.card_type`**, which CardService passes to `select`; **`BatchNeed.card_type`**, which
+  each batch cut's request carries. The `CardSelecting` protocol's `select` takes the type; the eval
+  harness's selector, which gives the run's type itself, and the two test fakes follow it.
+* **`debate_core.application.card_type_choice`** holds Q19 A's two rules, on the taxonomy:
+  `search_card_type` (kritik for an argument of kind `k`, else the need id when it names a card type,
+  else None) and `cut_card_type` (kritik for an `--argument` the taxonomy resolves to a kritik by id
+  or alias, else `--type`; `CardTypeContradiction` for any other `--type` with a kritik argument).
+* **`search --auto-cut`** builds its need with the new `typed_batch_need`. `batch_need`, which daily's
+  digest uses, stays untyped. The report and the JSON output are unchanged: the type reaches
+  card.select only.
+* **`cut --type TYPE`** (uniqueness, link, internal-link, impact, answers or kritik). The handler
+  resolves the type before anything is fetched; a contradiction is a `--type` usage error (exit 2).
+  The handler is 22 statements of 25.
+
+#### The red run (against a skeleton that accepts everything and changes nothing)
+
+The skeleton had the new names and fields: the setting with no prod refusal and not in dev's profile,
+the selector's parameter unused, both rules answering "no type" and refusing nothing, `typed_batch_need`
+returning `batch_need`, `--type` accepted and dropped, and the container passing no typed version.
+
+`.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -n 6 -q --tb=line -p no:cacheprovider <the 11 changed test files> -k "card_type or typed or kritik or untyped or no_setting_chooses or type_a_kritik or unknown_type or installed_with_its_options"`
+→ **`75 failed, 71 passed, 1 error in 6.01s`**. Every failure was at the behaviour under test:
+
+| Failures | Reason |
+|---|---|
+| 29 rule cases in `test_card_type_choice.py` | `assert None is <CardType.…>` (14 kritik, 8 needs named for a type, the typed need), the counterplan table, and `DID NOT RAISE CardTypeContradiction` (5) |
+| 11 selector cases | 8 met the skeleton's old rule refusing a type at 1.1.0 or 1.2.0 (`ValueError: card.select 1.2.0 reads no card type`), the rule Q18 A replaces; 3 `DID NOT RAISE ValueError` for a typed version that reads none |
+| 3 setting cases | `assert None == '1.4.0'` (dev's profile) and `DID NOT RAISE ConfigurationError` (prod, both ways) |
+| 2 CardService and 1 batch case | `assert [None] == [<CardType.LINK…>]`, `[None, None] == [None, <CardType.LINK…>]` |
+| 1 dev routing pin | `KeyError: 'card_select_typed_version'` (dev's profile names none) |
+| 21 `cut` cases | 9 `assert '1.1.0' == '1.4.0'`; 10 contradictions not refused (the cut fetched); 2 typed versions not refused |
+| 5 `search --auto-cut` cases | `assert {'1.1.0'} == {'1.4.0'}` |
+| 2 smoke checks, and 1 teardown error | dev's profile names no typed version; the contradicted cut went on to fetch, which the network guard refused (the error is that guard's teardown check) |
+
+One correction to that run: the 9 `cut` cases with `--type` failed for a second reason as well. Their
+fixture set the typed version before the `seams` fixture cleared every `DEBATE_` variable. The fixture
+now depends on `seams`, and those 9 cases, with the smoke check, were shown failing for the type alone
+by the planted break `cut-drops-the-type` below.
+
+20 new test functions (41 cases) passed on the skeleton, because they pin what the code already did:
+an untyped cut unchanged, no type sent with no typed version set, daily untyped, needs and arguments
+that give no type, `cut` keeping the `--type` it is given, an unknown `--type` refused, the setting's
+parsing and profiles, the report unchanged. Each is shown failing below against a planted break of
+its own rule, but one: `DEBATE_MODELS__CARD_SELECT_TYPED_VERSION` reaching the setting is
+pydantic-settings' own plumbing, and every typed `cut` and `search` test sets the version through it.
+
+#### Green
+
+The same command after the implementation: **`146 passed in 5.72s`**. Every changed test file in
+full: `757 passed in 22.64s` (the debate_core card, batch, setting and factory files,
+`tests/evals/card_spans`, the `cut`, `daily` and `find` command tests and the cut smoke checks), and
+`218 passed in 8.30s` (the `search` command, presenter and digest tests).
+
+#### Planted breaks
+
+Each break was one replacement in the committed code. The tests that should catch it ran with
+`.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -n 6 -q --tb=line -p no:cacheprovider
+<files> -k <selection>`, and the file was restored with `git checkout HEAD -- <file>`. Every catch is
+an assertion failure; none is a crash.
+
+| Break | Caught by | Result |
+|---|---|---|
+| `cut` drops the type (`card_type=None` in its request) | the 9 typed and kritik `cut` cases, and the smoke check | `10 failed`, `assert '1.1.0' == '1.4.0'`, and the smoke check's call list |
+| The typed version selects untyped cuts too | the untyped selector case; `cut` with no type; `search` needs with no type (2); `daily` | `5 failed`, e.g. `assert ['1.4.0', '1.4.0'] == ['1.1.0', '1.1.0']` |
+| With no typed version set, a typed cut still goes to 1.4.0 | the selector (2), `cut` and `search` cases with no typed version | `4 failed`, `assert '1.4.0' == '1.1.0'` |
+| `batch_need` (daily's) is typed | the shared-need rule case; `daily` | `2 failed` |
+| Every need gives a type (link by default) | the no-type needs (4), the counterplan table, `search` (2) | `7 failed`, `assert <CardType.LINK: 'link'> is None` |
+| Every taxonomy argument is a kritik in `cut` | the non-kritik argument cases (3) | `3 failed`, `assert <CardType.KRITIK: 'kritik'> is None` |
+| A request defaults to a type | the request default case | `1 failed` |
+| Dev's untyped version moved to 1.4.0 | the setting case | `1 failed`, `assert '1.4.0' == '1.2.0'` |
+| The typed version is any string | the setting's version case | `1 failed`, `DID NOT RAISE ConfigurationError` |
+| The auto-cut report carries the type | the report key pin | `1 failed`, the key set |
+| `cut` drops `--type` for a non-kritik argument | the rule's keep-the-given cases (14 that passed on the skeleton), the typed `cut` cases | `21 failed`, `assert None is <CardType.LINK: 'link'>` |
+| `--type` takes any string | the unknown-type case | `1 failed`: the cut went on to fetch instead of exiting 2 |
+| The test profile sets a typed version | the profile case | `1 failed`, `assert '1.4.0' is None` |
+
+Two tests were strengthened by their breaks. The report test first compared a typed run with an
+untyped one, which a key carrying the type in both would pass; it now pins the report's 21 keys whole
+(`5502131`, after `23027b9`). The non-kritik `cut` case first checked a typed cut, so the break
+failed it by refusing, not at an assertion; it now checks the untyped cut first (`d563569`).
+
+### Acceptance criteria, after the wiring
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the coach's approval, and the paired result in docs/data | PASS | The PM's ruling Q17 A ("Go, as Q1 B rules; ac1 PASS"). The paired result, overall and per type, with its known limits and the coach's `pf-014` answer: [`docs/data/card-type-guidance-experiment.md`](../data/card-type-guidance-experiment.md). |
+| ac2: on a go, the type reaches card.select from `--need` and `--argument` for `search --auto-cut` and `cut`, with the no-type fallback, by tests shown failing first | PASS | [ac2 above](#ac2-the-type-reaches-cardselect-from-cut-and-search---auto-cut): the red run (`75 failed, 71 passed, 1 error`), green (`146 passed`; the changed files in full `757 passed` and `218 passed`), and 13 planted breaks, each caught at an assertion. |
+| Node: `uv run pytest packages/debate_core/tests -k "card_type or select"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_core/tests -k "card_type or select" -p no:cacheprovider -q` → `365 passed in 18.38s` |
+
+### Checks before the report
+
+After the last code change (`d563569`; the commit after it changes a test docstring only).
+
+| Check | Result |
+|---|---|
+| `uv run scripts/affected_tests.py` (listing only) | `872 of 872 test files (100.0%)`: the whole default selection. The root conftest imports `debate_core.application.settings`, which changed. **Not run:** agreement 10 says a session never runs the whole default selection, and that run is the pull request's `ci` (see Deviations). The same 872 come back for this branch with settings.py put back, because settings.py's field descriptions name `debate_core.application.card_selection`, which changed. |
+| The files the changes reach directly, and the always-run list: 119 files (every test file that imports a changed module, the card world, the every-page router or the card span harness; every test that reads dev's profile or `ModelSettings`; `tests/architecture`, `tests/specs`, `test_app.py`, `test_help_rendering.py`, `test_container_factories.py`), `.venv/bin/python scripts/hard_stop.py 600 .venv/bin/python -m pytest -n auto -q -m "not slow and not live" <the 119>` | **`3067 passed in 187.51s`**, ran to the end |
+| Their slow tests, by `affected_tests.run_slow_tests` (validate-dev's markers, the four left to it deselected), `hard_stop.py 115` | `12 passed in 9.87s`; `Slow tests: 4 test files, pytest exited 0 after 11 s; passed.` |
+| `test_version.py`, `test_config_command.py`, `test_search_presenter_not_configured.py` (configuration shown) | `48 passed in 2.36s` |
+| The plan node's command | `365 passed in 18.38s` |
+| `uv run --frozen ruff format --check .`; `uv run --frozen ruff check .` | `2427 files already formatted`; `All checks passed!` |
+| `.venv/bin/python scripts/hard_stop.py 300 uv run --frozen pyright` (the whole project, as CI) | `0 errors, 0 warnings, 0 informations` |
+| `uv run --frozen lint-imports`; `uv run --frozen python scripts/check_thin_handlers.py` | `Contracts: 22 kept, 0 broken.`; `OK: 79 CLI command and API route handlers within 25 statements` (`cut`: 22) |
+| `uv run scripts/validate_specs.py` | `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+| `docs_index.py --check-descriptions`; `check_links.py`; `check_command_blocks.py --base origin/dev` | `All 84 indexed documents under docs/ have a description`; `OK: 4372 relative links and anchors in 791 Markdown files`; OK, no comments in 804 shell code blocks |
+
+`tests/scripts/test_task_restart.py::test_an_existing_accepted_report_still_reads_accepted[v1-e09-t17-…]`
+still fails until the PM's verdict below reads ACCEPTED, as in the earlier runs of this session; it is
+not among the 119.
+
+### Files changed in the wiring
+
+* `debate_core.application`: `card_type_choice.py` (new), `card_selection.py`, `card_types.py`,
+  `card_service.py`, `batch_cut_service.py`, `settings.py`.
+* `packages/debate_cli`: `commands/cut.py`, `search_auto_cut.py`, `container.py`.
+* `config/profiles/dev.toml`: `card_select_typed_version = "1.4.0"`.
+* Tests: `test_card_select_typed_version_setting.py` and `test_card_type_choice.py` (new);
+  `test_card_type_guidance.py`, `test_card_service.py`, `test_batch_cut_service.py`, `test_factory.py`
+  (the settings field pin); `test_cut_command.py`, `test_search_command.py`, `test_daily_command.py`;
+  `tests/evals/card_spans/test_dev_routing.py`, `tests/evals/card_spans/runner.py` (its selector takes
+  the protocol's new parameter); `tests/fixtures/card/every_page_router.py` (a `selections` list of
+  each card.select prompt); `tests/smoke/test_cut_smoke.py`.
+* `docs/data/card-type-guidance-experiment.md`; the spec (the PM's amendment); this report.
+
+### Deviations in the wiring
+
+* **The spec's packages gain `config/profiles/dev.toml` and `tests/smoke/test_cut_smoke.py`** (the PM's
+  ruling Q18 A), with the rulings Q18 A and Q19 A written as comments above the list.
+* **The selector no longer refuses a type for a version that reads none.** This task's earlier
+  session made `CardSelector.select` raise `ValueError` for a type given to a version before 1.4.0.
+  Q18 A's "unset sends no type" needs the opposite: with no typed version set (prod), a typed cut
+  selects as it always did. The refusal moves to the selector's construction, for a typed version
+  that reads no type, and the container refuses such a setting first. The test of the old refusal is
+  replaced by the tests of the new rule.
+* **The affected set before the report is the whole default selection, so it is left to the pull
+  request's `ci`.** The PM asked for the affected set run to the end under 600 seconds. Agreement 10
+  makes the whole selection CI's ("A session never runs the whole default selection"), and v1-e09-t16,
+  which added a `ModelSettings` field too, left it the same way. In its place the 119 files the
+  changes reach directly ran to the end, with their slow tests. A `ModelSettings` field cannot live
+  anywhere but settings.py, so any task that adds one will meet this.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** ACCEPTED (complete)
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:** PM, 2026-12-17. The session recorded the review at the PM's request, as the PM
+wrote it.
+
+**Notes:**
+
+* ac1 PASS per Q17 A: go by Q1 B (selection F1 +0.068 [−0.015, +0.145]; no type worse than 0.05;
+  underline not worse). The paired result, the known limits and the coach's `pf-014` answer are in
+  `docs/data/card-type-guidance-experiment.md`.
+* ac2 PASS: red 75 failed / 71 passed / 1 error on the skeleton, green 146 passed, the changed files in
+  full 757 + 218 passed, 13 of 13 planted breaks caught. The node passes (365 passed).
+* Deviations CONFIRMED: the packages gain `config/profiles/dev.toml` and
+  `tests/smoke/test_cut_smoke.py` (Q18 A); the type refusal moves from `select()` to the selector's
+  construction and the container (Q18 A's "unset sends no type"); the whole default selection is left
+  to the pull request's `ci` (agreement 10), with the 119 directly reached files run to the end (3067
+  passed) and their slow tests (12 passed).
+* Day 3's one-time $13 override (Q16 A) is recorded; the $10 backstop holds for every later recording.
+* Follow-ups are already filed in PM batch 2026-12-17b: the kritik set, the untyped cut's start in
+  code, the `pf-003` label, and the `pf-014` uniqueness rule for v1-e09-t19 or v1-e09-t25.

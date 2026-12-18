@@ -201,7 +201,11 @@ class _RecordingSelector:
         self.marked: GeneratedCardMarkup | None = None
         self.outcome: MarkupOutcome | None = None
 
-    async def select(self, loaded: LoadedSnapshot, research_need: str) -> GeneratedCardSelection:
+    async def select(
+        self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
+    ) -> GeneratedCardSelection:
+        """Selects with the run's type for the card: the harness's requests carry none of their own."""
+        assert card_type is None, "the harness gives the type here, never in its cut requests"
         self.selected = await self.inner.select(loaded, research_need, self.card_type)
         return self.selected
 

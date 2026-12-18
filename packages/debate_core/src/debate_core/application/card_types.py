@@ -42,6 +42,7 @@ from debate_core.domain import AccessStatus, Card, Ulid, VerificationStatus
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
 from debate_core.domain.citation import CITATION_FIELD_NAMES
 from debate_core.domain.provenance import SourcedArtifactMetadata
+from debate_core.evidence.card_types import CardType
 from debate_core.evidence.selection_contract import GeneratedCardMarkup, GeneratedCardSelection
 from debate_core.evidence.verification_types import ReasonCode, VerificationResult
 
@@ -99,7 +100,9 @@ class CutRequest:
 
     `argument` is the argument the need belongs to ("Politics DA"), when the student names one: the
     model is asked for the need within it (:attr:`research_need`). `format_profile` names the team
-    profile an exporter renders the card in; the profiles themselves are `v1-e06-t03`'s.
+    profile an exporter renders the card in; the profiles themselves are `v1-e06-t03`'s. `card_type` is
+    the type the card is cut for, as the debater gives it (:mod:`~debate_core.application.card_type_choice`),
+    never a guess; None when no type is known (`v1-e09-t17`).
     """
 
     snapshot_id: Ulid
@@ -108,6 +111,7 @@ class CutRequest:
     argument: str | None = None
     format_profile: str = DEFAULT_FORMAT_PROFILE
     organization_id: Ulid | None = None
+    card_type: CardType | None = None
 
     def __post_init__(self) -> None:
         if not self.need.strip():
@@ -192,8 +196,11 @@ class CardSelecting(Protocol):
     from the snapshot and refuses what does not fit, so a selector is never the last check.
     """
 
-    async def select(self, loaded: LoadedSnapshot, research_need: str) -> GeneratedCardSelection:
-        """Where in `loaded` the evidence for `research_need` is, with a suggested tag."""
+    async def select(
+        self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
+    ) -> GeneratedCardSelection:
+        """Where in `loaded` the evidence for `research_need` is, with a suggested tag; `card_type` is the
+        type the card is cut for, when it is known."""
         ...
 
     async def mark_up(

@@ -70,7 +70,7 @@ from debate_core.application.batch_cut_service import (
     BatchNeed,
     BatchReport,
     batch_candidates,
-    batch_need,
+    typed_batch_need,
 )
 from debate_core.application.federated_search_types import SearchOutcome
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
@@ -177,14 +177,15 @@ def auto_cut(
 ) -> None:
     """Cut the search's results into the bundle, write its report, print the table, end with the code.
 
-    `need` is what every card is cut for: `search --auto-cut`'s expansion's argument and need when not
-    given, and `find`'s sentence itself when it is (v1-e08-t31). `claim` is how `find` read its sentence,
-    carried as `claim` in the report and in the JSON output's data, before the search.
+    `need` is what every card is cut for: `search --auto-cut`'s expansion's argument and need, with the
+    card type they give (v1-e09-t17), when not given, and `find`'s sentence itself when it is
+    (v1-e08-t31). `claim` is how `find` read its sentence, carried as `claim` in the report and in the
+    JSON output's data, before the search.
     """
     if need is None:
         expansion = outcome.search.expansion
         assert expansion is not None, "--auto-cut is refused without --argument and --need"
-        need = batch_need(cli.services.argument_taxonomy(), expansion, outcome.search.query)
+        need = typed_batch_need(cli.services.argument_taxonomy(), expansion, outcome.search.query)
     report, files = _run(
         cut_and_write(cli.services.batch_cutting(), batch_candidates(outcome), need, options)
     )

@@ -178,6 +178,7 @@ def test_cut_is_installed_with_its_options_and_exit_codes(installed_cli: Install
         "4  the card is UNVERIFIED",
         "--need",
         "--format",
+        "--type",
     ):
         assert line in run.stdout
 
@@ -238,6 +239,80 @@ def test_cut_writes_a_verified_docx_from_a_stored_snapshot_and_replayed_answers_
     )
     events = [json.loads(line)["event"] for line in run.stderr.splitlines() if line.startswith("{")]
     assert events == ["fetch", "extract", "select", "verify", "export"]
+
+
+TYPED_VERSION: Final = tomllib.loads(DEV_PROFILE.read_text(encoding="utf-8"))["models"].get(
+    "card_select_typed_version"
+)
+"""The card.select version dev's profile selects a typed cut with (v1-e09-t17, the PM's ruling Q18 A)."""
+
+
+def _plant_typed_selection(data_dir: Path, card_type: str) -> Path:
+    """The committed news-article selection, as the cassette of a typed cut's card.select call: dev's typed
+    version, asked with `card_type`. 1.4.0 shares 1.2.0's contract, so the committed answer answers it."""
+    assert TYPED_VERSION is not None, "dev's profile names no card_select_typed_version"
+    [fixture] = [
+        document
+        for path in sorted((MODEL_OUTPUTS / "card.select").glob("*.json"))
+        if (document := json.loads(path.read_text(encoding="utf-8")))["variables"]["research_need"]
+        == f"{NEWS_ARGUMENT}: {NEWS_NEED}"
+    ]
+    request = ModelRequest(
+        task_class=TaskClass.COMPLEX_REASONING,
+        prompt=ModelPrompt(
+            prompt_id="card.select",
+            prompt_version=TYPED_VERSION,
+            variables={**fixture["variables"], "card_type": card_type},
+        ),
+        output_schema=fixture["output_schema"],
+    )
+    return CassetteDirectory(data_dir / CARD_CASSETTES_DIRECTORY).write_structured(
+        request, _recorded_response(fixture, TYPED_VERSION)
+    )
+
+
+def test_cut_with_type_selects_with_dev_s_typed_version_given_the_card_type_offline(
+    installed_cli: InstalledCli, stored_news: Path
+) -> None:
+    """v1-e09-t17: `cut --type` reaches card.select as the variable the recorded call was made with. A
+    build that dropped the type, or asked another version, finds no cassette and exits 1."""
+    _plant_typed_selection(stored_news, "link")
+    out = installed_cli.workdir / "typed.docx"
+
+    run = installed_cli.run(
+        "--json",
+        "cut",
+        NEWS_URL,
+        "--need",
+        NEWS_NEED,
+        "--argument",
+        NEWS_ARGUMENT,
+        "--type",
+        "link",
+        "--output",
+        str(out),
+    )
+
+    assert run.exit_code == ExitCode.OK, run.output
+    data = run.envelope()["data"]
+    assert isinstance(data, dict)
+    assert data["status"] == "VERIFIED"
+    assert [(call["prompt_id"], call["prompt_version"]) for call in data["model_calls"]] == [
+        ("card.select", TYPED_VERSION),
+        ("card.markup", "1.1.0"),
+    ]
+
+
+def test_cut_with_a_type_a_kritik_argument_contradicts_exits_2_offline(installed_cli: InstalledCli) -> None:
+    out = installed_cli.workdir / "contradicted.docx"
+
+    run = installed_cli.run(
+        "cut", NEWS_URL, "--need", NEWS_NEED, "--argument", "cap-k", "--type", "link", "--output", str(out)
+    )
+
+    assert run.exit_code == ExitCode.USAGE_ERROR, run.output
+    assert "--type" in run.stderr
+    assert not out.exists()
 
 
 def test_cut_with_no_recorded_answer_names_live_mode_in_its_hint_offline(installed_cli: InstalledCli) -> None:

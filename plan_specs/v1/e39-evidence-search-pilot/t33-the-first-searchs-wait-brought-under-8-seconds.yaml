@@ -54,7 +54,7 @@ spec:
       description: >-
         The first search's wait on dev's function after the deploy is recorded beside t32's figures, and is under 8 s or the PM rules what follows (operator records).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

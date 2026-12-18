@@ -470,3 +470,17 @@ Added by the PM from v1-e09-t29's section 9 (item 2). Nothing above is changed. 
 in this report are out of date: prod's profile is now a **$10 daily backstop and $100 a month**
 (`config/profiles/prod.toml`, `models.budget_usd_daily` and `models.budget_usd_monthly`), the same
 as dev's. The largest card reservation, $0.685776, still fits.
+
+## Promotion record (2026-12-18, `v1-e09-t29`)
+
+Added by `v1-e09-t29`'s session from the operator's results. Nothing above is changed, and this
+section is not a review. The promotion's whole record is in
+[dev-to-main-promotion.md](../runbooks/dev-to-main-promotion.md#the-record).
+
+| Step | Result | Record |
+|---|---|---|
+| Block 2: prod's plan | PASS | Recorded as met by `v1-e05-t20`'s check, as the PM ruled (t29's Q4): this task changes no resource, and the ten resources are t20's. `PLAN OK`, 12 removed, none added. Applied, then `No changes.` |
+| Prod's route answers (not this task's criterion) | recorded | Prod's first calls: the adapter's call on Sonnet 4.6, which serves `complex_reasoning`, was accepted |
+| Block 4: prod's first cut on the installed build | NOT RUN | Waits for a stable tag (`v1-e09-t06`) |
+
+ac3 waits on block 4. The Goal stays `InProgress`.

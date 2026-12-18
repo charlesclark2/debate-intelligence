@@ -62,7 +62,7 @@ spec:
       description: >-
         protect-main requires prompt-promotion again, read back from the ruleset.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

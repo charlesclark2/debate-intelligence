@@ -385,3 +385,19 @@ Added by the PM from v1-e09-t29's section 9 (item 2). Nothing above is changed. 
 in this report are out of date: prod's profile is now a **$10 daily backstop and $100 a month**
 (`config/profiles/prod.toml`, `models.budget_usd_daily` and `models.budget_usd_monthly`), the same
 as dev's. The largest card reservation, $0.685776, still fits.
+
+## Promotion record (2026-12-18, `v1-e09-t29`)
+
+Added by `v1-e09-t29`'s session from the operator's results. Nothing above is changed, and this
+section is not a review. The promotion's whole record is in
+[dev-to-main-promotion.md](../runbooks/dev-to-main-promotion.md#the-record).
+
+| Step | Result | Record |
+|---|---|---|
+| Steps 3 and 4: the invoker line, the plan check | PASS | The promotion's prod plan: `4 to add, 4 to change, 0 to destroy`. `PLAN OK: module.bedrock_access: 1 policy update, and your assignment created`; 10 resources, 12 removed, none added; 6 changes outside the module. The PM read the plan and ruled GO |
+| The apply | PASS | `4 added, 4 changed, 0 destroyed`; the plan after it read `No changes.` |
+| Step 5: the profile | PASS | `AWSReservedSSO_DebateProdBedrockInvoker` |
+| Step 6: prod's first calls | PASS | `first call exit=0`, signed with `debate-prod-bedrock`. The adapter's call accepted on Sonnet 4.6 (`complex_reasoning`, `deep_audit`) and on Haiku 4.5 (`high_volume`); the embedding (1024 dimensions) and the rerank accepted. 15 accepted, 7470 input and 538 output tokens. One probe refused: `effort low` on Haiku 4.5, as in dev |
+| Step 7: the spend names | NOT RUN | From 2026-12-19 on, because Cost Explorer lags by up to a day |
+
+ac3 waits on step 7 alone. The Goal stays `InProgress` until then.

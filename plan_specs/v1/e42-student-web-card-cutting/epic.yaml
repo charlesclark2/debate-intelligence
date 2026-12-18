@@ -250,6 +250,14 @@ spec:
       inputs:
         goalRef: v1-e09-t29-v1-promoted-from-dev-to-main
         specRef: plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml
+    - id: ext-v1-e37-t20-a-page-on-students-and-ai
+      kind: External
+      name: 'Prerequisite from E37: A short page on students and AI, linked in the website''s footer'
+      description: >-
+        Cross-epic prerequisite owned by v1-e37-calendar-and-announcements.
+      inputs:
+        goalRef: v1-e37-t20-a-page-on-students-and-ai
+        specRef: plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml
     - id: t06
       kind: Task
       name: 'The student pilot''s five testers cut cards on prod, and the go or no-go for the team is recorded'
@@ -262,6 +270,7 @@ spec:
       - t05
       - ext-v1-e39-t10-pilot-smoke-and-review
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
+      - ext-v1-e37-t20-a-page-on-students-and-ai
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t06-pilot-extension-for-web-cutting reports phase Succeeded

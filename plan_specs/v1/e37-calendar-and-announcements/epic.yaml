@@ -486,5 +486,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e37-t19-a-debater-login-link-in-the-footer
+    - id: t20
+      kind: Task
+      name: 'A short page on students and AI, linked in the website''s footer'
+      description: >-
+        One short page on students and AI, linked in the footer.
+      inputs:
+        specRef: plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml
+        goalRef: v1-e37-t20-a-page-on-students-and-ai
+      dependsOn:
+      - ext-v1-e36-t04-core-pages
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e37-t20-a-page-on-students-and-ai reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e37-t20-a-page-on-students-and-ai
 status:
   phase: Pending

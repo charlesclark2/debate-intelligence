@@ -1,7 +1,7 @@
 # ADR-0021: Students cut a card on the tub — a worker function, a reservation before every job, a cutting group, and a link from the team website
 
-- Status: Proposed
-- Date: 2026-12-17
+- Status: Accepted
+- Date: 2026-12-17; accepted 2026-12-17 by the PM
 - Deciders: Charlie Clark (coach and product owner), on the PM's review
 - Architecture references:
   - [§5 AWS Cloud Architecture](../architecture/architecture_proposal.md#5-aws-cloud-architecture)
@@ -475,3 +475,11 @@ Also on 2026-12-17:
 - **The coach approved the data-use policy's version 1.25** as drafted, and it is in
   [the policy](../policies/caselist-data-use.md#e42--students-cut-a-card-on-the-tub-v19). Its E42 gate still has to be met before any student
   is granted cutting in prod.
+
+Later the same day, on the three questions left:
+
+| Question | Ruling |
+|---|---|
+| 11. The public statement on students and AI | A: a short page of its own, linked in the website's footer and published before the first prod grant ([`v1-e37-t20`](../../plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml)) |
+| 12. A content filter | A: none beyond the model's own refusals for the five pilot testers. The coach reads a sample of their cards and decides for the team, and tells the school of the gap |
+| 13. This record | **Accepted** |

@@ -29,6 +29,11 @@ spec:
     will use an AI tool, with the date and their answer in the policy's open question 6 (Q8, a
     due-out of the coach's); and every item of the policy's E42 gate has its named test or record.
     The caps are Q3's: 5 cuts and $1.50 a student a day, $3 a day and $30 a month for the team.
+    (PM amendment 2026-12-17, from the rulings on v1-e42-t01.) Also before the first grant: the
+    website's page on students and AI is published (Q11, v1-e37-t20). The five testers have no
+    content filter beyond the model's own refusals (Q12). The coach's note to the activities
+    director and IT says so, and the coach reads a sample of the testers' cards and decides whether
+    the team needs a filter.
   priority: 2
   constraints:
     packages:
@@ -49,6 +54,10 @@ spec:
     - kind: TaskRef
       name: v1-e09-t29-v1-promoted-from-dev-to-main
       relation: dependsOn
+    # PM rulings, 2026-12-17 (v1-e42-t01, Q11 and Q12).
+    - kind: TaskRef
+      name: v1-e37-t20-a-page-on-students-and-ai
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
@@ -62,6 +71,11 @@ spec:
         Before the first grant in prod, the date the coach told the activities director and IT, and
         their answer, are in the data-use policy's open question 6, and the E42 gate's items are
         each recorded as met (operator).
+    # PM rulings, 2026-12-17 (v1-e42-t01, Q11 and Q12).
+    - id: ac4
+      description: >-
+        The coach's read of a sample of the testers' cards and the decision on a content filter for
+        the whole team are recorded, as tallies and themes (operator).
 status:
   phase: Pending
 ---

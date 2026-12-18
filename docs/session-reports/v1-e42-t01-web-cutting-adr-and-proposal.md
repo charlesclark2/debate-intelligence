@@ -345,6 +345,62 @@ The coach's ruling of 2026-12-17: serving the models to students is approved "be
 `origin/dev` had not moved at `c93d294`, so there was no sync. After the last run only this report changed, and the document checks
 were run again on it.
 
+## PM rulings on questions 11 to 13 (2026-12-17)
+
+Added after the section above, whose text is unchanged. Where they differ, this one is current.
+
+| Question | Ruling | In the PM's words | Done |
+|---|---|---|---|
+| 11 | A | "its own short page linked in the website footer, filed as a small E37 task, published before the first prod grant" | `v1-e37-t20-a-page-on-students-and-ai`, new. `v1-e42-t06` waits for it |
+| 12 | A | "no content filter beyond the model's refusals for the five pilot testers; the coach reads a sample of their cards and decides for the team. The gap goes in the coach's note to the activities director and IT (Q8)" | `t06` amended, with a new ac4. The due-out below |
+| 13 | Accepted | "ADR-0021 ACCEPTED. Set its Status to Accepted. The Goal stays InProgress until the PM review of your report" | The ADR and its index row say Accepted |
+
+**`v1-e37-t20` is filed as `Blocked`.** It waits for the coach to approve the words and for web cutting to be ready for its first grant, since a page
+merged earlier would be published while it was not yet true. The PM sets it to `Pending`.
+
+### Due-out: the coach's note to the school
+
+It now covers two things, before any student is granted cutting in prod: that students will use an AI tool, and that the pilot has no content
+filter beyond the model's own refusals. The date and the answer go in the policy's open question 6.
+
+A draft for the coach to change and send. Nothing has been sent.
+
+Written for: the activities director and IT.
+
+> Subject: Debate tool: students using AI to find evidence
+>
+> In October you approved our debate evidence tool for students. We would like to add one feature, and I want you to know about it before any
+> student uses it.
+>
+> A student types an argument in one sentence. The tool finds a published article and uses an AI model to pick out a passage that supports the
+> argument. The quoted words come from the article and are checked against it. Students cannot chat with the AI.
+>
+> We would start with five students. I give each one access myself and can turn the feature off at any time. The AI service gets the sentence
+> and the article, and never a student's name. We keep a student's request for seven days.
+>
+> There is one gap you should know about. The tool can bring back a passage from any public article, and we have no content filter beyond the AI
+> model's own refusals. During the trial I will read a sample of what comes back and decide whether we need a filter before the rest of the team
+> uses it.
+>
+> The web filter needs to allow tub.wfbdebate.com and auth.tub.wfbdebate.com, as for the current tool.
+>
+> Do you have any concerns, or anything you would like us to do first?
+
+### Acceptance criteria now
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| ac1: the ADR is accepted by the PM and decides the job, caps, role, limits, data use and routes, each with what V2 replaces | PASS | "ADR-0021 ACCEPTED", the PM, 2026-12-17 |
+| ac2: the coach approves the policy amendment | PASS | Approved 2026-12-17, version 1.25 |
+| node: ADR-0021 exists | PASS | Unchanged |
+
+Every criterion passes. The Goal stays `InProgress` until the PM's review, as the PM directed, so `t07` and `v1-e42`'s later tasks cannot start before
+it is set to `Succeeded`.
+
+### Checks on this version
+
+@@CHECKS3@@
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

@@ -677,8 +677,8 @@ Checks on the pull request's body, all local:
 * T3's smoke check and the coach's phone check have not been reported to this session. They are
   unticked boxes in the body, for Charlie.
 
-The affected set (`hard_stop.py 600 affected_tests.py --run --slow`): 3536 passed, 1 failed in
-205.50 s, and no slow test selected. The failure is
+The affected set (`hard_stop.py 580 affected_tests.py --run --slow`), run again after the ruling's
+edits: 3536 passed, 1 failed in 178.74 s, and no slow test selected. The failure is
 `test_an_existing_accepted_report_still_reads_accepted` for this report. It reads the empty review
 below as `PENDING`, which the resumed-task rule asks for, so it stays red until the PM's verdict is
 in that slot. The test was not changed.

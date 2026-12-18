@@ -964,9 +964,29 @@ belongs to other tasks that are still open, so nothing is lost by closing this o
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-18
 
 **Notes:**
+
+Accepted as complete.
+
+* **ac2: PASS.** #1067 merged as a42b615 with validate-dev green; prod apply 4 added, 4 changed, 0
+  destroyed, then "No changes."; site 47/47 smoke checks; each prod half's result or reason it waits
+  is recorded in its own report (e05-t20 spend names from 12-19; e40-t16 hand publish Tue 12-22, then
+  e39-t10's beta; e09-t08 and e40-t02 wait on a stable tag).
+* **ac3: PASS.** protect-main ruleset read-back lists all five required checks, prompt-promotion
+  included.
+* **Set the Goal to Succeeded.**
+* **Deviations CONFIRMED:** dated records appended to five other tasks' reports (outside packages;
+  required by ac2 and runbook F13); one read-only git fetch by the session; Haiku 4.5 "effort low"
+  probe refusal (no prod route sets effort today); T2 baseline drift (ruled 12-17).
+* Rerun the affected set to the end (hard_stop.py 600 affected_tests.py --run --slow) after this
+  verdict is in; the one failing test should now pass. Don't push or open a PR.
+* **Follow-ups for the next PM batch:** alerts subscription confirmed check; prod caselist password
+  writer and run deployer names before v1-e40-t02 apply B; release numbering and stable-install Mac
+  (v1-e09-t06); stale budget records (e09-t08 $3/day, e05-t20 $50/month) and "17 to add" in e40-t02;
+  a test that no prod route sends effort to a model that refuses it. prompt-promotion in the template
+  is already v1-e09-t33.

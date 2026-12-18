@@ -713,6 +713,38 @@ As they reached the session, recorded unchanged:
 | ac2: promotion merged, prod deployed and smoke-checked, each prod half recorded | NOT RUN | Waits on the PM's review after F13. |
 | ac3: protect-main requires prompt-promotion again | NOT RUN | F6, then the PM's review after F13. |
 
+### T1 and T3, rerun before the merge (ruling 2): both PASS
+
+The operator ran both on 2026-12-18. `dev`'s head was still `c93d294`, F1's head.
+
+**T1, the prod build of `dev`'s site**, at `c93d294` (the route list is left out):
+
+```text
+head ok
+✓ Compiled successfully in 720ms
+✓ Finished TypeScript in 1129ms
+✓ Generating static pages using 10 workers (20/20) in 579ms
+donate page check: passed (policy 1.0, check instructions shown verbatim, no payment link).
+```
+
+**T3, the smoke check of the dev preview**, at `d1424f5`, the commit the coach looked at on a phone.
+`site/` is the same there and at `c93d294`, so the preview was not deployed again. The 13 pages each
+passed `page`, `headers` and `noindex`; those 39 lines are left out:
+
+```text
+[PASS] https redirect: 301 to https://dev.wfbdebate.com/
+[PASS] sitemap: 13 pages listed
+[PASS] season schedule panel: on the home page
+[PASS] unfilled facts: 0 page(s) on the preview: none. A prod build would refuse them.
+[PASS] faq disclosures: 17 questions open individually
+[PASS] calendar file: text/calendar, 8 events
+[PASS] robots.txt: disallows everything
+[PASS] version.json: commit d1424f5a44b2e3b8d46d249b545935e03600e34f
+All 47 checks passed.
+```
+
+Item 2 of the rulings is closed, so F2 to F7 may run, with F5 only on green F3 checks.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

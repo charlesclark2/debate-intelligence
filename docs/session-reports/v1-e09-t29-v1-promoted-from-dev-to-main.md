@@ -840,6 +840,22 @@ Each name carries the prefix `debate-prod-caselist-`. The check also holds each 
 **The subscription.** The coach followed the link in AWS's email, and the check printed `Confirmed`.
 T2's two deviations are closed.
 
+### F10 and F11: the prod site is live at the merge, and the prod profile works
+
+**F10.** On 2026-12-18 the operator ran `scripts/site_deploy.sh prod` from `prod-deploy` at
+`a42b615`. The guard printed `clean, on main, and equal to origin/main.`, the prod build made 20
+pages, and the donate page check passed. The build's time is 15:17 UTC and its invalidation
+`I5VN9B5MCBP8438ARBWQ4ZIK8Y`. The smoke check ended `All 47 checks passed.`: all 13 pages answer 200
+and are indexable, no fact is unfilled, `robots.txt` allows crawling, and `version.json` names
+`a42b615`.
+
+**The consent references**, read by the session from `origin/main`'s
+`site/content/media-consent.yaml`, are MC-2026-004, 005, 006 and 007, each beside the name the
+runbook's F10 lists.
+
+**F11.** The new profile `debate-prod-bedrock` signs in as
+`AWSReservedSSO_DebateProdBedrockInvoker`.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

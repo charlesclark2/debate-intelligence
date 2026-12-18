@@ -426,8 +426,9 @@ Dates and results only: no account ids, no user names (this repository is public
 | F8 prod plan, the PM's read | 2026-12-18 | `4 to add, 4 to change, 0 to destroy`, as expected. `PLAN OK`, 12 removed, none added, 6 changes outside `module.bedrock_access`. The PM read it: GO. |
 | F9 apply, then `No changes.` | 2026-12-18 | PASS. `4 added, 4 changed, 0 destroyed`, then `No changes.` The applied alerts policy: 8 rules and 2 alarms publish, `launch-refused` among them, nothing else. |
 | After F9: the coach confirms the alerts subscription, `Confirmed` | 2026-12-18 | PASS. `Confirmed`. |
-| F10 prod site, smoke, consent references | | |
-| F11, F12 prod profile, first calls | | |
+| F10 prod site, smoke, consent references | 2026-12-18 | PASS. `a42b615` deployed, invalidation `I5VN9B5MCBP8438ARBWQ4ZIK8Y`, `All 47 checks passed.` The consent references on `main` are MC-2026-004 to 007, as listed in F10. |
+| F11 prod profile | 2026-12-18 | PASS. `AWSReservedSSO_DebateProdBedrockInvoker`. |
+| F12 prod's first calls | | |
 | The hand publish (`v1-e40-t16`) | | |
 | The spend names (`v1-e05-t20` step 7) | | |
 | `v1-e40-t07`'s prod probe (optional) | | |

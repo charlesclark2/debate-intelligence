@@ -10,6 +10,9 @@ it is held to here, by the PM's ruling of 2026-11-06:
   school or team appears in what it prints.
 * **Its component counts are the ones worked out by hand** for small dependency graphs, including a
   short body whose both-end holders are bounded as a stock phrase.
+* **A new body is one first seen in its week, among the sources the directory places**
+  (`v1-e31-t39`): weeks the manifests list and the directory never parsed count for nothing, and a
+  week that lists every stored source again makes none of them new.
 """
 
 from __future__ import annotations
@@ -19,7 +22,9 @@ import hashlib
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -101,6 +106,93 @@ def test_nothing_printed_is_a_word_of_a_card_a_path_or_a_name(
     assert not words & vocabulary
     for forbidden in ("Invented", "School", "Team", "round-", ".docx", "claim", "Quarterly", "…"):
         assert forbidden not in text
+
+
+def manifests(root: Path) -> list[Path]:
+    return sorted((root / "objects" / "manifests" / script.SYNTHETIC_CASELIST).glob("*.jsonl"))
+
+
+def counted(root: Path, capsys: pytest.CaptureFixture[str], *options: str) -> dict[str, Any]:
+    arguments = ["real", "--data-dir", str(root), "--caselist", script.SYNTHETIC_CASELIST, *options]
+    assert script.main(arguments) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+def bodies_by_hand(root: Path) -> dict[str, str]:
+    """Each distinct full body's first week, from the store's own table: no code of the script's."""
+    directory = root / "parsed" / script.SYNTHETIC_CASELIST / script.SYNTHETIC_PARSER_VERSION
+    first: dict[str, str] = {}
+    for line in (directory / "occurrences.jsonl").read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        if row["completeness"] == "FULL":
+            body = row["exact_fingerprint"]
+            first[body] = min(first.get(body, row["snapshot"]), row["snapshot"])
+    return first
+
+
+def test_a_weeks_new_bodies_are_those_first_seen_in_it(
+    built_store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first = Counter(bodies_by_hand(built_store).values())
+    weeks = counted(built_store, capsys)["components"]["weeks"]
+    assert list(weeks) == [path.stem for path in manifests(built_store)][-4:]
+    assert {week: count["new_bodies"] for week, count in weeks.items()} == {
+        week: first[week] for week in weeks
+    }
+    assert all(count["new_bodies"] > 0 for count in weeks.values())
+
+
+def test_a_week_listed_and_never_parsed_is_not_the_newest_week(
+    built_store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The Mac's store on 2026-11-06: its manifests ran a week past its newest parsed directory, both new
+    sets were that week's sources, and both counted no new body."""
+    before = counted(built_store, capsys)["components"]
+    newest = manifests(built_store)[-1]
+    row = json.loads(newest.read_text(encoding="utf-8").splitlines()[0])
+    unparsed = [{**row, "sha256": f"{number:064x}", "path": f"n/{number}.docx"} for number in range(1, 6)]
+    later = newest.with_name("2026-12-29.jsonl")
+    later.write_text("".join(json.dumps(one) + "\n" for one in unparsed), encoding="utf-8")
+
+    after = counted(built_store, capsys)["components"]
+
+    assert after["last_share"]["new_bodies"] > 0
+    assert after["sources_listed_and_not_placed"] == 5
+    assert before["sources_listed_and_not_placed"] == 0
+    timeless = {"seconds", "sources_listed_and_not_placed"}
+    assert {k: v for k, v in after.items() if k not in timeless} == {
+        k: v for k, v in before.items() if k not in timeless
+    }
+
+
+def test_weeks_that_list_every_stored_source_again_make_none_of_them_new(
+    built_store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = counted(built_store, capsys)["components"]["weeks"]
+    listed = ""
+    for path in manifests(built_store):
+        listed += path.read_text(encoding="utf-8")
+        path.write_text(listed, encoding="utf-8")
+    assert counted(built_store, capsys)["components"]["weeks"] == before
+
+
+def test_from_state_places_from_the_stores_state_and_counts_the_same(
+    built_store: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A state is used only under the markers it was made with, and the synthetic store has its own.
+    monkeypatch.setattr(script, "default_ellipsis_markers", lambda: script.SYNTHETIC_MARKERS)
+    full = counted(built_store, capsys)
+    before = tree(built_store)
+    placed = counted(built_store, capsys, "--from-state")
+    assert tree(built_store) == before
+    assert full["path"] == ["rebuilt in full (NO_STATE), 24 placed sources read"]
+    assert placed["path"] == ["placed from the placement state, 0 of 24 placed sources read"]
+    assert placed["table_equals_the_stores"] is True
+    assert placed["phases_seconds"]["minhash"] == placed["phases_seconds"]["read_documents"] == 0
+    assert placed["phases_seconds"]["state_read"] > 0
+    for counts in (full, placed):
+        del counts["components"]["seconds"]
+    assert placed["components"] == full["components"]
 
 
 def test_synthetic_mode_prints_one_line_per_size(capsys: pytest.CaptureFixture[str]) -> None:

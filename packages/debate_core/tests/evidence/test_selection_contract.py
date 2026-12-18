@@ -141,10 +141,17 @@ RECORDED_MARKUP: dict[str, JsonValue] = {
 }
 """The answer the committed `card.markup` fixture and cassette hold, written by hand."""
 
-#: The evidence RECORDED_SELECTION selects, by hand: P2 from offset 52 to its end, and P3 from 59 to
-#: 120, which is P2's 163-238 and P3's 299-360 in the snapshot, with 238-299 omitted between them.
-SEGMENT_ONE = "the fight leaves no room for a budget deal this spring 🌍 before the recess."
-SEGMENT_TWO = "a shutdown follows within weeks 😬 and the grid program stalls"
+MOVED_PASSAGES: list[JsonValue] = [
+    {"first_paragraph": 2, "last_paragraph": 2, "start_offset": 0, "end_offset": None},
+    {"first_paragraph": 3, "last_paragraph": 3, "start_offset": 59, "end_offset": None},
+]
+"""RECORDED_SELECTION's passages as `CardSelector` cuts them (v1-e09-t25): the first from its paragraph's
+first word, the last to its paragraph's last. The second passage's start is between the two, and stays."""
+
+#: The evidence the moved selection selects, by hand: P2 whole, and P3 from 59 to its end, which is
+#: 111-238 and P3's 299-361 in the snapshot, with 238-299 omitted between them.
+SEGMENT_ONE = P2
+SEGMENT_TWO = "a shutdown follows within weeks 😬 and the grid program stalls."
 
 #: The marked words, by hand, at snapshot offsets: P2 62-126 is 173-237, 69-94 is 180-205; P3 59-90
 #: is 299-330, 61-69 is 301-309 and 93-120 is 333-360.
@@ -521,8 +528,8 @@ async def test_prompt_markup_shows_only_the_selected_paragraphs_with_their_own_n
     assert variables["numbered_passages"] == f"[P2] {P2}\n\n[P3] {P3}"
     assert variables["tag"] == "An energy fight leaves no time for a budget, so a shutdown follows"
     assert json.loads(cast("str", variables["passages"])) == [
-        {"first_paragraph": 2, "last_paragraph": 2, "start_offset": 52, "end_offset": 127},
-        {"first_paragraph": 3, "last_paragraph": 3, "start_offset": 59, "end_offset": 120},
+        {"first_paragraph": 2, "last_paragraph": 2, "start_offset": 0, "end_offset": 127},
+        {"first_paragraph": 3, "last_paragraph": 3, "start_offset": 59, "end_offset": 121},
     ]
 
 
@@ -861,7 +868,7 @@ async def test_guard_out_of_bounds_selection_is_repaired_once_and_a_good_repair_
 
     generated = await selector(router, registry).select(loaded, NEED)
 
-    assert generated.selection == selection_with()
+    assert generated.selection == selection_with(passages=MOVED_PASSAGES)
     assert generated.metadata.repair_attempted is True
     assert generated.metadata.prompt_id == "card.select"
     assert [call.prompt.prompt_id for call in router.calls] == ["card.select", "model.repair"]
@@ -978,24 +985,24 @@ async def test_round_trip_selection_and_markup_extract_byte_identical_evidence(
     )
     card_markup = CardMarkup(evidence, numbered.markup_spans(marked.markup))
 
-    assert selected.selection == selection_with()
-    assert [(segment.start, segment.end) for segment in evidence.segments] == [(163, 238), (299, 360)]
+    assert selected.selection == selection_with(passages=MOVED_PASSAGES)
+    assert [(segment.start, segment.end) for segment in evidence.segments] == [(111, 238), (299, 361)]
     assert [(omitted.start, omitted.end) for omitted in evidence.omitted_ranges] == [(238, 299)]
     assert [segment.text.encode("utf-8") for segment in evidence.segments] == [
         SEGMENT_ONE.encode("utf-8"),
         SEGMENT_TWO.encode("utf-8"),
     ]
     assert [segment.text.encode("utf-8") for segment in evidence.segments] == [
-        SOURCE[163:238].encode("utf-8"),
-        SOURCE[299:360].encode("utf-8"),
+        SOURCE[111:238].encode("utf-8"),
+        SOURCE[299:361].encode("utf-8"),
     ]
     assert [
         (mark.start, mark.end, mark.style, mark.purpose, SOURCE[mark.start : mark.end])
         for mark in card_markup.spans
     ] == MARKED
-    # The offsets are code points. In UTF-8 the first segment starts 14 bytes later: P1's ’ “ ” — – —
-    # are three bytes each (12 extra) and P2's é and É two each (2 extra).
-    assert len(SOURCE[:163].encode("utf-8")) == 177
+    # The offsets are code points. In UTF-8 the first segment starts 12 bytes later: P1's ’ “ ” — – —
+    # are three bytes each (12 extra).
+    assert len(SOURCE[:111].encode("utf-8")) == 123
 
 
 @pytest.mark.parametrize("router_name", list(ROUTERS))

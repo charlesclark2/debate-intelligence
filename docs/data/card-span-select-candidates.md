@@ -204,7 +204,8 @@ holds a dev detail of the same name:
 uv run --frozen scripts/compare_card_span_reports.py --baseline ${B} --candidate ${R}/dev-replays/card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6__dev.json --split dev --detail ${R}/noise-select-1.1.0-medium/detail --detail ~/.debate-intelligence/hybrid-select-5-5-medium/detail --snapshots ~/.debate-intelligence/golden-snapshots
 ```
 
-Each committed candidate report reproduces from its cassettes, here 1.2.0 at high:
+Each committed candidate report reproduces from its cassettes, here 1.2.0 at high, from `54f73ad`; dev
+refuses to replay them since ([card-span-committed-reports.md](card-span-committed-reports.md)):
 
 ```zsh
 uv run --frozen scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6.json --cassettes ${R}/select-1.2.0-high/cassettes --detail ${R}/select-1.2.0-high/detail

@@ -1,4 +1,4 @@
-# TASK v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word - Every cut starts at its paragraph's first word, typed or not
+# TASK v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word - A cut starts at its paragraph's first word and ends at its last, typed or not
 # Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,10 +12,14 @@ metadata:
     debate/release: v1.5
     debate/epic: v1-e09-v1-quality-pilot
   annotations:
-    debate/title: "Every cut starts at its paragraph's first word, typed or not"
+    debate/title: "A cut starts at its paragraph's first word and ends at its last, typed or not"
 spec:
   # Filed by the PM, 2026-12-16, from v1-e09-t17's Q11 A (session report, Follow-up work) and the
   # coach's C5: no card starts mid-paragraph.
+  # PM rulings, 2026-12-17 (session report, "PM rulings, 2026-12-17"): Q1 B, the move covers the
+  # start and the end, for every card.select version, and not the one stretch; Q2 A, card.markup is
+  # asked about the moved cut; Q3 A, the harness script and the two card.markup fixture directories
+  # join the packages. ac1, ac2 and the title were amended with them.
   description: >-
     The coach's C5 says a card starts at a paragraph's first word. v1-e09-t17 carries it in the
     type block only, so an untyped cut (card.select 1.2.0 unchanged) can still start at a
@@ -26,7 +30,11 @@ spec:
     and is one stretch (paragraphs 1, 3 and 7 are cut as 1 to 7); on 1.2.0 at high, 24 of 30
     cuts already fit. Before building, the session proposes whether the move also covers the end
     and the one stretch, with the replayed counts for each, and the PM rules. The task says how
-    every committed report the move re-scores is replayed or marked as a record.
+    every committed report the move re-scores is replayed or marked as a record. The PM ruled
+    start and end (2026-12-17): the last passage also moves forward to its paragraph's last word,
+    and card.markup is asked about the moved cut. A cut of several passages is not joined into
+    one; that is a known limit, recorded in docs/data. The harness refuses to replay a committed
+    report that holds a card cut partway through a paragraph.
   priority: 2
   constraints:
     packages:
@@ -35,6 +43,9 @@ spec:
       - packages/debate_core/tests
       - tests/evals/card_spans
       - tests/evals/baselines/card_spans
+      - scripts/run_card_span_eval.py
+      - tests/fixtures/model_outputs/card.markup
+      - tests/fixtures/model_cassettes/card.markup
       - docs/data
     forbidden:
       - Changing a card.select or card.markup prompt, route or effort
@@ -47,15 +58,17 @@ spec:
   acceptanceCriteria:
     - id: ac1
       description: >-
-        Every cut's first passage starts at its paragraph's first word, for every
-        card.select version, by tests shown failing first, with no change to the cut's text.
+        Every cut's first passage starts at its paragraph's first word, and its last passage
+        ends at its paragraph's last, for every card.select version, by tests shown failing
+        first, moving offsets only: the evidence is still the snapshot's own characters.
     - id: ac2
       description: >-
         The replayed count of moved cards on the 30 golden cards is recorded in docs/data
         (ld-003 expected on 1.2.0 at high), and the CQ2 extension is built only as the PM
-        rules.
+        rules: the end is built, the one stretch is not, and what that leaves (untyped cuts of
+        several passages) is recorded there as a known limit.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan
@@ -69,8 +82,8 @@ metadata:
     debate/epic: v1-e09-v1-quality-pilot
 spec:
   description: >-
-    CardSelector moves every cut's first passage back to its paragraph's first word, offsets
-    only, measured by replay.
+    CardSelector moves every cut's first passage back to its paragraph's first word and its last
+    passage forward to its paragraph's last, offsets only, measured by replay.
   goalRef:
     name: v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word
   graph:
@@ -79,8 +92,8 @@ spec:
         kind: Task
         name: Cut starts at paragraph
         description: >-
-          CardSelector moves every cut's first passage back to its paragraph's first word,
-          offsets only, measured by replay.
+          CardSelector moves every cut's first passage back to its paragraph's first word and
+          its last passage forward to its paragraph's last, offsets only, measured by replay.
         estimatedEffort: 3h
         acceptanceCriteria:
           - type: test_passes

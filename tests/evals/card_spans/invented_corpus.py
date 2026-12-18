@@ -97,9 +97,9 @@ class InventedCard:
     select_rationale: str
     markup_rationale: str
     refuse_selection: bool = False
-    model_passage: tuple[int, int, int, int | None] | None = None
-    """The model's one passage as (first paragraph, start offset, last paragraph, end offset), when it
-    is not `model_paragraphs` whole: how a card answers with a boundary inside a word."""
+    model_passages: tuple[tuple[int, int, int, int | None], ...] | None = None
+    """The model's passages, each as (first paragraph, start offset, last paragraph, end offset), when they
+    are not `model_paragraphs` whole: how a card answers with an edge inside a word or a paragraph."""
     reprompt_underline: tuple[tuple[int, str], ...] | None = None
     """The underline `card.markup` 1.3.0 answers when asked again (v1-e09-t13); None: no second answer."""
     reprompt_highlight: tuple[tuple[int, str], ...] = ()
@@ -123,13 +123,11 @@ class InventedCard:
         return offset + start, offset + end
 
     def select_answer(self) -> dict[str, Any]:
-        first, last = self.model_paragraphs
-        start, end = 0, None
-        if self.model_passage is not None:
-            first, start, last, end = self.model_passage
+        whole = (self.model_paragraphs[0], 0, self.model_paragraphs[1], None)
         return {
             "passages": [
                 {"first_paragraph": first, "last_paragraph": last, "start_offset": start, "end_offset": end}
+                for first, start, last, end in self.model_passages or (whole,)
             ],
             "tag": {
                 "text": self.tag,
@@ -250,13 +248,24 @@ POLICY_CARD: Final = InventedCard(
     markup_rationale="The marks keep the installation itself.",
 )
 
-LD_INSIDE_WORDS_CARD: Final = InventedCard(**{**LD_CARD.__dict__, "model_passage": (2, 5, 2, 70)})
-"""The LD card again, its passage starting at "s|ubsidy" (offset 5) and ending at "vall|ey" (70).
+LD_INSIDE_WORDS_CARD: Final = InventedCard(
+    **{**LD_CARD.__dict__, "model_passages": ((2, 0, 2, 2), (2, 14, 2, None))}
+)
+"""The LD card again, cut as two passages whose edges between them fall inside words: "Th|e" (offset 2)
+and "pr|ogram" (14). Its outer edges are the paragraph's own, so only the word snap changes it: from
+v1-e09-t25 on a cut's first start and last end are paragraph edges at every version.
 
 Paragraph 2 is "The"0-3 "subsidy"4-11 "program"12-19 "added"20-25 "twelve"26-32 "hundred"33-40
-"seasonal"41-49 "jobs"50-54 "across"55-61 "the"62-65 "valley"66-72 ".". As answered, the passage holds
-56 scored characters ("ubsidy" to "vall"); widened to whole words, 4 to 72, it holds 59 ("subsidy" to
-"valley"), the whole paragraph's 63 less "The" and the full stop.
+"seasonal"41-49 "jobs"50-54 "across"55-61 "the"62-65 "valley"66-72 ".": 63 scored characters. As
+answered, the cut holds 53 (all but "e", "subsidy" and "pr"); widened to whole words it holds 56 (all
+but "subsidy"), in one piece from "program" on, so the marked words lie inside it at either version.
+"""
+
+LD_PARTWAY_CARD: Final = InventedCard(**{**LD_CARD.__dict__, "model_passages": ((2, 13, 2, 53),)})
+"""The LD card again, answered from "p|rogram" (13) to "job|s" (53): partway through its paragraph at
+both ends, and inside a word at both. Snapped to whole words it runs from "program" (12) to "jobs" (54)
+and holds 37 scored characters (7, 5, 6, 7, 8 and 4), as card.select 1.1.0 cut it before v1-e09-t25;
+since then it is the whole paragraph at every version, 63.
 """
 
 LD_REPROMPTED_CARD: Final = InventedCard(

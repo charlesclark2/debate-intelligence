@@ -1,20 +1,22 @@
 """`scripts/compare_card_span_reports.py` end to end, over the invented corpus (v1-e09-t15).
 
-Two arms on the same two dev cards, as in `test_round_summary.py`: a 1.0.0 baseline whose LD passage
-starts and ends inside a word, and a 1.1.0 round that snaps it to whole words. Every figure is worked
-out by hand from the invented paragraphs (`docs/process/working-agreements.md` §6):
+Two arms on the same two dev cards, as in `test_round_summary.py`: a 1.0.0 baseline whose LD card
+is two passages with an edge inside a word each, and a 1.1.0 round that snaps them to whole words.
+Every figure is worked out by hand from the invented paragraphs
+(`docs/process/working-agreements.md` §6):
 
 * **LD** ("The subsidy program added twelve hundred seasonal jobs across the valley.", 63 scored
-  characters, 11 words, all the coach's selection). The model selects 56 characters at 1.0.0 and 59
-  at 1.1.0, all the coach's: selection F1 112/119, then 118/122. In words, both runs hold 10 of the
-  11 ("The" is out; "valley." is 4 or 6 of its 7 characters, at least half): F1 20/21 in both. The
-  coach and the model underline "added twelve hundred seasonal jobs" (30 characters, 5 words).
+  characters, 11 words, all the coach's selection). The model selects 53 characters at 1.0.0 and 56
+  at 1.1.0, all the coach's: selection F1 106/116, then 112/119. In words, both runs hold 10 of the
+  11 ("subsidy" is out; "The" is 2 or 3 of its 3 characters and "program" 5 or 7 of its 7, at least
+  half): F1 20/21 in both. The coach and the model underline "added twelve hundred seasonal jobs" (30
+  characters, 5 words).
 * **PF** (paragraph 2, 64 characters and 11 words, is the coach's; the model selects paragraphs 2 and
   3, 117 characters and 21 words). Selection F1 128/181 in characters, 11/16 in words. The coach
   underlines 48 characters (9 words); the model 28 of them (5 words) and 26 more (5): underline
   recall 28/48, F1 56/102 in characters and 10/19 in words.
 
-The two arms differ only in LD's characters, so only selection F1 moves, by (118/122 - 112/119) / 2.
+The two arms differ only in LD's characters, so only selection F1 moves, by (112/119 - 106/116) / 2.
 """
 
 from __future__ import annotations
@@ -47,7 +49,7 @@ import run_card_span_eval as harness  # noqa: E402
 BASELINE_STEM: Final = "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6"
 ROUND_STEM: Final = "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev"
 BOTH_DEV: Final = {"ld-901": "dev", "pf-901": "dev"}
-LD_F1: Final = (112 / 119, 118 / 122)
+LD_F1: Final = (106 / 116, 112 / 119)
 PF_F1: Final = 128 / 181
 INVENTED_WORDS: Final = ("subsidy", "seasonal", "dredging", "offshore", "Pilots", "countryside", "sediment")
 
@@ -166,14 +168,14 @@ def test_token_level_f1_is_paired_beside_the_character_level_and_sees_no_gain(
 def test_the_underline_ratio_is_each_arm_s_median_beside_the_coach_s(
     arms: tuple[InventedWorld, Path, Path, Path],
 ) -> None:
-    """LD: 30 of 56 (then 59) against the coach's 30 of 63; PF: 54 of 117 against 48 of 64. Two cards,
+    """LD: 30 of 53 (then 56) against the coach's 30 of 63; PF: 54 of 117 against 48 of 64. Two cards,
     so each median is the mean of the two."""
     ratio = _compare(arms)["underline_ratio"]
 
     assert ratio["coach_share"] == pytest.approx((30 / 63 + 48 / 64) / 2)
-    assert ratio["baseline"]["model_share"] == pytest.approx((30 / 56 + 54 / 117) / 2)
-    assert ratio["candidate"]["model_share"] == pytest.approx((30 / 59 + 54 / 117) / 2)
-    assert ratio["baseline"]["ratio"] == pytest.approx(((30 / 56) / (30 / 63) + (54 / 117) / (48 / 64)) / 2)
+    assert ratio["baseline"]["model_share"] == pytest.approx((30 / 53 + 54 / 117) / 2)
+    assert ratio["candidate"]["model_share"] == pytest.approx((30 / 56 + 54 / 117) / 2)
+    assert ratio["baseline"]["ratio"] == pytest.approx(((30 / 53) / (30 / 63) + (54 / 117) / (48 / 64)) / 2)
 
 
 def test_each_arm_is_broken_down_by_card_type_with_its_role_agreement(

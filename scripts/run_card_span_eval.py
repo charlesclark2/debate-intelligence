@@ -46,16 +46,15 @@ fields (model, profile, region, max_tokens, temperature) and the split from the 
 that this checkout cuts with the prompt versions and bodies the report records, replays, and compares
 the result with the report: "this replay reproduces <report>" and exit 0, or exit 2. It writes no
 report, so the committed one stands; the local detail is written as usual. `--route` or `--split`
-that contradicts the report, or `--model-mode record`, is refused. Both committed baselines:
+that contradicts the report, or `--model-mode record`, is refused. Which committed reports this checkout
+replays is in `docs/data/card-span-committed-reports.md`. Both 1.0.0 baselines and the promoted 1.1.0
+report (v1-e09-t11, from v1-e09-t09's cassettes root) are records that do not replay from it (below),
+and these three commands stop; run from `54f73ad` they reproduce:
 
     uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
 card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json
     uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
 card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json
-
-The promoted 1.1.0 report (v1-e09-t11), from v1-e09-t09's cassettes root. Since v1-e09-t13 it and
-Sonnet 4.6's baseline are records that do not replay from this checkout (below), and these two
-commands stop; run from `54f73ad` they reproduce:
 
     uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
 card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --cassettes \
@@ -65,12 +64,13 @@ card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --cassette
 `CardSelector` widens the model's markup spans to whole words and merges overlapping same-style spans
 before the guard; a report names the revision of that snap and merge its cut ran
 (`run.markup_snap_and_merge`; none in a report written before it). A report cut with the revision
-this checkout runs at its `card.markup` version reproduces, figure for figure: every 1.0.0 baseline,
-which no snap touches. One cut with another, as v1-e09-t09's 1.1.0 and 1.2.0 rounds were, is a record
-of what was recorded: `--as-recorded` replays it to the end, every call answered from its cassettes,
-does not compare its figures, and compares the replay instead with its replayed report beside it,
-`<report stem>__replayed.json` (`run.replay_of` names the record), when there is one; exit 0, or 2
-when the replayed report does not reproduce. `--write-replayed` writes that replayed report and its
+this checkout runs at its `card.markup` version reproduces, figure for figure, unless its cassettes do not
+answer this checkout's calls (the two reasons below). One cut with another, as v1-e09-t09's 1.1.0 and 1.2.0
+rounds were, is a record of what was recorded: `--as-recorded` replays it to the end, every call answered
+from its cassettes, does not compare its figures, and compares the replay instead with its replayed report
+beside it, `<report stem>__replayed.json` (`run.replay_of` names the record), when there is one; exit 0, or
+2 when the replayed report does not reproduce.
+`--write-replayed` writes that replayed report and its
 Markdown beside the record, which stays as it was. A plain replay never overwrites a record, and never
 compares itself with a recording cut with another revision; both stop with exit 2. The three replayed
 reports are written from the round's cassette root:
@@ -91,6 +91,15 @@ and both digests); `--write-replayed` is refused with it. Such a report is a rec
 recorded: it replays from a commit whose repairs carry its schema (`54f73ad`, dev before v1-e09-t13's
 merge, for the 13), and is recorded again only on the PM's ruling. A run that repaired prints the
 schemas, one line per prompt.
+
+**The same, for a card cut partway through a paragraph** (v1-e09-t25). `CardSelector` moves every cut to
+its first paragraph's start and its last paragraph's end, and `card.markup` is asked about the moved cut,
+so the markup recorded for a card cut partway through a paragraph answers no call this checkout makes. A
+report records how many such cards its run has (`run.cards_cut_partway_through_a_paragraph`; a run with
+none, as every run since is, has no such key). `--as-recorded` refuses a report that has any before it
+replays anything, and `--write-replayed` with it, naming this reason beside the schema's when a report has
+both. Seven committed reports that replayed until then stop for it; they replay from `c93d294`, dev before
+v1-e09-t25's merge.
 
 **The card's type, and samples** (v1-e09-t17). A `card.select` version that reads a card's type
 (1.4.0 on) is given each card's from `--card-types` (the coach's, `tests/evals/card_spans/card_types.json`
@@ -337,6 +346,9 @@ class RecordedReplay:
     repair_schemas: Mapping[str, str] = field(default_factory=dict[str, str])
     """For each prompt the run repaired, the SHA-256 of the answer schema its repairs carried; none for a
     run that repaired nothing, or a report written before v1-e09-t23."""
+    cards_cut_partway: int = 0
+    """How many of the run's cards were cut partway through a paragraph, which this checkout cuts none
+    (v1-e09-t25); 0 for a report that names no count."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -360,6 +372,7 @@ def recorded_replay(report: Path) -> RecordedReplay:
             },
             sample=run.get("sample"),
             repair_schemas=dict(run.get("repair_schemas") or {}),
+            cards_cut_partway=int(run.get("cards_cut_partway_through_a_paragraph") or 0),
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise SetupError(f"{report} is not a card span report this harness can replay: {error!r}") from error
@@ -374,7 +387,8 @@ def reproduces_from_this_checkout(recorded: RecordedReplay) -> bool:
     """Whether this checkout's replay of a report must reproduce its figures (v1-e09-t10).
 
     It must when the report's cut ran the markup snap and merge this checkout runs at the report's
-    `card.markup` version: none at 1.0.0, so every baseline from before v1-e09-t10 still reproduces.
+    `card.markup` version, and its cassettes answer this checkout's calls
+    (:func:`replays_from_this_checkout`, which :func:`replay_state` asks first).
     A report cut with another (v1-e09-t09's 1.1.0 and 1.2.0 rounds, cut with none) is a record of what
     was recorded, and its replay by this checkout is the replayed report beside it.
     """
@@ -393,8 +407,9 @@ class ReplayState(StrEnum):
     RECORD = "a record, replayed beside it"
     """Cut with another markup snap and merge: replayed to the end, compared with its replayed report."""
     DOES_NOT_REPLAY = "a record that does not replay from this checkout"
-    """Its repairs carried an answer schema this checkout's repairs do not, so its `model.repair`
-    cassettes answer none of this checkout's repairs: refused before any replay."""
+    """Its repairs carried an answer schema this checkout's repairs do not, or its run cut cards partway
+    through a paragraph and asked `card.markup` about cuts this checkout does not make: its cassettes do
+    not answer this checkout's calls, and it is refused before any replay."""
 
 
 def checkout_repair_schema(prompt_id: str, version: str) -> str:
@@ -423,8 +438,39 @@ def repair_schema_mismatches(recorded: RecordedReplay) -> list[tuple[str, str, s
 
 
 def replays_from_this_checkout(recorded: RecordedReplay) -> bool:
-    """Whether this checkout's cassette keys can answer every call the report's run made (v1-e09-t23)."""
-    return not repair_schema_mismatches(recorded)
+    """Whether this checkout's cassette keys can answer every call the report's run made (v1-e09-t23):
+    its repairs carried this checkout's schemas, and no card was cut partway through a paragraph
+    (v1-e09-t25)."""
+    return not _why_it_does_not_replay(recorded)
+
+
+def _why_it_does_not_replay(recorded: RecordedReplay) -> list[tuple[str, str]]:
+    """Each reason this checkout cannot answer the run's calls, with what it means for its cassettes."""
+    reasons: list[tuple[str, str]] = []
+    mismatches = repair_schema_mismatches(recorded)
+    if mismatches:
+        carried = "; ".join(
+            f"its {prompt_id} repairs carried the answer schema {recorded_digest}, and this checkout's carry "
+            f"{checkout}"
+            for prompt_id, recorded_digest, checkout in mismatches
+        )
+        reasons.append(
+            (
+                carried,
+                "A repair's cassette key covers the schema it carries, so its model.repair cassettes answer "
+                "none of this checkout's repairs.",
+            )
+        )
+    if recorded.cards_cut_partway:
+        reasons.append(
+            (
+                f"its run cut cards partway through a paragraph ({recorded.cards_cut_partway}), and this "
+                "checkout cuts none",
+                "card.markup is asked about the cut, so its card.markup cassettes for those cards answer "
+                "none of this checkout's calls.",
+            )
+        )
+    return reasons
 
 
 def replay_state(recorded: RecordedReplay) -> ReplayState:
@@ -518,18 +564,12 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
             f"{report} was recorded with {named}; this checkout has not got those versions with those "
             "bodies, so its cassettes do not answer this checkout's calls"
         )
-    mismatches = repair_schema_mismatches(recorded)
-    if mismatches:
-        carried = "; ".join(
-            f"its {prompt_id} repairs carried the answer schema {recorded_digest}, and this checkout's carry "
-            f"{checkout}"
-            for prompt_id, recorded_digest, checkout in mismatches
-        )
+    reasons = _why_it_does_not_replay(recorded)
+    if reasons:
         raise SetupError(
-            f"{report} does not replay from this checkout: {carried}. A repair's cassette key covers the "
-            "schema it carries, so its model.repair cassettes answer none of this checkout's repairs. It is "
-            "a record of what was recorded: replay it from a commit whose repairs carry that schema, or "
-            "record it again"
+            f"{report} does not replay from this checkout: {'; '.join(reason for reason, _ in reasons)}. "
+            f"{' '.join(meaning for _, meaning in reasons)} It is a record of what was recorded: replay it "
+            "from a commit that repairs and cuts as its run did, or record it again"
         )
     if arguments.write_replayed and reproduces_from_this_checkout(recorded):
         raise SetupError(f"{report} reproduces from this checkout; it needs no replayed report")
@@ -987,6 +1027,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         prompt_routes=prompt_routes,
         sample=arguments.sample,
         repair_schemas=repair_schemas,
+        cards_cut_partway_through_a_paragraph=sum(run.cut_partway for run in runs),
     )
     report = build_report([run.result for run in runs], info)
     stem = report_stem(prompts, stem_model(route, prompt_routes), arguments.split)

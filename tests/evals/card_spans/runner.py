@@ -41,6 +41,7 @@ from debate_core.application.card_selection import (
     CARD_SELECT_VERSION,
     CardSelector,
     MarkupOutcome,
+    snaps_selection,
 )
 from debate_core.application.card_service import CardService
 from debate_core.application.card_types import CardFailureReason, CutRequest
@@ -66,6 +67,7 @@ from debate_core.domain.model_contracts import (
 )
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
+from debate_core.evidence.paragraph_edges import cut_partway_through_a_paragraph
 from debate_core.evidence.selection_contract import CardSelection, GeneratedCardMarkup, GeneratedCardSelection
 from debate_core.evidence.word_edges import boundaries_inside_words
 from debate_core.integrations.models.prompt_registry import PromptRegistry
@@ -242,7 +244,10 @@ class CardRun:
     snapshot: SourceSnapshot
     verifier_codes: tuple[str, ...] = field(default=())
     snap_moved_boundaries: int = 0
-    """How many passage starts and ends the selection snap moved to a word's edge (v1-e09-t09)."""
+    """How many passage starts and ends the selection snap moved to a word's edge (v1-e09-t09); the move
+    to the paragraphs' edges after it (v1-e09-t25) is not counted."""
+    cut_partway: bool = False
+    """Whether the card was cut partway through a paragraph, as `CardSelector` cuts none since v1-e09-t25."""
     underline_share: UnderlineShare | None = None
     """The markup answer's first and kept underline share, from `card.markup` 1.3.0 (v1-e09-t13)."""
 
@@ -406,10 +411,14 @@ async def _cut(
     )
     answer = _answer(text, selector.selected, selector.marked)
     answered = router.selections[first_selection:]
+    numbered = NumberedSnapshot(text)
     snap_moved = (
-        boundaries_inside_words(answered[-1], NumberedSnapshot(text))
-        if answered and selector.selected is not None and selector.selected.selection != answered[-1]
+        boundaries_inside_words(answered[-1], numbered)
+        if answered and selector.selected is not None and snaps_selection(versions.select)
         else 0
+    )
+    cut_partway = selector.selected is not None and cut_partway_through_a_paragraph(
+        selector.selected.selection, numbered
     )
     marks = (
         None
@@ -448,6 +457,7 @@ async def _cut(
         snapshot=snapshot,
         verifier_codes=verifier_codes,
         snap_moved_boundaries=snap_moved,
+        cut_partway=cut_partway,
         underline_share=_underline_share(selector.outcome),
     )
 

@@ -101,6 +101,9 @@ class RunInfo:
     repair_schemas: Mapping[str, str] | None = None
     """For each prompt the run repaired, the SHA-256 of the answer schema its `model.repair` calls
     carried (v1-e09-t23); a run that repaired nothing has no `repair_schemas` key."""
+    cards_cut_partway_through_a_paragraph: int = 0
+    """How many of the run's cards were cut partway through a paragraph (v1-e09-t25); a run with none, as
+    every run since is, has no such key."""
 
 
 def _mean(values: Sequence[float | None]) -> float | None:
@@ -223,6 +226,11 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
             **({"replay_of": run.replay_of} if run.replay_of is not None else {}),
             **({"sample": run.sample} if run.sample is not None else {}),
             **({"repair_schemas": dict(sorted(run.repair_schemas.items()))} if run.repair_schemas else {}),
+            **(
+                {"cards_cut_partway_through_a_paragraph": run.cards_cut_partway_through_a_paragraph}
+                if run.cards_cut_partway_through_a_paragraph
+                else {}
+            ),
         },
         "prompts": [dict(prompt) for prompt in run.prompts],
         "route": dict(run.route),

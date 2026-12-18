@@ -424,8 +424,8 @@ Dates and results only: no account ids, no user names (this repository is public
 | F6 `prompt-promotion` required, read back | 2026-12-18 | PASS. The read-back lists all five checks. |
 | F7 `prod-deploy` at the merge, the invoker line | 2026-12-18 | PASS. `a42b615`, a clean tree, `1`. |
 | F8 prod plan, the PM's read | 2026-12-18 | `4 to add, 4 to change, 0 to destroy`, as expected. `PLAN OK`, 12 removed, none added, 6 changes outside `module.bedrock_access`. The PM read it: GO. |
-| F9 apply, then `No changes.` | | |
-| After F9: the coach confirms the alerts subscription, `Confirmed` | | |
+| F9 apply, then `No changes.` | 2026-12-18 | PASS. `4 added, 4 changed, 0 destroyed`, then `No changes.` The applied alerts policy: 8 rules and 2 alarms publish, `launch-refused` among them, nothing else. |
+| After F9: the coach confirms the alerts subscription, `Confirmed` | 2026-12-18 | PASS. `Confirmed`. |
 | F10 prod site, smoke, consent references | | |
 | F11, F12 prod profile, first calls | | |
 | The hand publish (`v1-e40-t16`) | | |

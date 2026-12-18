@@ -820,6 +820,26 @@ the ruling reached the session, recorded unchanged:
 > the subscription shows Confirmed. Then continue to F12 and send the PM the record of prod's first
 > Bedrock calls before F13.
 
+### F9: applied, and the alerts subscription is confirmed
+
+On 2026-12-18 the operator applied the saved plan: `Apply complete! Resources: 4 added, 4 changed, 0
+destroyed.` The plan run after it read `No changes. Your infrastructure matches the configuration.`
+
+**The applied alerts policy** (the PM's check on item 7), read from SNS and compared with the
+expected publishers:
+
+```text
+TheseRulesPublish: credentials-key-changed, credentials-secret-policy-changed, launch-refused, login-role-changed, login-stopped, login-task-changed, password-read, run-stopped
+TheseAlarmsPublish: run-late, schedule-failed
+POLICY OK: 8 rules and 2 alarms publish, launch-refused among them; nothing else
+```
+
+Each name carries the prefix `debate-prod-caselist-`. The check also holds each statement to
+`sns:Publish`, its one AWS service, the alerts topic and the expected conditions.
+
+**The subscription.** The coach followed the link in AWS's email, and the check printed `Confirmed`.
+T2's two deviations are closed.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

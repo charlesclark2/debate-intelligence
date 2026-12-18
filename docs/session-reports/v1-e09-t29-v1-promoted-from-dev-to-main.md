@@ -755,6 +755,13 @@ among the passes.
 The five skipped are `slow-tests` (push and pull request), and `coverage`, `test-durations` (both
 pull request) and `dispatch-ci`.
 
+### F4: the back-merge check before the merge passes
+
+On 2026-12-18 the operator dispatched *Back-merge main into dev* from `dev` (run 50319991053). Both
+jobs finished green, and the first found nothing on `main` that `dev` lacks. Read again after it,
+#1067's checks were 45 successful, 5 skipped, none failing. `dev` was at `c93d294` and `main` at
+`47a9e62`, both unmoved since F1.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

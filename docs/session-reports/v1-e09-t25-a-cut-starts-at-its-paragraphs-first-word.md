@@ -153,6 +153,14 @@ For information: the move reaches prod's cuts at the next promotion (Q1's counts
 config/promoted.yaml's report was measured without it. That report is already a record.
 ```
 
+## PM rulings, 2026-12-17
+
+| Question | Ruling | What it means here |
+|---|---|---|
+| Q1, what the move covers | **B** | Start + end, for every card.select version. ac1 and the title name both. What B leaves (untyped cuts of several passages still break CQ2, on 4 or 5 of 30 cards on 1.2.0 at high) is a known limit in `docs/data` and a follow-up for the next PM batch. |
+| Q2, what card.markup is asked about | **A** | The moved cut. |
+| Q3, packages | **A** | `scripts/run_card_span_eval.py` and the two `card.markup` fixture directories are added. The harness refuses a report the move changed, by a new key counting its cards cut partway through a paragraph. |
+
 ## Plan nodes
 
 <!-- One row per Plan graph node, in the order they were completed. -->

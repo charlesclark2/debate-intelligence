@@ -22,6 +22,10 @@ spec:
     as v1-e39-t10's does): sign in as a granted synthetic student, cut from one sentence and one
     link, copy, download, hit the student cap, and see the coach's off switch refuse. Costs and
     times are recorded as counts in docs/data, never the sentences.
+    (PM amendment 2026-12-17, from the rulings on v1-e42-t01.) The journey records each job's cost,
+    time, articles tried and outcome code, which replace ADR-0021's $0.10 estimate, and how many
+    publishers refused the worker's AWS address. Nothing is done to get around a refusal. Dev runs
+    prod's routes and prompts (Q6), so no Anthropic API key is needed.
   priority: 2
   constraints:
     packages:
@@ -46,6 +50,11 @@ spec:
     - id: ac2
       description: >-
         The dev journey has run and its counts, costs and times are recorded (operator).
+    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+    - id: ac3
+      description: >-
+        The record gives the cost per job and the number of articles refused to the worker's AWS
+        address, beside ADR-0021's estimate (operator).
 status:
   phase: Pending
 ---

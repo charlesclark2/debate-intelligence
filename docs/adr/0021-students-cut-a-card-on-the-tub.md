@@ -1,0 +1,485 @@
+# ADR-0021: Students cut a card on the tub — a worker function, a reservation before every job, a cutting group, and a link from the team website
+
+- Status: Accepted
+- Date: 2026-12-17; accepted 2026-12-17 by the PM
+- Deciders: Charlie Clark (coach and product owner), on the PM's review
+- Architecture references:
+  - [§5 AWS Cloud Architecture](../architecture/architecture_proposal.md#5-aws-cloud-architecture)
+  - [§8 Evidence Integrity and Provenance](../architecture/architecture_proposal.md#8-evidence-integrity-and-provenance)
+  - [§12 V2 Detailed Architecture](../architecture/architecture_proposal.md#12-v2-detailed-architecture)
+  - [§14 Security, Privacy, and Student Safety](../architecture/architecture_proposal.md#14-security-privacy-and-student-safety)
+  - [§15 Reliability, Observability, and Cost Controls](../architecture/architecture_proposal.md#15-reliability-observability-and-cost-controls)
+
+## Context
+
+Students search, copy and download cards on the tub ([ADR-0019](0019-student-search-pilot-stack-sign-in-and-hosting.md)).
+Only the coach can cut a new one, from the command line. Release v1.9
+([E42](../../plan_specs/v1/e42-student-web-card-cutting/epic.yaml)) lets a student paste an argument
+sentence, or an article link, and get back a cut card from the same pipeline.
+
+This record decides eight things: the job's shape, the spending caps, who may cut, the limits
+against abuse, what data goes where, how a web-cut card is shown, which models and prompts it uses,
+and how students reach the tub from the team website. Tasks `t02` to `t06` build against it. Where it
+changes what one of them says, [What each E42 task builds](#what-each-e42-task-builds) names the
+change for the PM. The open choices are numbered questions, with a recommendation each, in the
+[proposal](../session-reports/v1-e42-t01-web-cutting-adr-and-proposal.md#proposal). The text below is
+written as if every recommendation were taken; a different ruling changes this record before it is
+accepted.
+
+**What the decision has to fit:**
+
+- **The tub answers within 30 seconds.** Its function times out at 30 s, matching CloudFront's
+  default origin timeout. A find and cut takes about a minute (`v1-e08-t31`) and has no upper bound
+  below several minutes: one model call may run 600 s and one publisher may ask the fetcher to wait
+  120 s.
+- **The tub's function writes nothing and calls no model.** Its role is asserted entry by entry in
+  Terraform tests. The data-use policy's E39 gate depends on that.
+- **Model spend has a ceiling in each environment:** $10 a day and $100 a month. The ledger behind it
+  is a set of local files on the machine that ran the command, so a worker in AWS and the coach's Mac
+  cannot see each other's spending.
+- **Evidence integrity is absolute** ([ADR-0006](0006-exact-source-evidence-verification.md)). The
+  model returns paragraph ids and offsets. The card's words are copied from the article and checked
+  against it.
+- **The students are minors,** on school Chromebooks, behind a school web filter.
+- **V2 already specifies this feature** on a larger platform:
+  [E13's jobs](../../plan_specs/v2/e13-async-jobs/epic.yaml) and
+  [E14's web cut](../../plan_specs/v2/e14-web-cut-card/epic.yaml). This is the smallest version that
+  can ship in V1, and it should leave V2 little to undo.
+
+### What a cut costs
+
+Only one live find has its cost on record: the coach's, on 2026-12-14 (`v1-e08-t31`, ac3). The golden
+evaluation is the larger sample. It cuts the same way but starts from a known article, so it has no
+reading call.
+
+| Measurement | Cost |
+|---|---|
+| The one live find: the sentence read, 3 cards cut, 3 verified, one answer repaired | **$0.2215**, or $0.074 a card |
+| 30 golden cards on prod's route and prompts (Sonnet 4.6, `card.select` 1.1.0, `card.markup` 1.1.0) | $2.036, or **$0.068 a card** |
+| The same 30 cards, spread | median $0.052; 25 at or under $0.10; 27 at or under $0.15; highest $0.249 |
+
+**Planning figure: $0.10 a job.** That is one card plus an allowance for a first article that fails. It
+is an estimate until `t05` measures real jobs.
+
+The worst case is much higher than the actual cost. Before each call the budget guard holds the most
+the call could cost, which is the prompt's bytes at the input price plus the route's whole output
+allowance (16,384 tokens). Computed with the repository's own pricing code, one prod `card.select` call
+is held at:
+
+| Article size | 20 KB | 40 KB | 100 KB | 200 KB |
+|---|---|---|---|---|
+| Held before the call | $0.31 | $0.37 | $0.55 | $0.85 |
+
+So a job's limit must be several times its usual cost, or ordinary articles are refused.
+
+## Decision
+
+**A student's request becomes a job. The tub's function checks the grant and the limits, reserves the
+money and starts a second function. That worker runs the command line's own find and cut services and
+stores the result, and the student's page asks for the job's status until it is done.**
+
+This applies to release v1.9, in dev and prod. No part of it changes the search pages.
+
+### (1) The job: a worker function started asynchronously
+
+1. **The worker** is a new Lambda function, `debate-<env>-tub-cut`, built from its own container image
+   in `packages/debate_workers`. It runs on `arm64` with 2,048 MB and a timeout of **900 s**, and it
+   has reserved concurrency **3**. It has no function URL and no trigger other than the tub.
+2. **Starting a job.** `POST /cut` checks the request, writes the job record and the reservation in one
+   transaction ([(2)](#2-spending-reserved-before-the-job-held-again-before-each-call)), then invokes
+   the worker asynchronously with **the job's id and nothing else**. The answer is immediate: a
+   redirect to the job's page. A repeated click carries the same submission token and returns the same
+   job.
+3. **Lambda's queue, set to fail rather than repeat.** Retry attempts are 0 and the maximum event age is
+   600 s. Lambda's documentation says the same event can still arrive more than once, so the worker
+   first moves the record from `QUEUED` to `RUNNING` with a conditional write. A second delivery finds
+   it already claimed and stops, before any spending.
+4. **The job record** is an item in a new on-demand DynamoDB table, `debate-<env>-tub-cut`. It holds the
+   owner's Cognito subject, the input, the chosen topic and type, the state, the stage, times, the cost
+   and a failure code. States are `QUEUED`, `RUNNING`, `DONE` and `FAILED`, and the last two are final.
+5. **The result** (the card as JSON and the built `.docx`) goes to a new private bucket,
+   `debate-<env>-tub-cuts-<suffix>`, under the job's id. The tub's function reads it and serves it. No
+   browser gets an S3 address.
+6. **The page polls** `GET /cut/<job id>/status` every 3 seconds. It shows the stage: reading the
+   sentence, searching, reading an article, cutting, checking. If the student closes the page, the job
+   carries on, and the Cut a card page lists their recent jobs.
+7. **Only the owner reads a job.** Every read compares the job's owner with the session's subject. A
+   job that belongs to someone else answers exactly as one that does not exist.
+8. **Deadlines.** The worker starts no new article after 8 minutes and no model call it could not
+   finish before 14, and then ends the job as `FAILED` with "took too long". If a worker dies, the
+   status route reports the job as failed once it has been `QUEUED` for 11 minutes or `RUNNING` for 16.
+9. **What a job does.**
+   - *A sentence:* the sentence is read into queries, the article search runs, and the results are cut
+     in rank order until **one** card is verified, with at most **3** articles tried.
+   - *A link:* that one article is fetched and cut for the sentence the student gives with it. The
+     sentence is required, because the pipeline cuts an article *for* an argument.
+   - Both run the same `debate_core` services as `find` and `cut`. The worker adds only their wiring.
+
+**Permissions stay separate:**
+
+| | Tub function (added to what it has) | Worker |
+|---|---|---|
+| Job table | Read and write | Read and update |
+| Result bucket | Read | Write |
+| Worker function | Invoke, this one only | None |
+| Models | **None** | The inference profiles prod's routing file names, and no other |
+| Evidence bucket, Cognito | Unchanged | **None** |
+| Parameters | Unchanged | Its own provider keys, under `/debate-<env>-tub-cut/` |
+
+**Lambda's current maximum timeout is 1,800 s,** not the 900 s the task's spec assumed. 900 s is kept,
+because a student should not wait longer than that for one card.
+
+### (2) Spending: reserved before the job, held again before each call
+
+Two controls, one inside the other:
+
+- **Before the job**, the tub reserves the job's whole limit, **$0.75**, against the student's day, the
+  team's day and the team's month. All three are written with the job record in one DynamoDB
+  transaction. If any would pass its cap, nothing is written and no job starts. Two students racing for
+  the last dollars cannot both win, because the second transaction's condition fails.
+- **Before each model call**, the existing budget guard holds that call's worst case against the job's
+  $0.75. This is the CLI's `--max-cost`, unchanged. A model with no price is refused.
+
+When the job ends, the reservation is replaced by the actual cost. A job that dies keeps its full
+reservation for the day, so an unknown cost counts as the highest it could be. Days and months are
+America/Chicago's, as the budget's are.
+
+**Why $0.75.** Replaying the 30 golden cards against a limit, at an estimated 4 bytes a token, all 30
+finish under $0.75 and 26 under $0.50. At $0.75 the first call can take about 168 KB of article. A longer
+one is refused as too long.
+
+**The caps:**
+
+| | Dev | Prod, for the five pilot testers |
+|---|---|---|
+| Cuts a student may start in a day | 3 | 5 |
+| A student's day | $1.50 | $1.50 |
+| The team's day | $2 | $3 |
+| The team's month | $10 | $30 |
+
+At the planning figure, prod's month is about 300 cuts. `t06` sets the figures for the whole team from
+the pilot's tallies.
+
+**Staying under the environment's $10 and $100.** The web gets a fixed slice, and the command line's
+budget in that environment goes down by the same amount. In prod the CLI keeps $7 a day and $70 a month;
+in dev, $8 and $90. The two can then never pass $10 and $100 together, though neither can see the other's
+ledger. The month-to-date allowance does not apply to the web's slice: on the first of a month it would be
+about $1, enough for one job, and the $3 day already limits a runaway.
+
+**What a student sees:**
+
+| Situation | Message |
+|---|---|
+| Any time | "You have 3 cuts left today." Never dollars |
+| Their own cap | "You've used today's cuts. You can cut again tomorrow." |
+| The team's day or month | "The team has used its cuts for today." (or "this month") "Ask your coach if you need a card cut." |
+| Other jobs hold the last of the day's money | "Other cuts are running. Try again in a few minutes." |
+| Cutting is off | "Your coach has turned off card cutting for now." |
+
+A job that fails before any model call (a dead link, a paywall) gives the cut back. One that fails after
+a call counts.
+
+**The coach's switch** is one item in the job table, set with `tub cutting on|off` and shown by
+`tub cutting status`. The submission's transaction checks it, and the worker checks it again before it
+starts and before each article. Switching off therefore stops new jobs at once, and a running job ends
+before its next article. If the switch is missing, cutting is off. `tub cutting usage` prints jobs and
+dollars per day and per account. It cannot print a sentence, because it does not read one.
+
+### (3) Who may cut: a Cognito group the coach grants
+
+1. **A third marker group, `card-cutting`,** in the pool from ADR-0019 (d). It follows the pattern of
+   `email-second-factor`: it adds a permission and is not a role, so a student stays a `student`.
+2. **The coach grants it per student:** `tub users cutting <username> on|off`, or `--cutting` on
+   `tub users add`. `tub users list` shows who has it. The coach's `TubAccounts` permission set already
+   allows the group calls.
+3. **The grant reaches the session within five minutes,** because the app re-reads the groups when it
+   revalidates. Taking it away works the same way. For an immediate stop, use the switch.
+4. **Without the group,** the navigation shows no Cut a card link, and every cutting route answers 404.
+   The check is an access level on the route, beside the existing ones, so the authorization matrix
+   covers it.
+5. **The coach needs no grant** and counts against the team's caps.
+
+### (4) Limits against abuse
+
+All of these are checked before any model call, and the first five before a job exists:
+
+| Limit | Value |
+|---|---|
+| Jobs running per student | 1 |
+| Submissions per student per hour | 6, refused ones included |
+| Sentence | One line, 15 to 300 characters |
+| Link | `http` or `https`, at most 2,048 characters, the standard ports only, no user name or password in it |
+| Hosts refused by name | OpenCaselist, OpenEv, Tabroom and the team's own hosts |
+| Where a link may lead | Public internet addresses only, checked at every redirect |
+| Article | The existing robots, paywall and redirect rules, and a 5 MB download limit (the CLI's is 25 MB) |
+
+**The address check is new work.** Today's fetcher refuses `localhost` and private addresses written as
+numbers, but it does not look up what a *name* resolves to. On the coach's Mac that is a small risk. In a
+worker that accepts links from a web form, a name pointing at the function's own internal address would be
+fetched. The worker must resolve the name, refuse any address that is not public, and connect to the
+address it checked. No link is accepted before this exists.
+
+**The audit log** gains `cut-requested`, `cut-finished` and `cut-downloaded`, in the existing append-only
+group, kept 400 days. Copying a web-cut card writes `cut-copied`. Each holds the time, the account's
+opaque subject, the role, the job's id, whether the input was a sentence or a link, the outcome code and
+the cost. **None holds the sentence, the link, the article's title or any words from the card.** The job
+record does hold the sentence beside the opaque subject, never beside a username, and only for the
+retention in (5). The application log holds job ids, stages and codes.
+
+### (5) Data: what is sent, what is kept, for how long
+
+| Goes to | What | Why |
+|---|---|---|
+| Amazon Bedrock (Claude) | The sentence, the topic and the article's text | To write queries and choose the passage |
+| The search providers (OpenAlex, Crossref, Federal Register, GovInfo) | The 2 to 4 short queries; the sentence itself if the reading fails | To find articles |
+| The article's publisher | A request for the page, from an AWS address, under the project's user agent | To fetch it |
+
+**None of them is sent who asked.** No username, account id, school or team code is in a prompt, a query
+or a request.
+
+Bedrock's account retention mode is `none` in the three regions its profiles use, with no invocation
+logging (policy 1.19 and 1.20). AWS's page says that under `none` it "doesn't write your inputs or outputs
+to durable storage or share them with the model provider", with an exception for content its systems flag
+as child sexual abuse material.
+
+| Kept | For |
+|---|---|
+| The sentence or link, the card and its `.docx` | **7 days**, then no longer readable; erased by DynamoDB and S3 expiry within days after. Sooner if the student deletes the job |
+| The fetched article | Not kept. It exists in the worker's temporary folder while the job runs, and is deleted at the end |
+| The article's address, its SHA-256 and the retrieval date | With the card |
+| Spend counters per account | 400 days, as dollars and counts |
+| Audit records | 400 days, as ADR-0019 (e) |
+
+DynamoDB deletes an expired item "within a few days", so the app also refuses any job past its time.
+Removing a student's account deletes their jobs and results in the same command.
+
+This needs the data-use policy's next version, 1.25. The current policy covers disclosed and camp cards
+and puts fetched articles out of scope. The
+[draft text](../session-reports/v1-e42-t01-web-cutting-adr-and-proposal.md#draft-data-use-policy-version-125)
+is in the proposal. The policy file is unchanged until the coach approves it, and no student is granted
+cutting before then.
+
+### (6) The card: no added line in the copy, its origin on the page
+
+1. **A copied or downloaded card carries no provenance line** (policy 1.11): the tag, the cite and the
+   evidence, through the same copy code and Verbatim `.docx` writer as today.
+2. **The card's page shows where it came from:** the article's title, publication, author, date and link,
+   the date it was fetched, and this sentence: "An AI model chose this passage and wrote the tag. The
+   card's words were checked against the article." The cite's author and date are labelled as read from
+   the page, to be checked by the student.
+3. **Only a VERIFIED card can be copied or downloaded.** A card that fails the check is a failed job, "we
+   couldn't confirm the card's words against the article", and its text is not shown.
+4. **It is never labelled "Disclosed evidence".** It is not added to the search index, the evidence bucket
+   or another student's results.
+
+**Failures are named in plain words:** no article found; the page could not be reached; the site does not
+allow automated reading; the article is behind a paywall; the article is too long; nothing in it supports
+the sentence; the words could not be confirmed; it took too long; a cap; cutting is off.
+
+### (7) Models and prompts: prod's, in both environments
+
+1. **The worker uses `config/model_routing.prod.yaml` and the promoted prompts in dev and in prod.** Today
+   that is Bedrock only: Haiku 4.5 reads the sentence (`search.claim` 1.0.0), and Sonnet 4.6 selects
+   (`card.select` 1.1.0) and marks up (`card.markup` 1.1.0).
+2. **Why dev does not use dev's routes.** Dev's `card.select` runs on Anthropic's own API, with Sonnet 5.5.
+   Using it would put a second provider's key in AWS and send a sentence outside the retention setting in
+   (5). It would also make the dev journey test something students will not get.
+3. **The card type.** Prod refuses the typed prompt (`card.select` 1.4.0) today, so a type chosen there
+   would do nothing. The page therefore shows the type picker **only where a typed prompt is configured**,
+   which at first is nowhere. The types it will offer are uniqueness, link, internal link, impact and
+   answers. Kritik waits for `v1-e09-t24`.
+4. **How types reach students.** [`v1-e09-t30`](../../plan_specs/v1/e09-v1-quality-pilot/t30-promotion-gate-matches-a-hybrid-report.yaml)
+   lets the promotion gate accept dev's mix of models. A promotion then changes prod's routing file, and the
+   web follows it. **If that route is on Anthropic's own API, the web must not follow until** the coach
+   approves another policy version and the key has a home in AWS. The worker refuses a route whose
+   provider is not Bedrock, so a promotion cannot make that change by accident.
+
+### (8) The way in: a link on wfbdebate.com to tub.wfbdebate.com
+
+**Yes, students can reach the tub through the team website, and most of it is already built.** The tub's
+host is a subdomain of the team's domain, `tub.wfbdebate.com`. Opening it without a session already sends
+the student to sign in and then back to the page they asked for. What is missing is a link on the website.
+
+| Option | DNS | Certificate | CloudFront | Cognito | The site | Cost a month |
+|---|---|---|---|---|---|---|
+| **A. A "Debater login" link in the website's footer, to `tub.wfbdebate.com` (recommended)** | None | None | None | None | One small task and a deploy | $0 |
+| B. The same link in the header | None | None | None | None | The same, plus a header redesign: it holds nine links and has no room for a tenth | $0 |
+| C. The tub at `wfbdebate.com/tub` | None | None | A second origin and behaviour on the public site's distribution, with other headers, caching and methods | New callback and sign-out addresses | Its address-rewriting function must skip `/tub` | About $0, but large work |
+| D. A sign-in form or the tub embedded in the website | None | None | Relax the tub's framing rule | Allow passwords to be posted by a page | Breaks the site's no-form, no-script, no-embed policy | About $0 |
+
+**Decision: A.**
+
+- **The journey:** wfbdebate.com → "Debater login" → managed login at `auth.tub.wfbdebate.com` (username,
+  password, code) → the tub. Someone already signed in goes straight to the tub.
+- **The website is already prepared.** It has a "Debater login" label and a build flag, off by default and
+  pointing at `/app/`. With the flag on, the link renders in the full header, so the task moves it to the
+  footer and sets its address.
+- **Why not C.** The parents' pages and the students' tool would share one distribution, one origin and one
+  set of failures. ADR-0019 separated them on purpose, and the only gain is a tidier address.
+- **School filter.** Three names must be allowed on the Chromebooks: `wfbdebate.com`, `tub.wfbdebate.com`
+  and `auth.tub.wfbdebate.com`. The request to school IT is already an open pilot step.
+- **When.** The link is public, but only accounts the coach made can sign in. It goes live when the search
+  pilot opens to the whole team. It does not need web cutting.
+
+Two rules need the PM's word first: E36's task `t04` forbids an active login link "before the V2 app
+exists", and the website policy does not mention the tub and still names `wfbdebate.org` as the public
+site.
+
+### Cost
+
+For prod at 300 jobs a month, 90 seconds each:
+
+| Item | Quantity | A month |
+|---|---|---|
+| Models | Capped at $30; about $30 at 300 jobs × $0.10 | **at most $30.00** |
+| Worker compute | 300 × 90 s × 2 GB = 54,000 GB-s, inside the 400,000 free; $0.90 at $0.0000166667 if it were not | $0.00 |
+| DynamoDB, S3, image storage, logs | Thousands of small requests, megabytes of results, one more image | under $0.50 |
+| The website link | | $0.00 |
+
+The tub's $10 a month budget alarm does not watch models. The account's model budget does.
+
+### What V2 replaces, and what it keeps
+
+| Decision | V2 replaces it with | Kept |
+|---|---|---|
+| (1) Job | [`v2-e13-t01`](../../plan_specs/v2/e13-async-jobs/t01-job-model.yaml)'s `Job` and repository, [`t02`](../../plan_specs/v2/e13-async-jobs/t02-sqs-workers.yaml)'s SQS and Fargate workers, [`t03`](../../plan_specs/v2/e13-async-jobs/t03-card-job-workflow.yaml)'s Step Functions workflow, [`t05`](../../plan_specs/v2/e13-async-jobs/t05-job-status-api.yaml)'s status API with live events | The states' names, owner-only reads, the submission token. Nothing is migrated: jobs live 7 days |
+| (2) Spending | E19's production quotas, on a ledger every process shares. The fixed slice ends then | Reserve, hold, settle; the student's messages; the switch |
+| (3) Grant | Nothing at first: V2 keeps the pool | The group |
+| (4) Limits | Limits at V2's API; `v2-e13-t05` already requires the address check | The address check, in `debate_core`; the audit's fields |
+| (5) Data | A saved card library (E17), with its own retention and a new policy version | What is sent, and that no name goes with it |
+| (6) Card page | [`v2-e14-t04`](../../plan_specs/v2/e14-web-cut-card/t04-cut-card-flow.yaml) to `t06`: the Next.js page, an editor and export | No provenance line; only VERIFIED is offered |
+| (7) Routes | Nothing: V2 reads the same routing files | All of it |
+| (8) The way in | The link's address, if V2's app takes `/app/` on the team's domain | The link and its label |
+
+### What each E42 task builds
+
+These are the changes to specs this record asks the PM to rule on. None has been made.
+
+| Task | Change |
+|---|---|
+| `t02` | Split in two, since it is larger than its 8 hours. **First, the fetcher's address check** in `debate_core.integrations`. Then the job, worker and Terraform. Add `debate_core.integrations`, `scripts` (the worker image's deploy) and `config` to its packages. The worker signs with its role, not the profile named in `prod.toml`. Its route check refuses a provider other than Bedrock |
+| `t03` | The reservation moves to submission, in the tub's function, where its spec says the worker makes it. Add the fixed slice, which lowers the CLI's budgets and changes the test that pins $10 and $100. Add `tub cutting` and `tub users cutting`, and removing an account's jobs with the account |
+| `t04` | A topic picker, because the search needs a topic. The sentence is required with a link. The type picker shows only where a typed prompt is configured. Add the deletion of a job and the origin and AI sentence on the card page |
+| `t05` | Record the cost, time and outcome of each job, and how often a publisher refuses the worker's AWS address |
+| `t06` | Also waits for the policy's version 1.25 and the school's answer |
+| New, in E37 | The footer link, its address and the website policy's two corrections |
+
+## Consequences
+
+- **A student gets a card without the coach,** in a minute or two, for about ten cents.
+- **The tub gains its first writes.** The function that serves search can now write job records and start
+  one function. It still cannot call a model or write evidence. The Terraform tests and the E39 gate's
+  wording must say so exactly.
+- **The coach's command line has less to spend.** Prod's goes from $100 to $70 a month and dev's to $90. If
+  web cutting goes unused, that money is idle until the split is changed.
+- **Some articles will fail here and work on the coach's Mac,** because publishers often treat AWS addresses
+  differently. Nothing will be done to get around that. `t05` measures it.
+- **The first version selects less well than dev.** Prod's `card.select` scored below dev's on the golden
+  set, and card types do nothing until a promotion. Students should hear that from the coach.
+- **A worst-case reservation can refuse work the team could afford.** Once more than $2.25 of the $3
+  day is reserved or spent, the next job waits or is refused.
+- **An AI tool is now in minors' hands.** Anthropic publishes guidelines for organizations serving minors,
+  which its usage policy applies through cloud providers too. They ask for disclosure that users are dealing
+  with AI. The page does that, and the proposal asks the coach about the rest.
+- **The result cannot be re-verified later,** because the article is not kept. The stored hash shows whether a
+  fresh copy is the same article.
+
+## Alternatives considered
+
+**SQS between the tub and the worker.** It adds a dead-letter queue, a visible backlog and controlled
+redelivery. Redelivery is the one thing this design avoids, since a repeated job spends again. It also adds
+a queue, its alarm and a visibility timeout AWS advises setting at six times the function's, which is 90
+minutes here. With three workers and a few dozen jobs a day, Lambda's own queue and one conditional write do
+the job. V2 brings SQS with workers that need it.
+
+**Step Functions and Fargate now, as [ADR-0009](0009-async-job-architecture.md) decides for V2.** This is the
+right platform for many job types and long jobs. It would pull in V2's network, cluster and job model for one
+job of a minute or two. ADR-0009's objection to Lambda, its time limit on large parses, does not apply to one
+article.
+
+**Cutting inside the tub's function,** with longer timeouts. CloudFront allows up to 120 s and Lambda more. A
+student would hold a connection for a minute or more and lose the card with the tab, and the function that
+faces the internet would hold the model permission.
+
+**One shared spend ledger in DynamoDB,** which the CLI also reads and writes. It would let either side use
+money the other does not. It would also make every CLI command that calls a model depend on AWS credentials and
+a network, and a ledger that cannot be reached must refuse the call. V2 needs it. The pilot does not.
+
+**A cap on counts only.** It is simpler to explain, and students do see only counts. But the cost of a job
+varies several times over with the article's length, so a count does not bound dollars.
+
+**A new role, `student-cutter`, or cutting for every signed-in student.** A role would have to be handled
+wherever `student` is checked. Cutting for everyone removes the coach's per-student decision, which the pilot
+depends on.
+
+**Keeping jobs for the season.** It would be convenient for students, and is the beginning of a card library.
+It also keeps what a minor wrote for months beside an account. V2 decides that with its own policy version.
+
+**Dev's routes in dev.** Covered in [(7)](#7-models-and-prompts-prods-in-both-environments).
+
+## References
+
+- The task that owns this record:
+  [`v1-e42-t01`](../../plan_specs/v1/e42-student-web-card-cutting/t01-web-cutting-adr-and-proposal.yaml), and
+  its [proposal, with the PM's questions and the policy draft](../session-reports/v1-e42-t01-web-cutting-adr-and-proposal.md#proposal)
+- [ADR-0019: The student search pilot](0019-student-search-pilot-stack-sign-in-and-hosting.md), which this
+  record extends; [ADR-0009: Async jobs](0009-async-job-architecture.md), still V2's;
+  [ADR-0006: Evidence verification](0006-exact-source-evidence-verification.md);
+  [ADR-0012: Web hosting](0012-web-hosting.md)
+- [The caselist data-use policy](../policies/caselist-data-use.md) and the
+  [website publishing policy](../policies/website-publishing.md)
+- Costs: [`v1-e08-t31`'s report](../session-reports/v1-e08-t31-one-sentence-finds-and-cuts-the-card.md);
+  the golden evaluation's
+  [prod-route report](../../tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.md);
+  [card types](../data/card-type-guidance-experiment.md)
+
+### Documentation relied on, read 2026-12-17
+
+| Claim | Source |
+|---|---|
+| Function timeout up to 1,800 s (30 minutes) | [Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html), [Configure timeout](https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html) |
+| An asynchronous event is retried twice by default; the same event can arrive more than once | [Asynchronous error handling](https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html) |
+| Retry attempts 0 to 2; maximum event age 60 to 21,600 s | [PutFunctionEventInvokeConfig](https://docs.aws.amazon.com/lambda/latest/api/API_PutFunctionEventInvokeConfig.html) |
+| A queue's visibility timeout should be at least six times the function's timeout | [SQS event source configuration](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html) |
+| CloudFront's response timeout is 30 s by default and up to 120 s without a quota request | [Origin settings](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html), [Quotas](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html) |
+| Expired DynamoDB items are deleted within a few days; filter them until then | [Time to live](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html) |
+| A condition's grammar lists comparisons and functions and no arithmetic, so a counter is compared with the cap less the reservation | [Condition expressions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.OperatorsAndFunctions.html) |
+| A user can be in several groups, and the token lists them all | [User pool groups](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-user-groups.html) |
+| Lambda's free 400,000 GB-seconds a month, and $0.0000166667 per GB-second in the page's examples. The `arm64` rate did not load, so this is used as an upper bound, as ADR-0019 did | [Lambda pricing](https://aws.amazon.com/lambda/pricing/) |
+| What Bedrock retention mode `none` means; no mode shares content with model providers | [Bedrock data retention](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html) |
+| Products serving minors must follow Anthropic's additional guidelines; the policy covers access through cloud providers | [Usage policy](https://www.anthropic.com/legal/aup), [Guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors) |
+
+## PM rulings (2026-12-17)
+
+The PM ruled on the proposal's ten questions, each as recommended, so nothing in the decision above changes:
+
+| Question | Ruling |
+|---|---|
+| 1. Handing over a job | A: an asynchronous Lambda call, no retries |
+| 2. The environment's limits | A: a fixed web share off the CLI's budget (prod's CLI $7 and $70, dev's $8 and $90), with no month-to-date allowance on the web's share |
+| 3. The pilot's caps | A: 5 cuts and $1.50 a student a day, $3 a day and $30 a month for the team, $0.75 a job |
+| 4. Who may cut | A: a `card-cutting` Cognito group the coach adds |
+| 5. A link with no sentence | A: not allowed |
+| 6. Models and prompts | A: prod's in both environments, Bedrock only. Card types wait for a promotion after `v1-e09-t30` |
+| 7. How long a job is kept | A: 7 days, deletable sooner |
+| 8. Telling the school | A: the coach tells the activities director and IT before any prod grant |
+| 9. The way in | A: a "Debater login" footer link on wfbdebate.com to tub.wfbdebate.com |
+| 10. Semantic Scholar | A: not at first |
+
+Also on 2026-12-17:
+
+- **The spec changes are approved and made.** The fetcher's address check is its own task,
+  [`v1-e42-t07`](../../plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml), before `t02`. `t02`
+  to `t06` are amended. The website link is
+  [`v1-e37-t19`](../../plan_specs/v1/e37-calendar-and-announcements/t19-a-debater-login-link-in-the-footer.yaml).
+- **The coach approved the data-use policy's version 1.25** as drafted, and it is in
+  [the policy](../policies/caselist-data-use.md#e42--students-cut-a-card-on-the-tub-v19). Its E42 gate still has to be met before any student
+  is granted cutting in prod.
+
+Later the same day, on the three questions left:
+
+| Question | Ruling |
+|---|---|
+| 11. The public statement on students and AI | A: a short page of its own, linked in the website's footer and published before the first prod grant ([`v1-e37-t20`](../../plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml)) |
+| 12. A content filter | A: none beyond the model's own refusals for the five pilot testers. The coach reads a sample of their cards and decides for the team, and tells the school of the gap |
+| 13. This record | **Accepted** |

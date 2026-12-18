@@ -30,6 +30,9 @@ spec:
     the data-use policy the coach approves. t01 decides the shape in ADR-0021; the tasks after it
     may be amended by that ADR. V2's E13 (async jobs) and E14 (web cut-a-card) replace its pieces
     later; the ADR says which.
+    (PM amendment 2026-12-17, from the rulings on v1-e42-t01.) ADR-0021's questions are ruled, each
+    as recommended. A link always comes with a sentence (Q5). Card types are offered on the web only
+    after a promotion that follows v1-e09-t30 (Q6). t07, split from t02, comes before it.
   priority: 2
   constraints:
     majorVersion: v1
@@ -115,6 +118,34 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t01-web-cutting-adr-and-proposal
+    - id: ext-v1-e04-t02-http-fetcher
+      kind: External
+      name: 'Prerequisite from E04: Polite HTTP fetcher'
+      description: >-
+        Cross-epic prerequisite owned by v1-e04-article-retrieval.
+      inputs:
+        goalRef: v1-e04-t02-http-fetcher
+        specRef: plan_specs/v1/e04-article-retrieval/t02-http-fetcher.yaml
+    - id: t07
+      kind: Task
+      name: 'The article fetcher connects only to public addresses, whatever name a link uses'
+      description: >-
+        The article fetcher resolves each name and connects only to public addresses.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml
+        goalRef: v1-e42-t07-links-lead-to-public-addresses-only
+      dependsOn:
+      - t01
+      - ext-v1-e04-t02-http-fetcher
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t07-links-lead-to-public-addresses-only reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t07-links-lead-to-public-addresses-only
     - id: t02
       kind: Task
       name: 'A cut job: the tub accepts a sentence or a link, runs find and cut in a worker, and keeps the result'
@@ -126,6 +157,7 @@ spec:
       dependsOn:
       - t01
       - ext-v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      - t07
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t02-cut-jobs-api-and-runner reports phase Succeeded
@@ -218,6 +250,14 @@ spec:
       inputs:
         goalRef: v1-e09-t29-v1-promoted-from-dev-to-main
         specRef: plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml
+    - id: ext-v1-e37-t20-a-page-on-students-and-ai
+      kind: External
+      name: 'Prerequisite from E37: A short page on students and AI, linked in the website''s footer'
+      description: >-
+        Cross-epic prerequisite owned by v1-e37-calendar-and-announcements.
+      inputs:
+        goalRef: v1-e37-t20-a-page-on-students-and-ai
+        specRef: plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml
     - id: t06
       kind: Task
       name: 'The student pilot''s five testers cut cards on prod, and the go or no-go for the team is recorded'
@@ -230,6 +270,7 @@ spec:
       - t05
       - ext-v1-e39-t10-pilot-smoke-and-review
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
+      - ext-v1-e37-t20-a-page-on-students-and-ai
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t06-pilot-extension-for-web-cutting reports phase Succeeded

@@ -24,11 +24,30 @@ spec:
     length, link checks) refuse before any model call. The coach can turn web cutting off and
     reads web-cut spend per day and per student (counts and dollars, by account id, never the
     sentences) from a tub users or usage command.
+    (PM amendment 2026-12-17, from the rulings on v1-e42-t01.) The reservation is made at
+    submission, by the tub's function, in one transaction with the job record, not by the worker:
+    $0.75 a job, against the student's day, the team's day and the team's month; the worker's budget
+    guard then holds each model call to the job's $0.75. A job that dies keeps its full reservation.
+    Caps (Q3): in prod 5 cuts and $1.50 a student a day, $3 a day and $30 a month for the team; in
+    dev 3 cuts and $1.50, $2 and $10. The web's share is fixed and comes off the command line's
+    budget (Q2): prod's CLI becomes $7 a day and $70 a month, dev's $8 and $90, so each
+    environment's two parts add up to its $10 and $100. The month-to-date allowance does not apply
+    to the web's share. test_settings_environments.py and docs/process/branching-and-environments.md
+    change with it. Limits: 6 submissions an hour, one running job, a sentence of one line and 15 to
+    300 characters, and ADR-0021 (4)'s link rules. The card-cutting Cognito group is granted with
+    `tub users cutting <username> on|off` or `--cutting` on `tub users add` (Q4). The switch is `tub
+    cutting on|off|status`, off when unset, and the spend report is `tub cutting usage`. `tub users
+    remove` also deletes the account's jobs and results.
   priority: 2
   constraints:
     packages:
       - debate_api
       - debate_core.application
+      # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021): the table's adapter, the coach's permissions on it, and the
+      # document that states the backstop.
+      - debate_core.integrations
+      - infrastructure
+      - docs/process
       - debate_workers
       - debate_cli
       - packages/debate_api/tests
@@ -55,6 +74,17 @@ spec:
     - id: ac3
       description: >-
         The coach reads web-cut spend per day and per student from the CLI, by a test.
+    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+    - id: ac4
+      description: >-
+        In each environment the command line's budget and the web's share add up to exactly $10 a
+        day and $100 a month, by a test over the committed profiles.
+    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+    - id: ac5
+      description: >-
+        The coach grants and takes back cutting for one account, the authorization matrix covers
+        every cutting route with and without the grant, and removing an account deletes its jobs and
+        results, by tests shown failing first.
 status:
   phase: Pending
 ---

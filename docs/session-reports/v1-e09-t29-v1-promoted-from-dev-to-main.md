@@ -771,6 +771,12 @@ and `c93d294`. `git diff --stat origin/main origin/dev` printed nothing, and `de
 F6's first read-back listed `ci`, `promotion-source`, `back-merge` and `validate-dev`, without
 `prompt-promotion`. So ac3 is not met, and the step is to be done again.
 
+### F7: `prod-deploy` is at the merge
+
+On 2026-12-18 the operator moved `prod-deploy` to `a42b615`. `git status --porcelain` printed
+nothing, `uv sync --all-packages` finished, and the variables file holds one
+`bedrock_invoker_user_names` line.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

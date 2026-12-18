@@ -990,3 +990,11 @@ Accepted as complete.
   (v1-e09-t06); stale budget records (e09-t08 $3/day, e05-t20 $50/month) and "17 to add" in e40-t02;
   a test that no prod route sends effort to a model that refuses it. prompt-promotion in the template
   is already v1-e09-t33.
+
+## Checks after the PM review
+
+On 2026-12-18 the branch was rebased with `scripts/task sync` onto `dev` at `3567ba5` (`v1-e42-t01`,
+`v1-e39-t32` and `v1-e09-t25` merged since F13), with no conflict and no push. The whole affected set
+(`hard_stop.py 600 affected_tests.py --run --slow`) then ran to the end: 98 test files, 3697 passed,
+none failed, in 184.89 s, and no slow test selected.
+`test_an_existing_accepted_report_still_reads_accepted` passes for this report.

@@ -147,7 +147,17 @@ tables updated. It loosens rules, so it needs the coach's approval before it tak
 
 **Checks:**
 
-@@CHECKS@@
+| Check | Result |
+|---|---|
+| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, on commit `26e4d82` | exit 0: **2402 passed** in 118.56 s, 2 min 41 s in all. None of the selected files holds a slow test this run takes |
+| `uv run scripts/validate_specs.py` | exit 0: OK, 757 files, 42 epics, 692 tasks |
+| `uv run scripts/check_links.py` | exit 0: 4440 links and anchors |
+| `uv run scripts/check_command_blocks.py --base origin/dev` | exit 0 |
+| `uv run scripts/docs_index.py --check-descriptions` | exit 0 |
+| `uv run ruff format --check .`, `uv run ruff check .`, `uv run lint-imports` | exit 0 each; 22 contracts kept |
+
+Pyright was not run: no Python file changed. After the affected set ran, only this report changed, to record these results, and
+the document checks were run again on it.
 
 ## Files changed
 

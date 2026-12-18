@@ -399,7 +399,17 @@ it is set to `Succeeded`.
 
 ### Checks on this version
 
-@@CHECKS3@@
+| Check | Result |
+|---|---|
+| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, on `9906245` | exit 0: **4557 passed** in 466.06 s, 9 min 34 s in all. Its slow step took 2 files, "pytest exited 5 after 28 s; passed" (no slow test in them to run) |
+| `validate_specs.py` | exit 0: OK, 760 files, 42 epics, 695 tasks |
+| `check_links.py`, `check_command_blocks.py --base origin/dev`, `docs_index.py --check-descriptions` | exit 0 each |
+| `ruff format --check .`, `ruff check .` | clean |
+
+**The affected set is close to its 600-second bound.** The same 4557 tests took 4 min 59 s on the run before. The difference was not
+investigated. A slower moment would stop the run before it ends.
+
+`origin/dev` was still at `c93d294`, so there was no sync. After the run only this report changed, and the document checks were run again on it.
 
 ## PM review
 

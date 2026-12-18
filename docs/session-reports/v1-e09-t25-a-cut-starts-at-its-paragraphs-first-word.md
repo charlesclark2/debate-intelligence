@@ -290,9 +290,25 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM, 2026-12-17. The session recorded the review at the PM's request, as the PM
+wrote it.
 
 **Notes:**
+
+* ac1 PASS: red 24 failed / 41 passed against a no-op move, green after `b50d848`; all five released
+  card.select versions; offsets-only and property tests; 16 of 16 planted breaks caught. ac2 PASS:
+  `docs/data/card-span-paragraph-edges.md`; replay off equals committed rows, on equals the proposal's
+  start + end F1. Node PASS (546 passed, 1 xfail).
+* Deviations CONFIRMED: the default selection started by mistake and was stopped by `hard_stop` at 115 s,
+  with no result used; the affected set stopped at 600 s (22,392 of 26,526) because the root conftest
+  reaches `card_selection.py` through `settings.py`, so every file is selected. The two task failures were
+  fixed. The two parser evals need an `hsld26-0915` corpus that isn't on this Mac. The rest is the PR's ci
+  (agreement 10), as with t17.
+* Follow-ups for the next PM batch: untyped multi-passage cuts still break CQ2 (4-5 of 30 on 1.2.0 high,
+  16 of 30 on prod 1.1.0); the E09 `epic.yaml` title for t25; the prompt-promotion runbook's
+  `--as-recorded` replay of the 1.1.0 hybrid; `config/promoted.yaml`'s report predates the move; t26's
+  committed arms predate the move; and the root conftest pulling every test into the affected set.
+* Merge after the promotion merges (dev hold).

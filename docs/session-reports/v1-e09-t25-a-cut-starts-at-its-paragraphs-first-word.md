@@ -6,9 +6,25 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t25-a-cut-starts-at-its-paragraphs-first-word.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t25-a-cut-starts-at-its-paragraphs-first-word.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
+
+**Built as ruled (2026-12-17).** Every cut now starts at its first paragraph's first character and ends at
+its last paragraph's last one, at every `card.select` version, typed or not. Only offsets move, and
+`card.markup` is asked about the moved cut.
+
+* **Dev's version:** 3 of 30 cards move on the committed 1.2.0-high report (`ld-003`'s start, by 15 words,
+  as the spec expected, and two ends). Mean selection F1 goes from 0.626 to 0.631.
+* **Prod's version:** 2 of 30 move. The change reaches prod at the next promotion.
+* **Committed reports:** 3 of 23 still replay from dev; 7 more are now records. The harness refuses them by
+  name and reason. No score in any report changed.
+* **Known limit:** an untyped cut of several passages is not joined, so 4 or 5 of 30 cuts on 1.2.0 at high
+  still break the coach's CQ2.
+* **For the PM to know:** the affected set is every test file (874), and the 600-second bound stopped it at
+  84%. Its four failures are accounted for; the rest is the pull request's `ci` ([Checks](#checks-run)).
+
+### At the proposal
 
 **Stopped for the PM's rulings (2026-12-17). Nothing is built.** The recorded answers were replayed on
 the 30 golden cards with no model call, and the three scopes are counted below. The spec's expectation
@@ -167,7 +183,7 @@ config/promoted.yaml's report was measured without it. That report is already a 
 
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `a-cut-starts-at-its-paragraphs-first-word` | Succeeded | Proposal first, then red tests, the move, the harness and the counts. `uv run pytest packages/debate_core/tests -k "card_select or paragraph"`: 546 passed, 1 expected failure. |
 
 ## Acceptance criteria
 
@@ -175,11 +191,55 @@ config/promoted.yaml's report was measured without it. That report is already a 
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: every cut starts at its paragraph's first word and ends at its last, at every version, by tests shown failing first, offsets only | **PASS** | Red against a move that does nothing: 24 failed on assertions and 41 passed in the two files that hold the move's and the word snap's tests (`ef58a58`). Green after `b50d848`. `test_every_card_select_version_s_cut_starts_and_ends_at_its_paragraphs_edges` runs all five released versions, read from `prompts/prompts.lock.json`; typed and repaired answers have their own tests. `test_the_move_changes_offsets_only` and a property test hold the moved cut to the snapshot's own characters and to the selection guard. |
+| ac2: the replayed counts are in docs/data; the end is built, the one stretch is not, and what that leaves is a known limit there | **PASS** | [`card-span-paragraph-edges.md`](../data/card-span-paragraph-edges.md). The shipped code was replayed over all 20 recordings with the move off and on. Off, every card equals its committed row; on, it equals the proposal's start + end F1 for every card. `ld-003` is the one start moved on 1.2.0 at high. |
+| Node: `uv run pytest packages/debate_core/tests -k "card_select or paragraph"` | **PASS** | 546 passed, 1 expected failure, 15 s |
+
+## Checks run
+
+| Check | Result |
+|---|---|
+| Red, core tests against a move that does nothing | 24 failed, 41 passed (the two files that hold the move's and the word snap's tests) |
+| Red, harness tests against the harness as it was | 48 failed, 366 passed |
+| Planted breaks, each in a scratch copy | 16 of 16 caught; unchanged control 362 passed |
+| The 3 reports pinned as reproducing, `--as-recorded` with the shipped code | all reproduce, exit 0 |
+| The 7 new records, replayed from `c93d294`'s tree | all reproduce, exit 0 |
+| `tests/evals`, the evidence tests and `test_card_service.py` | 3,002 passed, 2 failed (the parser evals below) |
+| Slow tests: the two end-to-end research files and the `cut` smoke file | 11 passed |
+| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports`, thin handlers, links, docs descriptions, command blocks, `validate_specs.py` | all pass |
+| **Affected set**, `hard_stop.py 600 … affected_tests.py --run --slow` | **stopped at 600 s: 22,392 of 26,526 run (84%), 4 failed** |
+
+**The affected set did not finish.** The root `conftest.py` reaches `card_selection.py` through
+`settings.py`, so all 874 test files are chosen. The run was started once before this one and stopped
+within about two minutes by the session, to correct docstrings first. The stop left no failure names, so
+the files near the failures and every other file that mentions a cut were run by name:
+
+* **Two were this task's, now fixed.** Two cases in `test_markup_underline_share_reprompt.py` used a ten-word
+  selection that ended partway through a paragraph. The selection was rewritten; the file passes.
+* **Two are this Mac's.** `tests/evals/parser/test_digests.py` and `test_parser_eval.py` need corpus files
+  from an `hsld26-0915` folder that is not on this machine. This branch changes nothing they read.
+* **Not run by this task:** about 4,100 tests past the stop, less those run by name, and the slow tests the
+  affected set reaches other than the three files above. They are the pull request's `ci`
+  (working agreement 10).
 
 ## Files changed
 
 <!-- Group by package or directory; one line on why each group changed. -->
+
+* **`packages/debate_core/src`:** new `evidence/paragraph_edges.py` (the move, and whether a cut is partway
+  through a paragraph); `application/card_selection.py` calls it after the word snap, at every version.
+* **`packages/debate_core/tests`:** new `evidence/test_paragraph_edges.py`. Hand-written answers that started
+  or ended mid-paragraph are rewritten in `test_word_edges.py`, `test_selection_contract.py`,
+  `test_markup_snap.py`, `test_card_service.py` and `test_markup_underline_share_reprompt.py`.
+* **`scripts/run_card_span_eval.py`, `tests/evals/card_spans`:** a run counts its cards cut partway through a
+  paragraph, and `--as-recorded` refuses a report that has any, before it reads a cassette.
+* **`tests/evals/baselines/card_spans`:** 18 reports gain `run.cards_cut_partway_through_a_paragraph`. One line
+  each; no score changed, and the `.md` files are untouched.
+* **`tests/fixtures/model_outputs/card.markup`, `model_cassettes/card.markup`:** one synthetic answer in each is
+  filed under the moved selection, its marks unchanged.
+* **`docs/data`:** new `card-span-paragraph-edges.md`; `card-span-committed-reports.md` gives each record its
+  reasons; `card-span-select-candidates.md` says its replay command needs `54f73ad`.
+* **The spec:** title, description, packages, ac1 and ac2, as ruled.
 
 ## Deviations from the spec
 
@@ -187,10 +247,21 @@ config/promoted.yaml's report was measured without it. That report is already a 
   tests the move breaks, a shell glob failed, the file list was empty, and pytest began the default
   selection in three processes at once. `hard_stop.py` ended each at 115 seconds. No result from it is
   used; the probe was run again on named files.
+* **The affected set did not run to the end,** which the brief asked for. The 600-second bound stopped it
+  ([Checks run](#checks-run)).
 
 ## Decisions and assumptions
 
 <!-- Choices the spec left open, with the reasoning. -->
+
+* **First and last are read in the source's order,** not the order the model listed its passages in.
+* **A cut already at its paragraphs' edges is returned untouched,** so its recorded `card.markup` call is
+  still answered.
+* **The word snap still runs first, from 1.1.0.** It now decides only the edges between passages. At 1.0.0
+  those stay as answered. The harness's count of snapped edges leaves the new move out.
+* **The new key counts cuts as made, not as answered.** A run since this change has none, so no new report
+  carries it.
+* **A report with both reasons names both** when it is refused. The pin lists it under the older one.
 
 ## Operator follow-ups
 
@@ -204,7 +275,15 @@ None.
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-None.
+* **For the next PM batch: untyped cuts of several passages** (the PM's ruling Q1 B). On 1.2.0 at high they
+  still break CQ2 on 4 or 5 cards of 30, each by skipping whole paragraphs; on prod's 1.1.0, 16 of 30.
+  Joining them in code was ruled out. Typed cuts (1.4.0) have none in 90.
+* **`epic.yaml` still has this task's old title** (start only). It is the PM's file, so it is not edited.
+* **`docs/runbooks/prompt-promotion.md`** tells the reader to replay the committed 1.1.0 hybrid with
+  `--as-recorded`. That has been refused since v1-e09-t13's schema change. It is outside this task's packages.
+* **`config/promoted.yaml`'s report was measured without the move,** which changes 2 of its 30 cards. The next
+  promotion's report will include it.
+* **v1-e09-t26's comparisons:** a new recording is cut with the move, and the committed arms were not.
 
 ## PM review
 

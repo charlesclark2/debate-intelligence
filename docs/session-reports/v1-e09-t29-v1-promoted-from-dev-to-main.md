@@ -684,6 +684,35 @@ edits: 3536 passed, 1 failed in 178.74 s, and no slow test selected. The failure
 below as `PENDING`, which the resumed-task rule asks for, so it stays red until the PM's verdict is
 in that slot. The test was not changed.
 
+## Resumed 2026-12-18: the PM's rulings for the promotion day
+
+As they reached the session, recorded unchanged:
+
+> PM rulings, 2026-12-18 (v1-e09-t29). Append; don't edit earlier text.
+> 1. A: GO for F2-F7 today, once item 2 is closed and every F3 check is green. Any red check stops
+>    before F5.
+> 2. T1 and T3: the PM has no recorded result for either. Rerun both before the merge (T1 prod build
+>    of dev's site, expect "donate page check: passed"; T3 smoke check of the dev preview, expect
+>    "All N checks passed.") and record the output in the report.
+> 3. Hold CONFIRMED: nothing merges into dev, the refresh bot's PR included, until the PM lifts it at
+>    F13. If the head moves anyway, stop and return to F1.
+> 4. F8 -> F9: paste the real prod plan to the PM; the PM is available all day. Expected about 4 add,
+>    4 change, 0 destroy. Any destroy stops the run.
+> 5. F12 -> F13: paste the record of prod's first Bedrock calls; the PM lifts the hold after reading
+>    it.
+>
+> 6-10: noted for the next PM batch (alerts subscription check, prod caselist password writer and run
+> deployer assignments before v1-e40-t02 apply B, release numbering and stable-install Mac for
+> v1-e09-t06, stale budget and "17 to add" records, prompt-promotion in the promotion template
+> checklist). None blocks today.
+>
+> ac2 and ac3 stay NOT RUN until the PM review after F13.
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac2: promotion merged, prod deployed and smoke-checked, each prod half recorded | NOT RUN | Waits on the PM's review after F13. |
+| ac3: protect-main requires prompt-promotion again | NOT RUN | F6, then the PM's review after F13. |
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

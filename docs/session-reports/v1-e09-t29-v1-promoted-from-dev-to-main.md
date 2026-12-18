@@ -951,7 +951,13 @@ belongs to other tasks that are still open, so nothing is lost by closing this o
 
 ### Checks
 
-CHECKS_PLACEHOLDER
+* `.venv/bin/python scripts/hard_stop.py 580 uv run scripts/affected_tests.py --run --slow`, to the
+  end on the committed work: 3536 passed, 1 failed in 230.60 s, and no slow test selected. The
+  failure is `test_an_existing_accepted_report_still_reads_accepted` for this report, which reads the
+  empty review below as `PENDING`. With `ACCEPTED` filled in for a moment, on 2026-12-17, that test
+  file passed whole (989 passed).
+* `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` and
+  `scripts/validate_specs.py`: OK.
 
 ## PM review
 

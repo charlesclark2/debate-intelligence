@@ -674,8 +674,9 @@ Checks on the pull request's body, all local:
   filled in: Dev build.`
 * `scripts/check_promotion_source.py source` and `back-merge`, `dev` into `main` → `OK`.
 * The task list comes from dev's 243 first-parent merges: 132 tasks, 127 of them `Succeeded`.
-* T3's smoke check and the coach's phone check have not been reported to this session. They are
-  unticked boxes in the body, for Charlie.
+* The coach's phone check passed, as the operator reported on 2026-12-18: everything looked good.
+  T1's result and T3's smoke check have not been reported to this session. The body carries the
+  smoke check and the phone check as boxes for Charlie to tick.
 
 The affected set (`hard_stop.py 580 affected_tests.py --run --slow`), run again after the ruling's
 edits: 3536 passed, 1 failed in 178.74 s, and no slow test selected. The failure is

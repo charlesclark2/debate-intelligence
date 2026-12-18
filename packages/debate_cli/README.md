@@ -147,8 +147,10 @@ rather than writing an integer.
 | 2 | `USAGE_ERROR` | The command line was wrong: unknown command or option, missing argument, no command given. Nothing was executed. |
 | 3 | `RETRIEVAL_FAILURE` | Something the command depends on did not answer, so there is no answer yet. An external provider — search, fetch, a model — failed or rate-limited the call, or a store could not be read or written: it was unavailable, the SSO session for it expired, or it refused access (the operating system refusing a data directory included). The same command may well succeed later. |
 | 4 | `CARD_UNVERIFIED` | `cut` made a card and the evidence verifier did not pass it: the card was saved and written `UNVERIFIED`, with its banner, and each reason was printed. Never `0`, and not `1`, so a script can tell a card that needs a person's look from a cut that could not run (`v1-e06-t06`). |
-| 6 | `SEARCH_PARTIAL` | `search` returned what it found while at least one provider it asked did not answer in full: it failed, timed out, was rate-limited, had its breaker open, was not configured or answered only partly. The footer names each one. A partial search with no rows is a `6` too (`v1-e08-t05`). |
+| 6 | `SEARCH_PARTIAL` | `search` returned what it found while at least one provider it asked did not answer in full: it failed, timed out, was rate-limited, had its breaker open, was not configured or answered only partly. The footer names each one. A partial search with no rows is a `6` too (`v1-e08-t05`). A provider the profile enables without its key, which `search` did not name with `--providers`, is named but not counted (`v1-e07-t15`). `daily` exits `6` the same way, with its digest written (`v1-e08-t07`). |
 | 7 | `NO_RESULTS` | `search` asked every provider, every one answered in full, and nothing matched. |
+| 8 | `AUTO_CUT_SHORT` | `search --auto-cut N` (or `daily --auto-cut N`, or `find --cards N`) made fewer than N VERIFIED cards: every result was tried, and the rest were inaccessible, not verified or could not be cut. What was cut is written (`v1-e08-t06`). |
+| 9 | `BUDGET_EXCEEDED` | `search --auto-cut N` (or `daily --auto-cut N`, or `find`) stopped short of N VERIFIED cards because the budget guard refused a model call (`--max-cost`, a daily or monthly limit, or a model with no price while a limit is set). The cards already cut are written. |
 | 70 | `INTERNAL_ERROR` | A bug: an exception the CLI does not model. It is reported by its class, never its message (below). 70 is `EX_SOFTWARE` from `sysexits.h`. |
 
 Exceptions are mapped by `exit_code_for`: `ProviderError` → 3; `StoreUnavailable`,
@@ -271,7 +273,18 @@ no AWS config. `ops/launchd/install.sh --check-launchd` runs it under launchd, a
 will run. It names a permission set and never an account, a role's full identifier or the AWS
 config's path.
 
-Without the option it fails on two checks only, the ones it can state precisely:
+With `--providers` it also reports the per-user credentials file, `~/.debate-research/<env>.env`
+(read, not there, or not read in the test environment), and one row for each enabled discovery
+provider: whether its key or the contact email is set and which source set it, never its value, or
+what a search does without it, for example `Crossref | no contact email: Crossref's public pool` and
+`GovInfo | no GovInfo key: GovInfo not asked` (`v1-e41-t22`). A blank value counts as missing. On
+either committed profile, Semantic Scholar without its key reads `no Semantic Scholar key: Semantic
+Scholar not asked`, with the cure. It never fails on a row; a per-user file that is refused stops it as
+it stops every command that loads settings, among them one that still sets
+`DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP`, a removed setting, refused with the line to delete
+(`v1-e07-t26`). Plain `doctor` loads no settings and reads no per-user file.
+
+Without the options it fails on two checks only, the ones it can state precisely:
 
 * **The Unicode database.** Under any database but the pin, `normalize` refuses to run, so every
   command that touches evidence text would fail on first use.
@@ -365,6 +378,7 @@ reason codes (`--verbose` adds each reason's detail on stderr). `--json` prints 
 | `0` | Every card is VERIFIED. |
 | `1` | The manifest was read and at least one card is UNVERIFIED. Every card is still listed. |
 | `1` (`BODY_CARD_NOT_IN_MANIFEST`) | A .docx's body holds a card its manifest does not list, such as one pasted in by hand. It is listed as UNVERIFIED, by its place in the body. |
+| `1` (`HIDDEN_CUT`) | A .docx's body takes out the omission marker where a card cut text, so a reader cannot see the cut. The card is listed as UNVERIFIED, with the cut's offset. |
 | `2` | A usage error, or a file that is not a card manifest this build reads: not JSON, not valid against `card_manifest.v1.json`, or written by a newer build of debate-research. The failing JSON path is reported and nothing is verified. |
 | `2` (`NO_MANIFEST`) | A .docx with no embedded manifest, such as a hand-cut team file. verify reads only files debate-research exported; nothing is verified. |
 | `3` | Verification could not run, for example because a store could not be read. No card has a verdict. |
@@ -390,9 +404,18 @@ cards in the manifest are verified as above, then the body is read in the format
 name and each card's evidence paragraph is compared with its `evidence_text` under the edit policy:
 
 * deleting whole words or sentences, with or without the profile's ` … ` marker, and changing
-  underlining, highlighting or sizes leave the card VERIFIED;
+  underlining, highlighting or sizes leave the card VERIFIED. The marker may be typed by hand as three
+  full stops with a space either side, ` ... `; without the spaces they are not a marker;
+* each of the card's own cuts must still show its marker. A body that takes one out, on its own or
+  with words deleted beside it, makes the card UNVERIFIED with `HIDDEN_CUT`, the cut's `evidence_text`
+  offset and the body offset where the marker belongs, and the run exits `1`;
 * a bracketed interpolation, `[like this]`, leaves it VERIFIED with the warning
   `INTERPOLATION_PRESENT` and the offset it is read before;
+* a deletion that takes out a word that negates ("not", "never", "nobody", a word ending in "n't", by
+  the same list the card editor flags) leaves it VERIFIED with the warning `NEGATION_REMOVED`, one per
+  deletion, shown as its `evidence_text` range; `--json` gives that range and the same deletion's
+  range in the snapshot (`evidence_range`, `snapshot_range`). A warning never changes the exit code.
+  It is read only where the card's evidence was rebuilt from its snapshot exactly;
 * any other change to the quoted words (a word changed or added, letters taken out of a word, two
   words joined, a paragraph added under the evidence) makes it UNVERIFIED with `MANUAL_EDIT`, the
   `evidence_text` range it replaced and the body range that replaced it, and the run exits `1`;
@@ -435,6 +458,7 @@ $ uv run debate-research fetch https://www.example.org/news/2026/10/some-story
 $ uv run debate-research fetch https://www.example.org/news/2026/10/some-story --refresh
 $ uv run debate-research --json fetch https://www.example.org/report.pdf | jq '.data.snapshot // .error.details.reason'
 $ uv run debate-research fetch --paste my-copy.txt --source-url https://www.example.org/paywalled-story
+$ uv run debate-research fetch --paste my-copy.txt --source-url https://www.example.org/paywalled-story --reported-status PAYWALLED
 $ uv run debate-research fetch --paste my-copy.txt --source-url https://www.example.org/paywalled-story --title "The story's title" --author "First Author" --author "Second Author" --date 2026-09-14 --publication "The Example Review"
 ```
 
@@ -449,23 +473,44 @@ such as a subscriber's copy, as USER_SUPPLIED, and fetches nothing. It is stored
 attests lawful access, at a prompt in a terminal or with `--i-have-lawful-access` where no prompt can
 be shown (`--json`, text on stdin, no terminal).
 
+With `--paste`, `--reported-status` states the access status of the user's own copy (`v1-e04-t09`),
+in any case:
+
+| Value | What the user attests |
+|---|---|
+| `PAYWALLED` | They read it through a subscription, a library login or a registration. |
+| `NOT_FOUND` | The page at `--source-url` no longer resolves; their copy is from print, an archive or a file they saved. |
+
+It is stored on the USER_SUPPLIED snapshot as reported and never checked. A person sees it as
+`PAYWALLED, as you reported it; not checked`, and `--json` as `access_status`, the report's and the
+snapshot's, which `fetch_result.v1.json` holds to `UNKNOWN`, `PAYWALLED` or `NOT_FOUND` for pasted
+text. Without the option a new copy is `UNKNOWN`. No value says the platform retrieved the text, so
+`ACCESSIBLE` is refused, as are `UNKNOWN` and the statuses that describe the platform's own fetcher
+(`BLOCKED`, `ROBOTS_DISALLOWED`, `UNSUPPORTED_TYPE`, `ERROR`): each is a usage error, as is the
+option without `--paste`. The attestation and the exit codes are unchanged. The status is part of
+the copy, as its stated cite is: the same text again with no `--reported-status`, or the same one,
+reuses the stored copy and its status; another status stores a new copy holding it, which
+`cut --from-paste` then cuts from. The values are ones every build already reads.
+
 With `--paste`, `--title`, `--author` (once per author, in order), `--date` and `--publication` state
 the copy's cite (`v1-e06-t12`), because a pasted copy has no markup to read one from. They are stored
 with the copy, never as verified, and `cut URL --from-paste` cites the card with them. The card stays
 UNVERIFIED for its cite (`CITATION_UNVERIFIED`), as a card cut from text a user supplied always is,
-and the cite marks each field `[… unverified]`. The date is a full date, `YYYY-MM-DD`; a year alone or a
-year and month is refused. A person sees the stored fields as `Stated …` rows, and `--json` as the
+and the cite marks each field `[… unverified]`. The date is a year (`2026`), a month (`2026-09`) or
+a day (`2026-09-14`), and the cite prints it at that precision, `2026`, `September 2026` or
+`September 14, 2026`, never completing it to a day (`v1-e06-t13`); any other form is refused. A person sees the stored fields as `Stated …` rows, and `--json` as the
 snapshot's `stated_cite`. Storing the same text again with none of these options, or with the same
 ones, reuses the stored copy and its fields. With other options it stores a new copy holding exactly
 the fields that command states, nothing carried over, so restate `--title` when you add `--author`.
 A copy stored with stated cite fields needs this build or later: an older build cannot read its
-record.
+record. A year or a month date needs a build from `v1-e06-t13` on, for the copy and for every card cut
+from it: an older build refuses those records rather than reading the date as the first of January.
 
 | Exit | Means |
 |---|---|
 | `0` | ACCESSIBLE and stored (or answered by a recent stored snapshot), or pasted text stored as USER_SUPPLIED. |
 | `1` | Refused, nothing stored: not a source URL, pasted text not attested, or pasted text rejected (blank, too short, too large). |
-| `2` | A usage error, for example `--paste` without `--source-url`, a URL and `--paste` together, a cite option without `--paste` or with an empty value, or a `--date` that is not `YYYY-MM-DD`. |
+| `2` | A usage error, for example `--paste` without `--source-url`, a URL and `--paste` together, a cite option without `--paste` or with an empty value, a `--date` that is not `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, or a `--reported-status` outside the list or without `--paste`. |
 | `3` | PAYWALLED, BLOCKED, ROBOTS_DISALLOWED, NOT_FOUND, UNSUPPORTED_TYPE or ERROR (`SOURCE_NOT_ACCESSIBLE`), or the fetcher could not run. No snapshot is stored. |
 
 ## `debate-research cut`
@@ -488,6 +533,13 @@ $ DEBATE_MODEL_MODE=live uv run debate-research cut https://www.example.org/news
 The model is called only in `live` or `record` mode (`DEBATE_MODEL_MODE`); otherwise its answers are
 replayed from `<data dir>/cards/model-cassettes/`, and the `test` profile's fixture fake answers from
 `tests/fixtures/model_outputs/`. Cassettes hold the articles' numbered text, so they stay on this machine.
+When `DEBATE_MODEL_MODE` is unset, a call nobody recorded is refused with `MISSING_FIXTURE_ERROR` and a
+hint to set `DEBATE_MODEL_MODE=live` for a real call, which is a model call on the environment's route
+that the budget counts (`v1-e06-t09`). `search --expand-llm` is refused the same way, and each refused
+cut in a `search --auto-cut` or `daily --auto-cut` report carries the same message. A replay chosen
+with `DEBATE_MODEL_MODE=replay`, and a router a script or an eval runner builds itself, keep the hint
+to record a cassette. For a coach, [Real model calls](../../docs/guides/daily-digests.md#real-model-calls)
+says what replay is, why it is the default, and how to set live mode for a session.
 Progress is one line per stage on stderr: `fetch`, `extract`, `select`, `verify`, `export`, as event
 objects under `--json`. A person then sees a table of the card id, status, file, source, snapshot,
 model calls and the manifest's SHA-256. `--json` prints one envelope: the card id and status, the file,
@@ -512,25 +564,152 @@ at once and ranks what they find. `FederatedSearchService` in `debate_core` does
 `providers.search_deadline_seconds`, merges what comes back into distinct sources (`v1-e08-t02`), ranks
 them by seven explainable features (`config/federated_ranking.yaml`, `v1-e08-t03`), matches each to an
 Article without fetching it, and stores the search. The providers are the ones `providers.enabled`
-names that this build has adapters for: `openalex`, `crossref`, `rss` (the publisher feeds in
-`config/feeds/`), `google_news`, and the government sources `federal_register` and `govinfo`. The words
-are `debate_cli.presenters.search_presenter`'s.
+names that this build has adapters for: `openalex`, `crossref`, `semantic_scholar`, `rss` (the
+publisher feeds in `config/feeds/`), `google_news`, and the government sources `federal_register`,
+`govinfo` and `crs`. The committed dev and prod profiles enable `openalex`, `crossref`, `rss`, `federal_register`
+and `govinfo`, the providers whose live smoke has passed on the operator's machine (`v1-e07-t13`), and
+`semantic_scholar` last, since its keyed smoke passed on 2026-12-02 (dev with `v1-e07-t20`, prod with
+`v1-e07-t26`). The words are `debate_cli.presenters.search_presenter`'s.
+
+**Without a contact email or a key** a search still runs, and its footer says what is missing. Neither
+goes in a profile. Each machine keeps its own in the per-user file `~/.debate-research/<env>.env`
+(`~/.debate-research/dev.env` for dev), which every command reads whatever folder it runs in
+(`v1-e41-t22`): [docs/guides/provider-credentials.md](../../docs/guides/provider-credentials.md) says
+how to write it. It holds only `DEBATE_PROVIDERS__CONTACT_EMAIL`, `DEBATE_PROVIDERS__OPENALEX_API_KEY`,
+`DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY` and `DEBATE_PROVIDERS__API_DATA_GOV_KEY`, and it is
+refused unless only its owner can read it (`chmod 600`). An exported variable, or a `.env` in the
+checkout or folder a command runs in, still wins over it. `debate-research config show` names where
+each credential came from, with its value masked, and `debate-research doctor --providers` says, for
+each enabled provider, whether its key or the email is set and what a search does without it.
+
+* Crossref without `DEBATE_PROVIDERS__CONTACT_EMAIL` uses its public pool, which takes one query a
+  second instead of three. A search of one query looks the same either way. An expanded search sends
+  its queries one a second, and any it cannot send before its timeout come back not asked. The footer
+  then says, for example, `crossref: partial, 9 results from 12 queries: not asked: the public pool
+  allows 1 query a second; set a contact email for the polite pool`, and the search exits `6`.
+* **A long expanded search is partial on Crossref even with an email** (`v1-e08-t16`). Crossref is the
+  one enabled provider that cannot reach every query of a long search. OpenAlex is asked every query in
+  joined requests (two a page for the NHI link search, `v1-e08-t20`), the feeds are read once, and the
+  Federal Register and GovInfo are asked every query at once. Crossref's pace sends a query only while
+  its answer can still come back in time. The NHI politics DA link search (`--argument politics-da
+  --need link --topic policy-2026-27-nhi`) asks 37 queries, 42 with `--agenda`. On the polite pool
+  Crossref sends at most 28 of them (18 when it answers in 1.5 seconds), and on the public pool at most
+  9. That search is therefore partial and exits `6`. Its footer names Crossref and says the rest were not
+  asked. The queries Crossref skips are the last ones, the crossed mechanism queries. The agenda item's
+  five queries come eighth to twelfth, so the polite pool asks them. The results from every other
+  provider are complete.
+* GovInfo without `DEBATE_PROVIDERS__API_DATA_GOV_KEY` is `not configured` on a topic that lists it,
+  as below. The footer names it with its cure, and it does not make the search partial.
+* Semantic Scholar without `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY` is `not configured` on every
+  search that does not leave it out with `--providers`: Semantic Scholar throttles keyless requests (`429`, "apply for a
+  key"), so each student needs their own. The footer says `semantic_scholar: not configured: not
+  counted as partial: no Semantic Scholar key (DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY); request one
+  through the form on Semantic Scholar's API page, semanticscholar.org/product/api`, and the search is
+  complete without it. With a key it is asked over HTTPS at one request every 1.1 seconds, a tenth of a
+  second under the key's published one a second (`v1-e07-t25`), so an expanded search's later queries can
+  come back `not asked: the pace is 1 query every 1.1 seconds`, and the search is then partial and exits
+  `6`.
+
+**`DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP` is refused** (`v1-e07-t26`). The setting is
+removed. A per-user file, `.env`, profile or exported variable that still sets it stops the command with
+a configuration error that names it, where it came from and the line to delete, or the variable to
+unset.
+[docs/guides/provider-credentials.md](../../docs/guides/provider-credentials.md#a-removed-semantic-scholar-setting-is-refused)
+shows the message.
+
+**A provider that answers `429` is held** (`v1-e07-t22`). It is asking us to slow down, so a search
+holds it back: its queries still waiting for their turn are skipped, never sent, the footer names it
+`rate limited`, and the search is partial and exits `6` (`3` when no other provider answered). The
+hold lasts as long as the provider's `Retry-After` says, or else 2 seconds, doubling with each `429`
+in a row up to a minute, and a search a little later asks it again. A provider whose circuit breaker
+has opened is skipped the same way and named `breaker open`.
 
 **Government sources** (`v1-e07-t07`) are asked only by a search on a topic that lists them:
 `--topic policy-2026-27-nhi` asks the Federal Register's rules, proposed rules and notices and GovInfo's
 bills, committee reports, hearings and committee prints, because `config/feeds/health-insurance.yaml`
 lists both for that topic. A search with no `--topic` never asks them, and neither does one where
-`providers.enabled` does not list them. The Federal Register takes no key. GovInfo needs a free
+`providers.enabled` does not list them; enabling them in the profiles changed neither rule. The Federal
+Register takes no key. GovInfo needs a free
 api.data.gov key in `DEBATE_PROVIDERS__API_DATA_GOV_KEY`, from https://api.data.gov/signup/. Without one,
-a search on the topic reports `govinfo: not configured: govinfo: no api.data.gov key
-(DEBATE_PROVIDERS__API_DATA_GOV_KEY)` and exits `6`. api.data.gov allows a key 1,000 requests an hour,
-which is about 90 searches an hour expanded to eleven queries, and then answers `429` for the rest of
-the hour; the footer says so.
+a search on the topic reports `govinfo: not configured: not counted as partial: no api.data.gov key
+(DEBATE_PROVIDERS__API_DATA_GOV_KEY); get a free key at api.data.gov/signup to ask GovInfo`, in the footer
+and in the JSON's `reasons`. No retry could get more from it, so it is left out of the search's status
+(`v1-e07-t15`): the search exits `0` when the other providers answered (`7` with no results), and `3`
+when none did. A search that names GovInfo with `--providers` asked for it, so there it is still a
+missing answer, with the same cure: `govinfo: not configured: no api.data.gov key
+(DEBATE_PROVIDERS__API_DATA_GOV_KEY); get a free key at api.data.gov/signup to ask GovInfo`, and the
+search exits `6` (`v1-e07-t23`). A provider named with `--providers` that `providers.enabled` does not
+list reads `not configured: not enabled in settings (providers.enabled); enable it in
+providers.enabled`, and also makes the search partial. GovInfo and the Federal Register are each asked
+once per query, so the 37-query NHI politics link search sends each 37 requests, and 42 with
+`--agenda`. api.data.gov allows a key 1,000 requests an hour, which is about 27 such searches an hour
+(23 with `--agenda`), and then answers `429` for the rest of the hour; the footer says so.
+
+**CRS products** (`v1-e07-t12`) are asked the same way, by a search on a topic that lists `crs`:
+today `--topic ld-2027-jan-feb-military-ai` (`config/feeds/military-ai.yaml`). No committed profile
+enables `crs` until its live smoke passes, so name it in `providers.enabled` to ask it. The Congress.gov
+API's `/crsreport` takes no keyword, so CRS is searched in a local catalog of every product's title,
+kept under the data directory's `crs/`. `debate-research crs refresh` fills it once (about a minute or
+two, some 95 pages of 250), and later runs fetch only what changed since the last one. A search first
+fetches the updates since the catalog's last update date, up to four pages. It then matches every query
+word, as a whole word, against each title, and against the topics of a product whose detail is already
+cached. It fetches one detail (`/crsreport/<id>`) for each result it returns, for the authors, summary and
+PDF, caching it by the product's version. A result links to the product's PDF; a product with no PDF is
+left out. The key is the same `DEBATE_PROVIDERS__API_DATA_GOV_KEY`. Without it, or before the first
+refresh, CRS is `not configured`, and the reason says to run `debate-research crs refresh` once.
+A catalog more than four pages behind still answers, partial, and says to run the refresh. The
+API allows a key 5,000 requests an hour; after a `429` the search asks for no more details and is partial.
+
+**The feeds' thirty days** (`v1-e07-t28`). A publisher feed lists only its newest 2 to 4 days of
+entries, so every entry a search reads from a configured feed is kept for thirty days on this machine, in
+the data directory's `feed_history/` (one file per feed, at most 3,000 entries or 4 MiB each), and later
+searches match their queries against those kept entries as well as the feed's current read, inside the
+search's window. Google News items are matched by headline against the same kept entries (`v1-e07-t09`).
+An entry is kept once, in the newest copy a feed served, and dropped thirty days after its date (an
+undated one thirty days after a feed last served it). A feed that fails is still searched in what it
+kept. The search's log line `rss: N feeds read, …, M entries from earlier reads searched` counts them.
+
+A history only grows from the day it starts, so `debate-research feeds seed` fills it once. A feed whose
+topic file names a `paging_parameter` (WordPress's `paged`) is read page by page, `?paged=2`, `3`, …,
+until a page holds an entry over thirty days old, lists nothing, is refused (WordPress answers `404` past
+its last page), repeats a page already read, or robots.txt disallows the next one; every other feed gives
+its current read. The seed reads each site's robots.txt first and never asks for a page it disallows, sends one
+request at a time, `http.per_host_interval_seconds` apart (2 seconds on dev), and fetches no article.
+`--topic military-ai` seeds that file's feeds alone. It prints, per feed, the pages read, the entries read
+and kept, how many days back the kept entries reach, and why it stopped, never an entry; `--json` gives
+the same as `data.feeds`. [docs/runbooks/feed-history-seed.md](../../docs/runbooks/feed-history-seed.md)
+is the operator's procedure.
+
+**A politics DA's agenda item: `--agenda`** (`v1-e08-t23`). Each politics DA turns on its own agenda
+item, and the coach counts a politics DA link card as relevant only when it ties the plan's mechanism
+to the political fight over a specific bill. `--agenda "<bill>"` names the bill, as you would search it.
+It fills the taxonomy's `{bill}`, as `--var bill=` does, and giving both exits `2`.
+- **On a topic that pairs it,** the link search asks the pairing right after the seven reviewed link
+  queries. Today that is `--topic policy-2026-27-nhi`, with the coach's `{query} costs political capital
+  {bill}` on the resolution's words and each of the four mechanisms, for example `single payer costs
+  political capital H.R. 1234 United States`.
+- **A politics DA link search none of whose queries names an agenda item says so** below the table:
+  `Link queries are generic: no agenda item. Name the bill with --agenda to pair it with the plan's
+  mechanisms.` The JSON carries `"generic_links": true` in `expansion`.
+- **Only an argument whose templates name `{bill}` takes an agenda item,** which today is only the
+  politics DA. `--agenda` on any other argument exits `2`.
+- **An agenda item with an unbalanced parenthesis, a lone double quote or an upper-case AND, OR or NOT**
+  is asked of OpenAlex alone, five requests a page more (`v1-e08-t20`'s rule).
+- **No topic preset names an agenda item:** it is always the debater's.
+
+**A search of many queries, and the ranking.** BM25, the ranking's term-match feature, scores each result
+against the distinct words of every query the search asked. Crossing a DA's link templates with the
+topic's mechanisms (`v1-e08-t16`) adds no new word but one: the NHI politics link search's 37 queries
+use the words of its earlier 12 plus `costs`. Each mechanism a topic adds brings its own words, and a
+result that uses them anywhere scores for them, whatever its link. On `v1-e08-t14`'s labelled search
+the providers' own order did better than the ranking. Until `v1-e08-t24` reworks how a many-query search
+ranks, compare a result's `rank` with its `provider_order` in `--format json`.
 
 ```console
 $ uv run debate-research search "midterm elections" --since 2026-09-14 --max-results 20
 $ uv run debate-research search "national health insurance" --argument politics-da --need link --topic policy-2026-27-nhi
 $ uv run debate-research search "de-extinction" --format json | jq '.data // .error.details | .results[] | [.rank, .title, .explanation]'
+$ uv run debate-research search "national health insurance" --argument politics-da --need link --topic policy-2026-27-nhi --agenda "H.R. 1234"
 $ uv run debate-research search "health insurance" --argument ptx --need uq --var bill=reconciliation --expand-llm
 $ uv run debate-research search "marketplace enrollment" --topic policy-2026-27-nhi --since 2025-01-01
 ```
@@ -538,20 +717,169 @@ $ uv run debate-research search "marketplace enrollment" --topic policy-2026-27-
 A person sees a table of rank, title, publisher or venue, date, source type, access and the ranking's
 explanation, then the expansion's line and a footer with one line per provider: `openalex: ok, 12
 results`, `rss: partial, 4 results: 1 of 6 feeds failed: …`, `openalex: timeout: no answer within 10s`.
+An expanded search asks OpenAlex and the feeds every query at once, and a work can answer many of the
+queries, so each of them counts the distinct works it returned: `openalex: ok, 3 results from 7
+queries` is three works, however many of the seven queries each went to (`v1-e08-t19`). The JSON's
+`providers` entries carry the same count in `results`; its `provider_calls` keep one entry per query and
+provider, whose `results` counts the works attributed to that query, so they can add up to more.
 `--format json` (or `--json`) prints one envelope whose search object carries, for each result, its
-rank, score, seven features and their contributions, explanation, identifiers, the providers that found
-it and its Article id and access status. Neither surface prints a snippet or an abstract: search
+rank, score, eight features and their contributions, explanation, identifiers, the providers that found
+it and its Article id and access status. Its `published_at` is the first instant of what is known, and
+`date_precision` beside it says how much is: `day`, `month` or `year` (a Crossref work dated `2021`
+alone reads `2021-01-01T00:00:00+00:00` and `year`), or null when the result is undated. Neither
+surface prints a snippet or an abstract: search
 returns sources, not cards, and access stays `UNKNOWN` until `fetch` or `cut` reads the page.
 `--save PATH` writes the same search object to a file. `--expand-llm` also asks a model for up to three
 extra queries, replayed from `<data dir>/search/model-cassettes/` unless `DEBATE_MODEL_MODE` is `live`
 or `record`; it is off unless given, and a model that cannot be asked leaves a warning on stderr and the
-template queries alone.
+template queries alone. Under the replay default a refused expansion's hint names live mode: see
+[Real model calls](../../docs/guides/daily-digests.md#real-model-calls).
+
+**Narrowing a search: start broad, then hone in on what the first page finds** (`v1-e08-t15`). Search
+the topic in a word or two first. OpenAlex gives each work it returns a handful of keywords, short
+phrases saying what the work is about, and the subjects several results on your page share are the
+directions your broad search already found. Below the footer, search prints up to five of them, each
+with the narrower search to run next:
+
+```text
+Narrow it: subjects OpenAlex gave 2 or more of these 20 results
+  conservation ethics, on 5:  debate-research search 'de-extinction conservation ethics'
+  animal welfare, on 4:  debate-research search 'de-extinction animal welfare'
+```
+
+Copy a line's command and paste it to run that search: it is your search with the subject's words added,
+keeping your `--since`, `--until`, `--max-results`, `--topic` and `--providers`. Add `--save`,
+`--format json` or `--auto-cut` yourself. You can narrow the same way with words of your own:
+`debate-research search 'de-extinction mourning'`. The query is in single quotes, so it pastes as one
+piece in zsh or bash. An apostrophe in it is written `'\''` (`'de-extinction nature'\''s value'`), and a
+query with a character that would not paste as shown, such as a tab, gets no command, only its subject.
+
+Which subjects you see:
+
+* Each is on 2 or more of the results the table shows. One on a single result is left out.
+* One on every result that has keywords is left out, because narrowing by it changes nothing.
+* One whose words are all in your query already is left out, such as `extinction` on a
+  `de-extinction` search.
+* They are ordered by how many results carry each, then by the best rank among them, then by name.
+
+No model is asked and no extra request is sent: the keywords come with the answer the search already
+has. A narrower search costs what any search costs: one OpenAlex request per 100 results out of its
+daily budget, one Crossref call, and a read of each feed. A search expanded with `--argument` and
+`--need` prints none, because it asks the taxonomy's queries, not yours. Neither does a search with no
+results, nor a page whose results share no keyword (only OpenAlex's results carry keywords). `--format
+json` and `--save` carry the same suggestions as `narrowing`, each with its `subject`, `scheme`, `id`,
+`results`, `best_rank`, `query` and `command`; the list is empty when there are none.
+
+**Searching within a saved search** (`v1-e08-t27`). A search saved with `--save` can be narrowed
+without asking any provider again:
+
+```bash
+debate-research search --within ~/Desktop/search-ld-de-extinction.json 'mourning'
+```
+
+It keeps the saved results whose title holds every word you type, or one of whose subjects does, in
+their saved rank, and prints them as a search's table, with the file's date and how many of how many
+were kept below it. Case does not matter, and a word matches a whole word: an apostrophe or a hyphen
+splits one, so `mammoth's` is `mammoth` and `s`, and `extinct` does not match `extinction`. Since this
+version each saved result carries its `subjects` (the OpenAlex keywords it came with, each with its
+`name`, `scheme` and `id`, left out when it has none). A file saved before has none, so it is matched on
+titles only, and the output says to run the search again with `--save` to match on subjects too.
+The Date column shows a saved date as the search did, `2021` for a year known alone (`v1-e08-t12`); a
+file saved before that shows such a date as its first day, `2021-01-01`. `--format json` gives a search's JSON with `within` added and no provider named as asked. Only
+`--format` and `--json` go with `--within`; a new search's options exit 2. No abstract is saved or
+matched.
 
 | Exit | Means |
 |---|---|
-| `0` | Every provider answered in full, with results. |
-| `1` | No provider was asked: none of those selected is enabled (`NO_PROVIDER_ENABLED`). |
-| `2` | A usage error: an unknown `--argument`, `--need`, `--topic` or `--var` (the valid ones are listed), `--since` after `--until`, a provider this build does not have. Nothing is searched. |
+| `0` | Every provider asked answered in full, with results. One enabled without its key is named, not counted. |
+| `1` | No provider was asked: each one selected is not configured, not enabled or without its key (`NO_PROVIDER_ENABLED`). The message names each on a line of its own, as the footer does, with its cure. The hint adds only what the lines leave out (`v1-e07-t24`): none when every provider is enabled and only lacks its key, as a keyless Semantic Scholar does, because its line names the key; where `providers.enabled` is, naming just the providers not enabled, when the others lack a key. Every one not enabled, or one off its topic: `Name enabled providers with --providers, or enable them in providers.enabled (config/profiles/<env>.toml, or DEBATE_PROVIDERS__ENABLED).` The JSON's `hint` is null when there is none. |
+| `2` | A usage error: an unknown `--argument`, `--need`, `--topic` or `--var` (the valid ones are listed), `--since` after `--until`, a provider this build does not have, or `--agenda` for an argument that takes no agenda item or beside `--var bill=`; with `--within`, a file that is missing or is not a saved search (the message names the path and why), or a new search's option. Nothing is searched. |
 | `3` | No provider answered (`SEARCH_FAILED`). |
-| `6` | Partial (`SEARCH_PARTIAL`): results from the providers that answered, and the footer names each one that did not. |
-| `7` | Every provider answered, and nothing matched (`NO_RESULTS`). |
+| `6` | Partial (`SEARCH_PARTIAL`): results from the providers that answered, and the footer names each one that did not. The message counts and names only the providers that made the search partial, as `--auto-cut`'s report's `partial_providers` does (`1 of 2 providers did not answer in full: rss (error)`, `v1-e07-t24`); a provider left out of the status is in the footer and the JSON's `providers`, not in the message. |
+| `7` | Every provider asked answered, and nothing matched (`NO_RESULTS`); with `--within`, no saved result holds the words. |
+
+## `debate-research find`
+
+`debate-research find "<sentence>" --topic <id>` (`v1-e08-t31`) is `search --auto-cut` from one sentence
+saying what the card should prove. `ClaimReader` in `debate_core` sends the sentence, the topic's words
+and the taxonomy's arguments for the topic's event to `search.claim` 1.0.0 (`prompts/search/claim.md`,
+`high_volume`, locked and promoted like the others), and gets 2 to 4 search queries and, where one fits,
+the argument and need as taxonomy ids. An answer that does not validate after one repair, a model that
+cannot be asked, a call nobody recorded and a call the budget guard refuses all fall open to the
+sentence alone as the one query, with no argument, and a warning. The reading is printed on stderr
+before the search (`Argument:`, `Need:` or `none`, `Queries:`, and `Warning:` when it fell open).
+
+The search is `search`'s, run by `debate_cli.search_run.run_search` and asking the reading's queries
+(`SearchRequest.queries`); its stored query is the sentence. The cut is `search --auto-cut`'s
+(`debate_cli.search_auto_cut.auto_cut`) with `--cards N` (3 unless given), `--output` (the sentence's
+first six words, `.docx`, in the working directory, unless given), `--card-format` and `--max-cost`, and
+every card is cut for the sentence itself: the research need is the sentence, with no argument, and the
+bundle's block heading is the sentence. The inferred argument and need change nothing cut until
+`v1-e09-t17` wires cutting by argument type. The report and the JSON's `data` carry `claim`: the
+sentence, the queries, the argument and need, `fell_open`, the warning and the prompt. An unknown
+`--topic` exits `2` before the model is asked. The coach's account is
+[`docs/guides/find-the-card.md`](../../docs/guides/find-the-card.md).
+
+```console
+$ uv run debate-research find "Autonomous weapons lower the threshold for war" --topic ld-2027-jan-feb-military-ai
+$ uv run debate-research --json find "Drones make strikes cheaper" --topic ld-2027-jan-feb-military-ai --cards 1 --max-cost 0.5
+```
+
+| Exit | Means |
+|---|---|
+| `0` | `--cards` cards are VERIFIED. |
+| `1`, `3`, `7` | The search gave nothing to cut, as for `search`; the details carry `claim`, and nothing is written. |
+| `2` | A usage error: a blank sentence, an unknown `--topic` (the topics are listed) or `--card-format`, or `--cards` outside 1 to 50. Nothing is asked. |
+| `8`, `9` | As for `search --auto-cut`. |
+
+## `debate-research daily`
+
+`debate-research daily <preset> --date YYYY-MM-DD` (`v1-e08-t07-daily-command`) writes one day's digest
+of new research for a preset in `config/daily_presets.yaml`: `politics` (politics DA and midterms DA
+uniqueness, from the politics feeds) and `nhi` (the NHI topic's spending, federalism and economy DA
+uniqueness). `DigestService` in `debate_core` runs each of the preset's queries, expanded for each of
+its argument/need pairs by the two-word digest templates of `config/daily_templates.yaml` (never the
+taxonomy's, which `search` asks; a pair with none, such as each of `nhi`'s, asks the taxonomy's
+templates as before and the digest says so; `v1-e08-t25`), through `search`'s federated search for the window: with `--date`, whole UTC
+days ending with it (`--window 1d` to `31d`); with no `--date`, the `--window` days of 24 hours before
+the run, dated by the run's date in `daily.time_zone`, America/Chicago in the committed profiles
+(`v1-e08-t25`; the coach's account is [`docs/guides/daily-digests.md`](../../docs/guides/daily-digests.md)).
+An unknown zone name stops every command at startup, naming `daily.time_zone`. The feed and Google News providers are built
+for the preset's own feed topics, so a politics digest never reads the health-insurance feeds. A
+preset is added by adding it to the file: every preset there is checked when `daily` runs, and an
+unknown preset exits `2` listing the presets.
+
+The digest is `digests/<preset>-<date>.md` (`--format json` writes `.json` and prints it; `--digest-dir`
+names another directory): each new result under its argument and need, with its title, publisher,
+date, the ranking's explanation and its URL, then `search`'s provider footer. A feed topic with a feed
+still `awaiting_coach_review` is read, and the digest says so. Results a digest of the same preset
+listed on another date are left out; running a date again lists its own again. What each preset has
+listed is kept by canonical URL and DOI in `<data dir>/daily/seen/<preset>.json`, written only after
+the digest file is, so a run that fails marks nothing seen. `--auto-cut N` then cuts the new results
+as `search --auto-cut` does, each group's top result first and each card cut for its own argument and
+need, into `<preset>-<date>.docx` beside the digest, with its manifest and its report,
+`<preset>-<date>.manifest.json` and `<preset>-<date>.report.json` (`v1-e08-t18`): one report per
+preset and date, so the next day's run does not replace it. `search --auto-cut` names its report
+after `--output` the same way, `<name>.report.json`.
+
+A preset's providers are configuration, so they count as the profile's enabled ones do (`v1-e07-t15`):
+`nhi` on a machine without the api.data.gov key names GovInfo with its cure in the footer, and the
+digest is complete if the others answered. So does a preset provider the profile does not enable at
+all (`v1-e07-t23`): the footer names it `not configured: not counted as partial: not enabled in
+settings (providers.enabled); enable it in providers.enabled`. With `--auto-cut`, the report's
+`partial_providers` names only the providers that made the digest partial; the ones left out of its
+status are still in the JSON's `providers`, with their reasons.
+
+```console
+$ uv run debate-research daily politics --date 2026-09-17
+$ uv run debate-research daily nhi --window 3d --format json | jq '.data // .error.details | .groups[] | [.heading, (.results | length)]'
+```
+
+| Exit | Means |
+|---|---|
+| `0` | Every provider asked answered; the digest is written, with new results or none. One enabled without its key is named, not counted. |
+| `1` | None of the preset's providers was asked, each one not enabled or without its key (`NO_PROVIDER_ENABLED`); the message names each with its cure, and nothing is written. The hint says where to enable the ones not enabled, naming them when the others lack only a key, and is null when every one lacks only a key (`v1-e07-t24`). |
+| `2` | A usage error: an unknown preset (the presets are listed) or a `--window` that is not `1d` to `31d`. |
+| `3` | No provider answered (`SEARCH_FAILED`); nothing is written and nothing is marked listed. |
+| `6` | Partial (`SEARCH_PARTIAL`): the digest is written, and the footer names each provider that did not answer. The message counts and names only the providers in `partial_providers` (`v1-e07-t24`). |
+| `8`, `9` | With `--auto-cut`, as for `search --auto-cut`. |

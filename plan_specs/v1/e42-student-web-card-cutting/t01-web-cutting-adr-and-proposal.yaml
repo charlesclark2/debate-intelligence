@@ -1,0 +1,96 @@
+# TASK v1-e42-t01-web-cutting-adr-and-proposal - ADR-0021: students cut a card on the tub, its jobs, spend caps, sign-in and data use
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t01-web-cutting-adr-and-proposal
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "ADR-0021: students cut a card on the tub, its jobs, spend caps, sign-in and data use"
+spec:
+  # Filed by the PM, 2026-12-17, from the coach's approval of 2026-12-17: students cut a card in the web UI,
+  # the V1.1 headline feature (project files platform/priority-audit-2026-12-16.md, V1.1 sketch).
+  description: >-
+    Students paste an argument sentence, or an article link, on the tub and get back a cut card
+    from the same pipeline the coach's CLI uses (v1-e08-t31's one-sentence find and cut; a link is
+    fetched and cut), with v1-e09-t17's card-type guidance where the student names a type. Write
+    ADR-0021 and a proposal before any code, deciding: (1) the job shape against Lambda's limits
+    (a find and cut runs past CloudFront's and the function's 30 s, so an async job: a queue or an
+    async invoke to a worker function with 15 min, a job record, a page that polls; and what V2's
+    E13 async jobs later replaces); (2) spend: a per-student daily cap and a team daily cap for web
+    cuts, held under the $10 a day and $100 a month backstops of the environment it runs in, the
+    reservation before each call, what a student sees at a cap, and the coach's switch to turn web
+    cutting off; (3) sign-in: Cognito, as ADR-0019 (d), with a cutting role or group the coach
+    grants per student; (4) abuse and rate limits: jobs per student per hour, one running job per
+    student, input length and link checks, what is logged to the access audit (never the
+    sentence's text beside a name); (5) the data-use policy: what a student's sentence and fetched
+    article send to the model provider, what is kept and for how long, and the amendment the coach
+    approves (a version after 1.24); (6) copied and downloaded cards carry no provenance line
+    (policy 1.11), and the card page shows where the card came from; (7) which routes and prompts
+    the web cut uses in dev and in prod (prod selects on Sonnet 4.6 until v1-e09-t30 lets a card
+    prompt route reach it). The tasks after this one may be amended by the ADR.
+  priority: 2
+  constraints:
+    packages:
+      - docs/adr
+      - docs/policies
+      - docs/runbooks
+      - plan_specs/v1
+    forbidden:
+      - "Product code before the ADR is accepted"
+      - "A policy amendment the coach has not approved"
+  context:
+    - kind: TaskRef
+      name: v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e39-t05-accounts-and-sign-in
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e39-t07-removal-audit-and-exposure
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        ADR-0021 is accepted by the PM and decides the job shape, the spend caps, the sign-in role, the rate limits, the data use and the routes, each with what V2 replaces.
+    - id: ac2
+      description: >-
+        The data-use policy amendment for web cutting is approved by the coach (operator), or the epic waits.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t01-web-cutting-adr-and-proposal-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    ADR-0021 and the data-use amendment, ruled before any code.
+  goalRef:
+    name: v1-e42-t01-web-cutting-adr-and-proposal
+  graph:
+    nodes:
+      - id: web-cutting-adr-and-proposal
+        kind: Task
+        name: ADR-0021 ruled
+        description: >-
+          ADR-0021 and the data-use amendment, ruled before any code.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: artifact_exists
+            name: ADR-0021 exists
+            path: docs/adr/0021-students-cut-a-card-on-the-tub.md
+status:
+  phase: Pending

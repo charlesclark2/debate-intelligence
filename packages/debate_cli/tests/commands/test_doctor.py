@@ -63,19 +63,23 @@ def envelope_of(result: Result) -> dict[str, Any]:
 
 # Read by hand from debate_cli/container.py, as tests/test_installation.py does.
 WIRED_INTEGRATIONS = [
-    "debate_core.integrations.bedrock",
+    "debate_core.integrations.claude_platform",
     "debate_core.integrations.cloudwatch_audit",
     "debate_core.integrations.cognito",
     "debate_core.integrations.crossref_doi",
     "debate_core.integrations.discovery.crossref",
+    "debate_core.integrations.discovery.crs_reports",
     "debate_core.integrations.discovery.federal_register",
     "debate_core.integrations.discovery.feed_cache",
     "debate_core.integrations.discovery.feed_config",
+    "debate_core.integrations.discovery.feed_history",
+    "debate_core.integrations.discovery.feed_seed",
     "debate_core.integrations.discovery.feeds",
     "debate_core.integrations.discovery.google_news_rss",
     "debate_core.integrations.discovery.govinfo",
     "debate_core.integrations.discovery.openalex",
     "debate_core.integrations.discovery.registry",
+    "debate_core.integrations.discovery.semantic_scholar",
     "debate_core.integrations.docx_file_writer.writer",
     "debate_core.integrations.docx_parser",
     "debate_core.integrations.html_extractor",
@@ -93,13 +97,16 @@ WIRED_INTEGRATIONS = [
     "debate_core.integrations.local.sqlite_caselist_repository",
     "debate_core.integrations.local.suppression_list",
     "debate_core.integrations.local.version_directories",
+    "debate_core.integrations.models.errors",
     "debate_core.integrations.models.factory",
     "debate_core.integrations.models.model_mode",
     "debate_core.integrations.models.prompt_registry",
+    "debate_core.integrations.models.prompt_route_findings",
     "debate_core.integrations.models.record_replay",
     "debate_core.integrations.models.routing_policy",
     "debate_core.integrations.models.usage",
     "debate_core.integrations.opencaselist",
+    "debate_core.integrations.page_metadata",
     "debate_core.integrations.pdf_extractor",
     "debate_core.integrations.s3",
     "debate_core.integrations.s3.fencing",
@@ -227,7 +234,7 @@ def test_an_integration_that_does_not_import_fails_doctor_naming_each_one(
     assert error["exit_code"] == ExitCode.DOMAIN_FAILURE
     for module in s3_and_opencaselist_do_not_import:
         assert module in error["message"]
-    assert "5 of the 44 integrations" in error["message"]
+    assert "5 of the 51 integrations" in error["message"]
     assert error["details"]["integrations_import"] is False
     assert error["details"]["integrations_failed"] == {
         OPENCASELIST: f"ModuleNotFoundError: no module named {OPENCASELIST!r}",

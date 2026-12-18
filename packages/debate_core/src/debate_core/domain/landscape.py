@@ -44,6 +44,30 @@ it covers. An LD or PF caselist changes topic during a season, so a snapshot is 
 (caselist, date), and two ranges of one caselist may not overlap: :meth:`TopicMap.resolve` returns
 one topic or none, never a choice. Caselist slugs live in this file and nowhere in code.
 
+## Tournament entries (`v1-e32-t06`)
+
+LD's topic follows the tournament, not the snapshot alone: one weekly snapshot can hold a weekend's
+tournaments on two topics (the PM's ruling of 2026-11-05). A topic may list :class:`TournamentEntry`
+items beside its ranges: a caselist, the tournament's public name, the spellings a disclosure's
+tournament text is matched by, and the snapshots the entry applies in. A disclosure resolves
+(:meth:`TopicMap.resolve_disclosure`) to
+
+1. the topic of an entry whose window covers its snapshot and one of whose spellings its tournament
+   text holds, once reduced by :func:`tournament_key` (lower case, letters and digits only);
+2. otherwise, the topic whose range covers its snapshot;
+3. otherwise, no topic.
+
+A snapshot as a whole (:meth:`TopicMap.resolve`) is on the topic of its range, or with no range on the
+topic of the one entry covering it, flagged :attr:`TopicResolution.tournament_entries_only`, since then
+only the entry's disclosures are on it. The map refuses an entry that would move a snapshot an older
+topic's range already resolves, and two topics' entries covering one snapshot of a caselist. One entry
+may reach back: an early tournament's (`v1-e08-t30`), into only the range immediately before its own
+topic's first range on the caselist, ending before that first range begins. A tournament that debates
+the next topic early (Blake, 2026-12-19 to 2026-12-21) puts its disclosures in the older topic's last
+snapshots on the new topic, and every other disclosure there stays on the older one. A disclosure
+the stored rounds carry no date for is matched by its tournament text and its snapshot, nothing else:
+the caselist's own paths are all there is to decide by.
+
 Nothing here names a person. A taxonomy describes arguments; the config test refuses an alias or
 label shaped like a team code or a school.
 """
@@ -52,7 +76,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date
 from enum import StrEnum
 from typing import Annotated, Final, Literal, Self
@@ -76,6 +100,12 @@ __all__ = [
     "Topic",
     "TopicMap",
     "TopicResolution",
+    "LateCut",
+    "LateDisclosures",
+    "TournamentEntry",
+    "TournamentEntrySnapshot",
+    "first_seen_spellings",
+    "tournament_key",
 ]
 
 GENERIC_TOPIC_ID: Final = "generic"
@@ -351,6 +381,14 @@ class CaselistRange(DomainModel):
     caselist: CaselistSlug = Field(description="The caselist slug, e.g. as the caselist site names it.")
     effective_from: date = Field(alias="from", description="First snapshot date on the topic.")
     effective_to: date = Field(alias="to", description="Last snapshot date on the topic, included.")
+    late_disclosures_on_earlier_topic: bool = Field(
+        default=False,
+        description=(
+            "True puts a late disclosure in this range's snapshots on the topic of the caselist's range "
+            "before this one: one whose tournament spelling was first seen before this range began and "
+            "holds none of this topic's entry spellings (`v1-e32-t51`)."
+        ),
+    )
 
     @model_validator(mode="after")
     def _check_order(self) -> Self:
@@ -370,6 +408,59 @@ class CaselistRange(DomainModel):
             and self.effective_from <= other.effective_to
             and other.effective_from <= self.effective_to
         )
+
+
+TOURNAMENT_SPELLING_PATTERN: Final = r"^[a-z0-9]+$"
+"""A tournament spelling as :func:`tournament_key` leaves one: lower-case letters and digits."""
+
+_NOT_A_KEY_CHARACTER: Final = re.compile(r"[^a-z0-9]")
+
+
+def tournament_key(text: str | None) -> str:
+    """A disclosure's tournament text reduced for matching: lower case, letters and digits only."""
+    return _NOT_A_KEY_CHARACTER.sub("", (text or "").casefold())
+
+
+class TournamentEntry(DomainModel):
+    """A tournament on a topic whatever its snapshot's range says, in the snapshots `from` to `to`.
+
+    A disclosure of `caselist` in one of those snapshots whose tournament text, reduced by
+    :func:`tournament_key`, holds one of `spellings` is on the entry's topic.
+    """
+
+    caselist: CaselistSlug = Field(description="The caselist slug the entry applies to.")
+    name: NonEmptyText = Field(description="The tournament's public name, for people; never matched.")
+    spellings: tuple[Annotated[str, StringConstraints(pattern=TOURNAMENT_SPELLING_PATTERN)], ...] = Field(
+        min_length=1,
+        description="Lower-case letters and digits; reduced tournament text holding one matches.",
+    )
+    effective_from: date = Field(alias="from", description="First snapshot date the entry applies in.")
+    effective_to: date = Field(alias="to", description="Last snapshot date the entry applies in, included.")
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.effective_to < self.effective_from:
+            raise ValueError(
+                f"{self.caselist}: the tournament entry {self.name!r} ends ({self.effective_to}) "
+                f"before it starts ({self.effective_from})"
+            )
+        repeated = sorted(spelling for spelling, n in Counter(self.spellings).items() if n > 1)
+        if repeated:
+            raise ValueError(f"the tournament entry {self.name!r} lists {', '.join(repeated)} twice")
+        return self
+
+    def covers_snapshot(self, caselist: str, snapshot: date) -> bool:
+        return caselist == self.caselist and self.effective_from <= snapshot <= self.effective_to
+
+    def matches(self, caselist: str, snapshot: date, tournament: str | None) -> bool:
+        key = tournament_key(tournament)
+        return self.covers_snapshot(caselist, snapshot) and any(one in key for one in self.spellings)
+
+
+def _has_a_letter_or_digit(word: str) -> str:
+    if not tournament_key(word):
+        raise ValueError(f"the check word {word!r} has no letter or digit")
+    return word
 
 
 def _not_generic(topic_id: str) -> str:
@@ -393,6 +484,29 @@ class Topic(DomainModel):
         description="The version of taxonomies/<id>.yaml in force; None for a topic with no taxonomy.",
     )
     caselists: tuple[CaselistRange, ...] = Field(min_length=1, description="The snapshots on this topic.")
+    tournaments: tuple[TournamentEntry, ...] = Field(
+        default=(),
+        description="Tournaments on this topic whatever their snapshot's range says (`v1-e32-t06`).",
+    )
+    label: NonEmptyText | None = Field(
+        default=None, description="The topic's short name for a report's sentences; its id when None."
+    )
+    check_words: tuple[Annotated[str, AfterValidator(_has_a_letter_or_digit)], ...] = Field(
+        default=(),
+        description=(
+            "Words of this topic that the late-disclosure check looks for in tags and headings, matched by "
+            "letters and digits without case (`v1-e32-t51`). A check only: they place no disclosure."
+        ),
+    )
+
+    @property
+    def name(self) -> str:
+        """The topic's name in a report's sentences: its label, or its id."""
+        return self.label or self.id
+
+    def range_covering(self, caselist: str, snapshot: date) -> CaselistRange | None:
+        """This topic's range of `caselist` covering `snapshot`, or None."""
+        return next((one for one in self.caselists if one.covers(caselist, snapshot)), None)
 
 
 class TopicResolution(DomainModel):
@@ -401,6 +515,13 @@ class TopicResolution(DomainModel):
     topic_id: PositionId
     event: Event
     taxonomy_version: TaxonomyVersion | None = Field(description="None when the topic has no taxonomy.")
+    tournament_entries_only: bool = Field(
+        default=False,
+        description=(
+            "True when no range covers the snapshot and the topic's tournament entries put it there: only "
+            "the entries' disclosures are on the topic, not the whole week."
+        ),
+    )
 
 
 class TopicMap(DomainModel):
@@ -425,7 +546,77 @@ class TopicMap(DomainModel):
                         f"and {second_topic} ({second.effective_from} to {second.effective_to}) overlap, "
                         "so a snapshot between them would be on two topics"
                     )
+        self._check_tournament_entries()
+        for topic in self.topics:
+            for one in topic.caselists:
+                if one.late_disclosures_on_earlier_topic and self.earlier_topic(one.caselist, one) is None:
+                    raise ValueError(
+                        f"{one.caselist}: {topic.id}'s range ({one.effective_from} to {one.effective_to}) "
+                        "puts late disclosures on the earlier topic, but no topic has a range of the "
+                        "caselist before it"
+                    )
         return self
+
+    def _check_tournament_entries(self) -> None:
+        """An entry moves no snapshot an older topic's range resolves, unless it is an early tournament's
+        (:meth:`_is_early_tournament`); no two topics' entries meet."""
+        entries = [(topic, entry) for topic in self.topics for entry in topic.tournaments]
+        for topic, entry in entries:
+            own = [one.effective_from for one in topic.caselists if one.caselist == entry.caselist]
+            start = min([*own, entry.effective_from])
+            for other in self.topics:
+                if other.id == topic.id:
+                    continue
+                for one in other.caselists:
+                    if (
+                        one.caselist == entry.caselist
+                        and one.effective_from < start
+                        and one.effective_from <= entry.effective_to
+                        and entry.effective_from <= one.effective_to
+                        and not self._is_early_tournament(topic, entry, one)
+                    ):
+                        raise ValueError(
+                            f"{entry.caselist}: {topic.id}'s tournament entry {entry.name!r} "
+                            f"({entry.effective_from} to {entry.effective_to}) "
+                            f"reaches into {other.id}'s range ({one.effective_from} to {one.effective_to}), "
+                            f"which began before {topic.id}; "
+                            "it would move snapshots that resolve to the older topic"
+                        )
+        for index, (first_topic, first) in enumerate(entries):
+            for second_topic, second in entries[index + 1 :]:
+                if (
+                    first_topic.id != second_topic.id
+                    and first.caselist == second.caselist
+                    and first.effective_from <= second.effective_to
+                    and second.effective_from <= first.effective_to
+                ):
+                    raise ValueError(
+                        f"{first.caselist}: {first_topic.id}'s tournament entry {first.name!r} and "
+                        f"{second_topic.id}'s {second.name!r} cover the same snapshots, so a disclosure "
+                        "in them could be on two topics"
+                    )
+
+    def _is_early_tournament(self, topic: Topic, entry: TournamentEntry, older: CaselistRange) -> bool:
+        """`entry` is a tournament debating `topic` early (`v1-e08-t30`, the PM's ruling of 2026-12-07).
+
+        It may reach back into `older`, another topic's range, only when `older` is the caselist's range
+        immediately before `topic`'s first range there, and the entry ends before that first range begins.
+        """
+        own = [one for one in topic.caselists if one.caselist == entry.caselist]
+        if not own:
+            return False
+        first = min(own, key=lambda one: one.effective_from)
+        before = [
+            one
+            for other in self.topics
+            for one in other.caselists
+            if one.caselist == entry.caselist and one.effective_to < first.effective_from
+        ]
+        return (
+            bool(before)
+            and older == max(before, key=lambda one: one.effective_to)
+            and entry.effective_to < first.effective_from
+        )
 
     def topic(self, topic_id: str) -> Topic:
         """The topic with this id. `KeyError` when there is none."""
@@ -435,10 +626,151 @@ class TopicMap(DomainModel):
         raise KeyError(topic_id)
 
     def resolve(self, caselist: str, snapshot: date) -> TopicResolution | None:
-        """The one topic `caselist`'s snapshot of `snapshot` is on, or None when no range covers it."""
+        """The topic `caselist`'s snapshot of `snapshot` is on: its range's, or else its tournament entry's.
+
+        None when neither covers it. On an entry's topic, `tournament_entries_only` says that only the
+        entry's disclosures are on it.
+        """
         for topic in self.topics:
-            if any(one.covers(caselist, snapshot) for one in topic.caselists):
-                return TopicResolution(
-                    topic_id=topic.id, event=topic.event, taxonomy_version=topic.taxonomy_version
-                )
+            if topic.range_covering(caselist, snapshot) is not None:
+                return _resolution(topic)
+        for topic in self.topics:
+            if any(entry.covers_snapshot(caselist, snapshot) for entry in topic.tournaments):
+                return _resolution(topic, tournament_entries_only=True)
         return None
+
+    def earlier_topic(self, caselist: str, later: CaselistRange) -> Topic | None:
+        """The topic of `caselist`'s latest range ending before `later` begins; None when there is none."""
+        found = [
+            (one.effective_to, topic)
+            for topic in self.topics
+            for one in topic.caselists
+            if one.caselist == caselist and one.effective_to < later.effective_from
+        ]
+        return max(found, key=lambda pair: pair[0])[1] if found else None
+
+    def late_cut(self, caselist: str, snapshot: date) -> LateCut | None:
+        """The range covering `caselist`'s snapshot, its topic and the topic before it; None without both."""
+        for topic in self.topics:
+            covering = topic.range_covering(caselist, snapshot)
+            if covering is not None:
+                earlier = self.earlier_topic(caselist, covering)
+                return None if earlier is None else LateCut(topic=topic, range=covering, earlier=earlier)
+        return None
+
+    def is_late(
+        self, caselist: str, snapshot: date, tournament: str | None, first_seen: Mapping[str, date]
+    ) -> bool:
+        """One disclosure is late: its snapshot's range has an earlier topic, no tournament entry matches it,
+        its spelling holds none of the range topic's entry spellings, and `first_seen` dates that spelling
+        before the range began. Whether the range moves it is :meth:`resolve_disclosure`'s."""
+        cut = self.late_cut(caselist, snapshot)
+        if cut is None:
+            return False
+        if any(
+            entry.matches(caselist, snapshot, tournament) for one in self.topics for entry in one.tournaments
+        ):
+            return False
+        key = tournament_key(tournament)
+        if not key or any(spelling in key for entry in cut.topic.tournaments for spelling in entry.spellings):
+            return False
+        seen = first_seen.get(key)
+        return seen is not None and seen < cut.range.effective_from
+
+    def resolve_disclosure(
+        self, caselist: str, snapshot: date, tournament: str | None, *, first_seen: Mapping[str, date]
+    ) -> TopicResolution | None:
+        """The topic one disclosure is on: a matching entry's; else, when its snapshot's range says so and the
+        disclosure is late (:meth:`is_late`, by `first_seen`, :func:`first_seen_spellings`), the earlier
+        topic's; else its snapshot's range's; else None."""
+        for topic in self.topics:
+            if any(entry.matches(caselist, snapshot, tournament) for entry in topic.tournaments):
+                return _resolution(topic)
+        cut = self.late_cut(caselist, snapshot)
+        if (
+            cut is not None
+            and cut.range.late_disclosures_on_earlier_topic
+            and self.is_late(caselist, snapshot, tournament, first_seen)
+        ):
+            return _resolution(cut.earlier)
+        for topic in self.topics:
+            if topic.range_covering(caselist, snapshot) is not None:
+                return _resolution(topic)
+        return None
+
+
+class TournamentEntrySnapshot(DomainModel):
+    """A snapshot on a topic only through its tournament entries: a report on it reads part of a week."""
+
+    snapshot: date
+    tournaments: tuple[NonEmptyText, ...] = Field(
+        min_length=1, description="The public names of the entries covering the snapshot."
+    )
+    disclosures_on_topic: int = Field(ge=0, description="Its live disclosures the entries put on the topic.")
+    disclosures: int = Field(ge=0, description="Its live disclosures in all, on any topic or none.")
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.disclosures_on_topic > self.disclosures:
+            raise ValueError("a snapshot's disclosures on the topic are some of its disclosures")
+        return self
+
+
+class LateCut(DomainModel):
+    """A snapshot's range, its topic, and the topic of the caselist's range before it (`v1-e32-t51`)."""
+
+    topic: Topic
+    range: CaselistRange
+    earlier: Topic
+
+
+def first_seen_spellings(disclosures: Iterable[tuple[date, str | None]]) -> dict[str, date]:
+    """Each tournament spelling (:func:`tournament_key`) with the first snapshot a disclosure carried it in.
+
+    `disclosures` are (snapshot, tournament text) pairs: a caselist's live disclosures, every snapshot.
+    """
+    first: dict[str, date] = {}
+    for snapshot, tournament in disclosures:
+        key = tournament_key(tournament)
+        if key and (key not in first or snapshot < first[key]):
+            first[key] = snapshot
+    return first
+
+
+class LateDisclosures(DomainModel):
+    """A snapshot's late disclosures, for the report's line: counts only, no tournament (`v1-e32-t51`)."""
+
+    snapshot: date
+    range_from: date = Field(
+        description="The first day of the topic's range: late spellings were seen before."
+    )
+    earlier_topic: NonEmptyText = Field(description="The earlier topic's name in the line.")
+    moved: bool = Field(
+        description="True when the range puts them on the earlier topic; False, counted here."
+    )
+    disclosures: int = Field(ge=0, description="The snapshot's live disclosures, on any topic or none.")
+    late: int = Field(ge=0)
+    late_sources: int = Field(ge=0)
+    this_topic_only: int | None = Field(
+        default=None, ge=0, description="Late sources holding only this topic's check words; None unchecked."
+    )
+    earlier_topic_only: int | None = Field(
+        default=None, ge=0, description="Late sources holding only the earlier topic's check words."
+    )
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.late > self.disclosures or self.late_sources > self.late:
+            raise ValueError("late disclosures are some of the snapshot's, and their sources some of them")
+        if (self.this_topic_only is None) != (self.earlier_topic_only is None):
+            raise ValueError("the check gives both topics' counts, or neither")
+        return self
+
+
+def _resolution(topic: Topic, *, tournament_entries_only: bool = False) -> TopicResolution:
+    return TopicResolution(
+        topic_id=topic.id,
+        event=topic.event,
+        taxonomy_version=topic.taxonomy_version,
+        tournament_entries_only=tournament_entries_only,
+    )

@@ -44,6 +44,7 @@ __all__ = [
     "DOCUMENTS_PER_SEARCH_UNIT",
     "PRICING_FILE_NAME",
     "USAGE_DIRECTORY",
+    "LongPromptPrice",
     "ModelPrice",
     "ModelPricing",
     "MonthUsage",
@@ -99,6 +100,24 @@ class UsageRecord(BaseModel):
     recorded_at: UtcDatetime = Field(description="When the call finished, in UTC.")
 
 
+class LongPromptPrice(BaseModel):
+    """A model's rates for a call whose prompt is longer than a threshold (v1-e05-t23, ac4).
+
+    Claude Haiku 5.5 on the Claude API is one: past a prompt length its pricing page gives higher
+    input and output rates. They price the whole call, input and output, not only the tokens past
+    the threshold, as the page states for a long prompt; the operator confirms that reading of the
+    page when entering them.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    above_input_tokens: int = Field(
+        gt=0, description="A call with more input tokens than this is priced here."
+    )
+    input_usd_per_1k_tokens: float = Field(ge=0)
+    output_usd_per_1k_tokens: float = Field(ge=0)
+
+
 class ModelPrice(BaseModel):
     """What one model charges, and where and when that was read; every price may be unset."""
 
@@ -107,6 +126,9 @@ class ModelPrice(BaseModel):
     input_usd_per_1k_tokens: float | None = Field(default=None, ge=0)
     output_usd_per_1k_tokens: float | None = Field(default=None, ge=0)
     usd_per_1k_search_units: float | None = Field(default=None, ge=0)
+    long_prompt: LongPromptPrice | None = Field(
+        default=None, description="Rates for a long prompt, when the model's page gives them."
+    )
     as_of: date | None = Field(default=None, description="The day the prices were read.")
     source: str | None = Field(default=None, description="Where they were read: the pricing page.")
 
@@ -115,7 +137,24 @@ class ModelPrice(BaseModel):
         priced = (self.input_usd_per_1k_tokens, self.output_usd_per_1k_tokens, self.usd_per_1k_search_units)
         if any(price is not None for price in priced) and (self.as_of is None or self.source is None):
             raise ValueError("a price needs `as_of` and `source` beside it: the day it was read, and where")
+        if self.long_prompt is not None and (
+            self.input_usd_per_1k_tokens is None or self.output_usd_per_1k_tokens is None
+        ):
+            raise ValueError("a long_prompt tier needs the model's own input and output prices beside it")
         return self
+
+    def token_rates(self, input_tokens: int | None) -> tuple[float, float] | None:
+        """The input and output price per 1K tokens of a call with `input_tokens`, or `None` unpriced.
+
+        `None` tokens, a call whose length is not known, is priced at the long-prompt tier when the
+        model has one: the higher price, so a ceiling is never below what the call can cost.
+        """
+        if self.input_usd_per_1k_tokens is None or self.output_usd_per_1k_tokens is None:
+            return None
+        tier = self.long_prompt
+        if tier is not None and (input_tokens is None or input_tokens > tier.above_input_tokens):
+            return tier.input_usd_per_1k_tokens, tier.output_usd_per_1k_tokens
+        return self.input_usd_per_1k_tokens, self.output_usd_per_1k_tokens
 
 
 class PricingFile(BaseModel):
@@ -176,13 +215,13 @@ class ModelPricing:
     ) -> float | None:
         """A generative call's cost, or `None`, with a warning, when it cannot be priced."""
         price = self._prices.get(model_id)
-        if price is None or price.input_usd_per_1k_tokens is None or price.output_usd_per_1k_tokens is None:
+        rates = price.token_rates(input_tokens) if price is not None else None
+        if rates is None:
             return self._unpriced(model_id, "input and output price per 1K tokens")
         if input_tokens is None or output_tokens is None:
             return None
-        return (
-            input_tokens * price.input_usd_per_1k_tokens + output_tokens * price.output_usd_per_1k_tokens
-        ) / 1000
+        input_rate, output_rate = rates
+        return (input_tokens * input_rate + output_tokens * output_rate) / 1000
 
     def embedding_cost(self, model_id: str, input_tokens: int | None) -> float | None:
         """An embedding call's cost, or `None`, with a warning, when it cannot be priced."""

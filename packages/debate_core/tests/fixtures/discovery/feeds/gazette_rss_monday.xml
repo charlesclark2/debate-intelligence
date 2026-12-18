@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example Gazette - Defense</title>
+    <link>https://www.gazette.example/defense</link>
+    <description>Synthetic fixture written by hand for the thirty-day feed history: Monday's read.</description>
+    <item>
+      <title>Drone swarms tested over the Pacific</title>
+      <link>https://www.gazette.example/2026/11/02/drone-swarms</link>
+      <guid isPermaLink="false">gazette-2001</guid>
+      <pubDate>Mon, 02 Nov 2026 09:00:00 GMT</pubDate>
+      <description>An autonomous weapons trial drew protests.</description>
+    </item>
+    <item>
+      <title>Budget talks stall again</title>
+      <link>https://www.gazette.example/2026/11/01/budget-talks</link>
+      <guid isPermaLink="false">gazette-2002</guid>
+      <pubDate>Sun, 01 Nov 2026 15:00:00 GMT</pubDate>
+      <description>Appropriators left without a deal.</description>
+    </item>
+    <item>
+      <title>Pentagon updates its autonomy directive</title>
+      <link>https://www.gazette.example/2026/10/30/autonomy-directive</link>
+      <guid isPermaLink="false">gazette-2003</guid>
+      <pubDate>Fri, 30 Oct 2026 11:00:00 GMT</pubDate>
+      <description>The autonomous weapons policy now requires two reviews.</description>
+    </item>
+    <item>
+      <title>Letters: the autonomous weapons debate</title>
+      <link>https://www.gazette.example/letters/autonomous-weapons</link>
+      <guid isPermaLink="false">gazette-2004</guid>
+      <description>Readers write in.</description>
+    </item>
+    <item>
+      <title>Arms control envoys meet in Geneva</title>
+      <link>https://www.gazette.example/2026/09/20/envoys-meet</link>
+      <guid isPermaLink="false">gazette-2005</guid>
+      <pubDate>Sun, 20 Sep 2026 10:00:00 GMT</pubDate>
+      <description>Talks on autonomous weapons resumed.</description>
+    </item>
+  </channel>
+</rss>

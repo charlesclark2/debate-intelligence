@@ -6,12 +6,12 @@
 # explains each task class, where the identifiers come from and why no Claude route sets a
 # temperature.
 #
-# Dev routes every text class one tier cheaper than prod (config/model_routing.prod.yaml): dev is
-# where a new prompt's first, wrong version runs, and it runs under a daily budget of at most $2
-# (models.budget_usd_daily in config/profiles/dev.toml, enforced by the E05 BudgetGuard). A prompt
-# that only works on the prod model is found out in validate-dev rather than on the team's corpus.
-# Embeddings and rerank are the same models as prod on purpose: a vector index built in dev with a
-# different embedding model would not be comparable with anything.
+# Dev is where a new prompt's first, wrong version runs, under a $10 daily backstop and what the
+# $100 month has accrued (models.budget_usd_daily and models.budget_usd_monthly in
+# config/profiles/dev.toml, enforced by the E05 BudgetGuard). Until the 5.5
+# quotas are restored, prod routes every class to the same model as dev (below). Embeddings and rerank
+# are the same models as prod on purpose: a vector index built in dev with a different embedding model
+# would not be comparable with anything.
 #
 # Dev and prod must never share this file (the task spec forbids it). Identifiers checked against
 # the AWS Bedrock model cards on 2026-10-16 (v1-e05-t01-model-router-port).
@@ -21,22 +21,35 @@
 # cross-region tokens-per-minute quotas for Claude Haiku, Sonnet and Opus 5.5 were all 0, so Bedrock
 # refuses every call to them as "not available for this account", and they are held at zero under an
 # open AWS support case. Claude Haiku 4.5 and Sonnet 4.6 hold non-zero quotas and answered a first
-# call that day (v1-e05-t08's PM record). complex_reasoning and high_volume go to Haiku 4.5 and
-# deep_audit to Sonnet 4.6, each route keeping its region, max_tokens and timeout. Prod is unchanged.
-# When the support case restores the quotas, a later change switches dev back to Haiku 5.5 and
-# Sonnet 5.5. Haiku 4.5 costs ten times Haiku 5.5 (config/model_pricing.yaml), so high_volume runs
-# cost more here than in prod until then.
+# call that day (v1-e05-t08's PM record). complex_reasoning and high_volume went to Haiku 4.5 and
+# deep_audit to Sonnet 4.6, each route keeping its region, max_tokens and timeout. Since
+# v1-e05-t20-prod-routes-on-the-4x-models prod routes the same, class for class (AWS declined on
+# 2026-11-04 to restore the 5.5 quotas until the account shows sustained usage). The move to the 5.x
+# models is v1-e41-t20.
+#
+# Card selection on Sonnet 4.6: Charlie's decision of 2026-12-03
+# (v1-e09-t08-card-selection-routes-to-sonnet-4-6).
+# complex_reasoning (card.select, card.markup and their repair) moved from Haiku 4.5 to Sonnet 4.6 in
+# dev and prod together, on v1-e09-t03's golden evaluation (the replay reports in
+# tests/evals/baselines/card_spans/, 2026-12-03): selection F1 0.362 on the dev split and 0.321 on
+# held-out against Haiku's 0.283 and 0.064, pooled read-text completeness 0.358 against 0.156, no
+# refusal against Haiku's one, at $0.055 a card against $0.018 (config/model_pricing.yaml's prices).
+# The route is the one that evaluation measured, deep_audit's: the same model id, inference profile,
+# region and max_tokens (16384). Its timeout is deep_audit's 600 seconds: the route had 300 for 8192
+# tokens, and 600 keeps that allowance per output token at twice the tokens. The grant already names
+# Sonnet 4.6's profile and model (infrastructure/modules/bedrock_access reads this file), so the move
+# changes no permission. high_volume and deep_audit are unchanged.
 
 version: 1
 
 routes:
   complex_reasoning:
     provider: bedrock
-    model_id: anthropic.claude-haiku-4-5-20251001-v1:0
-    inference_profile: us.anthropic.claude-haiku-4-5-20251001-v1:0
+    model_id: anthropic.claude-sonnet-4-6
+    inference_profile: us.anthropic.claude-sonnet-4-6
     region: us-east-1
-    max_tokens: 8192
-    timeout_seconds: 300
+    max_tokens: 16384
+    timeout_seconds: 600
 
   high_volume:
     provider: bedrock
@@ -65,3 +78,25 @@ routes:
     model_id: cohere.rerank-v3-5:0
     region: us-east-1
     timeout_seconds: 30
+
+# Card selection on Sonnet 5.5, dev only: the PM's rule of 2026-12-12 (v1-e09-t12), weighted as the
+# coach weights a card, selection over underlining over highlighting. On the golden evaluation's held-out
+# split the hybrid (card.select here, card.markup and its repair on complex_reasoning's Sonnet 4.6)
+# selected at macro F1 0.569 against Sonnet 4.6's 0.535 and underlined at recall 0.350 against 0.424,
+# 0.074 below: inside the 0.10 the rule allows. Sonnet 5.5 alone underlined at 0.162. The reports are in
+# tests/evals/baselines/card_spans/. The route is on the first-party Claude API, whose key is read from
+# ~/.debate-research/dev.env since v1-e05-t25, from any folder (docs/runbooks/claude-api-provider.md), so
+# every live model command of a dev build needs that key. Prod routes no
+# prompt on its own route. Since v1-e09-t16 a card.select repair goes on this route too, as every repair
+# goes on the route of the call it repairs; none of the hybrid's five recorded repairs was card.select's.
+# Effort high since the PM's ruling of 2026-12-15 (v1-e09-t16): dev selects with card.select 1.2.0
+# (config/profiles/dev.toml), which met that task's rule at high and not at medium (held-out selection F1
+# +0.089 against the hybrid, interval +0.010 to +0.172; at medium -0.046). Provisional, reverted with the
+# version if the next dev recordings put it below the hybrid's held-out selection F1.
+prompt_routes:
+  card.select:
+    provider: anthropic_api
+    model_id: claude-sonnet-5-5
+    max_tokens: 16384
+    timeout_seconds: 600
+    effort: high

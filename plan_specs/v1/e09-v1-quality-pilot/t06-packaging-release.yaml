@@ -17,7 +17,7 @@ metadata:
     debate/architecture-refs: §4, §14, §17
 spec:
   description: >-
-    Make the CLI installable by students with one command and releases reproducible. Versions follow semver
+    Make the CLI installable by the coach with one command and releases reproducible. Versions follow semver
     tied to the plan's release labels (v1.5.0 for release v1.5, patch bumps for fixes), sourced from a single
     version file shared by debate_core and debate_cli. CHANGELOG.md follows Keep a Changelog with a section
     per release linking the release spec. Stable releases are tagged only from main, and only after a
@@ -33,6 +33,20 @@ spec:
     (PM amendment 2026-11-02, from the PM review.) No `bedrock` extra exists: debate-cli requires
     every extra its commands wire, and Bedrock's boto3 comes with `aws`. The cutting of a stable release
     is described in docs/process/branching-and-environments.md's Releases section, written by the PM.
+  # PM amendment 2026-12-17, on the coach's approval of the priority audit: students reach the
+  # platform through the web (E39), not the CLI, and only the coach runs the CLI (v1-e09-t07
+  # cancelled 2026-12-14). The install is the coach's, on his Mac; stable tags from main stay.
+  # PM amendment 2026-12-17, from v1-e09-t29's section 9 item 7 and its release-numbering follow-up (the PM's review,
+  # 2026-12-17): (1) The install block is written for the coach's Mac, not a student's laptop.
+  # The Mac's launchd agent runs the dev pre-release the weekly work depends on, so the block says
+  # how a stable install sits beside it (its own tool directory or channel, the agent's build left
+  # untouched) and how the coach checks which build each command runs; t06's report's student-laptop
+  # block is replaced. (2) Release numbering: the dev channel is v1.1.0-dev.N while the release
+  # labels run to v1.9, so no stable tag can be cut until the numbering is settled. Before building,
+  # the session proposes the first stable tag's number and what the release workflow's "the release
+  # spec's epics are Succeeded" check reads for it, with options and a recommendation (for example,
+  # one product number for the coach's install, separate from the plan's release labels), and the
+  # PM rules. ac4's CHANGELOG entries follow the ruling.
   priority: 2
   constraints:
     # PM ruling 2026-11-02 (1): scripts/ and tests/scripts/, where the release checks and their tests
@@ -156,7 +170,7 @@ spec:
           - type: custom
             name: Clean install confirmed
             description: >-
-              A student laptop (macOS) installs from the tag with the documented one-line command and runs
+              The coach's Mac installs from the tag with the documented one-line command and runs
               `debate-research --help`.
 status:
   phase: Pending

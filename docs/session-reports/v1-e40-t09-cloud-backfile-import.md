@@ -349,3 +349,39 @@ Added by the PM. Nothing above is changed, and this section is not a review.
 | ac3: the first of the four imports | NOT RUN (operator) | PASS for hspolicy25; three imports and the weekly run after remain | 2026-11-02, task 13db05e9…, revision 13 (`v1.1.0-dev.323`, 8 vCPU, 32 GB), started 03:20 Chicago, STOPPED exit 0: status ok, applied true, downloaded_bytes 3,958,272,657, members 16,059, stored 14,340, suppressed 0, held none, sources uploaded 14,340, skipped 0, parsed 14,163, unsupported 176, failed 1, cards 408,460, parsed objects uploaded 14,343, archive left in the inbox; steps restore 4.0 s, download 65.8, import 207.3, parse 4,882.3 (every source parsed by 2,125 s, then the aggregate rebuild), publish 196.4, publish parsed 366.6, about 95 minutes; memory at the end: main process 2.5 GB (VmHWM), container 24.4 GB on cgroup v1 (page cache counted) |
 
 The Goal stays `InProgress`: hsld25, hspolicy24 and hsld24 remain, at most one a day and never in the window before a Wednesday run, and ac3's weekly run after the first import is read on Thursday 2026-11-05. The main process held 3.2 times hspolicy26's cards in 2.4 times its memory, so the largest archive fits the 32 GB task.
+
+## Operator records (recorded by the PM, 2026-11-05)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac3, the next weekly cloud run after the first import | NOT RUN | PASS | the hand run `20261105T034547Z` of the weekly run's task definition (revision 11), started after the scheduled launch was refused on 2026-11-04: `completed`, 03:45:47 to 05:12:57 UTC: its restore took 3.8 s (5 state files, the run-state bundle 11,751,521 bytes), and the run's 87 minutes are the full docx-7 re-parse (parse 73.8 min, search index 11.4 min), not hspolicy25's state |
+
+Three imports remain (hsld25, hspolicy24, hsld24), at most one a day outside the window. The PM orders hsld25 after the docx-9 run image is applied, so it is parsed once, into docx-9. The Goal stays `InProgress`.
+
+## The docx-9 image (PM note, 2026-11-06)
+
+Dev's run image carries `2026.11.03-docx-9` since 2026-11-06 (task definition revision 14), so hsld25's
+import may run, outside the no-import window and never while another session holds the dev lock; it is
+parsed once, into docx-9.
+
+## Operator records (recorded by the PM, 2026-11-09)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac3: the four imports, at most one a day, counts in docs/data | PASS for hspolicy25; three imports and the weekly run after remain | Four imports PASS; the weekly run after the fourth remains | hsld25 2026-11-06/07 overnight, hspolicy24 2026-11-08, hsld24 2026-11-09 (started 02:05 Chicago), each a hand-started task of revision 15 (`v1.1.0-dev.380`, parser `2026.11.03-docx-9`), each after its dry run the same day: status ok, applied, downloaded bytes equal to the dry run's archive bytes, every source stored and uploaded, none held, the archive out of the inbox, no code. Counts in docs/data/caselist-backfile-seasons.md |
+
+The Goal stays `InProgress`: ac3 closes with the weekly run of 2026-11-11, the first after the fourth import, restoring and finishing in its usual time.
+
+## Operator records (recorded by the PM, 2026-11-11)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac3: the weekly run after the fourth import | the weekly run after the fourth remains | PASS | `20261111T120101Z`, the scheduled run of 2026-11-11 (task definition revision 15, parser 2026.11.03-docx-9): completed, 12:00:55 to 13:53:52 UTC (113 minutes; the 2026-11-05 full parse at docx-7 took 87). It restored in 6.7 s with `parsed_objects` 0, as no docx-9 directory existed, and parsed its four caselists in full in 92 minutes (20,746 sources, 392,919 cards, 3 failed); the index took 15 minutes. `took_over` null, `lock_lost` false, the bundle saved (17,170,485 bytes), the lock free with home dev after it. The backfiles were not restored, as the weekly run follows the current caselists only |
+
+Every criterion passes, so the Goal is `Succeeded`.

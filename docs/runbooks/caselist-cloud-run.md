@@ -21,7 +21,7 @@ agent session never applies, pushes or calls AWS.
 | The run's VPC, subnets, security group | `debate-dev-caselist-run`: two public subnets, no inbound rule, outbound HTTPS, an S3 gateway endpoint | the same, `debate-prod-caselist-run`, at the promotion |
 | Cluster, image repository, log group | `debate-dev-caselist-run` | `debate-prod-caselist-run` |
 | Run task definition | `debate-dev-caselist-run`: Fargate, arm64, 8 vCPU, 16 GB, 100 GiB, `debate-research --json caselist pull` under a 6-hour deadline, as the run role | the same |
-| Run schedule (apply B) | `debate-dev-caselist-run`, Wednesdays 06:00 America/Chicago, **created disabled** | the same |
+| Run schedule (apply B) | `debate-dev-caselist-run`, Wednesdays 06:00 America/Chicago, **created disabled**; a launch AWS refused is tried again, three times within the hour (`v1-e40-t42`) | the same |
 | Login task and schedule (apply B) | t02's, Wednesdays 03:00 America/Chicago, now on this network and image | the same |
 | The deployer: pushes the image, registers a run task definition, starts a run | `DebateDevCaselistRunDeployer` | `DebateProdCaselistRunDeployer` |
 | Its SSO profile | `debate-dev-caselist-run-deployer` | `debate-prod-caselist-run-deployer` |
@@ -533,10 +533,12 @@ one line in the run's log.
 **Operator command** (expected runtime ~1 min)
 Where: `$WT`, in the same shell
 ```bash
-aws logs tail debate-dev-caselist-run --profile debate-dev-caselist-run-deployer --region us-east-1 --since 1h | grep '"command": "caselist pull"' | grep -oE '"status": "(ok|error)"|"dry_run": true|"archives_wanted": [0-9]+|"archives_downloaded": [0-9]+|"objects_published": [0-9]+|"code": "[A-Z_]+"'
+aws logs tail debate-dev-caselist-run --profile debate-dev-caselist-run-deployer --region us-east-1 --since 1h | grep '"command": "caselist pull"' | grep -v '"event": ' | grep -oE '"status": "(ok|error)"|"dry_run": true|"archives_wanted": [0-9]+|"archives_downloaded": [0-9]+|"objects_published": [0-9]+|"code": "[A-Z_]+"'
 ```
 Success looks like `"status": "ok"`, `"dry_run": true`, `"archives_wanted": <any count>`,
 `"archives_downloaded": 0` and `"objects_published": 0`. A `"code"` line is a failure.
+The `grep -v` drops the run's step lines (`v1-e40-t43`), which carry the same `"command"` and counts
+of the same names.
 `CASELIST_AUTH_EXPIRED` means the secret's token does not work: go back to step 3. Any other code,
 or nothing printed, goes to the PM with the log's last lines (`aws logs tail` without the `grep`s).
 
@@ -694,6 +696,48 @@ aws ecs describe-tasks --profile debate-dev-caselist-run-deployer --region us-ea
 aws logs tail debate-dev-caselist-run --profile debate-dev-caselist-run-deployer --region us-east-1 --since 3h | tail -3
 ```
 
+**How far it has got** (`v1-e40-t43`). From an image with `v1-e40-t43` on, the run writes a line to
+its log as each step starts and ends: the restore, each stage (select, download, import, publish,
+parse, search index, the landscape stage when one is installed, report, retention), and the saves of
+the bundle and the state files to the bucket. During the parse it writes one every five minutes with
+the sources done and left. Each holds step names and counts only. This read prints the last of them,
+filtered to its event, step, seconds, outcome, counts and memory figures, as the import's
+[How far it got](#the-four-imports-v1-e40-t09-ac3) does, over the six hours a run may take. It reads
+the log and changes nothing.
+
+**Operator command** (expected runtime ~1 min each time)
+Where: `$WT`, in the same shell
+```bash
+if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set in this shell; unset it and paste again"; else aws logs tail debate-dev-caselist-run --profile debate-dev-caselist-run-deployer --region us-east-1 --since 6h | grep '"command": "caselist pull"' | grep '"event": ' | tail -1 | grep -oE '"event": "[a-z_]+"|"step": "[a-z_]+"|"seconds": [0-9.]+|"outcome": "[a-z_]+"|"counts": [{][^}]*[}]|"memory": [{][^}]*[}]'; fi
+```
+What it prints, by its `"event"`:
+
+* `"event": "step_started"`: the run is inside that step now, or stopped in it. A start line has no
+  seconds and no counts yet. Read again in half an hour: the same line, with the task still
+  `RUNNING`, is a step that long.
+* `"event": "step_ended"`: that step finished, after its `"seconds"`, with its `"counts"`, and the
+  next has not started. Its `"outcome"` is the stage's, as the summary will record it: a stage that
+  ends `"failed"` does not stop the run, and the result says why.
+* `"event": "step_failed"`: that step raised, as a SIGTERM at the deadline does, and the run stopped.
+* `"event": "parse_progress"`: inside the parse. `"sources_done"` and `"sources_left"` are the
+  current caselist's, and `"caselists_done"` and `"caselists_left"` say which of the run's caselists
+  it is on, by count. The parse writes one every five minutes, so a progress line more than about
+  ten minutes old, with the task still `RUNNING`, is a parse that stopped moving: send the PM this
+  line and the task's status.
+* `"memory"` reads as in [The run's memory figures](#the-runs-memory-figures).
+* Nothing printed: the run has not reached its restore yet, or its image was built before
+  `v1-e40-t43` merged. If the image built in the week of 2026-11-09 carries it, the run of 2026-11-11
+  is the first to log its steps.
+
+The run's result is still one line, the last it writes, and the only one the late-run alarm counts:
+the step lines carry no `run_record`, which the `RunsRecorded` metric filter requires.
+
+**After a parser bump, the backfiles** (PM note 2026-11-12, `v1-e40-t46`). The weekly run parses
+only the caselists it follows. `caselist runs --remote` names, below its table, each backfile whose
+parsed store has no directory at the newest run's parser version (or this build's), with the versions
+it does hold. The cure is a `caselist backfile-import` of that backfile in the cloud, by the "Backfile
+imports" procedure, as hspolicy25's rebuild of 2026-11-12 was.
+
 **Its record reads as a Mac run's does** (ac2). The run published its record to the bucket like any
 run; `caselist runs --remote` on the Mac, with the everyday profile, lists it beside the Mac's runs,
 and the record's keys are the Mac record's keys.
@@ -745,7 +789,11 @@ definition pins one by digest.
 `check_image_plan.py` printing `PLAN OK`, put the schedule and the login on revision 10. On
 2026-11-01 v1-e40-t30's memory apply (`check_image_plan.py --memory`, `PLAN OK`) put the schedule on
 revision 11, the same image at 32 GB. The same day `v1.1.0-dev.289` was pushed for a hand-run import
-only, registering revision 12 (32 GB); the schedule stayed on 11 for Wednesday 2026-11-04.
+only, registering revision 12 (32 GB); the schedule stayed on 11 for Wednesday 2026-11-04. On 2026-11-06
+`v1.1.0-dev.380` (`2026.11.03-docx-9`, carrying `v1-e30-t33` and `v1-e32-t54`) was pushed, registering
+revision 14, and the apply put the schedule and the login on it. Its plan also carried `v1-e40-t42`'s
+retry and alarm and `v1-e32-t54`'s grant, so the check printed `PLAN STOP` and the PM read every changed
+field before the apply; a plan after it read `No changes`. The dry run's build took 30.7 s.
 
 **The search index's format: dev's function first** (`v1-e39-t16`). The run's index stage builds
 dev's search index in the format its image writes, and dev's pilot function refuses an index of a
@@ -773,11 +821,27 @@ elif function < image:
     print("STOP: the image writes index format " + str(image) + " and dev's function, at " + sys.argv[2] + ", reads " + str(function) + " at most: deploy dev's function first (evidence-search.md, Moving the index to format " + str(image) + ")")
 else:
     print("OK: the image writes index format " + str(image) + " and dev's function, at " + sys.argv[2] + ", reads it")
+def parses(commit):
+    shown = subprocess.run(["git", "show", commit + ":packages/debate_core/src/debate_core/integrations/docx_parser/parser.py"], capture_output=True, text=True)
+    found = re.search(r'^DOCX_PARSER_VERSION: Final = "([^"]+)"$', shown.stdout, re.MULTILINE)
+    return found.group(1) if found else None
+image_parser, function_parser = parses(sys.argv[1]), parses(sys.argv[2])
+if image_parser is None or function_parser is None:
+    print("PARSER: cannot read the parser version of " + (sys.argv[1] if image_parser is None else "dev's function at " + sys.argv[2]) + "; take this to the PM")
+elif image_parser == function_parser:
+    print("PARSER: the image and dev's function both parse at " + image_parser + "; Download stays on")
+else:
+    print("PARSER: the image parses at " + image_parser + " and dev's function at " + function_parser + ": Download in dev is off from this image's first run until dev's function is deployed at " + image_parser + ", the day after that run records its index")
 FORMAT
 fi
 ```
-Success looks like `OK: the image writes index format 3 and dev's function, at <commit>, reads it`.
-A `STOP` line stops this section: do not replace the digest line. Deploy dev's function as the line
+Success looks like `OK: the image writes index format 3 and dev's function, at <commit>, reads it`,
+then a `PARSER:` line (`v1-e40-t16`). The `PARSER:` line never stops the section. `both parse at` means
+Download stays on. `the image parses at <new> and dev's function at <old>` is a parser bump. Dev's
+function is not deployed with the image, which would turn Download off until the run: the run's index
+is still the old version until then. It is deployed at the new version the day after the image's
+first run records its index
+([A new image with a new parser version](#a-new-image-with-a-new-parser-version)). A `STOP` line stops this section: do not replace the digest line. Deploy dev's function as the line
 says, run this block again, and go on only after `OK`. A failed `aws` call prints its own error and
 no `OK`. For prod at the promotion the same check reads `debate-prod-tub`.
 
@@ -985,6 +1049,11 @@ then `8192	32768`, then `"ENABLED"`. `8192	16384` means the schedule is still on
 stop and send the PM the four lines. The PM records the plan line, the check's line and this
 read-back for `v1-e40-t30`'s ac3.
 
+Since `v1-e40-t48` the run's schedule is Scheduler's universal RunTask target, and the revision it
+starts is its Input's `taskDefinition`, so `--query Target.EcsParameters.TaskDefinitionArn` reads
+`None`: [The schedule passes --scheduled](#the-schedule-passes---scheduled-v1-e40-t48-once) reads the
+target back.
+
 **Prod** gets 32 GB with its own first apply B, at the pilot's promotion: its task definition is created
 from the same module, so no separate step.
 
@@ -1032,6 +1101,509 @@ FIGURES
 Success looks like the newest run's id and outcome, then one line for each stage, in the run's order,
 each with its figures. Send the PM the lines. A share above about 0.8 after any stage, or a parse
 stage whose main figure is most of its container figure, goes to the PM before the next run.
+
+## The schedule passes --scheduled (`v1-e40-t48`), once
+
+Since `v1-e40-t48` the run's schedule starts its pull as `--json caselist pull --scheduled`, so
+[the recent-run guard](#a-scheduled-run-refused-after-a-recent-run) refuses a second start within 24
+hours. AWS's Scheduler pages do not say a templated ECS target's Input reaches RunTask as overrides
+(read 2026-11-13, quoted in `v1-e40-t48`'s report), so the schedule is Scheduler's universal RunTask
+target, `arn:aws:scheduler:::aws-sdk:ecs:runTask`. Its Input is the whole RunTask request, in the AWS
+SDK's PascalCase member names (`Cluster`, `TaskDefinition`, ..., `Overrides.ContainerOverrides`; the AWS
+SDK for .NET V3's ECS model,
+<https://docs.aws.amazon.com/sdkfornet/v3/apidocs/items/ECS/TRunTaskRequest.html>, read 2026-11-15):
+the same revision, cluster, network and launch settings the templated target sent, with the run
+container's command overridden. Not the RunTask API reference's camelCase: Scheduler refused that at
+dev's apply of 2026-11-15 ("Request payload is missing the following field(s): TaskDefinition"), and
+[The run schedule alone, after the apply of 2026-11-15](#the-run-schedule-alone-after-the-apply-of-2026-11-15-v1-e40-t48)
+finishes that apply. The scheduler role's policy does not change. A run started by hand
+keeps the task definition's command, `--json caselist pull`, and the guard never asks it.
+
+An image older than `v1.1.0-dev.423` answers `--scheduled` with exit 2, and the week would not run.
+So the image, its digest and the schedule's new target go in **one dev plan**, in this order: push an
+image at `v1.1.0-dev.423` or later, pin its digest, plan, the PM reads the plan, apply. The apply is on
+**Sunday 2026-11-15 or Monday 2026-11-16, never a Wednesday** (the PM's ruling of 2026-11-14). The
+read-back and the one-off dry run follow the same day, and Tuesday is left for a fix. Prod's schedule
+is created with the new target by the promotion's own plan, and stays disabled until the run's home
+moves (ADR-0020 (7)), so prod has no step here.
+
+**Before you start.** `$WT` is the apply worktree of [Before you start](#before-you-start), moved to
+`origin/dev` after `v1-e40-t48` has merged. Its gitignored `owner.auto.tfvars` is the one dev's last
+apply used.
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`
+```bash
+cd "$WT"
+git fetch origin
+git switch --detach origin/dev
+grep -q 'run_scheduled_command' infrastructure/modules/caselist_run/run_task.tf && grep -q -- '--universal-target' ops/caselist_run/check_image_plan.py && echo "ok: $(pwd) at origin/dev $(git rev-parse --short HEAD), v1-e40-t48 merged" || echo "NOT MERGED: origin/dev has no v1-e40-t48; wait for it to merge"
+git status --porcelain | grep -v 'owner.auto.tfvars' | head -3
+```
+Success looks like `ok: <the worktree> at origin/dev <commit>, v1-e40-t48 merged`, and nothing after
+it.
+
+### The image: a release that carries `--scheduled`
+
+Use the newest dev pre-release whose validate-dev run, image job included, is green. The block sets
+`TAG` to the newest and checks that its own source has `caselist pull --scheduled`; it stops on a tag
+that does not, such as `v1.1.0-dev.380`, which dev's schedule ran on 2026-11-11.
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`
+```bash
+cd "$WT"
+git fetch --quiet origin --tags
+TAG="$(gh release list --repo charlesclark2/debate-intelligence --limit 1 --json tagName --jq '.[0].tagName')"
+if [ -z "$TAG" ]; then echo "STOP: no release found"; elif git show "$TAG:packages/debate_cli/src/debate_cli/commands/caselist_pull.py" 2>/dev/null | grep -q -- '"--scheduled"'; then echo "OK: $TAG carries caselist pull --scheduled"; else echo "STOP: $TAG has no caselist pull --scheduled; use v1.1.0-dev.423 or later"; TAG=""; fi
+```
+Success looks like `OK: v1.1.0-dev.<n> carries caselist pull --scheduled`, with `<n>` 423 or above. If
+that release's validate-dev run is not green, set an earlier green one at 423 or above in the same
+shell, for example `TAG='v1.1.0-dev.431'`, and run the block's `if` line again.
+
+**The dry run first**, as [Step 5](#step-5--build-the-first-image-and-push-it)'s: it builds and checks
+the image offline and makes no AWS call. Docker Desktop must be running.
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, in the shell that set `TAG`
+```bash
+cd "$WT"
+if [ -z "$TAG" ]; then echo "STOP: TAG is not set; run the block above first"; elif env | grep -qE '^(CASELIST_RUN_DEPLOY_PROFILE|DEBATE_RELEASE_REPO)='; then echo "STOP: a deploy override is set in this shell"; else time scripts/caselist_run_deploy.sh dev "$TAG" --dry-run; fi
+```
+Success looks like seven `ok:` lines, then `Dry run complete. debate-dev-caselist-run:<tag> built and
+checked`. Any `check image:` line says what is wrong, and nothing was pushed.
+
+**Then the push.** It pushes the image as the deployer, registers a run revision with it for runs
+started by hand, and prints the digest line. The schedule does not move until the apply.
+
+**Operator command** (expected runtime ~3 min)
+Where: `$WT`, in the shell that set `TAG`
+```bash
+cd "$WT"
+aws sso login --sso-session debate
+if [ -z "$TAG" ]; then echo "STOP: TAG is not set; run the block above first"; elif env | grep -qE '^(CASELIST_RUN_DEPLOY_PROFILE|DEBATE_RELEASE_REPO)='; then echo "STOP: a deploy override is set in this shell"; else scripts/caselist_run_deploy.sh dev "$TAG" 2>&1 | tee /tmp/caselist-run-deploy.txt | tail -8; fi
+grep -E '^pushed: |caselist_image_digest = ' /tmp/caselist-run-deploy.txt
+```
+Success looks like `pushed: <account>.dkr.ecr.us-east-1.amazonaws.com/debate-dev-caselist-run@sha256:<64
+hex digits>`, then `caselist_image_digest = "sha256:<the same digits>"`. No `pushed:` line means the
+push failed: the lines above it say why.
+
+**The search index's format.** Run [A new image, later](#a-new-image-later)'s format block, in the
+shell that set `TAG`, and go on only after its `OK:` line. Between `v1.1.0-dev.380` and
+`v1.1.0-dev.431` neither the index format (3) nor the parser version (`2026.11.03-docx-9`) changed, so
+expect `OK` and `both parse at`.
+
+### The digest, and the plan
+
+**Replacing the digest line.** This changes that one line of `owner.auto.tfvars` and nothing else, and
+stops when the file holds no digest line or more than one. It prints the old and new lines, never
+another value of the file.
+
+**Operator command** (expected runtime under a second)
+Where: `$WT`, in the shell that ran the push
+```bash
+cd "$WT"
+NEW="$(grep -oE 'caselist_image_digest = "sha256:[0-9a-f]{64}"' /tmp/caselist-run-deploy.txt | tail -1)"
+if [ -z "$NEW" ]; then echo "STOP: no digest line in /tmp/caselist-run-deploy.txt; run the push first"; else python3 -I - infrastructure/envs/dev/owner.auto.tfvars "$NEW" <<'DIGEST'
+import re, sys
+path, new = sys.argv[1], sys.argv[2]
+text = open(path).read()
+found = [line for line in text.splitlines() if re.match(r"^caselist_image_digest\s*=", line)]
+if len(found) != 1:
+    sys.exit("STOP: expected one caselist_image_digest line, found " + str(len(found)))
+open(path, "w").write(re.sub(r"(?m)^caselist_image_digest\s*=.*$", new, text))
+print("replaced: " + found[0] + "  ->  " + new)
+DIGEST
+fi
+grep -cE '^caselist_image_digest += "sha256:[0-9a-f]{64}"$' infrastructure/envs/dev/owner.auto.tfvars
+```
+Success looks like `replaced: caselist_image_digest = "sha256:<old>"  ->  caselist_image_digest =
+"sha256:<new>"`, then `1`.
+
+**The plan.** One plan: the two task definitions replaced with the new image, the login schedule and
+both scheduler policies repointed, and the run schedule moved onto the universal target, updated in
+place. The block saves the plan, writes it as JSON and checks it with
+`ops/caselist_run/check_image_plan.py --universal-target`. Expect `Plan: 2 to add, 4 to change, 2 to
+destroy.` The run schedule's `input` shows as `(known after apply)`: it names the run task definition's
+new revision, which the plan cannot know. The module's plan-time test pins it, and the read-back
+below shows it. The plan's text stays in `/tmp/caselist-schedule-scheduled-plan.txt` for the PM.
+
+**Operator command** (expected runtime ~2 min)
+Where: `$WT`, in the shell that replaced the digest line
+```bash
+cd "$WT"
+rm -f infrastructure/envs/dev/caselist-schedule-scheduled.tfplan /tmp/caselist-schedule-scheduled-plan.json
+if env | grep -qE '^(TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a Terraform override is set in this shell"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev init -input=false >/dev/null && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev plan -input=false -no-color -out=caselist-schedule-scheduled.tfplan | tee /tmp/caselist-schedule-scheduled-plan.txt | tail -3; fi
+AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev show -json caselist-schedule-scheduled.tfplan > /tmp/caselist-schedule-scheduled-plan.json
+python3 -I ops/caselist_run/check_image_plan.py /tmp/caselist-schedule-scheduled-plan.json infrastructure/envs/dev/owner.auto.tfvars --universal-target
+```
+
+**What to read, and what stops you.** Send the PM the check's last line, the plan's `Plan:` line, and
+`/tmp/caselist-schedule-scheduled-plan.txt`. Apply only after the PM's word.
+
+* `PLAN OK: 2 to add, 4 to change, 2 to destroy; the login and run task definitions replaced with the
+  image sha256:<new>... and nothing else in them changed; the login schedule and the two roles'
+  policies repointed at the new revisions; the run schedule moved onto Scheduler's universal RunTask
+  target, its role and every other target setting as before, and its Input, which names the new
+  revision, known only after the apply: read it back after the apply; both schedules ENABLED
+  throughout; nothing else changes` is the only shape that passes.
+* `PLAN STOP: ...` names each change that is not that shape: a schedule replaced rather than updated,
+  its role, retries or dead-letter queue changed, templated parameters left beside the universal
+  target, an Input the plan already knows (an old revision), the login moved too, an Identity Center
+  change, a change outside `module.caselist_run`. It goes to the PM before any apply. An Identity
+  Center change is never applied, and neither is a plan that destroys or replaces the schedule's role,
+  either task definition's roles or an account assignment (the spec's forbidden list).
+
+### The apply, after the PM's word, never on a Wednesday
+
+The block refuses a Wednesday in Chicago, a Terraform override in the shell, and a task running on the
+run's cluster, or a count of them it could not read.
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, after the PM's word, on Sunday 2026-11-15 or Monday 2026-11-16, never a Wednesday
+```bash
+cd "$WT"
+RUNNING="$(AWS_PROFILE=debate-admin aws ecs list-tasks --region us-east-1 --cluster debate-dev-caselist-run --desired-status RUNNING --query 'length(taskArns)' --output text)" || RUNNING="unknown"
+if [ "$(TZ=America/Chicago date +%A)" = "Wednesday" ]; then echo "STOP: it is Wednesday in Chicago, the run's day; apply on another day"; elif env | grep -qE '^(TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a Terraform override is set in this shell"; elif [ "$RUNNING" = "0" ]; then AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev apply -input=false caselist-schedule-scheduled.tfplan; else echo "STOP: ${RUNNING} tasks running on debate-dev-caselist-run, or the count could not be read; apply when it is 0"; fi
+AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev output caselist_run_schedule_state
+```
+Success looks like `Apply complete! Resources: 2 added, 4 changed, 2 destroyed.`, then `"ENABLED"`. One
+`-login-task-changed` email is expected, as for any new image. If the PM allowed a plan the check
+stopped, the counts are that plan's.
+
+### The read-back, before the next scheduled run
+
+The schedule's own target, read from Scheduler: it prints its ARN and the Input's command, and nothing
+else of it. The whole target stays in `/tmp/caselist-run-schedule-target.json` for the one-off below.
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`, after the apply
+```bash
+cd "$WT"
+AWS_PROFILE=debate-admin aws scheduler get-schedule --region us-east-1 --group-name debate-dev-caselist-run --name debate-dev-caselist-run --query Target --output json > /tmp/caselist-run-schedule-target.json && python3 -I - /tmp/caselist-run-schedule-target.json <<'TARGET'
+import json, sys
+target = json.load(open(sys.argv[1]))
+arn = str(target.get("Arn", ""))
+print("target: " + (arn if arn.endswith(":scheduler:::aws-sdk:ecs:runTask") else "the ECS template, not the universal RunTask target"))
+try:
+    command = json.loads(target["Input"])["Overrides"]["ContainerOverrides"][0]["Command"]
+except (KeyError, IndexError, TypeError, ValueError):
+    print("command: none: the target has no RunTask Input with a command override")
+else:
+    print("command: " + json.dumps(command))
+TARGET
+```
+Success looks like `target: arn:aws:scheduler:::aws-sdk:ecs:runTask`, then `command: ["--json",
+"caselist", "pull", "--scheduled"]`. Anything else goes to the PM with the two lines, before Wednesday.
+
+### The request, proved in dev before Wednesday: a one-off dry run
+
+Scheduler's validator settled the names' casing at the apply of 2026-11-15; whether RunTask then runs
+the request it builds from them, the image included, only a start can show. On the day of the apply, a one-off schedule in the run's own schedule group, with the run's
+scheduler role, starts the applied target once about ten minutes ahead, with only its command swapped
+for a dry run, and deletes itself after it runs (`ActionAfterCompletion` `DELETE`). The role trusts the
+group, not one schedule, so the one-off may use it.
+
+**Why a dry run, and why without `--scheduled`.** A bucket-mode `caselist pull --dry-run` takes no
+lock, saves no bundle, writes no run record and downloads nothing: it restores the bucket's copy into
+the task's own disk, reads the download ledger, lists OpenCaselist with the token and stops. `--scheduled`
+cannot ride along: `--scheduled --dry-run` is a usage error, exit 2 (`v1-e40-t44`, the PM's ruling 2 of
+2026-11-12). So the one-off proves the request and that the image starts, and Wednesday's run proves
+the image accepts `--scheduled` (ac2). A dry run that exits 0 sends no email.
+
+**The one-off's target**, built from the read-back's file: the same target with the command
+`--json caselist pull --dry-run`. It writes `/tmp/caselist-run-oneoff-target.json` and prints the
+target's ARN and the new command, nothing else.
+
+**Operator command** (expected runtime under a second)
+Where: `$WT`, in the shell that ran the read-back
+```bash
+cd "$WT"
+rm -f /tmp/caselist-run-oneoff-target.json
+python3 -I - /tmp/caselist-run-schedule-target.json /tmp/caselist-run-oneoff-target.json <<'ONEOFF'
+import json, sys
+source, out = sys.argv[1], sys.argv[2]
+target = json.load(open(source))
+try:
+    request = json.loads(target["Input"])
+    [override] = request["Overrides"]["ContainerOverrides"]
+except (KeyError, TypeError, ValueError):
+    sys.exit("STOP: the schedule's target has no RunTask Input with one container override; run the read-back first")
+if not str(target.get("Arn", "")).endswith(":scheduler:::aws-sdk:ecs:runTask") or override.get("Command") != ["--json", "caselist", "pull", "--scheduled"]:
+    sys.exit("STOP: the schedule is not the applied universal target with --scheduled; run the read-back first")
+override["Command"] = ["--json", "caselist", "pull", "--dry-run"]
+target["Input"] = json.dumps(request, separators=(",", ":"))
+json.dump(target, open(out, "w"))
+print("one-off target: " + target["Arn"])
+print("one-off command: " + json.dumps(override["Command"]))
+ONEOFF
+```
+Success looks like `one-off target: arn:aws:scheduler:::aws-sdk:ecs:runTask`, then `one-off command:
+["--json", "caselist", "pull", "--dry-run"]`. A `STOP:` line means the read-back did not show the
+applied target: go back to it.
+
+**Create it.** The block refuses a Wednesday in Chicago, a task running on the run's cluster (or a count
+it could not read) and a missing target file, and starts the one-off ten minutes from now, in UTC.
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`, in the same shell, on the day of the apply
+```bash
+cd "$WT"
+ONEOFF_AT="$(date -u -v+10M '+at(%Y-%m-%dT%H:%M:%S)')"
+RUNNING="$(AWS_PROFILE=debate-admin aws ecs list-tasks --region us-east-1 --cluster debate-dev-caselist-run --desired-status RUNNING --query 'length(taskArns)' --output text)" || RUNNING="unknown"
+if [ "$(TZ=America/Chicago date +%A)" = "Wednesday" ]; then echo "STOP: it is Wednesday in Chicago, the run's day"; elif [ "$RUNNING" = "0" ] && [ -s /tmp/caselist-run-oneoff-target.json ]; then AWS_PROFILE=debate-admin aws scheduler create-schedule --region us-east-1 --group-name debate-dev-caselist-run --name debate-dev-caselist-run-field-name-proof --schedule-expression "$ONEOFF_AT" --schedule-expression-timezone UTC --flexible-time-window Mode=OFF --action-after-completion DELETE --target file:///tmp/caselist-run-oneoff-target.json --query ScheduleArn --output text >/dev/null && echo "created the one-off for ${ONEOFF_AT} UTC"; elif [ "$RUNNING" = "0" ]; then echo "STOP: no one-off target; run the block above first"; else echo "STOP: ${RUNNING} tasks running on debate-dev-caselist-run, or the count could not be read; start the one-off when it is 0"; fi
+```
+Success looks like `created the one-off for at(<time>) UTC`. Then wait about 25 minutes: ten for the
+start, a few for the dry run, and up to fifteen for CloudTrail to show the event.
+
+**The evidence: CloudTrail's RunTask event.** RunTask calls by the run's scheduler role in the last
+three hours: for each, its time, the role's name, the command the Input passed and the task's id. It
+prints no account id, no full ARN and no other request field, and keeps the newest task's id in
+`/tmp/caselist-run-runtask-task.txt` for the next block.
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`, about 25 minutes after the one-off was created
+```bash
+cd "$WT"
+rm -f /tmp/caselist-run-runtask-events.json /tmp/caselist-run-runtask-task.txt
+AWS_PROFILE=debate-admin aws cloudtrail lookup-events --region us-east-1 --lookup-attributes AttributeKey=EventName,AttributeValue=RunTask --start-time "$(date -u -v-3H +%Y-%m-%dT%H:%M:%SZ)" --query 'Events[].CloudTrailEvent' --output json > /tmp/caselist-run-runtask-events.json && python3 -I - /tmp/caselist-run-runtask-events.json debate-dev-caselist-run-scheduler /tmp/caselist-run-runtask-task.txt <<'RUNTASK'
+import json, sys
+events_file, role, task_file = sys.argv[1], sys.argv[2], sys.argv[3]
+found = []
+for raw in json.load(open(events_file)) or []:
+    event = json.loads(raw)
+    named = str((event.get("userIdentity") or {}).get("arn", "")).partition(":assumed-role/")[2].split("/")[0]
+    if named != role:
+        continue
+    try:
+        command = json.dumps(event["requestParameters"]["overrides"]["containerOverrides"][0]["command"])
+    except (KeyError, IndexError, TypeError):
+        command = "(no command override)"
+    tasks = (event.get("responseElements") or {}).get("tasks") or []
+    task = str(tasks[0].get("taskArn", "")).rsplit("/", 1)[-1] if tasks else "(no task)"
+    found.append((str(event.get("eventTime", "")), named, command, task))
+for line in sorted(found):
+    print("  ".join(line))
+if found:
+    open(task_file, "w").write(sorted(found)[-1][3] + "\n")
+else:
+    print("none: no RunTask by " + role + " in the window")
+RUNTASK
+```
+Success looks like one line, `<time>  debate-dev-caselist-run-scheduler  ["--json", "caselist", "pull",
+"--dry-run"]  <task id>`. `none:` means CloudTrail has not shown it yet, or the one-off never called
+RunTask: run the block again ten minutes later, and if it is still `none` see "A failed proof" below.
+`(no task)` means ECS refused the start: the launch-refused email says why.
+
+**And the task exited 0.**
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`, after the CloudTrail block printed a task id
+```bash
+cd "$WT"
+TASK_ID="$(cat /tmp/caselist-run-runtask-task.txt 2>/dev/null)"
+if [ -z "$TASK_ID" ] || [ "$TASK_ID" = "(no task)" ]; then echo "STOP: no task id from the CloudTrail block; run it first"; else AWS_PROFILE=debate-admin aws ecs describe-tasks --region us-east-1 --cluster debate-dev-caselist-run --tasks "$TASK_ID" --query 'tasks[0].[lastStatus,stopCode,containers[0].exitCode]' --output text; fi
+```
+Success looks like `STOPPED	EssentialContainerExited	0`. `RUNNING` or `PENDING` means it is not done:
+run it again in a few minutes. Send the PM the CloudTrail line and this one: the proof passed.
+
+**A failed proof.** A non-zero exit, `(no task)`, a launch-refused email, or `none` half an hour after
+the start (Scheduler could not send the request; its retries end in the dead-letter queue, whose alarm
+emails within the hour). First check whether the one-off is still there; `ResourceNotFoundException`
+means it has deleted itself.
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`
+```bash
+cd "$WT"
+AWS_PROFILE=debate-admin aws scheduler get-schedule --region us-east-1 --group-name debate-dev-caselist-run --name debate-dev-caselist-run-field-name-proof --query '[Name,State,ScheduleExpression]' --output text
+```
+If it printed the one-off's name, delete it. The block names the one-off alone, never the weekly
+schedule.
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`, only after the block above printed `debate-dev-caselist-run-field-name-proof`
+```bash
+cd "$WT"
+AWS_PROFILE=debate-admin aws scheduler delete-schedule --region us-east-1 --group-name debate-dev-caselist-run --name debate-dev-caselist-run-field-name-proof && echo "deleted the one-off"
+```
+Then send the PM what the proof printed, and the email if one came. The PM rules before Wednesday
+whether to fix forward with the other casing or apply the templated target again.
+
+### Wednesday 2026-11-18: the first scheduled run (`v1-e40-t48` ac2)
+
+**What happened (PM, 2026-11-25).** The 2026-11-18 run was refused with `AccessDenied` against revision
+`:15`, because the corrected target had not been applied that morning. It was applied on 2026-11-19 with a
+catch-up one-off. ac2 was recorded on the next scheduled run, 2026-11-25. **CloudTrail redacts the container
+command override**, so the read below prints `["***REDACTED***"]` where the command was. The evidence that
+the run passed `--scheduled` is the read-back's command on the applied target (above), the scheduler role's
+RunTask in the read below, and the run record.
+
+The same CloudTrail read, over the morning of the run: the schedule's RunTask at 06:00 Chicago
+(12:00 UTC), with its retries if any.
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`, after 07:00 Chicago on Wednesday 2026-11-18
+```bash
+cd "$WT"
+rm -f /tmp/caselist-run-runtask-events.json /tmp/caselist-run-runtask-task.txt
+AWS_PROFILE=debate-admin aws cloudtrail lookup-events --region us-east-1 --lookup-attributes AttributeKey=EventName,AttributeValue=RunTask --start-time 2026-11-18T11:00:00Z --end-time 2026-11-18T14:00:00Z --query 'Events[].CloudTrailEvent' --output json > /tmp/caselist-run-runtask-events.json && python3 -I - /tmp/caselist-run-runtask-events.json debate-dev-caselist-run-scheduler /tmp/caselist-run-runtask-task.txt <<'RUNTASK'
+import json, sys
+events_file, role, task_file = sys.argv[1], sys.argv[2], sys.argv[3]
+found = []
+for raw in json.load(open(events_file)) or []:
+    event = json.loads(raw)
+    named = str((event.get("userIdentity") or {}).get("arn", "")).partition(":assumed-role/")[2].split("/")[0]
+    if named != role:
+        continue
+    try:
+        command = json.dumps(event["requestParameters"]["overrides"]["containerOverrides"][0]["command"])
+    except (KeyError, IndexError, TypeError):
+        command = "(no command override)"
+    tasks = (event.get("responseElements") or {}).get("tasks") or []
+    task = str(tasks[0].get("taskArn", "")).rsplit("/", 1)[-1] if tasks else "(no task)"
+    found.append((str(event.get("eventTime", "")), named, command, task))
+for line in sorted(found):
+    print("  ".join(line))
+if found:
+    open(task_file, "w").write(sorted(found)[-1][3] + "\n")
+else:
+    print("none: no RunTask by " + role + " in the window")
+RUNTASK
+```
+Success looks like `<date>T12:00:<ss>Z  debate-dev-caselist-run-scheduler  ["***REDACTED***"]  <task id>`:
+the role and the time are the evidence, since CloudTrail redacts the command. **And that week's run record:**
+
+**Operator command** (expected runtime ~1 min)
+Where: your Mac, the installed build
+```bash
+aws sso login --profile debate-dev-evidence
+debate-research caselist runs --remote --last 1
+```
+Success looks like a run started on 2026-11-18 a few minutes after 12:00 UTC. The two together are
+ac2. Prod's first scheduled run after the home moves gets the same read with `prod` for `dev`,
+recorded beside ac2 but not part of it.
+
+## The run schedule alone, after the apply of 2026-11-15 (`v1-e40-t48`)
+
+Dev's apply of Sunday 2026-11-15 (image `sha256:764f9ba4f621...`, `v1.1.0-dev.439`) replaced both task
+definitions (the run's new revision is `:17`), repointed both scheduler roles' policies and the login
+schedule, and was refused at the run schedule: `ValidationException: Invalid RequestJson provided.
+Reason Request payload is missing the following field(s): TaskDefinition.` Scheduler validates a
+universal target's Input against the AWS SDK's PascalCase member names, not the RunTask API reference's
+camelCase. The run schedule stayed on the ECS template, still starting revision `:15`, which the apply
+deregistered, while the run scheduler role's policy names `:17` alone: **as it stands, Wednesday's run
+is refused.**
+
+The fix (the module's Input in PascalCase) is one dev plan that changes the run schedule alone, in
+place: `Plan: 0 to add, 1 to change, 0 to destroy.` If `v1-e05-t20` has merged into dev first, the same
+plan also updates `module.bedrock_access`'s inline policy in place, `Plan: 0 to add, 2 to change, 0 to
+destroy.`, and nothing else from it (the PM's note of 2026-11-15): one dev plan, never two the same day.
+The image and the digest do not change. The plan, the PM's read and the apply on **Monday 2026-11-16 or
+Tuesday 2026-11-17, never a Wednesday**, then the
+[read-back](#the-read-back-before-the-next-scheduled-run) and the
+[one-off dry run](#the-request-proved-in-dev-before-wednesday-a-one-off-dry-run) of
+[The schedule passes --scheduled](#the-schedule-passes---scheduled-v1-e40-t48-once) the same day.
+
+**If it is not applied by Tuesday night**, Wednesday's 06:00 start is refused: the run scheduler role may
+run `:17` alone and the schedule asks for `:15`. Expect a launch-refused email for each refused try (up
+to four within the hour) and then the dead-letter queue's alarm. After 06:00 Chicago on Wednesday, start
+the week by hand with [Step 8's "One run by hand"](#step-8--the-seed-bucket-mode-and-one-run-by-hand-at-the-cutover-after-v1-e40-t04),
+which starts the family's newest ACTIVE revision, `:17`, without `--scheduled`.
+
+**The worktree, with the fix merged.**
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`
+```bash
+cd "$WT"
+git fetch origin
+git switch --detach origin/dev
+grep -q 'TaskDefinition       = aws_ecs_task_definition.run' infrastructure/modules/caselist_run/run_task.tf && grep -q -- '--run-schedule-only' ops/caselist_run/check_image_plan.py && echo "ok: $(pwd) at origin/dev $(git rev-parse --short HEAD), the PascalCase fix merged" || echo "NOT MERGED: origin/dev has no PascalCase fix; wait for it to merge"
+git status --porcelain | grep -v 'owner.auto.tfvars' | head -3
+```
+Success looks like `ok: <the worktree> at origin/dev <commit>, the PascalCase fix merged`, and nothing
+after it.
+
+**The run schedule as it stands**, before the plan: its target, the revision it starts and its state,
+and nothing else of it.
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`
+```bash
+cd "$WT"
+AWS_PROFILE=debate-admin aws scheduler get-schedule --region us-east-1 --group-name debate-dev-caselist-run --name debate-dev-caselist-run --output json > /tmp/caselist-run-schedule-before-fix.json && python3 -I - /tmp/caselist-run-schedule-before-fix.json <<'STATE'
+import json, sys
+schedule = json.load(open(sys.argv[1]))
+target = schedule.get("Target") or {}
+arn = str(target.get("Arn", ""))
+if arn.endswith(":scheduler:::aws-sdk:ecs:runTask"):
+    print("target: " + arn)
+    try:
+        revision = str(json.loads(target["Input"]).get("TaskDefinition", ""))
+    except (KeyError, TypeError, ValueError):
+        revision = ""
+else:
+    print("target: the ECS template, cluster " + arn.rpartition("/")[2])
+    revision = str((target.get("EcsParameters") or {}).get("TaskDefinitionArn", ""))
+print("revision: " + (revision.rpartition("task-definition/")[2] or "(none)"))
+print("state: " + str(schedule.get("State", "")))
+STATE
+```
+Success looks like `target: the ECS template, cluster debate-dev-caselist-run`, then `revision:
+debate-dev-caselist-run:15`, then `state: ENABLED`: the state the plan below is checked against. Anything
+else goes to the PM before the plan.
+
+**The plan.** It saves the plan, writes it as JSON and checks it with
+`ops/caselist_run/check_image_plan.py --run-schedule-only`. The plan knows the run schedule's whole
+Input this time, because its revision is already in state, so the check reads it key by key and the PM
+reads the command in the plan's diff. The plan's text stays in
+`/tmp/caselist-run-schedule-alone-plan.txt` for the PM.
+
+**Operator command** (expected runtime ~2 min)
+Where: `$WT`
+```bash
+cd "$WT"
+rm -f infrastructure/envs/dev/caselist-run-schedule-alone.tfplan /tmp/caselist-run-schedule-alone-plan.json
+if env | grep -qE '^(TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a Terraform override is set in this shell"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev init -input=false >/dev/null && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev plan -input=false -no-color -out=caselist-run-schedule-alone.tfplan | tee /tmp/caselist-run-schedule-alone-plan.txt | tail -3; fi
+AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev show -json caselist-run-schedule-alone.tfplan > /tmp/caselist-run-schedule-alone-plan.json
+python3 -I ops/caselist_run/check_image_plan.py /tmp/caselist-run-schedule-alone-plan.json infrastructure/envs/dev/owner.auto.tfvars --run-schedule-only
+```
+
+**What to read, and what stops you.** Send the PM the check's lines, the plan's `Plan:` line and
+`/tmp/caselist-run-schedule-alone-plan.txt`. Apply only after the PM's word. The only lines that pass:
+
+* without `v1-e05-t20`, `Plan: 0 to add, 1 to change, 0 to destroy.` and one line:
+  `PLAN OK: 0 to add, 1 to change, 0 to destroy; the run schedule alone moved onto Scheduler's universal RunTask target, starting debate-dev-caselist-run:17 with --json caselist pull --scheduled on its cluster, network and launch settings as before, and its role and every other target setting as before; the run scheduler role's policy names that revision, which runs the image sha256:764f9ba4f621...; the run schedule ENABLED throughout; nothing else changes`
+* with `v1-e05-t20` merged, `Plan: 0 to add, 2 to change, 0 to destroy.` and two lines:
+  `PLAN OK: 0 to add, 2 to change, 0 to destroy; the run schedule alone moved onto Scheduler's universal RunTask target, starting debate-dev-caselist-run:17 with --json caselist pull --scheduled on its cluster, network and launch settings as before, and its role and every other target setting as before; the run scheduler role's policy names that revision, which runs the image sha256:764f9ba4f621...; the run schedule ENABLED throughout; nothing else in module.caselist_run changes`
+  and `PLAN OK, outside module.caselist_run: module.bedrock_access.aws_ssoadmin_permission_set_inline_policy.invoker[0] updated in place, its inline_policy alone (v1-e05-t20's grant): read its diff in the plan`.
+  The PM reads both, the grant's diff included.
+
+`PLAN STOP: ...` names each change that is not that shape and goes to the PM before any apply: an Input
+in another casing or naming another revision, another command, cluster, network or count, the run
+task definition changing, the run scheduler policy naming another revision, another image, any other
+change in the module, and anything from `module.bedrock_access` but its inline policy's update in
+place (a replace, an account assignment, its permission set). An Identity Center change is never
+applied otherwise.
+
+**The apply, after the PM's word, never on a Wednesday.** It refuses a Wednesday in Chicago, a
+Terraform override in the shell, and a task running on the run's cluster.
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, after the PM's word, on Monday 2026-11-16 or Tuesday 2026-11-17, never a Wednesday
+```bash
+cd "$WT"
+RUNNING="$(AWS_PROFILE=debate-admin aws ecs list-tasks --region us-east-1 --cluster debate-dev-caselist-run --desired-status RUNNING --query 'length(taskArns)' --output text)" || RUNNING="unknown"
+if [ "$(TZ=America/Chicago date +%A)" = "Wednesday" ]; then echo "STOP: it is Wednesday in Chicago, the run's day; apply on another day"; elif env | grep -qE '^(TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a Terraform override is set in this shell"; elif [ "$RUNNING" = "0" ]; then AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev apply -input=false caselist-run-schedule-alone.tfplan; else echo "STOP: ${RUNNING} tasks running on debate-dev-caselist-run, or the count could not be read; apply when it is 0"; fi
+AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev output caselist_run_schedule_state
+```
+Success looks like `Apply complete! Resources: 0 added, 1 changed, 0 destroyed.` (`2 changed` beside
+`v1-e05-t20`), then `"ENABLED"`. No `-login-task-changed` email is expected: the login does not change.
+Then the [read-back](#the-read-back-before-the-next-scheduled-run), which must print `target:
+arn:aws:scheduler:::aws-sdk:ecs:runTask` and `command: ["--json", "caselist", "pull", "--scheduled"]`,
+and the [one-off dry run](#the-request-proved-in-dev-before-wednesday-a-one-off-dry-run) the same day,
+its CloudTrail line and the task's exit `0` its evidence.
 
 ## A failed parse stage
 
@@ -1082,7 +1654,11 @@ want of a directory of the new version, and the operator re-parsed by hand from 
 That is no longer needed. The run's parse stage reason says `parsed in full, as the parsed store
 held no directory of parser version <version>`, and its counts give `full_parses`.
 
-**How long it takes.** No cloud run has parsed in full yet, so this is from the Mac's figures. The
+**How long it takes.** Measured since (recorded by the PM, 2026-11-11): the first full parse at
+`2026.11.03-docx-9`, run `20261111T120101Z`, parsed 20,746 sources of four caselists in 92 minutes,
+and the whole run took 113 minutes, its index stage 15 of them; the full parse at `2026.10.27-docx-7`,
+run `20261105T034547Z`, took 87 minutes in all. The estimate written before either, from the Mac's
+figures, follows. The
 2026-10-11 full parse under `2026.10.10-docx-2` took 1,465 s for 11,126 sources, parse, rebuild and
 publish; on 2026-10-30 hspolicy26 alone took 981 s for 4,342 sources, 1.6 times its 2,657 sources
 and 611 s of 2026-10-11. With every caselist grown alike, a full parse is about 2,400 s, 40 minutes,
@@ -1101,6 +1677,22 @@ task. The index stays at the old version until a run parses and publishes every 
 index stage is skipped after a failed parse, and the old index stays current meanwhile.
 `caselist runs --remote` on the Mac ends with `Full parse owed under parser version <version>:` and
 the caselists still owed.
+
+**Dev's function, the day after** (the PM's ruling of 2026-11-06, `v1-e40-t16`). Download works only
+when the index's parser version equals the function's (`CardDownloadService`). So dev's function stays
+on the old version while the image is pushed and applied, and is deployed at the new one, by
+[evidence-search.md step 8](evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront)'s
+`scripts/tub_deploy.sh dev`, on the Thursday after the image's first run has recorded an index of the
+new version (`caselist runs --remote --last 1`: `completed`, and no `Full parse owed`). Download is off
+in dev from that run's index to the deploy, a day at most. For `2026.11.03-docx-9` that run is
+Wednesday 2026-11-11, and the deploy Thursday 2026-11-12. Then
+[A new image, later](#a-new-image-later)'s check, run again, prints `both parse at`.
+
+**The backfiles and prod follow separately.** A backfile's parsed store is rebuilt by its import run
+again, in this cloud, after that run ([caselist-backfiles.md](caselist-backfiles.md#a-parser-bump-the-rebuild-in-the-cloud)).
+Prod's parsed store and index follow by the cutover runbook's hand publish
+([Until the promotion](caselist-cutover.md#until-the-promotion-prod-is-published-by-hand)), after a
+promotion to `main` that carries the new parser.
 
 ## A run that found no AWS session
 
@@ -1249,7 +1841,10 @@ Mac's own copy of the manifest, which is not the cloud run's. A run on an image 
 When a cloud run stops on an error before its stages, or a stage fails beyond the publish alone or
 the parse alone (a failed import beside a failed publish, a failed download, a failed report stage),
 the alert email (`caselist pull failed: …` or `caselist pull finished with a failed stage`) has this
-fix line since `v1-e40-t28`:
+fix line since `v1-e40-t28`. A run stopped with no readable caselist_token, or refused its token secret,
+has an email of its own since `v1-e40-t50`
+([A run with no readable caselist_token](#a-run-with-no-readable-caselist_token),
+[A run refused its token secret](#a-run-refused-its-token-secret)):
 
 > Fix: the next cloud run takes up what this run did not finish, from the run state saved in the bucket: the weekly run, or one started by hand (caselist-cloud-run.md, "A failed or stopped run"); never a publish from the operator's Mac
 
@@ -1274,6 +1869,116 @@ hand is
 is [caselist-cutover.md](caselist-cutover.md)'s, and falling back to the Mac is the PM's decision. A
 run on an image built before `v1-e40-t28` still names `debate-research caselist pull` as its fix;
 the rule holds for that email too.
+
+**Where it stopped.** From an image with `v1-e40-t43` on, Step 8's
+[How far it has got](#step-8--the-seed-bucket-mode-and-one-run-by-hand-at-the-cutover-after-v1-e40-t04)
+read prints the last step the run began or finished before it stopped. Send that line to the PM
+with the run's id.
+
+## A launch AWS refused
+
+When the Wednesday schedule fires and ECS refuses to start the task, **no task exists**. There is
+no task-stopped email (there was no task to stop), no log stream in `debate-dev-caselist-run`, and
+no run record. On 2026-11-04 the login ran at 03:00, and at 06:00 the run's RunTask was answered
+`ServerException`, `Internal Error.`: an AWS-side fault. Nothing tried again, and the week ran only
+because the operator started the same task definition by hand the next day.
+
+**Since `v1-e40-t42` the schedule tries again.** Both schedules, the run's and the login's, retry a
+refused launch up to three times, all within an hour of the scheduled time
+([run_task.tf](../../infrastructure/modules/caselist_run/run_task.tf),
+[login_task.tf](../../infrastructure/modules/caselist_run/login_task.tf)). What reaches the coach:
+
+* **At once, for each refused try:** an email from the rule `debate-dev-caselist-launch-refused`,
+  `A dev caselist schedule asked ECS to start <task definition> at <time>, and ECS refused it: error
+  <error>, failure <failure>.` It comes for an answer with an error, such as 2026-11-04's, and for an
+  answer that carries a `failures` entry instead, such as no Fargate capacity. One email per try, so a
+  launch refused twice and then started sends two.
+* **When every try was refused,** or the error is one AWS never retries: the dead letter in
+  `debate-dev-caselist-run-dlq` (or `-login-dlq`), and the `ALARM: "debate-dev-caselist-schedule-failed"`
+  email, within about ten minutes of the last try (on 2026-11-04, 7.5 minutes:
+  [caselist-run-alerts.md](caselist-run-alerts.md#when-an-alert-arrives)). The message's
+  `RETRY_ATTEMPTS` says how many tries were made, and `ERROR_CODE` and `ERROR_MESSAGE` what ECS
+  answered.
+* No AWS page says whether Scheduler retries an answer that carries `failures`. If it does not, that
+  launch sends the rule's email and nothing more: no dead letter, no alarm.
+
+**Why a retry cannot make a second run.** Scheduler tries again only when the RunTask call failed. A
+run that started is a RunTask that returned a task, and Scheduler never invokes that Wednesday
+again, whatever the task then does. A refused launch started no container, downloaded nothing and
+took no lock. If ECS ever placed a task *and* answered with an error, the retry's task would meet the
+bucket's run lock, taken before anything is restored or fetched, and stop refused while the first run
+holds it. A run takes the best part of an hour (56 minutes on 2026-10-28), and the retries come well
+before that. [run_task.tf](../../infrastructure/modules/caselist_run/run_task.tf) says it in full. Once
+the schedule passes `--scheduled`, a retry's task after the first run's end is refused too:
+[A scheduled run refused after a recent run](#a-scheduled-run-refused-after-a-recent-run).
+
+**What to do.**
+
+1. **Wait until 07:00 America/Chicago.** Until then the schedule may still be trying. Never start a run
+   by hand on a Wednesday before 07:00.
+2. **Did a task start?** As break-glass, read-only:
+
+**Operator command** (expected runtime under 1 min)
+Where: your Mac, anywhere
+```bash
+aws ecs list-tasks --profile debate-admin --region us-east-1 --cluster debate-dev-caselist-run --family debate-dev-caselist-run --desired-status RUNNING --query 'taskArns' --output text
+```
+   A task ARN means a retry started the run: nothing to do. The refusal emails were notice only.
+   Nothing printed, after 07:00, means the week has no run.
+3. **No run that week:** send the PM the emails and the dead letter, read as
+   [caselist-run-alerts.md](caselist-run-alerts.md#when-an-alert-arrives) says. A run by hand is the
+   PM's word, then
+   [Step 8's "One run by hand"](#step-8--the-seed-bucket-mode-and-one-run-by-hand-at-the-cutover-after-v1-e40-t04),
+   as on 2026-11-05. Emptying the queue afterwards is housekeeping: since `v1-e40-t42` the alarm
+   counts dead letters as they arrive, so the next one emails whatever the queue still holds.
+
+A refused launch of the **login** looks the same in `-login-dlq`, and the run three hours later uses
+the previous token if it still works. A refused login is not this: it is a task that started and
+stopped non-zero, which emails `Weekly caselist login failed`, and it is never retried.
+
+## A scheduled run refused after a recent run
+
+Since `v1-e40-t44`, a pull the weekly schedule starts, `caselist pull --scheduled`, reads the bucket's
+run log before it takes the lock, and does nothing when the log records a run that started within the
+last **24 hours**. It closes the one gap [A launch AWS refused](#a-launch-aws-refused) leaves: a task
+placed and an error answered, whose retry starts a second task after the first run has finished and
+released the lock. The 24 hours are Scheduler's own ceiling on a retry's event age, so they hold whatever
+retry policy the schedule is given. **A pull without `--scheduled` is a hand run, and this guard never
+refuses one**, whatever the day or the hour.
+
+**What counts.** A `caselist pull` run that started within the 24 hours, whatever its outcome:
+completed, nothing new, cap-deferred, publish pending, incomplete or failed. Not a pull the run lock
+refused, not one this guard refused, and not `--publish-pending`, which lists and fetches nothing. A
+backfile import writes no run record, so it never counts, and neither does a run killed hard, which
+writes none either. The bucket's log gains a run's record at that run's end, just before it releases
+the lock: while a run is going, the lock is what refuses a second one.
+
+**What reaches the coach.** The refused task exits `1` without taking the lock, restoring anything or
+calling OpenCaselist, and writes nothing to the bucket. Its record stays in the task, so
+`caselist runs --remote` does not show it; its log in `debate-dev-caselist-run` ends with the JSON line
+whose code is `RECENT_RUN_RECORDED`. Two emails, as for a run the lock refused: the task-stopped email
+with exit code `1`, and the notice
+
+> **caselist pull skipped: a run started within the last 24 hours**
+>
+> Run `<run id>` (dev): the bucket's run log records run `<earlier run id>`, started `<time>`, within the
+> last 24 hours, so this scheduled pull did nothing; that run records and announces its own outcome. If
+> the week still needs a run, a hand run (the cloud-run runbook's Step 8) is never refused by this guard.
+
+**What to do.**
+
+1. **Usually nothing.** The run it names is the week's run. `debate-research caselist runs --remote`
+   shows how that run went.
+2. **If that run failed or stopped, and the week still needs a run:** a hand run (the cloud-run
+   runbook's Step 8) is never refused by this guard. It is the PM's word, then
+   [Step 8's "One run by hand"](#step-8--the-seed-bucket-mode-and-one-run-by-hand-at-the-cutover-after-v1-e40-t04),
+   as for any run by hand, and never on a Wednesday before 07:00.
+3. **A hand run between Tuesday 06:00 and Wednesday 06:00** makes that Wednesday's scheduled pull refuse.
+   That is expected (the PM's ruling of 2026-11-12): the week is the hand run's, and anything newer comes
+   with the next week's run, late and never lost.
+
+A run log the bucket could not give the guard refuses nothing: the pull goes on to the lock, and its log
+says `caselist pull: the bucket's run log could not be read (<class>); the run lock decides`.
 
 ## A run refused for an expired login
 
@@ -1313,6 +2018,86 @@ escalation. A run on an image built before `v1-e40-t33` still names that command
 was refused, with the fix above as the command's hint; on an image built before it both still say to
 run it (the error's message is the Mac's). The rule holds for all of them.
 
+## A run with no readable caselist_token
+
+When a cloud run or a backfile import finds no value in the token secret (`CASELIST_TOKEN_MISSING`), or a
+value that is not a token record this program wrote (`CASELIST_TOKEN_UNREADABLE`), it stops before any
+request to OpenCaselist. Since `v1-e40-t40` the run's own log says only what happened, `no caselist_token
+is stored` or `the caselist_token stored in the secretsmanager backend is not readable`, and so does its
+record (`caselist runs --json`'s `error_message`). The command's hint is:
+
+> In bucket mode the next Wednesday 03:00 login writes a new caselist_token to the token secret, and the run after it takes up what this run did not finish, from the run state saved in the bucket; a backfile import refused for it starts again after Thursday 00:00 (caselist-cloud-run.md, "A run with no readable caselist_token"); never a login by hand, which would be a second login.
+
+Since `v1-e40-t50` the alert email is titled `caselist pull stopped: no readable caselist_token`. It
+says `Run <id> (dev) stopped: an error recorded as CASELIST_TOKEN_MISSING, so it fetched nothing from
+OpenCaselist.` (or `…_UNREADABLE`, and `(prod)` for a prod run), and its fix line gives the same cure:
+
+> Fix: the next Wednesday 03:00 login writes a new caselist_token to the token secret, and the run after it takes up what this run did not finish, from the run state saved in the bucket; a backfile import refused for it starts again after Thursday 00:00 (caselist-cloud-run.md, "A run with no readable caselist_token"); never a login by hand, which would be a second login
+
+It has no `needs a person` or `will be retried` verdict, because the Wednesday login comes before the next
+scheduled run and puts it right. Before `v1-e40-t50` the email was titled `caselist pull failed: needs a
+person` and had the fix line of [A failed or stopped run](#a-failed-or-stopped-run), "or one started by
+hand". A run started by hand before the login stops again, so the rule below holds for that email too.
+
+**What it means.** The login task writes the token secret every Wednesday at 03:00, three hours before
+the run, and replaces whatever the secret held. A secret with no value has had no token written since
+it was made; one that cannot be read holds something the login did not write. Either way the next
+login puts it right, and that Wednesday's run restores the bucket's run state and does what this one
+did not. A backfile import refused for it starts again after Thursday 00:00, once the no-import window
+has closed, as in [Backfile imports](#backfile-imports).
+
+**What to do: usually nothing.** Two cases go to the PM with the run's id:
+
+* the Wednesday login failed: its own email, `Weekly caselist login failed`, came that morning. Follow
+  that email's fix ([caselist-cloud-credentials.md](caselist-cloud-credentials.md#when-the-weekly-login-fails));
+* the stopped run is a Wednesday run whose login that morning sent no failure email: that login should
+  have written the token, so something changed the secret after it.
+
+**A second Wednesday stopped on `CASELIST_TOKEN_UNREADABLE`**, after a login that sent no failure email,
+is not cured by the next login either. It goes to the PM with the run's id and its error class
+(`caselist runs --remote --json`'s `error_class`) before anything is changed. Never change the run
+role's IAM policy or the token key's policy by hand for it.
+
+A run role that can no longer read or decrypt the secret is not this code: see
+[A run refused its token secret](#a-run-refused-its-token-secret).
+
+**Never `caselist auth login` or `caselist auth logout` on the operator's Mac** for it. A login is a
+second login that week for the same account
+([Step 3](#step-3--does-a-new-login-end-the-macs-token-before-apply-b)), and without `--token-backend
+secretsmanager` it writes only the Mac's own token, which the cloud run never reads. The logout refuses
+the Secrets Manager backend. A run on an image built before `v1-e40-t40` still says to run them (the
+error's message is the Mac's); the rule holds for that log too.
+
+## A run refused its token secret
+
+When a cloud run's read of the token secret is refused, because the run role's IAM policy or the token
+key's policy no longer lets it read or decrypt the secret, the run stops on `STORE_ACCESS_DENIED`, error
+class `StoreAccessDenied`, `not allowed to GetSecretValue secret debate-dev-caselist-token` (prod's names
+`debate-prod-caselist-token`). An IAM refusal and a decrypt refusal give the same code and class. It is
+not `CASELIST_TOKEN_UNREADABLE`, which is a secret the run could read whose value is not a token record.
+It exits `3`, as every refused store does. Since `v1-e40-t50` the alert email is titled `caselist pull
+stopped: token secret refused, needs a person`, and says `Run <id> (dev) was refused its read of the
+caselist_token secret (GetSecretValue) and fetched nothing. A person is needed: the next login does not
+cure it, and every run is refused the same way until the run role can read the secret again.` Its fix
+line is:
+
+> Fix: send the PM the run's id and its code, STORE_ACCESS_DENIED; the error class is in caselist runs --remote --json (caselist-cloud-run.md, "A run refused its token secret"); never an IAM or key-policy change by hand
+
+The run's own log carries the same words as the command's hint, after `In bucket mode`, and the run's
+details carry them as their `hint`. Before `v1-e40-t50` the email was titled `caselist
+pull failed: will be retried`, blamed "this machine or the bucket", and had the fix line of
+[A failed or stopped run](#a-failed-or-stopped-run). A bucket that refuses the run (`GetObject`,
+`PutObject`) still sends that email: only a refused read of the token secret has this one.
+
+**What it means.** Neither a retry nor the Wednesday login cures it: the login task writes a new value,
+and the run is still refused its read.
+Every weekly run stops the same way until the run role can read the secret again.
+
+**What to do.** Send the PM the run's id and the code, `STORE_ACCESS_DENIED`. Read the `error_class` from
+`debate-research caselist runs --remote --json` and send it too, since it tells this refusal apart from a
+token that cannot be read. Never change an IAM policy or the key policy by hand: the PM decides what
+changes. Nor `caselist auth login` on the operator's Mac, which writes a token the run is still refused.
+
 ## A backlog growing
 
 When the archives a cloud run's daily download cap deferred have grown for two runs in a row, the
@@ -1331,6 +2116,49 @@ run started by hand on the same day fetches nothing more.
 while it waits. If a caselist cannot wait, ask the PM for a run by hand on a later day
 ([Step 8's "One run by hand"](#step-8--the-seed-bucket-mode-and-one-run-by-hand-at-the-cutover-after-v1-e40-t04)).
 A run on an image built before `v1-e40-t28` still names the pull again tomorrow as its fix.
+
+## What a run decided about each listed file (`v1-e40-t41`)
+
+Each cloud run decides something about every archive and OpenEv camp file the site lists:
+`download`, `already_imported`, `no_event_configured` and the rest. Before `v1-e40-t41` those
+decisions were only in the run's summary, which stays in the task's working copy, and in its log line
+in `debate-dev-caselist-run`, which is kept 90 days. A run on an image with `v1-e40-t41` keeps them in
+its details, beside its record in the bucket (`reports/sync-run-details/`) and in the details state
+file (`reports/sync/state/caselist-sync-run-details.jsonl`), for as long as the run records are kept.
+The first such run is the one after the next dev image deploy that follows the merge.
+
+**What is kept.** The counts for each decision, the archives by caselist, kind (`WEEKLY`, `FULL`,
+`UNRECOGNISED`) and date, and the OpenEv files by their numeric ids, with the id each revision
+replaces. Never an archive's listed name, nor an OpenEv file's path, file name, title, camp or inbox
+name: a listed name that follows neither archive pattern is counted under its caselist as `undated`
+and not named. The details' `schema_version` stays 1: the key is added, as every details key since
+`v1-e34-t19` has been, and an earlier build passes over it.
+
+**What it costs.** On a full season's listing (three caselists, 123 archives, 498 OpenEv files with
+five-digit ids), measured on this build: about 5.5 KB more on the run's line in the details state
+file, and about 13 KB more on its object in the bucket, which is written indented. On the
+2026-09-26 listing (36 archives, the same 498 files), 4.4 KB and 11 KB.
+
+**Reading them.** Below its table, `caselist runs --remote` gives each run's decisions as counts:
+
+```bash
+aws sso login --profile debate-dev-evidence
+debate-research caselist runs --remote --last 5
+```
+
+Each run has a line like `Run 20261111T060012Z: per-file decisions: archives 120 already_imported,
+3 download; OpenEv files 498 no_event_configured.` A run that kept none says `Run <id>: per-file
+decisions were not recorded for this run.`: a run on an image before `v1-e40-t41`, a run of the Mac's
+in local mode, whose summary file on the Mac has them, or a run that stopped before it chose. That is
+not an error, and the exit status and the other columns are as they were.
+
+The ids are in the `--json` output, under each run's `details`, as `decisions`, and each run has
+`decisions_recorded`, `true` or `false`. This lists, for each of the last 20 runs, how many OpenEv files
+each decision took:
+
+```bash
+debate-research --json caselist runs --remote --last 20 | python3 -I -c 'import json, sys; [print(r["run_id"], (r["details"] or {}).get("decisions", {}).get("openev_counts", "not recorded")) for r in json.load(sys.stdin)["data"]["runs"]]'
+```
 
 ## The deadline, and stopping a run
 
@@ -1583,9 +2411,11 @@ last lines (`aws logs tail` without the `grep`s) to the PM.
   hand for an import**, which would be a second login: start the import again after Thursday 00:00.
   Since `v1-e40-t35` an image's `CASELIST_AUTH_EXPIRED` message says only what OpenCaselist refused,
   and its hint is the Wednesday login of
-  [A run refused for an expired login](#a-run-refused-for-an-expired-login). An image built before it
-  still says to run `caselist auth login`, and the messages of the other two codes still do: that
-  wording is the Mac's, and the rule holds for all of them.
+  [A run refused for an expired login](#a-run-refused-for-an-expired-login). Since `v1-e40-t40` the
+  other two codes say only what happened, and their hint is the Wednesday login of
+  [A run with no readable caselist_token](#a-run-with-no-readable-caselist_token). An image built before
+  either still says to run `caselist auth login` (or the logout and then the login): that wording is the
+  Mac's, and the rule holds for all of them.
 * `INSIDE_NO_IMPORT_WINDOW`, `BACKFILE_BUDGET_SPENT`, `NOT_ENOUGH_FREE_SPACE`,
   `RUN_STATE_NOT_SEEDED`, `NOT_A_BACKFILE`, `NO_COMPLETE_ARCHIVE`: as
   [caselist-backfiles.md, "What each refusal means"](caselist-backfiles.md#what-each-refusal-means) says.
@@ -1702,10 +2532,13 @@ Success looks like four lines, newest first, the newest Wednesday's run with the
 before had and a time within about a quarter of theirs. A failed run, or one much slower, goes to the
 PM before the second import, with its log's last lines.
 
-**A rebuild after a whole-file removal** is this same import, dry run first, for each backfile the
-removal's plan listed ([caselist-removal.md](caselist-removal.md), step 5): imported already, it
-downloads nothing and spends no budget, so `"already_imported": true` and `"downloaded_bytes": 0` are
-its success. The window still applies.
+**After a whole-file removal** no backfile is rebuilt: since `v1-e30-t33` the removal rewrites the
+aggregates it reaches in place, a backfile's included ([caselist-removal.md](caselist-removal.md), step 5).
+
+**A rebuild after a parser bump** is the same again, on the run's task definition that carries the new
+parser, after the bump's first weekly run
+([caselist-backfiles.md](caselist-backfiles.md#a-parser-bump-the-rebuild-in-the-cloud)): `"already_imported":
+true`, `"downloaded_bytes": 0`, and `"parsed"` and `"parsed_uploaded"` near the whole archive's.
 
 ## A camp table change: the OpenEv metadata re-import
 

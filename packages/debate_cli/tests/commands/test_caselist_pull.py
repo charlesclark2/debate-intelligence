@@ -58,8 +58,13 @@ from debate_core.application.caselist_sync import (
 from debate_core.application.ports.notifier import RecordingNotifier
 from debate_core.integrations.local.macos_notifier import MacOsNotifier
 
+from ..paced_by_a_test_clock import PacingClock, pace_opencaselist_on_a_test_clock
+
 API = "https://api.opencaselist.example.invalid/v1"
 FILE_HOST = "https://files.opencaselist.example.invalid"
+
+MIN_REQUEST_INTERVAL = 0.5
+"""`DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS` here: the floor settings allow."""
 
 runner = CliRunner()
 
@@ -69,7 +74,13 @@ def weekly_name(day: date) -> str:
 
 
 @pytest.fixture
-def installation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Path]:
+def pacing(monkeypatch: pytest.MonkeyPatch) -> PacingClock:
+    """The clock this test's OpenCaselist client paces its requests on, moved by its waits (`v1-e40-t53`)."""
+    return pace_opencaselist_on_a_test_clock(monkeypatch)
+
+
+@pytest.fixture
+def installation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, pacing: PacingClock) -> Iterator[Path]:
     """A `test` environment of this test's own: the API on, a token in the environment, no bucket."""
     for name in list(os.environ):
         if name.startswith("DEBATE_"):
@@ -81,9 +92,9 @@ def installation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Pa
         "DEBATE_ALLOW_NETWORK": "true",
         "DEBATE_CASELIST__API_ENABLED": "true",
         "DEBATE_CASELIST__API_BASE_URL": API,
-        # The floor the settings allow. Five paced requests at the 1s default would put a unit
-        # test over four seconds for nothing: what is under test is the command, not the pacing.
-        "DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS": "0.5",
+        # The floor the settings allow. The waits land on the test's clock (`pacing`), so they cost
+        # no time; the guard at the end of this module checks they are kept, at this interval.
+        "DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS": str(MIN_REQUEST_INTERVAL),
         "DEBATE_PROVIDERS__CASELIST_TOKEN": f"fixture-token-{secrets.token_hex(8)}",
         # The counts in this module were written by hand for the weeklies alone. The complete-archive
         # rotation, on by default (`v1-e34-t04`), is turned back on by the tests at the end of it.
@@ -1126,3 +1137,25 @@ def test_the_caption_carries_the_data_volumes_warning_and_nothing_below_it() -> 
         "enlarge it before a run fills it. 0.0s."
     )
     assert "Warning" not in _caption(summary(70 * gib))
+
+
+# ------------------------------------------------------------------------------------------------
+# The pacing, on the test's clock (`v1-e40-t53`)
+# ------------------------------------------------------------------------------------------------
+
+
+def test_a_pull_keeps_the_minimum_interval_between_its_requests_on_the_tests_clock(
+    installation: Path, site: respx.MockRouter, pacing: PacingClock
+) -> None:
+    """The pull keeps the policy's minimum interval between its requests, on the test's clock.
+
+    The test's clock moves only when the client waits, so every request after the first waited the
+    whole interval on it, and none slept. A client paced on the real clock again leaves it at zero.
+    """
+    envelope = pull("--caselist", SYNTHETIC_CASELIST)
+
+    assert envelope["exit_code"] == ExitCode.OK, envelope
+    requests = len(site.calls)
+    assert requests >= 3, "a listing and two downloads at least"
+    assert pacing.now == pytest.approx(MIN_REQUEST_INTERVAL * (requests - 1))
+    assert pacing.waited == pytest.approx(pacing.now)

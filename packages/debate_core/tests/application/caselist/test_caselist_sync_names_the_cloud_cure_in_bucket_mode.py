@@ -135,6 +135,9 @@ class BucketModeBracket:
     def watching(self, task: asyncio.Task[object]) -> None:
         return None
 
+    async def refuse_after_a_recent_run(self) -> None:  # pragma: no cover - no pull here is scheduled
+        return None
+
     async def start(self, caselists: Sequence[str], *, dry_run: bool, restore_parsed: bool = True) -> None:
         return None
 
@@ -394,9 +397,10 @@ async def test_the_earlier_builds_read_every_bucket_mode_record_and_details_line
         jsonschema.validate(record, stored_schema(name))
     jsonschema.validate(details, details_schema)
     assert all(set(one) == {"stage", "outcome", "reason"} for one in record["stages"])
-    assert set(details) - set(details_schema["properties"]) == {"parsed_stores_owed"}, (
-        "no key but `v1-e34-t31`'s that the earlier builds pass over"
+    assert set(details) - set(details_schema["properties"]) == {"parsed_stores_owed", "decisions"}, (
+        "no key but `v1-e34-t31`'s and `v1-e40-t41`'s that the earlier builds pass over"
     )
+    assert details_schema.get("additionalProperties", True) is not False
 
 
 def test_the_cloud_images_record_schema_refuses_a_key_it_does_not_define() -> None:

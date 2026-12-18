@@ -1,0 +1,111 @@
+# TASK v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed - A cutter's mark written as a bare word or initials after a cite's closing bracket is scrubbed from the golden cards
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A cutter's mark written as a bare word or initials after a cite's closing bracket is scrubbed from the golden cards"
+spec:
+  # Filed by the PM, 2026-12-16, from v1-e09-t20's Q1 (session report, Questions for the PM): 14 of
+  # the committed golden cases still end their team cite in what look like debaters' names or
+  # initials. The repository is public, so this is P1.
+  description: >-
+    import_golden_card.py's strip_cutter_mark removes a cutter's mark written as '//XX' at a
+    cite's end, but not a bare word or initials after the closing bracket or parenthesis, a
+    '//word' after a URL and a space, or initials inside the closing bracket after the URL or
+    the accessed date. The cite-accuracy task found 14 committed golden cases that still carry
+    such an ending, in expected.json's full_cite and in team-card.docx: ld-003, ld-006, ld-009,
+    ld-011, pf-004, pf-008, pf-010, pf-011, pf-021, pf-024, pf-026, pf-027, pf-035 and
+    policy-015. First, before any code, the session lists each case's ending as a shape only
+    (for example 'one lower-case word after ]', never the text itself) and the coach confirms
+    which endings are cutters' marks and which are part of the cite (an author's surname inside
+    the bracket may be the source's own). Then widen the rule to the confirmed shapes, re-scrub
+    the confirmed cases in expected.json and team-card.docx with the importer, and leave every
+    span, offset and snapshot unchanged. The operator regenerates each touched expected.docx
+    with label_golden_card.py --render-expected, and the coach re-reviews them in the pull
+    request. The marks stay in the repository's history; whether to rewrite it is the coach's
+    call, outside this task. The cite-accuracy task's gold file
+    (tests/evals/cites/cite_gold.json) never copies a mark either way; whichever of the two
+    merges second syncs.
+  priority: 1
+  constraints:
+    packages:
+      - scripts/import_golden_card.py
+      - tests/scripts
+      # PM ruling 2026-12-17 (Q1 A): the importer's tests and their README live in tests/golden.
+      - tests/golden
+      - tests/fixtures/golden_cards
+    forbidden:
+      - Any debater's name or initials written into a spec, report, test or commit message (shapes and case IDs only)
+      - Changing a golden span, offset, snapshot or card type
+      - A cite field other than the trailing mark removed
+      - Rewriting the repository's history
+  context:
+    - kind: TaskRef
+      name: v1-e09-t01-golden-card-fixtures
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The coach confirms, case by case, which of the 14 endings are cutters' marks
+        (recorded as shapes and case IDs only), before any change.
+    # PM ruling 2026-12-17 (Q5 A): the coach confirmed no case as a mark, so ac2 and ac3 record that
+    # nothing changes. The earlier wording asked for a rule change and a re-scrub of confirmed cases.
+    - id: ac2
+      description: >-
+        The coach confirmed no case as a mark (2026-12-17), so strip_cutter_mark is unchanged;
+        import_golden_card.py check passes on every golden case.
+    - id: ac3
+      description: >-
+        The coach confirmed no case as a mark (2026-12-17), so no golden fixture changes: no
+        expected.json, team-card.docx or expected.docx is re-scrubbed or regenerated, and no
+        span, offset or snapshot changes.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The golden-card scrub removes a cutter's mark written as a bare word or initials after a
+    cite's closing bracket, and the 14 cases found are re-scrubbed.
+  goalRef:
+    name: v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed
+  graph:
+    nodes:
+      - id: a-cutters-mark-after-the-cites-bracket-is-scrubbed
+        kind: Task
+        name: Cutter mark scrubbed
+        description: >-
+          The golden-card scrub removes a cutter's mark written as a bare word or initials
+          after a cite's closing bracket, and the 14 cases found are re-scrubbed.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cutter mark scrubbed tests pass
+            command: uv
+            # PM ruling 2026-12-17 (Q1 A): the importer's tests and the replay check, not tests/scripts -k golden.
+            args:
+              - run
+              - pytest
+              - tests/golden/test_import_golden_card.py
+              - tests/golden/test_fixture_scrubbed.py
+              - tests/golden/test_docx_goldens.py
+status:
+  phase: Pending

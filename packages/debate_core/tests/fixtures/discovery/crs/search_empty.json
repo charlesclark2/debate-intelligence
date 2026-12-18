@@ -1,0 +1,10 @@
+{
+  "query": {"query": "hypersonic glide", "filters": {"max_results": 5}},
+  "exchanges": [
+    {
+      "request": {"method": "GET", "url": "https://api.congress.gov/v3/crsreport?format=json&fromDateTime=2026-12-01T00%3A00%3A00Z&limit=250&offset=0"},
+      "response": {"status": 200, "headers": {"content-type": "application/json"}, "body": "{\"CRSReports\": [], \"pagination\": {\"count\": 0}}"}
+    }
+  ],
+  "expected_results_file": "search_empty.expected.json"
+}

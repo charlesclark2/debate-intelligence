@@ -41,11 +41,12 @@ from tests.smoke.installed_build import REPO_ROOT, InstalledCli
 from debate_cli.exit_codes import ExitCode
 from debate_core.application.caselist.evidence_listing import LocalEvidence
 from debate_core.application.caselist.suppression import RecordedSuppressionList
+from debate_core.application.coach_sample_labels_file import digest_line, digest_path, labels_digest
 from debate_core.application.landscape_model_evaluation import LandscapeModelEvaluationService
 from debate_core.application.landscape_model_stage import ModelClassificationStage, ParsedStoreCardTexts
 from debate_core.application.ports.parsed_store import OCCURRENCES_NAME, PARSED_PREFIX
 from debate_core.application.structured_output import REPAIR_PROMPT_ID, StructuredOutputGuard
-from debate_core.domain.landscape_classification import card_item_id
+from debate_core.domain.landscape_classification import ModelStancedPositionAnswers, card_item_id
 from debate_core.domain.model_contracts import ModelParams, ModelPrompt, ModelResponse, TaskClass
 from debate_core.integrations.landscape.yaml_taxonomy_repository import YamlTaxonomyRepository
 from debate_core.integrations.local import BLOB_DIRECTORY, FsEvidenceObjectStore
@@ -89,7 +90,8 @@ IDENTITIES = (
 
 
 class AnswersRightAfterARepair(ScriptedModelRouter):
-    """Names an item the batch lacks in its first answer; answers every card by its tag after the repair."""
+    """Names an item the batch lacks in its first answer; answers every card by its tag after the repair, with
+    the stance `reads` when the prompt's version asks for one (1.2.0 on, `v1-e32-t46`)."""
 
     def __init__(self) -> None:
         super().__init__(model_id="recorded-model")
@@ -113,6 +115,7 @@ class AnswersRightAfterARepair(ScriptedModelRouter):
                 "position_id": ANSWERS.get(item["tag"]),
                 "confidence": 0.9,
                 "rationale": "the tag states the argument",
+                **({"stance": "reads"} if issubclass(schema, ModelStancedPositionAnswers) else {}),
             }
             for index, item in enumerate(items)
         ]
@@ -140,7 +143,13 @@ def write_sample(world: SyntheticRun, directory: Path) -> tuple[Path, Path]:
             fingerprint = hashlib.sha256(f"{tag}|{cite}".encode()).hexdigest()
             lines.append(json.dumps({"sample_row": row, "item_id": by_card[fingerprint], "stratum": "all"}))
     rows.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    record_labels(sample)
     return sample, rows
+
+
+def record_labels(sample: Path) -> None:
+    """The sidecar the coach's sitting writes beside the labels file (`v1-e32-t58`)."""
+    digest_path(sample).write_text(digest_line(labels_digest(sample.read_bytes()), sample), encoding="ascii")
 
 
 def record_cassettes(world: SyntheticRun, sample: Path, rows: Path) -> Path:
@@ -216,7 +225,8 @@ def evaluate(installed_cli: InstalledCli, world: SyntheticRun, sample: Path, row
     )
 
 
-CLEAN = {"schools": 0, "team_codes": 0, "other_names": 0, "clean": True}
+NOTHING_SET_ASIDE = {"texts": 0, "hits": 0, "json_key": 0, "in_taxonomy": 0}
+CLEAN = {"schools": 0, "team_codes": 0, "other_names": 0, "clean": True, "set_aside": NOTHING_SET_ASIDE}
 
 
 def test_landscape_evaluate_replays_the_recorded_sample_with_clean_scans(
@@ -228,7 +238,7 @@ def test_landscape_evaluate_replays_the_recorded_sample_with_clean_scans(
 
     assert result.exit_code == ExitCode.OK, result.output
     data = json.loads(result.stdout)["data"]
-    assert (data["prompt_version"], data["taxonomy_version"], data["event"]) == ("1.1.0", "1.0.0", "POLICY")
+    assert (data["prompt_version"], data["taxonomy_version"], data["event"]) == ("1.3.1", "1.0.0", "POLICY")
     assert (data["labelled"], data["found"], data["asked"], data["calls"]) == (4, 4, 4, 2)
     assert (data["counted"], data["correct"], data["accuracy"], data["meets_target"]) == (4, 4, 1.0, True)
     assert (data["placed_below_threshold"], data["placed_labelled_none"], data["refused"]) == (0, 0, {})
@@ -270,13 +280,15 @@ def test_landscape_evaluate_check_sample_counts_a_second_label_and_asks_no_model
     installed_cli: InstalledCli, evaluation: tuple[SyntheticRun, Path, Path], tmp_path: Path
 ) -> None:
     """`v1-e32-t41`: the same rows with a second label on the first, read and counted with nothing asked or
-    recorded. By hand: four labelled, one per kind, and one second label, an advantage."""
+    recorded. By hand: four labelled, one per kind, and one second label, an advantage. `v1-e32-t46`: row 3's
+    label is written `AT:states-cp`, a card that answers the CP, so one row answers and three read."""
     world, _, rows = evaluation
     sample = tmp_path / "coach-sample-with-a-second-label.csv"
     labels = [label for _, _, label, _ in LABELLED]
     lines = ["sample_row,position,also", f"1,{labels[0]},costs-advantage"]
-    lines += [f"{row},{label}," for row, label in enumerate(labels[1:], start=2)]
+    lines += [f"{row},{'AT:' if row == 3 else ''}{label}," for row, label in enumerate(labels[1:], start=2)]
     sample.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    record_labels(sample)
     cassettes = world.data_dir / "landscape" / "model-cassettes"
     before = sorted(cassettes.rglob("*"))
 
@@ -287,4 +299,69 @@ def test_landscape_evaluate_check_sample_counts_a_second_label_and_asks_no_model
     assert (data["taxonomy_version"], data["snapshot"], data["labelled"]) == ("1.0.0", SNAPSHOT, 4)
     assert data["by_label_kind"] == {"advantage": 1, "aff": 1, "cp": 1, "da": 1}
     assert data["second_labels"] == {"rows": 1, "by_kind": {"advantage": 1}}
+    assert data["by_stance"] == {"answers": 1, "reads": 3}
     assert sorted(cassettes.rglob("*")) == before
+
+
+def test_landscape_evaluate_refuses_a_labels_file_its_sidecar_does_not_record(
+    installed_cli: InstalledCli, evaluation: tuple[SyntheticRun, Path, Path]
+) -> None:
+    """`v1-e32-t58`: the recorded sample saved again with its CSV writer's CRLF line endings turned to LF, as
+    an editor might save it, is refused by the replay before anything is read, naming both digests shortened
+    and the sidecar."""
+    world, sample, rows = evaluation
+    recorded = hashlib.sha256(sample.read_bytes()).hexdigest()
+    sample.write_bytes(sample.read_bytes().replace(b"\r\n", b"\n"))
+    found = hashlib.sha256(sample.read_bytes()).hexdigest()
+    assert found != recorded
+
+    result = evaluate(installed_cli, world, sample, rows)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = json.loads(result.stdout)["error"]
+    assert error["code"] == "LABELS_FILE_CHANGED"
+    assert (error["details"]["found"], error["details"]["recorded"]) == (found[:12], recorded[:12])
+    assert f"{sample}.sha256" in error["message"]
+
+
+def test_landscape_evaluate_reads_a_holdout_as_counts_only(
+    installed_cli: InstalledCli, evaluation: tuple[SyntheticRun, Path, Path], tmp_path: Path
+) -> None:
+    """`v1-e32-t50`: the same rows, their header marked a held-out sample's. `--check-sample` reads it and
+    says so, a replay scores it, `--breakdown` refuses it, and evaluating it beside a first sample of the same
+    four cards is refused before any model is asked, for sharing them."""
+    world, sample, rows = evaluation
+    lines = rows.read_text(encoding="utf-8").splitlines()
+    held_out = tmp_path / "holdout-sample.jsonl"
+    header = {**json.loads(lines[0]), "holdout": True, "drawn_from": {"snapshot": SNAPSHOT}}
+    held_out.write_text("\n".join([json.dumps(header), *lines[1:]]) + "\n", encoding="utf-8")
+    beside = (
+        "--holdout-sample",
+        str(sample),
+        "--holdout-sample-rows",
+        str(held_out),
+        "--holdout-snapshot",
+        SNAPSHOT,
+    )
+
+    checked = evaluate(installed_cli, world, sample, held_out, "--check-sample")
+    replayed = evaluate(installed_cli, world, sample, held_out)
+    broken_down = evaluate(installed_cli, world, sample, held_out, "--breakdown")
+    shared = evaluate(installed_cli, world, sample, rows, *beside)
+    not_both = evaluate(installed_cli, world, sample, rows, "--breakdown", *beside)
+
+    assert checked.exit_code == ExitCode.OK, checked.output
+    assert (
+        json.loads(checked.stdout)["data"].get("holdout"),
+        json.loads(checked.stdout)["data"]["labelled"],
+    ) == (True, 4)
+    assert replayed.exit_code == ExitCode.OK, replayed.output
+    assert json.loads(replayed.stdout)["data"]["pipeline"]["counted"] == 4
+    assert json.loads(broken_down.stdout)["error"]["code"] == "EVALUATION_REFUSED"
+    assert "never broken down card by card" in json.loads(broken_down.stdout)["error"]["message"]
+    assert json.loads(shared.stdout)["error"]["code"] == "EVALUATION_REFUSED"
+    assert "shares 4 card(s)" in json.loads(shared.stdout)["error"]["message"]
+    assert json.loads(not_both.stdout)["error"]["code"] == "HOLDOUT_COUNTS_ONLY"
+    for result in (checked, replayed, broken_down, shared):
+        for identity in IDENTITIES:
+            assert identity not in result.output

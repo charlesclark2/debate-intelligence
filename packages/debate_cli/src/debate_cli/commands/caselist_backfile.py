@@ -31,9 +31,9 @@ nothing locked, and every refusal the real run would meet named, exit `1`. The r
 on the Mac and in the caselist image: the data directory, the inbox and the token backend are the
 environment's.
 
-An expired login ends it as it ends `caselist pull`: in bucket mode with what was refused and the
-Wednesday login as its hint, never `caselist auth login` (`v1-e40-t35`,
-:mod:`debate_cli.caselist_auth_expired`), and on the Mac as before.
+An expired login, no caselist_token, or one it cannot read ends it as it ends `caselist pull`: in bucket
+mode with what happened and the Wednesday login as its hint, never `caselist auth login` (`v1-e40-t35`,
+`v1-e40-t40`, :mod:`debate_cli.caselist_auth_cures`), and on the Mac as before.
 """
 
 from __future__ import annotations
@@ -44,19 +44,19 @@ from typing import Annotated, NoReturn
 import typer
 
 from debate_cli.bucket_lock import terminated_on_sigterm
-from debate_cli.caselist_auth_expired import cloud_cure_for_an_expired_login
+from debate_cli.caselist_auth_cures import cloud_cure_for_a_token_error
 from debate_cli.caselist_events import event_for_caselist
 from debate_cli.context import CliContext, cli_context, command_name
 from debate_cli.exit_codes import ExitCode
 from debate_cli.options.bucket_environment import CONFIRM_PROD_FLAG
 from debate_cli.output import CommandFailure, JsonValue, TableSpec
+from debate_cli.step_lines import step_line_as_json, write_step_line
 from debate_core.application.caselist.backfile_import import (
     IMPORT_COMMAND,
     BackfileImportRefused,
     BackfilePlan,
     BackfileReport,
     Refusal,
-    StepLine,
 )
 from debate_core.application.caselist.backfile_survey import (
     FIRST_BACKFILE_SEASON_START,
@@ -65,7 +65,6 @@ from debate_core.application.caselist.backfile_survey import (
     SurveyedCaselist,
     season_label,
 )
-from debate_core.application.caselist.memory_high_water import MemoryHighWater
 from debate_core.application.settings import ConfigurationError, Environment
 from debate_core.domain.season import current_season_start
 
@@ -252,7 +251,7 @@ def backfile_import(
         )
     service = cli.services.backfile_import(event_for_caselist=event_for_caselist)
     if not execute:
-        with cloud_cure_for_an_expired_login(cli, ctx, bucket_mode=service.bucket_mode):
+        with cloud_cure_for_a_token_error(cli, ctx, bucket_mode=service.bucket_mode):
             plan = asyncio.run(service.plan(caselist))
         if plan.refused:
             _refuse(cli, ctx, plan.refusals, plan)
@@ -261,9 +260,11 @@ def backfile_import(
     try:
         with (
             terminated_on_sigterm(),
-            cloud_cure_for_an_expired_login(cli, ctx, bucket_mode=service.bucket_mode),
+            cloud_cure_for_a_token_error(cli, ctx, bucket_mode=service.bucket_mode),
         ):
-            report = asyncio.run(service.run(caselist, on_line=lambda line: _write_step_line(cli, line)))
+            report = asyncio.run(
+                service.run(caselist, on_line=lambda line: write_step_line(cli.output, IMPORT_COMMAND, line))
+            )
     except BackfileImportRefused as refused:
         _refuse(cli, ctx, refused.refusals, None)
     payload = import_as_json(report.plan, report)
@@ -295,52 +296,6 @@ def _refuse(
     )
     cli.output.failure(failure, command=command_name(ctx))
     raise typer.Exit(code=failure.exit_code)
-
-
-def _write_step_line(cli: CliContext, line: StepLine) -> None:
-    """A step's line on stderr as it starts, ends or goes (`v1-e40-t32`); stdout keeps the result."""
-    cli.output.event_line(IMPORT_COMMAND, str(line.event), step_line_as_json(line), text=_step_sentence(line))
-
-
-def step_line_as_json(line: StepLine) -> dict[str, JsonValue]:
-    """A step line's `data`: the step, its seconds, its counts, and the memory figures that could be read.
-
-    A figure that could not be read is left out, never zero (the PM's amendment of 2026-10-31).
-    """
-    data: dict[str, JsonValue] = {"step": line.step}
-    if line.seconds is not None:
-        data["seconds"] = round(line.seconds, 1)
-    data["counts"] = {name: count for name, count in line.counts.items()}
-    memory = _memory_as_json(line.memory)
-    if memory:
-        data["memory"] = memory
-    return data
-
-
-def _memory_as_json(memory: MemoryHighWater | None) -> dict[str, JsonValue]:
-    if memory is None:
-        return {}
-    data: dict[str, JsonValue] = {}
-    if memory.container_peak_bytes is not None:
-        data["container_peak_bytes"] = memory.container_peak_bytes
-        data["cgroup"] = memory.cgroup
-    if memory.main_process_peak_bytes is not None:
-        data["main_process_peak_bytes"] = memory.main_process_peak_bytes
-    return data
-
-
-def _step_sentence(line: StepLine) -> str:
-    said = f"{IMPORT_COMMAND}: {line.step} {str(line.event).replace('_', ' ')}"
-    if line.seconds is not None:
-        said += f" at {line.seconds:.1f} s"
-    if line.counts:
-        said += "; " + ", ".join(f"{name} {count:,}" for name, count in line.counts.items())
-    memory = line.memory
-    if memory is not None and memory.container_peak_bytes is not None:
-        said += f"; container peak {memory.container_peak_bytes:,} bytes (cgroup {memory.cgroup})"
-    if memory is not None and memory.main_process_peak_bytes is not None:
-        said += f"; main process peak {memory.main_process_peak_bytes:,} bytes"
-    return said
 
 
 def import_as_json(plan: BackfilePlan, report: BackfileReport | None) -> dict[str, JsonValue]:

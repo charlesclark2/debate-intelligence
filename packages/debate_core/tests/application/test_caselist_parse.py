@@ -23,11 +23,14 @@ below, and `caselist/test_parsed_store_removal.py`.
 
 from __future__ import annotations
 
+import functools
 import gzip
 import hashlib
 import inspect
+import itertools
 import json
 import logging
+import time
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -62,7 +65,7 @@ from debate_core.application.caselist.parse_workers import (
 from debate_core.application.caselist.parsed_publish import ParsedStorePublisher
 from debate_core.application.caselist.publish_service import SourceResult
 from debate_core.application.caselist.suppression import RecordedSuppressionList
-from debate_core.application.caselist_card_stats import CaselistCardStatsService, ClusterPlacement
+from debate_core.application.caselist_card_stats import CardPlacer, CaselistCardStatsService, ClusterPlacement
 from debate_core.application.caselist_parse import CaselistParseService, ParseRunReport
 from debate_core.application.errors import StoreProfileNotConfigured
 from debate_core.application.ports.debate_files import DebateFileParser
@@ -71,6 +74,7 @@ from debate_core.application.ports.parsed_store import (
     SourceOutcome,
     version_directory_name,
 )
+from debate_core.application.ports.placement_state import PLACEMENT_STATE_NAME
 from debate_core.application.ports.suppression import (
     ReasonCode,
     SuppressionAction,
@@ -79,8 +83,9 @@ from debate_core.application.ports.suppression import (
 )
 from debate_core.domain.card_occurrence import ClusterMembership
 from debate_core.domain.caselist import SnapshotDate, SourceDocument
-from debate_core.domain.debate_files import CardCompleteness, ParsedCard, ParsedDocument, ParseFailure
-from debate_core.evidence.fingerprints import FINGERPRINT_VERSION, card_fingerprint
+from debate_core.domain.debate_files import ParsedDocument, ParseFailure
+from debate_core.evidence.fingerprints import FINGERPRINT_VERSION
+from debate_core.evidence.near_duplicates import NearDuplicateThresholds
 from debate_core.integrations.docx_parser import DOCX_PARSER_VERSION, DebateDocxParser
 from debate_core.integrations.local import FsEvidenceObjectStore
 from debate_core.integrations.local.parsed_store import LocalParsedStore
@@ -635,30 +640,26 @@ class RewritingParser(CountingParser):
         return result.model_copy(update={"cards": (rewritten,)})
 
 
-class PlacedAsCardFingerprintV1Did:
+class PlacedAsCardFingerprintV1Did(CardPlacer):
     """What `card-fingerprint-v1` did with this test's cards, written out: each its own cluster.
 
     The two full cards differ by one word in 33, under v1's containment threshold, and the wiki
-    file's abbreviated cards match neither.
+    file's abbreviated cards match neither. The real placer keeps the cards (`v1-e31-t10`), and only
+    its placing is v1's.
     """
 
     def __init__(self) -> None:
-        self._placed: list[ClusterPlacement] = []
+        super().__init__(NearDuplicateThresholds(), None)
 
-    def add(self, card: ParsedCard) -> None:
-        fingerprint = card_fingerprint(card).exact_fingerprint
-        self._placed.append(
+    def placements(self) -> list[ClusterPlacement]:
+        return [
             ClusterPlacement(
                 fingerprint,
                 fingerprint,
-                ClusterMembership.NEAR_DUPLICATE
-                if card.completeness is CardCompleteness.FULL
-                else ClusterMembership.UNLINKED,
+                ClusterMembership.UNLINKED if position in self._anchors else ClusterMembership.NEAR_DUPLICATE,
             )
-        )
-
-    def placements(self) -> list[ClusterPlacement]:
-        return self._placed
+            for position, fingerprint in enumerate(self._fingerprints)
+        ]
 
 
 def names_a_fingerprint_or_a_cluster(value: object) -> bool:
@@ -719,8 +720,14 @@ async def test_a_rebuild_after_the_fingerprint_version_changed_leaves_no_old_sta
     assert {row["exact_fingerprint"] for row in new_rows} == {row["exact_fingerprint"] for row in old_rows}
 
     now = world.tree()
+    # The placement state is not lines of records: it is stamped as a whole, and the v1 run's, stamped
+    # v1, was not used (`v1-e31-t10`).
+    stored = await world.store.read_placement_state(CASELIST, DOCX_PARSER_VERSION)
+    assert stored is not None and stored.fingerprint_version == FINGERPRINT_VERSION
     carrying_a_cluster_id = still_stamped_v1 = 0
     for name, content in now.items():
+        if name == PLACEMENT_STATE_NAME:
+            continue
         for line in content.decode("utf-8").splitlines():
             record = json.loads(line)
             if "cluster_id" in record:
@@ -733,7 +740,7 @@ async def test_a_rebuild_after_the_fingerprint_version_changed_leaves_no_old_sta
     assert carrying_a_cluster_id == len(new_rows) == len(old_rows) > 0
     assert still_stamped_v1 > 0
 
-    per_source = {name for name in now if name not in AGGREGATE_NAMES}
+    per_source = {name for name in now if name not in {*AGGREGATE_NAMES, PLACEMENT_STATE_NAME}}
     assert per_source
     assert {name: now[name] for name in per_source} == {name: as_v1_left_it[name] for name in per_source}
     assert now["occurrences.jsonl"] != as_v1_left_it["occurrences.jsonl"]
@@ -905,6 +912,8 @@ async def test_the_pool_writes_exactly_what_parsing_in_process_writes(world: Wor
 
 @pytest.mark.anyio
 async def test_a_parse_past_the_time_limit_is_stopped_and_the_run_carries_on(world: World) -> None:
+    """The limit counts from the worker's ready message (`v1-e31-t38`), so how long the spawned
+    interpreter took to start is in no outcome here; the next two tests slow that start on purpose."""
     parser = MisbehavingDebateFileParser(DebateDocxParser(), stall={digest_of("verbatim")}, stall_seconds=60)
     service = world.service(parser, runner=ProcessPoolParseRunner(workers=2, timeout_seconds=1.5))
 
@@ -913,6 +922,113 @@ async def test_a_parse_past_the_time_limit_is_stopped_and_the_run_carries_on(wor
     assert report.failed == {"NOT_A_ZIP": 1, "TIMEOUT": 1}
     assert report.parsed == 2
     assert report.failure_rate == 0.5
+
+
+class SlowToStartParser:
+    """A parser that holds up the start of every worker it is sent to, then defers to `inner`.
+
+    A spawned worker unpickles its parser before it can run anything, so waiting in `__setstate__`
+    is a worker whose interpreter is slow to start: a busy runner, a cold task. The wait is the
+    scenario under test (`v1-e31-t38`), not a pause that lets a test pass. It runs only in the
+    worker; the parent pickles the parser and never unpickles it.
+    """
+
+    def __init__(self, inner: DebateFileParser, *, start_seconds: float) -> None:
+        self._inner = inner
+        self._start_seconds = start_seconds
+
+    def __getstate__(self) -> dict[str, Any]:
+        return {"_inner": self._inner, "_start_seconds": self._start_seconds}
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        time.sleep(state["_start_seconds"])
+        self._inner = state["_inner"]
+        self._start_seconds = state["_start_seconds"]
+
+    @property
+    def parser_version(self) -> str:
+        return self._inner.parser_version
+
+    @property
+    def profile_version(self) -> str:
+        return self._inner.profile_version
+
+    def parse(
+        self,
+        content: bytes,
+        source: SourceDocument,
+        *,
+        source_path: str,
+        snapshot: SnapshotDate | None = None,
+        camp: str | None = None,
+    ) -> ParsedDocument | ParseFailure:
+        return self._inner.parse(content, source, source_path=source_path, snapshot=snapshot, camp=camp)
+
+
+#: Longer than the 1.5 s limit below, so a limit counted from the spawn would time out every source.
+START_PAST_THE_TIME_LIMIT_SECONDS: Final = 2.5
+
+
+@pytest.mark.anyio
+async def test_a_worker_slow_to_start_counts_none_of_its_start_against_the_time_limit(world: World) -> None:
+    parser = SlowToStartParser(DebateDocxParser(), start_seconds=START_PAST_THE_TIME_LIMIT_SECONDS)
+    service = world.service(parser, runner=ProcessPoolParseRunner(workers=2, timeout_seconds=1.5))
+
+    report = await service.run(await service.plan(CASELIST))
+
+    assert report.failed == EXPECTED["after_0908"]["failed"]
+    assert report.parsed == EXPECTED["after_0908"]["parsed"]
+
+
+@pytest.mark.anyio
+async def test_a_parse_past_the_time_limit_after_a_slow_start_still_stops_as_a_timeout(world: World) -> None:
+    stalling = MisbehavingDebateFileParser(
+        DebateDocxParser(), stall={digest_of("verbatim")}, stall_seconds=60
+    )
+    parser = SlowToStartParser(stalling, start_seconds=START_PAST_THE_TIME_LIMIT_SECONDS)
+    service = world.service(parser, runner=ProcessPoolParseRunner(workers=2, timeout_seconds=1.5))
+
+    report = await service.run(await service.plan(CASELIST))
+
+    assert report.failed == {"NOT_A_ZIP": 1, "TIMEOUT": 1}
+    assert report.parsed == 2
+
+
+@pytest.mark.anyio
+async def test_a_worker_that_never_reports_ready_fails_its_source_on_its_start_not_the_time_limit(
+    world: World,
+) -> None:
+    """Every worker's start hangs. Each source fails as WORKER_CRASHED and the run finishes.
+
+    The runner reads time only from its clock, and this one moves a day at every read, past the
+    start allowance and the time limit alike, so the run spends no real time waiting on either.
+    A limit counted from the spawn would call every source a TIMEOUT instead.
+    """
+    a_day_per_read = functools.partial(next, itertools.count(0.0, 86_400.0))
+    parser = SlowToStartParser(DebateDocxParser(), start_seconds=3_600)
+    runner = ProcessPoolParseRunner(workers=2, timeout_seconds=1.5, clock=a_day_per_read)
+    service = world.service(parser, runner=runner)
+
+    report = await service.run(await service.plan(CASELIST))
+
+    assert report.failed == {"WORKER_CRASHED": EXPECTED["after_0908"]["sources"]}
+    assert report.parsed == 0
+
+
+@pytest.mark.anyio
+async def test_each_parse_on_a_reused_worker_gets_the_whole_time_limit(world: World) -> None:
+    """One worker parses every source in turn; two of them take 1 s each against a 1.5 s limit.
+
+    Together they run past the limit, so a limit not restarted for the second would stop it.
+    """
+    slow = {digest_of("verbatim"), digest_of("wiki")}
+    parser = MisbehavingDebateFileParser(DebateDocxParser(), stall=slow, stall_seconds=1.0)
+    service = world.service(parser, runner=ProcessPoolParseRunner(workers=1, timeout_seconds=1.5))
+
+    report = await service.run(await service.plan(CASELIST))
+
+    assert report.failed == EXPECTED["after_0908"]["failed"]
+    assert report.parsed == EXPECTED["after_0908"]["parsed"]
 
 
 @pytest.mark.anyio
@@ -1194,9 +1310,10 @@ async def test_publish_uploads_every_object_of_the_current_version_under_its_pre
     assert sorted(puts) == sorted(local)
     assert report.succeeded
     assert report.count(SourceResult.UPLOADED) == len(local)
-    assert puts[-3:] == sorted(puts[-3:]) and {key.rsplit("/", 1)[1] for key in puts[-3:]} == set(
-        AGGREGATE_NAMES
-    )
+    assert puts[-4:] == sorted(puts[-4:]) and {key.rsplit("/", 1)[1] for key in puts[-4:]} == {
+        *AGGREGATE_NAMES,
+        PLACEMENT_STATE_NAME,
+    }
     for key in local:
         head = s3_client.head_object(Bucket=evidence_bucket, Key=key, ChecksumMode="ENABLED")
         assert head["Metadata"]["sha256"] == hashlib.sha256(world.tree()[key.split("/", 3)[3]]).hexdigest()
@@ -1230,8 +1347,9 @@ async def test_publish_after_a_new_snapshot_uploads_only_the_new_source_and_the_
 
     await publisher(world, bucket).publish(CASELIST, DOCX_PARSER_VERSION)
 
-    # The new source's file, and the two aggregates it changes. The failures file is unchanged,
-    # because the new source parsed, so its bytes match the bucket's and it is skipped.
+    # The new source's file, the two aggregates it changes and the placement state, which now holds
+    # it (`v1-e31-t10`). The failures file is unchanged, because the new source parsed, so its bytes
+    # match the bucket's and it is skipped.
     sha = digest_of("direct")
     prefix = f"parsed/{CASELIST}/{DOCX_PARSER_VERSION}"
     assert sorted(puts) == sorted(
@@ -1239,6 +1357,7 @@ async def test_publish_after_a_new_snapshot_uploads_only_the_new_source_and_the_
             f"{prefix}/sha256/{sha[0:2]}/{sha[2:4]}/{sha}.jsonl",
             f"{prefix}/index.jsonl",
             f"{prefix}/occurrences.jsonl",
+            f"{prefix}/{PLACEMENT_STATE_NAME}",
         ]
     )
 

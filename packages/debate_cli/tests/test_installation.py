@@ -89,21 +89,32 @@ def test_the_container_wires_these_integrations() -> None:
     # `discovery.google_news_rss` and `discovery.openalex` inside the discovery providers factory, with
     # `discovery.registry` there and under TYPE_CHECKING, and `discovery.feed_config` under TYPE_CHECKING too;
     # and `discovery.crossref` in the same factory (v1-e07-t03), with `discovery.federal_register` and
-    # `discovery.govinfo` there (v1-e07-t07).
+    # `discovery.govinfo` there (v1-e07-t07), and `discovery.semantic_scholar` there too (v1-e07-t04);
+    # `discovery.crs_reports` in that factory, in the CRS catalog refresh and under TYPE_CHECKING
+    # (v1-e07-t12); `discovery.feed_history` in that factory and in the feed history seed, with
+    # `discovery.feed_seed` there (v1-e07-t28);
+    # and `models.errors` inside the card and search model router factories, and under TYPE_CHECKING, for
+    # the live-mode hint of a refusal under the replay default (v1-e06-t09).
+    # Since v1-e05-t23 the three model router factories import `claude_platform`, whose `real_routers`
+    # builds Bedrock's factory too, in place of `bedrock`, so `bedrock` is no longer imported directly.
     assert wired_integrations() == (
-        "debate_core.integrations.bedrock",
+        "debate_core.integrations.claude_platform",
         "debate_core.integrations.cloudwatch_audit",
         "debate_core.integrations.cognito",
         "debate_core.integrations.crossref_doi",
         "debate_core.integrations.discovery.crossref",
+        "debate_core.integrations.discovery.crs_reports",
         "debate_core.integrations.discovery.federal_register",
         "debate_core.integrations.discovery.feed_cache",
         "debate_core.integrations.discovery.feed_config",
+        "debate_core.integrations.discovery.feed_history",
+        "debate_core.integrations.discovery.feed_seed",
         "debate_core.integrations.discovery.feeds",
         "debate_core.integrations.discovery.google_news_rss",
         "debate_core.integrations.discovery.govinfo",
         "debate_core.integrations.discovery.openalex",
         "debate_core.integrations.discovery.registry",
+        "debate_core.integrations.discovery.semantic_scholar",
         "debate_core.integrations.docx_file_writer.writer",
         "debate_core.integrations.docx_parser",
         "debate_core.integrations.html_extractor",
@@ -121,13 +132,16 @@ def test_the_container_wires_these_integrations() -> None:
         "debate_core.integrations.local.sqlite_caselist_repository",
         "debate_core.integrations.local.suppression_list",
         "debate_core.integrations.local.version_directories",
+        "debate_core.integrations.models.errors",
         "debate_core.integrations.models.factory",
         "debate_core.integrations.models.model_mode",
         "debate_core.integrations.models.prompt_registry",
+        "debate_core.integrations.models.prompt_route_findings",
         "debate_core.integrations.models.record_replay",
         "debate_core.integrations.models.routing_policy",
         "debate_core.integrations.models.usage",
         "debate_core.integrations.opencaselist",
+        "debate_core.integrations.page_metadata",
         "debate_core.integrations.pdf_extractor",
         "debate_core.integrations.s3",
         "debate_core.integrations.s3.fencing",
@@ -208,7 +222,16 @@ def test_this_checkout_is_a_complete_installation() -> None:
     report = check_installation()
 
     assert report.complete, report.as_dict()
-    assert report.declared_extras == ("aws", "docx", "extraction", "feeds", "http", "opencaselist", "tub")
+    assert report.declared_extras == (
+        "aws",
+        "claude",
+        "docx",
+        "extraction",
+        "feeds",
+        "http",
+        "opencaselist",
+        "tub",
+    )
 
 
 def test_an_integration_that_does_not_import_makes_the_installation_incomplete() -> None:
@@ -265,7 +288,7 @@ def test_the_check_exits_zero_and_reports_json_for_this_checkout(capsys: pytest.
     report = json.loads(capsys.readouterr().out)
     assert report["complete"] is True
     assert report["covered"] is True
-    assert len(report["imported"]) == len(report["wired"]) == 44
+    assert len(report["imported"]) == len(report["wired"]) == 51
 
 
 # ---------------------------------------------------------------------------------------------
@@ -355,13 +378,21 @@ def test_debate_cli_declares_every_distribution_its_wired_integrations_import() 
 
 
 def test_dropping_the_aws_extra_leaves_the_s3_adapter_without_boto3() -> None:
+    """`claude`'s `anthropic[aws]` brings boto3 too (v1-e05-t23), so both are dropped to see the gaps."""
+    assert (
+        undeclared_imports(
+            _with_core_extras("claude,docx,extraction,http,opencaselist,tub"), wired_integrations()
+        )
+        == {}
+    )
     gaps = undeclared_imports(
         _with_core_extras("docx,extraction,http,opencaselist,tub"), wired_integrations()
     )
 
     # The pilot's two adapters (v1-e39-t05), the caselist secrets' (v1-e40-t02) and the alert
-    # topic's (v1-e40-t05) take boto3 from the same extra.
+    # topic's (v1-e40-t05) take boto3 from the same extra; the Claude adapter signs with botocore.
     assert gaps == {
+        "debate_core.integrations.claude_platform": {"anthropic", "botocore", "httpx2"},
         "debate_core.integrations.s3": {"boto3", "botocore"},
         "debate_core.integrations.cognito": {"boto3", "botocore"},
         "debate_core.integrations.cloudwatch_audit": {"boto3", "botocore"},
@@ -369,14 +400,21 @@ def test_dropping_the_aws_extra_leaves_the_s3_adapter_without_boto3() -> None:
         "debate_core.integrations.sns": {"boto3", "botocore"},
         # The bucket's run lock (v1-e40-t04) reads a conditional write's refusal off botocore's error.
         "debate_core.integrations.s3.run_lock_object": {"botocore"},
-        # The landscape model stage's live router (v1-e32-t07).
-        "debate_core.integrations.bedrock": {"boto3", "botocore"},
     }
+
+
+def test_dropping_the_claude_extra_leaves_the_claude_adapter_without_its_sdk() -> None:
+    """The Claude adapter (v1-e05-t23) takes the Anthropic SDK and its HTTP client from `claude`."""
+    gaps = undeclared_imports(
+        _with_core_extras("aws,docx,extraction,http,opencaselist,tub"), wired_integrations()
+    )
+
+    assert gaps == {"debate_core.integrations.claude_platform": {"anthropic", "httpx2"}}
 
 
 def test_dropping_the_tub_extra_leaves_the_cognito_adapter_without_cryptography() -> None:
     """`opencaselist` goes too: on Linux, its `keyring` brings `cryptography` through `SecretStorage`."""
-    gaps = undeclared_imports(_with_core_extras("aws,docx,extraction,http"), wired_integrations())
+    gaps = undeclared_imports(_with_core_extras("aws,claude,docx,extraction,http"), wired_integrations())
 
     assert gaps == {
         "debate_core.integrations.cognito": {"cryptography"},
@@ -385,25 +423,30 @@ def test_dropping_the_tub_extra_leaves_the_cognito_adapter_without_cryptography(
 
 
 def test_dropping_the_opencaselist_extra_leaves_the_client_without_keyring() -> None:
-    gaps = undeclared_imports(_with_core_extras("aws,docx,extraction,http,tub"), wired_integrations())
+    gaps = undeclared_imports(_with_core_extras("aws,claude,docx,extraction,http,tub"), wired_integrations())
 
     assert gaps == {"debate_core.integrations.opencaselist": {"keyring"}}
 
 
 def test_dropping_the_http_extra_leaves_the_client_without_httpx() -> None:
     """httpx has its own extra since v1-e04-t02 (PM ruling 2026-10-21), shared by every HTTP adapter."""
-    gaps = undeclared_imports(_with_core_extras("aws,docx,extraction,opencaselist,tub"), wired_integrations())
+    gaps = undeclared_imports(
+        _with_core_extras("aws,claude,docx,extraction,opencaselist,tub"), wired_integrations()
+    )
 
     # The article fetcher behind `fetch` (v1-e04-t06), the Crossref client behind `cut`'s cites
     # (v1-e06-t06), and the discovery adapters behind `search` (v1-e08-t05) take httpx from the same extra.
     assert gaps == {
         "debate_core.integrations.crossref_doi": {"httpx"},
         "debate_core.integrations.discovery.crossref": {"httpx"},
+        "debate_core.integrations.discovery.crs_reports": {"httpx"},
         "debate_core.integrations.discovery.federal_register": {"httpx"},
+        "debate_core.integrations.discovery.feed_seed": {"httpx"},
         "debate_core.integrations.discovery.feeds": {"httpx"},
         "debate_core.integrations.discovery.google_news_rss": {"httpx"},
         "debate_core.integrations.discovery.govinfo": {"httpx"},
         "debate_core.integrations.discovery.openalex": {"httpx"},
+        "debate_core.integrations.discovery.semantic_scholar": {"httpx"},
         "debate_core.integrations.http_fetcher": {"httpx"},
         "debate_core.integrations.opencaselist": {"httpx"},
     }
@@ -411,10 +454,12 @@ def test_dropping_the_http_extra_leaves_the_client_without_httpx() -> None:
 
 def test_dropping_the_extraction_extra_leaves_the_extractors_without_their_libraries() -> None:
     """`fetch` (v1-e04-t06) wires both extractors; lxml still arrives through the `docx` extra."""
-    gaps = undeclared_imports(_with_core_extras("aws,docx,http,opencaselist,tub"), wired_integrations())
+    gaps = undeclared_imports(
+        _with_core_extras("aws,claude,docx,http,opencaselist,tub"), wired_integrations()
+    )
 
     assert gaps == {
-        "debate_core.integrations.html_extractor": {"readability-lxml", "trafilatura"},
+        "debate_core.integrations.html_extractor": {"htmldate", "readability-lxml", "trafilatura"},
         "debate_core.integrations.pdf_extractor": {"pypdf"},
     }
 
@@ -427,12 +472,12 @@ def test_once_the_docx_parser_is_wired_dropping_the_docx_extra_is_caught() -> No
     """
     wired = (*wired_integrations(), "debate_core.integrations.docx_parser")
 
-    assert undeclared_imports(_with_core_extras("aws,extraction,http,opencaselist,tub"), wired) == {}
-    assert undeclared_imports(_with_core_extras("aws,http,opencaselist,tub"), wired) == {
+    assert undeclared_imports(_with_core_extras("aws,claude,extraction,http,opencaselist,tub"), wired) == {}
+    assert undeclared_imports(_with_core_extras("aws,claude,http,opencaselist,tub"), wired) == {
         "debate_core.integrations.docx_parser": {"lxml"},
         # The file builder's writer (v1-e33-t03) reads and writes OOXML with lxml as the parser does.
         "debate_core.integrations.docx_file_writer.writer": {"lxml"},
-        "debate_core.integrations.html_extractor": {"lxml", "readability-lxml", "trafilatura"},
+        "debate_core.integrations.html_extractor": {"htmldate", "lxml", "readability-lxml", "trafilatura"},
         "debate_core.integrations.pdf_extractor": {"pypdf"},
     }
     assert undeclared_imports(_cli_dependencies(), wired) == {}

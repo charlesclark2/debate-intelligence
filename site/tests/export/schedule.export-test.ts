@@ -10,7 +10,7 @@ import { checkPublishingPolicy } from '@/lib/publishing-policy'
 import { readSiteUrl } from '@/lib/site-settings'
 import { CALENDAR_PATH, findOverlaps, loadSchedule } from '@/lib/tournaments'
 
-import { builtPageFiles, exportDirectory, exportedPagePath, readExported } from './built-export'
+import { builtPageFiles, expectBuilt, exportDirectory, exportedPagePath, readExported } from './built-export'
 
 /**
  * The tournament schedule as the build wrote it (v1-e37-t02 acceptance criteria 2, 3 and 5): the
@@ -38,15 +38,15 @@ describe('the exported schedule', () => {
     const html = readFileSync(exportedPagePath(SCHEDULE_SLUG), 'utf8')
     const https = `${readSiteUrl()}${CALENDAR_PATH}`
     const webcal = https.replace(/^https?:\/\//, 'webcal://')
-    expect(html).toContain(`href="${webcal}"`)
-    expect(html).toContain(`href="${https}"`)
+    expectBuilt(html, 'the schedule page').toContain(`href="${webcal}"`)
+    expectBuilt(html, 'the schedule page').toContain(`href="${https}"`)
   })
 
   it('lists every tournament on the page, marked as the sources say', () => {
     const html = readFileSync(exportedPagePath(SCHEDULE_SLUG), 'utf8')
     const { tournaments } = loadSchedule()
     for (const tournament of tournaments) {
-      expect(html, tournament.id).toContain(`id="${tournament.id}"`)
+      expectBuilt(html, 'the schedule page').toContain(`id="${tournament.id}"`)
     }
     // One marker per entry that shares a day with another, as the sources say: the hand-counted
     // pairs are pinned on the synthetic season in tests/tournaments.test.ts and
@@ -54,7 +54,7 @@ describe('the exported schedule', () => {
     // at every schedule edit. None is a count too: once the last pair is past, the shipped
     // schedule has no overlap at all (v1-e37-t10).
     const overlapping = [...findOverlaps(tournaments).values()].filter((others) => others.length > 0)
-    expect(html.match(/class="schedule-entry__overlap"/g) ?? []).toHaveLength(overlapping.length)
+    expect((html.match(/class="schedule-entry__overlap"/g) ?? []).length).toBe(overlapping.length)
   })
 })
 
@@ -65,9 +65,10 @@ describe('the exported calendar file', () => {
 
   it('parses, with one all-day event per tournament', () => {
     expect(events).toHaveLength(loadSchedule().tournaments.length)
-    for (const event of events) {
-      expect(event.startDate.isDate, event.summary).toBe(true)
-      expect(event.endDate.isDate, event.summary).toBe(true)
+    // An event by its position, never its summary, which is a tournament's name (v1-e37-t18).
+    for (const [index, event] of events.entries()) {
+      expect(event.startDate.isDate, `event ${index + 1}`).toBe(true)
+      expect(event.endDate.isDate, `event ${index + 1}`).toBe(true)
     }
   })
 
@@ -76,8 +77,8 @@ describe('the exported calendar file', () => {
   })
 
   it('links back to the schedule page on the origin it was built for', () => {
-    for (const event of events) {
-      expect(event.component.getFirstPropertyValue('url')).toMatch(
+    for (const [index, event] of events.entries()) {
+      expectBuilt(String(event.component.getFirstPropertyValue('url')), `the url of event ${index + 1}`).toContain(
         new RegExp(`^${readSiteUrl().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/schedule/#`),
       )
     }

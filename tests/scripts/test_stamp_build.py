@@ -19,7 +19,7 @@ import os
 import shutil
 import sys
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -27,6 +27,7 @@ import pytest
 from pydantic import BaseModel
 
 from debate_core.application.budget import UnpricedModelError
+from debate_core.application.digest_templates import DAILY_TEMPLATES_PATH, load_digest_templates
 from debate_core.application.federated_ranking import (
     FEDERATED_RANKING_CONFIG_PATH,
     load_federated_ranking_config,
@@ -38,12 +39,14 @@ from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
     ModelPrompt,
+    ModelProvider,
     ModelResponse,
     ModelUsage,
     RerankResponse,
     TaskClass,
 )
 from debate_core.integrations.discovery.feed_config import load_feed_directory
+from debate_core.integrations.landscape.yaml_taxonomy_repository import YamlTaxonomyRepository
 from debate_core.integrations.models import RoutingPolicy, build_model_router
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 
@@ -128,7 +131,7 @@ def test_stamp_sets_both_versions_and_pins_debate_core(checkout: Path, tmp_path:
     cli = (checkout / sb.CLI_PYPROJECT).read_text(encoding="utf-8")
     assert 'version = "0.1.0.dev3"' in core
     assert 'version = "0.1.0.dev3"' in cli
-    assert '"debate-core[aws,docx,extraction,feeds,http,opencaselist,tub]==0.1.0.dev3"' in cli
+    assert '"debate-core[aws,claude,docx,extraction,feeds,http,opencaselist,tub]==0.1.0.dev3"' in cli
 
 
 def test_stamp_writes_the_build_info_module_and_asset(checkout: Path, tmp_path: Path) -> None:
@@ -146,9 +149,13 @@ def test_stamp_bundles_the_committed_profiles_and_routing_files(checkout: Path, 
     assert sorted(
         path.relative_to(bundled).as_posix()
         for path in bundled.rglob("*")
-        if path.is_file() and path.parent.name != "feeds"
+        if path.is_file()
+        and path.parent.name != "feeds"
+        and path.relative_to(bundled).parts[0] != "landscape"
     ) == [
         "argument_taxonomy.yaml",
+        "daily_presets.yaml",
+        "daily_templates.yaml",
         "federated_ranking.yaml",
         "format_profiles/flow.yaml",
         "format_profiles/plain.yaml",
@@ -171,7 +178,12 @@ def test_stamp_bundles_the_taxonomy_and_ranking_table_search_reads_unchanged(
     """An installed `search` expands with this taxonomy and ranks with this table (v1-e08-t09)."""
     sb.stamp(checkout, info(), tmp_path / "dist")
 
-    for relative in ("config/argument_taxonomy.yaml", "config/federated_ranking.yaml"):
+    for relative in (
+        "config/argument_taxonomy.yaml",
+        "config/federated_ranking.yaml",
+        "config/daily_presets.yaml",
+        "config/daily_templates.yaml",
+    ):
         bundled = checkout / sb.BUNDLED_CONFIG / relative
         assert bundled.read_bytes() == (REPO_ROOT / relative).read_bytes(), relative
 
@@ -208,6 +220,9 @@ def test_the_bundled_search_configuration_loads_as_search_loads_it(checkout: Pat
     topics = load_feed_directory(root / "config" / "feeds")
     assert topics == load_feed_directory(REPO_ROOT / "config" / "feeds")
     assert len(topics) >= 2
+    templates = load_digest_templates(root / DAILY_TEMPLATES_PATH)
+    assert templates == load_digest_templates(REPO_ROOT / DAILY_TEMPLATES_PATH)
+    assert templates.groups, "daily asks these in place of the taxonomy's templates (v1-e08-t25)"
 
 
 @pytest.mark.parametrize(
@@ -215,6 +230,8 @@ def test_the_bundled_search_configuration_loads_as_search_loads_it(checkout: Pat
     [
         ("config/argument_taxonomy.yaml", "argument_taxonomy.yaml"),
         ("config/federated_ranking.yaml", "federated_ranking.yaml"),
+        ("config/daily_presets.yaml", "daily_presets.yaml"),
+        ("config/daily_templates.yaml", "daily_templates.yaml"),
         ("config/feeds", "feed lists"),
     ],
 )
@@ -274,6 +291,51 @@ def test_the_bundled_prompts_load_as_the_checkouts_registry(checkout: Path, tmp_
     assert {"card.select@1.0.0", "card.markup@1.0.0"} <= {prompt.label for prompt in bundled}
 
 
+def test_stamp_bundles_the_landscape_configuration_at_its_place_but_not_released_yaml(
+    checkout: Path, tmp_path: Path
+) -> None:
+    """The weekly run's landscape stage reads this copy (v1-e40-t19). The expected list is read from the
+    committed `config/landscape/`, so a new taxonomy or overrides file is bundled without editing this."""
+    sb.stamp(checkout, info(), tmp_path / "dist")
+
+    committed = REPO_ROOT / "config" / "landscape"
+    assert (committed / "released.yaml").is_file(), "the release record this test expects left out has gone"
+    expected = sorted(
+        path.relative_to(committed).as_posix()
+        for path in committed.rglob("*.yaml")
+        if path.is_file() and path.name != "released.yaml"
+    )
+    assert {"topics.yaml", "taxonomies/policy-2026-27-nhi.yaml", "overrides/policy-2026-27-nhi.yaml"} <= set(
+        expected
+    )
+
+    bundled = checkout / sb.BUNDLED_CONFIG / "config" / "landscape"
+    assert (
+        sorted(path.relative_to(bundled).as_posix() for path in bundled.rglob("*") if path.is_file())
+        == expected
+    )
+    for relative in expected:
+        assert (bundled / relative).read_bytes() == (committed / relative).read_bytes(), relative
+
+
+def test_the_bundled_landscape_configuration_loads_as_the_checkouts(checkout: Path, tmp_path: Path) -> None:
+    sb.stamp(checkout, info(), tmp_path / "dist")
+
+    bundled = YamlTaxonomyRepository.load(checkout / sb.BUNDLED_CONFIG / "config" / "landscape")
+    committed = YamlTaxonomyRepository.load(REPO_ROOT / "config" / "landscape")
+    assert bundled.topic_map() == committed.topic_map()
+    for topic in committed.topic_map().topics:
+        if topic.taxonomy_version is not None:
+            assert bundled.taxonomy(topic.id) == committed.taxonomy(topic.id), topic.id
+
+
+def test_stamp_refuses_a_checkout_with_no_landscape_topics(checkout: Path, tmp_path: Path) -> None:
+    (checkout / "config" / "landscape" / "topics.yaml").unlink()
+
+    with pytest.raises(sb.StampError, match="no config/landscape/topics.yaml"):
+        sb.stamp(checkout, info(), tmp_path / "dist")
+
+
 def test_stamp_refuses_a_checkout_with_no_prompts(checkout: Path, tmp_path: Path) -> None:
     shutil.rmtree(checkout / "prompts")
 
@@ -284,7 +346,9 @@ def test_stamp_refuses_a_checkout_with_no_prompts(checkout: Path, tmp_path: Path
 def test_stamp_refuses_a_pyproject_it_cannot_edit_unambiguously(checkout: Path, tmp_path: Path) -> None:
     path = checkout / sb.CLI_PYPROJECT
     original = path.read_text(encoding="utf-8")
-    edited = original.replace('"debate-core[aws,docx,extraction,feeds,http,opencaselist,tub]"', '"typer"')
+    edited = original.replace(
+        '"debate-core[aws,claude,docx,extraction,feeds,http,opencaselist,tub]"', '"typer"'
+    )
     assert edited != original, "the CLI's debate-core requirement changed; update this test's literal"
     path.write_text(edited)
 
@@ -392,6 +456,8 @@ def test_a_wheel_without_cuts_prompts_or_its_default_format_profile_is_refused(
     [
         "debate_cli/_bundled_config/config/argument_taxonomy.yaml",
         "debate_cli/_bundled_config/config/federated_ranking.yaml",
+        "debate_cli/_bundled_config/config/daily_presets.yaml",
+        "debate_cli/_bundled_config/config/daily_templates.yaml",
         "debate_cli/_bundled_config/config/feeds/health-insurance.yaml",
         "debate_cli/_bundled_config/config/feeds/politics.yaml",
         "debate_cli/_bundled_config/prompts/search/expand.md",
@@ -399,6 +465,17 @@ def test_a_wheel_without_cuts_prompts_or_its_default_format_profile_is_refused(
 )
 def test_a_wheel_without_what_search_reads_is_refused(member: str, tmp_path: Path) -> None:
     """The taxonomy, the ranking table, each committed feed list and `--expand-llm`'s prompt (v1-e08-t09)."""
+    dist = good_dist(tmp_path / "dist")
+    members = cli_members()
+    del members[member]
+    write_wheel(dist, "debate_cli", VERSION, members, [f"debate-core=={VERSION}"])
+
+    assert sb.check_wheels(dist, VERSION) == [f"debate_cli-{VERSION}-py3-none-any.whl: missing {member}"]
+
+
+def test_a_wheel_without_the_landscape_topics_is_refused(tmp_path: Path) -> None:
+    """The weekly run's landscape stage reads them from the build (v1-e40-t19)."""
+    member = "debate_cli/_bundled_config/config/landscape/topics.yaml"
     dist = good_dist(tmp_path / "dist")
     members = cli_members()
     del members[member]
@@ -633,16 +710,32 @@ def installed_dev_settings(bundled_root: Path, tmp_path: Path) -> Settings:
     )
 
 
-def live_router(settings: Settings, tmp_path: Path) -> tuple[ModelRouter, list[AnsweringRouter]]:
-    """The router `settings` build in live mode, and the stand-in it was given for Bedrock."""
-    stand_ins: list[AnsweringRouter] = []
+def live_router(
+    settings: Settings, tmp_path: Path
+) -> tuple[ModelRouter, list[tuple[ModelProvider, AnsweringRouter]]]:
+    """The router `settings` build in live mode, and the stand-ins it was given, by provider.
 
-    def real_router(policy: RoutingPolicy, *, aws_profile: str | None) -> ModelRouter:
-        stand_ins.append(AnsweringRouter(policy))
-        return stand_ins[-1]
+    Dev's routing sends card.select to the Claude API (v1-e09-t12), so a dev build is given a stand-in
+    for each provider, as the CLI's container wires a factory for each.
+    """
+    stand_ins: list[tuple[ModelProvider, AnsweringRouter]] = []
+
+    def stand_in_for(provider: ModelProvider) -> Callable[..., ModelRouter]:
+        def real_router(policy: RoutingPolicy, *, aws_profile: str | None) -> ModelRouter:  # noqa: ARG001
+            stand_ins.append((provider, AnsweringRouter(policy)))
+            return stand_ins[-1][1]
+
+        return real_router
 
     router = build_model_router(
-        settings, mode="live", environ={}, real_router=real_router, cassette_dir=tmp_path / "cassettes"
+        settings,
+        mode="live",
+        environ={},
+        real_router={
+            provider: stand_in_for(provider)
+            for provider in (ModelProvider.BEDROCK, ModelProvider.ANTHROPIC_API)
+        },
+        cassette_dir=tmp_path / "cassettes",
     )
     return router, stand_ins
 
@@ -673,7 +766,10 @@ def test_a_stamped_build_s_router_prices_a_call_from_the_pricing_file_it_carries
 
     one_high_volume_call(router)
 
-    assert [stand_in.calls for stand_in in stand_ins] == [1]
+    assert [(provider, stand_in.calls) for provider, stand_in in stand_ins] == [
+        (ModelProvider.BEDROCK, 1),
+        (ModelProvider.ANTHROPIC_API, 0),
+    ]
     [record] = usage_records(settings)
     assert (record["input_tokens"], record["output_tokens"]) == (INPUT_TOKENS, OUTPUT_TOKENS)
     assert record["estimated_cost_usd"] == pytest.approx(SYNTHETIC_COST_USD)
@@ -694,5 +790,5 @@ def test_a_stamped_build_without_its_pricing_file_refuses_a_call_under_its_budge
         one_high_volume_call(router)
 
     assert f"{missing} (not found)" in str(refused.value)
-    assert [stand_in.calls for stand_in in stand_ins] == [0]
+    assert [stand_in.calls for _, stand_in in stand_ins] == [0, 0]
     assert usage_records(settings) == []

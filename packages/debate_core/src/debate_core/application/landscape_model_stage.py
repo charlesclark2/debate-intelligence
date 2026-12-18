@@ -10,7 +10,8 @@ not already cached under this prompt version. :meth:`ModelClassificationStage.ru
 2. **reads** each kept card's evidence text from the parsed store (:class:`ParsedStoreCardTexts`), and
    cuts its excerpt: its first words, without the names of the caselist's schools and teams, or any
    disclosing team's school, code or tournament (`v1-e32-t40`);
-3. **asks** in batches of `batch_size`, each one call to `landscape.classify_position` through the
+3. **asks** in batches of `batch_size`, each one call to `landscape.classify_position`, in the schema of the
+   stage's prompt version (from 1.2.0 each answer carries a stance, `v1-e32-t46`), through the
    :class:`~debate_core.application.structured_output.StructuredOutputGuard` on the `high_volume` route.
    A batch whose answer leaves a card unanswered, answers one twice or names one it was not asked about
    is repaired once, as an answer that does not fit the schema is, and then refused. Each call is
@@ -58,6 +59,7 @@ from debate_core.application.errors import (
     error_code_of,
 )
 from debate_core.application.model_errors import ModelOutputError, OutputAttempt, ValidationPolicy
+from debate_core.application.ports.classification_store import NO_MODEL
 from debate_core.application.ports.parsed_store import ParsedStore
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.arguments.landscape.model_stage import (
@@ -68,6 +70,7 @@ from debate_core.arguments.landscape.model_stage import (
     ModelItem,
     Refusal,
     answer_problems,
+    answer_schema,
     batches,
     bounded_words,
     item_label,
@@ -105,8 +108,11 @@ logger = logging.getLogger(__name__)
 CLASSIFY_POSITION_PROMPT_ID: Final = "landscape.classify_position"
 """The registered prompt the stage runs (`prompts/landscape/classify_position.md`)."""
 
-CLASSIFY_POSITION_VERSION: Final = "1.1.0"
-"""The version of :data:`CLASSIFY_POSITION_PROMPT_ID` a stage runs unless it is built with another."""
+CLASSIFY_POSITION_VERSION: Final = "1.3.1"
+"""The version of :data:`CLASSIFY_POSITION_PROMPT_ID` a stage runs unless it is built with another: 1.3.1
+(`v1-e32-t55`), 1.3.0 (`v1-e32-t49`) less its generic-confidence sentence, in 1.2.0's stanced schema
+(`v1-e32-t46`) with the same variables. A stage built with 1.3.0, 1.2.0, 1.1.0 or 1.0.0 asks as that version
+was recorded, so its cassettes replay as recorded."""
 
 CLASSIFICATION_TASK_CLASS: Final = TaskClass.HIGH_VOLUME
 """The task class the prompt declares and is routed as: cheap, frequent classification."""
@@ -264,6 +270,7 @@ class ModelClassificationStage:
         max_items: int = DEFAULT_MAX_MODEL_ITEMS,
         batch_size: int = DEFAULT_BATCH_SIZE,
         plan_only: bool = False,
+        model_id: str = NO_MODEL,
     ) -> None:
         if max_items < 0:
             raise ValueError(f"max_model_items is 0 or more; got {max_items}")
@@ -275,6 +282,10 @@ class ModelClassificationStage:
         self.max_items = max_items
         self._batch_size = batch_size
         self.plan_only = plan_only
+        self.model_id = model_id
+        """The model the stage's route answers with, which its cached results are looked up under
+        (`v1-e32-t66`). :data:`NO_MODEL` when it was built without one: then no cached MODEL result is
+        reused, and every card is asked about again."""
 
     @property
     def prompt_id(self) -> str:
@@ -289,6 +300,7 @@ class ModelClassificationStage:
             max_items=self.max_items,
             batch_size=self._batch_size,
             plan_only=True,
+            model_id=self.model_id,
         )
 
     async def run(
@@ -333,7 +345,7 @@ class ModelClassificationStage:
                     answered = await self._guard.generate(
                         CLASSIFICATION_TASK_CLASS,
                         prompt,
-                        ModelPositionAnswers,
+                        answer_schema(self.prompt_version),
                         policy=CLASSIFICATION_POLICY,
                         check=lambda answers, size=size: _as_output_problems(answers, size),
                     )

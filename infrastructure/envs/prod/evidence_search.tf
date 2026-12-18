@@ -44,6 +44,9 @@ module "evidence_search" {
 
   deployer_user_names = var.evidence_search_deployer_user_names
   accounts_user_names = var.evidence_search_accounts_user_names
+
+  # Earlier seasons on the search page (v1-e39-t18): from terraform.tfvars, the per-environment list.
+  earlier_seasons = var.evidence_search_earlier_seasons
 }
 
 # As for the evidence store: a permission set nobody is assigned is easy to end up with, because

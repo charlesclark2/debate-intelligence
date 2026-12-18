@@ -197,3 +197,24 @@ releases:
       - {id: fspec, kind: theory, side: neg}
       - {id: vagueness, kind: theory, side: neg}
       - {id: generic-theory, kind: theory, side: both}
+  - topic_id: ld-2026-nov-dec-de-extinction
+    taxonomy_version: 1.0.0
+    positions_digest: 8656ee0ec5ac003bd6f3ff564b12be8460b23154f9382581c52b1b16c4585b00
+    positions:
+      - {id: animal-suffering, kind: contention, side: aff}
+      - {id: ecological-damage, kind: contention, side: aff}
+      - {id: moral-hazard, kind: contention, side: aff}
+      - {id: opportunity-cost, kind: contention, side: aff}
+      - {id: trade, kind: contention, side: aff}
+      - {id: jurassic-park-aff, kind: aff, side: aff}
+      - {id: biotech-innovation, kind: contention, side: neg}
+      - {id: healthcare-innovation, kind: contention, side: neg}
+      - {id: biodiversity, kind: contention, side: neg}
+      - {id: woolly-mammoth, kind: contention, side: neg}
+      - {id: plants-pic, kind: cp, side: neg}
+      - {id: de-extinction-t, kind: t, side: neg}
+      - {id: ecofascism-k, kind: k, side: neg}
+      - {id: psychoanalysis-k, kind: k, side: neg}
+      - {id: korsgaard, kind: criterion, side: both}
+      - {id: kantian-ethics, kind: criterion, side: both}
+      - {id: skepticism, kind: criterion, side: neg}

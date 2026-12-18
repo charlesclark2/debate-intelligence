@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
     "CitationFieldSource": {
-      "description": "Where one citation field's value was harvested from.\n\nRecorded per field so an export can mark exactly which parts of a cite are unverified. A model\nis never a source: authors, credentials, publications and dates are harvested deterministically\nor left missing (architecture proposal §8).",
+      "description": "Where one citation field's value was harvested from.\n\nRecorded per field so an export can mark exactly which parts of a cite are unverified. Authors,\ncredentials, publications and dates are harvested deterministically or left missing (architecture\nproposal §8). A model may only choose among what was harvested, or write quals from a bio or byline\nthe page states, and every field it touches is `model` and never verified (`v1-e09-t20`).",
       "enum": [
         "meta_tag",
         "json_ld",
@@ -11,6 +11,7 @@
         "byline",
         "retrieval",
         "heuristic",
+        "model",
         "missing"
       ],
       "title": "CitationFieldSource",
@@ -152,6 +153,16 @@
       },
       "title": "CitationField[tuple[Annotated[str, StringConstraints], ...]]",
       "type": "object"
+    },
+    "DatePrecision": {
+      "description": "How much of a publication date is known (v1-e07-t03; on an Article and a cite, v1-e06-t13).\n\nCrossref deposits dates as `[year]`, `[year, month]` or `[year, month, day]`, and a user may state\na year or a month alone. A date known only to its year or month is stored at the first instant of\nthat period, and its precision says so, so nothing downstream reads an invented day. A precision is\nnever raised: a year stays a year.",
+      "enum": [
+        "day",
+        "month",
+        "year"
+      ],
+      "title": "DatePrecision",
+      "type": "string"
     }
   },
   "additionalProperties": false,
@@ -176,6 +187,11 @@
     "published_at": {
       "$ref": "#/$defs/CitationField_Annotated_datetime__AfterValidator__",
       "description": "Publication date, in UTC."
+    },
+    "published_at_precision": {
+      "$ref": "#/$defs/DatePrecision",
+      "default": "day",
+      "description": "How much of `published_at` its source states (`v1-e06-t13`). `year` and `month` mean the date is the first instant of that year or month and no day is known; `day`, the default, is what every cite stored before this field held, and is left out of the stored record."
     },
     "canonical_url": {
       "$ref": "#/$defs/CitationField_str_",

@@ -35,7 +35,8 @@ spec:
       Prompt/model promotion requires an evaluation comparison in CI.
   - id: ac3
     description: >-
-      Students install the CLI with one command and a pilot produces a feedback log that informs V2.
+      The coach installs the CLI with one command from a stable tag; students reach the platform through the
+      web pilot (E39), not the CLI (PM amendment 2026-12-17).
 status:
   phase: Pending
 ---
@@ -251,5 +252,537 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t07-team-pilot
+    - id: t08
+      kind: Task
+      name: 'Card selection routes to Sonnet 4.6 in dev and prod, the model the golden evaluation chose'
+      description: >-
+        Card selection routes to Sonnet 4.6 in dev and prod, the model the golden evaluation chose.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t08-card-selection-routes-to-sonnet-4-6.yaml
+        goalRef: v1-e09-t08-card-selection-routes-to-sonnet-4-6
+      dependsOn:
+      - t03
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t08-card-selection-routes-to-sonnet-4-6 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t08-card-selection-routes-to-sonnet-4-6
+    - id: t09
+      kind: Task
+      name: 'The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split'
+      description: >-
+        The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml
+        goalRef: v1-e09-t09-card-prompts-cut-what-the-coach-cuts
+      dependsOn:
+      - t03
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t09-card-prompts-cut-what-the-coach-cuts reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t09-card-prompts-cut-what-the-coach-cuts
+    - id: t10
+      kind: Task
+      name: 'Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused'
+      description: >-
+        Model markup spans are snapped to whole words and same-style overlaps merged before the guard,
+        so no card is refused.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml
+        goalRef: v1-e09-t10-overlapping-underlines-merged-before-the-guard
+      dependsOn:
+      - t03
+      - ext-v1-e05-t06-card-selection-contract
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t10-overlapping-underlines-merged-before-the-guard reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t10-overlapping-underlines-merged-before-the-guard
+    - id: t11
+      kind: Task
+      name: 'card.select and card.markup 1.1.0 are the promoted versions, so the coach''s auto-cuts use them'
+      description: >-
+        card.select and card.markup 1.1.0 are the promoted versions, so the coach's auto-cuts use them.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t11-card-prompts-1-1-0-promoted.yaml
+        goalRef: v1-e09-t11-card-prompts-1-1-0-promoted
+      dependsOn:
+      - t04
+      - t09
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t11-card-prompts-1-1-0-promoted reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t11-card-prompts-1-1-0-promoted
+    - id: ext-v1-e05-t23-claude-platform-on-aws-provider
+      kind: External
+      name: 'Prerequisite from E05: Claude Platform on AWS is a second model provider'
+      description: >-
+        Cross-epic prerequisite owned by v1-e05-model-router (release v1.2).
+      inputs:
+        goalRef: v1-e05-t23-claude-platform-on-aws-provider
+        specRef: plan_specs/v1/e05-model-router/t23-claude-platform-on-aws-provider.yaml
+    - id: t12
+      kind: Task
+      name: 'Sonnet 5.5 is measured on the golden cards, and dev''s card cutting moves to it if it clears main''s thresholds'
+      description: >-
+        Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate.yaml
+        goalRef: v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate
+      dependsOn:
+      - ext-v1-e05-t23-claude-platform-on-aws-provider
+      - t10
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate
+    - id: t13
+      kind: Task
+      name: 'A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup stays on Sonnet 4.6'
+      description: >-
+        A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup
+        stays on Sonnet 4.6.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml
+        goalRef: v1-e09-t13-card-markup-for-sonnet-5-5
+      dependsOn:
+      - t12
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t13-card-markup-for-sonnet-5-5 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t13-card-markup-for-sonnet-5-5
+    - id: t14
+      kind: Task
+      name: 'Doctor and the first-call smoke show each prompt''s own route, not only its task class''s'
+      description: >-
+        Doctor and the first-call smoke show each prompt's own route, not only its task
+        class's.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t14-doctor-and-first-call-read-prompt-routes.yaml
+        goalRef: v1-e09-t14-doctor-and-first-call-read-prompt-routes
+      dependsOn:
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t14-doctor-and-first-call-read-prompt-routes reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t14-doctor-and-first-call-read-prompt-routes
+    - id: t15
+      kind: Task
+      name: 'The card-span evaluation reports paired confidence intervals, an extraction-miss metric and a per-type breakdown'
+      description: >-
+        The card-span evaluation reports paired confidence intervals, an extraction-miss
+        metric and a per-type breakdown.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t15-card-eval-is-decision-grade-with-card-types.yaml
+        goalRef: v1-e09-t15-card-eval-is-decision-grade-with-card-types
+      dependsOn:
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t15-card-eval-is-decision-grade-with-card-types reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t15-card-eval-is-decision-grade-with-card-types
+    - id: t16
+      kind: Task
+      name: 'A card.select version cuts where the coach starts and as long as the coach cuts, on Sonnet 5.5'
+      description: >-
+        A card.select version cuts where the coach starts and as long as the coach cuts, on
+        Sonnet 5.5.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t16-card-select-reaches-where-the-coach-starts.yaml
+        goalRef: v1-e09-t16-card-select-reaches-where-the-coach-starts
+      dependsOn:
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t16-card-select-reaches-where-the-coach-starts reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t16-card-select-reaches-where-the-coach-starts
+    - id: t17
+      kind: Task
+      name: 'Cutting guidance chosen by card type is tested with the coach''s labels before it is wired to --need'
+      description: >-
+        Cutting guidance chosen by card type is tested with the coach's labels before it is
+        wired to --need.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml
+        goalRef: v1-e09-t17-card-type-guidance-oracle-experiment
+      dependsOn:
+      - t16
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t17-card-type-guidance-oracle-experiment reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t17-card-type-guidance-oracle-experiment
+    - id: t18
+      kind: Task
+      name: 'The model names sentences and words by id, not character offsets'
+      description: >-
+        The model names sentences and words by id, not character offsets.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml
+        goalRef: v1-e09-t18-spans-by-sentence-and-word-ids
+      dependsOn:
+      - t16
+      - t13
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t18-spans-by-sentence-and-word-ids reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t18-spans-by-sentence-and-word-ids
+    - id: t19
+      kind: Task
+      name: 'Card prompts carry a few worked examples, chosen by similarity to the need'
+      description: >-
+        Card prompts carry a few worked examples, chosen by similarity to the need.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml
+        goalRef: v1-e09-t19-few-shot-examples-for-select-and-markup
+      dependsOn:
+      - t17
+      - t16
+      - t13
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t19-few-shot-examples-for-select-and-markup reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t19-few-shot-examples-for-select-and-markup
+    - id: t20
+      kind: Task
+      name: 'Cite accuracy is measured, dates come from htmldate, and quals are written from the author''s bio'
+      description: >-
+        Cite accuracy is measured, dates come from htmldate, and quals are written from the
+        author's bio.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t20-cite-accuracy-measured-and-quals-written.yaml
+        goalRef: v1-e09-t20-cite-accuracy-measured-and-quals-written
+      dependsOn:
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t20-cite-accuracy-measured-and-quals-written reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t20-cite-accuracy-measured-and-quals-written
+    - id: t21
+      kind: Task
+      name: 'Extraction favours recall and marks headings, captions and quotes, measured by the extraction-miss metric'
+      description: >-
+        Extraction favours recall and marks headings, captions and quotes, measured by the
+        extraction-miss metric.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t21-extraction-keeps-the-whole-argument.yaml
+        goalRef: v1-e09-t21-extraction-keeps-the-whole-argument
+      dependsOn:
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t21-extraction-keeps-the-whole-argument reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t21-extraction-keeps-the-whole-argument
+    - id: t22
+      kind: Task
+      name: 'A cutter''s mark written as a bare word or initials after a cite''s closing bracket is scrubbed from the golden cards'
+      description: >-
+        The golden-card scrub removes a cutter's mark written as a bare word or initials
+        after a cite's closing bracket, and the 14 cases found are re-scrubbed.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml
+        goalRef: v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed
+      dependsOn:
+      - t01
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed
+    - id: t23
+      kind: Task
+      name: 'The committed-reports pin compares the markup answer schema a repair carries, and the reports it then marks are replayed or re-recorded'
+      description: >-
+        The committed-reports pin compares the markup answer schema a repair carries, and
+        the reports it marks are replayed, re-recorded or pinned as records.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t23-committed-reports-pin-compares-the-markup-answer-schema.yaml
+        goalRef: v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema
+      dependsOn:
+      - t13
+      - t16
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema
+    - id: t24
+      kind: Task
+      name: 'Kritik guidance is tested once five kritik golden cards are in'
+      description: >-
+        The labeller tolerates small breaks, Lancaster is retried, card 8 is added on the
+        coach's attestation, and the kritik paragraph is tested once five kritik cards are
+        in.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml
+        goalRef: v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+      dependsOn:
+      - t17
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+    - id: t25
+      kind: Task
+      name: 'Every cut starts at its paragraph''s first word, typed or not'
+      description: >-
+        CardSelector moves every cut's first passage back to its paragraph's first word,
+        offsets only, measured by replay.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t25-a-cut-starts-at-its-paragraphs-first-word.yaml
+        goalRef: v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word
+      dependsOn:
+      - t17
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word
+    - id: t26
+      kind: Task
+      name: 'A card.markup candidate aimed at underline recall on Sonnet 5.5, held-out once'
+      description: >-
+        Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1),
+        recorded on dev and held-out once each, against t13's thresholds.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml
+        goalRef: v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+      dependsOn:
+      - t13
+      - t17
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t26-a-markup-candidate-aimed-at-underline-recall reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+    - id: t27
+      kind: Task
+      name: 'The paired comparison prints intervals for underline precision, highlight and read text'
+      description: >-
+        PAIRED_METRICS gains underline precision, highlight and read text, with
+        highlight-free cards left out of highlight.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t27-paired-metrics-cover-underline-precision-highlight-and-read-text.yaml
+        goalRef: v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text
+      dependsOn:
+      - t17
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text
+    - id: t28
+      kind: Task
+      name: 'pf-003''s golden label starts at its paragraph''s first word'
+      description: >-
+        pf-003 is relabelled from its paragraph's first word with the coach, and the
+        committed reports are replayed or pinned.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t28-pf-003s-label-starts-at-its-paragraphs-first-word.yaml
+        goalRef: v1-e09-t28-pf-003s-label-starts-at-its-paragraphs-first-word
+      dependsOn:
+      - t17
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t28-pf-003s-label-starts-at-its-paragraphs-first-word reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t28-pf-003s-label-starts-at-its-paragraphs-first-word
+    - id: t29
+      kind: Task
+      name: 'V1 is promoted from dev to main, and prod catches up'
+      description: >-
+        One dev to main promotion by a ruled checklist, then the prod halves that wait on it.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml
+        goalRef: v1-e09-t29-v1-promoted-from-dev-to-main
+      dependsOn:
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t29-v1-promoted-from-dev-to-main reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t29-v1-promoted-from-dev-to-main
+    - id: t30
+      kind: Task
+      name: 'The promotion gate and the manifest check read prompt routes, so a card prompt route can reach prod'
+      description: >-
+        The gate matches a hybrid report and the manifest check reads prompt routes.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t30-promotion-gate-matches-a-hybrid-report.yaml
+        goalRef: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      dependsOn:
+      - t14
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t30-promotion-gate-matches-a-hybrid-report reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t30-promotion-gate-matches-a-hybrid-report
+    - id: t31
+      kind: Task
+      name: 'The card-span eval''s figures line prints a run whose cost is unknown'
+      description: >-
+        _figures_line handles an unknown cost.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t31-figures-line-survives-an-unknown-cost.yaml
+        goalRef: v1-e09-t31-figures-line-survives-an-unknown-cost
+      dependsOn:
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t31-figures-line-survives-an-unknown-cost reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t31-figures-line-survives-an-unknown-cost
+    - id: t32
+      kind: Task
+      name: 'The cite eval''s report records run.repair_schemas, and the three cite.choose 1.0.0 reports carry it'
+      description: >-
+        The cite report records its repair schemas; the committed reports get them by replay.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t32-cite-report-records-its-repair-schemas.yaml
+        goalRef: v1-e09-t32-cite-report-records-its-repair-schemas
+      dependsOn:
+      - t20
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t32-cite-report-records-its-repair-schemas reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t32-cite-report-records-its-repair-schemas
+    - id: t33
+      kind: Task
+      name: 'The promotion PR template''s checklist names the prompt-promotion check'
+      description: >-
+        The promotion template names prompt-promotion.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t33-promotion-template-names-prompt-promotion.yaml
+        goalRef: v1-e09-t33-promotion-template-names-prompt-promotion
+      dependsOn:
+      - t04
+      - t29
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t33-promotion-template-names-prompt-promotion reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t33-promotion-template-names-prompt-promotion
 status:
   phase: Pending

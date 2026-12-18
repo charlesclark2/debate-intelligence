@@ -1,4 +1,8 @@
-"""The budget guard: a call that could take a run or a day past its limit is never made (v1-e05-t07).
+"""The budget guard: a call that could take a run, a day or a month past its limit is never made (v1-e05-t07).
+
+Since v1-e05-t22 the month is also held to what it has accrued by the day: the profile's monthly
+budget x d / N on day d of an N-day month in America/Chicago, under a fixed per-day backstop. Those
+cases are worked by hand on the 2026 calendar: September has 30 days, October 31.
 
 The guard's own rules are tested over a fake pricer and ledger; acceptance criterion ac3 and the
 repaired-call rule are tested end to end, through the real pricer, usage log and recording router,
@@ -24,11 +28,14 @@ from debate_core.application.budget import (
     BudgetExceededError,
     BudgetGuard,
     BudgetLimits,
+    BudgetRun,
     CalendarMonth,
     CallCeiling,
+    RunSpend,
     Spend,
     UnpricedModelError,
     UnreadableUsageLog,
+    month_to_date_allowance,
 )
 from debate_core.application.errors import ModelUnavailableError
 from debate_core.application.model_errors import ValidationPolicy
@@ -225,7 +232,7 @@ def metered_chain(
         limits=limits,
         pricer=RoutePricing(policy(), pricing),
         ledger=log,
-        run_id=RUN,
+        run=BudgetRun(RUN),
         clock=clock,
         local_zone=CHICAGO,
     )
@@ -348,6 +355,9 @@ EARLY_IN_SEPTEMBER = datetime(2026, 9, 2, 15, 0, tzinfo=UTC)
 
 OCTOBER_LAST_EVENING = datetime(2026, 11, 1, 3, 0, tzinfo=UTC)
 """22:00 CDT on Saturday 2026-10-31 in Chicago, and already November in UTC."""
+
+SEPTEMBER_LAST_EVENING = datetime(2026, 10, 1, 3, 0, tzinfo=UTC)
+"""22:00 CDT on Wednesday 2026-09-30 in Chicago, the last day of a 30-day month; October in UTC."""
 
 
 async def test_the_month_counts_every_day_of_it_and_not_only_today(
@@ -626,15 +636,20 @@ class GatedRouter(MeteredRouter):
 
 
 def guard_over(
-    delegate: ModelRouter, limits: BudgetLimits, pricer: FixedPricer, ledger: StillLedger
+    delegate: ModelRouter,
+    limits: BudgetLimits,
+    pricer: FixedPricer,
+    ledger: StillLedger,
+    *,
+    moment: datetime = LATE_EVENING,
 ) -> BudgetGuard:
     return BudgetGuard(
         delegate,
         limits=limits,
         pricer=pricer,
         ledger=ledger,
-        run_id=RUN,
-        clock=FixedClock(LATE_EVENING),
+        run=BudgetRun(RUN),
+        clock=FixedClock(moment),
         local_zone=CHICAGO,
     )
 
@@ -688,6 +703,128 @@ async def test_a_finished_or_failed_call_lets_go_of_its_hold() -> None:
     assert delegate.planned == []
 
 
+# ---------------------------------------------------------------------------------------------
+# One run, however many guards (v1-e08-t17): every router one command builds is one budget run
+# ---------------------------------------------------------------------------------------------
+
+
+def guard_of(
+    run: BudgetRun, delegate: ModelRouter, limits: BudgetLimits, pricer: FixedPricer, ledger: StillLedger
+) -> BudgetGuard:
+    return BudgetGuard(
+        delegate,
+        limits=limits,
+        pricer=pricer,
+        ledger=ledger,
+        run=run,
+        clock=FixedClock(LATE_EVENING),
+        local_zone=CHICAGO,
+    )
+
+
+async def test_calls_in_flight_through_two_guards_of_one_budget_run_hold_against_one_limit() -> None:
+    # Each call could cost $0.02 under a $0.05 limit: two fit, whichever guard they go through.
+    run = BudgetRun()
+    expanding, cutting = GatedRouter(), GatedRouter()
+    limits, pricer, ledger = BudgetLimits(per_run_usd=0.05), FixedPricer(0.02), StillLedger()
+    guards = [
+        guard_of(run, expanding, limits, pricer, ledger),
+        guard_of(run, cutting, limits, pricer, ledger),
+    ]
+
+    calls = [
+        asyncio.ensure_future(guard.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage))
+        for guard in guards
+        for _ in range(2)
+    ]
+    await asyncio.sleep(0)
+    expanding.gate.set()
+    cutting.gate.set()
+    outcomes = await asyncio.gather(*calls, return_exceptions=True)
+
+    assert [type(outcome).__name__ for outcome in outcomes] == [
+        "ModelResponse[ContractPassage]",
+        "ModelResponse[ContractPassage]",
+        "BudgetExceededError",
+        "BudgetExceededError",
+    ]
+    refused = outcomes[2]
+    assert isinstance(refused, BudgetExceededError)
+    assert (refused.limit_name, refused.spent_usd) == ("per-run", pytest.approx(0.04))
+    assert (len(expanding.calls), len(cutting.calls)) == (2, 0)
+
+
+async def test_guards_of_two_budget_runs_hold_nothing_against_each_other() -> None:
+    first, second = GatedRouter(), GatedRouter()
+    limits, pricer, ledger = BudgetLimits(per_run_usd=0.05), FixedPricer(0.02), StillLedger()
+    guards = [
+        guard_of(BudgetRun(), first, limits, pricer, ledger),
+        guard_of(BudgetRun(), second, limits, pricer, ledger),
+    ]
+
+    calls = [
+        asyncio.ensure_future(guard.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage))
+        for guard in guards
+        for _ in range(2)
+    ]
+    await asyncio.sleep(0)
+    first.gate.set()
+    second.gate.set()
+    outcomes = await asyncio.gather(*calls, return_exceptions=True)
+
+    assert [type(outcome).__name__ for outcome in outcomes] == ["ModelResponse[ContractPassage]"] * 4
+
+
+async def test_a_budget_run_lets_go_of_a_hold_through_either_guard_when_its_call_ends() -> None:
+    run = BudgetRun()
+    limits, pricer, ledger = BudgetLimits(per_run_usd=0.05), FixedPricer(0.04), StillLedger()
+    first = guard_of(run, MeteredRouter([(VALID, 1, 1)] * 2), limits, pricer, ledger)
+    second = guard_of(run, MeteredRouter([(VALID, 1, 1)] * 2), limits, pricer, ledger)
+
+    for guard in (first, second, first, second):
+        await guard.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
+
+
+def test_a_budget_run_is_named_by_its_id_and_a_new_one_by_a_new_id() -> None:
+    assert BudgetRun("run-under-test").run_id == "run-under-test"
+    assert BudgetRun().run_id != BudgetRun().run_id
+
+
+async def test_a_refusal_through_a_budget_runs_second_guard_names_what_the_whole_run_spent(
+    log: UsageLog, pricing: ModelPricing
+) -> None:
+    # The first guard's call has a $0.000523 ceiling and reports 50,000 in and 2,000 out at test.haiku's
+    # prices: $0.06 spent, under $0.0605. The second guard's call, with the same ceiling, would make
+    # $0.060523, so it is refused, naming the $0.06 the run spent through the first.
+    run = BudgetRun(RUN)
+    limits = BudgetLimits(per_run_usd=0.0605)
+
+    def guarded(delegate: ModelRouter) -> BudgetGuard:
+        recording = UsageRecordingRouter(
+            delegate, log=log, pricing=pricing, run_id=run.run_id, clock=FixedClock(LATE_EVENING)
+        )
+        return BudgetGuard(
+            recording,
+            limits=limits,
+            pricer=RoutePricing(policy(), pricing),
+            ledger=log,
+            run=run,
+            clock=FixedClock(LATE_EVENING),
+            local_zone=CHICAGO,
+        )
+
+    second_router = MeteredRouter([(VALID, 1, 1)])
+    await guarded(MeteredRouter([(VALID, 50_000, 2_000)])).generate_structured(
+        TaskClass.HIGH_VOLUME, WARMING, ContractPassage
+    )
+    with pytest.raises(BudgetExceededError) as raised:
+        await guarded(second_router).generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
+
+    assert second_router.calls == []
+    assert (raised.value.limit_name, raised.value.limit_usd) == ("per-run", 0.0605)
+    assert raised.value.spent_usd == pytest.approx(0.06)
+
+
 async def test_the_guard_asks_the_ledger_for_this_run_on_the_local_day_in_the_chicago_month() -> None:
     ledger = StillLedger()
     guard = guard_over(
@@ -720,7 +857,11 @@ async def test_spend_exactly_at_the_limit_is_allowed_and_a_cent_more_is_not() ->
 
 @pytest.mark.parametrize("limit", ["per-run", "per-day", "per-month"])
 async def test_every_limit_lets_a_call_land_exactly_on_it_and_refuses_one_a_cent_over(limit: str) -> None:
-    """The boundary rule is one rule: $0.04 spent and a $0.01 ceiling is made under $0.05, $0.02 is not."""
+    """The boundary rule is one rule: $0.04 spent and a $0.01 ceiling is made under $0.05, $0.02 is not.
+
+    On the month's last day, where what it has accrued is the whole month (v1-e05-t22), so the month
+    is the limit that holds and not the allowance.
+    """
 
     def guard(ceiling_usd: float) -> BudgetGuard:
         limits = {
@@ -730,7 +871,11 @@ async def test_every_limit_lets_a_call_land_exactly_on_it_and_refuses_one_a_cent
         }[limit]
         spent = {"per-run": "run_usd", "per-day": "day_usd", "per-month": "month_usd"}[limit]
         return guard_over(
-            MeteredRouter([(VALID, 1, 1)]), limits, FixedPricer(ceiling_usd), StillLedger(**{spent: 0.04})
+            MeteredRouter([(VALID, 1, 1)]),
+            limits,
+            FixedPricer(ceiling_usd),
+            StillLedger(**{spent: 0.04}),
+            moment=SEPTEMBER_LAST_EVENING,
         )
 
     await guard(0.01).generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
@@ -762,9 +907,14 @@ async def test_the_month_is_checked_when_the_run_and_the_day_have_room() -> None
 async def test_calls_in_flight_hold_their_ceilings_against_the_month_too() -> None:
     # $49.50 spent; each call could cost $0.25: one fits ($49.75), a second lands on $50.00 and is
     # made, a third would make $50.25. (Amounts a float holds exactly, so the boundary is the rule's.)
+    # On 30 September, the month's last day, so all $50 has accrued (v1-e05-t22).
     delegate = GatedRouter()
     guard = guard_over(
-        delegate, BudgetLimits(per_month_usd=50.0), FixedPricer(0.25), StillLedger(month_usd=49.5)
+        delegate,
+        BudgetLimits(per_month_usd=50.0),
+        FixedPricer(0.25),
+        StillLedger(month_usd=49.5),
+        moment=SEPTEMBER_LAST_EVENING,
     )
 
     calls = [
@@ -843,18 +993,26 @@ def bedrock_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **models: 
 
 
 def factory_router(
-    settings: Settings, delegate: ModelRouter, mode: str, tmp_path: Path, pricing: Path | None
+    settings: Settings,
+    delegate: ModelRouter,
+    mode: str,
+    tmp_path: Path,
+    pricing: Path | None,
+    *,
+    run: BudgetRun | None = None,
 ) -> ModelRouter:
     def real_router(policy: RoutingPolicy, *, aws_profile: str | None) -> ModelRouter:  # noqa: ARG001
         return delegate
 
+    # `delegate` answers for either provider: dev's card.select is on the Claude API (v1-e09-t12).
     return build_model_router(
         settings,
         mode=mode,
         environ={},
-        real_router=real_router,
+        real_router={ModelProvider.BEDROCK: real_router, ModelProvider.ANTHROPIC_API: real_router},
         cassette_dir=tmp_path / "cassettes",
         clock=FixedClock(LATE_EVENING),
+        run=run,
         pricing_file=pricing,
         usage_log=UsageLog.for_data_dir(settings.storage.data_dir, local_zone=CHICAGO),
     )
@@ -887,6 +1045,38 @@ async def test_build_model_router_holds_a_real_router_to_the_settings_run_budget
     assert delegate.calls == ["example.select-passage"]
     assert (raised.value.limit_name, raised.value.model_id) == ("per-run", "anthropic.claude-haiku-5-5")
     assert raised.value.ceiling_usd == pytest.approx(0.010263)
+
+
+@pytest.mark.parametrize("shared", [True, False], ids=["one budget run", "a budget run each"])
+async def test_build_model_router_routers_given_one_budget_run_share_its_per_run_limit(
+    shared: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # As above: the first router's call reports $0.06 against $0.05. Given the same run, the second
+    # router's call is refused before it is made; each built with a run of its own, it is made.
+    pricing = tmp_path / "model_pricing.yaml"
+    pricing.write_text(FIXTURE_PRICES + HAIKU_PRICED_AS_TEST_HAIKU, encoding="utf-8")
+    settings = bedrock_settings(tmp_path, monkeypatch, budget_usd_per_run=0.05, budget_usd_daily=None)
+    run = BudgetRun() if shared else None
+    expanding = MeteredRouter([(VALID, 50_000, 2_000)])
+    cutting = MeteredRouter([(VALID, 1, 1)])
+    first = factory_router(settings, expanding, "live", tmp_path, pricing, run=run)
+    second = factory_router(settings, cutting, "live", tmp_path, pricing, run=run)
+
+    await first.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
+    if shared:
+        with pytest.raises(BudgetExceededError) as raised:
+            await second.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
+        assert raised.value.spent_usd == pytest.approx(0.06)
+    else:
+        await second.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
+
+    assert cutting.calls == ([] if shared else ["example.select-passage"])
+    records = UsageLog.for_data_dir(settings.storage.data_dir, local_zone=CHICAGO).read(THE_DAY)
+    run_ids = [record.run_id for record in records]
+    if run is not None:
+        assert run_ids == [run.run_id]
+    else:
+        assert len(set(run_ids)) == 2
 
 
 HAIKU_PRICED_AS_TEST_HAIKU = (
@@ -957,3 +1147,542 @@ async def test_the_test_profile_s_zero_daily_budget_refuses_a_live_call_at_the_c
     assert delegate.calls == []
     assert (raised.value.limit_name, raised.value.model_id) == ("per-day", "anthropic.claude-haiku-5-5")
     assert raised.value.ceiling_usd == pytest.approx(0.0010263)
+
+
+# ---------------------------------------------------------------------------------------------
+# What a run has spent, for the auto-cut report's command_cost_usd (v1-e08-t22)
+# ---------------------------------------------------------------------------------------------
+
+
+async def test_the_auto_cut_command_cost_is_what_the_per_run_limit_counted_through_every_router(
+    log: UsageLog, pricing: ModelPricing
+) -> None:
+    """Two routers of one run, as `--expand-llm`'s and the cuts' are: the second's refusal names what
+    the run spent through both, and the run's spend reads the same figure afterwards."""
+    log.append(earlier_record(0.25))
+    first = metered_chain(MeteredRouter([(VALID, 1000, 1000)]), log, pricing, BudgetLimits(per_run_usd=0.007))
+    second = metered_chain(MeteredRouter([(VALID, 100, 100)]), log, pricing, BudgetLimits(per_run_usd=0.007))
+    await first.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
+    await second.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
+    with pytest.raises(BudgetExceededError) as refused:
+        await second.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
+
+    spent = RunSpend(BudgetRun(RUN), ledger=log, clock=FixedClock(LATE_EVENING), local_zone=CHICAGO).usd()
+
+    # 1000 tokens in at $0.001/1K and 1000 out at $0.005/1K, then 100 and 100: $0.006 and $0.0006.
+    assert spent == pytest.approx(0.0066)
+    assert spent == refused.value.spent_usd, "the figure the per-run limit was checked against"
+
+
+def test_the_auto_cut_command_cost_counts_the_runs_own_calls_on_every_day_it_ran(log: UsageLog) -> None:
+    """A run past midnight in Chicago is one run: both days' calls count, another run's never do, and a
+    call with no price adds nothing, as it adds nothing to what the limit counts."""
+    log.append(earlier_record(0.125, run_id=RUN))
+    log.append(earlier_record(0.5))
+    log.append(earlier_record(0.25, run_id=RUN, at=LATE_EVENING + timedelta(hours=2)))
+    log.append(earlier_record(None, run_id=RUN, at=LATE_EVENING + timedelta(hours=2)))
+    after_midnight = FixedClock(LATE_EVENING + timedelta(hours=3))
+
+    spent = RunSpend(BudgetRun(RUN), ledger=log, clock=after_midnight, local_zone=CHICAGO).usd()
+
+    assert log.path_for(THE_DAY).is_file() and log.path_for(THE_DAY + timedelta(days=1)).is_file()
+    assert spent == 0.375
+
+
+def test_the_auto_cut_command_cost_asks_the_ledger_for_the_run_as_its_guards_do() -> None:
+    ledger = StillLedger(run_usd=0.0123, day_usd=4.0, month_usd=40.0)
+
+    spent = RunSpend(BudgetRun(RUN), ledger=ledger, clock=FixedClock(LATE_EVENING), local_zone=CHICAGO).usd()
+
+    assert spent == 0.0123
+    assert ledger.asked == [(RUN, THE_DAY, CalendarMonth(2026, 9))]
+
+
+def test_a_usage_log_that_cannot_be_read_makes_the_auto_cut_command_cost_unknown(log: UsageLog) -> None:
+    log.append(earlier_record(0.01, run_id=RUN))
+    with log.path_for(THE_DAY).open("a", encoding="utf-8") as file:
+        file.write("not a record\n")
+
+    spent = RunSpend(BudgetRun(RUN), ledger=log, clock=FixedClock(LATE_EVENING), local_zone=CHICAGO).usd()
+
+    assert spent is None
+
+
+# ---------------------------------------------------------------------------------------------
+# A card on each profile's card.select route fits its daily limit (v1-e09-t08; dev's route v1-e09-t12)
+# ---------------------------------------------------------------------------------------------
+
+LARGEST_GOLDEN_CARD_CALL_BYTES = 146_672
+"""The largest input a card call on the golden corpus makes or could make, as the guard counts it
+(one token per UTF-8 byte of the variables' compact JSON). pf-014's `card.select` carries 139,087
+bytes; resent as its `model.repair`, with the rendered system prompt and the schema and no problem
+listed, 146,672. Measured on 2026-12-03 over the local digest-checked snapshot copies, counts only.
+Each problem a repair lists adds a short line of field names and counts."""
+
+SONNET_4_6_OUTPUT_CEILING = 0.24576
+"""complex_reasoning's 16,384 max_tokens at Sonnet 4.6's committed $0.015 per 1K output tokens."""
+
+LARGEST_GOLDEN_CARD_CEILING = 0.685776
+"""146,672 bytes at the committed $0.003 per 1K input tokens, $0.440016, plus $0.24576."""
+
+SONNET_5_5_OUTPUT_CEILING = 0.16384
+"""dev's card.select route's 16,384 max_tokens at Sonnet 5.5's committed $0.01 per 1K output tokens."""
+
+LARGEST_GOLDEN_CARD_CEILING_ON_5_5 = 0.457184
+"""146,672 bytes at Sonnet 5.5's committed $0.002 per 1K input tokens, $0.293344, plus $0.16384."""
+
+
+def card_call_of(size: int) -> ModelPrompt:
+    """A `card.select`-shaped prompt whose variables are `size` bytes of compact JSON.
+
+    `{"numbered_snapshot":"` is 22 bytes, `","research_need":"` 19 and `"}` 2: 43 around the text.
+    """
+    return ModelPrompt(
+        prompt_id="card.select",
+        prompt_version="1.0.0",
+        variables={"numbered_snapshot": "a" * (size - 63), "research_need": "b" * 20},
+    )
+
+
+def profile_settings(environment: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
+    """The committed profile as it stands, routing file and limits included; only the data directory moved."""
+    for name in list(os.environ):
+        if name.startswith("DEBATE_"):
+            monkeypatch.delenv(name, raising=False)
+    return load_settings(
+        environment=environment,
+        overrides={"storage": {"data_dir": str(tmp_path / "data")}},
+        env_file=tmp_path / "no.env",
+    )
+
+
+@pytest.mark.parametrize(
+    ("environment", "model_id", "smallest_ceiling", "largest_ceiling", "to_spare"),
+    [
+        (
+            "dev",
+            "claude-sonnet-5-5",
+            SONNET_5_5_OUTPUT_CEILING + 0.000126,
+            LARGEST_GOLDEN_CARD_CEILING_ON_5_5,
+            9.542816,
+        ),
+        (
+            "prod",
+            "anthropic.claude-sonnet-4-6",
+            SONNET_4_6_OUTPUT_CEILING + 0.000189,
+            LARGEST_GOLDEN_CARD_CEILING,
+            9.314224,
+        ),
+    ],
+)
+async def test_the_largest_card_call_on_each_profile_s_route_fits_its_daily_limit(
+    environment: str,
+    model_id: str,
+    smallest_ceiling: float,
+    largest_ceiling: float,
+    to_spare: float,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The guard's largest single reservation for a card, at the committed routes and prices.
+
+    Admitted on a day with nothing spent, with `to_spare` left over; refused once the day has spent a
+    cent more than that, so the figure is the guard's own and not only arithmetic. Prod's card.select
+    goes on complex_reasoning's Sonnet 4.6; dev's on a route of its own, Sonnet 5.5 (v1-e09-t12).
+    """
+    daily_limit = 10.0
+    settings = profile_settings(environment, tmp_path, monkeypatch)
+    prompt = card_call_of(LARGEST_GOLDEN_CARD_CALL_BYTES)
+    committed_pricing = ModelPricing.load(REPOSITORY_ROOT / "config" / "model_pricing.yaml")
+    pricer = RoutePricing(RoutingPolicy.from_settings(settings), committed_pricing)
+
+    variables = json.dumps(prompt.variables, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    assert len(variables.encode("utf-8")) == LARGEST_GOLDEN_CARD_CALL_BYTES
+    assert settings.models.budget_usd_daily == daily_limit
+    assert settings.models.budget_usd_per_run is None
+    # The smallest such call, 63 bytes ($0.000126 on 5.5, $0.000189 on 4.6), reserves the output ceiling
+    # and next to nothing else.
+    smallest = pricer.structured_ceiling(TaskClass.COMPLEX_REASONING, card_call_of(63), None)
+    assert (smallest.model_id, smallest.usd) == (model_id, pytest.approx(smallest_ceiling))
+    ceiling = pricer.structured_ceiling(TaskClass.COMPLEX_REASONING, prompt, None)
+    assert (ceiling.model_id, ceiling.usd) == (model_id, pytest.approx(largest_ceiling))
+    assert daily_limit - largest_ceiling == pytest.approx(to_spare)
+
+    admitted = MeteredRouter([(VALID, 1, 1)])
+    await factory_router(settings, admitted, "live", tmp_path, None).generate_structured(
+        TaskClass.COMPLEX_REASONING, prompt, ContractPassage
+    )
+    assert admitted.calls == ["card.select"]
+
+    usage = UsageLog.for_data_dir(settings.storage.data_dir, local_zone=CHICAGO)
+    usage.append(earlier_record(round(to_spare + 0.01, 6)))
+    refused = MeteredRouter([(VALID, 1, 1)])
+    with pytest.raises(BudgetExceededError) as raised:
+        await factory_router(settings, refused, "live", tmp_path, None).generate_structured(
+            TaskClass.COMPLEX_REASONING, prompt, ContractPassage
+        )
+    assert refused.calls == []
+    assert (raised.value.limit_name, raised.value.limit_usd) == ("per-day", daily_limit)
+    assert raised.value.ceiling_usd == pytest.approx(largest_ceiling)
+
+
+# ---------------------------------------------------------------------------------------------
+# The month-to-date allowance under the day's backstop (v1-e05-t22), on a hand-worked calendar
+# ---------------------------------------------------------------------------------------------
+
+PROFILE_LIMITS = BudgetLimits(per_day_usd=10.0, per_month_usd=100.0)
+"""Each committed profile's limits: a $10 backstop on the day and $100 a month (v1-e05-t22)."""
+
+OCTOBER_FIRST_MORNING = datetime(2026, 10, 1, 15, 0, tzinfo=UTC)
+"""10:00 CDT on 2026-10-01: day 1 of a 31-day month."""
+
+SEPTEMBER_FIFTEENTH_NOON = datetime(2026, 9, 15, 17, 0, tzinfo=UTC)
+"""12:00 CDT on 2026-09-15: day 15 of a 30-day month, where $100 has accrued exactly $50."""
+
+OCTOBER_TENTH_NOON = datetime(2026, 10, 10, 17, 0, tzinfo=UTC)
+"""12:00 CDT on 2026-10-10: day 10 of a 31-day month, where $31 has accrued exactly $10."""
+
+OCTOBER_TWENTY_EIGHTH_NOON = datetime(2026, 10, 28, 17, 0, tzinfo=UTC)
+"""12:00 CDT on 2026-10-28: day 28 of a 31-day month."""
+
+OCTOBER_THIRTIETH_EVENING = datetime(2026, 10, 31, 3, 0, tzinfo=UTC)
+"""22:00 CDT on 2026-10-30: day 30 of a 31-day month, and already the 31st in UTC."""
+
+ONE_CALL = ["example.select-passage"]
+"""What the router behind the guard was asked, when the call was made."""
+
+
+async def admitted_at(
+    moment: datetime, ceiling_usd: float, ledger: StillLedger, limits: BudgetLimits = PROFILE_LIMITS
+) -> list[str]:
+    """The prompts the router was asked for, after one call at `moment` was let through."""
+    delegate = MeteredRouter([(VALID, 1, 1)])
+    guard = guard_over(delegate, limits, FixedPricer(ceiling_usd), ledger, moment=moment)
+    await guard.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
+    return delegate.calls
+
+
+async def refused_at(
+    moment: datetime, ceiling_usd: float, ledger: StillLedger, limits: BudgetLimits = PROFILE_LIMITS
+) -> BudgetExceededError:
+    """The refusal of one call at `moment`, which never reached the router."""
+    delegate = MeteredRouter([(VALID, 1, 1)])
+    guard = guard_over(delegate, limits, FixedPricer(ceiling_usd), ledger, moment=moment)
+    with pytest.raises(BudgetExceededError) as raised:
+        await guard.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
+    assert delegate.calls == []
+    return raised.value
+
+
+@pytest.mark.parametrize(
+    ("day", "accrued"),
+    [
+        (date(2026, 10, 1), pytest.approx(3.2258064516)),  # $100 x 1/31
+        (date(2026, 9, 15), 50.0),  # $100 x 15/30, exactly
+        (date(2026, 9, 17), pytest.approx(56.6666666667)),  # $100 x 17/30
+        (date(2026, 10, 28), pytest.approx(90.3225806452)),  # $100 x 28/31
+        (date(2026, 10, 30), pytest.approx(96.7741935484)),  # $100 x 30/31
+        (date(2026, 9, 30), 100.0),  # $100 x 30/30, exactly
+        (date(2026, 10, 31), 100.0),  # $100 x 31/31, exactly
+        (date(2026, 2, 14), 50.0),  # $100 x 14/28, exactly
+    ],
+    ids=["oct-1", "sep-15", "sep-17", "oct-28", "oct-30", "sep-30", "oct-31", "feb-14"],
+)
+def test_the_allowance_is_the_month_times_the_day_over_the_days_in_the_month(
+    day: date, accrued: float
+) -> None:
+    assert month_to_date_allowance(100.0, day) == accrued
+
+
+@pytest.mark.parametrize("monthly_usd", [62.0, 60.0, 93.0, 100.0])
+@pytest.mark.parametrize(
+    "last_day",
+    [date(2027, 2, 28), date(2028, 2, 29), date(2026, 9, 30), date(2026, 10, 31)],
+    ids=["28-days", "29-days", "30-days", "31-days"],
+)
+def test_on_a_month_s_last_day_the_whole_month_has_accrued_exactly(
+    monthly_usd: float, last_day: date
+) -> None:
+    """Not a cent's rounding short or over: $62 / 29 x 29 is $61.99999999999999 in floating point,
+    and $62 x 29 / 29 is $62.00, so the allowance multiplies before it divides."""
+    assert month_to_date_allowance(monthly_usd, last_day) == monthly_usd
+
+
+async def test_on_the_first_of_a_31_day_month_the_month_may_spend_a_31st_of_itself() -> None:
+    # Accrued: $100 x 1/31 = $3.2258. $3.00 spent today, the month's first: a $0.22 ceiling makes
+    # $3.22 and is made; $0.23 makes $3.23, past the allowance, though the $10 backstop and the
+    # $100 month have room for it.
+    spent = StillLedger(day_usd=3.0, month_usd=3.0)
+
+    assert await admitted_at(OCTOBER_FIRST_MORNING, 0.22, spent) == ONE_CALL
+    error = await refused_at(OCTOBER_FIRST_MORNING, 0.23, spent)
+
+    assert (error.limit_name, error.limit_usd) == ("month-to-date", pytest.approx(3.2258064516))
+    assert (error.spent_usd, error.ceiling_usd) == (3.0, 0.23)
+    assert error.remaining_usd == pytest.approx(0.2258064516)
+    assert (error.accrued_usd, error.month_spent_usd, error.backstop_usd) == (
+        pytest.approx(3.2258064516),
+        3.0,
+        10.0,
+    )
+
+
+async def test_mid_month_a_day_may_spend_what_earlier_days_left_unspent() -> None:
+    # 17 September: $100 x 17/30 = $56.6667 accrued. Earlier days spent $34 of it and today $6: a
+    # $3.50 call makes the day $9.50, nearly three days' share ($3.3333 each), and the month $43.50.
+    assert await admitted_at(LATE_EVENING, 3.5, StillLedger(day_usd=6.0, month_usd=40.0)) == ONE_CALL
+
+
+async def test_mid_month_the_allowance_refuses_what_the_month_and_the_backstop_would_admit() -> None:
+    # 17 September: $56.6667 accrued. $55 spent, $1 of it today: a $2 call would make the month $57,
+    # past the allowance, with $43 of the month and $7 of the backstop to spare.
+    error = await refused_at(LATE_EVENING, 2.0, StillLedger(day_usd=1.0, month_usd=55.0))
+
+    assert (error.limit_name, error.limit_usd) == ("month-to-date", pytest.approx(56.6666666667))
+    assert error.remaining_usd == pytest.approx(1.6666666667)
+    assert (error.accrued_usd, error.month_spent_usd, error.backstop_usd) == (
+        pytest.approx(56.6666666667),
+        55.0,
+        10.0,
+    )
+
+
+async def test_on_the_last_day_of_a_30_day_month_the_whole_month_has_accrued() -> None:
+    # 30 September (already 1 October in UTC): $100 x 30/30 = $100. $99.75 spent, $0.75 of it today:
+    # a $0.25 call lands on $100.00 exactly and is made; $0.50 would make $100.25, and the month,
+    # checked before the allowance, is the limit the refusal names.
+    spent = StillLedger(day_usd=0.75, month_usd=99.75)
+
+    assert await admitted_at(SEPTEMBER_LAST_EVENING, 0.25, spent) == ONE_CALL
+    error = await refused_at(SEPTEMBER_LAST_EVENING, 0.5, spent)
+
+    assert (error.limit_name, error.limit_usd, error.spent_usd) == ("per-month", 100.0, 99.75)
+    assert (error.accrued_usd, error.month_spent_usd, error.backstop_usd) == (100.0, 99.75, 10.0)
+
+
+async def test_on_the_last_day_of_a_31_day_month_the_whole_month_has_accrued_and_the_day_before_not() -> None:
+    # 31 October: $100 x 31/31 = $100, so with $96.50 spent a $0.50 call ($97.00) is made, and with
+    # $99.50 spent it lands on $100.00 exactly and is made. On the 30th only $100 x 30/31 = $96.7742
+    # had accrued, and the first of them is refused.
+    spent = StillLedger(day_usd=0.5, month_usd=96.5)
+
+    assert await admitted_at(OCTOBER_LAST_EVENING, 0.5, spent) == ONE_CALL
+    assert await admitted_at(OCTOBER_LAST_EVENING, 0.5, StillLedger(month_usd=99.5)) == ONE_CALL
+    error = await refused_at(OCTOBER_THIRTIETH_EVENING, 0.5, spent)
+
+    assert (error.limit_name, error.limit_usd) == ("month-to-date", pytest.approx(96.7741935484))
+    assert (error.accrued_usd, error.month_spent_usd, error.backstop_usd) == (
+        pytest.approx(96.7741935484),
+        96.5,
+        10.0,
+    )
+
+
+async def test_the_backstop_stops_a_day_the_carried_forward_balance_would_let_through() -> None:
+    # 28 October: $100 x 28/31 = $90.3226 accrued, and $5 spent this month, all of it today: $85.32
+    # carried forward. A $5 call lands the day on $10.00 exactly and is made; a $6 call would make
+    # it $11, and the $10 backstop refuses it with $84.32 of the allowance unspent.
+    spent = StillLedger(day_usd=5.0, month_usd=5.0)
+
+    assert await admitted_at(OCTOBER_TWENTY_EIGHTH_NOON, 5.0, spent) == ONE_CALL
+    error = await refused_at(OCTOBER_TWENTY_EIGHTH_NOON, 6.0, spent)
+
+    assert (error.limit_name, error.limit_usd, error.spent_usd) == ("per-day", 10.0, 5.0)
+    assert (error.accrued_usd, error.month_spent_usd, error.backstop_usd) == (
+        pytest.approx(90.3225806452),
+        5.0,
+        10.0,
+    )
+    # Without the backstop, the allowance alone would have made it.
+    assert (
+        await admitted_at(OCTOBER_TWENTY_EIGHTH_NOON, 6.0, spent, BudgetLimits(per_month_usd=100.0))
+        == ONE_CALL
+    )
+
+
+@pytest.mark.parametrize(
+    ("moment", "monthly_usd", "month_spent_usd", "accrued_usd"),
+    [(SEPTEMBER_FIFTEENTH_NOON, 100.0, 49.75, 50.0), (OCTOBER_TENTH_NOON, 31.0, 9.75, 10.0)],
+    ids=["day-15-of-30", "day-10-of-31"],
+)
+async def test_a_call_landing_exactly_on_the_allowance_is_made_and_one_a_quarter_over_is_not(
+    moment: datetime, monthly_usd: float, month_spent_usd: float, accrued_usd: float
+) -> None:
+    """$100 x 15/30 is $50.00 and $31 x 10/31 is $10.00, exactly; $0.25 more lands on it."""
+    limits = BudgetLimits(per_month_usd=monthly_usd)
+    spent = StillLedger(month_usd=month_spent_usd)
+
+    assert await admitted_at(moment, 0.25, spent, limits) == ONE_CALL
+    error = await refused_at(moment, 0.5, spent, limits)
+
+    assert (error.limit_name, error.limit_usd, error.accrued_usd) == (
+        "month-to-date",
+        accrued_usd,
+        accrued_usd,
+    )
+    assert (error.month_spent_usd, error.backstop_usd) == (month_spent_usd, None)
+
+
+@pytest.mark.parametrize(
+    ("ledger", "limit_name", "held_against"),
+    [
+        (StillLedger(day_usd=0.0, month_usd=49.5), "month-to-date", 50.0),
+        (StillLedger(day_usd=9.5, month_usd=9.5), "per-day", 10.0),
+    ],
+    ids=["against-the-allowance", "against-the-backstop"],
+)
+async def test_calls_in_flight_hold_their_ceilings_against_the_allowance_and_the_backstop(
+    ledger: StillLedger, limit_name: str, held_against: float
+) -> None:
+    # 15 September: $50.00 accrued. Each call could cost $0.25: with $49.50 of the month spent (or
+    # $9.50 of the day's $10), two fit, the second landing exactly on the limit; a third would not.
+    delegate = GatedRouter()
+    guard = guard_over(delegate, PROFILE_LIMITS, FixedPricer(0.25), ledger, moment=SEPTEMBER_FIFTEENTH_NOON)
+
+    calls = [
+        asyncio.ensure_future(guard.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage))
+        for _ in range(3)
+    ]
+    await asyncio.sleep(0)
+    delegate.gate.set()
+    outcomes = await asyncio.gather(*calls, return_exceptions=True)
+
+    assert [type(outcome).__name__ for outcome in outcomes] == [
+        "ModelResponse[ContractPassage]",
+        "ModelResponse[ContractPassage]",
+        "BudgetExceededError",
+    ]
+    refused = outcomes[2]
+    assert isinstance(refused, BudgetExceededError)
+    assert (refused.limit_name, refused.spent_usd) == (limit_name, held_against)
+    # What the month has spent, and the two calls in flight hold.
+    assert refused.month_spent_usd == ledger.spend.month_usd + 0.5
+
+
+async def test_without_a_monthly_budget_nothing_accrues_and_the_refusal_says_so() -> None:
+    # 17 September, a $10 backstop and no month: $80 spent this month, $9 of it today. A $1 call lands
+    # the day on $10.00 and is made, though $100 a month would have accrued only $56.6667; $1.50 is not.
+    backstop_only = BudgetLimits(per_day_usd=10.0)
+    spent = StillLedger(day_usd=9.0, month_usd=80.0)
+
+    assert await admitted_at(LATE_EVENING, 1.0, spent, backstop_only) == ONE_CALL
+    error = await refused_at(LATE_EVENING, 1.5, spent, backstop_only)
+
+    assert (error.limit_name, error.limit_usd) == ("per-day", 10.0)
+    assert (error.accrued_usd, error.month_spent_usd, error.backstop_usd) == (None, None, 10.0)
+
+
+async def test_the_allowance_is_read_on_the_chicago_calendar_whatever_the_machine_s_zone() -> None:
+    """22:00 CDT on 30 September is 1 October in UTC: the backstop's day is the machine's, the
+    allowance September's whole $100, not October's $3.2258."""
+    ledger = StillLedger(day_usd=0.0, month_usd=99.0)
+    delegate = MeteredRouter([(VALID, 1, 1)])
+    guard = BudgetGuard(
+        delegate,
+        limits=PROFILE_LIMITS,
+        pricer=FixedPricer(1.0),
+        ledger=ledger,
+        run=BudgetRun(RUN),
+        clock=FixedClock(SEPTEMBER_LAST_EVENING),
+        local_zone=UTC,
+    )
+
+    await guard.generate_structured(TaskClass.HIGH_VOLUME, WARMING, ContractPassage)
+
+    assert delegate.calls == ONE_CALL
+    assert ledger.asked == [(RUN, date(2026, 10, 1), CalendarMonth(2026, 9))]
+
+
+def test_a_refusal_names_the_limit_that_held_then_the_allowance_the_month_and_the_backstop() -> None:
+    allowance = BudgetExceededError(
+        limit_name="month-to-date",
+        limit_usd=56.666666666666664,
+        spent_usd=55.0,
+        ceiling_usd=2.0,
+        model_id="test.haiku",
+        accrued_usd=56.666666666666664,
+        month_spent_usd=55.0,
+        backstop_usd=10.0,
+    )
+    backstop = BudgetExceededError(
+        limit_name="per-day",
+        limit_usd=10.0,
+        spent_usd=5.0,
+        ceiling_usd=6.0,
+        model_id="test.haiku",
+        accrued_usd=90.3225806451613,
+        month_spent_usd=5.0,
+        backstop_usd=10.0,
+    )
+
+    assert str(allowance) == (
+        "model call to test.haiku refused: the month-to-date budget is $56.6667, $55.0000 is already "
+        "spent or held, $1.6667 remains, and this call could cost up to $2.0000; the month-to-date "
+        "allowance is $56.6667, the month has spent or holds $55.0000, and the day's backstop is $10.0000"
+    )
+    assert str(backstop) == (
+        "model call to test.haiku refused: the per-day budget is $10.0000, $5.0000 is already spent or "
+        "held, $5.0000 remains, and this call could cost up to $6.0000; the month-to-date allowance is "
+        "$90.3226, the month has spent or holds $5.0000, and the day's backstop is $10.0000"
+    )
+
+
+def test_a_refusal_with_no_month_or_no_backstop_says_which_is_not_set() -> None:
+    no_month = BudgetExceededError(
+        limit_name="per-day",
+        limit_usd=10.0,
+        spent_usd=9.0,
+        ceiling_usd=1.5,
+        model_id="test.haiku",
+        backstop_usd=10.0,
+    )
+    no_backstop = BudgetExceededError(
+        limit_name="month-to-date",
+        limit_usd=50.0,
+        spent_usd=49.75,
+        ceiling_usd=0.5,
+        model_id="test.haiku",
+        accrued_usd=50.0,
+        month_spent_usd=49.75,
+    )
+
+    assert str(no_month) == (
+        "model call to test.haiku refused: the per-day budget is $10.0000, $9.0000 is already spent or "
+        "held, $1.0000 remains, and this call could cost up to $1.5000; no monthly budget is set, so "
+        "nothing accrues, and the day's backstop is $10.0000"
+    )
+    assert str(no_backstop) == (
+        "model call to test.haiku refused: the month-to-date budget is $50.0000, $49.7500 is already "
+        "spent or held, $0.2500 remains, and this call could cost up to $0.5000; the month-to-date "
+        "allowance is $50.0000, the month has spent or holds $49.7500, and no daily backstop is set"
+    )
+
+
+async def test_build_model_router_holds_a_real_router_to_what_the_settings_month_has_accrued(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 17 September: $100 x 17/30 = $56.6667 accrued. $56.66 spent on 2 September, in the real usage
+    # log; the example route's ceiling is $0.010263 (below): $56.670263 is past the allowance, with
+    # $43.34 of the month and the whole $10 backstop to spare.
+    pricing = tmp_path / "model_pricing.yaml"
+    pricing.write_text(FIXTURE_PRICES + HAIKU_PRICED_AS_TEST_HAIKU, encoding="utf-8")
+    settings = bedrock_settings(tmp_path, monkeypatch, budget_usd_daily=10.0, budget_usd_monthly=100.0)
+    UsageLog.for_data_dir(settings.storage.data_dir, local_zone=CHICAGO).append(
+        earlier_record(56.66, at=EARLY_IN_SEPTEMBER)
+    )
+    delegate = MeteredRouter([(VALID, 1, 1)])
+
+    with pytest.raises(BudgetExceededError) as raised:
+        await factory_router(settings, delegate, "live", tmp_path, pricing).generate_structured(
+            TaskClass.HIGH_VOLUME, WARMING, ContractPassage
+        )
+
+    assert delegate.calls == []
+    error = raised.value
+    assert (error.limit_name, error.limit_usd) == ("month-to-date", pytest.approx(56.6666666667))
+    assert error.ceiling_usd == pytest.approx(0.010263)
+    assert (error.accrued_usd, error.month_spent_usd, error.backstop_usd) == (
+        pytest.approx(56.6666666667),
+        pytest.approx(56.66),
+        10.0,
+    )

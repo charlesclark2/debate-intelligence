@@ -690,7 +690,16 @@ def status_as_a_person_reads_it() -> str:
 
 @pytest.fixture
 def removed_with_its_later_upload(installation: Path, bucket: S3Client, published: Any) -> None:
-    """The first version removed by `--source`, and the revision with it as a later upload."""
+    """The first version removed by `--source`, and the revision with it as a later upload.
+
+    The first version is parsed in the bucket's `2026.10.10-docx-2` directory, so the removal reaches
+    that directory and rewrites its index without the file's row (`v1-e30-t33`)."""
+    sha = FIRST_VERSION
+    bucket.put_object(
+        Bucket=BUCKET, Key=f"{PARSED_DIRECTORY}/sha256/{sha[:2]}/{sha[2:4]}/{sha}.jsonl", Body=b"{}\n"
+    )
+    rows = "".join(json.dumps({"source_sha256": one}) + "\n" for one in (sha, "0" * 64)).encode()
+    bucket.put_object(Bucket=BUCKET, Key=AGGREGATE, Body=rows)
     environment(DEBATE_REMOVAL_PROFILE=REMOVAL_PROFILE)
     done = run(*REMOVE_FIRST_VERSION, "--execute")
     assert done["exit_code"] == ExitCode.OK, done
@@ -911,7 +920,8 @@ def test_residue_a_completed_removal_left_is_cleared_by_naming_the_file_under_th
 # Manifest and aggregate versions older than a removal (v1-e30-t15)
 # ------------------------------------------------------------------------------------------------
 
-AGGREGATE = f"parsed/{SYNTHETIC_CASELIST}/2026.10.10-docx-2/index.jsonl"
+PARSED_DIRECTORY = f"parsed/{SYNTHETIC_CASELIST}/2026.10.10-docx-2"
+AGGREGATE = f"{PARSED_DIRECTORY}/index.jsonl"
 REMOVAL_LOG = "manifests/_suppression/removal-log.jsonl"
 SCOPES = "manifests/_suppression/removal-scopes.jsonl"
 
@@ -1028,8 +1038,8 @@ def test_versions_older_than_a_removal_are_cleared_by_running_it_again_under_the
 ) -> None:
     """The runbook's instruction: name a file the request removed, same request and reason, execute.
 
-    The plan lists the old index with every aggregate, and the execution's sweep reads the manifest
-    version, finds the removed row and deletes it.
+    The plan lists the old index, whose directory the first run reached and recorded (`v1-e30-t33`), and
+    the execution purges it; the sweep reads the manifest version, finds the removed row and deletes it.
     """
     shown = invoke(*REMOVE_FIRST_VERSION, width=200).stdout
     assert AGGREGATE in shown
@@ -1817,7 +1827,8 @@ def test_an_upload_refused_at_a_held_path_is_owed_after_its_archive_has_gone_unt
 # The landscape bundles' school views (v1-e32-t13)
 # ------------------------------------------------------------------------------------------------
 
-SCHOOL_VIEWS = ("schools.csv", "schools.md")
+SCHOOL_VIEWS = ("school_rounds.csv", "schools.csv", "schools.md")
+"""In the order the plan lists a bundle's keys; `school_rounds.csv` is `v1-e32-t54`'s."""
 CIRCUIT_WIDE = ("report.md", "positions.csv", "top_cards.csv", "impact_cards.csv", "trends.csv")
 
 
@@ -1825,8 +1836,8 @@ def test_a_removal_takes_its_caselists_school_views_and_leaves_every_other_lands
     installation: Path, bucket: S3Client, published: Any
 ) -> None:
     """Two snapshots' bundles of the team's caselist, and one of another's, on this machine and in the
-    bucket, each with the seven files v1-e32-t04 names (written out here by hand). The plan lists the
-    team's caselist's four school-view files on each side and the newest bundle to republish; the
+    bucket, each with the eight files v1-e32-t04 and v1-e32-t54 name (written out here by hand). The plan
+    lists the team's caselist's six school-view files on each side and the newest bundle to republish; the
     execution deletes those and nothing else; and `caselist status` then has nothing to report."""
     data_dir = installation / "dev"
     bundles = [
@@ -1861,7 +1872,7 @@ def test_a_removal_takes_its_caselists_school_views_and_leaves_every_other_lands
     done = run(*REMOVE, "--execute")
 
     assert done["exit_code"] == ExitCode.OK, done
-    assert done["data"]["school_views_deleted"] == {"local_files": 4, "bucket_versions": 4}
+    assert done["data"]["school_views_deleted"] == {"local_files": 6, "bucket_versions": 6}
     left_here = {key for key in keys if (data_dir / key).exists()}
     left_there = {key for key, _ in versions(bucket) if key.startswith("reports/landscape/")}
     assert left_here == left_there == set(keys) - set(taken)

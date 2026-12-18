@@ -1,0 +1,122 @@
+# TASK v1-e09-t16-card-select-reaches-where-the-coach-starts - A card.select version cuts where the coach starts and as long as the coach cuts, on Sonnet 5.5
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t16-card-select-reaches-where-the-coach-starts
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A card.select version cuts where the coach starts and as long as the coach cuts, on Sonnet 5.5"
+spec:
+  # Filed by the PM, 2026-12-15, from the card-cutting accuracy research (project files
+  # platform/card-cutting-accuracy-research.md, recommendation 1, 7 and 11), approved by the coach
+  # 2026-12-14 as a P2 after Blake: start it once no other P1 or P2 is ready.
+  description: >-
+    Selection F1 is recall-bound (precision .73-.82, recall about .52): select 1.1.0 says a card
+    'usually runs to a few hundred words, most often two to five paragraphs', the model's median
+    cut is 280 words against the coach's 397, and half the missed text sits before the model's
+    first passage, where the author builds the argument. Release card.select 1.3.0 that states
+    the coach's real length and start point in concrete terms, says a need may carry debater
+    shorthand ('---turns case', numbering), says to think the problem through before answering,
+    and drops the 'call the tool once' line on the json_schema path. Re-test 1.2.0's wording on
+    5.5 as a second candidate. Route model.repair for card.select to the same model as
+    card.select. Compare each candidate with v1-e09-t15's paired CI against the 1.1.0 hybrid, at
+    effort medium and high. Dev's select prompt moves only if held-out selection F1 improves
+    with its CI above zero, or improves with no type worse by more than 0.05 when the CI spans
+    zero and the PM rules so.
+  priority: 2
+  constraints:
+    # PM ruling, 2026-12-14, Q1: A. The repair route is chosen and priced in debate_core.integrations.models,
+    # the eval harness must hold a select repair to card.select's model and two efforts apart, and one
+    # runbook sentence was wrong after the change. Condition: prod's resolved routes stay exactly as they
+    # are for every prompt, repair included, shown by a test comparing prod's routes before and after; if
+    # repair following card.select would move a prod route, the follow applies to dev only.
+    # PM ruling, 2026-12-14, Q2: A. A dev-only card.select version setting (config/profiles/dev.toml), read
+    # where cut builds its CardSelector (debate_cli's container), tests red first. It stays unset, so dev
+    # cuts with 1.1.0; tests show prod and config/promoted.yaml unchanged. Setting it is a one-line change
+    # made only after the operator records and the PM rules under this task's rule.
+    # PM ruling, 2026-12-14, Q3: A. card.select 1.2.0 is re-tested exactly as released.
+    # PM ruling on the dev move, 2026-12-15: A. card.select 1.2.0 at effort high met the rule on held-out
+    # (+0.089, interval +0.010 to +0.172); dev moves to it in this task: card_select_version = "1.2.0" in
+    # config/profiles/dev.toml and effort: high on card.select's prompt route in config/model_routing.dev.yaml,
+    # test_dev_routing.py red first for the effort; prod, prod routing and config/promoted.yaml unchanged.
+    # Provisional: if the next dev recordings put 1.2.0 high's selection F1 below 0.568758 (the committed
+    # hybrid report's held-out selection F1, the PM's threshold ruling of 2026-12-15), the PM reverts both lines.
+    # PM ruling, 2026-12-15 (final review), Deviation 3: accepted. tests/smoke/test_cut_smoke.py joins the
+    # packages: planting the answer for each card.select version a dev build may ask for is the right fix,
+    # since validate-dev runs the same smoke.
+    packages:
+      - prompts/card
+      - debate_core.application
+      - debate_core.evidence
+      - debate_core.integrations.models
+      - config
+      - scripts/run_card_span_eval.py
+      - packages/debate_cli/src/debate_cli/container.py
+      - packages/debate_cli/tests/test_cut_command.py
+      - packages/debate_core/tests
+      - tests/fixtures
+      - tests/evals
+      - docs/data
+      - docs/runbooks
+      - tests/smoke/test_cut_smoke.py
+    forbidden:
+      - A live model call by a session (the operator records)
+      - Recording held-out more than once per candidate and effort
+      - Changing prod routing or config/promoted.yaml
+      - Changing card.markup
+  context:
+    - kind: TaskRef
+      name: v1-e09-t15-card-eval-is-decision-grade-with-card-types
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Each candidate is registered and locked, with tests on fake fixtures shown failing
+        first for the repair route and any contract change.
+    - id: ac2
+      description: >-
+        The operator records dev and held-out per candidate and effort, and the paired
+        comparison against the 1.1.0 hybrid is in docs/data; dev moves only on the ruled
+        rule (operator records).
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t16-card-select-reaches-where-the-coach-starts-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A card.select version cuts where the coach starts and as long as the coach cuts, on Sonnet
+    5.5.
+  goalRef:
+    name: v1-e09-t16-card-select-reaches-where-the-coach-starts
+  graph:
+    nodes:
+      - id: card-select-reaches-where-the-coach-star
+        kind: Task
+        name: Select reaches the coach start
+        description: >-
+          A card.select version cuts where the coach starts and as long as the coach cuts,
+          on Sonnet 5.5.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Select reaches the coach start tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, select or selection]
+status:
+  phase: Pending

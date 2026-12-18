@@ -1089,9 +1089,10 @@ After it has published, a run parses what it imported (`v1-e34-t17`). It is the 
   owes a full parse, `openev` included, whether or not anything was imported into it. An entry is
   cleared only when its caselist's parsed store is published complete, so a run killed after its
   publish, or one whose parsed-store publish failed, leaves the parse to the next run, which makes
-  it even when it imports nothing. A removal that reaches a snapshot clears its entry: the rebuild
-  that follows a removal parses the caselist. `caselist runs` and `caselist status` end with what is
-  owed, and `--json` gives it as `parses_owed`.
+  it even when it imports nothing. A removal keeps every entry (`v1-e30-t34`): nothing is rebuilt
+  after a removal, so the next run makes the parse, from the manifests the removal rewrote, without
+  the removed file. `caselist runs` and `caselist status` end with what is owed, and `--json` gives
+  it as `parses_owed`.
 * **What is parsed.** Every source of that caselist not yet parsed under the build's parser and
   profile versions. In an ordinary week that is the week's new sources; everything else is
   `skipped`.
@@ -1329,7 +1330,7 @@ What each outcome means:
 | `skipped`, `the parse stage failed in this run` | An index of what a failed parse left is not built. | See [The parse stage](#the-parse-stage). |
 | `failed` | The build or an upload failed. The previous index is still on this Mac and `current.json` still names the previous index; the reason names both. | The stage's hint and the notification say what to fix. The next run tries again. |
 | `failed`, `would shrink the published search index: <store> has N documents against M in index <id>` (`SEARCH_INDEX_WOULD_SHRINK`) | The new index holds under 90% of a store's documents in the published one, or none. Nothing was uploaded; `current.json` and both local indexes stay. | Read [The shrink guard](#the-shrink-guard). The run never publishes past it, and refuses again every week until the store is restored or you publish the shrink by hand. |
-| `failed`, `whose aggregates hold no occurrence rows` (`SEARCH_INDEX_STORE_EMPTY`), or the build's `occurrence table holds no rows` (`SEARCH_INDEX_STORE_NOT_READY`) | A store's parsed aggregates are empty, as after a whole-file removal that was not followed by its rebuild. | Rebuild that store's aggregates ([the removal runbook's P1b](caselist-removal.md#p1b--right-after-done-rebuild-the-parsed-stores-aggregates)). Never overridden. |
+| `failed`, `whose aggregates hold no occurrence rows` (`SEARCH_INDEX_STORE_EMPTY`), or the build's `occurrence table holds no rows` (`SEARCH_INDEX_STORE_NOT_READY`) | A store's parsed aggregates are empty: a removal by a build from before `v1-e30-t33` deleted them and nothing rebuilt them, or a removal took the store's only rows. | For the first, rebuild that store's aggregates from a copy restored under the lock, as the PM says; since `v1-e30-t33` a removal rewrites them and nothing is rebuilt ([the removal runbook's P1b](caselist-removal.md#p1b--right-after-done-the-aggregates-were-rewritten-and-nothing-is-rebuilt)). For the second, tell the PM. Never overridden. |
 | `failed`, `cannot be compared with the current index's` (`CURRENT_SEARCH_INDEX_UNREADABLE`) | `current.json` or the manifest it names cannot be read, so the guard has nothing to compare with. | Find out why first (the evidence-search runbook's app log table); then publish by hand with `--allow-shrink`, below. |
 
 **A rule this replaced** (PM ruling 2026-10-22, `v1-e39-t14`). Until then, the stage treated a
@@ -1919,9 +1920,11 @@ path; the code is chosen from the OSStatus alone. Before `v1-e34-t33` each of th
 
 `CASELIST_TOKEN_MISSING` is a keychain with no item for the environment (-25300 reads as no token),
 or a file backend with no file. Its line in the table is for a run on this Mac, and so is
-`CASELIST_TOKEN_UNREADABLE`'s. A cloud run that stops on either names the code and the next cloud
-run, as before: its token is the secret the Wednesday
-login renews ([caselist-cloud-run.md](caselist-cloud-run.md)). `caselist auth logout` of a token
+`CASELIST_TOKEN_UNREADABLE`'s. A cloud run's token is the secret the Wednesday login renews
+([caselist-cloud-run.md](caselist-cloud-run.md)). Since `v1-e40-t40` a cloud run that stops on either
+code names that login, and no login by hand, in its own output. Since `v1-e40-t50` it does so in its
+notice too, `caselist pull stopped: no readable caselist_token`, which on this Mac is never sent
+([caselist-cloud-run.md, "A run with no readable caselist_token"](caselist-cloud-run.md#a-run-with-no-readable-caselist_token)). `caselist auth logout` of a token
 that is already gone succeeds and says there was nothing to delete. Any other OSStatus is still `INTERNAL_ERROR`; run
 the command again by hand with `--verbose` to see the keychain's message, and report it.
 

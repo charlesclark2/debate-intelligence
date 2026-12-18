@@ -182,7 +182,7 @@ class ScriptedParseWithHints(ScriptedParse):
         self._over_the_rate = frozenset(over_the_rate)
         self._newer_table = frozenset(newer_table)
 
-    async def parse_new_sources(self, caselist: str) -> ParsedCaselist:
+    async def parse_new_sources(self, caselist: str, *, progress: object = None) -> ParsedCaselist:
         if caselist in self._newer_table:
             raise NewerFingerprintTable(
                 caselist=caselist, version=VERSION, store=THE_BUCKET, stamped=NEWER, build=BUILD
@@ -466,6 +466,9 @@ async def test_the_cloud_image_and_the_macs_build_read_every_record_and_details_
         "details_schema_of_the_macs_installed_build.json",
     ):
         jsonschema.validate(details, stored_schema(name))
-    assert set(details) <= set(
-        stored_schema("details_schema_of_the_macs_installed_build.json")["properties"]
-    ), "no details key the Mac's installed build does not define"
+    macs = stored_schema("details_schema_of_the_macs_installed_build.json")
+    assert set(details) - set(macs["properties"]) == {"decisions"}, (
+        "no details key the Mac's installed build does not define but `v1-e40-t41`'s per-file "
+        "decisions, which its schema leaves open (validated above) and its model passes over"
+    )
+    assert macs.get("additionalProperties", True) is not False

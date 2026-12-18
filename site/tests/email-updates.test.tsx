@@ -146,7 +146,7 @@ describe('content/email-updates.json', () => {
   it('refuses any token other than {provider}', () => {
     expect(() =>
       loadEmailUpdatesContent(contentDirectoryWith({ intro: 'News from {team} by email.' })),
-    ).toThrow(/the only token a sentence may use is \{provider\}/)
+    ).toThrow(/uses a token other than \{provider\} at line \d+, column \d+; \{provider\} is the only token a sentence may use/)
   })
 
   it('refuses a field it does not know, such as a form action', () => {
@@ -314,7 +314,7 @@ describe('the publishing-policy guard', () => {
       (finding) => `${finding.location}: ${finding.message}`,
     )
     expect(messages.join('\n')).toMatch(
-      /content\/email-updates\.json: still has an unfilled placeholder: signup page \(signupUrl\)/,
+      /content\/email-updates\.json: still has an unfilled placeholder: a \[\[TBD\]\] marker at line \d+, column \d+ \(signupUrl\)/,
     )
   })
 })

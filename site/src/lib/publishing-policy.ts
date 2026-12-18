@@ -1,7 +1,18 @@
 import type { AnnouncementField, ContentPage, SiteSettings } from './content'
 import type { MediaConsent } from './media-consent'
-import { isReferenceToCome, isStale } from './media-consent'
+import {
+  consentSeasonFor,
+  hasConsentFor,
+  hasGraduated,
+  isCheckedAfterSeason,
+  isReferenceToCome,
+  isStale,
+  publishedNameOf,
+  seasonEnd,
+} from './media-consent'
 import { readSiteEnvironment } from './site-settings'
+import { describePlace, placeAt, placeOfText, placeOfWords } from './source-position'
+import type { SourcePlace } from './source-position'
 
 /**
  * The content guard.
@@ -19,6 +30,12 @@ import { readSiteEnvironment } from './site-settings'
  * has reviewed, wherever a visitor reads it (text, alt text, captions), which is enough to stop a
  * student name reaching prod unnoticed. The published-names allowlist is content/media-consent.yaml:
  * its students, and permittedNamePhrases, which v1-e37-t03 keeps to reviewed phrases.
+ *
+ * No finding repeats what it found (v1-e37-t18). This repository is public, so CI's site job logs
+ * are public, and the policy's Students 10 says a build log carries no student name; a student's
+ * address or phone number in one is as bad (Students 6). A finding names the file and the place in
+ * it, by line and column (src/lib/source-position.ts), a consent entry by its consent reference,
+ * and an image by its place and its manifest entry. The coach goes to the place and sees it there.
  */
 
 export interface PolicyFinding {
@@ -215,12 +232,31 @@ function isCoveredByPhrases(words: string[], permitted: ReadonlySet<string>, lon
  * order they were reviewed in, so the list can grow without the guard weakening.
  */
 export function unreviewedNames(text: string, permittedPhrases: readonly string[]): string[] {
+  return [...new Set(uncoveredRuns(visibleText(text), permittedPhrases).map((run) => run.name))]
+}
+
+/** One run of capitals the reviewed phrases do not cover, and where it starts in the visible text. */
+interface UncoveredRun {
+  name: string
+  index: number
+}
+
+function uncoveredRuns(visible: string, permittedPhrases: readonly string[]): UncoveredRun[] {
   const permitted = new Set(permittedPhrases.map(fold))
   const longest = Math.max(1, ...permittedPhrases.map((phrase) => phrase.trim().split(/\s+/).length))
-  const found = collect(visibleText(text), CAPITALISED_PHRASE).filter(
-    (phrase) => !isCoveredByPhrases(fold(phrase).split(/\s+/), permitted, longest),
-  )
-  return [...new Set(found)]
+  return [...visible.matchAll(CAPITALISED_PHRASE)]
+    .filter((match) => !isCoveredByPhrases(fold(match[0]).split(/\s+/), permitted, longest))
+    .map((match) => ({ name: match[0], index: match.index }))
+}
+
+/**
+ * True when the visible text, from where a name starts, reads as the published form: the name,
+ * then " (2028)". Whitespace counts as one space, as a browser shows it, so a name and its year on
+ * two lines of a Markdown paragraph still read as one.
+ */
+function readsAsPublishedForm(visible: string, start: number, published: string): boolean {
+  const from = visible.slice(start, start + published.length * 2).replace(/\s+/g, ' ')
+  return fold(from).startsWith(fold(published))
 }
 
 /** Every image path a page references, normalised to the site-relative path it will be served at. */
@@ -235,13 +271,29 @@ export interface PolicyInput {
   pages: ContentPage[]
   settings: SiteSettings
   consent: MediaConsent
-  /** Built pages, when there are any: `[{ location: '/faq/', html }]`. */
-  builtPages?: Array<{ location: string; html: string }>
+  /**
+   * Built pages, when there are any: `[{ location: '/faq/', html }]`. A page that shows items from
+   * earlier seasons, such as /news/ after the season rolls over, gives their seasons as
+   * `consentSeasons`, and a name on it may rest on consent for any of them; left out, the current
+   * season (v1-e37-t16).
+   */
+  builtPages?: Array<{ location: string; html: string; consentSeasons?: string[] }>
   /**
    * The facts the site's announcements promise, from `announcementFields()`. Left out, nothing is
    * checked, which is right for the many call sites that hand this function one page of Markdown.
    */
   announcements?: AnnouncementField[]
+}
+
+/**
+ * Where something the guard found is, for its message: "at line 6, column 20", with " of the built
+ * page" for an exported page, or, when the source does not hold it, "somewhere in the file".
+ */
+function where(place: SourcePlace | null, builtPage: boolean): string {
+  if (place === null) {
+    return builtPage ? 'somewhere in the built page' : 'somewhere in the file'
+  }
+  return `at ${describePlace(place)}${builtPage ? ' of the built page' : ''}`
 }
 
 export function checkPublishingPolicy({
@@ -256,99 +308,154 @@ export function checkPublishingPolicy({
   const allowedAddresses = new Set(
     settings.contactEmails.map((contact) => contact.address.toLowerCase()),
   )
-  const consentedImages = new Map(consent.images.map((image) => [image.path, image]))
+  const consentedImages = new Map(consent.images.map((image, index) => [image.path, { image, index }]))
   const nonPersonImagePaths = new Set(consent.nonPersonImages.map((image) => image.path))
   const consentedNames = new Map(
     consent.students.map((student) => [student.publishedName.toLowerCase(), student]),
   )
+  // A student's entry by its consent reference, or by its position while the reference is still a
+  // [[TBD]] marker, whose note can hold anything (v1-e37-t18).
+  const consentEntryName = (student: (typeof consent.students)[number]): string =>
+    isReferenceToCome(student.consentReference)
+      ? `student entry ${consent.students.indexOf(student) + 1} in content/media-consent.yaml, whose consent reference is still to come`
+      : `consent entry ${student.consentReference}`
 
   // Every consent entry is for the current season and was last checked within it (isStale).
   // A student's entry is named by its consent reference, never by the name: warnings are printed
-  // in every build, and a build log carries no student name (Students 10).
-  for (const student of consent.students) {
-    if (isStale(student, consent.season)) {
+  // in every build, and a build log carries no student name (Students 10). A graduate's entry is
+  // kept only for earlier seasons' items, with no form to come, so it is not a check still owed
+  // (the coach's ruling of 2026-12-03, v1-e37-t16).
+  //
+  // An image's entry is named the same way, with its position, never its path, which a person
+  // named; an entry whose reference is still to come by its position alone, never the note in the
+  // marker (v1-e37-t18).
+  const lapsedEntry = (reference: string, kind: 'student' | 'image', index: number): string =>
+    isReferenceToCome(reference)
+      ? `consent for ${kind} entry ${index + 1}, whose reference is still to come,`
+      : kind === 'student'
+        ? `consent ${reference}`
+        : `consent ${reference}, for image entry ${index + 1},`
+  // A check dated after the season's last day is stale too (v1-e37-t13), and is usually a
+  // mistyped year; the warning says so, or a coach would look for a check they did run (v1-e37-t14).
+  const lastDay = seasonEnd(consent.season).toISOString().slice(0, 10)
+  const datedAfterSeason = (entry: { dateChecked: string }): string =>
+    isCheckedAfterSeason(entry, consent.season)
+      ? `That date is after the ${consent.season} season ends on ${lastDay}, which is usually a mistyped year. `
+      : ''
+  for (const [index, student] of consent.students.entries()) {
+    if (isStale(student, consent.season) && !hasGraduated(student, consent.season)) {
       warnings.push({
         location: 'content/media-consent.yaml',
         message:
-          `consent ${student.consentReference} was last checked ${student.dateChecked} for ` +
-          `season ${student.season}; the start-of-season check for ${consent.season} has not ` +
-          'been recorded. Confirm it with the activities office and update dateChecked.',
+          `${lapsedEntry(student.consentReference, 'student', index)} was last checked ` +
+          `${student.dateChecked} for season ${student.season}; the start-of-season check for ` +
+          `${consent.season} has not been recorded. ${datedAfterSeason(student)}Confirm it with the ` +
+          'activities office and update dateChecked.',
       })
     }
   }
-  for (const image of consent.images) {
+  for (const [index, image] of consent.images.entries()) {
     if (isStale(image, consent.season)) {
       warnings.push({
         location: 'content/media-consent.yaml',
         message:
-          `consent for image ${image.path} was last checked ${image.dateChecked} for season ` +
-          `${image.season}; the start-of-season check for ${consent.season} has not been ` +
-          'recorded. Confirm it with the activities office and update dateChecked.',
+          `${lapsedEntry(image.consentReference, 'image', index)} was last checked ` +
+          `${image.dateChecked} for season ${image.season}; the start-of-season check for ` +
+          `${consent.season} has not been recorded. ${datedAfterSeason(image)}Confirm it with the ` +
+          'activities office and update dateChecked.',
       })
     }
   }
 
-  const sources: Array<{ location: string; text: string; raw: string | null }> = [
+  // The seasons whose consent a source's names may rest on: its own, or the current season when
+  // that is earlier, so a new item needs current consent (the coach's ruling of 2026-12-03).
+  const consentSeasons = (seasons: readonly string[] | undefined): string[] =>
+    seasons === undefined || seasons.length === 0
+      ? [consent.season]
+      : [...new Set(seasons.map((season) => consentSeasonFor(season, consent.season)))]
+
+  const sources: Array<{
+    location: string
+    text: string
+    /** The file the text was built from, for a finding's place. */
+    source: string
+    raw: string | null
+    seasons: string[]
+  }> = [
     // guardedHtml, not html: a page's lead and its at-a-glance values live in the front matter
     // and are rendered by the route module rather than by Prose, and they are published copy
     // exactly as a paragraph is. Reading html alone would leave the guard blind to the part of a
     // page that carries its most important facts.
-    ...pages.map((page) => ({ location: page.filePath, text: page.guardedHtml, raw: null })),
+    ...pages.map((page) => ({
+      location: page.filePath,
+      text: page.guardedHtml,
+      source: page.source,
+      raw: null,
+      seasons: consentSeasons(page.consentSeason === undefined ? undefined : [page.consentSeason]),
+    })),
     ...builtPages.map((page) => ({
       location: page.location,
       text: withoutScripts(page.html),
+      source: page.html,
       raw: page.html,
+      seasons: consentSeasons(page.consentSeasons),
     })),
   ]
 
-  for (const { location, text, raw } of sources) {
-    for (const address of collect(text, EMAIL_PATTERN)) {
+  for (const { location, text, source, raw, seasons } of sources) {
+    const builtPage = raw !== null
+    // Each distinct address, number and image once, at the first place it appears: a linked address
+    // is in its link text and its target, and the guard meets it twice.
+    for (const address of new Set(collect(text, EMAIL_PATTERN))) {
       if (!allowedAddresses.has(address.toLowerCase())) {
         errors.push({
           location,
           message:
-            `publishes the email address "${address}", which is not in the allowlist in ` +
-            'content/site.yaml. Only coach and team addresses may appear on this site.',
+            `publishes an email address ${where(placeOfText(source, address), builtPage)}, which is not ` +
+            'in the allowlist in content/site.yaml. Only coach and team addresses may appear on this site.',
           rule: 'Students 6',
         })
       }
     }
 
-    for (const phone of collect(text, PHONE_PATTERN)) {
+    for (const phone of new Set(collect(text, PHONE_PATTERN).map((found) => found.trim()))) {
       errors.push({
         location,
-        message: `publishes what looks like a phone number ("${phone.trim()}"). The site publishes none.`,
+        message: `publishes what looks like a phone number ${where(placeOfText(source, phone), builtPage)}. The site publishes none.`,
         rule: 'Students 6',
       })
     }
 
     // An image of a person publishes only against a current-season form, as a name does: "current"
     // is isStale's, the same test the name rule below applies, and a reference still to come is
-    // no form at all (v1-e37-t12). The finding names the image by its path, never who it shows.
-    for (const image of referencedImages(text)) {
-      const entry = consentedImages.get(image)
-      if (entry && isReferenceToCome(entry.consentReference)) {
+    // no form at all (v1-e37-t12). The finding names the image by its place and its manifest entry,
+    // never by its path, which a person named, or by who it shows.
+    for (const image of new Set(referencedImages(text))) {
+      const found = consentedImages.get(image)
+      const at = where(placeOfText(source, image), builtPage)
+      if (found && isReferenceToCome(found.image.consentReference)) {
         errors.push({
           location,
           message:
-            `references the image ${image}, whose consent reference is still to come. An image ` +
-            'of a person publishes only against a form the activities office has confirmed.',
+            `references an image ${at}, whose consent reference is still to come (image entry ` +
+            `${found.index + 1} in content/media-consent.yaml). An image of a person publishes only ` +
+            'against a form the activities office has confirmed.',
           rule: 'Photos and media consent 1 and 4',
         })
-      } else if (entry && isStale(entry, consent.season)) {
+      } else if (found && isStale(found.image, consent.season)) {
         errors.push({
           location,
           message:
-            `references the image ${image}, whose consent entry is for season ${entry.season}, ` +
-            `checked ${entry.dateChecked}. Consent does not carry over between seasons: confirm ` +
-            `the form for ${consent.season} and update the entry.`,
+            `references an image ${at}, whose consent entry, ${found.image.consentReference}, is for ` +
+            `season ${found.image.season}, checked ${found.image.dateChecked}. Consent does not carry ` +
+            `over between seasons: confirm the form for ${consent.season} and update the entry.`,
           rule: 'Photos and media consent 1 and 11',
         })
-      } else if (!entry && !nonPersonImagePaths.has(image)) {
+      } else if (!found && !nonPersonImagePaths.has(image)) {
         errors.push({
           location,
           message:
-            `references the image ${image}, which has no entry in content/media-consent.yaml. ` +
+            `references an image ${at}, which has no entry in content/media-consent.yaml. ` +
             'Add a consent entry for an image of a person, or a nonPersonImages entry for one ' +
             'with nobody in it.',
           rule: 'Photos and media consent 4',
@@ -356,44 +463,82 @@ export function checkPublishingPolicy({
       }
     }
 
-    for (const name of unreviewedNames(text, consent.permittedNamePhrases)) {
+    const visible = visibleText(text)
+    const runs = uncoveredRuns(visible, consent.permittedNamePhrases)
+    for (const name of new Set(runs.map((run) => run.name))) {
       const entry = consentedNames.get(name.toLowerCase())
+      // Where the name starts in the file and how long it is, never the name (v1-e37-t18).
+      const at = where(placeOfWords(source, name), builtPage)
       if (!entry) {
         errors.push({
           location,
           message:
-            `names "${name}", which has no entry in content/media-consent.yaml. If this is a ` +
-            'student, add a consent entry confirmed with the activities office for season ' +
-            `${consent.season}. If it is not a person, add the whole phrase to ` +
-            'permittedNamePhrases.',
+            `names something ${at} (${name.length} characters of capitalised words) that has no ` +
+            'entry in content/media-consent.yaml. If it is a student, add a consent entry confirmed ' +
+            `with the activities office for season ${consent.season}. If it is not a person, add the ` +
+            'whole phrase to permittedNamePhrases.',
           rule: 'Students 1 and 2',
         })
-      } else if (isStale(entry, consent.season)) {
+        continue
+      }
+      // Consent as of the item's own season: an item from an earlier season keeps the names that
+      // season's consent allowed (the coach's ruling of 2026-12-03, v1-e37-t16).
+      const season = seasons.find((candidate) => hasConsentFor(entry, candidate))
+      if (season === undefined) {
+        const earlier = seasons.includes(consent.season)
+          ? ''
+          : ` The ${seasons.length === 1 ? 'item is' : 'page shows items'} from season ` +
+            `${seasons.join(' and ')}, and the entry records no consent confirmed in ` +
+            `${seasons.length === 1 ? 'that season' : 'them'}.`
         errors.push({
           location,
           message:
-            `names "${name}", whose consent entry is for season ${entry.season}, checked ` +
-            `${entry.dateChecked}. Consent does not carry over between seasons.`,
+            `names the student of ${consentEntryName(entry)} ${at}, whose consent entry is for season ` +
+            `${entry.season}, checked ${entry.dateChecked}.${earlier} Consent does not carry over ` +
+            'between seasons.',
           rule: 'Students 2; Consent renewal and the start-of-season check 1',
         })
+      } else {
+        // The name is printed only in the published form, the one a result's line prints, every
+        // time it appears (Students 1; v1-e37-t16). Named by the consent reference, never by the
+        // name, because a build log carries none (Students 10).
+        const published = publishedNameOf(entry, season)
+        if (published === null) {
+          errors.push({
+            location,
+            message:
+              `names the student of ${consentEntryName(entry)} in full, and the entry ` +
+              'allows the first name only. Write the first name alone, or name nobody',
+            rule: 'Students 1 and 4',
+          })
+        } else if (runs.some((run) => run.name === name && !readsAsPublishedForm(visible, run.index, published))) {
+          errors.push({
+            location,
+            message:
+              `names the student of ${consentEntryName(entry)} without the published ` +
+              'form of the name: the name exactly as content/media-consent.yaml writes it, then ' +
+              `"${published.slice(entry.publishedName.length)}", every time it appears`,
+            rule: 'Students 1',
+          })
+        }
       }
     }
 
     if (raw !== null) {
-      for (const tag of [
-        ...collect(raw, CROSS_ORIGIN_SCRIPT),
-        ...collect(raw, CROSS_ORIGIN_IFRAME),
-      ]) {
-        errors.push({
-          location,
-          message: `loads something from another origin: ${tag.trim()}`,
-          rule: 'Analytics and third parties 5 and 6',
-        })
+      // By place in the built page, never the tag: its attributes can carry anything (v1-e37-t18).
+      for (const pattern of [CROSS_ORIGIN_SCRIPT, CROSS_ORIGIN_IFRAME]) {
+        for (const match of raw.matchAll(pattern)) {
+          errors.push({
+            location,
+            message: `loads something from another origin ${where(placeAt(raw, match.index), true)}`,
+            rule: 'Analytics and third parties 5 and 6',
+          })
+        }
       }
-      for (const tag of collect(raw, ANY_IFRAME)) {
+      for (const match of raw.matchAll(ANY_IFRAME)) {
         errors.push({
           location,
-          message: `contains an iframe, which this site does not use: ${tag}`,
+          message: `contains an iframe, which this site does not use, ${where(placeAt(raw, match.index), true)}`,
           rule: 'Analytics and third parties 6',
         })
       }
@@ -409,22 +554,23 @@ export function checkPublishingPolicy({
     if (field.unsetNote === null) {
       continue
     }
+    // Named by its label, never by the announcement's heading or the note, which are a person's
+    // words (v1-e37-t18).
     errors.push({
       location: field.location,
       message:
-        `the ${field.label} of the "${field.announcement}" announcement is still unset ` +
-        `("${field.unsetNote}"). Replace unsetNote with the value, or, if not knowing is the ` +
-        'answer, with a value that says so such as "To be announced".',
+        `the ${field.label} of an announcement is still unset. Replace unsetNote with the value, ` +
+        'or, if not knowing is the answer, with a value that says so such as "To be announced".',
     })
   }
 
+  // Each placeholder as its file's loader describes it: where it is, never its note
+  // (placeholderPlaces in src/lib/content.ts, v1-e37-t18).
   for (const page of pages) {
-    for (const note of page.placeholders) {
+    for (const place of page.placeholders) {
       errors.push({
         location: page.filePath,
-        message: note
-          ? `still has an unfilled placeholder: ${note}`
-          : 'still has an unfilled placeholder',
+        message: place ? `still has an unfilled placeholder: ${place}` : 'still has an unfilled placeholder',
       })
     }
   }

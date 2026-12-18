@@ -1,8 +1,9 @@
 """Where every `debate-research` command is attached to the root application (v1-e01-t32).
 
 V1 fills `debate_cli/commands/` up over several epics — `verify` (E03), `fetch` (E04), `usage` (E05),
-`search` and `cut` (E08), `daily`, `config`, `store` (v1-e29-t05), `caselist` (E30, E34), `landscape`
-(E32), `files` (E33) and `tub` (E39) — so registration happens in one function,
+`search`, `find` and `cut` (E08), `daily`, `config`, `crs` (v1-e07-t12), `feeds` (v1-e07-t28), `store`
+(v1-e29-t05), `caselist` (E30, E34), `landscape` (E32), `files` (E33) and `tub` (E39) — so registration
+happens in one function,
 :func:`register_commands`, rather than through decorators scattered across modules. Reading it
 tells you the whole surface.
 
@@ -65,12 +66,17 @@ from debate_cli.commands import (
     caselist_runs,
     caselist_seed,
     config,
+    crs,
     cut,
+    daily,
     doctor,
+    feeds,
     fetch,
     files,
+    find,
     landscape,
     landscape_cassettes,
+    landscape_state,
     search,
     store,
     tub_index,
@@ -90,11 +96,25 @@ def register_commands(app: typer.Typer) -> None:
     app.command("fetch")(fetch.fetch)
     app.command("cut")(cut.cut)
     app.command("search")(search.search)
+    app.command("find")(find.find)
+    app.command("daily")(daily.daily)
     app.command("usage")(usage.usage)
 
     configuration = command_group("config", "Inspect the settings this installation runs with.")
     configuration.command("show")(config.show)
     app.add_typer(configuration)
+
+    # CRS products by search (v1-e07-t12): the catalog a search on a topic listing `crs` reads.
+    crs_catalog = command_group(
+        "crs", "The catalog of CRS products that a search on a topic listing CRS reads."
+    )
+    crs_catalog.command("refresh")(crs.refresh)
+    app.add_typer(crs_catalog)
+
+    # The publisher feeds' thirty-day history (v1-e07-t28): seeded once from their older pages.
+    feed_history = command_group("feeds", "The publisher feeds' thirty-day history that searches read.")
+    feed_history.command("seed")(feeds.seed)
+    app.add_typer(feed_history)
 
     disclosed_evidence = command_group("caselist", "Import, publish and check disclosed caselist evidence.")
     disclosed_evidence.command("backfile-import")(caselist_backfile.backfile_import)
@@ -130,6 +150,13 @@ def register_commands(app: typer.Typer) -> None:
     argument_landscape.command("report")(landscape.report)
     argument_landscape.command("evaluate")(landscape.evaluate)
     argument_landscape.command("cassettes")(landscape_cassettes.cassettes)
+    # The landscape's state in the run's bucket (v1-e40-t19): the seed, and the coach's review files.
+    landscape_state_group = command_group("state", "The landscape's state in the run's bucket.")
+    landscape_state_group.command("seed")(landscape_state.seed)
+    argument_landscape.add_typer(landscape_state_group)
+    landscape_review_group = command_group("review", "The coach's review files in the run's bucket.")
+    landscape_review_group.command("fetch")(landscape_state.review_fetch)
+    argument_landscape.add_typer(landscape_review_group)
     app.add_typer(argument_landscape)
 
     evidence_files = command_group(

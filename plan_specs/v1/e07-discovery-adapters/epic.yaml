@@ -153,6 +153,7 @@ spec:
       dependsOn:
       - t01
       - ext-v1-e04-t02-http-fetcher
+      - t10
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e07-t04-semantic-scholar-adapter reports phase Succeeded
@@ -341,5 +342,450 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e07-t13-profiles-enable-the-providers-that-passed-their-smoke
+    - id: t14
+      kind: Task
+      name: 'Roll Call''s unreadable feed is fixed or dropped, and one feed that keeps failing no longer marks every search partial'
+      description: >-
+        Roll Call's unreadable feed is fixed or dropped, and one feed that keeps failing no
+        longer marks every search partial.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t14-an-unreadable-feed-found-and-fixed-or-dropped.yaml
+        goalRef: v1-e07-t14-an-unreadable-feed-found-and-fixed-or-dropped
+      dependsOn:
+      - t05
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t14-an-unreadable-feed-found-and-fixed-or-dropped reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t14-an-unreadable-feed-found-and-fixed-or-dropped
+    - id: t15
+      kind: Task
+      name: 'A provider the profile enables but no key configures is named, and no longer makes every search partial'
+      description: >-
+        A provider the profile enables but no key configures is named, and no longer makes
+        every search partial.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t15-a-provider-without-its-key-does-not-make-a-search-partial.yaml
+        goalRef: v1-e07-t15-a-provider-without-its-key-does-not-make-a-search-partial
+      dependsOn:
+      - t13
+      - t14
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t15-a-provider-without-its-key-does-not-make-a-search-partial reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t15-a-provider-without-its-key-does-not-make-a-search-partial
+    - id: t16
+      kind: Task
+      name: 'The public-pool footer test counts its results on an injected clock, not the real one'
+      description: >-
+        The public-pool footer test counts its results on an injected clock, not the real
+        one.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t16-public-pool-footer-test-on-an-injected-clock.yaml
+        goalRef: v1-e07-t16-public-pool-footer-test-on-an-injected-clock
+      dependsOn:
+      - t13
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t16-public-pool-footer-test-on-an-injected-clock reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t16-public-pool-footer-test-on-an-injected-clock
+    - id: t17
+      kind: Task
+      name: 'The providers named as having no adapter are pinned to the container''s discovery factories'
+      description: >-
+        The providers named as having no adapter are pinned to the container's discovery
+        factories.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t17-providers-without-an-adapter-pinned-to-the-factories.yaml
+        goalRef: v1-e07-t17-providers-without-an-adapter-pinned-to-the-factories
+      dependsOn:
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t17-providers-without-an-adapter-pinned-to-the-factories reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t17-providers-without-an-adapter-pinned-to-the-factories
+    - id: t18
+      kind: Task
+      name: 'A paced query released late that then hangs is a failure the circuit breaker hears of'
+      description: >-
+        A paced query released late that then hangs is a failure the circuit breaker hears
+        of.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t18-the-breaker-hears-of-a-released-query-the-searchs-deadline-cut-off.yaml
+        goalRef: v1-e07-t18-the-breaker-hears-of-a-released-query-the-searchs-deadline-cut-off
+      dependsOn:
+      - t10
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t18-the-breaker-hears-of-a-released-query-the-searchs-deadline-cut-off reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t18-the-breaker-hears-of-a-released-query-the-searchs-deadline-cut-off
+    - id: t19
+      kind: Task
+      name: 'The search presenter''s stand-in Crossref queues on the shared pacer, so its health reads as the real adapter''s'
+      description: >-
+        The search presenter's stand-in Crossref queues on the shared pacer, so its health
+        reads as the real adapter's.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t19-the-search-presenters-stand-in-crossref-queues-on-a-real-pacer.yaml
+        goalRef: v1-e07-t19-the-search-presenters-stand-in-crossref-queues-on-a-real-pacer
+      dependsOn:
+      - t10
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t19-the-search-presenters-stand-in-crossref-queues-on-a-real-pacer reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t19-the-search-presenters-stand-in-crossref-queues-on-a-real-pacer
+    - id: t20
+      kind: Task
+      name: 'Semantic Scholar is enabled in both profiles once its live smoke has passed'
+      description: >-
+        Semantic Scholar is enabled in both profiles once its live smoke has passed.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t20-semantic-scholar-enabled-after-its-live-smoke.yaml
+        goalRef: v1-e07-t20-semantic-scholar-enabled-after-its-live-smoke
+      dependsOn:
+      - t04
+      - t13
+      - t22
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t20-semantic-scholar-enabled-after-its-live-smoke reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t20-semantic-scholar-enabled-after-its-live-smoke
+    - id: t21
+      kind: Task
+      name: 'Semantic Scholar''s influential citation count is either weighed by the ranking or no longer asked for'
+      description: >-
+        Semantic Scholar's influential citation count is either weighed by the ranking or no
+        longer asked for.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t21-influential-citations-weighed-or-not-asked.yaml
+        goalRef: v1-e07-t21-influential-citations-weighed-or-not-asked
+      dependsOn:
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t21-influential-citations-weighed-or-not-asked reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t21-influential-citations-weighed-or-not-asked
+    - id: t22
+      kind: Task
+      name: 'A paced call checks the breaker and the rate-limit hold when its turn comes, and a 429 backs the provider off exponentially'
+      description: >-
+        A paced call checks the breaker and the rate-limit hold when its turn comes, and a
+        429 backs the provider off exponentially.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t22-a-paced-call-checks-the-breaker-at-its-turn-and-backs-off-on-429.yaml
+        goalRef: v1-e07-t22-a-paced-call-checks-the-breaker-at-its-turn-and-backs-off-on-429
+      dependsOn:
+      - t10
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t22-a-paced-call-checks-the-breaker-at-its-turn-and-backs-off-on-429 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t22-a-paced-call-checks-the-breaker-at-its-turn-and-backs-off-on-429
+    - id: t23
+      kind: Task
+      name: 'A provider missing only configuration is named with its cure wherever it appears, and counts as partial only when a person asked for it'
+      description: >-
+        A provider missing only configuration is named with its cure wherever it appears,
+        and counts as partial only when a person asked for it.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t23-configuration-gaps-named-with-their-cure-everywhere.yaml
+        goalRef: v1-e07-t23-configuration-gaps-named-with-their-cure-everywhere
+      dependsOn:
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t23-configuration-gaps-named-with-their-cure-everywhere reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t23-configuration-gaps-named-with-their-cure-everywhere
+    - id: t24
+      kind: Task
+      name: 'The no-provider hint fits a provider enabled but unbuilt, and the partial message names only the providers that count'
+      description: >-
+        The no-provider hint fits a provider enabled but unbuilt, and the partial message
+        names only the providers that count.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t24-the-no-provider-hint-and-the-partial-message-name-only-what-counts.yaml
+        goalRef: v1-e07-t24-the-no-provider-hint-and-the-partial-message-name-only-what-counts
+      dependsOn:
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t24-the-no-provider-hint-and-the-partial-message-name-only-what-counts reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t24-the-no-provider-hint-and-the-partial-message-name-only-what-counts
+    - id: t25
+      kind: Task
+      name: 'Semantic Scholar''s bulk search is weighed against relevance search, and its pace keeps a margin under one a second'
+      description: >-
+        Semantic Scholar's bulk search is weighed against relevance search, and its pace
+        keeps a margin under one a second.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t25-semantic-scholar-bulk-search-weighed-and-a-pace-margin.yaml
+        goalRef: v1-e07-t25-semantic-scholar-bulk-search-weighed-and-a-pace-margin
+      dependsOn:
+      - t20
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t25-semantic-scholar-bulk-search-weighed-and-a-pace-margin reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t25-semantic-scholar-bulk-search-weighed-and-a-pace-margin
+    - id: t26
+      kind: Task
+      name: 'Semantic Scholar goes back to HTTPS once its keyed HTTPS endpoint works, and prod enables it'
+      description: >-
+        Semantic Scholar goes back to HTTPS once its keyed HTTPS endpoint works, and prod
+        enables it.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t26-semantic-scholar-back-on-https-and-enabled-in-prod.yaml
+        goalRef: v1-e07-t26-semantic-scholar-back-on-https-and-enabled-in-prod
+      dependsOn:
+      - t20
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t26-semantic-scholar-back-on-https-and-enabled-in-prod reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t26-semantic-scholar-back-on-https-and-enabled-in-prod
+    - id: t27
+      kind: Task
+      name: 'OpenAlex answers a crossed search instead of refusing every query with HTTP 400'
+      description: >-
+        OpenAlex answers a crossed search instead of refusing every query with HTTP 400.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t27-openalex-answers-a-crossed-search.yaml
+        goalRef: v1-e07-t27-openalex-answers-a-crossed-search
+      dependsOn:
+      - t02
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t27-openalex-answers-a-crossed-search reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t27-openalex-answers-a-crossed-search
+    - id: t28
+      kind: Task
+      name: 'A publisher feed''s entries are kept for thirty days, so search and the Google News headline match reach past a feed''s last read'
+      description: >-
+        A publisher feed's entries are kept for thirty days, so search and the Google News headline match reach past a feed's last read.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t28-feed-entries-kept-for-thirty-days.yaml
+        goalRef: v1-e07-t28-feed-entries-kept-for-thirty-days
+      dependsOn:
+      - t09
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t28-feed-entries-kept-for-thirty-days reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t28-feed-entries-kept-for-thirty-days
+    - id: ext-v1-e04-t08-article-lookup-by-identifier-and-fetched-url
+      kind: External
+      name: 'Prerequisite from E04: An Article found by its DOI and by a URL a snapshot was fetched from'
+      description: >-
+        Cross-epic prerequisite owned by v1-e04-article-retrieval (release v1.3).
+      inputs:
+        goalRef: v1-e04-t08-article-lookup-by-identifier-and-fetched-url
+        specRef: plan_specs/v1/e04-article-retrieval/t08-article-lookup-by-identifier-and-fetched-url.yaml
+    - id: t29
+      kind: Task
+      name: 'A search result whose DOI an Article already carries is matched to that Article, not registered again under its URL'
+      description: >-
+        A search result whose DOI an Article already carries is matched to that Article, not registered again under its URL.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t29-search-registration-finds-a-work-by-its-doi.yaml
+        goalRef: v1-e07-t29-search-registration-finds-a-work-by-its-doi
+      dependsOn:
+      - ext-v1-e04-t08-article-lookup-by-identifier-and-fetched-url
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t29-search-registration-finds-a-work-by-its-doi reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t29-search-registration-finds-a-work-by-its-doi
+    - id: t30
+      kind: Task
+      name: '--verbose writes the discovery providers'' log lines to stderr'
+      description: >-
+        --verbose writes the discovery providers' log lines to stderr.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t30-verbose-shows-discovery-log-lines.yaml
+        goalRef: v1-e07-t30-verbose-shows-discovery-log-lines
+      dependsOn:
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t30-verbose-shows-discovery-log-lines reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t30-verbose-shows-discovery-log-lines
+    - id: t31
+      kind: Task
+      name: 'The Conversation''s feed is seeded page by page with ?page=N'
+      description: >-
+        The Conversation's feed is seeded page by page with ?page=N.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t31-the-conversation-paged-by-page.yaml
+        goalRef: v1-e07-t31-the-conversation-paged-by-page
+      dependsOn:
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t31-the-conversation-paged-by-page reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t31-the-conversation-paged-by-page
+    - id: t32
+      kind: Task
+      name: 'The feed history drops the file of a feed no longer configured'
+      description: >-
+        The feed history drops the file of a feed no longer configured.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t32-feed-history-of-a-removed-feed-pruned.yaml
+        goalRef: v1-e07-t32-feed-history-of-a-removed-feed-pruned
+      dependsOn:
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t32-feed-history-of-a-removed-feed-pruned reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t32-feed-history-of-a-removed-feed-pruned
+    - id: t33
+      kind: Task
+      name: 'Google News is kept on the military AI topic only if it adds results the feeds do not'
+      description: >-
+        Google News is kept on the military AI topic only if it adds results the feeds do
+        not.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t33-google-news-kept-or-turned-off.yaml
+        goalRef: v1-e07-t33-google-news-kept-or-turned-off
+      dependsOn:
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t33-google-news-kept-or-turned-off reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t33-google-news-kept-or-turned-off
+    - id: t34
+      kind: Task
+      name: 'CRS is enabled in dev after its live smoke, and the credentials guide says the api.data.gov key asks it'
+      description: >-
+        CRS is enabled in dev after its live smoke, and the credentials guide says the
+        api.data.gov key asks it.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t34-crs-enabled-in-dev-and-its-key-documented.yaml
+        goalRef: v1-e07-t34-crs-enabled-in-dev-and-its-key-documented
+      dependsOn:
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t34-crs-enabled-in-dev-and-its-key-documented reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t34-crs-enabled-in-dev-and-its-key-documented
+    - id: t35
+      kind: Task
+      name: 'GAO reports are found from GAO''s topic feeds, kept in a local catalog'
+      description: >-
+        GAO reports are found from GAO's topic feeds, kept in a local catalog.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t35-gao-reports-from-its-topic-feeds.yaml
+        goalRef: v1-e07-t35-gao-reports-from-its-topic-feeds
+      dependsOn:
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t35-gao-reports-from-its-topic-feeds reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t35-gao-reports-from-its-topic-feeds
 status:
   phase: Pending

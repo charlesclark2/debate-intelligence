@@ -9,16 +9,20 @@ implements, and the CLI's tests run the same publish against moto.
 from __future__ import annotations
 
 import dataclasses
+import json
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Final
 
 import pytest
 
+from debate_core.application import landscape_scan
 from debate_core.application.aff_assignment import AffAssignmentsForReport
 from debate_core.application.analytic_texts import AnalyticTextCounts, AnalyticTextsForReport, QuotedTextsRun
 from debate_core.application.caselist.evidence_listing import LocalEvidence
 from debate_core.application.caselist.suppression import RecordedSuppressionList
+from debate_core.application.landscape_page_sizes import measure_school_view
 from debate_core.application.landscape_report import round_id
 from debate_core.application.landscape_run import (
     BUNDLE_FILES,
@@ -35,8 +39,9 @@ from debate_core.application.landscape_run import (
     PublishRefusal,
     UnknownCaselist,
     UnknownSnapshot,
+    report_key,
 )
-from debate_core.application.landscape_scan import ScanAcceptanceLog, ScanKind, hits_digest
+from debate_core.application.landscape_scan import ExemptedLines, ScanAcceptanceLog, ScanKind, hits_digest
 from debate_core.application.landscape_seeding import SeedReading
 from debate_core.application.landscape_staleness import STALE_BANNER_HEADING
 from debate_core.application.ports.classification_store import ClassificationStore
@@ -45,9 +50,11 @@ from debate_core.application.sync_runs import SYNC_RUN_LOG_FILENAME, StageEntry,
 from debate_core.arguments.landscape.aff_assignment import TransitionPlanInputs
 from debate_core.arguments.landscape.analytic_texts import AnalyticTextInputs, CounterplanActors, text_digest
 from debate_core.arguments.landscape.kritikal_aff import KritikalAffInputs
+from debate_core.arguments.landscape.render import FIXED_LINES
 from debate_core.domain.caselist import Side
 from debate_core.domain.landscape import Taxonomy
 from debate_core.domain.landscape_classification import OverrideRules, PositionClassification, PositionRole
+from debate_core.domain.landscape_pages import PAGE_BUDGET, PAGE_FRAME_ALLOWANCE, LandscapePage, PageSize
 from debate_core.domain.landscape_report import AffAssignment
 from debate_core.domain.landscape_texts import AnalyticTextKind, AnalyticTextReading, TextForm, TextPlacement
 from debate_core.domain.style_profile import StructuralUnit
@@ -89,6 +96,7 @@ def _service(
     aff_assignments: AffAssignmentsFromReading | None = None,
     analytic_texts: AnalyticTextsFromReading | None = None,
     classifier: object = None,
+    page_budget: int | None = None,
 ) -> LandscapeRunService:
     data_dir = world.data_dir
     objects = FsEvidenceObjectStore(data_dir)
@@ -112,6 +120,7 @@ def _service(
         aff_assignments=aff_assignments,
         analytic_texts=analytic_texts,
         classifier=classifier,  # pyright: ignore[reportArgumentType]
+        page_budget=page_budget,
     )
 
 
@@ -134,7 +143,7 @@ async def _run(service: LandscapeRunService, **request: object) -> LandscapeRunR
 # ------------------------------------------------------------------------------------------------
 
 
-async def test_a_run_writes_the_seven_files_under_the_newest_snapshot_and_counts_the_cards(
+async def test_a_run_writes_the_bundles_files_under_the_newest_snapshot_and_counts_the_cards(
     world: SyntheticRun,
 ) -> None:
     result = await _run(_service(world))
@@ -147,6 +156,7 @@ async def test_a_run_writes_the_seven_files_under_the_newest_snapshot_and_counts
         "impact_cards.csv",
         "positions.csv",
         "report.md",
+        "school_rounds.csv",
         "schools.csv",
         "schools.md",
         "top_cards.csv",
@@ -651,6 +661,44 @@ async def test_a_later_run_stops_only_on_hits_not_yet_accepted(tmp_path: Path) -
     assert len(later.scan.hits) == 2
 
 
+def _as_a_fixed_line(monkeypatch: pytest.MonkeyPatch, file: str, line: str) -> None:
+    """The world's tournaments share no word with the template, so a planted tag's line stands in for one of
+    the report's own fixed lines (`v1-e32-t60`): what the run does with the scan's count is the test."""
+    fixed = {**FIXED_LINES, file: FIXED_LINES.get(file, frozenset[str]()) | {line}}
+    monkeypatch.setattr(landscape_scan, "FIXED_LINES", fixed)
+
+
+async def test_the_run_returns_the_fixed_lines_the_scan_passed_over_by_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world = plant_synthetic_run(tmp_path, planted_tags=PLANTED_TOURNAMENT)
+    service = _service(world)
+    line = (await _run(service, dry_run=True)).scan.hits[0].line
+    _as_a_fixed_line(monkeypatch, "top_cards.csv", line)
+
+    result = await _run(service, dry_run=True)
+
+    assert result.scan.hits == () and result.scan.pending == ()
+    assert result.scan.exempted == (ExemptedLines("top_cards.csv", "Thistle Open", 1),)
+
+
+async def test_an_acceptance_keeps_the_count_of_what_the_scan_passed_over(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world = plant_synthetic_run(tmp_path, planted_tags={**PLANTED_TOURNAMENT, **SECOND_TOURNAMENT})
+    service = _service(world, bucket=FsEvidenceObjectStore(tmp_path / "bucket"))
+    first = await _run(service, dry_run=True)
+    thistle = next(hit for hit in first.scan.hits if hit.term == "Thistle Open")
+    _as_a_fixed_line(monkeypatch, thistle.file, thistle.line)
+    digest = (await _run(service, dry_run=True)).scan.digest
+
+    result = await _run(service, publish=True, accept_scan_hits=digest)
+
+    assert result.scan.accepted_now
+    assert [hit.term for hit in result.scan.hits] == ["Lantern Classic"]
+    assert result.scan.exempted == (ExemptedLines(thistle.file, "Thistle Open", 1),)
+
+
 async def test_a_dry_run_records_no_acceptance(tmp_path: Path) -> None:
     world = plant_synthetic_run(tmp_path, planted_tags=PLANTED_TOURNAMENT)
     bucket = FsEvidenceObjectStore(tmp_path / "bucket")
@@ -722,12 +770,73 @@ async def test_the_school_view_is_written_locally_and_its_names_are_not_scan_hit
 
     schools = (result.directory / "schools.md").read_text(encoding="utf-8")
     assert "### Quillmere Academy" in schools
-    assert "| QW | aff | `single-payer-aff` | 1 | none |\n" in schools
+    assert "| QW | aff | `single-payer-aff` | 1 |\n" in schools
+    # `v1-e32-t57`: the team's page is a heading in schools.md, and the scan takes it as the school view.
+    assert "- QW: [round by round](#qw), no openCaselist page\n" in schools
+    assert "\n#### QW\n" in schools
     assert (result.schools.schools, result.schools.teams) == (3, 3)
     assert result.scan.hits == ()
     for name in ("report.md", "positions.csv", "trends.csv"):
         text = (result.directory / name).read_text(encoding="utf-8")
         assert "Quillmere" not in text and "QW" not in text
+
+
+# ------------------------------------------------------------------------------------------------
+# The school view's pages against the page budget (v1-e32-t57)
+# ------------------------------------------------------------------------------------------------
+
+EVERY_SCHOOL_VIEW_PAGE: Final = [
+    (LandscapePage.SCHOOL_VIEW, "", None),
+    (LandscapePage.SCHOOL, "Brindle Valley", None),
+    (LandscapePage.TEAM, "ZT", "Brindle Valley"),
+    (LandscapePage.SCHOOL, "Harrowgate Prep", None),
+    (LandscapePage.TEAM, "PX", "Harrowgate Prep"),
+    (LandscapePage.SCHOOL, "Quillmere Academy", None),
+    (LandscapePage.TEAM, "QW", "Quillmere Academy"),
+    (LandscapePage.POSITION, "spending-da", None),
+    (LandscapePage.POSITION, "states-cp", None),
+    (LandscapePage.POSITION, "single-payer-aff", None),
+    (LandscapePage.POSITION, "costs-advantage", None),
+]
+"""synthetic26's school view, by hand from its table: three schools of one team each, then the four
+positions they read, the negative's by kind and then the affirmative's."""
+
+
+def _named(pages: tuple[PageSize, ...]) -> list[tuple[LandscapePage, str, str | None]]:
+    return [(page.kind, page.page, page.school) for page in pages]
+
+
+async def test_a_run_measures_every_school_view_page_and_none_is_over_the_budget(world: SyntheticRun) -> None:
+    result = await _run(_service(world), dry_run=True)
+
+    assert _named(result.pages.pages) == EVERY_SCHOOL_VIEW_PAGE
+    assert (result.pages.budget, result.pages.over_budget) == (PAGE_BUDGET, ())
+    assert result.pages.largest is not None and result.pages.largest_position is not None
+
+
+async def test_a_dry_run_names_every_page_over_the_budget(
+    world: SyntheticRun, bucket: FsEvidenceObjectStore
+) -> None:
+    """A budget one byte over the frame puts every page over it, so every page is named."""
+    result = await _run(
+        _service(world, bucket=bucket, page_budget=PAGE_FRAME_ALLOWANCE + 1), publish=True, dry_run=True
+    )
+
+    assert _named(result.pages.over_budget) == EVERY_SCHOOL_VIEW_PAGE
+    assert result.publish is not None and result.publish.uploaded == ()
+
+
+async def test_a_publish_names_every_page_over_the_budget_and_goes_on(
+    world: SyntheticRun, bucket: FsEvidenceObjectStore
+) -> None:
+    """The PM's ruling of 2026-11-07, Q2: named, and published; the dry run before it is where to stop."""
+    result = await _run(_service(world, bucket=bucket, page_budget=PAGE_FRAME_ALLOWANCE + 1), publish=True)
+
+    assert _named(result.pages.over_budget) == EVERY_SCHOOL_VIEW_PAGE
+    assert result.publish is not None and result.publish.refused is None
+    assert len(result.publish.uploaded) == len(BUNDLE_FILES)
+    published = bucket.path_for(report_key(CASELIST, NEWEST, "schools.md")).read_text(encoding="utf-8")
+    assert result.pages == measure_school_view(published, CASELIST, budget=PAGE_FRAME_ALLOWANCE + 1)
 
 
 # ------------------------------------------------------------------------------------------------
@@ -837,3 +946,104 @@ async def test_a_team_code_in_a_quoted_text_is_a_scan_hit_in_report_md(world: Sy
     assert [(hit.file, hit.kind, hit.term) for hit in result.scan.hits if CODED_TEXT in hit.line] == [
         ("report.md", ScanKind.TEAM_CODE, "PX")
     ]
+
+
+# ------------------------------------------------------------------------------------------------
+# Late disclosures on the earlier topic, and the report's line (`v1-e32-t51`)
+# ------------------------------------------------------------------------------------------------
+
+
+def _topics_with_an_earlier_topic(*, key: bool, check_words: bool = True) -> str:
+    """synthetic26's topic change of TOPICS_WITH_A_CHANGE, with the late-disclosure key and check words."""
+    earlier = "\n    label: Earlier policy\n    check_words: [states]" if check_words else ""
+    later = "\n    check_words: [single payer]" if check_words else ""
+    keyed = ", late_disclosures_on_earlier_topic: true" if key else ""
+    return f"""\
+schema_version: 1
+topics:
+  - id: policy-earlier-topic
+    event: POLICY{earlier}
+    caselists:
+      - {{caselist: {CASELIST}, from: 2026-09-01, to: 2026-09-08}}
+  - id: {SYNTHETIC_RUN_TOPIC}
+    event: POLICY
+    taxonomy_version: 1.0.0{later}
+    caselists:
+      - {{caselist: {CASELIST}, from: 2026-09-09, to: 2026-12-31{keyed}}}
+"""
+
+
+def _disclose_late(world: SyntheticRun) -> None:
+    """Brindle Valley's 09-08 file disclosed again in 09-15, from a later round of its 09-08 tournament."""
+    manifests = world.data_dir / "objects" / "manifests" / CASELIST
+    first = next(
+        json.loads(line)
+        for line in (manifests / "2026-09-08.jsonl").read_text(encoding="utf-8").splitlines()
+        if "Brindle Valley" in line
+    )
+    late = {**first, "path": "Brindle Valley/ZT/Brindle Valley-ZT-Neg-Lantern Classic-Round 4.docx"}
+    with (manifests / "2026-09-15.jsonl").open("a", encoding="utf-8") as rows:
+        rows.write(json.dumps(late, sort_keys=True) + "\n")
+
+
+async def test_with_the_key_on_a_late_disclosure_is_left_out_and_the_line_says_where_it_went(
+    world: SyntheticRun,
+) -> None:
+    _disclose_late(world)
+    (world.config_dir / "topics.yaml").write_text(_topics_with_an_earlier_topic(key=True), encoding="utf-8")
+
+    result = await _run(_service(world))
+
+    late = result.report.header.late_disclosures
+    assert late is not None
+    assert (late.disclosures, late.late, late.late_sources, late.moved) == (3, 1, 1, True)
+    assert (late.this_topic_only, late.earlier_topic_only) == (0, 1)
+    assert result.classification.counts.sources == 2
+    report = (result.directory / "report.md").read_text(encoding="utf-8")
+    assert (
+        "**Earlier topic:** 1 of 3 disclosures this week (33.3%) name a tournament first disclosed "
+        "before this topic began on 2026-09-09, and are counted on Earlier policy, not here. Of their 1 "
+        "file, 0 hold only this topic's words in tags and headings, and 1 only the earlier topic's.\n"
+    ) in report
+    assert "Lantern" not in report.split("## About this report")[0]
+
+
+async def test_with_the_key_off_the_late_disclosure_is_counted_here_and_the_line_says_so(
+    world: SyntheticRun,
+) -> None:
+    _disclose_late(world)
+    (world.config_dir / "topics.yaml").write_text(_topics_with_an_earlier_topic(key=False), encoding="utf-8")
+
+    result = await _run(_service(world))
+
+    late = result.report.header.late_disclosures
+    assert late is not None and (late.late, late.moved) == (1, False)
+    assert result.classification.counts.sources == 3
+    report = (result.directory / "report.md").read_text(encoding="utf-8")
+    assert (
+        "**Late disclosures:** 1 of 3 disclosures this week (33.3%) name a tournament first disclosed before "
+        "this topic began on 2026-09-09, and are counted here. Of their 1 file, 1 hold only the earlier "
+        "topic's words in tags and headings, and 0 only this topic's.\n"
+    ) in report
+
+
+async def test_the_line_is_shown_at_zero_and_without_check_words_has_no_check(world: SyntheticRun) -> None:
+    (world.config_dir / "topics.yaml").write_text(
+        _topics_with_an_earlier_topic(key=True, check_words=False), encoding="utf-8"
+    )
+
+    result = await _run(_service(world))
+
+    report = (result.directory / "report.md").read_text(encoding="utf-8")
+    assert (
+        "**Earlier topic:** 0 of 2 disclosures this week (0.0%) name a tournament first disclosed before "
+        "this topic began on 2026-09-09, and are counted on policy-earlier-topic, not here.\n"
+    ) in report
+
+
+async def test_a_topic_with_no_earlier_topic_has_no_late_disclosure_line(world: SyntheticRun) -> None:
+    result = await _run(_service(world))
+
+    assert result.report.header.late_disclosures is None
+    report = (result.directory / "report.md").read_text(encoding="utf-8")
+    assert "**Earlier topic:**" not in report and "**Late disclosures:**" not in report

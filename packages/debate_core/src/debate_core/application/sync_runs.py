@@ -133,21 +133,26 @@ import re
 import tempfile
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from pathlib import Path
+from types import MappingProxyType
 from typing import Final, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from debate_core.application.caselist.publish_plan import InvalidPublishTarget, validate_publish_target
+from debate_core.application.caselist.recent_run import HAND_RUN_CURE, RecentRunRecorded
 from debate_core.application.caselist.run_home_move import NEW_HOME
 from debate_core.application.caselist.run_lock import RunHomeMoved, RunLockHeld, RunLockLost
 from debate_core.application.caselist.status_service import CASELIST_DRIFT
 from debate_core.application.caselist_sync import (
     CLOUD_FAILURE_RATE_RUNBOOK,
+    CLOUD_REFUSED_TOKEN_SECRET_CURE,
     REQUIRED_STAGES,
+    TOKEN_UNREADABLE_CODE,
     DriftKind,
+    LandscapeCaselistReport,
     PendingSnapshot,
     RunSummary,
     StageOutcome,
@@ -166,11 +171,14 @@ from debate_core.application.errors import (
     UNMODELLED_ERROR_CODE,
     DomainError,
     NotFound,
+    StoreAccessDenied,
     StoreCredentialsExpired,
     StoreError,
+    error_code_of_class,
     reported_error_code,
 )
-from debate_core.application.ports.caselist_source import CaselistAuthExpired
+from debate_core.application.landscape_restored_copy import LANDSCAPE_RUNBOOK
+from debate_core.application.ports.caselist_source import CaselistAuthExpired, CaselistTokenMissing
 from debate_core.application.ports.evidence_store import EvidenceObjectStore, validate_object_key
 from debate_core.application.ports.notifier import Notification, Notifier
 
@@ -182,11 +190,14 @@ __all__ = [
     "CLOUD_BACKLOG_RUNBOOK",
     "CLOUD_FAILED_PUBLISH_RUNBOOK",
     "CLOUD_FAILED_RUN_RUNBOOK",
+    "CLOUD_NO_TOKEN_CURE",
+    "CLOUD_NO_TOKEN_RUNBOOK",
     "CLOUD_NO_SESSION_CURE",
     "CLOUD_NO_SESSION_RUNBOOK",
     "CLOUD_PUBLISHED_AGAIN_CURE",
     "CLOUD_PUBLISHED_AGAIN_RUNBOOK",
     "CLOUD_PUBLISH_CURE",
+    "CLOUD_TOKEN_CURES",
     "CLOUD_UNFINISHED_RUN_CURE",
     "RUN_HOME_MOVED_FIX",
     "RUN_HOME_MOVED_NOTICE",
@@ -197,6 +208,7 @@ __all__ = [
     "SKIPPED_REFUSALS",
     "TOOK_OVER_THE_LOCK",
     "TOOK_OVER_THE_LOCK_TITLE",
+    "ArchiveDecisions",
     "BucketRunDetails",
     "RestoreDetails",
     "DRIFTED_AGAIN_TITLE",
@@ -205,7 +217,9 @@ __all__ = [
     "LOCK_BANNER_WORDS",
     "MANIFEST_PUBLISHED_AGAIN",
     "MANIFEST_PUBLISHED_AGAIN_TITLE",
+    "REFUSED_TOKEN_SECRET_TITLE",
     "NEEDS_A_PERSON",
+    "NO_READABLE_TOKEN_TITLE",
     "NEEDS_A_PERSON_TITLE",
     "PENDING_RECORDS_FILENAME",
     "SEARCH_INDEX_PUBLISH_COMMAND",
@@ -221,11 +235,13 @@ __all__ = [
     "DriftFinding",
     "MonitoredRun",
     "NoRemoteRunLog",
+    "OpenEvDecisions",
     "ParseCounts",
     "ParsedStoreOwedDetails",
     "PublishedSnapshot",
     "RecordedRun",
     "RetryRule",
+    "RunDecisions",
     "RunMode",
     "SearchIndexCounts",
     "StageDetails",
@@ -239,7 +255,9 @@ __all__ = [
     "SyncRunOutcome",
     "SyncRunRecord",
     "banner_words",
+    "cloud_cure_for",
     "comparisons_owed_by_the_newest_run",
+    "decisions_for_summary",
     "details_for_failure",
     "details_for_summary",
     "hint_for_a_record",
@@ -616,6 +634,173 @@ class BucketRunDetails(BaseModel):
     """What became of the run-state bundle at the run's last save: saved, or why not."""
 
 
+class LandscapeCaselistDetails(BaseModel):
+    """One caselist's landscape report in a run (`v1-e40-t19`): counts, versions and codes only.
+
+    The taxonomy version and overrides digest are what its cards were placed with. `misses` are the
+    keys placed in this run, `cache_entries_replaced` those a taxonomy move placed again under its new
+    version: a key is never placed twice under one version.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    caselist: str
+    outcome: str
+    snapshot: date | None = None
+    topic_id: str | None = None
+    taxonomy_version: str | None = None
+    overrides_digest: str | None = None
+    cards: int = Field(default=0, ge=0)
+    lookups: int = Field(default=0, ge=0)
+    hits: int = Field(default=0, ge=0)
+    misses: int = Field(default=0, ge=0)
+    cache_entries_restored: int = Field(default=0, ge=0)
+    cache_entries_saved: int = Field(default=0, ge=0)
+    cache_entries_replaced: int = Field(default=0, ge=0)
+    taxonomy_moves: tuple[str, ...] = ()
+    review_queue_rows: int = Field(default=0, ge=0)
+    unaccepted_hits: int = Field(default=0, ge=0)
+    """Scan hits no acceptance covered, which held the publish: a count, never a hit."""
+    files_uploaded: int = Field(default=0, ge=0)
+    files_unchanged: int = Field(default=0, ge=0)
+    model_calls: int = Field(default=0, ge=0)
+    sources_fetched: int = Field(default=0, ge=0)
+    """Raw sources fetched from the bucket for the report, which the run's volume lacked."""
+    fetch_seconds: float | None = Field(default=None, ge=0)
+    text_caches_seconds: float | None = Field(default=None, ge=0)
+    """The plan-text and analytic-text refill, which every cloud run does on its fresh volume."""
+    placement_seconds: float | None = Field(default=None, ge=0)
+    publish_seconds: float | None = Field(default=None, ge=0)
+    total_seconds: float | None = Field(default=None, ge=0)
+    """From the restore of the caselist's state to its save. A cold run (after a taxonomy move or a
+    cache purge) shows as `misses` near `lookups`, with this its time (the PM's ruling of 2026-12-03)."""
+    error_codes: tuple[str, ...] = ()
+
+
+class LandscapeDetails(BaseModel):
+    """The landscape stage's caselists, in the run's order (`v1-e40-t19`)."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    caselists: tuple[LandscapeCaselistDetails, ...] = ()
+
+    def held(self) -> tuple[LandscapeCaselistDetails, ...]:
+        return tuple(one for one in self.caselists if one.outcome == "held")
+
+
+_DECISION_WORD: Final = r"^[a-z_]+$"
+"""A :class:`~debate_core.application.caselist_sync.SelectionDecision` value, or a later build's."""
+
+_CLOSED_UPPER_WORD: Final = r"^[A-Z]+$"
+"""An archive's kind (:class:`~debate_core.application.ports.caselist_source.ArchiveKind`) or an
+event: `WEEKLY`, `POLICY`."""
+
+
+class ArchiveDecisions(BaseModel):
+    """The listed archives of one caselist and kind that a run decided one thing about (`v1-e40-t41`).
+
+    Named by caselist slug, kind and date: what the site's own name of a weekly or a complete
+    archive is made of. A listed name that follows neither pattern has no date and is counted in
+    `undated`, never named, since nothing says what such a name holds.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    caselist: str = Field(pattern=r"^[a-z]+[0-9]{2}$")
+    kind: str = Field(pattern=_CLOSED_UPPER_WORD)
+    decision: str = Field(pattern=_DECISION_WORD)
+    dates: tuple[date, ...] = ()
+    undated: int = Field(default=0, ge=0, exclude_if=lambda value: value == 0)
+
+
+class OpenEvDecisions(BaseModel):
+    """The listed OpenEv camp files of one year and event that a run decided one thing about (`v1-e40-t41`).
+
+    Named by OpenEv's numeric id alone: never the file's path, file name, title or camp, nor its
+    inbox name, which all carry the file's title (`docs/policies/caselist-data-use.md` rule 4).
+    `revisions` pairs a file fetched or imported as a new upload with the id it replaces.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    year: int
+    event: str | None = Field(default=None, pattern=_CLOSED_UPPER_WORD)
+    decision: str = Field(pattern=_DECISION_WORD)
+    openev_ids: tuple[int, ...] = ()
+    revisions: tuple[tuple[int, int], ...] = Field(default=(), exclude_if=lambda value: not value)
+
+
+class RunDecisions(BaseModel):
+    """What a run decided about each file the source listed: its summary's `selections` and
+    `openev_selections`, kept with its details so that they outlive the run's log (`v1-e40-t41`).
+
+    Counts per decision, then the files grouped by what was decided about them, so that 500 camp
+    files left at `no_event_configured` cost one group and 500 ids rather than 500 objects. Groups are
+    sorted, and dates and ids ascending, so that the same listing saves the same bytes.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    archive_counts: dict[str, int] = Field(default_factory=lambda: dict[str, int]())
+    openev_counts: dict[str, int] = Field(default_factory=lambda: dict[str, int]())
+    archives: tuple[ArchiveDecisions, ...] = ()
+    openev: tuple[OpenEvDecisions, ...] = ()
+
+    def sentence(self) -> str:
+        """`archives 2 already_imported, 1 download; OpenEv files 498 no_event_configured`."""
+
+        def counted(counts: Mapping[str, int]) -> str:
+            return ", ".join(f"{count} {decision}" for decision, count in counts.items()) or "none listed"
+
+        return f"archives {counted(self.archive_counts)}; OpenEv files {counted(self.openev_counts)}"
+
+
+def decisions_for_summary(summary: RunSummary) -> RunDecisions:
+    """The run's per-file decisions as its details keep them: counts, slugs, kinds, dates and ids."""
+    archive_groups: dict[tuple[str, str, str], list[date | None]] = {}
+    for one in summary.archives:
+        archive_groups.setdefault((one.caselist, str(one.kind), str(one.decision)), []).append(
+            one.archive_date
+        )
+    openev_groups: dict[tuple[int, str, str], list[tuple[int, int | None]]] = {}
+    for one in summary.openev:
+        event = str(one.event) if one.event is not None else ""
+        openev_groups.setdefault((one.year, event, str(one.decision)), []).append(
+            (one.openev_id, one.revision_of)
+        )
+    return RunDecisions(
+        archive_counts=_counts(str(one.decision) for one in summary.archives),
+        openev_counts=_counts(str(one.decision) for one in summary.openev),
+        archives=tuple(
+            ArchiveDecisions(
+                caselist=caselist,
+                kind=kind,
+                decision=decision,
+                dates=tuple(sorted(day for day in days if day is not None)),
+                undated=sum(1 for day in days if day is None),
+            )
+            for (caselist, kind, decision), days in sorted(archive_groups.items())
+        ),
+        openev=tuple(
+            OpenEvDecisions(
+                year=year,
+                event=event or None,
+                decision=decision,
+                openev_ids=tuple(sorted(openev_id for openev_id, _ in files)),
+                revisions=tuple(sorted((openev_id, of) for openev_id, of in files if of is not None)),
+            )
+            for (year, event, decision), files in sorted(openev_groups.items())
+        ),
+    )
+
+
+def _counts(decisions: Iterable[str]) -> dict[str, int]:
+    counted: dict[str, int] = {}
+    for decision in decisions:
+        counted[decision] = counted.get(decision, 0) + 1
+    return dict(sorted(counted.items()))
+
+
 class SyncRunDetails(BaseModel):
     """What one run has to say that its :class:`SyncRunRecord` cannot hold, keyed by its run id.
 
@@ -688,6 +873,20 @@ class SyncRunDetails(BaseModel):
     a closed set an earlier build validates, and `skipped` there would be a record those builds refuse.
     This key is where a run is recorded as skipped, and it is written only when set, so every other
     run's details are byte for byte what they were. A build from before it passes over it."""
+
+    landscape: LandscapeDetails | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The landscape stage's report of each caselist (`v1-e40-t19`), or `None` when the stage did not run.
+    Written only when set, so a run without the stage writes its details as before; a build from before
+    it passes over the key."""
+
+    decisions: RunDecisions | None = Field(default=None, exclude_if=lambda value: value is None)
+    """What a bucket-mode run decided about each file the source listed (`v1-e40-t41`), or `None`.
+
+    A cloud run's summary file stays in its task's working copy, and its log is kept 90 days; these
+    are kept with the run's record. `None`, and left out, for a run outside bucket mode, whose summary
+    file stays on the machine that ran it, for a run that raised before it returned a summary, and in
+    details a build from before it wrote: :data:`DETAILS_SCHEMA_VERSION` stays 1, as for every key
+    added to the details, and a build from before it passes over the key."""
 
     def stage(self, name: str) -> StageDetails | None:
         return next((one for one in self.stages if one.stage == name), None)
@@ -943,6 +1142,50 @@ def details_for_summary(summary: RunSummary, *, secrets: Sequence[str] = ()) -> 
         data_volume=DataVolume.model_validate(summary.data_volume.as_json())
         if summary.data_volume is not None
         else None,
+        landscape=_landscape_details(summary.landscape),
+    )
+
+
+def _seconds(value: float | None) -> float | None:
+    """A phase's seconds as the details keep them: to the hundredth, never below zero."""
+    return None if value is None else round(max(value, 0.0), 2)
+
+
+def _landscape_details(reports: Sequence[LandscapeCaselistReport]) -> LandscapeDetails | None:
+    if not reports:
+        return None
+    return LandscapeDetails(
+        caselists=tuple(
+            LandscapeCaselistDetails(
+                caselist=one.caselist,
+                outcome=str(one.outcome),
+                snapshot=one.snapshot,
+                topic_id=one.topic_id,
+                taxonomy_version=one.taxonomy_version,
+                overrides_digest=one.overrides_digest,
+                cards=one.cards,
+                lookups=one.lookups,
+                hits=one.hits,
+                misses=one.misses,
+                cache_entries_restored=one.cache_entries_restored,
+                cache_entries_saved=one.cache_entries_saved,
+                cache_entries_replaced=one.cache_entries_replaced,
+                taxonomy_moves=one.taxonomy_moves,
+                review_queue_rows=one.review_queue_rows,
+                unaccepted_hits=one.unaccepted_hits,
+                files_uploaded=one.files_uploaded,
+                files_unchanged=one.files_unchanged,
+                model_calls=one.model_calls,
+                sources_fetched=one.sources_fetched,
+                fetch_seconds=_seconds(one.fetch_seconds),
+                text_caches_seconds=_seconds(one.text_caches_seconds),
+                placement_seconds=_seconds(one.placement_seconds),
+                publish_seconds=_seconds(one.publish_seconds),
+                total_seconds=_seconds(one.total_seconds),
+                error_codes=(reported_error_code(one.failure),) if one.failure is not None else (),
+            )
+            for one in reports
+        )
     )
 
 
@@ -1094,6 +1337,20 @@ ANOTHER_RUN_HELD_THE_LOCK: Final = (
 person's look is not what it asks for: the run holding the lock is the one that says how it went.
 The runbook quotes both."""
 
+RECENT_RUN_RECORDED_TITLE: Final = "caselist pull skipped: a run started within the last 24 hours"
+"""A scheduled pull refused before the lock because the bucket's run log records a run started within 24
+hours (`v1-e40-t44`). Announced as a run the lock refused is: it exits `1`, its record stays on the
+machine that made it, and the run it found is the one that says how it went. The message names that
+run's id and start and the cure, in the PM's words (:data:`~debate_core.application.caselist.recent_run.
+HAND_RUN_CURE`). The runbook quotes the title."""
+
+
+def _recent_run_recorded(record: SyncRunRecord) -> str:
+    """What a scheduled pull the guard refused says: the run it found, from its message, and the cure."""
+    found = record.error_message or "the bucket's run log records a run started within the last 24 hours"
+    return f"{found}. If the week still needs a run, {HAND_RUN_CURE}."
+
+
 SKIPPED_REFUSALS: Final = (RunHomeMoved,)
 """The refusals that skip a run rather than fail it (`v1-e40-t29`): the lock held for good by the move of
 the weekly run's home to prod (`v1-e40-t11`). Such a run did nothing because nothing is its to do, and
@@ -1125,6 +1382,21 @@ RUN_LOCK_LOST: Final = (
     "run that took over records and announces its own outcome."
 )
 """A bucket-mode run whose lease was taken (`v1-e40-t04`, ADR-0020 (4) 4 and (6))."""
+
+LANDSCAPE_HELD_TITLE: Final = "caselist pull held a landscape report"
+"""A landscape report written and not published, for scan hits no acceptance covers (`v1-e40-t19`)."""
+
+LANDSCAPE_HELD_FIX: Final = f"follow {LANDSCAPE_RUNBOOK}"
+"""Where the operator reads the hits, in a terminal, and publishes: never a hit in the notice itself."""
+
+
+def _held_report(one: LandscapeCaselistDetails) -> str:
+    snapshot = f" of {one.snapshot.isoformat()}" if one.snapshot is not None else ""
+    return (
+        f"{one.caselist}'s landscape report{snapshot} found {one.unaccepted_hits} scan hit(s) no "
+        "acceptance covers, so it was written and not published"
+    )
+
 
 TOOK_OVER_THE_LOCK_TITLE: Final = "caselist pull took over an expired run lock"
 TOOK_OVER_THE_LOCK: Final = (
@@ -1365,6 +1637,88 @@ that week (`caselist-cloud-run.md`). The run after the login restores the run st
 as :data:`CLOUD_UNFINISHED_RUN_CURE` says. A backfile import refused for it waits out the no-import
 window, which ends Thursday 00:00. A failed weekly login says so in its own email, with its own fix."""
 
+CLOUD_NO_TOKEN_RUNBOOK: Final = 'caselist-cloud-run.md, "A run with no readable caselist_token"'
+"""The runbook section a bucket-mode run with no caselist_token, or one it cannot read, points to
+(`v1-e40-t40`)."""
+
+CLOUD_NO_TOKEN_CURE: Final = (
+    "the next Wednesday 03:00 login writes a new caselist_token to the token secret, and the run after it "
+    "takes up what this run did not finish, from the run state saved in the bucket; a backfile import "
+    f"refused for it starts again after Thursday 00:00 ({CLOUD_NO_TOKEN_RUNBOOK}); never a login by hand, "
+    "which would be a second login"
+)
+"""The fix of a bucket-mode command that found no caselist_token, or one it cannot read (`v1-e40-t40`), in
+:data:`CLOUD_AUTH_EXPIRED_CURE`'s shape.
+
+The cloud run's token is the token secret's value. The login task writes it every Wednesday at 03:00,
+replacing whatever the secret held, so a secret with no value and one holding something that is not a
+token record this program wrote are both put right by the next login. `caselist auth login`, the Mac's
+fix for no token, and `caselist auth logout` then `login`, its fix for one it cannot read, would be a
+second login that week, and the logout refuses the Secrets Manager backend anyway."""
+
+CLOUD_TOKEN_CURES: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        error_code_of_class(CaselistAuthExpired): CLOUD_AUTH_EXPIRED_CURE,
+        error_code_of_class(CaselistTokenMissing): CLOUD_NO_TOKEN_CURE,
+        TOKEN_UNREADABLE_CODE: CLOUD_NO_TOKEN_CURE,
+    }
+)
+"""The cloud's cure for each error code a bucket-mode command meets over the caselist_token
+(`v1-e40-t40`): the only place a token code's cloud cure comes from.
+
+Each cure gives the Wednesday login and never a login by hand, which the Mac's words for these codes
+give. The command's output (`debate_cli.caselist_auth_cures`), its failed-stage hint and a failed
+stage's notice ask this table, through :func:`cloud_cure_for`. A code outside it keeps its own words in
+bucket mode too."""
+
+
+def cloud_cure_for(codes: Iterable[str]) -> str | None:
+    """The cloud cure of the first of `codes` in :data:`CLOUD_TOKEN_CURES`, or `None` when none is there."""
+    return next((CLOUD_TOKEN_CURES[code] for code in codes if code in CLOUD_TOKEN_CURES), None)
+
+
+NO_READABLE_TOKEN_TITLE: Final = "caselist pull stopped: no readable caselist_token"
+"""The title of a bucket-mode run stopped on `CASELIST_TOKEN_MISSING` or `CASELIST_TOKEN_UNREADABLE`
+(`v1-e40-t50`, the PM's ruling of 2026-11-14), as `v1-e40-t33` gave the expired login one of its own. Its
+fix is the code's cure in :data:`CLOUD_TOKEN_CURES`, and it has no verdict sentence: the Wednesday login
+comes before the next scheduled run and cures it, so "the same on the next scheduled run" would be untrue,
+and a run started by hand before it stops again."""
+
+_NO_READABLE_TOKEN_CODES: Final = frozenset(
+    {error_code_of_class(CaselistTokenMissing), TOKEN_UNREADABLE_CODE}
+)
+
+REFUSED_TOKEN_SECRET_TITLE: Final = "caselist pull stopped: token secret refused, needs a person"
+"""The title of a bucket-mode run whose read of its caselist_token secret was refused (`v1-e40-t50`). It is
+a title of its own, not a verdict's: the run exits `3`, as every refused store does, and only a person can
+put the run role's access right (:data:`CLOUD_REFUSED_TOKEN_SECRET_CURE`)."""
+
+_REFUSED_TOKEN_SECRET: Final = (
+    "was refused its read of the caselist_token secret (GetSecretValue) and fetched nothing. A person is "
+    "needed: the next login does not cure it, and every run is refused the same way until the run role can "
+    "read the secret again."
+)
+
+
+def _no_readable_token_code(record: SyncRunRecord, details: SyncRunDetails) -> str | None:
+    """The token code a bucket-mode run stopped on (`v1-e40-t50`), or `None` for any other run."""
+    if details.bucket_run is None or record.error_class is None:
+        return None
+    return next((code for code in details.failure_codes if code in _NO_READABLE_TOKEN_CODES), None)
+
+
+def _refused_its_token_secret(record: SyncRunRecord, details: SyncRunDetails) -> bool:
+    """Whether a bucket-mode run stopped because its token secret refused its read (`v1-e40-t50`).
+
+    Told by the hint its details carry, which :func:`~debate_core.application.caselist_sync.fix_for` gives
+    only such a refusal, from the error's `operation`: a bucket's refusal has the same class and code.
+    """
+    return (
+        details.bucket_run is not None
+        and record.error_class == StoreAccessDenied.__name__
+        and details.hint == CLOUD_REFUSED_TOKEN_SECRET_CURE
+    )
+
 
 type RetryRule = Callable[[Sequence[str]], bool]
 """Whether a run that failed on exactly these error codes may succeed on a retry.
@@ -1450,6 +1804,19 @@ def notifications_for(
     details' `bucket_run` says it was (:data:`CLOUD_AUTH_EXPIRED_CURE`), never `caselist auth login`,
     which in the cloud would be a second login. The title and message are unchanged, and so is the
     Mac's notice.
+    So does a failed-stage banner whose stage failed on a code in :data:`CLOUD_TOKEN_CURES`
+    (`v1-e40-t40`), a download refused for an expired login: its fix is that code's cure, never the next
+    cloud run "or one started by hand", which before the Wednesday login is refused again. Its title,
+    message and hint are unchanged, and so is the Mac's notice.
+
+    **A bucket-mode run stopped on a token code, or refused its token secret, has a title of its own**
+    (`v1-e40-t50`, the PM's ruling of 2026-11-14). One stopped on `CASELIST_TOKEN_MISSING` or
+    `CASELIST_TOKEN_UNREADABLE` (:data:`NO_READABLE_TOKEN_TITLE`) gives the code's cure in
+    :data:`CLOUD_TOKEN_CURES`, the Wednesday login, and no verdict. One whose read of the token secret was
+    refused (:data:`REFUSED_TOKEN_SECRET_TITLE`) says a person is needed and gives the escalation to the PM
+    with the code (:data:`~debate_core.application.caselist_sync.CLOUD_REFUSED_TOKEN_SECRET_CURE`), told
+    apart from a bucket's refusal by its details' hint, which only that refusal carries. Neither names an
+    exception's class, and the Mac's notices are unchanged.
 
     **A skipped run says so, and that nothing needs a person** (`v1-e40-t29`). A pull refused because
     the weekly run's home moved to prod, as its details' `skipped` says, has a notice of its own
@@ -1482,6 +1849,15 @@ def notifications_for(
                 fix_command=RUNS_COMMAND,
             )
         )
+    elif record.error_class == RecentRunRecorded.__name__:
+        sent.append(
+            Notification(
+                title=RECENT_RUN_RECORDED_TITLE,
+                message=f"{where}: {_recent_run_recorded(record)}",
+                fix_command=RUNS_COMMAND,
+                hint=details.hint,
+            )
+        )
     elif record.error_class == RunLockLost.__name__:
         sent.append(
             Notification(
@@ -1494,6 +1870,25 @@ def notifications_for(
                 title="caselist pull stopped: OpenCaselist login expired",
                 message=f"{where} was refused by OpenCaselist and fetched nothing more.",
                 fix_command=CLOUD_AUTH_EXPIRED_CURE if bucket is not None else AUTH_LOGIN_COMMAND,
+            )
+        )
+    elif (token_code := _no_readable_token_code(record, details)) is not None:
+        sent.append(
+            Notification(
+                title=NO_READABLE_TOKEN_TITLE,
+                message=(
+                    f"{where} stopped: {_what_stopped_it((token_code,), bucket_mode=True)}, "
+                    "so it fetched nothing from OpenCaselist."
+                ),
+                fix_command=CLOUD_TOKEN_CURES[token_code],
+            )
+        )
+    elif _refused_its_token_secret(record, details):
+        sent.append(
+            Notification(
+                title=REFUSED_TOKEN_SECRET_TITLE,
+                message=f"{where} {_REFUSED_TOKEN_SECRET}",
+                fix_command=CLOUD_REFUSED_TOKEN_SECRET_CURE,
             )
         )
     elif record.error_class is not None:
@@ -1547,6 +1942,8 @@ def notifications_for(
         # A cloud run's failed publish: the next cloud run takes it up (`v1-e40-t25`).
         cloud_publish = only_publish and bucket is not None
         only_parse = set(failed) == {str(SyncStage.PARSE)}
+        # A landscape stage's failure alone: the runbook reports the caselist by hand (`v1-e40-t19`).
+        only_landscape = set(failed) == {str(SyncStage.LANDSCAPE)}
         # And everything else a cloud run did not finish, beyond the parse alone, which has its own
         # cure and lost nothing it captured (`v1-e40-t28`).
         cloud_kept = bucket is not None and not only_parse
@@ -1557,6 +1954,13 @@ def notifications_for(
             for stage, one in zip(failed, said, strict=True)
         )
         hints = list(dict.fromkeys(one.hint for one in said if one is not None and one.hint))
+        # A cloud run's stage failed on a token code: its cure, the Wednesday login, never a run
+        # started by hand before it, which would be refused again (`v1-e40-t40`).
+        token_cure = (
+            cloud_cure_for(code for one in said if one is not None for code in one.error_codes)
+            if bucket is not None
+            else None
+        )
         if required.intersection(failed):
             retried = _retried_by_the_next_run(details.failure_codes, may_succeed_on_retry)
             title, verdict = _verdict(retried, fix_first=_a_fix_comes_first(record, details))
@@ -1569,16 +1973,29 @@ def notifications_for(
                 title=title,
                 message=f"{where}: {named}. {verdict}"
                 + (_WHAT_THE_BUCKET_CONFIRMED_IS_KEPT if cloud_kept else _WHAT_WAS_CAPTURED_IS_KEPT),
-                fix_command=CLOUD_PUBLISH_CURE
+                fix_command=token_cure
+                if token_cure is not None
+                else CLOUD_PUBLISH_CURE
                 if cloud_publish
                 else PUBLISH_PENDING_COMMAND
                 if only_publish
                 else parse_commands(details)
                 if only_parse
+                else LANDSCAPE_HELD_FIX
+                if only_landscape
                 else CLOUD_UNFINISHED_RUN_CURE
                 if bucket is not None
                 else PULL_COMMAND,
                 hint=" ".join(hints) or None,
+            )
+        )
+    if details.landscape is not None and (held := details.landscape.held()):
+        # A held publish says how many hits held it and where the runbook is, never a hit (`v1-e40-t19`).
+        sent.append(
+            Notification(
+                title=LANDSCAPE_HELD_TITLE,
+                message=f"{where}: " + "; ".join(_held_report(one) for one in held) + ".",
+                fix_command=LANDSCAPE_HELD_FIX,
             )
         )
     if bucket is not None and bucket.took_over is not None:
@@ -1815,9 +2232,12 @@ def banner_words(
     if details.skipped is not None or record.error_class in (
         SyncRunInProgress.__name__,
         RunLockHeld.__name__,
+        RecentRunRecorded.__name__,
     ):
         return LOCK_BANNER_WORDS
     if record.error_class == CaselistAuthExpired.__name__:
+        return None
+    if _no_readable_token_code(record, details) is not None or _refused_its_token_secret(record, details):
         return None
     retried = _retried_by_the_next_run(details.failure_codes, may_succeed_on_retry)
     return FIX_FIRST_BANNER_WORDS if retried and _a_fix_comes_first(record, details) else None
@@ -2336,7 +2756,14 @@ class SyncRunMonitor:
             for stage in (SyncStage.PUBLISH, SyncStage.REPORT, SyncStage.PARSE, SyncStage.SEARCH_INDEX)
         )
         details = details_for_summary(summary, secrets=self._secret_values())
-        details = details.model_copy(update={"bucket_run": bucket_run()})
+        bucket = bucket_run()
+        details = details.model_copy(
+            update={
+                "bucket_run": bucket,
+                # Bucket mode only (`v1-e40-t41`): elsewhere the summary file keeps them.
+                "decisions": decisions_for_summary(summary) if bucket is not None else None,
+            }
+        )
         notifications, published = await self._finish(record, details, publish_pending_stage=publish_pending)
         return MonitoredRun(
             summary=summary,

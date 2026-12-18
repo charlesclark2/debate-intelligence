@@ -1,0 +1,108 @@
+# TASK v1-e09-t29-v1-promoted-from-dev-to-main - V1 is promoted from dev to main, and prod catches up
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t29-v1-promoted-from-dev-to-main
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "V1 is promoted from dev to main, and prod catches up"
+spec:
+  # Filed by the PM, 2026-12-17, on the coach's approval of the priority audit: main was last
+  # promoted on 2026-11-02, and every prod half below waits on this promotion, so the student
+  # pilot (v1-e39-t10) can run its week before V1 is called ready around 2027-01-01.
+  # PM ruling 2026-12-17 (replacing "after the Blake tournament, about Dec 22-23"): promoted as soon
+  # as V1 is ready, target Fri 2026-12-18, fallback Tue 2026-12-22 if a Thursday read-only check
+  # fails or Friday's window does not fit; the hand publish (v1-e40-t16) on Tue 2026-12-22, not
+  # during Blake (Dec 19-21). The order is docs/runbooks/dev-to-main-promotion.md.
+  description: >-
+    Main was last promoted on 2026-11-02, so prod lacks search, find, auto-cut on the promoted card
+    prompts and the evidence search pilot's newer work. Run one promotion of dev into main by
+    docs/process/branching-and-environments.md (promotion template, validate-dev green on the head,
+    prompt-promotion check, the coach's checklist), then the prod halves that wait on it, each by its
+    own task's steps: v1-e05-t20 (prod routes on the 4.x models), v1-e09-t08 (card selection's prod
+    route), v1-e40-t02 (token store and login in prod), v1-e40-t16 (prod re-parse after a parser
+    bump), and v1-e39-t10's prod beta. A session writes the promotion's checklist into
+    docs/runbooks (the order of applies and deploys, what each prod half checks, the rollback) and
+    keeps the record; the coach runs every apply, deploy and merge. The checklist also carries the
+    owed items: re-add `prompt-promotion` to protect-main's required checks once the workflow is on
+    main (lifted 2026-12-14), and correct main's media-consent references to dev's (MC-2026-004 to
+    007) as part of the promotion. Stable release tagging follows v1-e09-t06 once this lands.
+  priority: 1
+  constraints:
+    packages:
+      - docs/runbooks
+      - docs/process
+      - plan_specs/v1
+    forbidden:
+      - A merge, apply or deploy by a session (the coach runs them)
+      - A promotion without a green validate-dev status on its head commit
+      - Changing a route, prompt or threshold as part of the promotion
+  context:
+    - kind: TaskRef
+      name: v1-e09-t04-prompt-promotion-gate
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The promotion checklist is in docs/runbooks, ruled by the PM before the promotion, and lists
+        each prod half with its task, its order and its check, the prompt-promotion re-add and the
+        consent references.
+    - id: ac2
+      description: >-
+        The promotion PR is merged with validate-dev green, prod deploys, prod's smoke passes, and
+        each prod half's own check is recorded in its task (or the reason it waits).
+    - id: ac3
+      description: >-
+        protect-main requires prompt-promotion again, read back from the ruleset.
+status:
+  phase: InProgress
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t29-v1-promoted-from-dev-to-main-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    One dev to main promotion, then the prod halves that wait on it, by a ruled checklist.
+  goalRef:
+    name: v1-e09-t29-v1-promoted-from-dev-to-main
+  graph:
+    nodes:
+      - id: promotion-checklist
+        kind: Task
+        name: Promotion checklist written and ruled
+        description: >-
+          The checklist in docs/runbooks lists the prod halves, their order and checks, the
+          prompt-promotion re-add and the consent references.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: custom
+            name: Checklist ruled
+            description: The PM rules the checklist before the promotion.
+      - id: promotion-and-prod-halves
+        kind: Task
+        name: Promotion merged and prod halves recorded
+        description: >-
+          The coach merges the promotion and runs each prod half; the record goes in each task.
+        estimatedEffort: 4h
+        dependsOn: [promotion-checklist]
+        acceptanceCriteria:
+          - type: custom
+            name: Prod caught up
+            description: >-
+              Prod deploys, prod smoke passes, prompt-promotion is required on main again.
+status:
+  phase: Pending

@@ -8,6 +8,9 @@ check gives the build what a fetch and a recorded run would have left in its dat
   it is within the re-fetch age and `cut` answers from it without asking the publisher;
 * the committed `card.select` and `card.markup` answers for that article, written as replay cassettes
   in `<data dir>/cards/model-cassettes/`, where the build's router replays from in its default mode.
+  The card.select answer is written for each version a dev build may select with: the promoted one,
+  and the one dev's profile names (`models.card_select_version`, 1.2.0 since v1-e09-t16). Those
+  versions share their variables and their contract, so the committed answer answers either.
 
 Then the build cuts the card. Its prompt registry comes from the build itself: an installed build's
 bundled `prompts/` (`scripts/stamp_build.py`), and the checkout's console script the checkout's own. A
@@ -20,18 +23,23 @@ from __future__ import annotations
 
 import asyncio
 import gc
+import io
 import json
+import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
+import docx
 import pytest
 from tests.fixtures.card.card_world import MODEL_OUTPUTS, NEWS_ARGUMENT, NEWS_NEED, page_bytes, paragraphs_of
 from tests.fixtures.citation.citation_world import load_case
+from tests.fixtures.verify.docx_world import edited, replace_in_evidence
 from tests.smoke.installed_build import InstalledCli
 
 from debate_cli.container import CARD_CASSETTES_DIRECTORY
 from debate_cli.exit_codes import ExitCode
+from debate_core.application.card_selection import CARD_SELECT_VERSION
 from debate_core.application.snapshot_service import SnapshotService
 from debate_core.domain import AccessStatus, Article, ArticleIdentifiers, ProvenanceMode
 from debate_core.domain.model_contracts import ModelPrompt, ModelRequest, TaskClass
@@ -52,6 +60,21 @@ EVIDENCE: Final = (
 )
 """P2's first sentence and all of P3, joined with nothing: v1-e06-t02's hand-written `EVIDENCE`."""
 RECORDED_MODEL: Final = "recorded-model"
+DEV_PROFILE: Final = Path(__file__).resolve().parents[2] / "config" / "profiles" / "dev.toml"
+"""The profile a stamped build carries a copy of, and the checkout's script reads (installed_build.py)."""
+CARD_SELECT_VERSIONS: Final = tuple(
+    dict.fromkeys(
+        (
+            CARD_SELECT_VERSION,
+            tomllib.loads(DEV_PROFILE.read_text(encoding="utf-8"))["models"].get(
+                "card_select_version", CARD_SELECT_VERSION
+            ),
+        )
+    )
+)
+"""The card.select versions a dev build may cut with: the promoted one, and the one dev's profile names."""
+PLANTED_CASSETTES: Final = len(CARD_SELECT_VERSIONS) + 1
+"""A card.select cassette for each of those versions, and one card.markup cassette."""
 
 
 class _Now:
@@ -101,26 +124,26 @@ def _plant_cassettes(data_dir: Path) -> list[Path]:
             fixture: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
             if fixture["variables"]["research_need"] != f"{NEWS_ARGUMENT}: {NEWS_NEED}":
                 continue
-            request = ModelRequest(
-                task_class=TaskClass.COMPLEX_REASONING,
-                prompt=ModelPrompt(
-                    prompt_id=fixture["prompt_id"],
-                    prompt_version=fixture["prompt_version"],
-                    variables=fixture["variables"],
-                ),
-                output_schema=fixture["output_schema"],
-            )
-            planted.append(directory.write_structured(request, _recorded_response(fixture)))
+            versions = CARD_SELECT_VERSIONS if prompt_id == "card.select" else (fixture["prompt_version"],)
+            for version in versions:
+                request = ModelRequest(
+                    task_class=TaskClass.COMPLEX_REASONING,
+                    prompt=ModelPrompt(
+                        prompt_id=fixture["prompt_id"], prompt_version=version, variables=fixture["variables"]
+                    ),
+                    output_schema=fixture["output_schema"],
+                )
+                planted.append(directory.write_structured(request, _recorded_response(fixture, version)))
     return planted
 
 
-def _recorded_response(fixture: dict[str, Any]) -> dict[str, Any]:
+def _recorded_response(fixture: dict[str, Any], version: str) -> dict[str, Any]:
     """A response as record mode writes one, around the committed answer; every other value invented."""
     return {
         "invoked_at": "2026-10-26T15:00:00Z",
         "output": fixture["output"],
         "prompt_id": fixture["prompt_id"],
-        "prompt_version": fixture["prompt_version"],
+        "prompt_version": version,
         "provider_request_id": "smoke-request",
         "route": {
             "inference_profile": None,
@@ -140,7 +163,7 @@ def _recorded_response(fixture: dict[str, Any]) -> dict[str, Any]:
 def stored_news(installed_cli: InstalledCli) -> Path:
     """The news article's snapshot and its two recorded answers, in the build's scratch data directory."""
     asyncio.run(_store_news(installed_cli.data_dir))
-    assert len(_plant_cassettes(installed_cli.data_dir)) == 2, "one cassette for each of the two calls"
+    assert len(_plant_cassettes(installed_cli.data_dir)) == PLANTED_CASSETTES
     return installed_cli.data_dir
 
 
@@ -155,6 +178,7 @@ def test_cut_is_installed_with_its_options_and_exit_codes(installed_cli: Install
         "4  the card is UNVERIFIED",
         "--need",
         "--format",
+        "--type",
     ):
         assert line in run.stdout
 
@@ -217,6 +241,102 @@ def test_cut_writes_a_verified_docx_from_a_stored_snapshot_and_replayed_answers_
     assert events == ["fetch", "extract", "select", "verify", "export"]
 
 
+TYPED_VERSION: Final = tomllib.loads(DEV_PROFILE.read_text(encoding="utf-8"))["models"].get(
+    "card_select_typed_version"
+)
+"""The card.select version dev's profile selects a typed cut with (v1-e09-t17, the PM's ruling Q18 A)."""
+
+
+def _plant_typed_selection(data_dir: Path, card_type: str) -> Path:
+    """The committed news-article selection, as the cassette of a typed cut's card.select call: dev's typed
+    version, asked with `card_type`. 1.4.0 shares 1.2.0's contract, so the committed answer answers it."""
+    assert TYPED_VERSION is not None, "dev's profile names no card_select_typed_version"
+    [fixture] = [
+        document
+        for path in sorted((MODEL_OUTPUTS / "card.select").glob("*.json"))
+        if (document := json.loads(path.read_text(encoding="utf-8")))["variables"]["research_need"]
+        == f"{NEWS_ARGUMENT}: {NEWS_NEED}"
+    ]
+    request = ModelRequest(
+        task_class=TaskClass.COMPLEX_REASONING,
+        prompt=ModelPrompt(
+            prompt_id="card.select",
+            prompt_version=TYPED_VERSION,
+            variables={**fixture["variables"], "card_type": card_type},
+        ),
+        output_schema=fixture["output_schema"],
+    )
+    return CassetteDirectory(data_dir / CARD_CASSETTES_DIRECTORY).write_structured(
+        request, _recorded_response(fixture, TYPED_VERSION)
+    )
+
+
+def test_cut_with_type_selects_with_dev_s_typed_version_given_the_card_type_offline(
+    installed_cli: InstalledCli, stored_news: Path
+) -> None:
+    """v1-e09-t17: `cut --type` reaches card.select as the variable the recorded call was made with. A
+    build that dropped the type, or asked another version, finds no cassette and exits 1."""
+    _plant_typed_selection(stored_news, "link")
+    out = installed_cli.workdir / "typed.docx"
+
+    run = installed_cli.run(
+        "--json",
+        "cut",
+        NEWS_URL,
+        "--need",
+        NEWS_NEED,
+        "--argument",
+        NEWS_ARGUMENT,
+        "--type",
+        "link",
+        "--output",
+        str(out),
+    )
+
+    assert run.exit_code == ExitCode.OK, run.output
+    data = run.envelope()["data"]
+    assert isinstance(data, dict)
+    assert data["status"] == "VERIFIED"
+    assert [(call["prompt_id"], call["prompt_version"]) for call in data["model_calls"]] == [
+        ("card.select", TYPED_VERSION),
+        ("card.markup", "1.1.0"),
+    ]
+
+
+def test_cut_with_a_type_a_kritik_argument_contradicts_exits_2_offline(installed_cli: InstalledCli) -> None:
+    out = installed_cli.workdir / "contradicted.docx"
+
+    run = installed_cli.run(
+        "cut", NEWS_URL, "--need", NEWS_NEED, "--argument", "cap-k", "--type", "link", "--output", str(out)
+    )
+
+    assert run.exit_code == ExitCode.USAGE_ERROR, run.output
+    assert "--type" in run.stderr
+    assert not out.exists()
+
+
+def test_cut_with_no_recorded_answer_names_live_mode_in_its_hint_offline(installed_cli: InstalledCli) -> None:
+    """A coach's first cut (v1-e06-t09): the build replays by default, nothing was recorded on this machine,
+    and the refusal says how to make the real call instead of how to record a cassette."""
+    asyncio.run(_store_news(installed_cli.data_dir))
+    out = installed_cli.workdir / "evidence.docx"
+
+    run = installed_cli.run(
+        "--json", "cut", NEWS_URL, "--need", NEWS_NEED, "--argument", NEWS_ARGUMENT, "--output", str(out)
+    )
+
+    assert run.exit_code == ExitCode.DOMAIN_FAILURE, run.output
+    error = run.envelope()["error"]
+    assert isinstance(error, dict)
+    message = error["message"]
+    assert error["code"] == "MISSING_FIXTURE_ERROR"
+    assert isinstance(message, str) and message.startswith("no recorded answer for prompt card.select@")
+    assert "set DEBATE_MODEL_MODE=live in this shell (export DEBATE_MODEL_MODE=live)" in message
+    assert "a model call on this environment's route, which the budget counts" in message
+    assert "DEBATE_MODEL_MODE=record" not in message
+    assert not out.exists()
+
+
 def test_verify_reads_the_docx_cut_wrote_and_finds_its_card_verified_offline(
     installed_cli: InstalledCli, stored_news: Path
 ) -> None:
@@ -252,6 +372,35 @@ def test_verify_reads_the_docx_cut_wrote_and_finds_its_card_verified_offline(
     assert out.read_bytes() == written, "verify only reads the document"
 
 
+def test_verify_warns_negation_removed_on_a_docx_whose_body_deletes_never_and_exits_0_offline(
+    installed_cli: InstalledCli, stored_news: Path
+) -> None:
+    """`verify` on the build under test, after a student deleted "never " from the body (v1-e06-t10,
+    v1-e06-t15). The edit is made as Word would, through python-docx. "never " is evidence [186, 192):
+    the critics' sentence starts at 108 and "never" is its 78th character. In the snapshot, t04's
+    paragraphs joined with a blank line, the third paragraph starts at 210 + 2 + 208 + 2 = 422, so the
+    deletion is snapshot [500, 506). The card stays VERIFIED and the warning is all the report says."""
+    out = installed_cli.workdir / "evidence.docx"
+    cut = installed_cli.run(
+        "cut", NEWS_URL, "--need", NEWS_NEED, "--argument", NEWS_ARGUMENT, "--output", str(out)
+    )
+    assert cut.exit_code == ExitCode.OK, cut.output
+    out.write_bytes(edited(out.read_bytes(), replace_in_evidence("was never realistic", "was realistic")))
+
+    run = installed_cli.run("--json", "verify", str(out))
+
+    assert run.exit_code == ExitCode.OK, run.output
+    data = run.envelope()["data"]
+    assert isinstance(data, dict)
+    [card] = data["cards"]
+    assert (card["status"], card["reason_codes"]) == ("VERIFIED", [])
+    assert [
+        (warning["code"], warning["evidence_range"], warning["snapshot_range"])
+        for warning in card.get("warnings", [])
+    ] == [("NEGATION_REMOVED", {"start": 186, "end": 192}, {"start": 500, "end": 506})]
+    assert "never" not in run.stdout, "the report holds offsets, never the evidence's words"
+
+
 # --------------------------------------------------------------------------------------------
 # --from-paste: the coach's own stored copy (v1-e06-t08)
 # --------------------------------------------------------------------------------------------
@@ -283,7 +432,7 @@ def test_cut_from_paste_cuts_the_stored_copy_as_user_supplied_and_verify_reads_i
     The evidence verifies against the copy; the cite of user-supplied text never does, so the card is
     UNVERIFIED for that alone (exit 4), and `verify` finds the same (exit 1)."""
     snapshot = _paste_news(installed_cli)
-    assert len(_plant_cassettes(installed_cli.data_dir)) == 2
+    assert len(_plant_cassettes(installed_cli.data_dir)) == PLANTED_CASSETTES
     out = installed_cli.workdir / "evidence.docx"
 
     cut = installed_cli.run(
@@ -388,7 +537,7 @@ def test_cut_from_paste_cites_the_fields_stated_at_fetch_paste_unverified_offlin
         "publication": "The Synthetic Science Weekly",
         "published_at": "2026-09-15",
     }
-    assert len(_plant_cassettes(installed_cli.data_dir)) == 2
+    assert len(_plant_cassettes(installed_cli.data_dir)) == PLANTED_CASSETTES
     out = installed_cli.workdir / "evidence.docx"
 
     cut = installed_cli.run(
@@ -437,3 +586,68 @@ def test_cut_from_paste_cites_the_fields_stated_at_fetch_paste_unverified_offlin
     assert isinstance(verified, dict)
     [verdict] = verified["details"]["cards"]
     assert (verdict["status"], verdict["reason_codes"]) == ("UNVERIFIED", ["CITATION_UNVERIFIED"])
+
+
+# --------------------------------------------------------------------------------------------
+# A stated year: stored, cited and exported as a year, never a day (v1-e06-t13)
+# --------------------------------------------------------------------------------------------
+
+
+def test_cut_from_paste_cites_a_stated_year_as_a_year_offline(installed_cli: InstalledCli) -> None:
+    """The build's own `fetch --paste --date 2025` stores a year; its `cut --from-paste` prints "2025" in
+    the .docx cite where the URL's path names a day, and the card's manifest keeps the year's precision."""
+    pasted = installed_cli.workdir / "library-copy.txt"
+    pasted.write_text("\n\n".join(paragraphs_of("news-article")), encoding="utf-8")
+    stored = installed_cli.run(
+        "--json",
+        "fetch",
+        "--paste",
+        str(pasted),
+        "--source-url",
+        NEWS_URL,
+        "--i-have-lawful-access",
+        "--date",
+        "2025",
+    )
+    assert stored.exit_code == ExitCode.OK, stored.output
+    data = stored.envelope()["data"]
+    assert isinstance(data, dict)
+    assert data["snapshot"]["stated_cite"] == {
+        "authors": [],
+        "title": None,
+        "publication": None,
+        "published_at": "2025",
+        "date_precision": "year",
+    }
+    assert len(_plant_cassettes(installed_cli.data_dir)) == PLANTED_CASSETTES
+    out = installed_cli.workdir / "evidence.docx"
+
+    cut = installed_cli.run(
+        "--json",
+        "cut",
+        NEWS_URL,
+        "--from-paste",
+        "--need",
+        NEWS_NEED,
+        "--argument",
+        NEWS_ARGUMENT,
+        "--output",
+        str(out),
+    )
+
+    assert cut.exit_code == ExitCode.CARD_UNVERIFIED, cut.output
+    [card] = json.loads(read_embedded_manifest_bytes(out))["cards"]
+    published = card["citation"]["published_at"]
+    assert (published["value"], published["raw"], published["source"], published["verified"]) == (
+        "2025-01-01T00:00:00Z",
+        "2025",
+        "heuristic",
+        False,
+    )
+    assert card["citation"]["published_at_precision"] == "year"
+    cite = docx.Document(io.BytesIO(out.read_bytes())).paragraphs[2].text
+    assert cite.startswith(
+        "[no author] 25 [2025; "
+        "https://www.dailymeridian.example/science/2026/09/14/mammoth-revival-years-away; accessed "
+    ), cite
+    assert "September 14" not in cite

@@ -157,6 +157,12 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    is the one first-party file in (a) 3: no third-party scripts, fonts or analytics, and no inline
    script. No Next.js. A Chromebook downloads one HTML page under 150 KB before the card body
    (`v1-e39-t06`). It runs no client-side index or framework.
+   *(PM note 2026-11-09.)* A landscape page counts as its body's bytes plus
+   `PAGE_FRAME_ALLOWANCE`, 28 KiB, for what the site's header, the page's chrome and the script and
+   stylesheet send (`v1-e32-t57`). A `debate_api` test holds every page kind's frame, with a long
+   heading, at or under the allowance, so it fails first when the script or stylesheet outgrows it.
+   The allowance is then raised in that same pull request, to the frame measured there, and never on
+   its own in a later one.
 2. **The [AWS Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter), not
    Mangum.** The adapter is copied into the image as a Lambda extension (`/opt/extensions`), pinned
    by digest. Version 1.1.0 was current on 2026-10-19. It forwards function URL events to `uvicorn`
@@ -236,6 +242,19 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    the gzipped index above 400 MB, about 5 s at the cap, `v1-e39-t04` asks for a higher bandwidth
    quota. The quotas page says functions outside a VPC can request one, scaling from 2,048 MB of
    memory. Only if that is refused does it weigh one provisioned environment.
+   *(PM note 2026-11-05.)* The quota was raised to 1,250 Mbps on 2026-11-04 (`L-14320ECE`, read
+   2026-11-05), so the same 5 s is now about 800 MB of gzip, and the trigger moves there. The gzipped
+   index was 350,958,220 bytes on 2026-11-05, 32,843,153 bytes (9.4%) above the week before; each
+   weekly run's `search_index` record carries `gzip_bytes`.
+
+*(PM note 2026-11-12, `v1-e39-t18`.)* The backfile seasons are not in this index. Each earlier
+season has an index of its own, published to its own pointer
+(`reports/tub/search/seasons/<season>.json`) with its own shrink guard, loaded only when a student
+picks that season, one held at a time, and screened by the same suppression list on the same
+five-minute check. The default search, its index and its cold start are as above. Measured on
+2026-11-12, one index of all seasons would have broken every limit here (3.97 GB of SQLite, a 19.1 s
+load); one season is estimated at 0.57 to 0.90 GB and 3 to 6 s, measured by the task's
+after-measurement before any season is published.
 
 ### (d) Sign-in: Cognito managed login, coach-created accounts, TOTP required
 

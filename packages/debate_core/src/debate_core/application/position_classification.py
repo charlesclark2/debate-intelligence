@@ -19,15 +19,20 @@ parsed sources on the topic, with their disclosing teams):
    checked against the taxonomy's active ids before it is used, and placed again if it fails, so an
    edit made without a version bump cannot bring back an id that is gone;
 4. with a model stage, looks each card that needs review up under its stage-one key with the stage's
-   prompt version instead of `none`, and sends the stage only the keys not cached there, once per key.
+   prompt id, prompt version and route's model instead of `none` (the model since `v1-e32-t66`, so a
+   routing file naming another model asks again), and sends the stage only the keys not cached there,
+   once per key.
    A MODEL result that places a card replaces stage one's for it; one that places nothing (a refused
    answer) is cached so the card is not asked about again under that prompt version, and stage one's
    result stands;
 5. writes the cache back when anything changed, keeping every other topic's results and dropping this
-   topic's results under any other taxonomy version and, with a model stage, under any other prompt
-   version: a prompt version bump misses only MODEL results;
+   topic's results under any other taxonomy version and, with a model stage, its own prompt's results
+   under any other version of it: a prompt version bump misses only that prompt's MODEL results;
 6. builds the review queue from the items nothing placed or placed below the threshold, and writes its
-   CSV to the data directory. Built with a
+   CSV to the data directory. Beside it, it writes the placements listing (`v1-e32-t64`,
+   :mod:`~debate_core.arguments.landscape.placements`): every heading that places something, or that the
+   coach ruled names no position, so a confident but wrong placement can be corrected through the same
+   decisions. The queue's file is the same with the listing as without it. Built with a
    :class:`~debate_core.application.review_queue_order.ReviewQueueOrdering` (`v1-e32-t26`), it orders
    the queue by the local proxy model's confidence when the caselist has a model that stands, with its
    suggestions, and otherwise leaves it in today's order; either way the run carries one line saying
@@ -35,7 +40,11 @@ parsed sources on the topic, with their disclosing teams):
    and count is the same with it or without it.
 
 It returns every item's :class:`~debate_core.domain.landscape_classification.PositionClassification`
-for the report, with counts for the run's summary.
+for the report, with counts for the run's summary. Each result, stage one's or the model's, takes its role
+from its own file's side as it is returned (:func:`~debate_core.arguments.landscape.side_role.on_own_side`,
+`v1-e32-t49`): an item in a file disclosed only on its position's own side reads it, whatever its answer
+heading or the model's stance says. The cache keeps the role stage one or the model gave, since items read
+alike in files on different sides share a key.
 """
 
 from __future__ import annotations
@@ -64,6 +73,12 @@ from debate_core.application.ports.taxonomy_repository import TaxonomyRepository
 from debate_core.application.review_queue_order import ReviewQueueOrdering
 from debate_core.arguments.landscape.matcher import MatchItem, PositionMatcher, read_items
 from debate_core.arguments.landscape.model_stage import ModelCandidate, places_nothing, sent_headings
+from debate_core.arguments.landscape.placements import (
+    PlacedItem,
+    PlacementListing,
+    build_placement_listing,
+    placed_item,
+)
 from debate_core.arguments.landscape.queue_order import (
     Prediction,
     QueueOrderModel,
@@ -80,6 +95,7 @@ from debate_core.arguments.landscape.review_queue import (
     needs_review,
 )
 from debate_core.arguments.landscape.seeding import SeedCard, SeedSource
+from debate_core.arguments.landscape.side_role import on_own_side
 from debate_core.arguments.landscape.source_headings import CaselistNames
 from debate_core.arguments.landscape.tag_scrub import DisclosedNames, card_tag, code_words
 from debate_core.domain.landscape import Taxonomy
@@ -179,6 +195,9 @@ class ClassificationRun:
     None when the service was built without a :class:`ReviewQueueOrdering`."""
     review_queue_ordered: bool = False
     """Whether the local proxy model ordered the queue."""
+    placements: PlacementListing = field(kw_only=True, repr=False)
+    """Every heading that places something or is ruled none, for the coach to correct (`v1-e32-t64`)."""
+    placements_location: str = field(kw_only=True, repr=False)
 
 
 class PositionClassificationService:
@@ -240,12 +259,18 @@ class PositionClassificationService:
         classifications: list[PositionClassification] = []
         queued: list[QueuedItem] = []
         queued_reads: list[_Read] = []
+        listed: list[PlacedItem] = []
         by_kind: dict[ItemKind, Counter[str]] = {ItemKind.SECTION: Counter(), ItemKind.CARD: Counter()}
         below = counted = 0
         for one in read:
-            result = model.placement(one) or one.result
+            result = on_own_side(
+                taxonomy,
+                model.placement(one) or one.result,
+                [team.side.value for team in one.source.teams],
+            )
             item = one.item
             classifications.append(_classification(item, result))
+            listed.append(placed_item(matcher, item, result, one.source.teams))
             by_kind[item.kind][_count_key(result)] += 1
             review = needs_review(result, self._threshold)
             if item.kind is ItemKind.CARD:
@@ -273,10 +298,12 @@ class PositionClassificationService:
                     entry.taxonomy_version != taxonomy.taxonomy_version
                     or (
                         stage is not None
-                        and entry.prompt_version not in (DETERMINISTIC_PROMPT_VERSION, stage.prompt_version)
+                        and entry.key.prompt_id == stage.prompt_id
+                        and entry.prompt_version != stage.prompt_version
                     )
                 )
             )
+            and key not in written
         }
         changed = bool(written) or len(kept) != len(cached)
         if changed:
@@ -299,6 +326,12 @@ class PositionClassificationService:
             )
             if ordered
             else await self._store.write_review_queue(reading.caselist, reading.topic_id, queue.rows)
+        )
+        placements = build_placement_listing(
+            listed, heading_candidates=matcher.heading_candidates, minimum_teams=self._minimum_review_teams
+        )
+        placements_location = await self._store.write_placements(
+            reading.caselist, reading.topic_id, placements.rows
         )
         outcome = model.outcome
         return ClassificationRun(
@@ -336,6 +369,8 @@ class PositionClassificationService:
             ),
             review_queue_order=order,
             review_queue_ordered=ordered,
+            placements=placements,
+            placements_location=placements_location,
         )
 
     async def _model_stage_run(
@@ -366,7 +401,7 @@ class PositionClassificationService:
         for one in read:
             if one.card is None or not needs_review(one.result, self._threshold):
                 continue
-            key = one.key._replace(prompt_version=stage.prompt_version)
+            key = _model_key(one.key, stage)
             shared[key] += 1
             if key in found or key in candidates:
                 continue
@@ -390,10 +425,9 @@ class PositionClassificationService:
             result = outcome.results.get(candidate.fingerprint)
             if result is not None:
                 found[key] = result
-                written[key] = _entry(key, result)
-        return _ModelPlacements(
-            stage.prompt_version, found, outcome=outcome, candidates=len(candidates), hits=hits
-        )
+                entry = _entry(key, result)
+                written[entry.key] = entry
+        return _ModelPlacements(stage, found, outcome=outcome, candidates=len(candidates), hits=hits)
 
 
 def _queue_predictions(
@@ -468,7 +502,7 @@ _NOTHING_ASKED: Final = ModelStageOutcome(results={}, sent=0, held_back=0)
 class _ModelPlacements:
     """What stage two found for this run's cards, by their MODEL keys."""
 
-    prompt_version: str | None
+    stage: ModelClassificationStage | None
     results: Mapping[ClassificationKey, ClassificationResult]
     outcome: ModelStageOutcome = _NOTHING_ASKED
     candidates: int = 0
@@ -476,12 +510,20 @@ class _ModelPlacements:
 
     def placement(self, one: _Read) -> ClassificationResult | None:
         """The MODEL result that places `one`'s card, or None: stage one's result stands."""
-        if self.prompt_version is None or one.card is None:
+        if self.stage is None or one.card is None:
             return None
-        result = self.results.get(one.key._replace(prompt_version=self.prompt_version))
+        result = self.results.get(_model_key(one.key, self.stage))
         if result is None or places_nothing(result):
             return None
         return result
+
+
+def _model_key(key: ClassificationKey, stage: ModelClassificationStage) -> ClassificationKey:
+    """A card's stage-one key as the model stage looks it up and caches it: under the stage's prompt id,
+    prompt version and route's model (`v1-e32-t66`), so another prompt or another model is a miss."""
+    return key._replace(
+        prompt_version=stage.prompt_version, prompt_id=stage.prompt_id, model_id=stage.model_id
+    )
 
 
 def _usable(entry: CachedClassification | None, taxonomy: Taxonomy) -> ClassificationResult | None:

@@ -89,14 +89,22 @@ profile may not list or read them it says they were not counted. `--json` carrie
 the withdrawal record, with no path left to show, says which caselist the record names, or that
 none does.
 
+## The parsed store's aggregates (`v1-e30-t33`)
+
+Under *AGGREGATES REWRITTEN WITHOUT THE REMOVED ROWS*, apart from the file's own objects, each
+aggregate of each version directory holding a parsed file of what is removed, by side and key: the
+rows it holds and those that go, the table's bytes, and the older versions purged. Under *AGGREGATES
+DELETED IN RETIRED VERSION DIRECTORIES*, those of a directory retention tagged. `--json` carries
+both as `aggregates`, and an execution's counts as `aggregates_done`. Nothing is rebuilt afterwards.
+
 ## Landscape school views (`v1-e32-t13`)
 
-Under *LANDSCAPE SCHOOL VIEWS* the plan lists each `schools.csv` and `schools.md` of the touched
-caselists' landscape bundles, by side and key, and says the circuit-wide files and other caselists'
-bundles stay; under *REPUBLISH* the newest bundle to rebuild without the removed rounds, with its
-`landscape report --publish` command, which this command never runs: the PM coordinates it. A key is
-a caselist, a snapshot and a file's name, so the JSON carries keys too (`school_views`). The `DONE`
-line says how many of the deletions were school views; the removal log counts them with the rest.
+Under *LANDSCAPE SCHOOL VIEWS* the plan lists each `schools.csv`, `school_rounds.csv` and `schools.md`
+of the touched caselists' landscape bundles, by side and key, and says the circuit-wide files and other
+caselists' bundles stay; under *REPUBLISH* the newest bundle to rebuild without the removed rounds, with
+its `landscape report --publish` command, which this command never runs: the PM coordinates it. A key is
+a caselist, a snapshot and a file's name, so the JSON carries keys too (`school_views`). The `DONE` line
+says how many of the deletions were school views; the removal log counts them with the rest.
 
 ## What is printed and what is not
 
@@ -140,7 +148,7 @@ import shlex
 from collections import Counter
 from collections.abc import Coroutine
 from datetime import UTC
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, Final, TypedDict
 
 import typer
 
@@ -157,6 +165,8 @@ from debate_core.application.caselist.removal_path_versions import (
     VersionRelation,
 )
 from debate_core.application.caselist.removal_plan import (
+    AggregateAction,
+    AggregateChange,
     Disposition,
     Inclusion,
     InvalidRemovalRequest,
@@ -398,6 +408,13 @@ def render_plan(plan: RemovalPlan, report: RemovalReport | None) -> str:
             f"{report.manifest_rows_dropped} row(s); {report.inbox_files_deleted} inbox file(s) deleted and "
             f"{report.inbox_files_rewritten} rewritten."
         )
+        if report.aggregates_rewritten or report.aggregates_deleted or report.placement_states_deleted:
+            lines.append(
+                f"Parsed store: {report.aggregates_rewritten} aggregate(s) rewritten without "
+                f"{report.aggregate_rows_dropped} row(s); {report.aggregates_deleted} in retired "
+                f"directories deleted; {report.placement_states_deleted} placement state(s) deleted, so "
+                "the next parse rebuilds those directories in full. Nothing is to be rebuilt by hand."
+            )
         if report.school_view_files_deleted or report.school_view_versions_deleted:
             lines.append(
                 f"Of those, {report.school_view_files_deleted} local file(s) and "
@@ -436,6 +453,7 @@ def render_plan(plan: RemovalPlan, report: RemovalReport | None) -> str:
         for rewrite in plan.manifests:
             versions = "" if rewrite.versions is None else f", {rewrite.versions} version(s) replaced by one"
             lines.append(f"  {rewrite.side.value:6} {rewrite.key}  -{rewrite.rows_dropped} row(s){versions}")
+    lines += _aggregate_lines(plan)
     lines += _swept_version_lines(plan)
     lines += _school_view_lines(plan, report)
 
@@ -1175,6 +1193,7 @@ def plan_summary(plan: RemovalPlan, settings: Settings, report: RemovalReport | 
             for entry in plan.withdrawals
         ],
         "manifest_versions_swept": _swept_json(plan),
+        "aggregates": _aggregates_json(plan),
         "school_views": _school_views_json(plan),
         "inbox_directory": plan.inbox_directory,
         "inbox_exists": plan.inbox_exists,
@@ -1209,7 +1228,132 @@ def plan_summary(plan: RemovalPlan, settings: Settings, report: RemovalReport | 
             "local_files": report.school_view_files_deleted,
             "bucket_versions": report.school_view_versions_deleted,
         }
+        data["aggregates_done"] = {
+            "rewritten": report.aggregates_rewritten,
+            "rows_dropped": report.aggregate_rows_dropped,
+            "deleted": report.aggregates_deleted,
+            "placement_states_deleted": report.placement_states_deleted,
+        }
     return data
+
+
+_AGGREGATE_ACTION_TEXT: Final = {
+    AggregateAction.REWRITE: "rewritten",
+    AggregateAction.PURGE: "holds none now: older versions purged",
+    AggregateAction.LEFT: "holds none: left as it is",
+    AggregateAction.UNREADABLE: "UNREADABLE",
+    AggregateAction.DISCARD: "deleted, every version",
+}
+
+
+def _aggregate_lines(plan: RemovalPlan) -> list[str]:
+    """*AGGREGATES REWRITTEN WITHOUT THE REMOVED ROWS*, and the retired directories' deletions (`v1-e30-t33`).
+
+    One line per aggregate of each version directory holding a parsed file of what is removed: its
+    side, key, rows and those that go, the table's bytes, and the older versions purged. Apart from the
+    file's own objects, because these are rewritten, not deleted, and nothing rebuilds them afterwards.
+    """
+    live = [
+        change
+        for change in plan.aggregates
+        if change.action not in (AggregateAction.DELETE, AggregateAction.DISCARD)
+    ]
+    retired = [change for change in plan.aggregates if change.action is AggregateAction.DELETE]
+    states = [change for change in plan.aggregates if change.action is AggregateAction.DISCARD]
+    lines: list[str] = []
+    if live:
+        rewritten = sum(change.action is AggregateAction.REWRITE for change in live)
+        lines += [
+            "",
+            f"AGGREGATES REWRITTEN WITHOUT THE REMOVED ROWS: {rewritten} of {len(live)} table(s) in "
+            f"{len({(one.side, one.caselist, one.version) for one in live})} version director(ies) holding "
+            "a parsed file of it",
+            "  Rewritten in place, every other line kept byte for byte; nothing is rebuilt afterwards.",
+        ]
+        for change in live:
+            lines.append(f"  {_side_word(change.side):6} {change.key}  {_aggregate_detail(change)}")
+        unreadable = [change for change in live if change.action is AggregateAction.UNREADABLE]
+        if unreadable:
+            lines += [
+                f"  UNREADABLE: {len(unreadable)} table(s) hold a line that is not a row naming its source.",
+                "  --execute stops before it writes anything. Move each aside or rebuild it, then run again.",
+            ]
+        if any(not change.retirement_read for change in live):
+            lines.append("  Retirement tags not read: every directory was taken as live and is rewritten.")
+    if retired:
+        lines += [
+            "",
+            f"AGGREGATES DELETED IN RETIRED VERSION DIRECTORIES: {len(retired)} table(s), every version",
+            "  Retention has tagged these directories, which nothing reads; a rewrite would be a new version",
+            "  the lifecycle never expires. Nothing is rebuilt.",
+        ]
+        for change in retired:
+            versions = (
+                "versions not counted" if change.versions is None else f"{len(change.versions)} version(s)"
+            )
+            size = "" if change.bytes is None else f", {change.bytes} bytes"
+            lines.append(f"  bucket {change.key}  ({versions}{size})")
+    if states:
+        lines += [
+            "",
+            f"PLACEMENT STATES DELETED: {len(states)} file(s), every version, never edited",
+            "  Each holds the words of the sources it was built from. The next parse of each directory",
+            "  rebuilds it in full and writes a new one.",
+        ]
+        for change in states:
+            versions = (
+                ""
+                if change.versions is None or change.side is Side.LOCAL
+                else f", {len(change.versions)} version(s)"
+            )
+            size = "" if change.bytes is None else f", {change.bytes} bytes"
+            lines.append(f"  {_side_word(change.side):6} {change.key}  (deleted{versions}{size})")
+    return lines
+
+
+def _side_word(side: Side) -> str:
+    return "here" if side is Side.LOCAL else "bucket"
+
+
+def _aggregate_detail(change: AggregateChange) -> str:
+    if change.action is AggregateAction.UNREADABLE:
+        return f"UNREADABLE at line {change.unreadable_line}"
+    parts: list[str] = []
+    if change.rows is not None:
+        parts.append(f"-{change.rows_dropped} of {change.rows} row(s)")
+    if change.bytes is not None:
+        parts.append(f"{change.bytes} bytes")
+    if change.side is Side.BUCKET:
+        parts.append(
+            "older versions not counted"
+            if change.versions is None
+            else f"{len(change.versions)} older version(s) purged"
+        )
+    return (
+        f"{_AGGREGATE_ACTION_TEXT[change.action]} ({', '.join(parts)})"
+        if parts
+        else _AGGREGATE_ACTION_TEXT[change.action]
+    )
+
+
+def _aggregates_json(plan: RemovalPlan) -> list[JsonValue]:
+    """The aggregates the plan reaches (`v1-e30-t33`): keys, which hold a caselist, a parser version
+    and a file name, and counts. Never a path."""
+    return [
+        {
+            "key": change.key,
+            "side": change.side.value,
+            "caselist": change.caselist,
+            "version": change.version,
+            "action": change.action.value,
+            "rows": change.rows,
+            "rows_dropped": change.rows_dropped,
+            "bytes": change.bytes,
+            "versions": None if change.versions is None else len(change.versions),
+            "unreadable_line": change.unreadable_line,
+        }
+        for change in plan.aggregates
+    ]
 
 
 def _school_views_json(plan: RemovalPlan) -> dict[str, JsonValue]:

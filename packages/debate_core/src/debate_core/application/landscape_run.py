@@ -30,8 +30,13 @@ same use case. One run, for one caselist at one weekly snapshot (the newest unle
    then the report shows the affirmative side's unidentified share), and `v1-e34-t03`'s staleness hook
    given the sync run log, so a run the daily download cap held back makes the report stale whatever its
    snapshot's age (the PM's ruling of 2026-10-24).
-5. **Scans** the bundle (:mod:`debate_core.application.landscape_scan`) and returns every hit: the
-   per-school view, which names schools and team codes by design, for paths only.
+5. **Measures** every page the pilot will cut from `schools.md`
+   (:mod:`debate_core.application.landscape_page_sizes`, `v1-e32-t57`): the result's `pages` names each
+   one that would send ADR-0019's budget or more, in a dry run and a publish alike, and refuses nothing
+   (the PM's ruling of 2026-11-07). Then it **scans** the bundle
+   (:mod:`debate_core.application.landscape_scan`) and returns every hit: the per-school view, which
+   names schools and team codes by design, for paths only, and a tournament in one of the report's own
+   fixed lines counted, never a hit (`v1-e32-t60`).
 6. **Writes** the bundle to `<data dir>/reports/landscape/<caselist>/<snapshot>/`, or `--out`.
 7. **Publishes**, when asked, to `reports/landscape/<caselist>/<snapshot>/` in the environment's
    bucket through the E29 blob-store port, uploading only the files whose SHA-256 differs from the
@@ -68,6 +73,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import os
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -82,11 +88,13 @@ from debate_core.application.caselist.evidence_listing import LocalEvidence
 from debate_core.application.caselist.publish_plan import manifest_prefix, snapshot_of_manifest_key
 from debate_core.application.errors import DomainError, NotFound
 from debate_core.application.landscape_bundle_files import REPORTS_PREFIX
+from debate_core.application.landscape_late_disclosures import count_late_disclosures
 from debate_core.application.landscape_model_stage import (
     DEFAULT_MAX_MODEL_ITEMS,
     ModelClassificationStage,
     ModelStageInterrupted,
 )
+from debate_core.application.landscape_page_sizes import measure_school_view
 from debate_core.application.landscape_report import (
     SCHOOL_VIEW_FILES,
     LandscapeReportInputs,
@@ -96,12 +104,13 @@ from debate_core.application.landscape_report import (
 )
 from debate_core.application.landscape_restored_copy import LANDSCAPE_RUNBOOK
 from debate_core.application.landscape_scan import (
+    ExemptedLines,
     ScanAcceptance,
     ScanAcceptanceLog,
     ScanHit,
     hits_digest,
     pending_hits,
-    scan_report,
+    scan_bundle,
 )
 from debate_core.application.landscape_seeding import SeedReading, read_seed_sources
 from debate_core.application.landscape_staleness import (
@@ -119,9 +128,11 @@ from debate_core.application.position_classification import ClassificationRun, P
 from debate_core.application.review_queue_order import ReviewQueueOrdering
 from debate_core.application.sync_runs import SyncRunLog
 from debate_core.arguments.landscape.analytic_texts import CounterplanActors
+from debate_core.arguments.landscape.placements import PlacementRow
 from debate_core.arguments.landscape.review_queue import DEFAULT_REVIEW_THRESHOLD, ReviewRow
-from debate_core.domain.landscape import Taxonomy
+from debate_core.domain.landscape import LateDisclosures, Taxonomy, Topic
 from debate_core.domain.landscape_classification import OverrideRules, PositionClassification
+from debate_core.domain.landscape_pages import PAGE_BUDGET, SCHOOL_VIEW_FILE, SchoolViewPageSizes
 from debate_core.domain.landscape_report import LandscapeCard, LandscapeReport
 from debate_core.domain.landscape_schools import SchoolView
 from debate_core.domain.landscape_trends import LandscapeTrends
@@ -136,6 +147,7 @@ __all__ = [
     "LandscapeRequestRefused",
     "LandscapeRunRequest",
     "LandscapeRunResult",
+    "LandscapeRunSeconds",
     "LandscapeRunService",
     "ModelBudgetExceeded",
     "ModelStageFactory",
@@ -160,15 +172,19 @@ BUNDLE_FILES: Final = (
     "impact_cards.csv",
     "trends.csv",
     "schools.csv",
+    "school_rounds.csv",
     "schools.md",
     "report.md",
 )
 """The bundle's files, in the order they are uploaded: the page a person opens goes last.
 
-`schools.csv` and `schools.md` are `v1-e32-t04`'s per-school view, the only files naming schools and
-team codes: like the rest, they go to the local `reports/` directory and the private bucket only."""
+`schools.csv`, `school_rounds.csv` (`v1-e32-t54`) and `schools.md` are `v1-e32-t04`'s per-school view,
+the only files naming schools and team codes, and the only ones naming tournaments and rounds: like the
+rest, they go to the local `reports/` directory and the private bucket only."""
 
 DRY_RUN_QUEUE_LOCATION: Final = "(not written: dry run)"
+DRY_RUN_PLACEMENTS_LOCATION: Final = DRY_RUN_QUEUE_LOCATION
+"""The placements listing's location in a dry run (`v1-e32-t64`): not written either."""
 
 
 class LandscapeModelMode(StrEnum):
@@ -206,7 +222,19 @@ class UnknownSnapshot(LandscapeRequestRefused):
 
 
 class NoTopicMapping(LandscapeRequestRefused):
-    """`topics.yaml` puts the snapshot on no topic, or on a topic with no taxonomy yet."""
+    """`topics.yaml` puts the snapshot on no topic, or on a topic with no taxonomy yet.
+
+    :attr:`topic_id` is the topic with no taxonomy, or `None` when the snapshot is on no topic; with
+    :attr:`snapshot`, what the weekly stage words its skip reason from (`v1-e40-t19`), since the message
+    names the configuration's path.
+    """
+
+    def __init__(
+        self, message: str, *, file_to_edit: str, snapshot: date, topic_id: str | None = None
+    ) -> None:
+        super().__init__(message, file_to_edit=file_to_edit)
+        self.snapshot = snapshot
+        self.topic_id = topic_id
 
 
 class ParsedVersionNotInStore(LandscapeRequestRefused):
@@ -329,6 +357,9 @@ class ScanResult:
     """This run recorded the operator's acceptance of :attr:`pending`."""
     acceptance_log: str | None = None
     """Where an acceptance was recorded, when this run recorded one."""
+    exempted: tuple[ExemptedLines, ...] = ()
+    """The report's own fixed lines a tournament was found in, by file and tournament: counts, never a line,
+    and no hit (`v1-e32-t60`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -351,6 +382,24 @@ class PublishOutcome:
     @property
     def unchanged(self) -> tuple[str, ...]:
         return tuple(one.key for one in self.planned if one.action is PublishAction.UNCHANGED)
+
+
+@dataclass(frozen=True, slots=True)
+class LandscapeRunSeconds:
+    """How long a run's phases took, in seconds (`v1-e40-t19`, the PM's ruling of 2026-12-03).
+
+    The weekly stage keeps them in the run's details, so a cloud week shows its text-cache refill
+    (ruling 2's bound) apart from the rest. The rest of the run, reading the parsed store and building
+    and scanning the bundle, is what the stage's total leaves.
+    """
+
+    placement: float
+    """Classifying every key: the cache read, and the matcher on each key the cache lacked."""
+    text_caches: float | None = None
+    """Reading the plan texts and the analytic texts, parsing into their caches those not cached: the
+    refill on a fresh volume. None when the run was wired with neither."""
+    publish: float | None = None
+    """Planning and uploading the bundle, or holding it; None when no publish was asked for."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -390,9 +439,14 @@ class LandscapeRunResult:
     (`v1-e33-t14`); empty when the topic has no such file. No count reads them."""
     cards: tuple[LandscapeCard, ...] = field(default=(), repr=False)
     """Every card the report ranked from, with its cluster and its headings as the matcher reads them."""
+    pages: SchoolViewPageSizes = field(default_factory=SchoolViewPageSizes)
+    """Every page the pilot will cut from `schools.md`, measured against ADR-0019's budget; those over it
+    are named and published all the same (`v1-e32-t57`, the PM's ruling of 2026-11-07)."""
     bundle_files: Mapping[str, str] = field(default_factory=dict[str, str], repr=False)
     """The bundle's files as rendered, by name: what the scan read, in memory, written or not. A dry run's
     scan is counted by section from them (`v1-e32-t16`); they are never logged."""
+    seconds: LandscapeRunSeconds | None = None
+    """How long its phases took (`v1-e40-t19`); None only from a result built by hand."""
 
     @property
     def model_calls(self) -> int:
@@ -439,6 +493,8 @@ class LandscapeRunService:
         backfile_caselists: Sequence[str] = (),
         parser_version: str | None = None,
         queue_order: ReviewQueueOrdering | None = None,
+        page_budget: int | None = None,
+        timer: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._taxonomies = taxonomies
         # Never classified, never a per-school view (data-use policy 1.17, `v1-e34-t34`).
@@ -463,6 +519,9 @@ class LandscapeRunService:
         self._max_model_items = max_model_items
         self._parser_version = parser_version
         self._queue_order = queue_order
+        # ADR-0019's budget unless a test asks for another: the check names pages against it.
+        self._page_budget = page_budget
+        self._timer = timer
 
     def _classifier_for(self, store: ClassificationStore, request: LandscapeRunRequest) -> PositionClassifier:
         """The classifier for `request`: stage one alone under `none`, with the model stage otherwise."""
@@ -504,6 +563,7 @@ class LandscapeRunService:
                 f"{topics_file} puts {request.caselist} on {snapshot.isoformat()} on no topic; add a range "
                 "for it to a topic's caselists",
                 file_to_edit=topics_file,
+                snapshot=snapshot,
             )
         if resolved.taxonomy is None:
             raise NoTopicMapping(
@@ -511,6 +571,8 @@ class LandscapeRunService:
                 f"taxonomy yet; give it a taxonomy_version in {topics_file} and a file in "
                 f"{self._config_dir / 'taxonomies'}",
                 file_to_edit=topics_file,
+                snapshot=snapshot,
+                topic_id=resolved.topic.id,
             )
         taxonomy = resolved.taxonomy
         reading = await read_seed_sources(
@@ -520,6 +582,7 @@ class LandscapeRunService:
             topic=resolved.topic,
             caselist=request.caselist,
             through=snapshot,
+            topic_map=self._taxonomies.topic_map(),
         )
         if not reading.sources:
             raise NothingToReport(
@@ -527,7 +590,9 @@ class LandscapeRunService:
                 f"{snapshot.isoformat()}; parse the caselist first (`caselist parse`)"
             )
         store = _ReadOnlyClassifications(self._classifications) if request.dry_run else self._classifications
+        started = self._timer()
         classified = await self._classifier_for(store, request).classify(reading)
+        placement = self._timer() - started
         if request.dry_run:
             # The read-only view dropped the cache write, so the counts must not report one.
             classified = dataclasses.replace(
@@ -544,6 +609,7 @@ class LandscapeRunService:
         if counts.model_items > allowed or (counts.model_held_back and not request.dry_run):
             raise ModelBudgetExceeded(counts.model_items, allowed, counts.model_held_back)
         # The two text caches are written in a dry run too, and nothing else is (`v1-e32-t30`).
+        started = self._timer()
         affs = (
             await self._aff.assignments(
                 reading=reading,
@@ -569,18 +635,13 @@ class LandscapeRunService:
             if self._texts is not None
             else None
         )
+        text_caches = self._timer() - started if self._aff is not None or self._texts is not None else None
         staleness = await LandscapeStalenessCheck(
             objects=self._objects, run_log=self._run_log, stale_after_days=self._stale_after_days
         ).check(request.caselist, report_date=self._today())
         snapshot_topics = await self._snapshot_topics(request.caselist, snapshot)
-        topic_range = next(
-            (
-                (one.effective_from, one.effective_to)
-                for one in resolved.topic.caselists
-                if one.covers(request.caselist, snapshot)
-            ),
-            None,
-        )
+        late = await self._late_disclosures(request.caselist, snapshot, reading.version)
+        topic_range = _topic_range(resolved.topic, request.caselist, snapshot)
         cards = landscape_cards(
             reading.sources,
             await self._parsed.read_occurrences(request.caselist, reading.version) or (),
@@ -607,19 +668,33 @@ class LandscapeRunService:
                 transition_plans=affs.transition,
                 snapshot_topics=snapshot_topics,
                 topic_range=topic_range,
+                tournament_entry_snapshots=reading.tournament_entry_snapshots,
+                late_disclosures=late,
             ),
             staleness,
         )
-        hits = scan_report(bundle.files, reading.disclosures, school_view_files=SCHOOL_VIEW_FILES)
-        pending = pending_hits(hits, self._acceptances.accepted(request.caselist))
-        scan = ScanResult(hits=hits, pending=pending, digest=hits_digest(pending))
+        # The pages the pilot will cut from schools.md, as it will send them (`v1-e32-t57`): any over
+        # ADR-0019's budget is named, in a dry run and a publish alike, and refuses nothing.
+        pages = measure_school_view(
+            bundle.files[SCHOOL_VIEW_FILE],
+            request.caselist,
+            budget=PAGE_BUDGET if self._page_budget is None else self._page_budget,
+        )
+        scanned = scan_bundle(bundle.files, reading.disclosures, school_view_files=SCHOOL_VIEW_FILES)
+        pending = pending_hits(scanned.hits, self._acceptances.accepted(request.caselist))
+        scan = ScanResult(
+            hits=scanned.hits, pending=pending, digest=hits_digest(pending), exempted=scanned.exempted
+        )
         directory = request.out or self._reports_dir / request.caselist / snapshot.isoformat()
         contents = {name: bundle.files[name].encode("utf-8") for name in BUNDLE_FILES}
         if not request.dry_run:
             _write_bundle(directory, contents)
         publish: PublishOutcome | None = None
+        publishing: float | None = None
         if request.publish:
+            started = self._timer()
             publish, scan = await self._publish(request, snapshot, directory, contents, scan)
+            publishing = self._timer() - started
         elif request.dry_run:
             publish = PublishOutcome(planned=_plan(request.caselist, snapshot, contents, None))
         return LandscapeRunResult(
@@ -650,7 +725,26 @@ class LandscapeRunService:
             plan_mechanism_words=mechanisms.words if mechanisms is not None else (),
             cards=cards,
             bundle_files={name: bundle.files[name] for name in BUNDLE_FILES},
+            pages=pages,
+            seconds=LandscapeRunSeconds(placement=placement, text_caches=text_caches, publish=publishing),
         )
+
+    async def _late_disclosures(self, caselist: str, snapshot: date, version: str) -> LateDisclosures | None:
+        """The snapshot's late disclosures for the report's line, counted as the script counts them
+        (`v1-e32-t51`); None when its range has no earlier topic of the caselist."""
+        topics = self._taxonomies.topic_map()
+        if topics.late_cut(caselist, snapshot) is None:
+            return None
+        counted = await count_late_disclosures(
+            store=self._parsed,
+            local=self._local,
+            suppression=self._suppression,
+            topic_map=topics,
+            caselist=caselist,
+            snapshot=snapshot,
+            version=version,
+        )
+        return counted.for_the_report()
 
     async def _snapshot(self, caselist: str, asked: date | None) -> date:
         known = await self._known_caselists()
@@ -766,13 +860,7 @@ class LandscapeRunService:
                     hits=scan.pending,
                 )
             )
-            scan = ScanResult(
-                hits=scan.hits,
-                pending=scan.pending,
-                digest=scan.digest,
-                accepted_now=True,
-                acceptance_log=str(log),
-            )
+            scan = dataclasses.replace(scan, accepted_now=True, acceptance_log=str(log))
         uploaded: list[str] = []
         for one in planned:
             if one.action is not PublishAction.UPLOAD:
@@ -847,3 +935,19 @@ class _ReadOnlyClassifications:
         self, caselist: str, topic_id: str, rows: Sequence[ReviewRow], *, suggestions: bool = False
     ) -> str:
         return DRY_RUN_QUEUE_LOCATION
+
+    async def write_placements(self, caselist: str, topic_id: str, rows: Sequence[PlacementRow]) -> str:
+        return DRY_RUN_PLACEMENTS_LOCATION
+
+
+def _topic_range(topic: Topic, caselist: str, snapshot: date) -> tuple[date, date] | None:
+    """The topic's range of `caselist` covering `snapshot`; for a snapshot only a tournament entry puts on
+    the topic (`v1-e32-t06`), the first range the topic has in the caselist after it; else None."""
+    covering = topic.range_covering(caselist, snapshot)
+    if covering is None:
+        covering = min(
+            (one for one in topic.caselists if one.caselist == caselist and one.effective_from > snapshot),
+            key=lambda one: one.effective_from,
+            default=None,
+        )
+    return (covering.effective_from, covering.effective_to) if covering is not None else None

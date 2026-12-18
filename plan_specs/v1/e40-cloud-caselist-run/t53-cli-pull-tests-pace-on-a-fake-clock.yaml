@@ -1,0 +1,76 @@
+# TASK v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock - The CLI pull tests pace on a shared fake clock, not the real one
+# Epic: E40 — Weekly Caselist Run in the Cloud | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+  annotations:
+    debate/title: "The CLI pull tests pace on a shared fake clock, not the real one"
+spec:
+  # Filed by the PM, 2026-12-16, from v1-e40-t51's follow-ups (the PM's review, 2026-12-14).
+  description: >-
+    v1-e40-t51 found the bucket-mode tests slept a real 0.5 s per request and moved them to a
+    paced clock through from_settings. The other CLI pull tests still pace on the real clock:
+    test_caselist_pull.py, test_caselist_pull_parses.py, test_caselist_pull_names_no_path.py and
+    test_caselist_runs.py in packages/debate_cli/tests/commands set
+    DEBATE_CASELIST__MIN_REQUEST_INTERVAL_SECONDS. Move the same wrapping into a shared fixture
+    and use it in those files and in bucket_mode, so no CLI pull test sleeps.
+  priority: 3
+  constraints:
+    packages:
+      - packages/debate_cli/tests
+    forbidden:
+      - A product code change
+      - Skipping or deselecting a test
+      - A per-test timeout
+  context:
+    - kind: TaskRef
+      name: v1-e40-t51-moto-lock-tests-hang-intermittently
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The four files and bucket_mode use one shared paced-clock fixture and make no
+        real-clock pacing sleep, by a guard test shown failing first; their wall time before
+        and after is recorded.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+spec:
+  description: >-
+    A shared fake-clock fixture paces every CLI pull test, so none sleeps on the real clock.
+  goalRef:
+    name: v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock
+  graph:
+    nodes:
+      - id: cli-pull-tests-pace-on-a-fake-clock
+        kind: Task
+        name: Pull tests on a fake clock
+        description: >-
+          A shared fake-clock fixture paces every CLI pull test, so none sleeps on the
+          real clock.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Pull tests on a fake clock tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests/commands, -k, caselist]
+status:
+  phase: Pending

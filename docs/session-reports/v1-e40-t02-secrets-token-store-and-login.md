@@ -803,3 +803,11 @@ Added by the PM. Nothing above is changed, and this section is not a review.
 | ac2, one scheduled login stores a token | NOT RUN | PASS | The first scheduled login, Wednesday 2026-10-28: the token secret's `LastChangedDate` 2026-10-28T03:00:40-05:00, 2 versions, and the login log's `"stored": true, "location": "Secrets Manager secret debate-dev-caselist-token"`. The run that followed (`20261028T110536Z`) completed in 56 minutes, landscape skipped as no landscape stage is installed |
 
 ac2's prod half follows the pilot's promotion, so the Goal stays `InProgress`.
+
+## PM correction (2026-12-17)
+
+Added by the PM from v1-e09-t29's section 9 (item 5). Nothing above is changed. The open ac2 row
+says prod's plan is `17 to add`. Apply A rode in #810's prod apply on 2026-11-03
+(`docs/runbooks/evidence-search.md`), so prod's plan at the promotion will not be 17 to add. This
+record does not say whether prod's `owner.auto.tfvars` named the secret writer and the run deployer
+then; the promotion's P10 step shows it, and that reading replaces the `17 to add` check.

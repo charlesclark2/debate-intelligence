@@ -1,0 +1,9 @@
+{
+  "policyVersion": "1.0",
+  "checkInstructions": {
+    "payee": "Whitefish Bay School District",
+    "memoLine": "Debate",
+    "deliveryRecipient": "Whitefish Bay High School's main office",
+    "deliveryAddress": "1200 East Fairmount Avenue, Whitefish Bay, WI 53217"
+  }
+}

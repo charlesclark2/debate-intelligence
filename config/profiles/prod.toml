@@ -33,10 +33,16 @@ region = "us-east-1"
 aws_profile = "debate-prod-evidence"
 
 [providers]
-# Only the providers this build has an adapter for: the registry refuses to build any search while
-# a name it cannot build is enabled (v1-e07-t01). Crossref and Semantic Scholar are added back by
-# the tasks that bring their adapters, v1-e07-t03 and v1-e07-t04 (v1-e08-t05).
-enabled = ["openalex", "rss"]
+# The same providers as dev, in the same order, for the same reasons (v1-e07-t13): an adapter in this
+# build and a live smoke passed on the operator's machine, Crossref, the Federal Register and GovInfo
+# on 2026-11-02, and Semantic Scholar its keyed smoke over HTTPS on 2026-12-02 (v1-e07-t20; enabled
+# here with v1-e07-t26). Semantic Scholar is last: without a key it is not built, so a keyless search
+# asks the same providers in the same order as before.
+# dev.toml's [providers] comment says what a machine without a contact email or a key sees. None
+# belongs in this file: each machine sets its own in the per-user file ~/.debate-research/prod.env,
+# the environment or an uncommitted .env. The government providers are still asked only on a topic
+# whose feed file lists them.
+enabled = ["openalex", "crossref", "rss", "federal_register", "govinfo", "semantic_scholar"]
 
 [http]
 per_host_interval_seconds = 1.0
@@ -44,13 +50,18 @@ request_timeout_seconds = 30.0
 
 [models]
 routing_file = "config/model_routing.prod.yaml"
-# Production spend ceiling per day, enforced by the E05 BudgetGuard: the coach's $50 a month over
-# thirty days, rounded down (v1-e05-t15).
-budget_usd_daily = 1.5
-# The coach's ceiling: $50 of model spend a calendar month in America/Chicago, across dev and prod.
-# The same $50 as dev's until the promotion, because only one environment calls models today; the
-# AWS Budgets alarm (v1-e05-t16) watches the account's real total.
-budget_usd_monthly = 50.0
+# The day's backstop: at most $10 of model spend per local day, enforced by the E05 BudgetGuard
+# (DAILY_BUDGET_BACKSTOP_USD, v1-e05-t22). A day may spend what the month below has accrued by then,
+# budget_usd_monthly x d / N on day d of an N-day month in America/Chicago, so unused days carry
+# forward; this keeps a runaway command late in a month from spending the carried balance in one day.
+# Setting it to anything but 10.0 fails test_settings_environments.py; change the documented backstop
+# first (docs/process/branching-and-environments.md).
+budget_usd_daily = 10.0
+# The coach's ceiling: $100 of model spend a calendar month in America/Chicago, in each profile
+# (the coach's decision of 2026-12-03, v1-e05-t21). The account's total is two profiles' worth, $200,
+# which the AWS Budgets alarm (v1-e05-t16) watches. Raising it above 100.0 fails
+# test_settings_environments.py.
+budget_usd_monthly = 100.0
 # The AWS profile every Bedrock call is signed with, never AWS_PROFILE (v1-e05-t08): the SSO profile
 # of DebateProdBedrockInvoker, as `terraform -chdir=infrastructure/envs/prod output bedrock_profile_name`
 # reports it, written here for the same reason as storage.s3.aws_profile. A name, not a secret.
@@ -72,3 +83,10 @@ api_enabled = true
 # weeklies only and 2021-22 to 2023-24 serve no archive, so neither is here. Never one of
 # sync_caselists: a profile naming a slug in both is refused at startup.
 backfile_caselists = ["hspolicy25", "hsld25", "hspolicy24", "hsld24"]
+
+[daily]
+# The coach's time zone (v1-e08-t25, the PM's ruling of 2026-11-12). A `daily` digest run with no
+# --date covers the 24 hours before the run and is dated, named and recorded as listed by the run's
+# date here. --date keeps whole UTC days. An IANA name; one the time zone database does not know
+# stops every command at startup, naming daily.time_zone.
+time_zone = "America/Chicago"

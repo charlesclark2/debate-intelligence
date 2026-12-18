@@ -12,15 +12,16 @@ four things in this order:
    invalid answer arrives as :class:`~debate_core.application.errors.InvalidModelOutput` carrying
    its problems and none of its values, whichever router produced it.
 3. **Repairs an invalid answer exactly once** with the registered `model.repair` prompt, on the same
-   task class route and parameters (ac4). The repair request carries the failed call's own prompt,
-   rendered by the registry exactly as the call was (same id, version and variables, unchanged and
-   never re-authored), followed by `model.repair`'s instructions with the schema and the filtered
-   problems (the PM's review of 2026-10-24). It never holds anything from the answer that failed.
-   An answer that never called the schema's tool is invalid output like any other and gets the
-   same one repair (ac5). So does a schema-valid answer that the call's `check` refuses: the
-   checks that need more than the schema, such as card selection offsets against their snapshot
-   (v1-e05-t06-card-selection-contract). Its problems are the check's, and like every problem
-   they hold no part of the answer.
+   task class route and parameters (ac4). Where a routing file gives the failed call's prompt a route of
+   its own, the repair goes on that route too (:func:`repaired_prompt_id`, v1-e09-t16). The repair
+   request carries the failed call's own prompt, rendered by the registry exactly as the call was (same
+   id, version and variables, unchanged and never re-authored), followed by `model.repair`'s
+   instructions with the schema and the filtered problems (the PM's review of 2026-10-24). It never
+   holds anything from the answer that failed. An answer that never called the schema's tool is invalid
+   output like any other and gets the same one repair (ac5). So does a schema-valid answer that the
+   call's `check` refuses: the checks that need more than the schema, such as card selection offsets
+   against their snapshot (v1-e05-t06-card-selection-contract). Its problems are the check's, and like
+   every problem they hold no part of the answer.
 4. **Raises** :class:`~debate_core.application.model_errors.ModelOutputError` with `attempts=2`
    when the repair is invalid too (ac2). There is no default, partial or best-effort result on any
    path, whatever the policy says (ac3).
@@ -41,6 +42,15 @@ another path (the PM's ruling of 2026-10-24).
 
 The guard logs the prompt id and version, the attempt number and the error count, never anything
 the model said and never a problem's message.
+
+**What a person sees** (v1-e08-t32). The CLI configures no logging handler, so Python's last-resort
+handler prints each WARNING record's bare message on stderr and nothing below WARNING. Each attempt
+that fails validation is :data:`FAILED_MESSAGE`, at WARNING, but its line is held until the call
+ends: an answer the repair saves is one WARNING line, :data:`REPAIRED_MESSAGE`, on the repair's
+attempt, and no `failed validation` line of its own. Until v1-e08-t32 the first attempt's line was
+written before the repair was asked and the repair's at INFO, so a repaired answer printed only
+`structured output failed validation` (the coach's first find, 2026-12-14). A repair that fails, or
+a call that raises, writes today's lines: one :data:`FAILED_MESSAGE` per failed attempt.
 """
 
 from __future__ import annotations
@@ -81,8 +91,11 @@ from debate_core.domain.prompt_spec import PromptSpec
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 
 __all__ = [
+    "FAILED_MESSAGE",
+    "REPAIRED_MESSAGE",
     "REPAIR_PROMPT_ID",
     "REPAIR_PROMPT_VERSION",
+    "AttemptCheck",
     "CatalogedPrompt",
     "OutputCheck",
     "PromptCatalog",
@@ -91,10 +104,17 @@ __all__ = [
     "StructuredResult",
     "missing_tool_call",
     "repair_prompt",
+    "repaired_prompt_id",
     "validate_model_output",
 ]
 
 logger = logging.getLogger(__name__)
+
+FAILED_MESSAGE: Final = "structured output failed validation"
+"""The line for an attempt that failed validation, when the call is not saved by its repair."""
+
+REPAIRED_MESSAGE: Final = "structured output failed validation and was repaired"
+"""The one line for an answer that failed validation and that the repair saved (v1-e08-t32)."""
 
 REPAIR_PROMPT_ID: Final = "model.repair"
 """The registered prompt a repair attempt runs (`prompts/model/repair.md`)."""
@@ -113,6 +133,14 @@ class RepairedSchema(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+
+type AttemptCheck[OutputT: BaseModel] = Callable[[OutputT, int], Sequence[OutputProblem]]
+"""An :data:`OutputCheck` also told which attempt it checks: 1 for the first answer, 2 for the repair's.
+
+For a caller whose rule differs by attempt (v1-e09-t10: a first `card.markup` answer whose own spans
+overlap is repaired, a repair answer's overlap is merged). An answer that does not fit the schema is
+never checked, so after one the check is told 2, the repair's number, not 1.
+"""
 
 type OutputCheck[OutputT: BaseModel] = Callable[[OutputT], Sequence[OutputProblem]]
 """What else a schema-valid answer must satisfy: its problems, empty when it may be used.
@@ -234,11 +262,14 @@ class StructuredOutputGuard:
         *,
         policy: ValidationPolicy,
         check: OutputCheck[OutputT] | None = None,
+        attempt_check: AttemptCheck[OutputT] | None = None,
     ) -> StructuredResult[OutputT]:
         """Run `prompt` as `task_class` and return a strictly valid instance of `schema`.
 
         With `check`, the instance must also pass it: an answer it finds problems with is repaired
-        and refused exactly as one that does not fit `schema`.
+        and refused exactly as one that does not fit `schema`. `attempt_check` is the same, and is also
+        told the attempt's number; a call passes one or the other, and `ValueError` is raised, before
+        any model call, when it passes both.
 
         Raises `PromptMismatchError` before any model call when `schema` or `task_class` is not
         what the prompt's registry entry declares, and the registry's `UnknownPromptError` when the
@@ -246,43 +277,56 @@ class StructuredOutputGuard:
         prompt, all before any model call. Raises :class:`ModelOutputError` when the answer and its one
         repair are both invalid. Every other router error passes through unchanged.
         """
+        if check is not None and attempt_check is not None:
+            raise ValueError("pass either check or attempt_check, not both")
         rendered = self._check_registration(task_class, prompt, schema)
         attempts: list[OutputAttempt] = []
         attempt_prompt = prompt
         problems: tuple[OutputProblem, ...] = ()
         model_id: str | None = None
-        for number in range(1, 2 + policy.max_repairs):
-            if number > 1:
-                attempt_prompt = repair_prompt(
-                    prompt, rendered, schema, problems, version=self._repair_version
-                )
-            try:
-                response = await self._router.generate_structured(task_class, attempt_prompt, schema, params)
-            except InvalidModelOutput as invalid:
-                problems = _described(invalid.problems)
-                model_id = invalid.model_id
-                usage = invalid.usage
-            else:
-                problems = tuple(check(response.output)) if check is not None else ()
-                usage = response.usage
-                if not problems:
-                    attempts.append(
-                        OutputAttempt(
-                            number, attempt_prompt.prompt_id, attempt_prompt.prompt_version, usage=usage
+        failures = _FailureLines(prompt)
+        try:
+            for number in range(1, 2 + policy.max_repairs):
+                if number > 1:
+                    attempt_prompt = repair_prompt(
+                        prompt, rendered, schema, problems, version=self._repair_version
+                    )
+                try:
+                    response = await self._router.generate_structured(
+                        task_class, attempt_prompt, schema, params
+                    )
+                except InvalidModelOutput as invalid:
+                    problems = _described(invalid.problems)
+                    model_id = invalid.model_id
+                    usage = invalid.usage
+                else:
+                    if attempt_check is not None:
+                        problems = tuple(attempt_check(response.output, number))
+                    else:
+                        problems = tuple(check(response.output)) if check is not None else ()
+                    usage = response.usage
+                    if not problems:
+                        attempts.append(
+                            OutputAttempt(
+                                number, attempt_prompt.prompt_id, attempt_prompt.prompt_version, usage=usage
+                            )
                         )
+                        if number > 1:
+                            _log(logging.WARNING, REPAIRED_MESSAGE, prompt, attempts)
+                        return StructuredResult(
+                            prompt=prompt, response=response, attempts=tuple(attempts), policy=policy
+                        )
+                    model_id = response.route.model_id
+                attempts.append(
+                    OutputAttempt.refused(
+                        number, attempt_prompt.prompt_id, attempt_prompt.prompt_version, problems, usage=usage
                     )
-                    if number > 1:
-                        _log(logging.INFO, "structured output repaired", prompt, attempts)
-                    return StructuredResult(
-                        prompt=prompt, response=response, attempts=tuple(attempts), policy=policy
-                    )
-                model_id = response.route.model_id
-            attempts.append(
-                OutputAttempt.refused(
-                    number, attempt_prompt.prompt_id, attempt_prompt.prompt_version, problems, usage=usage
                 )
-            )
-            _log(logging.WARNING, "structured output failed validation", prompt, attempts)
+                failures.failed(attempts)
+        except BaseException:
+            failures.log()
+            raise
+        failures.log()
         raise ModelOutputError(
             prompt.prompt_id,
             prompt.prompt_version,
@@ -347,6 +391,23 @@ def repair_prompt(
     )
 
 
+def repaired_prompt_id(prompt: ModelPrompt) -> str | None:
+    """The id of the prompt a `model.repair` call repairs; `None` for any other call (v1-e09-t16).
+
+    Read from the `failed_prompt` variable :func:`repair_prompt` sets, `<prompt id>@<version>`. The router
+    sends a repair on the route of the call it repairs when the routing file gives that prompt a route of
+    its own, so card.select's repair is answered by card.select's model, never another. A repair that
+    does not say what it repairs names nothing, and keeps the class route.
+    """
+    if prompt.prompt_id != REPAIR_PROMPT_ID:
+        return None
+    failed = prompt.variables.get("failed_prompt")
+    if not isinstance(failed, str):
+        return None
+    prompt_id, separator, version = failed.rpartition("@")
+    return prompt_id if separator and prompt_id and version else None
+
+
 def validate_model_output[OutputT: BaseModel](
     schema: type[OutputT],
     answer: object,
@@ -407,6 +468,29 @@ def _described(problems: Sequence[OutputProblem]) -> tuple[OutputProblem, ...]:
 
 def _schema_path(schema: type[BaseModel]) -> str:
     return f"{schema.__module__}.{schema.__qualname__}"
+
+
+class _FailureLines:
+    """The `failed validation` lines of one call, held until the call ends (v1-e08-t32).
+
+    A first answer that fails may yet be repaired, and then its line is not written: the repair's
+    one line, :data:`REPAIRED_MESSAGE`, says both. Any other ending (the repair invalid too, or a
+    call that raises) writes every held line, in order, with the records today's guard wrote.
+    """
+
+    def __init__(self, prompt: ModelPrompt) -> None:
+        self._prompt = prompt
+        self._held: list[tuple[OutputAttempt, ...]] = []
+
+    def failed(self, attempts: Sequence[OutputAttempt]) -> None:
+        """The latest of `attempts` failed validation: hold its line."""
+        self._held.append(tuple(attempts))
+
+    def log(self) -> None:
+        """Write every held line, once."""
+        held, self._held = self._held, []
+        for attempts in held:
+            _log(logging.WARNING, FAILED_MESSAGE, self._prompt, attempts)
 
 
 def _log(level: int, message: str, prompt: ModelPrompt, attempts: Sequence[OutputAttempt]) -> None:

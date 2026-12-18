@@ -259,14 +259,10 @@ deleted at the end of the step that restored it. Since `v1-e40-t21` the restore 
 `debate-research-restored-copy.json`, at the root of every copy it makes, before anything else, so a
 restore that stopped part-way leaves one too. The marker holds the environment, the bucket, the time
 of the restore and the build's tag, and never a school, a caselist or a path. The dev and prod data
-directories never hold one. The block searches your home folder (outside `~/Library` and the Trash)
-and `/tmp`, other than those two data directories, and prints two lists, each ending in its count:
-
-* **restored copies**: every directory holding the marker, at any depth;
-* **restored before the marker**: a directory holding `debate.sqlite3` three levels down or less with
-  no marker. A build before `v1-e40-t21` wrote none, so this is how a copy it restored is seen, for
-  example the hspolicy26 copy restored on dev.200. One restored deeper by such a build is not seen
-  ([What has no command yet](#what-has-no-command-yet), item 6).
+directories never hold one. The block lists every directory holding the marker, at any depth in your
+home folder (outside `~/Library` and the Trash) and `/tmp`, other than those two data directories, and
+ends with their count, `restored copies`. A copy restored without the marker, by a build before
+`v1-e40-t21`, is not listed ([What has no command yet](#what-has-no-command-yet), item 6).
 
 Reads only. The search walks your whole home folder: about a minute on the operator's Mac.
 
@@ -274,18 +270,20 @@ Reads only. The search walks your whole home folder: about a minute on the opera
 Where: your Mac, in the purge window
 ```bash
 find -H "$HOME" /tmp \( -path "$HOME/Library" -o -path "$HOME/.Trash" \) -prune -o -type f -name debate-research-restored-copy.json -print 2>/dev/null | sed 's|/debate-research-restored-copy.json$||' | grep -vxF -e "$HOME/.debate-research/dev" -e "$HOME/.debate-research/prod" | awk '{ print } END { print "restored copies: " NR }'
-find -H "$HOME" /tmp -maxdepth 3 \( -path "$HOME/Library" -o -path "$HOME/.Trash" \) -prune -o -name debate.sqlite3 -print 2>/dev/null | sed 's|/debate.sqlite3$||' | grep -vxF -e "$HOME/.debate-research/dev" -e "$HOME/.debate-research/prod" | while IFS= read -r FOUND; do [ -f "$FOUND/debate-research-restored-copy.json" ] || echo "$FOUND"; done | awk '{ print } END { print "restored before the marker: " NR }'
 ```
-Success looks like `restored copies: 0` and `restored before the marker: 0`. Each line above a count is
-a directory a step left behind; the marker in a restored copy says which environment and bucket it came
-from, and when (`cat <directory>/debate-research-restored-copy.json`). A `prod-publish-<date>` copy is deleted with the cutover runbook's block,
-[Deleting the copy](caselist-cutover.md#until-the-promotion-prod-is-published-by-hand); a copy another
+Success looks like `restored copies: 0`. Each line above the count is a directory a step left behind;
+the marker in a restored copy says which environment and bucket it came from, and when
+(`cat <directory>/debate-research-restored-copy.json`). A `prod-publish-<date>` copy is deleted with the
+cutover runbook's block, [8. Delete the copy](caselist-cutover.md#8-delete-the-copy); a copy another
 runbook restored, with that runbook's own deleting block. A directory no runbook names: stop, and tell
-the PM its last path part only. Run the block again until it prints `0`, then go on.
+the PM its last path part only. The same holds for any other directory you know of, outside the dev and
+prod data directories, that holds `debate.sqlite3`, such as a scratch store a `DEBATE_STORAGE__DATA_DIR`
+override left: the search does not list one without the marker, so stop, and tell the PM its last path
+part only. Run the block again until it prints `0`, then go on.
 
 ## Step 2 — Landscape school views
 
-The school views (`schools.csv` and `schools.md`) of every landscape bundle whose snapshot is dated
+The school views (`schools.csv`, `school_rounds.csv` and `schools.md`) of every landscape bundle whose snapshot is dated
 before `WINDOW_START` are deleted, locally and in the bucket, every version included, under the
 removal profile: the season leaving the window, and any earlier one a past purge missed. This is the
 same whether the season is now a backfile or not, and it is the one deletion every September has.
@@ -313,7 +311,7 @@ from pathlib import Path
 
 purge, data_dir = Path(sys.argv[1]), Path(sys.argv[2])
 window = date.fromisoformat(sys.argv[3])
-views = {"schools.csv", "schools.md"}
+views = {"schools.csv", "school_rounds.csv", "schools.md"}
 circuit_wide = {"report.md", "positions.csv", "top_cards.csv", "impact_cards.csv", "trends.csv"}
 
 def purged(key):
@@ -339,8 +337,9 @@ print(f"{len(doomed)} bucket version(s) and {len(local)} local file(s) to delete
 SCHOOLVIEWS
 fi
 ```
-Success looks like one `would delete` line per key and per local file, each a `schools.csv` or
-`schools.md` of a snapshot dated before `WINDOW_START`, then the counts. The number of bundles listed
+Success looks like one `would delete` line per key and per local file, each a `schools.csv`,
+`school_rounds.csv` (since `v1-e32-t54`) or `schools.md` of a snapshot dated before `WINDOW_START`,
+then the counts. The number of bundles listed
 is above zero wherever a landscape report was ever published: `0 bundle(s)` with nothing to delete
 means the listing found nothing at all, so check the bucket name before going on (in prod, where no
 report may have been published yet, it can be right). `0 bucket version(s) and 0 local file(s)` with
@@ -614,6 +613,11 @@ names for that year. It has no command either, and goes to the PM the same way.
 removal runbook's P3 reads it, and judged like step 3. The weekly run indexes its own caselists only,
 so an index holding a caselist step 3 would not keep is a finding. Reads only.
 
+**The backfile seasons** (PM note 2026-11-12, `v1-e39-t18`). A purged caselist that is also an
+offered earlier season has an index and a pointer of its own (`reports/tub/search/seasons/<season>.json`).
+Retire it by the evidence search runbook's "Backfile seasons": take it out of `backfile_seasons`,
+delete its pointer, then the removal runbook's P4 deletes its index's versions.
+
 **Operator command** (expected runtime seconds; reads only)
 Where: your Mac, in the purge window, after step 3
 ```bash
@@ -831,7 +835,7 @@ review in step 10. Nothing is deleted: a backfile goes by removal or a later pol
 ## Step 9 — The end of the environment
 
 **No working copy left.** Run [Step 1](#step-1--no-working-copy-left-on-this-mac)'s block again: it
-prints `restored copies: 0` and `restored before the marker: 0`. This purge restored nothing, so a directory it
+prints `restored copies: 0`. This purge restored nothing, so a directory it
 lists now was left by something else while the purge ran: deal with it as step 1 says.
 
 **The window's scratch directory** holds listings of keys and counts (slugs, dates, digests and
@@ -858,7 +862,7 @@ comment), counts only: no key, no path, no school, team code or name.
 
 | Environment | What | From |
 |---|---|---|
-| dev, prod | Data directories besides dev's and prod's, at the start and at the end | Steps 1 and 9 |
+| dev, prod | Restored copies, at the start and at the end | Steps 1 and 9 |
 | dev, prod | School-view bucket versions and local files deleted, and bundles listed | Step 2's dry run before and after |
 | dev, prod | The inventory's count line for `bucket`, `bundle` and `local` | Step 3 |
 | dev, prod | Each `PURGE` and `STOP` line, as printed (a slug, dates and counts), and what the PM ruled | Steps 3 and 4 |
@@ -900,9 +904,12 @@ around by hand here.
    caselist's alone.
 5. **Noncurrent versions under the rest of `reports/`, `uploads/` and `exports/`**, which no profile
    may list, so step 6 cannot check them.
-6. **A working copy restored before the marker is found by its database file**, three levels down: a
-   copy a build before `v1-e40-t21` restored deeper is not seen. Every copy restored since carries the
-   marker, which step 1 finds at any depth.
+6. **A working copy restored without the marker is not found**: builds before `v1-e40-t21` wrote none,
+   and the search for such a copy's `debate.sqlite3`, three levels down, went in `v1-e40-t23`, after the
+   operator's passes of 2026-10-31 and 2026-12-03 found none. `landscape report --restored-copy` refuses
+   such a copy. Nor is a directory holding `debate.sqlite3` that no restore made, such as a scratch store;
+   step 1 asks for any you know of. Every copy restored since `v1-e40-t21` carries the marker, which
+   step 1 finds at any depth.
 
 ## References
 

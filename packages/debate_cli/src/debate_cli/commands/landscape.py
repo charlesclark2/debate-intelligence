@@ -13,13 +13,14 @@ Every decision is :class:`~debate_core.application.landscape_run.LandscapeRunSer
 
 ## The bundle
 
-The run writes seven files, under `<data dir>/reports/landscape/<caselist>/<snapshot>/` unless
+The run writes eight files, under `<data dir>/reports/landscape/<caselist>/<snapshot>/` unless
 `--out` names a directory (`v1-e32-t12-landscape-cli-seven-files`):
 
 * **circuit-wide**, naming no school, team or debater: `v1-e32-t03`'s `report.md`, `positions.csv`
   and `top_cards.csv`, `v1-e32-t10`'s `impact_cards.csv`, and `v1-e32-t04`'s `trends.csv`;
 * **school view**, naming each disclosing school and team code as disclosed: `v1-e32-t04`'s
-  `schools.csv` and `schools.md`.
+  `schools.csv` and `schools.md`, and `v1-e32-t54`'s `school_rounds.csv`, which with `schools.md`
+  names the tournament, round and side of each round under each team's positions.
 
 `--help`, the human output and `--json`'s `bundle` mark each file one or the other, read from
 :data:`~debate_core.application.landscape_report.CIRCUIT_WIDE_FILES` and
@@ -35,6 +36,17 @@ of the caselist failed or stopped on an error (`v1-e34-t32`), the line ends with
 sentence, :meth:`~debate_core.application.landscape_staleness.FailedSyncRun.sentence`, and `--json`'s
 `staleness.failed_run` holds the run id and the failed stages' names or the error's class, as the hook
 holds them: never a stage's reason or the error's message, which can name a school or a path.
+
+## The school view's pages against the page budget
+
+Every run measures each page the search pilot will cut from `schools.md` (`v1-e32-t57`): the view's
+front page, each school, each team and each position, as its body's bytes and a 28,672-byte frame for
+the site's header, script and stylesheet. The `PAGES:` line says that none reaches ADR-0019's 153,600
+bytes, with the largest page's and the largest position page's bytes, or names each page that does, for
+the terminal. `--json`'s `pages` holds the budget, the frame, the pages measured, each page over the
+budget (`over_budget`: its kind, heading, school and bytes) and the largest page's and position page's
+bytes. A page over the budget is published all the same: the dry run before a publish is where the
+operator stops and asks the PM (the runbook's step 3).
 
 ## `--publish`
 
@@ -85,10 +97,13 @@ state stays in the data directory, where a deleted copy cannot take it: the clas
 review queue, the plan-text and analytic-text caches, the scan acceptances, the model cassettes and
 usage log, and the bundle. `--json`'s `restored_copy` names the copy, `null` without one. Refused, exit
 `2`, for the data directory, a directory inside it or holding it, one inside a checkout, one that is no
-directory, a copy holding no weekly manifest of the caselist, and a copy whose newest parsed directory of
-it is not this build's parser version. In bucket mode `--publish` without it is refused, exit `1`, with
-the runbook in the hint (`docs/runbooks/landscape-report-from-the-cloud-run.md`): the data directory's
-newest snapshot is not the newest week. A dry run, and a report kept on this machine, need no copy.
+directory, a directory with no `debate-research-restored-copy.json` at its root (`RESTORED_COPY_UNMARKED`,
+`v1-e40-t23`: the marker every copy the restore makes holds, checked before the copy is read, the bucket
+asked or the run lock taken), a copy holding no weekly manifest of the caselist, and a copy whose newest
+parsed directory of it is not this build's parser version. In bucket mode `--publish` without it is
+refused, exit `1`, with the runbook in the hint (`docs/runbooks/landscape-report-from-the-cloud-run.md`):
+the data directory's newest snapshot is not the newest week. A dry run, and a report kept on this machine,
+need no copy.
 
 ## Exit codes
 
@@ -165,6 +180,34 @@ prints its rows by label kind and its second labels by kind. It reads no card, a
 nothing, so it takes no `--breakdown`, no `--route` and no `--model-mode record`
 (`CHECK_SAMPLE_ASKS_NO_MODEL`).
 
+Every mode reads the sample through its guard (`v1-e32-t58`,
+:mod:`debate_core.application.coach_sample_labels_file`): before anything else, the file's SHA-256 must be
+the one its sidecar, `<sample>.sha256`, records. Only the coach's sitting writes the two, the file first. A
+file that differs is refused, exit `1` (`LABELS_FILE_CHANGED`), naming both digests shortened, the sidecar
+and the command that writes it; so is a file with no sidecar (`LABELS_DIGEST_MISSING`, whose hint gives the
+one-time step that records it) and a sidecar that is not one line of a digest and a name
+(`LABELS_DIGEST_UNREADABLE`).
+
+The held-out sample (`v1-e32-t50`) is a second sample drawn by the first's rule sharing no card with it, its
+rows file's header marked `"holdout": true`. `--holdout-sample`, `--holdout-sample-rows` and
+`--holdout-snapshot` evaluate it beside the first sample (`--sample`, `--sample-rows`, `--snapshot`), each
+replayed at its own snapshot: `data.first_sample` and `data.holdout` hold the two summaries, and
+`data.holdout.drawn_from` the snapshot, version directory and parser the holdout was drawn from. The bar reads
+the holdout's pipeline (`data.bar_reads_sample`): exit `0` when both stages ran to the end, every scan of both
+is clean and the holdout meets the bar. A pair that shares a card or a document is refused. The holdout is
+reported as counts and scores only, so `--breakdown` refuses it, given either way
+(`HOLDOUT_COUNTS_ONLY`); a recording takes one sample, so `--model-mode record` with `--holdout-*` is
+refused (`HOLDOUT_RECORDS_ALONE`), and the holdout is recorded alone as `--sample`. `--check-sample` reads a
+holdout given as `--sample`, and says so in `data.holdout`.
+
+`--holdout-scan-hits` (the PM's ruling of 2026-11-14) lists a holdout's own scan hits, given as `--sample`,
+for this terminal only. The scan reads every cassette of the prompt, so the listing keeps the holdout's: the
+cassettes whose cards its replay sent, and the repairs whose failed prompt holds them. Each hit is numbered,
+with its text, field, kind, marks and words, and no row, outcome or answer. It replays only, and takes no
+`--json`, `--breakdown`, `--check-sample`, `--model-mode record` or `--holdout-*`
+(`HOLDOUT_HITS_TERMINAL_ONLY`). A rows file not marked a holdout is refused, as is a batch with no cassette
+among those the scan reads. A pipe gets the counts, never the words.
+
 `--route <task class>` (`v1-e32-t43`) measures the same cards on another generative route of the routing
 file: that route's model and settings answer the prompt's `high_volume` calls, for the router and the
 budget guard alike, and the cassettes are recorded to and replayed and scanned from
@@ -172,18 +215,32 @@ budget guard alike, and the cassettes are recorded to and replayed and scanned f
 never replaces or is served as another's. `data.route` names the route that answered. `landscape
 cassettes --route` lists and deletes that directory's cassettes. A route that answers no prompt
 (`embeddings`, `rerank`) is refused, exit `2` (`ROUTE_NOT_GENERATIVE`).
+
+`--blocks` (`v1-e32-t66`) measures the block stage instead: each labelled card the matcher left for review is
+asked about in its block (the cards in file order within its deciding section, or the whole document where
+no section over it holds a placed card), by `landscape.classify_block`, from the block's headings and tags
+alone. Every card the block leaves for review is asked about in the same calls, whole blocks to a call, at
+most 20 cards a call. A labelled card the headings place surely is scored on that, as the pipeline scores it.
+The scores, scans and exit code are the evaluation's own; `data.blocks` adds the block prompt's id and what
+its stage was given, as counts. The cassettes are the block prompt's, beside the classify prompt's in the
+route's directory. It reads the first sample only: a rows file marked holdout is refused
+(`EVALUATION_REFUSED`), and so are `--breakdown`, `--check-sample`, `--holdout-scan-hits` and
+`--holdout-*` with it (`BLOCKS_FIRST_SAMPLE_ALONE`). `--max-cost <USD>` holds any evaluation's model spend to
+that much: a call that could take it past is refused before it is made, and the run ends there.
 """
 
 from __future__ import annotations
 
 import asyncio
 import dataclasses
+import io
+import json
 import shlex
 import sys
 from datetime import date
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Any, Final, NoReturn
+from typing import Annotated, Any, Final, NoReturn, TextIO, cast
 
 import typer
 from typer.core import TyperOption
@@ -192,17 +249,24 @@ from debate_cli.bucket_lock import run_holding_the_bucket_lock
 from debate_cli.context import CliContext, cli_context, command_name
 from debate_cli.exit_codes import ExitCode
 from debate_cli.options.bucket_environment import CONFIRM_PROD_FLAG, SYNCABLE_ENVIRONMENTS
+from debate_cli.options.budget import MaxCost, with_max_cost
 from debate_cli.options.landscape_config import landscape_config_dir
 from debate_cli.options.snapshot_date import parse_snapshot_date
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, OutputMode
 from debate_core.application.analytic_texts import AnalyticTextCounts
+from debate_core.application.caselist.landscape_stage import BucketStateUse
+from debate_core.application.coach_sample_labels_file import read_labels_file
 from debate_core.application.errors import error_code_of
+from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID
 from debate_core.application.landscape_model_evaluation import (
     BAR_READS,
     TARGET_ACCURACY,
+    BlockShape,
     CoachSampleCheck,
     EvaluationBreakdown,
     FormatEvaluation,
+    SampleFiles,
+    SamplesBeside,
 )
 from debate_core.application.landscape_model_stage import (
     CLASSIFICATION_TASK_CLASS,
@@ -216,6 +280,7 @@ from debate_core.application.landscape_restored_copy import (
     RESTORED_COPY_FLAG,
     publish_refusal,
     restored_copy_refusal,
+    unmarked_copy_refusal,
 )
 from debate_core.application.landscape_run import (
     LandscapeModelMode,
@@ -229,17 +294,33 @@ from debate_core.application.plan_texts import PlanTextCounts
 from debate_core.application.settings import Environment, Settings, find_repository_root
 from debate_core.arguments.landscape.evaluation_breakdown import (
     CardBreakdown,
+    GenericAnswers,
     LabelledScore,
     Score,
     confusion,
     deterministic_counts,
+    labelled_as,
     outcomes_by_label_kind,
     refusals_by_label,
     second_label_counts,
     weighted_accuracy,
 )
+from debate_core.arguments.landscape.holdout_scan import HoldoutScanHits
 from debate_core.arguments.landscape.model_stage import NameScan
-from debate_core.arguments.landscape.scan_hits import ScanHit, hit_counts, mark_counts
+from debate_core.arguments.landscape.scan_hits import (
+    MARKS_THAT_SET_A_HIT_ASIDE,
+    ScanHit,
+    hit_counts,
+    mark_counts,
+    sets_aside,
+)
+from debate_core.domain.landscape_classification import Stance
+from debate_core.domain.landscape_pages import (
+    PAGE_FRAME_ALLOWANCE,
+    LandscapePage,
+    PageSize,
+    SchoolViewPageSizes,
+)
 from debate_core.domain.landscape_trends import LandscapeTrends, TrendLabel
 from debate_core.domain.model_contracts import TaskClass
 
@@ -356,8 +437,8 @@ def report(
             RESTORED_COPY_FLAG,
             file_okay=False,
             help="Read the caselist's cards from this copy restored from the bucket "
-            "(`caselist restore-run-state --with-sources`); the landscape's own state stays in the data "
-            "directory. Required to publish in bucket mode.",
+            "(`caselist restore-run-state --with-sources`), which holds the restore's marker; the "
+            "landscape's own state stays in the data directory. Required to publish in bucket mode.",
         ),
     ] = None,
     json_output: Annotated[
@@ -386,7 +467,7 @@ def report(
         model_mode=model_mode,
         max_model_items=max_model_items,
     )
-    service = cli.services.landscape_run(
+    service = cli.services.landscape_hand_report(
         config_dir=landscape_config_dir(config_dir), with_bucket=publish, restored_copy=copy
     )
     try:
@@ -397,7 +478,9 @@ def report(
         )
     except LandscapeRequestRefused as refused:
         _end(cli, ctx, _usage_failure(refused))
-    payload = run_summary(result, settings, restored_copy=copy)
+    payload = run_summary(result, settings, restored_copy=copy) | {
+        "bucket_state": _bucket_state_json(service.bucket_state)
+    }
     failure = _publish_failure(result, payload, ctx)
     if failure is None or not cli.output.is_json:
         cli.output.success(command_name(ctx), payload, display=_display(result, settings))
@@ -460,6 +543,42 @@ def evaluate(
             "asks no model and reads no card.",
         ),
     ] = False,
+    holdout_sample: Annotated[
+        Path | None,
+        typer.Option(
+            "--holdout-sample",
+            exists=True,
+            dir_okay=False,
+            help="The coach's held-out sample CSV, evaluated beside --sample as counts and scores only.",
+        ),
+    ] = None,
+    holdout_sample_rows: Annotated[
+        Path | None,
+        typer.Option(
+            "--holdout-sample-rows", exists=True, dir_okay=False, help="The held-out sample's rows file."
+        ),
+    ] = None,
+    holdout_snapshot: Annotated[
+        str | None,
+        typer.Option("--holdout-snapshot", help="The held-out sample's snapshot, YYYY-MM-DD."),
+    ] = None,
+    holdout_scan_hits: Annotated[
+        bool,
+        typer.Option(
+            "--holdout-scan-hits",
+            help="Replay only: the held-out sample's own scan hits, given as --sample, listed in this "
+            "terminal only; no row, outcome or answer.",
+        ),
+    ] = False,
+    blocks: Annotated[
+        bool,
+        typer.Option(
+            "--blocks",
+            help="Measure the block stage (landscape.classify_block): each labelled card left for review is "
+            "asked about in its block, from its headings and tags in file order. The first sample only.",
+        ),
+    ] = False,
+    max_cost: MaxCost = None,
     json_output: Annotated[
         bool, typer.Option("--json", help="Write one machine-readable JSON object to stdout.")
     ] = False,
@@ -468,26 +587,98 @@ def evaluate(
     cli = cli_context(ctx)
     if json_output and not cli.output.is_json:
         cli.output = CliOutput(OutputMode.JSON, verbose=cli.output.verbose)
+    if max_cost is not None:
+        cli.services.override("settings", with_max_cost(cli.services.settings, max_cost))
+    labels, holdout = (
+        io.StringIO(read_labels_file(sample), newline=""),
+        (holdout_sample, holdout_sample_rows, holdout_snapshot),
+    )
+    if blocks:
+        return _evaluate_blocks(
+            cli,
+            ctx,
+            caselist,
+            (labels, sample_rows, snapshot),
+            config_dir,
+            route=route,
+            recording=model_mode is EvaluationMode.RECORD,
+            alone=not (breakdown or check_sample or holdout_scan_hits) and holdout == (None, None, None),
+        )
+    if holdout_scan_hits:
+        return _holdout_scan_hits(
+            cli,
+            ctx,
+            caselist,
+            (labels, sample_rows, snapshot),
+            config_dir,
+            route=route,
+            alone=not (breakdown or check_sample or json_output or cli.output.is_json)
+            and model_mode is EvaluationMode.REPLAY
+            and holdout == (None, None, None),
+        )
     if check_sample:
         return _check_sample(
             cli,
             ctx,
             caselist,
-            (sample, sample_rows),
+            (labels, sample_rows),
             snapshot,
             config_dir,
-            alone=not breakdown and route is None and model_mode is EvaluationMode.REPLAY,
+            alone=not breakdown
+            and route is None
+            and model_mode is EvaluationMode.REPLAY
+            and holdout == (None, None, None),
         )
-    if breakdown and model_mode is EvaluationMode.RECORD:
-        _end(cli, ctx, _BREAKDOWN_RECORDS_NOTHING)
-    refusal = _route_refusal(route) or (_policy_refusal() if model_mode is EvaluationMode.RECORD else None)
+    if holdout != (None, None, None):
+        return _evaluate_beside(
+            cli,
+            ctx,
+            caselist,
+            (labels, sample_rows, snapshot),
+            holdout,
+            config_dir,
+            refusal=(_HOLDOUT_COUNTS_ONLY if breakdown else None)
+            or (_HOLDOUT_RECORDS_ALONE if model_mode is EvaluationMode.RECORD else None)
+            or _route_refusal(route),
+            route=route,
+        )
+    _evaluate_first_sample(
+        cli,
+        ctx,
+        caselist,
+        (labels, sample_rows, snapshot),
+        config_dir,
+        route=route,
+        recording=model_mode is EvaluationMode.RECORD,
+        breakdown=breakdown,
+    )
+
+
+def _evaluate_first_sample(
+    cli: CliContext,
+    ctx: typer.Context,
+    caselist: str,
+    files: tuple[TextIO, Path, str | None],
+    config_dir: Path | None,
+    *,
+    route: TaskClass | None,
+    recording: bool,
+    breakdown: bool,
+) -> None:
+    """One sample evaluated, recorded or replayed, and broken down card by card with `--breakdown`."""
+    labels, sample_rows, snapshot = files
+    refusal = (
+        (_BREAKDOWN_RECORDS_NOTHING if breakdown and recording else None)
+        or _route_refusal(route)
+        or (_policy_refusal() if recording else None)
+    )
     if refusal is not None:
         _end(cli, ctx, refusal)
     service = cli.services.landscape_evaluation(
-        config_dir=landscape_config_dir(config_dir), record=model_mode is EvaluationMode.RECORD, route=route
+        config_dir=landscape_config_dir(config_dir), record=recording, route=route
     )
     through = parse_snapshot_date(snapshot) if snapshot else None
-    with sample.open(encoding="utf-8", newline="") as labels, sample_rows.open(encoding="utf-8") as rows:
+    with sample_rows.open(encoding="utf-8") as rows:
         broken_down = (
             asyncio.run(service.break_down(caselist, labels, rows, snapshot=through)) if breakdown else None
         )
@@ -501,11 +692,262 @@ def evaluate(
     if broken_down is not None:
         payload["breakdown"] = breakdown_summary(broken_down)
         display = "\n".join([display, *_breakdown_lines(broken_down), *_hit_lines(broken_down)])
-    passed = result.stopped is None and result.meets_target and result.scans_clean
-    if passed or not cli.output.is_json:
+    _finish(
+        cli,
+        ctx,
+        payload,
+        display,
+        None
+        if result.stopped is None and result.meets_target and result.scans_clean
+        else _evaluation_failure(result, payload),
+    )
+
+
+_BLOCKS_FIRST_SAMPLE_ALONE: Final = CommandFailure(
+    code="BLOCKS_FIRST_SAMPLE_ALONE",
+    message="--blocks measures the block stage on one sample, the first, recorded or replayed; it takes no "
+    "--breakdown, no --check-sample, no --holdout-scan-hits and no --holdout-sample",
+    exit_code=ExitCode.USAGE_ERROR,
+    hint="Give the first sample as --sample and --sample-rows, with --blocks and, if needed, --route.",
+)
+
+
+def _evaluate_blocks(
+    cli: CliContext,
+    ctx: typer.Context,
+    caselist: str,
+    files: tuple[TextIO, Path, str | None],
+    config_dir: Path | None,
+    *,
+    route: TaskClass | None,
+    recording: bool,
+    alone: bool,
+) -> None:
+    """`--blocks` (`v1-e32-t66`): the block stage on the first sample, scored per card as the per-card
+    stage is, with its shape under `data.blocks`. Its exit code reads the same bar and scans."""
+    refusal = (
+        (None if alone else _BLOCKS_FIRST_SAMPLE_ALONE)
+        or _route_refusal(route)
+        or (_policy_refusal() if recording else None)
+    )
+    if refusal is not None:
+        _end(cli, ctx, refusal)
+    labels, sample_rows, snapshot = files
+    service = cli.services.landscape_evaluation(
+        config_dir=landscape_config_dir(config_dir), record=recording, route=route
+    )
+    through = parse_snapshot_date(snapshot) if snapshot else None
+    with sample_rows.open(encoding="utf-8") as rows:
+        found = asyncio.run(service.evaluate_blocks(caselist, labels, rows, snapshot=through))
+    result = found.evaluation
+    payload = evaluation_summary(result, route=route)
+    payload["blocks"] = block_shape_summary(found.shape)
+    _finish(
+        cli,
+        ctx,
+        payload,
+        "\n".join([_evaluation_display(result), _block_shape_line(found.shape)]),
+        None
+        if result.stopped is None and result.meets_target and result.scans_clean
+        else _evaluation_failure(result, payload),
+    )
+
+
+def block_shape_summary(shape: BlockShape) -> dict[str, JsonValue]:
+    """`data.blocks` of a `--blocks` evaluation: the block prompt and what its stage was given, as counts."""
+    return {"prompt_id": CLASSIFY_BLOCK_PROMPT_ID, **dataclasses.asdict(shape)}
+
+
+def _block_shape_line(shape: BlockShape) -> str:
+    return (
+        f"Blocks: {shape.blocks}, showing {shape.cards_shown} card(s) and asking about "
+        f"{shape.cards_asked} in {shape.calls_planned} call(s); {shape.labelled_left_for_review} labelled "
+        f"card(s) asked in their block, {shape.labelled_placed_by_headings} scored on their headings; "
+        f"{shape.blocks_in_more_than_one_stretch} block(s) in more than one stretch of the file."
+    )
+
+
+def _finish(
+    cli: CliContext,
+    ctx: typer.Context,
+    payload: dict[str, JsonValue],
+    display: str,
+    failure: CommandFailure | None,
+) -> None:
+    """Print the summary (in JSON, only when it passed: a failure carries it in its details), then end on the
+    failure if there is one."""
+    if failure is None or not cli.output.is_json:
         cli.output.success(command_name(ctx), payload, display=display)
-    if not passed:
-        _end(cli, ctx, _evaluation_failure(result, payload))
+    if failure is not None:
+        _end(cli, ctx, failure)
+
+
+_HOLDOUT_COUNTS_ONLY: Final = CommandFailure(
+    code="HOLDOUT_COUNTS_ONLY",
+    message="the held-out sample is reported as counts and scores only, never broken down card by card; "
+    "--breakdown takes no --holdout-sample",
+    exit_code=ExitCode.USAGE_ERROR,
+    hint="Drop --breakdown; break down only the first sample, on its own.",
+)
+
+_HOLDOUT_RECORDS_ALONE: Final = CommandFailure(
+    code="HOLDOUT_RECORDS_ALONE",
+    message="a recording asks about one sample's cards; --model-mode record takes no --holdout-sample",
+    exit_code=ExitCode.USAGE_ERROR,
+    hint="Record the held-out sample alone, as --sample, then evaluate the two side by side in replay.",
+)
+
+_HOLDOUT_NEEDS_ITS_FILES: Final = CommandFailure(
+    code="HOLDOUT_NEEDS_ITS_FILES",
+    message="the held-out sample needs --holdout-sample, --holdout-sample-rows and --holdout-snapshot "
+    "together",
+    exit_code=ExitCode.USAGE_ERROR,
+    hint="Give all three, or none.",
+)
+
+_HOLDOUT_HITS_ALONE: Final = CommandFailure(
+    code="HOLDOUT_HITS_TERMINAL_ONLY",
+    message="--holdout-scan-hits lists the held-out sample's scan hits in this terminal only, from a replay; "
+    "it takes no --json, no --breakdown, no --check-sample, no --model-mode record and no --holdout-sample",
+    exit_code=ExitCode.USAGE_ERROR,
+    hint="Give the holdout as --sample and --sample-rows, with --holdout-scan-hits and, if needed, --route.",
+)
+
+
+def _holdout_scan_hits(
+    cli: CliContext,
+    ctx: typer.Context,
+    caselist: str,
+    files: tuple[TextIO, Path, str | None],
+    config_dir: Path | None,
+    *,
+    route: TaskClass | None,
+    alone: bool,
+) -> None:
+    """`--holdout-scan-hits`: the held-out sample's own scan hits, numbered, for this terminal only
+    (`v1-e32-t50`, the PM's ruling of 2026-11-14). The operator judges each by number."""
+    refusal = None if alone else _HOLDOUT_HITS_ALONE
+    if refusal is not None or (refusal := _route_refusal(route)) is not None:
+        _end(cli, ctx, refusal)
+    labels, sample_rows, snapshot = files
+    service = cli.services.landscape_evaluation(
+        config_dir=landscape_config_dir(config_dir), record=False, route=route
+    )
+    with sample_rows.open(encoding="utf-8") as rows:
+        listed = asyncio.run(
+            service.holdout_scan_hits(
+                caselist, labels, rows, snapshot=parse_snapshot_date(snapshot) if snapshot else None
+            )
+        )
+    payload: dict[str, JsonValue] = {
+        "hits": len(listed.hits),
+        "left": listed.left,
+        "input_batches": listed.input_batches,
+        "cassettes": listed.cassettes,
+        "repair_cassettes": listed.repair_cassettes,
+    }
+    cli.output.success(command_name(ctx), payload, display="\n".join(holdout_hit_lines(listed)))
+
+
+def holdout_hit_lines(listed: HoldoutScanHits) -> list[str]:
+    """The held-out sample's own hits, one numbered line each, for a terminal; a count of them withheld
+    otherwise. A line names the text, the field, the kind, the marks and the words: no row, outcome or
+    answer."""
+    head = (
+        f"The held-out sample's own texts: {listed.input_batches} input batch(es), {listed.cassettes} "
+        f"cassette(s), {listed.repair_cassettes} repair cassette(s). {len(listed.hits)} scan hit(s), "
+        f"{listed.left} with no mark that sets a hit aside. No model was asked."
+    )
+    if not listed.hits:
+        return [head]
+    if not _stdout_is_a_terminal():
+        return [head, f"{len(listed.hits)} scan hit(s) withheld: stdout is not a terminal. Run it in one."]
+    lines = [head, "", HITS_NOTICE]
+    for number, hit in enumerate(listed.hits, start=1):
+        marked = " (a team's name)" if hit.team_name else ""
+        vocabulary = " (a taxonomy word)" if hit.in_taxonomy else ""
+        key = " (a JSON key)" if hit.json_key else ""
+        sent = " (in the cards sent)" if hit.in_input else ""
+        left = "" if sets_aside(hit) else " (no mark sets it aside)"
+        lines.append(
+            f"  {number}. {hit.text} | {hit.where.value} | {hit.kind.value}{marked}{vocabulary}{key}{sent}"
+            f"{left} | ... {hit.before} [{hit.matched}] {hit.after} ..."
+        )
+    return lines
+
+
+BAR_READS_SAMPLE: Final = "holdout"
+"""Which sample the bar is read on when both are evaluated: the held-out one (`v1-e32-t50`)."""
+
+
+def _evaluate_beside(
+    cli: CliContext,
+    ctx: typer.Context,
+    caselist: str,
+    first: tuple[TextIO, Path, str | None],
+    holdout: tuple[Path | None, Path | None, str | None],
+    config_dir: Path | None,
+    *,
+    refusal: CommandFailure | None,
+    route: TaskClass | None,
+) -> None:
+    """The first sample and the held-out one, evaluated side by side in replay (`v1-e32-t50`)."""
+    holdout_sample, holdout_rows, holdout_snapshot = holdout
+    if holdout_sample is None or holdout_rows is None or holdout_snapshot is None:
+        _end(cli, ctx, _HOLDOUT_NEEDS_ITS_FILES)
+    if refusal is not None:
+        _end(cli, ctx, refusal)
+    labels, first_rows, first_snapshot = first
+    held_out = io.StringIO(read_labels_file(holdout_sample), newline="")
+    service = cli.services.landscape_evaluation(
+        config_dir=landscape_config_dir(config_dir), record=False, route=route
+    )
+    with first_rows.open(encoding="utf-8") as rows, holdout_rows.open(encoding="utf-8") as held_out_rows:
+        beside = asyncio.run(
+            service.evaluate_beside(
+                caselist,
+                SampleFiles(
+                    labels, list(rows), parse_snapshot_date(first_snapshot) if first_snapshot else None
+                ),
+                SampleFiles(held_out, list(held_out_rows), parse_snapshot_date(holdout_snapshot)),
+            )
+        )
+    payload = beside_summary(beside, route=route)
+    _finish(cli, ctx, payload, _beside_display(beside), _beside_failure(beside, payload))
+
+
+def beside_summary(beside: SamplesBeside, *, route: TaskClass | None = None) -> dict[str, JsonValue]:
+    """`data` of an evaluation with the held-out sample: the two summaries side by side, and what the
+    holdout was drawn from. Counts and scores only, as every summary is."""
+    drawn = cast(dict[str, JsonValue], json.loads(json.dumps(dict(beside.drawn_from))))
+    return {
+        "bar_reads_sample": BAR_READS_SAMPLE,
+        "first_sample": evaluation_summary(beside.first_sample, route=route),
+        "holdout": {**evaluation_summary(beside.holdout, route=route), "drawn_from": drawn},
+    }
+
+
+def _beside_display(beside: SamplesBeside) -> str:
+    return "\n".join(
+        [
+            "The first sample:",
+            _evaluation_display(beside.first_sample),
+            "The held-out sample (the bar reads its pipeline):",
+            _evaluation_display(beside.holdout),
+        ]
+    )
+
+
+def _beside_failure(beside: SamplesBeside, payload: dict[str, JsonValue]) -> CommandFailure | None:
+    """Why the evaluation with the holdout failed: a name either sample's scans found, then a stage either
+    stopped, then the holdout under the bar; None when it passed."""
+    both = (beside.first_sample, beside.holdout)
+    judged = (
+        next((one for one in both if not one.scans_clean), None)
+        or next((one for one in both if one.stopped is not None), None)
+        or (beside.holdout if not beside.holdout.meets_target else None)
+    )
+    return None if judged is None else _evaluation_failure(judged, payload)
 
 
 _BREAKDOWN_RECORDS_NOTHING: Final = CommandFailure(
@@ -543,7 +985,7 @@ def _check_sample(
     cli: CliContext,
     ctx: typer.Context,
     caselist: str,
-    files: tuple[Path, Path],
+    files: tuple[TextIO, Path],
     snapshot: str | None,
     config_dir: Path | None,
     *,
@@ -552,10 +994,10 @@ def _check_sample(
     """`--check-sample`: the sample read as the evaluation reads it and counted, with no model asked."""
     if not alone:
         _end(cli, ctx, _CHECK_SAMPLE_ALONE)
+    labels, sample_rows = files
     service = cli.services.landscape_evaluation(config_dir=landscape_config_dir(config_dir), record=False)
-    sample, sample_rows = files
     through = parse_snapshot_date(snapshot) if snapshot else None
-    with sample.open(encoding="utf-8", newline="") as labels, sample_rows.open(encoding="utf-8") as rows:
+    with sample_rows.open(encoding="utf-8") as rows:
         checked = asyncio.run(service.check_sample(caselist, labels, rows, snapshot=through))
     cli.output.success(
         command_name(ctx), sample_check_summary(checked), display=_sample_check_display(checked)
@@ -575,16 +1017,20 @@ def sample_check_summary(checked: CoachSampleCheck) -> dict[str, JsonValue]:
             "rows": sum(checked.second_labels.values()),
             "by_kind": dict(checked.second_labels),
         },
+        "by_stance": dict(checked.by_stance),
+        **({"holdout": True} if checked.holdout else {}),
     }
 
 
 def _sample_check_display(checked: CoachSampleCheck) -> str:
     kinds = ", ".join(f"{kind} {count}" for kind, count in checked.by_label_kind.items())
     second = ", ".join(f"{kind} {count}" for kind, count in checked.second_labels.items())
+    stances = ", ".join(f"{stance} {count}" for stance, count in checked.by_stance.items())
     return (
         f"The coach's sample reads against {checked.topic_id} {checked.taxonomy_version} "
         f"({checked.caselist}, snapshot {checked.snapshot.isoformat()}): {checked.labelled} labelled row(s); "
-        f"by the label's kind: {kinds}. Second labels: {sum(checked.second_labels.values())}"
+        f"by the label's kind: {kinds}; by the label's stance: {stances}. "
+        f"Second labels: {sum(checked.second_labels.values())}"
         f"{f' ({second})' if second else ''}. No model was asked."
     )
 
@@ -609,6 +1055,7 @@ def breakdown_summary(result: EvaluationBreakdown) -> dict[str, JsonValue]:
             for label, answer, count in confusion(result.cards)
         ],
         "wrong_answers_naming_a_related_position": sum(card.related for card in result.cards),
+        "generic_answers": _generic_json(result.generic_answers),
         "second_label": dict(second_label_counts(result.cards)),
         "model_set": _score_json(result.model_set),
         "deterministic": dict(deterministic_counts(result.cards)),
@@ -637,6 +1084,17 @@ def breakdown_summary(result: EvaluationBreakdown) -> dict[str, JsonValue]:
     }
 
 
+def _generic_json(found: GenericAnswers) -> dict[str, JsonValue]:
+    """The model's answers naming a generic position, on their own (`v1-e32-t49`): counts and row numbers."""
+    return {
+        "answers": found.answers,
+        "above_threshold": found.above_threshold,
+        "correct": found.correct,
+        "wrong": found.wrong,
+        "named_label_rows": list(found.named_label_rows),
+    }
+
+
 def _score_json(score: Score) -> dict[str, JsonValue]:
     return {
         "cards": score.cards,
@@ -653,10 +1111,13 @@ def _card_json(card: CardBreakdown) -> dict[str, JsonValue]:
         "stratum": card.stratum,
         "label": card.label,
         "label_kind": card.label_kind,
+        "stance": card.stance.value,
         "also": card.also,
+        "also_stance": card.also_stance.value,
         "outcome": card.outcome.value,
         "refusal": card.refusal,
         "answer": card.answer,
+        "answer_stance": card.answer_stance.value if card.answer_stance is not None else None,
         "confidence": card.confidence,
         "batch": card.batch,
         "related": card.related,
@@ -667,6 +1128,7 @@ def _card_json(card: CardBreakdown) -> dict[str, JsonValue]:
             "method": placed.method,
             "confidence": placed.confidence,
             "sent_to_model": placed.sent_to_model,
+            "stance": placed.stance.value if placed.stance is not None else None,
         },
     }
 
@@ -751,7 +1213,11 @@ def _score_line(score: Score) -> str:
 
 
 def _card_line(card: CardBreakdown) -> str:
-    answer = "no answer" if card.answer is None else f"{card.answer} {card.confidence:.2f}"
+    answer = (
+        "no answer"
+        if card.answer is None
+        else f"{labelled_as(card.answer, card.answer_stance or Stance.READS)} {card.confidence:.2f}"
+    )
     outcome = f"{card.outcome.value} {card.refusal}" if card.refusal else card.outcome.value
     placed = card.deterministic
     if placed is None:
@@ -763,7 +1229,8 @@ def _card_line(card: CardBreakdown) -> str:
     sent = "" if placed is None else (", sent" if placed.sent_to_model else ", not sent")
     batch = "" if card.batch is None else f", batch {card.batch}"
     return (
-        f"row {card.sample_row}, {card.stratum}: {card.label} ({card.label_kind}) -> {outcome}, {answer}"
+        f"row {card.sample_row}, {card.stratum}: {labelled_as(card.label, card.stance)} ({card.label_kind}) "
+        f"-> {outcome}, {answer}"
         f"{batch}; headings {headings}{sent}"
     )
 
@@ -830,6 +1297,7 @@ def evaluation_summary(result: FormatEvaluation, *, route: TaskClass | None = No
                 "team_codes": scan.team_codes,
                 "other_names": scan.other_names,
                 "clean": scan.clean,
+                "set_aside": dict(scan.set_aside),
             }
             for name, scan in (
                 ("prompt_inputs", result.sent),
@@ -882,10 +1350,25 @@ def _evaluation_display(result: FormatEvaluation) -> str:
 
 
 def _scan_line(scan: NameScan) -> str:
+    """A scan's counts, and the texts `clean` set aside when there are any (`v1-e32-t44`)."""
+    set_aside = scan.set_aside.get("texts", 0)
+    marks = ", ".join(
+        f"{_MARK_NAMES.get(mark, mark)} {scan.set_aside.get(mark, 0)}" for mark in MARKS_THAT_SET_A_HIT_ASIDE
+    )
     return (
         f"{scan.texts} text(s), {scan.schools} naming a school, {scan.team_codes} a team code, "
         f"{scan.other_names} a tournament"
+        + (
+            f" ({set_aside} set aside as clean: {scan.set_aside.get('hits', 0)} hit(s), each a JSON key's "
+            f"name or a taxonomy word; {marks})"
+            if set_aside
+            else ""
+        )
     )
+
+
+_MARK_NAMES: Final = {"json_key": "a JSON key", "in_taxonomy": "a taxonomy word"}
+"""How the display names each mark `clean` trusts, as the hit listing does."""
 
 
 def _evaluation_failure(result: FormatEvaluation, payload: dict[str, JsonValue]) -> CommandFailure:
@@ -902,7 +1385,7 @@ def _evaluation_failure(result: FormatEvaluation, payload: dict[str, JsonValue])
     if not result.scans_clean:
         message = (
             "the scan found a school, team code or tournament in the prompt inputs, the cassettes or the "
-            "repair cassettes"
+            "repair cassettes that no mark sets aside as a JSON key's name or a taxonomy word"
         )
     elif stopped is not None:
         failure = CommandFailure.from_exception(stopped)
@@ -995,7 +1478,9 @@ def _environment_refusal(
 def _copy_refusal(
     settings: Settings, copy: Path | None, *, publish: bool, dry_run: bool
 ) -> CommandFailure | None:
-    """A `--restored-copy` that is no copy; in bucket mode, a publish without one (`v1-e40-t17`)."""
+    """A `--restored-copy` that is no copy (`v1-e40-t17`) or holds no marker (`v1-e40-t23`); in bucket mode,
+    a publish without one (`v1-e40-t17`). Each is refused before the copy is read, the bucket asked or the
+    run lock taken."""
     environment = settings.environment.value
     if copy is not None and (reason := restored_copy_refusal(copy, data_dir=settings.storage.data_dir)):
         return CommandFailure(
@@ -1004,6 +1489,17 @@ def _copy_refusal(
             exit_code=ExitCode.USAGE_ERROR,
             details={"environment": environment},
             hint="Name the directory `caselist restore-run-state --into` restored, beside the data dir.",
+        )
+    if copy is not None and (reason := unmarked_copy_refusal(copy)):
+        return CommandFailure(
+            code="RESTORED_COPY_UNMARKED",
+            message=f"{RESTORED_COPY_FLAG} names no restored copy: {reason}",
+            exit_code=ExitCode.USAGE_ERROR,
+            details={"environment": environment},
+            hint=(
+                "Restore a copy with `caselist restore-run-state --into <copy> --with-sources`, which marks "
+                f"every copy it makes, and parse it: {LANDSCAPE_RUNBOOK}."
+            ),
         )
     reason = publish_refusal(
         run_state=settings.caselist.run_state,
@@ -1020,6 +1516,21 @@ def _copy_refusal(
         details={"environment": environment},
         hint=f"Restore a copy, parse it, and publish from it: {LANDSCAPE_RUNBOOK}.",
     )
+
+
+def _bucket_state_json(use: BucketStateUse | None) -> JsonValue:
+    """What a report from a restored copy in bucket mode did with the bucket's landscape state
+    (`v1-e40-t19`): `null` for any other report."""
+    if use is None:
+        return None
+    restored, saved = use.restored, use.saved
+    return {
+        "seeded": use.seeded,
+        "cache_entries_restored": restored.cache.entries if restored is not None else None,
+        "cache_entries_saved": saved.cache_entries_saved if saved is not None else None,
+        "cache_entries_replaced": saved.cache_entries_replaced if saved is not None else None,
+        "files_saved": saved.files_saved if saved is not None else None,
+    }
 
 
 def _usage_failure(refused: LandscapeRequestRefused) -> CommandFailure:
@@ -1125,6 +1636,7 @@ def run_summary(
     header = result.report.header
     unclassified = result.report.unclassified
     queue = result.classification.review_queue.counts
+    listed = result.classification.placements.counts
     publish = result.publish
     return {
         "caselist": result.caselist,
@@ -1165,6 +1677,14 @@ def run_summary(
             "rows_by_label": dict(_trend_counts(result.trends)),
             "held_back_by_team_floor": result.trends.held_back,
         },
+        "tournament_entry_snapshots": [
+            cast("JsonValue", one.model_dump(mode="json")) for one in result.trends.partial_windows
+        ],
+        **(
+            {"late_disclosures": cast("JsonValue", header.late_disclosures.model_dump(mode="json"))}
+            if header.late_disclosures is not None
+            else {}
+        ),
         "school_view": {
             "schools": result.schools.schools,
             "team_codes": result.schools.teams,
@@ -1197,6 +1717,13 @@ def run_summary(
             "location": result.classification.review_queue_location,
             "order": result.classification.review_queue_order,
         },
+        "placements": {
+            "rows": listed.rows,
+            "placed_rows": listed.placed_rows,
+            "none_rows": listed.none_rows,
+            "left_out_below_minimum_teams": listed.left_out_below_minimum_teams,
+            "location": result.classification.placements_location,
+        },
         "text_caches": {
             "plan_texts": _text_cache(result.plan_texts),
             "analytic_texts": _text_cache(result.analytic_texts.read if result.analytic_texts else None),
@@ -1225,7 +1752,11 @@ def run_summary(
             "digest": result.scan.digest,
             "accepted_now": result.scan.accepted_now,
             "acceptance_log": result.scan.acceptance_log,
+            "exempted": [
+                {"file": one.file, "term": one.term, "lines": one.lines} for one in result.scan.exempted
+            ],
         },
+        "pages": _pages_json(result.pages),
         "publish": None
         if publish is None
         else {
@@ -1332,10 +1863,13 @@ def _display(result: LandscapeRunResult, settings: Settings) -> str:
         f"Review queue: {result.classification.review_queue.counts.rows} rows "
         f"({result.classification.review_queue_location}).",
         *([result.classification.review_queue_order] if result.classification.review_queue_order else []),
+        f"Placements listing: {result.classification.placements.counts.rows} rows "
+        f"({result.classification.placements_location}).",
         _trends_line(result.trends),
         f"School view: {result.schools.schools} school(s), {result.schools.teams} team code(s), "
         f"{len(result.schools.rows)} row(s).",
         _staleness_line(result),
+        *_pages_lines(result.pages),
         *_bundle_lines(result),
     ]
     scan = result.scan
@@ -1349,6 +1883,9 @@ def _display(result: LandscapeRunResult, settings: Settings) -> str:
         + f": {hit.line}"
         for hit in scan.hits
     ]
+    if scan.exempted:
+        passed_over = "; ".join(f"{one.file} {one.term!r} {one.lines} line(s)" for one in scan.exempted)
+        lines.append(f"Passed over, the report's own fixed lines a tournament is in (no hit): {passed_over}.")
     if scan.accepted_now:
         lines.append(
             f"Accepted {len(scan.pending)} hit(s) under digest {scan.digest}; "
@@ -1371,6 +1908,51 @@ def _display(result: LandscapeRunResult, settings: Settings) -> str:
             else "Nothing uploaded."
         )
     return "\n".join(lines)
+
+
+def _pages_json(sizes: SchoolViewPageSizes) -> dict[str, JsonValue]:
+    """`data.pages` (`v1-e32-t57`): the budget, the frame allowance, how many pages were measured, each
+    page over the budget by kind, heading and bytes, and the largest page's and position page's bytes."""
+    largest, position = sizes.largest, sizes.largest_position
+    return {
+        "budget": sizes.budget,
+        "frame_allowance": PAGE_FRAME_ALLOWANCE,
+        "checked": len(sizes.pages),
+        "over_budget": [
+            {"kind": page.kind.value, "page": page.page, "school": page.school, "bytes": page.bytes}
+            for page in sizes.over_budget
+        ],
+        "largest": None if largest is None else {"kind": largest.kind.value, "bytes": largest.bytes},
+        "largest_position": None if position is None else {"page": position.page, "bytes": position.bytes},
+    }
+
+
+def _pages_lines(sizes: SchoolViewPageSizes) -> list[str]:
+    """The `PAGES:` line, then each page over the budget by name, for a terminal (`v1-e32-t57`)."""
+    measured = f"ADR-0019's {sizes.budget:,} bytes (a page's body and a {PAGE_FRAME_ALLOWANCE:,}-byte frame)"
+    over = sizes.over_budget
+    if not over:
+        largest, position = sizes.largest, sizes.largest_position
+        most = "" if largest is None else f"; the largest is {_page_kind(largest)} at {largest.bytes:,} bytes"
+        positions = "" if position is None else f", the largest position page {position.bytes:,} bytes"
+        return [f"PAGES: none of {len(sizes.pages)} school-view pages reaches {measured}{most}{positions}."]
+    return [
+        f"PAGES: {len(over)} of {len(sizes.pages)} school-view pages reach {measured}, named below; "
+        "nothing is refused for it.",
+        *(f"  {_page_name(page)}: {page.bytes:,} bytes" for page in over),
+    ]
+
+
+def _page_kind(page: PageSize) -> str:
+    return "the front page" if page.kind is LandscapePage.SCHOOL_VIEW else f"a {page.kind.value} page"
+
+
+def _page_name(page: PageSize) -> str:
+    if page.kind is LandscapePage.SCHOOL_VIEW:
+        return "the school view's front page"
+    if page.kind is LandscapePage.TEAM:
+        return f"team {page.page} of {page.school}"
+    return f"{page.kind.value} {page.page}"
 
 
 def _staleness_line(result: LandscapeRunResult) -> str:

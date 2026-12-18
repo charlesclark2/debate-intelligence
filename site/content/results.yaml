@@ -107,6 +107,68 @@ results:
     placing: state qualifying leg
     students: [Marianna Troicki]
 
+  # West Bend Challenger, from Charlie on 2026-11-14. Off the schedule since that day.
+  - tournament: West Bend Challenger
+    date: 2026-11-07
+    event: policy
+    division: varsity
+    placing: first place
+    students: [Yvette Nikolova, Astrid Clauss]
+
+  - tournament: West Bend Challenger
+    date: 2026-11-07
+    event: policy
+    division: varsity
+    placing: state qualifying leg
+    students: [Yvette Nikolova, Astrid Clauss]
+
+  - tournament: West Bend Challenger
+    date: 2026-11-07
+    event: policy
+    division: varsity
+    placing: third speaker
+    students: [Astrid Clauss]
+
+  # Badgerland, from Charlie on 2026-11-14. Off the schedule since that day.
+  - tournament: Badgerland
+    date: 2026-11-13
+    end: 2026-11-14
+    event: policy
+    division: varsity
+    placing: first place
+    students: [Yvette Nikolova, Astrid Clauss]
+
+  - tournament: Badgerland
+    date: 2026-11-13
+    end: 2026-11-14
+    event: policy
+    division: varsity
+    placing: state qualifying leg
+    students: [Yvette Nikolova, Astrid Clauss]
+
+  - tournament: Badgerland
+    date: 2026-11-13
+    end: 2026-11-14
+    event: policy
+    division: varsity
+    placing: third speaker
+    students: [Astrid Clauss]
+
+  # Brookfield East, from Charlie on 2026-12-03. Off the schedule since that day.
+  - tournament: Brookfield East High School
+    date: 2026-11-21
+    event: lincoln-douglas
+    division: varsity
+    placing: state qualifying leg
+    students: [Anya Prakash]
+
+  - tournament: Brookfield East High School
+    date: 2026-11-21
+    event: policy
+    division: varsity
+    placing: third speaker
+    students: [Yvette Nikolova]
+
   # Whitefish Bay (Blue Dukes), from Charlie on 2026-12-14. Off the schedule since 2026-12-14.
   - tournament: Whitefish Bay home tournament
     date: 2026-12-05
@@ -143,30 +205,6 @@ results:
     placing: third place
     students: [Ian Hubbard, Julia Sample]
 
-  # Badgerland, West Bend and Brookfield East, from Charlie on 2026-12-14.
-  - tournament: Badgerland
-    date: 2026-11-13
-    end: 2026-11-14
-    event: policy
-    division: varsity
-    placing: first place
-    students: [Astrid Clauss, Yvette Nikolova]
-
-  - tournament: West Bend High School
-    date: 2026-11-07
-    event: policy
-    division: varsity
-    placing: first place
-    students: [Astrid Clauss, Yvette Nikolova]
-
-  - tournament: Brookfield East High School
-    date: 2026-11-21
-    event: lincoln-douglas
-    division: varsity
-    placing: third speaker
-    students: [Anya Prakash]
-
-  # Policy speaker awards, from Charlie on 2026-12-14 (policy version 1.4, v1-e37-t17).
   - tournament: Whitefish Bay home tournament
     date: 2026-12-05
     event: policy
@@ -174,24 +212,10 @@ results:
     placing: third speaker
     students: [Ian Hubbard]
 
-  - tournament: Badgerland
-    date: 2026-11-13
-    end: 2026-11-14
-    event: policy
-    division: varsity
-    placing: third speaker
-    students: [Astrid Clauss]
-
-  - tournament: West Bend High School
-    date: 2026-11-07
-    event: policy
-    division: varsity
-    placing: third speaker
-    students: [Astrid Clauss]
-
+  # Brookfield East, from Charlie on 2026-12-14.
   - tournament: Brookfield East High School
     date: 2026-11-21
-    event: policy
+    event: lincoln-douglas
     division: varsity
     placing: third speaker
-    students: [Yvette Nikolova]
+    students: [Anya Prakash]

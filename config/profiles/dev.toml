@@ -13,7 +13,7 @@
 # the polite-pool contact address come from the environment or from an uncommitted .env; see
 # .env.example.
 #
-# The channel values below — which models dev routes to and the daily budget — are owned by
+# The channel values below — which models dev routes to and the model budgets — are owned by
 # v1-e01-t09-dev-prerelease-channel. An installed dev pre-release carries this file inside its
 # wheel, so a build reads the profile it was built with, and it defaults to DEBATE_ENV=dev when
 # DEBATE_ENV is unset.
@@ -41,10 +41,38 @@ region = "us-east-1"
 aws_profile = "debate-dev-evidence"
 
 [providers]
-# Only the providers this build has an adapter for: the registry refuses to build any search while
-# a name it cannot build is enabled (v1-e07-t01). Crossref and Semantic Scholar are added back by
-# the tasks that bring their adapters, v1-e07-t03 and v1-e07-t04 (v1-e08-t05).
-enabled = ["openalex", "rss"]
+# Only providers this build has an adapter for and whose live smoke has passed on the operator's
+# machine (v1-e07-t13): the registry refuses to build any search while a name it cannot build is
+# enabled (v1-e07-t01). Crossref, the Federal Register and GovInfo passed theirs on 2026-11-02, and
+# Semantic Scholar its keyed smoke, over HTTPS, on 2026-12-02 (v1-e07-t20). GDELT has no adapter in
+# this build. Google News is the one exception, on dev only: the PM turned it on before its live smoke
+# was recorded, for the military AI topic's Blake Tournament cutting (v1-e07-t09, 2026-12-12); prod
+# does not enable it.
+#
+# None of them needs anything in this file, and nothing secret may go here. Each machine sets its
+# own in the per-user file ~/.debate-research/dev.env, the environment or an uncommitted .env
+# (docs/guides/provider-credentials.md):
+# * crossref: DEBATE_PROVIDERS__CONTACT_EMAIL puts it in Crossref's polite pool, 3 queries a
+#   second. Without one it uses the public pool, 1 query a second; an expanded search's last
+#   queries can then come back "not asked: the public pool allows 1 query a second", which the
+#   search footer prints, and the search is partial.
+# * federal_register and govinfo are asked only by a search whose --topic lists them under
+#   government_providers in config/feeds/ (today the NHI Policy topic); enabling them here does not
+#   widen that. The Federal Register takes no key. GovInfo needs DEBATE_PROVIDERS__API_DATA_GOV_KEY;
+#   without one a search on such a topic names "govinfo: not configured" with its cure and does not
+#   count it as partial.
+# * semantic_scholar needs each student's own DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY: Semantic
+#   Scholar throttles keyless requests (HTTP 429, "apply for a key"), so without a key it is not
+#   asked. Every search then names "semantic_scholar: not configured" with its cure, a key through
+#   the form on semanticscholar.org/product/api, and does not count it as partial. Prod enables it
+#   too, last as here (v1-e07-t26). It is asked over HTTPS only.
+# * google_news needs nothing here either. It asks Google News's RSS search only while a topic file in
+#   config/feeds/ turns it on (today military-ai.yaml), and then on every search, as the feeds are read
+#   on every search. It is asked nothing but the search feed: an item reaches the results when its
+#   link decodes to the publisher's URL, or when its headline is in that publisher's own configured
+#   feed as the feed cache last read it, so a machine's first search after a fresh install matches no
+#   headline (v1-e07-t09). Last, so the other providers keep their order.
+enabled = ["openalex", "crossref", "rss", "federal_register", "govinfo", "semantic_scholar", "google_news"]
 
 [http]
 # Slower than prod on purpose: dev is where a new adapter's first, wrong version runs.
@@ -54,20 +82,48 @@ request_timeout_seconds = 30.0
 [models]
 # Cheaper models than prod for every text class; see the file's own header.
 routing_file = "config/model_routing.dev.yaml"
-# The documented dev cap: at most $2 of model spend per day, enforced by the E05 BudgetGuard. It is
-# the capped landscape sample's allowance (the PM's ruling of 2026-10-27, v1-e05-t15), above prod's
-# $1.50 on purpose: dev is where the first live pass runs. Raising it above 2.0 fails
-# test_settings_environments.py; change the documented cap first
-# (docs/process/branching-and-environments.md).
-budget_usd_daily = 2.0
-# The coach's ceiling: $50 of model spend a calendar month in America/Chicago, across dev and prod
-# (v1-e05-t15). Both profiles set the whole $50 until the promotion, because only one environment
-# calls models today; the AWS Budgets alarm (v1-e05-t16) watches the account's real total.
-budget_usd_monthly = 50.0
+# The day's backstop: at most $10 of model spend per local day, enforced by the E05 BudgetGuard
+# (DAILY_BUDGET_BACKSTOP_USD, v1-e05-t22). A day may spend what the month below has accrued by then,
+# budget_usd_monthly x d / N on day d of an N-day month in America/Chicago, so unused days carry
+# forward; this keeps a runaway command late in a month from spending the carried balance in one day.
+# Setting it to anything but 10.0 fails test_settings_environments.py; change the documented backstop
+# first (docs/process/branching-and-environments.md).
+budget_usd_daily = 10.0
+# The coach's ceiling: $100 of model spend a calendar month in America/Chicago, in each profile
+# (the coach's decision of 2026-12-03, v1-e05-t21). The account's total is two profiles' worth, $200,
+# which the AWS Budgets alarm (v1-e05-t16) watches. Raising it above 100.0 fails
+# test_settings_environments.py.
+budget_usd_monthly = 100.0
 # The AWS profile every Bedrock call is signed with, never AWS_PROFILE (v1-e05-t08): the SSO profile
 # of DebateDevBedrockInvoker, as `terraform -chdir=infrastructure/envs/dev output bedrock_profile_name`
 # reports it, written here for the same reason as storage.s3.aws_profile. A name, not a secret.
 aws_profile = "debate-dev-bedrock"
+# card_select_version: the card.select version `cut` selects with in dev (v1-e09-t16, the PM's ruling of
+# 2026-12-14). Left unset, dev would select with 1.1.0, the version config/promoted.yaml pins, as prod
+# does. Prod's settings refuse it. Set to 1.2.0 by the PM's ruling of 2026-12-15: on the golden
+# evaluation's held-out split, 1.2.0 at effort high (card.select's route in model_routing.dev.yaml) was the
+# one candidate whose selection F1 beat the 1.1.0 hybrid's with the paired interval above zero
+# (docs/data/card-span-select-candidates.md). Provisional: if the next dev recordings put 1.2.0 high's
+# selection F1 below the hybrid's held-out 0.5688, the PM reverts this line and that effort.
+card_select_version = "1.2.0"
+# card_select_typed_version: the card.select version `cut` and `search --auto-cut` select with when the
+# card's type is known (v1-e09-t17, the PM's rulings Q17 A and Q18 A of 2026-12-17). Set to 1.4.0, which
+# gives card.select the coach's guidance for the type: paired against 1.2.0 at high over three samples
+# each, selection F1 rose +0.068 over the 30 golden cards and no type fell more than 0.05, so it went by
+# Q1 B (docs/data/card-type-guidance-experiment.md, which records its known limits). A cut whose type is
+# not known keeps card_select_version, unchanged. Prod's settings refuse it.
+card_select_typed_version = "1.4.0"
+# card_markup_version: the card.markup version `cut` marks up with in dev (v1-e09-t13, the PM's ruling of
+# 2026-12-15, Q7). Unset, so dev marks up with 1.1.0, the version config/promoted.yaml pins, as prod does.
+# It is set to 1.3.0, with card.markup's route in model_routing.dev.yaml, only when the operator's held-out
+# recording of 1.3.0 on Sonnet 5.5 passes the task's rule (Q6). Prod's settings refuse it.
+# cite_choose_version: the cite.choose version `cut` asks to choose a cite's author and date among those
+# harvested and write its quals (v1-e09-t20, the PM's ruling of 2026-12-15, Q8). Prod's settings refuse it.
+# Set to 1.0.0 because the operator's recordings of 2026-12-17 passed ac2's rule (Q10): on the 30 golden
+# cards the cite score rose 0.648 to 0.761, +0.113 [+0.064, +0.164], and quals are present on 18 cards
+# against 4 (docs/data/cite-accuracy.md). Every field it changes has the source `model`, never verified;
+# a build before v1-e09-t20 refuses a card or DOCX manifest that carries one. About $0.005 a cut card.
+cite_choose_version = "1.0.0"
 
 [caselist]
 # The E34 gate of docs/policies/caselist-data-use.md. Off by default in
@@ -100,3 +156,10 @@ backfile_caselists = ["hspolicy25", "hsld25", "hspolicy24", "hsld24"]
 # the Mac's last scheduled run, and the seed comes next (docs/runbooks/caselist-cutover.md). A
 # command that only reads the bucket, or does not touch it, is unchanged.
 run_state = "bucket"
+
+[daily]
+# The coach's time zone (v1-e08-t25, the PM's ruling of 2026-11-12). A `daily` digest run with no
+# --date covers the 24 hours before the run and is dated, named and recorded as listed by the run's
+# date here. --date keeps whole UTC days. An IANA name; one the time zone database does not know
+# stops every command at startup, naming daily.time_zone.
+time_zone = "America/Chicago"

@@ -270,12 +270,12 @@ describe('an invalid entry fails the build, naming the entry and the field', () 
     [
       'an event that does not exist',
       editEntry('lakeshore-2026', (block) => block.replace('[policy, lincoln-douglas, public-forum]', '[public-forum, congress]')),
-      /tournament "lakeshore-2026" \(entry 5\), field events: "congress" is not an event/,
+      /tournament "lakeshore-2026" \(entry 5\), field events: names an event that is not in content\/events\.yaml\. Use an event's id exactly as that file writes it/,
     ],
     [
       'a misspelt field',
       editEntry('granite-falls-2026', (block) => block.replace('    notes:', '    note:')),
-      /tournament "granite-falls-2026" \(entry 3\), field note: is not a field a tournament has/,
+      /tournament "granite-falls-2026" \(entry 3\), a field at line 55: is not a field a tournament has/,
     ],
     [
       'a conditional entry with no condition',
@@ -300,7 +300,7 @@ describe('an invalid entry fails the build, naming the entry and the field', () 
     [
       'an id without the year',
       editEntry('granite-falls-2026', (block) => block.replace('id: granite-falls-2026', 'id: granite-falls')),
-      /tournament "granite-falls" \(entry 3\), field id: must be lower case words joined by hyphens, ending in the year/,
+      /tournament entry 3, field id: must be lower case words joined by hyphens, ending in the year/,
     ],
     [
       'a placeholder instead of a value',
@@ -323,7 +323,7 @@ describe('an invalid entry fails the build, naming the entry and the field', () 
       ),
     })
     expect(loadError(directory)).toMatch(
-      /tournament "lantern-hill-home-2026" \(entry 3\), field id: "lantern-hill-home-2026" is already used by tournament "lantern-hill-home-2026" \(entry 1\)/,
+      /tournament "lantern-hill-home-2026" \(entry 3\), field id: is already used by tournament "lantern-hill-home-2026" \(entry 1\)/,
     )
   })
 })
@@ -339,31 +339,34 @@ describe('the publishing policy rejects what may never be written in tournament 
     [
       'an email address in the notes',
       editEntry('granite-falls-2026', (block) => block.replace('notes: Varsity only.', 'notes: Questions to jordan.parent@example.com.')),
-      /tournament "granite-falls-2026" \(entry 3\), field notes: publishes the email address "jordan\.parent@example\.com"/,
+      /tournament "granite-falls-2026" \(entry 3\), field notes: publishes an email address at line 55, column 25, which is not in the allowlist/,
     ],
     [
       'a phone number in the place',
       editEntry('northwoods-2026', (block) => block.replace('where: Wausau, Wisconsin', 'where: Wausau, Wisconsin. Call 414-555-0142')),
-      /tournament "northwoods-2026" \(entry 7\), field where: publishes what looks like a phone number \("414-555-0142"\)/,
+      /tournament "northwoods-2026" \(entry 7\), field where: publishes what looks like a phone number at line 93, column 36\./,
     ],
     [
       'a student name in the notes',
       editEntry('granite-falls-2026', (block) => block.replace('notes: Varsity only.', 'notes: Varsity only. Taylor Brooks drives.')),
-      /tournament "granite-falls-2026" \(entry 3\), field notes: names "Taylor Brooks"/,
+      /tournament "granite-falls-2026" \(entry 3\), field notes: names something at line 55, column 26 \(13 characters of capitalised words\)/,
     ],
     [
       'a student name in a condition',
       editEntry('lantern-hill-home-2026', (block) => block.replace('Our team hosts this tournament.', 'Our team hosts this tournament with Quinn Harlow.')),
-      /tournament "lantern-hill-home-2026" \(entry 1\), field condition: names "Quinn Harlow"/,
+      /tournament "lantern-hill-home-2026" \(entry 1\), field condition: names something at line 35, column 43 \(12 characters of capitalised words\)/,
     ],
     [
       'a student name as the tournament name',
       editEntry('granite-falls-2026', (block) => block.replace('name: Granite Falls Round Robin', 'name: Granite Falls Round Robin with Rowan Ellis')),
-      /tournament "granite-falls-2026" \(entry 3\), field name: names "Rowan Ellis"/,
+      /tournament "granite-falls-2026" \(entry 3\), field name: names something at line 47, column 42 \(11 characters of capitalised words\)/,
     ],
   ])('%s', (_name, edit, expected) => {
     vi.stubEnv('SITE_ENV', 'dev')
-    expect(loadError(contentWith({ 'tournaments.yaml': edit }))).toMatch(expected)
+    const message = loadError(contentWith({ 'tournaments.yaml': edit }))
+    expect(message).toMatch(expected)
+    // What was planted is found by its place and never printed (Students 10; v1-e37-t18).
+    expect(message).not.toMatch(/jordan\.parent|0142|Taylor|Brooks|Quinn|Harlow|Rowan|Ellis/)
   })
 
   it('lets the allowlisted coach address through, as everywhere else on the site', () => {

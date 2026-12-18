@@ -732,11 +732,12 @@ async def test_key_missing_is_reported_not_configured_for_every_query_not_as_an_
         (status.provider, status.query.query, status.outcome, status.error)
         for status in state.provider_statuses
     ]
+    with_cure = f"{MISSING_KEY}; get a free key at api.data.gov/signup to ask GovInfo"
     assert outcomes == [
         ("federal_register", "a", ProviderOutcome.OK, None),
-        ("govinfo", "a", ProviderOutcome.NOT_CONFIGURED, MISSING_KEY),
+        ("govinfo", "a", ProviderOutcome.NOT_CONFIGURED, with_cure),
         ("federal_register", "b", ProviderOutcome.OK, None),
-        ("govinfo", "b", ProviderOutcome.NOT_CONFIGURED, MISSING_KEY),
+        ("govinfo", "b", ProviderOutcome.NOT_CONFIGURED, with_cure),
     ]
     assert registry.health()[0].provider == "federal_register" and len(registry.health()) == 1
 
@@ -925,10 +926,16 @@ government_providers: [federal_register, govinfo]
 """
 
 
-def test_topic_committed_feed_files_enable_both_government_providers_for_nhi_only() -> None:
+def test_committed_feed_files_enable_government_providers_for_nhi_and_military_ai_only() -> None:
+    """v1-e07-t07: both for the NHI Policy topic; v1-e08-t30, the PM's agreement of 2026-12-07: GovInfo
+    for the January-February 2027 LD military AI topic, and CRS beside it (v1-e07-t12). No other topic asks
+    a government source."""
     configs = load_feed_directory(COMMITTED_FEEDS)
-    assert topic_providers(configs) == {NHI: frozenset({"federal_register", "govinfo"})}
-    assert search_topic_ids(configs) == (NHI,)
+    assert topic_providers(configs) == {
+        NHI: frozenset({"federal_register", "govinfo"}),
+        "ld-2027-jan-feb-military-ai": frozenset({"govinfo", "crs"}),
+    }
+    assert search_topic_ids(configs) == (NHI, "ld-2027-jan-feb-military-ai")
 
 
 def test_topic_feed_file_reads_its_search_topics_and_government_providers(tmp_path: Path) -> None:
@@ -1366,7 +1373,7 @@ def test_govinfo_key_missing_builds_no_adapter_and_records_it_not_configured(key
     assert (registry.names, dict(registry.not_configured)) == ((), {"govinfo": MISSING_KEY})
 
 
-async def test_govinfo_429_holds_it_for_the_cooldown_without_sending_again() -> None:
+async def test_govinfo_429_holds_it_for_the_first_backoff_without_sending_again() -> None:
     clock = FixedClock()
     registry, replayed = govinfo_registry_over("search_rate_limited", clock, breaker_cooldown_seconds=600)
     for _ in range(2):
@@ -1374,7 +1381,11 @@ async def test_govinfo_429_holds_it_for_the_cooldown_without_sending_again() -> 
             await replayed.provider.search(SINGLE_PAYER)
     assert len(replayed.sent()) == 1
     (health,) = registry.health()
-    assert health.rate_limited_until == clock.now() + timedelta(seconds=600)
+    assert health.rate_limited_until is not None
+    held_for = health.rate_limited_until - clock.now()
+    assert timedelta(seconds=2) <= held_for < timedelta(seconds=3), (
+        "the first backoff: 2 s, up to half longer"
+    )
 
 
 @pytest.mark.usefixtures("bare_protected_loggers")

@@ -1,0 +1,76 @@
+# TASK v1-e40-t51-moto-lock-tests-hang-intermittently - The moto-backed bucket-mode lock tests no longer hang intermittently
+# Epic: E40 — Weekly Caselist Run in the Cloud | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e40-t51-moto-lock-tests-hang-intermittently
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+  annotations:
+    debate/title: "The moto-backed bucket-mode lock tests no longer hang intermittently"
+spec:
+  # Filed by the PM, 2026-12-14, from v1-e07-t29's report (2026-12-12): the hang stopped two
+  # affected-set runs at the 600-second bound and predates that branch.
+  description: >-
+    packages/debate_cli/tests/bucket_mode/test_bucket_mode_lock.py (and its neighbours) hang
+    intermittently under xdist and alone with -n 0, at a test that passes in about 3 s on its
+    own, using almost no CPU, with the clock pinned. Find the cause (a lock, thread or moto
+    server not released between tests is the lead) and fix it in the tests or their fixtures; a
+    runner timeout is no fix. It costs every session's pre-report affected set.
+  priority: 2
+  constraints:
+    packages:
+      - packages/debate_cli/tests
+      - packages/debate_cli
+      - tests/conftest.py
+    forbidden:
+      - Skipping, deselecting or quarantining a test
+      - A per-test timeout as the fix
+      - A live AWS call
+  context:
+    - kind: TaskRef
+      name: v1-e40-t07-lock-writes-conditional-at-the-bucket
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The cause is named in the report, and the bucket_mode files run 20 times in a row
+        under -n auto and 5 times with -n 0 without a hang, each run bounded by hard_stop.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e40-t51-moto-lock-tests-hang-intermittently-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+spec:
+  description: >-
+    The moto-backed bucket-mode lock tests no longer hang intermittently.
+  goalRef:
+    name: v1-e40-t51-moto-lock-tests-hang-intermittently
+  graph:
+    nodes:
+      - id: moto-lock-tests-hang-intermittently
+        kind: Task
+        name: Lock tests stop hanging
+        description: >-
+          The moto-backed bucket-mode lock tests no longer hang intermittently.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Lock tests stop hanging tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests/bucket_mode]
+status:
+  phase: Pending

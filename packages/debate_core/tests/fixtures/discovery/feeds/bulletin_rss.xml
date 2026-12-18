@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example Bulletin</title>
+    <link>https://bulletin.example/</link>
+    <description>Synthetic fixture written by hand for the Google News headline match.</description>
+    <item>
+      <title>Premium tax credits set to lapse</title>
+      <link>https://bulletin.example/news/premium-tax-credits-lapse</link>
+      <pubDate>Wed, 14 Oct 2026 12:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>State exchanges extend sign-up window</title>
+      <link>https://bulletin.example/news/sign-up-window</link>
+      <pubDate>Tue, 13 Oct 2026 12:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

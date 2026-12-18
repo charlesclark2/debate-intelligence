@@ -182,10 +182,24 @@ def test_queries_crossref_never_sent_make_the_search_partial_and_say_why_without
     assert health["success_count"] == 3  # type: ignore[index]
 
 
-def test_the_json_keeps_the_period_start_and_names_no_precision_yet() -> None:
-    """Ruling 3 of 2026-11-02: the JSON is unchanged here; a `date_precision` key is a follow-up."""
+def test_the_json_names_each_dates_precision_beside_the_period_start() -> None:
+    """v1-e08-t12: `published_at` stays the period's first instant, and `date_precision` says how much of
+    it is known: a year, a month or a day, or null when the result is undated. By hand from `WORKS`."""
     results = search_payload(searched())["results"]
-    by_title = {item["title"]: item for item in results}  # type: ignore[index, union-attr]
-    year = by_title["Subsidy design for capture plants"]
-    assert year["published_at"] == "2021-01-01T00:00:00+00:00"  # type: ignore[index]
-    assert "date_precision" not in year  # type: ignore[operator]
+    dates = {
+        item["title"]: (item["published_at"], item.get("date_precision", "<no key>"))  # type: ignore[index, union-attr]
+        for item in results  # type: ignore[union-attr]
+    }
+    assert dates == {
+        "Subsidy design for capture plants": ("2021-01-01T00:00:00+00:00", "year"),
+        "Who pays for stored carbon?": ("2023-03-01T00:00:00+00:00", "month"),
+        "Pricing carbon capture under production subsidies": ("2022-05-17T00:00:00+00:00", "day"),
+        "Capture credits, undated": (None, None),
+    }
+
+
+def test_date_precision_sits_right_after_published_at_in_each_result() -> None:
+    """Beside `published_at`, so a reader sees the two together; every other key keeps its order."""
+    for item in search_payload(searched())["results"]:  # type: ignore[union-attr]
+        keys = [*list(item), "<end>"]  # type: ignore[arg-type]
+        assert keys[keys.index("published_at") + 1] == "date_precision", keys

@@ -15,7 +15,8 @@
 #        policies, each on its own.
 #   ac3  the writer permission set can write both secrets and read neither.
 #   and  the two applies: credentials alone with no login task, then the task pinned by digest
-#        and its Wednesday schedule, never retried.
+#        and its Wednesday schedule. Never retried until v1-e40-t42: since then a launch ECS refused
+#        is tried again, three times within the hour, and a refused login still never is.
 #
 # And what they hold it to for task v1-e40-t03, from "The run" below:
 #
@@ -31,6 +32,9 @@
 # subscription, the task-state rules, the late-run metric and alarm, the dead-letter queues and their
 # alarm, the CloudTrail rules on who may read the password (its ac1 and ac2), and the run role's one
 # new grant, sns:Publish on that topic alone ("nothing more" above, updated).
+#
+# And for task v1-e40-t42: both schedules try a refused launch again, three times within the hour,
+# and a RunTask either schedule's role was refused, or answered with a failure, emails the coach.
 #
 # The account id, user name and address below are invented.
 
@@ -202,6 +206,13 @@ override_resource {
   target = aws_cloudwatch_event_rule.password_read
   values = {
     arn = "arn:aws:events:us-east-1:111122223333:rule/debate-mock-caselist-password-read"
+  }
+}
+
+override_resource {
+  target = aws_cloudwatch_event_rule.launch_refused
+  values = {
+    arn = "arn:aws:events:us-east-1:111122223333:rule/debate-mock-caselist-launch-refused"
   }
 }
 
@@ -859,8 +870,12 @@ run "the_login_task_runs_the_pinned_image_as_the_login_role_every_wednesday" {
   }
 
   assert {
-    condition     = aws_scheduler_schedule.login[0].target[0].retry_policy[0].maximum_retry_attempts == 0
-    error_message = "The schedule never retries: a refused login is not tried twice in a week."
+    condition = (
+      aws_scheduler_schedule.login[0].target[0].retry_policy[0].maximum_retry_attempts == 3
+      && aws_scheduler_schedule.login[0].target[0].retry_policy[0].maximum_event_age_in_seconds == 3600
+      && aws_scheduler_schedule.login[0].flexible_time_window[0].mode == "OFF"
+    )
+    error_message = "A launch ECS refused is tried again, three times at most and within the hour (v1-e40-t42): it started no container and cost no login attempt. A refused login is a task that started, which Scheduler never retries."
   }
 
   assert {
@@ -1375,28 +1390,35 @@ run "the_run_schedule_starts_after_the_login_and_is_disabled_by_default" {
     error_message = "The run's schedule ships disabled until v1-e40-t04's bucket mode and lock (the PM's ruling); the login's is enabled as t02 left it."
   }
 
+  # Since v1-e40-t48 the run's schedule is Scheduler's universal RunTask target, so what it starts is
+  # in its Input, RunTask's own request; the_run_schedule_starts_its_pull_with_scheduled pins it whole.
   assert {
     condition = (
-      aws_scheduler_schedule.run[0].target[0].arn == "arn:aws:ecs:us-east-1:111122223333:cluster/debate-mock-caselist-run"
-      && aws_scheduler_schedule.run[0].target[0].ecs_parameters[0].task_definition_arn == "arn:aws:ecs:us-east-1:111122223333:task-definition/debate-mock-caselist-run:3"
-      && aws_scheduler_schedule.run[0].target[0].ecs_parameters[0].launch_type == "FARGATE"
-      && aws_scheduler_schedule.run[0].target[0].ecs_parameters[0].platform_version == "LATEST"
-      && aws_scheduler_schedule.run[0].target[0].ecs_parameters[0].enable_execute_command == false
-      && aws_scheduler_schedule.run[0].target[0].ecs_parameters[0].network_configuration[0].assign_public_ip == true
-      && aws_scheduler_schedule.run[0].target[0].ecs_parameters[0].network_configuration[0].security_groups == toset(["sg-0000000000000000a"])
-      && length(aws_scheduler_schedule.run[0].target[0].ecs_parameters[0].network_configuration[0].subnets) > 0
+      aws_scheduler_schedule.run[0].target[0].arn == "arn:aws:scheduler:::aws-sdk:ecs:runTask"
+      && try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).Cluster, "") == "arn:aws:ecs:us-east-1:111122223333:cluster/debate-mock-caselist-run"
+      && try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).TaskDefinition, "") == "arn:aws:ecs:us-east-1:111122223333:task-definition/debate-mock-caselist-run:3"
+      && try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).LaunchType, "") == "FARGATE"
+      && try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).PlatformVersion, "") == "LATEST"
+      && try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).EnableExecuteCommand, true) == false
+      && try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).NetworkConfiguration.AwsvpcConfiguration.AssignPublicIp, "") == "ENABLED"
+      && try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).NetworkConfiguration.AwsvpcConfiguration.SecurityGroups, []) == ["sg-0000000000000000a"]
+      && length(try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).NetworkConfiguration.AwsvpcConfiguration.Subnets, [])) > 0
     )
     error_message = "The schedule starts Terraform's revision of the run on the run's cluster: on-demand Fargate, platform 1.4.0 or later, no ECS Exec, a public address, the run's security group."
   }
 
   assert {
-    condition     = aws_scheduler_schedule.run[0].target[0].ecs_parameters[0].network_configuration[0].subnets == aws_scheduler_schedule.login[0].target[0].ecs_parameters[0].network_configuration[0].subnets
+    condition     = toset(try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).NetworkConfiguration.AwsvpcConfiguration.Subnets, [])) == aws_scheduler_schedule.login[0].target[0].ecs_parameters[0].network_configuration[0].subnets
     error_message = "The login runs in the run's subnets: one network for both tasks."
   }
 
   assert {
-    condition     = aws_scheduler_schedule.run[0].target[0].retry_policy[0].maximum_retry_attempts == 0 && aws_scheduler_schedule.run[0].flexible_time_window[0].mode == "OFF"
-    error_message = "Never twice in a week, and never late by a window: a second run would spend the week's downloads again."
+    condition = (
+      aws_scheduler_schedule.run[0].target[0].retry_policy[0].maximum_retry_attempts == 3
+      && aws_scheduler_schedule.run[0].target[0].retry_policy[0].maximum_event_age_in_seconds == 3600
+      && aws_scheduler_schedule.run[0].flexible_time_window[0].mode == "OFF"
+    )
+    error_message = "A launch ECS refused is tried again, three times at most and within the hour (v1-e40-t42), and never late by a window: a refused launch started no run, and a run that started is a RunTask Scheduler never retries."
   }
 
   assert {
@@ -1463,6 +1485,108 @@ run "run_schedule_enabled_turns_the_run_on" {
   assert {
     condition     = aws_scheduler_schedule.run[0].state == "ENABLED"
     error_message = "run_schedule_enabled = true enables the run's schedule (the cutover, v1-e40-t06)."
+  }
+}
+
+# v1-e40-t48, the PM's ruling of 2026-11-14. The schedule starts its pull with `--scheduled`, so
+# v1-e40-t44's recent-run guard refuses a second start within 24 hours. AWS's Scheduler pages do not
+# say a templated ECS target's Input reaches RunTask as overrides (read 2026-11-13), so the schedule
+# is the universal target, arn:aws:scheduler:::aws-sdk:ecs:runTask, and its Input is the whole
+# RunTask request, in the PascalCase member names of the AWS SDK's ECS model: dev's apply of
+# 2026-11-15 was refused with "Request payload is missing the following field(s): TaskDefinition"
+# for the RunTask API reference's camelCase, so Scheduler validates the Input against the SDK's names
+# (RunTaskRequest, NetworkConfiguration, AwsVpcConfiguration, TaskOverride and ContainerOverride in
+# the AWS SDK for .NET V3 reference, https://docs.aws.amazon.com/sdkfornet/v3/apidocs/items/ECS/TRunTaskRequest.html,
+# read 2026-11-15).
+#
+# At plan time: the ARNs and the security group the request names are given during the plan, as a
+# real plan knows them when the task definition is not replaced; the subnets are the run's two, in
+# zone order. The request below is written out by hand from those pages, not
+# copied from the module.
+run "the_run_schedule_starts_its_pull_with_scheduled" {
+  command = plan
+
+  variables {
+    image_digest         = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    run_schedule_enabled = true
+  }
+
+  override_resource {
+    target          = aws_ecs_task_definition.run
+    override_during = plan
+    values = {
+      arn = "arn:aws:ecs:us-east-1:111122223333:task-definition/debate-mock-caselist-run:3"
+    }
+  }
+
+  override_resource {
+    target          = aws_ecs_cluster.run
+    override_during = plan
+    values = {
+      arn = "arn:aws:ecs:us-east-1:111122223333:cluster/debate-mock-caselist-run"
+    }
+  }
+
+  override_resource {
+    target          = aws_security_group.run
+    override_during = plan
+    values = {
+      id = "sg-0000000000000000a"
+    }
+  }
+
+  assert {
+    condition     = aws_scheduler_schedule.run[0].target[0].arn == "arn:aws:scheduler:::aws-sdk:ecs:runTask" && length(aws_scheduler_schedule.run[0].target[0].ecs_parameters) == 0
+    error_message = "The run's schedule is Scheduler's universal RunTask target, with no templated ECS parameters (the PM's ruling of 2026-11-14)."
+  }
+
+  assert {
+    condition     = try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).Overrides.ContainerOverrides, null) == [{ Name = "run", Command = ["--json", "caselist", "pull", "--scheduled"] }]
+    error_message = "The schedule starts `debate-research --json caselist pull --scheduled`: the run container's command, and nothing else, overridden, so the recent-run guard (v1-e40-t44) is live."
+  }
+
+  assert {
+    condition = try(jsondecode(aws_scheduler_schedule.run[0].target[0].input), null) == {
+      Cluster              = "arn:aws:ecs:us-east-1:111122223333:cluster/debate-mock-caselist-run"
+      TaskDefinition       = "arn:aws:ecs:us-east-1:111122223333:task-definition/debate-mock-caselist-run:3"
+      Count                = 1
+      LaunchType           = "FARGATE"
+      PlatformVersion      = "LATEST"
+      EnableExecuteCommand = false
+      EnableECSManagedTags = false
+      NetworkConfiguration = {
+        AwsvpcConfiguration = {
+          Subnets        = [aws_subnet.public["us-east-1a"].id, aws_subnet.public["us-east-1b"].id]
+          SecurityGroups = ["sg-0000000000000000a"]
+          AssignPublicIp = "ENABLED"
+        }
+      }
+      Overrides = {
+        ContainerOverrides = [{ Name = "run", Command = ["--json", "caselist", "pull", "--scheduled"] }]
+      }
+    }
+    error_message = "The Input is the RunTask request the templated target sent, in the SDK's PascalCase (camelCase was refused on 2026-11-15): Terraform's revision by its full ARN (which the scheduler role's policy names), the run's cluster by ARN (its ecs:cluster condition), one on-demand Fargate task, platform LATEST, no ECS Exec, no managed tags, the run's subnets and security group with a public address, and the command override. Nothing more: no tags, so no ecs:TagResource."
+  }
+
+  assert {
+    condition = (
+      aws_scheduler_schedule.run[0].target[0].role_arn == "arn:aws:iam::111122223333:role/debate-mock-caselist-run-scheduler"
+      && aws_scheduler_schedule.run[0].target[0].retry_policy[0].maximum_retry_attempts == 3
+      && aws_scheduler_schedule.run[0].target[0].retry_policy[0].maximum_event_age_in_seconds == 3600
+      && aws_scheduler_schedule.run[0].target[0].dead_letter_config[0].arn == "arn:aws:sqs:us-east-1:111122223333:debate-mock-caselist-run-dlq"
+      && aws_scheduler_schedule.run[0].state == "ENABLED"
+    )
+    error_message = "The universal target keeps the run's scheduler role, v1-e40-t42's retry of a refused launch and its dead-letter queue."
+  }
+
+  assert {
+    condition     = jsondecode(aws_ecs_task_definition.run[0].container_definitions)[0].command == ["--json", "caselist", "pull"]
+    error_message = "The task definition's own command stays `--json caselist pull`: a run started by hand is never asked about a recent run."
+  }
+
+  assert {
+    condition     = length(aws_scheduler_schedule.login[0].target[0].ecs_parameters) == 1 && aws_scheduler_schedule.login[0].target[0].input == null
+    error_message = "The login's schedule is unchanged: its templated ECS target, with no Input."
   }
 }
 
@@ -1598,6 +1722,7 @@ run "the_alert_topic_emails_the_coach_and_admits_only_these_rules_and_alarms" {
             "arn:aws:events:us-east-1:111122223333:rule/debate-mock-caselist-run-stopped",
             "arn:aws:events:us-east-1:111122223333:rule/debate-mock-caselist-login-stopped",
             "arn:aws:events:us-east-1:111122223333:rule/debate-mock-caselist-password-read",
+            "arn:aws:events:us-east-1:111122223333:rule/debate-mock-caselist-launch-refused",
           ],
           [for name in ["credentials-key-changed", "credentials-secret-policy-changed", "login-role-changed", "login-task-changed"] : "arn:aws:events:us-east-1:111122223333:rule/debate-mock-caselist-${name}"],
         ))
@@ -1799,7 +1924,7 @@ run "a_schedule_that_cannot_start_its_task_emails_the_coach" {
       aws_scheduler_schedule.login[0].target[0].dead_letter_config[0].arn == "arn:aws:sqs:us-east-1:111122223333:debate-mock-caselist-login-dlq"
       && aws_scheduler_schedule.run[0].target[0].dead_letter_config[0].arn == "arn:aws:sqs:us-east-1:111122223333:debate-mock-caselist-run-dlq"
     )
-    error_message = "The login's schedule, which never retries, and the run's each send a start they could not deliver to their own queue."
+    error_message = "The login's schedule and the run's each send a start they could not deliver, once their retries are spent, to their own queue."
   }
 
   assert {
@@ -1826,12 +1951,19 @@ run "a_schedule_that_cannot_start_its_task_emails_the_coach" {
   assert {
     condition = (
       toset([for query in aws_cloudwatch_metric_alarm.schedule_failed.metric_query : try(query.metric[0].dimensions.QueueName, null) if length(query.metric) > 0]) == toset(["debate-mock-caselist-login-dlq", "debate-mock-caselist-run-dlq"])
-      && alltrue([for query in aws_cloudwatch_metric_alarm.schedule_failed.metric_query : try(query.metric[0].metric_name, "") == "ApproximateNumberOfMessagesVisible" if length(query.metric) > 0])
+      && alltrue([
+        for query in aws_cloudwatch_metric_alarm.schedule_failed.metric_query :
+        try(query.metric[0].metric_name, "") == "NumberOfMessagesSent" && try(query.metric[0].stat, "") == "Sum" && try(query.metric[0].period, 0) == 300
+        if length(query.metric) > 0
+      ])
       && one([for query in aws_cloudwatch_metric_alarm.schedule_failed.metric_query : query.expression if query.return_data == true]) == "FILL(login, 0) + FILL(run, 0)"
       && aws_cloudwatch_metric_alarm.schedule_failed.threshold == 1
       && aws_cloudwatch_metric_alarm.schedule_failed.comparison_operator == "GreaterThanOrEqualToThreshold"
+      && aws_cloudwatch_metric_alarm.schedule_failed.evaluation_periods == 6
+      && aws_cloudwatch_metric_alarm.schedule_failed.datapoints_to_alarm == 1
+      && aws_cloudwatch_metric_alarm.schedule_failed.treat_missing_data == "notBreaching"
     )
-    error_message = "One alarm over both queues: a message in either is a schedule that could not start its task."
+    error_message = "One alarm over both queues, on what arrives (v1-e40-t42): a message sent to either in the last 30 minutes is a schedule that could not start its task, and each new one emails, whatever the queue still holds."
   }
 
   assert {
@@ -1988,6 +2120,143 @@ run "a_read_of_the_password_by_anyone_but_the_login_role_emails_the_coach" {
   }
 }
 
+run "a_launch_either_schedule_was_refused_emails_the_coach" {
+  command = apply
+
+  # v1-e40-t42: a RunTask by either schedule's role that ECS answered with an error, or with a
+  # `failures` entry. No AWS page says whether Scheduler counts a 200 carrying `failures` as a failed
+  # invocation (the PM's ruling, 2026-11-05), so this rule does not rely on the retry for it.
+
+  assert {
+    condition = jsonencode(jsondecode(aws_cloudwatch_event_rule.launch_refused.event_pattern)) == jsonencode({
+      detail = {
+        "$or" = [
+          { errorCode = [{ exists = true }] },
+          { responseElements = { failures = { reason = [{ exists = true }] } } },
+        ]
+        eventName   = ["RunTask"]
+        eventSource = ["ecs.amazonaws.com"]
+        userIdentity = { arn = [
+          { prefix = "arn:aws:sts::111122223333:assumed-role/debate-mock-caselist-scheduler/" },
+          { prefix = "arn:aws:sts::111122223333:assumed-role/debate-mock-caselist-run-scheduler/" },
+        ] }
+      }
+      "detail-type" = ["AWS API Call via CloudTrail"]
+      source        = ["aws.ecs"]
+    })
+    error_message = "The launch rule matches a RunTask by the login's or the run's scheduler role that ECS refused with an error or answered with a failure."
+  }
+
+  assert {
+    # Invented CloudTrail events, each judged against the pattern's own values, with EventBridge's
+    # meaning for the operators this pattern uses alone: a listed value, `prefix`, `exists`, `$or`, and
+    # a field inside an array of objects matching when any element's does. AWS's matcher is the real
+    # one; this is what tells a pattern that names the wrong role, or lost a branch, from this one.
+    condition = alltrue([
+      for name, case in {
+        the_run_schedule_refused_with_an_error = {
+          expected = true
+          detail = {
+            eventSource      = "ecs.amazonaws.com"
+            eventName        = "RunTask"
+            userIdentity     = { arn = "arn:aws:sts::111122223333:assumed-role/debate-mock-caselist-run-scheduler/0123456789abcdef0123456789abcdef" }
+            errorCode        = "ServerException"
+            responseElements = null
+          }
+        }
+        the_login_schedule_answered_with_a_failure = {
+          expected = true
+          detail = {
+            eventSource      = "ecs.amazonaws.com"
+            eventName        = "RunTask"
+            userIdentity     = { arn = "arn:aws:sts::111122223333:assumed-role/debate-mock-caselist-scheduler/fedcba9876543210fedcba9876543210" }
+            responseElements = { tasks = [], failures = [{ reason = "Capacity is unavailable at this time." }] }
+          }
+        }
+        the_run_schedule_started_its_task = {
+          expected = false
+          detail = {
+            eventSource      = "ecs.amazonaws.com"
+            eventName        = "RunTask"
+            userIdentity     = { arn = "arn:aws:sts::111122223333:assumed-role/debate-mock-caselist-run-scheduler/0123456789abcdef0123456789abcdef" }
+            responseElements = { tasks = [{ taskArn = "arn:aws:ecs:us-east-1:111122223333:task/debate-mock-caselist-run/00000000000000000000000000000001" }], failures = [] }
+          }
+        }
+        a_run_started_by_hand_and_refused = {
+          expected = false
+          detail = {
+            eventSource      = "ecs.amazonaws.com"
+            eventName        = "RunTask"
+            userIdentity     = { arn = "arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_DebateMockCaselistRunDeployer_0123456789abcdef/operator" }
+            errorCode        = "ServerException"
+            responseElements = null
+          }
+        }
+        a_role_named_like_the_run_scheduler = {
+          expected = false
+          detail = {
+            eventSource      = "ecs.amazonaws.com"
+            eventName        = "RunTask"
+            userIdentity     = { arn = "arn:aws:sts::111122223333:assumed-role/debate-mock-caselist-run-scheduler-copy/0123456789abcdef0123456789abcdef" }
+            errorCode        = "ServerException"
+            responseElements = null
+          }
+        }
+        another_ecs_call_by_the_run_scheduler = {
+          expected = false
+          detail = {
+            eventSource      = "ecs.amazonaws.com"
+            eventName        = "DescribeTasks"
+            userIdentity     = { arn = "arn:aws:sts::111122223333:assumed-role/debate-mock-caselist-run-scheduler/0123456789abcdef0123456789abcdef" }
+            errorCode        = "AccessDeniedException"
+            responseElements = null
+          }
+        }
+      } :
+      (
+        contains(jsondecode(aws_cloudwatch_event_rule.launch_refused.event_pattern).source, "aws.ecs")
+        && contains(jsondecode(aws_cloudwatch_event_rule.launch_refused.event_pattern)["detail-type"], "AWS API Call via CloudTrail")
+        && contains(jsondecode(aws_cloudwatch_event_rule.launch_refused.event_pattern).detail.eventSource, case.detail.eventSource)
+        && contains(jsondecode(aws_cloudwatch_event_rule.launch_refused.event_pattern).detail.eventName, case.detail.eventName)
+        && anytrue([
+          for matcher in jsondecode(aws_cloudwatch_event_rule.launch_refused.event_pattern).detail.userIdentity.arn :
+          startswith(case.detail.userIdentity.arn, matcher.prefix)
+        ])
+        && anytrue([
+          for branch in jsondecode(aws_cloudwatch_event_rule.launch_refused.event_pattern).detail["$or"] :
+          (try(branch.errorCode[0].exists, false) == true && try(case.detail.errorCode, null) != null)
+          || (try(branch.responseElements.failures.reason[0].exists, false) == true && anytrue([
+            for failure in try(case.detail.responseElements.failures, []) : try(failure.reason, null) != null
+          ]))
+        ])
+      ) == case.expected
+    ])
+    error_message = "The launch rule matches the run's schedule refused with an error and the login's answered with a failure, and not a task the schedule started, a run started by hand, a role named like a scheduler's, or another ECS call."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_event_rule.launch_refused.name == "debate-mock-caselist-launch-refused" && aws_cloudwatch_event_rule.launch_refused.state == "ENABLED"
+    error_message = "The rule is debate-<env>-caselist-launch-refused, enabled: RunTask is a write event, which reaches a rule in the default state."
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_event_target.launch_refused.rule == aws_cloudwatch_event_rule.launch_refused.name
+      && aws_cloudwatch_event_target.launch_refused.arn == aws_sns_topic.alerts.arn
+      && can(tostring(jsondecode(aws_cloudwatch_event_target.launch_refused.input_transformer[0].input_template)))
+      && strcontains(aws_cloudwatch_event_target.launch_refused.input_transformer[0].input_template, "tried again up to 3 times within the hour")
+      && aws_cloudwatch_event_target.launch_refused.input_transformer[0].input_paths == tomap({
+        principal       = "$.detail.userIdentity.arn"
+        time            = "$.detail.eventTime"
+        error           = "$.detail.errorCode"
+        failure         = "$.detail.responseElements.failures[0].reason"
+        task_definition = "$.detail.requestParameters.taskDefinition"
+      })
+    )
+    error_message = "The launch rule's target is the alert topic, and its email says which schedule's role, when, the error or the failure, the task definition, and that the schedule tries again."
+  }
+}
+
 run "prod_names_its_own_topic" {
   command = apply
 
@@ -2048,17 +2317,20 @@ run "no_schedule_starts_a_backfile_import" {
     image_digest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
   }
 
+  # Since v1-e40-t48 the run's schedule passes an Input, the universal target's RunTask request, whose
+  # one override is the weekly pull's `--scheduled`: never a backfile import.
   assert {
     condition = (
-      try(aws_scheduler_schedule.run[0].target[0].input, null) == null
+      try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).Overrides, null) == { ContainerOverrides = [{ Name = "run", Command = ["--json", "caselist", "pull", "--scheduled"] }] }
+      && !strcontains(aws_scheduler_schedule.run[0].target[0].input, "backfile")
       && try(aws_scheduler_schedule.login[0].target[0].input, null) == null
     )
-    error_message = "Neither schedule passes an input: an input is a RunTask override, and an override is how a schedule would start a backfile import. Imports are started by hand only."
+    error_message = "No schedule starts a backfile import: the run's one override is the weekly pull's `--scheduled`, and the login passes no input. Imports are started by hand only."
   }
 
   assert {
     condition = (
-      aws_scheduler_schedule.run[0].target[0].ecs_parameters[0].task_definition_arn == aws_ecs_task_definition.run[0].arn
+      try(jsondecode(aws_scheduler_schedule.run[0].target[0].input).TaskDefinition, "") == aws_ecs_task_definition.run[0].arn
       && jsondecode(aws_ecs_task_definition.run[0].container_definitions)[0].command == ["--json", "caselist", "pull"]
       && !strcontains(aws_ecs_task_definition.run[0].container_definitions, "backfile")
     )

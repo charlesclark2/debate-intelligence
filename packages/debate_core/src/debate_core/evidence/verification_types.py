@@ -32,9 +32,12 @@ the first, so one run reports everything wrong with a card:
   reader from the document body (`v1-e06-t07`).
 * ``BODY_CARD_NOT_IN_MANIFEST``: in a .docx, a card in the body that the manifest does not list, such
   as one pasted in by hand. It is reported on that body card, not on a manifest card (`v1-e06-t07`).
+* ``HIDDEN_CUT``: in a .docx, the body takes out the omission marker at one of the card's cuts, so a
+  reader cannot see that text was cut there. Reported by the manifest reader (`v1-e06-t17`).
 
 A :class:`WarningCode` is not a reason: it is something a reader of the card should know that leaves
-the card VERIFIED, such as a bracketed interpolation in a .docx body (``INTERPOLATION_PRESENT``).
+the card VERIFIED, such as a bracketed interpolation in a .docx body (``INTERPOLATION_PRESENT``) or a
+deletion there that removed a negating word (``NEGATION_REMOVED``).
 
 ## What VERIFIED means, and what it does not
 
@@ -160,6 +163,15 @@ class ReasonCode(StrEnum):
     card's own entry, never by a manifest card's verdict; the detail gives its position in the body.
     Reported by :class:`~debate_core.application.verify_manifest.VerifyManifest`."""
 
+    HIDDEN_CUT = "HIDDEN_CUT"
+    """A .docx body does not show one of the card's cuts: the omission marker where the card cut text is
+    gone, wherever the cut joins its two sides (:class:`~debate_core.evidence.docx_verify.HiddenCut`,
+    `v1-e06-t17`, the PM's ruling of 2026-11-14). Every word left may be the source's, but a reader
+    cannot see that text was cut, so the card is not verified. Not ``MANUAL_EDIT``, which says a quoted
+    word changed: here the fix is to put the marker back. Carries the cut's ``evidence_text`` offset and
+    the body offset where the marker should be, as empty ranges, never the words. Reported by
+    :class:`~debate_core.application.verify_manifest.VerifyManifest`."""
+
 
 class WarningCode(StrEnum):
     """Something about a VERIFIED card a reader should know. Never a reason: the status stays VERIFIED."""
@@ -168,6 +180,12 @@ class WarningCode(StrEnum):
     """A .docx body shows a bracketed interpolation in the card's evidence: words that are the
     debater's, not the source's (`v1-e06-t07`). The edit policy allows them; the report says where each
     is read and how long it is, never its words."""
+
+    NEGATION_REMOVED = "NEGATION_REMOVED"
+    """A deletion in a .docx body took out a word that negates, by the edit policy's own test
+    (:func:`~debate_core.evidence.negation.removes_negation`, `v1-e06-t10`). The words left are still the
+    source's, so the card verifies, but a cut that removes "not" can reverse what it says. The report
+    gives the deletion's range in ``evidence_text`` and in the snapshot, never the words."""
 
 
 class VerificationCheck(StrEnum):

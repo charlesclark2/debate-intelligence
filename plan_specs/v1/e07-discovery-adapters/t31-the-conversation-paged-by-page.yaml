@@ -1,0 +1,76 @@
+# TASK v1-e07-t31-the-conversation-paged-by-page - The Conversation's feed is seeded page by page with ?page=N
+# Epic: E07 Discovery Provider Adapters | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e07-t31-the-conversation-paged-by-page
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+  annotations:
+    debate/title: "The Conversation's feed is seeded page by page with ?page=N"
+spec:
+  # Filed by the PM, 2026-12-14, from v1-e07-t28's follow-ups (2026-12-13).
+  description: >-
+    The seed reads paged feeds through a configurable paging_parameter. The Conversation's topic
+    feed pages by ?page=N, not ?paged=N, so it was seeded with its current read only (10 days).
+    Confirm from The Conversation's public documentation, not by probing, that page numbers
+    start at 2 and that an empty page ends the feed; then set paging_parameter: page on that
+    feed, and pin it.
+  priority: 3
+  constraints:
+    packages:
+      - config/feeds
+      - packages/debate_core/tests
+    forbidden:
+      - Changing any other feed
+      - A live request in a test
+  context:
+    - kind: TaskRef
+      name: v1-e07-t28-feed-entries-kept-for-thirty-days
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The Conversation's feed carries paging_parameter: page, pinned by
+        test_feed_config.py shown failing first, with the documentation cited in the report.
+    - id: ac2
+      description: >-
+        The operator's next seed shows it reaching thirty days or a stated stop (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e07-t31-the-conversation-paged-by-page-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+spec:
+  description: >-
+    The Conversation's feed is seeded page by page with ?page=N.
+  goalRef:
+    name: v1-e07-t31-the-conversation-paged-by-page
+  graph:
+    nodes:
+      - id: the-conversation-paged-by-page
+        kind: Task
+        name: Conversation paging
+        description: >-
+          The Conversation's feed is seeded page by page with ?page=N.
+        estimatedEffort: 30m
+        acceptanceCriteria:
+          - type: test_passes
+            name: Conversation paging tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations/discovery/test_feed_config.py]
+status:
+  phase: Pending

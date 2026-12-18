@@ -24,7 +24,19 @@ spec:
     each feed read once and every query matched against it. The ranked results, the explanation
     and the stored expansion stay as today for the same answers. Count the requests before and
     after on the recorded fixtures.
-  priority: 3
+    (PM amendment 2026-11-03, from v1-e08-t05's ac6 searches.) Two more findings belong here. (1) Every
+    feed that answered matched nothing across the politics DA link's 7 queries: a templated query such as
+    "national health insurance ... popularity" is too strict against headlines. With each feed read once,
+    match every query's words against it and report, per feed, how many entries any query matched; say in
+    the report what a looser match (any query's key terms, not its whole phrase) would add on the recorded
+    feeds, and build it only if it keeps the ranked results' precision on the fixtures. (2) One OpenAlex
+    work appeared twice in a ranked list, once as `https://dx.doi.org/...` and once as
+    `https://doi.org/...`. Find whether the dedupe compares DOIs as written; if so, normalise the host
+    (and case) before comparing, by a test with both forms.
+    (PM amendment 2026-11-04.) Raised from p3 to p2: v1-e08-t14 made a politics DA link search on NHI
+    12 queries, and the coach's answers ask for more (the party-popularity crossing and more mechanisms,
+    v1-e08-t16), which only make sense once a search asks each provider once.
+  priority: 2
   constraints:
     packages: [debate_core.application, debate_core.integrations.discovery, packages/debate_core/tests, packages/debate_cli/tests]
     forbidden:
@@ -41,7 +53,7 @@ spec:
         the feed read once, with the same ranked results on the recorded fixtures, by tests
         counting requests and shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

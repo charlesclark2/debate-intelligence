@@ -287,6 +287,17 @@ def test_a_response_with_an_error_must_say_it_is_partial() -> None:
         ProviderResponse(provider="openalex", elapsed_ms=1.0, error="timed out")
 
 
+def test_a_response_names_a_standing_shortfall_in_notes_without_being_partial() -> None:
+    note = "Example Wire failing since 2026-11-02: HTTP 503"
+    response = ProviderResponse(provider="rss", elapsed_ms=1.0, notes=(note,))
+    assert (response.partial, response.error, response.notes) == (False, None, (note,))
+
+
+def test_a_response_stored_before_notes_existed_reads_with_none() -> None:
+    stored = '{"provider": "rss", "results": [], "elapsed_ms": 3.5, "partial": false, "error": null}'
+    assert ProviderResponse.model_validate_json(stored).notes == ()
+
+
 def test_a_response_refuses_a_result_from_another_provider() -> None:
     with pytest.raises(ValidationError, match="from 'openalex' carries results from 'crossref'"):
         ProviderResponse(
@@ -482,14 +493,26 @@ def test_the_port_names_the_discovery_values_rather_than_restating_them() -> Non
 
 
 def test_search_provider_is_the_only_port_that_answers_a_provider_query() -> None:
-    """ac1: `SearchProvider.search(ProviderQuery) -> ProviderResponse` is the only discovery port."""
+    """ac1: `SearchProvider.search(ProviderQuery) -> ProviderResponse` is the only discovery port.
+
+    v1-e08-t10 added one extension of it, `MultiQuerySearchProvider`, for a provider that answers
+    every query of a search at once. It is a `SearchProvider` (its `search` is the inherited one), so
+    every provider is still reached through `search`, and the fan-out asks `search_each` only of a
+    provider that has it.
+    """
     answering: list[str] = []
     for name, port in port_protocols():
         for method_name, method in inspect.getmembers(port, inspect.isfunction):
             annotations = " ".join(str(value) for value in inspect.get_annotations(method).values())
             if "ProviderQuery" in annotations or "ProviderResponse" in annotations:
                 answering.append(f"{name}.{method_name}")
-    assert answering == ["SearchProvider.search"]
+    assert answering == [
+        "MultiQuerySearchProvider.search",
+        "MultiQuerySearchProvider.search_each",
+        "SearchProvider.search",
+    ]
+    assert providers.SearchProvider in inspect.getmro(providers.MultiQuerySearchProvider)
+    assert providers.MultiQuerySearchProvider.search is providers.SearchProvider.search
     signature = inspect.signature(providers.SearchProvider.search)
     assert list(signature.parameters) == ["self", "query"]
     assert inspect.iscoroutinefunction(providers.SearchProvider.search)

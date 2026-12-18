@@ -1,0 +1,21 @@
+{
+  "output": {
+    "argument": "test-da",
+    "need": "l",
+    "queries": [
+      "rural clinic closures cost of care",
+      "hospital closings patients pay more",
+      "rural health care prices after closures"
+    ]
+  },
+  "output_schema": "debate_core.application.claim_reading.ClaimAnswer",
+  "prompt_id": "search.claim",
+  "prompt_version": "1.0.0",
+  "variables": {
+    "arguments": "- test-da: Test DA (da)\n  - uniqueness: Where things stand now.\n  - link: How it starts.",
+    "max_queries": 4,
+    "min_queries": 2,
+    "sentence": "Rural clinic closures raise the cost of care",
+    "topic": "preset subject"
+  }
+}

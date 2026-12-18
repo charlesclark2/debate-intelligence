@@ -24,7 +24,10 @@ The goal is a short wait between opening a PR and being able to merge it into `d
   the same deal. A file with no record counts as the record's median, and a file heavier than a
   part's share is dealt test by test. A record that is missing, older than two weeks, or that knows
   under three quarters of the chosen files deals every file's tests round the parts as before,
-  and the job summary says why; it never fails a run (`scripts/ci_test_durations.py`). The
+  and the job summary says why; it never fails a run (`scripts/ci_test_durations.py`). Under a
+  deal a part collects only the files it was dealt and any file the deal does not name, which it
+  deals test by test, never another part's (`v1-e41-t18`); its summary says how long it took to
+  collect. The
   parts together are the selection: on a pull request into `dev` the tests its changes reach, and
   otherwise the whole default selection ([agreement 10](#10-a-session-tests-what-it-changed-a-pull-request-what-it-reaches-and-dev-and-main-everything)).
   `ci.yml`'s `test-selection` job chooses it once and every part reads it; when it chooses no test,
@@ -70,17 +73,43 @@ The goal is a short wait between opening a PR and being able to merge it into `d
   its parts. A push part that takes over 8 minutes means one part more: a larger `MOST_PARTS`. Locally, ask for it:
   `uv run pytest --cov --cov-report=term-missing`.
 * **What runs on every PR:** formatting and lint, type checks, fast unit and contract tests,
-  import-boundary checks, spec validation. All offline: recorded fixtures and the fake/replay
-  model router, no live network, no real model calls.
+  import-boundary checks, spec validation, and on a pull request into `dev` the slow tests its
+  affected set reaches (below). All offline: recorded fixtures and the fake/replay model router,
+  no live network, no real model calls.
+* **A pull request into `dev` runs the slow tests its affected set reaches** (`v1-e41-t29`, the PM's
+  rulings of 2026-11-13). The parts run `not slow`. Beside them, `ci.yml`'s `slow-tests` job runs
+  the slow tests of the same chosen files, or for the whole selection every slow test, with
+  validate-dev's slow-tier markers (`validate_dev.SLOW`, imported by `scripts/ci_slow_tests.py`).
+  `v1-e08-t24`'s ranking change broke a slow end-to-end test its affected set had chosen. No pull
+  request ran it, and dev was red for a day until validate-dev's slow tier saw it.
+  * **Four tests stay on validate-dev only**, deselected by node id, each with its reason in the job
+    summary (`LEFT_TO_VALIDATE_DEV` in `scripts/ci_slow_tests.py`, pinned by its test): the
+    planted-break cases, which every task pull request reaches through its own spec and which are
+    most of validate-dev's 6–7-minute slow tier, the LibreOffice renderer check and the two
+    Lambda-image SQLite checks. A new one is a reviewed change to that list.
+  * **A skip fails it**, as it fails validate-dev's tier. No slow test left to run passes.
+  * **It is one of `ci`'s needs**, gated on `test-selection`'s `run_slow`, so a slow failure blocks
+    the merge into `dev`. The required checks do not change. A push, a promotion and a dispatch
+    leave the slow tier to validate-dev, which runs it whole on every dev pre-release.
+  * **Its bound:** the pytest step at most 120 seconds on a runner, and the job at most 60 seconds
+    past the longest test part. When that is passed on ordinary pull requests, the browser files
+    move to a job of their own first, then the slowest test is made cheaper. Nothing ever leaves
+    validate-dev's slow tier. Its log ends with the 25 slowest tests, as validate-dev's tiers do;
+    [`ci-test-part-costs.md`](ci-test-part-costs.md#the-slow-tests-job) has the figures it was
+    sized by.
 * **Path filters:** jobs only run when their area changed. Web jobs when `web/` or
   `clients/` changed, Terraform `fmt`/`validate` when `infrastructure/` changed, Python jobs when
   `packages/`, `tests/` or `pyproject.toml` changed.
-* **Not on PRs into `dev`:** LLM evaluation suites, browser end-to-end suites, live canaries,
-  `terraform plan/apply` against real accounts, load tests, security scans that take minutes. They
-  run in `validate-dev` after the merge (before a promotion to `main`), on a nightly schedule, or on
-  manual dispatch.
+* **Not on PRs into `dev`:** LLM evaluation suites, browser suites against a deployed site, live
+  canaries, `terraform plan/apply` against real accounts, load tests, security scans that take
+  minutes. They run in `validate-dev` after the merge (before a promotion to `main`), on a nightly
+  schedule, or on manual dispatch. The search pages' browser files are not among them: they drive Chromium against
+  pages served in-process and reach nothing outside the runner, so a pull request's `slow-tests`
+  job runs them when its affected set reaches them.
 * **Test markers:** tests that are slow or need the network are marked (`@pytest.mark.slow`,
-  `@pytest.mark.live`) and excluded from the default `pytest` run.
+  `@pytest.mark.live`) and excluded from the default `pytest` run. A `slow` test still runs on a
+  pull request into `dev` that reaches it, in the `slow-tests` job, so marking a test `slow` moves it
+  off the parts, never off the pull request.
 
 ## 2. Anything over about 2 minutes goes to the operator
 
@@ -258,6 +287,11 @@ tests its changes reach, and the whole selection runs once per merge instead (`v
   only the doc checks (`v1-e41-t15`); since `v1-e41-t16` that dispatch also runs no type check,
   import check, Terraform, site or workflow job, as its pull request runs none. An affected set
   runs in one part per 30 test files, at most eight, and the whole selection in eight.
+* **It runs the slow tests its affected set reaches as well** (`v1-e41-t29`). The parts run
+  `not slow`; beside them the `slow-tests` job runs the slow tests of the same chosen files, with
+  validate-dev's slow-tier markers, less the four tests left to validate-dev
+  ([agreement 1](#1-ci-stays-light) says which, why, and the job's bound). For the whole selection it
+  runs every slow test but those four.
 * **Dev's push run and every promotion run everything.** A push to `dev` or `main`, a pull request
   into `main` and a dispatched run each run the whole default selection, and the `coverage` job
   measures it on every push. The dev pre-release waits for dev's push run, so a test the affected set
@@ -270,27 +304,49 @@ tests its changes reach, and the whole selection runs once per merge instead (`v
 * **A session never runs the whole default selection**, in one command or in parts. Not at red, not
   before the report, not after a sync. The whole-suite run is CI's: the pull request's `ci` check
   when the selection is the whole one, and dev's push run after every merge.
+* **Nor the whole slow tier** (the PM's ruling of 2026-11-13, `v1-e41-t29`). It runs the slow tests
+  of the files it changes, under the same 115-second bound, and before the report those its
+  affected set reaches (`--run --slow`, below). The planted-break cases in
+  `tests/scripts/test_affected_tests_planted_breaks.py` are validate-dev's alone, with no hand-off:
+  one of them needs about 123 seconds on the operator's Mac, over the bound, and all of them are
+  most of validate-dev's slow tier on a runner. A session that changes `scripts/affected_tests.py`
+  runs that file's fast tests like any other.
 * **While working, run the tests for what you are changing:** the new or changed test files, the
   test directory of the module under change, and the plan node's own acceptance command. A red run
-  is the new tests alone, shown failing.
+  is the new tests alone, shown failing. Their slow tests run too, with `-m slow`, when the files
+  changed hold any.
+  * **A change that moves a fixture search's ranking** (a weight, the recency rule, a tie-break,
+    a provider's order) greps `tests/integration` for the same query or fixture, and runs what it
+    finds with `-m slow`. Those end-to-end tests pin the order and the cut of the same recorded
+    searches the CLI tests do. In `v1-e08-t24` only they saw the reorder, no pull request ran
+    them, and dev was red for a day. The pull request's `slow-tests` job now runs them when its
+    affected set reaches them (`v1-e41-t29`); the grep finds them before the push.
 * **Before the report, run the affected set once**, plus the cheap whole-repo checks:
   * the affected set, run with `uv run scripts/affected_tests.py --run` (`v1-e01-t28`). It prints
     every test file the branch's changes can reach, committed or not: through imports, directly or
     through any chain of modules, the conftest files above a test, a script or fixture a test names
     by path, and an always-run list (`tests/architecture`, `tests/specs`, the CLI's wiring tests).
-    Then it runs pytest over them with CI's markers. `--explain` says why each file was chosen. When
+    Then it runs pytest over them with CI's markers. Run it as `--run --slow` (`v1-e41-t29`): it then
+    runs the slow tests those files hold, as the pull request's `slow-tests` job does, with
+    validate-dev's markers, less the four tests left to validate-dev, a skip counted as a failure.
+    On today's suite that is at most about a minute. `--explain` says why each file was chosen. When
     the branch changes shared test ground (`pyproject.toml`, `uv.lock`, the root `conftest.py`,
     `tests/pytest_plugins/`, `ci.yml`) it prints that the whole selection is affected and runs
     nothing: that run is CI's, or the operator's under the exception below;
-  * **when the affected set would take longer than about two minutes,** the session does not hand it
-    to the operator: it says so in the report and leaves it to the pull request's `ci` check, which
-    runs the same affected set, or the whole selection. It still runs, within the two minutes, the
-    test directories of what it changed and the always-run list (the PM's ruling of 2026-10-19,
-    written in 2026-10-20);
+  * **the affected set runs to the end, once, under a 600-second bound** (the PM's ruling of
+    2026-12-12, which replaces the two-minute hand-off of 2026-10-19). Task pull requests kept failing
+    `ci` on tests the session had left to it, and each failure cost the coach a paste, a fix and a
+    push. So the run before the report is
+    `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, one
+    run, after the last code change and again after a sync. Every failure is fixed, and the failing
+    tests rerun by name, before the report. Only two cases still go to the pull request's `ci`: a
+    branch that touches shared test ground (the whole selection, which the script refuses to run),
+    and a run the 600-second bound stops. The report then says which case applied, and how far the
+    run got;
   * `ruff format --check`, `ruff check`, `pyright packages/<changed packages>`, `lint-imports`,
     `scripts/validate_specs.py`, and the docs checks when docs changed. These take seconds.
 * **A test run's time limit stops its whole process group.** A session bounds every test run it
-  starts at 115 seconds with `scripts/hard_stop.py`:
+  starts at 115 seconds with `scripts/hard_stop.py`, except the affected set before the report, at 600:
   `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest ...`. The script runs the
   command in a process group of its own, which pytest-xdist's workers join. At the limit it sends
   TERM to the whole group, then KILL after 5 seconds, says on stderr that it stopped the run at its
@@ -301,6 +357,17 @@ tests its changes reach, and the whole selection runs once per merge instead (`v
   at a load near 50 after its alarm (`v1-e41-t05`). The group kill reaches all of them, and the
   limit still goes on `.venv/bin/python`, which skips uv's sync. A process that starts its own
   session or process group escapes the kill; pytest, xdist and the subprocesses of a test do not.
+  * **`packages/debate_cli/tests/bucket_mode` does not fit the 115-second bound** (the PM's note of
+    2026-12-16, from `v1-e40-t51`). Run whole under `-n auto` it takes 120 to 312 seconds on the
+    operator's Mac, CPU-bound, so a stop at 115 seconds there looks like a hang and is not one. A
+    session that changes that directory runs the files it changed at 115 seconds, and the whole
+    directory, when it must, at 400 (`hard_stop.py 400`). The affected set's 600 seconds is
+    unchanged.
+  * **A stop that reads "then sent KILL" can be harmless.** A test that runs a command holding the
+    bucket lock turns the group's TERM into `RunTerminated` inside pytest
+    (`debate_cli/bucket_lock.py`'s SIGTERM handler), and pytest carries on, so the stop needs the KILL
+    5 seconds later. The run was still stopped at its limit; read it as a timeout, not a crash
+    (`v1-e40-t51`).
 * **Tests that share process-wide state are checked in one process.** A logging filter, a logger's
   handlers or any module-level registry is shared by every test in an xdist worker, so a test can
   pass or fail, or a leak can be hidden, by which other suite ran first. When a task's tests assert

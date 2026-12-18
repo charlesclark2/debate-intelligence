@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import os
 import tempfile
+import tomllib
 from collections.abc import Iterator
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -233,6 +235,48 @@ def test_an_out_of_range_value_names_the_field_and_where_it_came_from(
     assert raised.value.field == "http.max_retries"
     assert raised.value.source == "env:DEBATE_HTTP__MAX_RETRIES"
     assert "http.max_retries" in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "zone",
+    ["America/Springfield", "Central", "", "../../etc/passwd", "/usr/share/zoneinfo/America/Chicago"],
+    ids=["no such city", "not an iana name", "empty", "a relative path", "an absolute path"],
+)
+def test_a_time_zone_the_database_does_not_know_is_refused_naming_the_setting(
+    profiles: Path, monkeypatch: pytest.MonkeyPatch, zone: str
+) -> None:
+    """v1-e08-t25: refused when the settings load, not when a digest is first dated. The value is not
+    quoted, as no refused value is."""
+    monkeypatch.setenv("DEBATE_DAILY__TIME_ZONE", zone)
+
+    with pytest.raises(ConfigurationError) as raised:
+        load_settings(environment="dev", profile_dir=profiles)
+
+    assert raised.value.field == "daily.time_zone"
+    assert raised.value.source == "env:DEBATE_DAILY__TIME_ZONE"
+    assert "daily.time_zone" in str(raised.value)
+    assert not zone or zone not in str(raised.value)
+
+
+@pytest.mark.parametrize("zone", ["America/Chicago", "America/Los_Angeles", "Asia/Tokyo", "UTC"])
+def test_a_time_zone_the_database_knows_is_kept_as_given(
+    profiles: Path, monkeypatch: pytest.MonkeyPatch, zone: str
+) -> None:
+    monkeypatch.setenv("DEBATE_DAILY__TIME_ZONE", zone)
+
+    settings = load_settings(environment="dev", profile_dir=profiles)
+
+    assert settings.daily.time_zone == zone
+    assert settings.daily.zone.key == zone
+
+
+def test_with_no_layer_naming_one_the_digest_zone_is_the_coachs(profiles: Path) -> None:
+    settings = load_settings(environment="dev", profile_dir=profiles)
+
+    assert (settings.daily.time_zone, settings.field_sources["daily.time_zone"]) == (
+        "America/Chicago",
+        "default",
+    )
 
 
 def test_a_misspelled_key_in_a_profile_is_rejected_by_name(tmp_path: Path) -> None:
@@ -533,10 +577,10 @@ def test_the_committed_profiles_give_dev_and_prod_their_own_data_dir_routing_fil
 
     assert development.storage.data_dir != production.storage.data_dir
     assert development.models.routing_file != production.models.routing_file
-    # Dev: $2 a day, the capped sample's allowance (PM ruling, 2026-10-27). Prod: $1.50 a day, the
-    # coach's $50 a month over thirty days. Both: the $50 month itself (v1-e05-t15).
-    assert (development.models.budget_usd_daily, production.models.budget_usd_daily) == (2.0, 1.5)
-    assert (development.models.budget_usd_monthly, production.models.budget_usd_monthly) == (50.0, 50.0)
+    # Both: $100 a month in each profile (v1-e05-t21), and a $10 backstop on the day under what the
+    # month has accrued (v1-e05-t22).
+    assert (development.models.budget_usd_daily, production.models.budget_usd_daily) == (10.0, 10.0)
+    assert (development.models.budget_usd_monthly, production.models.budget_usd_monthly) == (100.0, 100.0)
 
 
 @pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
@@ -569,6 +613,28 @@ def test_no_committed_profile_contains_anything_that_looks_like_a_secret() -> No
             assert f"{field} =" not in body, f"{path.name} assigns the secret {field}"
 
 
+def _keys_anywhere(table: dict[str, object]) -> Iterator[str]:
+    """Every key in a parsed TOML document, at any depth, by its own name."""
+    for key, value in table.items():
+        yield key
+        if isinstance(value, dict):
+            yield from _keys_anywhere(cast(dict[str, object], value))
+
+
+@pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
+def test_no_committed_profile_sets_semantic_scholar_s_removed_http_opt_in() -> None:
+    """The opt-in sent a person's key unencrypted and was never a committed profile's (the PM's amendment
+    of 2026-11-12 on v1-e07-t20). It is removed (v1-e07-t26), so a profile that set it would be refused at
+    every load; this names the file before any load does."""
+    assert REPOSITORY_ROOT is not None
+    paths = sorted((REPOSITORY_ROOT / "config" / "profiles").glob("*.toml"))
+
+    assert {path.name for path in paths} >= {"dev.toml", "prod.toml", "test.toml"}
+    for path in paths:
+        document = tomllib.loads(path.read_text(encoding="utf-8"))
+        assert "semantic_scholar_insecure_http" not in set(_keys_anywhere(document)), path.name
+
+
 @pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
 def test_the_example_env_file_documents_every_secret_without_setting_one() -> None:
     assert REPOSITORY_ROOT is not None
@@ -596,6 +662,7 @@ def test_the_provider_names_configuration_accepts_are_the_ones_e07_builds() -> N
         "gdelt",
         "federal_register",
         "govinfo",
+        "crs",
     }
 
 

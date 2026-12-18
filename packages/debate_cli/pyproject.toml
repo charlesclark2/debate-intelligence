@@ -20,7 +20,9 @@ dependencies = [
     # `extraction`, with `http`: `fetch`, whose article fetcher reads pages with the HTML and PDF
     # extractors (trafilatura, readability-lxml, pypdf; v1-e04-t06). `feeds`, with `http`: `search`,
     # whose RSS and Google News providers parse feeds with defusedxml (v1-e07-t05, v1-e08-t05).
-    "debate-core[aws,docx,extraction,feeds,http,opencaselist,tub]",
+    # `claude`: the Anthropic SDK, for a route on claude_platform_aws or anthropic_api, which the
+    # router the container builds for record and live mode dispatches to (v1-e05-t23).
+    "debate-core[aws,claude,docx,extraction,feeds,http,opencaselist,tub]",
     "rich>=13.9",
     "typer>=0.15",
 ]

@@ -352,6 +352,14 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e05-t13-dev-routes-to-callable-claude-models
+    - id: ext-v1-e32-t66-a-block-is-classified-from-its-tags-in-order
+      kind: External
+      name: 'Prerequisite from E32: A block of cards the matcher left unplaced is classified as a whole from its tags in order, scored on the coach''s labels'
+      description: >-
+        Cross-epic prerequisite owned by v1-e32-argument-landscape (release v1.2).
+      inputs:
+        goalRef: v1-e32-t66-a-block-is-classified-from-its-tags-in-order
+        specRef: plan_specs/v1/e32-argument-landscape/t66-a-block-is-classified-from-its-tags-in-order.yaml
     - id: t14
       kind: Task
       name: 'A cheaper model for the high-volume route, chosen by the coach-labelled evaluation'
@@ -362,7 +370,7 @@ spec:
         goalRef: v1-e05-t14-cheaper-model-for-high-volume-evaluated-first
       dependsOn:
       - t13
-      - ext-v1-e32-t07-model-classification-stage
+      - ext-v1-e32-t66-a-block-is-classified-from-its-tags-in-order
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e05-t14-cheaper-model-for-high-volume-evaluated-first reports phase Succeeded
@@ -471,5 +479,124 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e05-t19-cost-allocation-tag-imports-removed
+    - id: t20
+      kind: Task
+      name: 'Prod''s model routes, grant and first calls on the models dev already uses'
+      description: >-
+        Prod's model routes, grant and first calls on the models dev already uses.
+      inputs:
+        specRef: plan_specs/v1/e05-model-router/t20-prod-routes-on-the-4x-models.yaml
+        goalRef: v1-e05-t20-prod-routes-on-the-4x-models
+      dependsOn:
+      - t13
+      - t08
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e05-t20-prod-routes-on-the-4x-models reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e05-t20-prod-routes-on-the-4x-models
+    - id: t21
+      kind: Task
+      name: 'The model budget is $100 a month in each profile, and the account alarm watches $200'
+      description: >-
+        The model budget is $100 a month in each profile, and the account alarm watches $200.
+      inputs:
+        specRef: plan_specs/v1/e05-model-router/t21-the-model-budget-is-100-dollars-a-month-in-each-profile.yaml
+        goalRef: v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile
+      dependsOn:
+      - t15
+      - t16
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile
+    - id: t22
+      kind: Task
+      name: 'A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap'
+      description: >-
+        A day may spend what the month has accrued, under a $10 backstop, in place of a fixed daily cap.
+      inputs:
+        specRef: plan_specs/v1/e05-model-router/t22-the-day-may-spend-what-the-month-has-accrued.yaml
+        goalRef: v1-e05-t22-the-day-may-spend-what-the-month-has-accrued
+      dependsOn:
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e05-t22-the-day-may-spend-what-the-month-has-accrued reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e05-t22-the-day-may-spend-what-the-month-has-accrued
+    - id: t23
+      kind: Task
+      name: 'Claude Platform on AWS is a second model provider, so dev can route to the 5.5 models Bedrock''s quotas withhold'
+      description: >-
+        Claude Platform on AWS is a second model provider, so dev can route to the 5.5 models Bedrock's quotas withhold.
+      inputs:
+        specRef: plan_specs/v1/e05-model-router/t23-claude-platform-on-aws-provider.yaml
+        goalRef: v1-e05-t23-claude-platform-on-aws-provider
+      dependsOn:
+      - t13
+      - t22
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e05-t23-claude-platform-on-aws-provider reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e05-t23-claude-platform-on-aws-provider
+    - id: t24
+      kind: Task
+      name: 'Claude Platform on AWS has its dev IAM grant, and the model budget counts its Marketplace charges'
+      description: >-
+        Claude Platform on AWS has its dev IAM grant, and the model budget counts its
+        Marketplace charges.
+      inputs:
+        specRef: plan_specs/v1/e05-model-router/t24-claude-platform-iam-and-marketplace-budget.yaml
+        goalRef: v1-e05-t24-claude-platform-iam-and-marketplace-budget
+      dependsOn:
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e05-t24-claude-platform-iam-and-marketplace-budget reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e05-t24-claude-platform-iam-and-marketplace-budget
+    - id: t25
+      kind: Task
+      name: 'An installed build reads the Anthropic API key from the user''s own settings, so it runs outside the checkout'
+      description: >-
+        An installed build reads the Anthropic API key from the user's own settings, so it
+        runs outside the checkout.
+      inputs:
+        specRef: plan_specs/v1/e05-model-router/t25-anthropic-key-from-the-per-user-settings.yaml
+        goalRef: v1-e05-t25-anthropic-key-from-the-per-user-settings
+      dependsOn:
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e05-t25-anthropic-key-from-the-per-user-settings reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e05-t25-anthropic-key-from-the-per-user-settings
 status:
   phase: Pending

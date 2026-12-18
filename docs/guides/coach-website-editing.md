@@ -19,6 +19,7 @@ guide and the policy ever disagree. How a deploy runs:
 | Post, change, pin, expire or take down an announcement | One file each in `site/content/announcements/`, in the repository ([Announcements](#announcements-one-file-each-in-the-announcements-folder)) | Charlie, in git. A coach who does not use git sends Charlie the words |
 | Change anything else on the site (the pages about the team, the events explained, the coaches, the parent questions) | `site/content/` | Charlie. Anyone else asks Charlie |
 | Put a photograph on the site | Send it to Charlie. **Never** put a photo in a content file yourself | Charlie, after checking consent |
+| Change the donate page's words, or where a check goes | The words: `site/content/pages/donate.md`. Where money goes: `site/config/donations.json`, only with the donations policy ([The donate page](#the-donate-page)) | Charlie, in git. A coach sends Charlie the words; a change to the payee, memo line or address goes through Charlie and the policy |
 
 ## Never post these about students
 
@@ -31,7 +32,9 @@ no exceptions.
   handle, home address or bus route for any student.
 - **No student names in the tournament schedule, at all.** Write "the Public Forum teams", not
   names. An announcement can name a student only if their family's media-consent form for this
-  season is on file and Charlie has checked it.
+  season is on file and Charlie has checked it, and then only in the published form: the name
+  exactly as `site/content/media-consent.yaml` writes it, then the graduation year in brackets,
+  such as "Jordan Rivera (2028)", every time the name appears.
 - **No photos.** Photos go through Charlie, who checks consent for every person in the picture.
 - **Never place a named student at a time and place.** "The bus leaves at 6:30 AM" is fine.
   "Jordan rides with Mr. Smith" is not, and neither is a hotel room list or a roster.
@@ -43,8 +46,10 @@ quarterfinals") and ask Charlie.
 
 The build enforces part of this: a schedule entry or an announcement containing an email address,
 a phone number or a capitalised name nobody has reviewed **fails the build**, in the dev preview as
-well as in prod, and the message names the tournament and the field, or the announcement's file.
-That is a backstop, not permission. It cannot
+well as in prod. The message names the file, the tournament and the field, or the announcement's
+file, and the line and column where the problem is, but never what it found: the build's output
+is public, so it repeats no name, address or number ([Finding the spot a message
+names](#finding-the-spot-a-message-names)). That is a backstop, not permission. It cannot
 tell a ride list from a bus time.
 
 ## Events: the tournament schedule file
@@ -135,9 +140,12 @@ The comment at the top of the file lists every field. In short:
    ```
 
 4. **If the build names something new**, such as a host school it has not seen before, it fails
-   with a message like `names "Fort Atkinson", which has no entry in content/media-consent.yaml`.
-   If it is a school, a tournament or a place, add the whole phrase to `permittedNamePhrases` in
-   `site/content/media-consent.yaml`. If it is a person, take it out of the schedule.
+   with a message like `names something at line 47, column 12 (13 characters of capitalised
+   words) that has no entry in content/media-consent.yaml`. It never prints the words: open the
+   file at that line and column and read the 13 characters that start there ([Finding the spot a
+   message names](#finding-the-spot-a-message-names)). If it is a school, a tournament or a place,
+   add the whole phrase to `permittedNamePhrases` in `site/content/media-consent.yaml`. If it is a
+   person, take it out of the schedule.
 
 5. Update `revised`, then check it builds (see [Check a change](#check-a-change)).
 
@@ -181,7 +189,41 @@ so changing one of them alone fails. In the same edit:
   [start-of-season check](../policies/website-publishing.md#consent-renewal-and-the-start-of-season-check)
   and brings each entry up to date before the change is published; until then the site's tests
   fail on every entry not yet brought up to date, and a prod build refuses every student the site
-  names and every photograph it shows whose entry is not.
+  names in a new item, and every photograph it shows, whose entry is not.
+
+**Names in last season's items stay** (the coach's ruling of 2026-12-03). An announcement or a
+result published during a season keeps the names that season's consent allowed: the build checks
+each one against consent as of its own date, and a new item needs consent for the new season. So
+at the start-of-season check, Charlie keeps each student's entry and its last-season record:
+
+- **A student whose form is renewed:** move the entry's `season`, `consentReference` and
+  `dateChecked` into a list under it called `earlierSeasons`, then write the new season's in their
+  place. The entry then names the student on new items and keeps last season's items as they were:
+
+  ```yaml
+  - publishedName: Jordan Rivera
+    publishedForm: full-name-and-class-year
+    graduationYear: 2028
+    consentReference: MC-2027-014
+    season: '2027-28'
+    dateChecked: 2027-08-20
+    earlierSeasons:
+      - season: '2026-27'
+        consentReference: MC-2026-014
+        dateChecked: 2026-09-18
+  ```
+- **A student who has graduated:** leave the entry as it is while last season's items name them.
+  The build knows a graduate from the graduation year, so it does not warn about the entry, and no
+  new item can name them.
+- **A returning student whose form has not arrived:** leave the entry as it is. Last season's items
+  keep the name, a new item cannot name them, and the build and the tests flag the entry until the
+  form arrives and it is renewed as above.
+
+**Removal on request still wins, at once.** Deleting a student's entry, or changing it to
+`first-name-only`, takes the full name off every season's items in one edit: any item still naming
+them fails the build, naming the file, until it is edited. That is the
+[Removal on request](../policies/website-publishing.md#removal-on-request) clock, and it does not
+wait for an item's expiry.
 
 The build refuses a date outside the season, which is what catches a typed year left over from
 last season.
@@ -201,6 +243,35 @@ The build fails, naming the tournament and the field, on a mistake in the file: 
 a date that does not exist, an `id` used twice, a conditional entry with no condition, a place on
 a tournament debated from the high school, a name nobody has reviewed, an email address or a phone
 number. Fix what it names and run it again.
+
+#### Finding the spot a message names
+
+The build's output is public: this repository is public, so the logs of its checks are too, and
+the publishing policy says no build log carries a student's name (Students 10). So a message
+never repeats a name, an email address, a phone number, a picture's path, a misspelt field or
+anything else that was typed into a file. It says **where** it is instead, and you look there:
+
+- **`at line 47, column 12`**: open the file the message starts with, go to line 47, and count
+  12 characters in from the start of the line, spaces included; that is where it starts. In VS
+  Code, **Go > Go to Line/Column** (Ctrl+G, on a Mac too), type `47:12` and press Enter, and the
+  cursor lands on it. Any editor that shows line numbers will do; on GitHub, the numbers are in
+  the margin of the file's page.
+- **`(13 characters of capitalised words)`**: how long the run of capitalised words is, so you can
+  see where it ends. Then decide: a person (take it out, or Charlie adds a consent entry), or a
+  school, tournament or place (add the whole phrase to `permittedNamePhrases`).
+- **`a field at line 55`**: the line a misspelt or unknown field is on.
+- **`result 3`, `tournament entry 5`, `entry-point card 4`, `primaryNavigation entry 2`**: the
+  entry by its position in its list, counting from 1 at the top of the file. A tournament with a
+  well-formed `id` is named by it as well, and a result by its `scheduleId` or, off the
+  schedule, by its date.
+- **`consent entry MC-2026-014`**: a student's entry in `site/content/media-consent.yaml`, by its
+  consent reference. Search that file for the reference.
+- **`of the built page`**: a line in the page the build wrote, in `site/out/`, which only the
+  export checks read. Find the same words in the content file the page comes from.
+
+Where the same words appear twice in a file, the message points at the first. That can be a
+comment or a field the page does not show, rather than the copy the build read; the words are the
+same, so what you decide about them is too.
 
 **A content edit never needs a test edit.** The site's tests check `site/content/tournaments.yaml`
 and `site/content/results.yaml` only for what has to be true of them whatever they hold: they
@@ -561,6 +632,25 @@ One entry per placing. The comment at the top of the file lists every field. In 
        students: [Jordan Rivera, Sam Okafor]
    ```
 
+   A **speaker award** (`top speaker`, `second speaker` to `tenth speaker`) is an individual's
+   award, so it names **the speaker alone**, in Public Forum and Policy too, never their partner
+   (the policy's [Results and awards](../policies/website-publishing.md#results-and-awards) 1,
+   version 1.4):
+
+   ```yaml
+     - tournament: Marquette University High School
+       date: 2027-02-06
+       event: policy
+       division: varsity
+       placing: third speaker
+       students: [Jordan Rivera]
+   ```
+
+   The page prints it as "Third speaker, Varsity Policy debate: Jordan Rivera (2028)". If both
+   partners won a speaker award, that is two entries, one for each speaker. Every other placing
+   in Public Forum or Policy (a place, a round reached, a state qualifying leg) still names both
+   partners or neither.
+
 2. **Two awards at one tournament are two entries**, for example first place and top speaker. The
    page shows both under the one tournament. Never combine them into one line, and never add up a
    student's results across tournaments: a record is something this site does not publish.
@@ -579,14 +669,17 @@ One entry per placing. The comment at the top of the file lists every field. In 
 ### The team-level form
 
 Leave `students` out and the result is published without a name: "Quarterfinalist, Varsity
-Lincoln-Douglas: a Whitefish Bay debater", or "a Whitefish Bay team" for a partner event. It is
-always allowed, and the page shows it exactly like a named result, never as something lesser.
+Lincoln-Douglas: a Whitefish Bay debater", or "a Whitefish Bay team" for a partner event. A
+speaker award is always "a Whitefish Bay debater", in a partner event too: "Top speaker, Varsity
+Public Forum: a Whitefish Bay debater". It is always allowed, and the page shows it exactly like a
+named result, never as something lesser.
 
 Use it when:
 
 - the student's media-consent form for this season is not confirmed, or you are not sure;
 - the student or their family asked for a first name only, or for no name;
-- one partner of a partnership may not be named, because then neither is;
+- one partner of a partnership may not be named, because then neither is (a speaker award names
+  only its speaker, so only the speaker's consent matters there);
 - anything about naming them gives you pause.
 
 **You never write a team-level line yourself.** Leaving `students` out is all it takes. The build
@@ -630,11 +723,14 @@ a reason.
 ### What the build refuses
 
 The build checks every entry and stops, in the dev preview as well as in prod, with a message
-naming the entry, the field and the policy rule. It never repeats a student's name in the message.
-It refuses:
+naming the entry, the field and the policy rule. It never repeats what is written in the entry: not
+a student's name, the tournament's name, the placing or a misspelt field. A result is named by its
+position in the file and its `scheduleId`, or "off the schedule" and its date; a misspelt field by
+its line ([Finding the spot a message names](#finding-the-spot-a-message-names)). It refuses:
 
 - a student in `students` with no entry at all in `site/content/media-consent.yaml`;
-- a Public Forum or Policy result naming one partner, or a Lincoln-Douglas result naming two;
+- a Public Forum or Policy result naming one partner, unless it is a speaker award;
+- a speaker award naming two students, in any event, and a Lincoln-Douglas result naming two;
 - a placing that is not on the list, and says so when it describes a loss ("lost in
   quarterfinals") or a record ("went 5-1", "ranked second", a points total, bids);
 - a capitalised name in `tournament` or `placing`, because the build cannot tell it from an
@@ -758,9 +854,11 @@ Tuesday is shown through Tuesday and disappears from the first site built on Wed
 nothing is deployed that week, it stays up. When it has to be gone on a particular day, deploy that
 day. The build decides "today" in Wisconsin time (America/Chicago), whatever computer runs it.
 
-An expired file can stay in the folder. Delete expired files at the end of the season: the build
-checks every file, expired or not, so a file naming a student whose consent has lapsed fails the
-build even when nobody can see it.
+An expired file can stay in the folder. The build checks every file, expired or not, so delete
+expired files at the end of the season. A file from last season that names a student still passes
+while that student's entry keeps last season's record (the start-of-season steps under
+[Events](#events-the-tournament-schedule-file)); once the entry is deleted or
+changed to the first name only, the file fails the build even when nobody can see it.
 
 ### Take an announcement down
 
@@ -788,6 +886,13 @@ Send the picture to Charlie, who strips its location and camera data, puts it in
 (under `images` for a picture of people, `nonPersonImages` for one with nobody in it). The build
 refuses an image with no entry, or one whose consent is for another season or not yet confirmed.
 
+The path in `image`, and in a picture in the text, is the file's path under `site/public/`,
+starting with `/` and spelled exactly as the file is named, **capital letters included**:
+`/photos/Orientation.jpg` is not `/photos/orientation.jpg`. A Mac finds the file either way, but
+the public site does not, so the build checks the spelling itself and refuses a path that is not
+a file there. The entry in `site/content/media-consent.yaml` carries the same path, so correct a
+mistyped path in both places.
+
 The `alt` text is published too: a screen reader reads it aloud, and a browser shows it when the
 picture does not load. So is a caption written `![alt text](/photos/name.jpg "caption")`. Both are
 held to the same rules as the text of the announcement. "Two debaters at the podium" is the default;
@@ -800,11 +905,20 @@ announcement, its title, its picture's alt text and its file name. In short: no 
 details, no student named without a current consent entry (and never an opponent), no named student
 placed at a time and place, nothing sensitive, no photo without consent, and no HTML or embed.
 
+**A student is named in the published form, every time.** That is the name exactly as
+`site/content/media-consent.yaml` writes it, then a space and the graduation year in brackets:
+"Congratulations to Jordan Rivera (2028)", the same form the results page prints. Write it that way
+on the second mention too, or write "she", "he" or "they" instead. A student whose family asked for
+the first name only is named by the first name alone, or not at all.
+
 ### What the build refuses
 
 The build checks every announcement file, published or not, and stops, in the dev preview as well
-as in prod, with a message naming the file and, where there is one, the rule in the publishing
-policy it breaks. It refuses:
+as in prod, with a message naming the file, the line and column of the problem and, where there is
+one, the rule in the publishing policy it breaks. It never repeats what it found: a name, an
+address, a number, a link, a picture's path or a `[[TBD]]` note is named by its line and column
+([Finding the spot a message names](#finding-the-spot-a-message-names)), and a file whose name
+holds a consented student's name by its position in the folder, in alphabetical order. It refuses:
 
 - a missing `title` or `date`, a date that does not exist, an `expires` before the `date`, a field
   it does not know (`expiry:` for `expires:`), `pinned` that is not `true` or `false`, an `image`
@@ -815,25 +929,84 @@ policy it breaks. It refuses:
 - an email address that is not the coach's, any phone number, and a capitalised name nobody has
   reviewed, in the title, the text, the alt text or a caption;
 - a picture with no media-consent entry, or one for another season;
+- a picture whose path is not a file in `site/public/`, spelled letter for letter;
 - a student named whose consent entry is for another season or was not checked this season;
+- a student named without the published form, "Jordan Rivera (2028)", wherever the name appears:
+  the year left off, another year, or the year written another way. The message names the consent
+  entry, never the student. A student whose entry allows the first name only, named in full;
 - a file name that comes to the same address as another's, a file name with a consented student's
   name in it, and any file in the folder that is not a `.md` file.
 
 A `[[TBD: what is needed]]` marker shows as a "TBD" badge in the dev preview and fails the prod
 build, as on every other page.
 
-If the build says an announcement "names" something that is a school, a tournament or a place, add
-the **whole phrase** to `permittedNamePhrases` in `site/content/media-consent.yaml`: "Marquette
+If the build says an announcement "names something at line 6, column 20", go there and read the
+words that start at that column (the message gives how many characters). If they are a school, a
+tournament or a place, add the **whole phrase** to `permittedNamePhrases` in `site/content/media-consent.yaml`: "Marquette
 University High School", never "Marquette" on its own. A single word is refused there unless it is
 on the short reviewed list in `site/src/lib/media-consent.ts` (days, months and a few words such as
 "The"), because a list of single words would come to permit a student's name a word at a time.
+
+## The donate page
+
+The page at `/donate/` tells parents and supporters why the team needs support and how to give by
+check. It is built from two files, and only one of them is words.
+
+| File | What it holds | Who changes it |
+|---|---|---|
+| `site/content/pages/donate.md` | The words: the lead, why the team needs support, what a gift covers, receipts, who to ask, and the labels around the check instructions (`howToGive`) | Charlie, like any page. A coach sends Charlie the words |
+| `site/config/donations.json` | Where money goes: who the check is payable to, the memo line, who it is mailed to and the address (`checkInstructions`), and the donations policy's version | Only with a change to [`docs/policies/donations.md`](../policies/donations.md) in the same pull request, approved again by Charlie |
+
+So editing the page's words cannot change where money goes. Both files are explained for whoever
+maintains the site in [`site/README.md`](../../site/README.md#the-donate-page).
+
+### Change the page's words
+
+Edit `site/content/pages/donate.md` as you would any other page, then check and publish it as in
+[Check a change](#check-a-change) and [Publish a change](#publish-a-change). The words follow the
+[donations policy](../policies/donations.md):
+
+- **No dollar amount** that Charlie has not given: no suggested gift, no total, no cost per
+  student.
+- **Nothing about tax.** Do not say a gift is deductible, and do not promise a receipt from the
+  team. Receipts come from the district, through the high school's main office or through Charlie
+  ([Receipts and tax acknowledgments](../policies/donations.md#receipts-and-tax-acknowledgments)).
+- **No student's name**, and no promise to thank a donor by name. A donor is named only by their
+  own written opt-in ([Donor recognition](../policies/donations.md#donor-recognition)).
+- **Never type the check instructions into the page.** The page shows them from
+  `site/config/donations.json`, so the words around them are all the page file holds.
+
+### When the payee, memo line or address changes
+
+Tell Charlie. The change is made in `docs/policies/donations.md` first, under its
+[Review and change control](../policies/donations.md#review-and-change-control), with its version
+bumped and Charlie's approval recorded. `site/config/donations.json` changes in the same pull
+request, with the new `policyVersion`. Never change the config file alone: the build refuses an
+instruction that is not, word for word, in the approved policy.
+
+### What the build refuses on the donate page
+
+Every build checks the config against the policy, and then the built donate page itself, and stops,
+in the dev preview as well as in prod, on the list below. A problem on the page is named by the
+element's tag and its position, such as `the <a> element number 2 on the page`, never by its
+address or its words:
+
+- a payee, memo line, recipient or address in the config that is not word for word the policy's,
+  or a `policyVersion` that is not the policy's version;
+- anything on the page that takes payment details or personal data: a form, an input, a select, a
+  text box, an embedded frame or a card-number field;
+- a script from another website;
+- any link to a payment provider, or marked as the donate link, while the policy records no
+  payment address (today the district has none, so gifts are by check only);
+- a page that does not show every check instruction word for word.
 
 ## When something goes wrong
 
 | What happened | What to do |
 |---|---|
 | The build fails naming a tournament and a field | Fix that field. The message says what is wrong with it; the table under [Events](#events-the-tournament-schedule-file) says what each field takes |
-| The build says a tournament "names" something | A school, tournament or place: add the whole phrase to `permittedNamePhrases` in `site/content/media-consent.yaml`. A person: take it out |
+| The build says a file "names something at line 47, column 12" | Go to that line and column ([Finding the spot a message names](#finding-the-spot-a-message-names)) and read the words there. A school, tournament or place: add the whole phrase to `permittedNamePhrases` in `site/content/media-consent.yaml`. A person: take it out |
+| A message gives a line and column but not what is there | That is on purpose: the build's output is public and repeats nothing typed into a file. Go to the spot ([Finding the spot a message names](#finding-the-spot-a-message-names)) |
 | A parent sees a tournament twice | Its `id` was changed after it was published. Put the old `id` back. A subscribed calendar drops the extra copy the next time it checks the file; a parent who imported the file once has to delete it by hand |
 | A change is on the website but not in a parent's calendar | Their calendar app has not checked the file yet. It will; for anything urgent, contact families directly |
 | The build fails naming a result and a field | Fix that field. The message names the policy rule; [What the build refuses](#what-the-build-refuses) says what each one means |
@@ -845,7 +1018,7 @@ on the short reviewed list in `site/src/lib/media-consent.ts` (days, months and 
 | `validate-dev` never appears on a `site/` commit | The run refused it before posting: `gh run list --workflow validate-dev.yml --limit 3` and `gh run view <id> --log-failed`. Usually the commit is not the branch's head, or the branch changes something outside the lane |
 | An announcement is not on the website after a deploy | Check its file is in `site/content/announcements/` on `main`, its `date` is on or before the deploy's day, and its `expires` has not passed. A future `date` waits for a deploy on or after it |
 | An announcement is still up after its `expires` date | Expiry takes effect at the next deploy, not on its date: deploy ([Expire an announcement](#expire-an-announcement)) |
-| The build fails naming an announcement file | Fix what it names. [What the build refuses](#what-the-build-refuses-1) says what each message means |
+| The build fails naming an announcement file | Fix what is at the line and column it gives. [What the build refuses](#what-the-build-refuses-1) says what each message means |
 | Something about a student is on the site and should not be | **Phone or text Charlie straight away.** Then take it out of the file and follow [Taking something down on request](../runbooks/team-website.md#taking-something-down-on-request) |
 
 **Who to contact:** Charlie Clark, head coach, at charles.clark@wfbschools.com, or by phone or

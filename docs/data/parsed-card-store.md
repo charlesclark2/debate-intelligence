@@ -26,6 +26,7 @@ parsed/hsld26/2026.09.20-docx-1/
     index.jsonl                        every source's entry, sorted by sha256
     failures.jsonl                     the entries of the sources that did not parse
     occurrences.jsonl                  every card, once per disclosure
+    placement-state.sqlite             what placing each card reads of it (v1-e31-t10), below
 parsed/openev/2026.09.20-docx-1/
     camp_paths.jsonl                   each camp row's live camp paths, as digests (v1-e33-t07)
 ```
@@ -383,8 +384,8 @@ other rows has other bytes, so its rows get none. An earlier build's rebuild of 
 the same bytes (the rows carry no digest), so they keep the digests: a camp path withdrawn after it
 still stops its release for this build's readers. A line this build cannot read (a later build's
 shape) makes it give none at all. No earlier build opens the file. Like the
-other aggregates it is rebuilt by every run, published after the per-source files and deleted by a
-removal.
+other aggregates it is rebuilt by every run and published after the per-source files; a removal
+rewrites it with the rewritten table's digest (`v1-e30-t33`).
 
 **What the span means.** A weekly archive is a window of about a week's editing activity, not the
 whole caselist (`docs/data/caselist-backfill-2026-09.md`), so a manifest lists a path in the weeks
@@ -472,9 +473,9 @@ already holds the whole file.
 ## How the aggregates are kept
 
 `index.jsonl`, `failures.jsonl` and `occurrences.jsonl`, and `camp_paths.jsonl` in `openev`, are
-rebuilt from scratch at the end of every run, from the per-source files of the current directory, the
-local manifests and the removal suppression list. Nothing is carried forward from the previous
-aggregate. Each aggregate leaves out a source the suppression list stops, and `occurrences.jsonl`
+rebuilt from scratch at the end of every run, from the per-source files of the current directory (or
+the placement state's copy of what placing reads of them, [above](#the-placement-state)), the local
+manifests and the removal suppression list. Nothing is carried forward from the previous aggregate. Each aggregate leaves out a source the suppression list stops, and `occurrences.jsonl`
 also leaves out each withdrawn disclosure, and each camp release whose every camp path is withdrawn
 (`v1-e33-t07`), whether or not this machine's release manifest has been rewritten yet.
 
@@ -492,6 +493,35 @@ A source's file is written as its parse finishes, and every file is written to a
 renamed into place. A run stopped part-way leaves whole per-source files that the next run skips,
 and aggregates that are either the previous run's or the next one's.
 
+## The placement state
+
+`placement-state.sqlite`, beside the aggregates since `v1-e31-t10`, holds what placing a card reads of
+it, so that a weekly rebuild reads the documents of only the sources it added and signs only their new
+bodies with MinHash. Every card is still placed again on every run, so the occurrence table is the
+full rebuild's, byte for byte.
+
+| Table | One row per | What it holds |
+|---|---|---|
+| `meta` | stamp | the layout (`schema_version` 1), the parser, profile and fingerprint versions, a digest of the rules that decide its contents (the ellipsis markers, the fewest anchor words, the shingle size, the MinHash permutations and seed), and the vocabulary, each word once |
+| `sources` | source it was built from, by SHA-256 | each card in the order the rebuild takes it: paragraph range, completeness, exact fingerprint, a full card's short-cite key, an abbreviated or cite-only card's link key, the words as numbers in the vocabulary |
+| `bodies` | distinct full body, by exact fingerprint | its words as numbers, and its 128 MinHash values, little-endian 32-bit |
+
+It holds card words, short-cite keys and digests only: no path, school, team, tag or full cite, nothing
+`parsed/` does not already hold (the PM's ruling of 2026-11-06). Its sources are the ones the rebuild
+places, so a source the suppression list stops is in no state written after the stop.
+
+**When it is used.** Only when it can be read whole, its versions and rules are the run's, and its
+sources are exactly the ones placed less the ones the run added. Anything else (no state, a damaged
+one, another version, a source stopped, reinstated or removed since) is a full rebuild, which writes a
+new state, and the run's log line names the reason. So deleting it is always safe. The setting
+`parse.incremental_rebuild`, on by default, turns the state's use off; a rebuild then reads every
+document and still writes a new state. For a by-hand full rebuild, set
+`DEBATE_PARSE__INCREMENTAL_REBUILD=false` for that one command.
+
+It is written fresh on every rebuild, never edited, so no deleted row survives in a free page. Its
+measured sizes on synthetic stores, and the estimate for the real ones, are in `v1-e31-t10`'s session
+report.
+
 ## A directory this machine refuses
 
 If the operating system will not let this user read or write `<data_dir>/parsed`, or any directory
@@ -502,20 +532,36 @@ filed there as never parsed (`v1-e31-t09`). Another caselist's unreadable direct
 
 ## After a removal
 
-`caselist remove --execute` deletes, locally and in the bucket with every noncurrent version:
+`caselist remove --execute` (since `v1-e30-t33`, the PM's ruling of 2026-11-05), locally and in the
+bucket:
 
-* every per-source file named for a removed digest, in every version directory;
-* `index.jsonl`, `failures.jsonl` and `occurrences.jsonl`, and `camp_paths.jsonl` where there is
-  one, in every version directory of each caselist the removal touched, because each may hold rows
-  derived from the removed source or disclosure. A removal by a build from before `v1-e33-t07` leaves
-  `camp_paths.jsonl`. It was written for the table that removal deleted, so a table rebuilt without
-  the removed rows has other bytes and gets none of its digests; this build's next run or removal
-  replaces or deletes it.
+* deletes every per-source file named for a removed digest, in every version directory, with every
+  version;
+* reaches, on each side, the version directories holding such a per-source file (or a withdrawn
+  copy's), and nothing else: a directory's aggregates are built from its own per-source files alone.
+  It rewrites each of their aggregates without the rows a rebuild after the removal would not write,
+  every other line kept byte for byte, checked before it is written, and in the bucket purges every
+  other version of it. `camp_paths.jsonl` is re-stamped with the rewritten table's digest. The
+  survivors' `cluster_id` and `membership` stay as they were (the ruling's Q3): a cluster whose
+  smallest fingerprint was a removed card's keeps that id until the caselist's next rebuild, as every
+  reader already sees it right after a removal;
+* deletes, instead, the aggregates of a reached directory retention has tagged, with every version,
+  since a rewrite would be a new version the lifecycle never expires;
+* deletes the placement state of each directory it reaches, here and in the bucket with every
+  version, and never edits one (`v1-e31-t10`): it holds the removed source's words. The next
+  `caselist parse` of that directory rebuilds it in full and writes a new one;
+* records the aggregates it left clean or deleted beside the removal log, in
+  `removal-aggregates.jsonl`, which `caselist status` counts residue by. A deleted placement state is
+  recorded there too, so a build that carries `v1-e30-t33` but not `v1-e31-t10` refuses a record
+  written after such a removal: run `caselist remove` and `caselist status --residue` from a build
+  carrying `v1-e31-t10`.
 
-Until the next `caselist parse` the current directory has no aggregates, and readers treat that as
-"not built yet". The next run rebuilds them without the removed source, and `--publish` uploads
-them again. Older version directories keep their per-source files but are not rebuilt, because
-nothing writes to them again.
+Nothing is rebuilt afterwards, a backfile's tables included: the current directory always has its
+aggregates. A removal by a build from before `v1-e30-t33` deleted every aggregate of every caselist it
+touched, in every version directory, and left them absent until the next `caselist parse`, which readers
+treat as "not built yet". A removal by a build from before `v1-e33-t07` leaves `camp_paths.jsonl`,
+written for the table it deleted, so a table rebuilt without the removed rows has other bytes and
+gets none of its digests.
 
 ## Publishing
 
@@ -524,7 +570,9 @@ nothing writes to them again.
 files go first and the aggregates last, so the bucket never holds an index naming a file it does
 not hold. An object already in the bucket with the same SHA-256 is skipped, so a re-run uploads
 nothing. A per-source file the bucket holds with a different checksum is reported and left alone; an
-aggregate is replaced. Only the current version directory is ever published.
+aggregate is replaced. The placement state goes with the aggregates and is replaced as one is, by
+`--publish` and by `--publish-only` alike; `caselist restore-run-state` brings it back with the rest of
+the directory, through the same digest check. Only the current version directory is ever published.
 
 A per-source file is never sent when the suppression list stops its source, or when only paths a
 removal holds disclose it (`v1-e31-t26`), read from this machine's manifests by the rule the
@@ -598,16 +646,19 @@ versions and the delete markers left under one caselist's `sha256/`, which shoul
 |---|---|---|---|---|---|
 | `2026.09.20-docx-1` | this machine | 2026-10-11, by hand, before the command existed | not counted | about 5.8 GB | |
 | `2026.09.20-docx-1` | dev bucket | 2026-10-17, tagged | 11,138 | about 6.2 GB | |
-| `2026.09.20-docx-1` | prod bucket | not yet | | | |
+| `2026.09.20-docx-1` | prod bucket | not yet: `not yet superseded` (dry run 2026-11-03), until prod holds `docx-7` | 11,138 listed | about 6.2 GB | |
 | `2026.10.10-docx-2` | this machine | 2026-10-17, deleted | 11,138 | about 6.3 GB | |
 | `2026.10.10-docx-2` | dev bucket | 2026-10-17, tagged | 11,138 | about 6.3 GB | |
-| `2026.10.10-docx-2` | prod bucket | not yet | | | |
+| `2026.10.10-docx-2` | prod bucket | not yet: `not yet superseded` (dry run 2026-11-03), until prod holds `docx-7` | 11,138 listed | about 6.3 GB | |
 | `2026.10.12-docx-3` | dev bucket | 2026-10-20, tagged | 12,713 | about 7.5 GB (hsld26 4,973 objects, 2.5 GB; hspf26 4,440, 1.3 GB; hspolicy26 3,193, 3.5 GB; openev 107, 198.9 MB) | |
 | `2026.10.12-docx-3` | this machine | 2026-10-20, deleted | 12,713 | about 7.5 GB | |
-| `2026.10.12-docx-3` | prod bucket | not yet: refused (`STORE_ACCESS_DENIED` on `GetObjectTagging`) until prod has v1-e31-t16's Terraform, at the promotion | | | |
+| `2026.10.12-docx-3` | prod bucket | not yet: the Terraform applied 2026-11-03; `not yet superseded` (dry run 2026-11-03), until prod holds `docx-7` | 12,713 listed | about 7.5 GB | |
 | `2026.10.18-docx-5` | dev bucket | 2026-10-22, tagged | 12,713 | about 7.5 GB (hsld26 4,973 objects, 2.5 GB; hspf26 4,440, 1.3 GB; hspolicy26 3,193, 3.5 GB; openev 107, 200.7 MB) | |
 | `2026.10.18-docx-5` | this machine | 2026-10-22, deleted | 12,713 | about 7.5 GB | |
-| `2026.10.18-docx-5` | prod bucket | not yet: at the promotion, with the three before it ([evidence-search runbook](../runbooks/evidence-search.md#promoting-the-pilot-to-prod), item 9) | | | |
+| `2026.10.18-docx-5` | prod bucket | not yet: `not yet superseded` (dry run 2026-11-03), until prod holds the installed build's version, `docx-9` ([evidence-search runbook](../runbooks/evidence-search.md#promoting-the-pilot-to-prod), item 10) | 12,713 listed | about 7.5 GB | |
+| `2026.10.20-docx-6` | dev bucket | 2026-11-05, tagged | 16,299 | about 9.8 GB (hsld26 6,417 objects, 3.3 GB; hspf26 5,429, 1.6 GB; hspolicy26 4,345, 4.7 GB; openev 108, 200.7 MB) | The first lifecycle run's check (2026-11-06): 10,000 expired (all of hsld26, 3,583 of hspf26), 6,299 still current and tagged (hspf26 1,846, hspolicy26 4,345, openev 108), queued under the same rule. Checked again 2026-11-08: all 16,299 expired. The 32-day check falls about 2026-12-08 |
+| `2026.10.20-docx-6` | this machine | not yet: kept while `v1-e32-t49` replays the coach's sample from it | | | |
+| `2026.10.20-docx-6` | prod bucket | not yet: as `docx-5`, after prod holds `docx-7` | 12,713 listed | about 7.5 GB | |
 
 ## Reading it from a shell
 

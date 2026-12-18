@@ -24,7 +24,15 @@
 #     visible without anyone remembering to look;
 #   - a name or an image that a page publishes against a lapsed entry (consent for another
 #     season, not checked this season, or a reference still to come) FAILS a prod build:
-#     names since v1-e36, images since v1-e37-t12.
+#     names since v1-e36, images since v1-e37-t12;
+#   - a name is checked against consent as of its item's own season: an announcement's date, a
+#     result's season. Last season's items keep the names last season's consent allowed, and a new
+#     item needs this season's (the coach's ruling of 2026-12-03, v1-e37-t16). So a renewed
+#     student's entry keeps last season's record under `earlierSeasons`, and a graduate's entry is
+#     kept as it is, without a warning, while last season's items name them. Deleting an entry, or
+#     changing it to first-name-only, takes the name off every season's items at once;
+#   - a name is printed in the published form, the name then the graduation year in brackets,
+#     every time it appears (v1-e37-t16).
 
 season: '2026-27'
 
@@ -56,31 +64,31 @@ students:
     consentReference: MC-2026-003
     season: '2026-27'
     dateChecked: 2026-10-27
+  # The two partners named in the West Bend Challenger and Badgerland results: forms confirmed on
+  # file by Charlie on 2026-11-14, references assigned by him the same day.
+  - publishedName: Yvette Nikolova
+    publishedForm: full-name-and-class-year
+    graduationYear: 2028
+    consentReference: MC-2026-004
+    season: '2026-27'
+    dateChecked: 2026-11-14
+  - publishedName: Astrid Clauss
+    publishedForm: full-name-and-class-year
+    graduationYear: 2029
+    consentReference: MC-2026-005
+    season: '2026-27'
+    dateChecked: 2026-11-14
   # The two Policy partners named in the Whitefish Bay home tournament results: forms confirmed
   # on file by Charlie on 2026-12-14, references assigned by him the same day.
   - publishedName: Julia Sample
     publishedForm: full-name-and-class-year
     graduationYear: 2029
-    consentReference: MC-2026-004
+    consentReference: MC-2026-006
     season: '2026-27'
     dateChecked: 2026-12-14
   - publishedName: Ian Hubbard
     publishedForm: full-name-and-class-year
     graduationYear: 2030
-    consentReference: MC-2026-005
-    season: '2026-27'
-    dateChecked: 2026-12-14
-  # The two Policy partners named in the Badgerland and West Bend results: forms confirmed on
-  # file by Charlie on 2026-12-14, references assigned by him the same day.
-  - publishedName: Astrid Clauss
-    publishedForm: full-name-and-class-year
-    graduationYear: 2029
-    consentReference: MC-2026-006
-    season: '2026-27'
-    dateChecked: 2026-12-14
-  - publishedName: Yvette Nikolova
-    publishedForm: full-name-and-class-year
-    graduationYear: 2028
     consentReference: MC-2026-007
     season: '2026-27'
     dateChecked: 2026-12-14
@@ -91,6 +99,12 @@ students:
 #     consentReference: MC-2026-014
 #     season: '2026-27'
 #     dateChecked: 2026-09-18
+#     earlierSeasons:
+#       - season: '2025-26'
+#         consentReference: MC-2025-014
+#         dateChecked: 2025-09-12
+# `earlierSeasons` is there only once the entry has been renewed: last season's record, moved
+# under it at the start-of-season check (docs/guides/coach-website-editing.md).
 
 # Images of identifiable people. Empty: the site publishes no photograph of any person.
 images: []
@@ -144,6 +158,13 @@ permittedNamePhrases:
   - Whitefish Bay Debate
   - Whitefish Bay High School
   - Whitefish Bay Blue Dukes
+  # The donate page (v1-e38-t02): the payee and the check's delivery, exactly as
+  # docs/policies/donations.md gives them. The district, the school's main office and the street of
+  # its mailing address; none is a person. The possessive is its own entry, because "School's" is
+  # one word to the guard and "Whitefish Bay High School" does not cover it.
+  - Whitefish Bay School District
+  - Whitefish Bay High School's
+  - East Fairmount Avenue
   # The footer's "Whitefish Bay High School Debate Team", covered as two reviewed phrases.
   - Debate Team
   # Organisations, leagues and events. The two fragments are what the guard sees of "National
@@ -193,6 +214,9 @@ permittedNamePhrases:
   - Iowa Caucus
   - West Bend
   - West Bend High School
+  # The tournament's own name for the West Bend tournament of 2026-11-07, as content/results.yaml
+  # names it (Charlie, 2026-11-14). A tournament, not a person.
+  - West Bend Challenger
   - Apple Valley High School
   - Brookfield East High School
   - Madison West

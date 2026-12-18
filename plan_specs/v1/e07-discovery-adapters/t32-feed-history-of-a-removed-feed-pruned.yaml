@@ -1,0 +1,71 @@
+# TASK v1-e07-t32-feed-history-of-a-removed-feed-pruned - The feed history drops the file of a feed no longer configured
+# Epic: E07 Discovery Provider Adapters | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e07-t32-feed-history-of-a-removed-feed-pruned
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+  annotations:
+    debate/title: "The feed history drops the file of a feed no longer configured"
+spec:
+  # Filed by the PM, 2026-12-14, from v1-e07-t28's follow-ups (2026-12-13).
+  description: >-
+    feed_history keeps one bounded file per configured feed, but a feed later removed from
+    config/feeds keeps its file forever. When the history is written, remove files of feeds no
+    topic configures, so the directory is bounded by the current config.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.integrations.discovery
+      - packages/debate_core/tests
+    forbidden:
+      - Removing the file of a configured feed
+      - A live request in a test
+  context:
+    - kind: TaskRef
+      name: v1-e07-t28-feed-entries-kept-for-thirty-days
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A history file for a feed no topic configures is removed and every configured feed's
+        file is kept, by tests shown failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e07-t32-feed-history-of-a-removed-feed-pruned-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+spec:
+  description: >-
+    The feed history drops the file of a feed no longer configured.
+  goalRef:
+    name: v1-e07-t32-feed-history-of-a-removed-feed-pruned
+  graph:
+    nodes:
+      - id: feed-history-of-a-removed-feed-pruned
+        kind: Task
+        name: Removed feeds pruned
+        description: >-
+          The feed history drops the file of a feed no longer configured.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Removed feeds pruned tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations/discovery/test_feeds.py, -k, history]
+status:
+  phase: Pending

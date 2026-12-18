@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+import { expect } from 'vitest'
+
 import { EXPORT_DIRECTORY, assertFreshExport } from '../../scripts/export-fingerprint.mjs'
 
 /**
@@ -45,4 +47,40 @@ export function exportedFiles(directory: string = exportDirectory): string[] {
     const path = join(directory, entry)
     return statSync(path).isDirectory() ? exportedFiles(path) : [relative(exportDirectory, path)]
   })
+}
+
+/**
+ * Whether built text holds something: a string, or a match of a pattern.
+ *
+ * The export checks ask this as a yes or no, through expectBuilt, rather than handing vitest the
+ * page: an assertion that fails prints the value it was given, whole, and a built page holds
+ * whatever the content names, consented students included. This repository is public, so CI's
+ * logs are public, and a build log carries no student name (docs/policies/website-publishing.md,
+ * Students 10; v1-e37-t18). The message says what was looked for and where, never what was there.
+ */
+function holds(text: string, expected: string | RegExp): boolean {
+  return typeof expected === 'string' ? text.includes(expected) : expected.test(text)
+}
+
+/** Asserts on built text without printing it when the assertion fails (see holds). */
+export function expectBuilt(text: string, message: string) {
+  return {
+    toContain(expected: string | RegExp): void {
+      expect(holds(text, expected), `${message}: expected it to contain ${String(expected)}`).toBe(true)
+    },
+    notToContain(expected: string | RegExp): void {
+      expect(holds(text, expected), `${message}: expected it not to contain ${String(expected)}`).toBe(false)
+    },
+  }
+}
+
+/**
+ * An element of a built page as a failing export check names it: its tag and which of that tag it
+ * is in the document, never its attributes or its text (see holds). The same words as
+ * scripts/check-donate-page.ts uses.
+ */
+export function describeBuiltElement(element: Element): string {
+  const tag = element.tagName.toLowerCase()
+  const position = [...element.ownerDocument.getElementsByTagName(tag)].indexOf(element) + 1
+  return `the <${tag}> element number ${position}`
 }

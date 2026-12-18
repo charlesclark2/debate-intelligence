@@ -193,6 +193,7 @@ def arguments(tmp_path: Path) -> dict[str, tuple[object, ...]]:
         "cassette_dir: Path | None": (None, tmp_path / "cassettes"),
         "parsed_dir: Path | None": (None, tmp_path / "restored-copy"),
         "restored_copy: Path | None": (None, tmp_path / "restored-copy"),
+        "model_stage_allowed: bool": (True, False),
         "blob_prefix: str | None": (None,),
         "key: ObjectKey": ("manifests/planted.json",),
         "profile: ConfiguredProfile": (ConfiguredProfile("storage.s3.aws_profile", EVERYDAY_PROFILE),),
@@ -201,8 +202,11 @@ def arguments(tmp_path: Path) -> dict[str, tuple[object, ...]]:
         "backend: CaselistTokenBackend": tuple(CaselistTokenBackend),
         "environment: str": ("test",),
         "user_pool_id: str": ("us-east-1_planted",),
+        "season: str": ("hsxx25",),
         "profile: str | None": (None,),
         "model_expansion: bool": (False, True),
+        "feed_topics: tuple[str, ...]": (("politics",), ()),
+        "topic: str | None": (None, "military-ai"),
         "route: TaskClass | None": (None, TaskClass.DEEP_AUDIT),
     }
 

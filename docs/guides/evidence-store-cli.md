@@ -130,7 +130,7 @@ debate-research store sync --prefix manifests/hsld26/
 |---|---|
 | `new` | Not in the bucket. Will be uploaded. |
 | `changed` | In the bucket with different bytes. Will be overwritten. **Named objects only** — a manifest that gained rows is the normal case. |
-| `skipped` | Already there and identical, or outside the documented prefixes. Also, either way: anything under `manifests/_suppression/` (the suppression list and removal log, which only `caselist remove` and `unsuppress` append to), a blob whose sha256 is on the removal suppression list (`v1-e30-t07`), and anything under `parsed/`, on either side, which only `caselist parse --publish` publishes (`v1-e29-t12`). On a push only: a blob named only by manifest rows at a path a removal holds (`v1-e30-t22`), and a manifest `caselist publish` withholds, because a row of it names a removed file or sits at a path a removal holds (`v1-e30-t25`). Its reason is the publisher's own message, which names the rows by digest or by the request holding the path, and its fix is the publisher's too: run the same removal again on this machine. A manifest the publisher cannot read is skipped too, with the key and line number it refuses. **Which of these each skip was** is in `skipped_reasons` in `--json`, and a withheld or unreadable manifest gets a line under the table: see [Why something was skipped](#why-something-was-skipped). |
+| `skipped` | Already there and identical, or outside the documented prefixes. Also, either way: anything under `manifests/_suppression/` (the suppression list and removal log, which only `caselist remove` and `unsuppress` append to), a blob whose sha256 is on the removal suppression list (`v1-e30-t07`), anything under `parsed/`, on either side, which only `caselist parse --publish` publishes (`v1-e29-t12`), the run-state bundle under `manifests/_run-state/` (`v1-e40-t04`), and the weekly run's lock and state under `reports/sync/`, on either side, which only the run and its seeds write (`v1-e40-t27`). On a push only: a blob named only by manifest rows at a path a removal holds (`v1-e30-t22`), and a manifest `caselist publish` withholds, because a row of it names a removed file or sits at a path a removal holds (`v1-e30-t25`). Its reason is the publisher's own message, which names the rows by digest or by the request holding the path, and its fix is the publisher's too: run the same removal again on this machine. A manifest the publisher cannot read is skipped too, with the key and line number it refuses. **Which of these each skip was** is in `skipped_reasons` in `--json`, and a withheld or unreadable manifest gets a line under the table: see [Why something was skipped](#why-something-was-skipped). |
 | `would_delete` | In the bucket and not on your machine. **Reported and left alone.** |
 | `mismatched` | A content-addressed key whose two sides differ. Never written over, and it fails the run — see below. |
 
@@ -156,6 +156,8 @@ characters can be anything, a school's name included. A kind the run has none of
 | `suppressed_source` | A blob whose sha256 is on the removal suppression list |
 | `suppression_record` | The suppression list and removal log under `manifests/_suppression/` |
 | `parsed_store` | Anything under `parsed/`, either way and on either side: `caselist parse --publish` publishes the parsed store |
+| `run_state` | The run-state bundle under `manifests/_run-state/`, either way and on either side |
+| `run_lock_and_state` | Anything under `reports/sync/`, either way and on either side: the weekly run's lock, its state files and the landscape's state, which the run and its seeds write (`v1-e40-t27`). `reports/sync-runs/` and `reports/sync-run-details/` are not under it, and move as any report does |
 | `another_keyspace` | A key the other local tree owns: a file under `objects/raw/…` |
 | `undocumented_prefix` | A key under none of the documented prefixes |
 
@@ -173,7 +175,17 @@ Run that removal again as the [removal runbook](../runbooks/caselist-removal.md)
 push again. A manifest the publisher cannot read gets an `UNREADABLE MANIFESTS` line instead; its
 message in `--json` names the key and the line number. A run that skipped anything under `parsed/`
 says so on a `PARSED STORE` line: `store sync` never moves the parsed store, and
-`caselist parse --publish` is what publishes it. Every other kind stays a count in the table.
+`caselist parse --publish` is what publishes it. One that skipped anything under `reports/sync/` says
+so on a `RUN LOCK AND STATE` line, with the count and nothing else:
+
+```
+ RUN LOCK AND STATE: 8 object(s) under reports/sync/ left as they are on both sides. store sync never
+ moves the weekly run's lock or its state: the run and its seed write them.
+```
+
+Before `v1-e40-t27` a pull copied them into `<data_dir>/objects/reports/sync/`, and a push sent the
+copies back over the run's. Such a copy is read by nothing; `store sync` leaves it where it is.
+Every other kind stays a count in the table.
 
 ### A stale parsed copy
 

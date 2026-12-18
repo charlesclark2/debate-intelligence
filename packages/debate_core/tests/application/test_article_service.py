@@ -2,7 +2,9 @@
 
 Tests are named so the plan's criteria select them: `-k accessible` runs the readable-page pipeline
 (ac1, ac6), `-k failure` the non-ACCESSIBLE outcomes (ac2), `-k dedupe` the dedupe and re-fetch
-policy (ac3), and `user_text` the USER_SUPPLIED path (ac4); `log_event` is ac5.
+policy (ac3), and `user_text` the USER_SUPPLIED path (ac4); `log_event` is ac5. `-k lookup` runs
+v1-e04-t08's lookups by identifier and by fetched URL, each against the in-memory fake and the
+SQLite adapter.
 
 Every page is invented and written out in this file, and every expected value is written by hand
 from it: the raw hash is SHA-256 of the literal body, the normalized hash SHA-256 of the paragraphs
@@ -18,9 +20,10 @@ import ast
 import hashlib
 import inspect
 import logging
-from collections.abc import Coroutine, Mapping
+from collections.abc import Coroutine, Iterator, Mapping
 from dataclasses import dataclass, replace
 from datetime import timedelta
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -37,11 +40,21 @@ from debate_core.application.article_service import (
     UserTextRejected,
     access_thresholds,
 )
-from debate_core.application.errors import error_code_of
+from debate_core.application.errors import NotFound, error_code_of
+from debate_core.application.ports.persistence import ArticleRepository
 from debate_core.application.settings import ArticleSettings
 from debate_core.application.snapshot_service import SnapshotService
-from debate_core.domain import AccessStatus, Citation, CitationField, CitationFieldSource, ProvenanceMode
+from debate_core.domain import (
+    AccessStatus,
+    Article,
+    ArticleIdentifiers,
+    Citation,
+    CitationField,
+    CitationFieldSource,
+    ProvenanceMode,
+)
 from debate_core.integrations import html_extractor, pdf_extractor
+from debate_core.integrations.local import SqliteArticleRepository, SqliteDatabase
 from debate_core.retrieval import RelCanonicalRule
 from debate_core.retrieval.access import AccessThresholds
 from debate_core.retrieval.extraction import (
@@ -57,6 +70,7 @@ from debate_core.retrieval.fetch_types import (
     Timeout,
     TimeoutPhase,
 )
+from debate_core.testing.builders import build_source_snapshot, readable_id
 from debate_core.testing.fakes.clock_and_ids import FAKE_EPOCH, FixedClock, SequentialIdGenerator
 from debate_core.testing.fakes.persistence import InMemoryArticleRepository, InMemorySnapshotStore
 from debate_core.testing.fakes.providers import FakeArticleFetcher, FakeContentExtractor
@@ -156,17 +170,23 @@ class SlowFetcher(FakeArticleFetcher):
 @dataclass
 class World:
     service: ArticleService
-    articles: InMemoryArticleRepository
+    articles: ArticleRepository
     blobs: InMemorySnapshotStore
     fetcher: SlowFetcher
     extractor: ScriptedExtractor
     clock: FixedClock
 
 
-def build_world(settings: ArticleSettings | None = None, *, max_user_text_bytes: int = 1_000_000) -> World:
+def build_world(
+    settings: ArticleSettings | None = None,
+    *,
+    max_user_text_bytes: int = 1_000_000,
+    articles: ArticleRepository | None = None,
+) -> World:
+    """The service over in-memory fakes; `articles` swaps in another article repository."""
     clock = FixedClock()
     ids = SequentialIdGenerator()
-    articles = InMemoryArticleRepository()
+    articles = articles if articles is not None else InMemoryArticleRepository()
     blobs = InMemorySnapshotStore()
     fetcher = SlowFetcher(clock)
     extractor = ScriptedExtractor()
@@ -235,7 +255,9 @@ def test_an_accessible_amp_page_is_fetched_where_it_was_given_never_at_the_guess
     # The canonicalizer's guess is the identity key, and only that.
     assert outcome.article.canonical_url == "https://www.example-news.co.uk/world/grid-storage"
     assert outcome.snapshot is not None
-    assert outcome.snapshot.canonical_url == amp
+    # The snapshot is named as its article is, and records the host it was read from (v1-e04-t10).
+    assert outcome.snapshot.canonical_url == "https://www.example-news.co.uk/world/grid-storage"
+    assert outcome.snapshot.retrieved_url == amp
 
 
 def test_an_accessible_page_behind_a_link_wrapper_is_fetched_at_its_literal_destination() -> None:
@@ -303,7 +325,8 @@ def test_an_accessible_page_with_a_same_site_canonical_is_stored_under_it_and_bo
     assert outcome.fetch_url == asked
     assert outcome.final_url == landed
     assert outcome.snapshot is not None
-    assert outcome.snapshot.canonical_url == landed
+    assert outcome.snapshot.canonical_url == canonical
+    assert outcome.snapshot.retrieved_url == landed
 
 
 def test_an_accessible_page_with_a_cross_site_canonical_keeps_the_fetched_url() -> None:
@@ -735,6 +758,346 @@ def test_dedupe_a_known_article_with_only_user_text_is_fetched() -> None:
 
 
 # --------------------------------------------------------------------------------------------
+# v1-e04-t08: an Article found by its DOI and by a URL a snapshot was fetched from
+# --------------------------------------------------------------------------------------------
+
+DOI = "10.1234/grid.5678"
+RESOLVER_URL = "https://doi.org/10.1234/grid.5678"
+PUBLISHER_URL = "https://journals.example.org/doi/10.1234/grid.5678?utm_source=newsletter"
+PUBLISHER_CANONICAL = "https://journals.example.org/doi/10.1234/grid.5678"
+SHARE_LINK = "https://journals.example.org/s/q7Rk2"
+SHORT_LINK = "https://www.example.org/s/8812"
+SHORT_LINK_CANONICAL = "https://www.example.org/energy/2026/10/grid-storage"
+
+
+@pytest.fixture(params=["in-memory", "sqlite"])
+def repository(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[ArticleRepository]:
+    """Each lookup test runs against the fake and against the SQLite adapter (the spec's "every adapter")."""
+    if request.param == "in-memory":
+        yield InMemoryArticleRepository()
+        return
+    with SqliteDatabase.open(tmp_path) as database:
+        yield SqliteArticleRepository(database)
+
+
+def discovery_article(number: int, canonical_url: str, *, minutes: int = 0) -> Article:
+    """An Article as a search registers one: metadata only, access UNKNOWN, the DOI its provider gave."""
+    created = FAKE_EPOCH + timedelta(minutes=minutes)
+    return Article(
+        article_id=readable_id("SRCH", number),
+        canonical_url=canonical_url,
+        title="Grid storage, two summers on",
+        access_status=AccessStatus.UNKNOWN,
+        identifiers=ArticleIdentifiers(doi=DOI),
+        created_at=created,
+        updated_at=created,
+    )
+
+
+def test_lookup_a_short_link_whose_rel_canonical_is_another_path_is_not_fetched_again_within_the_refetch_age(
+    repository: ArticleRepository,
+) -> None:
+    world = build_world(articles=repository)
+    world.fetcher.add(SHORT_LINK, BODY)
+    world.extractor.hints[SHORT_LINK] = UnverifiedMetadataHints(canonical_url=SHORT_LINK_CANONICAL)
+    first = run(world.service.retrieve(SHORT_LINK))
+    world.clock.advance(timedelta(hours=167, minutes=59))
+
+    again = run(world.service.retrieve(SHORT_LINK))
+
+    assert first.article.canonical_url == SHORT_LINK_CANONICAL
+    assert world.fetcher.requested_urls == [SHORT_LINK]
+    assert not again.fetched
+    assert again.snapshot_reused
+    assert again.snapshot == first.snapshot
+    assert again.article.article_id == first.article.article_id
+    assert again.requested_url == SHORT_LINK
+    assert again.canonical_url == SHORT_LINK_CANONICAL
+    assert run(repository.find_by_canonical_url(SHORT_LINK)) is None
+
+    # Past the age it is fetched again, and lands on the same article and snapshot.
+    world.clock.advance(timedelta(minutes=1))
+    later = run(world.service.retrieve(SHORT_LINK))
+    assert world.fetcher.requested_urls == [SHORT_LINK, SHORT_LINK]
+    assert later.article.article_id == first.article.article_id
+    assert later.snapshot == first.snapshot
+
+
+def test_lookup_a_tracking_variant_of_the_short_link_is_not_fetched_either(
+    repository: ArticleRepository,
+) -> None:
+    """Its canonical form is the URL that answered last time, so that snapshot names its article."""
+    world = build_world(articles=repository)
+    world.fetcher.add(SHORT_LINK, BODY)
+    world.extractor.hints[SHORT_LINK] = UnverifiedMetadataHints(canonical_url=SHORT_LINK_CANONICAL)
+    first = run(world.service.retrieve(SHORT_LINK))
+
+    shared = run(world.service.retrieve(f"{SHORT_LINK}?utm_source=twitter&fbclid=IwAR0abc"))
+
+    assert world.fetcher.requested_urls == [SHORT_LINK]
+    assert not shared.fetched
+    assert shared.article.article_id == first.article.article_id
+    assert shared.snapshot == first.snapshot
+
+
+def test_lookup_two_urls_carrying_one_doi_give_one_article(repository: ArticleRepository) -> None:
+    world = build_world(articles=repository)
+    world.fetcher.add(RESOLVER_URL, BODY)
+    world.fetcher.add(PUBLISHER_URL, BODY)
+    first = run(world.service.retrieve(RESOLVER_URL))
+
+    second = run(world.service.retrieve(PUBLISHER_URL))
+
+    assert first.article.canonical_url == RESOLVER_URL
+    assert first.article.identifiers.doi == DOI
+    # Found by its DOI before any fetch, inside the re-fetch age: not fetched.
+    assert world.fetcher.requested_urls == [RESOLVER_URL]
+    assert not second.fetched
+    assert second.article.article_id == first.article.article_id
+    assert second.canonical_url == RESOLVER_URL
+    assert second.snapshot == first.snapshot
+
+    # Fetched on request, the same text lands on the same article and reuses its snapshot.
+    refreshed = run(world.service.retrieve(PUBLISHER_URL, refresh=True))
+    assert world.fetcher.requested_urls == [RESOLVER_URL, PUBLISHER_URL]
+    assert refreshed.article.article_id == first.article.article_id
+    assert refreshed.canonical_url == RESOLVER_URL
+    assert refreshed.snapshot_reused
+    assert refreshed.snapshot == first.snapshot
+    assert run(repository.find_by_canonical_url(PUBLISHER_CANONICAL)) is None
+    assert run(repository.list_by_identifier("doi", DOI)) == (refreshed.article,)
+
+
+def test_lookup_two_urls_carrying_one_doi_give_one_article_after_the_refetch_age(
+    repository: ArticleRepository,
+) -> None:
+    """Past the age the second URL is fetched, and its changed text is a new snapshot of the same article."""
+    world = build_world(articles=repository)
+    world.fetcher.add(RESOLVER_URL, BODY)
+    first = run(world.service.retrieve(RESOLVER_URL))
+    world.clock.advance(timedelta(hours=168))
+    world.fetcher.add(PUBLISHER_URL, CHANGED_BODY)
+
+    second = run(world.service.retrieve(PUBLISHER_URL))
+
+    assert world.fetcher.requested_urls == [RESOLVER_URL, PUBLISHER_URL]
+    assert second.article.article_id == first.article.article_id
+    assert second.snapshot is not None
+    assert first.snapshot is not None
+    assert not second.snapshot_reused
+    assert second.snapshot.normalized_text_hash == CHANGED_TEXT_HASH
+    # A new snapshot is named by its article's canonical URL, and records the URL that answered.
+    assert second.snapshot.canonical_url == RESOLVER_URL
+    assert second.snapshot.retrieved_url == PUBLISHER_URL
+    assert run(repository.list_snapshots(first.article.article_id)) == (second.snapshot, first.snapshot)
+    assert run(repository.find_by_canonical_url(PUBLISHER_CANONICAL)) is None
+
+
+def test_lookup_by_doi_after_rel_canonical_joins_a_link_that_names_no_identifier_to_its_work(
+    repository: ArticleRepository,
+) -> None:
+    """Nothing before the fetch names the work; the page's same-site canonical carries its DOI."""
+    world = build_world(articles=repository)
+    world.fetcher.add(RESOLVER_URL, BODY)
+    first = run(world.service.retrieve(RESOLVER_URL))
+    world.fetcher.add(SHARE_LINK, BODY)
+    world.extractor.hints[SHARE_LINK] = UnverifiedMetadataHints(canonical_url=PUBLISHER_CANONICAL)
+
+    shared = run(world.service.retrieve(SHARE_LINK))
+
+    assert world.fetcher.requested_urls == [RESOLVER_URL, SHARE_LINK]
+    assert shared.rel_canonical is not None
+    assert shared.rel_canonical.rule is RelCanonicalRule.SAME_SITE
+    assert shared.article.article_id == first.article.article_id
+    assert shared.canonical_url == RESOLVER_URL
+    assert shared.snapshot_reused
+    assert shared.snapshot == first.snapshot
+    assert run(repository.find_by_canonical_url(PUBLISHER_CANONICAL)) is None
+
+
+def test_lookup_a_failure_of_the_second_url_is_recorded_on_the_one_article(
+    repository: ArticleRepository,
+) -> None:
+    """Past the age a URL carrying the DOI is fetched and refused: the work's article records it."""
+    world = build_world(articles=repository)
+    world.fetcher.add(RESOLVER_URL, BODY)
+    first = run(world.service.retrieve(RESOLVER_URL))
+    world.clock.advance(timedelta(hours=169))
+
+    failed = run(world.service.retrieve(PUBLISHER_URL))
+
+    assert failed.access_status is AccessStatus.NOT_FOUND
+    assert failed.article.article_id == first.article.article_id
+    assert failed.article.access_status is AccessStatus.NOT_FOUND
+    assert failed.canonical_url == RESOLVER_URL
+    assert run(repository.list_snapshots(first.article.article_id)) == (first.snapshot,)
+    assert run(repository.find_by_canonical_url(PUBLISHER_CANONICAL)) is None
+
+
+def test_lookup_never_takes_an_identifier_from_page_text(repository: ArticleRepository) -> None:
+    """The page states the DOI in its text and in a cross-site canonical; neither is an identifier."""
+    world = build_world(articles=repository)
+    world.fetcher.add(RESOLVER_URL, BODY)
+    first = run(world.service.retrieve(RESOLVER_URL))
+    citing_page = BODY + b"\n\nCite this work as doi:10.1234/grid.5678 (https://doi.org/10.1234/grid.5678)."
+    world.fetcher.add(ARTICLE_URL, citing_page)
+    world.extractor.hints[ARTICLE_URL] = UnverifiedMetadataHints(canonical_url=RESOLVER_URL)
+
+    other = run(world.service.retrieve(ARTICLE_URL))
+
+    assert other.rel_canonical is not None
+    assert other.rel_canonical.rule is RelCanonicalRule.CROSS_SITE_REFUSED
+    assert other.article.article_id != first.article.article_id
+    assert other.article.canonical_url == ARTICLE_URL
+    assert other.article.identifiers.is_empty
+    assert run(repository.list_snapshots(first.article.article_id)) == (first.snapshot,)
+    assert run(repository.list_by_identifier("doi", DOI)) == (first.article,)
+
+
+def test_lookup_never_merges_user_supplied_text_into_another_article(repository: ArticleRepository) -> None:
+    """Text a user supplied for a URL carrying the DOI stays on that URL's own article."""
+    world = build_world(articles=repository)
+    world.fetcher.add(RESOLVER_URL, BODY)
+    first = run(world.service.retrieve(RESOLVER_URL))
+
+    supplied = run(
+        world.service.ingest_user_text(
+            source_url=PUBLISHER_URL,
+            text="\n\n".join(CHANGED_PARAGRAPHS),
+            attested=True,
+            reported_access_status=AccessStatus.PAYWALLED,
+        )
+    )
+
+    assert supplied.snapshot is not None
+    assert supplied.article.article_id != first.article.article_id
+    assert supplied.article.canonical_url == PUBLISHER_CANONICAL
+    assert supplied.snapshot.article_id == supplied.article.article_id
+    assert run(repository.list_snapshots(first.article.article_id)) == (first.snapshot,)
+    with pytest.raises(NoUserSuppliedCopy):
+        run(world.service.user_supplied_copy(RESOLVER_URL))
+
+    # Retrieving that URL is answered from the publisher's snapshot; the user's copy stays where it is.
+    again = run(world.service.retrieve(PUBLISHER_URL))
+    assert not again.fetched
+    assert again.article.article_id == first.article.article_id
+    assert again.snapshot == first.snapshot
+    assert run(repository.list_snapshots(supplied.article.article_id)) == (supplied.snapshot,)
+    assert run(world.service.user_supplied_copy(PUBLISHER_URL)).snapshot == supplied.snapshot
+
+
+def test_lookup_the_article_holding_a_retrieval_wins_over_one_a_search_registered(
+    repository: ArticleRepository,
+) -> None:
+    """A search registered the work under the publisher's URL after it was read through the resolver."""
+    world = build_world(articles=repository)
+    world.fetcher.add(RESOLVER_URL, BODY)
+    first = run(world.service.retrieve(RESOLVER_URL))
+    registered = run(repository.save(discovery_article(1, PUBLISHER_CANONICAL, minutes=5)))
+
+    again = run(world.service.retrieve(PUBLISHER_URL))
+
+    assert world.fetcher.requested_urls == [RESOLVER_URL]
+    assert again.article.article_id == first.article.article_id
+    assert again.snapshot == first.snapshot
+    assert run(repository.get(registered.article_id)) == registered
+    assert run(repository.list_snapshots(registered.article_id)) == ()
+
+
+def test_lookup_a_work_a_search_registered_under_two_urls_is_retrieved_into_one_article(
+    repository: ArticleRepository,
+) -> None:
+    """The coach's Monday: one work in the results twice, cut from both links."""
+    world = build_world(articles=repository)
+    through_resolver = run(repository.save(discovery_article(1, RESOLVER_URL)))
+    through_publisher = run(repository.save(discovery_article(2, PUBLISHER_CANONICAL, minutes=1)))
+    world.fetcher.add(RESOLVER_URL, BODY)
+    world.fetcher.add(PUBLISHER_URL, BODY)
+
+    first = run(world.service.retrieve(RESOLVER_URL))
+    second = run(world.service.retrieve(PUBLISHER_URL))
+
+    # The first link fills the article registered under it, title and all ...
+    assert first.article.article_id == through_resolver.article_id
+    assert first.article.title == "Grid storage, two summers on"
+    assert first.article.access_status is AccessStatus.ACCESSIBLE
+    # ... and the second is answered from it, not fetched, though a search registered it apart.
+    assert world.fetcher.requested_urls == [RESOLVER_URL]
+    assert second.article.article_id == through_resolver.article_id
+    assert second.snapshot == first.snapshot
+    assert run(repository.get(through_publisher.article_id)) == through_publisher
+    assert run(repository.list_snapshots(through_publisher.article_id)) == ()
+
+
+def test_lookup_a_search_registered_article_is_filled_by_a_retrieval_through_another_url_carrying_its_doi(
+    repository: ArticleRepository,
+) -> None:
+    world = build_world(articles=repository)
+    registered = run(repository.save(discovery_article(1, PUBLISHER_CANONICAL)))
+    world.fetcher.add(RESOLVER_URL, BODY)
+
+    outcome = run(world.service.retrieve(RESOLVER_URL))
+
+    assert outcome.article.article_id == registered.article_id
+    assert outcome.canonical_url == PUBLISHER_CANONICAL
+    assert outcome.snapshot is not None
+    assert outcome.snapshot.canonical_url == PUBLISHER_CANONICAL
+    assert outcome.snapshot.retrieved_url == RESOLVER_URL
+    assert run(repository.find_by_canonical_url(RESOLVER_URL)) is None
+
+
+def test_lookup_the_inputs_own_canonical_url_wins_over_another_article_carrying_its_doi(
+    repository: ArticleRepository,
+) -> None:
+    """Two articles already hold retrievals of one work (stored before this task): the URL's own answers."""
+    world = build_world(articles=repository)
+    world.fetcher.add(PUBLISHER_URL, BODY)
+    through_publisher = run(world.service.retrieve(PUBLISHER_URL))
+    own = run(
+        repository.save(
+            discovery_article(9, RESOLVER_URL, minutes=-60).evolve(access_status=AccessStatus.ACCESSIBLE)
+        )
+    )
+    own_snapshot = run(
+        repository.save_snapshot(
+            build_source_snapshot(
+                snapshot_id=readable_id("SNAP", 9),
+                article_id=own.article_id,
+                owner_id=None,
+                organization_id=None,
+                canonical_url=RESOLVER_URL,
+                retrieved_at=FAKE_EPOCH - timedelta(minutes=60),
+            )
+        )
+    )
+    world.clock.advance(timedelta(minutes=1))
+    run(repository.save(own.evolve(updated_at=world.clock.now())))
+
+    outcome = run(world.service.retrieve(RESOLVER_URL))
+
+    assert world.fetcher.requested_urls == [PUBLISHER_URL]
+    assert outcome.article.article_id == own.article_id
+    assert outcome.snapshot == own_snapshot
+    assert outcome.article.article_id != through_publisher.article.article_id
+
+
+def test_lookup_a_deleted_article_is_not_answered_for_its_short_link(repository: ArticleRepository) -> None:
+    """A removal deletes the article; its short link is then fetched afresh, never answered from it."""
+    world = build_world(articles=repository)
+    world.fetcher.add(SHORT_LINK, BODY)
+    world.extractor.hints[SHORT_LINK] = UnverifiedMetadataHints(canonical_url=SHORT_LINK_CANONICAL)
+    first = run(world.service.retrieve(SHORT_LINK))
+    run(repository.delete(first.article.article_id))
+
+    again = run(world.service.retrieve(SHORT_LINK))
+
+    assert world.fetcher.requested_urls == [SHORT_LINK, SHORT_LINK]
+    assert again.article.article_id != first.article.article_id
+    with pytest.raises(NotFound):
+        run(repository.get(first.article.article_id))
+
+
+# --------------------------------------------------------------------------------------------
 # ac4: user-supplied text
 # --------------------------------------------------------------------------------------------
 
@@ -846,6 +1209,53 @@ def test_user_text_supplied_twice_reuses_its_snapshot() -> None:
     )
     assert changed.snapshot != first.snapshot
     assert not changed.snapshot_reused
+
+
+def test_user_text_supplied_again_with_no_reported_status_reuses_the_copy_and_its_status() -> None:
+    """A snapshot is immutable, so its reported status is part of the copy (v1-e04-t09), as its stated
+    cite is: no report keeps the newest copy's, the same one reuses it, another makes a new copy."""
+    world = build_world()
+    paywalled = AccessStatus.PAYWALLED
+    first = run(
+        world.service.ingest_user_text(
+            source_url=PAYWALLED_URL, text=TEXT, attested=True, reported_access_status=paywalled
+        )
+    )
+    unstated = run(world.service.ingest_user_text(source_url=PAYWALLED_URL, text=TEXT, attested=True))
+    same = run(
+        world.service.ingest_user_text(
+            source_url=PAYWALLED_URL, text=TEXT, attested=True, reported_access_status=paywalled
+        )
+    )
+
+    for again in (unstated, same):
+        assert again.snapshot == first.snapshot
+        assert again.snapshot_reused
+        assert again.access_status is paywalled
+
+
+def test_user_text_supplied_again_with_another_reported_status_is_a_new_copy_holding_it() -> None:
+    world = build_world()
+    first = run(world.service.ingest_user_text(source_url=PAYWALLED_URL, text=TEXT, attested=True))
+    world.clock.advance(timedelta(hours=1))
+
+    again = run(
+        world.service.ingest_user_text(
+            source_url=PAYWALLED_URL, text=TEXT, attested=True, reported_access_status=AccessStatus.NOT_FOUND
+        )
+    )
+
+    assert first.snapshot is not None and first.snapshot.access_status is AccessStatus.UNKNOWN
+    assert again.snapshot is not None and again.snapshot != first.snapshot
+    assert not again.snapshot_reused
+    assert (again.snapshot.access_status, again.snapshot.provenance_mode) == (
+        AccessStatus.NOT_FOUND,
+        ProvenanceMode.USER_SUPPLIED,
+    )
+    assert again.access_status is AccessStatus.NOT_FOUND
+    assert again.article.access_status is AccessStatus.UNKNOWN, "a report sets the article's only on creation"
+    newest = run(world.service.user_supplied_copy(PAYWALLED_URL))
+    assert newest.snapshot == again.snapshot
 
 
 def test_user_text_stays_distinguishable_from_the_publisher_snapshot() -> None:

@@ -8,8 +8,9 @@ its rank slot (:class:`StagesInOrder`). Expected Articles are written out by han
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Coroutine
-from datetime import UTC, datetime
+import json
+from collections.abc import Coroutine, Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -30,8 +31,21 @@ from debate_core.application.federated_search_types import (
     SearchState,
     StagesInOrder,
 )
-from debate_core.domain import AccessStatus, Article, ArticleIdentifiers, SearchFilters, SourceType
+from debate_core.application.ports.persistence import ArticleRepository
+from debate_core.domain import (
+    AccessStatus,
+    Article,
+    ArticleIdentifiers,
+    ProvenanceMode,
+    SearchFilters,
+    SearchResult,
+    SourceSnapshot,
+    SourceType,
+)
 from debate_core.domain.discovery import CandidateResult, DatePrecision, ProviderHealth
+from debate_core.integrations.discovery import crossref as crossref_discovery
+from debate_core.integrations.local import SqliteArticleRepository, SqliteDatabase
+from debate_core.testing.builders import build_source_snapshot, readable_id
 from debate_core.testing.fakes.clock_and_ids import FixedClock, SequentialIdGenerator
 from debate_core.testing.fakes.persistence import InMemoryArticleRepository, InMemorySearchRepository
 from debate_core.testing.fakes.providers import FakeSearchProvider
@@ -82,7 +96,7 @@ def ranked_state(*records: CandidateResult) -> SearchState:
     return SearchState.start(SEARCH_ID, request).evolve(ranked_candidates=ranked)
 
 
-def stage(articles: InMemoryArticleRepository) -> ArticleMatchingStage:
+def stage(articles: ArticleRepository) -> ArticleMatchingStage:
     return ArticleMatchingStage(articles, clock=FixedClock(NOW), ids=SequentialIdGenerator("ART"))
 
 
@@ -230,19 +244,37 @@ def test_the_service_stores_the_matched_results_and_returns_the_ranking_and_arti
 
 
 @pytest.mark.parametrize(
-    ("published_at", "precision", "stored"),
+    ("published_at", "precision", "stored", "stored_precision"),
     [
-        (datetime(2021, 1, 1, tzinfo=UTC), DatePrecision.YEAR, None),
-        (datetime(2023, 3, 1, tzinfo=UTC), DatePrecision.MONTH, None),
-        (datetime(2022, 5, 17, tzinfo=UTC), DatePrecision.DAY, datetime(2022, 5, 17, tzinfo=UTC)),
-        (datetime(2022, 5, 17, tzinfo=UTC), None, datetime(2022, 5, 17, tzinfo=UTC)),
+        (
+            datetime(2021, 1, 1, tzinfo=UTC),
+            DatePrecision.YEAR,
+            datetime(2021, 1, 1, tzinfo=UTC),
+            DatePrecision.YEAR,
+        ),
+        (
+            datetime(2023, 3, 1, tzinfo=UTC),
+            DatePrecision.MONTH,
+            datetime(2023, 3, 1, tzinfo=UTC),
+            DatePrecision.MONTH,
+        ),
+        (
+            datetime(2022, 5, 17, tzinfo=UTC),
+            DatePrecision.DAY,
+            datetime(2022, 5, 17, tzinfo=UTC),
+            DatePrecision.DAY,
+        ),
+        (datetime(2022, 5, 17, tzinfo=UTC), None, datetime(2022, 5, 17, tzinfo=UTC), DatePrecision.DAY),
     ],
     ids=["year", "month", "day", "no precision"],
 )
-def test_a_discovery_only_article_never_turns_a_year_or_a_month_into_a_day(
-    published_at: datetime, precision: DatePrecision | None, stored: datetime | None
+def test_a_discovery_only_article_keeps_a_year_or_a_month_date_at_its_precision_never_a_day(
+    published_at: datetime,
+    precision: DatePrecision | None,
+    stored: datetime,
+    stored_precision: DatePrecision,
 ) -> None:
-    """Until a Citation can carry a partial date (v1-e06-t12's follow-up), an Article stores none."""
+    """A year or a month is stored with its precision (v1-e06-t13); until then v1-e07-t03 stored none."""
     crossref = PAPER.model_copy(
         update={
             "provider": "crossref",
@@ -255,4 +287,335 @@ def test_a_discovery_only_article_never_turns_a_year_or_a_month_into_a_day(
     done = run(stage(InMemoryArticleRepository()).run(ranked_state(crossref)))
 
     [article] = done.articles
-    assert article.published_at == stored
+    assert (article.published_at, article.date_precision) == (stored, stored_precision)
+
+
+# ---------------------------------------------------------------------------------------------
+# A result matched by its DOI (v1-e07-t29)
+# ---------------------------------------------------------------------------------------------
+#
+# The results are the recorded Crossref answer (`fixtures/discovery/crossref/works_query.body.json`),
+# mapped by the Crossref adapter as a search maps it: five works, each at its `doi.org` URL. By hand
+# from the body: the first is "Pricing carbon capture under production subsidies", DOI
+# 10.5555/INVENTED.2022.0417 (stored lower case), canonical URL https://doi.org/10.5555/invented.2022.0417.
+# Every test runs against the fake and against the SQLite adapter.
+
+CROSSREF_BODY = REPOSITORY / "packages/debate_core/tests/fixtures/discovery/crossref/works_query.body.json"
+CROSSREF_NOW = datetime(2026, 12, 3, tzinfo=UTC)
+PRICING_DOI = "10.5555/invented.2022.0417"
+PRICING_TITLE = "Pricing carbon capture under production subsidies"
+PRICING_RESOLVER_URL = "https://doi.org/10.5555/invented.2022.0417"
+PRICING_PUBLISHER_URL = "https://publisher.example.org/articles/2022.0417"
+PRICING_MIRROR_URL = "https://repository.example.edu/handle/2022-0417"
+CROSSREF_DOIS = (
+    PRICING_DOI,
+    "10.5555/invented.report.2021",
+    "10.5555/invented.book.2023.ch4",
+    "10.5555/invented.preprint.0109",
+    "10.5555/invented.proc.2020.11",
+)
+
+
+def crossref_records() -> tuple[CandidateResult, ...]:
+    items = json.loads(CROSSREF_BODY.read_text(encoding="utf-8"))["message"]["items"]
+    found = (crossref_discovery.candidate_from_item(item, now=CROSSREF_NOW) for item in items)
+    return tuple(candidate for candidate in found if candidate is not None)
+
+
+def crossref_state() -> SearchState:
+    """The rank stage's state for the recorded Crossref answer, ranked by the real code."""
+    request = SearchRequest(query="carbon capture subsidies")
+    ranked = rank_merged_candidates(
+        merge_candidates(crossref_records()),
+        queries=("carbon capture subsidies",),
+        filters=SearchFilters(),
+        answered_providers=1,
+        now=NOW,
+        config=CONFIG,
+    )
+    return SearchState.start(SEARCH_ID, request).evolve(ranked_candidates=ranked)
+
+
+@pytest.fixture(params=["in-memory", "sqlite"])
+def repository(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[ArticleRepository]:
+    if request.param == "in-memory":
+        yield InMemoryArticleRepository()
+        return
+    with SqliteDatabase.open(tmp_path) as database:
+        yield SqliteArticleRepository(database)
+
+
+def stored_article(
+    label: str,
+    canonical_url: str,
+    *,
+    doi: str | None = PRICING_DOI,
+    hours_ago: int = 0,
+    access: AccessStatus = AccessStatus.UNKNOWN,
+    title: str = "A title stored before the search",
+) -> Article:
+    created = NOW - timedelta(hours=hours_ago)
+    return Article(
+        article_id=readable_id(label),
+        canonical_url=canonical_url,
+        title=title,
+        access_status=access,
+        identifiers=ArticleIdentifiers(doi=doi),
+        created_at=created,
+        updated_at=created,
+    )
+
+
+def save_with_snapshot(
+    repository: ArticleRepository,
+    article: Article,
+    *,
+    provenance: ProvenanceMode = ProvenanceMode.PUBLISHER_RETRIEVED,
+    text: str = "Paragraph one of the stored text.",
+) -> tuple[Article, SourceSnapshot]:
+    """Store an Article with one snapshot, as a `fetch` (or text a user supplied) leaves it."""
+    saved = run(repository.save(article))
+    snapshot = run(
+        repository.save_snapshot(
+            build_source_snapshot(
+                snapshot_id="1" + saved.article_id[1:],
+                article_id=saved.article_id,
+                owner_id=None,
+                organization_id=None,
+                canonical_url=saved.canonical_url,
+                retrieved_at=saved.created_at,
+                access_status=saved.access_status,
+                provenance_mode=provenance,
+                normalized_text=text,
+            )
+        )
+    )
+    return saved, snapshot
+
+
+def result_for(done: SearchState, title: str) -> SearchResult:
+    [rank] = [ranked.rank for ranked in done.ranked_candidates if ranked.candidate.title == title]
+    [result] = [result for result in done.results if result.rank == rank]
+    return result
+
+
+def test_doi_a_result_whose_doi_a_fetched_article_carries_is_matched_to_it_and_nothing_is_registered(
+    repository: ArticleRepository,
+) -> None:
+    """The coach fetched the publisher's page earlier; the search finds the work at its doi.org URL."""
+    fetched, snapshot = save_with_snapshot(
+        repository, stored_article("FETCHED", PRICING_PUBLISHER_URL, access=AccessStatus.ACCESSIBLE)
+    )
+
+    done = run(stage(repository).run(crossref_state()))
+
+    pricing = result_for(done, PRICING_TITLE)
+    assert pricing.article_id == fetched.article_id
+    assert fetched in done.articles
+    assert run(repository.find_by_canonical_url(PRICING_RESOLVER_URL)) is None
+    assert run(repository.list_by_identifier("doi", PRICING_DOI)) == (fetched,)
+    # Nothing about the stored Article is rewritten, and its snapshot stays its own.
+    assert run(repository.get(fetched.article_id)) == fetched
+    assert run(repository.list_snapshots(fetched.article_id)) == (snapshot,)
+    # The other four works are registered as before, each under its own doi.org URL.
+    assert len(done.results) == len(done.articles) == 5
+    for doi in CROSSREF_DOIS[1:]:
+        [registered] = run(repository.list_by_identifier("doi", doi))
+        assert registered.canonical_url == f"https://doi.org/{doi}"
+        assert registered.access_status is AccessStatus.UNKNOWN
+
+
+def test_doi_the_article_holding_a_retrieval_wins_over_a_newer_one_carrying_the_doi(
+    repository: ArticleRepository,
+) -> None:
+    fetched, _ = save_with_snapshot(
+        repository,
+        stored_article("FETCHED", PRICING_PUBLISHER_URL, hours_ago=2, access=AccessStatus.ACCESSIBLE),
+    )
+    newer = run(repository.save(stored_article("NEWER", PRICING_MIRROR_URL, hours_ago=1)))
+
+    done = run(stage(repository).run(crossref_state()))
+
+    assert result_for(done, PRICING_TITLE).article_id == fetched.article_id
+    assert run(repository.get(newer.article_id)) == newer
+    assert run(repository.find_by_canonical_url(PRICING_RESOLVER_URL)) is None
+
+
+def test_doi_with_no_retrieval_the_newest_article_carrying_the_doi_answers(
+    repository: ArticleRepository,
+) -> None:
+    """Retrieve's rule when no candidate holds a retrieval: the first, and DOI carriers list newest first."""
+    older = run(repository.save(stored_article("PAST", PRICING_PUBLISHER_URL, hours_ago=2)))
+    newer = run(repository.save(stored_article("NEWER", PRICING_MIRROR_URL, hours_ago=1)))
+
+    done = run(stage(repository).run(crossref_state()))
+
+    assert result_for(done, PRICING_TITLE).article_id == newer.article_id
+    assert run(repository.list_by_identifier("doi", PRICING_DOI)) == (newer, older)
+
+
+def test_doi_the_article_holding_a_retrieval_wins_over_one_an_earlier_search_registered_at_the_results_url(
+    repository: ArticleRepository,
+) -> None:
+    """A search before this task registered the work at its doi.org URL; it was then fetched elsewhere."""
+    registered = run(repository.save(stored_article("SEARCHED", PRICING_RESOLVER_URL, hours_ago=3)))
+    fetched, _ = save_with_snapshot(
+        repository,
+        stored_article("FETCHED", PRICING_PUBLISHER_URL, hours_ago=1, access=AccessStatus.ACCESSIBLE),
+    )
+
+    done = run(stage(repository).run(crossref_state()))
+
+    assert result_for(done, PRICING_TITLE).article_id == fetched.article_id
+    assert run(repository.get(registered.article_id)) == registered
+    assert run(repository.list_snapshots(registered.article_id)) == ()
+
+
+def test_doi_the_article_at_the_results_own_url_answers_when_no_article_holds_a_retrieval(
+    repository: ArticleRepository,
+) -> None:
+    own = run(repository.save(stored_article("SAME", PRICING_RESOLVER_URL, hours_ago=3)))
+    run(repository.save(stored_article("NEWER", PRICING_MIRROR_URL, hours_ago=1)))
+
+    done = run(stage(repository).run(crossref_state()))
+
+    assert result_for(done, PRICING_TITLE).article_id == own.article_id
+
+
+def test_doi_the_article_at_the_results_own_url_answers_when_both_hold_a_retrieval(
+    repository: ArticleRepository,
+) -> None:
+    own, _ = save_with_snapshot(
+        repository,
+        stored_article("SAME", PRICING_RESOLVER_URL, hours_ago=3, access=AccessStatus.PAYWALLED),
+    )
+    save_with_snapshot(
+        repository,
+        stored_article("AWAY", PRICING_PUBLISHER_URL, hours_ago=1, access=AccessStatus.ACCESSIBLE),
+    )
+
+    done = run(stage(repository).run(crossref_state()))
+
+    assert result_for(done, PRICING_TITLE).article_id == own.article_id
+
+
+def test_doi_a_result_with_no_doi_is_registered_under_its_url_as_before(
+    repository: ArticleRepository,
+) -> None:
+    carrying = run(repository.save(stored_article("CARRY", PRICING_PUBLISHER_URL)))
+
+    done = run(stage(repository).run(ranked_state(STORY)))
+
+    [article] = done.articles
+    assert article.article_id != carrying.article_id
+    assert article.canonical_url == STORY_CANONICAL
+    assert run(repository.find_by_canonical_url(STORY_CANONICAL)) == article
+
+
+def test_doi_a_result_whose_doi_no_article_carries_is_registered_under_its_url_with_its_doi(
+    repository: ArticleRepository,
+) -> None:
+    other = run(repository.save(stored_article("SPARE", PRICING_PUBLISHER_URL, doi="10.5555/another.work")))
+
+    done = run(stage(repository).run(crossref_state()))
+
+    pricing = result_for(done, PRICING_TITLE)
+    assert pricing.article_id != other.article_id
+    registered = run(repository.find_by_canonical_url(PRICING_RESOLVER_URL))
+    assert registered is not None
+    assert (registered.article_id, registered.identifiers.doi) == (pricing.article_id, PRICING_DOI)
+    assert registered.access_status is AccessStatus.UNKNOWN
+
+
+def test_doi_never_a_doi_stated_in_stored_text_nor_a_matching_title(repository: ArticleRepository) -> None:
+    """The forbidden matches: a DOI read from page text, and the title. Only the stored identifier counts."""
+    same_title, _ = save_with_snapshot(
+        repository,
+        stored_article(
+            "NAMED", PRICING_PUBLISHER_URL, doi=None, access=AccessStatus.ACCESSIBLE, title=PRICING_TITLE
+        ),
+        text=f"Cited as doi:{PRICING_DOI} in the references.",
+    )
+
+    done = run(stage(repository).run(crossref_state()))
+
+    pricing = result_for(done, PRICING_TITLE)
+    assert pricing.article_id != same_title.article_id
+    registered = run(repository.find_by_canonical_url(PRICING_RESOLVER_URL))
+    assert registered is not None and registered.article_id == pricing.article_id
+
+
+def test_doi_text_a_user_supplied_is_never_moved_or_rewritten(repository: ArticleRepository) -> None:
+    """A user's copy stays on its Article: a match reads the Article and writes nothing to it."""
+    supplied, copy = save_with_snapshot(
+        repository,
+        stored_article("TYPED", PRICING_PUBLISHER_URL, hours_ago=2, access=AccessStatus.PAYWALLED),
+        provenance=ProvenanceMode.USER_SUPPLIED,
+    )
+    fetched, snapshot = save_with_snapshot(
+        repository,
+        stored_article("FETCHED", PRICING_MIRROR_URL, hours_ago=3, access=AccessStatus.ACCESSIBLE),
+    )
+
+    done = run(stage(repository).run(crossref_state()))
+
+    # The Article holding a publisher retrieval wins, though the user's is newer ...
+    assert result_for(done, PRICING_TITLE).article_id == fetched.article_id
+    # ... and both stay as they were stored, each with its own snapshot.
+    assert run(repository.get(supplied.article_id)) == supplied
+    assert run(repository.list_snapshots(supplied.article_id)) == (copy,)
+    assert run(repository.get(fetched.article_id)) == fetched
+    assert run(repository.list_snapshots(fetched.article_id)) == (snapshot,)
+    assert run(repository.find_by_canonical_url(PRICING_RESOLVER_URL)) is None
+
+
+def test_doi_matching_keeps_the_ranking_and_each_results_own_url_and_providers(
+    repository: ArticleRepository,
+) -> None:
+    fetched, _ = save_with_snapshot(
+        repository, stored_article("FETCHED", PRICING_PUBLISHER_URL, access=AccessStatus.ACCESSIBLE)
+    )
+    state = crossref_state()
+
+    matched = run(stage(repository).run(state))
+    unmatched = run(stage(InMemoryArticleRepository()).run(state))
+
+    assert matched.ranked_candidates == state.ranked_candidates
+    assert [
+        ranked.candidate.canonical_url
+        for ranked in matched.ranked_candidates
+        if ranked.candidate.title == PRICING_TITLE
+    ] == [PRICING_RESOLVER_URL]
+    keep = {"article_id"}
+    assert [result.model_dump(exclude=keep) for result in matched.results] == [
+        result.model_dump(exclude=keep) for result in unmatched.results
+    ]
+    assert [result.rank for result in matched.results] == [1, 2, 3, 4, 5]
+    assert result_for(matched, PRICING_TITLE).providers == ("crossref",)
+    assert result_for(matched, PRICING_TITLE).article_id == fetched.article_id
+
+
+def test_doi_the_service_stores_the_matched_result_and_returns_the_fetched_article(
+    repository: ArticleRepository,
+) -> None:
+    fetched, _ = save_with_snapshot(
+        repository, stored_article("FETCHED", PRICING_PUBLISHER_URL, access=AccessStatus.ACCESSIBLE)
+    )
+    searches = InMemorySearchRepository()
+    clock = FixedClock(NOW)
+    service = FederatedSearchService(
+        _Providers(FakeSearchProvider("crossref", default_results=list(crossref_records()))),
+        searches,
+        clock=clock,
+        ids=SequentialIdGenerator("SRCH"),
+        normalize=DedupeStage(),
+        rank=StagesInOrder(FederatedRankStage(CONFIG, clock=clock), stage(repository)),
+    )
+
+    outcome = run(service.search(SearchRequest(query="carbon capture subsidies")))
+
+    assert fetched in outcome.articles
+    assert fetched.access_status is AccessStatus.ACCESSIBLE
+    assert run(searches.list_results(outcome.search.search_id)) == outcome.results
+    assert fetched.article_id in [result.article_id for result in outcome.results]
+    assert run(repository.find_by_canonical_url(PRICING_RESOLVER_URL)) is None

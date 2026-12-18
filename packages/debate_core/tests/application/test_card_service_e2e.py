@@ -213,7 +213,7 @@ async def test_a_card_whose_markup_was_refused_stays_unverified_for_the_same_rea
     data_dir: Path, clock: FixedClock
 ) -> None:
     selection: dict[str, JsonValue] = json.loads(
-        next((MODEL_OUTPUTS / "card.select").glob("8ad9c020*.json")).read_text(encoding="utf-8")
+        next((MODEL_OUTPUTS / "card.select").glob("8b97ab1d*.json")).read_text(encoding="utf-8")
     )["output"]
     store = open_store(data_dir, clock)
     try:

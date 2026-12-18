@@ -40,7 +40,7 @@ from debate_core.domain.model_contracts import (
     RerankResponse,
     TaskClass,
 )
-from debate_core.integrations.models.routing_policy import RoutingPolicy
+from debate_core.integrations.models.routing_policy import RoutingPolicy, routed_prompt_id
 from debate_core.integrations.models.usage import ModelPricing, UsageLog, UsageRecord, search_units
 
 __all__ = ["RoutePricing", "UsageRecordingRouter"]
@@ -178,6 +178,9 @@ class UsageRecordingRouter:
 class RoutePricing:
     """The most a call can cost: its route's model and output cap, at the pricing file's prices.
 
+    A call's route is its prompt's own when the routing file gives it one (v1-e09-t12), and a repair's is
+    the route of the call it repairs (v1-e09-t16), as the router sends it.
+
     The ceiling of a generative call is its route's `max_tokens` at the output price, plus its
     prompt variables at the input price, counting one token per UTF-8 byte of their JSON, which no
     tokenizer exceeds. It leaves out the prompt template's own wording, the system prompt and the
@@ -192,10 +195,14 @@ class RoutePricing:
     def structured_ceiling(
         self, task_class: TaskClass, prompt: ModelPrompt, params: ModelParams | None
     ) -> CallCeiling:
-        route = self._policy.resolve(task_class, params)
+        routed = routed_prompt_id(prompt, self._policy.prompt_routes.keys())
+        route = self._policy.for_prompt(routed).resolve(task_class, params)
         model_id = route.model_id
         price = self._pricing.price_for(model_id)
-        if price is None or price.input_usd_per_1k_tokens is None or price.output_usd_per_1k_tokens is None:
+        # No input length: the long-prompt tier when the model has one, since the ceiling cannot see
+        # the prompt's wording and so cannot tell which side of the tier the call is on (v1-e05-t23).
+        rates = price.token_rates(None) if price is not None else None
+        if rates is None:
             return self._unpriced(model_id, "input and output price per 1K tokens")
         if route.max_tokens is None:
             return CallCeiling(
@@ -207,9 +214,8 @@ class RoutePricing:
             )
         variables = json.dumps(prompt.variables, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         input_bound = len(variables.encode("utf-8"))
-        usd = (
-            input_bound * price.input_usd_per_1k_tokens + route.max_tokens * price.output_usd_per_1k_tokens
-        ) / 1000
+        input_rate, output_rate = rates
+        usd = (input_bound * input_rate + route.max_tokens * output_rate) / 1000
         return CallCeiling(model_id=model_id, usd=usd)
 
     def embedding_ceiling(self, texts: Sequence[str]) -> CallCeiling:

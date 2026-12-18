@@ -76,8 +76,50 @@ not YAML or does not match the schema fails it, with the refusal every command t
 would stop with (`v1-e05-t03` ac6), naming the file and the offending key. The check is
 :func:`~debate_core.integrations.models.routing_policy.check_routing_file`; this module only renders it.
 
+A file that loads also shows each prompt it gives a route of its own (`v1-e09-t14`): a `Prompt route`
+row for the prompt, naming the class route it takes the place of, and one for its repair, which goes on
+the same route (`v1-e09-t16`). On dev's file that is card.select and its repair on Sonnet 5.5, where
+card.markup stays on complex_reasoning's Sonnet 4.6. A prompt on its class's route has no row. The class a
+prompt declares comes from the prompts the build carries; the findings are
+:func:`~debate_core.integrations.models.prompt_route_findings.prompt_route_findings`'s, under
+`routing_file.prompt_routes` in `--json`.
+
 Like the options above it is an option because it loads settings, and plain `doctor` must not: a
-bad routing file does not stop plain `doctor`, on purpose. It reads one file and reaches no network.
+bad routing file does not stop plain `doctor`, on purpose. It reads the routing file and the prompt
+files, and reaches no network.
+
+## The providers' credentials, when asked (`v1-e41-t22`)
+
+`doctor --providers` adds a row for the per-user credentials file, `~/.debate-research/<env>.env`
+(read, not there, or not read in the test environment), and one for each enabled discovery provider:
+whether its key or the contact email is set and which source set it, or what a search does without
+it ("no contact email: Crossref's public pool", "no GovInfo key: GovInfo not asked"). A blank value
+counts as missing, as the adapters treat it. It never fails on a row, and it never prints a value,
+only a source label. No row names a provider as asked over HTTP: every provider is asked over HTTPS
+since Semantic Scholar's HTTP opt-in, and the `Warning` row that named it (v1-e07-t20), were removed
+(v1-e07-t26). The rows are
+:func:`~debate_core.application.provider_credentials.provider_credential_report`'s; this module only
+renders them.
+
+Like the options above it is an option because it loads settings, and plain `doctor` must not: a
+per-user file that is refused (readable by others, or holding a name that is not a credential) stops
+`doctor --providers` as it stops every command that loads settings, and leaves plain `doctor` alone.
+It reaches no network.
+
+## The Claude providers, when asked (`v1-e05-t23`)
+
+`doctor --claude` adds a row for each Claude model provider: `anthropic_api`, whether
+`providers.anthropic_api_key` is set, and `claude_platform_aws`, whether `models.claude_workspace_id`
+is, and for each one that is, which source supplied it (v1-e05-t25: `env:<variable>`,
+`dotenv:<path>` or `user-env:~/.debate-research/dev.env`, never the value, masked or partial) and
+whether the provider accepts the credentials. The check lists models
+(`GET /v1/models`), which generates nothing and is not billed; Claude Platform on AWS is checked in
+the region the routing file's `claude_platform_aws` routes name (a prompt's own route included,
+v1-e09-t14), signed with `models.aws_profile`'s
+keys. It never prints a value, and it never fails on a provider: a refused key is reported with the
+setting to check. The rows are
+:func:`~debate_core.integrations.claude_platform.claude_provider_findings`'s; this module only
+renders them. It is an option because it loads settings and reaches the network.
 
 ## Exit codes
 
@@ -145,7 +187,7 @@ import os
 import platform
 import sys
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, cast
@@ -160,6 +202,7 @@ from debate_cli.output import CommandFailure, JsonValue, TableSpec
 from debate_core.application.errors import StoreProfileNotConfigured, error_code_of_class
 from debate_core.application.evidence_profiles import MODEL_PROFILE_SETTING
 from debate_core.application.ports.model_router import RoutingConfigError
+from debate_core.application.provider_credentials import provider_credential_report
 from debate_core.application.search_index_build import SearchIndexStoreNotReady
 from debate_core.evidence.normalization import NORMALIZER_VERSION, pinned_unicode_version
 
@@ -182,6 +225,10 @@ ROUTING_FILE = "routing_file"
 """The report's key for the routing file check's finding. Absent unless `--routing-file` was given."""
 ROUTING_FILE_DOES_NOT_LOAD_CODE = error_code_of_class(RoutingConfigError)
 """`ROUTING_CONFIG_ERROR`: the code of the error a command stopped by the same routing file reports."""
+PROVIDERS = "providers"
+"""The report's key for each enabled provider's credential. Absent unless `--providers` was given."""
+CLAUDE = "claude_providers"
+"""The report's key for each Claude provider's finding. Absent unless `--claude` was given."""
 
 
 def doctor(
@@ -220,10 +267,35 @@ def doctor(
             "--routing-file",
             help=(
                 "Also check the model-routing file this environment's settings name "
-                "(models.routing_file): whether it loads, and which task classes it routes. Fails "
+                "(models.routing_file): whether it loads, which task classes it routes, and each "
+                "prompt it gives a route of its own, with its repair's route. Fails "
                 "on a file that is missing, is not YAML or does not match the schema, naming the "
                 "offending key. Loads settings and reads that file; without this option doctor "
                 "does neither."
+            ),
+        ),
+    ] = False,
+    providers: Annotated[
+        bool,
+        typer.Option(
+            "--providers",
+            help=(
+                "Also report each enabled discovery provider's key or contact email: whether it is "
+                "set, which source set it (never its value), and what a search does without it, and "
+                "whether ~/.debate-research/<env>.env was read. Never fails on a provider. Loads "
+                "settings; without this option doctor does not."
+            ),
+        ),
+    ] = False,
+    claude: Annotated[
+        bool,
+        typer.Option(
+            "--claude",
+            help=(
+                "Also report each Claude model provider: whether its setting is set (the API key for "
+                "anthropic_api, the workspace id for claude_platform_aws), never its value, and whether "
+                "the provider accepts the credentials, by listing models, which is not billed. Never "
+                "fails on a provider. Loads settings and reaches the network."
             ),
         ),
     ] = False,
@@ -252,13 +324,17 @@ def doctor(
     report = environment_report(cli.services)
     if routing_file:
         cli.output.detail("loading the model-routing file the settings name")
-        report[ROUTING_FILE] = cast("JsonValue", cli.services.routing_file_finding().as_json())
+        report[ROUTING_FILE] = routing_file_report(cli.services)
     if evidence_profiles:
         cli.output.detail("asking AWS which permission set each configured evidence profile is signed in as")
         report[EVIDENCE_PROFILES] = evidence_profile_findings(cli.services)
     if search_index:
         cli.output.detail("checking which stores the weekly search index stage would find unparsed")
         report[SEARCH_INDEX] = search_index_store_findings(cli.services)
+    if providers:
+        cli.output.detail("reading which credential each enabled discovery provider has")
+        report[PROVIDERS] = cast("JsonValue", provider_credential_report(cli.services.settings).as_json())
+    report |= claude_report(cli.services, cli.output.detail) if claude else {}
     failure = doctor_failure(report)
     # A program gets one envelope: the report under `data`, or under `error.details` on a failure.
     # A person gets the table either way, then the failure's panel.
@@ -274,6 +350,20 @@ def doctor(
             failure = replace(failure, details=_failed_facts(report))
         cli.output.failure(failure, command=command_name(ctx))
         raise typer.Exit(code=failure.exit_code)
+
+
+def routing_file_report(services: ServiceContainer) -> JsonValue:
+    """`--routing-file`'s part of the report: whether the file loads, and the prompts it gives a route of
+    their own, each with its repair's (`v1-e09-t14`). A file that does not load gives none."""
+    finding = services.routing_file_finding()
+    prompt_routes = services.prompt_route_findings() if finding.loads else []
+    return cast("JsonValue", finding.as_json() | {"prompt_routes": prompt_routes})
+
+
+def claude_report(services: ServiceContainer, detail: Callable[[str], None]) -> dict[str, JsonValue]:
+    """`--claude`'s part of the report: each Claude provider's finding, under :data:`CLAUDE`."""
+    detail("listing models with each configured Claude provider's credentials (not billed)")
+    return {CLAUDE: services.claude_provider_findings()}
 
 
 def environment_report(services: ServiceContainer) -> dict[str, JsonValue]:
@@ -576,9 +666,16 @@ def _rows(report: dict[str, JsonValue]) -> list[list[str]]:
     rows = [
         [labels.get(key, key), _as_text(value)]
         for key, value in report.items()
-        if key not in (EVIDENCE_PROFILES, SEARCH_INDEX, ROUTING_FILE)
+        if key not in (EVIDENCE_PROFILES, SEARCH_INDEX, ROUTING_FILE, PROVIDERS, CLAUDE)
     ]
-    return rows + _profile_rows(report) + _search_index_rows(report) + _routing_file_rows(report)
+    return (
+        rows
+        + _profile_rows(report)
+        + _search_index_rows(report)
+        + _routing_file_rows(report)
+        + _provider_rows(report)
+        + _claude_rows(report)
+    )
 
 
 def _profile_rows(report: Mapping[str, JsonValue]) -> list[list[str]]:
@@ -646,9 +743,65 @@ def _routing_file_rows(report: Mapping[str, JsonValue]) -> list[list[str]]:
         return []
     found = _routing_file(report)
     if found.get("loads") is True:
-        return [["Routing file", f"{found['routing_file']}: loads; routes {_as_text(found['routes'])}"]]
+        prompt_routes = cast("list[Mapping[str, JsonValue]]", found.get("prompt_routes") or [])
+        return [["Routing file", f"{found['routing_file']}: loads; routes {_as_text(found['routes'])}"]] + [
+            ["Prompt route", _prompt_route_text(one)] for one in prompt_routes
+        ]
     where = f" at {found['field']}" if found.get("field") else ""
     return [["Routing file", f"{found['routing_file']}: does not load{where}"]]
+
+
+def _prompt_route_text(one: Mapping[str, JsonValue]) -> str:
+    """One call on a prompt's own route: the prompt, or the prompt a repair repairs, then the route, and the
+    class route it takes the place of (`v1-e09-t14`)."""
+    route = f"{one['provider']} {one['model_id']}" + (f", effort {one['effort']}" if one["effort"] else "")
+    if one["repair_of"] is not None:
+        return f"{one['repair_of']}'s repair ({one['prompt']}): on {one['repair_of']}'s route, {route}"
+    if one["prompt"] == "model.repair":
+        return f"{one['prompt']}: {route}, for the repair of each prompt without a route of its own"
+    class_route = one["class_route"]
+    if not isinstance(class_route, Mapping):
+        return f"{one['prompt']}: {route}"
+    return (
+        f"{one['prompt']}: {route}, in place of {one['task_class']}'s "
+        f"{class_route['provider']} {class_route['model_id']}"
+    )
+
+
+def _provider_rows(report: Mapping[str, JsonValue]) -> list[list[str]]:
+    """The per-user credentials file, then one row for each enabled provider, when they were asked about."""
+    found = report.get(PROVIDERS)
+    if not isinstance(found, Mapping):
+        return []
+    credentials_file = cast("Mapping[str, JsonValue]", found["credentials_file"])
+    where = credentials_file["path"]
+    rows = [
+        [
+            "Credentials file",
+            f"{where}: {credentials_file['state']}" if where else str(credentials_file["state"]),
+        ]
+    ]
+    enabled = cast("list[Mapping[str, JsonValue]]", found["enabled"])
+    if not enabled:
+        return [*rows, ["Providers", "none enabled (providers.enabled)"]]
+    return rows + [[str(one["label"]), str(one["summary"])] for one in enabled]
+
+
+def _claude_rows(report: Mapping[str, JsonValue]) -> list[list[str]]:
+    """One row for each Claude provider, when they were asked about: its setting, and what the list said."""
+    found = report.get(CLAUDE)
+    if not isinstance(found, list):
+        return []
+    return [
+        [
+            f"Claude {one['provider']}",
+            f"{one['setting']}"
+            + (f" from {one['source']}" if one.get("source") else "")
+            + f": {one['summary']}"
+            + (f" ({one['hint']})" if one["hint"] else ""),
+        ]
+        for one in cast("list[Mapping[str, JsonValue]]", found)
+    ]
 
 
 def _as_text(value: JsonValue) -> str:

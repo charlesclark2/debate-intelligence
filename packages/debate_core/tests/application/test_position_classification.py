@@ -42,7 +42,7 @@ from debate_core.application.landscape_model_stage import (
     ModelClassificationStage,
 )
 from debate_core.application.landscape_seeding import SeedReading, read_seed_sources
-from debate_core.application.ports.classification_store import CachedClassification
+from debate_core.application.ports.classification_store import CachedClassification, ClassificationKey
 from debate_core.application.position_classification import (
     ClassificationRun,
     PositionClassificationService,
@@ -61,6 +61,7 @@ from debate_core.domain.landscape_classification import (
     ClassificationMethod,
     ClassificationResult,
     ItemKind,
+    ModelStancedPositionAnswers,
     OverrideRules,
     PositionRole,
 )
@@ -743,8 +744,10 @@ class AnsweringRouter(ScriptedModelRouter):
         self,
         answers: Mapping[str, tuple[str | None, float, str]] | None = None,
         responses: Sequence[ScriptedModelResponse] = (),
+        *,
+        model_id: str = MODEL_ID,
     ) -> None:
-        super().__init__(responses, model_id=MODEL_ID)
+        super().__init__(responses, model_id=model_id)
         self.answers = dict(ANSWERS if answers is None else answers)
         self.batches: list[list[dict[str, Any]]] = []
 
@@ -766,6 +769,11 @@ class AnsweringRouter(ScriptedModelRouter):
                             "position_id": self.answers[item["tag"]][0],
                             "confidence": self.answers[item["tag"]][1],
                             "rationale": self.answers[item["tag"]][2],
+                            **(
+                                {"stance": "answers" if item["under_an_answer_heading"] else "reads"}
+                                if issubclass(schema, ModelStancedPositionAnswers)
+                                else {}
+                            ),
                         }
                         for item in items
                     ]
@@ -802,13 +810,17 @@ def stage(
     max_items: int = 100,
     batch_size: int = 20,
     prompt_version: str = CLASSIFY_POSITION_VERSION,
+    model_id: str = MODEL_ID,
 ) -> ModelClassificationStage:
+    """The model stage over `router`, looked up under `model_id`: the scripted routers' own model unless a
+    test names another (`v1-e32-t66`)."""
     return ModelClassificationStage(
         StructuredOutputGuard(router, registry),
         evidence or Evidence(),
         prompt_version=prompt_version,
         max_items=max_items,
         batch_size=batch_size,
+        model_id=model_id,
     )
 
 
@@ -924,7 +936,8 @@ async def test_model_a_second_run_over_an_unchanged_snapshot_makes_no_model_call
 async def test_model_a_prompt_version_bump_asks_again_about_model_results_only(
     tmp_path: Path, prompts: PromptRegistry, placements: list[str]
 ) -> None:
-    """Cached under 1.0.0, asked again under the committed 1.1.0 (`v1-e32-t40`'s bump)."""
+    """Cached under 1.0.0, asked again under the committed version (`v1-e32-t40`'s bump to 1.1.0, then
+    `v1-e32-t46`'s to 1.2.0)."""
     repo = repository(taxonomy())
     data = tmp_path / "data"
     await model_run(
@@ -938,9 +951,9 @@ async def test_model_a_prompt_version_bump_asks_again_about_model_results_only(
     assert router.tags == [LEFTOVER_TAGS]
     assert {
         one.prompt_version for one in again.classifications if one.method is ClassificationMethod.MODEL
-    } == {"1.1.0"}
+    } == {CLASSIFY_POSITION_VERSION}
     kept = {entry.prompt_version for entry in await LocalClassificationStore(data).read(CASELIST)}
-    assert kept == {"none", "1.1.0"}
+    assert kept == {"none", CLASSIFY_POSITION_VERSION}
 
 
 CLIFF_EVIDENCE = (
@@ -1110,7 +1123,13 @@ async def test_model_a_batch_leaving_a_card_unanswered_is_repaired_once_then_ref
 ) -> None:
     partial = {
         "answers": [
-            {"item": "item-1", "position_id": "states-cp", "confidence": 0.8, "rationale": "a reason"}
+            {
+                "item": "item-1",
+                "position_id": "states-cp",
+                "confidence": 0.8,
+                "rationale": "a reason",
+                "stance": "reads",
+            }
         ]
     }
     router = ScriptedModelRouter([partial, partial], model_id=MODEL_ID)
@@ -1218,7 +1237,13 @@ async def test_model_a_card_sends_no_school_team_code_tournament_digest_or_whole
     router.enqueue(
         {
             "answers": [
-                {"item": "item-1", "position_id": "spending-da", "confidence": 0.7, "rationale": "a cliff"}
+                {
+                    "item": "item-1",
+                    "position_id": "spending-da",
+                    "confidence": 0.7,
+                    "rationale": "a cliff",
+                    "stance": "reads",
+                }
             ]
         }
     )
@@ -1290,3 +1315,302 @@ async def test_model_a_run_sends_no_disclosing_teams_name_in_a_heading_or_tag(
     assert [(item["headings"], item["tag"]) for batch in router.batches for item in batch] == [
         (["cliff"], "cliff nears")
     ]
+
+
+# ------------------------------------------------------------------------------------------------
+# The own side's answer heading (`v1-e32-t49`): a card in a file disclosed only on its position's
+# own side reads it, whatever the heading or the model's stance says; every other card keeps its role
+# ------------------------------------------------------------------------------------------------
+
+SIDED_POSITIONS = [
+    {"id": "spending-da", "label": "Spending DA", "kind": "da", "side": "neg", "aliases": ["spending da"]},
+    {"id": "sample-aff", "label": "Sample plan", "kind": "aff", "side": "aff", "aliases": ["sample plan"]},
+    {"id": "condo-bad", "label": "Condo Bad", "kind": "theory", "side": "both", "aliases": ["condo bad"]},
+]
+DEFENDED = ((("AT: Spending DA",), "Link holds"), (("AT: Condo Bad",), "Condo good"))
+"""Two cards under an answer heading that is an alias: the role stage one gives both is ANSWERS."""
+
+
+def sided(number: int, *owners: SeedTeam, cards: Sequence[tuple[tuple[str, ...], str | None]]) -> SeedSource:
+    return SeedSource(
+        sha256=f"{number:x}".rjust(64, "0"),
+        teams=owners,
+        cards=tuple(
+            SeedCard(tag=tag, section_path=path, first_element_index=index * 3)
+            for index, (path, tag) in enumerate(cards)
+        ),
+    )
+
+
+def roles(found: ClassificationRun) -> dict[str, tuple[str | None, PositionRole | None]]:
+    """Each card as `<source number>:<card number>` → (position, role)."""
+    return {
+        f"{int(one.source_sha256, 16)}:{(one.first_element_index or 0) // 3}": (one.position_id, one.role)
+        for one in found.classifications
+        if one.item_kind is ItemKind.CARD
+    }
+
+
+@pytest.mark.anyio
+async def test_own_side_stage_one_s_card_under_an_answer_heading_reads_on_its_own_side_only(
+    tmp_path: Path,
+) -> None:
+    own = sided(11, team("own", Side.NEG), cards=DEFENDED)
+    other = sided(12, team("other", Side.AFF), cards=DEFENDED)
+    both = sided(13, team("both-neg", Side.NEG), team("both-aff", Side.AFF), cards=DEFENDED)
+    unknown = sided(14, team("unknown", Side.UNKNOWN), cards=DEFENDED)
+    aff_own = sided(15, team("aff-own", Side.AFF), cards=[(("AT: Sample Plan",), "Plan still solves")])
+    other_reads = sided(16, team("other-reads", Side.AFF), cards=[(("Spending DA",), "Deficits rise")])
+
+    found = await run(
+        tmp_path,
+        repository(taxonomy(positions=SIDED_POSITIONS)),
+        own,
+        other,
+        both,
+        unknown,
+        aff_own,
+        other_reads,
+    )
+
+    answers, reads = PositionRole.ANSWERS, PositionRole.READS
+    assert roles(found) == {
+        "11:0": ("spending-da", reads),
+        "11:1": ("condo-bad", answers),
+        "12:0": ("spending-da", answers),
+        "12:1": ("condo-bad", answers),
+        "13:0": ("spending-da", answers),
+        "13:1": ("condo-bad", answers),
+        "14:0": ("spending-da", answers),
+        "14:1": ("condo-bad", answers),
+        "15:0": ("sample-aff", reads),
+        "16:0": ("spending-da", reads),
+    }
+    changed = [
+        one
+        for one in found.classifications
+        if one.item_kind is ItemKind.CARD and one.rationale.endswith("so it reads it")
+    ]
+    assert sorted(int(one.source_sha256, 16) for one in changed) == [11, 15]
+
+
+@pytest.mark.anyio
+async def test_own_side_the_cache_keeps_stage_one_s_role_for_the_twin_on_the_other_side(
+    tmp_path: Path,
+) -> None:
+    repo = repository(taxonomy(positions=SIDED_POSITIONS))
+    await run(tmp_path, repo, sided(11, team("own", Side.NEG), cards=DEFENDED))
+
+    found = await run(tmp_path, repo, sided(12, team("other", Side.AFF), cards=DEFENDED))
+
+    assert (found.counts.hits, found.counts.misses) == (4, 0)
+    assert roles(found)["12:0"] == ("spending-da", PositionRole.ANSWERS)
+    cache = (tmp_path / "landscape" / "classifications" / f"{CASELIST}.jsonl").read_text(encoding="utf-8")
+    assert '"ANSWERS"' in cache
+    assert "so it reads it" not in cache
+
+
+@pytest.mark.anyio
+async def test_own_side_the_model_s_answer_reads_on_its_own_side_and_answers_on_the_other(
+    tmp_path: Path, prompts: PromptRegistry
+) -> None:
+    unplaced = [(("1NC", "AT: No Link"), "Link holds")]
+    router = AnsweringRouter({"link holds": ("spending-da", 0.9, "defends the disadvantage's link")})
+
+    found = await model_run(
+        tmp_path,
+        repository(taxonomy(positions=SIDED_POSITIONS)),
+        stage(router, prompts),
+        sided(21, team("own", Side.NEG), cards=unplaced),
+        sided(22, team("other", Side.AFF), cards=unplaced),
+        sided(23, team("both-neg", Side.NEG), team("both-aff", Side.AFF), cards=unplaced),
+    )
+
+    assert router.tags == [{"link holds"}]
+    assert router.batches[0][0]["under_an_answer_heading"] is True
+    assert roles(found) == {
+        "21:0": ("spending-da", PositionRole.READS),
+        "22:0": ("spending-da", PositionRole.ANSWERS),
+        "23:0": ("spending-da", PositionRole.ANSWERS),
+    }
+    assert {one.method for one in found.classifications if one.item_kind is ItemKind.CARD} == {
+        ClassificationMethod.MODEL
+    }
+
+
+# ------------------------------------------------------------------------------------------------
+# The review queue beside the placements listing (`v1-e32-t64`)
+# ------------------------------------------------------------------------------------------------
+
+QUEUE_BYTES = (
+    b"normalized_heading,answer,documents,teams,aff_teams,neg_teams,cards,candidate_positions,decision\r\n"
+    b"fed key,false,2,2,1,1,2,,\r\n"
+    b"spending cliff da,false,2,2,0,2,2,spending-da,\r\n"
+)
+"""The queue of FIRST, SECOND and THIRD, written by hand: `fed key` (teams one and two) and `spending cliff
+da` (teams one and three), most teams, documents and cards first, then by heading; the answer row of
+`spending cliff da`, `impact` and `solo heading` are one team's each and left out."""
+
+
+@pytest.mark.anyio
+async def test_placements_leave_the_review_queue_byte_for_byte_as_it_was(tmp_path: Path) -> None:
+    found = await run(tmp_path, repository(taxonomy()), FIRST, SECOND, THIRD)
+    assert Path(found.review_queue_location).read_bytes() == QUEUE_BYTES
+
+
+PLACEMENTS_BYTES = (
+    b"normalized_heading,answer,placed_by,position,documents,teams,aff_teams,neg_teams,cards,cards_inherited,"
+    b"cards_tag_names_another,candidate_positions,decision\r\n"
+    b"spending da,false,alias,spending-da,2,2,0,2,3,1,0,,\r\n"
+)
+"""The placements of FIRST, SECOND and THIRD, written by hand: `spending da` places FIRST's cards 0 and 1
+(the second from further up) and THIRD's card 1, teams one and three; `sample plan` is team two's alone and
+left out. No heading is ruled none, so there is no none row."""
+
+
+def placements_path(data_dir: Path) -> Path:
+    return data_dir / "landscape" / "review" / CASELIST / f"{TOPIC}-placements.csv"
+
+
+@pytest.mark.anyio
+async def test_placements_listing_is_written_beside_the_queue(tmp_path: Path) -> None:
+    found = await run(tmp_path, repository(taxonomy()), FIRST, SECOND, THIRD)
+    assert found.placements_location == str(placements_path(tmp_path))
+    assert placements_path(tmp_path).read_bytes() == PLACEMENTS_BYTES
+    counts = found.placements.counts
+    assert (counts.headings, counts.rows, counts.placed_rows, counts.none_rows) == (2, 1, 1, 0)
+    assert counts.left_out_below_minimum_teams == 1
+
+
+@pytest.mark.anyio
+async def test_placement_override_on_a_heading_an_alias_placed_replaces_it_next_run(tmp_path: Path) -> None:
+    repo = repository(taxonomy())
+    first = await run(tmp_path, repo, FIRST, SECOND, THIRD)
+    assert methods(first)["1:0"] == ("spending-da", "ALIAS", 1.0)
+    filled = Path(first.placements_location).read_text(encoding="utf-8")
+    filled = filled.replace(
+        "spending da,false,alias,spending-da,2,2,0,2,3,1,0,,",
+        "spending da,false,alias,spending-da,2,2,0,2,3,1,0,,states-cp",
+    )
+    applied = apply_decisions(
+        repo.overrides(TOPIC),
+        read_decisions_csv(io.StringIO(filled)),
+        repo.taxonomy(TOPIC),
+        decided=date(2026, 11, 25),
+    )
+    assert (applied.added, applied.changed, applied.unchanged) == (1, 0, 0)
+    assert applied.changed_headings == ("spending da",)
+    second = await run(tmp_path, repository(taxonomy(), overrides=[applied.rules]), FIRST, SECOND, THIRD)
+    placed = methods(second)
+    assert (placed["1:0"], placed["1:1"], placed["3:1"]) == (
+        ("states-cp", "OVERRIDE", 1.0),
+        ("states-cp", "INHERITED", 0.9),
+        ("states-cp", "OVERRIDE", 1.0),
+    )
+    assert second.counts.cards_by_method == {
+        "ALIAS": 1,
+        "INHERITED": 1,
+        "OVERRIDE": 2,
+        "TAG_KEYWORD": 1,
+        "UNPLACED": 5,
+    }
+    assert Path(second.placements_location).read_bytes() == PLACEMENTS_BYTES.replace(
+        b"spending da,false,alias,spending-da,2,2,0,2,3,1,0,,",
+        b"spending da,false,override,states-cp,2,2,0,2,3,1,0,spending-da,",
+    )
+    assert Path(second.review_queue_location).read_bytes() == QUEUE_BYTES
+
+
+def test_placement_override_repeating_an_aliass_own_position_is_unchanged_and_not_written() -> None:
+    repo = repository(taxonomy())
+    decisions = read_decisions_csv(
+        io.StringIO("normalized_heading,decision\nspending da,spending-da\nsample plan,states-cp\n")
+    )
+    applied = apply_decisions(
+        repo.overrides(TOPIC), decisions, repo.taxonomy(TOPIC), decided=date(2026, 11, 25)
+    )
+    assert (applied.added, applied.changed, applied.unchanged) == (1, 0, 1)
+    assert applied.changed_headings == ("sample plan",)
+    assert [(one.heading, one.position_id) for one in applied.rules.overrides] == [
+        ("sample plan", "states-cp")
+    ]
+
+
+def test_placement_override_naming_no_position_on_an_alias_heading_is_refused() -> None:
+    repo = repository(taxonomy())
+    decisions = read_decisions_csv(io.StringIO("normalized_heading,decision\nspending da,medicaid-da\n"))
+    with pytest.raises(ValueError, match="not a position"):
+        apply_decisions(repo.overrides(TOPIC), decisions, repo.taxonomy(TOPIC), decided=date(2026, 11, 25))
+
+
+# ------------------------------------------------------------------------------------------------
+# The key gains the prompt and the model (`v1-e32-t66`, the PM's ruling 6 of 2026-11-25)
+# ------------------------------------------------------------------------------------------------
+
+DETERMINISTIC_LINE = (
+    '{"topic_id": "policy-sample-topic", "taxonomy_version": "1.0.0", "override_digest": "none", '
+    '"prompt_version": "none", "item_fingerprint": "' + "a" * 64 + '", "result": {"position_id": '
+    '"spending-da", "role": "READS", "confidence": 0.9, "rationale": "heading alias spending da", '
+    '"method": "ALIAS", "taxonomy_version": "1.0.0", "prompt_version": "none"}}'
+)
+"""A deterministic cache line as every run before `v1-e32-t66` wrote one, by hand."""
+
+MODEL_LINE = (
+    '{"topic_id": "policy-sample-topic", "taxonomy_version": "1.0.0", "override_digest": "none", '
+    '"prompt_version": "1.3.1", "item_fingerprint": "' + "b" * 64 + '", "result": {"position_id": '
+    '"states-cp", "role": "READS", "confidence": 0.8, "rationale": "a counterplan text", "method": "MODEL", '
+    '"taxonomy_version": "1.0.0", "prompt_id": "landscape.classify_position", "prompt_version": "1.3.1", '
+    '"model_id": "anthropic.claude-sonnet-4-6"}}'
+)
+"""A MODEL cache line as the per-card stage wrote one before `v1-e32-t66`, by hand."""
+
+
+def test_a_deterministic_lines_key_is_the_key_it_had_with_no_prompt_and_no_model() -> None:
+    entry = CachedClassification.model_validate_json(DETERMINISTIC_LINE)
+
+    assert entry.key == ClassificationKey("policy-sample-topic", "1.0.0", "none", "none", "a" * 64)
+    assert (entry.key.prompt_id, entry.key.model_id) == ("none", "none")
+    assert entry.key[:5] == ("policy-sample-topic", "1.0.0", "none", "none", "a" * 64)
+
+
+def test_an_existing_model_lines_key_names_the_prompt_and_model_its_result_names() -> None:
+    entry = CachedClassification.model_validate_json(MODEL_LINE)
+
+    assert entry.key == ClassificationKey(
+        "policy-sample-topic",
+        "1.0.0",
+        "none",
+        "1.3.1",
+        "b" * 64,
+        prompt_id="landscape.classify_position",
+        model_id="anthropic.claude-sonnet-4-6",
+    )
+
+
+def cache_lines(data_dir: Path) -> list[str]:
+    (found,) = (data_dir / "landscape" / "classifications").glob("*.jsonl")
+    return found.read_text(encoding="utf-8").splitlines()
+
+
+@pytest.mark.anyio
+async def test_model_a_routing_file_naming_another_model_misses_every_model_result_and_no_deterministic_one(
+    tmp_path: Path, prompts: PromptRegistry, placements: list[str]
+) -> None:
+    repo = repository(taxonomy())
+    await model_run(tmp_path, repo, stage(AnsweringRouter(), prompts), FIRST, SECOND, THIRD)
+    written = cache_lines(tmp_path)
+    same = ScriptedModelRouter()
+    again = await model_run(tmp_path, repo, stage(same, prompts), FIRST, SECOND, THIRD)
+    placements.clear()
+    other = AnsweringRouter(model_id="another-model")
+    changed = await model_run(
+        tmp_path, repo, stage(other, prompts, model_id="another-model"), FIRST, SECOND, THIRD
+    )
+
+    assert same.calls == [] and again.counts.cache_written is False
+    assert cache_lines(tmp_path) != written
+    assert set(written) <= set(cache_lines(tmp_path)), "every line written before is kept, byte for byte"
+    assert (changed.counts.model_hits, changed.counts.model_candidates) == (0, 5)
+    assert len(other.calls) == changed.counts.model_calls > 0
+    assert placements == [], "stage one's results are all hits: no deterministic key moved"
+    assert changed.counts.misses == 0 and changed.counts.hits == changed.counts.lookups

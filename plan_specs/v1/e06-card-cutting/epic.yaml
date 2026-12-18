@@ -401,5 +401,65 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e06-t14-refused-stated-cite-is-a-refusal
+    - id: t15
+      kind: Task
+      name: 'A whole-word deletion right after a cut''s marker is read as a deletion, not a manual edit'
+      description: >-
+        A whole-word deletion right after a cut's marker is read as a deletion, not a manual
+        edit.
+      inputs:
+        specRef: plan_specs/v1/e06-card-cutting/t15-a-deletion-beside-a-cut-marker-is-a-deletion.yaml
+        goalRef: v1-e06-t15-a-deletion-beside-a-cut-marker-is-a-deletion
+      dependsOn:
+      - t10
+      - t07
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e06-t15-a-deletion-beside-a-cut-marker-is-a-deletion reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e06-t15-a-deletion-beside-a-cut-marker-is-a-deletion
+    - id: t16
+      kind: Task
+      name: 'An untouched export whose cut joins two words with no space verifies'
+      description: >-
+        An untouched export whose cut joins two words with no space verifies.
+      inputs:
+        specRef: plan_specs/v1/e06-card-cutting/t16-a-cut-that-joins-two-words-verifies.yaml
+        goalRef: v1-e06-t16-a-cut-that-joins-two-words-verifies
+      dependsOn:
+      - t15
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e06-t16-a-cut-that-joins-two-words-verifies reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e06-t16-a-cut-that-joins-two-words-verifies
+    - id: t17
+      kind: Task
+      name: 'A cut is always shown: a marker removed at a punctuation join is refused, and a hand-typed `...` counts as the marker'
+      description: >-
+        A cut is always shown: a marker removed at a punctuation join is refused, and a
+        hand-typed `...` counts as the marker.
+      inputs:
+        specRef: plan_specs/v1/e06-card-cutting/t17-a-cut-is-always-shown.yaml
+        goalRef: v1-e06-t17-a-cut-is-always-shown
+      dependsOn:
+      - t16
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e06-t17-a-cut-is-always-shown reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e06-t17-a-cut-is-always-shown
 status:
   phase: Pending

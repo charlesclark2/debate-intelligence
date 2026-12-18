@@ -26,7 +26,11 @@ spec:
     the PM rules otherwise, with a message naming the pair.
   priority: 3
   constraints:
-    packages: [debate_core.application, config/argument_taxonomy.yaml, packages/debate_core/tests, packages/debate_cli/tests]
+    # PM ruling Q2, 2026-12-11: debate_core.domain added for the cap's check, which lives in the taxonomy's
+    # own validation (domain/argument_taxonomy.py), and for search.py's topic_id and warning descriptions
+    # with the regenerated packages/debate_core/schemas/search.schema.json; config/feeds/README.md for
+    # one sentence on a topic only a feed file names.
+    packages: [debate_core.application, debate_core.domain, config/argument_taxonomy.yaml, config/feeds/README.md, packages/debate_core/tests, packages/debate_cli/tests]
     forbidden:
       - A change to any template's text
       - Live calls in tests
@@ -44,7 +48,7 @@ spec:
         so, and a taxonomy with more than the cap of templates on one pair fails validation
         naming it, by tests shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

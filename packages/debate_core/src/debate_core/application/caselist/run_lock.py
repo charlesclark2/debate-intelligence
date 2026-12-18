@@ -500,6 +500,10 @@ class TakenLock:
         return f"took over the bucket's run lock from {self.took_over_from.described()}{expired}"
 
 
+def _nobody_listens() -> None:
+    """The default :attr:`BucketRunLock` `on_writer_waiting`: production asks nothing of a waiting writer."""
+
+
 class _Phase(StrEnum):
     NOT_HELD = "not_held"
     HELD = "held"
@@ -527,6 +531,13 @@ class BucketRunLock:
         kind: Who this runner is (:class:`HolderKind`).
         task: The ECS task the cloud run is, when it is one.
         lease, renew_every, skew_margin: ADR-0020 (4)'s numbers, overridable for a test.
+        on_writer_waiting: Called each time a :meth:`renew` (a named write's, or the background
+            renewal's) is about to wait, because another renewal is in flight. By the first call
+            the renewal it waits for is fixed: the first started after it asked. It is called
+            under the lock's own condition, so it must return promptly and must not call the
+            lock. A test passes one to know that its writers all wait on one renewal before it
+            lets that renewal finish (`v1-e40-t45`); production passes none, and the default
+            does nothing.
     """
 
     def __init__(
@@ -540,6 +551,7 @@ class BucketRunLock:
         lease: timedelta = LEASE,
         renew_every: timedelta = RENEW_EVERY,
         skew_margin: timedelta = CLOCK_SKEW_MARGIN,
+        on_writer_waiting: Callable[[], None] = _nobody_listens,
     ) -> None:
         self._store = store
         self._environment = environment
@@ -549,6 +561,7 @@ class BucketRunLock:
         self._lease = lease
         self._renew_every = renew_every
         self._skew_margin = skew_margin
+        self._on_writer_waiting = on_writer_waiting
         self._condition = threading.Condition()
         self._phase = _Phase.NOT_HELD
         self._body: LockBody | None = None
@@ -795,6 +808,7 @@ class BucketRunLock:
                     self._renewals_started += 1
                     mine = self._renewals_started
                     break
+                self._on_writer_waiting()
                 self._condition.wait()
         succeeded = False
         try:
@@ -986,6 +1000,21 @@ class BucketWriteGuard:
             yield taken
         finally:
             lock.release()
+
+    def refuse_what_holding_would_refuse(self) -> None:
+        """Raise what :meth:`held` raises before it writes, reading the lock and writing nothing.
+
+        For a dry run that refuses what its real run would (`caselist parse --publish-only --dry-run`,
+        `v1-e31-t40`): in bucket mode :meth:`BucketRunLock.check`, take's rules with nothing taken; in
+        local mode ruling 3(a)'s read. An environment that names no bucket has nothing to ask.
+        """
+        if self._lock is None:
+            return
+        lock = self._lock()
+        if self._mode is RunStateMode.BUCKET:
+            lock.check()
+            return
+        self.refuse_a_seeded_bucket(lock)
 
     @staticmethod
     def refuse_a_seeded_bucket(lock: BucketRunLock) -> None:

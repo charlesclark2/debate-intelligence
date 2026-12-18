@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>The Example Courier</title>
+    <link>https://news.example.org/politics</link>
+    <description>Invented coverage for the daily command's tests.</description>
+    <item>
+      <title>Senate Republicans in Congress block the stopgap spending measure</title>
+      <link>https://news.example.org/2026/09/17/senate-republicans-in-congress</link>
+      <guid isPermaLink="false">daily-j</guid>
+      <pubDate>Thu, 17 Sep 2026 11:00:00 +0000</pubDate>
+      <description>SNIPPETSENTINEL The motion failed.</description>
+    </item>
+    <item>
+      <title>Weekend weather</title>
+      <link>https://news.example.org/2026/09/17/weather</link>
+      <guid isPermaLink="false">daily-f</guid>
+      <pubDate>Thu, 17 Sep 2026 07:00:00 +0000</pubDate>
+      <description>SNIPPETSENTINEL Rain on Saturday.</description>
+    </item>
+  </channel>
+</rss>

@@ -291,6 +291,14 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t09-weekly-index-refresh
+    - id: ext-v1-e09-t29-v1-promoted-from-dev-to-main
+      kind: External
+      name: 'Prerequisite from E09: V1 is promoted from dev to main, and prod catches up'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t29-v1-promoted-from-dev-to-main
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml
     - id: t10
       kind: Task
       name: 'Dev smoke checks, the coach''s beta and the student pilot'
@@ -300,6 +308,8 @@ spec:
         specRef: plan_specs/v1/e39-evidence-search-pilot/t10-pilot-smoke-and-review.yaml
         goalRef: v1-e39-t10-pilot-smoke-and-review
       dependsOn:
+      - ext-v1-e09-t29-v1-promoted-from-dev-to-main
+      - t33
       - t07
       - t08
       acceptanceCriteria:
@@ -704,5 +714,109 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t29-openev-camp-word-from-the-row-into-the-index
+    - id: ext-v1-e32-t52-guided-taxonomy-review-and-apply
+      kind: External
+      name: 'Prerequisite from E32: A seeded taxonomy is reviewed by the coach one question at a time, and the decisions are applied by one command'
+      description: >-
+        Cross-epic prerequisite owned by v1-e32-argument-landscape (release v1.2).
+      inputs:
+        goalRef: v1-e32-t52-guided-taxonomy-review-and-apply
+        specRef: plan_specs/v1/e32-argument-landscape/t52-guided-taxonomy-review-and-apply.yaml
+    - id: t30
+      kind: Task
+      name: 'The coach reviews a topic''s taxonomy updates in the tub app, writing the decisions the apply step reads'
+      description: >-
+        The coach reviews a topic's taxonomy updates in the tub app, writing the decisions
+        the apply step reads.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t30-coach-reviews-taxonomy-updates-in-the-tub-app.yaml
+        goalRef: v1-e39-t30-coach-reviews-taxonomy-updates-in-the-tub-app
+      dependsOn:
+      - ext-v1-e32-t52-guided-taxonomy-review-and-apply
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t30-coach-reviews-taxonomy-updates-in-the-tub-app reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t30-coach-reviews-taxonomy-updates-in-the-tub-app
+    - id: t31
+      kind: Task
+      name: 'A disclosed card''s provenance line names its season after the caselist slug'
+      description: >-
+        A disclosed card's provenance line names its season after the caselist slug.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t31-the-provenance-line-names-its-season.yaml
+        goalRef: v1-e39-t31-the-provenance-line-names-its-season
+      dependsOn:
+      - t18
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t31-the-provenance-line-names-its-season reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t31-the-provenance-line-names-its-season
+    - id: t32
+      kind: Task
+      name: 'The first search''s wait after a cold start is measured on the function itself'
+      description: >-
+        The first search's wait after a cold start is measured on the function itself.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t32-the-first-searchs-wait-measured-on-the-function.yaml
+        goalRef: v1-e39-t32-the-first-searchs-wait-measured-on-the-function
+      dependsOn:
+      - t18
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t32-the-first-searchs-wait-measured-on-the-function reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t32-the-first-searchs-wait-measured-on-the-function
+    - id: t33
+      kind: Task
+      name: 'The first search after a cold start waits under ADR-0019''s 8 seconds again'
+      description: >-
+        The index load gets faster by the ruled change, measured again on dev.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t33-the-first-searchs-wait-brought-under-8-seconds.yaml
+        goalRef: v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds
+      dependsOn:
+      - t32
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds
+    - id: t34
+      kind: Task
+      name: 'The dev journey checks that the card page''s provenance line names its season'
+      description: >-
+        The dev journey checks the season.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t34-dev-journey-checks-the-provenance-lines-season.yaml
+        goalRef: v1-e39-t34-dev-journey-checks-the-provenance-lines-season
+      dependsOn:
+      - t31
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t34-dev-journey-checks-the-provenance-lines-season reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t34-dev-journey-checks-the-provenance-lines-season
 status:
   phase: Pending

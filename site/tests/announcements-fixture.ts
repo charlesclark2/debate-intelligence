@@ -38,10 +38,15 @@ export function announcementsContent(
   return directory
 }
 
-/** The same, as a site root, for a test that renders a page reading process.cwd()/content. */
+/**
+ * The same, as a site root, for a test that renders a page reading process.cwd()/content. It has a
+ * copy of site/public/ beside the content, because an announcement's picture must be a file there
+ * (v1-e37-t16).
+ */
 export function announcementsSiteRoot(files: AnnouncementFiles): string {
   const root = mkdtempSync(join(tmpdir(), 'site-root-'))
   cpSync(announcementsContent(files), join(root, 'content'), { recursive: true })
+  cpSync(join(process.cwd(), 'public'), join(root, 'public'), { recursive: true })
   return root
 }
 

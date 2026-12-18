@@ -1,0 +1,75 @@
+# TASK v1-e04-t11-a-reported-status-never-sets-the-articles-status - A user's reported status never sets the Article's access status
+# Epic: E04 Article Retrieval & Extraction | Release: v1.3 (URL → verified card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e04-t11-a-reported-status-never-sets-the-articles-status
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.3
+    debate/epic: v1-e04-article-retrieval
+  annotations:
+    debate/title: "A user's reported status never sets the Article's access status"
+spec:
+  # Filed by the PM, 2026-12-14, from v1-e04-t09's question 1, ruled (a) by the PM (2026-12-12).
+  description: >-
+    fetch --paste --reported-status records what the user says about a source (PAYWALLED,
+    NOT_FOUND). Today it also becomes the Article's access status, which the search listing and
+    batch cut then show as if measured ("an earlier retrieval recorded"). Keep the report on the
+    retrieval only; the Article's status stays UNKNOWN until the platform measures one.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+    forbidden:
+      - Dropping the reported status from the retrieval record
+      - A live request in a test
+  context:
+    - kind: TaskRef
+      name: v1-e04-t09-reported-status-for-pasted-text
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        After a pasted fetch with a reported status the Article's status is unchanged, the
+        retrieval keeps the report, and batch cut and the search listing word it as
+        reported, by tests shown failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e04-t11-a-reported-status-never-sets-the-articles-status-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.3
+    debate/epic: v1-e04-article-retrieval
+spec:
+  description: >-
+    A user's reported status never sets the Article's access status.
+  goalRef:
+    name: v1-e04-t11-a-reported-status-never-sets-the-articles-status
+  graph:
+    nodes:
+      - id: a-reported-status-never-sets-the-article
+        kind: Task
+        name: Reported status kept apart
+        description: >-
+          A user's reported status never sets the Article's access status.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Reported status kept apart tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, reported]
+status:
+  phase: Pending

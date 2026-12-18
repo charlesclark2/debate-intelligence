@@ -22,13 +22,17 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Final
 
+from pydantic import JsonValue
+
 from debate_core.application.errors import OutputProblem
-from debate_core.application.model_errors import ValidationPolicy
+from debate_core.application.model_errors import ModelOutputError, ValidationPolicy
 from debate_core.application.snapshot_service import LoadedSnapshot
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass
+from debate_core.evidence.card_types import CardType
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.selection_contract import (
     CARD_MARKUP_PROMPT_ID,
@@ -40,30 +44,110 @@ from debate_core.evidence.selection_contract import (
 )
 from debate_core.evidence.selection_guard import (
     GuardProblem,
+    GuardProblemType,
     SnapshotWords,
     markup_problems,
     selection_problems,
 )
+from debate_core.evidence.span_merge import merge_same_style_spans
+from debate_core.evidence.underline_share import distance_from_band, underline_share
+from debate_core.evidence.word_edges import snap_markup, snap_selection
 
 __all__ = [
     "CARD_MARKUP_VERSION",
     "CARD_SELECT_VERSION",
+    "CARD_TYPE_FROM_VERSION",
+    "MARKUP_SNAP_AND_MERGE_FROM_VERSION",
+    "MARKUP_SHARE_CHECK_FROM_VERSION",
+    "MARKUP_SNAP_AND_MERGE_REVISION",
     "SELECTION_POLICY",
+    "SELECTION_SNAP_FROM_VERSION",
     "SELECTION_TASK_CLASS",
     "CardSelector",
+    "MarkupOutcome",
+    "markup_snap_and_merge_revision",
+    "takes_card_type",
 ]
 
-CARD_SELECT_VERSION: Final = "1.0.0"
-"""The version of `card.select` a selector runs unless it is built with another."""
+CARD_SELECT_VERSION: Final = "1.1.0"
+"""The version of `card.select` a selector runs unless it is built with another: the promoted one
+(`config/promoted.yaml`, v1-e09-t11)."""
 
-CARD_MARKUP_VERSION: Final = "1.0.0"
-"""The version of `card.markup` a selector runs unless it is built with another."""
+CARD_MARKUP_VERSION: Final = "1.1.0"
+"""The version of `card.markup` a selector runs unless it is built with another: the promoted one
+(`config/promoted.yaml`, v1-e09-t11)."""
+
+SELECTION_SNAP_FROM_VERSION: Final = "1.1.0"
+"""The first `card.select` version whose passages are widened to whole words (v1-e09-t09).
+
+1.0.0 is cut exactly as answered, so a selector built with it cuts what it always has, and the golden
+baselines recorded on it replay unchanged. Production has cut with 1.1.0 since v1-e09-t11.
+"""
+
+MARKUP_SNAP_AND_MERGE_FROM_VERSION: Final = "1.1.0"
+"""The first `card.markup` version whose answers are snapped to whole words and merged (v1-e09-t10).
+
+From it on, each span the model answers is widened to whole words
+(:func:`~debate_core.evidence.word_edges.snap_markup`, the PM's amendment of 2026-12-10), and then
+overlapping or touching spans of one style are joined
+(:func:`~debate_core.evidence.span_merge.merge_same_style_spans`), before the guard. 1.0.0 is used
+exactly as answered, so a selector pinned to it, as production's is, marks what it always has, and the
+golden baselines recorded on it replay unchanged.
+"""
+
+MARKUP_SNAP_AND_MERGE_REVISION: Final = "1"
+"""What :meth:`CardSelector.mark_up` does to an answer from :data:`MARKUP_SNAP_AND_MERGE_FROM_VERSION`
+on, as one revision: the snap, the merge, and when the first answer is repaired instead (v1-e09-t10).
+
+A card span report records the revision its cut ran (`run.markup_snap_and_merge`; a report written
+before v1-e09-t10 names none, and ran none). Raise it with any change to
+:func:`~debate_core.evidence.word_edges.snap_markup`,
+:func:`~debate_core.evidence.span_merge.merge_same_style_spans` or `mark_up`'s rule that changes
+what a cut keeps: the card span harness then checks a report cut under another revision only as a
+record of what was recorded, and its replayed report beside it is written again.
+"""
+
+MARKUP_SHARE_CHECK_FROM_VERSION: Final = "1.3.0"
+"""The first `card.markup` version whose answers have their underline share checked (v1-e09-t13).
+
+From it on, :meth:`CardSelector.mark_up_measured` measures the kept answer's underline share and asks
+`card.markup` once more when it falls outside 25-60% (the PM's rulings of 2026-12-15). An earlier version
+is asked once and sent exactly the variables it always was, so the baselines recorded on it replay
+unchanged, and :data:`MARKUP_SNAP_AND_MERGE_REVISION` does not change.
+"""
+
+CARD_TYPE_FROM_VERSION: Final = "1.4.0"
+"""The first `card.select` version whose template reads the card's type (v1-e09-t17).
+
+From it on, :meth:`CardSelector.select` sends the type it is given, or null when none is known; the
+template renders the coach-approved paragraph for a tested type and nothing otherwise. An earlier
+version is sent exactly what it was before, and a type given for it is refused.
+"""
 
 SELECTION_POLICY: Final = ValidationPolicy(fail_closed=True)
 """Selection and markup are evidence-integrity actions: they fail closed, always."""
 
 SELECTION_TASK_CLASS: Final = TaskClass.COMPLEX_REASONING
 """The task class both prompts declare and are routed as."""
+
+
+@dataclass(frozen=True)
+class MarkupOutcome:
+    """A markup answer as kept, with its underline shares (v1-e09-t13).
+
+    The shares are measured from `card.markup` :data:`MARKUP_SHARE_CHECK_FROM_VERSION` on, and are None
+    before it or for a selection with no words. They are what a run records beside its cards; nothing
+    stores them.
+    """
+
+    generated: GeneratedCardMarkup
+    """The kept answer: the first, or the corrective re-prompt's when it is nearer the band."""
+    first_share: float | None
+    """The first answer's underline share, as kept after the snap and merge."""
+    kept_share: float | None
+    """The kept answer's underline share."""
+    reprompted: bool
+    """Whether `card.markup` was asked a second time, whichever answer was kept."""
 
 
 class CardSelector:
@@ -75,25 +159,48 @@ class CardSelector:
         *,
         select_version: str = CARD_SELECT_VERSION,
         markup_version: str = CARD_MARKUP_VERSION,
+        typed_select_version: str | None = None,
     ) -> None:
+        """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one
+        whose type is (`v1-e09-t17`, the PM's ruling Q18 A). It must read the type: a version before
+        :data:`CARD_TYPE_FROM_VERSION` raises `ValueError` here, before any call."""
+        if typed_select_version is not None and not takes_card_type(typed_select_version):
+            raise ValueError(_reads_no_card_type(typed_select_version))
         self._guard = guard
         self._select_version = select_version
         self._markup_version = markup_version
+        self._typed_select_version = typed_select_version
 
-    async def select(self, loaded: LoadedSnapshot, research_need: str) -> GeneratedCardSelection:
+    async def select(
+        self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
+    ) -> GeneratedCardSelection:
         """Where in `loaded` the evidence for `research_need` is, with a suggested tag.
 
         `loaded` comes from :meth:`~debate_core.application.snapshot_service.SnapshotService.load`,
         so the text the model is shown is the snapshot's, checked. Raises `ModelOutputError` when
         the answer and its one repair are both unusable.
+
+        From `card.select` :data:`SELECTION_SNAP_FROM_VERSION` on, the accepted answer's passages are
+        widened to whole words (:func:`~debate_core.evidence.word_edges.snap_selection`) before
+        anything uses them: the markup call is asked about the snapped passages, and the card is cut
+        at them. A selection from an earlier version is used exactly as answered.
+
+        `card_type` is the type the card is cut for, as the debater or the coach gives it, never a
+        guess. With a type and a typed version set, the typed version selects; otherwise the select
+        version does, as before. The version selecting is sent the type when it reads one
+        (:data:`CARD_TYPE_FROM_VERSION` on), null when None; a version that reads none is sent nothing,
+        so with no typed version set a type is sent nowhere (Q18 A: unset sends no type).
         """
         numbered = NumberedSnapshot(loaded.normalized)
         words = SnapshotWords(loaded.normalized.text)
-        prompt = ModelPrompt(
-            prompt_id=CARD_SELECT_PROMPT_ID,
-            prompt_version=self._select_version,
-            variables={"research_need": _need(research_need), "numbered_snapshot": numbered.render()},
-        )
+        variables: dict[str, JsonValue] = {
+            "research_need": _need(research_need),
+            "numbered_snapshot": numbered.render(),
+        }
+        version = self._version_for(card_type)
+        if takes_card_type(version):
+            variables["card_type"] = None if card_type is None else card_type.value
+        prompt = ModelPrompt(prompt_id=CARD_SELECT_PROMPT_ID, prompt_version=version, variables=variables)
         result = await self._guard.generate(
             SELECTION_TASK_CLASS,
             prompt,
@@ -101,22 +208,60 @@ class CardSelector:
             policy=SELECTION_POLICY,
             check=lambda selection: _as_output_problems(selection_problems(selection, numbered, words)),
         )
+        selection = result.output
+        if _snaps(version):
+            selection = snap_selection(selection, numbered)
         return GeneratedCardSelection(
             snapshot_id=loaded.snapshot.snapshot_id,
-            selection=result.output,
+            selection=selection,
             metadata=result.metadata.with_inputs(
                 snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=()
             ),
         )
 
+    def _version_for(self, card_type: CardType | None) -> str:
+        """The card.select version that selects a card of `card_type`: the typed one for a known type,
+        when it is set; otherwise the select version."""
+        if card_type is not None and self._typed_select_version is not None:
+            return self._typed_select_version
+        return self._select_version
+
     async def mark_up(
         self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
     ) -> GeneratedCardMarkup:
-        """What to underline and highlight in `selected`, which was made from `loaded`.
+        """What to underline and highlight in `selected`: :meth:`mark_up_measured`'s kept answer."""
+        return (await self.mark_up_measured(loaded, selected, research_need)).generated
+
+    async def mark_up_measured(
+        self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
+    ) -> MarkupOutcome:
+        """What to underline and highlight in `selected`, which was made from `loaded`, with its shares.
 
         The model is shown only the paragraphs the selection touches, numbered as in the whole
         snapshot, and the selection's passages as numbers. Raises `ValueError` when `selected` is
         from another snapshot, and `ModelOutputError` when the answer and its repair are unusable.
+
+        From `card.markup` :data:`MARKUP_SNAP_AND_MERGE_FROM_VERSION` on, the guard judges each answer
+        with its spans widened to whole words and its overlapping and touching same-style spans then
+        joined, and that answer is what is kept. The one exception is the PM's ruling B of 2026-12-10:
+        a first answer whose own spans overlap is repaired as before, because on v1-e09-t09's cards the
+        repair answers covered more of the coach's read stretches. The repair answer, overlapping or
+        not, is then snapped and joined like any other, so no card is refused for an overlap. When the
+        snapped and joined answer still has a problem, the repair is sent the
+        problems of the model's own answer, as an earlier version sends them: their span numbers are the
+        ones the model wrote, and a recorded repair call is asked again word for word. Should the model's
+        own answer pass where the snapped one does not (a span widened past a selection that is not on
+        word edges, as a `card.select` 1.0.0 selection may be), the model's answer is kept as given. An
+        answer from an earlier version is used exactly as answered.
+
+        From `card.markup` :data:`MARKUP_SHARE_CHECK_FROM_VERSION` on, the kept answer's underline share
+        (:func:`~debate_core.evidence.underline_share.underline_share`) is measured. Outside the band
+        (25-60%, edges inside), `card.markup` is asked once more, with the share as a whole percent and
+        the answer's spans; it is the same prompt, so it takes the same route and the same guard. Its
+        answer is kept only when the guard accepts it and its share is nearer the band than the first's
+        (the PM's rulings Q1 and Q8 of 2026-12-15, v1-e09-t13). When the second answer is unusable
+        (`ModelOutputError`), the first, which passed, is kept: a card is never refused for its density.
+        Any other error is raised as from the first call.
         """
         snapshot_id = loaded.snapshot.snapshot_id
         if selected.snapshot_id != snapshot_id:
@@ -142,28 +287,96 @@ class CardSelector:
             for passage in selection.passages
             for number in range(passage.first_paragraph, passage.last_paragraph + 1)
         }
-        prompt = ModelPrompt(
-            prompt_id=CARD_MARKUP_PROMPT_ID,
-            prompt_version=self._markup_version,
-            variables={
-                "research_need": _need(research_need),
-                "tag": selection.tag.text,
-                "passages": json.dumps(passages, indent=2),
-                "numbered_passages": numbered.render(touched),
-            },
-        )
-        result = await self._guard.generate(
-            SELECTION_TASK_CLASS,
-            prompt,
-            MarkupSuggestion,
-            policy=SELECTION_POLICY,
-            check=lambda markup: _as_output_problems(markup_problems(markup, selection, numbered, words)),
-        )
-        return GeneratedCardMarkup(
-            snapshot_id=snapshot_id,
-            markup=result.output,
-            metadata=result.metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
-        )
+        variables: dict[str, JsonValue] = {
+            "research_need": _need(research_need),
+            "tag": selection.tag.text,
+            "passages": json.dumps(passages, indent=2),
+            "numbered_passages": numbered.render(touched),
+        }
+        checks_share = _checks_share(self._markup_version)
+        tidies = _snaps_and_merges(self._markup_version)
+
+        def tidied(markup: MarkupSuggestion) -> MarkupSuggestion | None:
+            """The answer snapped and joined, when that changes it and the guard accepts it."""
+            if not tidies:
+                return None
+            changed = merge_same_style_spans(snap_markup(markup, numbered))
+            if changed is markup or markup_problems(changed, selection, numbered, words):
+                return None
+            return changed
+
+        def check(markup: MarkupSuggestion, attempt: int) -> tuple[OutputProblem, ...]:
+            own = markup_problems(markup, selection, numbered, words)
+            repaired_as_before = attempt == 1 and any(
+                problem.type is GuardProblemType.OVERLAPPING_SAME_STYLE for problem in own
+            )
+            if not repaired_as_before and tidied(markup) is not None:
+                return ()
+            return _as_output_problems(own)
+
+        async def ask(earlier: MarkupSuggestion | None, share: float | None) -> GeneratedCardMarkup:
+            asked = dict(variables)
+            if checks_share:
+                asked["earlier_spans"] = None if earlier is None else _earlier_spans(earlier)
+                asked["earlier_underline_percent"] = None if share is None else round(100 * share)
+            prompt = ModelPrompt(
+                prompt_id=CARD_MARKUP_PROMPT_ID, prompt_version=self._markup_version, variables=asked
+            )
+            result = await self._guard.generate(
+                SELECTION_TASK_CLASS, prompt, MarkupSuggestion, policy=SELECTION_POLICY, attempt_check=check
+            )
+            kept = tidied(result.output)
+            return GeneratedCardMarkup(
+                snapshot_id=snapshot_id,
+                markup=result.output if kept is None else kept,
+                metadata=result.metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
+            )
+
+        first = await ask(None, None)
+        if not checks_share:
+            return MarkupOutcome(first, first_share=None, kept_share=None, reprompted=False)
+        first_share = underline_share(first.markup, selection, numbered)
+        if first_share is None or distance_from_band(first_share) == 0:
+            return MarkupOutcome(first, first_share=first_share, kept_share=first_share, reprompted=False)
+        try:
+            second = await ask(first.markup, first_share)
+        except ModelOutputError:
+            return MarkupOutcome(first, first_share=first_share, kept_share=first_share, reprompted=True)
+        second_share = underline_share(second.markup, selection, numbered)
+        if second_share is not None and distance_from_band(second_share) < distance_from_band(first_share):
+            return MarkupOutcome(second, first_share=first_share, kept_share=second_share, reprompted=True)
+        return MarkupOutcome(first, first_share=first_share, kept_share=first_share, reprompted=True)
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def takes_card_type(select_version: str) -> bool:
+    """Whether `card.select` at `select_version` reads the card's type (:data:`CARD_TYPE_FROM_VERSION`)."""
+    return _version_key(select_version) >= _version_key(CARD_TYPE_FROM_VERSION)
+
+
+def _reads_no_card_type(select_version: str) -> str:
+    return (
+        f"{CARD_SELECT_PROMPT_ID} {select_version} reads no card type; "
+        f"{CARD_TYPE_FROM_VERSION} is the first version that does"
+    )
+
+
+def _snaps(select_version: str) -> bool:
+    """Whether a selection answered by `card.select` at `select_version` is widened to whole words."""
+    return _version_key(select_version) >= _version_key(SELECTION_SNAP_FROM_VERSION)
+
+
+def markup_snap_and_merge_revision(markup_version: str) -> str | None:
+    """The revision of the snap and merge applied to `card.markup` answers at `markup_version`, or None."""
+    return MARKUP_SNAP_AND_MERGE_REVISION if _snaps_and_merges(markup_version) else None
+
+
+def _snaps_and_merges(markup_version: str) -> bool:
+    """Whether an answer from `card.markup` at `markup_version` is snapped to whole words and merged."""
+    return _version_key(markup_version) >= _version_key(MARKUP_SNAP_AND_MERGE_FROM_VERSION)
 
 
 def _need(research_need: str) -> str:
@@ -175,4 +388,25 @@ def _need(research_need: str) -> str:
 def _as_output_problems(problems: Sequence[GuardProblem]) -> tuple[OutputProblem, ...]:
     return tuple(
         OutputProblem(loc=problem.loc, type=problem.type.value, msg=problem.msg) for problem in problems
+    )
+
+
+def _checks_share(markup_version: str) -> bool:
+    """Whether an answer from `card.markup` at `markup_version` has its underline share checked."""
+    return _version_key(markup_version) >= _version_key(MARKUP_SHARE_CHECK_FROM_VERSION)
+
+
+def _earlier_spans(markup: MarkupSuggestion) -> str:
+    """The spans of an earlier answer for a corrective re-prompt: paragraph, offsets and style, no text."""
+    return json.dumps(
+        [
+            {
+                "paragraph": span.paragraph,
+                "start_offset": span.start_offset,
+                "end_offset": span.end_offset,
+                "style": span.style.value,
+            }
+            for span in markup.spans
+        ],
+        indent=2,
     )

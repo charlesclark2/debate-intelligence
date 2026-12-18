@@ -69,7 +69,7 @@ CaselistSlug = Annotated[
 
 Kept as data on purpose: each season mints new slugs, and a season rollover must not require a
 release of `debate_core`. The pattern is the shape OpenCaselist uses — an event name followed by
-the two-digit year the season ends in.
+the two-digit year the season starts in (`hsld26` is 2026-27; `docs/data/caselist-backfile-seasons.md`).
 """
 
 #: A season is the school year written as `2026-27`: four digits, a hyphen, the next year's last two.

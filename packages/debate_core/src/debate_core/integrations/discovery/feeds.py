@@ -25,6 +25,22 @@ returns the entries kept from last time without parsing anything
 its error names the publishers that failed; when every feed fails, the first one's error is raised,
 as a single-request adapter's would be.
 
+**A feed that keeps failing** (v1-e07-t14, PM ruling 2026-11-05). The first failure after a
+successful read is dated by the clock and kept in the feed's cache entry
+(:attr:`~debate_core.integrations.discovery.feed_cache.CachedFeed.failing_since`); any successful
+read, a `304` included, clears it. A feed failing for less than :data:`STANDING_FAILURE_AFTER` makes
+the answer partial, because a retry may get it. One that has failed on every read for longer is a
+standing failure that a retry will not fix: it no longer makes the answer partial, and every answer
+names it in `notes` instead (`Roll Call failing since 2026-11-02: unreadable feed: ...`), so it is
+never hidden. A failure the cache cannot keep stays new, and partial.
+
+**Several queries, one read** (v1-e08-t10). The provider is a
+:class:`~debate_core.application.ports.providers.MultiQuerySearchProvider`: an expanded search asks
+it every query in one call (:meth:`FeedProvider.search_each`), each feed is read once, and every
+query is matched against what was read, keeping exactly what it would keep asked alone. Each search
+logs, per feed read, how many of its entries any of the search's queries kept, so a feed that never
+matches a topic's queries shows up in the log.
+
 **Which entries are kept** (:func:`query_terms`, :func:`matches_terms`, :func:`in_window`):
 
 * every term of the query appears in the entry's title or snippet, ignoring case, as a whole word
@@ -48,7 +64,7 @@ import time
 import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from typing import Final
 
@@ -63,7 +79,13 @@ from debate_core.domain.enums import SourceType
 from debate_core.domain.search import SearchFilters
 from debate_core.integrations.discovery.feed_cache import CachedFeed, FeedCache
 from debate_core.integrations.discovery.feed_config import FeedConfig, FeedSource, feeds_of
-from debate_core.integrations.discovery.feed_parsing import FeedEntry, FeedUnreadable, parse_feed
+from debate_core.integrations.discovery.feed_history import (
+    FeedHistory,
+    InMemoryFeedHistory,
+    kept_entries,
+    record_read,
+)
+from debate_core.integrations.discovery.feed_parsing import FeedEntry, FeedUnreadable, ParsedFeed, parse_feed
 from debate_core.integrations.discovery.http_failures import provider_error_for_status
 from debate_core.integrations.discovery.redaction import logger
 
@@ -72,6 +94,8 @@ __all__ = [
     "FEED_ACCEPT",
     "MAX_FEED_BYTES",
     "PROVIDER_NAME",
+    "STANDING_FAILURE_AFTER",
+    "FeedBody",
     "FeedFetcher",
     "FeedProvider",
     "FetchedFeed",
@@ -81,6 +105,7 @@ __all__ = [
     "matches_terms",
     "newest_first",
     "query_terms",
+    "text_matches_terms",
 ]
 
 PROVIDER_NAME: Final = SearchProviderName.RSS.value
@@ -91,6 +116,9 @@ MAX_FEED_BYTES: Final = 5 * 1024 * 1024
 
 CONCURRENT_FETCHES: Final = 4
 """How many feeds are fetched at once."""
+
+STANDING_FAILURE_AFTER: Final = timedelta(days=3)
+"""How long a feed fails on every read before it stops making answers partial (PM ruling 2026-11-05)."""
 
 FEED_ACCEPT: Final = (
     "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1"
@@ -118,7 +146,15 @@ def query_terms(query: str) -> tuple[str, ...]:
 
 def matches_terms(entry: FeedEntry, terms: Sequence[str]) -> bool:
     """Whether every term appears in the entry's title or snippet as a whole word or phrase."""
-    haystack = _fold(f"{entry.title} {entry.snippet or ''}")
+    return text_matches_terms(f"{entry.title} {entry.snippet or ''}", terms)
+
+
+def text_matches_terms(text: str, terms: Sequence[str]) -> bool:
+    """Whether every term appears in `text` as a whole word or phrase, ignoring case.
+
+    The feeds' rule, which OpenAlex's attribution of a joined search's works also uses (v1-e08-t10).
+    """
+    haystack = _fold(text)
     return all(re.search(rf"(?<!\w){re.escape(term)}(?!\w)", haystack) for term in terms)
 
 
@@ -145,6 +181,17 @@ def _age_key(published_at: datetime | None) -> tuple[bool, float]:
 # --------------------------------------------------------------------------------------------
 # Fetching
 # --------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class FeedBody:
+    """A feed's `200` answer before parsing: the body, decoded from its transfer encoding, and headers."""
+
+    body: bytes
+    etag: str | None = None
+    last_modified: str | None = None
+    content_type: str | None = None
+    content_encoding: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,12 +224,42 @@ class FeedFetcher:
         """The feed's entries; raises a :class:`ProviderError` for every way it can fail."""
         cached = self._cache.get(url)
         headers = cached.conditional_headers if cached is not None else {}
+        answer = await self._get(url, headers)
+        if answer is None:
+            if cached is None or not headers:
+                raise ProviderUnavailable(self._provider, "HTTP 304 for a feed with nothing cached")
+            if cached.failing_since is not None:
+                self._keep(cached.model_copy(update={"failing_since": None}))
+            return FetchedFeed(cached.entries, unchanged=True)
+        parsed = self.read(answer)
+        self._keep(
+            CachedFeed(url=url, etag=answer.etag, last_modified=answer.last_modified, entries=parsed.entries)
+        )
+        return FetchedFeed(parsed.entries, unchanged=False)
+
+    async def fetch_body(self, url: str) -> FeedBody:
+        """One unconditional `GET` of the feed, unparsed: the operator's feed check reads it (v1-e07-t14).
+
+        Fails as :meth:`fetch` does for every reason but an unreadable body, which :meth:`read` names.
+        """
+        answer = await self._get(url, {})
+        if answer is None:
+            raise ProviderUnavailable(self._provider, "HTTP 304 for a feed with nothing cached")
+        return answer
+
+    def read(self, answer: FeedBody) -> ParsedFeed:
+        """Parse a fetched body; :class:`ProviderUnavailable` naming why when it is not a feed."""
+        try:
+            return parse_feed(answer.body)
+        except FeedUnreadable as error:
+            raise ProviderUnavailable(self._provider, f"unreadable feed: {error}") from error
+
+    async def _get(self, url: str, headers: dict[str, str]) -> FeedBody | None:
+        """The `200` answer's body and headers, or `None` for `304 Not Modified`."""
         try:
             async with self._client.stream("GET", url, headers=headers) as response:
                 if response.status_code == 304:
-                    if cached is None:
-                        raise ProviderUnavailable(self._provider, "HTTP 304 for a feed with nothing cached")
-                    return FetchedFeed(cached.entries, unchanged=True)
+                    return None
                 failure = provider_error_for_status(
                     self._provider, response.status_code, response.headers, now=self._clock.now()
                 )
@@ -190,19 +267,17 @@ class FeedFetcher:
                     raise failure
                 if response.status_code != 200:
                     raise ProviderUnavailable(self._provider, f"HTTP {response.status_code}: not a feed")
-                body = await self._read(response)
-                etag = response.headers.get("etag")
-                last_modified = response.headers.get("last-modified")
+                return FeedBody(
+                    body=await self._read(response),
+                    etag=response.headers.get("etag"),
+                    last_modified=response.headers.get("last-modified"),
+                    content_type=response.headers.get("content-type"),
+                    content_encoding=response.headers.get("content-encoding"),
+                )
         except httpx.TimeoutException as error:
             raise ProviderUnavailable(self._provider, "timed out") from error
         except httpx.HTTPError as error:
             raise ProviderUnavailable(self._provider, f"transport failure: {type(error).__name__}") from error
-        try:
-            parsed = parse_feed(body)
-        except FeedUnreadable as error:
-            raise ProviderUnavailable(self._provider, f"unreadable feed: {error}") from error
-        self._keep(CachedFeed(url=url, etag=etag, last_modified=last_modified, entries=parsed.entries))
-        return FetchedFeed(parsed.entries, unchanged=False)
 
     async def _read(self, response: httpx.Response) -> bytes:
         declared = response.headers.get("content-length")
@@ -216,6 +291,21 @@ class FeedFetcher:
                     self._provider, f"unreadable feed: larger than {self._max_bytes} bytes"
                 )
         return bytes(body)
+
+    def failing_since(self, url: str, now: datetime) -> datetime:
+        """When `url` started failing: the moment kept from an earlier failure, or `now`, which is kept.
+
+        Only a successful read clears it (:meth:`fetch`). A cache that cannot be written keeps nothing,
+        so every failure is `now`: new.
+        """
+        cached = self._cache.get(url)
+        if cached is not None and cached.failing_since is not None:
+            return cached.failing_since
+        if cached is None:
+            self._keep(CachedFeed(url=url, failing_since=now))
+        else:
+            self._keep(cached.model_copy(update={"failing_since": now}))
+        return now
 
     def _keep(self, feed: CachedFeed) -> None:
         """Cache the answer; a cache that cannot be written costs the next fetch its `304`, nothing more."""
@@ -263,10 +353,13 @@ class FeedProvider:
         topics: Sequence[FeedConfig],
         cache: FeedCache,
         clock: Clock,
+        history: FeedHistory | None = None,
         max_bytes: int = MAX_FEED_BYTES,
     ) -> None:
         self._client = client
+        self._clock = clock
         self._feeds = feeds_of(topics)
+        self._history: FeedHistory = history if history is not None else InMemoryFeedHistory()
         self._fetcher = FeedFetcher(
             client, cache=cache, clock=clock, provider=PROVIDER_NAME, max_bytes=max_bytes
         )
@@ -288,50 +381,130 @@ class FeedProvider:
         await self._client.aclose()
 
     async def search(self, query: ProviderQuery) -> ProviderResponse:
+        (response,) = await self.search_each((query,))
+        return response
+
+    async def search_each(self, queries: Sequence[ProviderQuery]) -> tuple[ProviderResponse, ...]:
+        """Every query answered from one read of each feed: one response per query, in their order.
+
+        Each query keeps exactly what it would keep asked on its own. The feeds that newly failed make
+        every answer partial, with the same error, and those failing for :data:`STANDING_FAILURE_AFTER`
+        or longer are named in every answer's `notes`; when every feed fails, the first failure is
+        raised.
+        """
         started = time.perf_counter()
         outcomes = await self._fetch_all()
         failures = [(feed, outcome) for feed, outcome in outcomes if isinstance(outcome, ProviderError)]
+        new_failures, standing = self._sort_failures(failures)
         if self._feeds and len(failures) == len(self._feeds):
             raise failures[0][1]
-        terms = query_terms(query.query)
-        kept: list[CandidateResult] = []
-        seen_links: set[str] = set()
-        for feed, outcome in outcomes:
-            if isinstance(outcome, ProviderError):
+        read = [(feed, outcome) for feed, outcome in outcomes if isinstance(outcome, FetchedFeed)]
+        searched = self._with_history(outcomes)
+        listed = _listed_once(searched)
+        matched: set[int] = set()
+        answers: list[tuple[CandidateResult, ...]] = []
+        for query in queries:
+            terms = query_terms(query.query)
+            kept = [
+                position
+                for position, (_, _, entry) in enumerate(listed)
+                if matches_terms(entry, terms) and in_window(entry.published_at, query.filters)
+            ]
+            matched.update(kept)
+            candidates = [
+                candidate
+                for position in kept
+                if (candidate := self._candidate(searched, listed[position])) is not None
+            ]
+            answers.append(
+                tuple(newest_first(candidates, lambda candidate: candidate.published_at))[
+                    : query.filters.max_results
+                ]
+            )
+        fetched = {feed.url: outcome for feed, outcome in read}
+        earlier = 0
+        for index, (feed, entries) in enumerate(searched):
+            outcome = fetched.get(feed.url)
+            earlier += len(entries) - (len(outcome.entries) if outcome is not None else 0)
+            if outcome is None:
                 continue
-            for entry in outcome.entries:
-                if entry.link in seen_links:
-                    continue
-                seen_links.add(entry.link)
-                if not (matches_terms(entry, terms) and in_window(entry.published_at, query.filters)):
-                    continue
-                candidate = candidate_from_entry(entry, provider=self.name, publication=feed.publisher)
-                if candidate is not None:
-                    kept.append(candidate)
-        results = tuple(newest_first(kept, lambda candidate: candidate.published_at))[
-            : query.filters.max_results
-        ]
-        unchanged = sum(
-            1 for _, outcome in outcomes if isinstance(outcome, FetchedFeed) and outcome.unchanged
-        )
+            hits = sum(1 for position in matched if listed[position][0] == index)
+            logger.info(
+                "%s: %s: %d of %d entries matched a query",
+                self.name,
+                feed.publisher,
+                hits,
+                len(entries),
+            )
+        unchanged = sum(1 for _, outcome in read if outcome.unchanged)
         logger.info(
-            "%s: %d feeds read, %d unchanged, %d failed",
+            "%s: %d feeds read, %d unchanged, %d failed, %d entries from earlier reads searched",
             self.name,
-            len(outcomes) - len(failures) - unchanged,
+            len(read) - unchanged,
             unchanged,
             len(failures),
+            earlier,
         )
         elapsed_ms = (time.perf_counter() - started) * 1000
-        if failures:
-            reasons = "; ".join(f"{feed.publisher}: {_reason(error)}" for feed, error in failures)
-            return ProviderResponse(
+        error: str | None = None
+        if new_failures:
+            reasons = "; ".join(f"{feed.publisher}: {_reason(error)}" for feed, error in new_failures)
+            error = f"{len(new_failures)} of {len(self._feeds)} feeds failed: {reasons}"
+        return tuple(
+            ProviderResponse(
                 provider=self.name,
                 results=results,
                 elapsed_ms=elapsed_ms,
-                partial=True,
-                error=f"{len(failures)} of {len(self._feeds)} feeds failed: {reasons}",
+                partial=error is not None,
+                error=error,
+                notes=standing,
             )
-        return ProviderResponse(provider=self.name, results=results, elapsed_ms=elapsed_ms)
+            for results in answers
+        )
+
+    def _sort_failures(
+        self, failures: Sequence[tuple[FeedSource, ProviderError]]
+    ) -> tuple[list[tuple[FeedSource, ProviderError]], tuple[str, ...]]:
+        """The failures still new, and a note for each feed failing on every read since long enough."""
+        now = self._clock.now()
+        new: list[tuple[FeedSource, ProviderError]] = []
+        standing: list[str] = []
+        for feed, failure in failures:
+            since = self._fetcher.failing_since(feed.url, now)
+            if now - since < STANDING_FAILURE_AFTER:
+                new.append((feed, failure))
+                continue
+            day = since.astimezone(UTC).date().isoformat()
+            standing.append(f"{feed.publisher} failing since {day}: {_reason(failure)}")
+        return new, tuple(standing)
+
+    def _with_history(
+        self, outcomes: Sequence[tuple[FeedSource, FetchedFeed | ProviderError]]
+    ) -> list[tuple[FeedSource, tuple[FeedEntry, ...]]]:
+        """Each feed's entries to search: this read's, in feed order, then those kept from earlier reads.
+
+        A read joins the feed's history first (v1-e07-t28). A feed that failed is searched in its history
+        alone. An entry in both the read and the history is listed once, as the read gave it.
+        """
+        now = self._clock.now()
+        searched: list[tuple[FeedSource, tuple[FeedEntry, ...]]] = []
+        for feed, outcome in outcomes:
+            if isinstance(outcome, FetchedFeed):
+                kept = record_read(self._history, feed.url, outcome.entries, now=now)
+                read_links = {entry.link for entry in outcome.entries}
+                earlier = tuple(entry for entry in kept if entry.link not in read_links)
+                searched.append((feed, (*outcome.entries, *earlier)))
+            else:
+                searched.append((feed, kept_entries(self._history, feed.url, now=now)))
+        return searched
+
+    def _candidate(
+        self,
+        searched: Sequence[tuple[FeedSource, tuple[FeedEntry, ...]]],
+        listing: tuple[int, int, FeedEntry],
+    ) -> CandidateResult | None:
+        feed, _ = searched[listing[0]]
+        return candidate_from_entry(listing[2], provider=self.name, publication=feed.publisher)
 
     async def _fetch_all(self) -> list[tuple[FeedSource, FetchedFeed | ProviderError]]:
         gate = asyncio.Semaphore(CONCURRENT_FETCHES)
@@ -344,6 +517,25 @@ class FeedProvider:
                     return feed, error
 
         return list(await asyncio.gather(*(one(feed) for feed in self._feeds)))
+
+
+def _listed_once(
+    searched: Sequence[tuple[FeedSource, tuple[FeedEntry, ...]]],
+) -> list[tuple[int, int, FeedEntry]]:
+    """Every entry the feeds list, as (feed's index, entry's index, entry), each link once.
+
+    In feed order, then entry order. An entry whose link was listed earlier, in the same feed or an
+    earlier one, is the same entry listed twice, and is left out.
+    """
+    listed: list[tuple[int, int, FeedEntry]] = []
+    seen_links: set[str] = set()
+    for feed_index, (_, entries) in enumerate(searched):
+        for entry_index, entry in enumerate(entries):
+            if entry.link in seen_links:
+                continue
+            seen_links.add(entry.link)
+            listed.append((feed_index, entry_index, entry))
+    return listed
 
 
 def _reason(error: ProviderError) -> str:
@@ -379,6 +571,7 @@ def feed_factory(
     clock: Clock,
     topics: Sequence[FeedConfig],
     cache: FeedCache,
+    history: FeedHistory | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> Callable[[ProviderSettings], FeedProvider]:
     """The registry's factory for `rss`: the provider over `topics`' feeds, caching in `cache`.
@@ -396,6 +589,7 @@ def feed_factory(
             topics=topics,
             cache=cache,
             clock=clock,
+            history=history,
             max_bytes=min(http.max_response_bytes, MAX_FEED_BYTES),
         )
 

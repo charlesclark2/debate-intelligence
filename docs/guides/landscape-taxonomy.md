@@ -14,7 +14,7 @@ Where things are:
 | Which topic each caselist snapshot is on | [`config/landscape/topics.yaml`](../../config/landscape/topics.yaml) |
 | A topic's positions | `config/landscape/taxonomies/<topic id>.yaml`, e.g. [`policy-2026-27-nhi.yaml`](../../config/landscape/taxonomies/policy-2026-27-nhi.yaml) |
 | Positions every topic of an event shares: generic Ks, framework, theory | [`config/landscape/taxonomies/generic.yaml`](../../config/landscape/taxonomies/generic.yaml) |
-| Your decisions on headings the matcher could not place | `config/landscape/overrides/<topic id>.yaml`, written for you from the review queue ([below](#the-review-queue-and-your-decisions)) |
+| Your decisions on headings, the ones the matcher could not place and corrections of the ones it did | `config/landscape/overrides/<topic id>.yaml`, written for you from the review queue or the placements listing ([below](#the-review-queue-and-your-decisions)) |
 | When a plan text that names no aff names the resolutional aff | `config/landscape/plan_texts/<topic id>.yaml`, e.g. [`policy-2026-27-nhi.yaml`](../../config/landscape/plan_texts/policy-2026-27-nhi.yaml) ([below](#the-resolutional-plan)) |
 | Words for a plan's mechanisms, which mark a block of a CP file `files suggest` drafts | `config/landscape/plan_mechanisms/<topic id>.yaml`, e.g. [`policy-2026-27-nhi.yaml`](../../config/landscape/plan_mechanisms/policy-2026-27-nhi.yaml); yours to edit, as [the file-recipes guide](file-recipes.md#drafting-a-counterplan-file) says. No report reads it |
 | The ids published reports have released, which no edit may delete or change | [`config/landscape/released.yaml`](../../config/landscape/released.yaml), written for you ([below](#released-ids-and-the-lock-file)) |
@@ -50,6 +50,13 @@ the review queue that matching leaves for you (`v1-e32-t02`).
 | `scenarios`, `not_scenarios` | DAs and advantages only, optional: your names for its scenarios, and the heading words that are no scenario ([below](#your-scenario-lists)) |
 
 A topic file has at least twelve positions that are not retired, and so does `generic.yaml`.
+
+**`generic-k` is the kritik no named K holds.** In `generic.yaml` it is a card clearly related to a
+kritik that does not fall under any of the named kritiks in the list (your wording of 2026-11-08). It
+is not where a card the matcher is unsure of goes: a card that reads a named K belongs to that K. From
+time to time you review the cards placed under `generic-k`, to find kritiks the landscape has not yet
+recorded. Each one you find becomes a position of its own, with the headings it is read under as its
+aliases ([Add a position](#add-a-position)); `v1-e32-t52`'s guided review is to have a mode for it.
 
 ## An alias is a normalized heading
 
@@ -184,6 +191,30 @@ An alias may stay on the retired position instead of moving, but never on both.
 `merged_into` and `parent` must name a position in the same file, a merged position must be
 `deprecated: true`, and merges may not go round in a circle.
 
+Search names some affirmative positions too. A topic preset in `config/argument_taxonomy.yaml` lists
+the plan mechanisms a DA's link search adds a query for, each by its aff position's id and label
+(v1-e08-t14). Renaming one of those positions, retiring it or changing its label fails a test until
+the preset says the same. The preset also names the link templates each DA's mechanism queries cross
+(v1-e08-t16). It names one of a DA's own templates by its id and its exact text, so reordering or
+rewording a DA's link templates fails the file's load until the preset says the same.
+
+A preset may also pair a politics DA's agenda item with its mechanisms (v1-e08-t23). Its
+`agenda_link_templates` are its own templates, each naming its DA and both `{query}` (the
+resolution's words or a mechanism) and `{bill}` (the agenda item a debater gives `--agenda`). The NHI
+preset has one, the coach's `{query} costs political capital {bill}`. A link search with an agenda
+item asks it on the resolution's words and each mechanism, right after the DA's own link templates.
+Without one, the search says its link queries are generic. The load refuses:
+- an agenda-item template whose DA never names `{bill}`;
+- one that names any variable but `{query}`, `{bill}` and `{topic}`;
+- a preset that sets `bill` itself, since the agenda item changes week to week and is the debater's
+  to give.
+
+No DA's link search on a topic may ask more than 42 queries. That is a cap on queries: at OpenAlex's
+1,500-character search limit, 42 queries are about two OpenAlex requests a page, and the Federal
+Register and GovInfo take one request per query. The NHI politics DA fills it exactly: 7 link
+templates and 7 crossed or agenda-item templates on 5 subjects. So a mechanism added to a preset costs
+every DA's link search one query per template it crosses, and on NHI it no longer fits.
+
 ## Ids are forever
 
 A report classified under one version must mean the same thing under the next, so an id is never
@@ -274,6 +305,105 @@ is on one topic or none. LD and PF change topic during a season: a new topic is 
 its own range, and the old one keeps its range so that earlier snapshots still resolve. A topic with
 no `taxonomy_version` has no taxonomy file, and a report on it says so.
 
+### When a weekend holds two topics: tournament entries
+
+LD's topic follows the tournament (`v1-e32-t06`, the PM's ruling of 2026-11-05). The de-extinction
+topic starts with the Florida Blue Key tournament of October 30 to November 1, 2026, while that
+weekend's other tournaments were still on space colonization, so the 2026-11-03 snapshot holds both.
+A topic can list **tournament entries** beside its ranges:
+
+```yaml
+    tournaments:
+      - caselist: hsld26
+        name: Florida Blue Key Speech and Debate Tournament
+        spellings: [bluekey, fbk]
+        from: 2026-11-03
+        to: 2026-11-03
+```
+
+A disclosure is placed by the first of these that applies:
+
+1. **A tournament entry.** Its snapshot is between the entry's `from` and `to`, and the tournament its
+   file name gives, lower-cased with everything but letters and digits taken out, holds one of the
+   spellings: `Florida Blue Key Round Robin` becomes `floridabluekeyroundrobin`, which holds `bluekey`.
+2. **The range** covering its snapshot.
+3. **No topic**, as before.
+
+A file's tournament is all there is to go on: a disclosure carries no tournament or round date. A
+snapshot no range covers is on its entry's topic, and the report on it says it reads only the
+entry's disclosures, with how many of the snapshot's that is. The week after it calls it a partial
+base.
+
+What the check refuses, naming the topics:
+
+* an entry reaching back into the range of a topic that began before its own, which would move a
+  snapshot that already resolves, unless it is an early tournament's (below);
+* two topics' entries covering the same snapshot of a caselist;
+* a spelling that is not lower-case letters and digits.
+
+List only spellings two or more schools use, and never one naming a school or a team.
+
+**A tournament that debates the next topic early** (`v1-e08-t30`, the PM's ruling of 2026-12-07). The
+Blake Tournament (December 19 to 21, 2026) debates the January-February 2027 military AI topic, while
+hsld26's range puts every December snapshot on de-extinction. Its entry may reach back into the older
+range on two conditions: the range it reaches into is the one immediately before its own topic's first
+range on that caselist, and the entry ends before that first range begins. So
+`ld-2027-jan-feb-military-ai` lists Blake for the 2026-12-22 to 2026-12-31 snapshots, ahead of its range
+from 2027-01-01:
+
+```yaml
+    tournaments:
+      - caselist: hsld26
+        name: The Blake Tournament
+        spellings: [blake]
+        from: 2026-12-22
+        to: 2026-12-31
+```
+
+In those snapshots a Blake disclosure is on military AI and every other disclosure stays on
+de-extinction; the snapshot as a whole is still de-extinction's, and no snapshot before the entry
+moves. An entry reaching further back, or past its own topic's start, is still refused.
+
+### Files disclosed late from an earlier topic's tournaments
+
+Teams disclose some rounds weeks after the tournament. On hsld26's 2026-11-10 snapshot, the first week
+on de-extinction by its range, 356 of 1,639 disclosures named a tournament first disclosed before the
+topic began on 2026-11-06, and nearly all of them were space colonization files (`v1-e32-t51`). Since
+the PM's ruling of 2026-11-12 a range can put them on the earlier topic:
+
+```yaml
+    label: De-extinction
+    check_words: [de-extinct]
+    caselists:
+      - caselist: hsld26
+        from: 2026-11-06
+        to: 2026-12-31
+        late_disclosures_on_earlier_topic: true
+```
+
+With the key on, a disclosure in the range's snapshots goes to the topic of the caselist's range just
+before this one when all of these hold:
+
+* no tournament entry matches it (an entry always wins);
+* its tournament, reduced as for an entry, holds none of this topic's own entry spellings, so Florida
+  Blue Key's files stay on de-extinction;
+* that spelling was first seen, among the caselist's disclosures, in a snapshot before the range
+  began.
+
+No snapshot before the range moves, and no tournament or school is listed anywhere. A range with no
+earlier topic of its caselist (Policy's season-long one) cannot take the key: the check refuses it.
+
+The report says how many disclosures this was each week, beside "Part of a week", even when it is 0:
+
+> **Earlier topic:** 356 of 1,639 disclosures this week (21.7%) name a tournament first disclosed
+> before this topic began on 2026-11-06, and are counted on Space colonization, not here. Of their 336
+> files, 2 hold only this topic's words in tags and headings, and 277 only the earlier topic's.
+
+The second sentence is the check. It counts the files holding each topic's `check_words` in their tags
+and headings, matched by letters and digits without case. The words place no file. The line uses a
+topic's `label` for its name, or its id when it has none. A rising count of files holding only this
+topic's words means a new tournament is sharing an older one's spelling. Tell the PM.
+
 ## How a card is placed
 
 Matching uses no model. For each card it reads the headings above it, outermost first, each reduced
@@ -291,6 +421,9 @@ the way an alias is written, and:
    keyword its tag holds, and stays with the parent when no child's does, or when two do.
 4. **A heading that matches nothing stays unplaced.** It is never guessed into the nearest-looking
    position, and a card under nothing but such headings goes to the review queue.
+
+A heading an alias places wrongly is corrected with a decision, like a heading nothing placed: the
+placements listing shows every heading that places cards ([below](#correcting-a-placement)).
 
 ## How an affirmative round's aff is identified
 
@@ -582,9 +715,34 @@ alone, as the student search's card page builds it, so a team whose school or te
 of the page's address (a school with a space in it, say) has no link, and the view's **Team pages** row
 counts them. On hspolicy26 through 2026-10-20, all 475 team codes at 155 schools had one.
 
-The report itself, `report.md` and its CSVs, names no school or team and carries no link out of the
-page: report.md's contents list links only to its own headings. The view stays
-on this machine and in the private bucket, like the report.
+**Round by round** (`v1-e32-t54`, policy 1.23). Under each school's table, `schools.md` lists the
+school's teams, each with a link to its openCaselist page, or a note that it has none, and a link to its
+rounds (`v1-e32-t57`): the table has no team page column of its own. Each team's rounds are under a
+heading of its own, which the pilot shows as the team's page, one click from the school's:
+`/landscape/<caselist>/schools/<school>/<team>`. A team's page lists its rounds under each of its
+positions: first the positions the team reads, in the table's order,
+then those it only answers, marked *(answers only)*. Each line is one round, newest snapshot first,
+then by tournament and by round, latest first (elimination rounds before prelims, a higher prelim
+before a lower one, a label the platform does not recognise after those it does). A line gives the
+tournament and the round exactly as the team's filename gave them, the round's side, and `reads`, or
+`AT` where the round's file answers the position. *One file for N rounds* marks a round whose file
+holding the position the team disclosed for N of its rounds: a team that discloses one file for every
+round of a tournament shows that file under each of them, so the mark says those lines may be one file
+disclosed again rather than N rounds that each read it. `school_rounds.csv` holds the same lines, one
+row each, with the round's first-seen snapshot and the count in `rounds_in_file`; `schools.csv` is
+unchanged. No line holds a tag, cite or any other text of a card.
+
+**The page budget** (`v1-e32-t57`). Every report measures each page the pilot cuts from `schools.md`
+against ADR-0019's 153,600 bytes: the front page, each school, each team and each position. Its
+`PAGES:` line says none reaches it, or names each that does; a page over it is published all the same,
+and the runbook's dry run is where the operator stops and asks the PM. The largest school page today
+is about 42 KB; at the size projected for the season's last snapshot, the school page and the largest
+team's page are each about half the budget.
+
+The report itself, `report.md` and its CSVs, names no school or team, no tournament and no round, and
+carries no link out of the page: report.md's contents list links only to its own headings. The view
+stays on this machine, in the private bucket and on the pilot's landscape pages for the team's
+signed-in members, like the report.
 
 ## Scenarios and link chains
 
@@ -715,17 +873,74 @@ column, `decision`, for the rows you want to settle:
 | `none` | The heading names no position: a block label such as `link`, `impact` or `solvency`. It stops coming back to the queue, and cards under it still count under a heading above it. It still labels their role in the link chain below, and never names a scenario |
 | Nothing | You have not decided. The row comes back next run |
 
-Then the operator applies the file, which writes `config/landscape/overrides/<topic id>.yaml` and
-refuses an id the taxonomy does not have before writing anything:
+Then the operator applies the file in two steps. The first refuses an id the taxonomy does not have,
+reads the caselist's store as it stood at the newest snapshot, and prints what each decision that
+changes the rules does to its cards. It writes nothing:
 
 ```bash
-uv run python scripts/classify_landscape_positions.py apply-decisions --topic policy-2026-27-nhi --decisions ~/Documents/debate/landscape-review/policy-2026-27-nhi-decisions.csv
+uv run python scripts/classify_landscape_positions.py apply-decisions --topic policy-2026-27-nhi --caselist hspolicy26 --decisions ~/Documents/debate/landscape-review/policy-2026-27-nhi-decisions.csv
 ```
+
+It ends with `Dry run: nothing written.` Read the summary above that line first. Each changed decision
+gets one line: the heading, what decided it before and what it names now, and how many cards go where:
+
+* to the position the decision names;
+* under a heading above, to the same position or another;
+* to their tag keyword alone, which is under the review threshold, so to the queue;
+* to the queue;
+* decided, because every heading over them is now ruled none.
+
+Stop if a line moves more cards than you expected, or moves them where you did not mean them to go.
+Otherwise run it again with `--execute`, which prints the same summary and then writes
+`config/landscape/overrides/<topic id>.yaml`:
+
+```bash
+uv run python scripts/classify_landscape_positions.py apply-decisions --topic policy-2026-27-nhi --caselist hspolicy26 --decisions ~/Documents/debate/landscape-review/policy-2026-27-nhi-decisions.csv --execute
+```
+
+A decision that names the position an alias of the heading already places it under is counted
+unchanged and written nowhere. The overrides file holds corrections, not confirmations. One heading
+has one decision: when its reading row and its answer row are given different ones, the file is
+refused.
 
 The overrides file is checked like a taxonomy file (`uv run pytest tests/config`), including for team
 codes and school names, since a decision copies a heading teams wrote into the repository. A heading
 that names a school or a team, by any form, gets no decision: leave it blank. A decision changes
 counts from the next run without a `taxonomy_version` bump.
+
+### Correcting a placement
+
+The queue lists only the headings nothing placed. A heading an alias placed wrongly, or one you ruled
+on earlier and now see differently, is in the **placements listing**. Each run writes it beside the
+queue, at `~/.debate-research/dev/landscape/review/<caselist>/<topic id>-placements.csv`. Like the
+queue, it holds headings teams wrote, so it stays on the Mac and out of the repository. It has the
+queue's columns and four more:
+
+| Column | What it says |
+|---|---|
+| `placed_by` | `alias` (a taxonomy alias places the heading), `override` (your decision does), or `none` (you ruled it names no position) |
+| `position` | The position the heading places its cards under; blank for `none` |
+| `cards_inherited` | Of `cards`, those it places from further up: the heading over them names nothing, so this one decides |
+| `cards_tag_names_another` | Of `cards`, those whose tag holds a keyword of another position (not the row's own, nor its parent or children) |
+
+For a `none` row, `cards` counts the cards under it that no nearer heading places: the ones a position
+written there would move. The rows with a position come first, most cards first, then the `none`
+rows. At hspolicy26's 2026-11-03 snapshot the listing had 337 rows, and its 100 largest held 89% of
+the placed cards, so read from the top. Sorting the sheet by `position` lets you check one position's headings together.
+
+**A heading right as a heading but wrong for some of its cards.** `cards_tag_names_another` is how you
+find one: a row where it is high has cards whose tags argue something else. A decision applies to
+every card under a heading, so it cannot move just those cards. If you find such a heading, tell the
+PM; correcting single cards is a later task if it is needed.
+
+To correct a row, write in its `decision` and apply the file as above:
+
+| Write in `decision` | What happens from the next run |
+|---|---|
+| Another position id | Every card the heading places moves there. Your decision is read before any alias, so it wins over the taxonomy's own alias for that heading |
+| `none` | The heading is passed over, as any heading ruled none is. Each card under it goes to a heading further up if one names a position, otherwise to its tag keyword or the queue, or is decided when every heading over it is ruled none. On a large alias heading that sends most of its cards to the queue: run the first step and read its line before `--execute` |
+| The row's own `position` | Nothing: you have confirmed it, and nothing is written |
+| Nothing | Nothing changes |
 
 ## Your labelled sample of cards
 
@@ -737,11 +952,20 @@ it is there:
 | Column | What you write |
 |---|---|
 | `sample_row` | Already filled: the card's row number. Leave it as it is |
-| `position` | The position id the card argues, `none` for a card that argues no position, or `unsure` or nothing for a card you will not label. Only a position id or `none` is scored |
-| `also` | Optional. A second position id you accept for the card, when it fits two positions equally well. An answer naming either is scored right |
+| `position` | The position id the card argues, `at:` and the id for a card that answers a position (`at:politics-da`), `none` for a card that argues no position, or `unsure` or nothing for a card you will not label. Only a position id, with or without `at:`, or `none` is scored |
+| `also` | Optional. A second position id you accept for the card, when it fits two positions equally well, written the same way. An answer naming either is scored right |
+
+**Reading or answering (since `v1-e32-t46`).** A plain id says the card reads the position: it makes the
+position's own argument. `at:<id>` says it answers it: the other side reads it against the position, as a
+card in an affirmative file answering the politics DA does. `AT:` works as well as `at:`, and a space after
+the colon is ignored; `at:none`, or `at:` with no id, is refused. The model is asked the same question, and
+an answer naming your position with the other stance is scored wrong (`wrong_stance` in the breakdown). A
+placement is scored as answering when the model says so, or when its file was disclosed only by the side
+opposite the position's, which is how the report counts it too.
 
 A second label is a position id of the taxonomy, never `none`, and never the same as the row's
-`position`. A card labelled `none` takes none, since an answer naming any position is wrong for it. A
+`position` in both id and stance. The same id with the other stance (`politics-da` and `at:politics-da`)
+says you accept either stance. A card labelled `none` takes none, since an answer naming any position is wrong for it. A
 row you mark `unsure` or leave blank is not scored, so its `also` is not read. A sample without the
 `also` column scores exactly as before. The breakdown counts how many cards were scored right on their
 second label, and its table of label against answer stays on the first.
@@ -753,8 +977,8 @@ runs this in a checkout on the Mac that holds the store. It takes a few seconds:
 uv run debate-research --json landscape evaluate --caselist hspolicy26 --snapshot 2026-10-20 --sample ~/Documents/debate/landscape-review/policy-2026-27-nhi-coach-sample-labelled.csv --sample-rows ~/.debate-research/dev/landscape/local-classifier/hspolicy26/policy-2026-27-nhi-coach-sample.jsonl --check-sample
 ```
 
-It prints the labelled rows by the kind of their position, and the second labels by theirs: counts
-only. A label the taxonomy does not have, or a second label that breaks the rules above, is refused
+It prints the labelled rows by the kind of their position, by their stance (`by_stance`, answers and
+reads), and the second labels by their kind: counts only. A label the taxonomy does not have, or a second label that breaks the rules above, is refused
 with `EVALUATION_REFUSED` and the row number.
 
 ## Seeding a new taxonomy

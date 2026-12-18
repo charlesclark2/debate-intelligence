@@ -1413,18 +1413,27 @@ def shingles_of(text: str) -> frozenset[str]:
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="reads a key through termios")
+@pytest.mark.parametrize("start_delay", [0.0, 0.5], ids=["prompt-start", "slow-start"])
 def test_one_key_answers_and_a_key_pressed_before_the_question_is_discarded(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], start_delay: float
 ) -> None:
     """A key pressed twice must not answer the next pair before anyone has seen it.
 
     A pseudo-terminal stands in for the operator's. Something has to read what it echoes, as a
     terminal emulator does, or switching it to one key at a time waits for that output forever.
+
+    The answer keys are written when read_key says it is waiting, through its `waiting` seam, never
+    on a timer. A key written 0.3 seconds after the call lost to any start slower than that: the
+    flush discarded it with the early key, and a key written at 3.0 seconds answered instead
+    (`v1-e41-t24`). The slow start delays read_key just before its flush, as a loaded machine does.
     """
     import os
     import pty
     import select
+    import signal
+    import termios
     import threading
+    import time
     import tty
 
     controller, terminal = pty.openpty()
@@ -1436,11 +1445,23 @@ def test_one_key_answers_and_a_key_pressed_before_the_question_is_discarded(
         except OSError:
             pass
 
-    keys = [
-        threading.Timer(0.3, os.write, (controller, b"d")),
-        threading.Timer(3.0, os.write, (controller, b"u")),
-    ]
+    said_waiting: list[str] = []
+
+    def press_the_answer() -> None:
+        said_waiting.append("waiting")
+        os.write(controller, b"du")  # two keys pressed once the question is up; the first answers
+
+    setcbreak = tty.setcbreak
+
+    def slow_setcbreak(descriptor: int, when: int = termios.TCSAFLUSH) -> None:
+        time.sleep(start_delay)
+        setcbreak(descriptor, when)
+
+    def never_answered(_signal: int, _frame: object) -> None:
+        raise TimeoutError("read_key read no key in 10 seconds; the seam never let one through")
+
     threading.Thread(target=emulator, daemon=True).start()
+    earlier_alarm = signal.signal(signal.SIGALRM, never_answered)
     try:
         with open(terminal, encoding="utf-8", closefd=False) as stream:  # noqa: PTH123 - a descriptor, not a path
             monkeypatch.setattr(sys, "stdin", stream)
@@ -1451,14 +1472,17 @@ def test_one_key_answers_and_a_key_pressed_before_the_question_is_discarded(
             tty.setcbreak(terminal)
             os.write(controller, b"s")  # pressed while the pair was being drawn
             assert select.select([terminal], [], [], 1.0)[0], "the early key never reached the terminal"
-            for key in keys:
-                key.start()
-            answer = script.read_key("> ")
+            monkeypatch.setattr(tty, "setcbreak", slow_setcbreak)
+            # A guard against a hang, not a deadline the answer races: whenever read_key says it is
+            # waiting, the key written then answers. Only a seam that lets no key through meets it.
+            signal.setitimer(signal.ITIMER_REAL, 10.0)
+            answer = script.read_key("> ", waiting=press_the_answer)
     finally:
-        for key in keys:
-            key.cancel()
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, earlier_alarm)
         os.close(terminal)
         os.close(controller)
+    assert said_waiting == ["waiting"]
     assert answer == "d"
     assert capsys.readouterr().out == "> d\n"
 

@@ -13,6 +13,10 @@ an unknown key (a misspelled `goggle_news:`), a feed URL that is not absolute ht
 listed twice, or a `topic:` that is not the file's own name. :func:`load_feed_directory` reads every
 `*.yaml` in a directory, so a topic is added by adding a file.
 
+A feed may name the query parameter it serves older pages by (`paging_parameter: paged`, WordPress's);
+only the one-time seed of the feed history reads those pages
+(:mod:`~debate_core.integrations.discovery.feed_seed`, v1-e07-t28).
+
 A file can also name the debate topics it applies to (`search_topics`, the ids `search --topic` takes)
 and the government providers a search on one of them asks (`government_providers`): the Federal
 Register and GovInfo run only for a search whose topic lists them, never for every search
@@ -21,7 +25,8 @@ Register and GovInfo run only for a search whose topic lists them, never for eve
 
 Google News is off unless a topic turns it on (`google_news.enabled: true`), because the publisher URL
 of a Google News item can rarely be resolved without asking Google, which this platform does not do
-(PM ruling 2026-10-22); see :mod:`~debate_core.integrations.discovery.google_news_rss`.
+(PM ruling 2026-10-22): only from an old-format id, or by the item's headline in a configured
+publisher's own feed (v1-e07-t09); see :mod:`~debate_core.integrations.discovery.google_news_rss`.
 """
 
 from __future__ import annotations
@@ -53,6 +58,10 @@ __all__ = [
 
 TOPIC_NAME: Final = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 """A topic's name, which is also its file's stem: lowercase words joined by hyphens."""
+
+
+PAGING_PARAMETER: Final = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
+"""A feed's paging parameter: one query parameter name."""
 
 
 class FeedConfigError(ValueError):
@@ -88,6 +97,14 @@ class FeedSource(_ConfigModel):
         min_length=1, description="The outlet's name, as a candidate's `publication` reports it."
     )
     review: FeedReview = Field(description="Whether the coach has reviewed this feed yet.")
+    paging_parameter: str | None = Field(
+        default=None,
+        pattern=PAGING_PARAMETER.pattern,
+        description=(
+            "The query parameter the feed serves its older pages by, as its platform documents it "
+            "(`paged` for WordPress); only the one-time seed of the feed history reads them (v1-e07-t28)."
+        ),
+    )
 
 
 class GoogleNewsConfig(_ConfigModel):

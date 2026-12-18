@@ -310,7 +310,7 @@ def test_evidence_search_hit_carries_what_a_results_page_shows(filtered: Evidenc
     (disclosed,) = filtered.search("two").hits
     assert (
         disclosed.provenance_line
-        == f"[Disclosed: hsld26 2026-09-01 — {SCHOOL} {TEAM}, Neg vs. {TOURNAMENT} {ROUND}]"
+        == f"[Disclosed: hsld26 (2026-27) 2026-09-01 — {SCHOOL} {TEAM}, Neg vs. {TOURNAMENT} {ROUND}]"
     )
 
 
@@ -821,7 +821,7 @@ def test_evidence_search_card_returns_its_text_runs_and_provenance(carded: Evide
     assert card.read_aloud == "growth"
     assert "".join(run.text for run in card.runs) == CARD_TEXT
     assert [one.provenance_line for one in card.occurrences] == [
-        f"[Disclosed: hsld26 2026-09-01 — {SCHOOL} {TEAM}, Neg vs. {TOURNAMENT} {ROUND}]"
+        f"[Disclosed: hsld26 (2026-27) 2026-09-01 — {SCHOOL} {TEAM}, Neg vs. {TOURNAMENT} {ROUND}]"
     ]
     assert carded.card("hsld26", cluster(2)) is None
     assert carded.card("hspf26", cluster(1)) is None

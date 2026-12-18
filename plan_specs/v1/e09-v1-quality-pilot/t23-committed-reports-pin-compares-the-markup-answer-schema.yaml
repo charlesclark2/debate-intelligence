@@ -1,0 +1,99 @@
+# TASK v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema - The committed-reports pin compares the markup answer schema a repair carries, and the reports it then marks are replayed or re-recorded
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The committed-reports pin compares the markup answer schema a repair carries, and the reports it then marks are replayed or re-recorded"
+spec:
+  # Filed by the PM, 2026-12-16, from v1-e09-t17's report ('After the sync with dev', Q13) and its
+  # follow-up for the next PM batch.
+  description: >-
+    A model.repair request carries the failed answer's JSON schema as a variable, so
+    v1-e09-t13's change to the markup answer's contract (MAX_MARKUP_SPANS 300, underline and
+    highlight reworded) changed every markup repair's cassette key. v1-e09-t16's committed
+    card.select-1.2.0+card.markup-1.1.0 at high baseline no longer replays from dev (it stops at
+    its first markup repair with MissingFixtureError on model.repair), yet
+    COMMITTED_REPORTS_REPRODUCE pins it True: the pin compares prompt bodies and the markup
+    revision, not the schema. Make the pin compare the markup answer schema each report was
+    recorded on (a fingerprint stored with the report, or read from its cassettes), so a schema
+    change flips the pin's test. Then check every committed card span report with --as-recorded,
+    and for each the pin now marks, either replay it (where no repair is involved) or re-record
+    it (operator, under dev's daily limit, never on a Wednesday), or pin it as a record that
+    does not reproduce, with the reason. config/promoted.yaml's report gets the same treatment,
+    and the PM rules before it is re-recorded. No prompt, route, effort or answer contract
+    changes.
+  # PM, 2026-12-17, on the coach's approval of the priority audit: P2 -> P1. A committed baseline is
+  # pinned as reproducing and does not, and t26 and t28 wait on this task.
+  priority: 1
+  constraints:
+    packages:
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - scripts/run_card_span_eval.py
+      - docs/data
+    forbidden:
+      - Changing a card.select or card.markup prompt, route, effort or the markup answer's contract
+      - A live model call by a session (the operator records)
+      - Pinning a report as reproducing that --as-recorded cannot replay
+  context:
+    - kind: TaskRef
+      name: v1-e09-t13-card-markup-for-sonnet-5-5
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t16-card-select-reaches-where-the-coach-starts
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The pin's test fails on today's tree for t16's 1.2.0-high baseline and passes once
+        the schema is compared and that report is dealt with, by a test shown failing first
+        and a planted schema change that flips it.
+    - id: ac2
+      description: >-
+        Every committed card span report is checked with --as-recorded and listed in the
+        report as reproduces, replayed, re-recorded (operator) or pinned as a record with
+        its reason; the pin's test passes.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The committed-reports pin compares the markup answer schema a repair carries, and the
+    reports it marks are replayed, re-recorded or pinned as records.
+  goalRef:
+    name: v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema
+  graph:
+    nodes:
+      - id: committed-reports-pin-compares-the-markup-answer-schema
+        kind: Task
+        name: Pin compares the schema
+        description: >-
+          The committed-reports pin compares the markup answer schema a repair carries,
+          and the reports it marks are replayed, re-recorded or pinned as records.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Pin compares the schema tests pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans, -k, committed_report]
+status:
+  phase: Pending

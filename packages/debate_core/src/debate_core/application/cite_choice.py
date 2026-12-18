@@ -1,0 +1,540 @@
+"""`cite.choose`: a model picks a cite's author and date among those harvested, and its quals (`v1-e09-t20`).
+
+The rules of :mod:`~debate_core.application.citation_service` take each field from the highest source
+that states one. Where they choose wrong (a site's editor in a meta tag over the byline's author, a
+page's modified date over its published one), or where the page states the author's qualifications
+only in prose, the deterministic cite has nothing better. :class:`CiteChooser` shows `cite.choose`
+(:data:`CITE_CHOOSE_PROMPT_ID`) the cite's harvested candidates and a few numbered regions of the
+source (:mod:`debate_core.retrieval.cite_regions`), on the `high_volume` route, and applies what it
+answers (:class:`CiteChoice`):
+
+* **the author**: one of the listed author candidates by number, or the full names a region states;
+* **the date**: one of the listed date candidates by number, at that candidate's precision;
+* **quals**: for each of up to :data:`MAX_AUTHORS_WITH_QUALS` authors, a short paraphrase of the role
+  and institution the cited regions state (the coach's ruling, 2026-12-15: a model's paraphrase, about
+  twenty words an author, the role the page states even when it is a later one).
+
+## What it may never do
+
+It never writes a field no source states. A name must stand, as whole words, in the region it cites,
+and hold no digit. A date is one of the candidates the page or Crossref stated. Every word of the
+quals with a capital letter or a digit (a name, an institution, a number) must stand in a region the
+quals cite; an organization as author takes no quals. An answer that breaks any of this is repaired
+once and then refused (:func:`choice_problems`).
+
+## Provenance
+
+A field the answer changes is recorded with the source `model` (``CitationFieldSource.MODEL``), which
+the domain refuses ever to mark verified, and a `raw` naming the prompt version and the candidate or
+regions it came from (``cite.choose@1.0.0: author candidate 2 (meta_tag: Jane Smith)``). A field the
+answer leaves as it was keeps its source and verification. Changing the authors clears credentials
+the answer does not write again, since they described someone else.
+
+## Failing open
+
+A cite is never refused for its choice. A refused answer, a model that cannot be asked, a call nobody
+recorded, and a call the budget guard refuses all keep the deterministic cite, with a warning and the
+error's code on the :class:`ChoiceOutcome`. A configuration error is not caught: a prompt that is not
+registered is a broken build.
+
+## What it never holds
+
+Evidence text. The answer holds candidate and region numbers, names and a short qualification; the
+regions it reads are shown to it, never copied from its answer.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, Final
+
+from pydantic import Field
+
+from debate_core.application.budget import BudgetExceededError, UnpricedModelError
+from debate_core.application.errors import DomainError, OutputProblem, error_code_of
+from debate_core.application.model_errors import ModelOutputError, ValidationPolicy
+from debate_core.application.settings import ConfigurationError
+from debate_core.application.structured_output import StructuredOutputGuard
+from debate_core.domain import Citation, CitationField
+from debate_core.domain.base import DomainModel, NonEmptyText
+from debate_core.domain.enums import CitationFieldSource, DatePrecision
+from debate_core.domain.model_contracts import ModelPrompt, TaskClass
+from debate_core.domain.provenance import GeneratedArtifactMetadata
+from debate_core.retrieval.citation_harvest import CitationCandidates, parse_stated_date
+from debate_core.retrieval.cite_regions import CiteRegion
+
+__all__ = [
+    "CITE_CHOOSE_POLICY",
+    "CITE_CHOOSE_PROMPT_ID",
+    "CITE_CHOOSE_PROMPT_VERSION",
+    "CITE_CHOOSE_TASK_CLASS",
+    "MAX_AUTHORS_WITH_QUALS",
+    "MAX_NAMED_AUTHORS",
+    "MAX_QUALS_WORDS",
+    "AuthorOffer",
+    "AuthorQuals",
+    "ChoiceOutcome",
+    "CiteChoice",
+    "CiteChooser",
+    "CiteOffer",
+    "DateOffer",
+    "NameInRegion",
+    "apply_choice",
+    "choice_problems",
+    "cite_offer",
+]
+
+logger = logging.getLogger(__name__)
+
+CITE_CHOOSE_PROMPT_ID: Final = "cite.choose"
+"""The registered prompt a cite's choice is asked of (`prompts/cite/choose.md`)."""
+
+CITE_CHOOSE_PROMPT_VERSION: Final = "1.0.0"
+
+CITE_CHOOSE_TASK_CLASS: Final = TaskClass.HIGH_VOLUME
+"""A short, cheap call: Haiku 4.5 on Bedrock (the PM's ruling, 2026-12-15)."""
+
+CITE_CHOOSE_POLICY: Final = ValidationPolicy(fail_closed=False)
+"""A choice writes no evidence, so a refused answer keeps the deterministic cite."""
+
+MAX_QUALS_WORDS: Final = 30
+"""The longest quals an author may have, in words: the coach's "about twenty", with room."""
+
+MAX_AUTHORS_WITH_QUALS: Final = 3
+MAX_NAMED_AUTHORS: Final = 6
+
+
+class NameInRegion(DomainModel):
+    """One author's full name, as a region states it."""
+
+    region: int = Field(ge=1, description="The number of the region that states the name.")
+    name: NonEmptyText = Field(max_length=100, description="The author's full name, as the region writes it.")
+
+
+class AuthorQuals(DomainModel):
+    """One author's qualifications, paraphrased from the regions cited."""
+
+    author: int = Field(ge=1, description="Which of the cite's authors, counting from 1, in cite order.")
+    quals: NonEmptyText = Field(max_length=300, description="The author's role and institution, in brief.")
+    regions: tuple[int, ...] = Field(
+        min_length=1, max_length=3, description="The numbers of the regions that state them."
+    )
+
+
+class CiteChoice(DomainModel):
+    """`cite.choose`'s output schema."""
+
+    author_candidate: int | None = Field(
+        default=None, ge=1, description="The number of the listed author candidate that is right, if one is."
+    )
+    author_names: tuple[NameInRegion, ...] = Field(
+        default=(),
+        max_length=MAX_NAMED_AUTHORS,
+        description="The authors' full names as regions state them, when no candidate is right.",
+    )
+    date_candidate: int | None = Field(
+        default=None,
+        ge=1,
+        description="The number of the listed date candidate that is the publication date.",
+    )
+    quals: tuple[AuthorQuals, ...] = Field(
+        default=(), max_length=MAX_AUTHORS_WITH_QUALS, description="Each author's qualifications."
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class AuthorOffer:
+    """One author candidate: the names, whether they are organizations, and where they were read."""
+
+    names: tuple[str, ...]
+    organizations: bool
+    source: CitationFieldSource
+    raw: str
+
+
+@dataclass(frozen=True, slots=True)
+class DateOffer:
+    """One date candidate: the moment, its precision, and where it was read."""
+
+    moment: datetime
+    precision: DatePrecision
+    source: CitationFieldSource
+    raw: str
+
+
+@dataclass(frozen=True, slots=True)
+class CiteOffer:
+    """What one call is shown: the author and date candidates, the cite's own value first, and the regions."""
+
+    authors: tuple[AuthorOffer, ...]
+    dates: tuple[DateOffer, ...]
+    regions: tuple[CiteRegion, ...]
+    cite_has_authors: bool = True
+    """Whether the first author candidate is the cite's own, which an answer naming no author keeps."""
+
+
+@dataclass(frozen=True, slots=True)
+class ChoiceOutcome:
+    """The cite after the choice, the fields it changed, and why it fell open, when it did."""
+
+    citation: Citation
+    fields: tuple[str, ...] = ()
+    warning: str | None = None
+    code: str | None = None
+    model: GeneratedArtifactMetadata | None = None
+
+
+_MODEL: Final = CitationFieldSource.MODEL
+_WORD: Final = re.compile(r"\w(?:[\w'’.&-]*\w)?")
+"""A word of the quals: letters and digits, with the apostrophes, points and hyphens inside one."""
+_POSSESSIVE: Final = re.compile(r"['’]s$")
+_NONE_LISTED: Final = "(none)"
+_FELL_OPEN: Final = "the cite keeps its harvested values"
+
+
+def cite_offer(
+    citation: Citation, candidates: CitationCandidates, regions: Sequence[CiteRegion]
+) -> CiteOffer:
+    """The candidates `citation`'s choice is among: its own value first, then each harvested one, once."""
+    authors: list[AuthorOffer] = []
+    if (names := citation.authors.value) is not None:
+        authors.append(
+            AuthorOffer(
+                tuple(names),
+                citation.authors_are_organizations,
+                citation.authors.source,
+                citation.authors.raw or "",
+            )
+        )
+    for harvested, organizations in (
+        *((candidate, False) for candidate in candidates.authors),
+        *((candidate, True) for candidate in candidates.organization_authors),
+    ):
+        if not any(
+            offer.names == harvested.value and offer.organizations == organizations for offer in authors
+        ):
+            authors.append(
+                AuthorOffer(tuple(harvested.value), organizations, harvested.source, harvested.raw)
+            )
+    dates: list[DateOffer] = []
+    if (moment := citation.published_at.value) is not None:
+        dates.append(
+            DateOffer(
+                moment,
+                citation.published_at_precision,
+                citation.published_at.source,
+                citation.published_at.raw or "",
+            )
+        )
+    for harvested, precision in (
+        *((candidate, DatePrecision.DAY) for candidate in candidates.published_at),
+        *((candidate, DatePrecision.MONTH) for candidate in candidates.published_months),
+    ):
+        if not any(offer.moment == harvested.value and offer.precision is precision for offer in dates):
+            dates.append(DateOffer(harvested.value, precision, harvested.source, harvested.raw))
+    return CiteOffer(
+        authors=tuple(authors),
+        dates=tuple(dates),
+        regions=tuple(regions),
+        cite_has_authors=citation.authors.is_present,
+    )
+
+
+def _chosen_authors(answer: CiteChoice, offer: CiteOffer) -> tuple[tuple[str, ...], bool] | None:
+    """The authors `answer` leaves the cite with, and whether they are organizations; None when the
+    answer names a candidate that is not listed."""
+    if answer.author_candidate is not None:
+        if answer.author_candidate > len(offer.authors):
+            return None
+        chosen = offer.authors[answer.author_candidate - 1]
+        return chosen.names, chosen.organizations
+    if answer.author_names:
+        return tuple(_one_line(named.name) for named in answer.author_names), False
+    if offer.cite_has_authors and offer.authors:
+        return offer.authors[0].names, offer.authors[0].organizations
+    return (), False
+
+
+def _problem(loc: tuple[str | int, ...], kind: str, msg: str) -> OutputProblem:
+    return OutputProblem(loc=loc, type=kind, msg=msg)
+
+
+def _stands_in(words: str, text: str) -> bool:
+    """Whether `words` stand in `text` as whole words, case and spacing aside."""
+    return re.search(rf"(?<!\w){re.escape(_one_line(words))}(?!\w)", text, re.IGNORECASE) is not None
+
+
+def choice_problems(answer: CiteChoice, offer: CiteOffer) -> list[OutputProblem]:
+    """What a schema-valid answer must also satisfy before any of it is used. Never quotes the answer."""
+    problems: list[OutputProblem] = []
+    regions = len(offer.regions)
+    if answer.author_candidate is not None and answer.author_candidate > len(offer.authors):
+        problems.append(
+            _problem(("author_candidate",), "out_of_range", "the number of a listed author candidate")
+        )
+    if answer.author_candidate is not None and answer.author_names:
+        problems.append(
+            _problem(
+                ("author_names",), "both_ways", "an author candidate or names a region states, never both"
+            )
+        )
+    for index, named in enumerate(answer.author_names):
+        if named.region > regions:
+            problems.append(
+                _problem(("author_names", index, "region"), "out_of_range", "the number of a listed region")
+            )
+        elif any(character.isdigit() for character in named.name) or len(named.name.split()) < 2:
+            problems.append(
+                _problem(
+                    ("author_names", index, "name"), "not_a_name", "a person's full name, with no number"
+                )
+            )
+        elif not _stands_in(named.name, offer.regions[named.region - 1].text):
+            problems.append(
+                _problem(
+                    ("author_names", index, "name"),
+                    "not_in_region",
+                    "the name as whole words of the region cited",
+                )
+            )
+    if answer.date_candidate is not None and answer.date_candidate > len(offer.dates):
+        problems.append(
+            _problem(("date_candidate",), "out_of_range", "the number of a listed date candidate")
+        )
+    if answer.quals:
+        problems += _quals_problems(answer, offer)
+    return problems
+
+
+def _quals_problems(answer: CiteChoice, offer: CiteOffer) -> list[OutputProblem]:
+    chosen = _chosen_authors(answer, offer)
+    if chosen is None:
+        return []
+    names, organizations = chosen
+    if organizations or not names:
+        return [_problem(("quals",), "no_person_author", "quals are written for person authors only")]
+    problems: list[OutputProblem] = []
+    seen: set[int] = set()
+    for index, quals in enumerate(answer.quals):
+        if quals.author > len(names):
+            problems.append(
+                _problem(
+                    ("quals", index, "author"), "out_of_range", "the number of one of the cite's authors"
+                )
+            )
+            continue
+        if quals.author in seen:
+            problems.append(
+                _problem(("quals", index, "author"), "repeated_author", "each author's quals once")
+            )
+            continue
+        seen.add(quals.author)
+        if any(region > len(offer.regions) for region in quals.regions):
+            problems.append(
+                _problem(("quals", index, "regions"), "out_of_range", "the numbers of listed regions")
+            )
+            continue
+        if len(quals.quals.split()) > MAX_QUALS_WORDS:
+            problems.append(
+                _problem(("quals", index, "quals"), "too_long", f"at most {MAX_QUALS_WORDS} words an author")
+            )
+            continue
+        cited = " ".join(offer.regions[region - 1].text for region in quals.regions)
+        if not all(_stands_in(word, cited) for word in _checked_words(quals.quals)):
+            problems.append(
+                _problem(
+                    ("quals", index, "quals"),
+                    "not_in_regions",
+                    "every capitalized word and number of the quals stands in a region they cite",
+                )
+            )
+    return problems
+
+
+def _checked_words(quals: str) -> list[str]:
+    """The words of `quals` a region must state: those with a capital letter or a digit."""
+    words = (_POSSESSIVE.sub("", word.rstrip(".")) for word in _WORD.findall(quals))
+    return [word for word in words if any(c.isupper() or c.isdigit() for c in word)]
+
+
+def apply_choice(
+    citation: Citation, answer: CiteChoice, offer: CiteOffer, *, prompt_version: str
+) -> tuple[Citation, tuple[str, ...]]:
+    """`citation` with what a checked `answer` chose, and the names of the fields it changed."""
+    tag = f"{CITE_CHOOSE_PROMPT_ID}@{prompt_version}"
+    changed: dict[str, Any] = {}
+    chosen = _chosen_authors(answer, offer)
+    names: tuple[str, ...] = tuple(citation.authors.value or ())
+    if (
+        chosen is not None
+        and chosen[0]
+        and (chosen[0] != names or chosen[1] != citation.authors_are_organizations)
+    ):
+        names = chosen[0]
+        if answer.author_candidate is not None:
+            offered = offer.authors[answer.author_candidate - 1]
+            raw = f"{tag}: author candidate {answer.author_candidate} ({offered.source.value}: {offered.raw})"
+        else:
+            raw = f"{tag}: {_regions_named(named.region for named in answer.author_names)}"
+        changed["authors"] = CitationField[tuple[str, ...]](value=names, source=_MODEL, raw=raw)
+        changed["authors_are_organizations"] = chosen[1]
+        changed["author_credentials"] = CitationField[str]()
+    if answer.quals:
+        ordered = sorted(answer.quals, key=lambda quals: quals.author)
+        text = (
+            _one_line(ordered[0].quals)
+            if len(names) == 1
+            else "; ".join(f"{names[quals.author - 1]}, {_one_line(quals.quals)}" for quals in ordered)
+        )
+        cited = (region for quals in ordered for region in quals.regions)
+        changed["author_credentials"] = CitationField[str](
+            value=text, source=_MODEL, raw=f"{tag}: quals from {_regions_named(cited)}"
+        )
+    if answer.date_candidate is not None:
+        offered_date = offer.dates[answer.date_candidate - 1]
+        if (
+            offered_date.moment != citation.published_at.value
+            or offered_date.precision is not citation.published_at_precision
+        ):
+            changed["published_at"] = CitationField[datetime](
+                value=_stated_moment(offered_date),
+                source=_MODEL,
+                raw=(
+                    f"{tag}: date candidate {answer.date_candidate} "
+                    f"({offered_date.source.value}: {offered_date.raw})"
+                ),
+            )
+            changed["published_at_precision"] = offered_date.precision
+    if (
+        "author_credentials" in changed
+        and "authors" not in changed
+        and changed["author_credentials"] == citation.author_credentials
+    ):
+        del changed["author_credentials"]
+    fields = tuple(name for name in _FIELD_ORDER if name in changed)
+    if not fields:
+        return citation, ()
+    return citation.evolve(**changed), fields
+
+
+_FIELD_ORDER: Final = ("authors", "author_credentials", "published_at")
+
+
+def _regions_named(numbers: Any) -> str:
+    distinct = sorted(set(numbers))
+    return f"region {distinct[0]}" if len(distinct) == 1 else f"regions {', '.join(map(str, distinct))}"
+
+
+def _stated_moment(offered: DateOffer) -> datetime:
+    """A chosen date at the start of the day, month or year its source stated, in UTC: the day the raw
+    text names, not the UTC day of the instant, which a late-evening time west of UTC moves on."""
+    stated = parse_stated_date(offered.raw)
+    day = (
+        stated.calendar_date
+        if stated is not None and stated.moment == offered.moment
+        else offered.moment.astimezone(UTC).date()
+    )
+    if offered.precision is DatePrecision.DAY:
+        return datetime(day.year, day.month, day.day, tzinfo=UTC)
+    return offered.moment
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _listed_authors(offer: CiteOffer) -> str:
+    lines = [
+        f"{number}. {'; '.join(author.names)} ({'organization; ' if author.organizations else ''}"
+        f"{author.source.value})"
+        for number, author in enumerate(offer.authors, start=1)
+    ]
+    return "\n".join(lines) or _NONE_LISTED
+
+
+def _listed_dates(offer: CiteOffer) -> str:
+    lines: list[str] = []
+    for number, offered in enumerate(offer.dates, start=1):
+        moment = _stated_moment(offered)
+        shown = {
+            DatePrecision.DAY: f"{moment:%Y-%m-%d}",
+            DatePrecision.MONTH: f"{moment:%Y-%m}",
+            DatePrecision.YEAR: f"{moment:%Y}",
+        }[offered.precision]
+        lines.append(f"{number}. {shown} ({offered.source.value})")
+    return "\n".join(lines) or _NONE_LISTED
+
+
+def _listed_regions(offer: CiteOffer) -> str:
+    lines = [
+        f"[{number}] {region.kind.value}: {region.text}"
+        for number, region in enumerate(offer.regions, start=1)
+    ]
+    return "\n".join(lines) or _NONE_LISTED
+
+
+class CiteChooser:
+    """Asks `cite.choose` for a cite's choice; see the module docstring."""
+
+    def __init__(
+        self, *, guard: StructuredOutputGuard | None, prompt_version: str = CITE_CHOOSE_PROMPT_VERSION
+    ) -> None:
+        self._guard = guard
+        self._prompt_version = prompt_version
+
+    @property
+    def prompt_version(self) -> str:
+        return self._prompt_version
+
+    async def choose(self, citation: Citation, offer: CiteOffer, *, url: str) -> ChoiceOutcome:
+        """`citation` after the model's choice, or as it was with a warning saying why.
+
+        Nothing is asked when there is nothing to choose: no region to read, and at most one candidate
+        for the author and one for the date.
+        """
+        if not offer.regions and len(offer.authors) <= 1 and len(offer.dates) <= 1:
+            return ChoiceOutcome(citation=citation)
+        if self._guard is None:
+            return ChoiceOutcome(
+                citation=citation, warning=f"{CITE_CHOOSE_PROMPT_ID} is not configured; {_FELL_OPEN}"
+            )
+        prompt = ModelPrompt(
+            prompt_id=CITE_CHOOSE_PROMPT_ID,
+            prompt_version=self._prompt_version,
+            variables={
+                "url": url,
+                "authors": _listed_authors(offer),
+                "dates": _listed_dates(offer),
+                "regions": _listed_regions(offer),
+                "max_quals_words": MAX_QUALS_WORDS,
+                "max_authors_with_quals": MAX_AUTHORS_WITH_QUALS,
+            },
+        )
+        try:
+            result = await self._guard.generate(
+                CITE_CHOOSE_TASK_CLASS,
+                prompt,
+                CiteChoice,
+                policy=CITE_CHOOSE_POLICY,
+                check=lambda answer: choice_problems(answer, offer),
+            )
+        except ConfigurationError:
+            raise
+        except ModelOutputError as refused:
+            return _fell_open(citation, "the model's choice did not validate after one repair", refused)
+        except (BudgetExceededError, UnpricedModelError) as refused:
+            return _fell_open(citation, "the budget guard refused the choice", refused)
+        except DomainError as unavailable:
+            return _fell_open(citation, "the model could not be asked", unavailable)
+        chosen, fields = apply_choice(citation, result.output, offer, prompt_version=self._prompt_version)
+        return ChoiceOutcome(citation=chosen, fields=fields, model=result.metadata)
+
+
+def _fell_open(citation: Citation, reason: str, error: BaseException) -> ChoiceOutcome:
+    code = error_code_of(error)
+    logger.warning("cite.choose fell open; the cite keeps its harvested values", extra={"error_code": code})
+    return ChoiceOutcome(citation=citation, warning=f"{reason}; {_FELL_OPEN} ({code})", code=code)

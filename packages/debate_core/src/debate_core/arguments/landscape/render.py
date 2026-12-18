@@ -48,6 +48,19 @@ id; cards by rank). Nothing here computes a count; the service did.
   schools.md in a **Team page** column of both its **By school** tables (`v1-e32-t23`) and its
   **By position** section, which lists under each position, by kind, the teams that read it; a team's
   cell is the same in both. No circuit-wide file carries a link.
+* Since policy 1.23 (`v1-e32-t54`) the school view also names, under each team's positions, the
+  tournament, round and side of each round whose file holds it, as disclosed: in schools.md as a list
+  under each school's table (bold lines and nested bullets, never headings, so the pilot's pages keep
+  one page per school), and in **school_rounds.csv**, one row per team, position and round. schools.csv's
+  columns are unchanged, and no circuit-wide file names a tournament or a round.
+
+## The lines written word for word
+
+Every line report.md writes word for word, with nothing from the caselist in it, is named once, in
+:class:`_ReportLines` or as a line built from the renderer's own tables alone, and every circuit-wide
+CSV's first line and header row too. :data:`FIXED_LINES` holds them by file for the bundle scan, which
+passes over a tournament found in one of them (`v1-e32-t60`): the renderer and the scan read the same
+text, so a change to the template changes both.
 
 ## What is written exactly, and what is escaped
 
@@ -73,6 +86,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from itertools import groupby
+from types import MappingProxyType
 from typing import Final
 
 from debate_core.arguments.landscape.aff_assignment import (
@@ -83,7 +97,8 @@ from debate_core.arguments.landscape.aff_assignment import (
     TRANSITION_PLAN_CARRY_METHOD,
     TRANSITION_PLAN_TEXT_METHOD,
 )
-from debate_core.domain.landscape import PositionKind, PositionSide
+from debate_core.domain.landscape import LateDisclosures, PositionKind, PositionSide
+from debate_core.domain.landscape_pages import Anchors
 from debate_core.domain.landscape_report import (
     CHAIN_ROLES,
     IMPACT_KINDS,
@@ -98,7 +113,7 @@ from debate_core.domain.landscape_report import (
     TableTagsWithheld,
     TopCard,
 )
-from debate_core.domain.landscape_schools import SchoolRow, SchoolView
+from debate_core.domain.landscape_schools import RoundStance, SchoolRound, SchoolRow, SchoolView
 from debate_core.domain.landscape_texts import (
     QUOTED_KINDS,
     AnalyticTextKind,
@@ -117,16 +132,19 @@ from debate_core.domain.landscape_trends import (
 from debate_core.domain.search_source_links import NoTeamPage
 
 __all__ = [
+    "FIXED_LINES",
     "IMPACT_CARD_COLUMNS",
     "PLANK_TABLE_HEADER",
     "POSITION_COLUMNS",
     "SCHOOL_COLUMNS",
+    "SCHOOL_ROUND_COLUMNS",
     "TOP_CARD_COLUMNS",
     "TREND_COLUMNS",
     "header_metadata",
     "render_impact_cards_csv",
     "render_markdown",
     "render_positions_csv",
+    "render_school_rounds_csv",
     "render_schools_csv",
     "render_schools_markdown",
     "render_top_cards_csv",
@@ -185,6 +203,28 @@ SCHOOL_COLUMNS: Final = ("school", "team_code", "side", "position_id", "rounds",
 """schools.csv's columns, in order (`v1-e32-t04` ac4, as the PM's ruling of 2026-10-24 amended it, and
 `v1-e32-t18`'s `team_page`: the team's openCaselist page, or empty)."""
 
+SCHOOL_ROUND_COLUMNS: Final = (
+    "school",
+    "team_code",
+    "position_id",
+    "stance",
+    "side",
+    "tournament",
+    "round",
+    "snapshot",
+    "rounds_in_file",
+    "team_page",
+)
+"""school_rounds.csv's columns, in order (`v1-e32-t54`, the PM's ruling of 2026-11-06): one row per team,
+position and round, the tournament and round as disclosed (empty when the filename gave none), `reads`
+or `AT`, the snapshot the round was first seen in, and how many of the team's rounds the file holding
+the position was disclosed for."""
+
+_SCHOOL_ROUNDS_SHOWS: Final = (
+    "school and team code as disclosed, the team's public openCaselist page, and beside each position the "
+    "tournament, round and side of each round whose file holds it, as disclosed, never more "
+    "(docs/policies/caselist-data-use.md, version 1.23); for the team only"
+)
 _SCHOOL_VIEW_SHOWS: Final = (
     "school and team code as disclosed, and the team's public openCaselist page, never more "
     "(docs/policies/caselist-data-use.md, version 1.14); for the team only"
@@ -260,13 +300,200 @@ _TEXT_NOUNS: Final = {
     AnalyticTextKind.K_ALTERNATIVE: "alternative",
     AnalyticTextKind.ROLE_OF_THE_BALLOT: "role of the ballot",
 }
-_TITLES_NOT_READ: Final = "The caselist's own round titles and cite entries are not read this season."
-"""The PM's ruling of 2026-10-24 (`v1-e32-t09`): the site's round and cite titles are not taken."""
+_ROLE_LABELS: Final = {
+    ChainRole.UNIQUENESS: "Uniqueness",
+    ChainRole.LINK: "Link",
+    ChainRole.INTERNAL_LINK: "Internal link",
+    ChainRole.IMPACT: "Impact",
+    ChainRole.INHERENCY: "Inherency",
+    ChainRole.SOLVENCY: "Solvency",
+}
+"""How report.md names each chain role (`v1-e32-t14`)."""
 _MARKDOWN_SPECIAL: Final = re.compile(r"([\\`*_\[\]<>|])")
 _WHITESPACE: Final = re.compile(r"\s+")
 _NOT_IN_ANCHOR: Final = re.compile(r"[^\w\- ]")
 _THOUSANDTH: Final = Decimal("0.001")
 _TENTH: Final = Decimal("0.1")
+
+
+class _ReportLines:
+    """Every line report.md writes word for word, which is why the scan passes over it (`v1-e32-t60`).
+
+    A line here carries nothing from the caselist: no position, tag, cite, count or team. The renderer
+    writes each one from here and :data:`FIXED_LINES` hands them to the scan, so the two cannot drift. A
+    line the template writes with a value in it is not here, and the scan reads it as it always has.
+    """
+
+    PROVENANCE_NOTE: Final = (
+        "Every count comes from files teams disclosed to the caselist (FILE_IMPORT), not from evidence "
+        "the platform has verified. No school, team or debater is named."
+    )
+    ABOUT_HEADING: Final = "## About this report"
+    HOW_TO_READ_LEAD: Final = "How to read the numbers:"
+    ROUNDS_BULLET: Final = (
+        "* **Rounds** are disclosed rounds: one team, one side, one tournament round. A round reads a "
+        "position when one of its cards is placed under it at or above the review threshold."
+    )
+    TEAMS_BULLET: Final = "* **Teams** are distinct teams, on any side."
+    NEW_BULLET: Final = "* **New** means first disclosed after the previous snapshot."
+    NEW_BULLET_FIRST_SNAPSHOT: Final = (
+        "* **New** means first disclosed after the previous snapshot; this is the first, so "
+        "nothing is marked new."
+    )
+    ANSWERS_BULLET: Final = (
+        "* A card under an `AT:` heading answers a position and never counts as reading it, and so does "
+        "a card placed under a position in a round on the other side: a `Midterms DA` block in an "
+        "affirmative file is the 2AC answering it."
+    )
+    RUNS_THROUGH_BULLET: Final = (
+        "* **What each impact runs through**, under its impact cards, names each rank by the first of these "
+        "it has, marked with where the name came from: its **scenario**, heading words two or more teams "
+        "use under the position (a `Scenario 1` heading's name, a named heading, or the words beside an "
+        "impact or internal-link label, such as `Dome impact`), and where the coach has listed a position's "
+        "scenarios only the coach's names, each with the teams of every heading listed under it; its "
+        "**internal link**, the nearest card above it under the same position heading that a heading or its "
+        "tag labels an internal link; its **link**, the nearest such card that a heading or its tag labels a "
+        "link, never an answer such as `no link`, `link turn` or `non-unique`; the impact card's own "
+        "**tag**; and the **card above** it, the card "
+        "directly above it in its block when that is not an impact card itself: where it sits, not what it "
+        "does. None is guessed. A rank with none of these is left out, and the position says how many "
+        "were. A scenario name or a tag holding a word of a caselist school or team code is withheld, and "
+        "the next one names the rank."
+    )
+    LINK_CHAIN_BULLET: Final = (
+        "* **The link chain** of each advantage and DA is its most-read card for each role a team labelled, "
+        "by a heading under the position or the tag's first words: uniqueness (`U`, `UQ`), link, internal "
+        "link (`IL`) and impact, and for an advantage inherency and solvency. An `AT:` heading, a "
+        "heading naming two roles, and a card that answers the position or is read on the other side fill "
+        "no role. A role no team labelled says so."
+    )
+    CONTENTS_HEADING: Final = "## Contents"
+    POSITIONS_HEADING: Final = "## Positions"
+    NO_POSITION_READ: Final = "No position was read in this range."
+    POSITION_TABLE_HEADER: Final = (
+        "| Position | Rounds | Teams | Aff rounds | Neg rounds | Share of teams | First seen | New |"
+    )
+    IMPACT_TABLE_HEADER: Final = "| Rank | Teams | Tag | Cite | Scenario |"
+    RUNS_THROUGH_LEAD: Final = "What each impact runs through:"
+    LINK_CHAIN_LEAD: Final = "Link chain:"
+    CHAIN_TABLE_HEADER: Final = "| Role | Teams | Tag | Cite |"
+    ADVANTAGES_BY_AFF_HEADING: Final = "## Advantages by affirmative"
+    NO_ADVANTAGE_UNDER_AN_AFF: Final = "No affirmative round assigned an aff reads an advantage."
+    ADVANTAGE_TABLE_HEADER: Final = "| Advantage | Teams |"
+    KRITIKAL_AFFS_HEADING: Final = "## Kritikal affirmatives"
+    NO_KRITIKAL_ROUND: Final = "No affirmative round is assigned to it."
+    NO_K_FAMILY: Final = "No K family is named in the K-aff files' headings."
+    TEXTS_HEADING: Final = "## Counterplan texts, alternatives and roles of the ballot"
+    TEXT_TABLE_HEADER: Final = "| Rank | Teams | Text |"
+    PLANKS_HEADING: Final = "## Counterplan planks"
+    NO_PLANK_PLACED: Final = "No plank was placed under a CP the team reads."
+    NO_PLANK_SHOWN: Final = "None of them can be shown."
+    OVERVIEWS_HEADING: Final = "## Overviews"
+    OVERVIEWS_LEAD: Final = (
+        "Counted, never quoted: data-use policy 1.13 does not list overviews, and the coach keeps it so "
+        "(2026-10-24). Per position, the teams whose files hold an overview label (`Overview`, `O/V`, `OV`) "
+        "under it, on each side."
+    )
+    NO_OVERVIEW_PLACED: Final = "No overview was placed under a position the team reads."
+    OVERVIEW_TABLE_HEADER: Final = "| Position | Kind | Teams | Aff teams | Neg teams |"
+    NEW_HEADING: Final = "## New this week"
+    FIRST_SNAPSHOT: Final = "This is the caselist's first snapshot, so nothing is marked new."
+    FIRST_WINDOW: Final = (
+        "This is the caselist's first weekly window on this topic: every position read is NEW and none "
+        "has a delta."
+    )
+    NO_POSITION_FIRST_READ: Final = "No position was first read on this topic in this week's window."
+    NO_TREND_DRAWN: Final = "No trend is drawn: there is no earlier window on this topic to compare with."
+    UNCLASSIFIED_HEADING: Final = "## Unclassified"
+    UNCLASSIFIED_LEAD: Final = "What this report could not count:"
+    METHODS_LEAD: Final = "How affirmative rounds were identified:"
+    METHOD_TABLE_HEADER: Final = "| Method | Aff rounds |"
+    TITLES_NOT_READ: Final = "The caselist's own round titles and cite entries are not read this season."
+    """The PM's ruling of 2026-10-24 (`v1-e32-t09`): the site's round and cite titles are not taken."""
+
+
+_PART_HEADINGS: Final = ("Affirmative", "Negative", "Neither side")
+"""report.md's three parts, in order (`v1-e32-t20`)."""
+_TREND_HEADINGS: Final = ("Rising", "Falling")
+_CIRCUIT_WIDE_CSVS: Final = (
+    ("positions", POSITION_COLUMNS),
+    ("top_cards", TOP_CARD_COLUMNS),
+    ("impact_cards", IMPACT_CARD_COLUMNS),
+    ("trends", TREND_COLUMNS),
+)
+"""The circuit-wide CSVs, by the name their header block gives them, with their columns."""
+
+
+def _part_heading(part: str) -> str:
+    return f"# {part}"
+
+
+def _side_heading(side: PositionSide) -> str:
+    return f"## {_SIDE_HEADINGS[side]}"
+
+
+def _kind_heading(kind: PositionKind) -> str:
+    return f"### {_KIND_HEADINGS[kind]}"
+
+
+def _impact_heading(kind: PositionKind) -> str:
+    return f"#### {_KIND_HEADINGS[kind]}: impact cards"
+
+
+def _no_labelled_card_row(role: ChainRole) -> str:
+    return f"| {_ROLE_LABELS[role]} |  | no labelled card |  |"
+
+
+def _text_heading(kind: AnalyticTextKind) -> str:
+    return f"### {_TEXT_KINDS[kind][0]}"
+
+
+def _no_text_placed(kind: AnalyticTextKind) -> str:
+    return f"No {_TEXT_NOUNS[kind]} was placed under {_TEXT_KINDS[kind][2]} the team reads."
+
+
+def _trend_heading(heading: str) -> str:
+    return f"## {heading}"
+
+
+def _report_line(name: str) -> str:
+    """A CSV's first line: the report it is."""
+    return f"# report={name}"
+
+
+def _column_row(columns: Sequence[str]) -> str:
+    """A CSV's header row. Its columns are bare identifiers, which the CSV writer would quote none of."""
+    return ",".join(columns)
+
+
+FIXED_LINES: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
+    {
+        "report.md": frozenset(
+            {
+                *(value for name, value in vars(_ReportLines).items() if name.isupper()),
+                PLANK_TABLE_HEADER,
+                *map(_part_heading, _PART_HEADINGS),
+                *map(_side_heading, _SIDE_HEADINGS),
+                *map(_kind_heading, _KIND_HEADINGS),
+                *map(_impact_heading, IMPACT_KINDS),
+                *(_no_labelled_card_row(role) for roles in CHAIN_ROLES.values() for role in roles),
+                *map(_text_heading, QUOTED_KINDS),
+                *map(_no_text_placed, QUOTED_KINDS),
+                *map(_trend_heading, _TREND_HEADINGS),
+            }
+        ),
+        **{
+            f"{name}.csv": frozenset({_report_line(name), _column_row(columns)})
+            for name, columns in _CIRCUIT_WIDE_CSVS
+        },
+    }
+)
+"""Each circuit-wide file's fixed lines, by file name: the lines its template writes word for word.
+
+The bundle scan passes over a tournament found in one of them, whole, in its own file
+(`v1-e32-t60`, :mod:`debate_core.application.landscape_scan`). In report.md they are
+:class:`_ReportLines` and the lines built from the renderer's own tables alone (a part's, side's or
+kind's heading, a chain role with no labelled card); in a CSV, its first line and its header row."""
 
 
 def header_metadata(report: LandscapeReport) -> dict[str, str]:
@@ -360,12 +587,11 @@ def _csv(
     metadata: Mapping[str, str], name: str, columns: Sequence[str], rows: Iterable[Sequence[str]]
 ) -> str:
     out = io.StringIO()
-    out.write(f"# report={name}\n")
+    out.write(f"{_report_line(name)}\n")
     for key, value in metadata.items():
         out.write(f"# {key}={_one_line(value)}\n")
-    writer = csv.writer(out, lineterminator="\n")
-    writer.writerow(columns)
-    writer.writerows(rows)
+    out.write(f"{_column_row(columns)}\n")
+    csv.writer(out, lineterminator="\n").writerows(rows)
     return out.getvalue()
 
 
@@ -376,18 +602,19 @@ def render_markdown(report: LandscapeReport, trends: LandscapeTrends | None = No
     negative's, and those of neither side. With `trends`, its new, rising and falling sections are
     theirs (`v1-e32-t04`); without, the new section is `v1-e32-t03`'s.
     """
+    affirmative, negative, neither_side = _PART_HEADINGS
     parts = {
-        "Affirmative": [
+        affirmative: [
             *_positions_section(report, PositionSide.AFF),
             *_advantages_section(report),
             *_kritikal_section(report),
         ],
-        "Negative": [
+        negative: [
             *_positions_section(report, PositionSide.NEG),
             *_texts_sections(report),
             *_planks_section(report),
         ],
-        "Neither side": [
+        neither_side: [
             *_no_positions_section(report),
             *_positions_section(report, PositionSide.BOTH),
             *_overviews_section(report),
@@ -399,13 +626,13 @@ def render_markdown(report: LandscapeReport, trends: LandscapeTrends | None = No
     lines += _contents_section(parts)
     for part, part_lines in parts.items():
         if part_lines:
-            lines += [f"# {part}", "", *part_lines]
+            lines += [_part_heading(part), "", *part_lines]
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
 def _contents_section(parts: Mapping[str, Sequence[str]]) -> list[str]:
     """One line per part with a section: its link, then each of its sections'."""
-    lines = ["## Contents", ""]
+    lines = [_ReportLines.CONTENTS_HEADING, ""]
     for part, part_lines in parts.items():
         if part_lines:
             sections = ", ".join(
@@ -438,11 +665,12 @@ def _header_section(report: LandscapeReport, trends: LandscapeTrends | None = No
     return [
         f"# Argument landscape: {header.caselist} through {header.snapshot.isoformat()}",
         "",
-        "Every count comes from files teams disclosed to the caselist (FILE_IMPORT), not from evidence "
-        "the platform has verified. No school, team or debater is named.",
+        _ReportLines.PROVENANCE_NOTE,
         "",
         *_short_history(trends),
-        "## About this report",
+        *_part_of_a_week(trends),
+        *_late_disclosures(header.late_disclosures),
+        _ReportLines.ABOUT_HEADING,
         "",
         "| | |",
         "|---|---|",
@@ -462,22 +690,16 @@ def _header_section(report: LandscapeReport, trends: LandscapeTrends | None = No
         f"{header.neg_rounds:,} neg rounds by {header.neg_teams:,} teams |",
         f"| Data freshness | {freshness} |",
         "",
-        "How to read the numbers:",
+        _ReportLines.HOW_TO_READ_LEAD,
         "",
-        "* **Rounds** are disclosed rounds: one team, one side, one tournament round. A round reads a "
-        "position when one of its cards is placed under it at or above the review threshold.",
-        "* **Teams** are distinct teams, on any side.",
+        _ReportLines.ROUNDS_BULLET,
+        _ReportLines.TEAMS_BULLET,
         "* **Share of teams** is the teams that read a position on its own side, over the teams that "
         f"disclosed on that side through {header.snapshot.isoformat()}: {header.aff_teams:,} on the "
         f"affirmative, {header.neg_teams:,} on the negative, and all {header.teams:,} for a position either "
         "side reads.",
-        "* **New** means first disclosed after the previous snapshot."
-        if header.previous_snapshot
-        else "* **New** means first disclosed after the previous snapshot; this is the first, so "
-        "nothing is marked new.",
-        "* A card under an `AT:` heading answers a position and never counts as reading it, and so does "
-        "a card placed under a position in a round on the other side: a `Midterms DA` block in an "
-        "affirmative file is the 2AC answering it.",
+        _ReportLines.NEW_BULLET if header.previous_snapshot else _ReportLines.NEW_BULLET_FIRST_SNAPSHOT,
+        _ReportLines.ANSWERS_BULLET,
         f"* Each position's {report.header.top_cards_per_position:,} most-read cards are in `top_cards.csv`, "
         "where near-duplicate copies of a card count as one card.",
         f"* **Impact cards**, under each advantage and DA, are up to {header.impact_cards_per_position:,} "
@@ -488,24 +710,8 @@ def _header_section(report: LandscapeReport, trends: LandscapeTrends | None = No
         "advantage its impact. Only the labelled copies of a card count. An impact nobody labelled is not "
         "found, so each kind says how many of its documents carry no labelled impact. They are also in "
         "`impact_cards.csv`.",
-        "* **What each impact runs through**, under its impact cards, names each rank by the first of these "
-        "it has, marked with where the name came from: its **scenario**, heading words two or more teams "
-        "use under the position (a `Scenario 1` heading's name, a named heading, or the words beside an "
-        "impact or internal-link label, such as `Dome impact`), and where the coach has listed a position's "
-        "scenarios only the coach's names, each with the teams of every heading listed under it; its "
-        "**internal link**, the nearest card above it under the same position heading that a heading or its "
-        "tag labels an internal link; its **link**, the nearest such card that a heading or its tag labels a "
-        "link, never an answer such as `no link`, `link turn` or `non-unique`; the impact card's own "
-        "**tag**; and the **card above** it, the card "
-        "directly above it in its block when that is not an impact card itself: where it sits, not what it "
-        "does. None is guessed. A rank with none of these is left out, and the position says how many "
-        "were. A scenario name or a tag holding a word of a caselist school or team code is withheld, and "
-        "the next one names the rank.",
-        "* **The link chain** of each advantage and DA is its most-read card for each role a team labelled, "
-        "by a heading under the position or the tag's first words: uniqueness (`U`, `UQ`), link, internal "
-        "link (`IL`) and impact, and for an advantage inherency and solvency. An `AT:` heading, a "
-        "heading naming two roles, and a card that answers the position or is read on the other side fill "
-        "no role. A role no team labelled says so.",
+        _ReportLines.RUNS_THROUGH_BULLET,
+        _ReportLines.LINK_CHAIN_BULLET,
         _tags_left_empty(report.table_tags_withheld),
         *([_trends_bullet(trends)] if trends is not None else []),
         "",
@@ -525,7 +731,7 @@ def _tags_left_empty(withheld: TableTagsWithheld) -> str:
 
 
 def _no_positions_section(report: LandscapeReport) -> list[str]:
-    return [] if report.positions else ["## Positions", "", "No position was read in this range.", ""]
+    return [] if report.positions else [_ReportLines.POSITIONS_HEADING, "", _ReportLines.NO_POSITION_READ, ""]
 
 
 def _positions_section(report: LandscapeReport, side: PositionSide) -> list[str]:
@@ -533,12 +739,12 @@ def _positions_section(report: LandscapeReport, side: PositionSide) -> list[str]
     on_side = [stats for stats in report.positions if stats.side is side]
     if not on_side:
         return []
-    lines = [f"## {_SIDE_HEADINGS[side]}", ""]
+    lines = [_side_heading(side), ""]
     for kind, of_kind in groupby(on_side, key=lambda stats: stats.kind):
         lines += [
-            f"### {_KIND_HEADINGS[kind]}",
+            _kind_heading(kind),
             "",
-            "| Position | Rounds | Teams | Aff rounds | Neg rounds | Share of teams | First seen | New |",
+            _ReportLines.POSITION_TABLE_HEADER,
             "|---|---|---|---|---|---|---|---|",
         ]
         listed = list(of_kind)
@@ -563,7 +769,7 @@ def _impact_block(
         ImpactCoverage(kind=kind, documents=0, labelled_documents=0),
     )
     lines = [
-        f"#### {_KIND_HEADINGS[kind]}: impact cards",
+        _impact_heading(kind),
         "",
         f"{_IMPACT_NOUNS[kind]} documents with no labelled impact: "
         f"{_of(coverage.unlabelled_documents, coverage.documents)}.",
@@ -578,13 +784,13 @@ def _impact_block(
         if not cards:
             lines += [f"{named}: no labelled impact card.", ""]
         else:
-            lines += [named, "", "| Rank | Teams | Tag | Cite | Scenario |", "|---|---|---|---|---|"]
+            lines += [named, "", _ReportLines.IMPACT_TABLE_HEADER, "|---|---|---|---|---|"]
             lines += [
                 f"| {card.rank} | {card.teams_reading:,} | {_cell(card.tag or '')} | "
                 f"{_cell(card.short_cite or '')} | {_cell(card.scenario or '')} |"
                 for card in cards
             ]
-            lines += ["", "What each impact runs through:", ""]
+            lines += ["", _ReportLines.RUNS_THROUGH_LEAD, ""]
             lines += _lead_ins(cards)
             lines.append("")
         if chains is not None:
@@ -598,7 +804,7 @@ def _advantages_section(report: LandscapeReport) -> list[str]:
     if found is None:
         return []
     lines = [
-        "## Advantages by affirmative",
+        _ReportLines.ADVANTAGES_BY_AFF_HEADING,
         "",
         "Under each aff, the advantages read in the affirmative rounds assigned to it (by the round's plan "
         "text or the team's other rounds), ranked by the teams reading them; the "
@@ -608,7 +814,7 @@ def _advantages_section(report: LandscapeReport) -> list[str]:
         "",
     ]
     if not found.affs:
-        lines += ["No affirmative round assigned an aff reads an advantage.", ""]
+        lines += [_ReportLines.NO_ADVANTAGE_UNDER_AN_AFF, ""]
     for one in found.affs:
         heading = f"{_cell(one.label)} (`{one.position_id}`)"
         lines += [
@@ -619,7 +825,7 @@ def _advantages_section(report: LandscapeReport) -> list[str]:
             f"{_count(one.rounds, 'assigned round')} by {_count(one.teams, 'team')}; "
             f"{one.advantage_teams:,} of the teams read an advantage.",
             "",
-            "| Advantage | Teams |",
+            _ReportLines.ADVANTAGE_TABLE_HEADER,
             "|---|---|",
         ]
         lines += [f"| {_cell(row.label)} (`{row.position_id}`) | {row.teams:,} |" for row in one.advantages]
@@ -660,7 +866,7 @@ def _kritikal_section(report: LandscapeReport) -> list[str]:
         return []
     summary = report.unclassified
     lines = [
-        "## Kritikal affirmatives",
+        _ReportLines.KRITIKAL_AFFS_HEADING,
         "",
         f"Affirmative rounds assigned to {_cell(found.label)} (`{found.position_id}`): a file of the round "
         "holds no plan text and a K-aff marker (a role of the ballot, an advocacy statement, `The 1AC is` or "
@@ -676,10 +882,13 @@ def _kritikal_section(report: LandscapeReport) -> list[str]:
             "team's other rounds."
         )
     else:
-        lines.append("No affirmative round is assigned to it.")
+        lines.append(_ReportLines.NO_KRITIKAL_ROUND)
     lines.append("")
     if found.refused_by_advantage == 1:
-        lines.append("1 round was not carried into because its own file reads an advantage.")
+        lines.append(
+            f"{found.refused_by_advantage:,} round was not carried into because its own file reads an "
+            "advantage."
+        )
     else:
         lines.append(
             f"{found.refused_by_advantage:,} rounds were not carried into because their own file reads an "
@@ -696,7 +905,7 @@ def _kritikal_section(report: LandscapeReport) -> list[str]:
             f"{listed}."
         )
     else:
-        lines.append("No K family is named in the K-aff files' headings.")
+        lines.append(_ReportLines.NO_K_FAMILY)
     lines += [
         "",
         f"{_of(summary.aff_rounds_unidentified, summary.aff_rounds, 'affirmative rounds')} still have no "
@@ -704,17 +913,6 @@ def _kritikal_section(report: LandscapeReport) -> list[str]:
         "",
     ]
     return lines
-
-
-_ROLE_LABELS: Final = {
-    ChainRole.UNIQUENESS: "Uniqueness",
-    ChainRole.LINK: "Link",
-    ChainRole.INTERNAL_LINK: "Internal link",
-    ChainRole.IMPACT: "Impact",
-    ChainRole.INHERENCY: "Inherency",
-    ChainRole.SOLVENCY: "Solvency",
-}
-"""How report.md names each chain role (`v1-e32-t14`)."""
 
 
 def _chain_coverage_lines(kind: PositionKind, chains: ChainCoverage) -> list[str]:
@@ -768,11 +966,11 @@ def _lead_ins(cards: Sequence[ImpactCard]) -> list[str]:
 def _chain_table(report: LandscapeReport, kind: PositionKind, position_id: str) -> list[str]:
     """A position's most-read card per chain role, or `no labelled card`, in role order."""
     found = {card.role: card for card in report.chain_cards if card.position_id == position_id}
-    lines = ["Link chain:", "", "| Role | Teams | Tag | Cite |", "|---|---|---|---|"]
+    lines = [_ReportLines.LINK_CHAIN_LEAD, "", _ReportLines.CHAIN_TABLE_HEADER, "|---|---|---|---|"]
     for role in CHAIN_ROLES[kind]:
         card = found.get(role)
         if card is None:
-            lines.append(f"| {_ROLE_LABELS[role]} |  | no labelled card |  |")
+            lines.append(_no_labelled_card_row(role))
         else:
             lines.append(
                 f"| {_ROLE_LABELS[role]} | {card.teams_reading:,} | {_cell(card.tag or '')} | "
@@ -788,7 +986,7 @@ def _texts_sections(report: LandscapeReport) -> list[str]:
         return []
     coverage = {one.kind: one for one in texts.coverage}
     lines = [
-        "## Counterplan texts, alternatives and roles of the ballot",
+        _ReportLines.TEXTS_HEADING,
         "",
         "The teams' own words, quoted as their files hold them (data-use policy 1.13), never beside a "
         "school or team code. A text belongs to the position its section is placed under: the nearest "
@@ -799,10 +997,10 @@ def _texts_sections(report: LandscapeReport) -> list[str]:
         "",
     ]
     for kind in QUOTED_KINDS:
-        heading, found_by, under = _TEXT_KINDS[kind]
+        _, found_by, under = _TEXT_KINDS[kind]
         one = coverage[kind]
         lines += [
-            f"### {heading}",
+            _text_heading(kind),
             "",
             f"Found by {found_by}: {one.labels:,} in {one.documents:,} files.",
             "",
@@ -823,12 +1021,12 @@ def _texts_sections(report: LandscapeReport) -> list[str]:
         lines.append("")
         shown = [position for position in texts.positions if position.kind is kind]
         if not shown:
-            lines += [f"No {_TEXT_NOUNS[kind]} was placed under {under} the team reads.", ""]
+            lines += [_no_text_placed(kind), ""]
         for position in shown:
             lines += [
                 f"**{_cell(position.label)}** (`{position.position_id}`)",
                 "",
-                "| Rank | Teams | Text |",
+                _ReportLines.TEXT_TABLE_HEADER,
                 "|---|---|---|",
             ]
             lines += [line for row in position.texts for line in _text_rows(row)]
@@ -858,7 +1056,7 @@ def _planks_section(report: LandscapeReport) -> list[str]:
         return []
     one = next(found for found in texts.coverage if found.kind is AnalyticTextKind.CP_PLANK)
     lines = [
-        "## Counterplan planks",
+        _ReportLines.PLANKS_HEADING,
         "",
         "A CP's planks, quoted as its texts above are (data-use policy 1.13), never beside a school or team "
         "code. A CP text ending in a colon lists them in the paragraphs after it, up to the first card or "
@@ -886,7 +1084,7 @@ def _planks_section(report: LandscapeReport) -> list[str]:
         lines.append(f"* Could not be read again as they were read: {one.unread:,}.")
     lines.append("")
     if not texts.planks:
-        return [*lines, "No plank was placed under a CP the team reads.", ""]
+        return [*lines, _ReportLines.NO_PLANK_PLACED, ""]
     for planks in texts.planks:
         lines += [f"**{_cell(planks.label)}** (`{planks.position_id}`)", "", *_planks_table(planks)]
     return lines
@@ -899,11 +1097,9 @@ def _overviews_section(report: LandscapeReport) -> list[str]:
         return []
     overview = next(one for one in texts.coverage if one.kind is AnalyticTextKind.OVERVIEW)
     lines = [
-        "## Overviews",
+        _ReportLines.OVERVIEWS_HEADING,
         "",
-        "Counted, never quoted: data-use policy 1.13 does not list overviews, and the coach keeps it so "
-        "(2026-10-24). Per position, the teams whose files hold an overview label (`Overview`, `O/V`, `OV`) "
-        "under it, on each side.",
+        _ReportLines.OVERVIEWS_LEAD,
         "",
         f"Found: {overview.labels:,} in {overview.documents:,} files.",
         "",
@@ -913,8 +1109,8 @@ def _overviews_section(report: LandscapeReport) -> list[str]:
         "",
     ]
     if not texts.overviews:
-        return [*lines, "No overview was placed under a position the team reads.", ""]
-    lines += ["| Position | Kind | Teams | Aff teams | Neg teams |", "|---|---|---|---|---|"]
+        return [*lines, _ReportLines.NO_OVERVIEW_PLACED, ""]
+    lines += [_ReportLines.OVERVIEW_TABLE_HEADER, "|---|---|---|---|---|"]
     lines += [
         f"| {_cell(one.label)} (`{one.position_id}`) | {one.position_kind.value} | {one.teams:,} | "
         f"{one.aff_teams:,} | {one.neg_teams:,} |"
@@ -935,7 +1131,7 @@ def _planks_table(planks: CpPlanks) -> list[str]:
         summary += f" {planks.withheld:,} {verb} withheld for naming a school."
     lines = [summary, ""]
     if not planks.groups:
-        return [*lines, "None of them can be shown.", ""]
+        return [*lines, _ReportLines.NO_PLANK_SHOWN, ""]
     lines += [PLANK_TABLE_HEADER, "|---|---|---|---|"]
     rest: list[str] = []
     for group in planks.groups:
@@ -958,9 +1154,9 @@ def _not_placed(coverage: TextCoverage) -> str:
 
 def _new_section(report: LandscapeReport) -> list[str]:
     previous = report.header.previous_snapshot
-    lines = ["## New this week", ""]
+    lines = [_ReportLines.NEW_HEADING, ""]
     if previous is None:
-        return [*lines, "This is the caselist's first snapshot, so nothing is marked new.", ""]
+        return [*lines, _ReportLines.FIRST_SNAPSHOT, ""]
     new = [stats for stats in report.positions if stats.is_new]
     if not new:
         return [*lines, f"No position was first disclosed after {previous.isoformat()}.", ""]
@@ -993,6 +1189,64 @@ def _short_history(trends: LandscapeTrends | None) -> list[str]:
     ]
 
 
+def _part_of_a_week(trends: LandscapeTrends | None) -> list[str]:
+    """The notice on the report's face when only a tournament entry puts its own snapshot on the topic."""
+    partial = trends.partial(trends.snapshot) if trends is not None else None
+    if partial is None:
+        return []
+    return [
+        f"**Part of a week.** topics.yaml puts the {partial.snapshot.isoformat()} snapshot on this topic "
+        f"only through its tournament entry ({_names(partial.tournaments)}): this report reads "
+        f"{partial.disclosures_on_topic:,} of the snapshot's {partial.disclosures:,} disclosures, those the "
+        "entry names, not the whole week.",
+        "",
+    ]
+
+
+def _late_disclosures(late: LateDisclosures | None) -> list[str]:
+    """The line beside "Part of a week" when the snapshot's range has an earlier topic, even at 0 (t51).
+
+    It names no tournament: only how many disclosures name one first disclosed before this topic began.
+    """
+    if late is None:
+        return []
+    percent = _percent(late.late, late.disclosures)
+    share = f"{late.late:,} of {late.disclosures:,} disclosures this week ({percent})"
+    began = f"name a tournament first disclosed before this topic began on {late.range_from.isoformat()}"
+    if late.moved:
+        line = f"**Earlier topic:** {share} {began}, and are counted on {late.earlier_topic}, not here."
+    else:
+        line = f"**Late disclosures:** {share} {began}, and are counted here."
+    if late.this_topic_only is not None and late.earlier_topic_only is not None and late.late_sources:
+        files = f"Of their {_count(late.late_sources, 'file')}"
+        if late.moved:
+            line += (
+                f" {files}, {late.this_topic_only:,} hold only this topic's words in tags and headings, and "
+                f"{late.earlier_topic_only:,} only the earlier topic's."
+            )
+        else:
+            line += (
+                f" {files}, {late.earlier_topic_only:,} hold only the earlier topic's words in tags and "
+                f"headings, and {late.this_topic_only:,} only this topic's."
+            )
+    return [line, ""]
+
+
+def _partial_base(trends: LandscapeTrends) -> str:
+    """The words a comparison adds when the previous window is a partial base; empty for a whole week."""
+    partial = trends.partial(trends.previous_snapshot)
+    if partial is None:
+        return ""
+    return (
+        f", a partial base: only the {partial.disclosures_on_topic:,} of its {partial.disclosures:,} "
+        f"disclosures its tournament entry ({_names(partial.tournaments)}) puts on this topic"
+    )
+
+
+def _names(names: Sequence[str]) -> str:
+    return ", ".join(names)
+
+
 def _windows_cell(trends: LandscapeTrends) -> str:
     first = _window(trends.windows[0])
     on_topic = f"{len(trends.windows):,} on this topic, the first {first}"
@@ -1011,7 +1265,10 @@ def _windows_cell(trends: LandscapeTrends) -> str:
         if days == WINDOW_DAYS
         else f" (not the week before: {days - WINDOW_DAYS:,} day(s) between them are in no window)"
     )
-    return f"{on_topic}; this week's {this_week}, compared with {_window(trends.previous_snapshot)}{gap}"
+    return (
+        f"{on_topic}; this week's {this_week}, compared with {_window(trends.previous_snapshot)}"
+        f"{_partial_base(trends)}{gap}"
+    )
 
 
 def _window(snapshot: date) -> str:
@@ -1038,7 +1295,7 @@ def _trends_bullet(trends: LandscapeTrends) -> str:
 
 
 def _trend_sections(trends: LandscapeTrends) -> list[str]:
-    lines = ["## New this week", ""]
+    lines = [_ReportLines.NEW_HEADING, ""]
     new = trends.labelled(TrendLabel.NEW)
     if trends.topic_change is not None:
         change = trends.topic_change
@@ -1050,8 +1307,15 @@ def _trend_sections(trends: LandscapeTrends) -> list[str]:
         ]
     elif trends.previous_snapshot is None:
         lines += [
-            "This is the caselist's first weekly window on this topic: every position read is NEW and none "
-            "has a delta.",
+            _ReportLines.FIRST_WINDOW,
+            "",
+        ]
+    elif (partial := trends.partial(trends.previous_snapshot)) is not None:
+        lines += [
+            f"The previous window, {_window(partial.snapshot)}, is a partial base: it holds only the "
+            f"{partial.disclosures_on_topic:,} of its {partial.disclosures:,} disclosures its tournament "
+            f"entry ({_names(partial.tournaments)}) puts on this topic. Every delta below compares this "
+            "week with that part of a week, not with a whole one.",
             "",
         ]
     if new:
@@ -1067,14 +1331,14 @@ def _trend_sections(trends: LandscapeTrends) -> list[str]:
         ]
         lines.append("")
     else:
-        lines += ["No position was first read on this topic in this week's window.", ""]
+        lines += [_ReportLines.NO_POSITION_FIRST_READ, ""]
     for heading, label, direction in (
-        ("Rising", TrendLabel.RISING, "rose"),
-        ("Falling", TrendLabel.FALLING, "fell"),
+        (_TREND_HEADINGS[0], TrendLabel.RISING, "rose"),
+        (_TREND_HEADINGS[1], TrendLabel.FALLING, "fell"),
     ):
-        lines += [f"## {heading}", ""]
+        lines += [_trend_heading(heading), ""]
         if trends.previous_snapshot is None:
-            lines += ["No trend is drawn: there is no earlier window on this topic to compare with.", ""]
+            lines += [_ReportLines.NO_TREND_DRAWN, ""]
             continue
         rows = sorted(trends.labelled(label), key=lambda row: (-abs(row.delta_points or 0), row.position_id))
         rule = (
@@ -1204,6 +1468,30 @@ def render_schools_csv(view: SchoolView, metadata: Mapping[str, str]) -> str:
     )
 
 
+def render_school_rounds_csv(view: SchoolView, metadata: Mapping[str, str]) -> str:
+    """school_rounds.csv: the header block, then one row per team, position and round (`v1-e32-t54`)."""
+    return _csv(
+        {**metadata, "shows": _SCHOOL_ROUNDS_SHOWS},
+        "school_rounds",
+        SCHOOL_ROUND_COLUMNS,
+        (
+            (
+                line.school,
+                line.team_code,
+                line.position_id,
+                line.stance.value,
+                line.side.value,
+                line.tournament or "",
+                line.round_label or "",
+                line.snapshot.isoformat(),
+                str(line.rounds_in_file),
+                view.team_page(line) or "",
+            )
+            for line in view.round_lines
+        ),
+    )
+
+
 def render_schools_markdown(view: SchoolView, report: LandscapeReport) -> str:
     """schools.md, without the stale-data banner: the per-school view, by school (ac4), then by position."""
     header = report.header
@@ -1214,9 +1502,10 @@ def render_schools_markdown(view: SchoolView, report: LandscapeReport) -> str:
     lines = [
         f"# Positions by school: {view.caselist} through {view.snapshot.isoformat()}",
         "",
-        "This page names schools and team codes exactly as they were disclosed, and links each team's "
-        "public openCaselist page, and nothing more: no debater, and no text from anyone's files. It is for "
-        "the team only, and stays on this machine and in the private bucket.",
+        "This page names schools and team codes exactly as they were disclosed, links each team's public "
+        "openCaselist page, and names under each team's positions the tournament, round and side of each "
+        "round whose file holds it, as disclosed, and nothing more: no debater, and no text from anyone's "
+        "files. It is for the team only, and stays on this machine and in the private bucket.",
         "",
         "Every count comes from files teams disclosed to the caselist (FILE_IMPORT), not from evidence the "
         "platform has verified. A row is a team's rounds on one side that the landscape report counts as "
@@ -1231,29 +1520,121 @@ def render_schools_markdown(view: SchoolView, report: LandscapeReport) -> str:
         f"| Coach's overrides | {header.overrides_digest} |",
         f"| Schools | {view.schools:,}, with {_count(view.teams, 'team code')} |",
         f"| Team pages | {_team_pages(view)} |",
+        f"| Round lines | {_round_lines_count(view)} |",
         f"| Left out | {left_out} |",
         "",
         "## By school",
         "",
+        _ROUND_LINES_LEAD,
+        "",
     ]
-    if not view.rows:
+    if not view.rows and not view.round_lines:
         lines += ["No team read a counted position in this range.", ""]
-    for _, rows in groupby(view.rows, key=lambda row: row.school.casefold()):
-        listed = list(rows)
-        lines += [
-            f"### {_cell(listed[0].school)}",
-            "",
-            "| Team code | Side | Position | Rounds | Team page |",
-            "|---|---|---|---|---|",
-        ]
-        lines += [
-            f"| {_cell(row.team_code)} | {row.side.value} | `{row.position_id}` | {row.rounds:,} | "
-            f"{_team_page_cell(view.team_page(row))} |"
-            for row in listed
-        ]
+    rows_of = {
+        school: list(rows) for school, rows in groupby(view.rows, key=lambda row: row.school.casefold())
+    }
+    lines_of = {
+        school: list(found)
+        for school, found in groupby(view.round_lines, key=lambda line: line.school.casefold())
+    }
+    # Every heading of the file, in order, as the pilot anchors them: a team's link is its heading's.
+    anchors = Anchors()
+    anchors.add(_one_line(lines[0].removeprefix("# ")))
+    anchors.add("By school")
+    for school in sorted(
+        rows_of.keys() | lines_of.keys(), key=lambda school: _school_order(school, rows_of, lines_of)
+    ):
+        listed = rows_of.get(school, [])
+        shown = listed[0].school if listed else lines_of[school][0].school
+        anchors.add(_one_line(shown))
+        lines += [f"### {_cell(shown)}", ""]
+        if listed:
+            lines += ["| Team code | Side | Position | Rounds |", "|---|---|---|---|"]
+            lines += [
+                f"| {_cell(row.team_code)} | {row.side.value} | `{row.position_id}` | {row.rounds:,} |"
+                for row in listed
+            ]
+        else:
+            lines.append("No team of this school read a counted position.")
         lines.append("")
+        lines += _school_teams(view, listed, lines_of.get(school, []), anchors)
     lines += _by_position_section(view, report)
     return "\n".join(lines).rstrip("\n") + "\n"
+
+
+_ROUND_LINES_LEAD: Final = (
+    "Under each school's table, its teams, each with a link to its openCaselist page, or a note that it "
+    "has none, and a link to its rounds under its own heading. A team's rounds are one line per round "
+    "under each position: the positions the team reads first, in the table's order, then those it only "
+    "answers. Lines are newest snapshot first, and give the tournament and round exactly as the team's "
+    "filename gave them, the round's side, "
+    'and `reads`, or `AT` where the round\'s file answers the position. "One file for N rounds" marks a '
+    "round whose file holding the position the team disclosed for N of its rounds, so those rounds may be "
+    "one file disclosed again rather than N rounds that each read it."
+)
+_TEAM_LIST_LEAD: Final = "Each team's rounds, on a page of its own:"
+_NOT_DISCLOSED: Final = {"tournament": "no tournament disclosed", "round": "no round disclosed"}
+_LINE_START: Final = re.compile(r"^(\d+)([.)])|^([#+=-])")
+"""What, starting a list item's text, CommonMark reads as a list marker or a heading."""
+
+
+def _school_order(
+    school: str, rows_of: Mapping[str, list[SchoolRow]], lines_of: Mapping[str, list[SchoolRound]]
+) -> tuple[str, str]:
+    shown = rows_of[school][0].school if school in rows_of else lines_of[school][0].school
+    return (school, shown)
+
+
+def _round_lines_count(view: SchoolView) -> str:
+    at = sum(line.stance is RoundStance.AT for line in view.round_lines)
+    return f"{len(view.round_lines):,}: {len(view.round_lines) - at:,} reads, {at:,} AT"
+
+
+def _school_teams(
+    view: SchoolView, rows: Sequence[SchoolRow], lines: Sequence[SchoolRound], anchors: Anchors
+) -> list[str]:
+    """One school's teams: a list linking each to its openCaselist page and its rounds, then each team's
+    rounds under a `####` heading, its positions with a line per round (`v1-e32-t54`, `v1-e32-t57`).
+
+    The pilot makes a page of each team's heading (the PM's ruling of 2026-11-07), so a school's page
+    holds its table and this list, and a team's page its rounds. `anchors` is every heading of the file
+    so far, so each link is to its team's heading wherever a team code repeats another heading."""
+    by_team = {code: list(team) for code, team in groupby(lines, key=lambda line: line.team_code)}
+    teams: dict[str, SchoolRow | SchoolRound] = {code: found[0] for code, found in by_team.items()}
+    for row in rows:
+        teams.setdefault(row.team_code, row)
+    if not teams:
+        return []
+    links = [anchors.add(_one_line(code)) for code in teams]
+    out = [_TEAM_LIST_LEAD, ""]
+    for (code, first), anchor in zip(teams.items(), links, strict=True):
+        url = view.team_page(first)
+        page = "no openCaselist page" if url is None else f"[openCaselist]({url})"
+        out.append(f"- {_item(code)}: [round by round](#{anchor}), {page}")
+    out.append("")
+    for code in teams:
+        out += [f"#### {_cell(code)}", ""]
+        for (position_id, answers_only), under in groupby(
+            by_team.get(code, []), key=lambda line: (line.position_id, line.answers_only)
+        ):
+            out.append(f"- `{position_id}`" + (" (answers only)" if answers_only else ""))
+            out += [f"  - {_round_line(line)}" for line in under]
+        out.append("")
+    return out
+
+
+def _round_line(line: SchoolRound) -> str:
+    tournament = _item(line.tournament) if line.tournament else _NOT_DISCLOSED["tournament"]
+    played = _item(line.round_label) if line.round_label else _NOT_DISCLOSED["round"]
+    mark = f" (one file for {line.rounds_in_file:,} rounds)" if line.rounds_in_file > 1 else ""
+    return f"{tournament}, {played}, {line.side.value}, {line.stance.value}{mark}"
+
+
+def _item(text: str) -> str:
+    """`text` as a list item shows it: escaped as a cell is, and never read as a marker or a heading."""
+    return _LINE_START.sub(
+        lambda found: f"{found[1]}\\{found[2]}" if found[1] else f"\\{found[3]}", _cell(text)
+    )
 
 
 def _team_pages(view: SchoolView) -> str:
@@ -1327,9 +1708,9 @@ def _unclassified_section(report: LandscapeReport) -> list[str]:
     summary = report.unclassified
     threshold = f"{report.header.review_threshold:g}"
     lines = [
-        "## Unclassified",
+        _ReportLines.UNCLASSIFIED_HEADING,
         "",
-        "What this report could not count:",
+        _ReportLines.UNCLASSIFIED_LEAD,
         "",
         f"* **Cards:** {_of(summary.unclassified_cards, summary.cards)}: "
         f"{summary.unplaced_cards:,} waiting in the review queue, {summary.below_threshold_cards:,} placed "
@@ -1351,9 +1732,9 @@ def _unclassified_section(report: LandscapeReport) -> list[str]:
         )
     lines += [
         "",
-        "How affirmative rounds were identified:",
+        _ReportLines.METHODS_LEAD,
         "",
-        "| Method | Aff rounds |",
+        _ReportLines.METHOD_TABLE_HEADER,
         "|---|---|",
     ]
     lines += [
@@ -1380,7 +1761,7 @@ def _unclassified_section(report: LandscapeReport) -> list[str]:
             "| Identified another way, with a plan text under `Thus` in a file of the round naming another "
             f"aff (a control{': ' + by_method if by_method else ''}) | {transition.control_rounds:,} |",
         ]
-    lines += ["", _TITLES_NOT_READ, ""]
+    lines += ["", _ReportLines.TITLES_NOT_READ, ""]
     return lines
 
 

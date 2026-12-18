@@ -4,7 +4,7 @@ The service is the real ArticleService over the in-memory fakes (a canned fetche
 extractor, in-memory articles and blobs), registered in place of the container's `article_fetch`.
 What is tested here is the command-line surface: the exit code for each status, the output in both
 modes, `--refresh`, the arguments `--paste` needs and the attestation. The real fetcher and extractors
-over recorded responses are `tests/integration/test_fetch_cli.py`'s.
+over recorded responses are `tests/cli/test_fetch_cli.py`'s.
 
 Expected values are written by hand: the page has three paragraphs, its raw hash is SHA-256 of its
 bytes, and each failing status's reason is the access classifier's table (v1-e04-t03).
@@ -34,6 +34,7 @@ from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.settings import ArticleSettings
 from debate_core.application.snapshot_service import SnapshotService
 from debate_core.domain import AccessStatus, CitationFieldSource, ProvenanceMode
+from debate_core.domain.enums import DatePrecision
 from debate_core.retrieval.fetch_types import (
     FetchResult,
     RobotsDisallowed,
@@ -619,8 +620,6 @@ def test_paste_with_an_empty_cite_option_is_a_usage_error_and_stores_nothing(
 @pytest.mark.parametrize(
     "stated",
     [
-        "2026",
-        "2026-08",
         "August 30, 2026",
         "2026-8-30",
         "2026/08/30",
@@ -629,14 +628,102 @@ def test_paste_with_an_empty_cite_option_is_a_usage_error_and_stores_nothing(
         "2026-08-30T10:00",
     ],
 )
-def test_paste_with_a_date_that_is_not_yyyy_mm_dd_is_a_usage_error_naming_the_form(
+def test_paste_with_a_date_in_another_form_is_a_usage_error_naming_the_forms_it_may_take(
+    world: World, tmp_path: Path, stated: str
+) -> None:
+    """`2026` and `2026-08` were refused until `v1-e06-t13`; they are a year and a month now."""
+    result = paste_stating(tmp_path, "--date", stated, json_output=False)
+
+    assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+    assert "YYYY, YYYY-MM or YYYY-MM-DD" in " ".join(result.stderr.replace("│", " ").split())
+    assert world.snapshot_count() == 0
+
+
+# --------------------------------------------------------------------------------------------
+# --date as a year or a month: stored at that precision, never completed to a day (v1-e06-t13)
+# --------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("stated", "moment", "precision", "reported"),
+    [
+        (
+            "2026",
+            datetime(2026, 1, 1, tzinfo=UTC),
+            DatePrecision.YEAR,
+            {"published_at": "2026", "date_precision": "year"},
+        ),
+        (
+            "2026-08",
+            datetime(2026, 8, 1, tzinfo=UTC),
+            DatePrecision.MONTH,
+            {"published_at": "2026-08", "date_precision": "month"},
+        ),
+        ("2026-08-30", datetime(2026, 8, 30, tzinfo=UTC), DatePrecision.DAY, {"published_at": "2026-08-30"}),
+    ],
+    ids=["year", "month", "day"],
+)
+def test_paste_with_a_year_month_or_day_date_stores_and_reports_it_at_that_precision(
+    world: World,
+    tmp_path: Path,
+    stated: str,
+    moment: datetime,
+    precision: DatePrecision,
+    reported: dict[str, str],
+) -> None:
+    result = paste_stating(tmp_path, "--date", stated)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    document = envelope(result)
+    assert document["data"]["snapshot"]["stated_cite"] == {
+        "authors": [],
+        "title": None,
+        "publication": None,
+        **reported,
+    }
+    assert violations(FETCH_RESULT_SCHEMA_FILENAME, document) == []
+    [stored] = stored_snapshots(world)
+    citation = stored.stated_citation
+    assert citation is not None
+    assert (citation.published_at.value, citation.published_at.raw, citation.published_at_precision) == (
+        moment,
+        stated,
+        precision,
+    )
+    assert (citation.published_at.source, citation.published_at.verified) == (
+        CitationFieldSource.HEURISTIC,
+        False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("stated", "shown"), [("2026", "2026"), ("2026-08", "2026-08")], ids=["year", "month"]
+)
+def test_paste_with_a_year_or_a_month_date_prints_it_as_stated(
+    world: World, tmp_path: Path, stated: str, shown: str
+) -> None:
+    result = paste_stating(tmp_path, "--date", stated, json_output=False)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert f"Stated date {shown} " in " ".join(result.stdout.replace("│", " ").split()) + " "
+
+
+@pytest.mark.parametrize("stated", ["2026-13", "2026-00", "0000", "2026-8", "26", "2026-08-", "August 2026"])
+def test_paste_with_a_year_or_month_date_that_is_no_date_is_a_usage_error_naming_the_forms(
     world: World, tmp_path: Path, stated: str
 ) -> None:
     result = paste_stating(tmp_path, "--date", stated, json_output=False)
 
     assert result.exit_code == ExitCode.USAGE_ERROR, result.output
-    assert "YYYY-MM-DD" in result.stderr
+    assert "YYYY, YYYY-MM or YYYY-MM-DD" in " ".join(result.stderr.replace("│", " ").split())
     assert world.snapshot_count() == 0
+
+
+def test_the_fetch_help_names_the_three_forms_a_date_may_take() -> None:
+    result = invoke("fetch", "--help")
+
+    assert result.exit_code == ExitCode.OK
+    assert "YYYY, YYYY-MM or YYYY-MM-DD" in " ".join(result.stdout.replace("│", " ").split())
 
 
 def test_paste_cite_options_are_stored_stripped(world: World, tmp_path: Path) -> None:
@@ -708,3 +795,175 @@ def test_a_paste_stored_again_with_other_cite_options_is_a_new_copy_holding_exac
         "unchanged"
     )
     assert newer.stated_citation is not None and not newer.stated_citation.title.is_present, "nothing merged"
+
+
+# --------------------------------------------------------------------------------------------
+# --paste with --reported-status: the access status of the user's own copy, as reported (v1-e04-t09)
+# --------------------------------------------------------------------------------------------
+# Written by hand: the statuses a user may report about their own copy, and the ones they may not.
+# ACCESSIBLE says the platform retrieved the text; UNKNOWN is what no report is; the others describe
+# the platform's own fetcher (its robots rule, a bot wall, its extractor, a transport failure).
+
+REPORTABLE = ("PAYWALLED", "NOT_FOUND")
+NOT_REPORTABLE = ("ACCESSIBLE", "UNKNOWN", "BLOCKED", "ROBOTS_DISALLOWED", "UNSUPPORTED_TYPE", "ERROR")
+
+
+def flat(text: str) -> str:
+    """Rich wraps help and panels at the terminal's width; compare words, not line breaks."""
+    return " ".join(text.replace("│", " ").split())
+
+
+@pytest.mark.parametrize("status", REPORTABLE)
+def test_paste_with_a_reported_status_stores_it_on_the_user_supplied_snapshot_and_reports_it_in_json(
+    world: World, tmp_path: Path, status: str
+) -> None:
+    result = paste_stating(tmp_path, "--reported-status", status)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    data = envelope(result)["data"]
+    assert (data["access_status"], data["snapshot"]["access_status"]) == (status, status)
+    assert (data["provenance_mode"], data["snapshot"]["provenance_mode"], data["fetched"]) == (
+        "USER_SUPPLIED",
+        "USER_SUPPLIED",
+        False,
+    )
+    (stored,) = stored_snapshots(world)
+    assert (stored.access_status, stored.provenance_mode) == (
+        AccessStatus(status),
+        ProvenanceMode.USER_SUPPLIED,
+    )
+    assert world.fetcher.requested_urls == []
+    assert SENTINEL not in result.stdout + result.stderr
+
+
+def test_paste_with_a_reported_status_prints_it_in_the_panel_as_reported(
+    world: World, tmp_path: Path
+) -> None:
+    result = paste_stating(tmp_path, "--reported-status", "PAYWALLED", json_output=False)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert "Access status PAYWALLED, as you reported it; not checked" in flat(result.stdout)
+    assert "USER_SUPPLIED" in result.stdout
+
+
+def test_paste_without_a_reported_status_stores_and_prints_unknown(world: World, tmp_path: Path) -> None:
+    result = paste_stating(tmp_path, json_output=False)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert "Access status UNKNOWN, none reported" in flat(result.stdout)
+    (stored,) = stored_snapshots(world)
+    assert stored.access_status is AccessStatus.UNKNOWN
+
+
+def test_paste_reported_status_is_taken_in_any_case(world: World, tmp_path: Path) -> None:
+    data = envelope(paste_stating(tmp_path, "--reported-status", "paywalled"))["data"]
+
+    assert data["snapshot"]["access_status"] == "PAYWALLED"
+
+
+@pytest.mark.parametrize("value", [*NOT_REPORTABLE, "PUBLISHER_RETRIEVED", "USER_SUPPLIED", "paywall", ""])
+def test_paste_with_a_status_outside_the_list_is_a_usage_error_naming_the_list_and_stores_nothing(
+    world: World, tmp_path: Path, value: str
+) -> None:
+    result = paste_stating(tmp_path, "--reported-status", value, json_output=False)
+
+    assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+    message = flat(result.stderr)
+    assert "--reported-status" in message
+    assert "PAYWALLED or NOT_FOUND" in message
+    assert world.snapshot_count() == 0
+    assert world.fetcher.requested_urls == []
+
+
+def test_paste_with_a_status_outside_the_list_in_json_is_the_usage_error_envelope(
+    world: World, tmp_path: Path
+) -> None:
+    result = paste_stating(tmp_path, "--reported-status", "ACCESSIBLE")
+
+    assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+    error = envelope(result)["error"]
+    assert (error["code"], error["exit_code"]) == ("USAGE_ERROR", ExitCode.USAGE_ERROR)
+    assert "PAYWALLED or NOT_FOUND" in error["message"]
+    assert world.snapshot_count() == 0
+
+
+def test_a_reported_status_without_paste_is_a_usage_error_and_fetches_nothing(world: World) -> None:
+    world.fetcher.add(URL, BODY)
+
+    result = invoke("fetch", URL, "--reported-status", "PAYWALLED")
+
+    assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+    assert "--reported-status goes with --paste" in flat(result.stderr)
+    assert world.fetcher.requested_urls == []
+    assert world.snapshot_count() == 0
+
+
+def test_paste_with_a_reported_status_but_no_attestation_stores_nothing_and_exits_one(
+    world: World, tmp_path: Path
+) -> None:
+    pasted = write_text(tmp_path, BODY.decode())
+
+    result = invoke(
+        "--json", "fetch", "--paste", str(pasted), "--source-url", URL, "--reported-status", "PAYWALLED"
+    )
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    assert envelope(result)["error"]["code"] == "USER_TEXT_NOT_ATTESTED"
+    assert world.snapshot_count() == 0
+
+
+def test_the_fetch_help_names_each_status_a_paste_may_report_and_what_it_attests() -> None:
+    result = invoke("fetch", "--help")
+
+    help_text = flat(result.stdout)
+    assert "--reported-status" in help_text
+    assert "PAYWALLED: you read it through a subscription, a library login or a registration" in help_text
+    assert "NOT_FOUND: the page at --source-url no longer resolves" in help_text
+    assert "Without it, UNKNOWN" in help_text
+
+
+# A snapshot is immutable, so the reported status is part of the copy, as the stated cite is: identical
+# text with no --reported-status, or with the newest copy's own, reuses that copy and its status; with
+# another it is a new copy holding that status, and the newest copy is the one `cut --from-paste` reads.
+
+
+def test_a_paste_stored_again_without_a_reported_status_keeps_the_newest_copys(
+    world: World, tmp_path: Path
+) -> None:
+    first = envelope(paste_stating(tmp_path, "--reported-status", "PAYWALLED"))["data"]["snapshot"]
+
+    again = envelope(paste_stating(tmp_path))["data"]
+
+    assert (again["snapshot"]["snapshot_id"], again["snapshot"]["reused"]) == (first["snapshot_id"], True)
+    assert (again["access_status"], again["snapshot"]["access_status"]) == ("PAYWALLED", "PAYWALLED")
+    assert world.snapshot_count() == 1
+
+
+def test_a_paste_stored_again_with_the_same_reported_status_reuses_the_copy(
+    world: World, tmp_path: Path
+) -> None:
+    first = envelope(paste_stating(tmp_path, "--reported-status", "NOT_FOUND"))["data"]["snapshot"]
+
+    again = envelope(paste_stating(tmp_path, "--reported-status", "NOT_FOUND"))["data"]["snapshot"]
+
+    assert (again["snapshot_id"], again["reused"]) == (first["snapshot_id"], True)
+    assert world.snapshot_count() == 1
+
+
+def test_a_paste_stored_again_with_another_reported_status_is_a_new_copy_holding_it(
+    world: World, tmp_path: Path
+) -> None:
+    first = envelope(paste_stating(tmp_path))["data"]["snapshot"]
+
+    again = envelope(paste_stating(tmp_path, "--reported-status", "PAYWALLED"))["data"]
+
+    assert again["snapshot"]["snapshot_id"] != first["snapshot_id"]
+    assert (again["snapshot"]["reused"], again["access_status"]) == (False, "PAYWALLED")
+    older, newer = stored_snapshots(world)
+    assert (older.snapshot_id, older.access_status) == (first["snapshot_id"], AccessStatus.UNKNOWN), (
+        "unchanged"
+    )
+    assert (newer.access_status, newer.provenance_mode) == (
+        AccessStatus.PAYWALLED,
+        ProvenanceMode.USER_SUPPLIED,
+    )

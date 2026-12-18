@@ -13,6 +13,7 @@ paragraphs and written down (working agreement 6).
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Final
 
@@ -60,6 +61,7 @@ from debate_core.domain import (
 )
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
 from debate_core.domain.model_contracts import ModelProvider, TaskClass
+from debate_core.evidence.card_types import CardType
 from debate_core.evidence.selection_contract import (
     GeneratedCardMarkup,
     GeneratedCardSelection,
@@ -406,8 +408,8 @@ async def test_the_verified_card_records_the_model_prompt_and_parameters_of_both
     stored = await world.cards.get(result.card.card_id)
     assert stored.generated_by == result.metadata
     assert [(m.prompt_id, m.prompt_version) for m in stored.generated_by] == [
-        ("card.select", "1.0.0"),
-        ("card.markup", "1.0.0"),
+        ("card.select", "1.1.0"),
+        ("card.markup", "1.1.0"),
     ]
     for metadata in stored.generated_by:
         assert metadata.model_id == "fake-fixture-model"
@@ -458,6 +460,43 @@ async def test_the_model_is_asked_for_the_need_within_its_argument_before_a_veri
     assert [prompt.prompt_id for prompt in world.router.calls] == ["card.select", "card.markup"]
     assert world.router.calls[0].variables["research_need"] == f"{NEWS_ARGUMENT}: {NEWS_NEED}"
     assert str(world.router.calls[0].variables["numbered_snapshot"]).startswith("[P1] A private laboratory")
+
+
+class CardTypeSpy:
+    """The production selector, keeping the card type each selection was asked with (v1-e09-t17)."""
+
+    def __init__(self, inner: CardSelector) -> None:
+        self.inner = inner
+        self.card_types: list[CardType | None] = []
+
+    async def select(
+        self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
+    ) -> GeneratedCardSelection:
+        self.card_types.append(card_type)
+        return await self.inner.select(loaded, research_need, card_type)
+
+    async def mark_up(
+        self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
+    ) -> GeneratedCardMarkup:
+        return await self.inner.mark_up(loaded, selected, research_need)
+
+
+def test_a_request_is_cut_for_no_card_type_unless_given_one() -> None:
+    assert CutRequest(snapshot_id=SNAPSHOT, need="a need", owner_id=STUDENT).card_type is None
+
+
+@pytest.mark.parametrize("card_type", [None, CardType.LINK, CardType.KRITIK])
+async def test_the_request_s_card_type_is_the_one_card_select_is_asked_with(
+    card_type: CardType | None,
+) -> None:
+    plain = CardWorld()
+    spy = CardTypeSpy(CardSelector(StructuredOutputGuard(plain.router, plain.registry)))
+    world = CardWorld(plain.router.inner, selector=spy)
+    source = await world.add_page("news-article")
+
+    await world.card_service.cut_card(replace(news_request(source.snapshot.snapshot_id), card_type=card_type))
+
+    assert spy.card_types == [card_type]
 
 
 # =============================================================================================
@@ -529,7 +568,7 @@ async def test_a_selection_the_guard_refused_is_saved_unverified_with_model_outp
         (CardFailureReason.EVIDENCE_UNVERIFIED, ReasonCode.CARD_INCOMPLETE),
     ]
     assert result.reasons[0].detail == (
-        "card.select@1.0.0 was refused after 2 attempt(s): paragraph_out_of_bounds"
+        "card.select@1.1.0 was refused after 2 attempt(s): paragraph_out_of_bounds"
     )
     assert (card.evidence_text, card.spans, card.generated_by, card.tag) == ("", (), (), NEWS_NEED)
     assert card.snapshot_id == source.snapshot.snapshot_id
@@ -548,7 +587,7 @@ async def test_a_markup_the_guard_refused_is_saved_unverified_holding_the_snapsh
         (CardFailureReason.EVIDENCE_UNVERIFIED, ReasonCode.CARD_INCOMPLETE),
     ]
     assert result.reasons[0].detail == (
-        "card.markup@1.0.0 was refused after 2 attempt(s): highlight_not_underlined"
+        "card.markup@1.1.0 was refused after 2 attempt(s): highlight_not_underlined"
     )
     assert card.evidence_text == SEGMENT_ONE + SEGMENT_TWO
     assert (card.spans, card.tag) == ((), NEWS_TAG)
@@ -562,8 +601,10 @@ class SelectionOffTheEnd:
         self.inner = inner
         self.marked_up = False
 
-    async def select(self, loaded: LoadedSnapshot, research_need: str) -> GeneratedCardSelection:
-        selected = await self.inner.select(loaded, research_need)
+    async def select(
+        self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
+    ) -> GeneratedCardSelection:
+        selected = await self.inner.select(loaded, research_need, card_type)
         passages = (SelectedPassage(first_paragraph=9, last_paragraph=9),)
         return selected.evolve(selection=selected.selection.evolve(passages=passages))
 
@@ -580,8 +621,10 @@ class MarkupAcrossTheCut:
     def __init__(self, inner: CardSelector) -> None:
         self.inner = inner
 
-    async def select(self, loaded: LoadedSnapshot, research_need: str) -> GeneratedCardSelection:
-        return await self.inner.select(loaded, research_need)
+    async def select(
+        self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
+    ) -> GeneratedCardSelection:
+        return await self.inner.select(loaded, research_need, card_type)
 
     async def mark_up(
         self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
@@ -811,9 +854,11 @@ VERIFIER_CODE_TO_REASON: Final = {
     ReasonCode.MANUAL_EDIT: CardFailureReason.EVIDENCE_UNVERIFIED,
     ReasonCode.BODY_CARD_MISSING: CardFailureReason.EVIDENCE_UNVERIFIED,
     ReasonCode.BODY_CARD_NOT_IN_MANIFEST: CardFailureReason.EVIDENCE_UNVERIFIED,
+    ReasonCode.HIDDEN_CUT: CardFailureReason.EVIDENCE_UNVERIFIED,
 }
-"""Every verifier code and the card failure it becomes, written out by hand. The last five are
-`verify`'s, never the verifier's (`v1-e03-t06`, `v1-e06-t07`); a card cut here never carries them."""
+"""Every verifier code and the card failure it becomes, written out by hand. The last six are
+`verify`'s, never the verifier's (`v1-e03-t06`, `v1-e06-t07`, `v1-e06-t17`); a card cut here never
+carries them."""
 
 
 @pytest.mark.parametrize("code", list(ReasonCode))

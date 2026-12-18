@@ -853,6 +853,30 @@ URL is refused exactly as in step 8. Repeat step 9 with prod's names.
 No account is made in the prod pool here. Students' accounts are the coach's, with `tub users add`
 ([the accounts guide](../guides/evidence-search-accounts.md)).
 
+**Applied in prod, 2026-11-03**, after promotion #810 (`main` at `3f827613`), each plan read by the PM:
+
+* Prod's `owner.auto.tfvars` gained the deployer and accounts lines first (the `grep -c -E` check: 2).
+  The read-only plan: `106 to add, 6 to change, 0 to destroy`, nothing replaced, and two account
+  assignments, both new (the pilot's deployers and accounts). Besides the pilot it carried an idle
+  copy of the cloud run's shell (no task definition and no schedule, as no prod image is set) and
+  Bedrock's invoker set with nobody assigned.
+* **11a:** the repository alone, `1 added`. **11b:** the image for `3f827613` pushed as `debate-admin`
+  (`sha256:29dda1fe…`), the function not yet there, as expected.
+* **11c:** a fresh plan matched the read one less the repository (`105 to add, 6 to change, 0 to
+  destroy`) and was applied as a saved plan. It stopped at `aws_cognito_user_pool.pilot` with SES's
+  identity not yet verified, after creating 85 resources, as dev's first apply did. Once
+  `VerifiedForSendingStatus` read `True`, a fresh plan of the remaining `20 to add` was read and
+  applied, and the plan after it said `No changes`.
+* **11d:** the audit log group's deletion protection (`400 True`), managed-login branding (`True`),
+  the login domain `ACTIVE`, version 2, `TLS_V1_2_2021`; prod's cookie keys generated fresh, version
+  2, two 32-byte keys.
+* **11e:** deployed as TubDeployer (image `sha256:e26ab269…`): `302 private, no-store` to
+  `auth.tub.wfbdebate.com`, the five security headers and no `x-robots-tag`, and the function URL
+  `403` twice.
+
+When a saved plan's apply stops partway, the saved plan is stale: plan again, read it, and apply
+the new one; never rerun the old file.
+
 ## Step 12 — The web-filter request to school IT
 
 School IT allows the prod hostnames and nothing else (ADR-0019 (a) 7): the pilot host, the login
@@ -1202,26 +1226,62 @@ Record the result in the session report or `docs/data/evidence-search-pilot.md`.
 
 The removal runbook's procedure, with `--source` and the exercise id `RM-2026-91` (exercise ids run
 from 90, [the register](../data/caselist-removal-requests.md)), on this Mac's own data directory: in
-bucket mode the removal restores the run's state first. **The dry run decides whether to go on.** The
-run's state was saved by the cloud run, which never saw the seed's week (the seed went in through the
-copy), so read the plan before anything else.
+bucket mode the removal restores the run's state first. Run it from a build carrying `v1-e30-t33`
+(`$WT` on `dev` after it merged): since that task a whole-file removal reaches only the version
+directories that hold the file's parsed file, and rewrites their aggregates in place, so nothing is
+rebuilt afterwards. **The dry run decides whether to go on.** The run's state was saved by the cloud
+run, which never saw the seed's week (the seed went in through the copy), so read the plan before
+anything else.
 
-**Operator command** (expected runtime seconds)
+**Operator command** (expected runtime seconds; reads only)
 Where: `$WT`, a new window, so `COPY` and no other variable is set
 ```bash
 REMOVE_SHA=b3afe1c4f57df962b3200ec08b3d1efe023c0243a9b31154f787348864036fa8
-if env | grep -q '^DEBATE_'; then
-  echo "STOP: DEBATE_ overrides are set in this shell"
+PULL=$(pgrep -fl 'debate-research( --json)? caselist pull')
+OVERRIDES=$(env | grep '^DEBATE_' | cut -d= -f1 | tr '\n' ' ')
+if [[ -n "$PULL" || -n "$OVERRIDES" || "$(date +%u)" = 3 ]]; then
+  echo "STOP: a pull is running, a DEBATE_ override is set, or it is Wednesday"
 else
+  aws sso login --profile debate-dev-evidence
   cd "$WT" && DEBATE_ENV=dev uv run debate-research caselist remove --source "$REMOVE_SHA" --request RM-2026-91 --reason POLICY
 fi
 ```
-Go on only if **WILL BE REMOVED** lists that one file, with its object under `raw/caselist/testcl26/`
-and its parsed files under `parsed/testcl26/`, and **SHARED, KEPT** nothing. If the plan does not
-find the file, stop: publish the teardown (J9), delete the copy (J10), and take the plan to the PM.
-Then the removal runbook's [step 5](caselist-removal.md#step-5--execute-in-dev), the same flags with
-`--execute`, and its [P1b](caselist-removal.md#p1b--right-after-done-rebuild-the-parsed-stores-aggregates)
-for each caselist the plan listed, `testcl26` among them. Note the time `DONE` printed. Add
+Go on only if all of these hold:
+
+- **WILL BE REMOVED** lists that one file, with its object under `raw/caselist/testcl26/` and its
+  parsed file under `parsed/testcl26/2026.10.27-docx-7/`, and **SHARED, KEPT** lists nothing.
+- **AGGREGATES REWRITTEN WITHOUT THE REMOVED ROWS** lists exactly three tables, all `bucket`, all
+  under `parsed/testcl26/2026.10.27-docx-7/`: `index.jsonl` *rewritten (-1 of 3 row(s), ...)*,
+  `failures.jsonl` *holds none: left as it is*, and `occurrences.jsonl` *rewritten (-2 of 4 row(s),
+  ...)*. Those counts are the seed's: three files, and four occurrence rows, two of them the removed
+  file's. No `here` line, since this Mac's own store never held the seed, and no other caselist or
+  version directory. Write down each table's bytes: the PM records them.
+- No *AGGREGATES DELETED IN RETIRED VERSION DIRECTORIES* section, and no *UNREADABLE* line.
+
+If the plan does not find the file, or lists any other aggregate, stop: publish the teardown (J9),
+delete the copy (J10), and take the plan to the PM. Otherwise the execution, the same flags with
+`--execute`, which is the removal runbook's [step 5](caselist-removal.md#step-5--execute-in-dev):
+
+**Operator command** (expected runtime about a minute; removes, and cannot be undone)
+Where: the same window as the dry run
+```bash
+REMOVE_SHA=b3afe1c4f57df962b3200ec08b3d1efe023c0243a9b31154f787348864036fa8
+PULL=$(pgrep -fl 'debate-research( --json)? caselist pull')
+OVERRIDES=$(env | grep '^DEBATE_' | cut -d= -f1 | tr '\n' ' ')
+if [[ -n "$PULL" || -n "$OVERRIDES" || "$(date +%u)" = 3 ]]; then
+  echo "STOP: a pull is running, a DEBATE_ override is set, or it is Wednesday"
+else
+  aws sso login --profile debate-dev-evidence
+  aws sso login --profile debate-dev-evidence-removal
+  cd "$WT" && DEBATE_ENV=dev DEBATE_REMOVAL_PROFILE=debate-dev-evidence-removal uv run debate-research caselist remove --source "$REMOVE_SHA" --request RM-2026-91 --reason POLICY --execute
+fi
+```
+Success looks like `DONE in dev`, then *Parsed store: 2 aggregate(s) rewritten without 3 row(s); 0
+in retired directories deleted. Nothing is to be rebuilt.* Then the removal runbook's
+[P1b](caselist-removal.md#p1b--right-after-done-the-aggregates-were-rewritten-and-nothing-is-rebuilt),
+the check, with no parse: its block for `parsed/testcl26/2026.10.27-docx-7/occurrences.jsonl`
+prints `0`. `RUN_LOCK_HELD`: a cloud run is going; wait for it and run the execution again. Any
+`INCOMPLETE`: run the same execution again, and tell the PM. Note the time `DONE` printed. Add
 `RM-2026-91` to the register as an operator exercise, as `RM-2026-90` is.
 
 ### J8 — Five minutes after `DONE`: the card is gone
@@ -1351,6 +1411,67 @@ fields @timestamp, @message
 Record each as [docs/data/evidence-search-pilot.md](../data/evidence-search-pilot.md) asks: dev after
 the journey, and prod after the beta's first week.
 
+### The first search after a cold start (`v1-e39-t32`)
+
+What a student waits for on the first search an environment answers, measured on the function
+itself. The wait is the server's: a Chromebook waits for one HTML response, as any device does
+(ADR-0019 (c) 8). It has two cases:
+
+* **(i) the first search after sign-in.** The environment has already started on the sign-in or the
+  empty search page, so the search waits for the index load, the query and the render: its
+  request's `Duration` in the `REPORT` line.
+* **(ii) a search that is a new environment's first request.** That is the classroom's case: students
+  searching at the same moment make Lambda start new environments. The search also waits for the
+  cold start, the same `REPORT` line's `Init Duration`.
+
+Since `v1-e39-t32` the holder writes a second line after each load,
+`search index <id> load parts: manifest <n> ms, reading the object <n> ms, gunzip <n> ms, object sha256 <n> ms, file sha256 <n> ms, file writes <n> ms, open <n> ms`.
+*Reading the object* is the wait for the bucket's chunks; the rest is the function's own work, one
+step after another in one thread, so the parts add up to the load. An image built before that task
+writes no parts line; the round still measures the wait.
+
+`scripts/first_search_wait.py` reads one round's events from a file, pairs each environment's first
+load with its own `REPORT` line, and prints, per environment, the case, the cold start, the load and
+its parts, the query, and the first search against (c) 7's 8 s, with the load per GB of SQLite and
+both projected to the weekly warning's 1,700,000,000 bytes. It prints figures and the index id, never
+a log line, a stream or a request id, and makes no AWS call. It exits 0 when it measured a first
+search, 1 when the round was warm or unfinished, and 2 when the file is not one read's events.
+
+A round is two blocks, with the searches between them. It needs an environment with no index yet:
+start it right after a deploy (Step 8's own health check starts the environment that serves sign-in),
+or when nobody has used the pilot for at least an hour. A warm round says so, and is run again later.
+Each round costs well under a cent: two environments' cold loads, about 56 GB-s of arm64 compute, in
+the free tier, plus a few small bucket reads and one log read.
+
+**Operator command** (expected runtime about a second)
+Where: your Mac, anywhere
+```bash
+cd "${HOME}"; date -u +%s > "${HOME}/first-search-start-seconds"; echo "start $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+```
+Success looks like a `start` line. Then, in Chrome:
+
+1. Open the pilot (`https://tub.dev.wfbdebate.com/` on dev) and sign in.
+2. Open a second tab on its `/search` page.
+3. Open DevTools' Network panel in tab 1, and search `nuclear war` there.
+4. Within three seconds, while tab 1 is still waiting, search `climate change` in tab 2. An
+   environment answers one request at a time, so tab 2's search starts a new one (case (ii)).
+5. When both result pages are shown, note tab 1's search request's *Waiting for server response* and
+   its total, from the request's Timing tab.
+
+**Operator command** (expected runtime a few seconds; read-only)
+Where: `$WT`, a checkout that holds `scripts/first_search_wait.py`
+```bash
+cd "$WT"; S="$(cat "${HOME}/first-search-start-seconds")"; J="$(mktemp)"; aws logs filter-log-events --profile debate-admin --region us-east-1 --log-group-name debate-dev-tub-app --start-time "$((S * 1000))" --output json > "${J}" && uv run scripts/first_search_wait.py "${J}"; echo "exit $?"; rm -f "${J}"
+```
+Success looks like `exit 0`, two `Environment` sections, one `(case i)` and one `(case ii)`, and
+`First searches measured: 2`. `exit 1` with `No first search in this window` means the round was warm:
+wait an hour without using the pilot, then run both blocks again. On prod, read
+`debate-prod-tub-app` with a profile that reads the prod account's logs.
+
+Record each environment's lines, with the date, the image's digest and tab 1's DevTools figures, in
+[the first-search table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start). They
+hold no card, school or team.
+
 ## Promoting the pilot to prod
 
 The prod work is spread over several tasks' operator follow-ups. This is the one list, in order,
@@ -1373,25 +1494,47 @@ real run, in a window with no leftover `DEBATE_*` override.
    cover it.
 5. **Prod's suppression list exists** in the prod bucket, by the check `v1-e39-t07`'s runbook
    section gives. If it does not, create it as that section says before anything is published.
-6. **Prod's parsed store is current.** Not from the Mac's dev data directory, which since the
-   cutover no longer holds the weeks the cloud ran (PM ruling 2026-11-01, `v1-e39-t10` Q3): from a
-   working copy restored from the dev bucket, published to prod as
+6. **A second promotion of `dev` to `main`, carrying the installed parser.** Item 1's promotion
+   (#810, `main` at `3f827613`) carries `2026.10.27-docx-7`, and dev's parsed store and index move to
+   `2026.11.03-docx-9` with Wednesday 2026-11-11's run. Download works only when prod's function and
+   prod's index are at the same parser version, so prod's function is deployed from a `main` that
+   carries the parser of the parsed store item 7 publishes (the PM's ruling of 2026-11-06,
+   `v1-e40-t16`). Promote as item 1 does, after dev's run at the new version has recorded. Prod has
+   no accounts yet, so nothing is gained by publishing before it with Download off.
+7. **Prod's parsed store is current**: `2026.11.03-docx-9` for `hsld26`, `hspolicy26`, `hspf26` and
+   `openev`. It is published by
    [the cutover runbook's "Until the promotion"](caselist-cutover.md#until-the-promotion-prod-is-published-by-hand)
-   publishes by hand. It refuses if prod's suppression list stops anything the aggregates name, and
-   then the store is rebuilt with `--publish` instead.
-7. **Prod's first index**, built by `tub index build` from that same restored copy, checked against
-   dev's current manifest as [the journey's J5](#the-signed-in-journey-on-dev) checks it (each
-   store's `occurrences_sha256`, the suppression list's sha256), then published against prod, and its
-   `current.json` read back. The copy is deleted afterwards (data-use policy 1.18).
-8. **`v1-e39-t07`'s prod removal exercise**, with a synthetic source, then the aggregate rebuild its
-   runbook section gives, judged by `Sources` equal to `Skipped` and above zero.
-9. **Retire the superseded parsed directories in prod** (`2026.09.20-docx-1`, `2026.10.10-docx-2`,
-   `2026.10.12-docx-3`, `2026.10.18-docx-5`) by [the retention runbook](parsed-store-retention.md)'s
-   step 3, and record the counts in `docs/data/parsed-card-store.md`.
-10. **Step 12**, the request to school IT, with prod's hostnames only.
-11. **The coach creates the beta's prod accounts.** The two debaters who used dev on 2026-10-22 get
+   (`v1-e40-t16`), from a working copy restored from the dev bucket after dev's first weekly run at
+   that version. It is dev's directory as restored, sent with `caselist parse --publish-only` and
+   never parsed on the Mac. Each store's occurrence digest equals dev's index's, by that section's
+   step 4. Not from the Mac's dev data directory, which since the cutover no longer holds the weeks
+   the cloud ran (PM ruling 2026-11-01, `v1-e39-t10` Q3). A restore brings back the installed build's
+   parser version alone, so this waits until dev's bucket holds it for every weekly caselist: that
+   section's checks say `PARSED STORE AND INDEX: go on`. Prod never holds `docx-7`. A refusal from
+   prod's suppression list is a stop for the PM, never a rebuild in the copy.
+8. **Prod's first index**, built by `tub index build` from that same restored copy in the same session,
+   and checked against dev's current manifest (that section's step 4: each store's
+   `occurrences_sha256` and counts, the suppression list's sha256). It is published straight after
+   prod's function is deployed from item 6's `main`, by [step 11e](#step-11--prod), and its
+   `current.json` is read back (that section's step 7). The copy is deleted afterwards (data-use
+   policy 1.18).
+9. **`v1-e39-t07`'s prod removal exercise**, with a synthetic source, from a build carrying
+   `v1-e30-t33`: no aggregate is rebuilt afterwards. The check is the removal runbook's
+   [P1b](caselist-removal.md#p1b--right-after-done-the-aggregates-were-rewritten-and-nothing-is-rebuilt),
+   with prod's names: the `DONE` line's count of rewritten aggregates equals the plan's, and each
+   rewritten table names the file in no row.
+10. **Retire the superseded parsed directories in prod** (`2026.09.20-docx-1`, `2026.10.10-docx-2`,
+   `2026.10.12-docx-3`, `2026.10.18-docx-5` and `2026.10.20-docx-6`) by
+   [the retention runbook](parsed-store-retention.md)'s step 3, judged by a build at
+   `2026.11.03-docx-9`, and record the counts in `docs/data/parsed-card-store.md`. **After item 7**: a
+   directory is superseded only when the bucket holds the installed build's version for that
+   caselist, so before item 7 every directory reads `not yet superseded` (prod's dry run of
+   2026-11-03, on `docx-7`, with `docx-6` the newest there). These are the five versions, 20
+   directories, of that dry run.
+11. **Step 12**, the request to school IT, with prod's hostnames only.
+12. **The coach creates the beta's prod accounts.** The two debaters who used dev on 2026-10-22 get
     new prod accounts; dev accounts are never carried over.
-12. **Ask AWS for a higher Lambda bandwidth quota** for the prod function, as ADR-0019 (c) 7's
+13. **Ask AWS for a higher Lambda bandwidth quota** for the prod function, as ADR-0019 (c) 7's
     revisit trigger says, before the gzipped index reaches 400,000,000 bytes (about 5 s of cold
     start at the 625 Mbps cap). On 2026-10-22 it was 314,054,035 bytes and growing about 11.6% a
     week, so about three weeks out. AWS takes time to answer, so the request goes in at the
@@ -1401,7 +1544,11 @@ real run, in a window with no leftover `DEBATE_*` override.
     prod; AWS opened a support case for it. The gzip object was 318,115,067 bytes that day. Check
     it with `aws service-quotas get-requested-service-quota-change --request-id <id>`, the id in
     `v1-e39-t10`'s report, and tick this item when it reads `APPROVED`.
-13. **The weekly run's home moves to prod**, by
+14. *(PM note 2026-11-13.)* This item may follow the start of the coach's beta: the beta searches an
+    index published once by hand (items 7 and 8), and the weekly run's move is the largest single
+    piece of the promotion. It is done before Wednesday 2026-11-25's run, never on a Wednesday, and
+    before the student pilot starts.
+    **The weekly run's home moves to prod**, by
     [the cutover runbook's "At the pilot's promotion"](caselist-cutover.md#at-the-pilots-promotion-the-runs-home-moves-to-prod),
     once prod's run is applied and prod's lock is seeded. Dev's lock is then held for good by
     `DEBATE_ENV=dev debate-research caselist move-run-home --execute` (`v1-e40-t11`), after its dry run
@@ -1416,9 +1563,9 @@ real run, in a window with no leftover `DEBATE_*` override.
 
 On prod, after every item of [Promoting the pilot to prod](#promoting-the-pilot-to-prod) is ticked in
 [docs/data/evidence-search-pilot.md](../data/evidence-search-pilot.md), `v1-e39-t07`'s prod removal
-exercise (item 8) and prod's suppression list (item 5) among them. Not before: the beta is the
+exercise (item 9) and prod's suppression list (item 5) among them. Not before: the beta is the
 first time anyone but the maintainer uses prod. The coach runs it with the beta's testers, in prod
-accounts the coach made (item 11); the two debaters who used dev on 2026-10-22 get new prod accounts,
+accounts the coach made (item 12); the two debaters who used dev on 2026-10-22 get new prod accounts,
 never their dev ones.
 
 The record is counts and yes or no, never a name, a username, a screenshot with a name in it, or a
@@ -1551,11 +1698,16 @@ ENV=prod
 BUCKET=$(AWS_PROFILE=debate-admin terraform -chdir="infrastructure/envs/$ENV" output -raw evidence_bucket_name)
 KEY_ARN=$(AWS_PROFILE=debate-admin terraform -chdir="infrastructure/envs/$ENV" output -raw evidence_kms_key_arn)
 aws sso login --profile "debate-$ENV-evidence-removal"
+EMPTY=$(mktemp)
 aws s3api put-object --profile "debate-$ENV-evidence-removal" --bucket "$BUCKET" \
-  --key manifests/_suppression/suppression-list.jsonl --body /dev/null \
+  --key manifests/_suppression/suppression-list.jsonl --body "$EMPTY" \
   --server-side-encryption aws:kms --ssekms-key-id "$KEY_ARN" --if-none-match '*'
+rm "$EMPTY"
 ```
-Success looks like an `ETag` and `"ServerSideEncryption": "aws:kms"`. `--if-none-match '*'` makes
+Success looks like an `ETag` and `"ServerSideEncryption": "aws:kms"`. The body is an empty temporary
+file because the AWS CLI takes only a regular file there: `/dev/null` is refused with `Blob values
+must be a path to a file` before anything is sent (prod, 2026-11-03). Prod's list was created this way
+on 2026-11-03: 0 bytes, `aws:kms` with prod's key, written by the takedown role. `--if-none-match '*'` makes
 S3 refuse the write with `PreconditionFailed` if a list appeared in the meantime, so an existing
 list is never replaced.
 
@@ -1807,7 +1959,7 @@ matched exactly as typed until format 2 is published again. Nothing breaks, beca
 reads both, but the move is undone.
 
 **In prod** the order is the same, at the promotion: the prod function (step 11's deploy) before
-prod's first format 2 index ([Promoting the pilot to prod](#promoting-the-pilot-to-prod), item 7).
+prod's first format 2 index ([Promoting the pilot to prod](#promoting-the-pilot-to-prod), item 8).
 
 ## Moving the index to format 3
 
@@ -1877,8 +2029,8 @@ one, open its page signed in, and once it lists the camp's files add the word to
 `openev` section in a task.
 
 **In prod** the order is the same, at the promotion: the prod function (step 11's deploy) before
-prod's first format 3 index ([Promoting the pilot to prod](#promoting-the-pilot-to-prod), item 7),
-and before the weekly run's home moves to prod with an image that builds one (item 13).
+prod's first format 3 index ([Promoting the pilot to prod](#promoting-the-pilot-to-prod), item 8),
+and before the weekly run's home moves to prod with an image that builds one (item 14).
 
 ## Download .docx and the cart
 
@@ -2169,6 +2321,47 @@ kind you opened, and `"caselist":"hspolicy26"` with the snapshot's date (none on
 page). Record the deploy digest and these results in [What to record](#what-to-record). A `503` on
 every landscape page after the deploy means the apply has not reached the role: check step 9.
 
+## Backfile seasons (`v1-e39-t18`)
+
+The PM's ruling of 2026-11-12 (shape 4): each backfile season is searched from an index of its own,
+which the function loads when a student picks that season on the search page and holds one at a time.
+The current seasons' index, the weekly stage and its shrink guard are untouched: `current.json` never
+names a season index, and a search that names no season never reaches one. The measurements behind
+the ruling are in [the task's session report](../session-reports/v1-e39-t18-backfiles-in-the-pilot-index.md).
+
+**Where a season lives.** Its objects under `reports/tub/search/<index id>/`, as every index's, and its
+pointer at `reports/tub/search/seasons/<season>.json`, written last. The function reads both under the
+grant it already has. `tub index prune` keeps what each season pointer names and deletes the season's
+superseded versions with the rest.
+
+**Building and publishing one season**, from a restored copy that holds that season's parsed store
+(`caselist restore-run-state --caselist <season>`, policy 1.18: deleted after):
+
+```
+env DEBATE_ENV=dev DEBATE_STORAGE__DATA_DIR="$COPY" debate-research --json tub index build --caselist hspolicy25 --out "$COPY/season-index"
+env DEBATE_ENV=dev DEBATE_STORAGE__DATA_DIR="$COPY" debate-research tub index publish --env dev --season hspolicy25 --index "$COPY/season-index/<index id>"
+```
+
+`--season` refuses an index holding any store but that season's, and its shrink guard compares with
+what that season's pointer names, never with `current.json`. It needs `--index`; `--newest` is the
+weekly index's.
+
+**Offering it.** Set the module's `earlier_seasons` (for example `["hspolicy25", "hsld25"]`) in the
+environment's root and apply: the function's `TUB_EARLIER_SEASONS` lists them, and the search page's
+*Season* choice offers each by its slug and years, `hspolicy25 (2025-26)`. Name a season only once its
+pointer is published: a season picked before it is there answers "Search is not available right now".
+With the list empty the function has no `TUB_EARLIER_SEASONS`, and the page has no *Season* choice.
+
+**A removal of a backfile card.** The one suppression list hides it from that season's search, its
+page and its copy within five minutes, as for a current card (gate item 1). To take it out of the
+season's index file as well, rebuild that season from a fresh restore and publish it with `--season`
+(`--allow-shrink` with the removal's request id if the guard refuses), then run the removal runbook's
+P4 prune, which deletes the season's superseded versions.
+
+**Retiring a season.** Take it out of `earlier_seasons` and apply, so no student can pick it; then
+delete its pointer with the takedown credential and run P4: a season pointer whose current version
+is a delete marker keeps nothing, so its index's versions are deleted with the rest.
+
 ## What a refusal looks like in the app log
 
 The function logs to `debate-<env>-tub-app` (30 days), one line a record, `<LEVEL> <logger>: <message>`: every `WARNING`, and the index holder's `INFO` lines alone (`v1-e39-t10`). It never logs a query, a card id, a card's
@@ -2180,6 +2373,7 @@ beside the button.
 | App log line (`WARNING` unless marked) | What happened | What to do |
 |---|---|---|
 | `search index <id> loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its directory` (`INFO`) | An environment fetched and checked an index, in that time, and has `<t>` bytes on `/tmp` (`v1-e39-t10`) | Nothing; [the app log's measurements](#measuring-the-pilot-from-the-app-log-v1-e39-t10) read it |
+| `search index <id> load parts: manifest <n> ms, reading the object <n> ms, gunzip <n> ms, object sha256 <n> ms, file sha256 <n> ms, file writes <n> ms, open <n> ms` (`INFO`) | Right after each load line: where that load's time went (`v1-e39-t32`) | Nothing; [the first search after a cold start](#the-first-search-after-a-cold-start-v1-e39-t32) reads it |
 | `search answered in <n> ms` (`INFO`) | A search was answered in that time | Nothing; the query-time measurement reads it |
 | `search index <id> closed and deleted` (`INFO`) | A newer index replaced it, or the environment closed it | Nothing |
 | `the published search index was refused: the pointer is not a search index pointer this build reads` | `current.json` is not a pointer, or names keys outside its own index's directory | Publish again with `tub index publish`. If it says `current.json is not a pointer this build reads ... cannot be compared`, the shrink guard cannot read the current index either: compare the newest index's counts with the last run's `search_index` row, then publish with `--allow-shrink "<reason>"` ([the shrink guard](caselist-scheduled-sync.md#the-shrink-guard)) |

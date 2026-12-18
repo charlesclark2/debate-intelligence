@@ -63,6 +63,11 @@ classifier does not make, because each needs something the classifier cannot see
   reference in brackets inside a source's own text has the same shape, so the classifier cannot
   call it; under a tag or under the card's cite, before any body, it is the card's cite
   (`v1-e31-t12`).
+* **A line read as nothing between two body paragraphs of one card is body when the source wrote
+  it.** The classifier reads a plain line under 200 characters as nothing, and a card lost the
+  author's sentences that stood alone between two of its paragraphs. A sentence of 41 to 200
+  characters, or a line over 200, is body there; a short line, an omission note, a number, a
+  marker or a line carrying a link, a DOI or "accessed" is not (`v1-e31-t23`).
 
 ## Where a section path comes from
 
@@ -106,6 +111,10 @@ from debate_core.domain.style_profile import (
     StyleMatchSource,
     StyleProfile,
 )
+from debate_core.evidence.card_boundaries import is_cite_shaped
+from debate_core.evidence.in_round_markers import DescribedLine, LinePlace, lines_read_as_nothing
+from debate_core.evidence.line_above_a_cite import BoldInPartShape, unbolded_part
+from debate_core.evidence.marker_lines import IN_ROUND_MARKER_FORMS, LineForm, is_an_in_round_marker
 from debate_core.evidence.style_classifier import (
     MAXIMUM_CITE_LINE_CHARACTERS,
     MAXIMUM_HEADING_CHARACTERS,
@@ -140,7 +149,18 @@ from debate_core.integrations.docx_parser.runs import (
     read_paragraph,
 )
 
-__all__ = ["DOCX_PARSER_VERSION", "BodyParagraph", "DebateDocxParser", "body_paragraphs"]
+__all__ = [
+    "CITE_MARK_GUARD",
+    "CITE_SHAPE_GUARD",
+    "DOCX_PARSER_VERSION",
+    "LONG_LINE_BETWEEN_BODY_PARAGRAPHS",
+    "SENTENCE_BETWEEN_BODY_PARAGRAPHS",
+    "BetweenBodyParagraphs",
+    "BodyParagraph",
+    "DebateDocxParser",
+    "body_paragraphs",
+    "read_between_body_paragraphs",
+]
 
 #: Version recorded on every card this parser produces. Bumped whenever the output changes, so a
 #: stored card always names the reading that produced it. Bumped too when the only change is that
@@ -171,7 +191,13 @@ __all__ = ["DOCX_PARSER_VERSION", "BodyParagraph", "DebateDocxParser", "body_par
 #: when it looks for the body below a highlighted cite. `2026.10.27-docx-7` (`v1-e31-t31`) reads a
 #: cite line by its place: a later line of a cite or a line under a tag that holds a link or a year,
 #: and a cite set in the tag style under a tag, each over a body; and reads no white highlight.
-DOCX_PARSER_VERSION: Final = "2026.10.27-docx-7"
+#: `2026.11.03-docx-8` (`v1-e31-t32`) reads the same line above a cite as its card's tag when Word
+#: shows it bold from its start with one unbolded stretch at its tail holding no digit.
+#: `2026.11.03-docx-9` (`v1-e31-t23`) reads no in-round marker as a cite: `Marked 10:42` is read as it
+#: would be had the cite-line pattern not taken `Marked 10` for a name and a year, so a card no longer
+#: ends at its marker; and reads as body a line read as nothing between two body paragraphs of one card
+#: when it is over 200 characters, or 41 to 200 and ends a sentence, and carries no mark of a cite.
+DOCX_PARSER_VERSION: Final = "2026.11.03-docx-9"
 
 W_PARAGRAPH: Final = qualified_name("p")
 W_TABLE: Final = qualified_name("tbl")
@@ -238,6 +264,18 @@ _BRACKETED_CITE_CONFIDENCE: Final = 0.6
 #: classifier's own bold line at reading size (`heuristic-direct-formatted-heading-tag`).
 _BOLD_TAG_CONFIDENCE: Final = 0.5
 
+#: The two readings of a line above a cite as the tag of the card the cite opens: bold throughout
+#: (`v1-e31-t24`), and bold but for a tail holding no digit (`v1-e31-t32`).
+BOLD_TAG_RULE: Final = "assembly-bold-tag-above-a-cite"
+BOLD_TAG_WITH_AN_UNBOLDED_TAIL_RULE: Final = "assembly-bold-tag-with-an-unbolded-tail-above-a-cite"
+
+#: The unbolded part a tag may have at its tail: the PM's ruling of 2026-11-03, option (a). Of the
+#: lines `v1-e31-t32`'s sample drew that fail t24's rule only by being bold in part, every one with
+#: such a tail was a tag, 17 of 17; a tail holding digits, a date or a page number, was 1 of 4.
+_A_TAIL_WITH_NO_DIGIT: Final = frozenset(
+    {BoldInPartShape.TAIL_PUNCTUATION_ONLY, BoldInPartShape.TAIL_WITHOUT_DIGITS}
+)
+
 #: A cite line read from its place, under a cite or a tag, is a guess of the same weight as a cite line.
 _CITE_BY_ITS_PLACE_CONFIDENCE: Final = 0.6
 
@@ -252,6 +290,26 @@ _YEAR: Final = re.compile(r"\b(?:19|20)\d{2}\b|['’‘]\d{2}\b")
 _CITE_LINE_BELOW_A_CITE: Final = "assembly-cite-line-below-a-cite"
 _CITE_LINE_BELOW_A_TAG: Final = "assembly-cite-line-below-a-tag"
 _CITE_IN_THE_TAG_STYLE: Final = "assembly-cite-in-the-tag-style-below-a-tag"
+
+#: The assembly's rules for a line read as nothing between two body paragraphs of one card (`v1-e31-t23`,
+#: the PM's ruling N1 of 2026-11-03), one for each stratum the coach's sample found the source's own text.
+SENTENCE_BETWEEN_BODY_PARAGRAPHS: Final = "assembly-sentence-between-body-paragraphs"
+LONG_LINE_BETWEEN_BODY_PARAGRAPHS: Final = "assembly-long-line-between-body-paragraphs"
+
+#: The shortest and longest sentence N1 reads between body paragraphs, and the length past which any
+#: line is read: `v1-e31-t19`'s length bands, as the sample was drawn by them.
+_SHORTEST_SENTENCE_BETWEEN_BODY_PARAGRAPHS: Final = 41
+_LONGEST_SENTENCE_BETWEEN_BODY_PARAGRAPHS: Final = 200
+
+#: What marks a line between body paragraphs as part of a citation, not the source's text: a link, a
+#: web address, a DOI or the word "accessed". N1's cite guard (the PM, 2026-11-03).
+_A_CITE_MARK: Final = re.compile(r"https?://|www\.|\bdoi\b|\b10\.\d{4,9}/\S|\baccessed\b", re.IGNORECASE)
+
+#: The forms N1 never reads as body, at any length: a note by whoever cut the card in the sample, 8 of 8
+#: omission notes and 10 of 10 markers, and a number or punctuation alone, 3 of 8 the source's.
+_NEVER_BODY_BETWEEN_BODY_PARAGRAPHS: Final = frozenset(
+    {LineForm.OMISSION_NOTE, LineForm.NUMBER_ALONE, LineForm.NO_LETTER_OR_DIGIT, *IN_ROUND_MARKER_FORMS}
+)
 
 #: The assembly's demotion of a tag that has nothing under it.
 _DEMOTED_TAG_RULE: Final = "assembly-tag-without-cite-or-evidence"
@@ -588,7 +646,13 @@ class DebateDocxParser:
     def _why_it_is_a_cite_where_a_cite_stands(
         self, read: ReadParagraph, *, a_body_follows: bool
     ) -> str | None:
-        """The assembly rule that reads a paragraph standing where a cite stands as a cite, or None."""
+        """The assembly rule that reads a paragraph standing where a cite stands as a cite, or None.
+
+        Never an in-round marker: `[Marked 10:42]` under a tag is a bracket holding a name and a year
+        to the bracketed rule (`v1-e31-t23`, the PM's ruling M3).
+        """
+        if is_an_in_round_marker(read.text):
+            return None
         description = read.description
         if is_a_cite_wholly_in_brackets(description, self._profile):
             return "assembly-bracketed-cite-before-the-body"
@@ -806,7 +870,7 @@ class DebateDocxParser:
         tags = self._bold_tags_above_cites(assembled, package)
         if tags:
             classified = [
-                _read_as_a_bold_tag(section) if position in tags else section
+                _read_as_a_bold_tag(section, tags[position]) if position in tags else section
                 for position, section in enumerate(classified)
             ]
             assembled = self._assemble(self._demote_tags_with_no_card(classified), provenance)
@@ -814,6 +878,13 @@ class DebateDocxParser:
         if cites:
             classified = [
                 _read_as_a_cite_by_its_place(section, cites[position]) if position in cites else section
+                for position, section in enumerate(classified)
+            ]
+            assembled = self._assemble(self._demote_tags_with_no_card(classified), provenance)
+        between = self._lines_between_body_paragraphs(assembled)
+        if between:
+            classified = [
+                _reread_as_body(section, between[position]) if position in between else section
                 for position, section in enumerate(classified)
             ]
             assembled = self._assemble(self._demote_tags_with_no_card(classified), provenance)
@@ -902,8 +973,8 @@ class DebateDocxParser:
             sections=sections, decided=decided, cards=cards, deletions_dropped=deletions_dropped
         )
 
-    def _bold_tags_above_cites(self, assembled: _Assembled, package: DocxPackage) -> frozenset[int]:
-        """The positions of the lines that are the tags of the cards their cites open (`v1-e31-t24`).
+    def _bold_tags_above_cites(self, assembled: _Assembled, package: DocxPackage) -> dict[int, str]:
+        """The lines that are the tags of the cards their cites open, by position, each with its rule.
 
         A cite that opens a card with no tag, and the paragraph directly above it, blank lines and
         page furniture stepped over and never a second paragraph that says something. The line is
@@ -914,19 +985,20 @@ class DebateDocxParser:
         tagless = {
             card.provenance.first_element_index for card in assembled.cards if not (card.tag or "").strip()
         }
-        tags: set[int] = set()
+        tags: dict[int, str] = {}
         for position, section in enumerate(assembled.sections):
             if section.unit is not StructuralUnit.CITE or section.element_index not in tagless:
                 continue
             if self._is_a_guess_a_body_may_take(assembled.decided[position]):
                 continue
             above = _line_above(assembled.sections, position)
-            if above is not None and self._is_a_bold_tag(assembled.decided[above], package):
-                tags.add(above)
-        return frozenset(tags)
+            rule = None if above is None else self._is_a_bold_tag(assembled.decided[above], package)
+            if above is not None and rule is not None:
+                tags[above] = rule
+        return tags
 
-    def _is_a_bold_tag(self, section: _ReadSection, package: DocxPackage) -> bool:
-        """Whether a line read as body or nothing is a tag in bold that the reader could not see.
+    def _is_a_bold_tag(self, section: _ReadSection, package: DocxPackage) -> str | None:
+        """The rule by which a line read as body or nothing is a tag in bold the reader could not see.
 
         `v1-e31-t19`'s item (7): a tag typed with nothing set, in a file whose document defaults make
         every run bold at 13 pt, gave the reader an unbolded line of no size, and a bold tag with no
@@ -934,6 +1006,12 @@ class DebateDocxParser:
         only here, the line's bold and size are read as Word shows them
         (:func:`~debate_core.integrations.docx_parser.runs.as_word_shows_it`): bold throughout, at
         reading size or larger. The classifier and every other rule read what a run says.
+
+        As Word shows it, the line is bold throughout (:data:`BOLD_TAG_RULE`), or bold from its start
+        with one unbolded stretch at its tail that holds no digit, the rest of a tag or a full stop
+        left unbolded (:data:`BOLD_TAG_WITH_AN_UNBOLDED_TAIL_RULE`, `v1-e31-t32`); spaces decide
+        nothing. A tail holding a digit, an unbolded head or an unbolded stretch in the middle is
+        not a tag by either rule.
 
         It must also be no longer than a heading and name no source at its head; read as body or
         nothing by a heuristic, not through a paragraph style and not by an assembly rule's re-reading;
@@ -947,23 +1025,30 @@ class DebateDocxParser:
         if match.unit not in (StructuralUnit.EVIDENCE, StructuralUnit.OTHER) or match.rule_id.startswith(
             "assembly-"
         ):
-            return False
+            return None
         description = section.read.description
         if self._profile.resolve_paragraph_style(
             description.style_id, description.style_name, description.style_based_on
         ):
-            return False
+            return None
         text = section.read.text.strip()
         if not text or len(text) > MAXIMUM_HEADING_CHARACTERS or description.has_highlighted_run:
-            return False
+            return None
         if any(self._marks_read_evidence(run) for run in description.visible_runs):
-            return False
+            return None
         source = first_name_and_year(text, self._profile)
         if source is not None and source.start() <= NAME_AND_YEAR_AT_THE_HEAD_CHARACTERS:
-            return False
+            return None
         shown = as_word_shows_it(description, package)
         size = shown.effective_half_points
-        return shown.effective_bold and size is not None and size >= self._profile.shrink.body_half_points
+        if size is None or size < self._profile.shrink.body_half_points:
+            return None
+        if shown.effective_bold:
+            return BOLD_TAG_RULE
+        part = unbolded_part(shown)
+        if part is not None and part.shape in _A_TAIL_WITH_NO_DIGIT:
+            return BOLD_TAG_WITH_AN_UNBOLDED_TAIL_RULE
+        return None
 
     def _marks_read_evidence(self, run: RunDescription) -> bool:
         """Whether a run carries the underline or emphasis character style: evidence a debater cut."""
@@ -1006,8 +1091,10 @@ class DebateDocxParser:
                 continue
             upper = sections[above]
             text = section.text.strip()
-            if len(text) > self._profile.cite.maximum_cite_characters or self._left_by_the_long_cite_rule(
-                text
+            if (
+                len(text) > self._profile.cite.maximum_cite_characters
+                or self._left_by_the_long_cite_rule(text)
+                or is_an_in_round_marker(text)
             ):
                 continue
             if _is_read_as_nothing(section) and (_LINK.search(text) or _YEAR.search(text)):
@@ -1020,6 +1107,39 @@ class DebateDocxParser:
                 if source is not None and source.start() <= NAME_AND_YEAR_AT_THE_HEAD_CHARACTERS:
                     cites[position] = _CITE_IN_THE_TAG_STYLE
         return cites
+
+    def _lines_between_body_paragraphs(self, assembled: _Assembled) -> dict[int, str]:
+        """The lines read as nothing between two body paragraphs of one card that are body, by position,
+        each with its rule (`v1-e31-t23`, the PM's ruling N1).
+
+        Between two body paragraphs means that the nearest paragraphs above and below that are not
+        blank, page furniture or read as nothing are both body of one card
+        (:func:`~debate_core.evidence.in_round_markers.lines_read_as_nothing`), the population
+        `v1-e31-t19` counted and the coach sampled. Two of its strata are body, each 15 of 16 the
+        source's own text in the sample, with no note by whoever cut the card:
+
+        * **a sentence** (`assembly-sentence-between-body-paragraphs`): 41 to 200 characters, ending
+          a sentence as the classifier's prose rule reads a sentence end. Past 200 such a line is
+          prose to the classifier already;
+        * **a long line** (`assembly-long-line-between-body-paragraphs`): over 200 characters, a
+          passage the cutter broke off mid-sentence.
+
+        Neither is an omission note, a number or punctuation alone, or an in-round marker
+        (:data:`_NEVER_BODY_BETWEEN_BODY_PARAGRAPHS`), and neither carries a link, a web address, a
+        DOI or the word "accessed" (:data:`_A_CITE_MARK`), or names its source at its head as a cite
+        does (:func:`~debate_core.evidence.card_boundaries.is_cite_shaped`): a citation's line, which
+        belongs to no body. The second guard is the session's, beyond the PM's three marks: `v1-e31-t12`
+        and `v1-e31-t21` pin such a line between two bodies as nothing, and the PM confirms or strikes
+        it. Lines of 40 characters or fewer and lines of 41 to 200 that end no sentence stay
+        nothing; the sample found them mixed (6 of 8 and 5 of 8), and left them for a larger one.
+        """
+        sections = assembled.sections
+        lines: dict[int, str] = {}
+        for position, line in lines_read_as_nothing(sections, assembled.cards):
+            reading = read_between_body_paragraphs(sections[position].text, line, self._profile)
+            if reading.is_body and reading.stratum is not None:
+                lines[position] = reading.stratum
+        return lines
 
     def _left_by_the_long_cite_rule(self, text: str) -> bool:
         """Whether a line is one the classifier's long-cite rule judged and left as it was.
@@ -1209,6 +1329,53 @@ class DebateDocxParser:
         return short or None
 
 
+#: The two guards that hold a line of N1's strata as nothing, as the before-and-after counts name them.
+CITE_MARK_GUARD: Final = "a link, a web address, a DOI or accessed"
+CITE_SHAPE_GUARD: Final = "names its source at its head"
+
+
+@dataclass(frozen=True, slots=True)
+class BetweenBodyParagraphs:
+    """How N1 reads one line read as nothing (`v1-e31-t23`, the PM's ruling N1)."""
+
+    stratum: str | None
+    """The rule of the stratum the line is in, or None when it is in neither of N1's strata."""
+    held_by: str | None = None
+    """The guard that holds a line of a stratum as nothing, or None when nothing does."""
+
+    @property
+    def is_body(self) -> bool:
+        return self.stratum is not None and self.held_by is None
+
+
+def read_between_body_paragraphs(
+    text: str, line: DescribedLine, profile: StyleProfile
+) -> BetweenBodyParagraphs:
+    """N1's reading of a line read as nothing: its stratum, and the cite guard that holds it, if any.
+
+    `line` is the paragraph as :func:`~debate_core.evidence.in_round_markers.lines_read_as_nothing`
+    describes it, and `text` the paragraph's text. The parser reads the line as body when it is in a
+    stratum and no guard holds it (:meth:`DebateDocxParser._lines_between_body_paragraphs`).
+    """
+    if (
+        line.place is not LinePlace.BETWEEN_BODY_PARAGRAPHS
+        or line.form in _NEVER_BODY_BETWEEN_BODY_PARAGRAPHS
+    ):
+        return BetweenBodyParagraphs(stratum=None)
+    text = " ".join(text.split())
+    if len(text) > _LONGEST_SENTENCE_BETWEEN_BODY_PARAGRAPHS:
+        stratum = LONG_LINE_BETWEEN_BODY_PARAGRAPHS
+    elif len(text) >= _SHORTEST_SENTENCE_BETWEEN_BODY_PARAGRAPHS and line.ends_a_sentence:
+        stratum = SENTENCE_BETWEEN_BODY_PARAGRAPHS
+    else:
+        return BetweenBodyParagraphs(stratum=None)
+    if _A_CITE_MARK.search(text):
+        return BetweenBodyParagraphs(stratum=stratum, held_by=CITE_MARK_GUARD)
+    if is_cite_shaped(text, profile):
+        return BetweenBodyParagraphs(stratum=stratum, held_by=CITE_SHAPE_GUARD)
+    return BetweenBodyParagraphs(stratum=stratum)
+
+
 def _reread_as_body(section: _ReadSection, reason: str) -> _ReadSection:
     """The same paragraph as evidence, with the assembly rule and the guess it overrode on record."""
     match = section.match
@@ -1231,14 +1398,14 @@ def _reread_as_body(section: _ReadSection, reason: str) -> _ReadSection:
 _UNITS_A_BODY_IS_LOOKED_FOR_PAST: Final = (StructuralUnit.OTHER, StructuralUnit.UNDERTAG)
 
 
-def _read_as_a_bold_tag(section: _ReadSection) -> _ReadSection:
-    """The same paragraph as the tag of the card below it, with the rule it overrode on record."""
+def _read_as_a_bold_tag(section: _ReadSection, rule: str) -> _ReadSection:
+    """The same paragraph as the tag of the card below it, with the rule and the one it overrode."""
     match = section.match
     return _ReadSection(
         read=section.read,
         match=ParagraphStyleMatch(
             unit=StructuralUnit.TAG,
-            rule_id=f"assembly-bold-tag-above-a-cite:{match.rule_id}",
+            rule_id=f"{rule}:{match.rule_id}",
             match_source=StyleMatchSource.HEURISTIC,
             confidence=_BOLD_TAG_CONFIDENCE,
         ),

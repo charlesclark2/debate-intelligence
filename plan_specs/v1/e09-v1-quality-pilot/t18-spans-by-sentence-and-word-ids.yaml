@@ -1,0 +1,92 @@
+# TASK v1-e09-t18-spans-by-sentence-and-word-ids - The model names sentences and words by id, not character offsets
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t18-spans-by-sentence-and-word-ids
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The model names sentences and words by id, not character offsets"
+spec:
+  # Filed by the PM, 2026-12-15, from the card-cutting accuracy research (project files
+  # platform/card-cutting-accuracy-research.md, recommendation 5), approved by the coach 2026-12-14
+  # as a P2 after Blake: start it once no other P1 or P2 is ready.
+  description: >-
+    The model answers a paragraph number plus a code-point offset, and markup counts characters
+    again; the literature finds raw offsets the worst span format (under 24% F1; ids in the
+    input add 21-45 points), and snapping only hides whole-word errors. Proposal first, with an
+    ADR beside ADR-0006: render sentence ids ([P7.S3]) in the numbered snapshot so select names
+    passages from sentence to sentence, and for markup either word ids or the passage returned
+    with inline tags verified by alignment in code; how the guard, the golden mapping and replay
+    of older cassettes keep working. Then build the ruled design as new contract and prompt
+    versions, measured with v1-e09-t15's paired CI against the best prompts then promoted.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.evidence
+      - debate_core.application
+      - prompts/card
+      - packages/debate_core/tests
+      - tests/fixtures
+      - tests/evals
+      - docs/adr
+      - docs/data
+    forbidden:
+      - A live model call by a session (the operator records)
+      - A span the guard cannot verify against the snapshot text
+      - Breaking replay of committed cassettes
+      - Changing prod routing or config/promoted.yaml
+  context:
+    - kind: TaskRef
+      name: v1-e09-t16-card-select-reaches-where-the-coach-starts
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t13-card-markup-for-sonnet-5-5
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal and its ADR are ruled on by the PM before any code.
+    - id: ac2
+      description: >-
+        The ruled contract version holds by tests shown failing first, and its paired
+        comparison is in docs/data; dev moves only on the ruled rule (operator records).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t18-spans-by-sentence-and-word-ids-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The model names sentences and words by id, not character offsets.
+  goalRef:
+    name: v1-e09-t18-spans-by-sentence-and-word-ids
+  graph:
+    nodes:
+      - id: spans-by-sentence-and-word-ids
+        kind: Task
+        name: Id-based spans
+        description: >-
+          The model names sentences and words by id, not character offsets.
+        estimatedEffort: 8h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Id-based spans tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, snapshot or selection or markup]
+status:
+  phase: Pending

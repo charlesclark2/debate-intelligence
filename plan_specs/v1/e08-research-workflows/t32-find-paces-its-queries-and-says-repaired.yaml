@@ -1,0 +1,90 @@
+# TASK v1-e08-t32-find-paces-its-queries-and-says-repaired - A find paces Crossref and Semantic Scholar across its queries, and a repaired model answer says it was repaired
+# Epic: E08 Federated Research Workflows | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e08-t32-find-paces-its-queries-and-says-repaired
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e08-research-workflows
+  annotations:
+    debate/title: "A find paces Crossref and Semantic Scholar across its queries, and a repaired model answer says it was repaired"
+spec:
+  # Filed by the PM, 2026-12-15, from v1-e08-t31's first live find (2026-12-14): Crossref and
+  # Semantic Scholar answered HTTP 429, so the search was PARTIAL, and a repaired markup answer
+  # printed 'structured output failed validation', which reads as an error.
+  description: >-
+    A find asks its 2-4 queries back to back, and the coach's first live find drew HTTP 429 from
+    Crossref and Semantic Scholar, so two providers dropped out and the search was PARTIAL. Pace
+    those providers across a find's queries (the shared pacer, or one provider call per query
+    set where the API allows it), so a find asks them no faster than one search does, and say in
+    the output which providers were skipped and why. Separately, when a model answer fails
+    structured validation and the repair succeeds, the line the coach sees says the answer was
+    repaired, not only that validation failed; a repair that fails keeps today's wording.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations.discovery
+      - debate_core.integrations.models
+      - packages/debate_cli
+      - packages/debate_cli/tests
+      - packages/debate_core/tests
+      - tests/fixtures
+    forbidden:
+      - A live request or model call in a test
+      - Dropping a provider from a find to avoid its limit
+      - A retry loop that ignores Retry-After
+  context:
+    - kind: TaskRef
+      name: v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A find with four queries asks Crossref and Semantic Scholar at no more than the
+        pacer's rate, by tests on a fake clock shown failing first, and a provider skipped
+        for a 429 is named in the output.
+    - id: ac2
+      description: >-
+        A repaired answer prints that it was repaired, and a failed repair keeps today's
+        wording, by tests shown failing first.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e08-t32-find-paces-its-queries-and-says-repaired-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e08-research-workflows
+spec:
+  description: >-
+    A find paces Crossref and Semantic Scholar across its queries, and a repaired model answer
+    says it was repaired.
+  goalRef:
+    name: v1-e08-t32-find-paces-its-queries-and-says-repaired
+  graph:
+    nodes:
+      - id: find-paces-its-queries-and-says-repaired
+        kind: Task
+        name: Find paces providers
+        description: >-
+          A find paces Crossref and Semantic Scholar across its queries, and a repaired
+          model answer says it was repaired.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Find paces providers tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests, -k, find]
+status:
+  phase: Pending

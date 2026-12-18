@@ -6,7 +6,8 @@ and need (v1-e08-t04), asks every enabled provider every query under one deadlin
 they return into distinct sources (t02), ranks them by explainable features (t03), matches each to an
 Article without fetching it, and stores the search. What is here is the command-line surface: the
 options, the request, and the exit code each outcome ends with (architecture proposal §11). The table,
-the JSON and the provider status footer are :mod:`debate_cli.presenters.search_presenter`'s.
+the JSON and the provider status footer are :mod:`debate_cli.presenters.search_presenter`'s, and the
+narrower searches after the footer :mod:`debate_cli.presenters.search_narrowing`'s (v1-e08-t15).
 
 `--topic` names the debate topic the search is for (`policy-2026-27-nhi`). The Federal Register and
 GovInfo are asked only by a search on a topic whose feed file lists them (`config/feeds/`, v1-e07-t07),
@@ -21,14 +22,34 @@ abstract is printed. A result's access is `UNKNOWN` until `fetch` or `cut` reads
 From :mod:`debate_cli.exit_codes` (:func:`~debate_cli.exit_codes.exit_code_for_search`):
 
 * `0`: every provider answered in full, and there are results.
-* `1`: no provider was asked, because none of those selected is enabled in `providers.enabled`.
+* `1`: no provider was asked, because each one selected is not configured: not enabled in
+  `providers.enabled`, or enabled without its key. The message names each one with its cure, as the
+  footer does (`v1-e07-t23`).
 * `2`: the command line was wrong: an unknown `--argument`, `--need`, `--topic` or `--var` (the
   message lists the valid ones), `--since` after `--until`, a provider this build does not have,
-  or `--need` without `--argument`. Nothing is searched.
+  `--need` without `--argument`, or `--agenda` for an argument that takes no agenda item (only the
+  politics DA takes one) or beside `--var bill=`. Nothing is searched.
+
+## `--agenda`
+
+The politics DA's agenda item, a bill's name or number as the debater types it (v1-e08-t23). It
+fills the taxonomy's `{bill}`, as `--var bill=` does. On a topic whose preset pairs it with the plan's
+mechanisms (`policy-2026-27-nhi`), the link search asks that pairing right after the reviewed link
+queries. A politics DA link search none of whose queries names an agenda item says, below the table
+and as `expansion.generic_links` in the JSON, that its link queries are generic.
 * `3`: no provider answered: each failed, timed out, was rate-limited or had its breaker open.
 * `6`: partial: results from the providers that answered, and the footer names each one that did
   not, with its reason.
 * `7`: every provider answered, and nothing matched.
+
+## `--within`
+
+`search --within <saved file> 'words'` narrows a search saved with `--save`, asking no provider
+(v1-e08-t27): it keeps the saved results whose title, or one of whose subjects, holds every word, in their
+saved rank, and prints them as a search's table and JSON. It exits `0` with results, `7` with none, and
+`2` for a missing or unreadable file, a file that is not a saved search, words with no letter or digit,
+or an option only a new search takes. :mod:`debate_cli.search_within` runs it, before any of the
+search's own options is read.
 
 ## `--format json`
 
@@ -53,20 +74,29 @@ from typing import Annotated, Any, NoReturn
 import typer
 from pydantic import ValidationError
 
-from debate_cli.container import FederatedSearching
 from debate_cli.context import CliContext, cli_context, command_name
 from debate_cli.exit_codes import ExitCode, exit_code_for_search
+from debate_cli.options.budget import MaxCost
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, OutputMode
+from debate_cli.presenters.search_narrowing import DEFAULT_MAX_RESULTS, SearchCommandLine
 from debate_cli.presenters.search_presenter import (
-    SearchProgress,
     footer_lines,
     outcome_failure,
     results_table,
     search_payload,
 )
+from debate_cli.search_auto_cut import (
+    DEFAULT_CONCURRENCY,
+    MAX_CONCURRENCY,
+    auto_cut,
+    auto_cut_options,
+)
+from debate_cli.search_run import run_search
+from debate_cli.search_within import search_within
 from debate_core.application.federated_search_types import ExpansionRequest, SearchOutcome, SearchRequest
 from debate_core.application.settings import SearchProviderName
 from debate_core.domain import SearchFilters
+from debate_core.domain.argument_taxonomy import AGENDA_VARIABLE
 
 __all__ = ["OutputFormat", "search"]
 
@@ -93,7 +123,7 @@ def search(
     ] = None,
     max_results: Annotated[
         int, typer.Option("--max-results", min=1, max=200, help="The most results to show, 1 to 200.")
-    ] = 20,
+    ] = DEFAULT_MAX_RESULTS,
     argument: Annotated[
         str | None,
         typer.Option(
@@ -124,6 +154,15 @@ def search(
             help="A value for the expansion's templates, e.g. bill=... or impact=war. Repeatable.",
         ),
     ] = None,
+    agenda: Annotated[
+        str | None,
+        typer.Option(
+            "--agenda",
+            metavar="BILL",
+            help="The politics DA's agenda item: a bill's name or number, e.g. \"H.R. 1234\". With --topic, "
+            "its link queries pair it with the plan's mechanisms. Sets {bill}, as --var bill= does.",
+        ),
+    ] = None,
     providers: Annotated[
         str | None,
         typer.Option(
@@ -152,53 +191,134 @@ def search(
             help="Also write the results, as the JSON output's search object, to this file.",
         ),
     ] = None,
+    within: Annotated[
+        Path | None,
+        typer.Option(
+            "--within",
+            metavar="SAVED_FILE",
+            help="Narrow a search saved with --save instead: keep its results whose title, or one of whose "
+            "subjects, holds every word of the query, in their saved rank; asks no provider. Only --format "
+            "and --json go with it.",
+        ),
+    ] = None,
     json_output: Annotated[
         bool, typer.Option("--json", help="The same as --format json: one JSON object on stdout.")
     ] = False,
+    auto_cut_count: Annotated[
+        int | None,
+        typer.Option(
+            "--auto-cut",
+            metavar="N",
+            min=1,
+            max=50,
+            help="Then cut the results in rank order until N cards are VERIFIED, into --output "
+            "(needs --argument and --need).",
+        ),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            dir_okay=False,
+            writable=True,
+            help="With --auto-cut: the .docx bundle. Its manifest and report, <name>.manifest.json and "
+            "<name>.report.json, are written beside it.",
+        ),
+    ] = None,
+    card_format: Annotated[
+        str | None,
+        typer.Option(
+            "--card-format",
+            metavar="PROFILE",
+            help="With --auto-cut: the bundle's team format profile, team-default, flow or plain.",
+        ),
+    ] = None,
+    concurrency: Annotated[
+        int | None,
+        typer.Option(
+            "--concurrency",
+            min=1,
+            max=MAX_CONCURRENCY,
+            help=f"With --auto-cut: how many cuts run at once, 1 to {MAX_CONCURRENCY}. "
+            f"Default: {DEFAULT_CONCURRENCY}.",
+        ),
+    ] = None,
+    max_cost: MaxCost = None,
 ) -> None:
     """Search every enabled discovery provider at once, and rank what they find with the reasons why.
 
     Prints each source's rank, title, publisher or venue, date, source type, access and a short
-    explanation, then one line per provider saying whether it answered. Nothing is fetched and no card
+    explanation, then one line per provider saying whether it answered, then up to 5 narrower searches to
+    copy, from the OpenAlex keywords 2 or more results share. Nothing is fetched and no card
     is cut: use fetch or cut on a result's URL. With --argument and --need the query is expanded into
     the taxonomy's queries for that argument and need. Every search is stored with its results.
 
+    With --within SAVED_FILE, no provider is asked: the results a search saved with --save are narrowed to
+    those whose title, or one of whose subjects, holds every word of the query, ignoring case, and printed
+    in their saved rank with the file's date and how many of how many were kept.
+
+    With --auto-cut N, the results are then cut in rank order, skipping any that are paywalled,
+    blocked or robots-disallowed, until N cards are VERIFIED. Verified cards go under one block
+    heading in --output; UNVERIFIED cards only in its separate "UNVERIFIED — not finished cards"
+    section, and never count toward N. A table and the report say what became of each result.
+
     Exit codes:
-    0  complete: every provider answered, with results
-    1  no provider was asked: none of those selected is enabled
-    2  usage error, for example an unknown --argument (the valid ones are listed) or --since after --until
+    0  complete: every provider answered, with results; with --auto-cut, N cards are VERIFIED
+    1  no provider was asked: each one selected is not enabled or has no key, named with its cure
+    2  usage error, for example an unknown --argument (the valid ones are listed), --since after --until,
+       or a --within file that is missing or is not a saved search
     3  no provider answered: each failed, timed out or was skipped
     6  partial: results from the providers that answered; the footer names each one that did not
-    7  every provider answered, and nothing matched
+    7  every provider answered, and nothing matched; with --within, no saved result holds the words
+    8  auto-cut short: every result was tried, and fewer than N cards are VERIFIED
+    9  budget exceeded: the budget guard stopped --auto-cut short of N cards
     """
     cli = cli_context(ctx)
     if (json_output or output_format is OutputFormat.JSON) and not cli.output.is_json:
         cli.output = CliOutput(OutputMode.JSON, verbose=cli.output.verbose)
+    if within is not None:
+        return search_within(cli, ctx, within, query)
+    cutting = auto_cut_options(
+        cli,
+        wanted=auto_cut_count,
+        output=output,
+        card_format=card_format,
+        concurrency=concurrency,
+        max_cost=max_cost,
+        expanded=argument is not None and need is not None,
+    )
     request = SearchRequest(
         query=query,
         filters=_filters(since, until, max_results),
         providers=_providers(providers),
-        expansion=_expansion(argument, need, topic, variables or [], expand_llm),
+        expansion=_expansion(argument, need, topic, variables or [], agenda, expand_llm),
         topic_id=topic,
     )
     if save is not None and not save.parent.is_dir():
         raise typer.BadParameter(f"{save.parent} is not a directory", param_hint="--save")
-    progress = SearchProgress(cli.output, command_name(ctx))
-    progress.searching(query, request.providers)
-    outcome = _run(_search(cli.services.federated_search(model_expansion=expand_llm), request))
-    progress.searched(outcome)
-    expansion = outcome.search.expansion
-    if expansion is not None and expansion.warning is not None:
-        cli.output.note(f"Warning: {expansion.warning}")
-    payload = search_payload(outcome)
+    outcome = _searched(cli, ctx, request, expand_llm=expand_llm)
+    command_line = SearchCommandLine(
+        since=since.date() if since is not None else None,
+        until=until.date() if until is not None else None,
+        max_results=max_results,
+        providers=request.providers,
+        topic=topic,
+    )
+    payload = search_payload(outcome, command_line=command_line)
     exit_code = exit_code_for_search(outcome)
     if save is not None and exit_code in (ExitCode.OK, ExitCode.SEARCH_PARTIAL):
         _write_json(save, payload)
+    if cutting is not None and exit_code in (ExitCode.OK, ExitCode.SEARCH_PARTIAL):
+        return auto_cut(cli, ctx, outcome, payload, cutting)
     if exit_code is ExitCode.OK:
-        cli.output.success(command_name(ctx), payload, display=results_table(outcome))
+        cli.output.success(
+            command_name(ctx), payload, display=results_table(outcome, command_line=command_line)
+        )
         return
     if exit_code is ExitCode.SEARCH_PARTIAL and not cli.output.is_json:
-        cli.output.success(command_name(ctx), payload, display=results_table(outcome))
+        cli.output.success(
+            command_name(ctx), payload, display=results_table(outcome, command_line=command_line)
+        )
     elif not cli.output.is_json:
         # No rows to show, but the footer still says what each provider did.
         cli.output.note("\n".join(footer_lines(outcome)))
@@ -239,7 +359,12 @@ def _providers(value: str | None) -> tuple[str, ...] | None:
 
 
 def _expansion(
-    argument: str | None, need: str | None, topic: str | None, variables: list[str], use_model: bool
+    argument: str | None,
+    need: str | None,
+    topic: str | None,
+    variables: list[str],
+    agenda: str | None,
+    use_model: bool,
 ) -> ExpansionRequest | None:
     """`--argument` and `--need` with what goes with them, or None; a usage error for half of a pair.
 
@@ -250,6 +375,8 @@ def _expansion(
     """
     if argument is None or need is None:
         given = ["--var"] if variables else []
+        if agenda is not None:
+            given.append("--agenda")
         if use_model:
             given.append("--expand-llm")
         if argument is not None:
@@ -272,6 +399,17 @@ def _expansion(
         if not separator or not name.strip() or not value.strip():
             raise typer.BadParameter(f"{item!r} is not NAME=VALUE, e.g. bill=...", param_hint="--var")
         values[name.strip()] = value.strip()
+    if agenda is not None:
+        if AGENDA_VARIABLE in values:
+            raise typer.BadParameter(
+                f"--agenda and --var {AGENDA_VARIABLE}= both name the agenda item; give one",
+                param_hint="--agenda",
+            )
+        if not agenda.strip():
+            raise typer.BadParameter(
+                "--agenda is a bill's name or number, and was given empty", param_hint="--agenda"
+            )
+        values[AGENDA_VARIABLE] = agenda.strip()
     try:
         return ExpansionRequest(
             argument=argument, need=need, topic_id=topic, variables=values, use_model=use_model
@@ -282,10 +420,11 @@ def _expansion(
         ) from None
 
 
-async def _search(searching: FederatedSearching, request: SearchRequest) -> SearchOutcome:
-    """Run the search, closing every provider when it ends, however it ends."""
-    async with searching:
-        return await searching.service.search(request)
+def _searched(
+    cli: CliContext, ctx: typer.Context, request: SearchRequest, *, expand_llm: bool
+) -> SearchOutcome:
+    """Run the search as :func:`~debate_cli.search_run.run_search` does, on this module's `_run`."""
+    return run_search(cli, ctx, request, model_expansion=expand_llm, run=_run)
 
 
 def _write_json(path: Path, payload: dict[str, JsonValue]) -> None:

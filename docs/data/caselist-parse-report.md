@@ -168,6 +168,27 @@ figures do and do not show, is in that task's session report under "Corpus-scale
   old one, locally and in both buckets. Retention of superseded version directories is noted for a
   later task.
 
+## The incremental rebuild, measured (`v1-e31-t10` ac4, operator-run, 2026-12-17)
+
+Recorded by the PM, 2026-12-17. Parser `2026.11.03-docx-9`.
+
+**A weekly run placed from the state.** Dev run `20261216T120916Z`: parse stage **1,027.1 s** for 3
+caselists, with 1,060 sources attempted and 29,129 skipped as parsed already (122 unsupported, 4
+failed, 17,967 cards, 1,072 objects uploaded, no full parse). Each followed caselist's
+`placement-state.sqlite` has a version from every weekly run since 2026-11-19/20, so this run had a
+state to place from. hspolicy26's state was 266,862,592 bytes. The run prints no rebuild line (see
+the session report's deviation), so its "N of M placed sources read" is not recorded.
+
+**A by-hand full rebuild matches it byte for byte.** hspolicy26 was restored from dev into a copy
+(8,514 sources, 8,418 parsed) and rebuilt in full with `DEBATE_PARSE__INCREMENTAL_REBUILD=false` on
+`v1.1.0-dev.532`: `rebuilt in full (TURNED_OFF)`, **710 s** for the whole command, 275,615 cards,
+320,076 occurrences, 36,740 clusters. The `occurrences.jsonl` SHA-256 equals the one the weekly
+placement wrote (`a7c768ab…a99de`). Nothing was published, and the copy was deleted.
+
+For scale: the rebuild alone took 473 s for hspolicy26 on 2026-10-11, at about a third of today's
+sources. The run no longer pays a full rebuild every week. Stage 2 (`v1-e31-t39`) removes the
+re-clustering of every body that is still left.
+
 ## What the refusals and the empty tags were (`v1-e31-t09`)
 
 Diagnosed on 2026-10-10 by reading the dev data directory's blobs and parsed store in place,
@@ -2076,3 +2097,497 @@ search index `767b9c7c056b80cb` (52,059 documents) published
 
 `2026.10.18-docx-5` was retired in the dev bucket and on this machine on 2026-10-22
 ([parsed-card-store.md](parsed-card-store.md#retired-so-far)).
+
+## A tag bold in part above a cite (`v1-e31-t32`)
+
+`v1-e31-t24`'s rule reads the line directly above a cite that opens a card with no tag as the card's
+tag only when Word shows it bold throughout. Its sample found 1 tag in 6 among the lines it left, and
+the likeliest place for the rest was the lines bold in part. This section samples that stratum and
+counts the shape the answers point to. Counts only, read-only, by the operator over the dev data
+directory on this Mac (13,518 parsed sources; hsld26, hspf26 and openev under `2026.10.20-docx-6`,
+hspolicy26 under `2026.10.27-docx-7`), each source parsed again by `2026.10.27-docx-7`. The Mac's store
+lacks the weeks the cloud run has held since the cutover.
+
+### The lines the rule leaves, by the first condition each fails
+
+The same figures from the sample's tally sheet and from `scripts/count_bold_in_part_tags.py`
+(2026-11-03, 640 seconds). Every line directly above a cite that opens a card with no tag, read as
+body or as nothing, in t24's order of conditions:
+
+| First failing condition | hsld26 | hspf26 | hspolicy26 | openev | Total |
+|---|---|---|---|---|---|
+| Read by an assembly rule or through a style | 49 | 92 | 172 | 2 | 315 |
+| Behind a style that maps to no unit | 46 | 69 | 7 | 0 | 122 |
+| Not bold, as Word shows it | 907 | 613 | 788 | 42 | 2,350 |
+| Bold in part, nothing else the rule asks fails | 26 | 29 | 10 | 3 | 68 |
+| Bold in part, something else fails too | 374 | 525 | 177 | 13 | 1,089 |
+| Over 300 characters | 58 | 229 | 7 | 1 | 295 |
+| Below reading size, or no size stated | 5 | 71 | 4 | 0 | 80 |
+| Names a source at its head | 7 | 0 | 0 | 0 | 7 |
+| A highlighted run | 11 | 23 | 12 | 0 | 46 |
+| A run in the underline or emphasis style | 5 | 2 | 0 | 0 | 7 |
+| Fails nothing: the cite is a guess a body may yet take | 0 | 1 | 0 | 0 | 1 |
+| **All** | 1,488 | 1,654 | 1,177 | 61 | **4,380** |
+
+On `2026.10.18-docx-5` over 11,154 sources t24 counted 3,573 such lines, 967 of them bold in part.
+
+### The sample
+
+`scripts/sample_cite_shapes.py --plan bold-in-part --seed 20261103`, by the operator, 2026-11-03: 30
+items, printed numbered in the operator's terminal; the operator answered on a tally sheet that holds
+no text, in formatting terms. "Part" is the operator's answer for a line that holds a tag at its head,
+then a bold short cite, then a claim, all unbolded but the short cite: a tag, but not the line.
+Item 10 was first marked a tag and corrected to part by the operator before the counts.
+
+| Stratum | In the store | Asked | Tag | Not | Part |
+|---|---|---|---|---|---|
+| Bold in part, nothing else the rule asks fails | 68 | 24 | 18 | 4 | 2 |
+| Bold in part, something else fails too | 1,089 | 6 | 1 | 5 | 0 |
+
+The answers count lines, not texts: three texts were drawn more than once from different files. The
+24, by where the unbolded part sits (`BoldInPartShape`):
+
+| Where the unbolded part sits | Asked | Tag | Not | Part |
+|---|---|---|---|---|
+| Only at the tail, punctuation only (a full stop) | 5 | 5 | 0 | 0 |
+| Only at the tail, letters and no digits | 12 | 12 | 0 | 0 |
+| Only at the tail, with digits | 4 | 1 | 3 | 0 |
+| At the head and the tail only (bold in the middle) | 2 | 0 | 0 | 2 |
+| In the middle | 1 | 0 | 1 | 0 |
+
+The tags the operator described were a bold opening with the rest of the tag unbolded (12) and a full
+stop left unbolded (5). The split between a tail with digits and one without was noticed after the
+answers, not planned before them. 0 not-tags of 17 is at most 18% at 95% (Wilson).
+
+### The shapes in every caselist
+
+`scripts/count_bold_in_part_tags.py`: the 68 lines that fail only by being bold in part, by shape,
+as lines (distinct texts):
+
+| Shape | hsld26 | hspf26 | hspolicy26 | openev | Total |
+|---|---|---|---|---|---|
+| Only at the tail, punctuation only | 2 (2) | 4 (4) | 0 | 3 (3) | 9 (9) |
+| Only at the tail, letters and no digits | 21 (7) | 4 (4) | 10 (5) | 0 | 35 (16) |
+| Only at the tail, with digits | 1 (1) | 6 (4) | 0 | 0 | 7 (5) |
+| Only at the head | 0 | 1 (1) | 0 | 0 | 1 (1) |
+| At the head and the tail only | 1 (1) | 4 (3) | 0 | 0 | 5 (4) |
+| In the middle | 1 (1) | 10 (5) | 0 | 0 | 11 (6) |
+| **All** | 26 (12) | 29 (21) | 10 (5) | 3 (3) | **68 (41)** |
+
+The shape the answers point to, unbolded only at the tail with no digit in it, is 44 lines (25
+texts) in 36 files or fewer (6 hold the first kind and 30 the second). The 1,089 that fail something
+else as well are mostly unbolded in the middle (862) and fail on a highlighted run (867), over 300
+characters (850) or the underline or emphasis style (541), which t24's guards keep as body; 28 of them
+are unbolded only at the tail with no digits.
+
+### The PM's ruling (2026-11-03)
+
+Option (a): the line is the card's tag when Word shows it bold from its start, with one unbolded
+stretch at its tail that holds no digit, every other condition and guard of t24's rule unchanged.
+The digit exclusion is conservative: it keeps out the three not-tags, and at worst leaves a few tags
+as before. The rule is `assembly-bold-tag-with-an-unbolded-tail-above-a-cite`, under its own id so
+that its cards are counted apart from t24's; the parser is `2026.11.03-docx-8`. Spaces decide
+nothing, so a tail of two unbolded runs with a space between them is one stretch.
+
+### Before and after, over the Mac's store
+
+`scripts/diff_tag_above_a_cite.py --rule unbolded-tail`, by the operator, 2026-11-03, 218 seconds: the
+2,680 sources whose stored cards hold a card with no tag, each parsed as `docx-7` read it and as
+`docx-8` does.
+
+| | hsld26 | hspf26 | hspolicy26 | openev | Total |
+|---|---|---|---|---|---|
+| Lines the parser takes (all of the sampled shape, none beyond it) | 23 | 8 | 10 | 3 | **44** |
+| **Cards that gain a tag** | 23 | 8 | 10 | 3 | **44** |
+| **Cards above that lose their last body paragraph** | 8 | 4 | 3 | 0 | **15** |
+| Cards above that vanish: a tag whose only body was the taken line, now an analytic | 2 | 0 | 3 | 0 | 5 |
+| **Any other card that changed** | 0 | 0 | 0 | 0 | **0** |
+| Cards unchanged | 16,120 | 16,428 | 33,527 | 5,111 | 71,186 |
+
+### The labelled evaluation
+
+`scripts/run_parser_eval.py --tier both`, by the operator, 2026-11-03: every score the same as on
+`docx-7`, the gate passed on both tiers. Pr-subset TAG precision 0.974 and recall 0.884, CITE 0.973 and
+0.818; full tier TAG 0.976 and 0.942, CITE 0.989 and 0.837.
+
+### The re-parse to `docx-8` (operator-run, after the merge)
+
+Recorded by the PM, 2026-11-12. The rule shipped in `2026.11.03-docx-9`; the run of 2026-11-11 parsed
+every caselist in full at it. `scripts/count_tags_by_rule.py` over a copy restored before (2026-11-05,
+docx-7) and one after (2026-11-12, docx-9):
+
+| Caselist | Sources | Cards | `no_tag` | `tagged_by_bold_tag` | `tagged_by_unbolded_tail` |
+|---|---|---|---|---|---|
+| hsld26 | 6,889 → 8,089 | 105,947 → 125,343 | 1,916 → 2,146 | 185 → 196 | 0 → 23 |
+| hspf26 | 4,143 → 4,681 | 67,217 → 75,421 | 3,478 → 3,751 | 1,003 → 1,087 | 0 → 12 |
+| hspolicy26 | 5,132 → 5,618 | 168,732 → 184,074 | 1,638 → 1,829 | 44 → 45 | 0 → 10 |
+
+The after copy holds a week's more disclosures, so `no_tag` compares per card (1.81% to 1.71%, 5.17%
+to 4.98%, 0.97% to 0.99%). The new rule took what step 2 predicted (23, 8, 10), hspf26 a few more.
+
+## In-round markers and the short lines between body paragraphs (`v1-e31-t23`)
+
+A debater who stops reading a card in a round marks the place (`Marked 10:42`), and later copies
+carry the mark. `v1-e31-t19`'s item (5) left a second population for the same ruling: short plain
+lines read as nothing between two body paragraphs of one card. Both are counted here by **form**, a
+pattern id from
+[`in_round_markers.py`](../../packages/debate_core/src/debate_core/evidence/in_round_markers.py),
+never by their text.
+
+**Status: counted (operator-run, 2026-11-02) and ruled (the PM, 2026-11-03).** Markers are left as
+they are (M1). An in-round marker is never read as a cite (M3), and N1 reads two strata of the lines
+between body paragraphs as body, from parser `2026.11.03-docx-9`. N1's labelled evaluation first
+showed EVIDENCE precision falling by one reading. The coach, asked blind, called that paragraph the
+source's own text, and its label was corrected (#814). On `docx-9` precision then rises, 0.9708 →
+0.9715. The store has not been re-parsed with `docx-9`.
+
+**Versions.** The measurements below were taken on this task's branch while it carried
+`2026.11.03-docx-8`: M3 and N1 on `v1-e31-t31`'s `docx-7`. `v1-e31-t32` then merged first with its
+own `2026.11.03-docx-8`, so this task's rules ship as `2026.11.03-docx-9`, which is t32's rule, M3 and
+N1 together (the PM, 2026-11-03). Where a table below says `docx-8`, it means the branch's reading
+before t32 merged.
+
+`scripts/count_in_round_markers.py`, run by the operator on 2026-11-02 in 661 seconds over the dev
+data directory on the operator's Mac. That store holds hspolicy26 at `2026.10.27-docx-7` and hsld26,
+hspf26 and openev at `2026.10.20-docx-6`. Every one of its 13,518 parsed sources was parsed again by
+`2026.10.27-docx-7`, and every line below is counted on that parse: 0 without a blob, 0 not parsed,
+287,545 cards. 331 sources of the three `docx-6` caselists give cards other than the stored ones
+(`v1-e31-t31`'s rules). The cluster join uses each caselist's stored occurrence table
+(`card-fingerprint-v4`), which held every exact fingerprint the counts asked about.
+
+### The forms
+
+| Form id | What it takes |
+|---|---|
+| `marker-word-and-clock-time` | A line of 60 characters or fewer that opens with a marker word (`mark`, `marked`, `marking`, `stop`, `stopped`) or a time, and holds both |
+| `clock-time-alone` | A time and punctuation |
+| `marker-word-alone` | A marker word, with `here`, `card` or `reading` at most |
+| `marker-word-opens-a-short-line` | Any other line of 60 characters or fewer that opens with a marker word |
+| `marker-word-and-clock-time-inside-a-line` | A marker word followed by a time inside a line none of the above takes |
+| `number-alone`, `no-letter-or-digit`, `omission-note` | A page or footnote number; punctuation alone; `[Table omitted]` and the like |
+| `no-marker-form` | Anything else |
+
+The first four are the **marker forms**: whole lines a ruling could record as markers. The forms are
+shapes, not judgements. A verse reference such as `Mark 10:45` has the first form's shape, and
+`Marked increases` the fourth's. Nobody has checked any of these lines by eye.
+
+### How a marker is read today
+
+The synthetic fixtures found three readings, and the counts find all three:
+
+* **as body** when it is typed into the small print or marked-up text and takes its formatting;
+* **as nothing** when it is plain at reading size;
+* **as a cite** when it opens with a capital and its hour is two digits: `heuristic-cite-line-author-year`
+  takes `Marked 10` for a name and a two-digit year. The card ends at the marker, and the rest of its
+  body is a card with no tag whose cite is the marker.
+
+Whole lines of a marker form:
+
+| Caselist | Read as body | Read as nothing | Read as a cite |
+|---|---|---|---|
+| hsld26 | 23 | 44 | 3 |
+| hspf26 | 15 | 9 | 0 |
+| hspolicy26 | 68 | 7 | 3 |
+| openev | 1 | 0 | 0 |
+| **Total** | **107** | **60** | **6** |
+
+By form and place, all caselists:
+
+| Form | Read as body | Read as nothing | Read as a cite |
+|---|---|---|---|
+| `marker-word-and-clock-time` | 10: inside the body 8, the end 2 | 3: after a body 2, elsewhere 1 | 4: below a body opening a card with no tag 1, below a body as a card on its own (`CITE_ONLY`) 1, elsewhere 2 |
+| `clock-time-alone` | 21: inside 17, first line 2, the end 2 | 43: between two body paragraphs 7, after a body 9, elsewhere 27 | 0 |
+| `marker-word-alone` | 3: inside 3 | 12: between two body paragraphs 11, after a body 1 | 0 |
+| `marker-word-opens-a-short-line` | 73: inside 67, first line 5, the end 1 | 2: between two body paragraphs 1, after a body 1 | 2: elsewhere 2 |
+
+By the rule that read them: of the 107 read as body, 87 were small print (`heuristic-shrunk-body-text`),
+17 marked up, 2 in a body style by its name and 1 a cite guess an open body took. All 60 read as nothing are `heuristic-unclassified-paragraph`. 4 of the 6 read as a
+cite are `heuristic-cite-line-author-year`, and 2 carry the cite character style.
+
+`marker-word-and-clock-time-inside-a-line`, a marker word and a time inside a longer line: 846 lines
+read as body in 564 files (hsld26 490, hspf26 25, hspolicy26 330, openev 1), 807 of them in
+marked-up text. Debaters mark up a source's words, not their own notes, so this shape is probably
+mostly the source's prose. It is counted, but no ruling could record it as a whole line.
+
+### The clusters the markers split today
+
+Each set of marker forms is left out of matching (the lines left out, and the halves a marker read
+as a cite divides joined again), and the bodies that changes are set against today's clusters:
+
+| Forms left out | Bodies changed | Of them joined across a marker read as a cite | Marker-free fingerprints | Another card already has it | Spanning two clusters or more |
+|---|---|---|---|---|---|
+| `marker-word-and-clock-time` | 11 | 1 | 7 | 3 | 1 |
+| `clock-time-alone` | 11 | 0 | 10 | 3 | 0 |
+| `marker-word-alone` | 3 | 0 | 3 | 2 | 0 |
+| `marker-word-opens-a-short-line` | 65 | 0 | 22 | 0 | 0 |
+| The first three | 25 | 1 | 20 | 8 | 1 |
+| All four | 90 | 1 | 42 | 8 | 1 |
+
+**One marker-free body spans two of today's clusters, in hspolicy26.** It comes from
+`marker-word-and-clock-time`, the form whose set also holds the one body a marker read as a cite
+divides. The counts don't say whether it is that body. Every other marker-free body that another
+card already has sits in that card's cluster today: the near-duplicate rules
+(`card-fingerprint-v4`) already join copies that differ by a short line. The body counts are per
+parsed source, so one file stored under two digests counts twice.
+
+### The lines read as nothing between two body paragraphs
+
+`v1-e31-t19` counted 43,488 lines in 15,796 cards over 11,148 sources under `2026.10.18-docx-5`. On
+this store under `docx-7` there are **53,207 lines in 19,121 cards** (6.6% of 287,545):
+
+| Caselist | Lines | Cards | A marker form | `omission-note` | `number-alone` | `no-letter-or-digit` | `no-marker-form` |
+|---|---|---|---|---|---|---|---|
+| hsld26 | 16,177 | 5,773 | 14 | 331 | 152 | 26 | 15,654 |
+| hspf26 | 9,095 | 3,408 | 1 | 407 | 2 | 44 | 8,641 |
+| hspolicy26 | 25,528 | 9,148 | 4 | 1,169 | 19 | 116 | 24,219 |
+| openev | 2,407 | 792 | 0 | 65 | 2 | 1 | 2,339 |
+| **Total** | **53,207** | **19,121** | **19** | **1,972** | **175** | **187** | **50,853** |
+
+hspolicy26's line also holds 1 `marker-word-and-clock-time-inside-a-line`. By `v1-e31-t19`'s bands:
+
+| Length | Lines | No sentence end | Ends a sentence | In capitals |
+|---|---|---|---|---|
+| 40 characters or fewer | 30,706 | 29,250 | 1,456 | 13,841 |
+| 41 to 100 | 10,242 | 6,116 | 4,126 | 142 |
+| 101 to 200 | 8,425 | 1,688 | 6,737 | 4 |
+| 201 to 400 | 1,459 | 1,459 | 0 | 0 |
+| 401 to 1,000 | 1,904 | 1,904 | 0 | 0 |
+| 1,001 to 4,000 | 461 | 461 | 0 | 0 |
+| Over 4,000 | 10 | 10 | 0 | 0 |
+| **All** | **53,207** | **40,888** | **12,319** | **13,987** |
+
+The other places, for comparison: before a body, under a tag or a cite, 17,333 lines; after a body,
+before something else, 5,080; elsewhere, 17,357.
+
+Of the lines between two body paragraphs, **19 are a marker form**. Reading every such line as body
+would bring 19 markers into the evidence, and with them 1,972 omission notes, 175 page or footnote
+numbers and 187 lines of punctuation. It would change the evidence text, and so the exact
+fingerprint, of up to 19,121 cards.
+
+### Before and after M3, over the same sources (operator-run, 2026-11-03)
+
+`scripts/count_in_round_markers.py` again, from the task branch after M3 was built, over the same
+13,518 sources of the same store (902 seconds). Every line is counted on `2026.11.03-docx-8`'s parse
+this time. The store and its occurrence tables are unchanged.
+
+| | `docx-7` (2026-11-02) | `docx-8` (2026-11-03) |
+|---|---|---|
+| Cards | 287,545 | 287,543 |
+| Lines of the three marker forms read as a cite | 4 | 0 |
+| ... read as nothing | 58 | 62 |
+| ... read as body | 34 | 34 |
+| Lines read as nothing between two body paragraphs, in cards | 53,207 in 19,121 | 53,208 in 19,122 |
+| Bodies joined across a marker read as a cite (the three forms left out of matching) | 1 | 0 |
+| Marker-free bodies spanning two of today's clusters | 1 | 0 |
+| Sources whose cards differ from the stored ones | 331 | 333 |
+
+The four lines read as a cite are read as nothing now: 2 before a body, under a tag or a cite; 1
+between two body paragraphs; 1 after a body. Two cards are gone, one in each of two caselists: in
+hspolicy26 the card a marker divided is whole again, and in hsld26 the `CITE_ONLY` card a marker
+made on its own is gone. hsld26's other two were cite lines under a tag, so its cards keep their
+number there. The one marker-free body that spanned two clusters was that divided card: under `docx-8` none
+does. The two lines read as a cite that remain are `marker-word-opens-a-short-line`, in the cite
+character style, which M3 leaves to the file's author.
+
+### The coach's sample of the lines between body paragraphs (L-D, operator-run, 2026-11-03)
+
+`scripts/sample_cite_shapes.py --plan short-lines --seed 20261103`, answered by the coach in his
+terminal by item number: 66 items from 13,518 parsed sources (`docx-8`), 480 seconds answering. The
+question was "the source's own text, a note by whoever cut the card, or something else?" The coach
+was told before answering that a citation line, page furniture or anything he could not tell is
+"something else", and an in-round marker or an omission note is a note by whoever cut the card. He
+kept no count of how many of his "something else" answers were citation lines, so the 7
+"something else" answers below are not split further.
+
+| Stratum | In the store | Asked | The source's own text | A note by whoever cut the card | Something else |
+|---|---|---|---|---|---|
+| 40 characters or fewer, in capitals | 12,744 | 8 | 1 | 7 | 0 |
+| 40 characters or fewer, not in capitals | 15,611 | 8 | 6 | 2 | 0 |
+| 41 to 200 characters, ending a sentence | 10,863 | 8 | 7 | 0 | 1 |
+| 41 to 200 characters, not ending a sentence | 7,803 | 8 | 5 | 1 | 2 |
+| Over 200 characters | 3,834 | 8 | 8 | 0 | 0 |
+| An omission note | 1,972 | 8 | 0 | 8 | 0 |
+| A number or punctuation alone | 362 | 8 | 3 | 1 | 4 |
+| An in-round marker, a line of the three forms, however read | 156 | 10 | 0 | 10 | 0 |
+
+The seven strata of lines between body paragraphs hold 53,189 lines; with the 19 of a marker form,
+they are the 53,208 of the `docx-8` count. The marker stratum counts every paragraph holding a line
+of the three forms, whatever it was read as, headings included, so it holds more than the 96 lines
+the count reads as body, nothing or a cite. Eight items a stratum tell "mostly" from "often wrong" and
+no finer: 8 of 8 is a share of at least 0.68 at 95% (Wilson), and 7 of 8 at least 0.53.
+
+### The PM's ruling on the lines between body paragraphs (2026-11-03)
+
+**N1**, folded into `2026.11.03-docx-8`, one parser version for M3 and N1. A line read as nothing
+between two body paragraphs of one card is body when it is over 200 characters, or 41 to 200
+characters and ends a sentence: the two strata the sample found 15 of 16 the source's own text, and
+none a cutter's note. It stays nothing when it is an omission note, a number or punctuation alone,
+or one of the three marker forms. A **cite guard** holds such a line as nothing when it contains a
+URL, a DOI or the word "accessed" in any case. The 40-or-fewer uncapitalised stratum (6 of 8) and the
+41-to-200 stratum that ends no sentence (5 of 8) are left as nothing, for a larger sample before any
+rule. The sample's table is above.
+
+### N1, before and after over the same sources (operator-run, 2026-11-03)
+
+`scripts/diff_lines_between_body_paragraphs.py`: every one of the 13,518 sources read twice by the
+branch's `docx-8`, N1 off and on, 768 seconds. 0 without a blob, 0 not parsed; 287,543 cards either
+way.
+
+| Caselist | Made body: a sentence of 41 to 200 | Made body: a line over 200 | Held back: a link, a web address, a DOI or "accessed" | Held back: names its source at its head | Cards whose evidence text changed | In files | Other cards changed |
+|---|---|---|---|---|---|---|---|
+| hsld26 | 2,846 | 1,208 | 104 (8 + 96) | 31 (22 + 9) | 1,423 | 832 | 0 |
+| hspf26 | 1,840 | 423 | 449 (26 + 423) | 40 (24 + 16) | 1,126 | 574 | 0 |
+| hspolicy26 | 5,377 | 1,385 | 37 (4 + 33) | 111 (77 + 34) | 2,929 | 1,089 | 0 |
+| openev | 629 | 197 | 5 (0 + 5) | 15 (10 + 5) | 353 | 59 | 0 |
+| **Total** | **10,692** | **3,213** | **595 (38 + 557)** | **197 (133 + 64)** | **5,831** | **2,554** | **0** |
+
+In the held-back columns, the first figure in brackets is the sentence stratum and the second the
+long-line stratum. Made body and held back add up to the sample's two populations exactly:
+10,692 + 38 + 133 = 10,863 sentences, and 3,213 + 557 + 64 = 3,834 long lines. The second guard is
+the session's addition, beyond the ruling. No card gained or lost a paragraph range, and no field
+changed but the body, its spans and the rules and confidence it records.
+
+### N1, the labelled evaluation (operator-run, 2026-11-03)
+
+`scripts/run_parser_eval.py --tier both` with N1 off (a scratch runner) and on, both gates passed.
+
+| Tier | EVIDENCE precision, N1 off → on | EVIDENCE recall | Right / wrong EVIDENCE readings | OTHER precision |
+|---|---|---|---|---|
+| Full, 30 files | 0.9708 → **0.9705** | 0.8824 → 0.9061 | 930 / 28 → 955 / 29 | 0.5413 → 0.5815 |
+| PR subset, 6 files | 0.9433 → 0.9442 | 0.9683 → 0.9841 | 183 / 11 → 186 / 11 | 0.7701 → 0.7976 |
+
+**EVIDENCE precision falls on the full tier**, by one reading: in one verbatim PF team file, a
+paragraph labelled OTHER is read as body. The same file gains 18 right body readings. Every card's
+boundaries are unchanged in all 30 files. Under the PM's gate the task stops here and reports.
+
+Every paragraph N1 reads as body in the 30 labelled files, against its label (a scratch run by the
+operator, ids only): 25 labelled EVIDENCE, 1 labelled OTHER, 58 outside the labelled blocks. The one
+labelled something other than EVIDENCE:
+
+| File (keyed digest) | Paragraph | Label | N1's rule |
+|---|---|---|---|
+| `a8afd234413032f4723e0dc5b38ea90f332f738e3c8e21fcd84189664fd382dc` | 16 | OTHER | `assembly-sentence-between-body-paragraphs` |
+
+On the shipped `2026.11.03-docx-9` (t32's rule, M3 and N1 together), the operator's
+`uv run pytest tests/evals/parser -m "eval and slow"` and `run_parser_eval.py --tier both`, 2026-11-03,
+both gates PASSED. **The two reports equal the `docx-8` N1-on reports in every group, file and target
+on both tiers**: EVIDENCE 955 right and 29 wrong on the full tier (precision 0.9705, recall 0.9061),
+186 and 11 on the PR subset (0.9442, 0.9841), card boundaries 123 of 135 and 36 of 38, as before. t32's
+rule changes no labelled reading.
+
+**The coach's blind answer on paragraph 16** of `a8afd234…fd382dc` (Option A, the PM, 2026-11-03),
+shown in the terminal with the paragraph above and below and nothing else: **s**, the source's own
+text. Its label goes from OTHER to EVIDENCE in card 1 through the guide's label change, as its own
+pull request from `dev`, counted against the file's pre-label restored from git (`7a9c4ff`): **#814**,
+branch `labels/a8afd234413032f4`, commit `e13b7e0`, two files (the label file, and the pre-label kept
+under `labels/prelabels/`). Its import recorded **75 of 255 labelled rows changed from the
+pre-label**, the coach's 74 and paragraph 16, and only paragraph 16 moved; the label tests passed (125).
+The evaluation baseline is unchanged. The `docx-9` gate pytest run: `1 passed in 4.71s`.
+
+**N1's before and after on the shipped `docx-9`** (`scripts/diff_lines_between_body_paragraphs.py`, the
+operator, 2026-11-03, 841 seconds): every N1 figure equals the `docx-8` table above in every caselist.
+That is 10,692 sentences and 3,213 long lines made body, 595 and 197 held back, 5,831 cards whose
+evidence text changed, in 2,554 files, and 0 other cards changed. The cards number 287,538, 5 fewer
+than on `docx-8`: t32's rule's cards above that vanish, 2 in hsld26 and 3 in hspolicy26, as its own
+table above records.
+
+**The gate after #814, on `docx-9`** (the operator, 2026-11-03: `uv run pytest tests/evals/parser -m
+"eval and slow"`, `1 passed in 4.19s`, and `run_parser_eval.py --tier both`, both gates PASSED):
+
+| Tier | EVIDENCE precision: `docx-8`, N1 off | `docx-9`, label before #814 | `docx-9`, after #814 | Right / wrong EVIDENCE readings after | Recall after |
+|---|---|---|---|---|---|
+| Full, 30 files | 0.9708 | 0.9705 | **0.9715** | 956 / 28 | 0.9062 |
+| PR subset, 6 files | 0.9433 | 0.9442 | 0.9442 | 186 / 11 | 0.9841 |
+
+No group's EVIDENCE precision is below its N1-off figure on either tier, and no file's card figures
+moved (123 of 135 boundaries on the full tier, 36 of 38 on the subset). With the coach's answer on
+paragraph 16 (s, by id) taken into its label, **N1 does not lower EVIDENCE precision**, and the PM's
+Option B, accepting a fall, was not needed.
+
+## Pairs card matching keeps apart, counted and sampled (`v1-e31-t29`)
+
+Three shapes `card-fingerprint-v4` keeps apart, counted and sampled before any rule changes, as the
+PM ordered. Counts only; no card text, tag, cite or name.
+
+**The store.** The operator ran both counts on 2026-11-03 against the Mac's dev store as it stood:
+hsld26, hspf26 and openev in `2026.10.20-docx-6`, hspolicy26 in `2026.10.27-docx-7`, every table
+`card-fingerprint-v4`, 13,518 parsed sources. It lacks the weeks the cloud has run since the
+cutover; nothing was fetched. `scripts/count_matching_recall.py` took 527 s and
+`scripts/count_card_boundaries.py` 558 s, both `exit 0`. The figures below are of the store's own
+tables, not of a new placement.
+
+### The counts
+
+| | hsld26 | hspf26 | hspolicy26 | openev | Total |
+|---|---|---|---|---|---|
+| Positions in the table / distinct full texts | 93,377 / 19,349 | 59,406 / 16,229 | 126,681 / 29,866 | 8,081 / 6,400 | 287,545 / 71,844 |
+| **(1) Nine-tenths inside a body holding neither of its ends** | **20** | **27** | **18** | **2** | **67** |
+| of them, held by such bodies in one cluster / in two or more | 19 / 1 | 21 / 6 | 12 / 6 | 2 / 0 | 54 / 13 |
+| of them, the body holding it also holds a passage it does not overlap | 13 | 14 | 9 | 0 | 36 |
+| **(2) Two passages of one holder sharing no text (pairs)** | **4,185** | **6,907** | **6,443** | **223** | **17,758** |
+| holders | 469 | 597 | 865 | 65 | 1,996 |
+| a card of each with the same tag and the same cite | 2 | 0 | 0 | 0 | 2 |
+| the same cite under other tags | 293 | 46 | 541 | 70 | 950 |
+| the same tag under other cites | 3 | 2 | 3 | 0 | 8 |
+| neither | 3,887 | 6,859 | 5,899 | 153 | 16,798 |
+| holder words in neither trim: 0 (end to end) / 1 to 9 / 10 to 49 / 50 or more | 164 / 169 / 158 / 3,694 | 209 / 196 / 370 / 6,132 | 296 / 185 / 210 / 5,752 | 10 / 6 / 6 / 201 | 679 / 556 / 744 / 15,779 |
+| one trim already in the holder's cluster | 644 | 619 | 847 | 33 | 2,143 |
+| **(3) Holders of two passages that do not overlap** (the refusal) | **1,472** | **1,327** | **2,280** | **120** | **5,199** |
+| of them under 300 words / sharing nothing and under 300 words | 67 / 50 | 65 / 58 | 147 / 127 | 7 / 7 | 286 / 242 |
+| bodies those under 300 words are refused as a witness for | 259 | 216 | 467 | 14 | 956 |
+| bodies the refusal keeps out of every cluster holding them | 1,035 | 1,145 | 1,878 | 182 | 4,240 |
+| of them, with a smallest container under 300 words | 66 | 49 | 140 | 9 | 264 |
+| **`v1-e31-t22`'s count, again: holding two bodies sharing no text** | 1,517 | 1,482 | 2,414 | 118 | 5,531 |
+| of them under 300 words (`v1-e31-t22`: 42 / 45 / 122 / 7, 216) | **61** | **72** | **140** | **7** | **280** |
+| holding two that do not overlap (`v1-e31-t22`: 5,173) | 1,792 | 1,644 | 2,683 | 142 | 6,261 |
+
+**Beside the earlier figures.** `v1-e31-t20`'s 13 were *divided pairs*, those `v3` joined and
+`v4` divided, on a `docx-5` store with both tables. No store holds a `v3` table of these cards, so
+(1) is counted as the shape itself in the `v4` tables: 67 bodies, every one over 63 words. The 216
+became 280 by `v1-e31-t22`'s own tool on the larger store. The refusal's own reading (passages at
+least a tenth of the holder, not overlapping) finds 286 holders under 300 words, 242 of them
+sharing nothing. `v1-e31-t22`'s count also re-parses long bodies; this checkout's parser
+(`2026.11.03-docx-8`) did not write the store, so that half is not used.
+
+### The sample
+
+`scripts/sample_matching_recall.py --seed 20261103`, run and answered by the operator on
+2026-11-03, 42 items in `less`, answers on a tally sheet holding no text. It ran before two changes
+to the sample (`bcac62f`, `b05fe2a`): the items showed the short cites of a pair beside each other,
+and a holder's tag and cite cut at the screen's edge, not whole; and same-cite pairs under other
+tags were not yet a stratum. The operator answered a few "same card?" items with the other
+question's keys; each is read by its meaning (one card cut twice as the same card, two cards as
+different).
+
+| Stratum | In the store | Asked | Same card / one card cut twice | Different / two cards | 95% (Wilson), different |
+|---|---|---|---|---|---|
+| (1) Nine-tenths inside a body holding neither end | 67 | 20 | 12 | **8** | 22% to 61% |
+| (2) Trims with the same tag and cite | 2 | 2 | 1 | 1 | |
+| (2) Trims with the same cite under other tags | 950 | not asked | | | |
+| (3) Holders under 300 words of two bodies sharing no text | 280 | 20 | 16 | **4** | 8% to 42% |
+
+What the operator's notes give as the reason for "different" (formatting and source terms only):
+
+* **(1):** different articles or sources, 3 (one author's two articles of different dates; one
+  dictionary word under different definitions; two sources quoting a third); the same article
+  making a different claim, 2; no note, 3.
+* **(2):** the same evidence used to argue the author reaches another conclusion, 1.
+* **(3):** the same article making different claims, 2; different authors perhaps quoting each
+  other, 1; no note, 1.
+
+### What recovering (2) and the amendment's shape would need
+
+Lifting the witness refusal alone recovers nothing. Two trims sharing no text that both propose
+joining their holder in one round are both refused, because they do not overlap each other
+(`near_duplicates._accepted_joins`, `v1-e31-t20`'s Decision 3). A mutant that lifts the refusal
+leaves every partition of Brannock's rows, `v1-e31-t11`'s false join and two trims of one holder as
+it was. Only lifting it and accepting joiners that do not overlap joins them. Recovering either
+shape means relaxing "every two bodies in a cluster overlap", the card ruling itself.
+
+### The PM's ruling (2026-11-03)
+
+No shape is recovered: each sample found the shape would join different cards. Shape (1) stays
+apart; no rule on the tag and cite, and no sample of the 950 same-cite pairs, since the overlap rule
+is not relaxed; the witness refusal stays unchanged for short holders and long. No placement changes,
+so `card-fingerprint-v4` stays, and nothing is rebuilt. The labelled sets are as `v1-e31-t20` left
+them, precision 1.000 on every row, and tests pin that each sampled shape stays apart.

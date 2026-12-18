@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "details": [
+    {"id": "IF11150", "version": 12, "authors": ["Kelley M. Example"], "topics": ["Defense"], "summary": "An invented summary of the primer's twelfth version.", "pdf_url": "https://www.congress.gov/crs_external_products/IF/PDF/IF11150/IF11150.12.pdf"},
+    {"id": "LSB11000", "version": 3, "authors": ["Morgan T. Placeholder"], "topics": ["International Law", "Defense"], "summary": "An invented summary of a legal sidebar.", "pdf_url": "https://www.congress.gov/crs_external_products/LSB/PDF/LSB11000/LSB11000.3.pdf"}
+  ]
+}

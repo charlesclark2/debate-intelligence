@@ -39,6 +39,7 @@ from debate_core.application.federated_ranking import (
     load_federated_ranking_config,
     parse_federated_ranking_config,
     rank_merged_candidates,
+    recency_counts,
     search_result_for,
 )
 from debate_core.application.federated_ranking_features import (
@@ -51,9 +52,11 @@ from debate_core.application.federated_ranking_features import (
     open_access,
     peer_reviewed,
     provider_agreement,
+    provider_relevance,
     query_terms,
     ranking_tokens,
     recency,
+    relevance_places,
     source_type_value,
 )
 from debate_core.application.federated_search import FederatedSearchService
@@ -70,6 +73,7 @@ from debate_core.domain.discovery import (
     ProviderStatus,
 )
 from debate_core.domain.enums import SourceType
+from debate_core.domain.search import ExpandedQuery, QueryOrigin, SearchExpansion, WindowSource
 from debate_core.testing.builders import build_search, readable_id
 from debate_core.testing.fakes.clock_and_ids import FixedClock, SequentialIdGenerator
 from debate_core.testing.fakes.persistence import InMemorySearchRepository
@@ -89,11 +93,13 @@ weights:
   open_access: 0.05
   citations: 0.2
   provider_agreement: 0.05
+  provider_relevance: 0.4
 bm25:
   k1: 1.2
   b: 0.75
 recency:
   half_life_days: 90
+  counts_within_days: 365
 citations:
   saturation: 1000
 source_type_values:
@@ -102,6 +108,8 @@ source_type_values:
   think_tank: 0.7
   news: 0.5
   other: 0.0
+provider_relevance:
+  providers: [openalex]
 explanation:
   max_features: 4
   strong_term_match: 0.6
@@ -166,6 +174,8 @@ def rank(
     filters: SearchFilters | None = None,
     answered: int = 2,
     config: FederatedRankingConfig = TEST_CONFIG,
+    expansion: SearchExpansion | None = None,
+    places: dict[tuple[str, str | None, str, str], int] | None = None,
 ) -> tuple[RankedCandidate, ...]:
     return rank_merged_candidates(
         candidates,
@@ -174,6 +184,8 @@ def rank(
         answered_providers=answered,
         now=NOW,
         config=config,
+        expansion=expansion,
+        places=places,
     )
 
 
@@ -352,7 +364,7 @@ def test_feature_recency_uses_its_configured_half_life(half_life_days: float, ex
 
 def test_score_recency_reads_the_half_life_from_the_table() -> None:
     sixty_days_old = one(published_at=NOW - timedelta(days=60))
-    short = config_with(recency={"half_life_days": 30})
+    short = config_with(recency={"half_life_days": 30, "counts_within_days": 365})
 
     (entry,) = rank([sixty_days_old], config=short)
 
@@ -478,7 +490,7 @@ def test_feature_provider_agreement_is_the_share_of_the_other_providers_that_ans
     assert provider_agreement(candidate, answered=answered) == expected
 
 
-def test_feature_vector_names_the_seven_features_in_order() -> None:
+def test_feature_vector_names_the_eight_features_in_order() -> None:
     vector = FeatureVector(
         bm25=1.0,
         recency=None,
@@ -487,6 +499,7 @@ def test_feature_vector_names_the_seven_features_in_order() -> None:
         open_access=None,
         citations=None,
         provider_agreement=0.0,
+        provider_relevance=0.25,
     )
 
     assert FEATURE_NAMES == (
@@ -497,6 +510,7 @@ def test_feature_vector_names_the_seven_features_in_order() -> None:
         "open_access",
         "citations",
         "provider_agreement",
+        "provider_relevance",
     )
     assert list(vector.as_dict().items()) == [
         ("bm25", 1.0),
@@ -506,6 +520,7 @@ def test_feature_vector_names_the_seven_features_in_order() -> None:
         ("open_access", None),
         ("citations", None),
         ("provider_agreement", 0.0),
+        ("provider_relevance", 0.25),
     ]
 
 
@@ -515,7 +530,7 @@ def test_feature_vector_names_the_seven_features_in_order() -> None:
 
 
 def test_score_config_in_the_repository_loads() -> None:
-    """The committed table itself: it loads, and weighs exactly the seven features."""
+    """The committed table itself: it loads, and weighs exactly the eight features."""
     config = load_federated_ranking_config(REPOSITORY / FEDERATED_RANKING_CONFIG_PATH)
 
     assert set(config.weights.model_dump()) == set(FEATURE_NAMES)
@@ -535,11 +550,17 @@ def test_score_config_path_is_the_committed_table() -> None:
         ("  b: 0.75\n", "  b: 1.5\n", "bm25.b"),
         ("  k1: 1.2\n", "  k1: -1\n", "bm25.k1"),
         ("  half_life_days: 90\n", "  half_life_days: 0\n", "recency.half_life_days"),
+        ("  counts_within_days: 365\n", "", "recency.counts_within_days"),
+        ("  counts_within_days: 365\n", "  counts_within_days: 0\n", "recency.counts_within_days"),
         ("  saturation: 1000\n", "  saturation: 0\n", "citations.saturation"),
         ("  news: 0.5\n", "", "source_type_values"),
         ("  news: 0.5\n", "  news: 1.5\n", "source_type_values.news"),
         ("  news: 0.5\n", "  news: 0.5\n  example-daily: 0.0\n", "source_type_values.example-daily"),
         ("  max_features: 4\n", "  max_features: 0\n", "explanation.max_features"),
+        ("  provider_relevance: 0.4\n", "", "weights.provider_relevance"),
+        ("  provider_relevance: 0.4\n", "  provider_relevance: -0.4\n", "weights.provider_relevance"),
+        ("provider_relevance:\n  providers: [openalex]\n", "", "provider_relevance"),
+        ("  providers: [openalex]\n", "  providers: ['']\n", "provider_relevance.providers.0"),
         ("  strong_term_match: 0.6\n", "  strong_term_match: 0\n", "explanation.strong_term_match"),
     ],
     ids=[
@@ -549,11 +570,17 @@ def test_score_config_path_is_the_committed_table() -> None:
         "b-above-one",
         "negative-k1",
         "zero-half-life",
+        "missing-counts-within",
+        "zero-counts-within",
         "zero-saturation",
         "missing-source-type",
         "source-type-above-one",
         "publisher-as-source-type",
         "explains-nothing",
+        "missing-relevance-weight",
+        "negative-relevance-weight",
+        "missing-relevance-providers",
+        "blank-relevance-provider",
         "zero-strong-match",
     ],
 )
@@ -630,6 +657,7 @@ def test_score_is_the_sum_of_weight_times_value_over_what_is_known() -> None:
         "open_access": 1.0,
         "citations": None,
         "provider_agreement": 1.0,
+        "provider_relevance": None,
     }
     assert study.contributions == pytest.approx(
         {
@@ -640,6 +668,7 @@ def test_score_is_the_sum_of_weight_times_value_over_what_is_known() -> None:
             "open_access": 0.05,
             "citations": 0.0,
             "provider_agreement": 0.05,
+            "provider_relevance": 0.0,
         }
     )
     assert study.total_score == pytest.approx(0.85)
@@ -651,6 +680,7 @@ def test_score_is_the_sum_of_weight_times_value_over_what_is_known() -> None:
         "open_access": None,
         "citations": None,
         "provider_agreement": 0.0,
+        "provider_relevance": None,
     }
     assert story.total_score == pytest.approx(0.05)
 
@@ -905,7 +935,7 @@ def test_score_search_result_for_a_stored_ranking_comes_back_as_built() -> None:
     assert stored == built
 
 
-def test_score_ranked_candidate_names_exactly_the_seven() -> None:
+def test_score_ranked_candidate_names_exactly_the_eight() -> None:
     (study,) = rank([STUDY])
 
     with pytest.raises(ValueError, match="features"):
@@ -1044,12 +1074,14 @@ def state_with(
     statuses: Sequence[ProviderStatus],
     *,
     filters: SearchFilters | None = None,
+    expansion: SearchExpansion | None = None,
 ) -> SearchState:
     request = SearchRequest(query="carbon tax", filters=SearchFilters() if filters is None else filters)
     return SearchState.start(readable_id("SRCH"), request).evolve(
         provider_statuses=tuple(statuses),
         candidates=tuple(member for candidate in merged_candidates for member in candidate.members),
         merged_candidates=tuple(merged_candidates),
+        expansion=expansion,
     )
 
 
@@ -1310,3 +1342,477 @@ def test_relevance_ranking_puts_relevant_items_in_the_top_10_at_least_as_well_as
         print(f"mean nDCG@10: raw {raw_mean:.3f}, ranked {ranked_mean:.3f}")
 
     assert ranked_mean >= raw_mean
+
+
+# --------------------------------------------------------------------------------------------
+# Recency in a search whose every window is long (v1-e08-t24)
+# --------------------------------------------------------------------------------------------
+#
+# The PM's ruling of 2026-11-11: age is unknown when every expanded query was asked with a window
+# longer than recency.counts_within_days (365 in TEST_CONFIG) or with none, and the request has no
+# `since`. Uniqueness (365 days), the politics DA's 30-day templates, a --since, daily (since and
+# until) and a typed search with no expansion keep the recency they had. Every value below is worked
+# out by hand from the half-life (0.5 per 90 days) or the window position.
+
+
+def expansion_of(*windows: int | None, since: datetime | None = None) -> SearchExpansion:
+    """An expansion with one template query per window: `recency_days` as given, None for any age.
+
+    Each query's `since` is counted back from NOW, as the expand stage does, unless `since` gives
+    the request's own, which then replaces every window's.
+    """
+    queries = tuple(
+        ExpandedQuery(
+            query="carbon tax" if index == 0 else f"carbon tax template {index}",
+            origin=QueryOrigin.TEMPLATE,
+            template_id=f"politics-da/link/{index + 1}",
+            template="{query}",
+            since=since if since is not None else (None if days is None else NOW - timedelta(days=days)),
+            recency_days=days,
+            window=WindowSource.REQUEST if since is not None else WindowSource.NEED,
+        )
+        for index, days in enumerate(windows)
+    )
+    return SearchExpansion(
+        taxonomy_version="9.9.9",
+        argument="politics-da",
+        need="link",
+        variables={"query": "carbon tax"},
+        queries=queries,
+    )
+
+
+def ninety_days_old() -> MergedCandidate:
+    return one(published_at=NOW - timedelta(days=90))
+
+
+def recency_of(
+    expansion: SearchExpansion | None,
+    *,
+    filters: SearchFilters | None = None,
+    config: FederatedRankingConfig = TEST_CONFIG,
+) -> float | None:
+    (only,) = rank([ninety_days_old()], filters=filters, expansion=expansion, config=config)
+    return only.features["recency"]
+
+
+def test_ranking_recency_is_unknown_when_every_query_asks_a_window_longer_than_the_table_allows() -> None:
+    expansion = expansion_of(1826, 1826)
+    newest = one(title="Emissions policy", url="https://example.org/new", published_at=NOW)
+    relevant = one(title="Carbon tax", url="https://example.org/old", published_at=NOW - timedelta(days=1826))
+    config = config_with(
+        weights={name: {"bm25": 0.5, "recency": 1.0}.get(name, 0.0) for name in FEATURE_NAMES}
+    )
+    queries = [query.query for query in expansion.queries]
+
+    today = rank([newest, relevant], query=queries, config=config)
+    ruled = rank([newest, relevant], query=queries, config=config, expansion=expansion)
+
+    assert urls(today) == ["https://example.org/new", "https://example.org/old"]
+    assert [entry.total_score for entry in today] == pytest.approx([1.0, 0.5 + 0.5 ** (1826 / 90)])
+    assert urls(ruled) == ["https://example.org/old", "https://example.org/new"]
+    assert [entry.total_score for entry in ruled] == pytest.approx([0.5, 0.0])
+    assert [entry.features["recency"] for entry in ruled] == [None, None]
+    assert [entry.contributions["recency"] for entry in ruled] == [0.0, 0.0]
+    assert [entry.explanation for entry in ruled] == [
+        "strong term match",
+        "no feature contributed to the score",
+    ]
+
+
+def test_ranking_recency_is_unknown_when_every_query_accepts_any_age() -> None:
+    assert recency_of(expansion_of(None, None)) is None
+
+
+def test_ranking_recency_is_unknown_when_the_queries_mix_long_windows_and_any_age() -> None:
+    assert recency_of(expansion_of(1826, None)) is None
+
+
+def test_ranking_recency_is_unknown_one_day_past_the_tables_limit() -> None:
+    assert recency_of(expansion_of(366)) is None
+
+
+def test_ranking_recency_counts_at_the_tables_limit_as_uniqueness_asks() -> None:
+    """Uniqueness's one-year window is exactly 365 days: recency is the half-life's, as before."""
+    assert recency_of(expansion_of(365)) == pytest.approx(0.5)
+
+
+def test_ranking_recency_counts_when_one_query_has_a_short_window_as_the_politics_templates_do() -> None:
+    """The politics DA's uniqueness: 30-day templates beside the need's year, and a long query too."""
+    assert recency_of(expansion_of(30, 30, 365)) == pytest.approx(0.5)
+    assert recency_of(expansion_of(30, 1826)) == pytest.approx(0.5)
+
+
+def test_ranking_recency_reads_its_limit_from_the_table() -> None:
+    wider = config_with(recency={"half_life_days": 90, "counts_within_days": 2000})
+
+    assert recency_of(expansion_of(1826), config=wider) == pytest.approx(0.5)
+
+
+def test_ranking_recency_counts_in_a_long_window_when_the_person_set_since() -> None:
+    """A --since is the person's own window: recency is the position in it (50 of 140 days)."""
+    since = NOW - timedelta(days=140)
+    filters = SearchFilters(since=since)
+
+    assert recency_of(expansion_of(1826, 1826, since=since), filters=filters) == pytest.approx(50 / 140)
+
+
+def test_ranking_recency_counts_in_a_daily_search_which_sets_since_and_until() -> None:
+    """daily asks with its own since and until: the 90-day-old result sits 10 days into a 50-day window."""
+    since, until = NOW - timedelta(days=100), NOW - timedelta(days=50)
+    filters = SearchFilters(since=since, until=until)
+
+    assert recency_of(expansion_of(None, since=since), filters=filters) == pytest.approx(0.2)
+
+
+def test_ranking_recency_counts_in_a_typed_search_with_no_expansion() -> None:
+    assert recency_of(None) == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize(
+    ("windows", "since", "counts"),
+    [
+        ((1826,), None, False),
+        ((None,), None, False),
+        ((366, None), None, False),
+        ((365,), None, True),
+        ((30, 1826), None, True),
+        ((1826,), NOW - timedelta(days=10), True),
+        ((None,), NOW - timedelta(days=10), True),
+    ],
+    ids=["five-years", "any-age", "just-over-and-any", "a-year", "short-and-long", "since-long", "since-any"],
+)
+def test_ranking_recency_counts_decides_from_the_windows_and_the_requests_since(
+    windows: tuple[int | None, ...], since: datetime | None, counts: bool
+) -> None:
+    filters = SearchFilters(since=since)
+
+    assert recency_counts(expansion_of(*windows, since=since), filters, counts_within_days=365) is counts
+    assert recency_counts(None, filters, counts_within_days=365) is True
+
+
+def test_the_rank_stage_hands_the_expansion_to_the_ranking() -> None:
+    study = ninety_days_old()
+
+    (plain,) = asyncio.run(
+        FederatedRankStage(TEST_CONFIG, clock=FixedClock(NOW)).run(state_with([study], [status("openalex")]))
+    ).ranked_candidates
+    (long_windows,) = asyncio.run(
+        FederatedRankStage(TEST_CONFIG, clock=FixedClock(NOW)).run(
+            state_with([study], [status("openalex")], expansion=expansion_of(1826))
+        )
+    ).ranked_candidates
+
+    assert plain.features["recency"] == pytest.approx(0.5)
+    assert long_windows.features["recency"] is None
+
+
+def test_score_config_in_the_repository_counts_recency_within_a_year() -> None:
+    """The committed table: the PM's 365 (v1-e08-t24's ruling)."""
+    config = load_federated_ranking_config(REPOSITORY / FEDERATED_RANKING_CONFIG_PATH)
+
+    assert config.recency.counts_within_days == 365
+
+
+# --------------------------------------------------------------------------------------------
+# Provider relevance: a provider's own order over a search it answered in one call (v1-e08-t29)
+# --------------------------------------------------------------------------------------------
+#
+# The PM's ruling of 2026-12-02: the feature is 1 / log2(1 + p) for a result's best place p in the
+# order of a provider the table lists, counted only where the fan-out asked that provider the
+# search's several queries in one call (every --argument/--need search, and daily). A typed
+# one-query search and a provider asked one query at a time (v1-e08-t05's search, before
+# v1-e08-t10 joined OpenAlex's queries) leave it unknown. TEST_CONFIG weighs it 0.4. Every value
+# is worked out by hand: 1 / log2(2) = 1, 1 / log2(4) = 0.5, 1 / log2(8) = 1/3, 1 / log2(16) = 0.25.
+
+FIRST = record(provider="openalex", title="Hospital mergers", url="https://openalex.org/W11")
+SECOND = record(provider="openalex", title="Insurance markets", url="https://openalex.org/W12")
+THIRD = record(provider="openalex", title="Medicaid expansion", url="https://openalex.org/W13")
+FOURTH = record(provider="openalex", title="Rural clinics", url="https://openalex.org/W14")
+FROM_CROSSREF = record(provider="crossref", title="Hospital mergers", url="https://doi.org/10.1000/merger")
+FROM_FEEDS = record(provider="rss", title="Clinic closures", url="https://news.example.com/clinics")
+
+MERGERS = "hospital mergers"
+MARKETS = "insurance markets"
+
+
+def answer(
+    provider: str, query: str, results: Sequence[CandidateResult] = (), *, failed: bool = False
+) -> ProviderStatus:
+    """One provider's record for one query: its results in the provider's order, or a timeout."""
+    asked = ProviderQuery(query=query)
+    if failed:
+        return ProviderStatus(
+            provider=provider, query=asked, outcome=ProviderOutcome.TIMEOUT, elapsed_ms=1.0, error="timed out"
+        )
+    return ProviderStatus(
+        provider=provider,
+        query=asked,
+        outcome=ProviderOutcome.OK,
+        elapsed_ms=1.0,
+        response=ProviderResponse(provider=provider, results=tuple(results), elapsed_ms=1.0),
+    )
+
+
+def key(item: CandidateResult) -> tuple[str, str | None, str, str]:
+    return (item.provider, item.provider_record_id, item.url, item.title)
+
+
+def test_feature_relevance_places_number_each_answer_from_one_and_keep_a_records_best_place() -> None:
+    statuses = [
+        answer("openalex", MERGERS, [FIRST, SECOND, THIRD]),
+        answer("crossref", MERGERS, [FROM_CROSSREF]),
+        answer("openalex", MARKETS, [THIRD, FOURTH, SECOND]),
+        answer("openalex", "rural clinics", failed=True),
+    ]
+
+    places = relevance_places(statuses, providers=("openalex",))
+
+    assert places == {key(FIRST): 1, key(SECOND): 2, key(THIRD): 1, key(FOURTH): 2}
+
+
+def test_feature_relevance_places_leave_out_every_provider_not_named() -> None:
+    statuses = [answer("rss", MERGERS, [FROM_FEEDS]), answer("crossref", MERGERS, [FROM_CROSSREF])]
+
+    assert relevance_places(statuses, providers=("openalex",)) == {}
+    assert relevance_places([answer("openalex", MERGERS, [FIRST])], providers=()) == {}
+
+
+@pytest.mark.parametrize(("place", "expected"), [(1, 1.0), (3, 0.5), (7, 1 / 3), (15, 0.25)])
+def test_feature_provider_relevance_is_one_over_log2_of_one_plus_the_place(
+    place: int, expected: float
+) -> None:
+    value, best = provider_relevance(merged(FIRST), {key(FIRST): place})
+
+    assert value == pytest.approx(expected)
+    assert best == ("openalex", place)
+
+
+def test_feature_provider_relevance_takes_the_best_place_among_a_merged_sources_records() -> None:
+    elsewhere = record(provider="semantic_scholar", title="Hospital mergers", url="https://example.org/s2/1")
+
+    value, best = provider_relevance(
+        merged(FIRST, FROM_CROSSREF, elsewhere), {key(FIRST): 7, key(elsewhere): 3}
+    )
+
+    assert value == pytest.approx(0.5)
+    assert best == ("semantic_scholar", 3)
+
+
+def test_feature_provider_relevance_is_unknown_for_a_source_no_named_provider_placed() -> None:
+    assert provider_relevance(merged(FROM_CROSSREF), {key(FIRST): 1}) == (None, None)
+    assert provider_relevance(merged(FIRST), {}) == (None, None)
+
+
+def test_score_provider_relevance_adds_its_weight_times_its_value() -> None:
+    """TEST_CONFIG: weight 0.4; the first place is worth 0.4, the third 0.2, an unplaced source 0."""
+    first, third, unplaced = (merged(FIRST), merged(THIRD), merged(FROM_CROSSREF))
+    places = {key(FIRST): 1, key(THIRD): 3}
+
+    ranked = {entry.candidate.url: entry for entry in rank([first, third, unplaced], places=places)}
+    plain = {entry.candidate.url: entry for entry in rank([first, third, unplaced])}
+
+    assert ranked[FIRST.url].features["provider_relevance"] == pytest.approx(1.0)
+    assert ranked[FIRST.url].contributions["provider_relevance"] == pytest.approx(0.4)
+    assert ranked[THIRD.url].contributions["provider_relevance"] == pytest.approx(0.2)
+    assert ranked[FROM_CROSSREF.url].features["provider_relevance"] is None
+    assert ranked[FROM_CROSSREF.url].contributions["provider_relevance"] == 0.0
+    for url, entry in ranked.items():
+        assert entry.total_score == pytest.approx(
+            plain[url].total_score + entry.contributions["provider_relevance"]
+        )
+
+
+def test_score_reads_the_provider_relevance_weight_from_the_table() -> None:
+    weights: dict[str, object] = {**TEST_CONFIG.weights.model_dump(), "provider_relevance": 0.07}
+
+    (entry,) = rank([merged(FIRST)], places={key(FIRST): 3}, config=config_with(weights=weights))
+
+    assert entry.contributions["provider_relevance"] == pytest.approx(0.035)
+
+
+def test_score_a_providers_first_place_lifts_a_source_above_a_better_term_match() -> None:
+    """bm25 0.5 and provider relevance 0.6, nothing else: the term match alone scores 0.5, OpenAlex's
+    first result with none of the query's words 0.6. Without the places the term match leads."""
+    matching = merged(
+        record(provider="crossref", title="Carbon tax and emissions", url="https://doi.org/10.1/a")
+    )
+    placed = merged(record(provider="openalex", title="Wind power subsidies", url="https://openalex.org/W9"))
+    config = config_with(
+        weights={**dict.fromkeys(FEATURE_NAMES, 0.0), "bm25": 0.5, "provider_relevance": 0.6}
+    )
+
+    with_places = rank([matching, placed], config=config, places={key(placed.members[0]): 1})
+    without = rank([matching, placed], config=config)
+
+    assert [entry.total_score for entry in with_places] == pytest.approx([0.6, 0.5])
+    assert urls(with_places) == ["https://openalex.org/W9", "https://doi.org/10.1/a"]
+    assert urls(without) == ["https://doi.org/10.1/a", "https://openalex.org/W9"]
+
+
+@pytest.mark.parametrize(
+    ("place", "phrase"),
+    [
+        (1, "ranked 1st by openalex"),
+        (2, "ranked 2nd by openalex"),
+        (3, "ranked 3rd by openalex"),
+        (4, "ranked 4th by openalex"),
+        (11, "ranked 11th by openalex"),
+        (12, "ranked 12th by openalex"),
+        (13, "ranked 13th by openalex"),
+        (21, "ranked 21st by openalex"),
+        (22, "ranked 22nd by openalex"),
+        (23, "ranked 23rd by openalex"),
+        (101, "ranked 101st by openalex"),
+        (111, "ranked 111th by openalex"),
+        (112, "ranked 112th by openalex"),
+    ],
+)
+def test_explain_provider_relevance_phrase(place: int, phrase: str) -> None:
+    (entry,) = rank([merged(FIRST)], places={key(FIRST): place}, config=only_weight("provider_relevance"))
+
+    assert entry.explanation == phrase
+
+
+def test_explain_says_nothing_about_provider_relevance_when_it_is_unknown() -> None:
+    (entry,) = rank([merged(FIRST)], config=only_weight("provider_relevance"))
+
+    assert entry.explanation == "no feature contributed to the score"
+
+
+def joined_state(*, asked_together: frozenset[str], statuses: Sequence[ProviderStatus]) -> SearchState:
+    candidates = [merged(FIRST, FROM_CROSSREF), merged(SECOND), merged(THIRD), merged(FROM_FEEDS)]
+    return state_with(candidates, statuses).evolve(asked_together=asked_together)
+
+
+JOINED_ANSWERS = (
+    answer("openalex", MERGERS, [FIRST, THIRD]),
+    answer("crossref", MERGERS, [FROM_CROSSREF]),
+    answer("rss", MERGERS, [FROM_FEEDS]),
+    answer("openalex", MARKETS, [SECOND, THIRD]),
+    answer("crossref", MARKETS),
+    answer("rss", MARKETS, [FROM_FEEDS]),
+)
+
+
+def relevance_by_title(state: SearchState) -> dict[str, float | None]:
+    after = asyncio.run(FederatedRankStage(TEST_CONFIG, clock=FixedClock(NOW)).run(state))
+    return {entry.candidate.title: entry.features["provider_relevance"] for entry in after.ranked_candidates}
+
+
+def test_the_rank_stage_counts_a_listed_providers_places_when_it_was_asked_the_queries_together() -> None:
+    relevance = relevance_by_title(
+        joined_state(asked_together=frozenset({"openalex", "rss"}), statuses=JOINED_ANSWERS)
+    )
+
+    assert relevance == {
+        "Hospital mergers": pytest.approx(1.0),
+        "Insurance markets": pytest.approx(1.0),
+        "Medicaid expansion": pytest.approx(1 / math.log2(3)),
+        "Clinic closures": None,
+    }
+
+
+def test_the_rank_stage_leaves_provider_relevance_unknown_for_a_provider_asked_one_query_at_a_time() -> None:
+    """v1-e08-t05's search: OpenAlex asked each query in its own request, so each answer is that
+    query's order alone, and its first places say nothing about the search as a whole."""
+    relevance = relevance_by_title(joined_state(asked_together=frozenset(), statuses=JOINED_ANSWERS))
+
+    assert set(relevance.values()) == {None}
+
+
+def test_the_rank_stage_never_counts_the_order_of_a_provider_the_table_does_not_list() -> None:
+    relevance = relevance_by_title(joined_state(asked_together=frozenset({"rss"}), statuses=JOINED_ANSWERS))
+
+    assert set(relevance.values()) == {None}
+
+
+def test_the_rank_stage_reads_the_providers_to_count_from_the_table() -> None:
+    feeds_count = config_with(provider_relevance={"providers": ["rss"]})
+    state = joined_state(asked_together=frozenset({"openalex", "rss"}), statuses=JOINED_ANSWERS)
+
+    after = asyncio.run(FederatedRankStage(feeds_count, clock=FixedClock(NOW)).run(state))
+    relevance = {
+        entry.candidate.title: entry.features["provider_relevance"] for entry in after.ranked_candidates
+    }
+
+    assert relevance == {
+        "Hospital mergers": None,
+        "Insurance markets": None,
+        "Medicaid expansion": None,
+        "Clinic closures": pytest.approx(1.0),
+    }
+
+
+class AnswersTogether:
+    """A `MultiQuerySearchProvider` that answers each query from `results_by_query`, in one call."""
+
+    def __init__(self, name: str, results_by_query: dict[str, tuple[CandidateResult, ...]]) -> None:
+        self._name = name
+        self._results_by_query = results_by_query
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    def _answer(self, query: ProviderQuery) -> ProviderResponse:
+        results = self._results_by_query.get(query.query, ())
+        return ProviderResponse(provider=self._name, results=results, elapsed_ms=1.0)
+
+    async def search(self, query: ProviderQuery) -> ProviderResponse:
+        return self._answer(query)
+
+    async def search_each(self, queries: Sequence[ProviderQuery]) -> tuple[ProviderResponse, ...]:
+        return tuple(self._answer(query) for query in queries)
+
+
+PRICES_FROM_CROSSREF = record(
+    provider="crossref", title="Hospital prices", url="https://doi.org/10.1000/prices"
+)
+
+
+class AsksTwoQueries:
+    """An expand stage that asks the request's query and one more, as `--argument`/`--need` does."""
+
+    async def run(self, state: SearchState) -> SearchState:
+        return state.evolve(queries=(ProviderQuery(query=MERGERS), ProviderQuery(query=MARKETS)))
+
+
+def searched(*, expand: AsksTwoQueries | None) -> dict[str, float | None]:
+    openalex = AnswersTogether("openalex", {MERGERS: (FIRST, THIRD), MARKETS: (SECOND, THIRD)})
+    crossref = FakeSearchProvider("crossref", default_results=(PRICES_FROM_CROSSREF,))
+    rank_stage = Recording(FederatedRankStage(TEST_CONFIG, clock=FixedClock(NOW)))
+    service = FederatedSearchService(
+        ProvidersOnHand(openalex, crossref),
+        InMemorySearchRepository(),
+        clock=EventLoopClock(),
+        ids=SequentialIdGenerator("SRCH"),
+        expand=expand,
+        normalize=DedupeStage(),
+        rank=rank_stage,
+    )
+    run_in_virtual_time(service.search(SearchRequest(query=MERGERS)))
+    (state,) = rank_stage.returned
+    return {entry.candidate.title: entry.features["provider_relevance"] for entry in state.ranked_candidates}
+
+
+def test_ranking_counts_openalexs_order_on_a_search_of_several_queries_asked_together() -> None:
+    assert searched(expand=AsksTwoQueries()) == {
+        "Hospital mergers": pytest.approx(1.0),
+        "Insurance markets": pytest.approx(1.0),
+        "Medicaid expansion": pytest.approx(1 / math.log2(3)),
+        "Hospital prices": None,
+    }
+
+
+def test_ranking_leaves_provider_relevance_unknown_on_a_typed_one_query_search() -> None:
+    """One query: OpenAlex's order is that query's own, which BM25 already reads."""
+    assert set(searched(expand=None).values()) == {None}
+
+
+def test_score_config_in_the_repository_weighs_openalexs_order_at_the_rules_0_30() -> None:
+    """The committed table: the weight the PM's rule chose from the finer replay (2026-12-02)."""
+    config = load_federated_ranking_config(REPOSITORY / FEDERATED_RANKING_CONFIG_PATH)
+
+    assert config.weights.provider_relevance == 0.30
+    assert config.provider_relevance.providers == ("openalex",)

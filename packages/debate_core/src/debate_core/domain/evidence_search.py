@@ -78,6 +78,7 @@ from debate_core.domain.base import DomainModel
 from debate_core.domain.caselist import Event, Side
 from debate_core.domain.file_recipe import CAMP_STORE, StoreName
 from debate_core.domain.search_index import IndexedFontSizeSpan, IndexedFormattingSpan
+from debate_core.domain.season import slug_season_words
 from debate_core.domain.style_profile import RunEmphasis
 
 __all__ = [
@@ -644,9 +645,14 @@ def occurrence_provenance_line(
 
     The line the pilot's card page shows (data-use policy, Attribution rule 2), and the one a built
     file's sidecar records: the E33 writer composes its sidecar's line with this function, from the
-    parsed store's records (`v1-e33-t08`). `[Disclosed: hsld26 2026-09-15 — Maple Grove QX, Aff vs.
-    Riverbend Invitational Round 4]`, or `[Disclosed: hsld26 2026-09-15]` with no disclosure on record;
-    a camp card's `[OpenEv: Cascade Institute 2026 — Policy, Climate Adv CP]`.
+    parsed store's records (`v1-e33-t08`). `[Disclosed: hsld26 (2026-27) 2026-09-15 — Maple Grove QX, Aff
+    vs. Riverbend Invitational Round 4]`, or `[Disclosed: hsld26 (2026-27) 2026-09-15]` with no disclosure
+    on record; a camp card's `[OpenEv: Cascade Institute 2026 — Policy, Climate Adv CP]`.
+
+    A disclosed card's line names its season after the slug, from the slug's two digits as the year it
+    starts (data-use policy 1.24, `v1-e39-t31`): `hspolicy25 (2025-26)`, for a current card and a
+    backfile card alike. A caselist name not shaped letters then two digits names no season
+    (:func:`~debate_core.domain.season.slug_season_words`). A camp card's line has none.
     """
     if not provenance:
         return None
@@ -656,7 +662,9 @@ def occurrence_provenance_line(
         named = " ".join(part for part in (camp, str(year)) if part)
         title = f", {camp_file_title}" if camp_file_title else ""
         return f"[OpenEv: {named} — {event_label}{title}]"
-    head = f"Disclosed: {caselist} {snapshot}"
+    season = slug_season_words(caselist)
+    named = f"{caselist} ({season})" if season is not None else caselist
+    head = f"Disclosed: {named} {snapshot}"
     if school is None and team_code is None:
         return f"[{head}]"
     side_label = _SIDE_LABELS.get(side or "")

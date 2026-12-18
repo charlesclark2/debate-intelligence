@@ -3,8 +3,8 @@
 
 | | |
 |---|---|
-| Policy version | 1.3 |
-| Status | **Approved**, version 1.3, 2026-11-02. See [Approval](#approval). |
+| Policy version | 1.6 |
+| Status | **Approved**, version 1.6, 2026-12-03. See [Approval](#approval). |
 | Owner | Charlie Clark (product owner and head coach) |
 | Written by | v1-e36-t01-publishing-policy implementation session, 2026-09-20 |
 | Applies to | Everything published on the public Whitefish Bay debate team website at `wfbdebate.org`, in the dev preview and in prod, and every source the site is built from |
@@ -46,7 +46,7 @@ rule below touches one of them, the other document governs its own subject.
 | Subject | Where it lives |
 |---|---|
 | Disclosed evidence, OpenCaselist and OpenEv camp files | [`docs/policies/caselist-data-use.md`](caselist-data-use.md) |
-| The district's donation process, the approved payment destination, receipts and donor opt-in wording | `docs/policies/donations.md` (`v1-e38-t01`), not yet written |
+| The district's donation process, the approved payment destination, receipts and donor opt-in wording | [`docs/policies/donations.md`](donations.md) (`v1-e38-t01`) |
 | The V2 authenticated application in `web/`, its accounts, uploads and the debate tub | Architecture proposal §14, [ADR-0013](../adr/0013-two-environments-and-dev-main-promotion.md), and the `v2-e35` gates in [caselist-data-use.md](caselist-data-use.md#v2-e35--debate-tub-v21). When the V2 app mounts under the same domain, this policy still governs the public pages beside it |
 | Hosting, TLS, security headers, deploys and cache invalidation mechanics | `v1-e36-t02`, `v1-e36-t05`, ADR-0012 |
 | The district's own website, the school's social media accounts, and anything a tournament, Tabroom or the National Speech and Debate Association publishes | Not ours. This policy cannot reach them, and [Removal on request](#removal-on-request) says so to requesters |
@@ -127,22 +127,25 @@ in every announcement, in every calendar entry, in every image caption and in ev
 
 **Consent is the gate for everything.** Nothing about a student publishes because the student is
 on the team. It publishes because a district media-consent form covering that student is on file
-with the activities office **for the current season** and has not been withdrawn.
+with the activities office **for the current season** and has not been withdrawn. An item
+published in an earlier season keeps the names that season's form allowed
+([Consent renewal and the start-of-season check](#consent-renewal-and-the-start-of-season-check)
+1, version 1.6).
 
 | | Published only when | Published as | Never |
 |---|---|---|---|
-| **Name** | A **district media-consent form for the current season is on file** with the activities office, covering that student, not withdrawn | `FIRST NAME LAST NAME (GRADUATION YEAR)`, for example "Jordan Rivera (2028)" | Any name at all for a student with no current form, with unknown status, or who has asked for less than the full form |
+| **Name** | In a new item, a **district media-consent form for the current season is on file** with the activities office, covering that student, not withdrawn. An item from an earlier season keeps the names that season's form allowed (version 1.6) | `FIRST NAME LAST NAME (GRADUATION YEAR)`, for example "Jordan Rivera (2028)" | Any name at all for a student with no current form, with unknown status, or who has asked for less than the full form |
 | **Photograph or video** | The same current-season form is on file. The district confirmed on 2026-09-20 that its form covers publication on a team website ([District approval and conditions](#district-approval-and-conditions)) | See [Photos and media consent](#photos-and-media-consent) | A student with no current form, whose family opted out, or who appears in a group shot where anyone lacks consent |
 | **Contact details** | — | — | **Always. No form and no consent makes these publishable** |
 
 1. **The published form of a student's name is `FIRST NAME LAST NAME (GRADUATION YEAR)`** — for
-   example "Jordan Rivera (2028)" — and only for a student with a current-season media-consent
-   form on file. The graduation year travels only beside a name it is attached to; **age, date of
+   example "Jordan Rivera (2028)" — and, in a new item, only for a student with a current-season
+   media-consent form on file. The graduation year travels only beside a name it is attached to; **age, date of
    birth, grade level and birthday are never published at all**, with or without a name.
 2. **No current form means no name.** A student whose consent cannot be confirmed with the
    activities office is treated as having no consent and appears only inside a statement that
-   names nobody. **Unknown is no.** The site never publishes on the assumption that a form
-   probably exists, or that last season's form is still good.
+   names nobody. **Unknown is no.** The site never publishes a new item on the assumption that a
+   form probably exists, or that last season's form is still good.
 3. **Consent is checked before publishing and again at the start of every season.** See
    [Consent renewal and the start-of-season check](#consent-renewal-and-the-start-of-season-check),
    which is a required step, not a reminder.
@@ -188,21 +191,27 @@ once, and this policy treats it that way.
 | Who confirms it | **Charlie**, before a student's first appearance and at the start of every season |
 | What is recorded here | Only the opaque consent reference and the date last checked. No form, no signature, no student record |
 
-1. **Consent expires at the end of each season.** Nothing is published about a student whose
-   consent **for the current season** is not on file, **including content that was fine last
-   season**. A name or photograph that was correctly published in 2026-27 is not thereby
-   publishable in 2027-28.
+1. **Consent expires at the end of each season, and is checked as of each item's date**
+   (version 1.6, Charlie's ruling of 2026-12-03). An announcement or a result keeps the names its
+   own season's consent allowed: the build checks an item's names against consent as of the
+   item's date. A new item needs consent **for the current season**, so a name correctly
+   published in a 2026-27 item stays on that item in 2027-28, and is not thereby publishable in a
+   new 2027-28 item. **Photographs are not covered:** a photograph anywhere on the site needs a
+   current-season form, including one that was fine last season.
 2. **The start-of-season check is a required step before the first publish of a new season.**
-   Charlie verifies **every named or pictured student** on the live site against the current
+   Charlie verifies **every student named in a current-season item, or pictured,** on the live
+   site against the current
    season's forms, and updates the date checked on each allowlist and media-consent manifest
    entry. This is checklist item 17 and it gates the season's first deploy.
-3. **Anyone not yet renewed comes off the site until their form arrives**, and goes back on when
-   it does. A lapsed form is an administrative gap, not a judgement about the student: the removal
+3. **Anyone not yet renewed is named in no new item and pictured nowhere until their form
+   arrives**, and goes back into new items when it does. An item published in an earlier season
+   keeps the name under rule 1 (version 1.6). A lapsed form is an administrative gap, not a
+   judgement about the student: the removal
    is quiet, is not announced, is not explained to anyone who did not ask, and carries no
    implication that the student did anything.
 4. **Removal for a lapsed consent runs on the student clock** in
-   [Removal on request](#removal-on-request): name or image off prod within 24 hours of the check
-   finding the gap.
+   [Removal on request](#removal-on-request): a photograph, or a name in a current-season item,
+   off prod within 24 hours of the check finding the gap.
 5. **A season is 1 August to 31 July**, labelled like `2026-27`, matching
    [caselist-data-use.md](caselist-data-use.md#retention).
 
@@ -310,6 +319,9 @@ name a child. Both facts are respected here.
      "Jordan Rivera (2028), Lincoln-Douglas debate, quarterfinalist".
    - **Partner events** (Policy debate, Public Forum debate) name **both** partners with both
      graduation years. A partnership is never published with one half named.
+   - **A speaker award is an individual's award**, in a partner event too (version 1.4). It names
+     the speaker alone, with their graduation year, for example "Jordan Rivera (2028), third
+     speaker, Varsity Policy". Its team-level form is "a Whitefish Bay debater", never "a team".
 2. **Otherwise the result publishes in team-level form**, which is always available and is never
    treated as a lesser outcome to apologize for on the page:
 
@@ -497,12 +509,14 @@ section covers only what the **website** may do. **It is not legal or tax advice
 1. **The site never handles money.** No payment form, no card or bank field, no payment iframe, no
    payment-provider script, no wallet button, no `cc-*` autocomplete attribute, and no code that
    resolves to a payment application.
-2. **The donate page explains the need and links out** to the single destination approved in the
-   donations policy. The link is visibly labeled as leaving the team site.
-3. **The approved destination lives in a reviewed configuration file, not in editable copy**
+2. **The donate page explains the need and sends donors to the approved payment URL or, where
+   there is none, the approved check instructions**, as recorded in the donations policy. A
+   payment link, where there is one, is visibly labeled as leaving the team site.
+3. **The approved payment URL or, where there is none, the approved check instructions live in a
+   reviewed configuration file, not in editable copy**
    (`site/config/donations.json`, `v1-e38-t02`). A build fails if any donation link differs from
-   it, or if the URL is not the one recorded in the donations policy. **A coach editing page copy
-   cannot change where money goes.**
+   it, or if the URL or the check instructions in it are not the ones recorded in the donations
+   policy. **A coach editing page copy cannot change where money goes.**
 4. **No donor personal data on the platform, in any environment.** No name, email address, postal
    address, phone number or gift amount is collected, logged, proxied or stored by the site, this
    repository, continuous integration or AWS.
@@ -564,8 +578,8 @@ practice a removal is a content edit and a deploy, and it is done as soon as a c
 
 The same 24-hour student clock applies where **no one has asked**: a consent that lapses or cannot
 be re-confirmed at the
-[start-of-season check](#consent-renewal-and-the-start-of-season-check) takes the name or image
-down on the same timetable.
+[start-of-season check](#consent-renewal-and-the-start-of-season-check) takes the image, or the
+name in a current-season item, down on the same timetable (version 1.6).
 
 **The invalidation is not optional.** A CloudFront edge cache keeps serving a removed page or
 image after the bucket has been updated. A removal is not complete until the invalidation has
@@ -635,8 +649,9 @@ is fixed; there is no "publish and fix it after".
    social widget, remote font, remote stylesheet or remote image, and no cookie or browser
    storage. Every asset the browser loads is served from the team's own distribution.
    ([Analytics and third parties](#analytics-and-third-parties) 1-8)
-9. **Outbound links.** Every link leaving the team site is labeled as doing so, and any donation
-   link is exactly the approved URL from the reviewed configuration file.
+9. **Outbound links.** Every link leaving the team site is labeled as doing so, and the donate page
+   gives exactly the approved payment URL or, where there is none, the approved check
+   instructions from the reviewed configuration file.
    ([Donations](#donations) 2, 3)
 10. **Money.** The change contains no form, input, payment field, payment iframe or payment script,
     and collects no donor data. ([Donations](#donations) 1, 4)
@@ -664,10 +679,11 @@ is fixed; there is no "publish and fix it after".
 deploy:
 
 17. **Start-of-season consent check.** Before the first publish of a new season, **every student
-    named or pictured anywhere on the live site** has been verified against the **current
+    named in a current-season item, or pictured, anywhere on the live site** has been verified against the **current
     season's** forms with the activities office, and each allowlist and media-consent manifest
-    entry carries an updated date checked. Anyone not yet renewed has been taken down, on the
-    24-hour student clock, until their form arrives.
+    entry carries an updated date checked. Anyone not yet renewed is named in no new item and
+    pictured nowhere, on the 24-hour student clock, until their form arrives; an earlier
+    season's item keeps the name (version 1.6).
     ([Consent renewal and the start-of-season check](#consent-renewal-and-the-start-of-season-check))
 18. **Graduated-student photograph sweep.** In the season after a class graduates, every
     photograph including a student from that class has been removed, while their results and
@@ -703,7 +719,7 @@ policy without the answer; **open** means the answer is still needed before the 
 
 ## Approval
 
-**Version 1.3 of this policy is approved.** The core pages (`v1-e36-t04`), the first prod deploy
+**Version 1.6 of this policy is approved.** The core pages (`v1-e36-t04`), the first prod deploy
 (`v1-e36-t05`), announcements and the calendar (E37) and the donation page (E38) may proceed, each
 still subject to the [Pre-publication checklist](#pre-publication-checklist). **`v1-e36-t04` may
 include student photographs**, now that the district has confirmed its form covers website
@@ -713,12 +729,17 @@ pictured**. No open question gates publication; what gates it is the consent che
 The standing rule for every future version: until this table records an approval of that version,
 nothing this policy governs may be published under it.
 
+Version 1.5 was approved together with version 1.0 of the [donations policy](donations.md#approval).
+
 | Field | Value |
 |---|---|
-| Policy version | 1.3 |
+| Policy version | 1.6 |
 | Approved by | **Charlie Clark** |
 | Role | Product owner and head coach |
-| Approval date | **2026-11-02** for version 1.3; **2026-10-27** for version 1.2; **2026-09-30** for version 1.1; **2026-09-20** for version 1.0 |
+| Approval date | **2026-12-03** for version 1.6; **2026-12-02** for version 1.5; **2026-11-14** for version 1.4; **2026-11-02** for version 1.3; **2026-10-27** for version 1.2; **2026-09-30** for version 1.1; **2026-09-20** for version 1.0 |
+| Changes in version 1.6 | **Rules loosened, with Charlie's approval: names after the season rolls over.** [Consent renewal and the start-of-season check](#consent-renewal-and-the-start-of-season-check) 1: consent is checked as of each item's date, so an announcement or a result keeps the names its own season's consent allowed, and a new item needs current-season consent. Photographs are not covered: each needs a current-season form. Rules 2, 3 and 4, [Students](#students) 1 and 2 and its Name row, the lapsed-consent paragraph of [Removal on request](#removal-on-request) and [Pre-publication checklist](#pre-publication-checklist) item 17 read accordingly. Removal on request still reaches every season's items at once, and [Graduated students](#graduated-students) is unchanged. Charlie's ruling A of 2026-12-03, built by `v1-e37-t16`, and approved by Charlie on 2026-12-03 in the PM batch of that day. Until 1 August 2027 no item is from an earlier season |
+| Changes in version 1.5 | **Two corrections for the donations policy. It loosens nothing.** (1) The donations policy exists: [Scope](#scope) and [References](#references) no longer call `docs/policies/donations.md` "not yet written" (the PM's review of `v1-e38-t01`, 2026-11-13). (2) The district has no online account for gifts, so there is no payment URL: [Donations](#donations) 2 and 3 and [Pre-publication checklist](#pre-publication-checklist) item 9 read "the approved payment URL or, where there is none, the approved check instructions". Every guard on a URL still applies to a URL, and the same guard now covers the check instructions. Ruled by the PM on 2026-12-02 in `v1-e38-t01`, written by that task's session, and approved by Charlie on 2026-12-02 together with version 1.0 of the donations policy |
+| Changes in version 1.4 | **One rule loosened, with Charlie's approval.** [Results and awards](#results-and-awards) 1: a speaker award is an individual's award, so in a partner event it names the speaker alone, and its team-level form is "a Whitefish Bay debater". Charlie, 2026-11-14: "It is an individual award, so it should name the speaker alone." The site's results check refuses one partner named until `v1-e37-t17` builds the rule, and no speaker award in a partner event is published before it does. Recorded by the PM in the PM batch of 2026-11-14 |
 | Changes in version 1.3 | **A clarification, no rule loosened.** [The published-names allowlist](#the-published-names-allowlist) names where the list lives: the media-consent manifest's students and its reviewed phrases, with one-word entries refused unless on a short reviewed list, as `v1-e37-t03` built it. Approved by Charlie on 2026-11-02 in the PM's review of `v1-e37-t03`; recorded by the PM in the PM batch of 2026-11-02 (evening) |
 | Changes in version 1.2 | **One rule loosened, with Charlie's approval.** [Results and awards](#results-and-awards) 3: a state qualifying leg earned at a tournament is published as a result of that tournament ("State qualifying leg"), never numbered or counted, and never with the record that earned it. Charlie, 2026-10-27: qualifying legs are a big achievement for students and should be celebrated. Recorded by the PM in the PM batch of 2026-10-27 (w) |
 | Changes in version 1.1 | **A correction, no rule changed.** The address for removal requests (and every coach address on the site) is `charles.clark@wfbschools.com`, Charlie's district address; version 1.0 printed `charles.clark@wfbschools.org`, which is not his address. Approved by Charlie in the `v1-e37-t05-parent-email-signup` session on 2026-09-30 |
@@ -734,7 +755,7 @@ the header and in [Review and change control](#review-and-change-control).
 
 - [docs/policies/caselist-data-use.md](caselist-data-use.md) — disclosed evidence and OpenEv camp
   files, and the removal clock this policy matches.
-- `docs/policies/donations.md` (`v1-e38-t01`, not yet written) — the district's donation process
+- [docs/policies/donations.md](donations.md) (`v1-e38-t01`) — the district's donation process
   and the approved payment destination.
 - [ADR-0013: Two environments and dev to main promotion](../adr/0013-two-environments-and-dev-main-promotion.md)
   — why a dev preview exists and why it must never be indexed.

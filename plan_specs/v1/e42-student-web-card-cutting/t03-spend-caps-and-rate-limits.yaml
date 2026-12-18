@@ -1,0 +1,90 @@
+# TASK v1-e42-t03-spend-caps-and-rate-limits - Web cuts stop at each student's cap and the team's daily cap, under the environment's backstop
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t03-spend-caps-and-rate-limits
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "Web cuts stop at each student's cap and the team's daily cap, under the environment's backstop"
+spec:
+  # Filed by the PM, 2026-12-17, from the coach's approval of 2026-12-17: students cut a card in the web UI,
+  # the V1.1 headline feature (project files platform/priority-audit-2026-12-16.md, V1.1 sketch).
+  description: >-
+    By ADR-0021: before each job the worker reserves its worst-case cost against the student's
+    daily cap, the team's web-cut daily cap and the environment's existing backstop ($10 a day,
+    $100 a month), and refuses the job with a plain message when any would be passed; actual cost
+    is settled after the job. Rate limits (jobs per hour, one running job per student, input
+    length, link checks) refuse before any model call. The coach can turn web cutting off and
+    reads web-cut spend per day and per student (counts and dollars, by account id, never the
+    sentences) from a tub users or usage command.
+  priority: 2
+  constraints:
+    packages:
+      - debate_api
+      - debate_core.application
+      - debate_workers
+      - debate_cli
+      - packages/debate_api/tests
+      - packages/debate_core/tests
+      - packages/debate_workers/tests
+      - packages/debate_cli/tests
+      - config
+      - docs/runbooks
+    forbidden:
+      - "A cap above the environment's backstop"
+      - "A model call before the reservation"
+      - "A student's sentence in a log line or usage report"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t02-cut-jobs-api-and-runner
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A job that would pass the student's cap, the team's cap or the backstop is refused before any call, by tests shown failing first, including two jobs racing for the last dollars.
+    - id: ac2
+      description: >-
+        Rate limits refuse before any call, and the coach's off switch stops new jobs, by tests.
+    - id: ac3
+      description: >-
+        The coach reads web-cut spend per day and per student from the CLI, by a test.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t03-spend-caps-and-rate-limits-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    Spend caps, rate limits and the coach's switch.
+  goalRef:
+    name: v1-e42-t03-spend-caps-and-rate-limits
+  graph:
+    nodes:
+      - id: spend-caps-and-rate-limits
+        kind: Task
+        name: Caps and limits
+        description: >-
+          Spend caps, rate limits and the coach's switch.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cap tests pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests, packages/debate_workers/tests, packages/debate_cli/tests, -k, cap or rate_limit or web_cut]
+status:
+  phase: Pending

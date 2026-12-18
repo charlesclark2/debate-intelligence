@@ -29,8 +29,8 @@ import type { Results } from '@/lib/results'
 import { loadSchedule } from '@/lib/tournaments'
 
 import { describeViolations, findAccessibilityViolations } from './axe'
-import { FIXTURE_SEASON, STUDENTS, contentWith, replaceOnce } from './content-fixture'
-import { SEASON_FIXTURE, oneResult, resultsContent, resultsSiteRoot } from './results-fixture'
+import { FIXTURE_SEASON, NEXT_SEASON, STUDENTS, contentWith, replaceOnce, rolledOver } from './content-fixture'
+import { SEASON_FIXTURE, oneResult, resultsContent, resultsSiteRoot, withResults } from './results-fixture'
 
 /**
  * The season's results (v1-e37-t06): content/results.yaml, the /results/ page and the three
@@ -135,6 +135,55 @@ describe('content/results.yaml, loaded', () => {
  * whenever a named student's entry does not allow the full name this season, the result is
  * printed in team-level form with nothing changed in content/results.yaml. Both directions.
  */
+/**
+ * Names after the season rolls over: the coach's ruling of 2026-12-03 (v1-e37-t16, option A), for
+ * results as for announcements. A season's results keep their names while that season's consent
+ * stood, checked as of the results file's own season, and a new season's results need current
+ * consent. The manifest is ROLLED_OVER, moved to 2027-28; every name is invented.
+ */
+describe('who a result names after the season rolls over', () => {
+  const rolled = { 'media-consent.yaml': rolledOver() }
+  function onlyLine(yaml: string, more: Record<string, (source: string) => string> = {}): string {
+    const [group] = loadResults(resultsContent(yaml, [], { ...rolled, ...more })).groups
+    return resultLine(group!.results[0]!)
+  }
+
+  it("keeps last season's names on last season's results: a graduate, a renewed student and one not yet renewed", () => {
+    expect(onlyLine(oneResult({ students: '[Sam Okafor]' }))).toBe('First place, Varsity Lincoln-Douglas: Sam Okafor (2027)')
+    expect(onlyLine(oneResult({ students: '[Jordan Rivera]' }))).toBe('First place, Varsity Lincoln-Douglas: Jordan Rivera (2028)')
+    expect(onlyLine(oneResult({ students: '[Avery Chen]' }))).toBe('First place, Varsity Lincoln-Douglas: Avery Chen (2029)')
+  })
+
+  it("prints the team-level form on last season's results for a student with no consent that season", () => {
+    expect(onlyLine(oneResult({ students: '[Morgan Blake]' }))).toBe(
+      'First place, Varsity Lincoln-Douglas: a Whitefish Bay debater',
+    )
+  })
+
+  it("passes the guard in the words the page prints, against last season's consent", () => {
+    const directory = resultsContent(oneResult({ students: '[Sam Okafor]' }), [], rolled)
+    const { errors } = checkPublishingPolicy({
+      pages: resultsGuardedContent(directory),
+      settings: loadSiteSettings(),
+      consent: loadMediaConsent(directory),
+    })
+    expect(errors).toEqual([])
+  })
+
+  it("needs current consent for the new season's results", () => {
+    const line = (students: string) => {
+      const yaml = oneResult({ date: '2027-10-16', students })
+      const newSeason = (source: string) =>
+        replaceOnce(`season: '${FIXTURE_SEASON}'`, `season: '${NEXT_SEASON}'`)(withResults(yaml)(source))
+      return onlyLine(yaml, { 'results.yaml': newSeason })
+    }
+    expect(line('[Sam Okafor]')).toBe('First place, Varsity Lincoln-Douglas: a Whitefish Bay debater')
+    expect(line('[Avery Chen]')).toBe('First place, Varsity Lincoln-Douglas: a Whitefish Bay debater')
+    expect(line('[Jordan Rivera]')).toBe('First place, Varsity Lincoln-Douglas: Jordan Rivera (2028)')
+    expect(line('[Morgan Blake]')).toBe('First place, Varsity Lincoln-Douglas: Morgan Blake (2028)')
+  })
+})
+
 describe('who a result names', () => {
   function onlyLine(yaml: string): string {
     const [group] = loadResults(resultsContent(yaml)).groups
@@ -163,6 +212,16 @@ describe('who a result names', () => {
     expect(onlyLine(oneResult({ students: '[Casey Park]' }))).toBe(
       'First place, Varsity Lincoln-Douglas: a Whitefish Bay debater',
     )
+  })
+
+  /**
+   * The schema lets a first-name-only entry carry a graduation year, and then only the published
+   * form's own rule keeps the full name off: the missing year cannot (v1-e37-t16's planted break).
+   */
+  it('prints the team-level form for a first-name-only entry that carries a graduation year', () => {
+    const reducedWithYear = { ...STUDENTS.reduced, graduationYear: 2028 }
+    const [group] = loadResults(resultsContent(oneResult({ students: '[Casey Park]' }), [reducedWithYear])).groups
+    expect(resultLine(group!.results[0]!)).toBe('First place, Varsity Lincoln-Douglas: a Whitefish Bay debater')
   })
 
   it('prints the team-level form for a partnership when either partner may not be named', () => {
@@ -212,7 +271,7 @@ describe('what the build refuses', () => {
   it('a named student with no consent entry at all', () => {
     const message = loadError(resultsContent(oneResult({ students: '[Taylor Brooks]' })))
     expect(message).toMatch(
-      /content\/results\.yaml: result 1 \(Birchwood Invitational, 2026-10-17\), field students\.0: names a student with no entry in content\/media-consent\.yaml/,
+      /content\/results\.yaml: result 1 \(off the schedule, 2026-10-17\), field students\.0: names a student with no entry in content\/media-consent\.yaml/,
     )
     expect(message).toMatch(/Students 2; Results and awards 1, 2 and 5/)
     expect(message).not.toContain('Taylor')
@@ -222,7 +281,7 @@ describe('what the build refuses', () => {
     const message = loadError(
       resultsContent(oneResult({ event: 'public-forum', students: '[Sam Okafor]' })),
     )
-    expect(message).toMatch(/result 1 \(Birchwood Invitational, 2026-10-17\), field students: names one partner of a partnership/)
+    expect(message).toMatch(/result 1 \(off the schedule, 2026-10-17\), field students: names one partner of a partnership/)
     expect(message).toMatch(/Results and awards 1 and 2/)
     expect(message).not.toContain('Okafor')
   })
@@ -240,7 +299,7 @@ describe('what the build refuses', () => {
     ['did not break'],
   ])('a placing that is a loss: "%s"', (placing) => {
     expect(loadError(resultsContent(oneResult({ placing: `'${placing}'` })))).toMatch(
-      /result 1 \(Birchwood Invitational, 2026-10-17\), field placing: .* describes a loss.*Results and awards 4/,
+      /result 1 \(off the schedule, 2026-10-17\), field placing: describes a loss.*Results and awards 4/,
     )
   })
 
@@ -253,13 +312,13 @@ describe('what the build refuses', () => {
     ['two bids'],
   ])('a placing that is a record: "%s"', (placing) => {
     expect(loadError(resultsContent(oneResult({ placing: `'${placing}'` })))).toMatch(
-      /field placing: .* is a record, not a placing.*Results and awards 3\)/,
+      /field placing: is a record, not a placing.*Results and awards 3\)/,
     )
   })
 
   it('any placing outside the published set, listing the set', () => {
     expect(loadError(resultsContent(oneResult({ placing: 'honorable mention' })))).toMatch(
-      /field placing: "honorable mention" is not a placing this site publishes\. Write one of: first place, /,
+      /field placing: is not a placing this site publishes\. Write one of: first place, /,
     )
   })
 
@@ -377,7 +436,7 @@ describe('a speaker award names the speaker alone, in a partner event too (polic
       resultsContent(oneResult({ event, placing: 'top speaker', students: '[Sam Okafor, Avery Chen]' })),
     )
     expect(message).toMatch(
-      /result 1 \(Birchwood Invitational, 2026-10-17\), field students: names 2 students for a speaker award\. A speaker award is an individual's award and names the one speaker/,
+      /result 1 \(off the schedule, 2026-10-17\), field students: names 2 students for a speaker award\. A speaker award is an individual's award and names the one speaker/,
     )
     expect(message).toMatch(/Results and awards 1\)/)
     for (const word of ['Sam', 'Okafor', 'Avery', 'Chen']) {
@@ -471,7 +530,7 @@ describe('the tournament a result was won at', () => {
   it('fails the build on a schedule id that does not exist', () => {
     const yaml = oneResult({ tournament: '', date: '', scheduleId: 'birchwood-invitational-2026' })
     expect(loadError(resultsContent(yaml))).toMatch(
-      /result 1 \(birchwood-invitational-2026\), field scheduleId: "birchwood-invitational-2026" is not a tournament in content\/tournaments\.yaml\. A tournament that has come off the schedule is written with `tournament` and `date` instead/,
+      /result 1, field scheduleId: is not a tournament in content\/tournaments\.yaml\. A tournament that has come off the schedule is written with `tournament` and `date` instead/,
     )
   })
 
@@ -501,15 +560,15 @@ describe('the tournament a result was won at', () => {
 })
 
 describe('the shape of an entry', () => {
-  it('refuses a field a result does not have, naming it', () => {
+  it('refuses a field a result does not have, naming its line, never the key typed', () => {
     expect(loadError(resultsContent(oneResult({ record: "'5-1'" })))).toMatch(
-      /result 1 \(Birchwood Invitational, 2026-10-17\), field record: is not a field a result has/,
+      /result 1 \(off the schedule, 2026-10-17\), a field at line \d+: is not a field a result has/,
     )
   })
 
   it('refuses an event that is not in content/events.yaml', () => {
     expect(loadError(resultsContent(oneResult({ event: 'congress' })))).toMatch(
-      /field event: "congress" is not an event in content\/events\.yaml/,
+      /field event: is not an event in content\/events\.yaml/,
     )
   })
 

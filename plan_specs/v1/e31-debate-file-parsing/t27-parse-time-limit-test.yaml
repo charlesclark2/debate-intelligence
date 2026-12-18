@@ -20,6 +20,14 @@ spec:
     the wall clock, and at a load average of 30 to 80 six parses time out where one should. Give
     the time limit an injected clock, or a parse that blocks until the test releases it, so the
     test asserts one timeout whatever the load. Not a longer limit.
+    (PM note 2026-11-09.) v1-e31-t38, running now, makes the same test deterministic and was
+    asked to meet this task's ac1 too. The PM closes this task at v1-e31-t38's review: Succeeded
+    if t38's evidence meets ac1, otherwise amended to what is left.
+    (PM note 2026-11-11, at v1-e31-t38's review.) v1-e31-t38 starts a source's limit when its
+    worker is ready, so the time-limit tests no longer depend on spawn speed (shown with every spawn
+    slowed by 2 and 5 s). What is left is this task's ac1 as written: the time-limit test and t38's
+    reused-worker test still measure real parse time against 1.5 s, and neither has been run 20
+    times under a busy-loop process per core.
   priority: 3
   constraints:
     packages: [debate_core.application, packages/debate_core/tests]
@@ -27,6 +35,9 @@ spec:
       - Raising the limit or adding a retry to the test
       - Network or AWS access in any test
   context:
+    - kind: TaskRef
+      name: v1-e31-t38-a-parse-workers-time-limit-starts-when-it-is-ready
+      relation: dependsOn
     - kind: TaskRef
       name: v1-e31-t17-parse-retries-and-one-publisher
       relation: dependsOn

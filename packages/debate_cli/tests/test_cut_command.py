@@ -65,6 +65,8 @@ from debate_core.integrations import html_extractor as html_extractor
 from debate_core.integrations.models.fake_router import FakeModelRouter
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
+from .model_mode_hints import FAKE_HINT, LIVE_MODE_HINT, RECORD_HINT
+
 runner = CliRunner()
 
 NOW: Final = datetime(2026, 10, 26, 15, 0, tzinfo=UTC)
@@ -116,7 +118,7 @@ UNVERIFIED_BANNER: Final = (
 
 def committed_selection() -> dict[str, Any]:
     """The committed `card.select` answer for the news article."""
-    path = next((MODEL_OUTPUTS / "card.select").glob("8ad9c020*.json"))
+    path = next((MODEL_OUTPUTS / "card.select").glob("8b97ab1d*.json"))
     output: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))["output"]
     return output
 
@@ -433,7 +435,7 @@ def test_an_unverified_card_exit_code_is_4_with_each_reason_printed_and_the_bann
     assert result.exit_code == ExitCode.CARD_UNVERIFIED, result.output
     for code in ("MODEL_OUTPUT_INVALID", "EVIDENCE_UNVERIFIED", "CARD_INCOMPLETE"):
         assert code in result.stderr
-    assert "card.markup@1.0.0 was refused" in result.stderr
+    assert "card.markup@1.1.0 was refused" in result.stderr
     paragraphs = read_paragraphs(out)
     assert UNVERIFIED_BANNER in [p.text for p in paragraphs]
     [card] = stored_cards(data_dir)
@@ -538,6 +540,386 @@ def test_a_need_no_model_answer_was_recorded_for_exit_code_is_1_and_saves_nothin
     assert envelope(result)["error"]["code"] == "MISSING_FIXTURE_ERROR"
     assert not out.exists()
     assert stored_cards(data_dir) == []
+
+
+# --------------------------------------------------------------------------------------------
+# models.card_select_version: the card.select version a cut runs (v1-e09-t16, the PM's Q2 ruling)
+# --------------------------------------------------------------------------------------------
+
+
+def prompts_called(router: ScriptedModelRouter) -> list[str]:
+    return [f"{call.prompt.prompt_id}@{call.prompt.prompt_version}" for call in router.calls]
+
+
+def test_a_cut_with_no_card_select_version_set_selects_with_the_promoted_1_1_0(
+    seams: Seams, out: Path
+) -> None:
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    assert prompts_called(router)[:2] == ["card.select@1.1.0", "card.markup@1.1.0"]
+
+
+def test_a_cut_with_a_card_select_version_set_selects_with_it_and_marks_up_as_before(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_VERSION", "1.3.0")
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    assert prompts_called(router)[:2] == ["card.select@1.3.0", "card.markup@1.1.0"]
+
+
+def test_a_card_select_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
+    seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_VERSION", "9.9.9")
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.card_select_version" in error["message"]
+    assert "card.select" in error["message"]
+    assert "9.9.9" in error["message"]
+    assert router.calls == []
+    assert seams.transport.requested == []
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+# --------------------------------------------------------------------------------------------
+# --type and models.card_select_typed_version: the card type a cut is cut for (v1-e09-t17, the PM's
+# rulings Q18 A and Q19 A of 2026-12-17)
+# --------------------------------------------------------------------------------------------
+
+TYPED_VERSION: Final = "1.4.0"
+"""The card.select version dev's profile selects a typed cut with: the one the go was measured on."""
+
+
+def select_call(router: ScriptedModelRouter) -> tuple[str, dict[str, Any]]:
+    """The version and variables of the cut's one card.select call."""
+    [call] = [call for call in router.calls if call.prompt.prompt_id == "card.select"]
+    return call.prompt.prompt_version, dict(call.prompt.variables)
+
+
+def cut_for(out: Path, argument: str, *options: str, json_output: bool = False) -> Result:
+    return cut(
+        NEWS_URL,
+        "--need",
+        NEWS_NEED,
+        "--argument",
+        argument,
+        "--output",
+        str(out),
+        *options,
+        json_output=json_output,
+    )
+
+
+@pytest.fixture
+def typed_version_set(seams: Seams, monkeypatch: pytest.MonkeyPatch) -> Seams:
+    """`seams`, with dev's typed version set after it has cleared every inherited DEBATE_ variable."""
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_TYPED_VERSION", TYPED_VERSION)
+    return seams
+
+
+@pytest.mark.parametrize("card_type", ["uniqueness", "link", "internal-link", "impact", "answers", "kritik"])
+@pytest.mark.usefixtures("typed_version_set")
+def test_a_cut_with_type_selects_with_the_typed_version_given_that_card_type(
+    seams: Seams, out: Path, card_type: str
+) -> None:
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out, "--type", card_type)
+
+    version, variables = select_call(router)
+    assert version == TYPED_VERSION
+    assert variables["card_type"] == card_type
+
+
+@pytest.mark.parametrize("argument", ["cap-k", "Cap K", "capitalism-k"])
+@pytest.mark.usefixtures("typed_version_set")
+def test_a_cut_for_a_kritik_argument_is_cut_as_kritik_card_type(
+    seams: Seams, out: Path, argument: str
+) -> None:
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_for(out, argument)
+
+    version, variables = select_call(router)
+    assert version == TYPED_VERSION
+    assert variables["card_type"] == "kritik"
+
+
+@pytest.mark.usefixtures("typed_version_set")
+def test_a_cut_with_no_type_selects_with_the_version_it_uses_today_with_no_card_type(
+    seams: Seams, out: Path
+) -> None:
+    """Free-text --need and an --argument the taxonomy does not know give no type (Q19 A)."""
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    version, variables = select_call(router)
+    assert version == "1.1.0"
+    assert "card_type" not in variables
+
+
+def test_a_cut_with_type_and_no_typed_version_set_sends_no_card_type(seams: Seams, out: Path) -> None:
+    """Q18 A: unset sends no type, so a build whose settings name none (prod's) cuts as it always did."""
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out, "--type", "link")
+
+    version, variables = select_call(router)
+    assert version == "1.1.0"
+    assert "card_type" not in variables
+
+
+@pytest.mark.parametrize("card_type", ["uniqueness", "link", "internal-link", "impact", "answers"])
+@pytest.mark.parametrize("json_output", [False, True])
+@pytest.mark.usefixtures("typed_version_set")
+def test_a_type_a_kritik_argument_contradicts_is_a_usage_error_before_any_fetch_or_call(
+    seams: Seams, data_dir: Path, out: Path, card_type: str, json_output: bool
+) -> None:
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_for(out, "cap-k", "--type", card_type, json_output=json_output)
+
+    assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+    said = " ".join(result.output.split())
+    assert "--type" in said
+    assert f"--type {card_type}" in said
+    assert "kritik" in said
+    assert router.calls == []
+    assert seams.transport.requested == []
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+def test_an_unknown_type_is_a_usage_error_naming_the_types(seams: Seams, out: Path) -> None:
+    result = cut_news(out, "--type", "inherency")
+
+    assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+    assert "internal-link" in result.output
+    assert seams.transport.requested == []
+
+
+@pytest.mark.parametrize(
+    ("configured", "why"),
+    [("9.9.9", "which no prompt file registers"), ("1.2.0", "reads no card type")],
+)
+def test_a_card_select_typed_version_that_cannot_select_a_typed_card_is_refused_before_any_fetch_or_call(
+    seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch, configured: str, why: str
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_TYPED_VERSION", configured)
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.card_select_typed_version" in error["message"]
+    assert f"card.select@{configured}" in error["message"]
+    assert why in error["message"]
+    assert router.calls == []
+    assert seams.transport.requested == []
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+# --------------------------------------------------------------------------------------------
+# models.card_markup_version: the card.markup version a cut runs (v1-e09-t13, the PM's Q7 ruling)
+# --------------------------------------------------------------------------------------------
+
+
+def test_a_cut_with_no_card_markup_version_set_marks_up_with_the_promoted_1_1_0(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_VERSION", "1.2.0")
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    assert prompts_called(router)[:2] == ["card.select@1.2.0", "card.markup@1.1.0"]
+
+
+def test_a_cut_with_a_card_markup_version_set_marks_up_with_it_and_selects_as_before(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.3.0")
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    assert prompts_called(router)[:2] == ["card.select@1.1.0", "card.markup@1.3.0"]
+
+
+def test_a_card_markup_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
+    seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "9.9.9")
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.card_markup_version" in error["message"]
+    assert "card.markup" in error["message"]
+    assert "9.9.9" in error["message"]
+    assert router.calls == []
+    assert seams.transport.requested == []
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+# --------------------------------------------------------------------------------------------
+# models.cite_choose_version: cite.choose in dev's cut, once ac2 passes (v1-e09-t20, the PM's Q8 ruling)
+# --------------------------------------------------------------------------------------------
+
+
+def test_a_cut_with_no_cite_choose_version_set_asks_no_model_for_its_cite(seams: Seams, out: Path) -> None:
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out)
+
+    assert "cite.choose" not in {call.prompt.prompt_id for call in router.calls}
+
+
+def test_a_cut_with_a_cite_choose_version_set_asks_it_for_the_cite_after_the_markup(
+    seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cite is resolved after the card is marked up; an empty answer agrees with the harvested cite,
+    so no field of the stored card's cite comes from the model."""
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.0.0")
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP, {}])
+    seams.router = router
+
+    cut_news(out)
+
+    assert prompts_called(router) == [
+        "card.select@1.1.0",
+        "card.markup@1.1.0",
+        "model.repair@1.0.0",
+        "cite.choose@1.0.0",
+    ]
+    assert router.calls[3].prompt.variables["url"] == NEWS_URL
+    (card,) = stored_cards(data_dir)
+    sources = {field["source"] for field in card["citation"].values() if isinstance(field, dict)}
+    assert sources and "model" not in sources
+
+
+def test_a_cite_choose_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
+    seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "9.9.9")
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.cite_choose_version" in error["message"]
+    assert "cite.choose@9.9.9" in error["message"]
+    assert router.calls == []
+    assert seams.transport.requested == []
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+# --------------------------------------------------------------------------------------------
+# A refusal under the replay default names live mode (v1-e06-t09, the PM's amendment of 2026-11-14)
+# --------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def on_bedrock(seams: Seams, monkeypatch: pytest.MonkeyPatch) -> Seams:
+    """`seams` on a real provider, as on a coach's installed build, with no model mode chosen (the
+    `DEBATE_*` sweep cleared `DEBATE_MODEL_MODE`): the container builds the replay router over an
+    empty `<data dir>/cards/model-cassettes/`, and nothing can reach a model."""
+    monkeypatch.setenv("DEBATE_MODELS__PROVIDER", "bedrock")
+    return seams
+
+
+def flattened(text: str) -> str:
+    """`text` with the panel's borders gone and every run of whitespace one space."""
+    return " ".join(text.replace("│", " ").replace("╭", " ").replace("╰", " ").split())
+
+
+@pytest.mark.usefixtures("on_bedrock")
+def test_a_cut_refused_under_the_replay_default_names_live_mode_in_its_hint_and_saves_nothing(
+    seams: Seams, data_dir: Path, out: Path
+) -> None:
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["code"] == "MISSING_FIXTURE_ERROR"
+    assert error["message"].startswith("no recorded answer for prompt card.select@")
+    assert error["message"].endswith(f". {LIVE_MODE_HINT}")
+    assert "DEBATE_MODEL_MODE=record" not in error["message"]
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+@pytest.mark.usefixtures("on_bedrock")
+def test_a_cut_refused_under_the_replay_default_prints_the_live_mode_hint_in_its_panel(
+    seams: Seams, out: Path
+) -> None:
+    result = cut_news(out)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    printed = flattened(result.stderr)
+    assert "MISSING_FIXTURE_ERROR" in printed
+    assert LIVE_MODE_HINT in printed
+    assert "DEBATE_MODEL_MODE=record" not in printed
+
+
+@pytest.mark.usefixtures("on_bedrock")
+def test_a_cut_refused_under_a_replay_chosen_with_debate_model_mode_keeps_the_record_hint(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODEL_MODE", "replay")
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["code"] == "MISSING_FIXTURE_ERROR"
+    assert error["message"].endswith(f". {RECORD_HINT}")
+    assert "DEBATE_MODEL_MODE=live" not in error["message"]
+
+
+def test_a_cut_refused_by_the_fixture_fake_keeps_the_fakes_own_hint(seams: Seams, out: Path) -> None:
+    result = cut(NEWS_URL, "--need", "an answer nobody recorded", "--output", str(out), json_output=True)
+
+    error = envelope(result)["error"]
+    assert error["code"] == "MISSING_FIXTURE_ERROR"
+    assert error["message"].endswith(f". {FAKE_HINT}")
+    assert "DEBATE_MODEL_MODE=live" not in error["message"]
 
 
 # --------------------------------------------------------------------------------------------
@@ -897,3 +1279,83 @@ def test_a_paste_stored_again_with_other_cite_options_is_cut_with_exactly_those(
         f"Brannigan 26 [Teodor Brannigan; September 14, 2026; {NEWS_CANONICAL}; accessed October 26, 2026; "
         f"user-supplied text] {PASTED_CITE_MARKS}"
     ), "the newest copy's fields alone: no title or publication carried over, the URL path's date"
+
+
+# --------------------------------------------------------------------------------------------
+# A stated year or month: printed and exported at its precision in every profile (v1-e06-t13)
+# --------------------------------------------------------------------------------------------
+
+STATED_BEFORE_THE_DATE: Final = (
+    'Mara Okonkwo-Lindqvist and Teodor Brannigan; "Mammoth Money and the Elephants Left Waiting"; '
+    "The Synthetic Science Weekly"
+)
+STATED_AFTER_THE_DATE: Final = f"{NEWS_CANONICAL}; accessed October 26, 2026; user-supplied text"
+DATED_CITES: Final = {
+    "2025": f"Okonkwo-Lindqvist et al. 25 [{STATED_BEFORE_THE_DATE}; 2025; {STATED_AFTER_THE_DATE}]",
+    "2024-11": (
+        f"Okonkwo-Lindqvist et al. 24 [{STATED_BEFORE_THE_DATE}; November 2024; {STATED_AFTER_THE_DATE}]"
+    ),
+    "2026-09-15": STATED_FULL_CITE,
+}
+"""The cite for `STATED_OPTIONS` with each `--date`, written by hand. A year prints as the year alone and a
+month as its name and year, never a day; the short cite's two digits are the year at any precision. The
+day is t12's cite unchanged. Every committed profile prints the same text: a profile sizes the cite and
+never words it (`config/format_profiles/`)."""
+DATED_PRECISIONS: Final = {"2025": "year", "2024-11": "month", "2026-09-15": None}
+DATED_VALUES: Final = {
+    "2025": "2025-01-01T00:00:00Z",
+    "2024-11": "2024-11-01T00:00:00Z",
+    "2026-09-15": "2026-09-15T00:00:00Z",
+}
+
+
+def stating_date(date_text: str) -> tuple[str, ...]:
+    """`STATED_OPTIONS` with `date_text` as the `--date`."""
+    options: list[str] = list(STATED_OPTIONS)
+    options[options.index("--date") + 1] = date_text
+    return tuple(options)
+
+
+@pytest.mark.parametrize("profile", ["team-default", "flow", "plain"])
+@pytest.mark.parametrize("date_text", list(DATED_CITES), ids=["year", "month", "day"])
+def test_a_stated_year_month_or_day_date_prints_at_its_precision_in_every_profiles_docx(
+    seams: Seams, out: Path, tmp_path: Path, profile: str, date_text: str
+) -> None:
+    paste_stating(NEWS_URL, tmp_path, *stating_date(date_text))
+
+    result = cut_pasted(NEWS_URL, out, "--format", profile)
+
+    assert result.exit_code == ExitCode.CARD_UNVERIFIED, result.output
+    assert cite_paragraph(out) == f"{DATED_CITES[date_text]} {PASTED_CITE_MARKS}"
+    assert embedded_manifest(out)["cards"][0]["format_profile"] == profile
+
+
+@pytest.mark.parametrize("date_text", list(DATED_CITES), ids=["year", "month", "day"])
+def test_a_stated_date_is_stored_on_the_card_and_in_its_manifest_at_its_precision(
+    seams: Seams, data_dir: Path, out: Path, tmp_path: Path, date_text: str
+) -> None:
+    paste_stating(NEWS_URL, tmp_path, *stating_date(date_text))
+
+    assert cut_pasted(NEWS_URL, out).exit_code == ExitCode.CARD_UNVERIFIED
+
+    [card] = stored_cards(data_dir)
+    [embedded] = embedded_manifest(out)["cards"]
+    for recorded in (card, embedded):
+        citation = recorded["citation"]
+        assert citation["published_at"]["value"] == DATED_VALUES[date_text]
+        assert citation["published_at"]["raw"] == date_text
+        assert citation.get("published_at_precision") == DATED_PRECISIONS[date_text]
+        assert "published_at_precision" in citation or DATED_PRECISIONS[date_text] is None
+
+
+def test_verify_finds_a_card_with_a_stated_year_unverified_for_its_cite_alone(
+    seams: Seams, out: Path, tmp_path: Path
+) -> None:
+    paste_stating(NEWS_URL, tmp_path, *stating_date("2025"))
+    assert cut_pasted(NEWS_URL, out).exit_code == ExitCode.CARD_UNVERIFIED
+
+    result = runner.invoke(create_app(), ["--json", "verify", str(out)])
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    [card] = envelope(result)["error"]["details"]["cards"]
+    assert (card["status"], card["reason_codes"]) == ("UNVERIFIED", ["CITATION_UNVERIFIED"])

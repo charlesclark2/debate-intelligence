@@ -72,7 +72,11 @@ class ExpansionRequest(DomainModel):
     argument: NonEmptyText = Field(description="The argument's id or an alias: `politics-da`, `ptx`.")
     need: NonEmptyText = Field(description="The need's id or an alias: `link`, `uq`, `at`.")
     topic_id: NonEmptyText | None = Field(
-        default=None, description="A topic preset whose variables fill the templates, such as {topic}."
+        default=None,
+        description=(
+            "The search's topic, whose preset's variables fill the templates, such as {topic}; a topic only "
+            "a feed file names has none, and the expansion says so (v1-e08-t13)."
+        ),
     )
     variables: dict[str, NonEmptyText] = Field(
         default_factory=dict[str, NonEmptyText],
@@ -107,9 +111,29 @@ class SearchRequest(DomainModel):
             "A name settings do not enable is reported as not configured, not dropped."
         ),
     )
+    providers_named: bool = Field(
+        default=True,
+        exclude_if=lambda named: named,
+        description=(
+            "Whether `providers` are names a person asked for (`search --providers`): one missing only "
+            "configuration (not enabled, or enabled without its key or the email) is then a missing answer, "
+            "and the search is PARTIAL. False for a list that is configuration, such as a daily preset's: "
+            "such a provider is named with its cure and left out of the status (v1-e07-t15, v1-e07-t23). "
+            "Left out of the JSON when True, so a request without it serializes as before."
+        ),
+    )
     expansion: ExpansionRequest | None = Field(
         default=None,
         description="The argument and need to expand the query by; None asks the query as typed.",
+    )
+    queries: tuple[NonEmptyText, ...] = Field(
+        default=(),
+        exclude_if=lambda queries: not queries,
+        description=(
+            "The queries to ask in place of `query`, in order: `find`'s reading of its sentence "
+            "(v1-e08-t31), whose `query` is the sentence itself. Empty asks `query`. Never with "
+            "`expansion`. Left out of the JSON when empty, so a request without them serializes as before."
+        ),
     )
     topic_id: NonEmptyText | None = Field(
         default=None,
@@ -127,6 +151,12 @@ class SearchRequest(DomainModel):
     def _check_providers_name_someone(self) -> Self:
         if self.providers is not None and not self.providers:
             raise ValueError("providers names at least one provider; leave it out to ask every enabled one")
+        return self
+
+    @model_validator(mode="after")
+    def _check_one_way_to_the_queries(self) -> Self:
+        if self.queries and self.expansion is not None:
+            raise ValueError("a search asks its own queries or its expansion's, not both")
         return self
 
     @model_validator(mode="after")
@@ -154,13 +184,19 @@ class SearchState:
     """What was asked."""
 
     queries: tuple[ProviderQuery, ...]
-    """What every provider will be asked. Starts as the request's own query; expand may change it."""
+    """What every provider will be asked. Starts as the request's own queries, or its query when it gives
+    none; expand may change it."""
 
     expansion: SearchExpansion | None = None
     """How expand turned the request into `queries`, stored with the search; None when it did not."""
 
     provider_statuses: tuple[ProviderStatus, ...] = ()
     """How each call ended, query by query and provider by provider. Written by fan_out."""
+
+    asked_together: frozenset[str] = frozenset()
+    """The providers fan_out asked several of the search's queries in one call (a
+    `MultiQuerySearchProvider` on a search of more than one query), by name. The rank stage reads it:
+    such a provider's order is one order over the whole search (v1-e08-t29)."""
 
     candidates: tuple[CandidateResult, ...] = ()
     """What the providers that answered returned, in the order of `provider_statuses`."""
@@ -181,11 +217,14 @@ class SearchState:
 
     @classmethod
     def start(cls, search_id: Ulid, request: SearchRequest) -> SearchState:
-        """The state before any stage: one query, the request's own, under its own filters."""
+        """The state before any stage: the request's own queries, or its one query, under its own filters."""
         return cls(
             search_id=search_id,
             request=request,
-            queries=(ProviderQuery(query=request.query, filters=request.filters),),
+            queries=tuple(
+                ProviderQuery(query=query, filters=request.filters)
+                for query in (request.queries or (request.query,))
+            ),
         )
 
     def evolve(
@@ -194,6 +233,7 @@ class SearchState:
         queries: tuple[ProviderQuery, ...] | None = None,
         expansion: SearchExpansion | None = None,
         provider_statuses: tuple[ProviderStatus, ...] | None = None,
+        asked_together: frozenset[str] | None = None,
         candidates: tuple[CandidateResult, ...] | None = None,
         merged_candidates: tuple[MergedCandidate, ...] | None = None,
         ranked_candidates: tuple[RankedCandidate, ...] | None = None,
@@ -206,6 +246,7 @@ class SearchState:
             queries=self.queries if queries is None else queries,
             expansion=self.expansion if expansion is None else expansion,
             provider_statuses=self.provider_statuses if provider_statuses is None else provider_statuses,
+            asked_together=self.asked_together if asked_together is None else asked_together,
             candidates=self.candidates if candidates is None else candidates,
             merged_candidates=self.merged_candidates if merged_candidates is None else merged_candidates,
             ranked_candidates=self.ranked_candidates if ranked_candidates is None else ranked_candidates,
@@ -308,6 +349,21 @@ class SearchOutcome:
     provider_health: tuple[ProviderHealth, ...]
     ranked_candidates: tuple[RankedCandidate, ...] = ()
     articles: tuple[Article, ...] = ()
+    uncounted: tuple[str, ...] = ()
+    """The providers left out of the status, missing only configuration, that no person named: enabled
+    but unbuilt, a key or the email missing (v1-e07-t15), or a preset's provider settings do not enable
+    (v1-e07-t23). Each is still in `provider_statuses`, `not_configured`, with its cure."""
+    not_enabled: tuple[str, ...] = ()
+    """The selected providers settings do not enable, that the search's topic allows: each in
+    `provider_statuses`, `not_configured`, with `enable it in providers.enabled` (v1-e07-t24)."""
+    unbuilt: tuple[str, ...] = ()
+    """The selected providers settings enable but could not build, a key or the contact email missing,
+    that the search's topic allows: each in `provider_statuses`, `not_configured`, with its reason and
+    cure (v1-e07-t24)."""
+    asked_together: frozenset[str] = frozenset()
+    """The providers fan_out asked several of the search's queries in one call, as the state names them
+    (:attr:`SearchState.asked_together`): what each returned is counted once per work, not once per query
+    (:func:`~debate_core.application.federated_search.results_returned`, v1-e08-t19)."""
 
     @property
     def status(self) -> SearchStatus:

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
@@ -26,15 +26,26 @@ from debate_core.application.errors import (
     ProviderRateLimited,
     ProviderUnavailable,
 )
-from debate_core.application.ports.providers import SearchProvider
+from debate_core.application.ports.providers import MultiQuerySearchProvider, SearchProvider
 from debate_core.application.settings import HttpSettings, ProviderSettings, SearchProviderName
-from debate_core.domain.discovery import BreakerState, CandidateResult, ProviderQuery, ProviderResponse
+from debate_core.domain.discovery import (
+    BreakerState,
+    CandidateResult,
+    ProviderQuery,
+    ProviderResponse,
+    Subject,
+    SubjectScheme,
+)
 from debate_core.domain.enums import SourceType
 from debate_core.domain.search import SearchFilters
 from debate_core.integrations.discovery.openalex import (
+    MAX_SEARCH_CHARS,
+    MAX_URL_CHARS,
     OPENALEX_WORKS_URL,
     OpenAlexProvider,
+    asked_alone,
     candidate_from_work,
+    joined_search,
     openalex_factory,
     rebuild_abstract,
     source_type_for,
@@ -62,7 +73,7 @@ CONTACT_EMAIL: Final = "openalex-coach@example.org"
 VERSION: Final = "0.0.0-test"
 SELECT: Final = (
     "id,doi,display_name,publication_date,type,cited_by_count,open_access,best_oa_location,primary_location,"
-    "authorships,abstract_inverted_index"
+    "authorships,abstract_inverted_index,keywords"
 )
 
 
@@ -257,6 +268,73 @@ def test_the_recorded_works_map_to_the_hand_written_candidates() -> None:
     expected = json.loads((FIXTURES / "works_search.expected.json").read_text(encoding="utf-8"))
     mapped = [candidate_from_work(work) for work in works]
     assert mapped == [CandidateResult.model_validate(item) for item in expected]
+
+
+def keyword(slug: str, name: str) -> Subject:
+    return Subject(
+        scheme=SubjectScheme.OPENALEX_KEYWORD, name=name, provider_id=f"https://openalex.org/keywords/{slug}"
+    )
+
+
+def test_a_works_keywords_are_its_subjects_in_openalexs_order() -> None:
+    """`works_keywords.body.json` (v1-e08-t15): the first work's six keywords, best first, as written."""
+    first = candidate_from_work(body("works_keywords.body.json")["results"][0])
+    assert first is not None
+    assert first.subjects == (
+        keyword("de-extinction", "de-extinction"),
+        keyword("conservation-ethics", "conservation ethics"),
+        keyword("animal-welfare", "animal welfare"),
+        keyword("extinction", "extinction"),
+        keyword("biotechnology", "biotechnology"),
+        keyword("woolly-mammoth", "woolly mammoth"),
+    )
+
+
+def test_a_keyword_a_work_lists_twice_is_one_subject() -> None:
+    second = candidate_from_work(body("works_keywords.body.json")["results"][1])
+    assert second is not None
+    assert [subject.name for subject in second.subjects] == [
+        "de-extinction",
+        "conservation ethics",
+        "animal welfare",
+        "nature's value",
+        "extinction",
+        "biotechnology",
+    ]
+
+
+def test_a_work_with_no_keywords_or_only_unusable_ones_has_no_subjects() -> None:
+    """The seventh work's `keywords` is null; the eighth's items have no name, a blank one, a number, or
+    are not objects at all. Each is skipped, and the work is still a candidate."""
+    works = body("works_keywords.body.json")["results"]
+    seventh, eighth = candidate_from_work(works[6]), candidate_from_work(works[7])
+    assert seventh is not None and eighth is not None
+    assert (seventh.subjects, eighth.subjects) == ((), ())
+
+
+@pytest.mark.parametrize(
+    "keywords",
+    ["de-extinction", {"display_name": "de-extinction"}, 7, [["de-extinction"]], [{"display_name": None}]],
+)
+def test_keywords_in_a_shape_this_module_does_not_read_are_left_empty(keywords: object) -> None:
+    candidate = candidate_from_work(a_work(keywords=keywords))
+    assert candidate is not None
+    assert candidate.subjects == ()
+
+
+def test_a_keyword_without_an_id_is_still_a_subject() -> None:
+    candidate = candidate_from_work(a_work(keywords=[{"display_name": "  seed banks  ", "id": 12}]))
+    assert candidate is not None
+    assert candidate.subjects == (
+        Subject(scheme=SubjectScheme.OPENALEX_KEYWORD, name="seed banks", provider_id=None),
+    )
+
+
+def test_a_work_without_keywords_dumps_as_it_did_before_subjects() -> None:
+    """`subjects` is left out of a candidate's JSON when empty, so stored and pinned shapes keep theirs."""
+    candidate = candidate_from_work(body("works_search.body.json")["results"][0])
+    assert candidate is not None
+    assert "subjects" not in candidate.model_dump(mode="json")
 
 
 def test_the_mapping_keeps_no_affiliation_orcid_or_raw_author_name() -> None:
@@ -526,7 +604,7 @@ async def test_a_request_with_since_and_until_carries_the_date_filters_and_the_k
         "&filter=from_publication_date%3A2020-01-01%2Cto_publication_date%3A2024-12-31&per_page=3"
         "&select=id%2Cdoi%2Cdisplay_name%2Cpublication_date%2Ctype%2Ccited_by_count%2Copen_access"
         "%2Cbest_oa_location"
-        "%2Cprimary_location%2Cauthorships%2Cabstract_inverted_index"
+        "%2Cprimary_location%2Cauthorships%2Cabstract_inverted_index%2Ckeywords"
     )
 
 
@@ -638,20 +716,605 @@ def test_the_request_date_window_is_the_utc_date() -> None:
     )
 
 
-async def test_a_request_above_100_results_returns_at_most_100() -> None:
-    works = [
+def numbered_works(first: int, count: int) -> list[dict[str, Any]]:
+    return [
         {"id": f"https://openalex.org/W{number}", "display_name": f"Work {number}"}
-        for number in range(1, 101)
+        for number in range(first, first + count)
     ]
-    router = respx.MockRouter(assert_all_mocked=True)
-    route = router.get(OPENALEX_WORKS_URL, params={"per_page": "100"})
-    route.return_value = httpx.Response(200, json={"results": works})
+
+
+class PagedWorks:
+    """Answers `/works` page by page from `pages` (page number to works, or a status), keeping every
+    request; a page not in `pages` is an HTTP 599, so asking for one fails at the test's assertions."""
+
+    def __init__(self, pages: dict[int, list[dict[str, Any]] | int]) -> None:
+        self._pages = pages
+        self.requests: list[httpx.Request] = []
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        answer = self._pages.get(int(request.url.params.get("page", "1")), 599)
+        if isinstance(answer, int):
+            return httpx.Response(answer)
+        return httpx.Response(200, json={"results": answer})
+
+
+async def test_a_request_above_100_results_asks_for_pages_of_100_until_it_has_them() -> None:
+    """v1-e08-t10, the PM's ruling: pages up to `max_results`; 150 is two pages, the second cut to 50."""
+    served = PagedWorks({1: numbered_works(1, 100), 2: numbered_works(101, 100)})
     query = ProviderQuery(query="x", filters=SearchFilters(max_results=150))
 
-    answer = await build_over(httpx.MockTransport(router.async_handler)).search(query)
+    answer = await build_over(httpx.MockTransport(served.handle)).search(query)
 
-    assert route.call_count == 1
+    assert [(request.url.params["page"], request.url.params["per_page"]) for request in served.requests] == [
+        ("1", "100"),
+        ("2", "100"),
+    ]
+    assert len(answer.results) == 150
+    assert (answer.results[0].provider_record_id, answer.results[-1].provider_record_id) == ("W1", "W150")
+
+
+async def test_paging_stops_at_a_short_page() -> None:
+    served = PagedWorks({1: numbered_works(1, 60)})
+    query = ProviderQuery(query="x", filters=SearchFilters(max_results=200))
+
+    answer = await build_over(httpx.MockTransport(served.handle)).search(query)
+
+    assert [request.url.params["page"] for request in served.requests] == ["1"]
+    assert len(answer.results) == 60
+
+
+async def test_a_later_page_failing_keeps_the_pages_read_and_says_the_answer_is_partial() -> None:
+    served = PagedWorks({1: numbered_works(1, 100), 2: 503})
+    query = ProviderQuery(query="x", filters=SearchFilters(max_results=200))
+
+    answer = await build_over(httpx.MockTransport(served.handle)).search(query)
+
     assert len(answer.results) == 100
+    assert (answer.partial, answer.error) == (True, "page 2 of 2 failed: HTTP 503")
+
+
+# --------------------------------------------------------------------------------------------
+# Every query of a search in one joined request (v1-e08-t10)
+# --------------------------------------------------------------------------------------------
+
+CARBON_WINDOW: Final = SearchFilters(since=datetime(2022, 1, 1, tzinfo=UTC), max_results=20)
+CARBON_QUERIES: Final = tuple(
+    ProviderQuery(query=text, filters=CARBON_WINDOW)
+    for text in ("carbon tax revenue", "carbon tax unpopular voters", "border adjustment")
+)
+
+
+class JoinedWorks:
+    """Answers every `/works` request with `works_joined.body.json` and keeps each request."""
+
+    def __init__(self, status: dict[str, int] | None = None) -> None:
+        self.requests: list[httpx.Request] = []
+        self._status = status or {}
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        status = self._status.get(request.url.params["search"])
+        if status is not None:
+            return httpx.Response(status)
+        return httpx.Response(200, content=(FIXTURES / "works_joined.body.json").read_bytes())
+
+
+async def test_every_query_of_a_search_goes_to_openalex_in_one_joined_request() -> None:
+    served = JoinedWorks()
+
+    await build_over(httpx.MockTransport(served.handle)).search_each(CARBON_QUERIES)
+
+    [request] = served.requests
+    assert dict(request.url.params) == {
+        "search": "(carbon tax revenue) OR (carbon tax unpopular voters) OR (border adjustment)",
+        "filter": "from_publication_date:2022-01-01",
+        "per_page": "20",
+        "select": SELECT,
+    }
+
+
+async def test_each_work_of_a_joined_search_goes_to_the_queries_whose_words_it_carries_or_to_all(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """By hand from the fixture (its README): one work per case of attribution."""
+    provider = build_over(httpx.MockTransport(JoinedWorks().handle))
+    with caplog.at_level(logging.INFO, logger="debate_core.integrations.discovery"):
+        answers = await provider.search_each(CARBON_QUERIES)
+
+    assert [[result.provider_record_id for result in answer.results] for answer in answers] == [
+        ["W5550000001", "W5550000002", "W5550000004"],
+        ["W5550000002", "W5550000004"],
+        ["W5550000003", "W5550000004"],
+    ]
+    assert [answer.partial for answer in answers] == [False, False, False]
+    assert "openalex: 3 queries in 1 requests; works matching one query 2, several 1, none 1" in [
+        record.getMessage() for record in caplog.records
+    ]
+
+
+async def test_queries_with_different_windows_are_joined_per_window() -> None:
+    """By hand: in the first request "Border adjustment…" matches neither query, so it goes to both
+    (4 and 3 works); the third query is asked alone, so every work answered it (4)."""
+    other = SearchFilters(since=datetime(2025, 6, 1, tzinfo=UTC), max_results=20)
+    queries = (*CARBON_QUERIES[:2], ProviderQuery(query="border adjustment", filters=other))
+    served = JoinedWorks()
+
+    answers = await build_over(httpx.MockTransport(served.handle)).search_each(queries)
+
+    assert [(request.url.params["search"], request.url.params["filter"]) for request in served.requests] == [
+        ("(carbon tax revenue) OR (carbon tax unpopular voters)", "from_publication_date:2022-01-01"),
+        ("border adjustment", "from_publication_date:2025-06-01"),
+    ]
+    assert [len(answer.results) for answer in answers] == [4, 3, 4]
+
+
+async def test_one_joined_request_failing_leaves_its_queries_partial_and_answers_the_others() -> None:
+    other = SearchFilters(since=datetime(2025, 6, 1, tzinfo=UTC), max_results=20)
+    queries = (*CARBON_QUERIES[:2], ProviderQuery(query="border adjustment", filters=other))
+    served = JoinedWorks(status={"border adjustment": 503})
+
+    answers = await build_over(httpx.MockTransport(served.handle)).search_each(queries)
+
+    assert [(len(answer.results), answer.partial, answer.error) for answer in answers] == [
+        (4, False, None),
+        (3, False, None),
+        (0, True, "HTTP 503"),
+    ]
+
+
+async def test_every_joined_request_failing_raises_the_first_failure() -> None:
+    served = JoinedWorks(
+        status={"(carbon tax revenue) OR (carbon tax unpopular voters) OR (border adjustment)": 503}
+    )
+    with pytest.raises(ProviderUnavailable, match="openalex: HTTP 503"):
+        await build_over(httpx.MockTransport(served.handle)).search_each(CARBON_QUERIES)
+
+
+async def test_a_rate_limited_joined_request_fails_the_whole_call() -> None:
+    other = SearchFilters(since=datetime(2025, 6, 1, tzinfo=UTC), max_results=20)
+    queries = (CARBON_QUERIES[0], ProviderQuery(query="border adjustment", filters=other))
+    served = JoinedWorks(status={"carbon tax revenue": 429})
+    with pytest.raises(ProviderRateLimited):
+        await build_over(httpx.MockTransport(served.handle)).search_each(queries)
+    assert len(served.requests) == 1
+
+
+NHI_LINK_QUERIES: Final = (
+    "national health insurance political capital",
+    "national health insurance partisan fight Congress",
+    "national health insurance unpopular with voters",
+    "national health insurance popular with Republicans",
+    "national health insurance unpopular with Republicans",
+    "national health insurance popular with Democrats",
+    "national health insurance unpopular with Democrats",
+    "national health insurance political capital United States",
+    "single payer political capital United States",
+    "Medicare for All political capital United States",
+    "public option political capital United States",
+    "Affordable Care Act political capital United States",
+)
+"""The politics DA's twelve link queries on the NHI topic (v1-e08-t14)."""
+
+PARTY_TAILS: Final = (
+    "popular with Republicans",
+    "unpopular with Republicans",
+    "popular with Democrats",
+    "unpopular with Democrats",
+)
+MECHANISMS: Final = (
+    "national health insurance",
+    "single payer",
+    "Medicare for All",
+    "public option",
+    "Affordable Care Act",
+)
+THIRTY_TWO: Final = (*NHI_LINK_QUERIES, *(f"{m} {t} United States" for m in MECHANISMS for t in PARTY_TAILS))
+"""Today's twelve, then each mechanism crossed with the party-popularity templates: 32 queries."""
+
+AC6_WINDOW: Final = SearchFilters(since=datetime(2021, 11, 3, tzinfo=UTC), max_results=200)
+
+
+@pytest.mark.parametrize(
+    ("texts", "pages"),
+    [(NHI_LINK_QUERIES, ["1", "2"]), (THIRTY_TWO, ["1", "2", "1", "2"])],
+    ids=["12 queries", "32 queries"],
+)
+async def test_a_12_query_search_is_one_request_per_page_and_a_32_query_search_two(
+    texts: tuple[str, ...], pages: list[str]
+) -> None:
+    """The 12 joined are 727 characters of search, so one request a page (two pages for `--max-results
+    200`). The 32 are more than the 1,500 OpenAlex takes (24 of the 37 NHI link queries already make
+    1,473, measured 2026-11-12), so two a page: v1-e08-t10's one request a page held for 32 by the URL
+    alone, which is not what OpenAlex limits."""
+    served = PagedWorks({1: numbered_works(1, 100), 2: numbered_works(101, 100)})
+    queries = [ProviderQuery(query=text, filters=AC6_WINDOW) for text in texts]
+
+    await build_over(httpx.MockTransport(served.handle)).search_each(queries)
+
+    assert [request.url.params["page"] for request in served.requests] == pages
+    assert sum(len(carried(request.url.params["search"])) for request in served.requests) == 2 * len(texts)
+    assert max(len(request.url.params["search"]) for request in served.requests) <= MAX_SEARCH_CHARS
+    assert max(len(str(request.url)) for request in served.requests) <= MAX_URL_CHARS
+
+
+async def test_a_joined_search_too_long_for_one_request_is_split_into_the_fewest_requests_that_fit() -> None:
+    """96 queries do not fit in one 1,500-character search. Each request fits, and none could have taken the
+    next request's first query: the split is greedy, so it is the fewest, and keeps the queries' order."""
+    texts = [f"{text} survey {number}" for number in range(8) for text in NHI_LINK_QUERIES]
+    queries = [ProviderQuery(query=text, filters=AC6_WINDOW) for text in texts]
+    served = PagedWorks({1: [], 2: []})
+
+    await build_over(httpx.MockTransport(served.handle)).search_each(queries)
+
+    joined = [request.url.params["search"] for request in served.requests]
+    assert len(joined) >= 2
+    carried = [search.removeprefix("(").removesuffix(")").split(") OR (") for search in joined]
+    assert [text for chunk in carried for text in chunk] == texts
+    assert all(len(search) <= MAX_SEARCH_CHARS for search in joined)
+    assert all(len(str(request.url)) <= MAX_URL_CHARS for request in served.requests)
+    for chunk, following in zip(carried, carried[1:], strict=False):
+        grown = [ProviderQuery(query=text, filters=AC6_WINDOW) for text in [*chunk, following[0]]]
+        assert len(joined_search(grown)) > MAX_SEARCH_CHARS
+
+
+@pytest.mark.parametrize(("second", "requests"), [(747, 1), (748, 2)], ids=["1,500 characters", "1,501"])
+async def test_a_joined_search_of_1500_characters_is_one_request_and_of_1501_two(
+    second: int, requests: int
+) -> None:
+    """By hand: "(" + 745 + ")" + " OR " + "(" + 747 + ")" is 1,500 characters, OpenAlex's limit (measured
+    2026-11-12); one more character is two requests, each query alone and as typed."""
+    texts = ("a" * 745, "b" * second)
+    served = PagedWorks({1: []})
+
+    await build_over(httpx.MockTransport(served.handle)).search_each(
+        [ProviderQuery(query=text, filters=ONE_PAGE) for text in texts]
+    )
+
+    searches = [request.url.params["search"] for request in served.requests]
+    assert len(searches) == requests
+    assert searches == ([f"({texts[0]}) OR ({texts[1]})"] if requests == 1 else list(texts))
+    assert len(searches[0]) == (1_500 if requests == 1 else 745)
+
+
+async def test_a_search_of_accented_words_is_split_by_its_url_before_its_length() -> None:
+    """By hand: "é" and "è" are six URL characters each (%C3%A9). Two queries of 280 make a search of 568
+    characters, far under 1,500, but 3,360 URL characters for their letters alone, over 3,500 with the rest
+    of the URL: two requests. Each alone is 1,680 of them, which fits."""
+    texts = ("é" * 280, "è" * 280)
+    served = PagedWorks({1: []})
+
+    await build_over(httpx.MockTransport(served.handle)).search_each(
+        [ProviderQuery(query=text, filters=ONE_PAGE) for text in texts]
+    )
+
+    assert [request.url.params["search"] for request in served.requests] == list(texts)
+    assert len(f"({texts[0]}) OR ({texts[1]})") == 568
+
+
+# --------------------------------------------------------------------------------------------
+# A query that could break a joined search is asked alone (v1-e08-t20, the PM's rulings of 2026-11-12)
+# --------------------------------------------------------------------------------------------
+
+ASKED_ALONE: Final = (
+    "health insurance (reform",
+    "health insurance reform)",
+    "health) insurance (reform",
+    'single "payer',
+    '"single payer" "public option',
+    "Medicare OR Medicaid",
+    "AND health insurance",
+    "health insurance NOT",
+    "NOT",
+    "(Medicare OR Medicaid)",
+    '"public option" OR Medicaid',
+    "Medicare OR(Medicaid)",
+    '"single payer"AND Medicaid',
+)
+"""Each sends its query alone: an unbalanced parenthesis (by count, or one closed before it opens), an
+odd number of double quotes, or an upper-case AND, OR or NOT outside a quoted phrase."""
+
+JOINED: Final = (
+    "health insurance",
+    "Medicare or Medicaid",
+    "and not or",
+    "Oregon ANDROID NOTICE ORBIT",
+    '"Medicare OR Medicaid"',
+    '"single payer" health insurance',
+    "(health insurance) reform",
+    "Medicaid's not-for-profit plans",
+)
+"""None of these can reach outside its group: lower-case words, operators inside other words or inside a
+quoted phrase, and balanced parentheses."""
+
+ONE_ASKED_ALONE: Final = (
+    "1 query asked alone, not joined: an unbalanced parenthesis or double quote, or an AND, OR or NOT"
+)
+TWO_ASKED_ALONE: Final = (
+    "2 queries asked alone, not joined: an unbalanced parenthesis or double quote, or an AND, OR or NOT"
+)
+
+
+@pytest.mark.parametrize("text", ASKED_ALONE)
+def test_a_query_that_could_reach_outside_its_group_is_asked_alone(text: str) -> None:
+    assert asked_alone(text) is True
+
+
+@pytest.mark.parametrize("text", JOINED)
+def test_a_query_that_stays_inside_its_group_is_joined(text: str) -> None:
+    assert asked_alone(text) is False
+
+
+async def test_a_query_with_an_open_parenthesis_is_sent_alone_as_typed_and_the_others_joined() -> None:
+    """By hand from the fixture (its README): without the second query, "W…2" matches only the first, and
+    "W…4" neither, so it goes to both; the query asked alone gets every work of its own request."""
+    lone = ProviderQuery(query="carbon tax (unpopular", filters=CARBON_WINDOW)
+    queries = (CARBON_QUERIES[0], lone, CARBON_QUERIES[2])
+    served = JoinedWorks()
+
+    answers = await build_over(httpx.MockTransport(served.handle)).search_each(queries)
+
+    assert [request.url.params["search"] for request in served.requests] == [
+        "(carbon tax revenue) OR (border adjustment)",
+        "carbon tax (unpopular",
+    ]
+    assert dict(served.requests[1].url.params) == {
+        "search": "carbon tax (unpopular",
+        "filter": "from_publication_date:2022-01-01",
+        "per_page": "20",
+        "select": SELECT,
+    }
+    assert [[result.provider_record_id for result in answer.results] for answer in answers] == [
+        ["W5550000001", "W5550000002", "W5550000004"],
+        ["W5550000001", "W5550000002", "W5550000003", "W5550000004"],
+        ["W5550000003", "W5550000004"],
+    ]
+    assert [(answer.partial, answer.notes) for answer in answers] == [
+        (False, ()),
+        (False, (ONE_ASKED_ALONE,)),
+        (False, ()),
+    ]
+
+
+async def test_queries_with_a_bare_operator_or_a_lone_quote_are_each_sent_alone_and_never_rewritten() -> None:
+    texts = ("carbon tax OR levy", 'carbon "border adjustment', "carbon tax revenue")
+    queries = tuple(ProviderQuery(query=text, filters=CARBON_WINDOW) for text in texts)
+    served = JoinedWorks()
+
+    answers = await build_over(httpx.MockTransport(served.handle)).search_each(queries)
+
+    assert sorted(request.url.params["search"] for request in served.requests) == sorted(texts)
+    assert [answer.notes for answer in answers] == [(TWO_ASKED_ALONE,), (TWO_ASKED_ALONE,), ()]
+
+
+async def test_a_search_of_one_query_with_an_open_parenthesis_is_sent_as_typed_with_no_note() -> None:
+    served = JoinedWorks()
+
+    answer = await build_over(httpx.MockTransport(served.handle)).search(
+        ProviderQuery(query="carbon tax (unpopular", filters=CARBON_WINDOW)
+    )
+
+    assert [request.url.params["search"] for request in served.requests] == ["carbon tax (unpopular"]
+    assert (answer.partial, answer.notes) == (False, ())
+
+
+# --------------------------------------------------------------------------------------------
+# A joined request OpenAlex refuses with 400 is split in halves (v1-e08-t20, the PM's ruling Q4)
+# --------------------------------------------------------------------------------------------
+
+REFUSED: Final = "HTTP 400: the provider refused the request"
+ONE_PAGE: Final = SearchFilters(max_results=20)
+
+
+class RefusingWorks:
+    """Answers `/works` with `status_for(search)` when it gives one, and otherwise with one work named
+    after the request's number; keeps every request."""
+
+    def __init__(self, status_for: Callable[[list[str]], int | None]) -> None:
+        self._status_for = status_for
+        self.requests: list[httpx.Request] = []
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        status = self._status_for(carried(request.url.params["search"]))
+        if status is not None:
+            return httpx.Response(status)
+        number = len(self.requests)
+        return httpx.Response(
+            200,
+            json={"results": [{"id": f"https://openalex.org/W{number}", "display_name": f"Work {number}"}]},
+        )
+
+    def carried(self) -> list[list[int]]:
+        """The number of each query every request carried, in the order sent."""
+        return [
+            [int(text.rsplit(" ", 1)[1]) for text in carried(request.url.params["search"])]
+            for request in self.requests
+        ]
+
+
+def carried(search: str) -> list[str]:
+    """The queries a `search=` carries: one as it is, or several parenthesised and joined by OR."""
+    if search.startswith("(") and search.endswith(")"):
+        return search.removeprefix("(").removesuffix(")").split(") OR (")
+    return [search]
+
+
+def numbered_queries(count: int, refused: Collection[int] = ()) -> tuple[ProviderQuery, ...]:
+    """`count` queries of one window, each ending in its number; those in `refused` carry "zzrefused"."""
+    return tuple(
+        ProviderQuery(
+            query=f"carbon tax {'zzrefused' if number in refused else 'survey'} {number}", filters=ONE_PAGE
+        )
+        for number in range(count)
+    )
+
+
+def refusing(*numbers: int) -> Callable[[list[str]], int | None]:
+    """400 to any request that carries one of the queries `numbers`."""
+    return lambda texts: 400 if any(int(text.rsplit(" ", 1)[1]) in numbers for text in texts) else None
+
+
+async def test_a_refused_joined_request_is_split_in_halves_until_the_one_refused_query_is_found() -> None:
+    """By hand: 8 queries, the first refused. Each split asks the first half and then the second, and goes
+    on only into the half refused beside one answered: 1 + 2 * 3 = 7 requests."""
+    served = RefusingWorks(refusing(0))
+
+    answers = await build_over(httpx.MockTransport(served.handle)).search_each(
+        numbered_queries(8, refused=(0,))
+    )
+
+    assert served.carried() == [
+        [0, 1, 2, 3, 4, 5, 6, 7],
+        [0, 1, 2, 3],
+        [4, 5, 6, 7],
+        [0, 1],
+        [2, 3],
+        [0],
+        [1],
+    ]
+    assert [(len(answer.results), answer.partial, answer.error) for answer in answers] == [
+        (0, True, REFUSED),
+        *[(1, False, None)] * 7,
+    ]
+    assert [[result.provider_record_id for result in answer.results] for answer in answers[1:]] == [
+        ["W7"],
+        ["W5"],
+        ["W5"],
+        ["W3"],
+        ["W3"],
+        ["W3"],
+        ["W3"],
+    ]
+
+
+@pytest.mark.parametrize(("count", "most"), [(2, 3), (3, 5), (8, 7), (37, 13)])
+async def test_finding_one_refused_query_costs_at_most_one_plus_two_per_halving(
+    count: int, most: int
+) -> None:
+    """The PM's bound: 1 + 2 * ceil(log2 n) requests a page for a request of n queries, reached by the
+    query that is halved the most times. Written by hand: ceil(log2) of 2, 3, 8 and 37 is 1, 2, 3, 6."""
+    costs: list[int] = []
+    for bad in range(count):
+        served = RefusingWorks(refusing(bad))
+        answers = await build_over(httpx.MockTransport(served.handle)).search_each(
+            numbered_queries(count, refused=(bad,))
+        )
+        assert [answer.error for answer in answers] == [REFUSED if n == bad else None for n in range(count)]
+        costs.append(len(served.requests))
+    assert max(costs) == most
+
+
+@pytest.mark.parametrize("count", [2, 8, 37])
+async def test_a_request_whose_two_halves_are_both_refused_stops_there_and_fails_as_a_400(count: int) -> None:
+    """The PM's ruling: when both halves are refused the refusal is not about size, so three requests and no
+    more; the request's every query fails, and as the search's only request it raises, as today."""
+    served = RefusingWorks(lambda texts: 400)
+
+    with pytest.raises(ProviderUnavailable, match=f"^openalex: {REFUSED}$"):
+        await build_over(httpx.MockTransport(served.handle)).search_each(numbered_queries(count))
+
+    assert len(served.requests) == 3
+
+
+async def test_two_refused_halves_deeper_in_the_split_stop_there_and_fail_their_queries() -> None:
+    """By hand: queries 0 and 2 refused. The first half is refused beside an answered second, so it is
+    split; both its halves are refused, so the split stops and queries 0 to 3 fail. Five requests."""
+    served = RefusingWorks(refusing(0, 2))
+
+    answers = await build_over(httpx.MockTransport(served.handle)).search_each(
+        numbered_queries(8, refused=(0, 2))
+    )
+
+    assert served.carried() == [[0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3], [4, 5, 6, 7], [0, 1], [2, 3]]
+    assert [answer.error for answer in answers] == [REFUSED] * 4 + [None] * 4
+
+
+async def test_a_refused_half_beside_a_half_that_failed_otherwise_is_not_split_further() -> None:
+    """Only a half refused beside an answered one is split again. Here the other half answers 503, so the
+    refused half's queries fail as a 400 and the other's as a 503; a query in another window answers."""
+    other = ProviderQuery(query="border adjustment 9", filters=CARBON_WINDOW)
+
+    def status_for(texts: list[str]) -> int | None:
+        if "carbon tax zzrefused 0" in texts:
+            return 400
+        return 503 if "carbon tax survey 3" in texts else None
+
+    served = RefusingWorks(status_for)
+
+    answers = await build_over(httpx.MockTransport(served.handle)).search_each(
+        (*numbered_queries(4, refused=(0,)), other)
+    )
+
+    assert len(served.requests) == 4
+    assert [(answer.partial, answer.error) for answer in answers] == [
+        (True, REFUSED),
+        (True, REFUSED),
+        (True, "HTTP 503"),
+        (True, "HTTP 503"),
+        (False, None),
+    ]
+
+
+async def test_a_single_query_refused_with_400_fails_as_today_in_one_request() -> None:
+    served = RefusingWorks(lambda texts: 400)
+
+    with pytest.raises(ProviderUnavailable, match=f"^openalex: {REFUSED}$"):
+        await build_over(httpx.MockTransport(served.handle)).search(numbered_queries(1)[0])
+
+    assert len(served.requests) == 1
+
+
+async def test_a_joined_request_refused_otherwise_than_with_400_is_not_split() -> None:
+    served = RefusingWorks(lambda texts: 403)
+
+    with pytest.raises(ProviderUnavailable, match="^openalex: HTTP 403: the provider refused the request$"):
+        await build_over(httpx.MockTransport(served.handle)).search_each(numbered_queries(4))
+
+    assert len(served.requests) == 1
+
+
+async def test_a_400_on_a_later_page_keeps_the_pages_read_and_is_not_split() -> None:
+    served = PagedWorks({1: numbered_works(1, 100), 2: 400})
+    queries = [ProviderQuery(query=f"carbon tax survey {number}", filters=AC6_WINDOW) for number in range(2)]
+
+    answers = await build_over(httpx.MockTransport(served.handle)).search_each(queries)
+
+    assert [request.url.params["page"] for request in served.requests] == ["1", "2"]
+    assert [(len(answer.results), answer.error) for answer in answers] == [
+        (100, f"page 2 of 2 failed: {REFUSED}"),
+        (100, f"page 2 of 2 failed: {REFUSED}"),
+    ]
+
+
+async def test_a_rate_limit_while_splitting_fails_the_whole_call() -> None:
+    def status_for(texts: list[str]) -> int | None:
+        return 400 if len(texts) == 4 else 429
+
+    served = RefusingWorks(status_for)
+
+    with pytest.raises(ProviderRateLimited):
+        await build_over(httpx.MockTransport(served.handle)).search_each(numbered_queries(4))
+
+    assert len(served.requests) == 2
+
+
+async def test_a_split_is_logged_once_with_counts_only(caplog: pytest.LogCaptureFixture) -> None:
+    served = RefusingWorks(refusing(0))
+    with caplog.at_level(logging.INFO, logger="debate_core.integrations.discovery"):
+        await build_over(httpx.MockTransport(served.handle)).search_each(numbered_queries(8, refused=(0,)))
+
+    split = [record for record in caplog.records if "split" in record.getMessage()]
+    assert [record.getMessage() for record in split] == [
+        "openalex: a joined request of 8 queries was refused with HTTP 400 and split in halves: "
+        "6 more requests, 7 queries answered, 1 refused"
+    ]
+    assert split[0].name == logger.name
+    assert not any("carbon" in record.getMessage() for record in caplog.records)
+
+
+def test_the_openalex_provider_answers_several_queries_at_once() -> None:
+    assert isinstance(build_over(httpx.MockTransport(JoinedWorks().handle)), MultiQuerySearchProvider)
 
 
 async def test_the_answer_keeps_to_max_results_when_openalex_sends_more() -> None:
@@ -719,6 +1382,127 @@ async def test_a_503_with_retry_after_is_unavailable_not_rate_limited() -> None:
     assert type(caught.value) is ProviderUnavailable
     assert str(caught.value) == "openalex: HTTP 503"
     assert len(replayed.sent()) == 1
+
+
+# --------------------------------------------------------------------------------------------
+# A refusal says why: OpenAlex's own message, sanitized and cut (v1-e07-t27)
+# --------------------------------------------------------------------------------------------
+
+URL_TOO_LONG_SAID: Final = (
+    "HTTP 400: the provider refused the request; OpenAlex said: Your request URL is 8291 bytes, over the "
+    "8190-byte limit (roughly 8 KB, mostly the 'search' value). Send the query as OQL in a POST body, "
+    "which has no length limit, or split a large Boolean query..."
+)
+"""By hand from `works_refused_url_too_long.json`: its `message` (324 characters) cut at the last space
+within 197 characters, and `...`, so at most 200 characters of OpenAlex's text."""
+
+
+async def test_a_400_keeps_openalexs_message_cut_to_about_200_characters() -> None:
+    replayed = replay_with_respx(build_over)(recording("works_refused_url_too_long"))
+
+    with pytest.raises(ProviderUnavailable) as caught:
+        await replayed.provider.search(HEALTH_INSURANCE)
+
+    assert str(caught.value) == f"openalex: {URL_TOO_LONG_SAID}"
+    said = str(caught.value).split("OpenAlex said: ", 1)[1]
+    assert len(said) <= 200
+    assert len(replayed.sent()) == 1
+
+
+async def test_a_400_message_loses_any_url_query_the_key_and_its_line_breaks() -> None:
+    """By hand from `works_refused_quoting_the_request.json`: the quoted request URL keeps its path and
+    loses its query, the key it names bare becomes `***`, and the tab and the line break are spaces."""
+    replayed = replay_with_respx(build_over)(recording("works_refused_quoting_the_request"))
+
+    with pytest.raises(ProviderUnavailable) as caught:
+        await replayed.provider.search(HEALTH_INSURANCE)
+
+    assert str(caught.value) == (
+        "openalex: HTTP 400: the provider refused the request; OpenAlex said: "
+        "Could not parse search for https://api.openalex.org/works (key ***)."
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "content", "expected"),
+    [
+        (400, b"<html><body>Bad Request</body></html>", "HTTP 400: the provider refused the request"),
+        (
+            400,
+            b'{"error": "Invalid query"}',
+            "HTTP 400: the provider refused the request; OpenAlex said: Invalid query",
+        ),
+        (
+            400,
+            b'{"error": "Bad", "message": "  "}',
+            "HTTP 400: the provider refused the request; OpenAlex said: Bad",
+        ),
+        (
+            400,
+            b'{"message": "  Search\\r\\n\\t  too long  "}',
+            "HTTP 400: the provider refused the request; OpenAlex said: Search too long",
+        ),
+        (400, b'{"message": 42}', "HTTP 400: the provider refused the request"),
+        (400, b'["message"]', "HTTP 400: the provider refused the request"),
+        (400, b"", "HTTP 400: the provider refused the request"),
+        (
+            403,
+            b'{"message": "Invalid API key."}',
+            "HTTP 403: the provider refused the request; OpenAlex said: Invalid API key.",
+        ),
+        (
+            503,
+            b'{"message": "Search is down for maintenance"}',
+            "HTTP 503; OpenAlex said: Search is down for maintenance",
+        ),
+    ],
+    ids=[
+        "html",
+        "error only",
+        "blank message",
+        "runs of whitespace",
+        "message not text",
+        "not an object",
+        "empty",
+        "403",
+        "503",
+    ],
+)
+async def test_a_refusal_says_openalexs_message_when_its_body_has_one(
+    status: int, content: bytes, expected: str
+) -> None:
+    """The JSON `message`, or its `error` when the message is missing or blank; anything else keeps
+    today's reason, which is all a body that is not OpenAlex's JSON (a proxy's HTML page) leaves."""
+    router = respx.MockRouter(assert_all_mocked=True)
+    router.get(OPENALEX_WORKS_URL).return_value = httpx.Response(status, content=content)
+
+    with pytest.raises(ProviderUnavailable) as caught:
+        await build_over(httpx.MockTransport(router.async_handler)).search(HEALTH_INSURANCE)
+
+    assert str(caught.value) == f"openalex: {expected}"
+
+
+async def test_every_query_of_a_refused_crossed_search_carries_openalexs_message() -> None:
+    """The ac3 search's shape: 37 queries, every request refused with a message. Both halves are refused,
+    so three requests; the call raises, and its reason, which the footer prints for all 37, says why."""
+    said = {
+        "error": "Invalid query",
+        "message": "Your search is too long (2272 characters; the limit is 1500)",
+    }
+    sent: list[httpx.Request] = []
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(400, json=said)
+
+    with pytest.raises(ProviderUnavailable) as caught:
+        await build_over(httpx.MockTransport(refuse)).search_each(numbered_queries(37))
+
+    assert str(caught.value) == (
+        "openalex: HTTP 400: the provider refused the request; OpenAlex said: "
+        "Your search is too long (2272 characters; the limit is 1500)"
+    )
+    assert len(sent) == 3
 
 
 async def test_a_malformed_body_is_unavailable() -> None:
@@ -820,7 +1604,7 @@ async def test_a_429_holds_openalex_for_its_retry_after_without_sending() -> Non
     assert len(replayed.sent()) == 2
 
 
-async def test_a_spent_daily_budget_holds_openalex_for_the_cooldown() -> None:
+async def test_a_spent_daily_budget_holds_openalex_for_the_first_backoff() -> None:
     clock = FixedClock()
     registry, replayed = registry_over("works_daily_budget_spent", clock, breaker_cooldown_seconds=600)
 
@@ -828,7 +1612,11 @@ async def test_a_spent_daily_budget_holds_openalex_for_the_cooldown() -> None:
         await replayed.provider.search(HEALTH_INSURANCE)
 
     (health,) = registry.health()
-    assert health.rate_limited_until == clock.now() + timedelta(seconds=600)
+    assert health.rate_limited_until is not None
+    held_for = health.rate_limited_until - clock.now()
+    assert timedelta(seconds=2) <= held_for < timedelta(seconds=3), (
+        "the first backoff: 2 s, up to half longer"
+    )
 
 
 async def test_the_registry_answers_the_recorded_search_through_the_wrapper() -> None:
@@ -854,7 +1642,13 @@ async def test_no_secret_reaches_a_log_line_an_error_a_repr_or_a_health_snapshot
     caplog.set_level(logging.DEBUG)
     clock = FixedClock()
     surfaces: list[str] = []
-    for name in ("works_search", "works_rate_limited", "works_unavailable", "works_malformed"):
+    for name in (
+        "works_search",
+        "works_rate_limited",
+        "works_unavailable",
+        "works_malformed",
+        "works_refused_quoting_the_request",
+    ):
         registry, replayed = registry_over(name, clock)
         surfaces += [repr(registry), repr(replayed.provider), repr(registry.providers[0])]
         try:
@@ -904,7 +1698,10 @@ class SendsTheKeyInTheUrl(OpenAlexProvider):
         response = await self._client.get(
             OPENALEX_WORKS_URL, params={**works_parameters(query), "api_key": API_KEY}
         )
-        return ProviderResponse(provider=self.name, results=self._read(response, query), elapsed_ms=1.0)
+        works, _ = self._read(response)
+        return ProviderResponse(
+            provider=self.name, results=tuple(works)[: query.filters.max_results], elapsed_ms=1.0
+        )
 
 
 async def test_the_kits_secrets_check_catches_a_key_sent_in_the_url() -> None:

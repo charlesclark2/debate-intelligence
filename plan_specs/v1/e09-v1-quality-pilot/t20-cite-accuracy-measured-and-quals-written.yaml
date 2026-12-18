@@ -1,0 +1,124 @@
+# TASK v1-e09-t20-cite-accuracy-measured-and-quals-written - Cite accuracy is measured, dates come from htmldate, and quals are written from the author's bio
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t20-cite-accuracy-measured-and-quals-written
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Cite accuracy is measured, dates come from htmldate, and quals are written from the author's bio"
+spec:
+  # Filed by the PM, 2026-12-15, from the card-cutting accuracy research (project files
+  # platform/card-cutting-accuracy-research.md, recommendation 9), approved by the coach 2026-12-14
+  # as a P2 after Blake: start it once no other P1 or P2 is ready.
+  description: >-
+    Cites are built without a model and are not measured: the golden cites are hand-typed and
+    the eval expects CITATION_UNVERIFIED. Most news and think-tank cites have no quals, PDFs get
+    no date. First, a cite metric over the golden cards (author, date, title, publication,
+    quals, each scored). Then htmldate for page and PDF dates, and a model step that chooses
+    among harvested author and date candidates and writes quals from the byline or bio region,
+    flagged as unverified, never generating a cite from nothing.
+  priority: 2
+  # PM rulings of 2026-12-15 on the session's proposal (session report, Questions for the PM):
+  # Q1 A: the golden cites' cutter marks are a separate E09 scrub task; this task's gold file never
+  #   copies them and the 14 cases' fixtures are not touched here.
+  # Q2 A: the gold is tests/evals/cites/cite_gold.json, written by hand from each team cite, one entry
+  #   per card with confirmed true/false; the coach confirmed every entry (C5).
+  # Q3 A: author F1 over folded surnames, date 1/0.5/0 at the gold's precision on the printed day,
+  #   title token F1, publication exact up to hand-written aliases, quals as key-phrase recall; the
+  #   cite score is the equal mean of the five; the integrity counts must be 0.
+  # Q4 A: htmldate on pages only, as a date of last resort, recorded heuristic, extensive search off,
+  #   max_date the retrieval day; PDFs get their own heuristic candidates in the PDF adapter.
+  # Q5 A: a new CitationFieldSource "model" the domain refuses to mark verified. An older build refuses
+  #   a card or DOCX manifest carrying it, so it stays dev-only until the wiring passes.
+  # Q6 A: a field the model changes from the rule's pick is unverified; agreeing changes nothing.
+  # Q7 A: cite.choose 1.0.0 on high_volume (Haiku 4.5, Bedrock); Sonnet 5.5 only as a later 1.0.1
+  #   candidate if dev's quals are poor.
+  # Q8 A: the packages below from debate_core.domain on are added. htmldate, the PDF candidates and the
+  #   harvester fixes are wired into cut now; cite.choose goes into dev's cut only after ac2's rule
+  #   passes, behind a dev-only setting added unset first.
+  # Q9 A: the four harvester fixes are in this task, test-first, scored as the deterministic arm.
+  # Q10 A: ac2 passes when the candidate's cite score is above the baseline's with the paired
+  #   interval's lower bound above 0 on all 30 cards (held-out beside it), no field's mean falls by
+  #   more than 0.02, every integrity count is 0, and quals are present on more cards.
+  # Coach, quals style: C1 B (a short paraphrase the model writes, from the bio or byline it names),
+  #   C2 A (role and institution, about 20 words an author), C3 A (each author, up to three, joined
+  #   with "; "), C4 A (a later role as the page states it).
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.retrieval
+      - debate_core.integrations
+      - prompts
+      - packages/debate_core/tests
+      - tests/evals
+      - tests/fixtures
+      - docs/data
+      - pyproject.toml
+      - uv.lock
+      - debate_core.domain
+      - packages/debate_core/schemas/card.schema.json
+      - packages/debate_core/pyproject.toml
+      - scripts/run_cite_eval.py
+      - packages/debate_cli/src/debate_cli/container.py
+      - packages/debate_cli/tests
+      - debate_core.application.settings
+      - config/profiles/dev.toml
+    forbidden:
+      - A live model call by a session (the operator records)
+      - A cite field written by a model reported as verified
+      - A cite field invented with no harvested source
+  context:
+    - kind: TaskRef
+      name: v1-e09-t15-card-eval-is-decision-grade-with-card-types
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The cite metric scores each field on the golden cards by tests shown failing first,
+        and the current pipeline's score is recorded in docs/data.
+    - id: ac2
+      description: >-
+        htmldate dates and model-written quals raise the metric on dev, by the paired
+        comparison (operator records), with quals always flagged unverified.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t20-cite-accuracy-measured-and-quals-written-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Cite accuracy is measured, dates come from htmldate, and quals are written from the author's
+    bio.
+  goalRef:
+    name: v1-e09-t20-cite-accuracy-measured-and-quals-written
+  graph:
+    nodes:
+      - id: cite-accuracy-measured-and-quals-written
+        kind: Task
+        name: Cites measured
+        description: >-
+          Cite accuracy is measured, dates come from htmldate, and quals are written from
+          the author's bio.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cites measured tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, cite or citation]
+status:
+  phase: Pending

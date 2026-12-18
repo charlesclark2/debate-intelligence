@@ -45,18 +45,19 @@ ticked yes or no with its date, before the coach's beta (`v1-e39-t10` ac7).
 
 | Item | Done | Date | Notes |
 |---|---|---|---|
-| 1. `dev` promoted to `main` | | | |
-| 2. Prod's `owner.auto.tfvars` checked | | | |
-| 3. Step 11 in full, nothing destroyed | | | |
-| 4. `v1-e29-t08`'s prod plan | | | |
-| 5. Prod's suppression list exists | | | |
-| 6. Prod's parsed store current | | | |
-| 7. Prod's first index published | | | |
-| 8. `v1-e39-t07`'s prod removal exercise | | | |
-| 9. Superseded parsed directories retired in prod | | | |
-| 10. The request to school IT | | | |
-| 11. The beta's prod accounts created | | | |
-| 12. The Lambda bandwidth-quota request sent | | | |
+| 1. `dev` promoted to `main` | yes | 2026-11-03 | Promotion #810, `main` at `3f827613`; no commit on `main` that `dev` lacks |
+| 2. Prod's `owner.auto.tfvars` checked | yes | 2026-11-03 | The deployer and accounts lines added, the check counting 2 |
+| 3. Step 11 in full, nothing destroyed | yes | 2026-11-03 | 105 added, 6 changed, 0 destroyed over two passes, then `No changes`; settings, keys, the deploy and its checks ([the record](../runbooks/evidence-search.md#step-11--prod)) |
+| 4. `v1-e29-t08`'s prod plan | yes | 2026-11-03 | Covered by step 11: the plan after it says `No changes` |
+| 5. Prod's suppression list exists | yes | 2026-11-03 | It did not; created empty by the takedown role, 0 bytes, `aws:kms` |
+| 6. A second promotion, carrying `2026.11.03-docx-9` | no | | Added by the PM, 2026-11-06 (`v1-e40-t16`): prod's function and index at the same parser version; after dev's run of 2026-11-11 |
+| 7. Prod's parsed store current | no | | Dev holds `docx-7` since the hand run of 2026-11-05 (`20261105T034547Z`); prod goes straight to `docx-9` by `v1-e40-t16`'s steps, after item 6 |
+| 8. Prod's first index published | no | | After item 7, from the same restored copy, straight after prod's function is deployed at `docx-9` (`v1-e40-t16`) |
+| 9. `v1-e39-t07`'s prod removal exercise | no | | `v1-e30-t33`'s removal was proved in dev's journey on 2026-11-07 (J7 and J8). Prod's removal runs from a build carrying it, after `v1-e32-t54`'s grant is applied in prod |
+| 10. Superseded parsed directories retired in prod | no | 2026-11-03 | Dry run only: all 20 directories (`docx-1` to `docx-6`, four caselists) `not yet superseded` until item 7; then five directories, judged by a `docx-9` build |
+| 11. The request to school IT | | | |
+| 12. The beta's prod accounts created | | | |
+| 13. The Lambda bandwidth-quota request sent | yes | 2026-10-31 | Granted: `L-14320ECE` reads 1,250 Mbps (read 2026-11-05); case 179348693100944 closed 2026-11-04 |
 
 ## Dev's checks before the promotion
 
@@ -67,9 +68,9 @@ the commit dev ran. Yes or no, and the step that failed if one did.
 | Check | Date | Dev's deployed commit | Passed | Notes |
 |---|---|---|---|---|
 | The dev cloud checks by hand (`3 passed`) | | | | |
-| The journey (J6): every step `PASS` | | | | |
-| The removed card gone five minutes after `DONE` (J8) | | | | |
-| The seed out of dev's index (J9), shrink allowed for `testcl26` alone | | | | |
+| The journey (J6): every step `PASS` | 2026-11-05 | not read | yes | Index `ab5dd9d3ac95d07b` with the seed; build 1.1.0.dev342 |
+| The removed card gone five minutes after `DONE` (J8) | | | not run | J7's dry run planned every caselist's aggregates; stopped by the PM before `--execute` (`v1-e30-t33`) |
+| The seed out of dev's index (J9), shrink allowed for `testcl26` alone | 2026-11-05 | not read | yes | Index `e95f10c1a8fda754`, the stores as before the seed |
 
 ## Measured from the app log
 
@@ -86,6 +87,22 @@ bytes as logged.
 
 A replacement is a load line whose directory total is above its own SQLite bytes; with none in the
 range, the peak column says *no replacement* rather than a number.
+
+## The first search after a cold start
+
+`v1-e39-t32`: what a student waits for on an environment's first search, against ADR-0019 (c) 7's
+8 s (the PM's ruling of 2026-12-17: as written, though the index is past the 1 GB the band was set
+at). Each row is one environment of one round of
+[the runbook's procedure](../runbooks/evidence-search.md#the-first-search-after-a-cold-start-v1-e39-t32),
+as `scripts/first_search_wait.py` prints it: case (i) the first search after sign-in, case (ii) a
+search as a new environment's first request. Times in seconds unless marked; the load's parts in
+milliseconds, from images with `v1-e39-t32`'s parts line. The DevTools column is tab 1's *Waiting for
+server response* and total, in a Mac's Chrome.
+
+| Round, date | Image digest | Case | Init Duration (ms) | SQLite bytes, gzip bytes | Index load | Load parts (ms): manifest, reading, gunzip, object sha256, file sha256, writes, open | Query (ms) | First search, against 8 s | With the cold start | Load per GB; at 1.7 GB, load and first search | DevTools (tab 1) |
+|---|---|---|---:|---|---:|---|---:|---|---:|---|---|
+| 1, 2026-12-17 06:03 UTC | dev's image before `v1-e39-t32` (digest not recorded) | (i) | before the window | 1349345280, 500731041 | 11.39 | not in the log | 39 | 11.75, over by 3.75 | | 8.44 s; 14.35 and 14.71 | waiting 11.9 s; total not recorded |
+| 1, 2026-12-17 06:03 UTC | the same | (ii) | 2501 | 1349345280, 500731041 | 10.94 | not in the log | 37 | 11.18, over by 3.18 | 13.68 | 8.11 s; 13.78 and 14.03 | (tab 2, not timed) |
 
 ## The coach's beta
 

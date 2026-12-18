@@ -30,6 +30,11 @@ spec:
     v1-e32-t02); the model stage for what headings cannot place is v1-e32-t07, which waits on
     E05 and the data-use policy's E32 gate. The first reports show the unclassified share
     honestly rather than waiting for the model.
+    (PM amendment 2026-12-03.) V1 ships the deterministic landscape: v1-e32-t07 is cancelled
+    and v1-e32-t66's block stage closed below the bar, so no model stage is on. The rule for
+    any future model stage, from v1-e32-t66's ruling of 2026-12-02: a model rationale can
+    carry a name no card sent, so before a stage is turned on the scan runs over every cached
+    rationale and every cassette, not only the prompt inputs, and a hit blocks the stage.
   priority: 1
   constraints:
     majorVersion: v1
@@ -1027,5 +1032,422 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e32-t45-review-order-model-retrained-at-the-current-taxonomy
+    - id: t46
+      kind: Task
+      name: 'Prompt 1.2.0: the refusal fixes and the coach''s answering stance'
+      description: >-
+        Prompt 1.2.0: the refusal fixes and the coach's answering stance.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t46-prompt-1-2-0-refusal-fixes-and-answering-stances.yaml
+        goalRef: v1-e32-t46-prompt-1-2-0-refusal-fixes-and-answering-stances
+      dependsOn:
+      - t43
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t46-prompt-1-2-0-refusal-fixes-and-answering-stances reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t46-prompt-1-2-0-refusal-fixes-and-answering-stances
+    - id: t47
+      kind: Task
+      name: 'The purge and removal runbooks'' cassette blocks reach a route''s cassettes'
+      description: >-
+        The purge and removal runbooks' cassette blocks reach a route's cassettes.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t47-route-cassettes-in-the-purge-and-removal-blocks.yaml
+        goalRef: v1-e32-t47-route-cassettes-in-the-purge-and-removal-blocks
+      dependsOn:
+      - t43
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t47-route-cassettes-in-the-purge-and-removal-blocks reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t47-route-cassettes-in-the-purge-and-removal-blocks
+    - id: t48
+      kind: Task
+      name: 'A landscape model call can be recorded from a synthetic card with a command'
+      description: >-
+        A landscape model call can be recorded from a synthetic card with a command.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t48-landscape-report-records-a-synthetic-cassette.yaml
+        goalRef: v1-e32-t48-landscape-report-records-a-synthetic-cassette
+      dependsOn:
+      - t43
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t48-landscape-report-records-a-synthetic-cassette reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t48-landscape-report-records-a-synthetic-cassette
+    - id: t49
+      kind: Task
+      name: 'Prompt 1.3.0 and stage one: a card defending its own side''s position reads it, and an answer is never the position it answers'
+      description: >-
+        Prompt 1.3.0 and stage one: a card defending its own side's position reads it, and
+        an answer is never the position it answers.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t49-prompt-1-3-0-own-side-answers-and-the-coachs-rulings.yaml
+        goalRef: v1-e32-t49-prompt-1-3-0-own-side-answers-and-the-coachs-rulings
+      dependsOn:
+      - t46
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t49-prompt-1-3-0-own-side-answers-and-the-coachs-rulings reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t49-prompt-1-3-0-own-side-answers-and-the-coachs-rulings
+    - id: t50
+      kind: Task
+      name: 'A second labelled sample, held out from tuning, before the bar is read as met'
+      description: >-
+        A second labelled sample, held out from tuning, before the bar is read as met.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t50-a-second-labelled-sample-held-out.yaml
+        goalRef: v1-e32-t50-a-second-labelled-sample-held-out
+      dependsOn:
+      - t46
+      - t53
+      - t55
+      - t58
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t50-a-second-labelled-sample-held-out reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t50-a-second-labelled-sample-held-out
+    - id: t51
+      kind: Task
+      name: 'Late disclosures from tournaments before the de-extinction topic are counted on 2026-11-10 and 2026-11-17, and weekly after'
+      description: >-
+        Late disclosures from tournaments before the de-extinction topic are counted on
+        2026-11-10 and 2026-11-17, and weekly after.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t51-late-disclosures-from-pre-topic-tournaments-counted.yaml
+        goalRef: v1-e32-t51-late-disclosures-from-pre-topic-tournaments-counted
+      dependsOn:
+      - t06
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t51-late-disclosures-from-pre-topic-tournaments-counted reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t51-late-disclosures-from-pre-topic-tournaments-counted
+    - id: t52
+      kind: Task
+      name: 'A seeded taxonomy is reviewed by the coach one question at a time, and the decisions are applied by one command'
+      description: >-
+        A seeded taxonomy is reviewed by the coach one question at a time, and the decisions
+        are applied by one command.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t52-guided-taxonomy-review-and-apply.yaml
+        goalRef: v1-e32-t52-guided-taxonomy-review-and-apply
+      dependsOn:
+      - t06
+      - t53
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t52-guided-taxonomy-review-and-apply reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t52-guided-taxonomy-review-and-apply
+    - id: t53
+      kind: Task
+      name: 'generic-k''s description, rewritten as v1-e32-t49 proposed, for the coach''s review'
+      description: >-
+        generic-k's description, rewritten as v1-e32-t49 proposed, for the coach's review.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t53-generic-k-description-for-the-coachs-review.yaml
+        goalRef: v1-e32-t53-generic-k-description-for-the-coachs-review
+      dependsOn:
+      - t49
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t53-generic-k-description-for-the-coachs-review reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t53-generic-k-description-for-the-coachs-review
+    - id: t54
+      kind: Task
+      name: 'The per-school view names, under each position, the rounds whose disclosed file holds it'
+      description: >-
+        The per-school view names, under each position, the rounds whose disclosed file
+        holds it.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t54-school-view-names-the-rounds-each-position-was-read-in.yaml
+        goalRef: v1-e32-t54-school-view-names-the-rounds-each-position-was-read-in
+      dependsOn:
+      - t04
+      - t13
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t54-school-view-names-the-rounds-each-position-was-read-in reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t54-school-view-names-the-rounds-each-position-was-read-in
+    - id: t55
+      kind: Task
+      name: 'Prompt 1.3.1: 1.3.0 without the generic-confidence sentence'
+      description: >-
+        Prompt 1.3.1: 1.3.0 without the generic-confidence sentence.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t55-prompt-1-3-1-without-the-generic-confidence-sentence.yaml
+        goalRef: v1-e32-t55-prompt-1-3-1-without-the-generic-confidence-sentence
+      dependsOn:
+      - t49
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t55-prompt-1-3-1-without-the-generic-confidence-sentence reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t55-prompt-1-3-1-without-the-generic-confidence-sentence
+    - id: t56
+      kind: Task
+      name: 'An analytic text under an answer heading in its own side''s file reads its position'
+      description: >-
+        An analytic text under an answer heading in its own side's file reads its position.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t56-analytic-texts-take-the-own-side-rule.yaml
+        goalRef: v1-e32-t56-analytic-texts-take-the-own-side-rule
+      dependsOn:
+      - t49
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t56-analytic-texts-take-the-own-side-rule reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t56-analytic-texts-take-the-own-side-rule
+    - id: t57
+      kind: Task
+      name: 'The per-school round lists stay inside the page budget all season, and a school page over it is named at report time'
+      description: >-
+        The per-school round lists stay inside the page budget all season, and a school page
+        over it is named at report time.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t57-school-rounds-fit-the-page-budget-and-are-checked-at-report-time.yaml
+        goalRef: v1-e32-t57-school-rounds-fit-the-page-budget-and-are-checked-at-report-time
+      dependsOn:
+      - t54
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t57-school-rounds-fit-the-page-budget-and-are-checked-at-report-time reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t57-school-rounds-fit-the-page-budget-and-are-checked-at-report-time
+    - id: t58
+      kind: Task
+      name: 'The coach''s labels file is guarded: a changed file is refused, and every sitting keeps the file it replaces'
+      description: >-
+        The coach's labels file is guarded: a changed file is refused, and every sitting
+        keeps the file it replaces.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t58-the-coach-sample-labels-file-guarded.yaml
+        goalRef: v1-e32-t58-the-coach-sample-labels-file-guarded
+      dependsOn:
+      - t46
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t58-the-coach-sample-labels-file-guarded reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t58-the-coach-sample-labels-file-guarded
+    - id: t59
+      kind: Task
+      name: 'A repair cassette''s scan counts a hit as input only when its words come from the cards the failed call sent'
+      description: >-
+        A repair cassette's scan counts a hit as input only when its words come from the
+        cards the failed call sent.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t59-a-repair-cassettes-hits-count-the-cards-sent.yaml
+        goalRef: v1-e32-t59-a-repair-cassettes-hits-count-the-cards-sent
+      dependsOn:
+      - t44
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t59-a-repair-cassettes-hits-count-the-cards-sent reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t59-a-repair-cassettes-hits-count-the-cards-sent
+    - id: t60
+      kind: Task
+      name: 'The bundle scan does not count the report''s own fixed lines as a tournament''s words'
+      description: >-
+        The bundle scan does not count the report's own fixed lines as a tournament's words.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t60-the-bundle-scan-reads-the-reports-own-words-as-its-own.yaml
+        goalRef: v1-e32-t60-the-bundle-scan-reads-the-reports-own-words-as-its-own
+      dependsOn:
+      - t06
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t60-the-bundle-scan-reads-the-reports-own-words-as-its-own reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t60-the-bundle-scan-reads-the-reports-own-words-as-its-own
+    - id: t61
+      kind: Task
+      name: 'A labels sitting keeps a copy of the file it writes, not only the one it replaces'
+      description: >-
+        A labels sitting keeps a copy of the file it writes, not only the one it replaces.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t61-a-sitting-keeps-the-file-it-writes.yaml
+        goalRef: v1-e32-t61-a-sitting-keeps-the-file-it-writes
+      dependsOn:
+      - t58
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t61-a-sitting-keeps-the-file-it-writes reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t61-a-sitting-keeps-the-file-it-writes
+    - id: t62
+      kind: Task
+      name: 'The note on withheld tags carries its counts on a line of their own, so the scan passes over its text'
+      description: >-
+        The note on withheld tags carries its counts on a line of their own, so the scan
+        passes over its text.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t62-the-withheld-tags-notes-counts-on-a-line-of-their-own.yaml
+        goalRef: v1-e32-t62-the-withheld-tags-notes-counts-on-a-line-of-their-own
+      dependsOn:
+      - t60
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t62-the-withheld-tags-notes-counts-on-a-line-of-their-own reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t62-the-withheld-tags-notes-counts-on-a-line-of-their-own
+    - id: t63
+      kind: Task
+      name: 'The bundle scan passes over every kind of term on the report''s own fixed lines, not only a tournament'
+      description: >-
+        The bundle scan passes over every kind of term on the report's own fixed lines, not
+        only a tournament.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t63-every-scan-kind-passed-over-on-the-reports-own-lines.yaml
+        goalRef: v1-e32-t63-every-scan-kind-passed-over-on-the-reports-own-lines
+      dependsOn:
+      - t62
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t63-every-scan-kind-passed-over-on-the-reports-own-lines reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t63-every-scan-kind-passed-over-on-the-reports-own-lines
+    - id: t64
+      kind: Task
+      name: 'The coach can correct any heading''s placement, not only the headings the review queue lists'
+      description: >-
+        The coach can correct any heading's placement, not only the headings the review
+        queue lists.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t64-every-placement-can-be-corrected.yaml
+        goalRef: v1-e32-t64-every-placement-can-be-corrected
+      dependsOn:
+      - t02
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t64-every-placement-can-be-corrected reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t64-every-placement-can-be-corrected
+    - id: t65
+      kind: Task
+      name: 'A card the matcher could not place inherits the position of the block it is read in, measured first'
+      description: >-
+        A card the matcher could not place inherits the position of the block it is read in,
+        measured first.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t65-a-card-inherits-its-blocks-position.yaml
+        goalRef: v1-e32-t65-a-card-inherits-its-blocks-position
+      dependsOn:
+      - t21
+      - t50
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t65-a-card-inherits-its-blocks-position reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t65-a-card-inherits-its-blocks-position
+    - id: t66
+      kind: Task
+      name: 'A block of cards the matcher left unplaced is classified as a whole from its tags in order, scored on the coach''s labels'
+      description: >-
+        A block of cards the matcher left unplaced is classified as a whole from its tags in
+        order, scored on the coach's labels.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t66-a-block-is-classified-from-its-tags-in-order.yaml
+        goalRef: v1-e32-t66-a-block-is-classified-from-its-tags-in-order
+      dependsOn:
+      - t65
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t66-a-block-is-classified-from-its-tags-in-order reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t66-a-block-is-classified-from-its-tags-in-order
 status:
   phase: Pending

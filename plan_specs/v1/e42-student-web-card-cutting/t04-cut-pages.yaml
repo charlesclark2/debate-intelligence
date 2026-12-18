@@ -1,0 +1,87 @@
+# TASK v1-e42-t04-cut-pages - The Cut a card page: paste a sentence or link, watch the job, copy or download the card
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t04-cut-pages
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The Cut a card page: paste a sentence or link, watch the job, copy or download the card"
+spec:
+  # Filed by the PM, 2026-12-17, from the coach's approval of 2026-12-17: students cut a card in the web UI,
+  # the V1.1 headline feature (project files platform/priority-audit-2026-12-16.md, V1.1 sketch).
+  description: >-
+    A server-rendered page on the tub, usable on a school Chromebook as E39's pages are: a box
+    for the argument sentence or an article link, an optional card type (the types v1-e09-t17
+    wires; none means today's prompt), the job's progress while it runs, a named failure in plain
+    words, and the card with Copy card (formatting kept, no provenance line) and the Verbatim
+    .docx download through the E33 writer, as E39's card page does. The page shows the student's
+    remaining cuts for the day. Only students the coach granted cutting see it.
+  priority: 2
+  constraints:
+    packages:
+      - debate_api
+      - packages/debate_api/tests
+      - packages/debate_api/src/debate_api/templates
+      - packages/debate_api/src/debate_api/static
+      - docs/runbooks
+    forbidden:
+      - "A provenance line in a copied or downloaded card"
+      - "The page shown to a student without the cutting grant"
+      - "A model call from the page itself"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t02-cut-jobs-api-and-runner
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t03-spend-caps-and-rate-limits
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t17-card-type-guidance-oracle-experiment
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The page takes a sentence or a link and a type, shows the job's progress and failure, and gives the card with Copy card and download, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A copied and a downloaded card carry no provenance line, and a student without the grant gets no page, by tests.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t04-cut-pages-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The Cut a card page.
+  goalRef:
+    name: v1-e42-t04-cut-pages
+  graph:
+    nodes:
+      - id: cut-pages
+        kind: Task
+        name: Cut page
+        description: >-
+          The Cut a card page.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cut page tests pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests, -k, cut_page]
+status:
+  phase: Pending

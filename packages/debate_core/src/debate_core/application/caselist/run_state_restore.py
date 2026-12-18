@@ -62,6 +62,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
+from debate_core.application.caselist.restored_copy_marker import RESTORED_COPY_MARKER
 from debate_core.application.caselist.run_state import RestoreReport, RunState
 from debate_core.application.caselist.run_state_sources import (
     RestoredSources,
@@ -85,13 +86,6 @@ __all__ = [
 
 RESTORE_COMMAND: Final = "caselist restore-run-state"
 """The command the lock's holder names while the restore holds it."""
-
-RESTORED_COPY_MARKER: Final = "debate-research-restored-copy.json"
-"""The file at the root of every copy a restore makes, saying the directory is a restored copy (`v1-e40-t21`).
-
-No file of a data directory is named after the tool, so the name cannot collide with one. The annual
-purge's step 1 and the landscape runbook's last step find leftover copies by it, at any depth.
-"""
 
 
 class RestoreTargetRefused(DomainError):

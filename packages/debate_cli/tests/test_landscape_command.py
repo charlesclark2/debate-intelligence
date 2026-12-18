@@ -34,8 +34,12 @@ from typer.testing import CliRunner, Result
 
 import debate_cli.commands.landscape as landscape_module
 import debate_cli.container as container_module
+import debate_core.application.landscape_run as landscape_run_module
 from debate_cli.app import create_app
 from debate_cli.exit_codes import ExitCode
+from debate_core.application import landscape_scan
+from debate_core.application.caselist.run_state_restore import RESTORED_COPY_MARKER, RestoredCopyMarker
+from debate_core.application.coach_sample_labels_file import digest_line, digest_path, labels_digest
 from debate_core.application.errors import (
     ModelAccessDenied,
     ModelRequestRejected,
@@ -49,6 +53,7 @@ from debate_core.application.landscape_model_evaluation import (
     FormatEvaluation,
 )
 from debate_core.application.landscape_model_stage import ModelClassificationStage, ParsedStoreCardTexts
+from debate_core.application.landscape_page_sizes import measure_school_view
 from debate_core.application.landscape_report import CIRCUIT_WIDE_FILES, SCHOOL_VIEW_FILES
 from debate_core.application.landscape_run import BUNDLE_FILES, LandscapeRunService, PositionClassifier
 from debate_core.application.landscape_seeding import SeedReading
@@ -73,10 +78,17 @@ from debate_core.arguments.landscape.evaluation_breakdown import (
 )
 from debate_core.arguments.landscape.model_stage import DEFAULT_BATCH_SIZE, NameScan
 from debate_core.arguments.landscape.queue_order import QueueOrderModel
+from debate_core.arguments.landscape.render import FIXED_LINES
 from debate_core.arguments.landscape.scan_hits import HitField, HitKind, ScanHit
+from debate_core.domain.landscape_classification import ModelStancedPositionAnswers, Stance
+from debate_core.domain.landscape_pages import PAGE_FRAME_ALLOWANCE
 from debate_core.domain.model_contracts import ModelParams, ModelPrompt, ModelResponse, TaskClass
 from debate_core.integrations.docx_parser import DebateDocxParser
-from debate_core.integrations.landscape.classification_store import queue_order_model_path, review_queue_path
+from debate_core.integrations.landscape.classification_store import (
+    placements_path,
+    queue_order_model_path,
+    review_queue_path,
+)
 from debate_core.integrations.landscape.yaml_taxonomy_repository import YamlTaxonomyRepository
 from debate_core.integrations.local.parsed_store import LocalParsedStore
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
@@ -107,6 +119,7 @@ BUNDLE = (
     "impact_cards.csv",
     "trends.csv",
     "schools.csv",
+    "school_rounds.csv",
     "schools.md",
     "report.md",
 )
@@ -263,6 +276,7 @@ def test_report_writes_the_bundle_and_json_names_paths_counts_methods_and_model_
         "digest": data["scan"]["digest"],
         "accepted_now": False,
         "acceptance_log": None,
+        "exempted": [],
     }
     assert data["notice"] is None
 
@@ -371,6 +385,11 @@ def test_a_model_mode_the_command_does_not_offer_is_a_usage_error(world: Synthet
 # ------------------------------------------------------------------------------------------------
 
 
+SCRIPTED_MODEL = "fake-model"
+"""The model the scripted routers answer as: the stand-in stage is looked up under it, as the container's
+stage is looked up under its route's model (`v1-e32-t66`)."""
+
+
 class _PlacesEverything(ScriptedModelRouter):
     parsed_dirs: list[Path | None]
     """The parsed store each stage this router was built into reads card texts from (`v1-e40-t17`)."""
@@ -391,6 +410,7 @@ class _PlacesEverything(ScriptedModelRouter):
                         "position_id": "spending-da",
                         "confidence": 0.8,
                         "rationale": "a reason",
+                        **({"stance": "reads"} if issubclass(schema, ModelStancedPositionAnswers) else {}),
                     }
                     for item in items
                 ]
@@ -401,7 +421,7 @@ class _PlacesEverything(ScriptedModelRouter):
 
 @pytest.fixture
 def model_router(monkeypatch: pytest.MonkeyPatch) -> _PlacesEverything:
-    router = _PlacesEverything(model_id="fake-model")
+    router = _PlacesEverything(model_id=SCRIPTED_MODEL)
     _wire_model_stage(monkeypatch, router)
     return router
 
@@ -428,6 +448,7 @@ def _wire_model_stage(
             ParsedStoreCardTexts(LocalParsedStore(parsed_dir or self.settings.storage.data_dir)),
             max_items=max_items,
             batch_size=batch_size,
+            model_id=SCRIPTED_MODEL,
         )
 
     monkeypatch.setattr(container_module.ServiceContainer, "landscape_model_stage", stage)
@@ -444,7 +465,7 @@ def test_replay_runs_the_model_stage_on_the_unplaced_cards_and_counts_it(
     assert data["classification"]["cards_by_method"] == {"ALIAS": 7, "MODEL": 2}
     model = data["classification"]["model"]
     assert (model["prompt_version"], model["asked"], model["held_back"], model["refused"]) == (
-        "1.1.0",
+        "1.3.1",
         2,
         0,
         {},
@@ -524,7 +545,7 @@ class _StopsAfterTheFirstCall(_PlacesEverything):
 
 @pytest.fixture
 def stopping_router(monkeypatch: pytest.MonkeyPatch) -> _StopsAfterTheFirstCall:
-    router = _StopsAfterTheFirstCall(model_id="fake-model")
+    router = _StopsAfterTheFirstCall(model_id=SCRIPTED_MODEL)
     _wire_model_stage(monkeypatch, router, batch_size=1)
     return router
 
@@ -700,7 +721,7 @@ def test_the_container_builds_the_model_stage_from_the_committed_prompt(world: S
 
     assert (built.prompt_id, built.prompt_version, built.max_items) == (
         "landscape.classify_position",
-        "1.1.0",
+        "1.3.1",
         7,
     )
 
@@ -714,7 +735,7 @@ def test_out_inside_a_checkout_is_refused(world: SyntheticRun) -> None:
 
 
 # ------------------------------------------------------------------------------------------------
-# v1-e32-t12: the seven files, the trends and the school view
+# v1-e32-t12: the bundle's files (eight since v1-e32-t54), the trends and the school view
 #
 # Worked by hand from the fixture table in `debate_core.testing.landscape_run`. The 2026-09-15
 # window's rounds are `neg-two` and `aff-two`, both Harrowgate Prep's; the 2026-09-08 window's are
@@ -731,12 +752,13 @@ def test_out_inside_a_checkout_is_refused(world: SyntheticRun) -> None:
 # advantage and neg spending DA. Seven rows, three schools, three team codes.
 # ------------------------------------------------------------------------------------------------
 
-SEVEN_FILES = [
+BUNDLE_MARKS = [
     ("positions.csv", "circuit_wide"),
     ("top_cards.csv", "circuit_wide"),
     ("impact_cards.csv", "circuit_wide"),
     ("trends.csv", "circuit_wide"),
     ("schools.csv", "school_view"),
+    ("school_rounds.csv", "school_view"),
     ("schools.md", "school_view"),
     ("report.md", "circuit_wide"),
 ]
@@ -756,21 +778,21 @@ def _flat(text: str) -> str:
     return " ".join(text.replace("│", " ").split())
 
 
-def test_json_marks_each_of_the_seven_files_circuit_wide_or_school_view(world: SyntheticRun) -> None:
+def test_json_marks_each_of_the_bundle_files_circuit_wide_or_school_view(world: SyntheticRun) -> None:
     result = landscape(world, "--caselist", CASELIST)
 
     assert result.exit_code == ExitCode.OK, result.output
     directory = world.data_dir / "reports" / "landscape" / CASELIST / "2026-09-15"
     assert _data(result)["bundle"] == [
-        {"name": name, "path": str(directory / name), "view": view} for name, view in SEVEN_FILES
+        {"name": name, "path": str(directory / name), "view": view} for name, view in BUNDLE_MARKS
     ]
 
 
-def test_the_seven_files_are_t04s_constants_not_a_copy() -> None:
+def test_the_bundle_files_are_t04s_constants_not_a_copy() -> None:
     """The hand-written list above is the bundle t04 made, split as t04 splits it."""
-    assert [name for name, _ in SEVEN_FILES] == list(BUNDLE_FILES)
-    assert {name for name, view in SEVEN_FILES if view == "circuit_wide"} == set(CIRCUIT_WIDE_FILES)
-    assert {name for name, view in SEVEN_FILES if view == "school_view"} == set(SCHOOL_VIEW_FILES)
+    assert [name for name, _ in BUNDLE_MARKS] == list(BUNDLE_FILES)
+    assert {name for name, view in BUNDLE_MARKS if view == "circuit_wide"} == set(CIRCUIT_WIDE_FILES)
+    assert {name for name, view in BUNDLE_MARKS if view == "school_view"} == set(SCHOOL_VIEW_FILES)
 
 
 def test_json_counts_the_trend_rows_by_label_and_the_rows_the_team_floor_held_back(
@@ -806,6 +828,7 @@ def test_the_first_window_on_a_topic_is_all_new_and_holds_nothing_back(world: Sy
         "rows_by_label": {"NEW": 4, "RISING": 0, "FALLING": 0, "STEADY": 0},
         "held_back_by_team_floor": 0,
     }
+    assert data["tournament_entry_snapshots"] == []
     assert data["school_view"] == {"schools": 2, "team_codes": 2, "rows": 4}
 
 
@@ -819,44 +842,44 @@ def test_report_tells_a_person_which_files_name_schools_and_counts_trends_and_sc
     lines = result.stdout.splitlines()
     assert "Trends: NEW 0, RISING 0, FALLING 0, STEADY 4; 1 held back by the team floor." in lines
     assert "School view: 3 school(s), 3 team code(s), 7 row(s)." in lines
-    wrote = lines.index(f"Wrote 7 files to {directory}:")
+    wrote = lines.index(f"Wrote 8 files to {directory}:")
     assert lines[wrote + 1 : wrote + 3] == [
         "  circuit-wide: positions.csv, top_cards.csv, impact_cards.csv, trends.csv, report.md",
-        "  school view, naming schools and team codes: schools.csv, schools.md",
+        "  school view, naming schools and team codes: schools.csv, school_rounds.csv, schools.md",
     ]
     for identity in ("Quillmere", "Brindle", "Harrowgate"):
         assert identity not in result.stdout, identity
 
 
-def test_a_dry_run_tells_a_person_the_seven_files_it_would_write(world: SyntheticRun) -> None:
+def test_a_dry_run_tells_a_person_the_bundle_files_it_would_write(world: SyntheticRun) -> None:
     result = landscape(world, "--caselist", CASELIST, "--dry-run", json_output=False)
 
     assert result.exit_code == ExitCode.OK, result.output
     directory = world.data_dir / "reports" / "landscape" / CASELIST / "2026-09-15"
     lines = result.stdout.splitlines()
-    would = lines.index(f"Dry run: the bundle is not written; its 7 files would go to {directory}:")
+    would = lines.index(f"Dry run: the bundle is not written; its 8 files would go to {directory}:")
     assert lines[would + 1 : would + 3] == [
         "  circuit-wide: positions.csv, top_cards.csv, impact_cards.csv, trends.csv, report.md",
-        "  school view, naming schools and team codes: schools.csv, schools.md",
+        "  school view, naming schools and team codes: schools.csv, school_rounds.csv, schools.md",
     ]
     assert not (world.data_dir / "reports").exists()
 
 
-def test_help_names_the_seven_files_and_which_name_schools() -> None:
+def test_help_names_the_bundle_files_and_which_name_schools() -> None:
     result = runner.invoke(create_app(), ["landscape", "report", "--help"])
 
     assert result.exit_code == ExitCode.OK, result.output
     shown = _flat(result.stdout)
     assert (
         "Circuit-wide: report.md, positions.csv, top_cards.csv, impact_cards.csv, trends.csv. "
-        "School view, naming schools and team codes: schools.csv, schools.md."
+        "School view, naming schools and team codes: schools.csv, school_rounds.csv, schools.md."
     ) in shown
 
 
-def test_the_module_docstring_names_the_seven_files() -> None:
+def test_the_module_docstring_names_the_bundle_files() -> None:
     documented = _flat(landscape_module.__doc__ or "")
 
-    assert "seven files" in documented
+    assert "eight files" in documented
     for name in BUNDLE_FILES:
         assert f"`{name}`" in documented, name
     assert "`report.md`, `positions.csv`, `top_cards.csv` and `impact_cards.csv`, under" not in documented
@@ -1076,6 +1099,141 @@ def test_publish_dry_run_lists_the_planned_uploads_and_writes_nothing_but_the_te
     } == TEXT_CACHES
 
 
+# ------------------------------------------------------------------------------------------------
+# The school view's pages against the page budget (v1-e32-t57)
+# ------------------------------------------------------------------------------------------------
+
+EVERY_SCHOOL_VIEW_PAGE = [
+    ("school-view", "", None),
+    ("school", "Brindle Valley", None),
+    ("team", "ZT", "Brindle Valley"),
+    ("school", "Harrowgate Prep", None),
+    ("team", "PX", "Harrowgate Prep"),
+    ("school", "Quillmere Academy", None),
+    ("team", "QW", "Quillmere Academy"),
+    ("position", "spending-da", None),
+    ("position", "states-cp", None),
+    ("position", "single-payer-aff", None),
+    ("position", "costs-advantage", None),
+]
+"""synthetic26's school-view pages, by hand from its table: three schools of one team each, then the four
+positions they read."""
+OVER_THE_FRAME = PAGE_FRAME_ALLOWANCE + 1
+"""A budget every page is over: one byte more than the frame allowance."""
+
+
+@pytest.fixture
+def every_page_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(landscape_run_module, "PAGE_BUDGET", OVER_THE_FRAME)
+
+
+def _pages(result: Result) -> dict[str, Any]:
+    data = _data(result)
+    assert "pages" in data, "the run reports no pages"
+    return data["pages"]
+
+
+def _pages_line(result: Result) -> int:
+    lines = result.stdout.splitlines()
+    starts = [index for index, line in enumerate(lines) if line.startswith("PAGES:")]
+    assert len(starts) == 1, "the run prints one PAGES: line"
+    return starts[0]
+
+
+def _pages_named(pages: dict[str, Any]) -> list[tuple[str, str, str | None]]:
+    return [(page["kind"], page["page"], page["school"]) for page in pages["over_budget"]]
+
+
+def test_a_dry_run_measures_every_school_view_page_and_names_none_under_the_budget(
+    world: SyntheticRun, buckets: S3Client
+) -> None:
+    result = landscape(world, "--caselist", CASELIST, "--publish", "--dry-run")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    pages = _pages(result)
+    assert set(pages) == {
+        "budget",
+        "frame_allowance",
+        "checked",
+        "over_budget",
+        "largest",
+        "largest_position",
+    }
+    assert (pages["budget"], pages["frame_allowance"], pages["checked"]) == (153_600, 28_672, 11)
+    assert pages["over_budget"] == []
+    assert set(pages["largest"]) == {"kind", "bytes"} and set(pages["largest_position"]) == {"page", "bytes"}
+    assert PAGE_FRAME_ALLOWANCE < pages["largest_position"]["bytes"] <= pages["largest"]["bytes"] < 153_600
+
+
+def test_a_dry_run_names_every_page_over_the_budget_in_its_json(
+    world: SyntheticRun, buckets: S3Client, every_page_over: None
+) -> None:
+    result = landscape(world, "--caselist", CASELIST, "--publish", "--dry-run")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    pages = _pages(result)
+    assert (pages["budget"], pages["checked"]) == (OVER_THE_FRAME, 11)
+    assert _pages_named(pages) == EVERY_SCHOOL_VIEW_PAGE
+    assert all(page["bytes"] >= OVER_THE_FRAME for page in pages["over_budget"])
+    assert _data(result)["publish"]["uploaded"] == []
+
+
+def test_a_publish_names_every_page_over_the_budget_and_publishes_the_bundle(
+    world: SyntheticRun, buckets: S3Client, every_page_over: None
+) -> None:
+    """The PM's ruling of 2026-11-07, Q2: named and published; no refusal and no flag."""
+    result = landscape(world, "--caselist", CASELIST, "--publish")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    data = _data(result)
+    assert _pages_named(_pages(result)) == EVERY_SCHOOL_VIEW_PAGE
+    assert (data["publish"]["uploaded"], data["publish"]["refused"]) == (KEYS, None)
+    published = buckets.get_object(Bucket=DEV_BUCKET, Key=KEYS[BUNDLE.index("schools.md")])["Body"].read()
+    measured = measure_school_view(published.decode(), CASELIST, budget=OVER_THE_FRAME)
+    assert [page["bytes"] for page in data["pages"]["over_budget"]] == [page.bytes for page in measured.pages]
+
+
+def test_a_dry_run_says_in_a_pages_line_that_no_page_reaches_the_budget(world: SyntheticRun) -> None:
+    result = landscape(world, "--caselist", CASELIST, "--dry-run", json_output=False)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    line = result.stdout.splitlines()[_pages_line(result)]
+    assert line.startswith(
+        "PAGES: none of 11 school-view pages reaches ADR-0019's 153,600 bytes (a page's body and a "
+        "28,672-byte frame); the largest is "
+    )
+    assert ", the largest position page " in line
+
+
+@pytest.mark.parametrize("arguments", [("--dry-run",), ("--publish", "--dry-run"), ("--publish",)])
+def test_a_dry_run_and_a_publish_name_each_page_over_the_budget_in_the_terminal(
+    world: SyntheticRun, buckets: S3Client, every_page_over: None, arguments: tuple[str, ...]
+) -> None:
+    result = landscape(world, "--caselist", CASELIST, *arguments, json_output=False)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    lines, at = result.stdout.splitlines(), _pages_line(result)
+    assert lines[at] == (
+        "PAGES: 11 of 11 school-view pages reach ADR-0019's 28,673 bytes (a page's body and a 28,672-byte "
+        "frame), named below; nothing is refused for it."
+    )
+    named = [line.split(": ", 1)[0] for line in lines[at + 1 : at + 12]]
+    assert named == [
+        "  the school view's front page",
+        "  school Brindle Valley",
+        "  team ZT of Brindle Valley",
+        "  school Harrowgate Prep",
+        "  team PX of Harrowgate Prep",
+        "  school Quillmere Academy",
+        "  team QW of Quillmere Academy",
+        "  position spending-da",
+        "  position states-cp",
+        "  position single-payer-aff",
+        "  position costs-advantage",
+    ]
+    assert all(line.endswith(" bytes") for line in lines[at + 1 : at + 12])
+
+
 def test_publish_with_debate_env_unset_goes_to_dev_never_prod(
     world: SyntheticRun, buckets: S3Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1127,6 +1285,30 @@ def test_publish_with_a_planted_tournament_is_refused_printing_the_hit_and_its_d
     assert (
         planted_world.data_dir / "reports" / "landscape" / CASELIST / "2026-09-15" / "report.md"
     ).is_file()
+
+
+def test_the_report_s_own_fixed_lines_a_tournament_is_in_are_counted_and_no_hit(
+    planted_world: SyntheticRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`v1-e32-t60`: the world's tournaments share no word with the template, so the planted tag's line stands
+    in for one of top_cards.csv's fixed lines. The count names the file and the tournament, never the line."""
+    first = landscape(planted_world, "--caselist", CASELIST, "--dry-run")
+    line = _data(first)["scan"]["hits"][0]["text"]
+    fixed = {**FIXED_LINES, "top_cards.csv": FIXED_LINES["top_cards.csv"] | {line}}
+    monkeypatch.setattr(landscape_scan, "FIXED_LINES", fixed)
+
+    data = _data(landscape(planted_world, "--caselist", CASELIST, "--dry-run"))
+    text = landscape(planted_world, "--caselist", CASELIST, "--dry-run", json_output=False)
+
+    assert data["scan"]["hits"] == []
+    assert data["scan"]["exempted"] == [{"file": "top_cards.csv", "term": "Thistle Open", "lines": 1}]
+    assert data["notice"] is None
+    assert "Scan: 0 hit(s), 0 not yet accepted." in text.stdout
+    assert (
+        "Passed over, the report's own fixed lines a tournament is in (no hit): "
+        "top_cards.csv 'Thistle Open' 1 line(s)."
+    ) in text.stdout
+    assert "At Thistle Open" not in text.stdout
 
 
 def test_publish_with_the_printed_digest_goes_ahead_and_a_stale_one_is_refused(
@@ -1206,6 +1388,87 @@ def test_publish_in_bucket_mode_takes_the_run_lock_and_releases_it(
     assert json.loads(buckets.get_object(Bucket=DEV_BUCKET, Key=RUN_LOCK)["Body"].read())["state"] == "free"
 
 
+BUCKET_CACHE_KEY = f"reports/sync/landscape/{CASELIST}/classifications.jsonl"
+SEEDED_MARKER = "reports/sync/landscape/seeded.json"
+
+
+def _cache_misses(result: Result) -> int:
+    return _data(result)["classification"]["cache"]["misses"]
+
+
+def test_before_the_landscape_seed_a_publish_from_a_copy_keeps_the_state_here_and_saves_none(
+    world: SyntheticRun, buckets: S3Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """`v1-e40-t19`, the PM's ruling 6: only the seed puts this machine's state in the bucket."""
+    monkeypatch.setenv("DEBATE_CASELIST__RUN_STATE", "bucket")
+    _place_the_lock(buckets, held_until=None)
+
+    result = landscape(
+        world, "--caselist", CASELIST, "--publish", "--restored-copy", str(_restored_copy(tmp_path / "c"))
+    )
+
+    assert result.exit_code == ExitCode.OK, result.stdout
+    assert _data(result)["bucket_state"] == {
+        "seeded": False,
+        "cache_entries_restored": None,
+        "cache_entries_saved": None,
+        "cache_entries_replaced": None,
+        "files_saved": None,
+    }
+    assert not [key for key in _keys(buckets, DEV_BUCKET) if key.startswith("reports/sync/landscape/")]
+
+
+def test_after_the_seed_a_publish_from_a_copy_restores_the_buckets_state_and_saves_it_back(
+    world: SyntheticRun, buckets: S3Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """One cache for the hand path and the weekly stage: a data directory that lost its cache places nothing
+    again, because the publish restored the bucket's first (`v1-e40-t19`, the PM's ruling 6)."""
+    monkeypatch.setenv("DEBATE_CASELIST__RUN_STATE", "bucket")
+    _place_the_lock(buckets, held_until=None)
+    buckets.put_object(Bucket=DEV_BUCKET, Key=SEEDED_MARKER, Body=b'{"schema": 1}\n')
+    publish = ("--caselist", CASELIST, "--publish", "--restored-copy")
+
+    first = landscape(world, *publish, str(_restored_copy(tmp_path / "first")))
+
+    assert first.exit_code == ExitCode.OK, first.stdout
+    saved = _data(first)["bucket_state"]
+    assert (saved["seeded"], saved["cache_entries_restored"]) == (True, 0)
+    assert saved["cache_entries_saved"] > 0 and saved["files_saved"] > 0
+    assert BUCKET_CACHE_KEY in _keys(buckets, DEV_BUCKET)
+    assert _cache_misses(first) > 0
+    (world.data_dir / "landscape" / "classifications" / f"{CASELIST}.jsonl").unlink()
+
+    second = landscape(world, *publish, str(_restored_copy(tmp_path / "second")))
+
+    assert second.exit_code == ExitCode.OK, second.stdout
+    assert _data(second)["bucket_state"]["cache_entries_restored"] == saved["cache_entries_saved"]
+    assert _cache_misses(second) == 0, "nothing the bucket's cache holds is placed again"
+
+
+def test_a_dry_run_from_a_copy_saves_nothing_back(
+    world: SyntheticRun, buckets: S3Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("DEBATE_CASELIST__RUN_STATE", "bucket")
+    _place_the_lock(buckets, held_until=None)
+    buckets.put_object(Bucket=DEV_BUCKET, Key=SEEDED_MARKER, Body=b'{"schema": 1}\n')
+    before = _keys(buckets, DEV_BUCKET)
+
+    result = landscape(
+        world, "--caselist", CASELIST, "--dry-run", "--restored-copy", str(_restored_copy(tmp_path / "c"))
+    )
+
+    assert result.exit_code == ExitCode.OK, result.stdout
+    assert _data(result)["bucket_state"]["files_saved"] is None
+    assert _keys(buckets, DEV_BUCKET) == before
+
+
+def test_a_report_in_local_mode_has_no_bucket_state(world: SyntheticRun) -> None:
+    result = landscape(world, "--caselist", CASELIST, "--dry-run")
+
+    assert result.exit_code == ExitCode.OK, result.stdout
+    assert _data(result)["bucket_state"] is None
+
+
 def test_publish_in_bucket_mode_is_refused_while_another_runner_holds_the_lock(
     world: SyntheticRun, buckets: S3Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -1279,12 +1542,29 @@ LANDSCAPE_STATE = (
 RUNBOOK = "docs/runbooks/landscape-report-from-the-cloud-run.md"
 
 
-def _restored_copy(root: Path, *, planted_tags: dict[tuple[str, int], str] | None = None) -> Path:
-    """`synthetic26` through 2026-09-15 under `root/data`, parsed by this build: a copy to report from."""
+def _marked(copy: Path) -> Path:
+    """The marker `caselist restore-run-state` writes at a copy's root (`v1-e40-t21`), as it writes it."""
+    marker = RestoredCopyMarker(
+        environment="dev",
+        bucket=DEV_BUCKET,
+        restored_at=datetime(2026, 9, 16, 9, tzinfo=UTC),
+        build_tag=None,
+    )
+    (copy / RESTORED_COPY_MARKER).write_text(marker.as_json(), encoding="utf-8")
+    return copy
+
+
+def _restored_copy(
+    root: Path, *, planted_tags: dict[tuple[str, int], str] | None = None, marked: bool = True
+) -> Path:
+    """`synthetic26` through 2026-09-15 under `root/data`, parsed by this build: a copy to report from.
+
+    It holds the restore's marker unless `marked` is false (`v1-e40-t23`).
+    """
     copy = plant_synthetic_run(root, planted_tags=planted_tags).data_dir
     parsed = copy / "parsed" / CASELIST
     (parsed / PARSER_VERSION).rename(parsed / THIS_BUILD)
-    return copy.resolve()
+    return (_marked(copy) if marked else copy).resolve()
 
 
 @pytest.fixture
@@ -1494,6 +1774,7 @@ def test_a_copy_without_the_caselist_is_refused_with_exit_2(
 ) -> None:
     empty = tmp_path / "empty-copy"
     empty.mkdir()
+    _marked(empty)
 
     result = landscape(stale_world, "--caselist", CASELIST, "--restored-copy", str(empty))
 
@@ -1505,7 +1786,7 @@ def test_a_copy_without_the_caselist_is_refused_with_exit_2(
 def test_a_copy_no_build_of_this_version_parsed_is_refused_naming_caselist_parse(
     stale_world: SyntheticRun, tmp_path: Path
 ) -> None:
-    copy = plant_synthetic_run(tmp_path / "copy-root").data_dir
+    copy = _marked(plant_synthetic_run(tmp_path / "copy-root").data_dir)
 
     result = landscape(stale_world, "--caselist", CASELIST, "--restored-copy", str(copy))
 
@@ -1515,6 +1796,73 @@ def test_a_copy_no_build_of_this_version_parsed_is_refused_naming_caselist_parse
     assert THIS_BUILD in error["message"]
     assert "caselist parse" in error["message"]
     assert _nothing_written(stale_world.data_dir)
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [
+        pytest.param("local, a dry run", id="local mode, a dry run"),
+        pytest.param("bucket, a publish", id="bucket mode, a publish through HandReport"),
+    ],
+)
+def test_a_copy_without_the_marker_is_refused_with_exit_2_before_it_is_read(
+    stale_world: SyntheticRun,
+    buckets: S3Client,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    mode: str,
+) -> None:
+    """`v1-e40-t23`: a whole copy, parsed by this build, that a report would read, but for the marker.
+
+    The report's service, which reads the copy and in bucket mode the bucket, is never built. A dry run
+    that read the copy would write the text caches here, and a publish would take the run lock; neither
+    happens. The refusal names no path, and nothing from inside the copy.
+    """
+    copy = _restored_copy(tmp_path / "copy-root", planted_tags=PLANTED_TOURNAMENT, marked=False)
+    built: list[Path | None] = []
+
+    def never_built(self: object, **wiring: Any) -> None:  # noqa: ARG001 - the container's own signature
+        built.append(wiring.get("restored_copy"))
+        raise AssertionError("the report's service was built for a copy the command should have refused")
+
+    monkeypatch.setattr(container_module.ServiceContainer, "landscape_hand_report", never_built)
+    if mode.startswith("bucket"):
+        monkeypatch.setenv("DEBATE_CASELIST__RUN_STATE", "bucket")
+        _place_the_lock(buckets, held_until=None)
+        buckets.put_object(Bucket=DEV_BUCKET, Key=SEEDED_MARKER, Body=b'{"schema": 1}\n')
+        arguments: tuple[str, ...] = ("--publish",)
+    else:
+        arguments = ("--dry-run",)
+    before = _keys(buckets, DEV_BUCKET)
+
+    result = landscape(stale_world, "--caselist", CASELIST, *arguments, "--restored-copy", str(copy))
+
+    assert built == [], "refused before the copy or the bucket is read"
+    assert result.exit_code == ExitCode.USAGE_ERROR, result.output
+    error = _error(result)
+    assert error["code"] == "RESTORED_COPY_UNMARKED"
+    assert "caselist restore-run-state" in error["hint"]
+    assert _nothing_written(stale_world.data_dir)
+    assert not (copy / "landscape").exists() and not (copy / "reports").exists()
+    assert _keys(buckets, DEV_BUCKET) == before, "no bucket write"
+    assert _lock_commands(buckets) == [], "the lock was never taken"
+    assert str(tmp_path) not in result.output
+    for identity in FICTIONAL_IDENTITIES:
+        assert identity not in result.output
+
+
+def test_a_marked_copy_is_accepted_where_the_same_copy_unmarked_is_refused(
+    stale_world: SyntheticRun, tmp_path: Path
+) -> None:
+    copy = _restored_copy(tmp_path / "copy-root", marked=False)
+
+    refused = landscape(stale_world, "--caselist", CASELIST, "--dry-run", "--restored-copy", str(copy))
+    _marked(copy)
+    accepted = landscape(stale_world, "--caselist", CASELIST, "--dry-run", "--restored-copy", str(copy))
+
+    assert refused.exit_code == ExitCode.USAGE_ERROR, refused.output
+    assert accepted.exit_code == ExitCode.OK, accepted.output
+    assert (_data(accepted)["snapshot"], _data(accepted)["restored_copy"]) == ("2026-09-15", str(copy))
 
 
 def test_a_publish_in_bucket_mode_without_a_copy_is_refused_naming_the_runbook(
@@ -1903,10 +2251,16 @@ def _evaluated(**changes: Any) -> FormatEvaluation:
     return dataclasses.replace(changed, **{name: changes.get(name, score) for name, score in scores.items()})
 
 
+def _record_labels(sample: Path) -> None:
+    """The sidecar the coach's sitting writes beside the labels file (`v1-e32-t58`)."""
+    digest_path(sample).write_text(digest_line(labels_digest(sample.read_bytes()), sample), encoding="ascii")
+
+
 @pytest.fixture
 def sample_files(tmp_path: Path) -> tuple[Path, Path]:
     sample = tmp_path / "coach-sample.csv"
     sample.write_text("sample_row,position\n1,spending-da\n", encoding="utf-8")
+    _record_labels(sample)
     rows = tmp_path / "coach-sample.jsonl"
     rows.write_text('{"schema": "local-classifier-sample-1"}\n', encoding="utf-8")
     return sample, rows
@@ -1974,6 +2328,7 @@ def test_evaluate_meeting_the_bar_with_clean_scans_exits_0_and_counts_it(
         "team_codes": 0,
         "other_names": 0,
         "clean": True,
+        "set_aside": {},
     }
     assert data["scan"]["repair_cassettes"] == {
         "texts": 1,
@@ -1981,8 +2336,43 @@ def test_evaluate_meeting_the_bar_with_clean_scans_exits_0_and_counts_it(
         "team_codes": 0,
         "other_names": 0,
         "clean": True,
+        "set_aside": {},
     }
     assert asked == [False]
+
+
+# v1-e32-t44: a scan whose every named text's hits a trusted mark set aside is clean, and the bar reads it.
+NOTHING_SET_ASIDE = {"texts": 0, "hits": 0, "json_key": 0, "in_taxonomy": 0}
+ALL_SET_ASIDE = NameScan(
+    texts=3,
+    schools=3,
+    team_codes=2,
+    texts_left=0,
+    set_aside={"texts": 3, "hits": 27, "json_key": 22, "in_taxonomy": 5},
+)
+
+
+def test_evaluate_meets_the_bar_with_a_cassette_scan_whose_every_hit_was_set_aside(
+    world: SyntheticRun, sample_files: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stub_evaluation(monkeypatch, _evaluated(cassettes=ALL_SET_ASIDE))
+
+    result = evaluate(world, sample_files)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert _data(result)["scan"]["cassettes"] == {
+        "texts": 3,
+        "schools": 3,
+        "team_codes": 2,
+        "other_names": 0,
+        "clean": True,
+        "set_aside": {"texts": 3, "hits": 27, "json_key": 22, "in_taxonomy": 5},
+    }
+    shown = " ".join(_plain_display(world, sample_files).split())
+    assert (
+        "Of the cassettes: 3 text(s), 3 naming a school, 2 a team code, 0 a tournament (3 set aside as "
+        "clean: 27 hit(s), each a JSON key's name or a taxonomy word; a JSON key 22, a taxonomy word 5)."
+    ) in shown
 
 
 def test_evaluate_displays_the_repair_cassettes_scan(
@@ -2095,6 +2485,7 @@ def test_evaluate_displays_the_pipelines_score_and_the_models_own(
         {"counted": 0, "correct": 0},
         {"cassettes": NameScan(texts=2, team_codes=1)},
         {"repair_cassettes": NameScan(texts=1, other_names=1)},
+        {"cassettes": NameScan(texts=2, schools=1, texts_left=1, set_aside=NOTHING_SET_ASIDE)},
     ],
 )
 def test_evaluate_under_the_bar_or_with_a_name_in_a_cassette_exits_1(
@@ -2552,6 +2943,59 @@ def test_evaluate_breakdown_json_counts_the_hits_and_holds_none_of_their_words(
             assert "quillfeather" not in path.read_bytes().decode("utf-8", errors="replace"), path
 
 
+def test_evaluate_breakdown_counts_the_answers_naming_a_generic_position(
+    world: SyntheticRun, sample_files: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`v1-e32-t49`: row 1 is a named kritik's card answered generic and counted wrong, row 2 a generic card
+    answered generic below the threshold; the stub's other card names no generic position."""
+    placed = DeterministicPlacement(position_id=None, method=None, confidence=0.0, sent_to_model=True)
+    result = EvaluationBreakdown(
+        evaluation=_evaluated(labelled=3, found=3, asked=3, calls=1, counted=2, correct=1),
+        cards=(
+            CardBreakdown(
+                "cap-k",
+                "k",
+                CardOutcome.WRONG_POSITION_SAME_KIND,
+                answer="generic-k",
+                confidence=0.9,
+                deterministic=placed,
+                sample_row=1,
+            ),
+            CardBreakdown(
+                "generic-k",
+                "k",
+                CardOutcome.BELOW_THRESHOLD,
+                answer="generic-k",
+                confidence=0.5,
+                deterministic=placed,
+                sample_row=2,
+            ),
+            CardBreakdown(
+                "spending-da",
+                "da",
+                CardOutcome.CORRECT,
+                answer="spending-da",
+                confidence=0.9,
+                deterministic=placed,
+                sample_row=3,
+            ),
+        ),
+        batches=(),
+        generic={"generic-k": "k"},
+    )
+    _stub_breakdown(monkeypatch, result)
+
+    outcome = _breakdown(world, sample_files, "--json")
+
+    assert _error(outcome)["details"]["breakdown"]["generic_answers"] == {
+        "answers": 2,
+        "above_threshold": 1,
+        "correct": 0,
+        "wrong": 1,
+        "named_label_rows": [1],
+    }
+
+
 def test_evaluate_breakdown_lists_each_hit_in_a_terminal(
     world: SyntheticRun, sample_files: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2566,7 +3010,10 @@ def test_evaluate_breakdown_lists_each_hit_in_a_terminal(
         in shown
     )
     assert landscape_module.HITS_NOTICE in shown
-    assert "Breakdown of the 3 labelled card(s): correct 1, wrong_position_same_kind 0, wrong_kind 1" in shown
+    assert (
+        "Breakdown of the 3 labelled card(s): correct 1, wrong_stance 0, wrong_position_same_kind 0, "
+        "wrong_kind 1" in shown
+    )
     assert "Batches: 1: 3 card(s), 2 call(s), repaired (string_too_long 1)." in shown
 
 
@@ -2649,6 +3096,7 @@ def test_evaluate_breakdown_counts_the_cards_scored_correct_on_their_second_labe
 def _sample(tmp_path: Path, csv_text: str) -> tuple[Path, Path]:
     sample = tmp_path / "coach-sample-labelled.csv"
     sample.write_text(csv_text, encoding="utf-8")
+    _record_labels(sample)
     rows = tmp_path / "coach-sample.jsonl"
     lines = ['{"schema": "local-classifier-sample-1"}']
     lines += [json.dumps({"sample_row": row, "item_id": f"{'a' * 64}:{row}"}) for row in range(1, 6)]
@@ -2713,6 +3161,7 @@ def test_evaluate_check_sample_counts_the_rows_by_label_kind_and_asks_no_model(
         "labelled": 4,
         "by_label_kind": {"advantage": 1, "cp": 1, "da": 1, "none": 1},
         "second_labels": {"rows": 2, "by_kind": {"aff": 1, "da": 1}},
+        "by_stance": {"answers": 0, "reads": 3},
     }
 
 
@@ -2740,8 +3189,88 @@ def test_evaluate_check_sample_displays_its_counts(
     assert result.exit_code == ExitCode.OK, result.output
     assert (
         f"The coach's sample reads against {SYNTHETIC_RUN_TOPIC} 1.0.0 ({CASELIST}, snapshot 2026-09-15): "
-        "2 labelled row(s); by the label's kind: cp 1, none 1. Second labels: 0. No model was asked."
+        "2 labelled row(s); by the label's kind: cp 1, none 1; by the label's stance: answers 0, reads 1. "
+        "Second labels: 0. No model was asked."
     ) in _flat(result.stdout)
+
+
+# v1-e32-t46: a label written `at:<id>` answers the position; `--check-sample` counts the stances.
+
+
+def test_evaluate_check_sample_counts_the_rows_by_their_labels_stance(
+    world: SyntheticRun, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _asks_nothing(monkeypatch)
+    files = _sample(
+        tmp_path,
+        "sample_row,position,also\n1,at:states-cp,\n2,spending-da,at:spending-da\n3,none,\n"
+        "4,AT:costs-advantage,\n",
+    )
+
+    result = _check_sample(world, files, "--check-sample")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    data = json.loads(result.stdout)["data"]
+    assert data["by_stance"] == {"answers": 2, "reads": 1}
+    assert data["by_label_kind"] == {"advantage": 1, "cp": 1, "da": 1, "none": 1}
+    assert data["second_labels"] == {"rows": 1, "by_kind": {"da": 1}}
+
+
+@pytest.mark.parametrize("cell", ["at:none", "at:", "at:made-up-cp"])
+def test_evaluate_check_sample_refuses_a_stance_label_naming_nothing_by_its_row(
+    world: SyntheticRun, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cell: str
+) -> None:
+    _asks_nothing(monkeypatch)
+
+    result = _check_sample(
+        world, _sample(tmp_path, f"sample_row,position\n1,states-cp\n2,{cell}\n"), "--check-sample"
+    )
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.output
+    error = _error(result)
+    assert error["code"] == "EVALUATION_REFUSED"
+    assert "row 2" in error["message"]
+    assert "made-up" not in error["message"]
+
+
+def test_evaluate_breakdown_gives_each_card_its_stances_and_counts_wrong_stances(
+    world: SyntheticRun, sample_files: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1-e32-t46: card 1 answers its label's position with the other stance; card 2's label answers."""
+    original = _broken_down()
+    first, second, third = original.cards
+    sure = DeterministicPlacement(
+        position_id="states-cp", method="ALIAS", confidence=1.0, sent_to_model=False, stance=Stance.ANSWERS
+    )
+    cards = (
+        dataclasses.replace(
+            first,
+            outcome=CardOutcome.WRONG_STANCE,
+            stance=Stance.ANSWERS,
+            answer_stance=Stance.READS,
+            deterministic=sure,
+        ),
+        dataclasses.replace(second, stance=Stance.ANSWERS, answer_stance=Stance.READS),
+        third,
+    )
+    _stub_breakdown(monkeypatch, dataclasses.replace(original, cards=cards))
+
+    result = _breakdown(world, sample_files, "--json")
+
+    breakdown = _error(result)["details"]["breakdown"]
+    assert breakdown["outcomes"]["wrong_stance"] == 1
+    card = breakdown["cards"][0]
+    assert (card["outcome"], card["stance"], card["also_stance"], card["answer_stance"]) == (
+        "wrong_stance",
+        "answers",
+        "reads",
+        "reads",
+    )
+    assert card["deterministic"]["stance"] == "answers"
+    assert breakdown["cards"][2]["answer_stance"] is None
+    assert {"label": "at:spending-da", "answer": "spending-da", "cards": 1} in breakdown["confusion"]
+    shown = _flat(_breakdown(world, sample_files).stdout)
+    assert "row 1, None: at:spending-da (da) -> wrong_stance, spending-da 0.90" in shown
 
 
 @pytest.mark.parametrize(
@@ -2779,3 +3308,77 @@ def test_evaluate_check_sample_runs_alone(
     assert result.exit_code == ExitCode.USAGE_ERROR, result.output
     assert _error(result)["code"] == "CHECK_SAMPLE_ASKS_NO_MODEL"
     assert asked == []
+
+
+LATE_DISCLOSURE_TOPICS = f"""\
+schema_version: 1
+topics:
+  - id: policy-earlier-topic
+    event: POLICY
+    label: Earlier policy
+    caselists:
+      - {{caselist: {CASELIST}, from: 2026-09-01, to: 2026-09-08}}
+  - id: policy-synthetic-topic
+    event: POLICY
+    taxonomy_version: 1.0.0
+    caselists:
+      - {{caselist: {CASELIST}, from: 2026-09-09, to: 2026-12-31, late_disclosures_on_earlier_topic: true}}
+"""
+"""synthetic26 with a topic before its taxonomy's and the late-disclosure key (`v1-e32-t51`)."""
+
+
+def test_json_gives_the_late_disclosures_even_at_zero_when_the_range_has_an_earlier_topic(
+    world: SyntheticRun,
+) -> None:
+    (world.config_dir / "topics.yaml").write_text(LATE_DISCLOSURE_TOPICS, encoding="utf-8")
+
+    result = landscape(world, "--caselist", CASELIST)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert _data(result)["late_disclosures"] == {
+        "snapshot": "2026-09-15",
+        "range_from": "2026-09-09",
+        "earlier_topic": "Earlier policy",
+        "moved": True,
+        "disclosures": 2,
+        "late": 0,
+        "late_sources": 0,
+        "this_topic_only": None,
+        "earlier_topic_only": None,
+    }
+
+
+def test_json_has_no_late_disclosures_key_when_the_range_has_no_earlier_topic(world: SyntheticRun) -> None:
+    result = landscape(world, "--caselist", CASELIST)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert "late_disclosures" not in _data(result)
+
+
+# ------------------------------------------------------------------------------------------------
+# The placements listing beside the queue (v1-e32-t64)
+# ------------------------------------------------------------------------------------------------
+
+
+def test_a_report_run_writes_the_placements_listing_beside_the_queue(world: SyntheticRun) -> None:
+    """Counted by hand from `synthetic26`: `spending da` places three cards of teams ZT and PX, and `costs
+    advantage` two of teams QW and PX; `single payer` and `states cp` are one team's each, left out."""
+    result = landscape(world, "--caselist", CASELIST, "--no-publish")
+    assert result.exit_code == ExitCode.OK, result.output
+    path = placements_path(world.data_dir, CASELIST, SYNTHETIC_RUN_TOPIC)
+    assert _data(result)["placements"] == {
+        "rows": 2,
+        "placed_rows": 2,
+        "none_rows": 0,
+        "left_out_below_minimum_teams": 2,
+        "location": str(path),
+    }
+    assert path.read_text(encoding="utf-8").splitlines() == [
+        "normalized_heading,answer,placed_by,position,documents,teams,aff_teams,neg_teams,cards,"
+        "cards_inherited,cards_tag_names_another,candidate_positions,decision",
+        "spending da,false,alias,spending-da,2,2,0,2,3,0,0,,",
+        "costs advantage,false,alias,costs-advantage,2,2,2,0,2,0,0,,",
+    ]
+    text = landscape(world, "--caselist", CASELIST, "--no-publish", json_output=False)
+    assert text.exit_code == ExitCode.OK, text.output
+    assert f"Placements listing: 2 rows ({path})." in text.output.splitlines()

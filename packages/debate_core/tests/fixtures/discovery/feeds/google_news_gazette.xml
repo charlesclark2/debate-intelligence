@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>"autonomous weapons" - Google News</title>
+    <link>https://news.google.com/search?q=autonomous+weapons</link>
+    <description>Synthetic fixture written by hand for the thirty-day feed history's headline match.</description>
+    <item>
+      <title>Pentagon updates its autonomy directive - Example Gazette</title>
+      <link>https://news.google.com/rss/articles/CBMiIkFVX3lxTFN5bnRoZXRpY0dhemV0dGVUb2tlbk5vVXJsMDHSAQA?oc=5</link>
+      <guid isPermaLink="false">CBMiIkFVX3lxTFN5bnRoZXRpY0dhemV0dGVUb2tlbk5vVXJsMDHSAQA</guid>
+      <pubDate>Fri, 30 Oct 2026 12:00:00 GMT</pubDate>
+      <description>Pentagon updates its autonomy directive Example Gazette</description>
+      <source url="https://www.gazette.example">Example Gazette</source>
+    </item>
+    <item>
+      <title>Navy fields autonomous weapons testbed - Example Gazette</title>
+      <link>https://news.google.com/rss/articles/CBMiIkFVX3lxTFN5bnRoZXRpY0dhemV0dGVUb2tlbk5vVXJsMDLSAQA?oc=5</link>
+      <guid isPermaLink="false">CBMiIkFVX3lxTFN5bnRoZXRpY0dhemV0dGVUb2tlbk5vVXJsMDLSAQA</guid>
+      <pubDate>Thu, 05 Nov 2026 09:00:00 GMT</pubDate>
+      <description>Navy fields autonomous weapons testbed Example Gazette</description>
+      <source url="https://www.gazette.example">Example Gazette</source>
+    </item>
+    <item>
+      <title>Hypersonic test delayed - Example Gazette</title>
+      <link>https://news.google.com/rss/articles/CBMiIkFVX3lxTFN5bnRoZXRpY0dhemV0dGVUb2tlbk5vVXJsMDPSAQA?oc=5</link>
+      <guid isPermaLink="false">CBMiIkFVX3lxTFN5bnRoZXRpY0dhemV0dGVUb2tlbk5vVXJsMDPSAQA</guid>
+      <pubDate>Wed, 04 Nov 2026 09:00:00 GMT</pubDate>
+      <description>Hypersonic test delayed Example Gazette</description>
+      <source url="https://www.gazette.example">Example Gazette</source>
+    </item>
+  </channel>
+</rss>

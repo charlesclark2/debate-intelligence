@@ -14,7 +14,11 @@ does not name it yet; the recorded cassettes already name it.
 
 * The coach's labelled sample, the CSV the coach filled, and the rows file `v1-e32-t21` wrote beside it.
   The replay must use the same labelled CSV as the recording: the cards asked about, and so the
-  batches, come from its labels.
+  batches, come from its labels. Since `v1-e32-t58` the replay first checks the CSV against its sidecar
+  (`<name>.sha256` beside it, written by the coach's sitting) and refuses a file whose SHA-256 differs
+  (`LABELS_FILE_CHANGED`) or that has no sidecar (`LABELS_DIGEST_MISSING`), before it reads anything else.
+  Open the CSV only through the sitting, never in a spreadsheet app
+  ([the guarded labels file](landscape-model-evaluation-record.md#the-labels-file-is-guarded-v1-e32-t58)).
 * The parsed store and the weekly snapshot the recording read. Name the snapshot with `--snapshot`, so a
   newer week does not change the cards.
 * The cassettes under `~/.debate-research/<env>/landscape/model-cassettes/`: the classify prompt's, and
@@ -38,6 +42,16 @@ A checkout replays only what was recorded under the prompt version and the scrub
   until it merges;
 * the first recording, under 1.0.0, only from a checkout of `dev` at `28d4c88` (`v1-e32-t39`'s merge) or
   earlier. A later checkout asks for 1.1.0 and stops with `MISSING_FIXTURE_ERROR`.
+* since `v1-e32-t46`, prompt 1.2.0, whose answers carry a stance, recorded by the record runbook's last
+  section. A checkout holding `v1-e32-t46` asks for 1.2.0, so it replays 1.1.0's recordings no more; they
+  stay on the Mac under their own keys, and replay from a checkout of `dev` before `v1-e32-t46`'s merge.
+* since `v1-e32-t49`, prompt 1.3.0, recorded on `deep_audit` only by the record runbook's last section. A
+  checkout holding `v1-e32-t49` asks for 1.3.0; 1.2.0's recordings on both routes keep their keys and replay
+  from a checkout of `dev` before `v1-e32-t49`'s merge, which scores them as recorded (23 of 33 and 21 of
+  37), without the own-side rule.
+* since `v1-e32-t55`, prompt 1.3.1, 1.3.0 less its generic-confidence sentence, recorded on `deep_audit`
+  only by the record runbook's last section. A checkout holding `v1-e32-t55` asks for 1.3.1; 1.3.0's
+  recordings keep their keys and replay from a checkout of `dev` before `v1-e32-t55`'s merge.
 
 ```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e32-t40-model-stage-reads-the-argument-not-the-subject
@@ -63,6 +77,9 @@ What to read:
 * `MISSING_FIXTURE_ERROR` means a request differs from every recorded one: the labels, the snapshot, the
   parsed store or the taxonomy changed since the recording. No model was called. Stop; the evaluation
   has to be recorded again, which waits on the PM.
+* `LABELS_FILE_CHANGED` or `LABELS_DIGEST_MISSING` (exit 1) means the labels file is not the one the last
+  sitting recorded, or has no record; nothing was read and no model was called. Stop, keep the file as it
+  is, and paste the code and the two shortened digests to the PM; never record a new digest to get past it.
 * This output holds counts and taxonomy ids only, so it may be pasted into a session.
 
 ## 3. The hits, in the terminal
@@ -76,6 +93,11 @@ model rationale, taxonomy positions, repaired prompt, cassette metadata, across 
 (school, team-code word, tournament), its marks (a team's name, a taxonomy word, a JSON key, in the
 cards sent), and the matched words with four words either side. Step 2's JSON counts the marks by
 field (`marks_by_field`).
+
+Since `v1-e32-t44` two of those marks leave a text clean: a text whose every hit is a JSON key or a
+taxonomy word, and none a team's name or in the cards sent, no longer makes its scan unclean. Every hit is
+still listed here and counted in the JSON; each `scan` entry's `set_aside` counts the texts and hits the
+rule set aside, by mark ([the evaluation's record](../data/landscape-model-evaluation.md#marked-hits-leave-a-text-clean-v1-e32-t44-2026-11-05)).
 
 ```bash
 if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set; unset it and paste again"; elif pgrep -f "caselist pull" >/dev/null; then echo "STOP: a caselist pull is running; wait for it to finish"; else uv run debate-research landscape evaluate --caselist hspolicy26 --snapshot 2026-10-20 --sample ~/Documents/debate/landscape-review/policy-2026-27-nhi-coach-sample-labelled.csv --sample-rows ~/.debate-research/dev/landscape/local-classifier/hspolicy26/policy-2026-27-nhi-coach-sample.jsonl --breakdown; fi

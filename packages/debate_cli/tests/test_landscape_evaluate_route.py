@@ -25,9 +25,10 @@ from typer.testing import CliRunner, Result
 
 from debate_cli.app import create_app
 from debate_cli.exit_codes import ExitCode
+from debate_core.application.coach_sample_labels_file import digest_line, digest_path, labels_digest
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.ports.parsed_store import OCCURRENCES_NAME, PARSED_PREFIX
-from debate_core.domain.landscape_classification import card_item_id
+from debate_core.domain.landscape_classification import ModelStancedPositionAnswers, card_item_id
 from debate_core.domain.model_contracts import ModelParams, ModelPrompt, ModelResponse, TaskClass
 from debate_core.integrations import bedrock
 from debate_core.integrations.models.prompt_registry import PromptRegistry
@@ -35,6 +36,8 @@ from debate_core.integrations.models.routing_policy import RoutingPolicy
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 from debate_core.testing.landscape_run import SYNTHETIC_RUN_CASELIST, SyntheticRun, plant_synthetic_run
 from debate_core.testing.landscape_store import PARSER_VERSION
+
+from .model_mode_hints import LIVE_MODE_HINT, RECORD_HINT
 
 runner = CliRunner()
 
@@ -66,6 +69,7 @@ class AnswersByTag(ScriptedModelRouter):
                 "position_id": ANSWERS[item["tag"]],
                 "confidence": 0.9,
                 "rationale": "the tag states the argument",
+                **({"stance": "reads"} if issubclass(schema, ModelStancedPositionAnswers) else {}),
             }
             for item in items
         ]
@@ -132,6 +136,9 @@ def sample(world: SyntheticRun, tmp_path: Path) -> tuple[Path, Path]:
         rows.append(json.dumps({"sample_row": row, "item_id": item_ids[fingerprint]}))
     csv_file, rows_file = tmp_path / "coach-sample.csv", tmp_path / "coach-sample.jsonl"
     csv_file.write_text("\n".join(labels) + "\n", encoding="utf-8")
+    digest_path(csv_file).write_text(
+        digest_line(labels_digest(csv_file.read_bytes()), csv_file), encoding="ascii"
+    )
     rows_file.write_text("\n".join(rows) + "\n", encoding="utf-8")
     return csv_file, rows_file
 
@@ -187,6 +194,22 @@ def test_evaluate_on_a_route_replays_its_own_cassettes_and_the_default_route_fin
     assert len(bedrock_stand_in.policies) == 1, "replay builds no real router"
     assert default.exit_code != ExitCode.OK
     assert json.loads(default.stdout)["error"]["code"] == "MISSING_FIXTURE_ERROR"
+
+
+def test_an_evaluation_refused_for_an_unrecorded_call_keeps_the_record_hint(
+    world: SyntheticRun, sample: tuple[Path, Path]
+) -> None:
+    """An eval runner replays on purpose: its refusal is for whoever records, never the live hint a coach's
+    `cut` gets under the replay default (v1-e06-t09). No model mode is chosen here, as a coach's `cut`."""
+    assert "DEBATE_MODEL_MODE" not in os.environ
+
+    result = evaluate(world, sample)
+
+    error = json.loads(result.stdout)["error"]
+    assert error["code"] == "MISSING_FIXTURE_ERROR"
+    assert error["message"].endswith(f". {RECORD_HINT}")
+    assert LIVE_MODE_HINT not in error["message"]
+    assert "DEBATE_MODEL_MODE=live" not in error["message"]
 
 
 def test_landscape_cassettes_on_a_route_counts_that_directorys_cassettes(

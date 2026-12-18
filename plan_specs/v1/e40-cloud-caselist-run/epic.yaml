@@ -20,6 +20,9 @@ spec:
   # Filed by the PM, 2026-10-22, from Charlie's decision of 2026-10-22: the weekly run moves off the
   # coach's Mac so that an unplugged laptop on a Wednesday night never stops the debaters seeing
   # updated evidence.
+  # PM note 2026-12-17, from v1-e40-t53's follow-up: run ids are only to the second. Two runs started
+  # in one second share an id and each other's details. A scheduled run never does (a week apart,
+  # behind the run lock); a test or a manual double run that starts two pulls needs a stepping clock.
   description: >-
     Run the weekly caselist run (E34's pull, import and publish, E31's parse and E39's search
     index stage) in the team's AWS account on a schedule, so the coach's Mac is no longer the
@@ -454,14 +457,6 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e40-t18-cloud-parse-stage-cure
-    - id: ext-v1-e32-t07-model-classification-stage
-      kind: External
-      name: 'Prerequisite from E32: Model classification of what headings cannot place'
-      description: >-
-        Cross-epic prerequisite owned by v1-e32-argument-landscape (release v1.2).
-      inputs:
-        goalRef: v1-e32-t07-model-classification-stage
-        specRef: plan_specs/v1/e32-argument-landscape/t07-model-classification-stage.yaml
     - id: t19
       kind: Task
       name: 'The weekly cloud run builds the landscape reports, counted for cost first'
@@ -472,7 +467,6 @@ spec:
         goalRef: v1-e40-t19-landscape-stage-in-the-weekly-run
       dependsOn:
       - t17
-      - ext-v1-e32-t07-model-classification-stage
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e40-t19-landscape-stage-in-the-weekly-run reports phase Succeeded
@@ -928,5 +922,336 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e40-t40-token-errors-name-the-cloud-cure
+    - id: t41
+      kind: Task
+      name: 'A cloud run''s decision about each listed file is kept past the log''s 90 days'
+      description: >-
+        A cloud run's decision about each listed file is kept past the log's 90 days.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t41-cloud-run-keeps-its-per-file-decisions.yaml
+        goalRef: v1-e40-t41-cloud-run-keeps-its-per-file-decisions
+      dependsOn:
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t41-cloud-run-keeps-its-per-file-decisions reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t41-cloud-run-keeps-its-per-file-decisions
+    - id: t42
+      kind: Task
+      name: 'The run''s schedule tries again when AWS refuses to launch the task, and never starts a second run'
+      description: >-
+        The run's schedule tries again when AWS refuses to launch the task, and never starts
+        a second run.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t42-schedule-retries-a-refused-launch.yaml
+        goalRef: v1-e40-t42-schedule-retries-a-refused-launch
+      dependsOn:
+      - t05
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t42-schedule-retries-a-refused-launch reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t42-schedule-retries-a-refused-launch
+    - id: t43
+      kind: Task
+      name: 'The weekly run logs each stage as it starts and ends, so a run can be read while it runs'
+      description: >-
+        The weekly run logs each stage as it starts and ends, so a run can be read while it
+        runs.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t43-weekly-run-logs-each-stage.yaml
+        goalRef: v1-e40-t43-weekly-run-logs-each-stage
+      dependsOn:
+      - t32
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t43-weekly-run-logs-each-stage reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t43-weekly-run-logs-each-stage
+    - id: t44
+      kind: Task
+      name: 'A scheduled pull refuses to run when the bucket''s run log shows a run started within the last hours'
+      description: >-
+        A scheduled pull refuses to run when the bucket's run log shows a run started within
+        the last hours.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t44-a-scheduled-run-refuses-a-second-run-within-hours.yaml
+        goalRef: v1-e40-t44-a-scheduled-run-refuses-a-second-run-within-hours
+      dependsOn:
+      - t42
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t44-a-scheduled-run-refuses-a-second-run-within-hours reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t44-a-scheduled-run-refuses-a-second-run-within-hours
+    - id: ext-v1-e07-t16-public-pool-footer-test-on-an-injected-clock
+      kind: External
+      name: 'Prerequisite from E07: The public-pool footer test counts its results on an injected clock, not the real one'
+      description: >-
+        Cross-epic prerequisite owned by v1-e07-discovery-adapters (release v1.4).
+      inputs:
+        goalRef: v1-e07-t16-public-pool-footer-test-on-an-injected-clock
+        specRef: plan_specs/v1/e07-discovery-adapters/t16-public-pool-footer-test-on-an-injected-clock.yaml
+    - id: t45
+      kind: Task
+      name: 'The run lock tells a test when a writer starts waiting, so the shared-renewal test is not a thread race'
+      description: >-
+        The run lock tells a test when a writer starts waiting, so the shared-renewal test
+        is not a thread race.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t45-run-lock-offers-a-test-hook-when-a-writer-waits.yaml
+        goalRef: v1-e40-t45-run-lock-offers-a-test-hook-when-a-writer-waits
+      dependsOn:
+      - ext-v1-e07-t16-public-pool-footer-test-on-an-injected-clock
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t45-run-lock-offers-a-test-hook-when-a-writer-waits reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t45-run-lock-offers-a-test-hook-when-a-writer-waits
+    - id: t46
+      kind: Task
+      name: 'A backfile with no directory at the running parser version is named'
+      description: >-
+        A backfile with no directory at the running parser version is named.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t46-a-backfile-without-the-running-parsers-directory-is-named.yaml
+        goalRef: v1-e40-t46-a-backfile-without-the-running-parsers-directory-is-named
+      dependsOn:
+      - t09
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t46-a-backfile-without-the-running-parsers-directory-is-named reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t46-a-backfile-without-the-running-parsers-directory-is-named
+    - id: ext-v1-e31-t40-publish-only-dry-run
+      kind: External
+      name: 'Prerequisite from E31: caselist parse --publish-only has a dry run that lists what it would send and refuses what it would refuse'
+      description: >-
+        Cross-epic prerequisite owned by v1-e31-debate-file-parsing (release v1.1).
+      inputs:
+        goalRef: v1-e31-t40-publish-only-dry-run
+        specRef: plan_specs/v1/e31-debate-file-parsing/t40-publish-only-dry-run.yaml
+    - id: t47
+      kind: Task
+      name: 'Prod receives each backfile once, by hand, before the run''s home moves'
+      description: >-
+        Prod receives each backfile once, by hand, before the run's home moves.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t47-prods-one-time-backfile-publish.yaml
+        goalRef: v1-e40-t47-prods-one-time-backfile-publish
+      dependsOn:
+      - t16
+      - ext-v1-e31-t40-publish-only-dry-run
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t47-prods-one-time-backfile-publish reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t47-prods-one-time-backfile-publish
+    - id: t48
+      kind: Task
+      name: 'The weekly schedule starts its pull with --scheduled, so the recent-run guard is live'
+      description: >-
+        The weekly schedule starts its pull with --scheduled, so the recent-run guard is
+        live.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t48-the-schedule-passes-scheduled.yaml
+        goalRef: v1-e40-t48-the-schedule-passes-scheduled
+      dependsOn:
+      - t44
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t48-the-schedule-passes-scheduled reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t48-the-schedule-passes-scheduled
+    - id: t49
+      kind: Task
+      name: 'A smoke check reads caselist runs --remote''s backfile parser line on an installed build'
+      description: >-
+        A smoke check reads caselist runs --remote's backfile parser line on an installed
+        build.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t49-a-smoke-check-for-the-backfile-parser-line.yaml
+        goalRef: v1-e40-t49-a-smoke-check-for-the-backfile-parser-line
+      dependsOn:
+      - t46
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t49-a-smoke-check-for-the-backfile-parser-line reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t49-a-smoke-check-for-the-backfile-parser-line
+    - id: t50
+      kind: Task
+      name: 'A cloud run stopped on a token error, or refused its secret, emails the cure a person can act on'
+      description: >-
+        A cloud run stopped on a token error, or refused its secret, emails the cure a
+        person can act on.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t50-a-stopped-run-notice-for-a-token-error-gives-the-cloud-cure.yaml
+        goalRef: v1-e40-t50-a-stopped-run-notice-for-a-token-error-gives-the-cloud-cure
+      dependsOn:
+      - t40
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t50-a-stopped-run-notice-for-a-token-error-gives-the-cloud-cure reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t50-a-stopped-run-notice-for-a-token-error-gives-the-cloud-cure
+    - id: t51
+      kind: Task
+      name: 'The moto-backed bucket-mode lock tests no longer hang intermittently'
+      description: >-
+        The moto-backed bucket-mode lock tests no longer hang intermittently.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t51-moto-lock-tests-hang-intermittently.yaml
+        goalRef: v1-e40-t51-moto-lock-tests-hang-intermittently
+      dependsOn:
+      - t07
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t51-moto-lock-tests-hang-intermittently reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t51-moto-lock-tests-hang-intermittently
+    - id: t52
+      kind: Task
+      name: 'store get keeps the run''s state out of the local store, and the example report key moves to reports/sync-runs/'
+      description: >-
+        store get keeps the run's state out of the local store, and the example report key
+        moves to reports/sync-runs/.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t52-store-get-and-report-key-examples-leave-the-run-state.yaml
+        goalRef: v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state
+      dependsOn:
+      - t27
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t52-store-get-and-report-key-examples-leave-the-run-state
+    - id: t53
+      kind: Task
+      name: 'The CLI pull tests pace on a shared fake clock, not the real one'
+      description: >-
+        A shared fake-clock fixture paces every CLI pull test, so none sleeps on the real
+        clock.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t53-cli-pull-tests-pace-on-a-fake-clock.yaml
+        goalRef: v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock
+      dependsOn:
+      - t51
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t53-cli-pull-tests-pace-on-a-fake-clock
+    - id: t54
+      kind: Task
+      name: 'The bucket-mode tests spend less CPU on botocore sessions and moto''s version listing'
+      description: >-
+        Bucket-mode tests share botocore's loader and page less, and the directory's time is
+        recorded before and after.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t54-bucket-mode-tests-reuse-botocore-sessions.yaml
+        goalRef: v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions
+      dependsOn:
+      - t51
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions
+    - id: t55
+      kind: Task
+      name: 'A run lock''s renewal can be stopped through a public call, without a write'
+      description: >-
+        The run lock offers a public stop for its renewal, used by the bucket-mode fixture.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t55-a-locks-renewal-stops-without-a-write.yaml
+        goalRef: v1-e40-t55-a-locks-renewal-stops-without-a-write
+      dependsOn:
+      - t51
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t55-a-locks-renewal-stops-without-a-write reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t55-a-locks-renewal-stops-without-a-write
+    - id: t56
+      kind: Task
+      name: 'The caselist smoke tests stop waiting on the real clock where they can'
+      description: >-
+        The in-process caselist smoke test takes the shared test clock; the others are measured first.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t56-smoke-caselist-tests-pace-on-a-test-clock.yaml
+        goalRef: v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock
+      dependsOn:
+      - t53
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock
 status:
   phase: Pending

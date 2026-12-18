@@ -30,6 +30,9 @@ spec:
     store: their import runs in the cloud as v1-e40-t09 (ac3, InProgress), which ships in a later release
     and so cannot be listed as a prerequisite. The PM sets this task back to Pending when v1-e40-t09's
     imports are recorded.
+    (PM note 2026-11-09.) v1-e40-t09's four imports are recorded in
+    docs/data/caselist-backfile-seasons.md (2026-11-02 to 2026-11-09, all at parser
+    2026.11.03-docx-9), so this task is Pending again.
   priority: 2
   constraints:
     packages: [debate_core.application, debate_core.integrations, packages/debate_core/tests, debate_api, packages/debate_api/tests, debate_cli, packages/debate_cli/tests, infrastructure/modules/evidence_search, docs/runbooks]
@@ -54,8 +57,10 @@ spec:
         After the ruling, a backfile card is found, shows its season and its provenance
         line, and is gone within five minutes of a removal; the cold start stays within
         ADR-0019's target; tests shown failing first.
+        (PM record 2026-12-16.) ac2 (c) measured by the operator's after-measurement AM1 to AM5,
+        2026-12-14 to 2026-12-15 (CT); recorded in the session report's Operator records.
 status:
-  phase: Blocked
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

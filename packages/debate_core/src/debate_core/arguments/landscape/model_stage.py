@@ -45,7 +45,12 @@ A refused answer is kept as a MODEL result placing nothing (:func:`refusal`), so
 asked about again under the same prompt version. Such a result never reaches the report: the service
 keeps stage one's result for the card. An accepted answer becomes a MODEL result with the model's
 confidence, the role the headings give (ANSWERS under an `AT:` heading, as the matcher's), and the
-rationale it gave, which the review threshold then judges like any other.
+rationale it gave, which the review threshold then judges like any other. From prompt 1.2.0 the answer
+carries a stance (:func:`answer_schema`, `v1-e32-t46`), and the stance gives the role instead: the model is
+sent the answer-heading flag, and a card under an answer heading inside its own side's block still reads. The
+model is never sent the card's file side (one fingerprint may stand for cards in files on both sides); the
+service gives a card in a file disclosed only on its position's own side READS afterwards
+(:mod:`~debate_core.arguments.landscape.side_role`, `v1-e32-t49`).
 
 Pure: values in, values out. Nothing here logs, and every value holding card text withholds it from
 its `repr`.
@@ -71,7 +76,10 @@ from debate_core.domain.landscape_classification import (
     ClassificationResult,
     ModelPositionAnswer,
     ModelPositionAnswers,
+    ModelStancedPositionAnswer,
+    ModelStancedPositionAnswers,
     PositionRole,
+    Stance,
     checked_against,
 )
 
@@ -80,12 +88,14 @@ __all__ = [
     "DEFAULT_BATCH_SIZE",
     "ECHO_WORDS",
     "EXCERPT_WORDS",
+    "STANCE_FROM_VERSION",
     "BatchProblem",
     "ModelCandidate",
     "ModelItem",
     "NameScan",
     "Refusal",
     "answer_problems",
+    "answer_schema",
     "batches",
     "bounded_words",
     "echoes",
@@ -315,6 +325,19 @@ def echoes(rationale: str, text: str | None, run: int = ECHO_WORDS) -> bool:
     return any(tuple(said[start : start + run]) in runs for start in range(len(said) - run + 1))
 
 
+STANCE_FROM_VERSION: Final = (1, 2, 0)
+"""The first `landscape.classify_position` version whose answers carry a stance (`v1-e32-t46`)."""
+
+
+def answer_schema(prompt_version: str) -> type[ModelPositionAnswers]:
+    """The output schema `landscape.classify_position` at `prompt_version` answers in: 1.2.0 on, each answer
+    with its stance (:class:`ModelStancedPositionAnswers`); before it, as 1.0.0 and 1.1.0 were recorded."""
+    major, minor, patch = (int(part) for part in prompt_version.split("."))
+    if (major, minor, patch) >= STANCE_FROM_VERSION:
+        return ModelStancedPositionAnswers
+    return ModelPositionAnswers
+
+
 def judge(
     answer: ModelPositionAnswer,
     item: ModelItem,
@@ -339,7 +362,10 @@ def judge(
         return refused(Refusal.NO_POSITION)
     if echoes(answer.rationale, item.evidence) or echoes(answer.rationale, item.candidate.tag):
         return refused(Refusal.ECHOES_EVIDENCE)
-    answers = any(heading.answer for heading in item.candidate.headings)
+    if isinstance(answer, ModelStancedPositionAnswer):
+        answers = answer.stance is Stance.ANSWERS
+    else:
+        answers = any(heading.answer for heading in item.candidate.headings)
     try:
         return checked_against(
             taxonomy,
@@ -396,10 +422,24 @@ class NameScan:
     schools: int = 0
     team_codes: int = 0
     other_names: int = 0
+    texts_left: int | None = None
+    """Of the texts counted above, how many hold a hit the marks the scan trusts do not set aside
+    (:func:`~debate_core.arguments.landscape.scan_hits.marked_scan`, `v1-e32-t44`). None when the scan was
+    not judged by its hits' marks: then any count above makes it unclean."""
+    set_aside: Mapping[str, int] = field(default_factory=dict[str, int])
+    """What `clean` set aside: the texts whose every hit a trusted mark sets aside, their hits, and those
+    hits by mark. Counts only; the hits themselves stay listed and counted where they always were."""
+
+    @property
+    def named(self) -> bool:
+        """Whether any text named a school, a team code or another name: the counts, before any mark."""
+        return bool(self.schools or self.team_codes or self.other_names)
 
     @property
     def clean(self) -> bool:
-        return not (self.schools or self.team_codes or self.other_names)
+        """Whether no text named a name, or every text that did had each hit set aside by a trusted mark
+        (`v1-e32-t44`): what the evaluation's bar reads. An unjudged scan with any count is not clean."""
+        return not self.named or self.texts_left == 0
 
 
 def name_scan(

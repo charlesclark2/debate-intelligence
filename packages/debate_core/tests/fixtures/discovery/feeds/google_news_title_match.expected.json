@@ -1,0 +1,29 @@
+[
+  {
+    "provider": "google_news",
+    "provider_record_id": "CBMiL0FVX3lxTFN5bnRoZXRpY09wYXF1ZVRpdGxlTWF0Y2hUb2tlbi0wMS1Ob3RBVXJs0gEA",
+    "title": "Insurers File New Rates for 2027’s Marketplace",
+    "url": "https://www.herald.example/2026/10/20/insurers-file-new-rates",
+    "source_type": "news",
+    "publication": "Example Herald",
+    "published_at": "2026-10-20T09:00:00Z"
+  },
+  {
+    "provider": "google_news",
+    "provider_record_id": "CBMiPGh0dHBzOi8vd3d3LmV4YW1wbGUubmV0L25ld3MvMjAyNi8xMC8xOS9tYXJrZXRwbGFjZS1wcmVtaXVtc9IBAA",
+    "title": "Marketplace premiums climb for 2027",
+    "url": "https://www.example.net/news/2026/10/19/marketplace-premiums",
+    "source_type": "news",
+    "publication": "Example Gazette",
+    "published_at": "2026-10-19T16:00:00Z"
+  },
+  {
+    "provider": "google_news",
+    "provider_record_id": "CBMiL0FVX3lxTFN5bnRoZXRpY09wYXF1ZVRpdGxlTWF0Y2hUb2tlbi0wNS1Ob3RBVXJs0gEA",
+    "title": "Premium tax credits set to lapse",
+    "url": "https://bulletin.example/news/premium-tax-credits-lapse",
+    "source_type": "news",
+    "publication": "Example Bulletin",
+    "published_at": "2026-10-14T12:00:00Z"
+  }
+]

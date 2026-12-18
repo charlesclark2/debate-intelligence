@@ -4,9 +4,10 @@ v1-e02-t05 built the profile mechanism; v1-e01-t09 supplies what the dev and pro
 it. These tests pin three things:
 
 * the **committed** dev and prod profiles and routing files differ where the task spec says they
-  must (data directory, routing file), carry the model budgets the PM set on 2026-10-27
-  (v1-e05-t15), dev's daily budget stays under the documented cap, no budget is above the coach's
-  monthly ceiling, and both keep the E34 `[caselist] api_enabled` gate an operator recorded in them;
+  must (data directory, routing file), carry the model budgets the coach set on 2026-12-03
+  (v1-e05-t21; first set by v1-e05-t15), each sets exactly the $10 daily backstop and the $100
+  month (v1-e05-t22), no budget is above the coach's monthly ceiling in each profile, and both keep the E34
+  `[caselist] api_enabled` gate an operator recorded in them;
 * an installed build picks its environment from its **build channel** when `DEBATE_ENV` is unset,
   and an explicit choice still wins;
 * an installed build reads the configuration **bundled in its wheel**, not whatever checkout the
@@ -26,7 +27,7 @@ import pytest
 
 from debate_core.application.settings import (
     BUILTIN_PROFILES,
-    DEV_DAILY_BUDGET_CAP_USD,
+    DAILY_BUDGET_BACKSTOP_USD,
     MONTHLY_MODEL_BUDGET_CEILING_USD,
     Environment,
     environment_for_build_channel,
@@ -36,6 +37,7 @@ from debate_core.application.settings import (
 )
 from debate_core.domain.model_contracts import TaskClass
 from debate_core.integrations.models import RoutingPolicy
+from debate_core.integrations.models.factory import budget_limits
 
 
 def _repository_root() -> Path:
@@ -68,12 +70,12 @@ def no_dotenv(tmp_path: Path) -> Path:
 # ---------------------------------------------------------------------------------------------
 
 
-def test_the_documented_dev_cap_is_two_dollars_a_day() -> None:
-    assert DEV_DAILY_BUDGET_CAP_USD == 2.0
+def test_the_daily_backstop_is_ten_dollars() -> None:
+    assert DAILY_BUDGET_BACKSTOP_USD == 10.0
 
 
-def test_the_coach_s_monthly_ceiling_is_fifty_dollars() -> None:
-    assert MONTHLY_MODEL_BUDGET_CEILING_USD == 50.0
+def test_the_coach_s_monthly_ceiling_is_one_hundred_dollars_in_each_profile() -> None:
+    assert MONTHLY_MODEL_BUDGET_CEILING_USD == 100.0
 
 
 def test_committed_dev_and_prod_profiles_differ_in_data_dir_and_routing_file_and_set_their_budgets(
@@ -86,13 +88,12 @@ def test_committed_dev_and_prod_profiles_differ_in_data_dir_and_routing_file_and
     assert production.storage.data_dir == Path("~/.debate-research/prod").expanduser().absolute()
     assert development.models.routing_file == CONFIG / "model_routing.dev.yaml"
     assert production.models.routing_file == CONFIG / "model_routing.prod.yaml"
-    # Dev's $2 a day is the capped sample's allowance (the PM's ruling of 2026-10-27); prod's $1.50
-    # is the coach's $50 a month over thirty days, rounded down. Both hold the month to the $50
-    # itself until the promotion, because only one environment calls models today (v1-e05-t15).
-    assert development.models.budget_usd_daily == 2.0
-    assert production.models.budget_usd_daily == 1.5
-    assert development.models.budget_usd_monthly == 50.0
-    assert production.models.budget_usd_monthly == 50.0
+    # Each profile holds its month to $100, the coach's decision of 2026-12-03 (v1-e05-t21), and a
+    # day to what the month has accrued under a $10 backstop (v1-e05-t22).
+    assert development.models.budget_usd_daily == 10.0
+    assert production.models.budget_usd_daily == 10.0
+    assert development.models.budget_usd_monthly == 100.0
+    assert production.models.budget_usd_monthly == 100.0
     assert development.field_sources["models.budget_usd_daily"] == "profile:config/profiles/dev.toml"
     assert development.field_sources["models.budget_usd_monthly"] == "profile:config/profiles/dev.toml"
     assert production.field_sources["models.budget_usd_daily"] == "profile:config/profiles/prod.toml"
@@ -100,20 +101,24 @@ def test_committed_dev_and_prod_profiles_differ_in_data_dir_and_routing_file_and
     assert production.field_sources["models.routing_file"] == "profile:config/profiles/prod.toml"
 
 
-def test_the_dev_budget_never_exceeds_the_documented_cap(no_dotenv: Path) -> None:
-    committed = load_settings(environment="dev", env_file=no_dotenv).models.budget_usd_daily
-    built_in = BUILTIN_PROFILES[Environment.DEV]["models"]["budget_usd_daily"]
+@pytest.mark.parametrize("environment", [Environment.DEV, Environment.PROD])
+def test_dev_and_prod_set_exactly_the_backstop_and_the_month_committed_and_built_in(
+    environment: Environment, no_dotenv: Path
+) -> None:
+    committed = load_settings(environment=environment.value, env_file=no_dotenv).models
+    built_in = BUILTIN_PROFILES[environment]["models"]
 
-    assert committed is not None
-    assert 0 < committed <= DEV_DAILY_BUDGET_CAP_USD
-    assert 0 < built_in <= DEV_DAILY_BUDGET_CAP_USD
+    assert committed.budget_usd_daily == DAILY_BUDGET_BACKSTOP_USD
+    assert built_in["budget_usd_daily"] == DAILY_BUDGET_BACKSTOP_USD
+    assert committed.budget_usd_monthly == MONTHLY_MODEL_BUDGET_CEILING_USD
+    assert built_in["budget_usd_monthly"] == MONTHLY_MODEL_BUDGET_CEILING_USD
 
 
 @pytest.mark.parametrize("environment", [Environment.DEV, Environment.PROD])
 def test_no_committed_or_built_in_budget_is_above_the_coach_s_ceiling(
     environment: Environment, no_dotenv: Path
 ) -> None:
-    """Every model budget dev and prod carry, bundled and built in, is within $50, and the month is $50."""
+    """Every model budget dev and prod carry, bundled and built in, is within $100, and the month is $100."""
     committed = load_settings(environment=environment.value, env_file=no_dotenv).models
     built_in = BUILTIN_PROFILES[environment]["models"]
 
@@ -131,9 +136,25 @@ def test_no_committed_or_built_in_budget_is_above_the_coach_s_ceiling(
 
 
 def test_the_built_in_profiles_carry_the_committed_budgets(no_dotenv: Path) -> None:
-    """A wheel built without config/profiles still gets dev's $2 and prod's $1.50 a day, and $50 a month."""
-    assert BUILTIN_PROFILES[Environment.DEV]["models"]["budget_usd_daily"] == 2.0
-    assert BUILTIN_PROFILES[Environment.PROD]["models"]["budget_usd_daily"] == 1.5
+    """A wheel built without config/profiles still gets the $10 backstop and $100 a month."""
+    assert BUILTIN_PROFILES[Environment.DEV]["models"]["budget_usd_daily"] == 10.0
+    assert BUILTIN_PROFILES[Environment.PROD]["models"]["budget_usd_daily"] == 10.0
+    assert BUILTIN_PROFILES[Environment.DEV]["models"]["budget_usd_monthly"] == 100.0
+    assert BUILTIN_PROFILES[Environment.PROD]["models"]["budget_usd_monthly"] == 100.0
+
+
+def test_the_daily_override_still_sets_the_backstop_and_the_month_still_accrues(
+    monkeypatch: pytest.MonkeyPatch, no_dotenv: Path
+) -> None:
+    """DEBATE_MODELS__BUDGET_USD_DAILY=5, as v1-e09-t09's recordings set it, is a $5 day (v1-e05-t22)."""
+    monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_DAILY", "5")
+
+    settings = load_settings(environment="dev", env_file=no_dotenv)
+    limits = budget_limits(settings)
+
+    assert settings.models.budget_usd_daily == 5.0
+    assert settings.field_sources["models.budget_usd_daily"] == "env:DEBATE_MODELS__BUDGET_USD_DAILY"
+    assert (limits.per_day_usd, limits.per_month_usd) == (5.0, 100.0)
 
 
 def test_both_routing_files_exist_and_load() -> None:
@@ -144,19 +165,116 @@ def test_both_routing_files_exist_and_load() -> None:
     assert set(production.routes) == set(TaskClass)
 
 
-def test_dev_routes_every_text_class_to_a_cheaper_model_than_prod() -> None:
+QUOTAS_HELD_AT_ZERO = frozenset(
+    {"anthropic.claude-haiku-5-5", "anthropic.claude-sonnet-5-5", "anthropic.claude-opus-5-5"}
+)
+"""The models whose cross-region tokens-per-minute quotas the account holds at 0.0: the operator's readings
+of 2026-10-27 and 2026-11-04 (docs/runbooks/bedrock-access.md step 5). Bedrock refuses every call to them."""
+
+PROD_ROUTES_ON_THE_4X_MODELS = {
+    # v1-e05-t20: v1.2 ships on the models dev already routes to (Charlie's decision of 2026-11-04),
+    # class for class. Written by hand from the task spec and config/model_routing.dev.yaml. Card
+    # selection moved to Sonnet 4.6 in both on Charlie's decision of 2026-12-03 (v1-e09-t08).
+    TaskClass.COMPLEX_REASONING: ("anthropic.claude-sonnet-4-6", "us.anthropic.claude-sonnet-4-6"),
+    TaskClass.HIGH_VOLUME: (
+        "anthropic.claude-haiku-4-5-20251001-v1:0",
+        "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+    ),
+    TaskClass.DEEP_AUDIT: ("anthropic.claude-sonnet-4-6", "us.anthropic.claude-sonnet-4-6"),
+    TaskClass.EMBEDDINGS: ("amazon.titan-embed-text-v2:0", None),
+    TaskClass.RERANK: ("cohere.rerank-v3-5:0", None),
+}
+
+
+def test_prod_routes_each_class_to_the_model_dev_routes_it_to() -> None:
+    """v1-e05-t20 ac1: the same model and profile per class, and each route's region, cap and timeout kept."""
     development = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml").routes
     production = RoutingPolicy.load(CONFIG / "model_routing.prod.yaml").routes
 
-    # Hand-written from the two files: dev drops each class one tier. Families, not identifiers,
-    # so the next model release changes the files and not this test (PM ruling, 2026-10-16).
-    assert "claude-haiku" in development[TaskClass.COMPLEX_REASONING].model_id
-    assert "claude-sonnet" in production[TaskClass.COMPLEX_REASONING].model_id
-    assert "claude-sonnet" in development[TaskClass.DEEP_AUDIT].model_id
-    assert "claude-opus" in production[TaskClass.DEEP_AUDIT].model_id
-    # Embeddings and rerank stay the same model, so a dev index is comparable with a prod one.
-    assert development[TaskClass.EMBEDDINGS] == production[TaskClass.EMBEDDINGS]
-    assert development[TaskClass.RERANK] == production[TaskClass.RERANK]
+    assert {
+        task_class: (route.model_id, route.inference_profile) for task_class, route in production.items()
+    } == PROD_ROUTES_ON_THE_4X_MODELS
+    assert production == development
+    # Kept from prod's routes before v1-e05-t20, by hand: only the model changed. complex_reasoning
+    # takes deep_audit's 16384 tokens and 600 seconds with Sonnet 4.6 (v1-e09-t08), as evaluated.
+    assert {
+        task_class: (route.region, route.max_tokens, route.timeout_seconds)
+        for task_class, route in production.items()
+    } == {
+        TaskClass.COMPLEX_REASONING: ("us-east-1", 16384, 600),
+        TaskClass.HIGH_VOLUME: ("us-east-1", 2048, 60),
+        TaskClass.DEEP_AUDIT: ("us-east-1", 16384, 600),
+        TaskClass.EMBEDDINGS: ("us-east-1", None, 30),
+        TaskClass.RERANK: ("us-east-1", None, 30),
+    }
+
+
+@pytest.mark.parametrize("name", ["model_routing.dev.yaml", "model_routing.prod.yaml"])
+def test_no_environment_routes_to_a_model_whose_quota_is_held_at_zero(name: str) -> None:
+    """The task spec forbids a route to a model the account's quotas hold at zero (v1-e05-t20)."""
+    routes = RoutingPolicy.load(CONFIG / name).routes
+
+    assert {route.model_id for route in routes.values()} & QUOTAS_HELD_AT_ZERO == set()
+    assert not any("5-5" in (route.inference_profile or "") for route in routes.values())
+
+
+PROFILE_DESTINATION_REGIONS = ("us-east-1", "us-east-2", "us-west-2")
+"""infrastructure/modules/bedrock_access/main.tf's `profile_destination_regions`."""
+
+BEDROCK_GRANT = frozenset(
+    {
+        "arn:aws:bedrock:us-east-1:<account-id>:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:us-east-1:<account-id>:inference-profile/us.anthropic.claude-sonnet-4-6",
+        "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-6",
+        "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-6",
+        "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-6",
+        "arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0",
+        "arn:aws:bedrock:us-east-1::foundation-model/cohere.rerank-v3-5:0",
+    }
+)
+"""The ten resources `bedrock_access.tftest.hcl` pins, written out by hand, the account id masked."""
+
+
+def _bedrock_grant(*routing_files: Path) -> frozenset[str]:
+    """What infrastructure/modules/bedrock_access derives from the routing files, as its locals do.
+
+    Each route's inference profile in the route's region; the model behind each profile in every
+    destination region; each route with no profile on its model in its region. Both environment
+    roots pass both routing files, so dev's and prod's sets are this one set.
+    """
+    routes = [route for path in routing_files for route in RoutingPolicy.load(path).routes.values()]
+    with_profile = [route for route in routes if route.inference_profile is not None]
+    return frozenset(
+        [
+            f"arn:aws:bedrock:{route.region}:<account-id>:inference-profile/{route.inference_profile}"
+            for route in with_profile
+        ]
+        + [
+            f"arn:aws:bedrock:{region}::foundation-model/{route.model_id}"
+            for route in with_profile
+            for region in PROFILE_DESTINATION_REGIONS
+        ]
+        + [
+            f"arn:aws:bedrock:{route.region}::foundation-model/{route.model_id}"
+            for route in routes
+            if route.inference_profile is None
+        ]
+    )
+
+
+def test_the_bedrock_grant_the_routing_files_derive_is_unchanged_by_the_card_selection_move() -> None:
+    """v1-e09-t08: complex_reasoning moves onto deep_audit's profile, which the grant already names.
+
+    CI's Terraform job does not run on a change under config/, so the module's own test, which pins
+    the same ten resources from the same files, is not what catches a routing change that widens the
+    grant. This does: each environment's plan shows no change to module.bedrock_access while it holds.
+    """
+    assert (
+        _bedrock_grant(CONFIG / "model_routing.dev.yaml", CONFIG / "model_routing.prod.yaml") == BEDROCK_GRANT
+    )
 
 
 @pytest.mark.parametrize("environment", ["dev", "prod"])
@@ -166,6 +284,15 @@ def test_the_committed_profiles_keep_the_caselist_policy_gate(environment: str, 
 
     assert settings.caselist.api_enabled is True
     assert settings.field_sources["caselist.api_enabled"] == f"profile:config/profiles/{environment}.toml"
+
+
+@pytest.mark.parametrize("environment", ["dev", "prod"])
+def test_the_committed_profiles_date_digests_in_the_coachs_zone(environment: str, no_dotenv: Path) -> None:
+    """`[daily] time_zone`: the PM's ruling of 2026-11-12 (v1-e08-t25)."""
+    settings = load_settings(environment=environment, env_file=no_dotenv)
+
+    assert settings.daily.time_zone == "America/Chicago"
+    assert settings.field_sources["daily.time_zone"] == f"profile:config/profiles/{environment}.toml"
 
 
 # ---------------------------------------------------------------------------------------------

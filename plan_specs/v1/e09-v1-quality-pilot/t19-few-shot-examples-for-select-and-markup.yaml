@@ -1,0 +1,107 @@
+# TASK v1-e09-t19-few-shot-examples-for-select-and-markup - Card prompts carry a few worked examples, chosen by similarity to the need
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t19-few-shot-examples-for-select-and-markup
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Card prompts carry a few worked examples, chosen by similarity to the need"
+spec:
+  # Filed by the PM, 2026-12-15, from the card-cutting accuracy research (project files
+  # platform/card-cutting-accuracy-research.md, recommendation 6), approved by the coach 2026-12-14
+  # as a P2 after Blake: start it once no other P1 or P2 is ready.
+  description: >-
+    Neither card prompt shows an example. Add 2-3 select examples from the dev split only (the
+    article's chosen sentences, compact), and 3 markup examples from OpenCaseList cards (MIT-
+    licensed, check the licence and record it) picked by similarity to the need, showing real
+    underline and highlight density. Held-out cards never appear as examples. Measure with
+    v1-e09-t15's paired CI.
+    (PM amendment 2026-12-17, the coach's uniqueness rule from pf-014 in v1-e09-t17's recordings.)
+    This task also revises the uniqueness paragraph of v1-e09-t17's card-type block, in the next
+    version of the typed card.select prompt: a uniqueness card starts where the first claim or
+    warrant the card uses is made, with enough context before it to read on its own, and not
+    necessarily at the article's opening. The coach approves the paragraph's words before any
+    recording, a uniqueness example (if one is shown) follows the same rule, and the paired
+    comparison reports the uniqueness cards (pf-014 among them) apart. v1-e09-t25's move of a
+    cut's first passage to its paragraph's first word stays consistent with it: the paragraph is
+    the one where that first claim or warrant is made, never an earlier one.
+  priority: 2
+  constraints:
+    packages:
+      - prompts/card
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/fixtures
+      - tests/evals
+      - docs/data
+      - config
+    forbidden:
+      - A live model call by a session (the operator records)
+      - A held-out card used as an example
+      - Evidence text from a source whose licence is not recorded
+      - Changing prod routing or config/promoted.yaml
+  context:
+    - kind: TaskRef
+      name: v1-e09-t16-card-select-reaches-where-the-coach-starts
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t13-card-markup-for-sonnet-5-5
+      relation: dependsOn
+    # PM amendment 2026-12-17: the uniqueness paragraph revised here is t17's.
+    - kind: TaskRef
+      name: v1-e09-t17-card-type-guidance-oracle-experiment
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The example store and its similarity choice hold by tests shown failing first, with
+        held-out cards refused.
+    - id: ac2
+      description: >-
+        The paired comparison is in docs/data, and dev moves only on the ruled rule
+        (operator records).
+    - id: ac3
+      description: >-
+        (PM amendment 2026-12-17) The typed card.select's uniqueness paragraph carries the coach's
+        rule (start where the first claim or warrant used is made), approved by the coach in
+        words, with the uniqueness cards' paired result reported apart.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t19-few-shot-examples-for-select-and-markup-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Card prompts carry a few worked examples, chosen by similarity to the need.
+  goalRef:
+    name: v1-e09-t19-few-shot-examples-for-select-and-markup
+  graph:
+    nodes:
+      - id: few-shot-examples-for-select-and-markup
+        kind: Task
+        name: Worked examples
+        description: >-
+          Card prompts carry a few worked examples, chosen by similarity to the need.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Worked examples tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, example]
+status:
+  phase: Pending

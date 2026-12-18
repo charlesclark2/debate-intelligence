@@ -354,14 +354,15 @@ def test_version_does_not_load_settings(monkeypatch: pytest.MonkeyPatch) -> None
 
 @pytest.mark.parametrize(
     ("environment", "budget"),
-    # Dev's $2 a day is the capped sample's allowance (PM ruling, 2026-10-27); prod's $1.50 is the
-    # coach's $50 a month over thirty days (v1-e05-t15).
-    [("dev", 2.0), ("prod", 1.5)],
+    # Both profiles set the $10 backstop on the day and $100 a month since v1-e05-t22 (the PM's ruling
+    # of 2026-12-03); before it dev's $2 and prod's $3 a day differed too.
+    [("dev", 10.0), ("prod", 10.0)],
 )
 def test_the_committed_dev_and_prod_profiles_differ_in_config_show(
     environment: str, budget: float, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """v1-e01-t09 ac4, from a source checkout: data_dir, routing file and budget all differ."""
+    """v1-e01-t09 ac4, from a source checkout: data_dir and routing file differ, and each profile's
+    budgets are its own (the same values in both since v1-e05-t22)."""
     from debate_core.application.settings import find_repository_root
 
     root = find_repository_root(Path(__file__).parent)
@@ -375,4 +376,52 @@ def test_the_committed_dev_and_prod_profiles_differ_in_config_show(
     assert settings["storage.data_dir"] == str(Path(f"~/.debate-research/{environment}").expanduser())
     assert settings["models.routing_file"] == str(root / "config" / f"model_routing.{environment}.yaml")
     assert settings["models.budget_usd_daily"] == budget
-    assert settings["models.budget_usd_monthly"] == 50.0
+    assert settings["models.budget_usd_monthly"] == 100.0
+
+
+SMOKE_PASSED_PROVIDERS = ["openalex", "crossref", "rss", "federal_register", "govinfo"]
+"""The providers with an adapter whose live smoke the PM recorded as passed (v1-e07-t13): OpenAlex and the
+feeds from the start, Crossref (v1-e07-t03's operator record) and the Federal Register and GovInfo
+(v1-e07-t07's), all on 2026-11-02."""
+
+ENABLED_BY_THE_COMMITTED_PROFILE = {
+    "dev": [*SMOKE_PASSED_PROVIDERS, "semantic_scholar", "google_news"],
+    "prod": [*SMOKE_PASSED_PROVIDERS, "semantic_scholar"],
+}
+"""Both add Semantic Scholar last, whose keyed smoke the PM recorded as passed over HTTPS on 2026-12-02
+(v1-e07-t20 ac1, on v1.1.0-dev.445): dev since v1-e07-t20, prod since v1-e07-t26. Last, so a keyless
+search's providers and their order are the five's, as before. Dev alone then adds Google News, the one
+provider enabled before its live smoke was recorded: the PM's scope amendment of 2026-12-12
+(v1-e07-t09), for the military AI topic's Blake Tournament cutting."""
+
+
+@pytest.mark.parametrize("environment", ["dev", "prod"])
+def test_the_committed_profiles_enable_the_smoke_passed_providers_semantic_scholar_last_and_no_credential(
+    environment: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1-e07-t13 ac1: the providers are enabled by the profile itself, and the contact email and the
+    keys each machine sets come from nowhere in it: with none in the environment, each is unset, from its
+    default. Semantic Scholar's key is among them (v1-e07-t20), and its HTTP opt-in is no setting at all
+    (v1-e07-t26)."""
+    from debate_core.application.settings import find_repository_root
+
+    root = find_repository_root(Path(__file__).parent)
+    assert root is not None
+    monkeypatch.delenv("DEBATE_PROFILE_DIR")
+    monkeypatch.delenv("DEBATE_PROVIDERS__CONTACT_EMAIL")
+    monkeypatch.delenv("DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY")
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("DEBATE_ENV", environment)
+
+    data = envelope_of(runner.invoke(create_app(), ["--json", "config", "show"]))["data"]
+
+    assert data["settings"]["providers.enabled"] == ENABLED_BY_THE_COMMITTED_PROFILE[environment]
+    assert data["sources"]["providers.enabled"] == f"profile:config/profiles/{environment}.toml"
+    for credential in (
+        "providers.contact_email",
+        "providers.api_data_gov_key",
+        "providers.semantic_scholar_api_key",
+    ):
+        assert (data["settings"][credential], data["sources"][credential]) == (None, "default")
+    assert "providers.semantic_scholar_insecure_http" not in data["settings"]
+    assert "providers.semantic_scholar_insecure_http" not in data["sources"]

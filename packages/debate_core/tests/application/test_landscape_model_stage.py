@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from debate_core.application.errors import ProviderError, ProviderRateLimited
 from debate_core.application.landscape_model_evaluation import (
     EvaluationRefused,
+    FormatEvaluation,
     LabelledCard,
     evaluate_labelled_cards,
     read_coach_sample,
@@ -38,7 +39,11 @@ from debate_core.arguments.landscape.model_stage import ModelCandidate, ModelIte
 from debate_core.arguments.landscape.seeding import SeedCard, SeedSource, SeedTeam
 from debate_core.domain.caselist import Side
 from debate_core.domain.landscape import Taxonomy
-from debate_core.domain.landscape_classification import RATIONALE_LIMIT, card_item_id
+from debate_core.domain.landscape_classification import (
+    RATIONALE_LIMIT,
+    ModelStancedPositionAnswers,
+    card_item_id,
+)
 from debate_core.domain.model_contracts import ModelParams, ModelPrompt, ModelResponse, TaskClass
 from debate_core.integrations.models.errors import MissingFixtureError
 from debate_core.integrations.models.model_mode import ModelMode
@@ -370,6 +375,7 @@ class ByTag(ScriptedModelRouter):
                         "position_id": self.answers[item["tag"]][0],
                         "confidence": self.answers[item["tag"]][1],
                         "rationale": "a reason in the model's words",
+                        **({"stance": "reads"} if issubclass(schema, ModelStancedPositionAnswers) else {}),
                     }
                     for item in items
                 ]
@@ -512,6 +518,124 @@ async def test_the_scan_finds_a_school_a_team_code_and_a_tournament_in_a_cassett
     assert result.sent.clean
 
 
+# v1-e32-t44: a hit marked as a JSON key's name or a taxonomy word leaves its text clean; the bar reads it.
+# `Rationale` is an invented school spelled like a key of every cassette, and `ab` (the AB team's code) is a
+# word of an invented position's description, as `v1-e32-t40`'s and `v1-e32-t43`'s marked hits were.
+MARKED_READING = dataclasses.replace(READING, caselist_names={"Maple Grove": ("AB",), "Rationale": ("KL",)})
+MARKED_TAXONOMY = Taxonomy.model_validate(
+    {
+        **TAXONOMY.model_dump(mode="json"),
+        "positions": [
+            *(one.model_dump(mode="json", exclude_defaults=True) for one in TAXONOMY.positions),
+            {"id": "ab-cp", "label": "AB CP", "kind": "cp", "side": "neg", "description": "Ab initio."},
+        ],
+    }
+)
+MARKED_ONLY = '{"rationale": "the rationale reads it ab initio"}'
+
+
+async def marked_evaluation(
+    prompts: PromptRegistry, cassettes: list[str], repairs: tuple[str, ...] = ()
+) -> FormatEvaluation:
+    return await evaluate_labelled_cards(
+        MARKED_READING,
+        MARKED_TAXONOMY,
+        LABELLED,
+        stage_over(ByTag(BETTER_ANSWERS), prompts),
+        cassette_texts=lambda: cassettes,
+        repair_cassette_texts=lambda: repairs,
+    )
+
+
+@pytest.mark.anyio
+async def test_the_bar_reads_a_cassette_scan_whose_every_hit_is_a_json_key_or_a_taxonomy_word_as_clean(
+    prompts: PromptRegistry,
+) -> None:
+    result = await marked_evaluation(prompts, [MARKED_ONLY, '{"rationale": "nothing named"}'])
+
+    scan = result.cassettes
+    assert (scan.texts, scan.schools, scan.team_codes, scan.other_names) == (2, 1, 1, 0)
+    assert (scan.clean, scan.texts_left) == (True, 0)
+    assert scan.set_aside == {"texts": 1, "hits": 2, "json_key": 1, "in_taxonomy": 1}
+    assert result.scans_clean and result.meets_target
+
+
+@pytest.mark.anyio
+async def test_the_bar_reads_a_cassette_scan_with_one_unmarked_hit_as_unclean(
+    prompts: PromptRegistry,
+) -> None:
+    result = await marked_evaluation(prompts, [MARKED_ONLY, '{"rationale": "the KL team of Maple Grove"}'])
+
+    scan = result.cassettes
+    assert (scan.texts, scan.schools, scan.team_codes) == (2, 2, 2)
+    assert (scan.clean, scan.texts_left) == (False, 1)
+    assert scan.set_aside == {"texts": 1, "hits": 2, "json_key": 1, "in_taxonomy": 1}
+    assert not result.scans_clean
+
+
+@pytest.mark.anyio
+async def test_the_bar_reads_a_taxonomy_word_a_repair_cassettes_repaired_prompt_sent_as_unclean(
+    prompts: PromptRegistry,
+) -> None:
+    """The repaired prompt is what the failed call sent. This one holds no card list to read (`v1-e32-t59`),
+    so every word of it counts as the cards', and no mark sets them aside."""
+    result = await marked_evaluation(
+        prompts, [MARKED_ONLY], (repair_cassette(CLASSIFY_POSITION_VERSION, "a card read ab initio"),)
+    )
+
+    assert (result.cassettes.clean, result.repair_cassettes.team_codes) == (True, 1)
+    assert (result.repair_cassettes.clean, result.repair_cassettes.texts_left) == (False, 1)
+    assert not result.scans_clean
+
+
+def repaired_with_cards(tag: str) -> str:
+    """A repair cassette whose failed prompt holds its instructions and one invented card's JSON list, and
+    whose answer repeats the instructions' `rationale` and `ab`."""
+    cards = json.dumps(
+        [{"item": "item-1", "headings": ["Budget"], "tag": tag, "cite": None, "excerpt": None}], indent=1
+    )
+    return json.dumps(
+        {
+            "caselists": ["hspolicy99"],
+            "request": {
+                "prompt": {
+                    "prompt_id": "model.repair",
+                    "variables": {
+                        "failed_prompt": f"{CLASSIFY_POSITION_PROMPT_ID}@{CLASSIFY_POSITION_VERSION}",
+                        "failed_system": "Give a rationale for each card, read ab initio.",
+                        "failed_user": f"The cards, as a JSON list.\n\n{cards}",
+                    },
+                }
+            },
+            "response": {
+                "output": {"answers": [{"item": "item-1", "rationale": "the rationale reads it ab initio"}]}
+            },
+        }
+    )
+
+
+@pytest.mark.anyio
+async def test_the_bar_reads_a_repair_cassette_scan_whose_marked_words_no_card_sent_as_clean(
+    prompts: PromptRegistry,
+) -> None:
+    """`v1-e32-t59`: a repair cassette's hit is in the input only when its words come from the cards the
+    failed call sent. The instructions' and the answer's key name and taxonomy word are no card's: set aside.
+    A card that sends the taxonomy word keeps every hit of it."""
+    result = await marked_evaluation(prompts, [MARKED_ONLY], (repaired_with_cards("Spending tradeoff"),))
+
+    scan = result.repair_cassettes
+    assert (scan.texts, scan.schools, scan.team_codes, scan.other_names) == (1, 1, 1, 0)
+    assert (scan.clean, scan.texts_left) == (True, 0)
+    assert scan.set_aside == {"texts": 1, "hits": 4, "json_key": 2, "in_taxonomy": 2}
+    assert result.scans_clean
+
+    kept = await marked_evaluation(prompts, [MARKED_ONLY], (repaired_with_cards("Spending ab initio"),))
+
+    assert (kept.repair_cassettes.clean, kept.repair_cassettes.texts_left) == (False, 1)
+    assert kept.repair_cassettes.set_aside == {"texts": 0, "hits": 0, "json_key": 0, "in_taxonomy": 0}
+    assert not kept.scans_clean
+
+
 @pytest.mark.anyio
 async def test_a_labelled_card_the_store_no_longer_holds_is_not_found(prompts: PromptRegistry) -> None:
     gone = (*LABELLED, LabelledCard(card_item_id("d" * 64, 0), "states-cp"))
@@ -624,10 +748,12 @@ DESCRIBED = Taxonomy.model_validate(
 )
 
 
-def test_the_stage_runs_classify_position_1_1_0_as_released() -> None:
-    assert CLASSIFY_POSITION_VERSION == "1.1.0"
-    stage = stage_over(ByTag(FIRST_ANSWERS), PromptRegistry.load(REPOSITORY / "prompts"))
-    assert stage.prompt_version == "1.1.0"
+def test_the_stage_runs_its_default_version_and_1_1_0_stays_released() -> None:
+    """Since `v1-e32-t46` the default is 1.2.0 (`test_coach_sample_stance.py`); 1.1.0 is kept, released."""
+    registry = PromptRegistry.load(REPOSITORY / "prompts")
+    stage = stage_over(ByTag(FIRST_ANSWERS), registry)
+    assert stage.prompt_version == CLASSIFY_POSITION_VERSION
+    assert registry.get(CLASSIFY_POSITION_PROMPT_ID, "1.1.0").spec.status.value == "released"
 
 
 def test_prompt_1_1_0_reads_the_argument_not_the_subject_with_sides_descriptions_and_the_limit(
@@ -684,7 +810,7 @@ async def test_a_cassette_recorded_under_1_0_0_is_never_served_to_the_stage_afte
     assert json.loads(stale.read_text(encoding="utf-8"))["request"]["prompt"]["prompt_version"] == "1.0.0"
 
     replaying = RecordReplayModelRouter(None, mode=ModelMode.REPLAY, cassette_dir=tmp_path)
-    with pytest.raises(MissingFixtureError, match="1.1.0"):
+    with pytest.raises(MissingFixtureError, match=CLASSIFY_POSITION_VERSION):
         await evaluate_labelled_cards(READING, TAXONOMY, LABELLED, stage_over(replaying, prompts))
 
 
@@ -746,6 +872,7 @@ class AnswersAny(ScriptedModelRouter):
                         "position_id": "spending-da",
                         "confidence": 0.9,
                         "rationale": "a reason",
+                        **({"stance": "reads"} if issubclass(schema, ModelStancedPositionAnswers) else {}),
                     }
                     for item in items
                 ]
@@ -849,10 +976,10 @@ async def test_the_evaluation_scans_its_prompts_repair_cassettes_filed_under_the
     prompts: PromptRegistry,
 ) -> None:
     repairs = [
-        repair_cassette("1.1.0", "cards read at the Lakeside Invitational"),
-        repair_cassette("1.1.0", "nothing named"),
+        repair_cassette(CLASSIFY_POSITION_VERSION, "cards read at the Lakeside Invitational"),
+        repair_cassette(CLASSIFY_POSITION_VERSION, "nothing named"),
         repair_cassette("1.0.0", "the AB team"),
-        repair_cassette("1.1.0", "Maple Grove", caselist="hspolicy98"),
+        repair_cassette(CLASSIFY_POSITION_VERSION, "Maple Grove", caselist="hspolicy98"),
     ]
     result = await evaluate_labelled_cards(
         READING,
@@ -872,7 +999,7 @@ async def test_the_evaluation_scans_no_cassette_of_another_prompt_version(prompt
     """A text whose version cannot be read is scanned: the filter fails toward reading more."""
     cassettes = [
         classify_cassette("1.0.0", "as Maple Grove reads it"),
-        classify_cassette("1.1.0", "a reason"),
+        classify_cassette(CLASSIFY_POSITION_VERSION, "a reason"),
         '{"rationale": "the KL team"}',
     ]
     result = await evaluate_labelled_cards(

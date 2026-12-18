@@ -31,3 +31,42 @@ never in a URL.
 * `works_malformed.json` is a `200` whose JSON body is cut off part-way through, which must be
   `ProviderUnavailable`.
 * `works_errors.expected.json` is the empty list the four failures expect.
+* `works_joined.body.json` (v1-e08-t10) answers one joined search of three queries, `carbon tax
+  revenue`, `carbon tax unpopular voters` and `border adjustment`, with four works written so that
+  attribution by words in the title and abstract has every case: the first matches only the first
+  query; the second matches the first two (its abstract supplies "voters"); the third matches only
+  the third; the fourth matches none ("Pricing emissions: a review", no abstract), so it goes to all
+  three. By hand, the answers are: first query W5550000001, W5550000002, W5550000004; second
+  W5550000002, W5550000004; third W5550000003, W5550000004.
+* `works_one_doi_two_work_ids.body.json` (v1-e08-t21) is a `/works` body of six works that
+  `packages/debate_core/tests/application/test_federated_dedupe_shared_doi.py` reads through
+  `candidate_from_work` to test dedupe, not the adapter. The first two are OpenAlex's own duplicate:
+  one DOI, written as a bare lower-case DOI and as an upper-case `doi.org` URL, under two work ids,
+  one at the `doi.org` page (7 fields with values) and one at a repository's PDF (10, with the venue,
+  an abstract and an open copy). The third and fourth agree on title, author and year but carry
+  different DOIs. The fifth and sixth agree on title, author, day and site and carry no DOI (the
+  sixth's `doi` is a URL that is not one, which the adapter drops).
+* `works_keywords.body.json` (v1-e08-t15) is a `/works` body of eight works with OpenAlex keywords, in the
+  shape the operator's live request confirmed on 2026-11-12: each keyword is `{id, display_name, score}`,
+  best first, and its id is under `https://openalex.org/keywords/`. The works, the journal and the people
+  are invented. The adapter tests read it through `candidate_from_work`, and the narrowing tests in
+  `packages/debate_core/tests/application/test_search_narrowing.py`,
+  `packages/debate_cli/tests/test_search_command.py` and `tests/smoke/test_search_smoke.py` count it.
+  By hand, for the query `de-extinction`:
+  * works 1 to 6 carry keywords. The seventh's `keywords` is null, and the eighth's items have no name,
+    a blank one, a number, or are not objects, so neither carries any;
+  * `de-extinction` and `biotechnology` are on all six, so they are left out as on every result;
+    `extinction` (on works 1 to 3) has all its words in the query; `woolly mammoth` is on work 1 alone;
+  * the second work lists `animal welfare` twice, and it counts once;
+  * the five suggested are `conservation ethics` (works 1 to 5), `animal welfare` (1 to 4), `nature's
+    value` (2 to 4, the keyword with an apostrophe), `biodiversity conservation` and `genetic rescue`
+    (both on works 5 and 6). `human-animal relations`, also on works 5 and 6, is the sixth by name, so it
+    is not shown.
+* `works_refused_url_too_long.json` (v1-e07-t27) is a `400` whose JSON body is the refusal example
+  help.openalex.org/api/searching shows (read 2026-11-15): an `error` of "Request URL too long" and a
+  324-character `message`. The adapter must keep the message cut at a word boundary to at most 200
+  characters, ending in `...`.
+* `works_refused_quoting_the_request.json` (v1-e07-t27) is a `400` in the same shape whose message is
+  invented to quote a request URL with a query (`search=` and an `api_key=`), name the test key bare,
+  and carry a tab and a line break. The adapter must keep it with the URL's path but no query, the key
+  as `***`, and single spaces.

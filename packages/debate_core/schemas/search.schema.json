@@ -206,6 +206,8 @@
       "description": "Who answers a routed call.",
       "enum": [
         "bedrock",
+        "claude_platform_aws",
+        "anthropic_api",
         "fake"
       ],
       "title": "ModelProvider",
@@ -358,7 +360,7 @@
             }
           ],
           "default": null,
-          "description": "The topic preset used, if any.",
+          "description": "The topic the search named, if any: a topic preset, or a topic only a feed file names, which `warning` then says has no preset (v1-e08-t13).",
           "title": "Topic Id"
         },
         "variables": {
@@ -417,8 +419,14 @@
             }
           ],
           "default": null,
-          "description": "Why model expansion was asked for and the templates were used alone.",
+          "description": "What the expansion did without: a topic preset, so {topic} was the query (v1-e08-t13), and why model expansion was asked for and the templates were used alone; both, joined by '; '.",
           "title": "Warning"
+        },
+        "generic_links": {
+          "default": false,
+          "description": "A link search of an argument that takes an agenda item (a politics DA) none of whose queries names one: its link queries are generic (v1-e08-t23). Left out when false.",
+          "title": "Generic Links",
+          "type": "boolean"
         }
       },
       "required": [

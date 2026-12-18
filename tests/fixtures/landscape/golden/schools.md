@@ -1,6 +1,6 @@
 # Positions by school: synthpolicy26 through 2026-09-15
 
-This page names schools and team codes exactly as they were disclosed, and links each team's public openCaselist page, and nothing more: no debater, and no text from anyone's files. It is for the team only, and stays on this machine and in the private bucket.
+This page names schools and team codes exactly as they were disclosed, links each team's public openCaselist page, and names under each team's positions the tournament, round and side of each round whose file holds it, as disclosed, and nothing more: no debater, and no text from anyone's files. It is for the team only, and stays on this machine and in the private bucket.
 
 Every count comes from files teams disclosed to the caselist (FILE_IMPORT), not from evidence the platform has verified. A row is a team's rounds on one side that the landscape report counts as reading the position.
 
@@ -13,55 +13,169 @@ Every count comes from files teams disclosed to the caselist (FILE_IMPORT), not 
 | Coach's overrides | 1789afec01f8e1417460965e050263e11df2d4128ca0ed9604d1643f430639a0 |
 | Schools | 4, with 8 team codes |
 | Team pages | 2 of 8 team codes link to their openCaselist page; 6 do not: 6 whose school is not one address word |
+| Round lines | 36: 29 reads, 7 AT |
 | Left out | 1 round on no readable side; 0 rounds whose path named no school or team code |
 
 ## By school
 
+Under each school's table, its teams, each with a link to its openCaselist page, or a note that it has none, and a link to its rounds under its own heading. A team's rounds are one line per round under each position: the positions the team reads first, in the table's order, then those it only answers. Lines are newest snapshot first, and give the tournament and round exactly as the team's filename gave them, the round's side, and `reads`, or `AT` where the round's file answers the position. "One file for N rounds" marks a round whose file holding the position the team disclosed for N of its rounds, so those rounds may be one file disclosed again rather than N rounds that each read it.
+
 ### Ashgrove Fictional
 
-| Team code | Side | Position | Rounds | Team page |
-|---|---|---|---|---|
-| XX | aff | `costs-advantage` | 2 | none |
-| XX | aff | `single-payer-aff` | 2 | none |
-| YY | neg | `cap-k` | 1 | none |
-| YY | neg | `election-da` | 1 | none |
-| YY | neg | `hospital-closures-da` | 1 | none |
-| YY | neg | `spending-da` | 1 | none |
-| YY | neg | `states-cp` | 1 | none |
+| Team code | Side | Position | Rounds |
+|---|---|---|---|
+| XX | aff | `costs-advantage` | 2 |
+| XX | aff | `single-payer-aff` | 2 |
+| YY | neg | `cap-k` | 1 |
+| YY | neg | `election-da` | 1 |
+| YY | neg | `hospital-closures-da` | 1 |
+| YY | neg | `spending-da` | 1 |
+| YY | neg | `states-cp` | 1 |
+
+Each team's rounds, on a page of its own:
+
+- XX: [round by round](#xx), no openCaselist page
+- YY: [round by round](#yy), no openCaselist page
+
+#### XX
+
+- `costs-advantage`
+  - Imaginary Classic, R1, aff, reads (one file for 2 rounds)
+  - Fictional Invitational, R1, aff, reads (one file for 2 rounds)
+- `single-payer-aff`
+  - Imaginary Classic, R1, aff, reads (one file for 2 rounds)
+  - Fictional Invitational, R1, aff, reads (one file for 2 rounds)
+- `spending-da` (answers only)
+  - Imaginary Classic, R1, aff, AT (one file for 2 rounds)
+  - Fictional Invitational, R1, aff, AT (one file for 2 rounds)
+
+#### YY
+
+- `cap-k`
+  - Imaginary Classic, R1, neg, reads
+- `election-da`
+  - Imaginary Classic, R1, neg, reads
+- `hospital-closures-da`
+  - Imaginary Classic, R1, neg, reads
+- `spending-da`
+  - Fictional Invitational, R1, neg, reads
+- `states-cp`
+  - Fictional Invitational, R1, neg, reads
+- `costs-advantage` (answers only)
+  - Fictional Invitational, R1, neg, AT
 
 ### Birchmoor
 
-| Team code | Side | Position | Rounds | Team page |
-|---|---|---|---|---|
-| QQ | aff | `condo-bad` | 1 | [openCaselist](https://opencaselist.com/synthpolicy26/Birchmoor/QQ) |
-| QQ | aff | `costs-advantage` | 1 | [openCaselist](https://opencaselist.com/synthpolicy26/Birchmoor/QQ) |
-| QQ | neg | `cap-k` | 1 | [openCaselist](https://opencaselist.com/synthpolicy26/Birchmoor/QQ) |
-| QQ | neg | `spending-da` | 1 | [openCaselist](https://opencaselist.com/synthpolicy26/Birchmoor/QQ) |
-| ZZ | aff | `costs-advantage` | 1 | [openCaselist](https://opencaselist.com/synthpolicy26/Birchmoor/ZZ) |
-| ZZ | aff | `innovation-advantage` | 1 | [openCaselist](https://opencaselist.com/synthpolicy26/Birchmoor/ZZ) |
-| ZZ | neg | `spending-da` | 1 | [openCaselist](https://opencaselist.com/synthpolicy26/Birchmoor/ZZ) |
-| ZZ | neg | `states-cp` | 1 | [openCaselist](https://opencaselist.com/synthpolicy26/Birchmoor/ZZ) |
+| Team code | Side | Position | Rounds |
+|---|---|---|---|
+| QQ | aff | `condo-bad` | 1 |
+| QQ | aff | `costs-advantage` | 1 |
+| QQ | neg | `cap-k` | 1 |
+| QQ | neg | `spending-da` | 1 |
+| ZZ | aff | `costs-advantage` | 1 |
+| ZZ | aff | `innovation-advantage` | 1 |
+| ZZ | neg | `spending-da` | 1 |
+| ZZ | neg | `states-cp` | 1 |
+
+Each team's rounds, on a page of its own:
+
+- QQ: [round by round](#qq), [openCaselist](https://opencaselist.com/synthpolicy26/Birchmoor/QQ)
+- ZZ: [round by round](#zz), [openCaselist](https://opencaselist.com/synthpolicy26/Birchmoor/ZZ)
+
+#### QQ
+
+- `condo-bad`
+  - Imaginary Classic, R2, aff, reads
+- `costs-advantage`
+  - Imaginary Classic, R2, aff, reads
+- `cap-k`
+  - Fictional Invitational, R2, neg, reads
+- `spending-da`
+  - Fictional Invitational, R2, neg, reads
+
+#### ZZ
+
+- `costs-advantage`
+  - Fictional Invitational, R2, aff, reads
+- `innovation-advantage`
+  - Fictional Invitational, R2, aff, reads
+- `spending-da`
+  - Imaginary Classic, R2, neg, reads
+- `states-cp`
+  - Imaginary Classic, R2, neg, reads
 
 ### Cedarvale Fictional
 
-| Team code | Side | Position | Rounds | Team page |
-|---|---|---|---|---|
-| VV | aff | `costs-advantage` | 1 | none |
-| VV | aff | `public-option-aff` | 1 | none |
-| WW | neg | `nhi-t` | 2 | none |
-| WW | neg | `election-da` | 1 | none |
-| WW | neg | `provider-strikes-da` | 1 | none |
+| Team code | Side | Position | Rounds |
+|---|---|---|---|
+| VV | aff | `costs-advantage` | 1 |
+| VV | aff | `public-option-aff` | 1 |
+| WW | neg | `nhi-t` | 2 |
+| WW | neg | `election-da` | 1 |
+| WW | neg | `provider-strikes-da` | 1 |
+
+Each team's rounds, on a page of its own:
+
+- VV: [round by round](#vv), no openCaselist page
+- WW: [round by round](#ww), no openCaselist page
+
+#### VV
+
+- `costs-advantage`
+  - Fictional Invitational, R3, aff, reads
+- `public-option-aff`
+  - Fictional Invitational, R3, aff, reads
+
+#### WW
+
+- `nhi-t`
+  - Imaginary Classic, R3, neg, reads
+  - Fictional Invitational, R3, neg, reads
+- `election-da`
+  - Fictional Invitational, R3, neg, reads
+- `provider-strikes-da`
+  - Imaginary Classic, R3, neg, reads
 
 ### Driftwood Fictional
 
-| Team code | Side | Position | Rounds | Team page |
-|---|---|---|---|---|
-| JJ | aff | `innovation-advantage` | 1 | none |
-| JJ | aff | `single-payer-aff` | 1 | none |
-| JJ | neg | `spending-da` | 1 | none |
-| JJ | neg | `states-cp` | 1 | none |
-| KK | aff | `costs-advantage` | 1 | none |
-| KK | aff | `innovation-advantage` | 1 | none |
+| Team code | Side | Position | Rounds |
+|---|---|---|---|
+| JJ | aff | `innovation-advantage` | 1 |
+| JJ | aff | `single-payer-aff` | 1 |
+| JJ | neg | `spending-da` | 1 |
+| JJ | neg | `states-cp` | 1 |
+| KK | aff | `costs-advantage` | 1 |
+| KK | aff | `innovation-advantage` | 1 |
+
+Each team's rounds, on a page of its own:
+
+- JJ: [round by round](#jj), no openCaselist page
+- KK: [round by round](#kk), no openCaselist page
+
+#### JJ
+
+- `innovation-advantage`
+  - Imaginary Classic, R3, aff, reads
+- `single-payer-aff`
+  - Imaginary Classic, R3, aff, reads
+- `spending-da`
+  - Imaginary Classic, R3, aff, AT
+  - Fictional Invitational, R4, neg, reads
+- `states-cp`
+  - Fictional Invitational, R4, neg, reads
+- `costs-advantage` (answers only)
+  - Fictional Invitational, R4, neg, AT
+- `election-da` (answers only)
+  - Imaginary Classic, R3, aff, AT
+
+#### KK
+
+- `costs-advantage`
+  - Imaginary Classic, R1, aff, reads
+- `innovation-advantage`
+  - Imaginary Classic, R1, aff, reads
+- `pics-bad` (answers only)
+  - Imaginary Classic, R4, neg, AT
 
 ## By position
 

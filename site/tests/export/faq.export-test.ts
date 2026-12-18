@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { loadFaqContent } from '@/lib/content'
 
-import { readExported } from './built-export'
+import { expectBuilt, readExported } from './built-export'
 
 /**
  * The exported FAQ page, which is the artefact CloudFront serves and therefore the one
@@ -54,7 +54,7 @@ describe('the exported FAQ page', () => {
   })
 
   it('holds the full text of every answer, including the collapsed ones', () => {
-    for (const question of allQuestions) {
+    for (const [index, question] of allQuestions.entries()) {
       // Every sentence of every answer, with the Markdown emphasis and link syntax removed, in
       // the order it was written.
       const sentences = question.answer
@@ -64,12 +64,13 @@ describe('the exported FAQ page', () => {
         .split(/(?<=\.)\s+/)
         .map((sentence) => sentence.replace(/\s+/g, ' ').trim())
         .filter((sentence) => sentence.length > 24)
-      expect(sentences.length, `${question.question} produced no sentences to check`)
+      // Named by position, never by the question's or the answer's words (v1-e37-t18).
+      expect(sentences.length, `question ${index + 1} produced no sentences to check`)
         .toBeGreaterThan(0)
-      for (const sentence of sentences) {
+      for (const [position, sentence] of sentences.entries()) {
         expect(
           condensedText.includes(condense(sentence)),
-          `${question.question}: "${sentence}" is not in the export`,
+          `question ${index + 1}: sentence ${position + 1} of its answer is not in the export`,
         ).toBe(true)
       }
     }
@@ -78,14 +79,14 @@ describe('the exported FAQ page', () => {
   it('builds no disclosure from role="button" and aria-expanded', () => {
     const main = /<main\b[\s\S]*?<\/main>/.exec(markup)?.[0] ?? ''
     expect(main.length, 'no <main> in the exported FAQ page').toBeGreaterThan(0)
-    expect(main).not.toMatch(/aria-expanded/)
-    expect(main).not.toMatch(/role="button"/)
+    expectBuilt(main, 'the FAQ page\'s <main>').notToContain(/aria-expanded/)
+    expectBuilt(main, 'the FAQ page\'s <main>').notToContain(/role="button"/)
   })
 
   it('links the topic index at every topic section that is really in the file', () => {
     for (const group of content.groups) {
-      expect(markup, `the index links #${group.id}`).toContain(`href="#${group.id}"`)
-      expect(markup, `#${group.id} is not in the export`).toContain(`id="${group.id}"`)
+      expectBuilt(markup, 'the exported FAQ page').toContain(`href="#${group.id}"`)
+      expectBuilt(markup, 'the exported FAQ page').toContain(`id="${group.id}"`)
     }
   })
 })

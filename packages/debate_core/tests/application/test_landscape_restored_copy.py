@@ -1,8 +1,9 @@
-"""A landscape report over a copy restored from the bucket: the refusals (`v1-e40-t17`).
+"""A landscape report over a copy restored from the bucket: the refusals (`v1-e40-t17`, `v1-e40-t23`).
 
-The PM's ruling of 2026-10-30.
+The PM's rulings of 2026-10-30 and 2026-11-01.
 
-:func:`restored_copy_refusal` and :func:`publish_refusal` are the command's guards, and
+:func:`restored_copy_refusal`, :func:`unmarked_copy_refusal` and :func:`publish_refusal` are the
+command's guards, and
 :class:`LandscapeRunService`'s `parser_version` is the guard against a copy no build of this version has
 parsed. The run over a copy, with its state in the data directory, is the CLI's test
 (`test_landscape_command.py`): the wiring that keeps the state apart is the container's.
@@ -17,11 +18,13 @@ from pathlib import Path
 import pytest
 
 from debate_core.application.caselist.evidence_listing import LocalEvidence
+from debate_core.application.caselist.run_state_restore import RESTORED_COPY_MARKER
 from debate_core.application.caselist.suppression import RecordedSuppressionList
 from debate_core.application.landscape_restored_copy import (
     LANDSCAPE_RUNBOOK,
     publish_refusal,
     restored_copy_refusal,
+    unmarked_copy_refusal,
 )
 from debate_core.application.landscape_run import (
     LandscapeRunRequest,
@@ -131,6 +134,70 @@ def test_no_reason_names_the_copys_path(tmp_path: Path, data_dir: Path) -> None:
         reason = restored_copy_refusal(copy, data_dir=data_dir)
         assert reason is not None
         assert str(tmp_path) not in reason
+
+
+# ------------------------------------------------------------------------------------------------
+# unmarked_copy_refusal: a copy carries the marker restore-run-state writes (v1-e40-t23)
+# ------------------------------------------------------------------------------------------------
+
+
+def _marked(copy: Path) -> Path:
+    """The marker as `caselist restore-run-state` writes it: four fields, no name or path."""
+    copy.mkdir(parents=True, exist_ok=True)
+    (copy / RESTORED_COPY_MARKER).write_text(
+        '{"environment": "dev", "bucket": "debate-dev-evidence-sample", '
+        '"restored_at": "2026-12-03T10:00:00Z", "build_tag": null}\n',
+        encoding="utf-8",
+    )
+    return copy
+
+
+def test_a_copy_holding_the_marker_at_its_root_is_accepted(data_dir: Path) -> None:
+    copy = _marked(data_dir.parent / "landscape-copy-samplecl26")
+
+    assert unmarked_copy_refusal(copy) is None
+
+
+def test_a_directory_without_the_marker_is_refused_naming_the_restore_command(data_dir: Path) -> None:
+    copy = data_dir.parent / "landscape-copy-samplecl26"
+    (copy / "objects" / "manifests").mkdir(parents=True)
+    (copy / "debate.sqlite3").write_text("a database\n", encoding="utf-8")
+
+    reason = unmarked_copy_refusal(copy)
+
+    assert reason is not None
+    assert "caselist restore-run-state" in reason
+    assert RESTORED_COPY_MARKER in reason
+
+
+@pytest.mark.parametrize("where", ["one level down", "a directory named as the marker"])
+def test_only_a_marker_file_at_the_root_marks_a_copy(data_dir: Path, where: str) -> None:
+    copy = data_dir.parent / "landscape-copy-samplecl26"
+    if where == "one level down":
+        _marked(copy / "objects")
+    else:
+        (copy / RESTORED_COPY_MARKER).mkdir(parents=True)
+
+    assert unmarked_copy_refusal(copy) is not None
+
+
+def test_the_unmarked_refusal_names_no_path_and_nothing_from_the_copy(tmp_path: Path) -> None:
+    copy = tmp_path / "Quillmere-copy"
+    (copy / "objects").mkdir(parents=True)
+    (copy / "objects" / "Brindle-QW-Aff.docx").write_text("Harrowgate Lantern Classic\n", encoding="utf-8")
+
+    reason = unmarked_copy_refusal(copy)
+
+    assert reason is not None
+    for word in (str(tmp_path), "Quillmere", "Brindle", "QW", "Harrowgate", "Lantern"):
+        assert word not in reason
+
+
+def test_a_link_to_a_marked_copy_is_that_copy(data_dir: Path) -> None:
+    link = data_dir.parent / "link-to-the-copy"
+    link.symlink_to(_marked(data_dir.parent / "landscape-copy-samplecl26"), target_is_directory=True)
+
+    assert unmarked_copy_refusal(link) is None
 
 
 # ------------------------------------------------------------------------------------------------

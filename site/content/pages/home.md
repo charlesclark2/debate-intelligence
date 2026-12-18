@@ -18,3 +18,6 @@ asked to do, go straight to the [parent questions](/faq/).
 
 Questions are welcome at any time, from students and from parents.
 [Contact the coaches](/contact/).
+
+Families and supporters who would like to help with what competing costs can
+[support the team with a gift](/donate/).

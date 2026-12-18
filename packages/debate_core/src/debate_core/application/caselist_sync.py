@@ -293,8 +293,10 @@ whether or not it imports anything. A caselist the run follows, `openev` include
 has no directory of the running parser version, though it has sources, owes a full parse, recorded
 before it starts. An entry is cleared only when its caselist's parsed store is published complete:
 never at the parse, so a parse whose publish failed is owed still. A caselist owed that the run does
-not follow is left owed, and said. A removal that reaches a snapshot clears its entry. Only an
-environment that publishes owes anything: one with no bucket has nothing to clear an entry by.
+not follow is left owed, and said. A removal keeps every entry, those of the snapshots it reached
+included (`v1-e30-t34`): nothing is rebuilt after it, so the next run makes the parse, from the
+manifests the removal rewrote, which no longer name the removed file. Only an environment that
+publishes owes anything: one with no bucket has nothing to clear an entry by.
 
 **The whole caselist is planned, and its skip key finds what is new.** The stage hands the pipeline
 a caselist, never a snapshot. Every source already parsed under the running parser and profile
@@ -566,6 +568,31 @@ process's own, read by `v1-e40-t32`'s
 :func:`~debate_core.application.caselist.memory_high_water.read_memory_high_water`
 (:attr:`StageTime.memory`). Both are read on every machine; a figure that cannot be read, as the
 container's on the Mac, is left out of the summary, never written as zero.
+
+## What it logs as it goes (`v1-e40-t43`)
+
+A run's result is one line when it ends, so the hand run of 2026-11-05 left its log empty for over an
+hour, and a run downloading or parsing could not be told from one that had hung. The run now tells
+its `on_line` of each step as it starts and as it ends, in
+:mod:`~debate_core.application.caselist.step_lines`' lines, the ones `caselist backfile-import`
+writes (`v1-e40-t32`):
+
+* in bucket mode, the restore (:data:`RESTORE_STEP`), before any stage;
+* each stage the run times, as `stage_times` records it, with that entry's seconds and memory
+  figures, the stage's counts (:func:`_stage_counts`, under the summary's own names) and its
+  outcome. A landscape stage with no landscape service installed has no lines;
+* in bucket mode, each save of the run-state bundle (:data:`SAVE_BUNDLE_STEP`), after the publish
+  stage and after the run, and the save of the state files at its end
+  (:data:`SAVE_STATE_FILES_STEP`);
+* during the parse, its progress: a line once it knows how many sources a caselist has, then every
+  :data:`~debate_core.application.caselist.step_lines.PARSE_PROGRESS_INTERVAL_SECONDS`, and one
+  when the caselist's last source is done, each with the sources done and left and the caselists
+  done and left.
+
+Step names and counts only: never a caselist, school, team, tournament, file name or path. A stage
+that fails without raising ends `step_ended` with the outcome `failed`, and one that raises (a
+SIGTERM's cancellation, an expired token) ends `step_failed`. Every line comes before the run's
+result, which the CLI writes once this module has returned.
 """
 
 from __future__ import annotations
@@ -578,6 +605,7 @@ import logging
 import os
 import re
 import shutil
+import time
 from collections.abc import Awaitable, Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
@@ -628,11 +656,22 @@ from debate_core.application.caselist.publish_service import (
     NothingToPublish,
     SourceResult,
 )
+from debate_core.application.caselist.recent_run import RecentRunRecorded
 from debate_core.application.caselist.status_service import (
     CASELIST_DRIFT,
     CaselistStatusService,
     NoCaselistEvidence,
     SnapshotStatus,
+)
+from debate_core.application.caselist.step_lines import (
+    PARSE_PROGRESS_INTERVAL_SECONDS,
+    OpenStep,
+    ParseProgress,
+    SourceProgress,
+    StepEvent,
+    StepLine,
+    logged_step,
+    say_nothing,
 )
 from debate_core.application.caselist.suppression import LocalFallbackSuppressionList, load_suppression_state
 from debate_core.application.caselist_parse import PARSE_FAILURE_RATE_EXCEEDED
@@ -650,6 +689,7 @@ from debate_core.application.errors import (
     reported_error_code,
     reported_error_message,
 )
+from debate_core.application.landscape_restored_copy import LANDSCAPE_RUNBOOK
 from debate_core.application.ports.archive import ArchiveEntry, ArchiveMember
 from debate_core.application.ports.caselist_session import KeychainFailure
 from debate_core.application.ports.caselist_source import (
@@ -686,6 +726,8 @@ __all__ = [
     "BULK_DOWNLOAD_WINDOW",
     "CLOUD_FAILURE_RATE_RUNBOOK",
     "CLOUD_PARSE_STAGE_RUNBOOK",
+    "CLOUD_REFUSED_TOKEN_SECRET_CURE",
+    "CLOUD_REFUSED_TOKEN_SECRET_RUNBOOK",
     "DEFAULT_BULK_DOWNLOADS_PER_DAY",
     "DEFAULT_FULL_ARCHIVE_INTERVAL_DAYS",
     "INBOX_PARTIAL_DIRECTORY",
@@ -693,8 +735,12 @@ __all__ = [
     "OPENEV_DELIVERIES_FILENAME",
     "PARSE_OWED_FILENAME",
     "PENDING_WORK_FILENAME",
+    "RESTORE_STEP",
     "RUN_SUMMARY_SCHEMA_VERSION",
+    "SAVE_BUNDLE_STEP",
+    "SAVE_STATE_FILES_STEP",
     "SKIP_TODAY_SECONDS",
+    "TOKEN_UNREADABLE_CODE",
     "ArchiveReader",
     "ArchiveSelection",
     "CaselistParseStage",
@@ -751,6 +797,7 @@ __all__ = [
     "cloud_parse_cure",
     "decide_full_archives",
     "fix_for",
+    "refused_its_token_secret",
     "full_archive_of_inbox_name",
     "inbox_files",
     "message_for",
@@ -1905,11 +1952,69 @@ class SearchIndexStage(Protocol):
         ...
 
 
+class LandscapeCaselistOutcome(StrEnum):
+    """How the landscape stage ended for one caselist (`v1-e40-t19`)."""
+
+    PUBLISHED = "published"
+    HELD = "held"
+    """Written, and not published: the scan found hits no acceptance covers."""
+    SKIPPED = "skipped"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True, slots=True)
+class LandscapeCaselistReport:
+    """One caselist's landscape report in the weekly run: counts, versions and codes, never a path.
+
+    What the run's details keep of it (:class:`~debate_core.application.sync_runs.LandscapeDetails`),
+    and the held publish's alert reads. :attr:`failure` is the error itself, for the run to word as it
+    words every stage's failure; it is never kept.
+    """
+
+    caselist: str
+    outcome: LandscapeCaselistOutcome
+    reason: str
+    snapshot: date | None = None
+    topic_id: str | None = None
+    taxonomy_version: str | None = None
+    overrides_digest: str | None = None
+    cards: int = 0
+    lookups: int = 0
+    hits: int = 0
+    misses: int = 0
+    """Keys the matcher placed in this run: not cached, or cached under an id that is gone."""
+    cache_entries_restored: int = 0
+    cache_entries_saved: int = 0
+    cache_entries_replaced: int = 0
+    """Entries of a taxonomy version the run moved off, placed again under the new one: never a second
+    placement of the same key."""
+    taxonomy_moves: tuple[str, ...] = ()
+    review_queue_rows: int = 0
+    unaccepted_hits: int = 0
+    files_uploaded: int = 0
+    files_unchanged: int = 0
+    model_calls: int = 0
+    sources_fetched: int = 0
+    """Raw sources fetched from the bucket for the report: those the run's volume lacked."""
+    fetch_seconds: float | None = None
+    """Seconds fetching those sources; None when the stage fetches none (the PM's ruling of 2026-12-03)."""
+    text_caches_seconds: float | None = None
+    """Seconds reading the plan and analytic texts, the refill on a fresh volume (ruling 2's bound)."""
+    placement_seconds: float | None = None
+    """Seconds classifying every key, the cache read and each key placed (:attr:`misses`)."""
+    publish_seconds: float | None = None
+    """Seconds publishing the bundle or holding it."""
+    total_seconds: float | None = None
+    """Seconds for the caselist from its state's restore to its save, every phase above included."""
+    failure: Exception | None = field(default=None, repr=False, compare=False)
+
+
 @dataclass(frozen=True, slots=True)
 class LandscapeStageResult:
-    """What regenerating the argument-landscape reports did (`v1-e32-t05`)."""
+    """What regenerating the argument-landscape reports did (`v1-e32-t05`), by caselist (`v1-e40-t19`)."""
 
     reports_written: int = 0
+    caselists: tuple[LandscapeCaselistReport, ...] = ()
 
 
 class CaselistParseStage(Protocol):
@@ -1923,8 +2028,14 @@ class CaselistParseStage(Protocol):
     copy of the list.
     """
 
-    async def parse_new_sources(self, caselist: str) -> ParsedCaselist:
-        """Parse whatever of `caselist` is not parsed yet, and rebuild its aggregates."""
+    async def parse_new_sources(
+        self, caselist: str, *, progress: SourceProgress | None = None
+    ) -> ParsedCaselist:
+        """Parse whatever of `caselist` is not parsed yet, and rebuild its aggregates.
+
+        `progress`, when given, is told how many sources it will parse, then how many are done after
+        each one: the run's progress lines (`v1-e40-t43`).
+        """
         ...
 
     async def publish(self, caselist: str, version: str) -> PublishedParsedStore:
@@ -1933,7 +2044,12 @@ class CaselistParseStage(Protocol):
 
 
 class LandscapeStage(Protocol):
-    """Landscape regeneration, as this run needs it. Implemented by `v1-e32-t05` when it ships."""
+    """Landscape regeneration, as this run needs it (`v1-e40-t19`).
+
+    Implemented by :class:`~debate_core.application.caselist.landscape_stage.WeeklyLandscapeStage`.
+    It is given only the caselists this run parsed to the end, and reports every outcome, failures
+    included, rather than raising one.
+    """
 
     async def regenerate(self, *, caselists: Sequence[str]) -> LandscapeStageResult: ...
 
@@ -2343,12 +2459,6 @@ class ParseOwed:
         """Clear every entry of `caselist`: its parsed store was just published complete."""
         owed = self.read()
         self._clear(owed, lambda one: one.caselist == caselist)
-
-    def clear_snapshots(self, snapshots: Iterable[PendingSnapshot]) -> None:
-        """Clear the entries of `snapshots`: a removal reached them. Full parses owed stay owed."""
-        reached = frozenset(snapshots)
-        owed = self.read()
-        self._clear(owed, lambda one: isinstance(one, PendingSnapshot) and one in reached)
 
     def _clear(self, owed: ParsesOwed, cleared: Callable[[PendingSnapshot | FullParseOwed], bool]) -> None:
         left = ParsesOwed(
@@ -2811,6 +2921,9 @@ class RunSummary:
     """Of those, the manifests (`v1-e34-t28`): every one of a republish that uploaded a manifest alone."""
 
     reports_written: int = 0
+    landscape: tuple[LandscapeCaselistReport, ...] = ()
+    """The landscape stage's report of each caselist it considered (`v1-e40-t19`); empty when it did not
+    run. The run's details keep it; the summary's JSON does not, so its keys stay as they were."""
     snapshots_imported: tuple[str, ...] = ()
     pending_publish: tuple[str, ...] = ()
     bulk_downloads_allowed: int = 0
@@ -3033,6 +3146,12 @@ class _RunTally:
     objects_published: int = 0
     manifests_published: int = 0
     reports_written: int = 0
+    landscape: tuple[LandscapeCaselistReport, ...] = ()
+    parse_taken_up: list[str] = field(default_factory=lambda: list[str]())
+    """The caselists the parse stage set out to parse in this run (`v1-e40-t19`)."""
+    parse_completed: list[str] = field(default_factory=lambda: list[str]())
+    """Of those, the ones it parsed to the end, under the failure-rate threshold: what the landscape
+    stage reports (`v1-e40-t19`)."""
     snapshots_imported: list[str] = field(default_factory=lambda: list[str]())
     publish_targets: list[PendingSnapshot] = field(default_factory=lambda: list[PendingSnapshot]())
     published: list[PendingSnapshot] = field(default_factory=lambda: list[PendingSnapshot]())
@@ -3065,6 +3184,8 @@ class _RunTally:
     stage_times: list[StageTime] = field(default_factory=lambda: list[StageTime]())
     data_volume: DataVolumeUsage | None = None
     """The fullest reading so far, when the run reads its volume (`v1-e40-t03`)."""
+    on_line: Callable[[StepLine], None] = say_nothing
+    """Where each stage's start and end lines, and the parse's progress lines, go (`v1-e40-t43`)."""
 
     def count_held(self, held_by_request: Mapping[str, int]) -> None:
         for request_id, count in held_by_request.items():
@@ -3213,7 +3334,9 @@ class CaselistSyncService:
         search_index: The search index stage (`v1-e39-t09`), or `None` where none is wired in.
         search_index_turned_off: `caselist.refresh_search_index` is off. The stage is then skipped
             with that setting's name as the reason, and never left out of the run.
-        landscape: Landscape regeneration (`v1-e32-t05`), or `None` — the normal case today.
+        landscape: The weekly landscape stage (`v1-e40-t19`), or `None` where none is wired in.
+        no_landscape: Why none is wired in, the stage's skip reason then: the setting that turned it
+            off, a run outside bucket mode, or a build with no landscape configuration.
         openev_event: The event to file OpenEv files under when their own tags do not say.
         openev_year: The OpenEv release year to list, or `None` for the API's current year.
         bulk_downloads_per_day: The upstream ceiling; never raised above
@@ -3271,6 +3394,7 @@ class CaselistSyncService:
         search_index: SearchIndexStage | None = None,
         search_index_turned_off: bool = False,
         landscape: LandscapeStage | None = None,
+        no_landscape: str | None = None,
         openev_event: Event | None = None,
         openev_year: int | None = None,
         bulk_downloads_per_day: int = DEFAULT_BULK_DOWNLOADS_PER_DAY,
@@ -3321,6 +3445,7 @@ class CaselistSyncService:
         self._search_index = search_index
         self._no_search_index = _SEARCH_INDEX_TURNED_OFF if search_index_turned_off else _NO_SEARCH_INDEX
         self._landscape = landscape
+        self._no_landscape = no_landscape or _NO_LANDSCAPE
         self._openev_event = openev_event
         self._openev_year = openev_year
         self._clock = clock
@@ -3412,8 +3537,12 @@ class CaselistSyncService:
         full_archive: str | None = None,
         owed_for_drift: Collection[PendingSnapshot] = (),
         comparisons_owed: Sequence[PendingSnapshot] = (),
+        on_line: Callable[[StepLine], None] | None = None,
     ) -> RunSummary:
         """One whole pull. Holds the run lock for its duration.
+
+        `on_line` hears each stage's start and end as it happens, and the parse's progress
+        (`v1-e40-t43`; "What it logs as it goes" in the module docstring).
 
         `owed_for_drift` is what earlier runs owed again because the bucket's manifest drifted from
         this machine's, and every run since has still owed; see "What the pending-work file holds"
@@ -3442,7 +3571,9 @@ class CaselistSyncService:
         started = self._clock()
         with RunLock(self._state_dir / LOCK_FILENAME):
             tally = _RunTally(
-                owed_for_drift=frozenset(owed_for_drift), comparisons_owed=tuple(comparisons_owed)
+                owed_for_drift=frozenset(owed_for_drift),
+                comparisons_owed=tuple(comparisons_owed),
+                on_line=on_line or say_nothing,
             )
             fallbacks = self._suppression_fallbacks()
             plan = await self._timed(
@@ -3473,6 +3604,7 @@ class CaselistSyncService:
         *,
         owed_for_drift: Collection[PendingSnapshot] = (),
         comparisons_owed: Sequence[PendingSnapshot] = (),
+        on_line: Callable[[StepLine], None] | None = None,
     ) -> RunSummary:
         """Complete the publishes an earlier run deferred, and the check it was cut short on.
 
@@ -3487,12 +3619,14 @@ class CaselistSyncService:
         because the session expired first (`v1-e34-t28`, the PM's ruling of 2026-10-22). The report
         stage compares exactly those, after what this run publishes, as it compares anything:
         :func:`run_pull` reads them from that run's details, for :meth:`run` as for this. Nothing
-        else is compared again.
+        else is compared again. `on_line` is :meth:`run`'s: its publish and report stages are told.
         """
         started = self._clock()
         with RunLock(self._state_dir / LOCK_FILENAME):
             tally = _RunTally(
-                owed_for_drift=frozenset(owed_for_drift), comparisons_owed=tuple(comparisons_owed)
+                owed_for_drift=frozenset(owed_for_drift),
+                comparisons_owed=tuple(comparisons_owed),
+                on_line=on_line or say_nothing,
             )
             try:
                 selected = f"{len(self._pending.read())} snapshot(s) owed"
@@ -3980,7 +4114,10 @@ class CaselistSyncService:
         tally.record(
             SyncStage.LANDSCAPE,
             StageOutcome.PLANNED if self._landscape is not None else StageOutcome.SKIPPED,
-            "would regenerate the landscape reports" if self._landscape is not None else _NO_LANDSCAPE,
+            "would report each caselist this run parses to the end, place what the landscape cache lacks "
+            "with no model, and publish"
+            if self._landscape is not None
+            else self._no_landscape,
         )
         tally.record(
             SyncStage.REPORT,
@@ -4001,7 +4138,10 @@ class CaselistSyncService:
         self._note_local_copy_only(tally, SyncStage.IMPORT, since=fallbacks)
         await self._timed(SyncStage.PUBLISH, tally, lambda: self._publish_stage(tally))
         if self._after_publish is not None:
-            await self._after_publish()
+            with logged_step(
+                SAVE_BUNDLE_STEP, tally.on_line, monotonic=self._seconds, memory=self._read_memory
+            ):
+                await self._after_publish()
         await self._timed(SyncStage.PARSE, tally, lambda: self._parse_stage(plan, tally))
         await self._timed(SyncStage.SEARCH_INDEX, tally, lambda: self._search_index_stage(plan, tally))
         await self._timed(SyncStage.LANDSCAPE, tally, lambda: self._landscape_stage(plan, tally))
@@ -4013,17 +4153,43 @@ class CaselistSyncService:
 
         By the run's clock, which gives the summary its own start and finish, so a stage's times
         always lie within the run's.
+
+        The stage's start and end are told to the run's `on_line` as they happen (`v1-e40-t43`): the
+        end line with the stage's seconds and memory figures as `stage_times` records them, its
+        counts, and how the stage ended. A stage that raised (a SIGTERM's cancellation, an expired
+        token) ends `step_failed`. A landscape stage with no landscape service installed says nothing.
         """
+        told = stage is not SyncStage.LANDSCAPE or self._landscape is not None
+        if told:
+            tally.on_line(StepLine(StepEvent.STARTED, str(stage)))
         started = self._clock()
+        raised = True
         try:
-            return await work()
+            done = await work()
+            raised = False
+            return done
         finally:
-            tally.stage_times.append(
-                StageTime(
-                    stage=stage, started_at=started, finished_at=self._clock(), memory=self._read_memory()
-                )
+            timed = StageTime(
+                stage=stage, started_at=started, finished_at=self._clock(), memory=self._read_memory()
             )
+            tally.stage_times.append(timed)
             self._read_volume_after(stage, tally)
+            if told:
+                outcome = tally.outcome_of(stage)
+                tally.on_line(
+                    StepLine(
+                        StepEvent.FAILED if raised else StepEvent.ENDED,
+                        str(stage),
+                        timed.duration_seconds,
+                        _stage_counts(stage, tally),
+                        timed.memory,
+                        str(outcome) if outcome is not None else None,
+                    )
+                )
+
+    def _seconds(self) -> float:
+        """The run's clock in seconds, for the lines of the steps that are not stages (`v1-e40-t43`)."""
+        return self._clock().timestamp()
 
     def _read_volume_after(self, stage: SyncStage, tally: _RunTally) -> None:
         """Keep the fullest reading of the data directory's volume, when the run reads it at all."""
@@ -4712,10 +4878,19 @@ class CaselistSyncService:
             publish_only = rebuilt_from_every_copy and self._working_copy_outlives_the_run
             owed.append(ParsedStoreOwed(caselist=caselist, publish_only=publish_only))
 
-        for caselist in caselists:
+        tally.parse_taken_up.extend(caselists)
+        for number, caselist in enumerate(caselists):
             fallbacks = self._suppression_fallbacks()
+            # Counts only, never the caselist's name (`v1-e40-t43`).
+            progress = ParseProgress(
+                tally.on_line,
+                monotonic=self._seconds,
+                memory=self._read_memory,
+                interval=PARSE_PROGRESS_INTERVAL_SECONDS,
+                also={"caselists_done": number, "caselists_left": len(caselists) - number},
+            )
             try:
-                parsed = await self._parse.parse_new_sources(caselist)
+                parsed = await self._parse.parse_new_sources(caselist, progress=progress)
             except Exception as failed:
                 failures.append(self._failure(failed, about=caselist))
                 if publishing:
@@ -4723,6 +4898,8 @@ class CaselistSyncService:
                 continue
             every_copy = self._suppression_fallbacks() == fallbacks
             parsed_caselists.append(parsed)
+            if not parsed.failure_rate_exceeded:
+                tally.parse_completed.append(caselist)
             if parsed.failure_rate_exceeded:
                 failures.append(
                     _StageFailure(
@@ -4853,23 +5030,68 @@ class CaselistSyncService:
         tally.record(SyncStage.SEARCH_INDEX, report.outcome, report.reason)
 
     async def _landscape_stage(self, plan: SyncPlan, tally: _RunTally) -> None:
-        """Regenerate the landscape reports, when that service exists. It does not yet."""
+        """Report each caselist this run parsed to the end, and say why of every other (`v1-e40-t19`).
+
+        A caselist the parse stage did not take up had nothing new; one it took up and did not finish
+        is skipped too, since its report would count a half-parsed week. The stage itself skips, with
+        its own reason, a caselist on no topic or one with no taxonomy yet. A caselist's failure is the
+        stage's, reported with that caselist's code, and never the run's: the run-state bundle was saved
+        after the publish, before this stage began.
+        """
         if self._landscape is None:
-            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, _NO_LANDSCAPE)
+            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, self._no_landscape)
             return
-        if not tally.snapshots_imported:
-            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, "nothing new was imported")
-            return
-        try:
-            result = await self._landscape.regenerate(caselists=plan.caselists)
-        except (DomainError, OSError) as failed:
-            failure = self._failure(failed)
-            tally.fail(SyncStage.LANDSCAPE, failure.sentence, [failure])
-            return
-        tally.reports_written = result.reports_written
-        tally.record(
-            SyncStage.LANDSCAPE, StageOutcome.COMPLETED, f"{result.reports_written} report(s) written"
+        waiting: list[LandscapeCaselistReport] = []
+        ready: list[str] = []
+        for caselist in plan.caselists:
+            if caselist in tally.parse_completed:
+                ready.append(caselist)
+                continue
+            if self._parse is None:
+                reason = f"{caselist}: the parse stage is turned off, so this run parsed nothing to report"
+            elif caselist in tally.parse_taken_up:
+                reason = f"{caselist}'s parse did not finish in this run"
+            else:
+                reason = f"nothing new was imported for {caselist}"
+            waiting.append(
+                LandscapeCaselistReport(
+                    caselist=caselist, outcome=LandscapeCaselistOutcome.SKIPPED, reason=reason
+                )
+            )
+        reported: tuple[LandscapeCaselistReport, ...] = ()
+        if ready:
+            try:
+                result = await self._landscape.regenerate(caselists=ready)
+            except (DomainError, OSError) as failed:
+                failure = self._failure(failed)
+                tally.fail(SyncStage.LANDSCAPE, failure.sentence, [failure])
+                return
+            reported = result.caselists
+            tally.reports_written = result.reports_written
+        order = {caselist: number for number, caselist in enumerate(plan.caselists)}
+        reports = tuple(sorted((*waiting, *reported), key=lambda one: order.get(one.caselist, len(order))))
+        tally.landscape = reports
+        reasons = "; ".join(one.reason for one in reports) or (
+            f"{tally.reports_written} report(s) written" if tally.reports_written else "no caselist to report"
         )
+        failures = [
+            self._failure(one.failure, about=one.caselist)
+            for one in reports
+            if one.outcome is LandscapeCaselistOutcome.FAILED and one.failure is not None
+        ]
+        if any(one.outcome is LandscapeCaselistOutcome.FAILED for one in reports):
+            tally.fail(
+                SyncStage.LANDSCAPE,
+                "; ".join([reasons, *(one.sentence for one in failures)]),
+                failures or [_StageFailure(reasons, (LANDSCAPE_REPORT_NOT_PUBLISHED,), _LANDSCAPE_FIX)],
+                fix=_LANDSCAPE_FIX,
+            )
+        elif tally.reports_written or any(
+            one.outcome is not LandscapeCaselistOutcome.SKIPPED for one in reports
+        ):
+            tally.record(SyncStage.LANDSCAPE, StageOutcome.COMPLETED, reasons)
+        else:
+            tally.record(SyncStage.LANDSCAPE, StageOutcome.SKIPPED, reasons)
 
     async def _report_stage(self, tally: _RunTally) -> None:
         """Confirm in the bucket what this run says it published.
@@ -5377,6 +5599,7 @@ class CaselistSyncService:
             objects_published=tally.objects_published,
             manifests_published=tally.manifests_published,
             reports_written=tally.reports_written,
+            landscape=tally.landscape,
             snapshots_imported=tuple(tally.snapshots_imported),
             pending_publish=tuple(f"{one.caselist} {one.snapshot}" for one in tally.pending_publish),
             bulk_downloads_allowed=tally.bulk_downloads_allowed,
@@ -5420,6 +5643,8 @@ class PullBracket(Protocol):
 
     def watching(self, task: asyncio.Task[object]) -> None: ...
 
+    async def refuse_after_a_recent_run(self) -> None: ...
+
     async def start(
         self, caselists: Sequence[str], *, dry_run: bool, restore_parsed: bool = True
     ) -> None: ...
@@ -5431,6 +5656,31 @@ class PullBracket(Protocol):
     def details(self) -> BucketRunDetails | None: ...
 
     def as_terminated(self, cancelled: asyncio.CancelledError) -> BaseException: ...
+
+
+RESTORE_STEP: Final = "restore"
+"""A bucket-mode run's restore, around :meth:`PullBracket.start`, as its line names it (`v1-e40-t43`)."""
+
+SAVE_BUNDLE_STEP: Final = "save_bundle"
+"""A bucket-mode run's save of the run-state bundle to the bucket: after the publish stage, and after
+the run (`v1-e40-t43`)."""
+
+SAVE_STATE_FILES_STEP: Final = "save_state_files"
+"""A bucket-mode run's save of its state files to the bucket at its end, before the lock is released
+(`v1-e40-t43`)."""
+
+
+def _restore_counts(details: BucketRunDetails | None) -> dict[str, int]:
+    """The restore's counts, from what the run's details record of it: how many, never which."""
+    restored = details.restore if details is not None else None
+    if restored is None:
+        return {}
+    return {
+        "state_files": restored.state_files,
+        "parsed_objects": restored.parsed_objects,
+        "parsed_bytes": restored.parsed_bytes,
+        "parsed_kept": restored.parsed_kept,
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -5457,6 +5707,10 @@ async def run_pull(
     progress: Callable[[str], None],
     full_archive: str | None = None,
     bracket: PullBracket | None = None,
+    on_line: Callable[[StepLine], None] | None = None,
+    monotonic: Callable[[], float] = time.monotonic,
+    memory: Callable[[], MemoryHighWater] = read_memory_high_water,
+    scheduled: bool = False,
 ) -> PulledRun:
     """Run one `caselist pull`: a dry run, a whole run, or `--publish-pending`.
 
@@ -5474,6 +5728,15 @@ async def run_pull(
         bracket: The bucket's run lock and state around the run (:class:`PullBracket`, `v1-e40-t04`).
             It starts inside the monitor, so that a refusal is recorded, and ends after the monitor
             has recorded the run. `None` is local mode without the lock check, as before it.
+        on_line: Hears each step of the run as it starts and ends, and the parse's progress
+            (`v1-e40-t43`; "What it logs as it goes" in the module docstring): in bucket mode the
+            restore and the saves to the bucket, and in every mode each stage of the service.
+        monotonic: Seconds, for the restore's and the saves' lines; the stages' are the run's clock.
+        memory: The memory high-water marks for the restore's and the saves' lines.
+        scheduled: `--scheduled`, which only the weekly schedule passes (`v1-e40-t44`): before the lock,
+            the bracket refuses the run when the bucket's run log records a run started within 24
+            hours (:meth:`PullBracket.refuse_after_a_recent_run`). Never with `dry_run` or
+            `publish_pending`, which the command refuses first. A hand run is never asked.
 
     Raises :class:`NoCaselistsConfigured` when asked to pull no caselist, and whatever the service
     or the monitor raise; the monitor has recorded and announced it first.
@@ -5481,17 +5744,34 @@ async def run_pull(
     record: SyncRunRecord | None = None
     details: SyncRunDetails | None = None
     caselists = _with_requested(caselists, full_archive)
+    emit = on_line or say_nothing
+    restored = False
     task = asyncio.current_task()
     if bracket is not None and task is not None:
         bracket.watching(task)
+
+    def logged(name: str) -> contextlib.AbstractContextManager[OpenStep]:
+        return logged_step(name, emit, monotonic=monotonic, memory=memory)
+
+    async def start(bracket: PullBracket, *, dry_run: bool, restore_parsed: bool = True) -> None:
+        nonlocal restored
+        if not bracket.bucket_mode:
+            # Local mode restores nothing: it only refuses a seeded bucket, so it has no line.
+            await bracket.start(caselists, dry_run=dry_run, restore_parsed=restore_parsed)
+            return
+        with logged(RESTORE_STEP) as restoring:
+            await bracket.start(caselists, dry_run=dry_run, restore_parsed=restore_parsed)
+            restoring.counts.update(_restore_counts(bracket.details()))
+        restored = True
+
     if dry_run:
         # A dry run writes nothing (v1-e34-t02 ac2), so it leaves no run record either.
         if not caselists:
             raise NoCaselistsConfigured
         if bracket is not None:
-            await bracket.start(caselists, dry_run=True)
+            await start(bracket, dry_run=True)
         progress(f"pulling {', '.join(caselists)} (dry run)")
-        summary = await sync_service().run(caselists, dry_run=True, full_archive=full_archive)
+        summary = await sync_service().run(caselists, dry_run=True, full_archive=full_archive, on_line=emit)
     else:
         watching = monitor()
 
@@ -5501,9 +5781,13 @@ async def run_pull(
             try:
                 if not publish_pending and not caselists:
                     raise NoCaselistsConfigured
+                if scheduled and bracket is not None:
+                    # Before the lock, the restore and the sync service: a scheduled pull after a
+                    # recent run takes nothing and calls no provider (`v1-e40-t44`).
+                    await bracket.refuse_after_a_recent_run()
                 if bracket is not None:
                     # The lock and the restore first: the run log read next is the restored one.
-                    await bracket.start(caselists, dry_run=False, restore_parsed=not publish_pending)
+                    await start(bracket, dry_run=False, restore_parsed=not publish_pending)
                 summary = await pulled(
                     # What earlier runs owed again for drift is read from their records (`v1-e34-t26`).
                     watching.snapshots_owed_again_for_drift(),
@@ -5511,7 +5795,10 @@ async def run_pull(
                     # as a drain does (`v1-e34-t28`).
                     watching.comparisons_owed(),
                 )
-                if bracket is not None:
+                if bracket is not None and bracket.bucket_mode:
+                    with logged(SAVE_BUNDLE_STEP):
+                        await bracket.after_run()
+                elif bracket is not None:
                     await bracket.after_run()
                 return summary
             except asyncio.CancelledError as cancelled:
@@ -5525,7 +5812,7 @@ async def run_pull(
             if publish_pending:
                 progress("completing the publishes an earlier run deferred")
                 return await sync_service().publish_pending(
-                    owed_for_drift=owed_for_drift, comparisons_owed=comparisons_owed
+                    owed_for_drift=owed_for_drift, comparisons_owed=comparisons_owed, on_line=emit
                 )
             progress(f"pulling {', '.join(caselists)}")
             return await sync_service().run(
@@ -5533,6 +5820,7 @@ async def run_pull(
                 full_archive=full_archive,
                 owed_for_drift=owed_for_drift,
                 comparisons_owed=comparisons_owed,
+                on_line=emit,
             )
 
         try:
@@ -5543,7 +5831,12 @@ async def run_pull(
                 bucket_run=bracket.details if bracket is not None else lambda: None,
             )
         finally:
-            if bracket is not None:
+            if bracket is not None and restored:
+                # After the monitor has recorded the run, and before the result is written: so the
+                # result stays the last line of the log (`v1-e40-t43`).
+                with logged(SAVE_STATE_FILES_STEP):
+                    await bracket.finish()
+            elif bracket is not None:
                 await bracket.finish()
         summary, record, details = monitored.summary, monitored.record, monitored.details
 
@@ -5641,7 +5934,17 @@ def _and_listed(names: Sequence[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-_NO_LANDSCAPE: Final = "no landscape service is installed (v1-e32-t05 has not shipped)"
+_NO_LANDSCAPE: Final = "no landscape stage is wired into this run"
+"""The landscape stage's skip reason where the composition root gave no reason of its own."""
+
+LANDSCAPE_REPORT_NOT_PUBLISHED: Final = "LANDSCAPE_REPORT_NOT_PUBLISHED"
+"""The code of a caselist whose report was written and not published for a reason other than the scan."""
+
+_LANDSCAPE_FIX: Final = (
+    "Read the run's landscape lines in `caselist runs`, then report the caselist by hand with "
+    + LANDSCAPE_RUNBOOK
+)
+
 _NO_SEARCH_INDEX: Final = (
     "no search index stage is wired in: an environment that names no evidence bucket has none"
 )
@@ -5653,6 +5956,65 @@ _PARSE_FAILED_SO_NO_INDEX: Final = (
     "the parse stage failed in this run, so the index is not rebuilt from what it left; "
     "the previous index stays current"
 )
+
+
+def _stage_counts(stage: SyncStage, tally: _RunTally) -> dict[str, int]:
+    """What a stage's end line counts (`v1-e40-t43`): numbers from the run's tally, never a name.
+
+    The names are the run summary's own where it has the same count, so a stage line and the
+    result read alike.
+    """
+    match stage:
+        case SyncStage.SELECT:
+            return {
+                "archives_seen": len(tally.archives),
+                "archives_wanted": sum(1 for one in tally.archives if one.wanted or one.deferred_by_cap),
+                "archives_deferred": sum(1 for one in tally.archives if one.deferred_by_cap),
+                "openev_seen": len(tally.openev),
+            }
+        case SyncStage.DOWNLOAD:
+            files = (
+                *(file for _, file in tally.downloaded_archives),
+                *(file for _, file in tally.downloaded_openev),
+            )
+            return {
+                "archives_downloaded": len(tally.downloaded_archives),
+                "openev_downloaded": len(tally.downloaded_openev),
+                "downloaded_bytes": sum(file.byte_size for file in files if not file.already_present),
+            }
+        case SyncStage.IMPORT:
+            return {
+                "snapshots_imported": len(tally.snapshots_imported),
+                "files_imported": tally.files_imported,
+                "files_duplicate": tally.files_duplicate,
+                "files_skipped": tally.files_skipped,
+                "blobs_stored": tally.blobs_stored,
+                "held_by_request": sum(tally.held_by_request.values()),
+            }
+        case SyncStage.PUBLISH:
+            return {
+                "objects_published": tally.objects_published,
+                "manifests_published": tally.manifests_published,
+                "pending_publish": len(tally.pending_publish),
+            }
+        case SyncStage.PARSE:
+            return tally.parse.as_json() if tally.parse is not None else {}
+        case SyncStage.SEARCH_INDEX:
+            index = tally.search_index
+            return {"documents": index.documents, "removed": index.removed} if index is not None else {}
+        case SyncStage.LANDSCAPE:
+            return {"reports_written": tally.reports_written}
+        case SyncStage.REPORT:
+            return {"snapshots_confirmed": len(tally.confirmed)}
+        case SyncStage.RETENTION:
+            kept = tally.inbox_retention
+            if kept is None:
+                return {}
+            return {
+                "files_removed": len(kept.removed),
+                "files_kept": len(kept.kept),
+                "bytes_freed": kept.bytes_freed,
+            }
 
 
 def _check_owed(comparisons_owed: Sequence[PendingSnapshot]) -> str:
@@ -6074,7 +6436,7 @@ _TOKEN_MISSING_ON_THIS_MACHINE_FIX: Final = (
 )
 """A run outside bucket mode that found no caselist_token (`v1-e34-t35`), in `v1-e34-t33`'s words."""
 
-_TOKEN_UNREADABLE_CODE: Final = "CASELIST_TOKEN_UNREADABLE"
+TOKEN_UNREADABLE_CODE: Final = "CASELIST_TOKEN_UNREADABLE"
 """The code of the token store's `CaselistTokenUnreadable`, which is an adapter's error this layer
 may not import: told apart by its code, as `caselist runs` tells an expired login by its class name."""
 
@@ -6084,6 +6446,41 @@ _TOKEN_UNREADABLE_ON_THIS_MACHINE_FIX: Final = (
 )
 """A run outside bucket mode whose caselist_token could not be read (`v1-e34-t36`): the error's own
 fix, in `v1-e34-t35`'s words. The logout deletes the record without reading it."""
+
+
+TOKEN_SECRET_READ: Final = "GetSecretValue"
+"""The operation a run's read of its caselist_token secret is refused at (`ManagedSecret.read`): the only
+Secrets Manager read a pull or a backfile import makes, whose refusal is a `StoreAccessDenied` like a
+bucket's (an IAM or a decrypt refusal alike, `v1-e40-t40`)."""
+
+CLOUD_REFUSED_TOKEN_SECRET_RUNBOOK: Final = 'caselist-cloud-run.md, "A run refused its token secret"'
+"""The runbook section a bucket-mode run its token secret refused points to (`v1-e40-t50`)."""
+
+CLOUD_REFUSED_TOKEN_SECRET_CURE: Final = (
+    "send the PM the run's id and its code, STORE_ACCESS_DENIED; the error class is in caselist runs "
+    f"--remote --json ({CLOUD_REFUSED_TOKEN_SECRET_RUNBOOK}); never an IAM or key-policy change by hand"
+)
+"""The fix of a bucket-mode run whose read of its caselist_token secret was refused (`v1-e40-t50`, the PM's
+ruling of 2026-11-14): a person is needed, and the PM is told the code.
+
+The run role's IAM policy, or the token key's policy, no longer lets it read the secret, and no retry and
+no login cures that (`caselist-cloud-run.md`, which says never to change either policy by hand). It names
+the code, `STORE_ACCESS_DENIED`, and where the class is read, never the class itself: no notification
+names an exception's class (`v1-e34-t19`). It is :func:`fix_for`'s answer in bucket mode, so the run's
+details, its notice and the command's output give the same words."""
+
+
+def refused_its_token_secret(error: BaseException) -> bool:
+    """Whether `error` is a refused read of the caselist_token secret, told by its structured `operation`.
+
+    Never by its message: a bucket's refusal is the same class and code, at another operation, and keeps
+    its own words (`v1-e40-t50`).
+    """
+    return (
+        isinstance(error, StoreAccessDenied)
+        and not isinstance(error, LocalStoreAccessDenied)
+        and error.operation == TOKEN_SECRET_READ
+    )
 
 
 def message_for(error: BaseException, *, bucket_mode: bool = False) -> str:
@@ -6096,10 +6493,30 @@ def message_for(error: BaseException, *, bucket_mode: bool = False) -> str:
     (`caselist-cloud-run.md`, "A run refused for an expired login"); the cure is the notice's
     (:data:`~debate_core.application.sync_runs.CLOUD_AUTH_EXPIRED_CURE`) and the command's hint. On the Mac
     the message is the error's own, word for word.
+
+    So for no caselist_token, and one that cannot be read, in bucket mode (`v1-e40-t40`): what is missing
+    (:attr:`CaselistTokenMissing.finding`), or what cannot be read, without the Mac's login, or its logout
+    and then login. Their cure is the command's hint
+    (:data:`~debate_core.application.sync_runs.CLOUD_NO_TOKEN_CURE`).
     """
     if bucket_mode and isinstance(error, CaselistAuthExpired):
         return error.refusal
+    if bucket_mode and isinstance(error, CaselistTokenMissing):
+        return error.finding
+    if bucket_mode and reported_error_code(error) == TOKEN_UNREADABLE_CODE:
+        return _unreadable_token(error)
     return reported_error_message(error)
+
+
+def _unreadable_token(error: BaseException) -> str:
+    """What the token store's `CaselistTokenUnreadable` says before the Mac's logout and login.
+
+    The error is an adapter's, which this layer may not import, so its first clause is said here from
+    its `backend`, in the store's own words (a test keeps the two in step).
+    """
+    backend = getattr(error, "backend", None)
+    where = f"in the {backend} backend " if isinstance(backend, str) and backend else ""
+    return f"the caselist_token stored {where}is not readable"
 
 
 def fix_for(error: BaseException, *, bucket_mode: bool = False) -> str | None:
@@ -6120,9 +6537,15 @@ def fix_for(error: BaseException, *, bucket_mode: bool = False) -> str | None:
     stays as it was. An unreadable caselist_token carries the logout and then the login outside bucket
     mode, and nothing in it, for the same reason (`v1-e34-t36`).
 
+    In bucket mode a refused read of the caselist_token secret carries the escalation to the PM
+    (:data:`CLOUD_REFUSED_TOKEN_SECRET_CURE`, `v1-e40-t50`): no retry and no login cures it. On the Mac it
+    is the bucket's refusal it has always been.
+
     Public because the run monitor asks the same question of an error that ended a run before any
     stage could record it (`v1-e34-t19`): that run's notification carries the same fix.
     """
+    if bucket_mode and refused_its_token_secret(error):
+        return CLOUD_REFUSED_TOKEN_SECRET_CURE
     if isinstance(error, LocalStoreAccessDenied):
         return (
             f"This machine refused {error.resource}: check that this user can read and write it, "
@@ -6139,9 +6562,12 @@ def fix_for(error: BaseException, *, bucket_mode: bool = False) -> str | None:
         return error.cloud_fix if bucket_mode else error.fix
     if isinstance(error, KeychainFailure):
         return error.hint
+    if isinstance(error, RecentRunRecorded):
+        # The run it found and the cure, a hand run (`v1-e40-t44`, the PM's ruling 4).
+        return error.hint
     if isinstance(error, CaselistTokenMissing) and not bucket_mode:
         return _TOKEN_MISSING_ON_THIS_MACHINE_FIX
-    if reported_error_code(error) == _TOKEN_UNREADABLE_CODE and not bucket_mode:
+    if reported_error_code(error) == TOKEN_UNREADABLE_CODE and not bucket_mode:
         return _TOKEN_UNREADABLE_ON_THIS_MACHINE_FIX
     return None
 

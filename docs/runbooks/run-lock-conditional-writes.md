@@ -42,6 +42,17 @@ written. Whether that deserves a statement of its own is a question for the PM
 a writer that reads the current entity tag and writes over it with `If-Match`: that is a
 compare-and-swap, and the policy cannot tell a holder from a tool that read first.
 
+**Nor does it cover the state files** under `reports/sync/state/` and `reports/sync/landscape/`,
+which the run writes blind. What kept writing them, and the lock, from a laptop was `store sync`: a
+`--pull` copied everything under `reports/sync/` into the data directory's `objects/`, and a later
+`--push --apply` sent the copies back, the state files over the cloud run's and the lock into this
+deny. Since `v1-e40-t27` `store sync` never moves anything under `reports/sync/`, either way and in
+either mode, and its table says how many objects it left there on a `RUN LOCK AND STATE` line. A copy
+an older pull left under `<data_dir>/objects/reports/sync/` is read by nothing, and stays where it is.
+A test in `debate_core` (`test_run_lock_key_is_the_bucket_policys.py`) reads `main.tf` as text and
+fails when `run_lock_key` and the code's `RUN_LOCK_KEY` differ, or when the deny's resource stops
+naming `local.run_lock_key`, so the deny cannot go on guarding a key nothing writes.
+
 ## When
 
 * **After `v1-e40-t07` has merged into `dev`.** Plan and apply from a checkout on `origin/dev`, never
@@ -363,6 +374,16 @@ The same blocks with `ENVIRONMENT=prod` set in the first block, after the PM's w
 the pilot's next promotion: [Before you start](#before-you-start), steps 1 to 4, and the record. Prod's
 plan names `arn:aws:s3:::debate-prod-evidence-a7508de8/reports/sync/run-lock.json`. Step 5 is dev's
 alone, and step 6 has nothing to read in prod.
+
+**Prod already has the deny.** The statement was on `main` at `3f82761` (promotion #810), and that
+promotion's prod apply of 2026-11-03 left a plan reading `No changes.`
+([evidence-search.md, step 11](evidence-search.md#step-11--prod)). So step 2's plan check cannot
+print `PLAN OK` in prod: there is no policy change left to plan. The prod pass is step 1's probe
+alone, with `ENVIRONMENT=prod`, run from a checkout of `main`, not `origin/dev`. It should answer as
+step 4 does, with prod's absent lock: `lock: absent`, `(BadDigest)`, `(AccessDenied) explicit deny
+in a resource-based policy`, `(NoSuchKey)`, `lock unchanged: absent`. A `(BadDigest)` on request 2
+means the deny is not there: tell the PM, and plan from a checkout of `main`
+([dev-to-main-promotion.md](dev-to-main-promotion.md)).
 
 ## The record
 

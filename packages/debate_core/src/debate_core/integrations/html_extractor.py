@@ -40,14 +40,19 @@ from __future__ import annotations
 import codecs
 import re
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from importlib.metadata import version
 from typing import Any, Final, cast
 from urllib.parse import urljoin
 
+import htmldate  # pyright: ignore[reportMissingTypeStubs]
+import lxml.html
 import trafilatura
 from lxml import etree
 from readability import Document as ReadabilityDocument  # pyright: ignore[reportMissingTypeStubs]
 
+from debate_core.domain.enums import CitationFieldSource
+from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.extraction import (
     DocumentKind,
@@ -59,11 +64,18 @@ from debate_core.retrieval.extraction import (
     UnsupportedContentType,
     UnverifiedMetadataHints,
     document_kind,
+    document_kind_of,
 )
 from debate_core.retrieval.fetch_types import FetchResult
 from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_types
 
-__all__ = ["DEFAULT_MAX_BYTES", "DEFAULT_MINIMUM_CHARACTERS", "HTML_RULES_VERSION", "TrafilaturaExtractor"]
+__all__ = [
+    "DEFAULT_MAX_BYTES",
+    "DEFAULT_MINIMUM_CHARACTERS",
+    "HTML_RULES_VERSION",
+    "HtmlDateReader",
+    "TrafilaturaExtractor",
+]
 
 PRIMARY_NAME: Final = "trafilatura"
 FALLBACK_NAME: Final = "readability-lxml"
@@ -174,11 +186,14 @@ def _length(paragraphs: tuple[str, ...]) -> int:
 
 
 def _decode(fetched: FetchResult) -> str:
-    body = fetched.body
+    return _decode_body(fetched.body, fetched.content_type)
+
+
+def _decode_body(body: bytes, content_type: str | None) -> str:
     for bom, encoding in _BOMS:
         if body.startswith(bom):
             return _strict_decode(body[len(bom) :], encoding)
-    declared = _HEADER_CHARSET.search(fetched.content_type or "")
+    declared = _HEADER_CHARSET.search(content_type or "")
     meta = _META_CHARSET.search(body[:2048])
     label = (declared[1] if declared else meta[1].decode("ascii") if meta else "utf-8").lower()
     return _strict_decode(body, "cp1252" if label in _WINDOWS_1252_LABELS else label)
@@ -378,3 +393,52 @@ def _canonical(tree: HtmlElement, final_url: str) -> str | None:
         if "canonical" in (link.get("rel") or "").lower().split() and (link.get("href") or "").strip():
             return urljoin(final_url, (link.get("href") or "").strip())
     return None
+
+
+class HtmlDateReader:
+    """A web page's original publication date as htmldate finds it (v1-e09-t20): the
+    :class:`~debate_core.application.ports.page_metadata.PageMetadataReader` for pages.
+
+    htmldate reads the page's elements for a date the harvester's sources do not state: a `<time>`
+    outside any byline, an element classed as a date, a date in the URL. It is asked for the original
+    date, with its fast search only (the extensive search's one extra answer on the golden pages was
+    wrong), and for no date after the day the page was retrieved, so a replay gives the same answer on
+    any later day. It is handed the page already decoded and parsed, never a string, because it
+    downloads a string that starts with "http".
+
+    The date is a heuristic day; `raw` names htmldate, its version and the date. A page that is not
+    HTML, does not decode, or that htmldate cannot read gives no candidate and no error. htmldate may
+    take a page's modified date when the page states no published date in its metadata.
+    """
+
+    def read(
+        self, raw: bytes, *, content_type: str | None, retrieved_url: str, retrieved_at: datetime
+    ) -> CitationCandidates:
+        try:
+            if document_kind_of(raw, content_type) is not DocumentKind.HTML:
+                return CitationCandidates()
+            markup = _XML_DECLARATION.sub("", _decode_body(raw, content_type))
+            tree = lxml.html.document_fromstring(  # pyright: ignore[reportUnknownMemberType]
+                markup.encode("utf-8"), parser=lxml.html.HTMLParser(encoding="utf-8")
+            )
+            found = htmldate.find_date(
+                tree,
+                url=retrieved_url,
+                original_date=True,
+                extensive_search=False,
+                outputformat=_HTMLDATE_FORMAT,
+                max_date=retrieved_at.date().isoformat(),
+            )
+        except Exception:
+            # Every failure here costs a candidate, never the cite: htmldate and lxml raise their own.
+            return CitationCandidates()
+        if not isinstance(found, str):
+            return CitationCandidates()
+        stated = datetime.strptime(found, _HTMLDATE_FORMAT).replace(tzinfo=UTC)
+        return CitationCandidates(
+            published_at=(Harvested(stated, CitationFieldSource.HEURISTIC, f"{_HTMLDATE}: {found}"),)
+        )
+
+
+_HTMLDATE_FORMAT: Final = "%Y-%m-%d"
+_HTMLDATE: Final = f"htmldate {version('htmldate')}"

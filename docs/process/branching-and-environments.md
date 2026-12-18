@@ -40,8 +40,8 @@ dev is the pre-production validation environment.)
 | **V1 (CLI, v1.0–v1.3)** | Pre-release build `vX.Y.Z-dev.N` published as a GitHub pre-release; installed with `uv tool install` from the pre-release tag; `DEBATE_ENV=dev` uses a separate data dir and dev provider/model config | Stable tagged release `vX.Y.Z` the team installs; `DEBATE_ENV=prod` |
 | **V2+ (AWS)** | Separate AWS account/state (`infrastructure/envs/dev`), dev Cognito pool, dev domain | `infrastructure/envs/prod`, prod Cognito pool, prod domain |
 | Data | Cloud dev (V2+): synthetic/test accounts and scrubbed fixtures only — **never real student data**. V1 dev channel: runs on the tester's own machine against public sources; nothing leaves it | Real users (students may be minors — §14) |
-| Model spend | $2 a day and $50 a month; replay router where possible | $1.50 a day and $50 a month (E19 sets production quotas) |
-| Deploy | Automatic on merge to `dev` | Automatic on merge to `main`, **after** the `production` environment approval |
+| Model spend | $100 a month, a day up to what the month has accrued, under a $10 backstop; replay router where possible | $100 a month, a day up to what the month has accrued, under a $10 backstop (E19 sets production quotas) |
+| Deploy | V1: the dev pre-release builds on merge to `dev`; every AWS deploy is the operator's command. V2+ plan (`v2-e12-t07`): automatic on merge to `dev` | V1: nothing deploys on a merge to `main`; the operator plans and applies prod, deploys the site and the search function, and cuts the stable tag ([dev-to-main-promotion.md](../runbooks/dev-to-main-promotion.md)). V2+ plan (`v2-e12-t07`): automatic on merge to `main`, **after** the `production` environment approval |
 
 ## What "validated in dev" means
 
@@ -56,7 +56,10 @@ A promotion PR (`dev` → `main`) can merge only when **all** of these hold:
    release — any task that changes a user-facing surface adds or updates its smoke checks
    (`tests/smoke/`, and `tests/smoke/cloud/` from V2), and says so in its spec;
    [tests/smoke/README.md](../../tests/smoke/README.md#adding-a-smoke-check) says how.
-4. **Evaluation gates** (from v1.3): prompt/model changes pass their promotion evals.
+4. **Evaluation gates** (from v1.3): prompt/model changes pass their promotion evals. The
+   `prompt-promotion` check (v1-e09-t04) compares the candidate's committed golden replay report
+   with the one main promotes, under main's thresholds; it passes trivially when no prompt or model
+   configuration changed ([runbook](../runbooks/prompt-promotion.md)).
 5. **Your approval**: Charlie signs off the promotion checklist on the PR, and (V2+) approves the
    `production` GitHub Environment deployment.
 
@@ -272,6 +275,10 @@ Added as the tasks land:
   create and approve pull requests**, which `back-merge.yml` needs to open its pull request.
 * `v1-e01-t10-validate-dev-gate` → require the `validate-dev` commit status on `main`, from the
   GitHub Actions source (see [validate-dev](#validate-dev-the-status-protect-main-requires)).
+* `v1-e09-t04-prompt-promotion-gate` → require `prompt-promotion` on `main`, once the PM has read
+  its demonstration runs ([runbook](../runbooks/prompt-promotion.md#making-the-check-required)). The
+  `coach-approved` label, which only Charlie applies, lets one promotion change the evaluation
+  thresholds beside a card prompt or model.
 * `v2-e12-t07-promotion-pipeline` → `development` / `production` GitHub Environments with
   branch-scoped deploy rules and Charlie as required reviewer on `production`.
 
@@ -364,11 +371,24 @@ setting `DEBATE_CASELIST__API_ENABLED=false` in its environment. Editing `config
 does not reach it. Dev and prod never share a data directory (`~/.debate-research/dev` and `…/prod`)
 or a model-routing file (`config/model_routing.dev.yaml` routes to cheaper models).
 
-**Model spend.** The coach's ceiling is **$50 a month** of model spend across dev and prod
-(`MONTHLY_MODEL_BUDGET_CEILING_USD`, 2026-10-27), and no committed budget is above it. Both
-profiles set `models.budget_usd_monthly = 50.0`, a calendar month in America/Chicago, because only
-one environment calls models today; the AWS Budgets alarm (`v1-e05-t16`) watches the account's real
-total, which no one machine's usage log sees. The dev budget is capped at **$2/day**
-(`DEV_DAILY_BUDGET_CAP_USD`), the capped landscape sample's allowance (the PM's ruling of
-2026-10-27). Prod's is **$1.50/day**, the $50 over thirty days, rounded down. Dev's daily limit is
-above prod's on purpose: dev is where the first live pass runs (`v1-e05-t15`).
+**Model spend.** The coach's ceiling is **$100 a month** of model spend **in each profile**, dev
+and prod (`MONTHLY_MODEL_BUDGET_CEILING_USD`, the coach's decision of 2026-12-03, `v1-e05-t21`), and
+no committed budget is above it. Both profiles set `models.budget_usd_monthly = 100.0`, a calendar
+month in America/Chicago. The account's total is two profiles' worth, **$200 a month**, and that is
+what the AWS Budgets alarm (`v1-e05-t16`, `modules/model_spend_budget`) watches: what AWS bills,
+which no one machine's usage log sees. The alarm notifies and never stops spend; the usage log's
+monthly limit is what refuses a call.
+
+**A day may spend what the month has accrued** (`v1-e05-t22`, the PM's ruling of 2026-12-03). By
+day d of an N-day month in America/Chicago, the month's spend may reach `budget_usd_monthly x d / N`,
+so days that spend less carry the rest forward: $3.23 on 1 October, $56.67 on 17 September, the whole
+$100 on a month's last day. Each profile keeps a fixed **$10/day backstop**, `models.budget_usd_daily
+= 10.0` (`DAILY_BUDGET_BACKSTOP_USD`), on the machine's local day, so a runaway command late in a
+month cannot spend the carried balance in one day; `--max-cost` still caps one run. The budget guard
+admits a call only while all four hold, with the call's ceiling and the calls in flight counted: the
+run's limit, the day's backstop, the month and the month-to-date allowance, checked in that order, and
+a refusal names the limit that held (`per-run`, `per-day`, `per-month`, `month-to-date`) with the
+accrued allowance, the month's spend and the backstop. `debate-research usage` shows the same
+figures and, for today, what remains under each. An operator override such as
+`DEBATE_MODELS__BUDGET_USD_DAILY=5` still sets the backstop for that command. The fixed caps this
+replaced, dev's $2 and prod's $3 a day, held a month to about $62 and $93.

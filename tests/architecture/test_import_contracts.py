@@ -38,6 +38,8 @@ HTTP_CLIENT = "The HTTP client stays inside the adapters that talk HTTP"
 KEYCHAIN = "The keychain library stays inside debate_core.integrations.opencaselist"
 CLI_HTTP_CLIENT = "The CLI reaches httpx and keyring only through debate_core.integrations"
 DELIVERY_AWS_SDK = "The CLI and the API reach the AWS SDK only through debate_core.integrations"
+CLAUDE_SDK = "The Claude SDK stays inside debate_core.integrations.claude_platform"
+DELIVERY_CLAUDE_SDK = "The CLI and the API reach the Claude SDK only through debate_core.integrations"
 DOCUMENT_LIBRARIES = "Document libraries stay inside debate_core.integrations.docx_parser"
 CLI_DOCUMENT_LIBRARIES = "The CLI reaches lxml only through debate_core.integrations.docx_parser"
 API_DOCUMENT_LIBRARIES = "The API reaches lxml only through debate_core.integrations"
@@ -78,6 +80,17 @@ VIOLATIONS = [
     # direct form of the rule: a route or page importing the SDK itself.
     Violation("debate_api.boundary_probe", "import boto3", DELIVERY_AWS_SDK),
     Violation("debate_api.routes_probe", "from botocore.exceptions import ClientError", DELIVERY_AWS_SDK),
+    # The Anthropic SDK and its HTTP client only in the Claude adapter (v1-e05-t23), even by a chain:
+    # the router factory reaching for the adapter itself is the indirect case.
+    Violation("debate_core.application.boundary_probe", "import anthropic", CLAUDE_SDK),
+    Violation("debate_core.integrations.bedrock.boundary_probe", "import httpx2", CLAUDE_SDK),
+    Violation(
+        "debate_core.integrations.models.boundary_probe",
+        "from debate_core.integrations.claude_platform import router",
+        CLAUDE_SDK,
+    ),
+    Violation("debate_cli.commands.boundary_probe", "import anthropic", DELIVERY_CLAUDE_SDK),
+    Violation("debate_api.routes_probe", "from anthropic import AsyncAnthropic", DELIVERY_CLAUDE_SDK),
     Violation("debate_core.domain.boundary_probe", "import httpx", HTTP_CLIENT),
     Violation("debate_core.testing.boundary_probe", "import keyring", KEYCHAIN),
     # httpx and keyring are separate extras since v1-e04-t02 (PM ruling 2026-10-21): an HTTP adapter

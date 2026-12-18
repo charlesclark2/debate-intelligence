@@ -29,6 +29,18 @@ dependencies = [
     # the release that fixed quadratic-time encoding of crafted input (CVE-2024-3651), and the hosts
     # it encodes here come from untrusted links.
     "idna>=3.7",
+    # The landscape pages' Markdown cut and render (v1-e32-t57): debate_core.arguments.landscape.pages,
+    # moved from debate_api so the report's page-size check measures the bytes the search pilot sends,
+    # from one code path. CommonMark with its table rule, raw HTML off. MIT. The version debate_api
+    # declares, which uv.lock already holds (4.2.0).
+    "markdown-it-py>=4.0",
+    # The IANA time zone database (v1-e41-t28): settings resolve daily.time_zone through zoneinfo, and
+    # budget, backfile_import and search_index_prune resolve America/Chicago at import. zoneinfo
+    # reads the system's database first and falls back to this package, which the lock carried only
+    # on Windows (through tzlocal), so an image without /usr/share/zoneinfo would fail at import.
+    # Data only, no code that runs. Apache-2.0 (the IANA data itself is public domain). The floor
+    # is the version uv.lock already held when this was added.
+    "tzdata>=2026.5",
 ]
 
 # boto3 is optional on purpose. The domain and application layers never import it — the
@@ -41,6 +53,14 @@ dependencies = [
 [project.optional-dependencies]
 aws = [
     "boto3>=1.35",
+]
+# The Claude router (v1-e05-t23): debate_core.integrations.claude_platform calls Claude on Claude
+# Platform on AWS through the Anthropic SDK's AnthropicAWS client, which signs with SigV4 and so needs
+# its own `aws` extra (botocore), and on the first-party Claude API through its Anthropic client. Only
+# that adapter imports it (the import-linter contracts in the workspace root enforce that). Its own
+# extra, so a missing SDK is reported as `claude` whichever provider a route names.
+claude = [
+    "anthropic[aws]>=2.20",
 ]
 # The debate .docx parser (v1-e31-t03) reads WordprocessingML with lxml, which is the only XML
 # parser that can be built with entity resolution, DTD loading and network access all switched
@@ -83,8 +103,11 @@ feeds = [
 # `uv sync --all-packages --extra extraction`, or `pip install debate-core[extraction]`. trafilatura
 # brings lxml, which the `docx` extra names; it is not repeated here, so that each distribution
 # belongs to one extra. trafilatura is Apache-2.0 from 1.8.0 (GPL before), hence the floor. pypdf 6.0
-# is the release that caps how far one FlateDecode stream may expand (CVE-2025-55197).
+# is the release that caps how far one FlateDecode stream may expand (CVE-2025-55197). htmldate reads a
+# page's publication date for its cite (v1-e09-t20); trafilatura already brings it, and it is named
+# here because the HTML extractor imports it directly, at the version the cite eval measured.
 extraction = [
+    "htmldate>=1.11",
     "pypdf>=6.0",
     "readability-lxml>=0.8.1",
     "trafilatura>=2.0",

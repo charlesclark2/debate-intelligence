@@ -148,7 +148,7 @@ from __future__ import annotations
 import functools
 import os
 import sys
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import TracebackType
@@ -160,6 +160,8 @@ from debate_core.application.aff_assignment import AffAssignmentService
 from debate_core.application.analytic_texts import AnalyticTextService
 from debate_core.application.article_fetch import ArticleFetch, Closeable
 from debate_core.application.article_service import ArticleService
+from debate_core.application.batch_cut_service import BatchCutService, SpendTally
+from debate_core.application.budget import BudgetRun, RunSpend
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_service import CardService
 from debate_core.application.caselist.bucket_run import BucketRun
@@ -170,6 +172,15 @@ from debate_core.application.caselist.evidence_listing import (
 )
 from debate_core.application.caselist.import_service import CaselistImportService, EarlierManifestDigests
 from debate_core.application.caselist.inbox_purge import CaselistInbox
+from debate_core.application.caselist.landscape_stage import (
+    LANDSCAPE_NEEDS_BUCKET_MODE,
+    LANDSCAPE_TURNED_OFF,
+    NO_LANDSCAPE_CONFIGURATION,
+    HandReport,
+    WeeklyLandscapeStage,
+    fetch_raw_sources,
+)
+from debate_core.application.caselist.landscape_state import LandscapeBucketState, LandscapeStateLayout
 from debate_core.application.caselist.later_manifests import LaterManifests
 from debate_core.application.caselist.openev_import_service import OpenEvImportService
 from debate_core.application.caselist.parse_workers import ProcessPoolParseRunner
@@ -213,6 +224,25 @@ from debate_core.application.caselist_sync import (
     why_no_search_index_stage,
 )
 from debate_core.application.citation_service import CitationService
+from debate_core.application.claim_reading import ClaimReader
+from debate_core.application.crs_catalog import CrsCatalogRefreshing
+from debate_core.application.daily_preset_config import (
+    DAILY_PRESETS_PATH,
+    DailyPresetError,
+    PresetReferences,
+    check_daily_presets,
+    load_daily_presets,
+)
+from debate_core.application.digest_seen_set import FileDigestSeenStore
+from debate_core.application.digest_service import DigestService
+from debate_core.application.digest_templates import (
+    DAILY_TEMPLATES_PATH,
+    DigestExpansionStage,
+    DigestTemplateError,
+    DigestTemplates,
+    check_digest_templates,
+    load_digest_templates,
+)
 from debate_core.application.environment_data_dirs import profile_data_dir
 from debate_core.application.evidence_profiles import (
     MODEL_PROFILE_SETTING,
@@ -234,11 +264,13 @@ from debate_core.application.federated_ranking import (
 )
 from debate_core.application.federated_search import FederatedSearchService, SearchTopics
 from debate_core.application.federated_search_articles import ArticleMatchingStage
-from debate_core.application.federated_search_types import StagesInOrder
+from debate_core.application.federated_search_types import SearchStage, StagesInOrder
+from debate_core.application.feed_history_seed import FeedHistorySeeding
 from debate_core.application.file_build_service import FileBuildService
 from debate_core.application.file_publish_service import FilePublishService
 from debate_core.application.file_quality_service import FileQualityService
 from debate_core.application.file_suggest_service import FileSuggestService
+from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID, BlockClassificationStage
 from debate_core.application.landscape_model_evaluation import LandscapeModelEvaluationService
 from debate_core.application.landscape_model_stage import (
     CLASSIFICATION_TASK_CLASS,
@@ -252,6 +284,7 @@ from debate_core.application.plan_texts import PlanTextService
 from debate_core.application.ports.archive import ArchiveEntry
 from debate_core.application.ports.caller_identity import CallerIdentity
 from debate_core.application.ports.card_edit_log import CardEditEntry
+from debate_core.application.ports.classification_store import NO_MODEL
 from debate_core.application.ports.evidence_store import EvidenceObjectStore, ObjectKey
 from debate_core.application.ports.model_router import ModelRouter, RoutingConfigError
 from debate_core.application.ports.notifier import Notifier, NullNotifier
@@ -289,7 +322,9 @@ from debate_core.application.sync_runs import (
 from debate_core.application.tub.accounts import AccountAdministration
 from debate_core.application.verify_manifest import VerifyManifest
 from debate_core.domain import new_id
+from debate_core.domain.argument_taxonomy import ArgumentTaxonomy
 from debate_core.domain.caselist import Event
+from debate_core.domain.daily_preset import DailyPresets
 from debate_core.domain.model_contracts import ModelProvider, TaskClass
 from debate_core.evidence.format_profile import (
     FORMAT_PROFILES_DIRECTORY,
@@ -301,6 +336,7 @@ from debate_core.retrieval.extraction import ContentTypeDispatcher
 
 if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see the factories
     from mypy_boto3_s3.client import S3Client
+    from pydantic import BaseModel, JsonValue
 
     from debate_core.application.caselist.backfile_import import BackfileImportService
     from debate_core.application.caselist.backfile_survey import BackfileSurvey
@@ -308,10 +344,19 @@ if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see 
         OpenEvMetadataReimportInBucket,
     )
     from debate_core.application.caselist_login import ScheduledLogin, SecretText, TabroomPasswordSecret
+    from debate_core.application.cite_choice import CiteChooser
+    from debate_core.domain.model_contracts import (
+        EmbeddingResponse,
+        ModelParams,
+        ModelPrompt,
+        ModelResponse,
+        RerankResponse,
+    )
     from debate_core.integrations.discovery.feed_config import FeedConfig
     from debate_core.integrations.discovery.registry import ProviderRegistry
     from debate_core.integrations.docx_parser import DebateDocxParser
     from debate_core.integrations.local import SqliteDatabase
+    from debate_core.integrations.models.errors import MissingFixtureError
     from debate_core.integrations.models.model_mode import ModelMode
     from debate_core.integrations.models.prompt_registry import PromptRegistry
     from debate_core.integrations.models.record_replay import CassetteDirectory
@@ -325,6 +370,7 @@ __all__ = [
     "LOCAL_OWNER_ID",
     "SERVICE_NAMES",
     "CardCutting",
+    "DailyDigesting",
     "EvidenceStoreNotConfigured",
     "ServiceContainer",
     "Settings",
@@ -346,6 +392,7 @@ SERVICE_NAMES: Final[tuple[str, ...]] = (
     "caselist_sync_history",
     "caselist_sync_monitor",
     "caselist_token_store",
+    "daily_digesting",
     "discovery_providers",
     "evidence_profile_check",
     "evidence_sync",
@@ -455,6 +502,61 @@ class FederatedSearching:
         await self._providers.aclose()
 
 
+DAILY_SEEN_DIRECTORY: Final = Path("daily") / "seen"
+"""Where each daily preset's seen-set is kept, in the data directory (`v1-e08-t07`): one
+`<preset>.json` per preset, never in the repository or a bucket (the PM's ruling of 2026-11-09)."""
+
+
+class DailyDigesting:
+    """What `daily` runs: the digest service over providers built for one preset's feed topics
+    (`v1-e08-t07`). An async context manager, like :class:`FederatedSearching`: leaving the block
+    closes every provider."""
+
+    def __init__(self, *, service: DigestService, providers: Closeable) -> None:
+        self.service = service
+        self._providers = providers
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        await self._providers.aclose()
+
+
+class BatchCutting:
+    """What `search --auto-cut` runs after the search: the batch over `fetch`'s and `cut`'s services
+    (`v1-e08-t06`), the exporter and the format profiles.
+
+    An async context manager, like :class:`CardCutting`: leaving the block closes the fetcher's HTTP
+    client and the citation service's Crossref client.
+    """
+
+    def __init__(self, *, service: BatchCutService, fetching: ArticleFetch, cutting: CardCutting) -> None:
+        self.service = service
+        self.export = cutting.export
+        self.profiles = cutting.profiles
+        """The format profiles a bundle can be written in, by name."""
+        self._fetching = fetching
+        self._cutting = cutting
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        async with self._fetching, self._cutting:
+            pass
+
+
 class _NoCardEditsYet:
     """The card edit log while no command edits a card: it holds no entries, and refuses one.
 
@@ -506,6 +608,116 @@ def _committed_format_profiles() -> dict[str, ResolvedFormatProfile]:
         return load_format_profiles(directory)
     except FormatProfileError as error:
         raise ConfigurationError(str(error), field=str(FORMAT_PROFILES_DIRECTORY)) from error
+
+
+def _card_select_version(settings: Settings, registry: PromptRegistry) -> str:
+    """The card.select version `cut` selects with: dev's `models.card_select_version` when it is set, and
+    otherwise :data:`~debate_core.application.card_selection.CARD_SELECT_VERSION`, the version
+    config/promoted.yaml pins, which prod always runs (its settings refuse the other) (`v1-e09-t16`).
+
+    A version no prompt file registers is refused here, before anything is fetched or asked.
+    """
+    from debate_core.application.card_selection import CARD_SELECT_VERSION
+    from debate_core.evidence.selection_contract import CARD_SELECT_PROMPT_ID
+    from debate_core.integrations.models.errors import UnknownPromptError
+
+    configured = settings.models.card_select_version
+    if configured is None:
+        return CARD_SELECT_VERSION
+    try:
+        registry.get(CARD_SELECT_PROMPT_ID, configured)
+    except UnknownPromptError as error:
+        raise ConfigurationError(
+            f"invalid configuration: models.card_select_version names {CARD_SELECT_PROMPT_ID}@{configured}, "
+            f"which no prompt file registers: {error}",
+            field="models.card_select_version",
+        ) from error
+    return configured
+
+
+def _card_select_typed_version(settings: Settings, registry: PromptRegistry) -> str | None:
+    """The card.select version a cut whose type is known selects with: dev's
+    `models.card_select_typed_version`, or None, and then no cut sends a type (`v1-e09-t17`, the PM's
+    ruling Q18 A). Prod's settings refuse it.
+
+    A version no prompt file registers, or one that reads no card type, is refused here, before anything
+    is fetched or asked.
+    """
+    from debate_core.application.card_selection import CARD_TYPE_FROM_VERSION, takes_card_type
+    from debate_core.evidence.selection_contract import CARD_SELECT_PROMPT_ID
+    from debate_core.integrations.models.errors import UnknownPromptError
+
+    configured = settings.models.card_select_typed_version
+    if configured is None:
+        return None
+    try:
+        registry.get(CARD_SELECT_PROMPT_ID, configured)
+    except UnknownPromptError as error:
+        raise ConfigurationError(
+            "invalid configuration: models.card_select_typed_version names "
+            f"{CARD_SELECT_PROMPT_ID}@{configured}, "
+            f"which no prompt file registers: {error}",
+            field="models.card_select_typed_version",
+        ) from error
+    if not takes_card_type(configured):
+        raise ConfigurationError(
+            "invalid configuration: models.card_select_typed_version names "
+            f"{CARD_SELECT_PROMPT_ID}@{configured}, "
+            f"which reads no card type; {CARD_TYPE_FROM_VERSION} is the first version that does",
+            field="models.card_select_typed_version",
+        )
+    return configured
+
+
+def _cite_chooser(
+    settings: Settings, registry: PromptRegistry, guard: StructuredOutputGuard
+) -> CiteChooser | None:
+    """The cite.choose step `cut` asks for a cite (`v1-e09-t20`): only when dev's
+    `models.cite_choose_version` is set, at that version, a draft included; otherwise None, and every cite
+    is the harvested one, as prod's always is (its settings refuse the version).
+
+    A version no prompt file registers is refused here, before anything is fetched or asked.
+    """
+    from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, CiteChooser
+    from debate_core.integrations.models.errors import UnknownPromptError
+
+    configured = settings.models.cite_choose_version
+    if configured is None:
+        return None
+    try:
+        registry.get(CITE_CHOOSE_PROMPT_ID, configured)
+    except UnknownPromptError as error:
+        raise ConfigurationError(
+            f"invalid configuration: models.cite_choose_version names {CITE_CHOOSE_PROMPT_ID}@{configured}, "
+            f"which no prompt file registers: {error}",
+            field="models.cite_choose_version",
+        ) from error
+    return CiteChooser(guard=guard, prompt_version=configured)
+
+
+def _card_markup_version(settings: Settings, registry: PromptRegistry) -> str:
+    """The card.markup version `cut` marks up with: dev's `models.card_markup_version` when it is set, and
+    otherwise :data:`~debate_core.application.card_selection.CARD_MARKUP_VERSION`, the version
+    config/promoted.yaml pins, which prod always runs (its settings refuse the other) (`v1-e09-t13`).
+
+    A version no prompt file registers is refused here, before anything is fetched or asked.
+    """
+    from debate_core.application.card_selection import CARD_MARKUP_VERSION
+    from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID
+    from debate_core.integrations.models.errors import UnknownPromptError
+
+    configured = settings.models.card_markup_version
+    if configured is None:
+        return CARD_MARKUP_VERSION
+    try:
+        registry.get(CARD_MARKUP_PROMPT_ID, configured)
+    except UnknownPromptError as error:
+        raise ConfigurationError(
+            f"invalid configuration: models.card_markup_version names {CARD_MARKUP_PROMPT_ID}@{configured}, "
+            f"which no prompt file registers: {error}",
+            field="models.card_markup_version",
+        ) from error
+    return configured
 
 
 class EvidenceStoreNotConfigured(ConfigurationError):
@@ -594,6 +806,97 @@ class _PortIdGenerator:
 
     def new_id(self) -> str:
         return new_id()
+
+
+LIVE_MODE_HINT: Final = (
+    "Replay is the default, and it answers only from calls recorded on this machine. For a real call, "
+    "set DEBATE_MODEL_MODE=live in this shell (export DEBATE_MODEL_MODE=live) and run the command again: "
+    "each call is then a model call on this environment's route, which the budget counts. "
+    '"Real model calls" in docs/guides/daily-digests.md says more.'
+)
+"""What a call nobody recorded is told when nobody chose a model mode (`v1-e06-t09`, the PM's amendment of
+2026-11-14): the coach's fix, a real call, in place of the record-and-replay router's hint, which is the
+fix for whoever records cassettes. No price and no figure: the route and the budget say what it costs."""
+
+
+def _naming_live_mode_under_the_replay_default(
+    router: ModelRouter, settings: Settings, mode: ModelMode
+) -> ModelRouter:
+    """`router`, refusing an unrecorded call with :data:`LIVE_MODE_HINT` when replay is only the default.
+
+    For the routers `cut`, `search` and `daily` build (`v1-e06-t09`). Replay is the default when
+    `DEBATE_MODEL_MODE` is unset: none of these commands has a `--model-mode` option, so the variable is
+    the only way a person chooses one, and a replay chosen with it keeps the record hint. The `test`
+    profile's fixture fake reads no mode and keeps its own hint. Every other error passes unchanged,
+    and so does every router a script or an eval runner builds itself, the landscape's among them.
+    """
+    from debate_core.integrations.models.errors import MissingFixtureError
+    from debate_core.integrations.models.model_mode import ModelMode
+
+    if mode is not ModelMode.REPLAY or not _replay_is_the_default(settings):
+        return router
+    return _LiveModeHintRouter(router, refusal=MissingFixtureError)
+
+
+def _replay_is_the_default(settings: Settings) -> bool:
+    """Whether a real provider's calls replay only because nobody chose a mode: `DEBATE_MODEL_MODE` unset.
+
+    `cut`, `search` and `daily` have no `--model-mode` option, so the variable is the only way a person
+    chooses one; the `test` profile's fixture fake reads no mode, so it is never the replay default.
+    """
+    from debate_core.integrations.models.model_mode import MODEL_MODE_VARIABLE
+
+    return settings.models.provider is not ModelProvider.FAKE and MODEL_MODE_VARIABLE not in os.environ
+
+
+class _LiveModeHintRouter:
+    """A replay router whose refusal of an unrecorded call ends with :data:`LIVE_MODE_HINT` (`v1-e06-t09`).
+
+    The refusal keeps its code, `MISSING_FIXTURE_ERROR`, its exit code and its fields (the call, the
+    prompt and version, the fixture key, where the answer was looked for), so `cut` ends the same way and
+    an auto-cut's report entry carries the same reason; only the sentence after them changes. It is
+    rebuilt from those fields, and the router's own refusal is its cause: the detail a cassette filed
+    under the same key adds (the request it recorded) is the recorder's, and `--verbose` prints it.
+    """
+
+    def __init__(self, inner: ModelRouter, *, refusal: type[MissingFixtureError]) -> None:
+        self._inner = inner
+        self._refusal = refusal
+
+    async def generate_structured[OutputT: BaseModel](
+        self,
+        task_class: TaskClass,
+        prompt: ModelPrompt,
+        schema: type[OutputT],
+        params: ModelParams | None = None,
+    ) -> ModelResponse[OutputT]:
+        try:
+            return await self._inner.generate_structured(task_class, prompt, schema, params)
+        except self._refusal as refused:
+            raise _with_live_mode_hint(refused) from refused
+
+    async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
+        try:
+            return await self._inner.embed(texts)
+        except self._refusal as refused:
+            raise _with_live_mode_hint(refused) from refused
+
+    async def rerank(self, query: str, documents: Sequence[str]) -> RerankResponse:
+        try:
+            return await self._inner.rerank(query, documents)
+        except self._refusal as refused:
+            raise _with_live_mode_hint(refused) from refused
+
+
+def _with_live_mode_hint(refused: MissingFixtureError) -> MissingFixtureError:
+    return type(refused)(
+        call=refused.call,
+        key=refused.key,
+        location=refused.location,
+        prompt_id=refused.prompt_id,
+        prompt_version=refused.prompt_version,
+        hint=LIVE_MODE_HINT,
+    )
 
 
 PARSED_DIRECTORY: Final = Path("parsed")
@@ -799,7 +1102,12 @@ class ServiceContainer:
         )
 
     def landscape_run(
-        self, *, config_dir: Path, with_bucket: bool, restored_copy: Path | None = None
+        self,
+        *,
+        config_dir: Path,
+        with_bucket: bool,
+        restored_copy: Path | None = None,
+        model_stage_allowed: bool = True,
     ) -> LandscapeRunService:
         """Build one caselist's landscape report over this machine's stores (`v1-e32-t05`).
 
@@ -829,6 +1137,10 @@ class ServiceContainer:
         **The review queue's order** (`v1-e32-t26`): the queue is ordered by the local proxy model kept
         under the data directory beside `v1-e32-t21`'s feature table, checked against the parsed store
         and suppression list the run reads, and in today's order when there is none that stands.
+
+        **No model stage** (`v1-e40-t19`): with `model_stage_allowed` False the run is built with none,
+        so a request for `replay` or `live` is refused before anything is read. The weekly run's stage is
+        built so, and asks for `none`.
         """
         from debate_core.integrations.docx_parser import DebateDocxParser
         from debate_core.integrations.landscape.analytic_text_store import LocalAnalyticTextStore
@@ -888,11 +1200,15 @@ class ServiceContainer:
             bucket=self._evidence_bucket if with_bucket else None,
             aff_assignments=affs,
             analytic_texts=texts,
-            model_stage=lambda mode, max_items: self.landscape_model_stage(
-                ModelMode.REPLAY if mode is LandscapeModelMode.REPLAY else ModelMode.LIVE,
-                max_items,
-                parsed_dir=cards_dir,
-            ),
+            model_stage=(
+                lambda mode, max_items: self.landscape_model_stage(
+                    ModelMode.REPLAY if mode is LandscapeModelMode.REPLAY else ModelMode.LIVE,
+                    max_items,
+                    parsed_dir=cards_dir,
+                )
+            )
+            if model_stage_allowed
+            else None,
             stale_after_days=settings.caselist.stale_after_days,
             backfile_caselists=settings.caselist.backfile_caselists,
             parser_version=None if restored_copy is None else DebateDocxParser().parser_version,
@@ -933,7 +1249,74 @@ class ServiceContainer:
             ),
             cassette_texts=lambda: _texts_under(cassettes / CLASSIFY_POSITION_PROMPT_ID),
             repair_cassette_texts=lambda: _texts_under(cassettes / REPAIR_PROMPT_ID),
+            block_stage=lambda: self.landscape_block_stage(mode, cassette_dir=cassettes, route=route),
+            block_cassette_texts=lambda: _texts_under(cassettes / CLASSIFY_BLOCK_PROMPT_ID),
         )
+
+    def landscape_bucket_state(self) -> LandscapeBucketState:
+        """The landscape's state in this environment's bucket, mirrored to the data directory (`v1-e40-t19`).
+
+        The bucket is the one `DEBATE_ENV` names, so the keys, which name no environment, are the run's
+        environment's. The data directory's paths are the landscape stores' own.
+        """
+        from debate_core.integrations.landscape.classification_store import (
+            LANDSCAPE_DIRECTORY,
+            LocalClassificationStore,
+            classification_cache_path,
+            review_directory,
+        )
+
+        data_dir = self.settings.storage.data_dir
+        acceptances = ScanAcceptanceLog(data_dir / LANDSCAPE_DIRECTORY / SCAN_ACCEPTANCES_DIRECTORY)
+        return LandscapeBucketState(
+            bucket=self._evidence_bucket(),
+            layout=LandscapeStateLayout(
+                cache=lambda caselist: classification_cache_path(data_dir, caselist),
+                acceptances=acceptances.path,
+                review=lambda caselist: review_directory(data_dir, caselist),
+            ),
+            classifications=LocalClassificationStore(data_dir),
+            clock=self.clock(),
+        )
+
+    def landscape_hand_report(
+        self, *, config_dir: Path, with_bucket: bool, restored_copy: Path | None = None
+    ) -> HandReport:
+        """`landscape report`'s run: over the bucket's landscape state when it reads a restored copy in
+        bucket mode (the PM's ruling of 2026-11-25, 6), and otherwise :meth:`landscape_run` alone."""
+        runner = self.landscape_run(
+            config_dir=config_dir, with_bucket=with_bucket, restored_copy=restored_copy
+        )
+        over_the_bucket = restored_copy is not None and self._in_bucket_mode
+        return HandReport(runner=runner, state=self.landscape_bucket_state() if over_the_bucket else None)
+
+    def weekly_landscape_stage(self) -> tuple[WeeklyLandscapeStage | None, str | None]:
+        """The weekly run's landscape stage, or why it has none (`v1-e40-t19`)."""
+        from debate_cli.options.landscape_config import this_builds_landscape_config
+
+        if not self.settings.caselist.build_landscape_reports:
+            return None, LANDSCAPE_TURNED_OFF
+        if not self._in_bucket_mode:
+            return None, LANDSCAPE_NEEDS_BUCKET_MODE
+        config_dir = this_builds_landscape_config()
+        if config_dir is None:
+            return None, NO_LANDSCAPE_CONFIGURATION
+        runner = self.landscape_run(config_dir=config_dir, with_bucket=True, model_stage_allowed=False)
+        local, suppression, run_state = (
+            self._local_evidence(),
+            self.local_suppression_list(),
+            self.run_state(),
+        )
+
+        async def fetch_sources(caselist: str) -> int:
+            return await fetch_raw_sources(
+                caselist, local=local, suppression=suppression, fetch=run_state.fetch_sources
+            )
+
+        stage = WeeklyLandscapeStage(
+            runner=runner, state=self.landscape_bucket_state(), fetch_sources=fetch_sources
+        )
+        return stage, None
 
     def landscape_model_stage(
         self,
@@ -957,6 +1340,29 @@ class ServiceContainer:
         prompts are read from this checkout's `prompts/`; an installed build has none, and is refused.
         """
         from debate_core.integrations.local.parsed_store import LocalParsedStore
+
+        return ModelClassificationStage(
+            self._landscape_guard(mode, cassette_dir=cassette_dir, route=route),
+            ParsedStoreCardTexts(LocalParsedStore(parsed_dir or self.settings.storage.data_dir)),
+            max_items=max_items,
+            model_id=self._landscape_model_id(route),
+        )
+
+    def landscape_block_stage(
+        self, mode: ModelMode, *, cassette_dir: Path | None = None, route: TaskClass | None = None
+    ) -> BlockClassificationStage:
+        """The landscape's block stage (`v1-e32-t66`): the same prompt registry, router, budget run and usage
+        log as :meth:`landscape_model_stage`, so `--max-cost` and the budget limits hold it alike. It reads no
+        card text: a block sends headings and tags only."""
+        return BlockClassificationStage(
+            self._landscape_guard(mode, cassette_dir=cassette_dir, route=route),
+            model_id=self._landscape_model_id(route),
+        )
+
+    def _landscape_guard(
+        self, mode: ModelMode, *, cassette_dir: Path | None, route: TaskClass | None
+    ) -> StructuredOutputGuard:
+        """The structured-output guard the landscape's stages ask through, over the router for `mode`."""
         from debate_core.integrations.models.factory import build_model_router
         from debate_core.integrations.models.model_mode import ModelMode
         from debate_core.integrations.models.prompt_registry import DEFAULT_PROMPT_DIRECTORY, PromptRegistry
@@ -972,25 +1378,37 @@ class ServiceContainer:
         registry = PromptRegistry.load(root / DEFAULT_PROMPT_DIRECTORY)
         real_router = None
         if mode is not ModelMode.REPLAY and settings.models.provider is not ModelProvider.FAKE:
-            # Imported here, not at module scope: only a record or live run needs the AWS SDK.
-            from debate_core.integrations.bedrock import bedrock_router_factory
+            # Imported here, not at module scope: only a record or live run needs a provider's SDK,
+            # and only the providers the routing file names are built (v1-e05-t23).
+            from debate_core.integrations.claude_platform import real_routers
 
-            real_router = bedrock_router_factory(registry)
+            real_router = real_routers(registry, settings)
         router = build_model_router(
             settings,
             mode=mode,
             real_router=real_router,
             repository_root=root,
             clock=_PortClock(self.clock()),
+            run=self.budget_run(),
             usage_log=self.usage_log(),
             cassette_dir=cassette_dir or self._landscape_cassette_dir(route),
             stand_ins={CLASSIFICATION_TASK_CLASS: route} if route is not None else None,
         )
-        return ModelClassificationStage(
-            StructuredOutputGuard(router, registry),
-            ParsedStoreCardTexts(LocalParsedStore(parsed_dir or settings.storage.data_dir)),
-            max_items=max_items,
-        )
+        return StructuredOutputGuard(router, registry)
+
+    def _landscape_model_id(self, route: TaskClass | None) -> str:
+        """The model the landscape's stages are answered by: the routing file's model for the classify task
+        class, or for `route` standing in for it (`v1-e32-t66`). A stage's cached results are looked up
+        under it, so a routing file naming another model asks again. The fake provider reads no route, and
+        gets :data:`NO_MODEL`: nothing it answered is reused."""
+        from debate_core.integrations.models.routing_policy import RoutingPolicy
+
+        if self.settings.models.provider is ModelProvider.FAKE:
+            return NO_MODEL
+        policy = RoutingPolicy.from_settings(self.settings)
+        if route is not None:
+            policy = policy.standing_in(route, for_class=CLASSIFICATION_TASK_CLASS)
+        return policy.route_for(CLASSIFICATION_TASK_CLASS).model_id
 
     def landscape_cassettes(self, route: TaskClass | None = None) -> CassetteDirectory:
         """The landscape model cassettes on this machine, for `landscape cassettes` (`v1-e32-t34`).
@@ -1013,10 +1431,40 @@ class ServiceContainer:
 
     def usage_log(self) -> UsageLog:
         """This machine's model usage log, `<data dir>/usage/` (`v1-e05-t07`): what `usage` reads, and
-        what every real model call a command makes is recorded in and budgeted against."""
-        from debate_core.integrations.models.usage import UsageLog
+        what every real model call a command makes is recorded in and budgeted against. Each record's
+        cost also goes to :meth:`spend_tally`, which a batch of cuts reads per cut."""
+        from debate_core.integrations.models.usage import UsageLog, UsageRecord
 
-        return UsageLog.for_data_dir(self.settings.storage.data_dir)
+        tally = self.spend_tally()
+
+        class _TallyingUsageLog(UsageLog):
+            """The usage log, which also tells the spend tally what each call it records cost."""
+
+            def append(self, record: UsageRecord) -> Path:
+                written = super().append(record)
+                tally.record(record.estimated_cost_usd)
+                return written
+
+        return _TallyingUsageLog.for_data_dir(self.settings.storage.data_dir)
+
+    def budget_run(self) -> BudgetRun:
+        """This command's one budget run (`v1-e08-t17`): every model router the container builds is given
+        it, so `--max-cost` and `models.budget_usd_per_run` limit everything the command spends, however
+        many routers it builds. The container is built once per command, so no two commands share one."""
+        return self.singleton("budget_run", BudgetRun)
+
+    def run_spend(self) -> RunSpend:
+        """What :meth:`budget_run` has spent so far, from :meth:`usage_log`, as its guards count it against
+        `--max-cost` (`v1-e08-t22`): an auto-cut report's `command_cost_usd`."""
+        log = self.usage_log()
+        return RunSpend(
+            self.budget_run(), ledger=log, clock=_PortClock(self.clock()), local_zone=log.local_zone
+        )
+
+    def spend_tally(self) -> SpendTally:
+        """What each `search --auto-cut` cut's model calls cost (`v1-e08-t06`), as :meth:`usage_log`
+        records them; a call made outside a cut is counted nowhere."""
+        return self.singleton("spend_tally", SpendTally)
 
     @property
     def files_dir(self) -> Path:
@@ -1147,11 +1595,15 @@ class ServiceContainer:
                 timeout_seconds=parse.per_file_timeout_seconds,
             ),
             suppression=suppression,
-            card_placer=self.caselist_card_stats().placer,
+            # Asked of at a rebuild's placing, not here: the stats service opens and migrates this
+            # environment's SQLite file, which `--publish-only --dry-run` must leave as it found it
+            # (`v1-e31-t40`). The placer itself reads no database.
+            card_placer=lambda: self.caselist_card_stats().placer(),
             failure_rate_threshold=parse.failure_rate_threshold,
             failure_rate_minimum_sources=parse.failure_rate_minimum_sources,
             # Bucket mode (`v1-e40-t04`): raw sources a restored copy lacks come from the bucket.
             fetch_missing=self.run_state().fetch_sources if self._in_bucket_mode else None,
+            incremental_rebuild=parse.incremental_rebuild,
         )
 
     def parsed_publisher(self) -> ParsedStorePublisher:
@@ -1203,6 +1655,21 @@ class ServiceContainer:
             parser_version=DebateDocxParser().parser_version,
             event_for_caselist=event_for_caselist,
             release_manifest_lines=lambda key: read_manifest_lines(self.evidence_object_path(key)),
+        )
+
+    def season_index_publish(self, season: str) -> SearchIndexPublishService:
+        """Build the publish of one backfile season's index, to its own pointer (`v1-e39-t18`).
+
+        :meth:`search_index_publish`'s service, its pointer `reports/tub/search/seasons/<season>.json`
+        and its shrink guard that pointer's index. Built anew for each season, never a singleton.
+        """
+        from debate_core.integrations.docx_parser import DebateDocxParser
+
+        return SearchIndexPublishService(
+            bucket=self._evidence_bucket(),
+            parser_version=DebateDocxParser().parser_version,
+            minimum_share_percent=self.settings.caselist.search_index_minimum_share_percent,
+            season=season,
         )
 
     def search_index_publish(self) -> SearchIndexPublishService:
@@ -1380,7 +1847,10 @@ class ServiceContainer:
         The prompts are read from the committed `prompts/`: an installed build's bundled copy
         (`scripts/stamp_build.py`), or that of the source checkout this code runs from. A run with
         neither is refused before anything is fetched, as is a format profile directory that does not
-        load.
+        load, and a `models.card_select_version` (`v1-e09-t16`), `models.card_markup_version`
+        (`v1-e09-t13`) or `models.cite_choose_version` (`v1-e09-t20`) no prompt file registers. With the
+        last set (dev only), the cite is put to `cite.choose` through the same guard and router as the
+        card's own calls.
 
         Crossref's transport is the network in every real run. A test registers its own under
         `"crossref_transport"` before the command runs, as `fetch`'s tests do for the fetcher.
@@ -1401,6 +1871,7 @@ class ServiceContainer:
             SqliteCardRepository,
         )
         from debate_core.integrations.models.prompt_registry import PromptRegistry
+        from debate_core.integrations.page_metadata import PageMetadata
 
         settings = self.settings
         profiles = self.format_profiles()
@@ -1419,12 +1890,23 @@ class ServiceContainer:
             # A test's mock transport, or None: the network. `Any`, for the reason the fetcher's is.
             transport=cast(Any, self._instances.get("crossref_transport")),
         )
+        guard = StructuredOutputGuard(self._card_model_router(registry), registry)
         cards = CardService(
             articles=articles,
             snapshots=snapshots,
-            selector=CardSelector(StructuredOutputGuard(self._card_model_router(registry), registry)),
+            selector=CardSelector(
+                guard,
+                select_version=_card_select_version(settings, registry),
+                markup_version=_card_markup_version(settings, registry),
+                typed_select_version=_card_select_typed_version(settings, registry),
+            ),
             citations=CitationService(
-                articles=articles, snapshots=snapshots, edit_log=_NoCardEditsYet(), doi_metadata=doi_client
+                articles=articles,
+                snapshots=snapshots,
+                edit_log=_NoCardEditsYet(),
+                doi_metadata=doi_client,
+                page_metadata=PageMetadata(),
+                chooser=_cite_chooser(settings, registry, guard),
             ),
             verifier=EvidenceVerifier(articles=articles, snapshots=snapshots, clock=clock),
             cards=SqliteCardRepository(self.database),
@@ -1433,6 +1915,41 @@ class ServiceContainer:
         )
         export = ExportService(articles=articles, clock=clock, render_docx=render_cards_docx)
         return CardCutting(cards=cards, export=export, profiles=profiles, connection=doi_client)
+
+    def batch_cutting(self) -> BatchCutting:
+        """What `search --auto-cut` runs after the search (`v1-e08-t06`): :class:`BatchCutService` over
+        :meth:`article_fetch` and :meth:`card_cutting`'s CardService, unchanged, with :meth:`spend_tally`
+        for each cut's cost. Every seam a test replaces for `fetch` or `cut` is this one's too."""
+        return self.singleton("batch_cutting", self._build_batch_cutting)
+
+    def _build_batch_cutting(self) -> BatchCutting:
+        fetching = self.article_fetch()
+        cutting = self.card_cutting()
+        service = BatchCutService(
+            fetching=fetching,
+            cutting=cutting.cards,
+            spend=self.spend_tally(),
+            command_spend=self.run_spend(),
+        )
+        return BatchCutting(service=service, fetching=fetching, cutting=cutting)
+
+    def argument_taxonomy(self) -> ArgumentTaxonomy:
+        """The committed `config/argument_taxonomy.yaml`, from an installed build's copy or the checkout."""
+        return self.singleton(
+            "argument_taxonomy",
+            lambda: load_argument_taxonomy(
+                _committed_root(str(ARGUMENT_TAXONOMY_PATH)) / ARGUMENT_TAXONOMY_PATH
+            ),
+        )
+
+    def replay_is_the_default(self) -> bool:
+        """Whether this run's model calls replay only because nobody chose a mode (`v1-e06-t09`).
+
+        True on a real provider with `DEBATE_MODEL_MODE` unset: then the card and search routers refuse
+        a call nobody recorded with :data:`LIVE_MODE_HINT`, and an auto-cut's table counts the results
+        refused so. False for a mode a person chose, `replay` among them, and for the fixture fake.
+        """
+        return _replay_is_the_default(self.settings)
 
     def _card_model_router(self, registry: PromptRegistry) -> ModelRouter:
         """The router `cut`'s `card.select` and `card.markup` calls go to, chosen as every model router is.
@@ -1443,7 +1960,9 @@ class ServiceContainer:
         model. Its cassettes are kept in `<data dir>/cards/model-cassettes/`: they hold the numbered
         text of the articles cut, so they are this machine's data and never committed, as the
         landscape's are. Record and live wrap the Bedrock router, imported only then, behind the usage
-        log and the budget (`v1-e05-t07`). A test registers its own router under `"card_model_router"`.
+        log and the budget (`v1-e05-t07`). When replay is only the default, a call nobody recorded is
+        refused with :data:`LIVE_MODE_HINT` (`v1-e06-t09`). A test registers its own router under
+        `"card_model_router"`.
         """
         return self.singleton("card_model_router", lambda: self._build_card_model_router(registry))
 
@@ -1455,31 +1974,42 @@ class ServiceContainer:
         mode = resolve_model_mode(None)
         real_router = None
         if mode is not ModelMode.REPLAY and settings.models.provider is not ModelProvider.FAKE:
-            # Imported here, not at module scope: only a record or live run needs the AWS SDK.
-            from debate_core.integrations.bedrock import bedrock_router_factory
+            # Imported here, not at module scope: only a record or live run needs a provider's SDK,
+            # and only the providers the routing file names are built (v1-e05-t23).
+            from debate_core.integrations.claude_platform import real_routers
 
-            real_router = bedrock_router_factory(registry)
-        return build_model_router(
+            real_router = real_routers(registry, settings)
+        router = build_model_router(
             settings,
             mode=mode,
             real_router=real_router,
             clock=_PortClock(self.clock()),
+            run=self.budget_run(),
             usage_log=self.usage_log(),
             cassette_dir=settings.storage.data_dir / CARD_CASSETTES_DIRECTORY,
         )
+        return _naming_live_mode_under_the_replay_default(router, settings, mode)
 
     def discovery_providers(self) -> ProviderRegistry:
         """The discovery providers `providers.enabled` names, each wrapped in its breaker (`v1-e08-t05`).
 
         :meth:`~debate_core.integrations.discovery.registry.ProviderRegistry.from_settings` over this
         build's adapters: OpenAlex (`openalex_factory`, `v1-e07-t02`), Crossref
-        (`crossref_factory`, `v1-e07-t03`, not enabled by default), the publisher feeds
+        (`crossref_factory`, `v1-e07-t03`), Semantic Scholar (`semantic_scholar_factory`, `v1-e07-t04`,
+        enabled in no profile until its live smoke), the publisher feeds
         (`feed_factory`), Google News's RSS search (`google_news_factory`, `v1-e07-t05`) and the
         Federal Register and GovInfo (`federal_register_factory` and `govinfo_factory`, `v1-e07-t07`,
-        neither enabled by default, each asked only by a search on a topic whose feed file lists it;
-        GovInfo without an api.data.gov key is reported not configured). The feed
+        each asked only by a search on a topic whose feed file lists it; GovInfo without an api.data.gov
+        key is reported not configured) and CRS products (`crs_factory`, `v1-e07-t12`, on the same rule,
+        over the catalog in `<data dir>/crs/` that :meth:`crs_catalog_refresh` fills; without the key or
+        the catalog it is reported not configured). The committed dev and prod profiles enable OpenAlex,
+        Crossref, the feeds, the Federal Register and GovInfo (`v1-e07-t13`), and not CRS until its live
+        smoke passes; the built-in profiles enable none. The feed
         providers read the committed `config/feeds/` topics and keep a
-        :class:`~debate_core.integrations.discovery.feed_cache.FileFeedCache` in `<data dir>/feeds/`.
+        :class:`~debate_core.integrations.discovery.feed_cache.FileFeedCache` in `<data dir>/feeds/`, and
+        both keep each feed's entries for thirty days in a
+        :class:`~debate_core.integrations.discovery.feed_history.FileFeedHistory` in
+        `<data dir>/feed_history/` (`v1-e07-t28`).
         A name enabled with no adapter in this build is the registry's configuration error.
 
         The adapters' transport is the network in every real run. A test that replays recorded answers
@@ -1491,15 +2021,26 @@ class ServiceContainer:
         return self.singleton("discovery_providers", self._build_discovery_providers)
 
     def _build_discovery_providers(self) -> ProviderRegistry:
+        return self._discovery_registry(None)
+
+    def _discovery_registry(self, topics: tuple[FeedConfig, ...] | None) -> ProviderRegistry:
+        """The registry over `topics`' feeds, or, given None, over every committed feed list."""
         from debate_cli import package_version
         from debate_core.integrations.discovery.crossref import crossref_factory
+        from debate_core.integrations.discovery.crs_reports import (
+            CATALOG_DIRECTORY,
+            FileCrsStore,
+            crs_factory,
+        )
         from debate_core.integrations.discovery.federal_register import federal_register_factory
         from debate_core.integrations.discovery.feed_cache import FEED_CACHE_DIRECTORY, FileFeedCache
+        from debate_core.integrations.discovery.feed_history import FEED_HISTORY_DIRECTORY, FileFeedHistory
         from debate_core.integrations.discovery.feeds import feed_factory
         from debate_core.integrations.discovery.google_news_rss import google_news_factory
         from debate_core.integrations.discovery.govinfo import govinfo_factory
         from debate_core.integrations.discovery.openalex import openalex_factory
         from debate_core.integrations.discovery.registry import ProviderRegistry
+        from debate_core.integrations.discovery.semantic_scholar import semantic_scholar_factory
 
         settings = self.settings
         enabled = set(settings.providers.enabled)
@@ -1511,12 +2052,13 @@ class ServiceContainer:
                 "provider may be enabled; set providers.enabled to [] or use an environment that allows it",
                 field="allow_network",
             )
-        topics: tuple[FeedConfig, ...] = ()
-        if enabled & {SearchProviderName.RSS, SearchProviderName.GOOGLE_NEWS}:
-            topics = self._topic_feed_lists()
+        if topics is None:
+            reads_feeds = enabled & {SearchProviderName.RSS, SearchProviderName.GOOGLE_NEWS}
+            topics = self._topic_feed_lists() if reads_feeds else ()
         clock = _PortClock(self.clock())
         version = package_version()
         cache = FileFeedCache(settings.storage.data_dir / FEED_CACHE_DIRECTORY)
+        history = FileFeedHistory(settings.storage.data_dir / FEED_HISTORY_DIRECTORY)
         factories = {
             SearchProviderName.OPENALEX: openalex_factory(
                 settings.http, version=version, clock=clock, transport=transport
@@ -1524,11 +2066,26 @@ class ServiceContainer:
             SearchProviderName.CROSSREF: crossref_factory(
                 settings.http, version=version, clock=clock, transport=transport
             ),
+            SearchProviderName.SEMANTIC_SCHOLAR: semantic_scholar_factory(
+                settings.http, version=version, clock=clock, transport=transport
+            ),
             SearchProviderName.RSS: feed_factory(
-                settings.http, version=version, clock=clock, topics=topics, cache=cache, transport=transport
+                settings.http,
+                version=version,
+                clock=clock,
+                topics=topics,
+                cache=cache,
+                history=history,
+                transport=transport,
             ),
             SearchProviderName.GOOGLE_NEWS: google_news_factory(
-                settings.http, version=version, clock=clock, topics=topics, cache=cache, transport=transport
+                settings.http,
+                version=version,
+                clock=clock,
+                topics=topics,
+                cache=cache,
+                history=history,
+                transport=transport,
             ),
             SearchProviderName.FEDERAL_REGISTER: federal_register_factory(
                 settings.http, version=version, clock=clock, transport=transport
@@ -1536,8 +2093,91 @@ class ServiceContainer:
             SearchProviderName.GOVINFO: govinfo_factory(
                 settings.http, version=version, clock=clock, transport=transport
             ),
+            SearchProviderName.CRS: crs_factory(
+                settings.http,
+                version=version,
+                clock=clock,
+                store=FileCrsStore(settings.storage.data_dir / CATALOG_DIRECTORY),
+                transport=transport,
+            ),
         }
         return ProviderRegistry.from_settings(settings.providers, factories, clock=clock)
+
+    def crs_catalog_refresh(self) -> CrsCatalogRefreshing:
+        """What `debate-research crs refresh` runs: the CRS catalog in `<data dir>/crs/`, filled or caught up
+        from the Congress.gov API (`v1-e07-t12`).
+
+        It needs the api.data.gov key, and refuses an environment that forbids the network unless a test
+        registered its transport under `"discovery_transport"`, as the discovery providers do. A missing
+        key is a :class:`~debate_core.application.settings.ConfigurationError` naming the setting.
+        """
+        from debate_cli import package_version
+        from debate_core.integrations.discovery.crs_reports import (
+            CATALOG_DIRECTORY,
+            FileCrsStore,
+            crs_refresh_factory,
+        )
+        from debate_core.integrations.discovery.registry import ProviderNotConfigured
+
+        settings = self.settings
+        transport = cast(Any, self._instances.get("discovery_transport"))
+        if transport is None and not settings.allow_network:
+            raise ConfigurationError(
+                "this environment forbids outbound calls (allow_network is false), so the CRS catalog "
+                "cannot be refreshed; use an environment that allows it",
+                field="allow_network",
+            )
+        build = crs_refresh_factory(
+            settings.http,
+            version=package_version(),
+            clock=_PortClock(self.clock()),
+            store=FileCrsStore(settings.storage.data_dir / CATALOG_DIRECTORY),
+            transport=transport,
+        )
+        try:
+            return build(settings.providers)
+        except ProviderNotConfigured as error:
+            raise ConfigurationError(error.reason, field="providers.api_data_gov_key") from None
+
+    def feed_topics(self) -> tuple[str, ...]:
+        """The topic names of the committed `config/feeds/` files, as `feeds seed --topic` takes them."""
+        return tuple(topic.topic for topic in self._topic_feed_lists())
+
+    def feed_history_seed(self, topic: str | None) -> FeedHistorySeeding:
+        """What `debate-research feeds seed` runs: each feed's history in `<data dir>/feed_history/`, seeded
+        once from the feed's older pages where it names a paging parameter (`v1-e07-t28`).
+
+        Over the feeds of the committed topic file named `topic`, or of every one given None; a name no file
+        has is a :class:`~debate_core.application.settings.ConfigurationError`, as the command checks first.
+        The seed asks robots.txt and the feeds one request at a time, `http.per_host_interval_seconds`
+        apart. It refuses an environment that forbids the network unless a test registered its transport
+        under `"discovery_transport"`, as the discovery providers do.
+        """
+        from debate_cli import package_version
+        from debate_core.integrations.discovery.feed_history import FEED_HISTORY_DIRECTORY, FileFeedHistory
+        from debate_core.integrations.discovery.feed_seed import feed_seed_factory
+
+        settings = self.settings
+        transport = cast(Any, self._instances.get("discovery_transport"))
+        if transport is None and not settings.allow_network:
+            raise ConfigurationError(
+                "this environment forbids outbound calls (allow_network is false), so the feed history "
+                "cannot be seeded; use an environment that allows it",
+                field="allow_network",
+            )
+        topics = self._topic_feed_lists()
+        if topic is not None:
+            topics = tuple(config for config in topics if config.topic == topic)
+            if not topics:
+                raise ConfigurationError(f"no feed topic is named {topic!r}", field="--topic")
+        return feed_seed_factory(
+            settings.http,
+            version=package_version(),
+            clock=_PortClock(self.clock()),
+            topics=topics,
+            history=FileFeedHistory(settings.storage.data_dir / FEED_HISTORY_DIRECTORY),
+            transport=transport,
+        )
 
     def _topic_feed_lists(self) -> tuple[FeedConfig, ...]:
         """The committed `config/feeds/` topic files, read and checked once per container."""
@@ -1579,46 +2219,152 @@ class ServiceContainer:
         return self.singleton("federated_search", lambda: self._build_federated_search(model_expansion))
 
     def _build_federated_search(self, model_expansion: bool) -> FederatedSearching:
-        from debate_core.integrations.discovery.feed_config import search_topic_ids, topic_providers
-        from debate_core.integrations.local import SqliteArticleRepository, SqliteSearchRepository
         from debate_core.integrations.models.prompt_registry import PromptRegistry
 
-        settings = self.settings
-        clock = _PortClock(self.clock())
-        ids = _PortIdGenerator()
-        taxonomy = load_argument_taxonomy(
-            _committed_root(str(ARGUMENT_TAXONOMY_PATH)) / ARGUMENT_TAXONOMY_PATH
-        )
-        ranking = load_federated_ranking_config(
-            _committed_root(str(FEDERATED_RANKING_CONFIG_PATH)) / FEDERATED_RANKING_CONFIG_PATH
-        )
         guard = None
         if model_expansion:
             registry = PromptRegistry.load(_committed_prompts())
             guard = StructuredOutputGuard(self._search_model_router(registry), registry)
+        providers = self.discovery_providers()
+        return FederatedSearching(service=self._federated_search_over(providers, guard), providers=providers)
+
+    def search_topics(self) -> SearchTopics:
+        """The topics a search may name (`--topic`), as :meth:`federated_search` checks them: what `find`
+        refuses an unknown topic with before its model call (v1-e08-t31)."""
+        return self._search_topics()
+
+    def claim_reader(self) -> ClaimReader:
+        """What `find` reads its sentence with (v1-e08-t31): `search.claim` over the committed taxonomy,
+        through a structured-output guard over :meth:`_search_model_router`, the router `search
+        --expand-llm` asks, so a test replaces both under `"search_model_router"`. The call is routed as
+        `high_volume`; with `--max-cost` it is held to the command's one budget run, as every call is."""
+        return self.singleton("claim_reader", self._build_claim_reader)
+
+    def _build_claim_reader(self) -> ClaimReader:
+        from debate_core.integrations.models.prompt_registry import PromptRegistry
+
+        registry = PromptRegistry.load(_committed_prompts())
+        guard = StructuredOutputGuard(self._search_model_router(registry), registry)
+        return ClaimReader(self.argument_taxonomy(), guard=guard)
+
+    def _search_topics(self) -> SearchTopics:
+        """The topics a search may name and the government providers each enables, from the taxonomy
+        and every committed feed list (v1-e07-t07)."""
+        from debate_core.integrations.discovery.feed_config import search_topic_ids, topic_providers
+
+        taxonomy = self.argument_taxonomy()
         feed_lists = self._topic_feed_lists()
-        topics = SearchTopics(
+        return SearchTopics(
             known=tuple(
                 dict.fromkeys((*(topic.id for topic in taxonomy.topics), *search_topic_ids(feed_lists)))
             ),
             providers=topic_providers(feed_lists),
         )
-        providers = self.discovery_providers()
-        service = FederatedSearchService(
+
+    def _federated_search_over(
+        self,
+        providers: ProviderRegistry,
+        guard: StructuredOutputGuard | None,
+        expand: SearchStage | None = None,
+    ) -> FederatedSearchService:
+        """`search`'s federated search over `providers`: the same stages, stores and topics. `expand`
+        replaces the taxonomy's expand stage, for `daily`'s digest templates (v1-e08-t25)."""
+        from debate_core.integrations.local import SqliteArticleRepository, SqliteSearchRepository
+
+        settings = self.settings
+        clock = _PortClock(self.clock())
+        ids = _PortIdGenerator()
+        taxonomy = self.argument_taxonomy()
+        ranking = load_federated_ranking_config(
+            _committed_root(str(FEDERATED_RANKING_CONFIG_PATH)) / FEDERATED_RANKING_CONFIG_PATH
+        )
+        return FederatedSearchService(
             providers,
             SqliteSearchRepository(self.database),
             clock=clock,
             ids=ids,
             deadline_seconds=settings.providers.search_deadline_seconds,
-            topics=topics,
-            expand=QueryExpansionStage(taxonomy, clock=clock, guard=guard),
+            topics=self._search_topics(),
+            expand=expand or QueryExpansionStage(taxonomy, clock=clock, guard=guard),
             normalize=DedupeStage(),
             rank=StagesInOrder(
                 FederatedRankStage(ranking, clock=clock),
                 ArticleMatchingStage(SqliteArticleRepository(self.database), clock=clock, ids=ids),
             ),
         )
-        return FederatedSearching(service=service, providers=providers)
+
+    def daily_presets(self) -> DailyPresets:
+        """The committed `config/daily_presets.yaml` (`v1-e08-t07`), every preset checked against the
+        taxonomy, the provider names and the committed feed lists when it is loaded. A preset that does
+        not load is a :class:`~debate_core.application.settings.ConfigurationError` naming it."""
+        return self.singleton("daily_presets", self._load_daily_presets)
+
+    def _load_daily_presets(self) -> DailyPresets:
+        from debate_core.integrations.discovery.feed_config import topic_providers
+
+        topics = self._search_topics()
+        feed_lists = self._topic_feed_lists()
+        references = PresetReferences(
+            taxonomy=self.argument_taxonomy(),
+            search_topics=topics.known,
+            feed_topics=tuple(config.topic for config in feed_lists),
+            government_providers=topic_providers(feed_lists),
+        )
+        path = _committed_root(str(DAILY_PRESETS_PATH)) / DAILY_PRESETS_PATH
+        try:
+            return check_daily_presets(load_daily_presets(path), references, source=str(DAILY_PRESETS_PATH))
+        except DailyPresetError as error:
+            raise ConfigurationError(str(error), field=str(DAILY_PRESETS_PATH)) from None
+
+    def daily_templates(self) -> DigestTemplates:
+        """The committed `config/daily_templates.yaml` (`v1-e08-t25`): what `daily` asks in place of the
+        taxonomy's templates, checked against the taxonomy and every preset when it is loaded. A file
+        that does not load is a :class:`~debate_core.application.settings.ConfigurationError` naming it."""
+        return self.singleton("daily_templates", self._load_daily_templates)
+
+    def _load_daily_templates(self) -> DigestTemplates:
+        path = _committed_root(str(DAILY_TEMPLATES_PATH)) / DAILY_TEMPLATES_PATH
+        try:
+            return check_digest_templates(
+                load_digest_templates(path),
+                self.daily_presets(),
+                self.argument_taxonomy(),
+                source=str(DAILY_TEMPLATES_PATH),
+            )
+        except DigestTemplateError as error:
+            raise ConfigurationError(str(error), field=str(DAILY_TEMPLATES_PATH)) from None
+
+    def daily_digesting(self, *, feed_topics: tuple[str, ...]) -> DailyDigesting:
+        """What `daily` runs (`v1-e08-t07`): :class:`DigestService` over `search`'s federated search,
+        whose feed and Google News providers read only `feed_topics`' committed feed lists, so a
+        politics digest never reads the health-insurance feeds. Every other provider, and the
+        network guard, are :meth:`discovery_providers`'s; a test gives the transport the same way, under
+        `"discovery_transport"`. Each preset's seen-set is `<data dir>/daily/seen/<preset>.json`."""
+        return self.singleton("daily_digesting", lambda: self._build_daily_digesting(feed_topics))
+
+    def _build_daily_digesting(self, feed_topics: tuple[str, ...]) -> DailyDigesting:
+        from debate_core.integrations.discovery.feed_config import FeedReview
+
+        lists = tuple(config for config in self._topic_feed_lists() if config.topic in feed_topics)
+        providers = self._discovery_registry(lists)
+        reviews = {
+            config.topic: tuple(
+                feed.publisher for feed in config.feeds if feed.review is FeedReview.AWAITING_COACH_REVIEW
+            )
+            for config in lists
+        }
+        taxonomy = self.argument_taxonomy()
+        templates = self.daily_templates()
+        service = DigestService(
+            searching=self._federated_search_over(
+                providers, None, DigestExpansionStage(taxonomy, templates, clock=_PortClock(self.clock()))
+            ),
+            seen=FileDigestSeenStore(self.settings.storage.data_dir / DAILY_SEEN_DIRECTORY),
+            taxonomy=taxonomy,
+            templates=templates,
+            feed_reviews=reviews,
+        )
+        return DailyDigesting(service=service, providers=providers)
 
     def _search_model_router(self, registry: PromptRegistry) -> ModelRouter:
         """The router `search --expand-llm`'s `search.expand` call goes to, chosen as `cut`'s is.
@@ -1627,8 +2373,9 @@ class ServiceContainer:
         the mode `DEBATE_MODEL_MODE` names, replay when it names none, so a run nobody configured reaches
         no model; record and live wrap the Bedrock router behind the usage log and the budget. The call
         is routed by its task class, `high_volume`. Cassettes are kept in
-        `<data dir>/search/model-cassettes/`. A test registers its own router under
-        `"search_model_router"`.
+        `<data dir>/search/model-cassettes/`, and when replay is only the default a call nobody recorded
+        is refused with :data:`LIVE_MODE_HINT`, as `cut`'s is (`v1-e06-t09`). A test registers its own
+        router under `"search_model_router"`.
         """
         return self.singleton("search_model_router", lambda: self._build_search_model_router(registry))
 
@@ -1640,18 +2387,21 @@ class ServiceContainer:
         mode = resolve_model_mode(None)
         real_router = None
         if mode is not ModelMode.REPLAY and settings.models.provider is not ModelProvider.FAKE:
-            # Imported here, not at module scope: only a record or live run needs the AWS SDK.
-            from debate_core.integrations.bedrock import bedrock_router_factory
+            # Imported here, not at module scope: only a record or live run needs a provider's SDK,
+            # and only the providers the routing file names are built (v1-e05-t23).
+            from debate_core.integrations.claude_platform import real_routers
 
-            real_router = bedrock_router_factory(registry)
-        return build_model_router(
+            real_router = real_routers(registry, settings)
+        router = build_model_router(
             settings,
             mode=mode,
             real_router=real_router,
             clock=_PortClock(self.clock()),
+            run=self.budget_run(),
             usage_log=self.usage_log(),
             cassette_dir=settings.storage.data_dir / SEARCH_CASSETTES_DIRECTORY,
         )
+        return _naming_live_mode_under_the_replay_default(router, settings, mode)
 
     def format_profiles(self) -> dict[str, ResolvedFormatProfile]:
         """The card format profiles by name (`v1-e06-t03`), from the committed `config/format_profiles`.
@@ -1908,7 +2658,7 @@ class ServiceContainer:
         return self.singleton("caselist_removal", self._build_caselist_removal)
 
     def _build_caselist_removal(self) -> CaselistRemovalService:
-        from debate_core.integrations.local import BLOB_DIRECTORY
+        from debate_core.integrations.local import BLOB_DIRECTORY, FsEvidenceObjectStore
         from debate_core.integrations.local.fs_version_store import FsEvidenceVersionStore
         from debate_core.integrations.local.sqlite_caselist_repository import SqliteCaselistRepository
         from debate_core.integrations.local.suppression_list import (
@@ -1916,18 +2666,22 @@ class ServiceContainer:
             local_suppression_list_file,
         )
         from debate_core.integrations.s3 import S3EvidenceVersionStore
+        from debate_core.integrations.s3.version_directories import S3VersionDirectories
 
         settings = self.settings
         storage = settings.storage
         bucket = self._evidence_bucket()
         data_dir = storage.data_dir
         suppression = self.suppression_list()
+        # The parsed tree as named objects, which a removal rewrites aggregates in (v1-e30-t33).
+        parsed_objects = FsEvidenceObjectStore(data_dir, subdirectory=PARSED_DIRECTORY)
         clock = _PortClock(self.clock())
         planner = RemovalPlanner(
             caselists=SqliteCaselistRepository(self.database),
             local=self._local_evidence(),
             local_blobs=FsEvidenceVersionStore(data_dir / BLOB_DIRECTORY.parent),
             local_parsed=FsEvidenceVersionStore(data_dir / PARSED_DIRECTORY),
+            local_parsed_objects=parsed_objects,
             # The data directory keyed as the bucket is, for reports/landscape/ (v1-e32-t13).
             local_reports=FsEvidenceVersionStore(data_dir),
             remote=bucket,
@@ -1955,6 +2709,17 @@ class ServiceContainer:
             clock=clock,
             environment=settings.environment.value,
             bucket=str(storage.s3.bucket),
+            # The retirement tags, read with the everyday profile, which may read them under parsed/
+            # (v1-e31-t16): a retired directory's aggregates are deleted, not rewritten (v1-e30-t33).
+            retirement=S3VersionDirectories(
+                bucket=str(storage.s3.bucket),
+                client=self._s3_client(
+                    profile=storage.s3.aws_profile, profile_setting=_EVERYDAY_PROFILE_SETTING
+                ),
+                profile=storage.s3.aws_profile,
+                profile_setting=_EVERYDAY_PROFILE_SETTING,
+                login_hint=self._s3_login_hint,
+            ),
         )
         return CaselistRemovalService(
             planner=planner,
@@ -1962,6 +2727,7 @@ class ServiceContainer:
             local=self._local_evidence(),
             local_blobs=FsEvidenceVersionStore(data_dir / BLOB_DIRECTORY.parent),
             local_parsed=FsEvidenceVersionStore(data_dir / PARSED_DIRECTORY),
+            local_parsed_objects=parsed_objects,
             local_reports=FsEvidenceVersionStore(data_dir),
             inbox=self.caselist_inbox(),
             remote=bucket,
@@ -1972,16 +2738,13 @@ class ServiceContainer:
             clock=clock,
             environment=settings.environment.value,
             run_state=self.removal_run_state(),
-            # A removal that reaches a snapshot clears its parse owed (`v1-e40-t08`); in bucket mode
-            # the restored file, which the removal's save of the state files then saves.
-            parse_owed=self.parse_owed(),
         )
 
     def parse_owed(self) -> ParseOwed:
         """The parses this machine's runs owe, in the data directory (`v1-e40-t08`).
 
-        What `caselist status` and `caselist runs` read, and a removal clears from. The pull builds
-        its own over the same file, with the bucket-mode save as it is written.
+        What `caselist status` and `caselist runs` read; a removal keeps it as it is (`v1-e30-t34`). The
+        pull builds its own over the same file, with the bucket-mode save as it is written.
         """
         return ParseOwed(self.settings.storage.data_dir / PARSE_OWED_FILENAME)
 
@@ -2052,6 +2815,16 @@ class ServiceContainer:
             ignore_configured_endpoints=self._ignores_configured_endpoints,
         )
 
+    def claude_provider_findings(self) -> list[JsonValue]:
+        """Whether each Claude provider is configured and accepts its credentials (`v1-e05-t23`).
+
+        Asked of `doctor --claude`: one `GET /v1/models` to each configured provider, not billed.
+        Not a service: nothing is built or kept.
+        """
+        from debate_core.integrations.claude_platform import claude_provider_findings
+
+        return claude_provider_findings(self.settings)
+
     def routing_file_finding(self) -> RoutingFileFinding:
         """Whether the routing file this run's settings name loads (`v1-e05-t09`).
 
@@ -2067,6 +2840,28 @@ class ServiceContainer:
         except RoutingConfigError as refused:
             return RoutingFileFinding.refused(refused)
         return check_routing_file(settings.models.routing_file)
+
+    def prompt_route_findings(self) -> list[JsonValue]:
+        """Each prompt the routing file gives a route of its own, and its repair's (`v1-e09-t14`).
+
+        Asked of `doctor --routing-file` once the file loads. The class each prompt declares comes from
+        the prompts this build carries, read as `cut` reads them; a build that carries none still lists
+        each prompt route, naming no class. Not a service: nothing is built or kept.
+        """
+        from debate_core.integrations.models.prompt_registry import PromptRegistry
+        from debate_core.integrations.models.prompt_route_findings import prompt_route_findings
+        from debate_core.integrations.models.routing_policy import RoutingPolicy
+
+        policy = RoutingPolicy.from_settings(self.settings)
+        try:
+            registry = PromptRegistry.load(_committed_prompts())
+        except ConfigurationError:
+            classes = {}
+        else:
+            classes = {
+                registered.spec.prompt_id: registered.spec.task_class for registered in registry.prompts
+            }
+        return [cast("JsonValue", one.as_json()) for one in prompt_route_findings(policy, classes)]
 
     def evidence_profile_check(self) -> EvidenceProfileCheck:
         """Build the check of every evidence profile this environment is configured with (`v1-e34-t22`).
@@ -2285,6 +3080,7 @@ class ServiceContainer:
             lock=self.bucket_run_lock if bucket else None,
             state=self.run_state if bucket else None,
             parsed_version=DebateDocxParser().parser_version,
+            now=lambda: _utc_now(),
         )
 
     @property
@@ -2375,7 +3171,8 @@ class ServiceContainer:
         The parse stage (`v1-e34-t17`) is the pipeline `caselist parse` runs, built over the pull's
         own suppression list and, with a bucket, the parsed store's publisher. It is `None` when
         `caselist.parse_imported_sources` is off, and the run then records the stage as skipped
-        with that setting's name. Landscape (`v1-e32-t05`) is `None` because it does not exist yet.
+        with that setting's name. The landscape stage (`v1-e40-t19`) is wired in bucket mode, unless
+        `caselist.build_landscape_reports` is off or the build carries no landscape configuration.
 
         The search index stage (`v1-e39-t09`) is `tub index build` and `tub index publish` over this
         environment's bucket, with the suppression list's two copies to reconcile first. It is wired
@@ -2418,6 +3215,7 @@ class ServiceContainer:
             suppression = LocalFallbackSuppressionList(
                 self.suppression_list(), local=self.local_suppression_list()
             )
+        landscape, no_landscape = self.weekly_landscape_stage()
         parse_stage = (
             PullParseStage(
                 parse=self._build_caselist_parse(suppression),
@@ -2460,6 +3258,10 @@ class ServiceContainer:
             is None
             else None,
             search_index_turned_off=not caselist.refresh_search_index,
+            # The weekly landscape stage (`v1-e40-t19`): bucket mode, the setting on, and a build that
+            # carries the landscape's configuration; otherwise skipped, and the reason says which.
+            landscape=landscape,
+            no_landscape=no_landscape,
             openev_event=caselist.openev_event,
             openev_year=caselist.openev_year,
             bulk_downloads_per_day=caselist.bulk_downloads_per_day,

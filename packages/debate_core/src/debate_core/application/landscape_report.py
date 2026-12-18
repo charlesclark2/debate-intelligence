@@ -175,6 +175,7 @@ from debate_core.arguments.landscape.render import (
     render_impact_cards_csv,
     render_markdown,
     render_positions_csv,
+    render_school_rounds_csv,
     render_schools_csv,
     render_schools_markdown,
     render_top_cards_csv,
@@ -188,7 +189,14 @@ from debate_core.arguments.landscape.source_headings import (
     normalize_source_heading,
 )
 from debate_core.domain.caselist import Disclosure
-from debate_core.domain.landscape import Position, PositionKind, PositionSide, Taxonomy
+from debate_core.domain.landscape import (
+    LateDisclosures,
+    Position,
+    PositionKind,
+    PositionSide,
+    Taxonomy,
+    TournamentEntrySnapshot,
+)
 from debate_core.domain.landscape_classification import (
     DETERMINISTIC_PROMPT_VERSION,
     ItemKind,
@@ -362,6 +370,12 @@ class LandscapeReportInputs:
     transition_plans: TransitionPlanInputs | None = field(default=None, repr=False)
     """`v1-e32-t24`'s K-aff carries refused for a plan text under a transition label, and the rounds
     identified another way against one; None when the run read none, and the method table has no such rows."""
+    tournament_entry_snapshots: Sequence[TournamentEntrySnapshot] = ()
+    """The snapshots on the topic only through a tournament entry, with their counts (`v1-e32-t06`), so the
+    report says when it reads part of a week and the trends call such a week a partial base."""
+    late_disclosures: LateDisclosures | None = None
+    """The snapshot's late disclosures (`v1-e32-t51`), for the line beside "Part of a week"; None when the
+    snapshot's range has no earlier topic."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -442,6 +456,7 @@ class LandscapeReportService:
             topic_range=inputs.topic_range,
             threshold_points=self._trend_threshold,
             minimum_teams=self._trend_minimum,
+            tournament_entry_snapshots=inputs.tournament_entry_snapshots,
         )
         schools = school_view(
             caselist=inputs.caselist, snapshot=snapshot, disclosures=inputs.disclosures, counted=counted
@@ -456,6 +471,7 @@ class LandscapeReportService:
                 "impact_cards.csv": render_impact_cards_csv(report, metadata),
                 "trends.csv": render_trends_csv(trends, metadata),
                 "schools.csv": render_schools_csv(schools, metadata),
+                "school_rounds.csv": render_school_rounds_csv(schools, metadata),
                 "schools.md": with_stale_banner(render_schools_markdown(schools, report), staleness),
             },
             trends=trends,
@@ -488,6 +504,10 @@ class LandscapeReportService:
         """Position id to each card counted for it, with the rounds it was counted in."""
         other_side: defaultdict[str, set[str]] = defaultdict(set)
         """Position id to the rounds on the other side that placed a card under it."""
+        answers: defaultdict[str, set[str]] = defaultdict(set)
+        """Position id to the rounds answering it, for the per-school view (`v1-e32-t54`)."""
+        holding: defaultdict[tuple[str, str], set[str]] = defaultdict(set)
+        """(position id, round id) to the files whose cards were counted there, as a read or an answer."""
         cards = unplaced = below = decided = placed = 0
         prompt_versions: set[str] = set()
         for item in inputs.classifications:
@@ -512,16 +532,25 @@ class LandscapeReportService:
                 continue
             placed += 1
             if item.role is not PositionRole.READS:
+                answered = _answered_position(taxonomy, item.position_id)
+                if answered is not None:
+                    answers[answered.id] |= in_rounds
+                    for one in in_rounds:
+                        holding[(answered.id, one)].add(item.source_sha256)
                 continue
             position = _counted_position(taxonomy, item.position_id)
             opposite = _OPPOSITE.get(position.side)
-            other_side[position.id] |= {one for one in in_rounds if rounds[one].side == opposite}
+            answering = {one for one in in_rounds if rounds[one].side == opposite}
+            other_side[position.id] |= answering
+            answers[position.id] |= answering
             counted = {
                 one
                 for one in in_rounds
                 if rounds[one].side != opposite
                 and (position.kind is not PositionKind.AFF or one not in assigned)
             }
+            for one in answering | counted:
+                holding[(position.id, one)].add(item.source_sha256)
             if not counted:
                 continue
             reads[position.id] |= counted
@@ -602,6 +631,8 @@ class LandscapeReportService:
                 for one, stated in rounds.items()
             },
             reads={position_id: frozenset(read) for position_id, read in reads.items()},
+            answers={position_id: frozenset(found) for position_id, found in answers.items()},
+            holding={key: frozenset(found) for key, found in holding.items()},
         )
         report = LandscapeReport(
             header=ReportHeader(
@@ -629,6 +660,7 @@ class LandscapeReportService:
                 newest_snapshot=staleness.newest_snapshot,
                 snapshot_age_days=staleness.age_days,
                 archives_awaiting_download=staleness.archives_awaiting_download,
+                late_disclosures=inputs.late_disclosures,
             ),
             positions=tuple(positions),
             top_cards=tuple(top_cards),
@@ -1355,6 +1387,19 @@ def _counted_position(taxonomy: Taxonomy, position_id: str) -> Position:
     if position.deprecated:
         raise ReportCannotShip(f"{position_id} is retired with no position to count under")
     return position
+
+
+def _answered_position(taxonomy: Taxonomy, position_id: str) -> Position | None:
+    """The active position an ANSWERS card answers, for the school view alone; None when there is none.
+
+    An answer is never counted in the report, so unlike :func:`_counted_position` an unknown or retired
+    position refuses nothing: the round simply lists no answer to it.
+    """
+    try:
+        position = taxonomy.resolve(position_id)
+    except KeyError:
+        return None
+    return None if position.deprecated else position
 
 
 def _stats(

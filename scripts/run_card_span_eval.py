@@ -1,0 +1,1151 @@
+#!/usr/bin/env python3
+"""The card selection and underlining evaluation over the golden corpus (v1-e09-t03).
+
+    uv run scripts/run_card_span_eval.py
+    uv run scripts/run_card_span_eval.py --split all
+    uv run scripts/run_card_span_eval.py --split all --model-mode record --max-cost 2
+    uv run scripts/run_card_span_eval.py --split all --route deep_audit
+    uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/<report>.json
+
+Each distinct golden card (`tests/fixtures/golden_cards/`, `v1-e09-t01`) is cut as `debate-research
+cut` cuts one, by the platform's own `CardService` over in-memory stores, and its selection and
+underlining are scored against the coach's in scored characters (`tests/evals/card_spans/metrics.py`;
+the definitions are the PM's ruling of 2026-12-02). A pair of cases on one snapshot and one need is
+one card, cut once and counted once.
+
+**Folders.** The snapshots (`--snapshots`), the cassettes (`--cassettes`) and the detail
+(`--detail`) stay on this machine, outside every checkout: each is refused when it lies inside one,
+since the repository is public. The cassettes of one route are in `<cassettes>/<route>/`, because a
+cassette's key does not name the route. The report (`--reports`, `tests/evals/baselines/card_spans/`
+by default) is committed: it holds counts, scores, prompt versions, the route and the cost, never a
+tag, a rationale, an offset, a URL or a word of text.
+
+**Splits.** `--split dev` (the default), `held-out` or `all`, from `split.json` beside the harness.
+No prompt is tuned on held-out results.
+
+**Modes.** Replay (the default) reads the cassettes and calls nothing; a call nobody recorded stops
+the run. Record calls the model through the dev settings' Bedrock router, behind the usage log and the
+budget, and needs `--max-cost`, the binding cap on the whole run; `--route deep_audit` sends
+`card.select` and `card.markup` on that route of the routing file (the candidate model). A recording
+writes its report into the detail folder only; the committed report is always the replay's, and a
+replay compares itself with that recording and exits 2 unless it reproduces it. A recording refuses a
+route folder that holds another model's answers, since a cassette's key does not name the model and
+the recording would overwrite them.
+
+**Exit status.** 0: scored, and no card quotes text its snapshot does not hold at the model's offsets.
+1: scored, and `unsupported_text_rate` is above 0 (ac3). 2: stopped before scoring, with no report
+written: a folder inside a checkout, a missing snapshot or a changed digest, a corpus case the split
+does not name, an unrecorded call, a recording with no `--max-cost`, a model refused by the budget or
+by access, or a replay that does not reproduce its recording.
+
+**A committed report, after its route moves** (`--as-recorded REPORT`, v1-e09-t08). A replay by route
+reads `<cassettes>/<route>/` and scores it as the routing file's model for that route, and stops when
+another model answered those cassettes. So once `complex_reasoning` moved to Sonnet 4.6 (2026-12-03),
+a replay of Haiku 4.5's baseline by route is refused. `--as-recorded` takes the route's name and its
+fields (model, profile, region, max_tokens, temperature) and the split from the report instead, checks
+that this checkout cuts with the prompt versions and bodies the report records, replays, and compares
+the result with the report: "this replay reproduces <report>" and exit 0, or exit 2. It writes no
+report, so the committed one stands; the local detail is written as usual. `--route` or `--split`
+that contradicts the report, or `--model-mode record`, is refused. Both committed baselines:
+
+    uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
+card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json
+    uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
+card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json
+
+The promoted 1.1.0 report (v1-e09-t11), from v1-e09-t09's cassettes root. Since v1-e09-t13 it and
+Sonnet 4.6's baseline are records that do not replay from this checkout (below), and these two
+commands stop; run from `54f73ad` they reproduce:
+
+    uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
+card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --cassettes \
+~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0
+
+**A record, and its replayed report** (`--write-replayed`, v1-e09-t10). From `card.markup` 1.1.0 on,
+`CardSelector` widens the model's markup spans to whole words and merges overlapping same-style spans
+before the guard; a report names the revision of that snap and merge its cut ran
+(`run.markup_snap_and_merge`; none in a report written before it). A report cut with the revision
+this checkout runs at its `card.markup` version reproduces, figure for figure: every 1.0.0 baseline,
+which no snap touches. One cut with another, as v1-e09-t09's 1.1.0 and 1.2.0 rounds were, is a record
+of what was recorded: `--as-recorded` replays it to the end, every call answered from its cassettes,
+does not compare its figures, and compares the replay instead with its replayed report beside it,
+`<report stem>__replayed.json` (`run.replay_of` names the record), when there is one; exit 0, or 2
+when the replayed report does not reproduce. `--write-replayed` writes that replayed report and its
+Markdown beside the record, which stays as it was. A plain replay never overwrites a record, and never
+compares itself with a recording cut with another revision; both stop with exit 2. The three replayed
+reports are written from the round's cassette root:
+
+    uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
+card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev.json \
+--cassettes ~/.debate-intelligence/golden-cassettes-card-prompts/card.select-1.1.0+card.markup-1.1.0 \
+--write-replayed
+
+**A record that does not replay from this checkout** (v1-e09-t23). A `model.repair` request carries the
+failed answer's whole JSON schema, so a change to an answer's schema changes every repair's cassette
+key: since v1-e09-t13 changed `MarkupSuggestion` (300 spans, underline and highlight reworded), 13
+committed reports stop at their first markup repair. A report records, for each prompt its run
+repaired, the SHA-256 of the schema its repairs carried (`run.repair_schemas`; none for a run with no
+repair). `--as-recorded` compares it with what this checkout's repair of that prompt carries, and
+refuses a report whose repairs carried another before it replays anything (exit 2, naming the prompt
+and both digests); `--write-replayed` is refused with it. Such a report is a record of what was
+recorded: it replays from a commit whose repairs carry its schema (`54f73ad`, dev before v1-e09-t13's
+merge, for the 13), and is recorded again only on the PM's ruling. A run that repaired prints the
+schemas, one line per prompt.
+
+**The card's type, and samples** (v1-e09-t17). A `card.select` version that reads a card's type
+(1.4.0 on) is given each card's from `--card-types` (the coach's, `tests/evals/card_spans/card_types.json`
+by default): the file must name exactly the corpus's cases, and every card the run cuts must carry a
+type the coach has confirmed, or the run stops. A version that reads no type is given none and never
+opens the file. `--sample N` names one of several recordings of the same versions and route, each into
+its own cassette root (a cassette's key is the call, and the samples of one card are one call): the
+report, the recording and the detail are `<name>__sample-<N>`, and the report's run records the
+sample, so `--as-recorded` replays it under its own name. The paired comparison reads each arm's
+samples by those names.
+
+The local detail folder (`<detail>/<report stem>/`; `<report stem>__replayed/` for a record's
+replay) holds `detail.json`, the model's offsets, tags and rationales per card, and `lowest-f1/`, the
+five cards with the lowest selection F1 rendered as DOCX beside the case's `expected.docx`: how the
+coach reviews the worst cases.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from enum import StrEnum
+from pathlib import Path
+from typing import Any, Final
+
+REPO_ROOT: Final = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tests.evals.card_spans import split as splits  # noqa: E402
+from tests.evals.card_spans.card_types import (  # noqa: E402
+    CARD_TYPES_FILE,
+    CardTypeError,
+    check_covers,
+    read_card_types,
+    type_of_card,
+)
+from tests.evals.card_spans.corpus import (  # noqa: E402
+    DEFAULT_CASSETTES,
+    DEFAULT_DETAIL,
+    DEFAULT_SNAPSHOTS,
+    EXPECTED_DOCX_NAME,
+    FIXTURES_DIR,
+    CardGroup,
+    GoldenCase,
+    SetupError,
+    group_cases,
+    outside_checkout,
+    read_corpus,
+)
+from tests.evals.card_spans.report import (  # noqa: E402
+    RunInfo,
+    build_report,
+    exit_status,
+    measurements,
+    render_markdown,
+    report_stem,
+)
+from tests.evals.card_spans.runner import (  # noqa: E402
+    CallRecord,
+    CardRun,
+    CardSeam,
+    PromptVersions,
+    run_groups,
+    select_groups,
+)
+
+from debate_core.application.card_selection import (  # noqa: E402
+    CARD_MARKUP_VERSION,
+    CARD_SELECT_VERSION,
+    markup_snap_and_merge_revision,
+    takes_card_type,
+)
+from debate_core.application.errors import DomainError  # noqa: E402
+from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
+from debate_core.application.structured_output import (  # noqa: E402
+    REPAIR_PROMPT_ID,
+    REPAIR_PROMPT_VERSION,
+    RenderedPrompt,
+    repair_prompt,
+    repaired_prompt_id,
+)
+from debate_core.domain.model_contracts import ModelPrompt, TaskClass  # noqa: E402
+from debate_core.evidence.card_rendering import CardToRender, CiteText, RenderRefused  # noqa: E402
+from debate_core.evidence.card_types import CardType  # noqa: E402
+from debate_core.evidence.docx_renderer import render_cards_docx  # noqa: E402
+from debate_core.evidence.format_profile import load_format_profile  # noqa: E402
+from debate_core.evidence.manifest import MANIFEST_VERSION, CardManifest, SnapshotReference  # noqa: E402
+from debate_core.integrations.models.errors import UnknownPromptError  # noqa: E402
+from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
+from debate_core.integrations.models.prompt_registry import PromptRegistry  # noqa: E402
+from debate_core.integrations.models.record_replay import RecordReplayModelRouter  # noqa: E402
+from debate_core.integrations.models.routing_policy import ModelRoute, RoutingPolicy  # noqa: E402
+from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing  # noqa: E402
+
+__all__ = [
+    "REPLAYED_SUFFIX",
+    "RecordedReplay",
+    "ReplayState",
+    "checkout_prompts",
+    "checkout_repair_schema",
+    "held_to",
+    "main",
+    "recorded_replay",
+    "repair_schema_mismatches",
+    "replay_state",
+    "replayed_stem",
+    "replays_from_this_checkout",
+    "reproduces_from_this_checkout",
+    "stem_model",
+]
+
+PROMPT_IDS: Final = ("card.select", "card.markup", REPAIR_PROMPT_ID)
+"""The prompts a cut may call, in order: the report records each one's version and body digest, and its
+file name the first two's (v1-e09-t09 added `model.repair`, which v1-e09-t04's gate matches on)."""
+VERSION_OPTIONS: Final = {"card.select": "select_version", "card.markup": "markup_version"}
+"""The prompt each version option names, by its attribute on the parsed arguments."""
+ROUTES: Final = {"complex_reasoning": TaskClass.COMPLEX_REASONING, "deep_audit": TaskClass.DEEP_AUDIT}
+"""The routes a card's calls may go on: the one the prompts declare, or the candidate standing in."""
+DEFAULT_ROUTE: Final = "complex_reasoning"
+DEFAULT_ROUTING_FILE: Final = REPO_ROOT / "config" / "model_routing.dev.yaml"
+DEFAULT_REPORTS: Final = REPO_ROOT / "tests" / "evals" / "baselines" / "card_spans"
+FORMAT_PROFILES_DIR: Final = REPO_ROOT / "config" / "format_profiles"
+LOWEST: Final = 5
+"""How many of the lowest-scoring cards the detail renders for the coach."""
+DETAIL_NAME: Final = "detail.json"
+RECORD_REPORT_NAME: Final = "record-report.json"
+LOWEST_FOLDER: Final = "lowest-f1"
+REPLAYED_SUFFIX: Final = "__replayed"
+"""What a replayed report's name adds to its record's: `<record stem>__replayed.json` (v1-e09-t10)."""
+SAMPLE_SUFFIX: Final = "__sample-"
+"""What a sample's name adds: `<name>__sample-<N>` (v1-e09-t17, the PM's ruling Q4 A of 2026-12-15)."""
+
+
+def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=__doc__.split("\n\n", 1)[0] if __doc__ else None,
+        epilog=(
+            "--as-recorded replays a committed report on the route, split and prompts it records, "
+            "whatever the routing file routes now, and exits 2 unless it reproduces the report; it "
+            "writes no report. A report cut with another markup snap and merge than this checkout's is "
+            "checked only as a record, and --write-replayed writes this checkout's replay beside it. "
+            "The module's docstring has the committed baselines' commands."
+        ),
+    )
+    parser.add_argument(
+        "--split",
+        choices=splits.SPLITS,
+        help=f"default {splits.DEFAULT_SPLIT}; with --as-recorded, the report's",
+    )
+    parser.add_argument("--model-mode", choices=("replay", "record"), default="replay")
+    parser.add_argument("--max-cost", type=float, metavar="USD", help="record: the cap on the whole run")
+    parser.add_argument(
+        "--route", choices=tuple(ROUTES), help=f"default {DEFAULT_ROUTE}; with --as-recorded, the report's"
+    )
+    parser.add_argument(
+        "--select-version",
+        help=f"the card.select version to cut with; default {CARD_SELECT_VERSION}, what cut runs; with "
+        "--as-recorded, the report's",
+    )
+    parser.add_argument(
+        "--markup-version",
+        help=f"the card.markup version to cut with; default {CARD_MARKUP_VERSION}, what cut runs; with "
+        "--as-recorded, the report's",
+    )
+    parser.add_argument("--routing-file", type=Path, default=DEFAULT_ROUTING_FILE)
+    parser.add_argument("--environment", default="dev", help="record: the settings profile (dev)")
+    parser.add_argument("--fixtures", type=Path, default=FIXTURES_DIR)
+    parser.add_argument("--split-file", type=Path, default=splits.SPLIT_FILE)
+    parser.add_argument(
+        "--card-types",
+        type=Path,
+        default=CARD_TYPES_FILE,
+        help="the coach's card types, each card's given to a card.select version that reads one",
+    )
+    parser.add_argument(
+        "--sample",
+        type=int,
+        metavar="N",
+        help="one of several recordings of the same versions and route; names the report <name>__sample-<N>",
+    )
+    parser.add_argument("--snapshots", type=Path, default=DEFAULT_SNAPSHOTS)
+    parser.add_argument("--cassettes", type=Path, default=DEFAULT_CASSETTES)
+    parser.add_argument("--reports", type=Path, default=DEFAULT_REPORTS)
+    parser.add_argument("--detail", type=Path, default=DEFAULT_DETAIL)
+    parser.add_argument(
+        "--as-recorded",
+        type=Path,
+        metavar="REPORT",
+        help=(
+            "replay a committed report on the route it records, from that route's cassette folder, "
+            "whatever the routing file routes now; exit 2 unless the replay reproduces it"
+        ),
+    )
+    parser.add_argument(
+        "--write-replayed",
+        action="store_true",
+        help=(
+            "with --as-recorded, for a report cut with another markup snap and merge than this "
+            f"checkout's: write this checkout's replay of it beside it, as <report>{REPLAYED_SUFFIX}.json"
+        ),
+    )
+    return parser.parse_args(argv)
+
+
+# --------------------------------------------------------------------------------------------
+# A committed report, replayed as it was recorded (v1-e09-t08)
+# --------------------------------------------------------------------------------------------
+
+ROUTE_FIELDS: Final = ("model_id", "inference_profile", "region", "max_tokens", "temperature")
+"""What every report records of its route (`_route`), and what an `--as-recorded` replay takes from it."""
+CALL_FIELDS: Final = ("provider", "effort")
+"""What a report records of its route since v1-e09-t12, beside ROUTE_FIELDS: who answered the calls
+and at which effort. Sonnet 5.5 is recorded at two effort levels on one model id, and the promotion
+gate matches a report's `effort` with prod's route (`scripts/compare_evals.py`), so a report has to
+say which it measured. A report written before has neither key, and an `--as-recorded` replay of it
+takes none, so it replays exactly as before."""
+
+
+@dataclass(frozen=True)
+class RecordedReplay:
+    """What a report says its run was: the route's name and fields, the split and the prompts."""
+
+    route_name: str
+    route: Mapping[str, Any]
+    split: str
+    prompts: list[dict[str, str]]
+    markup_snap_and_merge: str | None = None
+    """The revision of the markup snap and merge the report's cut ran; None for none, as before v1-e09-t10."""
+    replay_of: str | None = None
+    """For a replayed report, the file name of the record it replays."""
+    prompt_routes: Mapping[str, Mapping[str, Any]] = field(default_factory=dict[str, Mapping[str, Any]])
+    """The card prompts the run sent on routes of their own, each route's fields; none before v1-e09-t12."""
+    sample: int | None = None
+    """Which recording of its versions and route the report is, from 1; None before v1-e09-t17."""
+    repair_schemas: Mapping[str, str] = field(default_factory=dict[str, str])
+    """For each prompt the run repaired, the SHA-256 of the answer schema its repairs carried; none for a
+    run that repaired nothing, or a report written before v1-e09-t23."""
+
+
+def recorded_replay(report: Path) -> RecordedReplay:
+    """Read the route, split and prompts a committed report records; raise `SetupError` if it cannot."""
+    try:
+        document = json.loads(report.read_text(encoding="utf-8"))
+        run, route, prompts = document["run"], document["route"], document["prompts"]
+        recorded = RecordedReplay(
+            route_name=run["route_name"],
+            route=_recorded_route(route),
+            split=run["split"],
+            prompts=[
+                {"prompt_id": p["prompt_id"], "version": p["version"], "body_sha256": p["body_sha256"]}
+                for p in prompts
+            ],
+            markup_snap_and_merge=run.get("markup_snap_and_merge"),
+            replay_of=run.get("replay_of"),
+            prompt_routes={
+                prompt_id: _recorded_route(prompt_route)
+                for prompt_id, prompt_route in (document.get("prompt_routes") or {}).items()
+            },
+            sample=run.get("sample"),
+            repair_schemas=dict(run.get("repair_schemas") or {}),
+        )
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise SetupError(f"{report} is not a card span report this harness can replay: {error!r}") from error
+    if recorded.route_name not in ROUTES:
+        raise SetupError(f"{report} records the route {recorded.route_name}, which no card call goes on")
+    if recorded.split not in splits.SPLITS:
+        raise SetupError(f"{report} records the split {recorded.split}, which split.json does not have")
+    return recorded
+
+
+def reproduces_from_this_checkout(recorded: RecordedReplay) -> bool:
+    """Whether this checkout's replay of a report must reproduce its figures (v1-e09-t10).
+
+    It must when the report's cut ran the markup snap and merge this checkout runs at the report's
+    `card.markup` version: none at 1.0.0, so every baseline from before v1-e09-t10 still reproduces.
+    A report cut with another (v1-e09-t09's 1.1.0 and 1.2.0 rounds, cut with none) is a record of what
+    was recorded, and its replay by this checkout is the replayed report beside it.
+    """
+    try:
+        markup = _versions_of(recorded.prompts).markup
+    except KeyError as error:
+        raise SetupError(f"the report names no {error.args[0]} version") from error
+    return recorded.markup_snap_and_merge == markup_snap_and_merge_revision(markup)
+
+
+class ReplayState(StrEnum):
+    """What this checkout's `--as-recorded` replay of a report is (v1-e09-t23, the PM's ruling Q1 A)."""
+
+    REPRODUCES = "reproduces"
+    """Replayed and compared figure for figure."""
+    RECORD = "a record, replayed beside it"
+    """Cut with another markup snap and merge: replayed to the end, compared with its replayed report."""
+    DOES_NOT_REPLAY = "a record that does not replay from this checkout"
+    """Its repairs carried an answer schema this checkout's repairs do not, so its `model.repair`
+    cassettes answer none of this checkout's repairs: refused before any replay."""
+
+
+def checkout_repair_schema(prompt_id: str, version: str) -> str:
+    """The SHA-256 of the answer schema this checkout's repair of `prompt_id` at `version` carries."""
+    schema = PromptRegistry.load(REPO_ROOT / "prompts").get(prompt_id, version).schema
+    failed = ModelPrompt(prompt_id=prompt_id, prompt_version=version, variables={})
+    carried = repair_prompt(failed, RenderedPrompt(system="unsent", user="unsent"), schema, ()).variables[
+        "json_schema"
+    ]
+    assert isinstance(carried, str)
+    return hashlib.sha256(carried.encode("utf-8")).hexdigest()
+
+
+def repair_schema_mismatches(recorded: RecordedReplay) -> list[tuple[str, str, str]]:
+    """Each prompt whose repairs, as the report records them, carried another answer schema than this
+    checkout's: (prompt id, the recorded digest, this checkout's)."""
+    named = {prompt["prompt_id"]: prompt["version"] for prompt in recorded.prompts}
+    mismatches = []
+    for prompt_id, digest in sorted(recorded.repair_schemas.items()):
+        if prompt_id not in named:
+            raise SetupError(f"the report names repairs of {prompt_id}, a prompt it does not record")
+        checkout = checkout_repair_schema(prompt_id, named[prompt_id])
+        if checkout != digest:
+            mismatches.append((prompt_id, digest, checkout))
+    return mismatches
+
+
+def replays_from_this_checkout(recorded: RecordedReplay) -> bool:
+    """Whether this checkout's cassette keys can answer every call the report's run made (v1-e09-t23)."""
+    return not repair_schema_mismatches(recorded)
+
+
+def replay_state(recorded: RecordedReplay) -> ReplayState:
+    """What an `--as-recorded` replay of the report is from this checkout."""
+    if not replays_from_this_checkout(recorded):
+        return ReplayState.DOES_NOT_REPLAY
+    return ReplayState.REPRODUCES if reproduces_from_this_checkout(recorded) else ReplayState.RECORD
+
+
+def replayed_stem(stem: str) -> str:
+    """The name, without `.json`, of the replayed report of the report named `stem`."""
+    return stem if stem.endswith(REPLAYED_SUFFIX) else f"{stem}{REPLAYED_SUFFIX}"
+
+
+def _snap_and_merge(revision: str | None) -> str:
+    return "no markup snap and merge" if revision is None else f"markup snap and merge revision {revision}"
+
+
+def _checkout_cut(markup_version: str) -> str:
+    revision = markup_snap_and_merge_revision(markup_version)
+    named = "no markup snap and merge" if revision is None else f"revision {revision}"
+    return f"this checkout cuts card.markup {markup_version} with {named}"
+
+
+def checkout_prompts(
+    select_version: str = CARD_SELECT_VERSION, markup_version: str = CARD_MARKUP_VERSION
+) -> list[dict[str, str]]:
+    """The prompt versions and body digests a run of this checkout cuts with, the pinned ones by default."""
+    versions = PromptVersions(select=select_version, markup=markup_version)
+    return _prompts(PromptRegistry.load(REPO_ROOT / "prompts"), versions)
+
+
+def _versions_of(prompts: Sequence[Mapping[str, str]]) -> PromptVersions:
+    """The versions a report's prompts name; a report that names no `model.repair` ran the pinned one."""
+    named = {prompt["prompt_id"]: prompt["version"] for prompt in prompts}
+    return PromptVersions(
+        select=named["card.select"],
+        markup=named["card.markup"],
+        repair=named.get(REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION),
+    )
+
+
+def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None:
+    """Fill in `--route` and `--split` from the report named, refusing an option that contradicts it."""
+    if arguments.write_replayed and arguments.as_recorded is None:
+        raise SetupError(
+            "--write-replayed needs --as-recorded REPORT: it writes this checkout's replay of a recorded "
+            "report beside it"
+        )
+    if arguments.as_recorded is None:
+        arguments.route = arguments.route or DEFAULT_ROUTE
+        arguments.split = arguments.split or splits.DEFAULT_SPLIT
+        arguments.select_version = arguments.select_version or CARD_SELECT_VERSION
+        arguments.markup_version = arguments.markup_version or CARD_MARKUP_VERSION
+        return None
+    report = arguments.as_recorded
+    if arguments.model_mode == "record":
+        raise SetupError(f"--as-recorded replays a committed report; it records nothing ({report})")
+    recorded = recorded_replay(report)
+    for option, given, wanted in (
+        ("route", arguments.route, recorded.route_name),
+        ("split", arguments.split, recorded.split),
+    ):
+        if given is not None and given != wanted:
+            raise SetupError(f"{report} records the {wanted} {option}, not {given}: leave --{option} out")
+    arguments.route, arguments.split = recorded.route_name, recorded.split
+    if arguments.sample is not None and arguments.sample != recorded.sample:
+        named = "no sample" if recorded.sample is None else f"sample {recorded.sample}"
+        raise SetupError(f"{report} records {named}, not sample {arguments.sample}: leave --sample out")
+    arguments.sample = recorded.sample
+    try:
+        versions = _versions_of(recorded.prompts)
+    except KeyError as error:
+        raise SetupError(f"{report} names no {error.args[0]} version") from error
+    for prompt_id, option in VERSION_OPTIONS.items():
+        given = getattr(arguments, option)
+        wanted = versions.select if prompt_id == "card.select" else versions.markup
+        if given is not None and given != wanted:
+            raise SetupError(
+                f"{report} records {prompt_id} {wanted}, not {given}: leave --{option.replace('_', '-')} out"
+            )
+    arguments.select_version, arguments.markup_version = versions.select, versions.markup
+    registry = PromptRegistry.load(REPO_ROOT / "prompts")
+    try:
+        checkout = [_prompt(registry, p["prompt_id"], p["version"]) for p in recorded.prompts]
+    except SetupError:
+        checkout = None
+    if recorded.prompts != checkout:
+        named = ", ".join(f"{p['prompt_id']} {p['version']}" for p in recorded.prompts)
+        raise SetupError(
+            f"{report} was recorded with {named}; this checkout has not got those versions with those "
+            "bodies, so its cassettes do not answer this checkout's calls"
+        )
+    mismatches = repair_schema_mismatches(recorded)
+    if mismatches:
+        carried = "; ".join(
+            f"its {prompt_id} repairs carried the answer schema {recorded_digest}, and this checkout's carry "
+            f"{checkout}"
+            for prompt_id, recorded_digest, checkout in mismatches
+        )
+        raise SetupError(
+            f"{report} does not replay from this checkout: {carried}. A repair's cassette key covers the "
+            "schema it carries, so its model.repair cassettes answer none of this checkout's repairs. It is "
+            "a record of what was recorded: replay it from a commit whose repairs carry that schema, or "
+            "record it again"
+        )
+    if arguments.write_replayed and reproduces_from_this_checkout(recorded):
+        raise SetupError(f"{report} reproduces from this checkout; it needs no replayed report")
+    return recorded
+
+
+# --------------------------------------------------------------------------------------------
+# The run's setup: prompts, route, router
+# --------------------------------------------------------------------------------------------
+
+
+def _prompt(registry: PromptRegistry, prompt_id: str, version: str) -> dict[str, str]:
+    """One prompt's record in a report: its id, its exact version and its body's digest."""
+    try:
+        prompt = registry.get(prompt_id, version)
+    except UnknownPromptError as error:
+        raise SetupError(f"this checkout has no {prompt_id} {version}: {error}") from error
+    return {
+        "prompt_id": prompt.spec.prompt_id,
+        "version": prompt.spec.version,
+        "body_sha256": prompt.body_sha256,
+    }
+
+
+def _prompts(registry: PromptRegistry, versions: PromptVersions) -> list[dict[str, str]]:
+    """The prompts a run with `versions` cuts with, each named by the exact version it asks for.
+
+    Never the registry's latest: the runner asks `CardSelector` for these versions, so the report names
+    what was cut (v1-e09-t09; until then it named the highest released version while cutting 1.0.0).
+    """
+    asked = dict(zip(PROMPT_IDS, (versions.select, versions.markup, versions.repair), strict=True))
+    return [_prompt(registry, prompt_id, version) for prompt_id, version in asked.items()]
+
+
+def _policy(routing_file: Path, route_name: str) -> RoutingPolicy:
+    policy = RoutingPolicy.load(routing_file)
+    if route_name != DEFAULT_ROUTE:
+        policy = policy.standing_in(ROUTES[route_name], for_class=TaskClass.COMPLEX_REASONING)
+    return policy
+
+
+def _recorded_route(route: Mapping[str, Any]) -> dict[str, Any]:
+    """A route as a report records it: ROUTE_FIELDS, and CALL_FIELDS when the report has them."""
+    return {
+        **{name: route[name] for name in ROUTE_FIELDS},
+        **{name: route[name] for name in CALL_FIELDS if name in route},
+    }
+
+
+def _prompt_routes(policy: RoutingPolicy) -> dict[str, dict[str, Any]]:
+    """The card prompts the routing file gives a route of their own, each route as a report records it."""
+    return {
+        prompt_id: _route(policy.prompt_routes[prompt_id])
+        for prompt_id in PROMPT_IDS
+        if prompt_id in policy.prompt_routes
+    }
+
+
+def held_to(
+    prompt_id: str,
+    repaired: str | None,
+    route: Mapping[str, Any],
+    prompt_routes: Mapping[str, Mapping[str, Any]],
+) -> Mapping[str, Any]:
+    """The route a card call's answer must come from, as the router sends it (v1-e09-t16).
+
+    A `model.repair` call whose failed prompt (`repaired`) has a route of its own goes on that route, so
+    card.select's repair is held to card.select's model. Otherwise a prompt with a route of its own is
+    held to it (v1-e09-t12), and every other call to the run's route.
+    """
+    if repaired is not None and repaired in prompt_routes:
+        return prompt_routes[repaired]
+    return prompt_routes.get(prompt_id, route)
+
+
+EFFORT_UNNAMED: Final = "medium"
+"""The effort a report's name leaves unsaid: every committed report on a route with an effort was
+recorded at it (v1-e09-t12), so their names stand."""
+
+
+def _named(route: Mapping[str, Any]) -> str:
+    """A route's model as a report's name gives it: `<model>@<effort>` at an effort other than medium,
+    so a recording at each level keeps its own name (v1-e09-t16)."""
+    effort = route.get("effort")
+    return str(route["model_id"]) + ("" if effort in (None, EFFORT_UNNAMED) else f"@{effort}")
+
+
+def stem_model(route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]) -> str:
+    """The model a report's stem names: the route's, or with prompt routes every model a call of the run is
+    sent to, the select prompt's first, joined by `+`, so a hybrid's report never takes a one-model report's
+    name. A model at an effort other than medium is named with it.
+
+    A `model.repair` call is named by the route it is sent on, :func:`held_to`'s: the route of the call it
+    repairs when that prompt has one (v1-e09-t16). So a run with card.select and card.markup on one model
+    is named by that model alone, though the class route is another's (v1-e09-t13).
+    """
+    if not prompt_routes:
+        return _named(route)
+    card_prompts = [p for p in PROMPT_IDS if p != REPAIR_PROMPT_ID]
+    sent_to = [held_to(p, None, route, prompt_routes) for p in card_prompts] + [
+        held_to(REPAIR_PROMPT_ID, p, route, prompt_routes) for p in card_prompts
+    ]
+    return "+".join(dict.fromkeys(_named(r) for r in sent_to))
+
+
+def _route(route: ModelRoute) -> dict[str, Any]:
+    return {
+        "model_id": route.model_id,
+        "inference_profile": route.inference_profile,
+        "region": route.region,
+        "max_tokens": route.max_tokens,
+        "temperature": route.temperature,
+        "provider": route.provider.value,
+        "effort": None if route.effort is None else route.effort.value,
+    }
+
+
+def _recording_router(
+    arguments: argparse.Namespace, registry: PromptRegistry, cassettes: Path
+) -> ModelRouter:
+    """The settings' router behind the usage log and the budget, `--max-cost` the run's cap.
+
+    One router per provider the routing file names (v1-e05-t23): Bedrock's, and the Claude
+    adapter's for a route on `anthropic_api` or `claude_platform_aws`, such as the candidate routes
+    in config/candidate_routing.claude-5-5.yaml.
+    """
+    from debate_core.application.settings import load_settings
+    from debate_core.integrations.claude_platform import real_routers
+    from debate_core.integrations.models.factory import build_model_router
+
+    settings = load_settings(
+        environment=arguments.environment,
+        overrides={
+            "models": {
+                "routing_file": arguments.routing_file.resolve(),
+                "budget_usd_per_run": arguments.max_cost,
+            }
+        },
+    )
+    stand_ins = (
+        {TaskClass.COMPLEX_REASONING: ROUTES[arguments.route]} if arguments.route != DEFAULT_ROUTE else None
+    )
+    return build_model_router(
+        settings,
+        mode=ModelMode.RECORD,
+        real_router=real_routers(registry, settings),
+        cassette_dir=cassettes,
+        stand_ins=stand_ins,
+    )
+
+
+def _commit() -> str:
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return completed.stdout.strip()
+
+
+# --------------------------------------------------------------------------------------------
+# The local detail: never committed
+# --------------------------------------------------------------------------------------------
+
+
+def _detail_row(run: CardRun, scores: Mapping[str, Any]) -> dict[str, Any]:
+    answer = run.answer
+    return {
+        "case_ids": list(run.group.case_ids),
+        "split": run.result.split,
+        "scores": dict(scores),
+        "refused": list(run.result.refused),
+        "unsupported": list(run.result.unsupported),
+        "verifier_codes": list(run.verifier_codes),
+        "snap_moved_boundaries": run.snap_moved_boundaries,
+        "underline_share": None if run.underline_share is None else asdict(run.underline_share),
+        "model": {
+            "passages": [list(part) for part in answer.passages],
+            "underline": [list(span) for span in answer.underline],
+            "highlight": [list(span) for span in answer.highlight],
+            "tag": answer.tag,
+            "argument_role": answer.argument_role,
+            "need_alignment": answer.need_alignment,
+            "select_rationale": answer.select_rationale,
+            "markup_rationale": answer.markup_rationale,
+        },
+    }
+
+
+def _cite_text(case: GoldenCase) -> CiteText:
+    full = str(case.cite.get("full_cite") or case.case_id)
+    short = str(case.cite.get("short_cite") or full.split("[", 1)[0].strip() or case.case_id)
+    return CiteText(short_cite=short, full_cite=full if full.startswith(short) else f"{short} {full}")
+
+
+def _render(run: CardRun) -> bytes:
+    card = run.card
+    manifest = CardManifest(
+        manifest_version=MANIFEST_VERSION,
+        generated_at=card.updated_at,
+        cards=(card,),
+        snapshots=(SnapshotReference.of(run.snapshot),),
+    )
+    profile = load_format_profile(card.format_profile, FORMAT_PROFILES_DIR)
+    reasons = tuple(dict.fromkeys(run.verifier_codes))
+    return render_cards_docx(manifest, [CardToRender(card, _cite_text(run.group.first), reasons)], profile)
+
+
+def _lowest(runs: Sequence[CardRun], scores: Sequence[Mapping[str, Any]]) -> list[CardRun]:
+    ranked = sorted(
+        zip(runs, scores, strict=True),
+        key=lambda pair: (pair[1]["selection_f1"] or 0.0, pair[0].group.first.case_id),
+    )
+    return [run for run, _ in ranked[:LOWEST]]
+
+
+def _write_detail(folder: Path, runs: Sequence[CardRun], report: Mapping[str, Any]) -> list[str]:
+    """`detail.json` and the lowest-scoring cards as DOCX; the cards that could not be rendered."""
+    folder.mkdir(parents=True, exist_ok=True)
+    scores = [row["scores"] for row in report["cards"]]
+    detail = {
+        "format": "card-span-eval-detail/1",
+        "report": f"{folder.name}.json",
+        "cards": [_detail_row(run, score) for run, score in zip(runs, scores, strict=True)],
+    }
+    (folder / DETAIL_NAME).write_text(
+        json.dumps(detail, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    lowest = folder / LOWEST_FOLDER
+    if lowest.exists():
+        shutil.rmtree(lowest)
+    lowest.mkdir()
+    not_rendered = []
+    for rank, run in enumerate(_lowest(runs, scores), start=1):
+        case = run.group.first
+        stem = f"{rank}-{case.case_id}"
+        try:
+            (lowest / f"{stem}.model.docx").write_bytes(_render(run))
+        except RenderRefused:
+            not_rendered.append(case.case_id)
+        expected = case.folder / EXPECTED_DOCX_NAME
+        if expected.is_file():
+            shutil.copyfile(expected, lowest / f"{stem}.expected.docx")
+    return not_rendered
+
+
+# --------------------------------------------------------------------------------------------
+# The run
+# --------------------------------------------------------------------------------------------
+
+
+def _effort_differs(answered: str | None, wanted: Mapping[str, Any]) -> bool:
+    """Whether an answer given at `answered` is another effort's than its route's (v1-e09-t16).
+
+    Only an answer that names an effort is compared, and only with a route that records one: a refused
+    answer names no route, Bedrock's routes and the test fakes set none, and a report written before
+    v1-e09-t12 records no effort."""
+    return answered is not None and "effort" in wanted and answered != wanted["effort"]
+
+
+def _own_route(
+    prompt_id: str, repaired: str | None, prompt_routes: Mapping[str, Mapping[str, Any]]
+) -> str | None:
+    """The prompt whose own route holds a call, as :func:`held_to` chooses it; None for the run's route."""
+    if repaired is not None and repaired in prompt_routes:
+        return repaired
+    return prompt_id if prompt_id in prompt_routes else None
+
+
+def _check_answered_by(
+    calls: Sequence[Any], route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]
+) -> None:
+    """Every call answered by the model, and at the effort, its route names (v1-e09-t12, v1-e09-t16).
+
+    A call's route is the one :func:`held_to` gives it: a repair goes with the call it repairs.
+    """
+    strangers: dict[str, set[str]] = {}
+    others: set[str] = set()
+    efforts: dict[str, tuple[set[str], Any]] = {}
+    for call in calls:
+        wanted = held_to(call.prompt_id, call.repaired, route, prompt_routes)
+        own = _own_route(call.prompt_id, call.repaired, prompt_routes)
+        if call.model_id and call.model_id != wanted["model_id"]:
+            if own is None:
+                others.add(call.model_id)
+            else:
+                strangers.setdefault(own, set()).add(call.model_id)
+        elif _effort_differs(call.effort, wanted):
+            efforts.setdefault(own or call.prompt_id, (set(), wanted["effort"]))[0].add(str(call.effort))
+    for prompt_id, models in sorted(strangers.items()):
+        raise SetupError(
+            f"{prompt_id} was answered by {', '.join(sorted(models))}, not by its route's model "
+            f"{prompt_routes[prompt_id]['model_id']}: these cassettes are another candidate's recording. To "
+            "replay a committed report recorded on them, name it with --as-recorded"
+        )
+    if others:
+        raise SetupError(
+            f"the cassettes were answered by {', '.join(sorted(others))}, not by the route's model "
+            f"{route['model_id']}: they are another route's recording. To replay a committed report recorded "
+            "on them, name it with --as-recorded"
+        )
+    for prompt_id, (given, wanted_effort) in sorted(efforts.items()):
+        raise SetupError(
+            f"{prompt_id} was answered at effort {', '.join(sorted(given))}, not at its route's effort "
+            f"{wanted_effort}: these cassettes are another effort's recording. Replay them with the routing "
+            "file they were recorded with"
+        )
+
+
+def _check_folder_free_of_other_models(
+    cassettes: Path, route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]] | None = None
+) -> None:
+    """Refuse to record into a route's folder that another model's answers fill (v1-e09-t08).
+
+    A cassette's key names the prompt, its version, its variables and its schema, never the model. So
+    once a route moves to another model, recording the same prompt versions there would overwrite the
+    answers a committed baseline replays from: Haiku 4.5's in `complex_reasoning/` since 2026-12-03.
+
+    A refused answer (v1-e05-t10) names its model at the top of the response, not in a route: a
+    round's folder keeps the answers the guard refused before a repair, so they are read too
+    (v1-e09-t09). One that names no model may be another model's, so it stops the recording.
+
+    A prompt with a route of its own (v1-e09-t12) is held to that route's model; every other prompt to
+    the route's; a repair to the route of the call it repairs (v1-e09-t16). The key names no effort
+    either, so an answer that names one is held to its route's effort too (v1-e09-t16): recording at
+    high into a root of medium answers would overwrite them.
+    """
+    routes = dict(prompt_routes or {})
+    others: set[str] = set()
+    for path in sorted(cassettes.rglob("*.json")) if cassettes.is_dir() else ():
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+            response = document["response"]
+            refused = "problems" in response
+            answered = response["model_id"] if refused else response["route"]["model_id"]
+            effort = None if refused else response["route"].get("effort")
+            prompt = ModelPrompt.model_validate(document["request"]["prompt"])
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise SetupError(f"{path} is not a cassette this harness can read: {error!r}") from error
+        if answered is None:
+            raise SetupError(
+                f"{path} is a refused answer that names no model, so it may be another model's; "
+                "record into another --cassettes root"
+            )
+        repaired = repaired_prompt_id(prompt)
+        wanted = held_to(prompt.prompt_id, repaired, route, routes)
+        own = _own_route(prompt.prompt_id, repaired, routes)
+        if answered != wanted["model_id"]:
+            if own is None:
+                others.add(str(answered))
+                continue
+            raise SetupError(
+                f"{cassettes} holds {own} answers from {answered}; recording {wanted['model_id']} "
+                "there would overwrite them, since a cassette's key does not name the model. Record into "
+                "another --cassettes root"
+            )
+        if _effort_differs(effort, wanted):
+            raise SetupError(
+                f"{cassettes} holds {own or prompt.prompt_id} answers from {answered} at effort {effort}; "
+                f"recording {wanted['model_id']} at effort {wanted['effort']} there would overwrite them, "
+                "since a cassette's key names no effort. Record into another --cassettes root"
+            )
+    if others:
+        raise SetupError(
+            f"{cassettes} holds answers from {', '.join(sorted(others))}; recording {route['model_id']} "
+            "there would overwrite them, since a cassette's key does not name the model. Record into another "
+            "--cassettes root"
+        )
+
+
+def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
+    as_recorded = _resolve_as_recorded(arguments)
+    if arguments.sample is not None and arguments.sample < 1:
+        raise SetupError(f"--sample numbers a recording from 1, not {arguments.sample}")
+    recording = arguments.model_mode == "record"
+    if recording and arguments.max_cost is None:
+        raise SetupError("a recording needs --max-cost, the cap on the whole run, in USD")
+    snapshot_folder = outside_checkout(arguments.snapshots, "snapshot")
+    cassette_root = outside_checkout(arguments.cassettes, "cassette")
+    detail_root = outside_checkout(arguments.detail, "detail")
+    cassettes = cassette_root / arguments.route
+
+    cases = read_corpus(arguments.fixtures)
+    assignments = splits.read_split(arguments.split_file)
+    splits.check_covers(assignments, [case.case_id for case in cases])
+    groups = select_groups(group_cases(cases), assignments, arguments.split)
+    if not groups:
+        raise SetupError(f"the {arguments.split} split holds no case")
+
+    registry = PromptRegistry.load(REPO_ROOT / "prompts")
+    if as_recorded is not None:
+        versions = _versions_of(as_recorded.prompts)
+        prompts = list(as_recorded.prompts)
+    else:
+        versions = PromptVersions(select=arguments.select_version, markup=arguments.markup_version)
+        prompts = _prompts(registry, versions)
+    if as_recorded is not None:
+        route = dict(as_recorded.route)
+        prompt_routes = {prompt_id: dict(fields) for prompt_id, fields in as_recorded.prompt_routes.items()}
+    else:
+        policy = _policy(arguments.routing_file, arguments.route)
+        route = _route(policy.route_for(TaskClass.COMPLEX_REASONING))
+        prompt_routes = _prompt_routes(policy)
+    card_types = (
+        _card_types(arguments.card_types, cases, groups) if takes_card_type(versions.select) else None
+    )
+    pricing = ModelPricing.load(arguments.routing_file.parent / PRICING_FILE_NAME)
+    revision = markup_snap_and_merge_revision(versions.markup)
+    record_only = as_recorded is not None and not reproduces_from_this_checkout(as_recorded)
+    replay_of = (
+        (as_recorded.replay_of or arguments.as_recorded.name)
+        if as_recorded is not None and (record_only or as_recorded.replay_of is not None)
+        else None
+    )
+    if recording:
+        _check_folder_free_of_other_models(cassettes, route, prompt_routes)
+        router = _recording_router(arguments, registry, cassettes)
+    else:
+        if not cassettes.is_dir():
+            raise SetupError(
+                f"no cassettes for the {arguments.route} route under {cassette_root}: record them first"
+            )
+        router = RecordReplayModelRouter(None, mode=ModelMode.REPLAY, cassette_dir=cassettes)
+
+    runs, calls = asyncio.run(
+        run_groups(
+            groups,
+            assignments,
+            router=router,
+            registry=registry,
+            snapshot_folder=snapshot_folder,
+            pricing=pricing,
+            card_seam=card_seam,
+            versions=versions,
+            card_types=card_types,
+        )
+    )
+    answered_by = sorted({call.model_id for call in calls if call.model_id})
+    _check_answered_by(calls, route, prompt_routes)
+    repair_schemas = _repair_schemas(calls)
+
+    info = RunInfo(
+        mode=arguments.model_mode,
+        split=arguments.split,
+        split_digest=splits.split_digest(arguments.split_file),
+        route_name=arguments.route,
+        route=route,
+        prompts=prompts,
+        answered_by=answered_by,
+        date=datetime.now(UTC).date().isoformat(),
+        commit=_commit(),
+        markup_snap_and_merge=revision,
+        replay_of=replay_of,
+        prompt_routes=prompt_routes,
+        sample=arguments.sample,
+        repair_schemas=repair_schemas,
+    )
+    report = build_report([run.result for run in runs], info)
+    stem = report_stem(prompts, stem_model(route, prompt_routes), arguments.split)
+    if arguments.sample is not None:
+        stem = f"{stem}{SAMPLE_SUFFIX}{arguments.sample}"
+    detail = detail_root / stem
+    recorded = detail / RECORD_REPORT_NAME
+
+    if not recording and recorded.is_file():
+        recording_report = json.loads(recorded.read_text(encoding="utf-8"))
+        recording_revision = (recording_report.get("run") or {}).get("markup_snap_and_merge")
+        cut_with = _snap_and_merge(recording_revision)
+        if recording_revision != revision:
+            if as_recorded is None:
+                print(
+                    f"{stem}: the recording in {recorded} was cut with {cut_with}; "
+                    f"{_checkout_cut(versions.markup)}, so this replay cannot reproduce it. Its report is "
+                    "a record: replay that with --as-recorded REPORT --write-replayed; no report written"
+                )
+                return 2
+            print(f"{stem}: the recording in {recorded} was cut with {cut_with}: not compared")
+        elif measurements(recording_report) != measurements(report):
+            print(f"{stem}: this replay does not reproduce the recording in {recorded}; no report written")
+            return 2
+        else:
+            print(f"{stem}: this replay reproduces the recording")
+    replayed = None
+    if as_recorded is not None and record_only:
+        record = arguments.as_recorded
+        replayed = record.parent / f"{replayed_stem(record.stem)}.json"
+        print(
+            f"{stem}: {record} is checked only as a record: it was cut with "
+            f"{_snap_and_merge(as_recorded.markup_snap_and_merge)}; {_checkout_cut(versions.markup)}. "
+            "Every call it made was answered and scored; its figures are not compared"
+        )
+        if arguments.write_replayed:
+            pass
+        elif replayed.is_file():
+            if measurements(json.loads(replayed.read_text(encoding="utf-8"))) != measurements(report):
+                print(
+                    f"{stem}: this replay does not reproduce its replayed report {replayed}; nothing written"
+                )
+                return 2
+            print(f"{stem}: this replay reproduces its replayed report {replayed}")
+        else:
+            print(f"{stem}: no replayed report beside it ({replayed.name}); write one with --write-replayed")
+    elif as_recorded is not None:
+        committed = json.loads(arguments.as_recorded.read_text(encoding="utf-8"))
+        if measurements(committed) != measurements(report):
+            print(f"{stem}: this replay does not reproduce {arguments.as_recorded}; nothing written")
+            return 2
+        print(f"{stem}: this replay reproduces {arguments.as_recorded}")
+    elif not recording:
+        existing = arguments.reports / f"{stem}.json"
+        existing_revision = (
+            (json.loads(existing.read_text(encoding="utf-8")).get("run") or {}).get("markup_snap_and_merge")
+            if existing.is_file()
+            else revision
+        )
+        if existing_revision != revision:
+            print(
+                f"{stem}: {existing} is a record cut with {_snap_and_merge(existing_revision)}, and "
+                f"{_checkout_cut(versions.markup)}: replay it with --as-recorded {existing} "
+                "--write-replayed; no report written"
+            )
+            return 2
+
+    text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    if recording:
+        detail.mkdir(parents=True, exist_ok=True)
+        recorded.write_text(text, encoding="utf-8")
+    elif as_recorded is None:
+        arguments.reports.mkdir(parents=True, exist_ok=True)
+        (arguments.reports / f"{stem}.json").write_text(text, encoding="utf-8")
+        (arguments.reports / f"{stem}.md").write_text(render_markdown(report), encoding="utf-8")
+    elif replayed is not None and arguments.write_replayed:
+        replayed.write_text(text, encoding="utf-8")
+        replayed.with_suffix(".md").write_text(render_markdown(report), encoding="utf-8")
+        print(f"{stem}: wrote the replayed report {replayed}")
+    not_rendered = _write_detail(detail_root / replayed_stem(stem) if replay_of else detail, runs, report)
+
+    totals = report["totals"]
+    print(
+        f"{stem}: {totals['cards']} cards ({totals['cases']} cases), {totals['calls']} calls, "
+        f"{totals['repairs']} repairs, unsupported_text_rate {report['unsupported_text_rate']:.3f}"
+    )
+    print(_figures_line(stem, report, arguments.split))
+    for prompt_id, digest in repair_schemas.items():
+        print(f"{stem}: its repairs carried {prompt_id}'s answer schema {digest}")
+    if not_rendered:
+        print(f"not rendered for the coach: {', '.join(not_rendered)}")
+    return exit_status(report)
+
+
+def _repair_schemas(calls: Sequence[CallRecord]) -> dict[str, str]:
+    """For each prompt the run repaired, the SHA-256 of the answer schema its repairs carried, as each
+    `model.repair` request sent it (v1-e09-t23). One process sends one schema per prompt."""
+    return {
+        call.repaired: call.repair_schema
+        for call in sorted(calls, key=lambda call: call.repaired or "")
+        if call.repaired is not None and call.repair_schema is not None
+    }
+
+
+def _card_types(
+    path: Path, cases: Sequence[GoldenCase], groups: Sequence[CardGroup]
+) -> dict[tuple[str, ...], CardType]:
+    """Each card's type for a version that reads one: the coach's, confirmed, or the run stops.
+
+    The file must name exactly the corpus's cases, as the comparison's does, and every card this run
+    cuts must carry one type its coach has confirmed: a proposed type is the session's guess, and the
+    model is never cut for a guessed type (v1-e09-t17's forbidden list).
+    """
+    types = read_card_types(path)
+    check_covers(types, [case.case_id for case in cases])
+    by_card = {group.case_ids: type_of_card(group.case_ids, types) for group in groups}
+    unconfirmed = sorted(case_id for key, kind in by_card.items() if not kind.confirmed for case_id in key)
+    if unconfirmed:
+        raise SetupError(
+            f"the card types file {path} gives {', '.join(unconfirmed)} a type the coach has not confirmed; "
+            "a card is cut only for a confirmed type"
+        )
+    return {key: CardType(kind.card_type) for key, kind in by_card.items()}
+
+
+def _figures_line(stem: str, report: Mapping[str, Any], split: str) -> str:
+    """The run's cost and its split's headline macro figures, in one line (v1-e09-t12).
+
+    What an operator pastes back from a recording, so that a choice between recordings (two effort
+    levels, say) is made on figures without anyone opening the local detail. Counts and scores only.
+    """
+    totals = report["totals"]
+    overall = report["aggregates"][split]["overall"]
+    macro = overall["macro"]
+
+    def figure(name: str) -> str:
+        value = macro.get(name)
+        return "n/a" if value is None else f"{value:.3f}"
+
+    return (
+        f"{stem}: cost ${totals['cost_usd']:.4f} ({totals['input_tokens']} input, "
+        f"{totals['output_tokens']} output tokens); {split} macro over {overall['n']} cards: selection F1 "
+        f"{figure('selection_f1')}, underline recall {figure('underline_recall')}, read-text completeness "
+        f"{figure('read_text_completeness')}; {overall['refused']} refused"
+    )
+
+
+def main(argv: Sequence[str] | None = None, *, card_seam: CardSeam | None = None) -> int:
+    """Run the evaluation; 0, 1 (unsupported text) or 2 (stopped before scoring, no report)."""
+    arguments = _arguments(argv)
+    try:
+        return _run(arguments, card_seam)
+    except (SetupError, splits.SplitError, CardTypeError) as error:
+        print(f"stopped: {error}", file=sys.stderr)
+    except DomainError as error:
+        code = getattr(error, "code", None)
+        print(f"stopped: {type(error).__name__}{f' ({code})' if code else ''}: {error}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

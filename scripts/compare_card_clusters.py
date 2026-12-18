@@ -1120,22 +1120,30 @@ def run_sample(
     )
 
 
-def read_key(prompt: str) -> str:
+def read_key(prompt: str, *, waiting: Callable[[], object] | None = None) -> str:
     """One keypress from the terminal, without Enter.
 
     Keys pressed while the pair was being drawn are discarded first (`TCSAFLUSH`), so a key pressed
     twice cannot answer a pair nobody has seen. Where there is no `termios`, a line is read instead.
+
+    `waiting` is a test's seam and prints nothing: it is called once those keys are discarded and
+    before the answer is read, so a key written from it answers however slowly the script got
+    there (`v1-e41-t24`). The script's own callers never pass it.
     """
     print(prompt, end="", flush=True)
     try:
         import termios
         import tty
     except ImportError:
+        if waiting is not None:
+            waiting()
         return input()
     descriptor = sys.stdin.fileno()
     saved = termios.tcgetattr(descriptor)
     try:
         tty.setcbreak(descriptor, termios.TCSAFLUSH)
+        if waiting is not None:
+            waiting()
         key = os.read(descriptor, 1).decode("utf-8", "replace")
     finally:
         termios.tcsetattr(descriptor, termios.TCSADRAIN, saved)

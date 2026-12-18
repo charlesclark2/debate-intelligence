@@ -150,8 +150,11 @@ __all__ = [
 #: Version recorded in every sidecar. Bumped whenever the bytes a recipe builds to change: `-2` adds
 #: camp cards and the sidecar's camp keys (`v1-e33-t06`); `-3` writes no provenance line and drops the
 #: header's last sentence, which pointed to it (`v1-e33-t08`); `-4` starts a draft recipe's header with
-#: :data:`DRAFT_HEADER`, and builds a ready recipe to the same bytes as `-3` (`v1-e33-t03`).
-FILE_BUILDER_VERSION: Final = "2026.10.24-file-writer-4"
+#: :data:`DRAFT_HEADER`, and builds a ready recipe to the same bytes as `-3` (`v1-e33-t03`); `-5` names a
+#: disclosed card's season after its slug in the sidecar's provenance line, the file's own bytes as `-4`'s
+#: (data-use policy 1.24, `v1-e39-t31`). `files check` requires the season from `-5` on
+#: (:data:`~debate_core.evidence.file_checks.structure.UNSEASONED_LINE_WRITERS`).
+FILE_BUILDER_VERSION: Final = "2026.12.16-file-writer-5"
 
 DRAFT_HEADER: Final = "DRAFT: built from a recipe the coach has not marked ready. "
 """What the header analytic of a file built from a `status: draft` recipe starts with (`v1-e33-t03`)."""
@@ -219,9 +222,10 @@ def _sidecar_provenance_line(
 
     Composed by the card page's own :func:`~debate_core.domain.evidence_search.occurrence_provenance_line`,
     so the sidecar and the pilot say one line: the records are converted here into the fields the
-    search index keeps of an occurrence. `[Disclosed: hsld26 2026-09-15 — Maple Grove QX, Aff vs.
-    Riverbend Invitational Round 4]`, the policy's own example, or `[Disclosed: hsld26 2026-09-15]` with
-    no disclosure on record; a camp card's `[OpenEv: Cascade Institute 2026 — Policy, Climate Adv CP]`.
+    search index keeps of an occurrence. `[Disclosed: hsld26 (2026-27) 2026-09-15 — Maple Grove QX, Aff
+    vs. Riverbend Invitational Round 4]`, the policy's own example, or `[Disclosed: hsld26 (2026-27)
+    2026-09-15]` with no disclosure on record, each naming its season after the slug since writer `-5`
+    (data-use policy 1.24); a camp card's `[OpenEv: Cascade Institute 2026 — Policy, Climate Adv CP]`.
     """
     line = occurrence_provenance_line(
         caselist=occurrence.caselist,

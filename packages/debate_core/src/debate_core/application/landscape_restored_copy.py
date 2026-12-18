@@ -13,6 +13,10 @@ classified once, in dev). The PM's ruling of 2026-10-30; the operator's steps ar
 
 * :func:`restored_copy_refusal` refuses a copy that is not a directory, is the data directory, lies
   inside it or holds it, or lies inside a checkout of this repository.
+* :func:`unmarked_copy_refusal` refuses a directory with no
+  :data:`~debate_core.application.caselist.restored_copy_marker.RESTORED_COPY_MARKER` at its root: every copy
+  `caselist restore-run-state` has made since `v1-e40-t21` holds one, so a directory without it is no copy
+  this tool restored (`v1-e40-t23`). It looks for the marker's name and reads nothing of the copy.
 * :func:`publish_refusal` refuses, in bucket mode, a publish without a copy: the data directory is not
   the run's home, so its newest snapshot is not the newest week. A dry run is not refused.
 * :class:`~debate_core.application.landscape_run.LandscapeRunService`, given this build's parser
@@ -27,9 +31,16 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Final
 
+from debate_core.application.caselist.restored_copy_marker import RESTORED_COPY_MARKER
 from debate_core.application.settings import RunStateMode, find_repository_root
 
-__all__ = ["LANDSCAPE_RUNBOOK", "RESTORED_COPY_FLAG", "publish_refusal", "restored_copy_refusal"]
+__all__ = [
+    "LANDSCAPE_RUNBOOK",
+    "RESTORED_COPY_FLAG",
+    "publish_refusal",
+    "restored_copy_refusal",
+    "unmarked_copy_refusal",
+]
 
 LANDSCAPE_RUNBOOK: Final = "docs/runbooks/landscape-report-from-the-cloud-run.md"
 """The operator's steps: restore, parse into the copy, dry run, publish, delete the copy."""
@@ -58,6 +69,22 @@ def restored_copy_refusal(copy: Path, *, data_dir: Path) -> str | None:
     if find_repository_root(resolved) is not None:
         return "it lies inside a checkout of this repository, and a copy holds real disclosures"
     return None
+
+
+def unmarked_copy_refusal(copy: Path) -> str | None:
+    """Why `copy` is no copy `caselist restore-run-state` made, or `None` when its root holds the marker.
+
+    Asks only whether the marker is a file at the copy's root: nothing of the copy is read, the marker's
+    contents included, so this runs before the copy, the bucket or the run lock is touched
+    (`v1-e40-t23`). A copy restored by a build before `v1-e40-t21` holds none and is refused; it is
+    restored again.
+    """
+    if (copy.expanduser().resolve() / RESTORED_COPY_MARKER).is_file():
+        return None
+    return (
+        f"it holds no {RESTORED_COPY_MARKER} at its root, which every copy `caselist restore-run-state` "
+        "makes holds"
+    )
 
 
 def publish_refusal(

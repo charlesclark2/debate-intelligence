@@ -207,6 +207,76 @@ def test_doctor_checks_the_search_index_stores_only_when_asked_and_fails_on_one_
     assert data["search_index"]["applies"] is False
 
 
+def test_the_build_reads_the_per_user_credentials_file_and_doctor_names_its_source(
+    installed_cli: InstalledCli,
+) -> None:
+    """`v1-e41-t22`. The build reads `~/.debate-research/dev.env` in the harness's scratch home, from a
+    working folder with no `.env`: `config show` and `doctor --providers` name the file as the contact
+    email's source and never print it. Made readable by the group, the file stops both, with the fix."""
+    email = f"smoke-{secrets.token_hex(6)}"
+    folder = installed_cli.home / ".debate-research"
+    folder.mkdir()
+    credentials = folder / "dev.env"
+    credentials.write_text(f"DEBATE_PROVIDERS__CONTACT_EMAIL={email}\n", encoding="utf-8")
+    credentials.chmod(0o600)
+    source = "user-env:~/.debate-research/dev.env"
+
+    shown = installed_cli.run("--json", "config", "show")
+    asked = installed_cli.run("--json", "doctor", "--providers")
+
+    assert data_of(shown)["sources"]["providers.contact_email"] == source
+    found = data_of(asked)["providers"]
+    assert found["credentials_file"] == {"path": "~/.debate-research/dev.env", "state": "read"}
+    [crossref] = [row for row in found["enabled"] if row["provider"] == "crossref"]
+    assert crossref["summary"] == f"contact email set ({source}): Crossref's polite pool"
+
+    credentials.chmod(0o640)
+    refused = installed_cli.run("--json", "doctor", "--providers")
+
+    assert refused.exit_code == 1, refused.output
+    assert "Run: chmod 600 ~/.debate-research/dev.env" in refused.output
+    for run in (shown, asked, refused):
+        assert email not in run.output
+
+
+def test_the_build_refuses_semantic_scholar_s_removed_http_opt_in_in_the_per_user_file_with_the_cure(
+    installed_cli: InstalledCli,
+) -> None:
+    """`v1-e07-t26`. Semantic Scholar's HTTP opt-in (v1-e07-t20) is removed. A scratch home's
+    `~/.debate-research/dev.env` that still sets it beside a Semantic Scholar key stops `doctor --providers`
+    with the file, the line and the cure, and never prints the key. With the line deleted, doctor reads the
+    key and names nothing as asked over HTTP. The dev profile enables Semantic Scholar. No network is
+    reached."""
+    key = f"smoke-{secrets.token_hex(6)}"
+    folder = installed_cli.home / ".debate-research"
+    folder.mkdir()
+    credentials = folder / "dev.env"
+    credentials.write_text(
+        f"DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY={key}\nDEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP=true\n",
+        encoding="utf-8",
+    )
+    credentials.chmod(0o600)
+
+    refused = installed_cli.run("--json", "doctor", "--providers")
+    credentials.write_text(f"DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY={key}\n", encoding="utf-8")
+    read = installed_cli.run("--json", "doctor", "--providers")
+
+    assert refused.exit_code == 1, refused.output
+    error = refused.envelope()["error"]
+    assert isinstance(error, dict)
+    assert (error["code"], error["message"]) == (
+        "CONFIGURATION_ERROR",
+        "~/.debate-research/dev.env line 2: DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP was removed: "
+        "Semantic Scholar is asked over HTTPS only. Delete the line.",
+    )
+    found = data_of(read)["providers"]
+    [semantic_scholar] = [row for row in found["enabled"] if row["provider"] == "semantic_scholar"]
+    assert semantic_scholar["set"] is True
+    assert "asked_over_http" not in found
+    for run in (refused, read):
+        assert key not in run.output
+
+
 # ------------------------------------------------------------------------------------------------
 # config show: secrets never leave, and the environment decides the rest
 # ------------------------------------------------------------------------------------------------
@@ -287,10 +357,10 @@ def test_dev_and_prod_get_their_own_data_directory_routing_file_and_budget(
     assert prod["storage.data_dir"] == str(installed_cli.home / ".debate-research" / "prod")
     assert Path(dev["models.routing_file"]).name == "model_routing.dev.yaml"
     assert Path(prod["models.routing_file"]).name == "model_routing.prod.yaml"
-    # Dev's $2 a day is the capped sample's allowance; prod's $1.50 is the coach's $50 a month over
-    # thirty days; both hold the month to that $50 (v1-e05-t15). Bundled and built in alike.
-    assert (dev["models.budget_usd_daily"], prod["models.budget_usd_daily"]) == (2.0, 1.5)
-    assert (dev["models.budget_usd_monthly"], prod["models.budget_usd_monthly"]) == (50.0, 50.0)
+    # Each profile holds its month to $100 (v1-e05-t21) and a day to what the month has accrued under
+    # a $10 backstop (v1-e05-t22). Bundled and built in alike.
+    assert (dev["models.budget_usd_daily"], prod["models.budget_usd_daily"]) == (10.0, 10.0)
+    assert (dev["models.budget_usd_monthly"], prod["models.budget_usd_monthly"]) == (100.0, 100.0)
     # The profiles name each environment's Bedrock profile (v1-e05-t08), and both builds read them.
     assert (dev["models.aws_profile"], prod["models.aws_profile"]) == (
         "debate-dev-bedrock",
@@ -302,6 +372,25 @@ def test_dev_and_prod_get_their_own_data_directory_routing_file_and_budget(
             assert not Path(routing).resolve().is_relative_to(REPO_ROOT)
         else:
             assert Path(routing).parent == REPO_ROOT / "config", f"{routing} is not this checkout's"
+
+
+def test_the_build_routes_card_selection_to_sonnet_4_6_in_dev_and_prod(installed_cli: InstalledCli) -> None:
+    """`v1-e09-t08`: the routing files the build reads send complex_reasoning (card.select, card.markup
+    and their repair) to Sonnet 4.6 at 16384 output tokens and 600 seconds, as the golden evaluation
+    measured it, and high_volume stays on Haiku 4.5. Written by hand from Charlie's decision of 2026-12-03."""
+    for environment in ("dev", "prod"):
+        overrides: dict[str, str | None] = {"DEBATE_ENV": environment, "DEBATE_STORAGE__DATA_DIR": None}
+        report = data_of(installed_cli.run("--json", "config", "show", env=overrides))
+        routing = yaml.safe_load(Path(report["settings"]["models.routing_file"]).read_text(encoding="utf-8"))
+        card_selection = routing["routes"]["complex_reasoning"]
+
+        assert (
+            card_selection["model_id"],
+            card_selection["inference_profile"],
+            card_selection["max_tokens"],
+            card_selection["timeout_seconds"],
+        ) == ("anthropic.claude-sonnet-4-6", "us.anthropic.claude-sonnet-4-6", 16384, 600), environment
+        assert routing["routes"]["high_volume"]["model_id"] == "anthropic.claude-haiku-4-5-20251001-v1:0"
 
 
 # ------------------------------------------------------------------------------------------------
@@ -318,7 +407,13 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from debate_cli.build_info import settings_loader
-from debate_core.domain.model_contracts import ModelPrompt, ModelResponse, ModelUsage, TaskClass
+from debate_core.domain.model_contracts import (
+    ModelPrompt,
+    ModelProvider,
+    ModelResponse,
+    ModelUsage,
+    TaskClass,
+)
 from debate_core.integrations.models import build_model_router
 
 
@@ -342,11 +437,12 @@ class AnsweringRouter:
 
 
 settings = settings_loader()()
+stand_in = lambda policy, *, aws_profile: AnsweringRouter(policy)
 router = build_model_router(
     settings,
     mode="live",
     environ={},
-    real_router=lambda policy, *, aws_profile: AnsweringRouter(policy),
+    real_router={ModelProvider.BEDROCK: stand_in, ModelProvider.ANTHROPIC_API: stand_in},
     cassette_dir=Path(sys.argv[1]),
 )
 prompt = ModelPrompt(prompt_id="smoke.priced-call", prompt_version="1.0.0", variables={})
@@ -358,7 +454,8 @@ records = [
 ]
 print(json.dumps({"routing_file": str(settings.models.routing_file), "records": records}))
 """
-"""One live-mode call through the router the build makes, with a stand-in where Bedrock would be."""
+"""One live-mode call through the router the build makes, with a stand-in where each provider would be:
+dev's routing sends card.select to the Claude API (v1-e09-t12), so the build needs a router for each."""
 
 
 def test_a_model_call_is_priced_from_the_pricing_file_the_build_carries(installed_cli: InstalledCli) -> None:

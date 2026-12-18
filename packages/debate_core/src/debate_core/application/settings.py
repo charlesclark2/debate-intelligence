@@ -5,14 +5,15 @@ these belong in a literal somewhere in the call stack, and none of them belong i
 module reads at import time. They are loaded here, once, into a :class:`Settings` object that the
 composition root hands to the services that need it (architecture proposal §6, §10, §11, §14).
 
-This module is the **only** place in the platform that reads `os.environ` or a `.env` file. A
+This module is the **only** place in the platform that reads `os.environ`, a `.env` file or the
+per-user credentials file. A
 service that wants the crawl delay takes it as a constructor argument; it does not reach for the
 environment, which is what keeps the same service usable from the CLI, the API, a worker and a
 test without any of them agreeing on process-wide state.
 
 ## Where a value comes from
 
-Five layers, highest priority first. Every layer is optional; a field that no layer sets keeps its
+Six layers, highest priority first. Every layer is optional; a field that no layer sets keeps its
 declared default.
 
 | Layer | Source label | Set by |
@@ -20,14 +21,38 @@ declared default.
 | Explicit override | `cli` | `load_settings(overrides=...)` — a command-line flag |
 | Process environment | `env:DEBATE_HTTP__MAX_RETRIES` | `DEBATE_`-prefixed variables, `__` to nest |
 | `.env` file | `dotenv:.env` | the operator's own machine; never committed |
+| Per-user credentials | `user-env:~/.debate-research/dev.env` | provider credentials, any folder |
 | Environment profile | `profile:config/profiles/dev.toml` | committed per-environment defaults |
 | Built-in profile | `built-in:dev` | :data:`BUILTIN_PROFILES`, so dev/prod/test differ even with no files |
 | Field default | `default` | the declarations below |
 
 :meth:`Settings.field_sources` reports the label for every field, which is what
 `debate-research config show` prints in its `Source` column. It is there because the first
-question about surprising behaviour is "which of the six places did that value come from", and
+question about surprising behaviour is "which of the seven places did that value come from", and
 answering it by reading code and guessing at shell state wastes an afternoon.
+
+There is one `.env`: the checkout root's when the working folder is inside a checkout, otherwise the
+working folder's own. A working folder that no longer exists (a removed worktree) is no checkout and
+no `.env`, never a crash (:func:`working_folder`, `v1-e41-t22`).
+
+## The per-user credentials file (`v1-e41-t22`)
+
+`~/.debate-research/<env>.env`, for the environment this run resolved to, beside its data directory:
+the provider keys and the contact email, read whatever folder a command runs in, so that live
+searches no longer have to be run from the one folder whose `.env` holds them. It is below the
+variables and the `.env`, so a key exported for one command, or left in a checkout's `.env`, wins
+over it (`config show` names the winner), and above the profile, which never holds a credential.
+Its rules are the PM's ruling of 2026-11-05:
+
+* It holds only :data:`USER_CREDENTIAL_VARIABLES`, and dev's file the Claude API key as well
+  (:data:`DEV_ONLY_USER_CREDENTIALS`, `v1-e05-t25`). Any other name, `DEBATE_ENV` and the caselist
+  token among them, is refused by file and line number; a line with no `=`, or whose name is not a
+  setting name, by its line number alone, since it could be a pasted key. A name given twice is
+  refused with both lines. No refusal quotes a value.
+* It is not read at all when its group or others have any permission on it (:data:`OWNER_ONLY_MODE_MASK`),
+  judged with `fstat` on the open file before any byte is read, and the refusal gives the `chmod`. A
+  system whose file modes say nothing (Windows) refuses it too.
+* The `test` environment reads none, and nothing in the platform writes it.
 
 ## Environments
 
@@ -60,7 +85,8 @@ reaches for one gets a refusal rather than somebody's real store.
 
 ## Secrets
 
-Anything sensitive is a :class:`~pydantic.SecretStr`, comes from the environment or `.env`, and is
+Anything sensitive is a :class:`~pydantic.SecretStr`, comes from the environment, `.env` or the
+per-user credentials file, and is
 never read from a committed profile file — `.toml` files under `config/profiles/` are in the
 repository, so a secret written into one is a secret published. :meth:`Settings.redacted_dict` is
 the only supported way to render settings for a human or a log, and it replaces every
@@ -79,6 +105,7 @@ from __future__ import annotations
 
 import os
 import re
+import stat
 import tempfile
 import tomllib
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -88,6 +115,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any, Final, cast
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
     BaseModel,
@@ -110,18 +138,26 @@ from pydantic_settings import (
 from debate_core.application.errors import DomainError
 from debate_core.domain.caselist import CASELIST_SLUG_PATTERN, Event
 from debate_core.domain.model_contracts import ModelProvider
+from debate_core.domain.prompt_spec import PromptVersion
 
 __all__ = [
     "BUILTIN_PROFILES",
-    "DEV_DAILY_BUDGET_CAP_USD",
+    "DAILY_BUDGET_BACKSTOP_USD",
     "EVIDENCE_BUCKET_SUFFIX",
     "ENVIRONMENT_VARIABLE",
     "ENV_NESTED_DELIMITER",
     "ENV_PREFIX",
     "PROFILE_DIRECTORY_VARIABLE",
     "PROFILE_SUBDIRECTORY",
+    "REMOVED_SETTINGS",
     "RESERVED_SETTING_PATTERNS",
     "SECRET_PLACEHOLDER",
+    "MISSING_WORKING_FOLDER_WARNING",
+    "USER_CREDENTIALS_FOLDER_NAME",
+    "USER_CREDENTIALS_SOURCE_KIND",
+    "DEV_ONLY_USER_CREDENTIALS",
+    "USER_CREDENTIAL_EXCLUSIONS",
+    "USER_CREDENTIAL_VARIABLES",
     "FIRST_BACKFILE_SEASON_START",
     "MAX_CASELIST_BULK_DOWNLOADS_PER_DAY",
     "MAX_CASELIST_DOWNLOADS_PER_MINUTE",
@@ -130,6 +166,7 @@ __all__ = [
     "CardFingerprintSettings",
     "CaselistTokenBackend",
     "ConfigurationError",
+    "DailySettings",
     "Environment",
     "HttpSettings",
     "CaselistSettings",
@@ -149,6 +186,12 @@ __all__ = [
     "load_settings",
     "profile_path_for",
     "resolve_environment",
+    "display_user_path",
+    "user_credentials_directory",
+    "user_credential_exclusions",
+    "user_credential_variables",
+    "user_credentials_file",
+    "working_folder",
 ]
 
 ENV_PREFIX: Final = "DEBATE_"
@@ -169,30 +212,97 @@ PROFILE_SUBDIRECTORY: Final = Path("config") / "profiles"
 SECRET_PLACEHOLDER: Final = "***"
 """What a secret renders as. The real value never leaves this module."""
 
+USER_CREDENTIALS_FOLDER_NAME: Final = ".debate-research"
+"""The folder in the home folder that holds the per-user credentials files (`v1-e41-t22`).
+
+The same folder the dev and prod data directories sit in (`~/.debate-research/dev`), so
+`~/.debate-research/dev.env` is beside the data it is for. Fixed: it has to be known before settings
+are loaded, and no setting or variable moves it."""
+
+USER_CREDENTIALS_SOURCE_KIND: Final = "user-env"
+"""The source label's kind for a value from the per-user file: `user-env:~/.debate-research/dev.env`."""
+
+USER_CREDENTIAL_VARIABLES: Final[tuple[str, ...]] = (
+    "DEBATE_PROVIDERS__CONTACT_EMAIL",
+    "DEBATE_PROVIDERS__OPENALEX_API_KEY",
+    "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY",
+    "DEBATE_PROVIDERS__API_DATA_GOV_KEY",
+)
+"""The only names the per-user credentials file may set (the PM's ruling on `v1-e41-t22`, Q2).
+
+The discovery providers' keys and the contact email: what a machine needs to search, and nothing
+that changes what a command does or where it writes. Written out, so that adding one is a decision a
+reviewer sees; `test_settings_user_credentials.py` fails when a new secret provider setting is
+neither here, nor in :data:`USER_CREDENTIAL_EXCLUSIONS`, nor in :data:`DEV_ONLY_USER_CREDENTIALS`.
+
+Semantic Scholar's HTTP opt-in, `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP`, was a name here from
+v1-e07-t20 until v1-e07-t26 removed it: the file refuses it now, with the cure (:data:`REMOVED_SETTINGS`)."""
+
+USER_CREDENTIAL_EXCLUSIONS: Final[Mapping[str, str]] = {
+    "DEBATE_PROVIDERS__CASELIST_TOKEN": (
+        "The caselist_token is kept by `debate-research caselist auth login`, which knows when it "
+        "expires; a copy here would outlive a logout and win over every later login."
+    ),
+}
+"""Secret provider settings every per-user file refuses by name, each with why and what to do instead."""
+
+DEV_ONLY_USER_CREDENTIALS: Final[Mapping[str, str]] = {
+    "DEBATE_PROVIDERS__ANTHROPIC_API_KEY": (
+        "Prod's routes do not use anthropic_api, so a prod run has no use for the Claude API key: put it "
+        "in ~/.debate-research/dev.env, which dev runs read."
+    ),
+}
+"""Names dev's per-user file reads and other environments' refuse by name, each with why (`v1-e05-t25`).
+
+The Claude API key, by the PM's ruling 1(b) of 2026-12-12: an installed dev build run from any folder
+finds it in `~/.debate-research/dev.env`, so the coach no longer runs it from inside the main checkout
+for that checkout's `.env`. v1-e05-t23 had refused it in every per-user file. Prod's file still refuses
+it: `config/model_routing.prod.yaml` routes every class to Bedrock, which `test_claude_settings.py`
+checks. The environment and a `.env` still win over the file, in every environment."""
+
+
+def user_credential_variables(environment: Environment) -> tuple[str, ...]:
+    """What `environment`'s per-user file reads: the four, and in dev :data:`DEV_ONLY_USER_CREDENTIALS`."""
+    if environment is Environment.DEV:
+        return (*USER_CREDENTIAL_VARIABLES, *DEV_ONLY_USER_CREDENTIALS)
+    return USER_CREDENTIAL_VARIABLES
+
+
+def user_credential_exclusions(environment: Environment) -> Mapping[str, str]:
+    """The names `environment`'s per-user file refuses by name, each with its reason and cure."""
+    if environment is Environment.DEV:
+        return USER_CREDENTIAL_EXCLUSIONS
+    return {**USER_CREDENTIAL_EXCLUSIONS, **DEV_ONLY_USER_CREDENTIALS}
+
+
 OPENCASELIST_API_BASE_URL: Final = "https://api.opencaselist.com/v1"
 """The documented OpenCaselist API, and the only one a prod installation will call (`v1-e01-t21`)."""
 
 LOOPBACK_HOSTS: Final = frozenset({"127.0.0.1", "localhost", "::1"})
 """The host names an endpoint on this machine may be spelled with."""
 
-DEV_DAILY_BUDGET_CAP_USD: Final = 2.0
-"""The documented ceiling on the dev environment's daily model spend, in USD.
+DAILY_BUDGET_BACKSTOP_USD: Final = 10.0
+"""The fixed backstop on one day's model spend in each profile, in USD (v1-e05-t22).
 
-Dev is where untested prompts run, so its budget is small by policy
-(`docs/process/branching-and-environments.md`, "Model spend"). The committed dev profile and the
-built-in dev profile both stay at or under it, which `test_settings_environments.py` checks; an
-operator can still set a lower value, or a higher one through `DEBATE_MODELS__BUDGET_USD_DAILY` on
-their own machine, and `config show` names where it came from.
+A day may spend what its month has accrued (`models.budget_usd_monthly` x d / N, the BudgetGuard's
+month-to-date allowance), and this holds it to $10 whatever has carried forward, so a runaway
+command late in a month cannot spend the unspent balance in one day
+(`docs/process/branching-and-environments.md`, "Model spend"). `models.budget_usd_daily` is it: the
+committed and built-in dev and prod profiles set exactly this, which `test_settings_environments.py`
+checks. An operator can still set a lower value, or a higher one, through
+`DEBATE_MODELS__BUDGET_USD_DAILY` on their own machine, and `config show` names where it came from.
+It replaced dev's fixed $2 and prod's fixed $3 a day.
 """
 
-MONTHLY_MODEL_BUDGET_CEILING_USD: Final = 50.0
-"""The coach's ceiling on model spend, in USD a calendar month, across dev and prod (2026-10-27).
+MONTHLY_MODEL_BUDGET_CEILING_USD: Final = 100.0
+"""The coach's ceiling on model spend in each profile, in USD a calendar month (2026-12-03).
 
-`models.budget_usd_monthly` holds a month to it, in America/Chicago (v1-e05-t15). Both bundled
-profiles set exactly this until the promotion, because only one environment calls models today, and
-prod's daily limit is it over thirty days, rounded down to $1.50. No committed profile sets a model
-budget above it, which `test_settings_environments.py` checks. The AWS Budgets alarm
-(v1-e05-t16) watches the account's real total, which no one machine's usage log can see.
+`models.budget_usd_monthly` holds a month to it, in America/Chicago (v1-e05-t15), and a day to what
+it has accrued by then, under the $10 backstop (:data:`DAILY_BUDGET_BACKSTOP_USD`, v1-e05-t22). Both
+bundled profiles, dev and prod, set exactly this (v1-e05-t21). No committed profile sets a model
+budget above it, which `test_settings_environments.py` checks. The account's total is two profiles'
+worth, $200, and that is what the AWS Budgets alarm (v1-e05-t16) watches: what AWS bills, which no
+one machine's usage log can see.
 """
 
 RESERVED_SETTING_PATTERNS: Final = ("providers.*_api_key", "providers.*_token")
@@ -206,6 +316,23 @@ and `caselist_token`: credentials are what a `.env` carries (they are never comm
 and a `.env` is read from the folder a command runs in, so it is where a newer checkout's setting
 reaches an older installed build. Few and written out, so that adding one is a decision a reviewer
 sees, and so that a typo elsewhere is never told an upgrade would fix it.
+"""
+
+REMOVED_SETTINGS: Final[Mapping[str, str]] = {
+    "providers.semantic_scholar_insecure_http": "Semantic Scholar is asked over HTTPS only",
+}
+"""Settings this build has removed, by dotted path, each with why it went (`v1-e07-t26`).
+
+A removed name is refused like any name this build does not know, wherever it is set: `extra="forbid"`
+refuses it from a variable, the `.env` or a profile, and the per-user file refuses any name outside
+:data:`USER_CREDENTIAL_VARIABLES`. What a removed name gets beyond an unknown one is the cure. The
+refusal says the setting was removed and why, and which line to delete or which variable to unset, naming
+the file when it came from one; an unknown name gets only Pydantic's sentence, and the per-user file's
+"put it in a .env" would send a removed name somewhere it is refused again.
+
+`providers.semantic_scholar_insecure_http` asked Semantic Scholar over plain HTTP, sending the person's key
+unencrypted, while Semantic Scholar's HTTPS endpoint refused keys (v1-e07-t20). HTTPS answered keys again
+on 2026-12-02, so the opt-in went. Written out, so that removing a setting is a decision a reviewer sees.
 """
 
 type SourceLabeller = Callable[[str], str]
@@ -277,17 +404,37 @@ class SearchProviderName(StrEnum):
     GDELT = "gdelt"
     FEDERAL_REGISTER = "federal_register"
     GOVINFO = "govinfo"
+    CRS = "crs"
 
 
 TOPIC_ENABLED_PROVIDERS: Final[frozenset[SearchProviderName]] = frozenset(
-    {SearchProviderName.FEDERAL_REGISTER, SearchProviderName.GOVINFO}
+    {SearchProviderName.FEDERAL_REGISTER, SearchProviderName.GOVINFO, SearchProviderName.CRS}
 )
-"""The providers a search asks only when its topic lists them, as well as `providers.enabled` (v1-e07-t07).
+"""The providers a search asks only when its topic lists them, as well as `providers.enabled` (v1-e07-t07;
+CRS products through the Congress.gov API, v1-e07-t12).
 
 The government sources are worth asking on a policy topic and noise on most others, so enabling one in
 settings is not enough: a topic's feed file names it in `government_providers` (`config/feeds/`), and a
 search with no topic, or on a topic that does not list it, never asks it.
 """
+
+
+def _absolute_path(value: Path) -> Path:
+    """`value` with variables and `~` expanded, made absolute against the working folder.
+
+    A relative path with no working folder (it was removed, `v1-e41-t22`) is relative to nothing, and
+    is refused as a value error, which names the field, rather than raised as `FileNotFoundError`.
+    """
+    expanded = Path(os.path.expandvars(str(value))).expanduser()
+    if expanded.is_absolute():
+        return expanded
+    folder = working_folder()
+    if folder is None:
+        raise ValueError(
+            "is a relative path, and the folder this command was run from no longer exists, so it is "
+            "relative to nothing; give an absolute path"
+        )
+    return folder / expanded
 
 
 class SettingsGroup(BaseModel):
@@ -439,7 +586,7 @@ class StorageSettings(SettingsGroup):
     @classmethod
     def _expand(cls, value: Path) -> Path:
         """Expand `~` and make the path absolute, so two spellings of one directory compare equal."""
-        return Path(os.path.expandvars(str(value))).expanduser().absolute()
+        return _absolute_path(value)
 
 
 class HttpSettings(SettingsGroup):
@@ -570,8 +717,9 @@ class ProviderSettings(SettingsGroup):
     api_data_gov_key: SecretStr | None = Field(
         default=None,
         description=(
-            "api.data.gov key, free from api.data.gov/signup, for GovInfo (v1-e07-t07). Without one "
-            "GovInfo is not configured; api.data.gov's shared DEMO_KEY is never used in its place."
+            "api.data.gov key, free from api.data.gov/signup, for GovInfo (v1-e07-t07) and for CRS "
+            "products through the Congress.gov API (v1-e07-t12). Without one neither is configured; "
+            "api.data.gov's shared DEMO_KEY is never used in its place."
         ),
     )
     caselist_token: SecretStr | None = Field(
@@ -579,6 +727,15 @@ class ProviderSettings(SettingsGroup):
         description=(
             "OpenCaselist session cookie, obtained by `caselist auth login` "
             "(v1-e34-t01-caselist-api-client). Never committed and never logged."
+        ),
+    )
+    anthropic_api_key: SecretStr | None = Field(
+        default=None,
+        description=(
+            "Claude API key, for routes on provider anthropic_api (v1-e05-t23). From the environment, "
+            "the .env, or in dev ~/.debate-research/dev.env (v1-e05-t25), in that order; prod's per-user "
+            "file refuses it, since prod's routes do not use anthropic_api. Never committed, never logged. "
+            "Its spend limit is set in the Claude Console to match models.budget_usd_monthly."
         ),
     )
 
@@ -911,6 +1068,20 @@ class CaselistSettings(SettingsGroup):
             "reason; `tub index build` and `tub index publish` do the same work by hand."
         ),
     )
+
+    # --- The weekly landscape stage (v1-e40-t19-landscape-stage-in-the-weekly-run) ---------------
+
+    build_landscape_reports: bool = Field(
+        default=True,
+        description=(
+            "Whether a bucket-mode `caselist pull` reports each caselist it parsed to the end: the "
+            "deterministic matcher over the landscape cache kept in the run's bucket, no model, and a "
+            "publish when every scan hit is accepted (v1-e40-t19). On by default. Off, the stage is "
+            "still in the run summary, skipped with this setting's name as the reason. The cloud run "
+            "reads it from its task's environment, DEBATE_CASELIST__BUILD_LANDSCAPE_REPORTS, so turning "
+            "it off is a Terraform change."
+        ),
+    )
     search_index_minimum_share_percent: int = Field(
         default=90,
         ge=0,
@@ -1008,7 +1179,7 @@ class CaselistSettings(SettingsGroup):
     def _expand_inbox(cls, value: Path | None) -> Path | None:
         if value is None:
             return None
-        return Path(os.path.expandvars(str(value))).expanduser().absolute()
+        return _absolute_path(value)
 
     @field_validator("downloads_per_minute")
     @classmethod
@@ -1033,7 +1204,7 @@ class CaselistSettings(SettingsGroup):
     def _expand_secret_file(cls, value: Path | None) -> Path | None:
         if value is None:
             return None
-        return Path(os.path.expandvars(str(value))).expanduser().absolute()
+        return _absolute_path(value)
 
     @model_validator(mode="after")
     def _a_backfile_is_never_pulled(self) -> CaselistSettings:
@@ -1137,6 +1308,14 @@ class ParseSettings(SettingsGroup):
             "fewer than `1/t` sources fails on one file."
         ),
     )
+    incremental_rebuild: bool = Field(
+        default=True,
+        description=(
+            "Whether the aggregate rebuild may place cards from the version directory's placement "
+            "state, reading the documents of only the sources a run added (v1-e31-t10). The table is "
+            "the same either way. Off, every rebuild reads every document, and still writes a new state."
+        ),
+    )
 
     def worker_count(self, cpu_count: int | None) -> int:
         """`workers` when set; otherwise `cpu_count` minus one, at least one and at most `worker_cap`."""
@@ -1159,7 +1338,9 @@ class ModelSettings(SettingsGroup):
             "`fake` answers every call from committed fixtures and never reaches a model; `bedrock` "
             "routes through the routing file, and then whether a call is recorded, replayed or made "
             "live is the --model-mode option or DEBATE_MODEL_MODE, never a setting "
-            "(debate_core.integrations.models.factory, v1-e05-t03-fake-replay-models)."
+            "(debate_core.integrations.models.factory, v1-e05-t03-fake-replay-models). Which real "
+            "provider answers a task class (Bedrock, Claude Platform on AWS or the Claude API) is its "
+            "route's `provider` in the routing file, never this setting (v1-e05-t23)."
         ),
     )
     routing_file: Path = Field(description="YAML file mapping each model task class to a route.")
@@ -1167,11 +1348,12 @@ class ModelSettings(SettingsGroup):
         default=None,
         ge=0,
         description=(
-            "Ceiling on model spend per local day, across every run on this machine, in USD; unset is "
-            "no limit. Enforced by the BudgetGuard (debate_core.application.budget, v1-e05-t07) "
-            "against the day's usage log. Dev's is $2, the capped sample's allowance; prod's $1.50, "
-            "the coach's $50 a month over thirty days (v1-e05-t15). With a limit, a model with no "
-            "price in config/model_pricing.yaml is refused rather than treated as free."
+            "The backstop on model spend per local day, across every run on this machine, in USD; "
+            "unset is no limit. Enforced by the BudgetGuard (debate_core.application.budget, "
+            "v1-e05-t07) against the day's usage log, beside the month-to-date allowance that "
+            "budget_usd_monthly sets: a day may spend what the month has accrued, but never more "
+            "than this (v1-e05-t22). Dev's and prod's are $10. With a limit, a model with no price "
+            "in config/model_pricing.yaml is refused rather than treated as free."
         ),
     )
     budget_usd_monthly: float | None = Field(
@@ -1181,8 +1363,10 @@ class ModelSettings(SettingsGroup):
             "Ceiling on model spend per calendar month in America/Chicago, across every run on this "
             "machine, in USD; unset is no limit. Enforced by the BudgetGuard as the daily limit is, "
             "against every record of the month in the usage log, each placed by its own timestamp "
-            "(v1-e05-t15). With a limit, a model with no price in config/model_pricing.yaml is "
-            "refused rather than treated as free."
+            "(v1-e05-t15). It also sets the month-to-date allowance: by day d of an N-day month the "
+            "month may have spent this x d / N, so unused days carry forward (v1-e05-t22). With a "
+            "limit, a model with no price in config/model_pricing.yaml is refused rather than "
+            "treated as free."
         ),
     )
     budget_usd_per_run: float | None = Field(
@@ -1204,12 +1388,74 @@ class ModelSettings(SettingsGroup):
         ),
     )
 
+    claude_workspace_id: str | None = Field(
+        default=None,
+        description=(
+            "The Claude Platform on AWS workspace that routes on provider claude_platform_aws call "
+            "(v1-e05-t23). From the .env or DEBATE_MODELS__CLAUDE_WORKSPACE_ID, never a committed profile."
+        ),
+    )
+
+    card_select_version: PromptVersion | None = Field(
+        default=None,
+        description=(
+            "The card.select version `cut` selects with, in dev only; unset is the version "
+            "config/promoted.yaml pins with debate_core.application.card_selection.CARD_SELECT_VERSION, "
+            "which prod always runs (v1-e09-t16, the PM's ruling of 2026-12-14). It is set in "
+            "config/profiles/dev.toml only when a candidate has passed the task's rule, and it must name a "
+            "registered card.select version. Prod refuses it."
+        ),
+    )
+
+    card_select_typed_version: PromptVersion | None = Field(
+        default=None,
+        description=(
+            "The card.select version `cut` and `search --auto-cut` select with when the card's type is "
+            "known, in dev only (v1-e09-t17, the PM's ruling Q18 A of 2026-12-17); it must name a "
+            "registered card.select version that reads the type. Unset, no cut sends a type, and a cut "
+            "selects with the version it uses today. Prod refuses it."
+        ),
+    )
+
+    card_markup_version: PromptVersion | None = Field(
+        default=None,
+        description=(
+            "The card.markup version `cut` marks up with, in dev only; unset is the version "
+            "config/promoted.yaml pins with debate_core.application.card_selection.CARD_MARKUP_VERSION, "
+            "which prod always runs (v1-e09-t13, the PM's ruling of 2026-12-15, in v1-e09-t16's pattern). "
+            "It is set in config/profiles/dev.toml only when a candidate has passed the task's rule, and it "
+            "must name a registered card.markup version. Prod refuses it."
+        ),
+    )
+
+    cite_choose_version: PromptVersion | None = Field(
+        default=None,
+        description=(
+            "The cite.choose version `cut` asks to choose a cite's author and date among those harvested "
+            "and write its quals, in dev only; unset, no cut asks a model for its cite (v1-e09-t20, the PM's "
+            "ruling of 2026-12-15, Q8). It is set in config/profiles/dev.toml only when the operator's "
+            "recordings pass the task's rule (ac2), and it must name a registered cite.choose version, "
+            "a draft included. Prod refuses it."
+        ),
+    )
+
+    @field_validator("provider")
+    @classmethod
+    def _fake_or_routed(cls, value: ModelProvider) -> ModelProvider:
+        """`fake` or `bedrock` only: a Claude provider is named by a route, never here (v1-e05-t23)."""
+        if value not in (ModelProvider.FAKE, ModelProvider.BEDROCK):
+            raise ValueError(
+                f"models.provider is fake or bedrock, which routes every call by the routing file; to send a "
+                f"task class to {value.value}, set `provider: {value.value}` on its route in the routing file"
+            )
+        return value
+
     @field_validator("routing_file")
     @classmethod
     def _expand(cls, value: Path) -> Path:
         return Path(os.path.expandvars(str(value))).expanduser()
 
-    @field_validator("aws_profile")
+    @field_validator("aws_profile", "claude_workspace_id")
     @classmethod
     def _blank_is_none(cls, value: str | None) -> str | None:
         """An empty value is no profile, as it is for `storage.s3.aws_profile`: an environment
@@ -1294,6 +1540,35 @@ class ArticleSettings(SettingsGroup):
         return timedelta(hours=self.refetch_after_hours)
 
 
+class DailySettings(SettingsGroup):
+    """`debate-research daily`'s digests (`v1-e08-t25`)."""
+
+    time_zone: str = Field(
+        default="America/Chicago",
+        description=(
+            "The IANA time zone a digest run with no --date is dated in: it covers the 24 hours before "
+            "the run and is named for the run's date here."
+        ),
+    )
+
+    @field_validator("time_zone")
+    @classmethod
+    def _a_zone_the_database_knows(cls, value: str) -> str:
+        """Refused at load, never at a digest's first run; the message does not repeat the value."""
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            raise ValueError(
+                "is not a time zone the IANA time zone database knows; give a name such as America/Chicago"
+            ) from None
+        return value
+
+    @property
+    def zone(self) -> ZoneInfo:
+        """`time_zone` as a time zone."""
+        return ZoneInfo(self.time_zone)
+
+
 class Settings(BaseSettings):
     """Everything the platform was configured with for this run.
 
@@ -1341,6 +1616,7 @@ class Settings(BaseSettings):
     fingerprints: CardFingerprintSettings = Field(default_factory=CardFingerprintSettings)
     parse: ParseSettings = Field(default_factory=ParseSettings)
     articles: ArticleSettings = Field(default_factory=ArticleSettings)
+    daily: DailySettings = Field(default_factory=DailySettings)
 
     @classmethod
     def settings_customise_sources(
@@ -1457,7 +1733,7 @@ def _builtin_profiles() -> dict[Environment, dict[str, Any]]:
             },
             "models": {
                 "routing_file": Path("config/model_routing.dev.yaml"),
-                "budget_usd_daily": DEV_DAILY_BUDGET_CAP_USD,
+                "budget_usd_daily": DAILY_BUDGET_BACKSTOP_USD,
                 "budget_usd_monthly": MONTHLY_MODEL_BUDGET_CEILING_USD,
             },
         },
@@ -1469,7 +1745,7 @@ def _builtin_profiles() -> dict[Environment, dict[str, Any]]:
             },
             "models": {
                 "routing_file": Path("config/model_routing.prod.yaml"),
-                "budget_usd_daily": 1.5,
+                "budget_usd_daily": DAILY_BUDGET_BACKSTOP_USD,
                 "budget_usd_monthly": MONTHLY_MODEL_BUDGET_CEILING_USD,
             },
         },
@@ -1501,7 +1777,11 @@ def find_repository_root(start: Path | None = None) -> Path | None:
     That directory is what makes a source checkout recognisable as one, and it is where the
     committed profiles are, so one walk answers both questions.
     """
-    current = (start or Path.cwd()).absolute()
+    begin = start if start is not None else working_folder()
+    if begin is None:
+        # The folder this command was run from no longer exists: there is no checkout around it.
+        return None
+    current = begin if begin.is_absolute() else begin.absolute()
     for candidate in (current, *current.parents):
         if (candidate / PROFILE_SUBDIRECTORY).is_dir():
             return candidate
@@ -1613,10 +1893,78 @@ def _environment_from_dotenv(env_file: Path | None) -> tuple[str | None, Path | 
 
 
 def _default_dotenv_path() -> Path | None:
-    """`.env` beside the repository root, or in the working directory outside a checkout."""
-    root = find_repository_root()
-    candidate = (root or Path.cwd()) / ".env"
+    """`.env` beside the repository root, or in the working directory outside a checkout.
+
+    `None` when the working folder no longer exists: that is no working-folder `.env`, not a crash.
+    """
+    folder = find_repository_root() or working_folder()
+    if folder is None:
+        return None
+    candidate = folder / ".env"
     return candidate if candidate.is_file() else None
+
+
+MISSING_WORKING_FOLDER_WARNING: Final = (
+    "warning: the folder this command was run from no longer exists, so no .env was read from it or "
+    "from a checkout around it; exported variables and ~/.debate-research/<env>.env still apply."
+)
+"""The one line the CLI prints when :func:`working_folder` is `None` (`v1-e41-t22`)."""
+
+
+def working_folder() -> Path | None:
+    """The folder this process runs in, or `None` when it no longer exists or cannot be read.
+
+    Every read of the working folder while settings load goes through here (`v1-e41-t22`). A command
+    run from a worktree that has since been removed got `FileNotFoundError` from `Path.cwd()`, and a
+    folder whose parent cannot be searched gives `PermissionError`; both are "no working folder",
+    which means no checkout around it and no `.env` in it. The CLI says so in one line
+    (:data:`MISSING_WORKING_FOLDER_WARNING`); this module prints nothing.
+    """
+    try:
+        return Path(os.getcwd())
+    except OSError:
+        return None
+
+
+def user_credentials_directory() -> Path | None:
+    """`~/.debate-research`, or `None` on a machine with no home folder to find.
+
+    The one seam the workspace's root `conftest.py` points elsewhere, so that no test process ever
+    reads the operator's real file.
+    """
+    try:
+        return Path.home() / USER_CREDENTIALS_FOLDER_NAME
+    except RuntimeError:
+        return None
+
+
+def user_credentials_file(environment: Environment) -> Path | None:
+    """`~/.debate-research/<env>.env` for `environment`; `None` for `test`, which reads none."""
+    if environment is Environment.TEST:
+        return None
+    directory = user_credentials_directory()
+    return directory / f"{environment.value}.env" if directory is not None else None
+
+
+def _file_modes_are_posix() -> bool:
+    """Whether this system's file modes say who may read a file. Windows' do not."""
+    return os.name != "nt"
+
+
+def _read_open_file(descriptor: int) -> bytes:
+    """Every byte of an open file, read only after its mode has been judged."""
+    chunks: list[bytes] = []
+    while chunk := os.read(descriptor, 65536):
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def display_user_path(path: Path) -> str:
+    """`path` with the home folder written `~`, as a source label and a message show it."""
+    try:
+        return f"~/{path.relative_to(Path.home())}"
+    except (ValueError, RuntimeError):
+        return str(path)
 
 
 # ------------------------------------------------------------------------------------------------
@@ -1655,6 +2003,7 @@ def load_settings(
     repository_root = find_repository_root()
     config_root = bundled_config_root if bundled_config_root is not None else repository_root
     profile_file = profile_path_for(resolved_environment, profile_dir, config_root=config_root)
+    user_file = user_credentials_file(resolved_environment)
 
     layers: list[tuple[str | SourceLabeller, Mapping[str, Any]]] = [
         # The environment was resolved once, above, and that decision is final: a stray
@@ -1664,6 +2013,10 @@ def load_settings(
         ("cli", dict(overrides or {})),
         (_environment_variable_for, _environment_layer()),
         (f"dotenv:{_readable_path(dotenv_path, repository_root)}", _dotenv_layer(dotenv_path)),
+        (
+            f"{USER_CREDENTIALS_SOURCE_KIND}:{display_user_path(user_file) if user_file else 'none'}",
+            _user_credentials_layer(user_file, resolved_environment),
+        ),
         (f"profile:{_readable_path(profile_file, repository_root)}", _profile_layer(profile_file)),
         (f"built-in:{resolved_environment.value}", dict(BUILTIN_PROFILES[resolved_environment])),
     ]
@@ -1686,6 +2039,10 @@ def load_settings(
         raise refusal from error
 
     _refuse_stand_in_endpoints_outside_dev(settings, sources)
+    _refuse_a_card_select_version_in_prod(settings, sources)
+    _refuse_a_card_select_typed_version_in_prod(settings, sources)
+    _refuse_a_card_markup_version_in_prod(settings, sources)
+    _refuse_a_cite_choose_version_in_prod(settings, sources)
     settings.attach_field_sources(sources)
     return settings
 
@@ -1714,6 +2071,57 @@ def _refuse_stand_in_endpoints_outside_dev(settings: Settings, sources: Mapping[
             f"prod reaches OpenCaselist at {OPENCASELIST_API_BASE_URL} and nowhere else",
             "Any other value is an endpoint override, which only a smoke check on a dev installation "
             "has a use for",
+        )
+
+
+def _refuse_a_card_select_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.card_select_version` in prod (`v1-e09-t16`): prod cuts with the card.select version
+    config/promoted.yaml pins, and a version of its own is dev's trial of a candidate."""
+    if settings.environment is Environment.PROD and settings.models.card_select_version is not None:
+        raise _refused_setting(
+            "models.card_select_version",
+            sources,
+            "prod selects with the card.select version config/promoted.yaml pins and no other",
+            "A version of its own is dev's trial of a candidate; prod moves only when a promotion pins it",
+        )
+
+
+def _refuse_a_card_select_typed_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.card_select_typed_version` in prod (`v1-e09-t17`, the PM's ruling Q18 A): prod cuts
+    with the card.select version config/promoted.yaml pins whatever the card's type, and a typed version
+    is dev's trial until a promotion pins it."""
+    if settings.environment is Environment.PROD and settings.models.card_select_typed_version is not None:
+        raise _refused_setting(
+            "models.card_select_typed_version",
+            sources,
+            "prod selects with the card.select version config/promoted.yaml pins and no other, "
+            "whatever the card's type",
+            "A typed version is dev's trial of v1-e09-t17's guidance; prod moves only when a promotion "
+            "pins it",
+        )
+
+
+def _refuse_a_cite_choose_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.cite_choose_version` in prod (`v1-e09-t20`): prod's cites are the harvested ones,
+    and a model's choice is dev's trial until a promotion says otherwise."""
+    if settings.environment is Environment.PROD and settings.models.cite_choose_version is not None:
+        raise _refused_setting(
+            "models.cite_choose_version",
+            sources,
+            "prod's cites are the harvested ones, which no model chooses among",
+            "A cite.choose version is dev's trial of the step; prod moves only when a promotion pins it",
+        )
+
+
+def _refuse_a_card_markup_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.card_markup_version` in prod (`v1-e09-t13`): prod marks up with the card.markup version
+    config/promoted.yaml pins, and a version of its own is dev's trial of a candidate."""
+    if settings.environment is Environment.PROD and settings.models.card_markup_version is not None:
+        raise _refused_setting(
+            "models.card_markup_version",
+            sources,
+            "prod marks up with the card.markup version config/promoted.yaml pins and no other",
+            "A version of its own is dev's trial of a candidate; prod moves only when a promotion pins it",
         )
 
 
@@ -1800,6 +2208,126 @@ def _dotenv_keys(path: Path) -> set[str]:
     return names
 
 
+OWNER_ONLY_MODE_MASK: Final = stat.S_IRWXG | stat.S_IRWXO
+"""Any permission for the group or others (0o077): the per-user file is refused with one of them, as the
+caselist token file is (`token_store.py`). The PM's ruling on `v1-e41-t22`, Q3: write without read
+(0o020) is refused too, since a file someone else may change can be given their key."""
+
+_SETTING_NAME: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+"""What a variable's name looks like. A line whose name does not is named by its line number only."""
+
+
+def _user_credentials_layer(path: Path | None, environment: Environment) -> dict[str, Any]:
+    """`environment`'s credentials from its per-user file, nested like the model; an empty layer with no file.
+
+    The file is opened once, its mode judged with `fstat` on that open descriptor before any byte is
+    read, and only then read, so a file swapped between a check and a read cannot slip through. A
+    symlink is followed, and its target judged. Every refusal names the file and a line number and
+    never a value: a line whose name is not a setting name, or which has no `=`, could be a pasted key.
+    """
+    if path is None:
+        return {}
+    shown = display_user_path(path)
+    label = f"{USER_CREDENTIALS_SOURCE_KIND}:{shown}"
+    try:
+        descriptor = os.open(path, os.O_RDONLY)
+    except FileNotFoundError:
+        return {}
+    except OSError:
+        raise ConfigurationError(f"could not read {shown}.", source=label) from None
+    try:
+        status = os.fstat(descriptor)
+        if not stat.S_ISREG(status.st_mode):
+            raise ConfigurationError(f"{shown} is not a file.", source=label)
+        if not _file_modes_are_posix():
+            raise ConfigurationError(
+                f"{shown} was not read: this system cannot say who else may read it. Set the "
+                "credentials as environment variables instead.",
+                source=label,
+            )
+        if stat.S_IMODE(status.st_mode) & OWNER_ONLY_MODE_MASK:
+            raise ConfigurationError(
+                f"{shown} has permissions {stat.filemode(status.st_mode)}, so someone other than its owner "
+                f"can read or change it, and it was not read. Run: chmod 600 {shown}",
+                source=label,
+            )
+        try:
+            text = _read_open_file(descriptor).decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            raise ConfigurationError(f"could not read {shown}.", source=label) from None
+    finally:
+        os.close(descriptor)
+    return _user_credentials_from_text(text, shown, label, environment)
+
+
+def _user_credentials_from_text(
+    text: str, shown: str, label: str, environment: Environment
+) -> dict[str, Any]:
+    """Parse the file's lines as a `.env` is read: comments, blank lines, `export`, quotes.
+
+    The names read and the names refused by name are `environment`'s (:func:`user_credential_variables`).
+
+    Every problem is collected and reported at once, in line order, so one edit fixes them all.
+    """
+    readable = user_credential_variables(environment)
+    excluded = user_credential_exclusions(environment)
+    problems: list[str] = []
+    first_line_of: dict[str, int] = {}
+    values: dict[str, str] = {}
+    prefix = f"{ENV_PREFIX}PROVIDERS{ENV_NESTED_DELIMITER}"
+    for number, raw_line in enumerate(text.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export ") or line.startswith("export\t"):
+            line = line[len("export") :].lstrip()
+        if "=" not in line:
+            problems.append(f"{shown} line {number} is not NAME=value.")
+            continue
+        written_name, _, raw_value = line.partition("=")
+        name = written_name.strip()
+        if _SETTING_NAME.fullmatch(name) is None:
+            problems.append(f"{shown} line {number}: its name is not a setting name.")
+            continue
+        variable = name.upper()
+        removed = REMOVED_SETTINGS.get(variable[len(ENV_PREFIX) :].lower().replace(ENV_NESTED_DELIMITER, "."))
+        if variable.startswith(ENV_PREFIX) and removed is not None:
+            problems.append(f"{shown} line {number}: {variable} was removed: {removed}. Delete the line.")
+            continue
+        if variable in excluded:
+            problems.append(
+                f"{shown} line {number}: {variable} is not read from this file. {excluded[variable]}"
+            )
+            continue
+        if variable not in readable:
+            problems.append(
+                f"{shown} line {number}: {variable} is not a credential; this file holds only "
+                f"{_names_in_prose(readable)}. Put it in a .env or export it."
+            )
+            continue
+        if variable in first_line_of:
+            problems.append(f"{shown} lines {first_line_of[variable]} and {number} both set {variable}.")
+            continue
+        first_line_of[variable] = number
+        values[variable[len(prefix) :].lower()] = _unquoted(raw_value.strip())
+    if problems:
+        raise ConfigurationError(" ".join(problems), source=label)
+    return {"providers": values} if values else {}
+
+
+def _unquoted(value: str) -> str:
+    """A value with one pair of matching quotes taken off, or an unquoted value's ` #` comment."""
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    comment = value.find(" #")
+    return value[:comment].rstrip() if comment != -1 else value
+
+
+def _names_in_prose(names: Sequence[str]) -> str:
+    """`a, b, c and d`."""
+    return f"{', '.join(names[:-1])} and {names[-1]}" if len(names) > 1 else "".join(names)
+
+
 def _profile_layer(path: Path | None) -> dict[str, Any]:
     """The environment profile's TOML, or an empty layer when there is no file."""
     if path is None:
@@ -1879,21 +2407,54 @@ def _configuration_error(error: ValidationError, sources: Mapping[str, str]) -> 
     """
     problems: list[str] = []
     reserved: list[tuple[str, str]] = []
+    removed: list[tuple[str, str]] = []
     first_field: str | None = None
     for detail in error.errors():
         field = ".".join(str(part) for part in detail["loc"])
         first_field = first_field or field
         origin = sources.get(field, "default")
-        problems.append(f"{field} (from {origin}): {detail['msg']}")
-        if detail["type"] == _UNKNOWN_SETTING and _reserved_pattern_of(field) is not None:
+        is_removed = detail["type"] == _UNKNOWN_SETTING and field in REMOVED_SETTINGS
+        problems.append(f"{field} (from {origin}): {'no longer a setting' if is_removed else detail['msg']}")
+        if is_removed:
+            removed.append((field, origin))
+        elif detail["type"] == _UNKNOWN_SETTING and _reserved_pattern_of(field) is not None:
             reserved.append((field, origin))
     joined = "; ".join(problems)
+    hints = [hint for hint in (_removed_setting_hint(removed), _newer_build_hint(reserved)) if hint]
     return ConfigurationError(
         f"invalid configuration: {joined}",
         field=first_field,
         source=sources.get(first_field or "", None),
-        hint=_newer_build_hint(reserved),
+        hint=" ".join(hints) or None,
     )
+
+
+def _removed_setting_hint(removed: Sequence[tuple[str, str]]) -> str | None:
+    """For each removed setting, why it went and how to stop setting it where it came from; `None` for none.
+
+    Names and sources only, never a value (:data:`REMOVED_SETTINGS`).
+    """
+    if not removed:
+        return None
+    return " ".join(
+        f"{field} was removed: {REMOVED_SETTINGS[field]}. {_way_to_remove(field, origin)}"
+        for field, origin in removed
+    )
+
+
+def _way_to_remove(field: str, origin: str) -> str:
+    """The line to delete, or the variable to unset, for a removed `field` set in `origin`, a source label."""
+    kind, _, where = origin.partition(":")
+    variable = f"{ENV_PREFIX}{field.upper().replace('.', ENV_NESTED_DELIMITER)}"
+    if kind == "env":
+        return (
+            f"Unset {variable} in this shell, and delete the line that exports it if a startup file has one."
+        )
+    if kind == "dotenv":
+        return f"Delete the {variable} line from {where}."
+    if kind == "profile":
+        return f"Delete the {field.rpartition('.')[2]} line from the profile file {where}."
+    return f"Remove it from {origin}."
 
 
 def _reserved_pattern_of(field: str) -> str | None:

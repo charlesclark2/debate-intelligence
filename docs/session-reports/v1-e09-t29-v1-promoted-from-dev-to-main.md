@@ -621,3 +621,52 @@ Checks after these changes:
   `test_task_restart.py`, on this report.
 * `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` and
   `scripts/validate_specs.py`: OK.
+
+## Resumed 2026-12-17: the promotion's pull request, and the record of the day
+
+**Where it stands.** F1 passed on 2026-12-17 at 19:44 CT, as the operator reported it, and the hold
+on `dev` is on. The session wrote F2's pull request body from that head. F2 onward is the operator's.
+
+**T2 was not clean, and the PM's answer to it has not reached this session.** The saved output
+(`/tmp/prod-baseline-plan.txt`, 2026-12-17 11:00) reads `Plan: 2 to add, 0 to change, 0 to destroy`:
+
+* the Bedrock invoker assignment, expected, because F7's line was already in the variables file;
+* the alerts topic's email subscription, deleted outside Terraform. The apply creates it again, and
+  the coach then confirms it once by email. Prod schedules no caselist run, so no run alert was
+  missed.
+
+The runbook stops Friday's steps on drift until the PM has read it. Opening the pull request changes
+nothing in prod, so F2 can go ahead; F9 cannot without the PM's word. F8's expected plan is now about
+`4 to add, 4 to change, 0 to destroy`, and the runbook says so.
+
+**Also from T2, for `v1-e40-t02`:** prod's variables file names no caselist password writer and no run
+deployer, so both permission sets have nobody assigned.
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1 | PASS | The PM's review above. |
+| ac2: promotion merged, prod deployed and smoke-checked, each prod half recorded | NOT RUN | F1 PASS. F2 onward is open. |
+| ac3: protect-main requires prompt-promotion again | NOT RUN | F6, after the merge. |
+| Node `promotion-checklist` | PASS | The PM's review above. |
+| Node `promotion-and-prod-halves` | NOT RUN | F2 onward is open. |
+
+Checks on the pull request's body, all local:
+
+* `scripts/check_promotion_source.py template --body-file …` → `OK: Every required template line is
+  filled in: Dev build.`
+* `scripts/check_promotion_source.py source` and `back-merge`, `dev` into `main` → `OK`.
+* The task list comes from dev's 243 first-parent merges: 132 tasks, 127 of them `Succeeded`.
+* T3's smoke check and the coach's phone check have not been reported to this session. They are
+  unticked boxes in the body, for Charlie.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

@@ -264,16 +264,20 @@ grep -E '^Plan:|must be replaced|will be destroyed' /tmp/v1-promotion-prod-plan.
 grep -E '^  # ' /tmp/v1-promotion-prod-plan.txt
 ```
 
-What the PM expects to read. This was read from the diff of 2026-12-16, not measured, and holds when
-T2 read `No changes.`:
+What the PM expects to read. This comes from the diff of 2026-12-16 and T2's result of 2026-12-17,
+not from a measured plan:
 
 * `module.bedrock_access`'s inline policy updated, 22 resources to 10 (`v1-e05-t20`);
 * the invoker account assignment created (F7's line);
 * the cloud run's `launch_refused` event rule and target created;
 * its `schedule_failed` alarm and the alerts topic's policy updated;
-* `evidence_removal`'s inline policy updated (`school_rounds.csv`).
+* `evidence_removal`'s inline policy updated (`school_rounds.csv`);
+* the alerts topic's email subscription created again. T2 found it deleted outside Terraform, most
+  likely because AWS drops an email subscription nobody confirms. After F9, AWS sends the coach a new
+  confirmation email: follow its link once ([caselist-run-alerts.md, step
+  4](caselist-run-alerts.md#step-4--the-coach-confirms-the-subscription)).
 
-That is about `3 to add, 4 to change, 0 to destroy`. Nothing is destroyed or replaced.
+That is about `4 to add, 4 to change, 0 to destroy`. Nothing is destroyed or replaced.
 
 Then the Bedrock check, in the same shell:
 
@@ -389,9 +393,9 @@ Dates and results only: no account ids, no user names (this repository is public
 | Step | Date | Result |
 |---|---|---|
 | T1 prod build of `dev`'s site | | |
-| T2 prod baseline plan | | |
+| T2 prod baseline plan | 2026-12-17 | Not clean: `2 to add, 0 to change, 0 to destroy`. The Bedrock invoker assignment (F7's line was already in `prod-deploy`'s variables file), and the alerts topic's email subscription, deleted outside Terraform. Two warnings: nobody is named as prod's caselist password writer or run deployer (`v1-e40-t02`). |
 | T3 dev preview, the coach's phone check | | |
-| F1 head, pre-release, `validate-dev`, gate | | |
+| F1 head, pre-release, `validate-dev`, gate | 2026-12-17, 19:44 CT | PASS. `c93d294`, `v1.1.0-dev.554`, `validate-dev` `success`, `0`, `### Prompt promotion: pass`. `site/` unchanged since the preview (`d1424f5`). |
 | F3 to F5 checks, sweep, merge | | |
 | F6 `prompt-promotion` required, read back | | |
 | F8 prod plan, the PM's read | | |

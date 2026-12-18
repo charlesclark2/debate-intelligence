@@ -6,53 +6,200 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t01-web-cutting-adr-and-proposal.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t01-web-cutting-adr-and-proposal.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t01-web-cutting-adr-and-proposal` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+[ADR-0021](../adr/0021-students-cut-a-card-on-the-tub.md) is written as **Proposed**. It decides the
+task's seven items and the coach's eighth of 2026-12-17 (students reach the tub through wfbdebate.com),
+each with what V2 replaces. The [proposal](#proposal) below holds ten numbered questions for the PM and the
+data-use amendment as draft text. No policy file, product code, config or infrastructure changed.
+
+**Look first at three things:**
+
+- **Question 2.** The environment's $10 and $100 are kept in files on one machine, so the web and the coach's
+  Mac cannot see each other's spending. I recommend lowering the command line's budget by the web's share.
+- **Question 6.** I recommend that the web use prod's models in dev too, so card types do nothing on the web
+  until a promotion.
+- **A security gap that must close first.** The article fetcher does not check where a link's *name* leads. That
+  has to be fixed before the tub accepts a link from a student.
+
+The session is PARTIAL because both acceptance criteria are decisions by the PM and the coach. The Goal stays
+`InProgress`.
+
+## Proposal
+
+For the PM to rule on and the coach to read. The reasons are in the ADR, linked by section.
+
+### Questions for the PM
+
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| 1 | How does the tub hand a job to the worker? ([1](../adr/0021-students-cut-a-card-on-the-tub.md#1-the-job-a-worker-function-started-asynchronously)) | **A.** An asynchronous Lambda call, no retries. **B.** An SQS queue. **C.** V2's Step Functions and Fargate now | **A.** A repeated job would spend twice, so a queue's redelivery is not wanted, and V2 replaces this part anyway |
+| 2 | How do web cuts stay under the environment's $10 a day and $100 a month? ([2](../adr/0021-students-cut-a-card-on-the-tub.md#2-spending-reserved-before-the-job-held-again-before-each-call)) | **A.** A fixed share for the web, taken off the command line's budget: prod's CLI becomes $7 and $70, dev's $8 and $90. The month-to-date allowance does not apply to the web's share. **B.** One shared ledger in AWS that the CLI also uses | **A.** It cannot be exceeded and needs no change to how the CLI runs. B makes every model command depend on AWS |
+| 3 | What are the pilot's caps in prod? | **A.** 5 cuts and $1.50 a student a day, $3 a day and $30 a month for the team, $0.75 a job. **B.** 3 cuts a student, $2 a day, $20 a month. **C.** A's team caps with 10 cuts a student | **A.** Five testers at five cuts is about $2.50 a day at $0.10 each. Dev gets 3 cuts, $2 and $10 under any option |
+| 4 | Who may cut? ([3](../adr/0021-students-cut-a-card-on-the-tub.md#3-who-may-cut-a-cognito-group-the-coach-grants)) | **A.** A `card-cutting` group added to a student's account. **B.** A separate role. **C.** Every signed-in student | **A.** It is the pattern the tub already uses for its email second factor |
+| 5 | May a student paste a link with no sentence, as the epic says? | **A.** No: a link needs a sentence saying what the card should prove. **B.** Yes, with a new prompt that picks an argument from the article | **A.** The pipeline's `cut` requires it. B is a second way of cutting and needs its own evaluation |
+| 6 | Which models and prompts does the web use? ([7](../adr/0021-students-cut-a-card-on-the-tub.md#7-models-and-prompts-prods-in-both-environments)) | **A.** Prod's in both environments, all on Bedrock; the type picker appears when prod has a typed prompt. **B.** Dev's in dev, with an Anthropic API key in AWS, so types can be tried there | **A.** The dev journey then tests what students get, and one provider sees their sentences. The cost is no card types on the web until a promotion after `v1-e09-t30` |
+| 7 | How long is a student's job kept? ([5](../adr/0021-students-cut-a-card-on-the-tub.md#5-data-what-is-sent-what-is-kept-for-how-long)) | **A.** 7 days, and the student can delete it sooner. **B.** The season. **C.** 24 hours | **A.** Long enough to come back for a card, short enough not to become a record of what a student was working on |
+| 8 | Does the school need to be asked again? | **A.** Yes: the coach tells the activities director and IT that students will use an AI tool, before any student is granted cutting in prod. **B.** No: the approval of 2026-10-19 covers it | **A.** That approval was for searching cards. Dev work need not wait |
+| 9 | How do students get from wfbdebate.com to the tub? ([8](../adr/0021-students-cut-a-card-on-the-tub.md#8-the-way-in-a-link-on-wfbdebatecom-to-tubwfbdebatecom)) | **A.** A "Debater login" link in the footer to `tub.wfbdebate.com`. **B.** The same link in the header, with a header redesign. **C.** Move the tub to `wfbdebate.com/tub` | **A.** The subdomain and its sign-in exist, so this is one small website task at no cost. It goes live when the search pilot opens to the whole team |
+| 10 | Does the web search Semantic Scholar? | **A.** Not at first. **B.** Yes, on one key for the worker | **A.** Our own configuration says each student needs their own key, and I have not read its terms on a shared one. The other providers need no such decision |
+
+**One approval besides the questions:** the spec changes in
+[What each E42 task builds](../adr/0021-students-cut-a-card-on-the-tub.md#what-each-e42-task-builds). They split `t02`,
+amend `t03` to `t06` and add a website task to E37. They follow from the recommendations, so they change if a ruling does.
+
+### What the coach decides
+
+1. **The policy amendment below** (the task's ac2). Nothing goes to students until it is approved.
+2. **Telling the school** (question 8).
+3. **Anthropic's guidelines for organizations serving minors.** Its usage policy applies them to products that reach
+   Claude through a cloud provider. They ask that users are told they are dealing with AI, and that the
+   organization's compliance with child-safety and privacy law is stated publicly, for example on its website. The
+   tub's page covers the first. The second would be a sentence on wfbdebate.com, which the coach should word with the
+   school. This is not legal advice.
+
+### Draft: data-use policy, version 1.25
+
+Not in force, and not in the policy file. Once the coach approves it, the text goes into
+[`caselist-data-use.md`](../policies/caselist-data-use.md) in a pull request of its own, with the header and approval
+tables updated. It loosens rules, so it needs the coach's approval before it takes effect.
+
+**Scope, "In scope", a new bullet:**
+
+> - What a student gives the tub's *Cut a card* page (E42): the argument sentence, the article link, the article fetched
+>   for it, and the card made from it (version 1.25).
+
+**Scope, "Out of scope", the article bullet becomes:**
+
+> - Articles and publications retrieved by the article pipeline (E04), which have their own fetching rules (robots,
+>   paywalls, §19), except an article fetched for a student's web cut (version 1.25).
+
+**Permitted uses, a new row 9:**
+
+> | 9 | **Students cutting cards** — a signed-in student the coach has granted cutting gives a sentence, or a sentence and a link, and gets back a card cut from a public article (E42, version 1.25) | Only under the E42 gate below. No disclosed or camp card is an input. |
+
+**Model provider use, a new subsection at the end:**
+
+> **A student's web cut (version 1.25).** The student's sentence, the topic and the text of the fetched article may be sent
+> to Amazon Bedrock through the ModelRouter, under conditions 1, 2 and 5 above. Condition 3 does not apply: the whole
+> article may be sent, since it is a public article and not a disclosed document. No username, account identifier, school
+> or team code is part of a prompt. No other model provider is used for a web cut without a later version of this policy.
+> Search providers receive short queries made from the sentence, or the sentence itself when that step fails, and a
+> publisher receives a request for its page. Neither is told who asked.
+
+**Personal data, a new table row:**
+
+> | Web cuts (E42) | The sentence and the card, held under the account's opaque identifier and shown to that student only. Never beside a username, in a log, in a usage report or to another student. The coach sees counts and dollars per account. |
+
+**Retention, two new rows:**
+
+> | A student's web cut (E42): the sentence or link, the card and its file | 7 days, or until the student deletes it or the account is removed. Unreadable from then on, and erased within days | Expiry, automatically; `tub users remove` |
+> | The article fetched for a web cut (E42) | While the job runs | The worker, when the job ends |
+
+**Gates, a new section:**
+
+> ### E42 — students cut a card on the tub (v1.9)
+>
+> Every item is proven by a named test or an operator record before a student is granted cutting in prod.
+>
+> 1. This policy (version 1.25 or later) is approved, and the school's activities director and IT have been told that
+>    students will use an AI tool (open question 6).
+> 2. **The coach grants cutting per student,** can take it back, and can switch cutting off for everyone.
+> 3. **Spending is capped** per student and for the team, reserved before each job, and inside the environment's limits.
+> 4. **A student reads only their own jobs.**
+> 5. **Links are checked:** public internet addresses only, at every redirect; OpenCaselist, OpenEv, Tabroom and the team's
+>    own hosts are refused; robots rules and paywalls are respected.
+> 6. **The page tells the student** that an AI model chooses the passage, that they must check the card and its cite, and
+>    not to type anyone's name or paste another team's card.
+> 7. **Only a card whose words were checked against the article** can be copied or downloaded. It carries no provenance
+>    line, and its page shows the article it came from.
+> 8. **Every request, result, copy and download is audited** for 400 days without the sentence, the link, the title or any
+>    card text.
+> 9. **The tub's public function still calls no model and writes no evidence.** The worker cannot read the evidence bucket
+>    or the accounts.
+
+**Open question 6, added to its status:**
+
+> Asked again for web cutting (version 1.25): the 2026-10-19 approval was for searching disclosed cards. *[The coach records
+> the answer and its date here.]*
+
+**Approval, a new paragraph:**
+
+> Version 1.25 lets students the coach has granted cut cards from public articles on the tub (E42, ADR-0021). It adds a
+> permitted use, a model-provider rule, retention and a gate. It changes nothing about disclosed or camp cards. *[Approved
+> by the coach on DATE.]*
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `web-cutting-adr-and-proposal` (ADR-0021 ruled) | Written, not ruled | The ADR and the amendment's draft are done. The ruling is the PM's and the approval the coach's |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: the ADR is accepted by the PM and decides the job, caps, role, limits, data use and routes, each with what V2 replaces | NOT RUN | Acceptance is the PM's. The ADR covers all six, plus the card page and the way in, in sections (1) to (8) and [What V2 replaces](../adr/0021-students-cut-a-card-on-the-tub.md#what-v2-replaces-and-what-it-keeps) |
+| ac2: the coach approves the policy amendment (operator) | NOT RUN | Approval is the coach's. The text is drafted above and the policy file is unchanged |
+| node: ADR-0021 exists | PASS | `test -f docs/adr/0021-students-cut-a-card-on-the-tub.md` → exit 0 |
+
+**Checks:**
+
+@@CHECKS@@
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+- `docs/adr/0021-students-cut-a-card-on-the-tub.md`: new, the record, Status Proposed.
+- `docs/adr/README.md`: its index row, and 0022 as the next free number.
+- `plan_specs/v1/e42-student-web-card-cutting/t01-web-cutting-adr-and-proposal.yaml`: the phase only, set to InProgress by
+  the start commit.
+- This report.
 
 ## Deviations from the spec
 
-None.
+1. **An eighth item.** The coach's requirement of 2026-12-17 is not in the task's spec. It came with the session's brief and
+   is decided in the ADR's section (8). The spec is not edited.
+2. **A link needs a sentence.** The task and the epic say "a sentence, or a link". `debate-research cut` requires `--need`, so
+   a link alone cannot be cut by the same pipeline (question 5).
+3. **The reservation is made by the tub, not the worker.** `t03`'s spec says the worker reserves. Reserving at submission
+   tells the student at once and stops a refused job from starting.
+4. **Lambda's limit is no longer 15 minutes.** Its documentation, read 2026-12-17, gives 1,800 s. The worker keeps 900 s.
+5. **The proposal is in this report,** because there is no proposals folder and working agreement 3 does not allow a new one.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+- **$0.10 a job is an estimate.** One live find's cost is on record ($0.2215 for 3 cards). The golden evaluation's $0.068 a card
+  is the larger sample, without a reading call. `t05` replaces the figure with measurements.
+- **The $0.75 job limit** comes from replaying the 30 golden cards' recorded tokens and costs against a limit, at an assumed 4
+  bytes a token with each card's cost spread evenly over its calls. All 30 finish at $0.75 and 26 at $0.50. The ceilings
+  in the ADR's table are computed by `RoutePricing.structured_ceiling` on the committed routing and pricing files.
+- **The speed is thinly evidenced.** "About a minute" is `v1-e08-t31`'s expectation for a three-card find on the coach's Mac. No
+  cut has run in Lambda.
+- **What the documentation reading could not settle.** The `arm64` Lambda price did not load, so the ADR uses the higher rate, as
+  ADR-0019 did. Anthropic's pages disagree on how long its own API keeps inputs: one says deleted within 30 days, another that
+  they are not retained by default. The web uses Bedrock only, so this matters if question 6 is answered B or a later promotion
+  moves the route.
+- **Pages were read through a fetch tool** that returned some of them in part or as summaries. The quoted words should be read
+  once more on the live pages before the policy relies on them.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
-
-None.
+None to run. After the rulings: the PM's answers to questions 1 to 10, and the coach's decision on the policy draft.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
+For the PM to place. None is started.
 
-None.
+- **The fetcher's address check** (first half of `t02`, or a task of its own). `_non_public_host` in
+  `packages/debate_core/src/debate_core/integrations/http_fetcher.py` refuses private addresses written as numbers and does not look
+  up names. It matters little on the coach's Mac and is a blocker for web links.
+- **The website link** (new, E37): the footer link and its address; permission, since `v1-e36-t04` forbids an active login link
+  before the V2 app exists; and the website policy, which names `wfbdebate.org` as the public site and does not mention the tub.
+- **Amendments to `t02` to `t06`,** as listed in the ADR.
+- **After `v1-e09-t30`:** if prod's `card.select` moves to Anthropic's own API, web cutting needs a policy version and a key in AWS
+  before it can follow.
 
 ## PM review
 

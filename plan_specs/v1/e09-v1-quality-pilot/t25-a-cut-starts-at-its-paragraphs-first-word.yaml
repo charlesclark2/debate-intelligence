@@ -68,7 +68,7 @@ spec:
         rules: the end is built, the one stretch is not, and what that leaves (untyped cuts of
         several passages) is recorded there as a known limit.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

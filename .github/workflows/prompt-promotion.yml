@@ -57,6 +57,11 @@ jobs:
       - name: Fetch main
         run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
       - uses: astral-sh/setup-uv@v10.2.0 # setup-uv publishes no major-version tag
+        with:
+          # uv is pinned (PM ruling Q20 A, 2026-12-17): with no version, setup-uv installs the newest uv,
+          # and uv builds the wheels with its own backend only inside the pyprojects' uv_build>=0.11.7,<0.12.
+          # Move this pin together with that range; tests/scripts/test_workflow_runners.py checks both.
+          version: "0.11.7"
       # The pull request's head commit, not the merge commit checked out above; a dispatch uses the
       # commit it was dispatched on. Labels are null on a dispatch, which the script reads as none.
       - name: Compare the promoted golden evaluation with main's

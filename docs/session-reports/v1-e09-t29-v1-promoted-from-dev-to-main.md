@@ -777,6 +777,31 @@ On 2026-12-18 the operator moved `prod-deploy` to `a42b615`. `git status --porce
 nothing, `uv sync --all-packages` finished, and the variables file holds one
 `bedrock_invoker_user_names` line.
 
+### F6: `prompt-promotion` is required again
+
+On 2026-12-18 the second read-back of `protect-main`'s required checks listed `ci`,
+`promotion-source`, `back-merge`, `validate-dev` and `prompt-promotion`. That is what ac3 asks for.
+By ruling, ac3 stays NOT RUN until the PM's review after F13.
+
+### F8: the real prod plan, read against the expected list
+
+The operator saved the plan on 2026-12-18: `Plan: 4 to add, 4 to change, 0 to destroy.` The session
+read a copy with the owner's values, account id, user id and email masked. It holds the eight
+expected changes and nothing else:
+
+| Resource | Action | What it does |
+|---|---|---|
+| Bedrock invoker assignment | create | The operator's, T2's first deviation. |
+| Bedrock invoker's inline policy | update | Removes the twelve 5.5 resources, adds none, leaves ten. |
+| `launch_refused` event rule | create | Alerts when ECS refuses a schedule's start. |
+| `launch_refused` event target | create | Sends it to the alerts topic. |
+| `schedule_failed` alarm | update | Counts messages sent to the dead-letter queues, over 6 periods. |
+| Alerts topic's policy | update | The plan shows the new text as `(known after apply)`, because it names the new rule. The module's diff adds that one rule to the publishers and changes nothing else. |
+| Coach's email subscription | create | T2's second deviation. |
+| `evidence_removal`'s inline policy | update | Adds `school_rounds.csv`, and removes nothing. |
+
+Open: the runbook's Bedrock plan check (`PLAN OK`), and the PM's read and word for F9.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

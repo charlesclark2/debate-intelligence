@@ -419,7 +419,8 @@ Dates and results only: no account ids, no user names (this repository is public
 | T2 prod baseline plan | 2026-12-17 | Not clean: `2 to add, 0 to change, 0 to destroy`. The Bedrock invoker assignment (F7's line was already in `prod-deploy`'s variables file), and the alerts topic's email subscription, removed outside Terraform, probably never confirmed (unverified). The PM accepted both the same day (ruling A). Two warnings: nobody is named as prod's caselist password writer or run deployer (`v1-e40-t02`). |
 | T3 dev preview, the coach's phone check | 2026-12-18 | PASS. Preview at `d1424f5`, whose `site/` is the same as `c93d294`'s. Smoke check: `All 47 checks passed.`, no page with a gap. Phone check: everything looked good. |
 | F1 head, pre-release, `validate-dev`, gate | 2026-12-17, 19:44 CT | PASS. `c93d294`, `v1.1.0-dev.554`, `validate-dev` `success`, `0`, `### Prompt promotion: pass`. `site/` unchanged since the preview (`d1424f5`). |
-| F3 to F5 checks, sweep, merge | | |
+| F2, F3 the pull request, its checks | 2026-12-18 | PASS. PR #1067: 45 successful, 5 skipped, none failing, `prompt-promotion` among the passes. |
+| F4, F5 sign-off, sweep, merge | | |
 | F6 `prompt-promotion` required, read back | | |
 | F8 prod plan, the PM's read | | |
 | F9 apply, then `No changes.` | | |

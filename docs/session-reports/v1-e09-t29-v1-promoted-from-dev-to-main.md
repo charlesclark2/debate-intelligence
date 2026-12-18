@@ -745,6 +745,16 @@ All 47 checks passed.
 
 Item 2 of the rulings is closed, so F2 to F7 may run, with F5 only on green F3 checks.
 
+### F2 and F3: the pull request is open and every check passes
+
+The operator opened PR #1067 on 2026-12-18. `gh pr checks 1067 --watch` ended with `All checks were
+successful`, `0 cancelled, 0 failing, 45 successful, 5 skipped, and 0 pending checks`. `ci`,
+`promotion-source`, `back-merge`, `validate-dev` (`v1.1.0-dev.554`) and `prompt-promotion` are all
+among the passes.
+
+The five skipped are `slow-tests` (push and pull request), and `coverage`, `test-durations` (both
+pull request) and `dispatch-ci`.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

@@ -101,8 +101,10 @@ server response* and total, in a Mac's Chrome.
 
 | Round, date | Image digest | Case | Init Duration (ms) | SQLite bytes, gzip bytes | Index load | Load parts (ms): manifest, reading, gunzip, object sha256, file sha256, writes, open | Query (ms) | First search, against 8 s | With the cold start | Load per GB; at 1.7 GB, load and first search | DevTools (tab 1) |
 |---|---|---|---:|---|---:|---|---:|---|---:|---|---|
-| 1, 2026-12-17 06:03 UTC | dev's image before `v1-e39-t32` (digest not recorded) | (i) | before the window | 1349345280, 500731041 | 11.39 | not in the log | 39 | 11.75, over by 3.75 | | 8.44 s; 14.35 and 14.71 | waiting 11.9 s; total not recorded |
+| 1, 2026-12-17 06:03 UTC | `sha256:ef3f45026fbdda77190aad7b020b45ea53b56114c56b338a91b0ffd60d3b2fd6`, commit `0d81c542` (read 2026-12-17, before round two's deploy) | (i) | before the window | 1349345280, 500731041 | 11.39 | not in the log | 39 | 11.75, over by 3.75 | | 8.44 s; 14.35 and 14.71 | waiting 11.9 s; total not recorded |
 | 1, 2026-12-17 06:03 UTC | the same | (ii) | 2501 | 1349345280, 500731041 | 10.94 | not in the log | 37 | 11.18, over by 3.18 | 13.68 | 8.11 s; 13.78 and 14.03 | (tab 2, not timed) |
+| 2, 2026-12-17 23:29 UTC | `sha256:1782bf3a380e08353c2b0d0c206ae4bc802ff2d7d1b832adb5b74a46eadda888`, commit `d1424f5` | (i), but a card's page, not a search (a tab left on a card) | 2270, on an earlier request | 1349345280, 500731041 | 10.82 | 78, 1006, 6806, 409, 950, 1551, 20 | none | 11.09 (the card page), over by 3.09 | | 8.02 s; 13.63 and 13.90 | waiting 206 ms, a later search on an environment already loaded |
+| 2, 2026-12-17 23:29 UTC | the same | (ii) | 2296 | 1349345280, 500731041 | 10.58 | 51, 765, 6853, 458, 937, 1515, 2 | 29 | 10.89, over by 2.89 | 13.19 | 7.84 s; 13.33 and 13.64 | (not timed) |
 
 ## The coach's beta
 

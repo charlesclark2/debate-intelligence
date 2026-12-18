@@ -1435,7 +1435,8 @@ load with its own `REPORT` line, and prints, per environment, the case, the cold
 its parts, the query, and the first search against (c) 7's 8 s, with the load per GB of SQLite and
 both projected to the weekly warning's 1,700,000,000 bytes. It prints figures and the index id, never
 a log line, a stream or a request id, and makes no AWS call. It exits 0 when it measured a first
-search, 1 when the round was warm or unfinished, and 2 when the file is not one read's events.
+search or another page's first load, 1 when the round was warm or unfinished, and 2 when the file
+is not one read's events.
 
 A round is two blocks, with the searches between them. It needs an environment with no index yet:
 start it right after a deploy (Step 8's own health check starts the environment that serves sign-in),
@@ -1450,7 +1451,8 @@ cd "${HOME}"; date -u +%s > "${HOME}/first-search-start-seconds"; echo "start $(
 ```
 Success looks like a `start` line. Then, in Chrome:
 
-1. Open the pilot (`https://tub.dev.wfbdebate.com/` on dev) and sign in.
+1. Open the pilot (`https://tub.dev.wfbdebate.com/` on dev) in a new tab and sign in. Not a tab left
+   on a card: a card's page needs the index too, so its load would be the first, and not a search's.
 2. Open a second tab on its `/search` page.
 3. Open DevTools' Network panel in tab 1, and search `nuclear war` there.
 4. Within three seconds, while tab 1 is still waiting, search `climate change` in tab 2. An
@@ -1464,7 +1466,10 @@ Where: `$WT`, a checkout that holds `scripts/first_search_wait.py`
 cd "$WT"; S="$(cat "${HOME}/first-search-start-seconds")"; J="$(mktemp)"; aws logs filter-log-events --profile debate-admin --region us-east-1 --log-group-name debate-dev-tub-app --start-time "$((S * 1000))" --output json > "${J}" && uv run scripts/first_search_wait.py "${J}"; echo "exit $?"; rm -f "${J}"
 ```
 Success looks like `exit 0`, two `Environment` sections, one `(case i)` and one `(case ii)`, and
-`First searches measured: 2`. `exit 1` with `No first search in this window` means the round was warm:
+`First searches measured: 2`. A heading that says `the first page to need the index was not a search`,
+and `and 1 first page that was not a search` in the last line, mean a card's page loaded that
+environment's index (round two's environment 1, 2026-12-17): its figures are a card page's wait, and
+the round measured one search fewer. `exit 1` with `No first search in this window` means the round was warm:
 wait an hour without using the pilot, then run both blocks again. On prod, read
 `debate-prod-tub-app` with a profile that reads the prod account's logs.
 

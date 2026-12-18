@@ -34,6 +34,7 @@ from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
+from debate_core.evidence.paragraph_edges import widen_to_paragraph_edges
 from debate_core.evidence.selection_contract import (
     CARD_MARKUP_PROMPT_ID,
     CARD_SELECT_PROMPT_ID,
@@ -66,6 +67,7 @@ __all__ = [
     "CardSelector",
     "MarkupOutcome",
     "markup_snap_and_merge_revision",
+    "snaps_selection",
     "takes_card_type",
 ]
 
@@ -80,8 +82,9 @@ CARD_MARKUP_VERSION: Final = "1.1.0"
 SELECTION_SNAP_FROM_VERSION: Final = "1.1.0"
 """The first `card.select` version whose passages are widened to whole words (v1-e09-t09).
 
-1.0.0 is cut exactly as answered, so a selector built with it cuts what it always has, and the golden
-baselines recorded on it replay unchanged. Production has cut with 1.1.0 since v1-e09-t11.
+A 1.0.0 selection is not widened to whole words, so an edge between two of its passages stays where the
+model put it. Every version's cut then starts and ends at its paragraphs' edges (v1-e09-t25, below).
+Production has cut with 1.1.0 since v1-e09-t11.
 """
 
 MARKUP_SNAP_AND_MERGE_FROM_VERSION: Final = "1.1.0"
@@ -181,9 +184,12 @@ class CardSelector:
         the answer and its one repair are both unusable.
 
         From `card.select` :data:`SELECTION_SNAP_FROM_VERSION` on, the accepted answer's passages are
-        widened to whole words (:func:`~debate_core.evidence.word_edges.snap_selection`) before
-        anything uses them: the markup call is asked about the snapped passages, and the card is cut
-        at them. A selection from an earlier version is used exactly as answered.
+        widened to whole words (:func:`~debate_core.evidence.word_edges.snap_selection`). Then, at every
+        version, the cut's start moves back to its first paragraph's first character and its end forward
+        to its last paragraph's last one
+        (:func:`~debate_core.evidence.paragraph_edges.widen_to_paragraph_edges`, v1-e09-t25, the PM's
+        ruling B of 2026-12-17). Both happen before anything uses the passages: the
+        markup call is asked about the moved cut, and the card is cut at it.
 
         `card_type` is the type the card is cut for, as the debater or the coach gives it, never a
         guess. With a type and a typed version set, the typed version selects; otherwise the select
@@ -209,8 +215,9 @@ class CardSelector:
             check=lambda selection: _as_output_problems(selection_problems(selection, numbered, words)),
         )
         selection = result.output
-        if _snaps(version):
+        if snaps_selection(version):
             selection = snap_selection(selection, numbered)
+        selection = widen_to_paragraph_edges(selection, numbered)
         return GeneratedCardSelection(
             snapshot_id=loaded.snapshot.snapshot_id,
             selection=selection,
@@ -364,7 +371,7 @@ def _reads_no_card_type(select_version: str) -> str:
     )
 
 
-def _snaps(select_version: str) -> bool:
+def snaps_selection(select_version: str) -> bool:
     """Whether a selection answered by `card.select` at `select_version` is widened to whole words."""
     return _version_key(select_version) >= _version_key(SELECTION_SNAP_FROM_VERSION)
 

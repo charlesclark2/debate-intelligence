@@ -1,7 +1,7 @@
 {
   "call": "generate_structured",
   "cassette_format": 1,
-  "key": "b65faf98d07c430f2c298afecda2d562115c55d8d9c85da5826b41e9128a9509",
+  "key": "974e3d5d9aed314f6f447a99fafa4ac986eaae7731ad47746caff6ae48d02b2a",
   "request": {
     "output_schema": "debate_core.evidence.selection_contract.MarkupSuggestion",
     "params": {
@@ -15,7 +15,7 @@
       "prompt_version": "1.0.0",
       "variables": {
         "numbered_passages": "[P2] Analysts at the Café Économique institute warn that the fight leaves no room for a budget deal this spring 🌍 before the recess.\n\n[P3] If the budget deal fails—and “fails” is the word staff use—a shutdown follows within weeks 😬 and the grid program stalls.",
-        "passages": "[\n  {\n    \"first_paragraph\": 2,\n    \"last_paragraph\": 2,\n    \"start_offset\": 52,\n    \"end_offset\": 127\n  },\n  {\n    \"first_paragraph\": 3,\n    \"last_paragraph\": 3,\n    \"start_offset\": 59,\n    \"end_offset\": 120\n  }\n]",
+        "passages": "[\n  {\n    \"first_paragraph\": 2,\n    \"last_paragraph\": 2,\n    \"start_offset\": 0,\n    \"end_offset\": 127\n  },\n  {\n    \"first_paragraph\": 3,\n    \"last_paragraph\": 3,\n    \"start_offset\": 59,\n    \"end_offset\": 121\n  }\n]",
         "research_need": "Politics DA link: an energy fight costs the majority the budget",
         "tag": "An energy fight leaves no time for a budget, so a shutdown follows"
       }

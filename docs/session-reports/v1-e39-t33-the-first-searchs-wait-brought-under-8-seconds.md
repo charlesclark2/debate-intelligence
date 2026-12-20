@@ -163,6 +163,23 @@ run-image release, then a publish.
 
 Prod follows the same order, by its own steps.
 
+### The PM's rulings of 2026-12-19
+
+* **Q1: A.** zstd, as index format 4.
+* **Q2: A.** Level 9, with `backports.zstd`.
+* **Q3: A.** The SQLite file's sha256 is dropped on the function only. ADR-0019 (c) 2 and 3 are amended to
+  match. Publish still checks both digests.
+* **Q4: A.** No threads unless dev measures over 8 s with the cold start. This changes the review of
+  `v1-e39-t32`, which had added threads on top of the decoder.
+* **Q5: A.** The 8 s target is the wait including the cold start.
+* **Q6: A.** The scope is widened to `debate_core.domain`, `debate_core.integrations`,
+  `packages/debate_cli`, `tests/smoke`, `docs/architecture`, `docs/guides`, `pyproject.toml` and `uv.lock`.
+  The spec records it.
+* **Q7: A.** The first format 4 index is the next weekly run's, after the function's deploy and the
+  run-image release.
+* The whole affected set runs to the end (`hard_stop.py 600 affected_tests.py --run --slow`) before the
+  report and after any sync.
+
 ### The benchmark script
 
 Run as `python3 -I load_bench.py <object> <SQLite sha256> --codec <name> --rate 156250000 --recv-ms 1.8

@@ -16,6 +16,12 @@ metadata:
 spec:
   # Filed by the PM, 2026-12-17, from v1-e39-t32's round one (the PM's review, 2026-12-17). P2: the coach wants
   # it landed before the student pilot (v1-e39-t10).
+  # The PM's rulings of 2026-12-19 on the session's benchmark: zstd at level 9 through backports.zstd, as index
+  # format 4 (Q1 A, Q2 A); the function no longer checks the SQLite file's sha256, publish still checks
+  # both, and ADR-0019 (c) 2-3 says so (Q3 A); no threads unless dev measures over 8 s with the cold
+  # start, which changes v1-e39-t32's review (Q4 A); the 8 s target is the wait including the cold start
+  # (Q5 A); the first format 4 index is the next weekly run's, after the function's deploy and the
+  # run-image release (Q7 A).
   description: >-
     v1-e39-t32 measured the first search after a cold start on dev's function at 11.75 s after
     sign-in and 11.18 s (13.68 s with the cold start) as a new environment's first request, over
@@ -30,7 +36,12 @@ spec:
   priority: 2
   constraints:
     packages:
+      # Widened by the PM's ruling Q6 A of 2026-12-19: debate_core.domain, debate_core.integrations,
+      # packages/debate_cli, tests/smoke, docs/architecture, docs/guides, pyproject.toml and uv.lock.
+      - debate_core.domain
       - debate_core.application
+      - debate_core.integrations
+      - packages/debate_cli
       - debate_api
       - packages/debate_api/tests
       - packages/debate_core/tests
@@ -38,6 +49,11 @@ spec:
       - docs/runbooks
       - docs/data
       - docs/adr
+      - docs/architecture
+      - docs/guides
+      - tests/smoke
+      - pyproject.toml
+      - uv.lock
     forbidden:
       - "A card, school or team in what is printed"
       - "A deploy by a session"

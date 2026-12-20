@@ -4,17 +4,18 @@
 because the standard library reads it, it is one file the bucket can hold beside the aggregates, and a
 body's words and signature are binary.
 
-## The layout (schema version 1)
+## The layout (schema version 2)
 
 * `meta(name, value)`: `schema_version`, `parser_version`, `profile_version`, `fingerprint_version`,
-  `rules`, and `vocabulary`, every word once, joined by line breaks (a word is a run of letters and
-  digits, so it never holds one).
+  `rules`, `month`, and `vocabulary`, every word once in sorted order, joined by line breaks (a word is
+  a run of letters and digits, so it never holds one).
 * `sources(sha256, cards)`: one row per source the state was built from; `cards` is a JSON list, a card
   as `[first, last, completeness, fingerprint, short-cite key, anchor]`, the key a list of word numbers
   or `null`, the anchor `[key, opening, closing, from the cite line]` or `null`.
-* `bodies(fingerprint, words, signature)`: one row per distinct full body; `words` its word numbers and
-  `signature` its 128 MinHash values, each little-endian unsigned 32-bit, `signature` `NULL` for a body
-  with no words.
+* `bodies(fingerprint, words, signature, cluster, component, shingles)`: one row per distinct full
+  body; `words` its word numbers and `signature` its 128 MinHash values, each little-endian unsigned
+  32-bit, `signature` `NULL` for a body with no words; `cluster` and `component` the fingerprints that
+  name the two, and `shingles` its distinct shingles counted (`v1-e31-t39`, layout 2).
 
 ## Written fresh, read whole
 
@@ -22,7 +23,8 @@ A write builds a new database in a temporary file beside the old one and renames
 reader never meets half a state and no page of an earlier one survives in it (a database edited in
 place keeps deleted rows in its free pages). A read opens the file read-only and immutable, which writes
 nothing beside it, and checks it whole before anything is returned: every number is in the vocabulary,
-every full card's body is there, every signature is 128 values. Anything else is
+every full card's body is there and no other, every signature is 128 values, and every cluster and
+component is named by its own smallest member, each cluster inside one component. Anything else is
 :class:`~debate_core.application.ports.placement_state.UnreadablePlacementState`, which never names a
 word of it.
 """
@@ -48,14 +50,14 @@ from debate_core.application.ports.placement_state import (
     UnreadablePlacementState,
 )
 from debate_core.domain.debate_files import CardCompleteness
-from debate_core.evidence.near_duplicates import MINHASH_PERMUTATIONS
+from debate_core.evidence.near_duplicates import MINHASH_PERMUTATIONS, SHINGLE_SIZE
 
 __all__ = ["read_placement_state_file", "write_placement_state_file"]
 
 _SHA256: Final = re.compile(r"^[0-9a-f]{64}$")
 _COMPLETENESS: Final = {str(completeness): completeness for completeness in CardCompleteness}
 _PAGE_SIZE: Final = 65536
-_STAMPS: Final = ("parser_version", "profile_version", "fingerprint_version", "rules")
+_STAMPS: Final = ("parser_version", "profile_version", "fingerprint_version", "rules", "month")
 
 
 def write_placement_state_file(path: Path, state: PlacementState) -> None:
@@ -71,7 +73,8 @@ def write_placement_state_file(path: Path, state: PlacementState) -> None:
         database.execute("CREATE TABLE meta (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
         database.execute("CREATE TABLE sources (sha256 TEXT PRIMARY KEY, cards TEXT NOT NULL)")
         database.execute(
-            "CREATE TABLE bodies (fingerprint TEXT PRIMARY KEY, words BLOB NOT NULL, signature BLOB)"
+            "CREATE TABLE bodies (fingerprint TEXT PRIMARY KEY, words BLOB NOT NULL, signature BLOB, "
+            "cluster TEXT NOT NULL, component TEXT NOT NULL, shingles INTEGER NOT NULL)"
         )
         meta = {
             "schema_version": str(PLACEMENT_STATE_SCHEMA_VERSION),
@@ -79,6 +82,7 @@ def write_placement_state_file(path: Path, state: PlacementState) -> None:
             "profile_version": state.profile_version,
             "fingerprint_version": state.fingerprint_version,
             "rules": state.rules,
+            "month": state.month,
             "vocabulary": "\n".join(state.vocabulary),
         }
         database.executemany("INSERT INTO meta VALUES (?, ?)", sorted(meta.items()))
@@ -90,12 +94,15 @@ def write_placement_state_file(path: Path, state: PlacementState) -> None:
             ),
         )
         database.executemany(
-            "INSERT INTO bodies VALUES (?, ?, ?)",
+            "INSERT INTO bodies VALUES (?, ?, ?, ?, ?, ?)",
             (
                 (
                     fingerprint,
                     _little_endian(body.words),
                     None if body.signature is None else _little_endian(body.signature),
+                    body.cluster,
+                    body.component,
+                    body.shingles,
                 )
                 for fingerprint, body in sorted(state.bodies.items())
             ),
@@ -116,9 +123,9 @@ def read_placement_state_file(path: Path) -> PlacementState:
                 for sha256, cards in database.execute("SELECT sha256, cards FROM sources")
             }
             bodies = {
-                fingerprint: _body(words, signature, len(vocabulary))
-                for fingerprint, words, signature in database.execute(
-                    "SELECT fingerprint, words, signature FROM bodies"
+                fingerprint: _body(row, len(vocabulary))
+                for fingerprint, *row in database.execute(
+                    "SELECT fingerprint, words, signature, cluster, component, shingles FROM bodies"
                 )
             }
             stamps = {name: meta[name] for name in _STAMPS}
@@ -130,12 +137,14 @@ def read_placement_state_file(path: Path) -> PlacementState:
         raise UnreadablePlacementState("the placement state's stamps cannot be read")
     if not all(_SHA256.match(name) for name in (*sources, *bodies)):
         raise UnreadablePlacementState("the placement state names something other than a digest")
-    _refuse_a_missing_body(sources, bodies)
+    _refuse_bodies_that_are_not_the_cards(sources, bodies)
+    _refuse_a_group_not_named_by_its_smallest(bodies)
     return PlacementState(
         parser_version=stamps["parser_version"],
         profile_version=stamps["profile_version"],
         fingerprint_version=stamps["fingerprint_version"],
         rules=stamps["rules"],
+        month=stamps["month"],
         vocabulary=vocabulary,
         sources=sources,
         bodies=bodies,
@@ -205,27 +214,53 @@ def _flag(value: Any) -> bool:
     return value
 
 
-def _body(words: Any, signature: Any, vocabulary: int) -> PlacedBody:
+def _body(row: list[Any], vocabulary: int) -> PlacedBody:
+    words, signature, cluster, component, shingles = row
     numbers = _from_little_endian(words)
     if any(number >= vocabulary for number in set(numbers)):
         raise ValueError("a word outside the vocabulary")
+    if not (isinstance(cluster, str) and isinstance(component, str) and isinstance(shingles, int)):
+        raise ValueError("a body's place")
+    runs = max(len(numbers) - SHINGLE_SIZE + 1, 1) if numbers else 0
+    if not min(runs, 1) <= shingles <= runs:
+        raise ValueError("a shingle count no body of those words has")
     if signature is None:
         if numbers:
             raise ValueError("a body with words and no signature")
-        return PlacedBody(numbers, None)
+        return PlacedBody(numbers, None, cluster, component, shingles)
     values = _from_little_endian(signature)
     if len(values) != MINHASH_PERMUTATIONS:
         raise ValueError("a signature of another length")
-    return PlacedBody(numbers, values)
+    return PlacedBody(numbers, values, cluster, component, shingles)
 
 
-def _refuse_a_missing_body(
+def _refuse_bodies_that_are_not_the_cards(
     sources: Mapping[str, tuple[PlacedCard, ...]], bodies: Mapping[str, PlacedBody]
 ) -> None:
-    for cards in sources.values():
-        for card in cards:
-            if card.completeness is CardCompleteness.FULL and card.fingerprint not in bodies:
-                raise UnreadablePlacementState("the placement state lacks a full card's body")
+    full = {
+        card.fingerprint
+        for cards in sources.values()
+        for card in cards
+        if card.completeness is CardCompleteness.FULL
+    }
+    if full != set(bodies):
+        raise UnreadablePlacementState("the placement state's bodies are not its full cards'")
+
+
+def _refuse_a_group_not_named_by_its_smallest(bodies: Mapping[str, PlacedBody]) -> None:
+    """A cluster's name is in it, no member is smaller, and it is in one component; likewise the
+    component's. So a damaged place is found before a run reads a component short of a member."""
+    for fingerprint, body in bodies.items():
+        cluster, component = bodies.get(body.cluster), bodies.get(body.component)
+        if (
+            cluster is None
+            or component is None
+            or not body.component <= body.cluster <= fingerprint
+            or cluster.cluster != body.cluster
+            or cluster.component != body.component
+            or component.component != body.component
+        ):
+            raise UnreadablePlacementState("the placement state misnames a cluster or a component")
 
 
 def _little_endian(numbers: array[int]) -> bytes:

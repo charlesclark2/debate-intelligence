@@ -15,7 +15,7 @@ import random
 import shutil
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Final
 
@@ -43,6 +43,7 @@ from debate_core.domain.debate_files import (
     ParsedDocument,
 )
 from debate_core.domain.style_profile import RunEmphasis, StyleMatchSource
+from debate_core.evidence.near_duplicates import NearDuplicateThresholds
 from debate_core.integrations.local import FsEvidenceObjectStore
 from debate_core.integrations.local.parsed_store import LocalParsedStore
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
@@ -233,6 +234,9 @@ class PlacementWorld:
     data_dir: Path
     parser_version: str = PARSER_VERSION
     incremental: bool = True
+    today: date = date(2026, 12, 19)
+    """The date the rebuild reads, which decides when its monthly full rebuild is due."""
+    thresholds: NearDuplicateThresholds = field(default_factory=NearDuplicateThresholds)
     documents: dict[str, tuple[Card, ...]] = field(default_factory=dict[str, tuple[Card, ...]])
     manifests: defaultdict[str, list[dict[str, object]]] = field(default_factory=lambda: defaultdict(list))
     names: dict[str, str] = field(default_factory=dict[str, str])
@@ -304,11 +308,12 @@ class PlacementWorld:
             runner=InProcessParseRunner(),
             suppression=self.suppression,
             card_placer=CaselistCardStatsService(
-                build_fake_caselist_repository(), ellipsis_markers=MARKERS
+                build_fake_caselist_repository(), self.thresholds, ellipsis_markers=MARKERS
             ).placer,
             failure_rate_threshold=1.0,
             failure_rate_minimum_sources=1,
             incremental_rebuild=self.incremental,
+            today=lambda: self.today,
         )
 
     async def run(self) -> ParseRunReport:
@@ -335,7 +340,21 @@ class PlacementWorld:
             sources=await enumerate_sources(self.local, CASELIST),
             state=await load_suppression_state(self.suppression),
             markers=MARKERS,
+            thresholds=self.thresholds,
         )
+
+    async def rebuilt_in_full(self) -> dict[str, bytes]:
+        """The tables and the placement state a full rebuild of the same store writes, by this build and
+        on the same day. It leaves them in the directory, in place of the ones compared with them."""
+        incremental, self.incremental = self.incremental, False
+        try:
+            await self.run()
+        finally:
+            self.incremental = incremental
+        return self.written_with_the_state()
+
+    def written_with_the_state(self) -> dict[str, bytes]:
+        return {**self.written(), PLACEMENT_STATE_NAME: self.state_path.read_bytes()}
 
     async def stop(self, sha: str) -> None:
         """What a removal made on another machine leaves on this one's list."""

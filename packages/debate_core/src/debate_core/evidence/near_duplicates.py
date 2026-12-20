@@ -194,18 +194,22 @@ __all__ = [
     "BodyWords",
     "CutIndex",
     "NearDuplicateThresholds",
+    "ShingleSets",
     "SpelledWords",
     "Witnesses",
+    "cluster_indexed_bodies",
     "cluster_near_duplicates",
     "confirms_a_cut",
     "contained_but_for_one_word",
     "containment",
+    "end_shingles",
     "jaccard",
     "joining_target",
     "matching_words",
     "minhash_signature",
     "ordered_shingles",
     "shingles",
+    "signature_of",
     "too_common",
     "witnesses",
     "word_shingles",
@@ -400,6 +404,15 @@ def ordered_shingles(numbers: bytes) -> list[bytes]:
     ]
 
 
+def end_shingles(numbers: array[int]) -> tuple[bytes, bytes] | None:
+    """A body's first and last shingle keys, of :func:`ordered_shingles`; `None` for one with no words."""
+    if not numbers:
+        return None
+    (first,) = ordered_shingles(numbers[:SHINGLE_SIZE].tobytes())
+    (last,) = ordered_shingles(numbers[-SHINGLE_SIZE:].tobytes())
+    return first, last
+
+
 class SpelledWords(Sequence[str]):
     """One body's words, read from their numbers as they are asked for: what the linker compares an
     abbreviated card's words with (:class:`~debate_core.evidence.abbreviated_links.FullCardWords`).
@@ -472,8 +485,12 @@ class BodyWords(Mapping[str, "array[int]"]):
         """The body's shingle keys in order (:func:`ordered_shingles`)."""
         return ordered_shingles(self._numbers[fingerprint].tobytes())
 
+    def shingle_texts(self, fingerprint: str) -> frozenset[str]:
+        """The body's shingles as text, as :func:`shingles` gives them: what MinHash signs."""
+        return frozenset(word_shingles(self.spelled(fingerprint)[:]))
 
-class _ShingleSets(Mapping[str, frozenset[bytes]]):
+
+class ShingleSets(Mapping[str, frozenset[bytes]]):
     """Each body's set of shingle keys, made from its word numbers when it is asked for. The sets of
     the bodies asked for most recently are kept, up to :data:`SHINGLE_SETS_KEPT` shingles in all."""
 
@@ -513,7 +530,8 @@ class CutIndex:
     makes its shingle set when it is asked for.
 
     `words`, when given, are the :class:`BodyWords` of these same bodies, made by the caller to
-    read them again after the index is gone, as the linker does.
+    read them again after the index is gone, as the linker does. `sizes`, when given, are the shingle
+    counts of some of the bodies, as an earlier run counted them (`v1-e31-t39`).
     """
 
     def __init__(
@@ -522,6 +540,7 @@ class CutIndex:
         thresholds: NearDuplicateThresholds | None = None,
         *,
         words: BodyWords | None = None,
+        sizes: Mapping[str, int] | None = None,
     ) -> None:
         self.limits = thresholds or NearDuplicateThresholds()
         if bodies is None:
@@ -532,19 +551,22 @@ class CutIndex:
         if words is not None and list(words) != self.fingerprints:
             raise ValueError("the words given are not of the bodies given")
         self.words: BodyWords = words if words is not None else BodyWords(bodies)
-        self.sets: Mapping[str, frozenset[bytes]] = _ShingleSets(self.words)
+        self.sets: Mapping[str, frozenset[bytes]] = ShingleSets(self.words)
         self._sizes: dict[str, int] = {}
         self.ends: dict[str, tuple[bytes, bytes]] = {}
         for fingerprint in self.fingerprints:
-            runs = self.words.shingles_of(fingerprint)
-            self._sizes[fingerprint] = len(set(runs))
-            if runs:
-                self.ends[fingerprint] = (runs[0], runs[-1])
+            known = sizes.get(fingerprint) if sizes is not None else None
+            self._sizes[fingerprint] = (
+                known if known is not None else len(set(self.words.shingles_of(fingerprint)))
+            )
+            ends = end_shingles(self.words[fingerprint])
+            if ends is not None:
+                self.ends[fingerprint] = ends
 
-        end_shingles = {shingle for pair in self.ends.values() for shingle in pair}
+        every_end = {shingle for pair in self.ends.values() for shingle in pair}
         holders: defaultdict[bytes, set[str]] = defaultdict(set)
         for fingerprint in self.fingerprints:
-            for shingle in end_shingles.intersection(self.words.shingles_of(fingerprint)):
+            for shingle in every_end.intersection(self.words.shingles_of(fingerprint)):
                 holders[shingle].add(fingerprint)
         self._candidates: dict[str, list[str]] = {}
         self._both_ends: dict[str, list[str]] = {}
@@ -582,7 +604,7 @@ class CutIndex:
 
     def shingle_texts(self, fingerprint: str) -> frozenset[str]:
         """The body's shingles as text, as :func:`shingles` gives them: what MinHash signs."""
-        return frozenset(word_shingles(self.words.spelled(fingerprint)[:]))
+        return self.words.shingle_texts(fingerprint)
 
     def by_size(self, fingerprints: Iterable[str]) -> list[str]:
         """Smallest first, then by fingerprint: the order a body's containers are tried in."""
@@ -784,17 +806,33 @@ def cluster_near_duplicates(
     times that). A signature is the same function of a body's words whenever it is taken.
     """
     index = CutIndex(bodies, thresholds, words=words)
-    shingle_sets = index.sets
+    return cluster_indexed_bodies(index, seed=seed, signatures=signatures)[0]
 
+
+def signature_of(words: BodyWords, fingerprint: str, seed: str = MINHASH_SEED) -> array[int]:
+    """One body's MinHash signature (:func:`minhash_signature`) as an array of 32-bit values."""
+    return array(_SIGNATURE_VALUE, minhash_signature(words.shingle_texts(fingerprint), seed))
+
+
+def cluster_indexed_bodies(
+    index: CutIndex,
+    *,
+    seed: str = MINHASH_SEED,
+    signatures: MutableMapping[str, array[int]] | None = None,
+) -> tuple[dict[str, str], frozenset[tuple[str, str]]]:
+    """:func:`cluster_near_duplicates` over the bodies of `index`, and the pairs the MinHash bands paired
+    whose Jaccard similarity is at the threshold: with what `index` holds, everything the clusters
+    depend on (:mod:`debate_core.evidence.placed_components`)."""
+    shingle_sets = index.sets
     buckets: defaultdict[tuple[int, tuple[int, ...]], list[str]] = defaultdict(list)
     for fingerprint in index.fingerprints:
         if not index.size(fingerprint):
             continue
         signature: Sequence[int] | None = signatures.get(fingerprint) if signatures is not None else None
         if signature is None:
-            signature = minhash_signature(index.shingle_texts(fingerprint), seed)
+            signature = signature_of(index.words, fingerprint, seed)
             if signatures is not None:
-                signatures[fingerprint] = array(_SIGNATURE_VALUE, signature)
+                signatures[fingerprint] = signature
         for band in range(LSH_BANDS):
             rows = tuple(signature[band * LSH_ROWS_PER_BAND : (band + 1) * LSH_ROWS_PER_BAND])
             buckets[(band, rows)].append(fingerprint)
@@ -808,15 +846,12 @@ def cluster_near_duplicates(
     # Copies: the pairs that are one text, strongest first. Containment is the cut step's, which
     # finds every body that contains a cut instead of the ones the banding sampled.
     clusters = _Clusters(index.fingerprints)
-    _join_copies(
-        clusters,
-        index,
-        {
-            pair: similarity
-            for pair in candidates
-            if (similarity := jaccard(shingle_sets[pair[0]], shingle_sets[pair[1]])) >= index.limits.jaccard
-        },
-    )
+    similar = {
+        pair: similarity
+        for pair in candidates
+        if (similarity := jaccard(shingle_sets[pair[0]], shingle_sets[pair[1]])) >= index.limits.jaccard
+    }
+    _join_copies(clusters, index, similar)
     # Then bodies of one size that each hold the other: a word changed, which in a short body costs
     # more shingles than Jaccard forgives. A short one too common to compare is left alone, counted
     # against the copies above and before any of these joins, so the order of these does not count.
@@ -830,7 +865,7 @@ def cluster_near_duplicates(
         },
     )
     _join_cuts_to_their_one_container(clusters, index)
-    return {fingerprint: clusters.find(fingerprint) for fingerprint in index.fingerprints}
+    return {fingerprint: clusters.find(fingerprint) for fingerprint in index.fingerprints}, frozenset(similar)
 
 
 def _join_copies(clusters: _Clusters, index: CutIndex, pairs: Mapping[tuple[str, str], float]) -> None:

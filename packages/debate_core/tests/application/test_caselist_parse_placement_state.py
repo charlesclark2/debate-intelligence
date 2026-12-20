@@ -259,6 +259,20 @@ def _sources(
     return tamper
 
 
+async def _without_the_third_source(world: PlacementWorld) -> None:
+    """A state that holds together, of one source fewer than the directory holds."""
+    stored = await world.store.read_placement_state(CASELIST, PARSER_VERSION)
+    assert stored is not None
+    world.state_path.unlink()
+    sources = {sha: cards for sha, cards in stored.sources.items() if sha != world.names["third"]}
+    held = {card.fingerprint for cards in sources.values() for card in cards}
+    bodies = {fingerprint: body for fingerprint, body in stored.bodies.items() if fingerprint in held}
+    assert len(bodies) == len(stored.bodies) - 1
+    await world.store.write_placement_state(
+        CASELIST, PARSER_VERSION, dataclasses.replace(stored, sources=sources, bodies=bodies)
+    )
+
+
 async def _stopped_elsewhere(world: PlacementWorld) -> None:
     await world.stop(world.names["third"])
 
@@ -293,11 +307,7 @@ async def _stopped_elsewhere(world: PlacementWorld) -> None:
         ),
         (
             "a digest the directory holds beyond the state",
-            _sources(
-                lambda stored, world: {
-                    sha: cards for sha, cards in stored.sources.items() if sha != world.names["third"]
-                }
-            ),
+            _without_the_third_source,
             FullRebuildReason.SOURCES_DIFFER,
         ),
         ("a source stopped elsewhere, the state left", _stopped_elsewhere, FullRebuildReason.SOURCES_DIFFER),
@@ -440,7 +450,7 @@ def test_a_state_of_another_layout_is_unreadable() -> None:
         week_one(world)
         await world.run()
         with sqlite3.connect(world.state_path) as database:
-            database.execute("UPDATE meta SET value = '2' WHERE name = 'schema_version'")
+            database.execute("UPDATE meta SET value = '1' WHERE name = 'schema_version'")
         database.close()
 
         with pytest.raises(UnreadablePlacementState):

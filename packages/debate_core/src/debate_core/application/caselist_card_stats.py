@@ -51,7 +51,7 @@ import json
 from array import array
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import Final
@@ -60,7 +60,12 @@ from pydantic import ValidationError
 
 from debate_core.application.errors import DomainError
 from debate_core.application.ports.caselist import CaselistRepository
-from debate_core.application.ports.placement_state import PlacedAnchor, PlacedCard
+from debate_core.application.ports.placement_state import (
+    PlacedAnchor,
+    PlacedBody,
+    PlacedCard,
+    PlacementState,
+)
 from debate_core.application.settings import CardFingerprintSettings
 from debate_core.domain.card_occurrence import CardOccurrence, ClusterMembership, OccurrenceKey
 from debate_core.domain.caselist import Disclosure
@@ -78,14 +83,20 @@ from debate_core.evidence.abbreviated_links import (
 )
 from debate_core.evidence.fingerprints import FINGERPRINT_VERSION, card_fingerprint, extract_cutter_mark
 from debate_core.evidence.near_duplicates import (
+    LSH_BANDS,
+    LSH_ROWS_PER_BAND,
+    MAX_CONTAINER_CLUSTERS,
+    MIN_CUT_SHARE,
+    MIN_OVERLAP_SHARE,
     MINHASH_PERMUTATIONS,
     MINHASH_SEED,
     SHINGLE_SIZE,
+    SHORT_BODY_SHINGLES,
     BodyWords,
     NearDuplicateThresholds,
-    cluster_near_duplicates,
     matching_words,
 )
+from debate_core.evidence.placed_components import BodyPlace, place_bodies
 
 __all__ = [
     "CardPlacement",
@@ -351,6 +362,11 @@ class CardPlacer:
     by :meth:`add_placed`, with the stored words of each body and the stored MinHash signatures, and
     places every card as a placer given the same cards' documents would: each card is the same
     :class:`PlacedCard`, each body the same words, each signature the same function of them.
+    It clusters only the bodies the state does not hold and the stored ones those can move
+    (`v1-e31-t39`, :func:`~debate_core.evidence.placed_components.place_bodies`); every abbreviated or
+    cite-only card is linked again, because any full card can give it a link or take it away, and
+    linking them all took 1.2 of a rebuild's 247 seconds. :meth:`state` is the state the next run begins
+    from.
 
     The linker compares an abbreviated card with a full card's body words. Those are taken from the
     first body with the full card's fingerprint, which is the SHA-256 of the body under the
@@ -374,32 +390,91 @@ class CardPlacer:
         self._copies: Counter[tuple[str, str | None]] = Counter()
         self._numbers: dict[str, int] = {}
         self._spelled: list[str] = []
-        self.signatures: dict[str, array[int]] = {}
+        self._signatures: dict[str, array[int]] = {}
         """MinHash signatures by fingerprint: those a placement state held, and every body signed by
         :meth:`placements`."""
+        self._places: dict[str, BodyPlace] = {}
+        """Where each body goes: those a placement state held, until :meth:`placements` places all."""
 
     @property
     def rules(self) -> str:
         """The digest a placement state made by this placer is stamped with (:func:`placement_rules`)."""
-        return placement_rules(self._markers)
+        return placement_rules(self._markers, self._thresholds)
 
-    @property
-    def vocabulary(self) -> tuple[str, ...]:
-        """Each word this placer has numbered, at its number."""
-        return tuple(self._spelled)
-
-    @property
-    def body_words(self) -> Mapping[str, array[int]]:
-        """Each distinct full body's words, as numbers in :attr:`vocabulary`."""
-        return self._words
-
-    def adopt(self, vocabulary: Sequence[str], signatures: Mapping[str, array[int]]) -> None:
-        """Begin from a placement state's vocabulary and signatures, before any card is given."""
+    def adopt(self, state: PlacementState) -> None:
+        """Begin from a placement state, before any card is given. Every card of every source the state
+        holds is then given by :meth:`add_placed`, and the others by :meth:`add`."""
         if self._fingerprints or self._spelled:
             raise ValueError("a placer adopts a state before it is given any card")
-        self._spelled = list(vocabulary)
+        self._spelled = list(state.vocabulary)
         self._numbers = {word: number for number, word in enumerate(self._spelled)}
-        self.signatures = dict(signatures)
+        self._signatures = {
+            fingerprint: body.signature
+            for fingerprint, body in state.bodies.items()
+            if body.signature is not None
+        }
+        self._places = {
+            fingerprint: BodyPlace(body.cluster, body.component, body.shingles)
+            for fingerprint, body in state.bodies.items()
+        }
+
+    def state(
+        self,
+        sources: Mapping[str, tuple[PlacedCard, ...]],
+        *,
+        parser_version: str,
+        profile_version: str,
+        month: str,
+    ) -> PlacementState:
+        """The placement state of the cards placed, `sources` being what :meth:`add` and
+        :meth:`add_placed` took of each. After :meth:`placements`.
+
+        Its words are numbered in sorted order, not in the order this placer met them, so the state is
+        the same whichever sources came from a document and whichever from an earlier state.
+        """
+        order = sorted(range(len(self._spelled)), key=self._spelled.__getitem__)
+        sorted_number = [0] * len(order)
+        for number, met in enumerate(order):
+            sorted_number[met] = number
+        renumbered = sorted_number.__getitem__
+
+        def key(numbers: tuple[int, ...]) -> tuple[int, ...]:
+            return tuple(map(renumbered, numbers))
+
+        def card(placed: PlacedCard) -> PlacedCard:
+            anchor = placed.anchor
+            return replace(
+                placed,
+                short_cite_key=None if placed.short_cite_key is None else key(placed.short_cite_key),
+                anchor=None
+                if anchor is None
+                else replace(
+                    anchor,
+                    short_cite_key=key(anchor.short_cite_key),
+                    opening_words=key(anchor.opening_words),
+                    closing_words=key(anchor.closing_words),
+                ),
+            )
+
+        return PlacementState(
+            parser_version=parser_version,
+            profile_version=profile_version,
+            fingerprint_version=FINGERPRINT_VERSION,
+            rules=self.rules,
+            month=month,
+            vocabulary=tuple(map(self._spelled.__getitem__, order)),
+            sources={sha256: tuple(map(card, cards)) for sha256, cards in sources.items()},
+            bodies={
+                fingerprint: PlacedBody(
+                    words=array("I", map(renumbered, words)),
+                    signature=self._signatures.get(fingerprint),
+                    cluster=self._places[fingerprint].cluster,
+                    component=self._places[fingerprint].component,
+                    shingles=self._places[fingerprint].shingles,
+                )
+                for fingerprint, words in self._words.items()
+            },
+        )
 
     def add(self, card: ParsedCard) -> PlacedCard:
         """Take the next card, keeping only what placing it reads; what was kept."""
@@ -480,7 +555,8 @@ class CardPlacer:
         """One placement per card given, in the order given: steps 1 to 3 of this module's docstring."""
         # One word list for the clusterer and the linker, held as numbers (`v1-e40-t39`).
         words = BodyWords.from_numbers(self._words, self._spelled)
-        clusters = cluster_near_duplicates(None, self._thresholds, words=words, signatures=self.signatures)
+        self._places = place_bodies(words, self._signatures, self._thresholds, stored=self._places)
+        clusters = {fingerprint: place.cluster for fingerprint, place in self._places.items()}
         full_by_cite: defaultdict[str | None, dict[str, FullCardWords]] = defaultdict(dict)
         for (fingerprint, key), copies in self._copies.items():
             full_by_cite[key][fingerprint] = FullCardWords(
@@ -533,13 +609,14 @@ class CardPlacer:
         return placed
 
 
-def placement_rules(markers: tuple[str, ...] | None) -> str:
+def placement_rules(markers: tuple[str, ...] | None, thresholds: NearDuplicateThresholds) -> str:
     """The digest a placement state is stamped with beside the fingerprint version (`v1-e31-t10`).
 
     Of what decides what the state holds of a card: the ellipsis markers an abbreviated card's link
-    key is read at and the fewest anchor words it needs, the clusterer's shingle size, and the MinHash
-    permutations and seed its signatures are taken under. The clusterer's other limits are not in it:
-    every card is placed again on every run, so they decide nothing the state holds.
+    key is read at and the fewest anchor words it needs; and of a body: the MinHash permutations and
+    seed its signature is taken under, and, since the state holds its cluster (`v1-e31-t39`), both
+    thresholds and every limit the clusterer has. How the clusterer applies them is the fingerprint
+    version's to name, which `test_clusters_are_pinned_to_the_fingerprint_version.py` holds it to.
     """
     described = json.dumps(
         {
@@ -548,6 +625,14 @@ def placement_rules(markers: tuple[str, ...] | None) -> str:
             "shingle_size": SHINGLE_SIZE,
             "minhash_permutations": MINHASH_PERMUTATIONS,
             "minhash_seed": MINHASH_SEED,
+            "lsh_bands": LSH_BANDS,
+            "lsh_rows_per_band": LSH_ROWS_PER_BAND,
+            "jaccard": thresholds.jaccard,
+            "containment": thresholds.containment,
+            "short_body_shingles": SHORT_BODY_SHINGLES,
+            "min_cut_share": MIN_CUT_SHARE,
+            "min_overlap_share": MIN_OVERLAP_SHARE,
+            "max_container_clusters": MAX_CONTAINER_CLUSTERS,
         },
         sort_keys=True,
     )

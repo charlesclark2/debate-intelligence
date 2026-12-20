@@ -33,9 +33,16 @@ places the cards of the sources the state holds from it, reads the documents of 
 only bodies it has not signed; the cards, words and signatures are the same, so the table is the
 full rebuild's, byte for byte.
 
+It keeps where each body was placed too (`v1-e31-t39`), and a run clusters only the bodies the new ones
+reach: their dependency components (:mod:`debate_core.evidence.placed_components`). Every body it does
+not reach goes where it was, every abbreviated card is linked again, and the table and the new state
+are again the full rebuild's, byte for byte.
+
 It is used only when it is readable, its parser, profile and fingerprint versions and its rules are
-this run's, and its sources are exactly the ones the rebuild places less the ones this run added
-(:class:`FullRebuildReason` names each other case). Anything else is a full rebuild, which writes a
+this run's, its sources are exactly the ones the rebuild places less the ones this run added, and the
+full rebuild it comes from was this calendar month's (UTC): each caselist is rebuilt in full once a
+month, so a mistake kept in the state does not outlive it (the PM's ruling of 2026-12-19).
+:class:`FullRebuildReason` names each other case. Anything else is a full rebuild, which writes a
 new state, so deleting the state is always safe: a removal does (`caselist remove`), and a new
 version directory starts without one. `parse.incremental_rebuild` off makes every rebuild a full one.
 The run logs which way it placed the cards and why, in counts.
@@ -107,6 +114,7 @@ from array import array
 from collections import Counter
 from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Final, Protocol
 
@@ -152,7 +160,6 @@ from debate_core.application.ports.parsed_store import (
     version_directory_name,
 )
 from debate_core.application.ports.placement_state import (
-    PlacedBody,
     PlacedCard,
     PlacementState,
     UnreadablePlacementState,
@@ -189,20 +196,12 @@ class PlacesCards(Protocol):
     :class:`~debate_core.application.caselist_card_stats.CardPlacer` does, from their documents or
     from a placement state (`v1-e31-t10`)."""
 
-    signatures: dict[str, array[int]]
-
     @property
     def rules(self) -> str:
         """The digest a placement state made by this placer is stamped with."""
         ...
 
-    @property
-    def vocabulary(self) -> tuple[str, ...]: ...
-
-    @property
-    def body_words(self) -> Mapping[str, array[int]]: ...
-
-    def adopt(self, vocabulary: Sequence[str], signatures: Mapping[str, array[int]]) -> None:
+    def adopt(self, state: PlacementState) -> None:
         """Begin from a placement state, before any card."""
         ...
 
@@ -218,6 +217,17 @@ class PlacesCards(Protocol):
         """One placement per card given, in the order given."""
         ...
 
+    def state(
+        self,
+        sources: Mapping[str, tuple[PlacedCard, ...]],
+        *,
+        parser_version: str,
+        profile_version: str,
+        month: str,
+    ) -> PlacementState:
+        """The placement state of the cards placed, once they are."""
+        ...
+
 
 class FullRebuildReason(StrEnum):
     """Why a rebuild read every source's document rather than the placement state (`v1-e31-t10`)."""
@@ -230,10 +240,13 @@ class FullRebuildReason(StrEnum):
     VERSIONS_DIFFER = "VERSIONS_DIFFER"
     """Its parser, profile or fingerprint version is not this run's."""
     RULES_DIFFER = "RULES_DIFFER"
-    """What decides its contents (markers, shingles, MinHash) is not this build's."""
+    """What decides its contents (markers, thresholds, the clusterer's limits) is not this build's."""
     SOURCES_DIFFER = "SOURCES_DIFFER"
     """Its sources are not the ones placed less the ones this run added: a source stopped, reinstated,
     removed, or parsed by another run since it was written."""
+    MONTHLY = "MONTHLY"
+    """It comes from another calendar month's full rebuild, and is otherwise usable: this is the
+    caselist's one scheduled full rebuild of the month (`v1-e31-t39`)."""
 
 
 _CardPosition = tuple[EnumeratedSource, PlacedCard]
@@ -408,6 +421,7 @@ class CaselistParseService:
         incremental_rebuild: The `parse.incremental_rebuild` setting (`v1-e31-t10`): whether the
             rebuild may place from the placement state. Off, every rebuild reads every document, and
             still writes a new state.
+        today: The date (UTC), which decides when a caselist's monthly full rebuild is due.
     """
 
     def __init__(
@@ -424,6 +438,7 @@ class CaselistParseService:
         clock: Callable[[], float] = time.monotonic,
         fetch_missing: Callable[[str, Sequence[EnumeratedSource]], Awaitable[object]] | None = None,
         incremental_rebuild: bool = True,
+        today: Callable[[], date] = lambda: datetime.now(UTC).date(),
     ) -> None:
         if failure_rate_minimum_sources < 1:
             raise ValueError("failure_rate_minimum_sources must be at least 1")
@@ -442,6 +457,7 @@ class CaselistParseService:
         self._minimum_sources = failure_rate_minimum_sources
         self._clock = clock
         self._incremental = incremental_rebuild
+        self._today = today
 
     # -- planning -----------------------------------------------------------------------------
 
@@ -688,9 +704,10 @@ class CaselistParseService:
         failures = _failure_rows(entries, held, state)
         placed_sources = _placed_sources(entries, held, state)
         placer = self._card_placer()
-        stored, reason = await self._usable_state(plan, placer, placed_sources, added)
+        month = f"{self._today():%Y-%m}"
+        stored, reason = await self._usable_state(plan, placer, placed_sources, added, month)
         if stored is not None:
-            placer.adopt(stored.vocabulary, _signatures(stored))
+            placer.adopt(stored)
         occurrences, rows, clusters, kept = await self._occurrence_rows(
             plan, placed_sources, state, placer, stored
         )
@@ -700,17 +717,8 @@ class CaselistParseService:
         await self._store.write_placement_state(
             plan.caselist,
             plan.version,
-            PlacementState(
-                parser_version=plan.parser_version,
-                profile_version=plan.profile_version,
-                fingerprint_version=FINGERPRINT_VERSION,
-                rules=placer.rules,
-                vocabulary=placer.vocabulary,
-                sources=kept,
-                bodies={
-                    fingerprint: PlacedBody(words, placer.signatures.get(fingerprint))
-                    for fingerprint, words in placer.body_words.items()
-                },
+            placer.state(
+                kept, parser_version=plan.parser_version, profile_version=plan.profile_version, month=month
             ),
         )
         read = sum(1 for source in placed_sources if stored is None or source.sha256 not in stored.sources)
@@ -746,10 +754,12 @@ class CaselistParseService:
         placer: PlacesCards,
         placed_sources: Sequence[EnumeratedSource],
         added: frozenset[str],
+        month: str,
     ) -> tuple[PlacementState | None, FullRebuildReason | None]:
-        """The directory's placement state when it may be used, or why it may not (the PM's ruling of
-        2026-11-06, item 2): it is used only when it is readable, its stamps are this run's, and its
-        sources are exactly the ones placed less the ones this run added."""
+        """The directory's placement state when it may be used, or why it may not (the PM's rulings of
+        2026-11-06, item 2, and 2026-12-19, item 5): it is used only when it is readable, its stamps are
+        this run's, its sources are exactly the ones placed less the ones this run added, and `month`
+        has had its full rebuild."""
         if not self._incremental:
             return None, FullRebuildReason.TURNED_OFF
         try:
@@ -768,6 +778,8 @@ class CaselistParseService:
             return None, FullRebuildReason.RULES_DIFFER
         if set(stored.sources) != {source.sha256 for source in placed_sources} - added:
             return None, FullRebuildReason.SOURCES_DIFFER
+        if stored.month != month:
+            return None, FullRebuildReason.MONTHLY
         return stored, None
 
     async def _occurrence_rows(
@@ -976,14 +988,6 @@ def _placed_sources(
         if entry.outcome is SourceOutcome.PARSED and source is not None and live_disclosures(source, state):
             placed.append(source)
     return placed
-
-
-def _signatures(stored: PlacementState) -> dict[str, array[int]]:
-    return {
-        fingerprint: body.signature
-        for fingerprint, body in stored.bodies.items()
-        if body.signature is not None
-    }
 
 
 def _index_rows(

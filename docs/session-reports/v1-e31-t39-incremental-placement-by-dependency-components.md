@@ -6,12 +6,30 @@
 | Spec | [`plan_specs/v1/e31-debate-file-parsing/t39-incremental-placement-by-dependency-components.yaml`](../../plan_specs/v1/e31-debate-file-parsing/t39-incremental-placement-by-dependency-components.yaml) |
 | Epic / release | `v1-e31-debate-file-parsing` / `v1.1` |
 | Branch | `task/v1-e31-t39-incremental-placement-by-dependency-components` |
-| Session status | IN PROGRESS: proposal with the PM <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: built and tested; the check on the real store is with the operator <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Waiting for the PM's rulings.** The measurement is fixed, the operator's figures are in, and the
-proposal is below. No placement code is written: ac1 wants the rulings first.
+A weekly rebuild now clusters only the dependency components its new bodies reach, and leaves every other
+body where the last run put it. The tables and the placement state are byte for byte a full rebuild's. On
+the 2,000-source synthetic store a 5% week takes **6.17 s against 49.95 s for a full rebuild, 0.12** (ac3
+asks for under 0.25); the same week took 13.95 s before. Each caselist is rebuilt in full once a calendar
+month.
+
+**Still to come:** the saving on the real hspolicy26 store and the deletion of its copy (operator block C,
+before the merge), and ac4 (after it).
+
+## The PM's rulings of 2026-12-19
+
+| Question | Ruling | Where it is |
+|---|---|---|
+| 1. Go ahead | Yes | `placed_components.py` |
+| 2. Re-link every abbreviated card each week | Yes; a deviation, recorded below | `CardPlacer.placements` |
+| 3. Leave out the stock-phrase bound | Yes; a deviation, recorded below | `_components`, `_components_reached` |
+| 4. Number the state's words in sorted order | Yes | `CardPlacer.state` |
+| 5. A scheduled full rebuild | **One per caselist per month**, not "none"; keep the CI test on the clusters | `FullRebuildReason.MONTHLY`; `test_clusters_are_pinned_to_the_fingerprint_version.py` |
+| 6. One full rebuild on the first run after release | Yes, and no reader for old states | `PLACEMENT_STATE_SCHEMA_VERSION = 2` |
+| 7. Keep the restored copy | Only until the new placement is checked on it; deleted before the merge, the deletion recorded here | Operator follow-up C |
 
 ## The measurement, fixed
 
@@ -37,7 +55,7 @@ each of the last four weeks, gives the share of words reached, and with `--from-
 store's own state, as a weekly run does (`21c0a27`). Against the old script four of its tests fail:
 the unparsed-week test at `assert 0 > 0`, the others because the output or option did not exist.
 
-## The proposal, for the PM's rulings (before any code)
+## The proposal, as ruled on (written before any code)
 
 Figures marked *prototype* come from a scratch script that is not committed. Real figures are from
 records already in `docs/`.
@@ -185,7 +203,54 @@ The second caselist, 400.8 s, is hspolicy26 by its 365 sources.
 
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `incremental-placement-by-dependency-comp` | Done but for the check on the real store | Built to the rulings above |
+
+## How it was shown
+
+**Red first.** Against a join-only skeleton (new bodies placed, no stored component clustered again) 13
+tests fail: both properties over batches, both over weeks, and the hand-worked merge, split, rename and
+too-common cases. With words numbered as met, as before, both properties over weeks fail on the state's
+bytes. Without the month check three fail.
+
+**What the properties generate** (Hypothesis, share of cases, invalid ones included):
+
+| Property | Cases | What happened to bodies or cards placed before |
+|---|---|---|
+| Batches, the clusterer alone | 400 | moved to another cluster 32%; a cluster split 14%; two merged 2%; two components merged 32%; a component left alone 52% |
+| Weeks of related cards, the whole rebuild | 150 | moved 77%; a cluster split 43%; two merged 24% |
+| Weeks, removals, stops, versions, thresholds, months | 200 | placed from the state 39%; removal 38%; new month 35%; state deleted 32%; version change 25%; threshold change 18%; stopped elsewhere 16% |
+
+After every step the tables equal the rebuild's from before `v1-e31-t10`, and the tables **and the state**
+equal this build's own full rebuild. The components are also worked out pair by pair from their
+definition, with the clusterer as `v1-e31-t10` found it.
+
+**Mutants**, each with a new empty Hypothesis database: 21 on the component rules, the state's checks and
+the month, all caught; 13 on the clusterer's own rules against the pinned corpus alone, all caught. In
+the first round four of the first group and two of the second survived. Five got a case each. The sixth
+changed how a body of under five words was searched for, and that code was then removed.
+
+**The pinned corpus** is 1,357 invented bodies on both sides of each limit of the cut step. Moving any of
+those limits a little changes its digest.
+
+## The figures (ac3)
+
+2,000 synthetic sources, the last 100 a new week, this Mac, 2026-12-19. `incremental prepare`, `week`, `full`:
+
+| | Full rebuild | The week | The week before this task (2026-12-18) |
+|---|---|---|---|
+| Rebuild | 49.95 s | **6.17 s (0.12)** | 13.95 s (0.27 of its own 51.57 s) |
+| Reading documents, fingerprints | 12.16 | 0.62 | |
+| Signing new bodies | 26.28 (20,829) | 1.09 (851) | |
+| Finding what is reached | | 0.74 | |
+| Clustering and naming components | 9.16 | 1.25 | |
+| Linking | 0.41 | 0.42 | |
+| Reading, making and writing the state | 0.50 | 0.93 | |
+| Writing the table, ordering and the rest | 1.42 | 1.12 | |
+
+`table_equals_the_weeks` and `state_equals_the_weeks` are both true. **Four weeks in a row** on the same
+store (`replay --weeks 4`) clustered 20.5%, 21.0%, 20.1% and 12.7% of the bodies in 5.3 to 6.7 s each, and
+the last table and state equal those of placing everything at once. Reading a week's documents is not in
+those seconds.
 
 ## Acceptance criteria
 
@@ -193,19 +258,71 @@ The second caselist, 400.8 s, is hspolicy26 by its 365 sources.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: new bodies counted as first seen, the real component sizes measured, the proposal ruled on | NOT RUN in full | The count is fixed (`21c0a27`); `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -q -n 4 -p no:warnings tests/scripts/test_measure_rebuild_scaling.py` → `15 passed`. The sizes are measured (operator block A, 2026-12-19); the rulings are still to come |
+| ac1: new bodies counted as first seen, the real component sizes measured, the proposal ruled on | PASS | The count is fixed (`21c0a27`); the sizes were measured by the operator (block A, 2026-12-19); the PM ruled on all seven questions on 2026-12-19, before any placement code |
+| ac2: after every step the tables and state equal a full rebuild's, red first, mutants | PASS | `pytest packages/debate_core/tests/evidence/test_placed_components.py packages/debate_core/tests/application/test_caselist_parse_incremental_equivalence.py packages/debate_core/tests/application/test_caselist_parse_placement_state.py` → all pass; red runs and mutants above |
+| ac3: a 5% week under a quarter of this build's full rebuild | PASS | 6.17 s of 49.95 s, 0.12; table and state equal |
+| ac4: a weekly run by components and a by-hand full rebuild, equal tables (operator) | NOT RUN | After the merge: it needs a cloud run on the released build |
+| Node: `uv run pytest packages/debate_core/tests -k "card_stats or rebuild or occurrence"` | PASS | 232 passed in 64 s |
+
+### The affected set
+
+609 test files. The single command (`hard_stop.py 600 affected_tests.py --run --slow`) **was stopped by its
+600-second bound at 96%**, with no failure until then. So the same files ran to the end in three parts, one
+after another, with the same markers: two halves, then the slow tests.
+
+| Part | Result |
+|---|---|
+| First half | 8,502 passed, **1 failed**, 434 s |
+| Second half | 8,534 passed, 2 expected failures, **2 failed**, 438 s |
+| Slow tests, 8 files | passed, 30 s |
+
+* **The failure in the first half was this task's, and is fixed** (`0cf87c4`).
+  `compare_card_clusters.py --before-rules` runs an earlier commit's matching modules, and did not know of
+  `placed_components.py`, so it ran today's against them. It now takes that module from the earlier commit
+  too, or leaves it out where the commit has none. Two tests were added, and cards were placed under `dev` and three
+  older commits, back to `card-fingerprint-v2`. The 47 test files this fix can affect then ran to the end:
+  2,329 passed. The whole set was not run again after it.
+* **The two in the second half are this Mac's, not the branch's.** Both read the parser evaluation's
+  files through a path map kept outside the repository, and 13 of its 31 paths name a folder that has since
+  been renamed. With a scratch copy of the map giving the new name, all 364 tests in `tests/evals/parser`
+  pass. The operator's own map is unchanged (follow-up D). CI has no such map and skips both tests.
+
+`ruff check`, `ruff format --check`, `pyright` (0 errors), `lint-imports` (22 kept, 0 broken),
+`check_thin_handlers.py`, `validate_specs.py`, `check_links.py` and `check_command_blocks.py` pass.
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* `debate_core/evidence/placed_components.py` (new): which stored components new bodies reach, and placing
+  only those. `near_duplicates.py`: split so that both routes run the same clustering code.
+* `debate_core/application/caselist_card_stats.py`, `caselist_parse.py`, `ports/placement_state.py`: the
+  placer begins from stored places and makes the next state; every limit is in the rules digest; the
+  monthly full rebuild.
+* `debate_core/integrations/local/placement_state_file.py`: layout 2, and its checks on reading.
+* `packages/debate_core/tests`: the properties, hand-worked cases and pinned corpus; `test_caselist_parse.py`'s
+  stand-in for the first clusterer now gives places.
+* `scripts/measure_rebuild_scaling.py` and its tests: the first-seen fix, `--from-state`, the new phases,
+  and `replay`, which places a store's last weeks again, read-only.
+* `scripts/compare_card_clusters.py` and its tests: `--before-rules` knows of the new module.
+* `docs/data/parsed-card-store.md`: what a week clusters, and the monthly full rebuild.
 
 ## Deviations from the spec
 
-None.
+1. **Every abbreviated card is linked again each week.** The spec has linking partitioned by short-cite
+   keys and each card's placement in the state. Linking is 1.16 s of a 247 s rebuild on the real store
+   (the PM's ruling 2).
+2. **Stock-phrase edges are not bounded.** The spec bounds them. On the real store the bound changed no
+   figure (the PM's ruling 3).
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **"Once a month" is the calendar month, UTC:** the caselist's first run of each month is the full one.
+  The state carries the month, not a date, so a week's state can still equal a full rebuild's byte for byte.
+  It also means **all followed caselists rebuild in full in the same run**, the first of the month. That run
+  takes about as long as one before `v1-e31-t10` did, well inside its six-hour deadline.
+* A full rebuild for any other reason (a removal, a new version) counts as the month's.
+* The date is the service's own clock by default, so `debate_cli`, which is outside this task's packages, is
+  unchanged.
+* A state that holds a body no card has is now refused as damaged.
 
 ## Operator follow-ups
 
@@ -235,12 +352,43 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 Success: a `rebuild_seconds` line, one JSON line, `exit 0`. `"path"` says `placed from the placement
 state, 0 of N placed sources read`, and `"table_equals_the_stores"` is `true`.
 
-Step 2, delete the copy, **not yet: question 7 decides when**:
+Step 2 was to delete the copy. It was gone when the rulings arrived (block C).
+
+**C. The saving on the real store, and then the copy's deletion (ruling 7). Before the merge.**
+
+The copy that ruling 7 kept **was already gone**: `~/.debate-research` was last changed at 19:56 on
+2026-12-19, before the rulings reached this session, and nothing this session ran touches it. The check
+needs 27 or so of its files, not its 8,514 per-source ones, so step 1 fetches those alone. It is a new
+working copy kept for one step, which the data-use policy allows, and step 3 deletes it.
+
+Step 1, fetch the index, the table, the state and the weekly manifests: a few minutes, about 0.5 GB. It
+only reads the bucket. Not on a Wednesday.
 
 ```bash
 COPY="$HOME/.debate-research/components-copy-hspolicy26"
+FROM="s3://debate-dev-evidence-a7508de8"
+PARSED="parsed/hspolicy26/2026.11.03-docx-9"
+if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif [ -e "$COPY" ]; then echo "STOP: ${COPY} exists already"; else aws sso login --profile debate-dev-evidence && mkdir -p "$COPY/$PARSED" "$COPY/objects/manifests/hspolicy26" && aws s3 cp --only-show-errors --profile debate-dev-evidence "$FROM/$PARSED/index.jsonl" "$COPY/$PARSED/index.jsonl" && aws s3 cp --only-show-errors --profile debate-dev-evidence "$FROM/$PARSED/occurrences.jsonl" "$COPY/$PARSED/occurrences.jsonl" && aws s3 cp --only-show-errors --profile debate-dev-evidence "$FROM/$PARSED/placement-state.sqlite" "$COPY/$PARSED/placement-state.sqlite" && aws s3 cp --only-show-errors --recursive --exclude 'full/*' --profile debate-dev-evidence "$FROM/manifests/hspolicy26/" "$COPY/objects/manifests/hspolicy26/"; echo "exit $?"; du -sh "$COPY"; ls "$COPY/objects/manifests/hspolicy26" | wc -l; fi
+```
+
+Success: `exit 0`, about 0.5 GB, and 23 manifests or a few more.
+
+Step 2, the check, in the same window: 6 to 10 minutes. It rewrites the old-layout state in the copy with a
+one-off converter that is not committed, places everything at once, then the weeks of 2026-12-08 and
+2026-12-15 by components. No network call; it prints counts, seconds, digests and week dates.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e31-t39-incremental-placement-by-dependency-components && .venv/bin/python /private/tmp/claude-501/s/934006413652/scratchpad/convert_old_state.py "$COPY/$PARSED/placement-state.sqlite" "$COPY/converted.sqlite" && caffeinate -i .venv/bin/python scripts/measure_rebuild_scaling.py replay --data-dir "$COPY" --caselist hspolicy26 --weeks 2 --state "$COPY/converted.sqlite"; echo "exit $?"
+```
+
+Success: a `"converted": true` line, one JSON line with `"last_table_equals_the_wholes": true` and
+`"last_state_equals_the_wholes": true`, and `exit 0`. `"weeks_seconds"` against `"whole_seconds"` is the
+saving.
+
+Step 3, delete the copy, in the same window, once step 2 has ended with `exit 0`:
+
+```bash
 case "$COPY" in "$HOME/.debate-research/components-copy-hspolicy26") rm -rf "$COPY" && echo "removed ${COPY}" ;; *) echo "STOP: ${COPY} is not this block's copy" ;; esac
-rm -f /tmp/components-restore.json
 ```
 
 **B. Where the 2026-12-16 parse stage's 1,027.1 s went. Run 2026-12-19; the figures are in (d).** Reads that run's step lines from its log and
@@ -254,12 +402,24 @@ Success: a start line, a progress line as each caselist's parsing begins and end
 seconds, and `lines: 8` or more. The gap between a caselist's `"sources_left": 0` line and the next
 caselist's first line is its rebuild and upload together.
 
+**D. The parser evaluation's path map names a renamed folder.** Not this task's, and it can wait, but two
+tests fail on this Mac until it is done. It keeps the old map beside the new one. A second.
+
+```bash
+cd "$HOME/.debate-intelligence" && cp -p parser-eval-paths.json parser-eval-paths.json.before-rename && sed -i '' 's#/2026-2027/LD Debate/#/2026-2027/LD-Debate/#g' parser-eval-paths.json && grep -c 'LD-Debate' parser-eval-paths.json
+```
+
+Success: `13`, and `tests/evals/parser` passes.
+
 ## Follow-up work
 
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-None.
+1. **The first run of a month rebuilds all followed caselists in full** (E31 or E40). If that run gets too
+   long, the month could be staggered by caselist.
+2. **`CutIndex` makes every shingle of a body it indexes twice** (E31), once to count and once to look the ends
+   up. The stored shingle count saves the first for stored bodies only; a full rebuild still pays both.
 
 ## PM review
 

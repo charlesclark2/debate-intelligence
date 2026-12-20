@@ -457,7 +457,18 @@ while another session was measuring on the Mac. Nothing hung: run in two parts, 
 The failure was `test_no_python_version_is_named_outside_the_one_declaration`: this task's text named a
 Python version in three files. The text was reworded, in two comments and one document, and no code changed
 after the run. Then `tests/architecture`, `tests/docs`, the codec's tests and `test_installation.py` were
-run again: 575 passed. The two larger parts were not repeated.
+run again: 575 passed. The two larger parts were not repeated alone: the whole selection below ran them.
+
+**The whole selection, run by the operator on 2026-12-19 at `af56843`:** 26,597 passed, 2 xfailed and
+**2 failed**, in 784 s. Both failures are on the operator's Mac and not in this task:
+
+* `test_the_labeled_pr_subset_holds_the_baseline` and
+  `test_nothing_committed_holds_a_plain_digest_of_a_corpus_file` read the parser's evaluation files, which
+  are never committed, through a path list in the operator's home folder. The folder `LD Debate` is now
+  called `LD-Debate`, so 13 of the list's 31 paths led nowhere.
+* With a temporary copy of the list that had the new name, all 31 files were found and both tests passed,
+  in 31 s. The copy was deleted, and the operator's list was not changed.
+* The branch changes nothing under `tests/evals` or in the parser.
 
 | Check | Result |
 |---|---|
@@ -528,11 +539,15 @@ run again: 575 passed. The two larger parts were not repeated.
 
 **Done, 2026-12-19:** the index object's download, the four decoder packages, and `uv lock`.
 
-**1. Before the pull request: the whole selection, once** (working agreement 10, because `uv.lock` and
-`pyproject.toml` changed). About 6 minutes, local. Success: a last line with `passed` and no `failed`.
+**Done, 2026-12-19:** the whole selection (working agreement 10, because `uv.lock` and `pyproject.toml`
+changed), with [the result above](#the-affected-set-and-the-checks), and the downloaded index deleted.
+
+**1. Correct the evaluation's path list**, which still has the folder's old name. Not part of this task, and
+the pull request does not wait for it: CI has no evaluation files and skips both tests. It keeps a copy of
+the old list beside it. Local, about a second. Success: `0` and then `13`.
 
 ```bash
-cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds"; uv run pytest -n auto -m "not slow and not live"
+cd "${HOME}/.debate-intelligence"; sed -i .before-rename 's#/2026-2027/LD Debate/#/2026-2027/LD-Debate/#g' parser-eval-paths.json; grep -c '/2026-2027/LD Debate/' parser-eval-paths.json; grep -c '/2026-2027/LD-Debate/' parser-eval-paths.json
 ```
 
 **2. After the merge, in dev, in this order** (*Moving the index to format 4* in
@@ -546,13 +561,6 @@ cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktr
    start is judged against 8 s, and closes ac2. Over it, the PM rules on threads.
 
 **3. Prod** takes the same order at its next promotion: the function first, then the run image.
-
-**4. Delete the downloaded index**, which holds disclosed cards. No other figure is needed from it. Local,
-about a second. Success: `deleted`.
-
-```bash
-cd "${HOME}"; rm -rf "${HOME}/t33-measure" && echo "deleted"
-```
 
 ## Follow-up work
 

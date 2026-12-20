@@ -510,8 +510,11 @@ def test_an_object_that_decompresses_past_the_manifests_size_stops_there(
                 self.given += len(piece)
                 yield piece
 
+    def counting(format_version: int) -> SearchIndexObjectDecoder:
+        return CountingDecoder(object_decoder(format_version))
+
     publish_with_object(bucket, first_index, zstd.compress(b"\x00" * (64 * 1024 * 1024)))
-    holder = make_holder(lambda version: CountingDecoder(object_decoder(version)))
+    holder = make_holder(counting)
 
     assert refusal_of(holder) is SearchIndexRefusal.INDEX_SIZE_MISMATCH
     assert files_in(tmp_path / "tub-index") == []

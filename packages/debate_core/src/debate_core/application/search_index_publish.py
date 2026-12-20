@@ -6,14 +6,13 @@
 publishes through. The pilot's function reads `reports/tub/search/current.json` and follows it
 (ADR-0019 (c) 3), so the order of the three writes is the whole safety argument:
 
-1. the gzip object, `search-index.sqlite.gz`, checked against the manifest's digest as it lands;
+1. the compressed object, `search-index.sqlite.zst`, checked against the manifest's digest as it lands;
 2. the manifest, `manifest.json`, checked the same way;
 3. the pointer, `current.json`, **last**, naming both by key and digest.
 
 A failure at any step leaves the pointer where it was, so a reader that follows it finds the
 previous index whole, and never this one half-written. The SQLite file itself is not uploaded:
-the gzip object is what the function downloads, and the pointer carries the SQLite file's digest so
-the function can check what it decompressed.
+the compressed object is what the function downloads, and the pointer names the SQLite file by digest.
 
 ## What it refuses
 
@@ -23,9 +22,11 @@ Before anything is uploaded:
   version is not the running build's, or whose format version this build does not write. An index
   built by another build would hold card offsets and cluster ids this build's file builder and
   pages do not agree with.
-* **Files that are not the manifest's** (:class:`SearchIndexFilesDamaged`): a gzip object whose size or
+* **Files that are not the manifest's** (:class:`SearchIndexFilesDamaged`): an object whose size or
   digest is not the one the manifest records, or that does not decompress to the SQLite file the
-  manifest records.
+  manifest records. **This is the only check of the SQLite file's digest** (the PM's ruling Q3 of
+  2026-12-19, ADR-0019 (c) 3): the function checks the object's digest, and so reads the very bytes
+  this one decompressed, and does not spend a second of a student's wait on hashing the file again.
 
 ## A backfile season's own index (`v1-e39-t18`)
 
@@ -90,7 +91,6 @@ from debate_core.application.season_indexes import season_pointer_key
 from debate_core.domain.base import DomainModel, NonEmptyText, Sha256Hex
 from debate_core.domain.search_index import (
     SEARCH_INDEX_FORMAT_VERSION,
-    SEARCH_INDEX_GZIP_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
     IndexCounts,
@@ -99,6 +99,7 @@ from debate_core.domain.search_index import (
     StoreState,
     SuppressionListState,
     index_object_key,
+    index_object_name,
 )
 from debate_core.evidence.fingerprints import FINGERPRINT_VERSION
 
@@ -563,7 +564,7 @@ class SearchIndexPublishService:
         for field, running in self._running.items():
             if built[field] != running:
                 raise SearchIndexVersionMismatch(manifest.index_id, field, built[field], running)
-        _check_gzip_object(directory / SEARCH_INDEX_GZIP_NAME, manifest, self._object_decoder)
+        _check_object(directory, manifest, self._object_decoder)
         stores = tuple(store.caselist for store in manifest.stores)
         if self._season is not None and stores != (self._season,):
             raise SeasonIndexHoldsOtherStores(manifest.index_id, self._season, stores)
@@ -674,7 +675,7 @@ class SearchIndexPublishService:
         return RecordedCheck(record=record, key=key, replaced=replaced, pointer=current.pointer)
 
     async def publish(self, directory: Path, *, allow_shrink: str | None = None) -> PublishedSearchIndex:
-        """Upload the gzip object, then the manifest, then the pointer; each checked as it lands.
+        """Upload the compressed object, then the manifest, then the pointer; each checked as it lands.
 
         First :meth:`check`, then the shrink guard against :meth:`current`
         (:func:`check_index_size`), both before anything is uploaded. `allow_shrink` is an
@@ -727,7 +728,7 @@ class SearchIndexPublishService:
         unreadable: CurrentSearchIndexUnreadable | None,
         reason: str | None,
     ) -> PublishedSearchIndex:
-        """The shrink guard, then the gzip object, the manifest and the pointer, as :meth:`publish` says."""
+        """The shrink guard, then the object, the manifest and the pointer, as :meth:`publish` says."""
         allowed = check_index_size(
             manifest, current, minimum_share_percent=self._minimum_share_percent, allow_shrink=reason
         )
@@ -735,14 +736,15 @@ class SearchIndexPublishService:
             allowed = AllowedShrink(reason=reason, current_unreadable=unreadable.reason)
         manifest_path = directory / SEARCH_INDEX_MANIFEST_NAME
         manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-        object_key = index_object_key(manifest.index_id, SEARCH_INDEX_GZIP_NAME)
+        object_name = index_object_name(manifest.format_version)
+        object_key = index_object_key(manifest.index_id, object_name)
         manifest_key = index_object_key(manifest.index_id, SEARCH_INDEX_MANIFEST_NAME)
 
         _landed(
             manifest.index_id,
-            SEARCH_INDEX_GZIP_NAME,
-            await self._bucket.put_file(object_key, directory / SEARCH_INDEX_GZIP_NAME),
-            manifest.gzip_object.sha256,
+            object_name,
+            await self._bucket.put_file(object_key, directory / object_name),
+            manifest.published_object.sha256,
         )
         _landed(
             manifest.index_id,
@@ -757,7 +759,7 @@ class SearchIndexPublishService:
             manifest_key=manifest_key,
             manifest_sha256=manifest_sha256,
             object_key=object_key,
-            object_sha256=manifest.gzip_object.sha256,
+            object_sha256=manifest.published_object.sha256,
             sqlite_sha256=manifest.sqlite_file.sha256,
         )
         with tempfile.TemporaryDirectory(prefix="tub-index-pointer-") as scratch:
@@ -798,14 +800,15 @@ class SearchIndexPublishService:
         )
 
 
-def _check_gzip_object(
-    path: Path, manifest: SearchIndexManifest, object_decoder: ObjectDecoderFactory
+def _check_object(
+    directory: Path, manifest: SearchIndexManifest, object_decoder: ObjectDecoderFactory
 ) -> None:
-    """The gzip object is the manifest's, and decompresses to the manifest's SQLite file."""
-    name = manifest.gzip_object.name
+    """The compressed object is the manifest's, and decompresses to the manifest's SQLite file."""
+    name, recorded = index_object_name(manifest.format_version), manifest.published_object
+    path = directory / name
     if not path.is_file():
         raise SearchIndexFilesDamaged(manifest.index_id, name, "is missing")
-    if path.stat().st_size != manifest.gzip_object.bytes or _sha256_of(path) != manifest.gzip_object.sha256:
+    if path.stat().st_size != recorded.bytes or _sha256_of(path) != recorded.sha256:
         raise SearchIndexFilesDamaged(manifest.index_id, name, "is not the file its manifest records")
     decoder = object_decoder(manifest.format_version)
     inner = hashlib.sha256()

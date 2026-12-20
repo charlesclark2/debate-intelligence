@@ -59,7 +59,7 @@ fails the stage, and the previous index stays (PM ruling 2026-10-20, question 3)
 
 ## What is kept on this machine
 
-An index directory is about a gigabyte (the SQLite file and its gzip object), so after a
+An index directory is about a gigabyte (the SQLite file and its compressed object), so after a
 successful build the stage removes superseded ones (PM amendment 2026-10-20, `v1-e39-t09` review;
 :func:`remove_superseded`). It never removes the two newest (:data:`KEEP_NEWEST`, by
 :func:`newest_local_index`'s order), the one `current.json` names when the stage read it this run,
@@ -72,7 +72,7 @@ A run that built nothing removes nothing. The bucket's copies are not this stage
 Every build's SQLite bytes and bytes per document are reported, with a warning past either of
 ADR-0019's lines: 1,700,000,000 SQLite bytes, where a same-size swap would fill 79% of the function's
 4,096 MB of temporary storage (moved from 900,000,000 by the PM's ruling of 2026-10-22, `v1-e39-t14`),
-and 400,000,000 gzip bytes, its trigger for asking for a higher bandwidth quota (PM ruling
+and 400,000,000 bytes of compressed object, its trigger for asking for a higher bandwidth quota (PM ruling
 2026-10-20, question 5).
 
 ## What is logged and reported
@@ -157,7 +157,8 @@ SQLITE_BYTES_WARNING: Final = 1_700_000_000
 and the new one, so two of this size are 79% of the function's 4,096 MB (`v1-e39-t14`)."""
 
 GZIP_BYTES_WARNING: Final = 400_000_000
-"""Gzip bytes past which a build is warned of: ADR-0019's trigger for a higher bandwidth quota."""
+"""Compressed object bytes past which a build is warned of: ADR-0019's trigger for a higher bandwidth
+quota. Named for the gzip object it was until format 4, as the run record's `gzip_bytes` is (`v1-e39-t33`)."""
 
 RESTORED_INDEX_MARKER: Final = "restored-from-bucket"
 """A file beside the manifest of an index directory a bucket-mode run restored (`v1-e40-t04`).
@@ -341,10 +342,11 @@ def size_warnings(manifest: SearchIndexManifest) -> tuple[str, ...]:
             "a swap holds two copies of it in the function's 4,096 MB of ephemeral storage, so revisit "
             "ADR-0019's storage line"
         )
-    if manifest.gzip_object.bytes > GZIP_BYTES_WARNING:
+    if manifest.published_object.bytes > GZIP_BYTES_WARNING:
         warnings.append(
-            f"the gzip object is {manifest.gzip_object.bytes:,} bytes, past {GZIP_BYTES_WARNING:,}: "
-            "ADR-0019's revisit trigger, at which v1-e39-t04 asks for a higher bandwidth quota"
+            f"the compressed object is {manifest.published_object.bytes:,} bytes, past "
+            f"{GZIP_BYTES_WARNING:,}: ADR-0019's revisit trigger, at which v1-e39-t04 asks for a higher "
+            "bandwidth quota"
         )
     return tuple(warnings)
 
@@ -365,7 +367,7 @@ def _counts(
         published=published,
         documents=documents,
         sqlite_bytes=manifest.sqlite_file.bytes,
-        gzip_bytes=manifest.gzip_object.bytes,
+        gzip_bytes=manifest.published_object.bytes,
         bytes_per_document=manifest.sqlite_file.bytes // documents if documents else None,
         warnings=size_warnings(manifest),
         previous_index_id=previous.index_id if previous is not None else None,
@@ -373,7 +375,7 @@ def _counts(
         sqlite_bytes_growth=manifest.sqlite_file.bytes - previous.sqlite_file.bytes
         if previous is not None
         else None,
-        gzip_bytes_growth=manifest.gzip_object.bytes - previous.gzip_object.bytes
+        gzip_bytes_growth=manifest.published_object.bytes - previous.published_object.bytes
         if previous is not None
         else None,
         not_cards_by_store=not_cards_by_store(index.not_cards) if index.not_cards is not None else None,
@@ -384,7 +386,7 @@ def _growth_sentence(counts: SearchIndexStageCounts) -> str:
     """`; growth against <id>: +3 documents, ...`, for counts measured against another index."""
     return (
         f"; growth against {counts.previous_index_id}: {counts.documents_growth:+,} documents, "
-        f"{counts.sqlite_bytes_growth:+,} SQLite bytes, {counts.gzip_bytes_growth:+,} gzip bytes"
+        f"{counts.sqlite_bytes_growth:+,} SQLite bytes, {counts.gzip_bytes_growth:+,} compressed bytes"
     )
 
 
@@ -394,7 +396,7 @@ def _size_sentence(counts: SearchIndexStageCounts) -> str:
     )
     said = (
         f"{counts.documents:,} documents, SQLite file {counts.sqlite_bytes:,} bytes{per_document}, "
-        f"gzip object {counts.gzip_bytes:,} bytes"
+        f"compressed object {counts.gzip_bytes:,} bytes"
     )
     return said + "".join(f"; warning: {one}" for one in counts.warnings)
 

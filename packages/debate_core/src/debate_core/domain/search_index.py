@@ -2,24 +2,25 @@
 
 `debate-research tub index build` turns the operator's parsed store into one SQLite file with FTS5,
 one document per card cluster, and this module's :class:`SearchIndexManifest` beside it.
-`tub index publish` uploads the file gzipped and the manifest under `reports/tub/search/<index id>/`
-and writes :class:`SearchIndexPointer` to `reports/tub/search/current.json` last, so the pilot's
-function (ADR-0019 (c)) never meets half an index.
+`tub index publish` uploads the file compressed and the manifest under
+`reports/tub/search/<index id>/` and writes :class:`SearchIndexPointer` to
+`reports/tub/search/current.json` last, so the pilot's function (ADR-0019 (c)) never meets half an
+index.
 
 ## The same store gives the same bytes
 
 Nothing here records a time, a host or a path. The manifest holds what the index was built from
 (each store's version directory and a digest of its occurrence rows, the suppression list's digest),
 the versions of everything that shaped it, its counts, and the sha256 of the SQLite file and of the
-gzip object. Built twice from one store, by one SQLite and one zlib, every byte is the same, and so
-is the index id, which is the start of the SQLite file's digest.
+compressed object. Built twice from one store, by one SQLite and one zstd library, every byte is the
+same, and so is the index id, which is the start of the SQLite file's digest.
 
 ## What a reader may rely on
 
-:data:`SEARCH_INDEX_FORMAT_VERSION` names the SQLite schema the writer creates
-(`docs/data/search-index.md`). A reader refuses an index whose format version is not one of
-:data:`READABLE_SEARCH_INDEX_FORMAT_VERSIONS`, and the publisher refuses one whose parser, fingerprint
-or format version is not the running build's.
+:data:`SEARCH_INDEX_FORMAT_VERSION` names the SQLite schema the writer creates and the compression
+its object is published in (`docs/data/search-index.md`). A reader refuses an index whose format
+version is not one of :data:`READABLE_SEARCH_INDEX_FORMAT_VERSIONS`, and the publisher refuses one
+whose parser, fingerprint or format version is not the running build's.
 The index uses no SQLite or FTS5 feature newer than :data:`SQLITE_FEATURE_CEILING`, the version
 the function's Lambda image is built against; the manifest says which SQLite built it.
 
@@ -55,11 +56,10 @@ __all__ = [
     "SEARCH_INDEX_PREFIX",
     "SEARCH_INDEX_SQLITE_NAME",
     "SEARCH_INDEX_ZSTD_NAME",
-    "ZSTD_OBJECT_FORMAT_VERSION",
-    "index_object_name",
     "SQLITE_FEATURE_CEILING",
     "OPENEV_ID_FORMAT_VERSION",
     "STEMMED_FORMAT_VERSION",
+    "ZSTD_OBJECT_FORMAT_VERSION",
     "IndexCounts",
     "IndexFile",
     "IndexedFontSizeSpan",
@@ -73,18 +73,21 @@ __all__ = [
     "encode_font_size_spans",
     "encode_formatting_spans",
     "index_object_key",
+    "index_object_name",
     "read_aloud_text",
     "readable_formats_sentence",
     "render_search_index_manifest_schema",
 ]
 
-SEARCH_INDEX_FORMAT_VERSION: Final = 3
-"""The SQLite schema the writer creates. Bumped by any change a reader would break on.
+SEARCH_INDEX_FORMAT_VERSION: Final = 4
+"""The index the writer creates: its SQLite schema, and the compression its object is published in.
+Bumped by any change a reader would break on.
 
 2 since `v1-e39-t13`: the full-text table's tokenizer puts FTS5's `porter` stemmer in front of
 `unicode61`, so a word matches its other forms. 3 since `v1-e39-t16`: `occurrences` has an
 `openev_id` column, the OpenEv id of a camp occurrence's file, which no full-text table holds.
-Nothing else in the file changed either time."""
+Nothing else in the file changed either time. 4 since `v1-e39-t33`: the object is zstd and not gzip,
+and the SQLite file is format 3's but for this number."""
 
 STEMMED_FORMAT_VERSION: Final = 2
 """The first format whose words are stemmed, and so the first passage search runs on."""
@@ -93,17 +96,21 @@ OPENEV_ID_FORMAT_VERSION: Final = 3
 """The first format whose occurrences hold a camp file's OpenEv id, kept for a later per-file link.
 A camp card's link is built from its camp and year in every format since `v1-e39-t28`."""
 
+ZSTD_OBJECT_FORMAT_VERSION: Final = 4
+"""The first format whose object is zstd, the PM's rulings Q1 and Q2 of 2026-12-19: today's index
+decompresses in about a third of gzip's time, from an object a sixth smaller. Earlier ones are gzip."""
+
 READABLE_SEARCH_INDEX_FORMAT_VERSIONS: Final = frozenset(
-    {1, STEMMED_FORMAT_VERSION, SEARCH_INDEX_FORMAT_VERSION}
+    {1, STEMMED_FORMAT_VERSION, OPENEV_ID_FORMAT_VERSION, SEARCH_INDEX_FORMAT_VERSION}
 )
-"""The formats this build reads: the one it writes, and formats 1 and 2, so the function can be
+"""The formats this build reads: the one it writes, and formats 1 to 3, so the function can be
 deployed before the first weekly update after it builds the format it writes. On format 1 a search
 matches words as written and passage search is off, and the page says both (the PM's ruling of
 2026-10-23). On formats 1 and 2 no camp card has an OpenEv link."""
 
 
 def readable_formats_sentence(conjunction: str) -> str:
-    """The readable formats in words, `1, 2 or 3`: what a refusal names as the formats it reads."""
+    """The readable formats in words, `1, 2, 3 or 4`: what a refusal names as the formats it reads."""
     *rest, last = (str(one) for one in sorted(READABLE_SEARCH_INDEX_FORMAT_VERSIONS))
     return f"{', '.join(rest)} {conjunction} {last}" if rest else last
 
@@ -127,7 +134,6 @@ SEARCH_INDEX_SQLITE_NAME: Final = "search-index.sqlite"
 SEARCH_INDEX_GZIP_NAME: Final = f"{SEARCH_INDEX_SQLITE_NAME}.gz"
 SEARCH_INDEX_ZSTD_NAME: Final = f"{SEARCH_INDEX_SQLITE_NAME}.zst"
 SEARCH_INDEX_MANIFEST_NAME: Final = "manifest.json"
-ZSTD_OBJECT_FORMAT_VERSION: Final = 4
 
 SEARCH_INDEX_MANIFEST_SCHEMA_FILENAME: Final = "search-index-manifest.schema.json"
 """The published schema's file name, under `docs/data/`."""
@@ -136,7 +142,8 @@ _INDEX_ID = re.compile(rf"^[0-9a-f]{{{INDEX_ID_LENGTH}}}$")
 
 
 def index_object_name(format_version: int) -> str:
-    return SEARCH_INDEX_GZIP_NAME
+    """The published object's file name for an index of `format_version`: zstd since format 4."""
+    return SEARCH_INDEX_ZSTD_NAME if format_version >= ZSTD_OBJECT_FORMAT_VERSION else SEARCH_INDEX_GZIP_NAME
 
 
 def index_object_key(index_id: str, name: str) -> str:
@@ -195,13 +202,19 @@ class IndexFile(DomainModel):
     sha256: Sha256Hex = Field(description="SHA-256 of the file's bytes.")
 
 
+def _not_recorded(value: object) -> bool:
+    return value is None
+
+
 class SearchIndexManifest(DomainModel):
-    """`manifest.json`: what one index is, what built it and what it was built from."""
+    """`manifest.json`: what one index is, what built it and what it was built from.
+
+    Its format's object and level are recorded and the other compression's keys are left out, so a
+    format 3 manifest has the bytes it has always had (`v1-e39-t33`).
+    """
 
     manifest_version: Literal[1] = Field(default=1, description="This manifest's own shape: 1.")
-    format_version: int = Field(
-        ge=1, description="The SQLite schema's version (`docs/data/search-index.md`)."
-    )
+    format_version: int = Field(ge=1, description="The index format's version (`docs/data/search-index.md`).")
     index_id: NonEmptyText = Field(description="The first 16 hex characters of the SQLite file's sha256.")
     parser_version: NonEmptyText = Field(description="The parser version every store read was parsed by.")
     fingerprint_version: NonEmptyText = Field(
@@ -211,7 +224,16 @@ class SearchIndexManifest(DomainModel):
     sqlite_feature_ceiling: NonEmptyText = Field(
         description="The newest SQLite whose features the file may use: the function's image's."
     )
-    gzip_level: Literal[6] = Field(default=6, description="The gzip object's compression level.")
+    gzip_level: Literal[6] | None = Field(
+        default=None,
+        exclude_if=_not_recorded,
+        description="The gzip object's compression level, for formats 1 to 3.",
+    )
+    zstd_level: Literal[9] | None = Field(
+        default=None,
+        exclude_if=_not_recorded,
+        description="The zstd object's compression level, since format 4.",
+    )
     provenance_limit: int = Field(
         ge=1, description="How many occurrences of a document keep their provenance."
     )
@@ -222,7 +244,16 @@ class SearchIndexManifest(DomainModel):
     suppression: SuppressionListState = Field(description="The suppression list the build applied.")
     counts: IndexCounts
     sqlite_file: IndexFile = Field(description="The SQLite file, as built.")
-    gzip_object: IndexFile = Field(description="The gzip object: what is published and downloaded.")
+    gzip_object: IndexFile | None = Field(
+        default=None,
+        exclude_if=_not_recorded,
+        description="The gzip object: what is published and downloaded, for formats 1 to 3.",
+    )
+    zstd_object: IndexFile | None = Field(
+        default=None,
+        exclude_if=_not_recorded,
+        description="The zstd object: what is published and downloaded, since format 4.",
+    )
 
     @model_validator(mode="after")
     def _check_manifest(self) -> Self:
@@ -233,11 +264,23 @@ class SearchIndexManifest(DomainModel):
             raise ValueError("an index names each store it read once, in order")
         if sum(self.counts.documents_by_store.values()) != self.counts.documents:
             raise ValueError("the documents of each store add up to the documents of the index")
+        recorded = tuple(
+            one is not None for one in (self.gzip_level, self.gzip_object, self.zstd_level, self.zstd_object)
+        )
+        zstd = self.format_version >= ZSTD_OBJECT_FORMAT_VERSION
+        if recorded != (not zstd, not zstd, zstd, zstd):
+            raise ValueError("a manifest records its format's object and level, and no other")
         return self
 
     @property
     def published_object(self) -> IndexFile:
-        return self.gzip_object
+        """The compressed object: what is published and downloaded, whichever compression it is."""
+        published = (
+            self.zstd_object if self.format_version >= ZSTD_OBJECT_FORMAT_VERSION else self.gzip_object
+        )
+        if published is None:  # `_check_manifest` refuses one; `model_copy` does not run it
+            raise ValueError("this manifest does not record its format's object")
+        return published
 
     def to_json_bytes(self) -> bytes:
         """The manifest's bytes: two-space indented JSON, keys in model order, UTF-8, a final newline."""
@@ -248,12 +291,12 @@ class SearchIndexPointer(DomainModel):
     """`reports/tub/search/current.json`: which index is current, and how to check what was fetched."""
 
     pointer_version: Literal[1] = Field(default=1, description="This pointer's own shape: 1.")
-    format_version: int = Field(ge=1, description="The current index's SQLite schema version.")
+    format_version: int = Field(ge=1, description="The current index's format version.")
     index_id: NonEmptyText = Field(description="The current index's id.")
     manifest_key: NonEmptyText = Field(description="The current index's manifest, by bucket key.")
     manifest_sha256: Sha256Hex = Field(description="SHA-256 of that manifest's bytes.")
-    object_key: NonEmptyText = Field(description="The current index's gzip object, by bucket key.")
-    object_sha256: Sha256Hex = Field(description="SHA-256 of the gzip object's bytes.")
+    object_key: NonEmptyText = Field(description="The current index's compressed object, by bucket key.")
+    object_sha256: Sha256Hex = Field(description="SHA-256 of that object's bytes.")
     sqlite_sha256: Sha256Hex = Field(description="SHA-256 of the SQLite file the object holds.")
 
     def to_json_bytes(self) -> bytes:

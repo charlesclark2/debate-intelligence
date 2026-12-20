@@ -9,6 +9,7 @@ from __future__ import annotations
 import gzip
 import os
 import random
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
 
@@ -24,7 +25,7 @@ CONTENT: Final = random.Random(33).randbytes(200_000) + b"invented words " * 200
 """3.2 MB: part of it compresses to almost nothing and part of it not at all."""
 
 GZIP_FORMATS: Final = (1, 2, 3)
-CHECKSUMMED: Final = {zstd.CompressionParameter.checksum_flag: 1}
+CHECKSUMMED: Final[Mapping[int, int]] = {zstd.CompressionParameter.checksum_flag: 1}
 
 
 def stream_for(format_version: int) -> bytes:

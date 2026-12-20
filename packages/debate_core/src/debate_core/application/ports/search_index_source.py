@@ -7,7 +7,8 @@ these, through a :class:`SearchIndexSource`:
 * **the pointer**, by conditional GET: an unchanged pointer costs a `304` and no body, which is what
   makes re-reading it every five minutes free (:meth:`SearchIndexSource.read_pointer`);
 * **the manifest** the pointer names, a few kilobytes (:meth:`SearchIndexSource.read_object`);
-* **the gzip object**, streamed in chunks and never held whole (:meth:`SearchIndexSource.stream_object`).
+* **the compressed object**, streamed in chunks and never held whole
+  (:meth:`SearchIndexSource.stream_object`).
 
 Beside them it reads the removal suppression list, through a :class:`SuppressionListSource`, the same
 way it reads the pointer (`v1-e39-t07`).

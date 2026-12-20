@@ -21,7 +21,7 @@ leaves a pointer naming an index the listing does not hold, which is refused.
   of `current.json` among them. They name superseded indexes and hold no card.
 * **Refused** (:class:`PruneRefusal`): a bucket with no `current.json`, a pointer this build cannot
   read, and a pointer naming an index the listing does not hold, as current versions of both its
-  manifest and its gzip object inside its directory, with a current `current.json` beside them.
+  manifest and its compressed object inside its directory, with a current `current.json` beside them.
   Nothing is kept by a guess, so nothing is deleted.
 
 ## Backfile seasons' pointers (`v1-e39-t18`)

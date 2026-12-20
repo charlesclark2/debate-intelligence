@@ -424,8 +424,8 @@ def test_search_index_reader_refuses_a_file_that_is_not_this_index(tmp_path: Pat
     newer = tmp_path / "newer.sqlite"
     shutil.copy(index_path, newer)
     with sqlite3.connect(newer) as connection:
-        connection.execute("PRAGMA user_version = 4")
-    with pytest.raises(UnreadableSearchIndex, match="format version 4; this build reads 1, 2 and 3"):
+        connection.execute("PRAGMA user_version = 5")
+    with pytest.raises(UnreadableSearchIndex, match="format version 5; this build reads 1, 2, 3 and 4"):
         SqliteSearchIndexReader(newer, index_id=INDEX_ID)
 
 

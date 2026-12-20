@@ -27,8 +27,8 @@ The rows may arrive in any order. Documents go in by `doc_id`, the occurrence ta
 `(doc_id, ordinal)`, and the full-text index is built at the end by FTS5's `rebuild`, which reads
 the content table in `doc_id` order, then merged into one b-tree by `optimize`. `VACUUM` then writes
 every table out in key order into a file with no free pages. So the file depends on the rows and on
-the SQLite library, and on nothing else. The gzip object is written with level 6, `mtime` 0 and no
-file name in its header, so it depends on the file and on zlib.
+the SQLite library, and on nothing else. The compressed object is a zstd frame, which depends on the
+file and on the zstd library (:mod:`debate_core.integrations.local.search_index_object`).
 
 ## SQLite 3.40.0's features and no newer
 
@@ -42,9 +42,7 @@ writer sets, and the tests trace every statement it runs against that list.
 
 from __future__ import annotations
 
-import gzip
 import json
-import shutil
 import sqlite3
 from pathlib import Path
 from typing import Final
@@ -56,11 +54,11 @@ from debate_core.domain.search_index import (
     encode_font_size_spans,
     encode_formatting_spans,
 )
+from debate_core.integrations.local.search_index_object import compress_object
 
 __all__ = [
     "APPLICATION_ID",
     "FTS5_TOKENIZER",
-    "GZIP_LEVEL",
     "SCHEMA_STATEMENTS",
     "SEARCHABLE_COLUMNS",
     "WRITER_PRAGMAS",
@@ -77,11 +75,6 @@ FTS5_TOKENIZER: Final = "porter unicode61 remove_diacritics 2"
 """Case- and accent-folding word tokens, each stemmed: `growing`, `grows` and `grow` are one token.
 `porter` is in FTS5 since FTS5 was added, in 2015; `remove_diacritics 2` since 3.27.0. Format 2
 (`v1-e39-t13`); format 1 had `unicode61 remove_diacritics 2` alone."""
-
-GZIP_LEVEL: Final = 6
-"""The gzip object's compression level (ADR-0019 (c) 2)."""
-
-_COPY_CHUNK: Final = 1024 * 1024
 
 WRITER_PRAGMAS: Final = (
     "PRAGMA page_size = 4096",
@@ -267,9 +260,4 @@ class SqliteSearchIndexWriter:
         return _SqliteSink(destination)
 
     def compress(self, source: Path, destination: Path) -> None:
-        with (
-            source.open("rb") as raw,
-            destination.open("xb") as out,
-            gzip.GzipFile(filename="", mode="wb", compresslevel=GZIP_LEVEL, fileobj=out, mtime=0) as zipped,
-        ):
-            shutil.copyfileobj(raw, zipped, _COPY_CHUNK)
+        compress_object(source, destination)

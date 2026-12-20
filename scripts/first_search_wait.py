@@ -19,14 +19,15 @@ holder's `search index <id> loaded in <s> s ...` line), and reports:
   one was a page that is not a search, a card's (in round two, a tab left open on a card), and is
   named as that, a first page rather than a first search, and counted apart;
 * **the cold start**: `Init Duration`, on this request or an earlier one, or before the window;
-* **the load**, its SQLite and gzip bytes, and its parts (`v1-e39-t32`'s `load parts` line; an image
-  before that task logs none);
+* **the load**, its SQLite and compressed object's bytes, and its parts (`v1-e39-t32`'s `load parts` line;
+  an image before that task logs none, and one before `v1-e39-t33` also times a hash of the file);
 * **the query** (`search answered in <n> ms`) and the rest of the request: its `Duration` less the
   load and the query, which is the suppression list and pointer reads, the render and the adapter;
-* **the first search**: the request's `Duration`, against ADR-0019 (c) 7's 8 s (the PM's ruling Q5
-  (A), 2026-12-17: as written, though the index is already past the 1 GB it was set at), and with
-  the cold start added in case (ii);
-* **the load per GB of SQLite**, and the load and first search projected to the weekly stage's
+* **the first search**: the request's `Duration`, with the cold start added in case (ii), against
+  ADR-0019 (c) 7's 8 s. The 8 s are the student's whole wait, cold start included (the PM's ruling Q5
+  of 2026-12-19 on `v1-e39-t33`), so a case (ii) request under 8 s whose cold start takes it past
+  them is over;
+* **the load per GB of SQLite**, and the load and that same wait projected to the weekly stage's
   warning, 1,700,000,000 SQLite bytes, on the assumption that a load grows in step with its file.
 
 A load into a directory that already held an index file is a new pointer's replacement, not a cold
@@ -53,7 +54,7 @@ from pathlib import Path
 from typing import Any, Final
 
 ADR_FIRST_SEARCH_SECONDS: Final = 8.0
-"""ADR-0019 (c) 7: the first search's wait at the top of its band."""
+"""ADR-0019 (c) 7: the first search's wait at the top of its band, the cold start included."""
 
 WEEKLY_WARNING_SQLITE_BYTES: Final = 1_700_000_000
 """The weekly stage's warning on the index's SQLite bytes (ADR-0019 (c) 6, amended 2026-10-22)."""
@@ -70,26 +71,19 @@ MEASURED: Final = 0
 NOTHING_MEASURED: Final = 1
 UNREADABLE: Final = 2
 
-PART_NAMES: Final = (
-    "manifest",
-    "reading the object",
-    "gunzip",
-    "object sha256",
-    "file sha256",
-    "file writes",
-    "open",
-)
+_PART: Final = r"[a-z][a-z0-9 ]* \d+ ms"
+"""One step of a load and its time. Which steps there are is the function image's: `gunzip` and `file
+sha256` before `v1-e39-t33`, `unzstd` or `gunzip` and no hash of the file since."""
 
 _REPORT: Final = re.compile(r"^REPORT RequestId: \S+\s+Duration: (?P<duration>\d+(?:\.\d+)?) ms")
 _INIT: Final = re.compile(r"\tInit Duration: (?P<init>\d+(?:\.\d+)?) ms")
 _LOADED: Final = re.compile(
     r"search index (?P<index>[0-9a-f]+) loaded in (?P<seconds>\d+(?:\.\d+)?) s: (?P<sqlite>\d+) bytes "
-    r"from a (?P<gzip>\d+)-byte object; (?P<directory>\d+) bytes in its directory$"
+    r"from a (?P<object>\d+)-byte object; (?P<directory>\d+) bytes in its directory$"
 )
 _PARTS: Final = re.compile(
     r"search index (?P<index>[0-9a-f]+) load parts: "
-    + ", ".join(rf"{re.escape(name)} (?P<p{number}>\d+) ms" for number, name in enumerate(PART_NAMES))
-    + "$"
+    rf"(?P<parts>{_PART}(?:, {_PART})*)$"
 )
 _ANSWERED: Final = re.compile(r"search answered in (?P<ms>\d+) ms$")
 
@@ -115,9 +109,9 @@ class IndexLoad:
     index_id: str
     seconds: float
     sqlite_bytes: int
-    gzip_bytes: int
+    object_bytes: int
     directory_bytes: int
-    parts_ms: tuple[int, ...] | None = None
+    parts: str | None = None
 
     @property
     def replacement(self) -> bool:
@@ -175,7 +169,7 @@ def environments(events: Iterable[LogEvent]) -> list[list[Request]]:
 
 def _request(lines: list[str], duration_ms: float | None, init_ms: float | None) -> Request:
     load: IndexLoad | None = None
-    parts: tuple[int, ...] | None = None
+    parts: str | None = None
     query: int | None = None
     for line in lines:
         if (loaded := _LOADED.search(line)) and load is None:
@@ -183,16 +177,16 @@ def _request(lines: list[str], duration_ms: float | None, init_ms: float | None)
                 index_id=loaded["index"],
                 seconds=float(loaded["seconds"]),
                 sqlite_bytes=int(loaded["sqlite"]),
-                gzip_bytes=int(loaded["gzip"]),
+                object_bytes=int(loaded["object"]),
                 directory_bytes=int(loaded["directory"]),
             )
         elif (parted := _PARTS.search(line)) and load is not None and parted["index"] == load.index_id:
-            parts = tuple(int(parted[f"p{number}"]) for number in range(len(PART_NAMES)))
+            parts = parted["parts"]
         elif (answered := _ANSWERED.search(line)) and query is None:
             query = int(answered["ms"])
     if load is not None and parts is not None:
         load = IndexLoad(
-            load.index_id, load.seconds, load.sqlite_bytes, load.gzip_bytes, load.directory_bytes, parts
+            load.index_id, load.seconds, load.sqlite_bytes, load.object_bytes, load.directory_bytes, parts
         )
     return Request(duration_ms=duration_ms, init_ms=init_ms, load=load, query_ms=query)
 
@@ -248,31 +242,30 @@ def _environment_lines(number: int, requests: list[Request]) -> tuple[list[str],
             else "before this window"
         )
 
-    if load.parts_ms is None:
-        parts = "not in the log (the function's image is older than v1-e39-t32)"
-    else:
-        parts = ", ".join(f"{name} {ms} ms" for name, ms in zip(PART_NAMES, load.parts_ms, strict=True))
+    parts = load.parts or "not in the log (the function's image is older than v1-e39-t32)"
     rest_ms = request.duration_ms - load.seconds * 1000 - (request.query_ms or 0)
     query = f"{request.query_ms} ms" if searched else "none, this request was not a search"
-    first_search = request.duration_ms / 1000
-    verdict = f"{what}: {first_search:.2f} s, against ADR-0019 (c) 7's {ADR_FIRST_SEARCH_SECONDS:.0f} s: "
-    verdict += _against(first_search, "")
-    if first_request and request.init_ms is not None:
-        verdict += f"; with the cold start: {(request.duration_ms + request.init_ms) / 1000:.2f} s"
+    waited = request.duration_ms / 1000
+    measured = f"{what}: {waited:.2f} s"
+    if request.init_ms is not None:
+        waited += request.init_ms / 1000
+        measured += f"; with the cold start: {waited:.2f} s"
+        what += " with the cold start"
+    verdict = f"{measured}, against ADR-0019 (c) 7's {ADR_FIRST_SEARCH_SECONDS:.0f} s: {_against(waited, '')}"
     per_gb = load.seconds / (load.sqlite_bytes / BYTES_PER_GB)
     projected_load = per_gb * WEEKLY_WARNING_SQLITE_BYTES / BYTES_PER_GB
-    projected_search = first_search - load.seconds + projected_load
+    projected_wait = waited - load.seconds + projected_load
     return [
         f"Environment {number}: {heading}",
         f"  cold start: {cold_start}",
-        f"  index {load.index_id}: {load.sqlite_bytes} SQLite bytes from a {load.gzip_bytes}-byte object",
+        f"  index {load.index_id}: {load.sqlite_bytes} SQLite bytes from a {load.object_bytes}-byte object",
         f"  index load: {load.seconds:.2f} s",
         f"  load parts: {parts}",
         f"  query: {query}; the rest of the request: {rest_ms:.0f} ms",
         f"  {verdict}",
         f"  load per GB of SQLite: {per_gb:.2f} s; at {WEEKLY_WARNING_SQLITE_BYTES} bytes: "
-        f"load {projected_load:.2f} s, {what} {projected_search:.2f} s, "
-        + _against(projected_search, f" {ADR_FIRST_SEARCH_SECONDS:.0f} s"),
+        f"load {projected_load:.2f} s, {what} {projected_wait:.2f} s, "
+        + _against(projected_wait, f" {ADR_FIRST_SEARCH_SECONDS:.0f} s"),
     ], SEARCH if searched else OTHER_PAGE
 
 

@@ -267,7 +267,16 @@ def test_search_index_publish_refuses_another_parser_version_and_uploads_nothing
     ("field", "edited"),
     [
         ("fingerprint version", {"fingerprint_version": "card-fingerprint-v3"}),
-        ("format version", {"format_version": 1}),
+        (
+            "format version",
+            {
+                "format_version": 3,
+                "gzip_level": 6,
+                "gzip_object": IndexFile(name="search-index.sqlite.gz", bytes=1, sha256="b" * 64),
+                "zstd_level": None,
+                "zstd_object": None,
+            },
+        ),
     ],
 )
 def test_search_index_publish_refuses_another_fingerprint_or_format_version(

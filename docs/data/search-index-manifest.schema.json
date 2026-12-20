@@ -184,7 +184,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "`manifest.json`: what one index is, what built it and what it was built from.",
+  "description": "`manifest.json`: what one index is, what built it and what it was built from.\n\nIts format's object and level are recorded and the other compression's keys are left out, so a\nformat 3 manifest has the bytes it has always had (`v1-e39-t33`).",
   "properties": {
     "manifest_version": {
       "const": 1,
@@ -194,7 +194,7 @@
       "type": "integer"
     },
     "format_version": {
-      "description": "The SQLite schema's version (`docs/data/search-index.md`).",
+      "description": "The index format's version (`docs/data/search-index.md`).",
       "minimum": 1,
       "title": "Format Version",
       "type": "integer"
@@ -230,11 +230,32 @@
       "type": "string"
     },
     "gzip_level": {
-      "const": 6,
-      "default": 6,
-      "description": "The gzip object's compression level.",
-      "title": "Gzip Level",
-      "type": "integer"
+      "anyOf": [
+        {
+          "const": 6,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The gzip object's compression level, for formats 1 to 3.",
+      "title": "Gzip Level"
+    },
+    "zstd_level": {
+      "anyOf": [
+        {
+          "const": 9,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The zstd object's compression level, since format 4.",
+      "title": "Zstd Level"
     },
     "provenance_limit": {
       "description": "How many occurrences of a document keep their provenance.",
@@ -268,8 +289,28 @@
       "description": "The SQLite file, as built."
     },
     "gzip_object": {
-      "$ref": "#/$defs/IndexFile",
-      "description": "The gzip object: what is published and downloaded."
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IndexFile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The gzip object: what is published and downloaded, for formats 1 to 3."
+    },
+    "zstd_object": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IndexFile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The zstd object: what is published and downloaded, since format 4."
     }
   },
   "required": [
@@ -284,8 +325,7 @@
     "snapshot",
     "suppression",
     "counts",
-    "sqlite_file",
-    "gzip_object"
+    "sqlite_file"
   ],
   "title": "SearchIndexManifest",
   "type": "object"

@@ -10,8 +10,8 @@
 
 ## Summary
 
-**Waiting for the PM's rulings and the operator's figures.** The measurement is fixed and the proposal
-is below. No placement code is written: ac1 wants both first.
+**Waiting for the PM's rulings.** The measurement is fixed, the operator's figures are in, and the
+proposal is below. No placement code is written: ac1 wants the rulings first.
 
 ## The measurement, fixed
 
@@ -23,7 +23,8 @@ names every source counts correctly.
 The cause reproduced here is that **the new sets were chosen from every source the manifests list, not
 from those the directory holds**. The newest sources listed were never parsed into the directory
 measured, so no body was theirs. The Mac's manifests fit this: they run to 2026-11-03, one week past
-`2026.10.27-docx-7`. The operator's run confirms or refutes it, by `sources_listed_and_not_placed`.
+`2026.10.27-docx-7`. It is not confirmed on that store: the operator's run measured a copy of the
+cloud's hspolicy26 instead, where the only sources listed and not placed are the 96 unsupported ones.
 
 | Synthetic store, 200 sources | Newest week: sources, new bodies | Last 5%: sources, new bodies |
 |---|---|---|
@@ -114,43 +115,69 @@ would be wrong.
 | Clustering by components, *prototype* | 2.39 | |
 | A week by components, projected | about 6.7 | **about 0.13**, against ac3's 0.25 |
 
-**The real store: an estimate.**
+**The real store, measured by the operator on 2026-12-19** (blocks A and B below).
 
-* On 2026-11-06 the steps Stage 2 shrinks took 55.7 s of hspolicy26's 305 s, at 29,866 bodies.
-* The state has since grown 1.75 times, so about 52,000 bodies, and those steps about 100 to 130 s on
-  the Mac.
-* If a real week reaches 10 to 20% of bodies, that becomes about 15 to 35 s.
-* Over the three followed caselists (2.2 times hspolicy26's bodies, as counted in November) the saving
-  is **about 150 to 250 s of the 1,027.1 s parse stage, or 15 to 25%**, if a cloud core is about as fast
-  as the Mac's.
-* The rest of the stage is parsing the week's sources, reading and comparing what is stored, and
-  uploading. Stage 2 does not touch it. Its split was never recorded: operator block B reads it from the
-  run's log.
+hspolicy26 as the run of 2026-12-16 left it: 8,418 placed sources, 275,615 cards, 52,383 distinct full
+bodies of 45,875,231 words. Placed from its state on the Mac in **247.36 s**, with the store's own table
+as the result. **Clustering is 233.70 s of it, 94%**: `CutIndex` 71.03, band pairs 46.29, joins of copies
+13.69, the cut step 102.69. Linking took 1.16 s and writing 7.30 s.
 
-The 710 s by-hand figure is a full rebuild, which the weekly run already avoids. It is not what
-Stage 2 saves from.
+| Week | New sources | New bodies | Bodies to re-cluster | Their words |
+|---|---|---|---|---|
+| 2026-11-24 | 853 | 4,639 | 26.4% | 30.8% |
+| 2026-12-01 | 143 | 908 | 8.9% | 10.9% |
+| 2026-12-08 | 1,074 | 4,995 | 27.6% | 33.0% |
+| 2026-12-15 | 361 | 1,372 | 12.6% | 15.7% |
+
+* Before the last week there were 30,415 components, the largest of 685, 266 and 211 bodies (405, 148 and
+  95 at 29,866 bodies in November).
+* **The stock-phrase bound changes nothing**: every figure is the same with it and without it.
+
+The parse stage of 2026-12-16, from the run's own log:
+
+| Part | Seconds | Of the stage |
+|---|---|---|
+| Parsing the week's 1,060 sources | 92.5 | 9% |
+| Planning | 5.7 | 1% |
+| **Rebuilding and uploading, three caselists** | **928.9** (230.8, 400.8, 297.3) | **90%** |
+
+The second caselist, 400.8 s, is hspolicy26 by its 365 sources.
+
+**What this says about the saving.**
+
+* Clustering hspolicy26 took 4.2 times November's 55.7 s for 1.75 times the bodies. The proposal first
+  assumed 100 to 130 s here, so its estimate of 150 to 250 s saved was too low. Some of the growth may be
+  a busier Mac: writing the table also took 4.3 times as long, for 2.2 times the rows.
+* The log does not separate clustering from the upload. If it is 60 to 85% of the 928.9 s, and a week
+  saves 65 to 80% of it, the saving is **roughly 350 to 600 s, a third to over half of the stage**.
+* That is still an estimate. Large components cost more per body and are reached more often, so a real
+  week could save less than its share of bodies suggests.
 
 ### (e) Questions for the PM
 
-1. **Go ahead, given the saving?** Recommended: yes, if block A shows a typical week reaching under 40%
-   of bodies and block B shows rebuilds are a real part of the stage. The clustering grows faster than the
-   store all season. If either fails, stop here and file what block B shows to be the larger cost.
+1. **Go ahead?** Recommended: yes. Both conditions first proposed are met: weeks reach 9 to 28% of bodies,
+   under the 40% line, and rebuilding and uploading are 90% of the stage.
 2. **Re-link every abbreviated card each week, instead of partitioning linking by cite key?**
-   Recommended: yes. Linking took 0.10 s of 305 s on the real store. Partitioning it, and storing each
-   card's placement, adds rules that can be wrong to save a tenth of a second. The spec names both, so this
-   needs a ruling.
-3. **Leave out the stock-phrase bound if it changes little?** Recommended: yes, unless block A shows it
-   lowers a week's reach by more than 5 points. Without it the rule is simpler: with it, a merge elsewhere
-   can make a dropped edge count again. The spec names the bound, so this needs a ruling.
+   Recommended: yes. Linking is 1.16 s of 247 s on the real store. Partitioning it, and storing each card's
+   placement, adds rules that can be wrong to save about a second. The spec names both, so this needs a
+   ruling.
+3. **Leave out the stock-phrase bound?** Recommended: yes. It changes no figure on the real store, and
+   without it the rule is simpler: with it, a merge elsewhere can make a dropped edge count again. The spec
+   names the bound, so this needs a ruling.
 4. **Make the state's bytes the same whichever way it was built?** Today word numbers follow the order
    words were met, so a week's state and a full rebuild's differ in bytes. Recommended: number words in
    sorted order at each write, so ac2's "byte for byte" is literal. *Prototype:* 0.24 s at 2,000 sources,
-   under 2 s estimated for hspolicy26.
+   a few seconds at most for hspolicy26.
 5. **No scheduled full rebuild?** Recommended: none. The pinned corpus test, the checks on reading and
    ac4's comparison cover the risk in (b), and the setting forces one by hand. The alternative is one full
    rebuild a month.
 6. **One full rebuild per caselist on the first run after release?** Recommended: yes. Converting the old
    state would save one slow week and add a second reader to maintain.
+7. **Keep the restored copy on the Mac until the new placement is checked on it?** Recommended: yes, then
+   delete it. Before the merge, the operator would place the 2026-12-15 week by components over it and
+   compare clusters and time with a whole clustering. That gives the real saving, and tests components of
+   685 bodies, which no synthetic store has. Another restore could take over an hour and a half at the last
+   one's rate. The data-use policy has such a copy deleted after its use, so the PM decides.
 
 ## Plan nodes
 
@@ -166,7 +193,7 @@ Stage 2 saves from.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: new bodies counted as first seen, the real component sizes measured, the proposal ruled on | NOT RUN in full | The count is fixed (`21c0a27`); `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -q -n 4 -p no:warnings tests/scripts/test_measure_rebuild_scaling.py` → `15 passed`. The sizes are operator block A; the rulings are the PM's |
+| ac1: new bodies counted as first seen, the real component sizes measured, the proposal ruled on | NOT RUN in full | The count is fixed (`21c0a27`); `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -q -n 4 -p no:warnings tests/scripts/test_measure_rebuild_scaling.py` → `15 passed`. The sizes are measured (operator block A, 2026-12-19); the rulings are still to come |
 
 ## Files changed
 
@@ -197,7 +224,7 @@ recorded for the run of 2026-12-16) and `occurrences.jsonl` (SHA-256 `a7c768ab�
 would not use. The copy has no suppression list, which a restore writes last;
 `"table_equals_the_stores": true` shows that it made no difference.
 
-Step 1, the measurement: about 5 minutes. It reads the copy, writes nothing to it, makes no network call,
+Step 1, the measurement, **run 2026-12-19, `exit 0`; the figures are in (d)**. It reads the copy, writes nothing to it, makes no network call,
 and prints counts, seconds, shares and week dates.
 
 ```bash
@@ -208,7 +235,7 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 Success: a `rebuild_seconds` line, one JSON line, `exit 0`. `"path"` says `placed from the placement
 state, 0 of N placed sources read`, and `"table_equals_the_stores"` is `true`.
 
-Step 2, delete the copy, once step 1's figures are good:
+Step 2, delete the copy, **not yet: question 7 decides when**:
 
 ```bash
 COPY="$HOME/.debate-research/components-copy-hspolicy26"
@@ -216,7 +243,7 @@ case "$COPY" in "$HOME/.debate-research/components-copy-hspolicy26") rm -rf "$CO
 rm -f /tmp/components-restore.json
 ```
 
-**B. Where the 2026-12-16 parse stage's 1,027.1 s went.** Reads that run's step lines from its log and
+**B. Where the 2026-12-16 parse stage's 1,027.1 s went. Run 2026-12-19; the figures are in (d).** Reads that run's step lines from its log and
 changes nothing. Under a minute.
 
 ```bash

@@ -15,7 +15,9 @@ of a card, a tag, a cite, a path, a school or a team.
   the store's own `occurrences.jsonl`'s, which is a check that the measured rebuild is the one the
   store was built by. With `--from-state` the cards are placed from the directory's own placement
   state, as a weekly run places them: no document is read and no body signed, so the seconds are what
-  a week pays whatever it adds (`v1-e31-t39`). `path` says whether the state was used.
+  a week pays whatever it adds (`v1-e31-t39`). The sources come from the index, so the per-source
+  files need not be there, and reading their header lines is not timed. A state the rebuild would not
+  use is refused.
 
 Both time the rebuild by phase, by wrapping each step of the placer and the clusterer: reading the
 documents, fingerprints, body words, `CutIndex`, MinHash, band pairs and Jaccard, the joins of copies,
@@ -240,6 +242,24 @@ class ReadOnlyParsedStore(LocalParsedStore):
 
     async def write_source(self, *args: object, **kwargs: object) -> None:
         raise RuntimeError("the measurement writes no per-source file")
+
+    async def read_entries(
+        self, caselist: str, version: str, *, snapshot: str | None = None
+    ) -> tuple[SourceEntry, ...]:
+        """With `from_state`, from the index, which repeats every aggregated source's header line: so a
+        copy that holds the aggregates and the state and not every per-source file can be measured."""
+        if self._from_state and snapshot is None:
+            index = await self.read_index(caselist, version)
+            if index is not None:
+                return index
+        return await super().read_entries(caselist, version, snapshot=snapshot)
+
+    async def read_document(self, caselist: str, version: str, sha256: str) -> DocumentRecord | None:
+        if self._from_state:
+            raise SystemExit(
+                "the rebuild does not use this directory's placement state; measure without --from-state"
+            )
+        return await super().read_document(caselist, version, sha256)
 
     async def read_placement_state(self, caselist: str, version: str) -> PlacementState | None:
         """The store's own state with `from_state`; without it none, so the rebuild timed is a full one."""

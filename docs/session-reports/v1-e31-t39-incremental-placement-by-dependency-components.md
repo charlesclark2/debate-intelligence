@@ -166,7 +166,7 @@ Stage 2 saves from.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: new bodies counted as first seen, the real component sizes measured, the proposal ruled on | NOT RUN in full | The count is fixed (`21c0a27`); `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -q -n 4 -p no:warnings tests/scripts/test_measure_rebuild_scaling.py` → `13 passed`. The sizes are operator block A; the rulings are the PM's |
+| ac1: new bodies counted as first seen, the real component sizes measured, the proposal ruled on | NOT RUN in full | The count is fixed (`21c0a27`); `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest -q -n 4 -p no:warnings tests/scripts/test_measure_rebuild_scaling.py` → `15 passed`. The sizes are operator block A; the rulings are the PM's |
 
 ## Files changed
 
@@ -185,31 +185,33 @@ None.
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
-**A. The real component sizes (ac1).** It restores hspolicy26 as the last run left it, because the Mac's
-own store stops at `docx-7` with 3,869 sources. The restore only reads the bucket. The measurement writes
-nothing to the copy and prints counts, seconds, shares and week dates. Not on a Wednesday.
+**A. The real component sizes (ac1).** Over a copy of hspolicy26 as the last run left it, because the
+Mac's own store stops at `docx-7` with 3,869 sources.
 
-Step 1, the restore: about 5 minutes for 9.7 GB (the cutover moved 9.1 GB in about 4.5), and 15 GB free.
+*The restore, run 2026-12-19: stopped part-way, and enough.* It fetched about 100 files a minute, where
+this report had expected five minutes for all of them. After 51 minutes the Mac slept on battery, and the
+restore ended `STORE_UNAVAILABLE` with 4,290 of 8,514 per-source files. The copy does hold what the
+measurement reads: the index (8,514 sources), the 23 weekly manifests, the state (266,862,592 bytes, as
+recorded for the run of 2026-12-16) and `occurrences.jsonl` (SHA-256 `a7c768ab…a99de`, ac4's of
+`v1-e31-t10`). So `--from-state` now reads the sources from the index, and refuses a state the rebuild
+would not use. The copy has no suppression list, which a restore writes last;
+`"table_equals_the_stores": true` shows that it made no difference.
+
+Step 1, the measurement: about 5 minutes. It reads the copy, writes nothing to it, makes no network call,
+and prints counts, seconds, shares and week dates.
 
 ```bash
 COPY="$HOME/.debate-research/components-copy-hspolicy26"
-if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif pgrep -fl 'debate-research( --json)? caselist pull'; then echo "STOP: a caselist pull is running (above)"; elif [ -e "$COPY" ]; then echo "STOP: ${COPY} exists already"; else aws sso login --profile debate-dev-evidence && cd "$HOME" && caffeinate -i env DEBATE_ENV=dev debate-research --json caselist restore-run-state --into "$COPY" --caselist hspolicy26 > /tmp/components-restore.json; echo "exit $?"; grep -oE '"(manifests|parsed_version|parsed_objects)": ("[^"]*"|[0-9]+)|"code": "[A-Z_]+"' /tmp/components-restore.json; fi
-```
-
-Success: `exit 0`, `"parsed_version": "2026.11.03-docx-9"`, `"parsed_objects"` about 8,600 or more.
-
-Step 2, the measurement, in the same window: about 5 minutes; up to 20 if it cannot use the state.
-
-```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e31-t39-incremental-placement-by-dependency-components && caffeinate -i .venv/bin/python scripts/measure_rebuild_scaling.py real --from-state --data-dir "$COPY" --caselist hspolicy26; echo "exit $?"
 ```
 
-Success: a `rebuild_seconds` line, one JSON line, `exit 0`. `"path"` should say `placed from the
-placement state, 0 of N placed sources read`, and `"table_equals_the_stores"` should be `true`.
+Success: a `rebuild_seconds` line, one JSON line, `exit 0`. `"path"` says `placed from the placement
+state, 0 of N placed sources read`, and `"table_equals_the_stores"` is `true`.
 
-Step 3, delete the copy, in the same window:
+Step 2, delete the copy, once step 1's figures are good:
 
 ```bash
+COPY="$HOME/.debate-research/components-copy-hspolicy26"
 case "$COPY" in "$HOME/.debate-research/components-copy-hspolicy26") rm -rf "$COPY" && echo "removed ${COPY}" ;; *) echo "STOP: ${COPY} is not this block's copy" ;; esac
 rm -f /tmp/components-restore.json
 ```

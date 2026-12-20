@@ -21,6 +21,7 @@ import asyncio
 import hashlib
 import json
 import re
+import shutil
 import sys
 from collections import Counter
 from pathlib import Path
@@ -193,6 +194,32 @@ def test_from_state_places_from_the_stores_state_and_counts_the_same(
     for counts in (full, placed):
         del counts["components"]["seconds"]
     assert placed["components"] == full["components"]
+
+
+def test_from_state_needs_no_per_source_file(
+    built_store: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A copy whose restore stopped part-way still holds the aggregates and the state, which are enough."""
+    monkeypatch.setattr(script, "default_ellipsis_markers", lambda: script.SYNTHETIC_MARKERS)
+    whole = counted(built_store, capsys, "--from-state")
+    directory = built_store / "parsed" / script.SYNTHETIC_CASELIST / script.SYNTHETIC_PARSER_VERSION
+    shutil.rmtree(directory / "sha256")
+
+    part = counted(built_store, capsys, "--from-state")
+
+    assert part["path"] == ["placed from the placement state, 0 of 24 placed sources read"]
+    assert part["table_equals_the_stores"] is True
+    for counts in (whole, part):
+        del counts["components"]["seconds"]
+    assert part["components"] == whole["components"]
+
+
+def test_from_state_refuses_a_state_the_rebuild_would_not_use(built_store: Path) -> None:
+    # Stamped under the synthetic markers, read under the default ones: the rebuild would be a full one.
+    with pytest.raises(SystemExit, match="the rebuild does not use this directory's placement state"):
+        script.main(
+            ["real", "--from-state", "--data-dir", str(built_store), "--caselist", script.SYNTHETIC_CASELIST]
+        )
 
 
 def test_synthetic_mode_prints_one_line_per_size(capsys: pytest.CaptureFixture[str]) -> None:

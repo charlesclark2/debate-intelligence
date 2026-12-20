@@ -410,9 +410,13 @@ def test_index_stage_builds_and_publishes_nothing_when_the_store_has_not_changed
     assert world.bucket.puts == puts, "nothing was uploaded"
 
 
-def test_index_stage_replaces_a_format_three_index_though_no_store_changed(world: World) -> None:
+@pytest.mark.parametrize("restored", [True, False], ids=["as the cloud run restores it", "its files here"])
+def test_index_stage_replaces_a_format_three_index_though_no_store_changed(
+    world: World, restored: bool
+) -> None:
     """The first weekly run on the build that writes format 4 (the PM's ruling Q7 of 2026-12-19): what
-    current.json names was built from these very stores, as format 3's gzip object, and is replaced."""
+    current.json names was built from these very stores, as format 3's gzip object, and is replaced.
+    The cloud run has only its manifest, restored from the bucket; a Mac has the files too."""
     first = world.refresh()
     assert first.counts is not None
     built = world.out / first.counts.index_id
@@ -460,6 +464,10 @@ def test_index_stage_replaces_a_format_three_index_though_no_store_changed(world
         (SEARCH_INDEX_POINTER_KEY, world.root / "format-three-current.json"),
     ):
         asyncio.run(world.bucket.inner.put_file(key, path))
+    if restored:
+        for name in ("search-index.sqlite", "search-index.sqlite.gz"):
+            (directory / name).unlink()
+        (directory / RESTORED_INDEX_MARKER).write_text("invented", encoding="utf-8")
 
     second = world.refresh()
 

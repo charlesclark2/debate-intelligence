@@ -306,6 +306,19 @@ def test_search_index_publish_refuses_an_object_the_manifest_does_not_record(
     assert recording.puts == []
 
 
+def test_search_index_publish_refuses_a_whole_object_under_another_digest_before_uploading(
+    tmp_path: Path, bucket: S3EvidenceObjectStore
+) -> None:
+    built = build(tmp_path, "Invented growth always ends badly")
+    other = built.manifest.published_object.model_copy(update={"sha256": "b" * 64})
+    manifest = built.manifest.model_copy(update={"zstd_object": other})
+    (built.directory / SEARCH_INDEX_MANIFEST_NAME).write_bytes(manifest.to_json_bytes())
+    recording = RecordingStore(bucket)
+    with pytest.raises(SearchIndexFilesDamaged, match="is not the file its manifest records"):
+        asyncio.run(publisher(recording).publish(built.directory))
+    assert recording.puts == []
+
+
 def recorded_as(built: BuiltSearchIndex, compressed: bytes) -> None:
     """`compressed` in place of `built`'s object, its size and digest written into the manifest."""
     (built.directory / SEARCH_INDEX_ZSTD_NAME).write_bytes(compressed)

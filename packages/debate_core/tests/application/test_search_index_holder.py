@@ -308,6 +308,27 @@ def test_an_object_whose_digest_is_not_the_pointers_is_refused_and_deleted(
     assert files_in(tmp_path / "tub-index") == []
 
 
+def test_a_whole_object_under_another_digest_is_refused(
+    make_holder: Callable[..., SearchIndexHolder],
+    bucket: InMemorySearchIndexSource,
+    first_index: PublishedIndex,
+    tmp_path: Path,
+) -> None:
+    """Right size, a whole frame, the right file inside, and not the bytes the pointer names: the
+    object's sha256 is the function's only tie to what the publish checked, so it alone decides."""
+    named = hashlib.sha256(b"another object of the same size").hexdigest()
+    recorded = first_index.manifest.published_object.model_copy(update={"sha256": named})
+    manifest_bytes = first_index.manifest.model_copy(update={"zstd_object": recorded}).to_json_bytes()
+    bucket.publish(first_index)
+    bucket.objects[first_index.manifest_key] = manifest_bytes
+    manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
+    bucket.write_pointer(repointed(first_index, manifest_sha256=manifest_sha256, object_sha256=named))
+    holder = make_holder()
+
+    assert refusal_of(holder) is SearchIndexRefusal.OBJECT_DIGEST_MISMATCH
+    assert files_in(tmp_path / "tub-index") == []
+
+
 @pytest.mark.parametrize("off_by", [-1, 1], ids=["a byte short", "a byte over"])
 def test_an_object_that_decompresses_to_another_size_is_refused(
     make_holder: Callable[..., SearchIndexHolder],

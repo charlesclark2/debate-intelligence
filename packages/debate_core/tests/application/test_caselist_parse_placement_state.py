@@ -589,6 +589,29 @@ def test_a_body_with_a_place_that_cannot_be_its_own_makes_the_state_unreadable(
     in_a_world(test)
 
 
+def test_a_group_named_throughout_by_its_larger_member_makes_the_state_unreadable() -> None:
+    async def test(world: PlacementWorld) -> None:
+        world.add("two", (Card(0, " ".join(X)), Card(3, " ".join([*X, "coda"]))), week=0)
+        await world.run()
+        stored = await world.store.read_placement_state(CASELIST, PARSER_VERSION)
+        assert stored is not None
+        larger = max(stored.bodies)
+        renamed = {
+            one: dataclasses.replace(body, cluster=larger, component=larger)
+            for one, body in stored.bodies.items()
+        }
+        assert len(renamed) == 2
+        world.state_path.unlink()
+        await world.store.write_placement_state(
+            CASELIST, PARSER_VERSION, dataclasses.replace(stored, bodies=renamed)
+        )
+
+        with pytest.raises(UnreadablePlacementState):
+            await world.store.read_placement_state(CASELIST, PARSER_VERSION)
+
+    in_a_world(test)
+
+
 def test_a_state_of_another_layout_is_unreadable() -> None:
     async def test(world: PlacementWorld) -> None:
         week_one(world)

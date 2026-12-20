@@ -25,7 +25,10 @@ from hypothesis import strategies as st
 
 import debate_core.evidence.placed_components as placed_components
 from debate_core.evidence.near_duplicates import (
+    LSH_BANDS,
+    LSH_ROWS_PER_BAND,
     MAX_CONTAINER_CLUSTERS,
+    MINHASH_PERMUTATIONS,
     SHORT_BODY_SHINGLES,
     BodyWords,
     CutIndex,
@@ -304,6 +307,18 @@ def test_a_new_short_body_joins_the_components_of_all_that_open_and_close_like_i
     assert store.clusters() == {"p": "p", "q": "q", "r": "r"}
 
 
+@pytest.mark.parametrize("cut_first", [True, False])
+def test_the_longest_short_body_depends_on_all_that_open_and_close_like_it(cut_first: bool) -> None:
+    """59 shingles is short and 60 is not."""
+    for length, component in ((SHORT_BODY_SHINGLES + 3, "p"), (SHORT_BODY_SHINGLES + 4, "r")):
+        cut = passage(31, length)
+        weeks = [named(r=cut), named(p=[*cut[:5], *passage(32, 80), *cut[-5:]])]
+
+        store = placed(*(weeks if cut_first else reversed(weeks)))
+
+        assert store.components()["r"] == component
+
+
 def test_a_larger_new_body_holding_a_stored_one_reaches_it_and_a_smaller_one_held() -> None:
     """Each direction of containment, with bodies too unlike in size for any band to pair them."""
     long = passage(21, 900)
@@ -359,3 +374,20 @@ def test_a_shingle_is_found_only_where_a_word_begins() -> None:
 
     assert not has(across, shingle)
     assert has(across + shingle, shingle)
+    fewer = array("I", [1] * 3).tobytes()
+    assert has(fewer, fewer)
+    assert not has(shingle, fewer), "a body of five words has no shingle of three"
+
+
+def test_a_new_and_a_stored_body_are_paired_by_any_one_band() -> None:
+    """Signatures that agree on the four values of one band alone, each band in turn, and on three of
+    them; a body with no words has no signature and is paired with nothing."""
+    signature = array("I", range(MINHASH_PERMUTATIONS))
+    paired = placed_components._paired_by_bands  # pyright: ignore[reportPrivateUsage]
+    for band in range(LSH_BANDS):
+        other = array("I", range(1000, 1000 + MINHASH_PERMUTATIONS))
+        at = slice(band * LSH_ROWS_PER_BAND, (band + 1) * LSH_ROWS_PER_BAND)
+        other[at] = signature[at]
+        assert paired(["new"], ["old", "empty"], {"new": signature, "old": other}) == [("new", "old")]
+        other[at.start] += 1
+        assert paired(["new"], ["old"], {"new": signature, "old": other}) == []

@@ -32,7 +32,7 @@ from debate_core.evidence.near_duplicates import BodyWords, NearDuplicateThresho
 from debate_core.evidence.placed_components import place_bodies
 
 PINNED: Final = {
-    "card-fingerprint-v4": "ac159324267e94569330b0da93a4f0baef3f470723774c6ab7cd6062ca50b702",
+    "card-fingerprint-v4": "62ccbe668e00d4ae49f3600fbba954bb7cde344a94536b87d18d3b8eb921c897",
 }
 
 WORDS: Final = tuple(f"invented{number}" for number in range(500))
@@ -81,6 +81,10 @@ def corpus() -> tuple[tuple[str, str], ...]:
         # A cut of 28 to 35 of its one holder's 296 shingles, 0.095 to 0.118.
         holder = words(1600 + number, 300)
         texts += [holder, holder[100 : 132 + number]]
+        # Copies of copies, each a little further along: the first and the last share nothing, so which
+        # of them join depends on the order they are tried in.
+        moving = words(1700 + number, 260)
+        texts += [moving[start : start + 100] for start in (0, 10, 18, 28, 34, 44, 53, 63, 70, 80, 90)]
         # A second body holding a cut, and one that holds two passages.
         texts.append([*words(2000 + number, 40), *source[150:200], *words(3000 + number, 40)])
         texts.append([*source[500:600], *source[800:900]])
@@ -91,6 +95,18 @@ def corpus() -> tuple[tuple[str, str], ...]:
         for other in range(holders):
             middle = words(5000 + 100 * holders + other, 70)
             texts.append([*short[:6], *middle, *short[-6:]])
+    # A cut of 28 words and its one holder, for each way one word may differ: changed, split, run
+    # together, dropped, added; and two words changed, which is one too many.
+    for number in range(6):
+        holder = words(7000 + number, 150)
+        one, two = holder[64:66]
+        middle = (["x", two], ["x", "y", two], ["xy"], [two], [one, "x", two], ["x", "y"])[number]
+        texts += [holder, [*holder[50:64], *middle, *holder[66:78]]]
+    # One word dropped, and one added, with the fewest words after it that are enough.
+    holder = words(7100, 150)
+    texts += [holder, [*holder[50:72], *holder[73:78]]]
+    holder = words(7101, 150)
+    texts += [holder, [*holder[50:73], "x", *holder[73:78]]]
     texts += [words(6000, length) for length in (1, 3, 4, 5, 6)]
     spelled = [" ".join(text) for text in texts]
     # Words as a file has them: capitals, punctuation, and a word broken across a line.

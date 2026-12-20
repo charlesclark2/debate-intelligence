@@ -15,28 +15,37 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import itertools
 import json
 import logging
 import sqlite3
 import tempfile
+from array import array
 from collections.abc import Awaitable, Callable, Coroutine
+from datetime import date
 from pathlib import Path
 from typing import Final
 
 import pytest
 
+import debate_core.application.caselist_card_stats as card_stats
 import debate_core.evidence.near_duplicates as near_duplicates
+import debate_core.evidence.placed_components as placed_components
+from debate_core.application.caselist_card_stats import placement_rules
 from debate_core.application.caselist_parse import FullRebuildReason
 from debate_core.application.ports.placement_state import (
     PLACEMENT_STATE_NAME,
+    PlacedBody,
     PlacementState,
     UnreadablePlacementState,
 )
 from debate_core.domain.debate_files import CardCompleteness
 from debate_core.evidence.fingerprints import FINGERPRINT_VERSION, fingerprint_text
+from debate_core.evidence.near_duplicates import NearDuplicateThresholds
 
 from .placement_world import (
     CASELIST,
+    MARKERS,
     PARSER_VERSION,
     PROFILE_VERSION,
     SCHOOL,
@@ -298,6 +307,7 @@ async def _stopped_elsewhere(world: PlacementWorld) -> None:
             FullRebuildReason.VERSIONS_DIFFER,
         ),
         ("other rules", _replaced(rules="0" * 64), FullRebuildReason.RULES_DIFFER),
+        ("another month", _replaced(month="2026-11"), FullRebuildReason.MONTHLY),
         (
             "a digest the directory lacks",
             _sources(
@@ -348,6 +358,64 @@ def test_anything_but_a_matching_readable_state_is_a_full_rebuild_that_writes_a_
         )
 
     in_a_world(test)
+
+
+def test_the_first_rebuild_of_a_month_is_a_full_one_and_the_rest_are_not(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The PM's ruling of 2026-12-19, item 5: one scheduled full rebuild per caselist per month. By the
+    calendar (UTC), so a year's change is a month's, and a state written part-way through a month by a
+    run placed from the state is as good as the full rebuild's until the month ends."""
+
+    async def test(world: PlacementWorld) -> None:
+        week_one(world)
+        caplog.set_level(logging.INFO)
+        ways: list[str] = []
+        for today in ("2026-12-01", "2026-12-08", "2026-12-31", "2027-01-01", "2027-01-31", "2028-01-03"):
+            caplog.clear()
+            world.today = date.fromisoformat(today)
+            await world.run()
+            (line,) = rebuild_lines(caplog.records)
+            ways.append(line.split(": ", 1)[1].split(",")[0])
+            assert world.written_with_the_state() == await world.rebuilt_in_full()
+
+        from_state = "placed from the placement state"
+        assert ways == [
+            "rebuilt in full (NO_STATE)",
+            from_state,
+            from_state,
+            "rebuilt in full (MONTHLY)",
+            from_state,
+            "rebuilt in full (MONTHLY)",
+        ]
+
+    in_a_world(test)
+
+
+def test_each_limit_and_threshold_is_in_the_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The state holds clusters, so a state made under another limit is not used."""
+    digests = {placement_rules(MARKERS, NearDuplicateThresholds())}
+    digests.add(placement_rules(("...",), NearDuplicateThresholds()))
+    digests.add(placement_rules(MARKERS, NearDuplicateThresholds(jaccard=0.7)))
+    digests.add(placement_rules(MARKERS, NearDuplicateThresholds(containment=0.7)))
+    limits = (
+        "LSH_BANDS",
+        "LSH_ROWS_PER_BAND",
+        "MAX_CONTAINER_CLUSTERS",
+        "MIN_ANCHOR_WORDS",
+        "MIN_CUT_SHARE",
+        "MIN_OVERLAP_SHARE",
+        "MINHASH_PERMUTATIONS",
+        "MINHASH_SEED",
+        "SHINGLE_SIZE",
+        "SHORT_BODY_SHINGLES",
+    )
+    for limit in limits:
+        with monkeypatch.context() as patch:
+            patch.setattr(card_stats, limit, 999)
+            digests.add(placement_rules(MARKERS, NearDuplicateThresholds()))
+
+    assert len(digests) == 4 + len(limits)
 
 
 def test_the_setting_off_rebuilds_in_full_and_still_writes_a_new_state(
@@ -421,9 +489,21 @@ def _a_short_signature(stored: PlacementState) -> PlacementState:
     return dataclasses.replace(stored, bodies={**stored.bodies, fingerprint: short})
 
 
+def _a_body_no_card_has(stored: PlacementState) -> PlacementState:
+    return dataclasses.replace(
+        stored,
+        bodies={**stored.bodies, "f" * 64: PlacedBody(array("I"), None, "f" * 64, "f" * 64, 0)},
+    )
+
+
 @pytest.mark.parametrize(
     "change",
-    [_without_a_body, _a_word_outside_the_vocabulary, _a_short_signature],
+    [
+        _without_a_body,
+        _a_word_outside_the_vocabulary,
+        _a_short_signature,
+        _a_body_no_card_has,
+    ],
     ids=lambda one: one.__name__,
 )
 def test_a_state_that_does_not_hold_together_is_unreadable_and_rebuilt_in_full(
@@ -441,6 +521,70 @@ def test_a_state_that_does_not_hold_together_is_unreadable_and_rebuilt_in_full(
         assert "rebuilt in full (UNREADABLE)" in line
         assert len(world.store.documents_read) == 3
         assert world.written() == await world.at_start()
+
+    in_a_world(test)
+
+
+@pytest.mark.parametrize(
+    ("place", "readable"),
+    [
+        ({}, True),
+        ({"cluster": "absent"}, False),
+        ({"cluster": "itself"}, True),  # a smaller cluster than it was, and still a cluster
+        ({"cluster": "apart"}, False),
+        ({"component": "absent"}, False),
+        ({"component": "itself"}, False),
+        ({"component": "apart"}, False),
+        ({"cluster": "itself", "component": "itself"}, True),
+        ({"cluster": "apart", "component": "itself"}, False),
+        ({"shingles": 0}, False),
+        ({"shingles": 1}, True),
+        ({"shingles": "as many as it can have"}, True),
+        ({"shingles": "one too many"}, False),
+    ],
+)
+def test_a_body_with_a_place_that_cannot_be_its_own_makes_the_state_unreadable(
+    place: dict[str, object], readable: bool
+) -> None:
+    """Two copies of 100 and 101 words, one cluster, and a body of other words, a cluster apart. The
+    larger copy is given another place. A cluster or component that is not there, that is named by one of
+    its larger members, or that reaches into another component is refused, and so is a shingle count no
+    body of those words has (four fewer than its words, at most)."""
+
+    async def test(world: PlacementWorld) -> None:
+        copies = (" ".join(X), " ".join([*X, "coda"]))
+        smaller, larger = sorted(copies, key=fingerprint_text)
+        apart = next(
+            text
+            for text in (" ".join(passage(seed, 60)) for seed in itertools.count(700))
+            if fingerprint_text(text) < fingerprint_text(larger)
+        )
+        world.add("three", (Card(0, smaller), Card(3, larger), Card(6, apart)), week=0)
+        await world.run()
+        stored = await world.store.read_placement_state(CASELIST, PARSER_VERSION)
+        assert stored is not None
+        itself, body = fingerprint_text(larger), stored.bodies[fingerprint_text(larger)]
+        assert body.cluster == body.component == fingerprint_text(smaller)
+        most = len(larger.split()) - 4
+        values = {
+            "absent": "0" * 64,
+            "itself": itself,
+            "apart": fingerprint_text(apart),
+            "as many as it can have": most,
+            "one too many": most + 1,
+        }
+        changed = {key: values.get(str(value), value) for key, value in place.items()}
+        world.state_path.unlink()
+        bodies = {**stored.bodies, itself: dataclasses.replace(body, **changed)}  # type: ignore[arg-type]
+        await world.store.write_placement_state(
+            CASELIST, PARSER_VERSION, dataclasses.replace(stored, bodies=bodies)
+        )
+
+        if readable:
+            assert await world.store.read_placement_state(CASELIST, PARSER_VERSION) is not None
+        else:
+            with pytest.raises(UnreadablePlacementState):
+                await world.store.read_placement_state(CASELIST, PARSER_VERSION)
 
     in_a_world(test)
 
@@ -503,5 +647,34 @@ def test_a_week_signs_only_its_new_bodies(monkeypatch: pytest.MonkeyPatch) -> No
 
         assert len(signed) == 1
         assert world.written() == await world.at_start()
+
+    in_a_world(test)
+
+
+def test_a_week_clusters_only_the_bodies_its_new_ones_reach(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The point of keeping each body's component. X, its cut and Y are one component, the two other
+    passages one each: a week with a copy of X clusters those three and the copy, and a week with
+    nothing new clusters nothing."""
+    indexed: list[set[str]] = []
+
+    class Recorded(near_duplicates.CutIndex):
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+            indexed.append(set(self.fingerprints))
+
+    async def test(world: PlacementWorld) -> None:
+        week_one(world)
+        await world.run()
+        copy = " ".join([*X, "coda"])
+        world.add("fourth", (Card(0, copy),), week=1)
+        monkeypatch.setattr(placed_components, "CutIndex", Recorded)
+
+        await world.run()
+        assert indexed == [{fingerprint_text(text) for text in (" ".join(X), Y, CUT, copy)}]
+        await world.run()
+        assert len(indexed) == 1
+
+        monkeypatch.undo()
+        assert world.written_with_the_state() == await world.rebuilt_in_full()
 
     in_a_world(test)

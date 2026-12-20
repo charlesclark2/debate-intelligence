@@ -50,6 +50,7 @@ __all__ = [
     "InMemorySearchIndexSource",
     "PublishedIndex",
     "format_one_index",
+    "format_three_index",
     "format_two_index",
     "published_index",
 ]
@@ -80,6 +81,12 @@ class PublishedIndex:
     @property
     def object_key(self) -> str:
         return index_object_key(self.index_id, SEARCH_INDEX_GZIP_NAME)
+
+    @property
+    def sqlite(self) -> bytes:
+        """The SQLite file the object holds, decompressed by neither the holder nor its adapter."""
+        compressed = self.objects[self.object_key]
+        return gzip.decompress(compressed)
 
     def with_object(self, compressed: bytes) -> PublishedIndex:
         """This index with another gzip object in place of its own, the pointer and manifest unchanged."""
@@ -164,6 +171,24 @@ def published_index(
             index_object_key(index_id, SEARCH_INDEX_GZIP_NAME): compressed,
         },
     )
+
+
+def format_three_index(sqlite: bytes) -> bytes:
+    """The format 3 file of the same rows as `sqlite`: only its version differs (`v1-e39-t33`)."""
+    connection = sqlite3.connect(":memory:", isolation_level=None)
+    try:
+        connection.deserialize(sqlite)
+        for statement in (
+            "BEGIN",
+            "UPDATE index_info SET value = '3' WHERE key = 'format_version'",
+            "PRAGMA user_version = 3",
+            "COMMIT",
+            "VACUUM",
+        ):
+            connection.execute(statement)
+        return connection.serialize()
+    finally:
+        connection.close()
 
 
 def format_two_index(sqlite: bytes) -> bytes:

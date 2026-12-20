@@ -14,7 +14,6 @@ Every value is synthetic: invented tags, cites, words and the caselist slug `hsl
 
 from __future__ import annotations
 
-import gzip
 import hashlib
 import logging
 import random
@@ -37,10 +36,16 @@ from debate_core.application.search_index_holder import (
     SearchIndexUnavailable,
 )
 from debate_core.domain.evidence_search import SearchPage
+from debate_core.domain.search_index import SEARCH_INDEX_FORMAT_VERSION
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
 from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
-from debate_core.testing.search_index import InMemorySearchIndexSource, PublishedIndex, published_index
+from debate_core.testing.search_index import (
+    InMemorySearchIndexSource,
+    PublishedIndex,
+    format_three_index,
+    published_index,
+)
 
 HOLDER_LOGGER: Final = "debate_core.application.search_index_holder"
 START: Final = datetime(2026, 11, 2, 15, 0, tzinfo=UTC)
@@ -181,8 +186,10 @@ def document(doc_id: int, words: str) -> SearchDocument:
     )
 
 
-def published(directory: Path, *documents: SearchDocument) -> tuple[PublishedIndex, int]:
-    """An index of `documents`, published in memory, and its SQLite file's size as written."""
+def published(
+    directory: Path, *documents: SearchDocument, version: int = SEARCH_INDEX_FORMAT_VERSION
+) -> tuple[PublishedIndex, int]:
+    """An index of `documents`, published in memory in format 3 or 4, and its SQLite file's size."""
     directory.mkdir()
     path = directory / "search-index.sqlite"
     sink = SqliteSearchIndexWriter().create(path)
@@ -190,7 +197,10 @@ def published(directory: Path, *documents: SearchDocument) -> tuple[PublishedInd
         sink.add(one)
     sink.finish()
     sqlite = path.read_bytes()
-    return published_index(sqlite, documents_by_store={"hsld26": len(documents)}), len(sqlite)
+    if version == 3:
+        sqlite = format_three_index(sqlite)
+    stores = {"hsld26": len(documents)}
+    return published_index(sqlite, documents_by_store=stores, format_version=version), len(sqlite)
 
 
 @pytest.fixture
@@ -260,7 +270,7 @@ def test_a_cold_load_logs_its_time_its_file_and_object_bytes_and_the_directory_t
 ) -> None:
     index, sqlite_bytes = published(tmp_path / "first", document(1, "zephyr granite"))
     object_bytes = len(index.objects[index.object_key])
-    assert len(gzip.decompress(index.objects[index.object_key])) == sqlite_bytes
+    assert len(index.sqlite) == sqlite_bytes
     bucket.publish(index)
     timings.set(manifest=0.5, first_byte=0.5, open_file=0.25, search=0.042)
     holder = make_holder()
@@ -277,7 +287,7 @@ def test_a_cold_load_logs_its_time_its_file_and_object_bytes_and_the_directory_t
         (
             logging.INFO,
             f"search index {index.index_id} load parts: manifest 500 ms, reading the object 500 ms, "
-            "gunzip 0 ms, object sha256 0 ms, file sha256 0 ms, file writes 0 ms, open 250 ms",
+            "unzstd 0 ms, object sha256 0 ms, file writes 0 ms, open 250 ms",
         ),
         (logging.INFO, "search answered in 42 ms"),
     ]
@@ -318,7 +328,7 @@ def test_at_a_replacement_the_directory_total_is_the_peak_both_files_before_the_
         (
             logging.INFO,
             f"search index {second.index_id} load parts: manifest 500 ms, reading the object 1250 ms, "
-            "gunzip 0 ms, object sha256 0 ms, file sha256 0 ms, file writes 0 ms, open 250 ms",
+            "unzstd 0 ms, object sha256 0 ms, file writes 0 ms, open 250 ms",
         ),
         (logging.INFO, f"search index {first.index_id} closed and deleted"),
         (logging.INFO, "search answered in 10 ms"),
@@ -372,7 +382,7 @@ def test_a_lease_that_only_reads_a_card_logs_no_search_time(
 #
 # Each step of a load takes its own rate on the test's timer, per byte it handles: the bucket per
 # byte it sends, each sha256 per byte it is given, the inflater per byte it gives out, the file per
-# byte written. The object's hash sees the gzip bytes and the file's hash the SQLite bytes, so a
+# byte written. The object's hash sees the compressed bytes, and nothing hashes the file, so a
 # figure booked to the wrong step shows as a wrong number, never as a coincidence.
 
 MANIFEST_SECONDS: Final = 0.04
@@ -475,13 +485,16 @@ def ms(seconds: float) -> str:
 
 
 @pytest.mark.usefixtures("timed_steps")
+@pytest.mark.parametrize(("version", "step"), [(4, "unzstd"), (3, "gunzip")])
 def test_first_search_load_parts_give_each_steps_time_on_a_line_after_the_load_line(
+    version: int,
+    step: str,
     make_holder: Callable[[], SearchIndexHolder],
     bucket: TimedBucket,
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    index, sqlite_bytes = published(tmp_path / "first", document(1, invented_words(4000)))
+    index, sqlite_bytes = published(tmp_path / "first", document(1, invented_words(4000)), version=version)
     object_bytes = len(index.objects[index.object_key])
     assert object_bytes > 3 * 4096, "the object spans several reads of the in-memory bucket"
     bucket.publish(index)
@@ -491,7 +504,6 @@ def test_first_search_load_parts_give_each_steps_time_on_a_line_after_the_load_l
         reading,
         sqlite_bytes * INFLATE_PER_BYTE,
         object_bytes * HASH_PER_BYTE,
-        sqlite_bytes * HASH_PER_BYTE,
         sqlite_bytes * WRITE_PER_BYTE,
         OPEN_SECONDS,
     )
@@ -509,9 +521,8 @@ def test_first_search_load_parts_give_each_steps_time_on_a_line_after_the_load_l
         (
             logging.INFO,
             f"search index {index.index_id} load parts: manifest {ms(parts[0])} ms, "
-            f"reading the object {ms(parts[1])} ms, gunzip {ms(parts[2])} ms, "
-            f"object sha256 {ms(parts[3])} ms, file sha256 {ms(parts[4])} ms, "
-            f"file writes {ms(parts[5])} ms, open {ms(parts[6])} ms",
+            f"reading the object {ms(parts[1])} ms, {step} {ms(parts[2])} ms, "
+            f"object sha256 {ms(parts[3])} ms, file writes {ms(parts[4])} ms, open {ms(parts[5])} ms",
         ),
         (logging.INFO, "search answered in 15 ms"),
     ]

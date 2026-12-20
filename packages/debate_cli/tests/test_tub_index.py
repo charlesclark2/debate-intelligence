@@ -219,7 +219,7 @@ def test_tub_index_build_writes_one_directory_under_the_data_directory(parsed: P
     assert sorted(path.name for path in directory.iterdir()) == [
         "manifest.json",
         "search-index.sqlite",
-        "search-index.sqlite.gz",
+        "search-index.sqlite.zst",
     ]
     assert (manifest["counts"]["documents"], manifest["parser_version"]) == (1, PARSER)
     with sqlite3.connect(directory / "search-index.sqlite") as connection:
@@ -325,7 +325,7 @@ def test_tub_index_build_gives_a_camp_occurrence_the_openev_id_its_release_manif
 
     assert result.exit_code == ExitCode.OK, result.stdout
     data = envelope_of(result)["data"]
-    assert data["manifest"]["format_version"] == 3
+    assert data["manifest"]["format_version"] == 4
     with sqlite3.connect(Path(data["directory"]) / "search-index.sqlite") as connection:
         assert connection.execute("SELECT caselist, openev_id FROM occurrences").fetchall() == [
             ("openev", 4021)
@@ -365,7 +365,7 @@ def test_tub_index_publish_writes_the_dev_bucket_pointer_last(parsed: Path, buck
     data = envelope_of(result)["data"]
     index_id = data["index_id"]
     assert data["written"] == [
-        f"reports/tub/search/{index_id}/search-index.sqlite.gz",
+        f"reports/tub/search/{index_id}/search-index.sqlite.zst",
         f"reports/tub/search/{index_id}/manifest.json",
         "reports/tub/search/current.json",
     ]
@@ -627,7 +627,7 @@ def versions_in(client: S3Client, bucket: str) -> dict[str, int]:
 
 def published_whole(index_id: str, times: int = 1) -> dict[str, int]:
     return {
-        f"reports/tub/search/{index_id}/search-index.sqlite.gz": times,
+        f"reports/tub/search/{index_id}/search-index.sqlite.zst": times,
         f"reports/tub/search/{index_id}/manifest.json": times,
         "reports/tub/search/current.json": times,
     }

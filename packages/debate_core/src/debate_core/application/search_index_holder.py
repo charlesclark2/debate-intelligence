@@ -184,6 +184,8 @@ class SearchIndexRefusal(StrEnum):
     INDEX_DIGEST_MISMATCH = "INDEX_DIGEST_MISMATCH"
     """The file the object inflates to, or its size, is not the one the pointer and the manifest name."""
 
+    INDEX_SIZE_MISMATCH = "INDEX_SIZE_MISMATCH"
+
     UNREADABLE_INDEX = "UNREADABLE_INDEX"
     """The file checks out, and the reader still refuses it, or it is another format than its manifest's."""
 

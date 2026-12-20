@@ -55,10 +55,10 @@ from debate_core.application.search_index_refresh import (
 )
 from debate_core.domain.caselist import Event
 from debate_core.domain.search_index import (
-    SEARCH_INDEX_GZIP_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
     SEARCH_INDEX_PREFIX,
+    SEARCH_INDEX_ZSTD_NAME,
     SearchIndexManifest,
     SearchIndexPointer,
 )
@@ -216,9 +216,9 @@ def record_key(index_id: str) -> str:
 
 
 def published_once(index_id: str) -> dict[str, int]:
-    """A first publish: the gzip object, the manifest and the pointer, each put once."""
+    """A first publish: the compressed object, the manifest and the pointer, each put once."""
     return {
-        key(index_id, SEARCH_INDEX_GZIP_NAME): 1,
+        key(index_id, SEARCH_INDEX_ZSTD_NAME): 1,
         key(index_id, SEARCH_INDEX_MANIFEST_NAME): 1,
         SEARCH_INDEX_POINTER_KEY: 1,
     }
@@ -385,7 +385,7 @@ def test_index_refresh_a_different_index_is_published_as_before_and_records_noth
     assert world.pointer().index_id == second
     assert world.versions() == {
         **published_once(first),
-        key(second, SEARCH_INDEX_GZIP_NAME): 1,
+        key(second, SEARCH_INDEX_ZSTD_NAME): 1,
         key(second, SEARCH_INDEX_MANIFEST_NAME): 1,
         SEARCH_INDEX_POINTER_KEY: 2,
     }
@@ -530,7 +530,7 @@ def test_index_refresh_record_is_never_read_by_the_function_which_loads_the_inde
     assert read == [
         SEARCH_INDEX_POINTER_KEY,
         key(index_id, SEARCH_INDEX_MANIFEST_NAME),
-        key(index_id, SEARCH_INDEX_GZIP_NAME),
+        key(index_id, SEARCH_INDEX_ZSTD_NAME),
     ]
 
 

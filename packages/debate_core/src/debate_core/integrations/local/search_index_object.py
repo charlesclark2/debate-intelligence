@@ -12,7 +12,9 @@ from typing import Final
 
 from debate_core.application.ports.search_index_object import SearchIndexObjectDecoder, UnreadableIndexObject
 
-__all__ = ["GzipObjectDecoder", "object_decoder"]
+__all__ = ["ZSTD_LEVEL", "GzipObjectDecoder", "object_decoder"]
+
+ZSTD_LEVEL: Final = 9
 
 _PIECE: Final = 1024 * 1024
 """The most one step decompresses to, so a small object that grows without end is met a piece at a time."""

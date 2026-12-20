@@ -58,9 +58,9 @@ from debate_core.domain.caselist import Event, SourceFormat, SourceOrigin
 from debate_core.domain.debate_files import CardCompleteness, FileImportProvenance, ParsedCard, ParsedDocument
 from debate_core.domain.search_index import (
     SEARCH_INDEX_FORMAT_VERSION,
-    SEARCH_INDEX_GZIP_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
+    SEARCH_INDEX_ZSTD_NAME,
     SQLITE_FEATURE_CEILING,
     IndexCounts,
     IndexFile,
@@ -134,7 +134,8 @@ def manifest(
             unattributed_representatives=0,
         ),
         sqlite_file=IndexFile(name="search-index.sqlite", bytes=40_000, sha256=sqlite_sha),
-        gzip_object=IndexFile(name="search-index.sqlite.gz", bytes=12_000, sha256=sha(f"gzip {sqlite_sha}")),
+        zstd_level=9,
+        zstd_object=IndexFile(name="search-index.sqlite.zst", bytes=12_000, sha256=sha(f"zstd {sqlite_sha}")),
     )
 
 
@@ -146,8 +147,8 @@ def current_of(documents: Mapping[str, int]) -> CurrentSearchIndex:
         index_id=held.index_id,
         manifest_key=index_object_key(held.index_id, SEARCH_INDEX_MANIFEST_NAME),
         manifest_sha256=sha("manifest bytes"),
-        object_key=index_object_key(held.index_id, SEARCH_INDEX_GZIP_NAME),
-        object_sha256=held.gzip_object.sha256,
+        object_key=index_object_key(held.index_id, SEARCH_INDEX_ZSTD_NAME),
+        object_sha256=held.published_object.sha256,
         sqlite_sha256=held.sqlite_file.sha256,
     )
     return CurrentSearchIndex(pointer=pointer, manifest=held)

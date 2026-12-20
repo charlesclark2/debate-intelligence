@@ -11,7 +11,6 @@ and a phone's, is in `browser/test_search_pages_in_chromium.py`.
 
 from __future__ import annotations
 
-import gzip
 import html
 import logging
 import re
@@ -215,7 +214,7 @@ def test_a_prefix_under_three_letters_is_refused_with_a_message_and_no_record(st
 
 def _publish_format_one(world: Any) -> None:
     """Publish the world's corpus as the format 1 index the function serves until the first format 2."""
-    format_one = format_one_index(gzip.decompress(world.index_source.objects[world.index.object_key]))
+    format_one = format_one_index(world.index.sqlite)
     world.index_source.publish(
         published_index(
             format_one,

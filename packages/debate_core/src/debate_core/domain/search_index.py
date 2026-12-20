@@ -54,6 +54,9 @@ __all__ = [
     "READABLE_SEARCH_INDEX_FORMAT_VERSIONS",
     "SEARCH_INDEX_PREFIX",
     "SEARCH_INDEX_SQLITE_NAME",
+    "SEARCH_INDEX_ZSTD_NAME",
+    "ZSTD_OBJECT_FORMAT_VERSION",
+    "index_object_name",
     "SQLITE_FEATURE_CEILING",
     "OPENEV_ID_FORMAT_VERSION",
     "STEMMED_FORMAT_VERSION",
@@ -122,12 +125,18 @@ SEARCH_INDEX_POINTER_KEY: Final = f"{SEARCH_INDEX_PREFIX}current.json"
 
 SEARCH_INDEX_SQLITE_NAME: Final = "search-index.sqlite"
 SEARCH_INDEX_GZIP_NAME: Final = f"{SEARCH_INDEX_SQLITE_NAME}.gz"
+SEARCH_INDEX_ZSTD_NAME: Final = f"{SEARCH_INDEX_SQLITE_NAME}.zst"
 SEARCH_INDEX_MANIFEST_NAME: Final = "manifest.json"
+ZSTD_OBJECT_FORMAT_VERSION: Final = 4
 
 SEARCH_INDEX_MANIFEST_SCHEMA_FILENAME: Final = "search-index-manifest.schema.json"
 """The published schema's file name, under `docs/data/`."""
 
 _INDEX_ID = re.compile(rf"^[0-9a-f]{{{INDEX_ID_LENGTH}}}$")
+
+
+def index_object_name(format_version: int) -> str:
+    return SEARCH_INDEX_GZIP_NAME
 
 
 def index_object_key(index_id: str, name: str) -> str:
@@ -225,6 +234,10 @@ class SearchIndexManifest(DomainModel):
         if sum(self.counts.documents_by_store.values()) != self.counts.documents:
             raise ValueError("the documents of each store add up to the documents of the index")
         return self
+
+    @property
+    def published_object(self) -> IndexFile:
+        return self.gzip_object
 
     def to_json_bytes(self) -> bytes:
         """The manifest's bytes: two-space indented JSON, keys in model order, UTF-8, a final newline."""

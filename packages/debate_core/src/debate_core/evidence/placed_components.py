@@ -44,7 +44,7 @@ use what it kept (:mod:`debate_core.application.ports.placement_state`).
 from __future__ import annotations
 
 from array import array
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, MutableMapping
 from dataclasses import dataclass
 from typing import Final
@@ -52,7 +52,6 @@ from typing import Final
 from debate_core.evidence.near_duplicates import (
     LSH_BANDS,
     LSH_ROWS_PER_BAND,
-    SHINGLE_SIZE,
     SHORT_BODY_SHINGLES,
     BodyWords,
     CutIndex,
@@ -67,8 +66,7 @@ from debate_core.evidence.near_duplicates import (
 
 __all__ = ["BodyPlace", "place_bodies"]
 
-#: Bytes of one word's number, and of one band of a signature: both unsigned 32-bit values.
-_NUMBER_BYTES: Final = 4
+#: Bytes of one band of a signature, whose values are unsigned 32-bit.
 _BAND_BYTES: Final = 4 * LSH_ROWS_PER_BAND
 
 
@@ -190,8 +188,10 @@ def _components_reached(
 
     # A new body inside a stored one.
     new_ends = {end for cut in new for end in ends.get(cut, ())}
-    often = Counter(number for fingerprint in new for number in words[fingerprint])
-    holders = _bodies_holding(new_ends, words, stored, often)
+    holders: defaultdict[bytes, list[str]] = defaultdict(list)
+    for holder in stored:
+        for end in new_ends.intersection(words.shingles_of(holder)):
+            holders[end].append(holder)
     for cut in new:
         held_by: defaultdict[str, set[bytes]] = defaultdict(set)
         for end in ends.get(cut, ()):
@@ -247,42 +247,3 @@ def _bands(signature: array[int] | None) -> list[tuple[int, bytes]]:
         return []
     values = signature.tobytes()
     return [(band, values[band * _BAND_BYTES : (band + 1) * _BAND_BYTES]) for band in range(LSH_BANDS)]
-
-
-def _bodies_holding(
-    ends: Iterable[bytes], words: BodyWords, among: Iterable[str], often: Mapping[int, int]
-) -> dict[bytes, list[str]]:
-    """The bodies of `among` that have each shingle of `ends`.
-
-    Making every shingle of every stored body, to look `ends` up among them, is the slow way. One word
-    of each is looked for instead, the one `often` counts fewest of, and a body is searched for a
-    shingle only when it has that word. Which word is chosen changes the time and nothing else.
-    """
-    by_word: defaultdict[int, list[bytes]] = defaultdict(list)
-    for end in ends:
-        numbers = array("I")
-        numbers.frombytes(end)
-        by_word[min(numbers, key=lambda number: (often.get(number, 0), number))].append(end)
-    looked_for = frozenset(by_word)
-    found: defaultdict[bytes, list[str]] = defaultdict(list)
-    for fingerprint in among:
-        present = looked_for.intersection(words[fingerprint])
-        if not present:
-            continue
-        held = words[fingerprint].tobytes()
-        for word in present:
-            for end in by_word[word]:
-                if _has_shingle(held, end):
-                    found[end].append(fingerprint)
-    return found
-
-
-def _has_shingle(numbers: bytes, shingle: bytes) -> bool:
-    """Whether a body's word numbers have `shingle` as one of their shingles: a run of whole numbers, or,
-    for one of fewer words than a shingle takes, the whole body."""
-    if len(shingle) < SHINGLE_SIZE * _NUMBER_BYTES:
-        return numbers == shingle
-    at = numbers.find(shingle)
-    while at >= 0 and at % _NUMBER_BYTES:
-        at = numbers.find(shingle, at + 1)
-    return at >= 0

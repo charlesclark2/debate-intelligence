@@ -364,21 +364,6 @@ def test_a_body_placed_before_and_now_gone_is_refused() -> None:
         place_bodies(BodyWords(named(c=CUT)), {}, stored=store.places)
 
 
-def test_a_shingle_is_found_only_where_a_word_begins() -> None:
-    """Word numbers are four bytes each, and the bytes of a run of them can occur across their edges."""
-    shingle = array("I", [1] * 5).tobytes()
-    across = array("I", [256] * 6).tobytes()
-    assert shingle in across
-
-    has = placed_components._has_shingle  # pyright: ignore[reportPrivateUsage]
-
-    assert not has(across, shingle)
-    assert has(across + shingle, shingle)
-    fewer = array("I", [1] * 3).tobytes()
-    assert has(fewer, fewer)
-    assert not has(shingle, fewer), "a body of five words has no shingle of three"
-
-
 def test_a_new_and_a_stored_body_are_paired_by_any_one_band() -> None:
     """Signatures that agree on the four values of one band alone, each band in turn, and on three of
     them; a body with no words has no signature and is paired with nothing."""

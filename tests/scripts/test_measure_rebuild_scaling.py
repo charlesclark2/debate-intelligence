@@ -84,9 +84,12 @@ def test_the_phases_add_up_to_the_rebuild(built_store: Path, capsys: pytest.Capt
         "band_pairs_and_jaccard",
         "joins_of_copies",
         "cut_step",
+        "finding_what_is_reached",
+        "components",
         "linking",
         "writing",
         "state_read",
+        "state_made",
         "state_write",
         "plan_ordering_and_rest",
     }
@@ -307,5 +310,43 @@ def test_the_incremental_steps_place_a_week_from_the_state_and_its_table_is_the_
     assert week["path"] == ["placed from the placement state, 2 of 40 placed sources read"]
     assert full["path"] == ["rebuilt in full (TURNED_OFF), 40 placed sources read"]
     assert full["table_equals_the_weeks"] is True
+    assert full["state_equals_the_weeks"] is True
     assert week["distinct_full_bodies_signed"] < full["distinct_full_bodies_signed"]
     assert week["state_bytes"] > 0
+
+
+def test_replay_places_the_last_weeks_from_the_state_before_each_and_writes_nothing(
+    built_store: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`v1-e31-t39`: 24 sources, two a week; a week's new bodies are counted by hand from the table."""
+    before = tree(built_store)
+    arguments = ["replay", "--data-dir", str(built_store), "--caselist", script.SYNTHETIC_CASELIST]
+
+    assert script.main([*arguments, "--weeks", "3"]) == 0
+
+    assert tree(built_store) == before
+    text = capsys.readouterr().out
+    result = json.loads(text)
+    first = bodies_by_hand(built_store)
+    weeks = sorted(set(first.values()))[-3:]
+    assert [week["until"] for week in result["weeks"]] == weeks
+    assert [week["bodies_signed"] for week in result["weeks"]] == [
+        sum(seen == week for seen in first.values()) for week in weeks
+    ]
+    assert all(
+        week["path"][0].startswith("placed from the placement state, 2 of") for week in result["weeks"]
+    )
+    assert 0 < result["weeks"][-1]["share_of_bodies_clustered"] < 1
+    assert result["whole"]["path"][0].startswith("rebuilt in full (NO_STATE)")
+    assert result["whole"]["share_of_bodies_clustered"] == 1
+    assert result["last_table_equals_the_wholes"] and result["last_state_equals_the_wholes"]
+    assert result["whole"]["table_equals_the_stores"] and result["weeks"][-1]["table_equals_the_stores"]
+    vocabulary = set(script.SyntheticCorpus(SEED).words)
+    assert not {word.lower() for word in re.findall(r"[A-Za-z]+", text)} & vocabulary
+
+
+def test_replay_refuses_more_weeks_than_the_store_has_before_its_first(built_store: Path) -> None:
+    arguments = ["replay", "--data-dir", str(built_store), "--caselist", script.SYNTHETIC_CASELIST]
+
+    with pytest.raises(SystemExit, match="first seen in 12 weeks"):
+        script.main([*arguments, "--weeks", "12"])

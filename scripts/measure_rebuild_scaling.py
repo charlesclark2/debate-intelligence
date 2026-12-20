@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How the aggregate rebuild scales, and where its time goes (`v1-e31-t10`, Goal criterion ac1).
 
-Two modes, both printing one JSON line of counts, seconds and shares, and nothing else: never a word
+Modes, each printing one JSON line of counts, seconds and shares, and nothing else: never a word
 of a card, a tag, a cite, a path, a school or a team.
 
 * **`synthetic --sources N [N ...]`** builds a synthetic store of invented words for each size in a
@@ -19,11 +19,21 @@ of a card, a tag, a cite, a path, a school or a team.
   files need not be there, and reading their header lines is not timed. A state the rebuild would not
   use is refused.
 
-Both time the rebuild by phase, by wrapping each step of the placer and the clusterer: reading the
+* **`replay --data-dir DIR --caselist SLUG --weeks N`** (`v1-e31-t39`) places a caselist's last N weeks
+  again, each from the state the one before it leaves, as weekly runs do, and every card once more with
+  nothing stored; **read-only** too. A week's cards come from the directory's placement state (or the
+  one at `--state`), so no document is needed, and its new bodies are signed. The seconds of a week are
+  what a weekly rebuild takes but for reading its new documents; the last week's table and state must be
+  byte for byte the whole placement's, and the JSON says whether they are, and whether the table is the
+  store's own. `whole_seconds` is what a week took before `v1-e31-t39`, every signature given and every
+  body clustered, and the new `components` phase, which that week did not have.
+
+All time the rebuild by phase, by wrapping each step of the placer and the clusterer: reading the
 documents, fingerprints, body words, `CutIndex`, MinHash, band pairs and Jaccard, the joins of copies,
-the cut step, linking, and writing. With `--components` (always on in `real`) they also count the
-dependency components of the clusterer: the bodies a week of new sources reaches through a band pair
-with Jaccard at the threshold, a confirmed containment, or (for a short body) a body holding both its
+the cut step, finding the components new bodies reach, naming components, linking, and writing. With
+`--components` (always on in `real`) they also count the dependency components of the clusterer: the
+bodies a week of new sources reaches through a band pair with Jaccard at the threshold, a confirmed
+containment, or (for a short body) a body holding both its
 ends, which is what an incremental placement would have to re-cluster. Each of the last `--weeks`
 weeks is counted, its new bodies (those no placed source of an earlier snapshot holds) against the
 bodies first seen before it, and separately the last `--new-share` of placed sources by first snapshot.
@@ -42,20 +52,24 @@ import hashlib
 import itertools
 import json
 import logging
+import multiprocessing
 import random
 import resource
 import sys
 import tempfile
 import time
+from array import array
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 import debate_core.application.caselist_card_stats as card_stats
 import debate_core.evidence.near_duplicates as near
+import debate_core.evidence.placed_components as placed_components
 from debate_core.application.caselist.evidence_listing import LocalEvidence
 from debate_core.application.caselist.parse_sources import enumerate_sources, live_disclosures
 from debate_core.application.caselist.parse_workers import InProcessParseRunner
@@ -69,7 +83,7 @@ from debate_core.application.ports.parsed_store import (
     SourceEntry,
     parse_version_directory,
 )
-from debate_core.application.ports.placement_state import PlacementState
+from debate_core.application.ports.placement_state import PLACEMENT_STATE_NAME, PlacedCard, PlacementState
 from debate_core.domain.caselist import SnapshotDate, SourceDocument, SourceOrigin
 from debate_core.domain.debate_files import (
     CardCompleteness,
@@ -83,7 +97,10 @@ from debate_core.evidence.abbreviated_links import default_ellipsis_markers
 from debate_core.evidence.near_duplicates import NearDuplicateThresholds
 from debate_core.integrations.local import FsEvidenceObjectStore
 from debate_core.integrations.local.parsed_store import LocalParsedStore
-from debate_core.integrations.local.placement_state_file import write_placement_state_file
+from debate_core.integrations.local.placement_state_file import (
+    read_placement_state_file,
+    write_placement_state_file,
+)
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
 
 #: A short body whose both-end holders span at least this many components is too common whatever
@@ -150,12 +167,15 @@ class PhaseClock:
         self._wrap(CardPlacer, "placements", "placements")
         self._wrap(near.BodyWords, "__init__", "body_words")
         self._wrap(near.CutIndex, "__init__", "cut_index")
-        self._wrap(near.CutIndex, "shingle_texts", "shingle_texts")
+        self._wrap(near.BodyWords, "shingle_texts", "shingle_texts")
         self._wrap(near.CutIndex, "copies", "copies_pairs")
         self._wrap(near, "minhash_signature", "minhash")
         self._wrap(near, "_join_copies", "join_copies")
         self._wrap(near, "_join_cuts_to_their_one_container", "cut_step")
-        self._wrap(card_stats, "cluster_near_duplicates", "cluster_total")
+        self._wrap(card_stats, "place_bodies", "cluster_total")
+        self._wrap(placed_components, "_components_reached", "reach")
+        self._wrap(placed_components, "_components", "components")
+        self._wrap(CardPlacer, "state", "state_made")
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -168,7 +188,16 @@ class PhaseClock:
         s = self.seconds
         clustered = sum(
             s[name]
-            for name in ("cut_index", "minhash", "shingle_texts", "join_copies", "copies_pairs", "cut_step")
+            for name in (
+                "cut_index",
+                "minhash",
+                "shingle_texts",
+                "join_copies",
+                "copies_pairs",
+                "cut_step",
+                "reach",
+                "components",
+            )
         )
         phases = {
             "read_documents": s["read_document"] + s["to_parsed"],
@@ -179,9 +208,12 @@ class PhaseClock:
             "band_pairs_and_jaccard": s["cluster_total"] - clustered,
             "joins_of_copies": s["join_copies"] + s["copies_pairs"],
             "cut_step": s["cut_step"],
+            "finding_what_is_reached": s["reach"],
+            "components": s["components"],
             "linking": s["placements"] - s["body_words"] - s["cluster_total"],
             "writing": write,
             "state_read": s["state_read"],
+            "state_made": s["state_made"],
             "state_write": s["state_write"],
         }
         phases["plan_ordering_and_rest"] = total - sum(phases.values())
@@ -346,21 +378,10 @@ def rebuild_lines() -> Iterator[list[str]]:
         logger.setLevel(level)
 
 
-async def timed_rebuild(
-    data_dir: Path,
-    caselist: str,
-    version: str | None,
-    *,
-    markers: tuple[str, ...],
-    captured: Captured | None,
-    from_state: bool = False,
-) -> dict[str, Any]:
-    """Rebuild `caselist`'s version directory read-only, by phase. `captured`, if given, is filled.
-
-    With `from_state` the cards are placed from the directory's own placement state, as a weekly run
-    places them, so no document is read and no body signed; `path` says whether the state was used."""
-    holding = captured or Captured()
-    store = ReadOnlyParsedStore(data_dir, holding, from_state=from_state)
+async def service_over(
+    store: LocalParsedStore, data_dir: Path, caselist: str, version: str | None, *, markers: tuple[str, ...]
+) -> tuple[CaselistParseService, ParsePlan]:
+    """The parse service over `store`, and the plan of a run that parses nothing."""
     names = await store.version_directories(caselist)
     if not names:
         raise SystemExit(f"no parsed version directory for {caselist}")
@@ -405,6 +426,26 @@ async def timed_rebuild(
         failure_rate_threshold=1.0,
         failure_rate_minimum_sources=1,
     )
+    return service, plan
+
+
+async def timed_rebuild(
+    data_dir: Path,
+    caselist: str,
+    version: str | None,
+    *,
+    markers: tuple[str, ...],
+    captured: Captured | None,
+    from_state: bool = False,
+) -> dict[str, Any]:
+    """Rebuild `caselist`'s version directory read-only, by phase. `captured`, if given, is filled.
+
+    With `from_state` the cards are placed from the directory's own placement state, as a weekly run
+    places them, so no document is read and no body signed; `path` says whether the state was used."""
+    holding = captured or Captured()
+    store = ReadOnlyParsedStore(data_dir, holding, from_state=from_state)
+    service, plan = await service_over(store, data_dir, caselist, version, markers=markers)
+    chosen = plan.version
     clock = PhaseClock()
     with rebuild_lines() as paths, capturing(holding), clock:
         started = time.perf_counter()
@@ -467,10 +508,18 @@ class DependencyEdges:
 
 
 def dependency_edges(captured: Captured) -> DependencyEdges:
-    index = captured.index
-    if index is None:
-        raise SystemExit("the rebuild clustered no body")
     bodies = captured.state.bodies if captured.state is not None else {}
+    index = captured.index
+    if index is None or len(index.fingerprints) != len(bodies):
+        # Placed from the state, the rebuild indexed only what its new bodies reached, or nothing.
+        vocabulary = captured.state.vocabulary if captured.state is not None else ()
+        index = near.CutIndex(
+            None,
+            words=near.BodyWords.from_numbers(
+                {name: body.words for name, body in bodies.items()}, vocabulary
+            ),
+            sizes={name: body.shingles for name, body in bodies.items()},
+        )
     buckets: defaultdict[tuple[int, tuple[int, ...]], list[str]] = defaultdict(list)
     for fingerprint in index.fingerprints:
         signature = bodies[fingerprint].signature
@@ -616,6 +665,195 @@ def component_counts(captured: Captured, plan: ParsePlan, new_share: float, week
             **counted(len(last), {body for body, found in holders.items() if found <= last}, set(bodies)),
         },
         "seconds": round(time.perf_counter() - started, 2),
+    }
+
+
+# ------------------------------------------------------------------------------------------------
+# The last weeks placed again
+# ------------------------------------------------------------------------------------------------
+
+
+class ReplayStore(ReadOnlyParsedStore):
+    """The store as it was when only `placed` had been placed: its index without the later sources, and
+    for its placement state the file the step before wrote, at `before`. Writes the new state to `after`,
+    which the step after reads."""
+
+    def __init__(self, data_dir: Path, placed: frozenset[str], before: Path | None, after: Path) -> None:
+        super().__init__(data_dir, Captured(), from_state=True)
+        self._placed = placed
+        self._before = before
+        self._after = after
+
+    async def read_entries(
+        self, caselist: str, version: str, *, snapshot: str | None = None
+    ) -> tuple[SourceEntry, ...]:
+        entries = await super().read_entries(caselist, version, snapshot=snapshot)
+        return tuple(entry for entry in entries if entry.source_sha256 in self._placed)
+
+    async def read_placement_state(self, caselist: str, version: str) -> PlacementState | None:
+        return None if self._before is None else read_placement_state_file(self._before)
+
+    async def write_placement_state(self, caselist: str, version: str, state: PlacementState) -> None:
+        write_placement_state_file(self._after, state)
+
+
+class ReplayPlacer(CardPlacer):
+    """Takes a source's cards from a placement state of every source as though from its document: spells
+    each word and numbers it afresh, and signs each new body unless `signed`."""
+
+    def __init__(self, every: PlacementState, markers: tuple[str, ...], *, signed: bool) -> None:
+        super().__init__(NearDuplicateThresholds(), markers)
+        self._every = every
+        if signed:
+            self._signatures = {
+                name: body.signature for name, body in every.bodies.items() if body.signature is not None
+            }
+
+    def _again(self, numbers: Iterable[int]) -> tuple[int, ...]:
+        return self._number(map(self._every.vocabulary.__getitem__, numbers))
+
+    def add(self, card: Any) -> PlacedCard:
+        anchor = card.anchor
+        placed = replace(
+            card,
+            short_cite_key=None if card.short_cite_key is None else self._again(card.short_cite_key),
+            anchor=None
+            if anchor is None
+            else replace(
+                anchor,
+                short_cite_key=self._again(anchor.short_cite_key),
+                opening_words=self._again(anchor.opening_words),
+                closing_words=self._again(anchor.closing_words),
+            ),
+        )
+        new = card.completeness is CardCompleteness.FULL and card.fingerprint not in self._words
+        words = array("I", self._again(self._every.bodies[card.fingerprint].words)) if new else None
+        self.add_placed(placed, words)
+        return placed
+
+
+async def replayed(
+    data_dir: Path,
+    caselist: str,
+    state: Path,
+    until: str,
+    before: Path | None,
+    after: Path,
+    *,
+    markers: tuple[str, ...],
+    signed: bool,
+) -> dict[str, Any]:
+    """Place every source first disclosed by the week `until`, from the state at `before` if given."""
+    every = read_placement_state_file(state)
+    plan = (
+        await service_over(
+            ReadOnlyParsedStore(data_dir, Captured(), from_state=True),
+            data_dir,
+            caselist,
+            None,
+            markers=markers,
+        )
+    )[1]
+    firsts = {sha256: first for sha256, first in first_disclosed(plan).items() if sha256 in every.sources}
+    placed = frozenset(sha256 for sha256, first in firsts.items() if first <= until)
+    store = ReplayStore(data_dir, placed, before, after)
+    service, plan = await service_over(store, data_dir, caselist, None, markers=markers)
+    service._card_placer = lambda: ReplayPlacer(every, markers, signed=signed)  # noqa: SLF001
+
+    async def cards_of(plan: ParsePlan, source: Any, path: str) -> Any:
+        return every.sources[source.sha256]
+
+    service._cards_of = cards_of  # type: ignore[method-assign]  # noqa: SLF001 - the documents are not read
+    added = (
+        frozenset(sha256 for sha256 in placed if firsts[sha256] == until) if before is not None else placed
+    )
+    clock, holding = PhaseClock(), Captured()
+    with rebuild_lines() as paths, capturing(holding), clock:
+        started = time.perf_counter()
+        totals = await service._rebuild(plan, added)  # noqa: SLF001 - the rebuild alone
+        total = time.perf_counter() - started
+    written = read_placement_state_file(after)
+    indexed = holding.index.fingerprints if holding.index is not None else []
+    table = data_dir / "parsed" / caselist / plan.version / OCCURRENCES_NAME
+    return {
+        "until": until,
+        "new_sources": len(added),
+        "cards": totals.cards,
+        "distinct_full_bodies": len(written.bodies),
+        "bodies_clustered": len(indexed),
+        "share_of_bodies_clustered": round(len(indexed) / len(written.bodies), 4) if written.bodies else 0.0,
+        "bodies_signed": clock.calls["minhash"],
+        "rebuild_seconds": round(total, 2),
+        "phases_seconds": clock.phases(total, store.writing_seconds),
+        "path": paths,
+        "table_sha256": store.occurrences_sha256,
+        "state_sha256": hashlib.sha256(after.read_bytes()).hexdigest(),
+        "table_equals_the_stores": hashlib.sha256(table.read_bytes()).hexdigest() == store.occurrences_sha256,
+        "peak_resident_bytes": _peak_resident_bytes(),
+    }
+
+
+def _replayed(arguments: dict[str, Any]) -> dict[str, Any]:
+    return asyncio.run(replayed(**arguments))
+
+
+def replay(
+    data_dir: Path, caselist: str, state: Path | None, weeks: int, *, markers: tuple[str, ...]
+) -> dict[str, Any]:
+    """The last `weeks` weeks one after another, and everything at once, each in a process of its own.
+
+    The state before the first of them and the whole placement are made side by side; the weeks, whose
+    seconds are the point, run alone."""
+    store = LocalParsedStore(data_dir)
+    version = max(asyncio.run(store.version_directories(caselist)), key=parse_version_directory)
+    chosen = state or data_dir / "parsed" / caselist / version / PLACEMENT_STATE_NAME
+    every = read_placement_state_file(chosen)
+    reader = ReadOnlyParsedStore(data_dir, Captured(), from_state=True)
+    plan = asyncio.run(service_over(reader, data_dir, caselist, None, markers=markers))[1]
+    dates = sorted({first for sha256, first in first_disclosed(plan).items() if sha256 in every.sources})
+    if not 1 <= weeks < len(dates):
+        raise SystemExit(f"the store's sources were first seen in {len(dates)} weeks: --weeks is fewer")
+    del every
+    with (
+        tempfile.TemporaryDirectory(prefix="placement-replay-") as scratch,
+        ProcessPoolExecutor(
+            2, mp_context=multiprocessing.get_context("spawn"), max_tasks_per_child=1
+        ) as pool,
+    ):
+        root = Path(scratch)
+        common: dict[str, Any] = {
+            "data_dir": data_dir,
+            "caselist": caselist,
+            "state": chosen,
+            "markers": markers,
+        }
+        whole = pool.submit(
+            _replayed,
+            {**common, "until": dates[-1], "before": None, "after": root / "whole", "signed": True},
+        )
+        base = pool.submit(
+            _replayed,
+            {**common, "until": dates[-1 - weeks], "before": None, "after": root / "0", "signed": True},
+        )
+        results = {"whole": whole.result(), "before_the_weeks": base.result()}
+        placed: list[dict[str, Any]] = []
+        for number, week in enumerate(dates[-weeks:]):
+            step = {
+                "until": week,
+                "before": root / str(number),
+                "after": root / str(number + 1),
+                "signed": False,
+            }
+            placed.append(pool.submit(_replayed, {**common, **step}).result())
+    return {
+        "caselist": caselist,
+        "version": version,
+        "weeks_seconds": [week["rebuild_seconds"] for week in placed],
+        "whole_seconds": results["whole"]["rebuild_seconds"],
+        "last_table_equals_the_wholes": placed[-1]["table_sha256"] == results["whole"]["table_sha256"],
+        "last_state_equals_the_wholes": placed[-1]["state_sha256"] == results["whole"]["state_sha256"],
+        "weeks": placed,
+        **results,
     }
 
 
@@ -908,8 +1146,9 @@ async def incremental_step(
     table = hashlib.sha256((directory / OCCURRENCES_NAME).read_bytes()).hexdigest()
     state = directory / "placement-state.sqlite"
     noted = data_dir / "week-table.sha256"
+    state_digest = hashlib.sha256(state.read_bytes()).hexdigest()
     if step == "week":
-        noted.write_text(table)
+        noted.write_text(f"{table}\n{state_digest}\n")
     totals = report.store
     assert totals is not None
     result: dict[str, Any] = {
@@ -926,7 +1165,9 @@ async def incremental_step(
         "occurrences_bytes": (directory / OCCURRENCES_NAME).stat().st_size,
     }
     if step == "full" and noted.is_file():
-        result["table_equals_the_weeks"] = noted.read_text() == table
+        result["table_equals_the_weeks"], result["state_equals_the_weeks"] = (
+            one == other for one, other in zip(noted.read_text().split(), (table, state_digest), strict=True)
+        )
     return result
 
 
@@ -993,6 +1234,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="Place from the directory's own placement state, as a weekly run does.",
     )
+    again = modes.add_parser(
+        "replay", help="Place a store's last weeks again, each from the state before it, read-only."
+    )
+    again.add_argument("--data-dir", type=Path, required=True)
+    again.add_argument("--caselist", required=True)
+    again.add_argument("--weeks", type=int, default=2)
+    again.add_argument("--state", type=Path, default=None, help="Default: the version directory's own.")
     arguments = parser.parse_args(argv)
 
     if arguments.mode == "incremental":
@@ -1010,6 +1258,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
+    if arguments.mode == "replay":
+        data_dir = arguments.data_dir.expanduser()
+        markers = (
+            SYNTHETIC_MARKERS if arguments.caselist == SYNTHETIC_CASELIST else default_ellipsis_markers()
+        )
+        result = replay(data_dir, arguments.caselist, arguments.state, arguments.weeks, markers=markers)
+        print(json.dumps(result))
+        return 0 if result["last_table_equals_the_wholes"] and result["last_state_equals_the_wholes"] else 1
     if arguments.mode == "real":
         data_dir = arguments.data_dir.expanduser()
         result = asyncio.run(

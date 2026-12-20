@@ -29,7 +29,6 @@ and asserts it and that nothing was deleted, instead of the deletion; it never s
 from __future__ import annotations
 
 import configparser
-import gzip
 import hashlib
 import json
 import sqlite3
@@ -40,6 +39,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 import pytest
+from backports import zstd
 from tests.fixtures.identity_center_roles import EVERYDAY_ROLE, TAKEDOWN_ROLE, sign_in
 from tests.fixtures.model_routing import EXAMPLE_ROUTING_FILE
 from tests.smoke.installed_build import InstalledCli
@@ -61,7 +61,7 @@ OPERATOR_PROFILE: Final = "debate-dev-evidence"
 REMOVAL_PROFILE: Final = "debate-dev-evidence-removal"
 PREFIX: Final = "reports/tub/search/"
 POINTER: Final = f"{PREFIX}current.json"
-INDEX_FILES: Final = ("manifest.json", "search-index.sqlite", "search-index.sqlite.gz")
+INDEX_FILES: Final = ("manifest.json", "search-index.sqlite", "search-index.sqlite.zst")
 
 WEEKS: Final = (
     (
@@ -226,7 +226,7 @@ def test_tub_index_build_writes_the_parsed_cards_into_one_directory_and_its_json
     assert json.loads((directory / "manifest.json").read_text(encoding="utf-8")) == manifest
     sqlite_bytes = (directory / "search-index.sqlite").read_bytes()
     assert index_id == hashlib.sha256(sqlite_bytes).hexdigest()[:16]
-    assert gzip.decompress((directory / "search-index.sqlite.gz").read_bytes()) == sqlite_bytes
+    assert zstd.decompress((directory / "search-index.sqlite.zst").read_bytes()) == sqlite_bytes
     assert (manifest["parser_version"], manifest["fingerprint_version"]) == (
         DebateDocxParser().parser_version,
         FINGERPRINT_VERSION,
@@ -266,7 +266,7 @@ def test_tub_index_publish_writes_the_index_then_current_json_and_newest_replace
 
     published = ok(run(installed_cli, "tub", "index", "publish", "--env", "dev", "--index", str(directory)))
 
-    object_key = f"{PREFIX}{first_id}/search-index.sqlite.gz"
+    object_key = f"{PREFIX}{first_id}/search-index.sqlite.zst"
     manifest_key = f"{PREFIX}{first_id}/manifest.json"
     assert set(published) == {"index_id", "written", "pointer", "replaced", "allowed_shrink"}
     assert published["index_id"] == first_id
@@ -279,7 +279,7 @@ def test_tub_index_publish_writes_the_index_then_current_json_and_newest_replace
     ]
     assert puts == [object_key, manifest_key, POINTER], "the pointer is written last, once"
     assert set(current_versions(bucket)) == {object_key, manifest_key, POINTER}
-    assert body(bucket, object_key) == (directory / "search-index.sqlite.gz").read_bytes()
+    assert body(bucket, object_key) == (directory / "search-index.sqlite.zst").read_bytes()
     assert body(bucket, manifest_key) == (directory / "manifest.json").read_bytes()
     pointer = json.loads(body(bucket, POINTER))
     assert pointer == published["pointer"]
@@ -319,12 +319,12 @@ def test_tub_index_prune_dry_run_deletes_nothing_and_execute_deletes_only_the_su
     current_id = second["manifest"]["index_id"]
     current = listing(bucket) - superseded
     assert {key for key, _ in superseded} == {
-        f"{PREFIX}{first['manifest']['index_id']}/search-index.sqlite.gz",
+        f"{PREFIX}{first['manifest']['index_id']}/search-index.sqlite.zst",
         f"{PREFIX}{first['manifest']['index_id']}/manifest.json",
         POINTER,
     }
     assert {key for key, _ in current} == {
-        f"{PREFIX}{current_id}/search-index.sqlite.gz",
+        f"{PREFIX}{current_id}/search-index.sqlite.zst",
         f"{PREFIX}{current_id}/manifest.json",
         POINTER,
     }

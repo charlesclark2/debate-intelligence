@@ -27,6 +27,12 @@ CONTENT: Final = random.Random(33).randbytes(200_000) + b"invented words " * 200
 GZIP_FORMATS: Final = (1, 2, 3)
 CHECKSUMMED: Final[Mapping[int, int]] = {zstd.CompressionParameter.checksum_flag: 1}
 
+LEVEL_NINE_THREADED: Final[Mapping[int, int]] = {
+    zstd.CompressionParameter.compression_level: 9,
+    zstd.CompressionParameter.checksum_flag: 1,
+    zstd.CompressionParameter.nb_workers: 1,
+}
+
 
 def stream_for(format_version: int) -> bytes:
     if format_version in GZIP_FORMATS:
@@ -118,6 +124,9 @@ def test_the_writer_gives_one_checksummed_frame_that_records_its_size(tmp_path: 
     assert zstd.get_frame_size(compressed) == len(compressed), "one frame, and nothing after it"
     assert zstd.decompress(compressed) == CONTENT
     assert ZSTD_LEVEL == 9
+    level_nine = zstd.ZstdCompressor(options=LEVEL_NINE_THREADED)
+    level_nine.set_pledged_input_size(len(CONTENT))
+    assert compressed == level_nine.compress(CONTENT) + level_nine.flush(), "the level the manifest records"
 
 
 def test_the_same_file_gives_the_same_object_however_many_cores_compress_it(

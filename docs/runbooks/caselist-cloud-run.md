@@ -795,9 +795,9 @@ revision 14, and the apply put the schedule and the login on it. Its plan also c
 retry and alarm and `v1-e32-t54`'s grant, so the check printed `PLAN STOP` and the PM read every changed
 field before the apply; a plan after it read `No changes`. The dry run's build took 30.7 s.
 
-**The search index's format: dev's function first** (`v1-e39-t16`). The run's index stage builds
+**The search index's format: dev's function first** (`v1-e39-t16`, `v1-e39-t33`). The run's index stage builds
 dev's search index in the format its image writes, and dev's pilot function refuses an index of a
-format it does not read ([Moving the index to format 3](evidence-search.md#moving-the-index-to-format-3)).
+format it does not read ([Moving the index to format 4](evidence-search.md#moving-the-index-to-format-4)).
 So before the digest line is replaced, check that dev's function reads the format the image you
 pushed writes. The block reads the function's image, finds the commit its tag names, and compares
 the format each commit writes, from its `search_index.py`: a build reads the format it writes and
@@ -835,7 +835,7 @@ else:
 FORMAT
 fi
 ```
-Success looks like `OK: the image writes index format 3 and dev's function, at <commit>, reads it`,
+Success looks like `OK: the image writes index format 4 and dev's function, at <commit>, reads it`,
 then a `PARSER:` line (`v1-e40-t16`). The `PARSER:` line never stops the section. `both parse at` means
 Download stays on. `the image parses at <new> and dev's function at <old>` is a parser bump. Dev's
 function is not deployed with the image, which would turn Download off until the run: the run's index

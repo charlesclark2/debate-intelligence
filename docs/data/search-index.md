@@ -12,13 +12,13 @@ build and publish one: [docs/guides/search-index.md](../guides/search-index.md).
 
 ```
 <data_dir>/tub-index/<index id>/search-index.sqlite       the index: SQLite 3, FTS5
-<data_dir>/tub-index/<index id>/search-index.sqlite.gz    the same file gzipped: what is published
+<data_dir>/tub-index/<index id>/search-index.sqlite.zst   the same file as one zstd frame: what is published
 <data_dir>/tub-index/<index id>/manifest.json             what the build is and was built from
 ```
 
 The **index id** is the first 16 hex characters of the SQLite file's sha256. The same store gives
-the same bytes, built by the same SQLite and zlib, so a rebuild of an unchanged store has the same
-id. Published, the gzip object and the manifest go to
+the same bytes, built by the same SQLite and zstd library, so a rebuild of an unchanged store has the same
+id. Published, the zstd object and the manifest go to
 `reports/tub/search/<index id>/` and the pointer to `reports/tub/search/current.json`, last. A
 rebuild with the published id writes only `reports/tub/search/<index id>/checked-against.json`, what it
 was checked against, and leaves the object, the manifest and the pointer (`v1-e39-t19`)
@@ -81,10 +81,12 @@ kept, numbered among themselves. Timed read-only on the operator's Mac on 2026-1
 sources), about 2.1 ms a document, so roughly 100 s more for the whole dev store's 52,059. The full
 build is not re-timed here.
 
-## The schema, format version 3
+## The schema, format version 4
 
 `PRAGMA user_version` is the format version, and `PRAGMA application_id` is `0x54554253`
-(`TUBS`). **Format 3** (`v1-e39-t16`) differs from format 2 in one thing: `occurrences` has an
+(`TUBS`). **Format 4** (`v1-e39-t33`) has format 3's schema unchanged: it differs in the object the
+file is published as, zstd at level 9 where formats 1 to 3 are gzip at level 6
+([why](#format-4-the-measurement-before-it)). **Format 3** (`v1-e39-t16`) differs from format 2 in one thing: `occurrences` has an
 `openev_id` column, the OpenEv id of a camp occurrence's file, which a camp card's page links to and
 no full-text table holds ([below](#a-camp-files-openev-id-format-3)). **Format 2** (`v1-e39-t13`)
 differs from format 1 in one thing: the `search` table's
@@ -360,7 +362,11 @@ model by `uv run scripts/export_search_index_schema.py` and checked against it b
 run. It records the format version, the parser and fingerprint versions, the building SQLite version
 and the 3.40.0 ceiling, the provenance limit, each store read (version directory, latest snapshot,
 row count and a digest of its rows), the suppression list's digest, the counts, and the size and
-sha256 of the SQLite file and of the gzip object. It holds no time, host or path.
+sha256 of the SQLite file and of the compressed object. It holds no time, host or path.
+
+The compressed object is `zstd_object`, with `zstd_level` 9, since format 4, and `gzip_object`, with
+`gzip_level` 6, in formats 1 to 3. A manifest holds its own format's two keys and not the other's, so
+an earlier format's manifest reads, and is written back, byte for byte.
 
 ## The pointer
 
@@ -372,8 +378,8 @@ sha256 of the SQLite file and of the gzip object. It holds no time, host or path
 | `format_version` | The current index's format version |
 | `index_id` | The current index's id |
 | `manifest_key`, `manifest_sha256` | Its manifest, by key and digest |
-| `object_key`, `object_sha256` | Its gzip object, by key and digest |
-| `sqlite_sha256` | The digest of the SQLite file the object decompresses to |
+| `object_key`, `object_sha256` | Its compressed object, by key and digest: `search-index.sqlite.zst` since format 4, `search-index.sqlite.gz` before |
+| `sqlite_sha256` | The digest of the SQLite file the object decompresses to. The publish checks it; the function does not hash the file again (ADR-0019 (c) 3) |
 
 `publish` refuses an index whose parser or fingerprint version is not the running build's, or whose
 format version it does not write, before it uploads anything.
@@ -426,6 +432,25 @@ and the columns' byte lengths, read-only):
 
 The `documents` table is 509.9 MB in all, 67.8%; the rest of it is page and record overhead.
 `v1-e39-t09` can track growth against the 1 GB allowance by bytes per document.
+
+## Format 4: the measurement before it
+
+Taken by `v1-e39-t33` on 2026-12-19 in the pilot function's own image, arm64, on the operator's Mac,
+held to the function's 1.16 vCPUs, before format 4 was adopted. The index is the one dev's function
+loaded on 2026-12-17, `ff205f4a3c8344b2`: 1,349,345,280 SQLite bytes. Every run gave back the
+manifest's sha256. Medians of three runs; the method and every figure are in
+[the task's report](../session-reports/v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds.md).
+
+| Object | Bytes | Decompressed in (s) |
+|---|---:|---:|
+| gzip level 6, the standard library's zlib: formats 1 to 3 | 500,731,041 | 4.86 |
+| The same object, zlib-ng | 500,731,041 | 2.70 |
+| zstd level 3 | 468,090,895 | 1.51 |
+| **zstd level 9, `backports.zstd`: format 4** | 411,339,470 | 1.65 |
+| zstd level 12 | 404,252,225 | 1.44 |
+
+The PM ruled for level 9 and `backports.zstd`, which is Python 3.14's own module for older Pythons.
+Compressing at level 9 takes about 7 s and half a gibibyte in the run image with eight workers.
 
 ## Format 2: the measurement before it
 
@@ -480,17 +505,17 @@ bytes.
 **What exists at once.** While an environment serves index A and the pointer names index B:
 
 1. A's SQLite file stays in `/tmp/tub-index/`, open and serving, until the swap.
-2. B's gzip object is never written to disk. `S3SearchIndexSource.stream_object` reads it in 1 MiB
-   chunks, and the holder inflates each chunk as it arrives, hashing both streams, into
+2. B's compressed object is never written to disk. `S3SearchIndexSource.stream_object` reads it in
+   1 MiB chunks, and the holder hashes and decompresses each chunk as it arrives, into
    `<B>-<uuid>.part`. That file grows to B's SQLite size.
-3. Once both digests and both sizes check out, the `.part` file is made read-only and renamed to
+3. Once the object's digest and both sizes check out, the `.part` file is made read-only and renamed to
    `.sqlite`. That is the same file, so nothing is copied.
 4. The reader opens B, the holder swaps to it, and A's file is deleted at once, because no request
    holds A then: the refresh runs before a request takes its lease, and Lambda gives an environment
    one request at a time. A refused download deletes its `.part` file, and a new process deletes any
    `.sqlite` or `.part` file an earlier one left.
 
-So the peak is **A's SQLite file plus B's**, during step 2, and the gzip object adds nothing. The
+So the peak is **A's SQLite file plus B's**, during step 2, and the compressed object adds nothing. The
 holder never keeps more than one old index. Only a request still reading A at the swap would keep A
 until it finishes, and the function never has one. The reader opens the file `mode=ro&immutable=1`,
 so SQLite writes no journal beside it. SQLite's own temporary files for a large sort are not

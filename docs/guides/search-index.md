@@ -69,7 +69,7 @@ lives in, so the build and both publishes read it.
 
 It writes three objects, in this order, each checked against the manifest's sha256 as it lands:
 
-1. `reports/tub/search/<index id>/search-index.sqlite.gz`
+1. `reports/tub/search/<index id>/search-index.sqlite.zst`
 2. `reports/tub/search/<index id>/manifest.json`
 3. `reports/tub/search/current.json`, which the pilot follows, **last**
 
@@ -81,7 +81,7 @@ It refuses, before uploading anything:
 
 * `SEARCH_INDEX_VERSION_MISMATCH`: the index was built by a build with another parser or fingerprint
   version, or another index format. Rebuild it with this build.
-* `SEARCH_INDEX_FILES_DAMAGED`: the gzip object is not the one its manifest records, or does not
+* `SEARCH_INDEX_FILES_DAMAGED`: the zstd object is not the one its manifest records, or does not
   decompress to the SQLite file the manifest records. Rebuild it.
 * `ENVIRONMENT_MISMATCH`: `--env` is not the environment `DEBATE_ENV` selects.
 * `CONFIRMATION_REQUIRED`: prod without `--confirm-prod`.

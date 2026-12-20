@@ -152,7 +152,8 @@ lock through the everyday profile, as it writes rewritten manifests.
 
 `debate-research tub index publish` (`v1-e39-t02`, [ADR-0019](../adr/0019-student-search-pilot-stack-sign-in-and-hosting.md)
 (c)) writes one directory per build, named by its index id, the first 16 hex characters of the
-SQLite file's sha256: the SQLite file gzipped, and its manifest. Then, last, it writes `current.json`,
+SQLite file's sha256: the SQLite file compressed (`search-index.sqlite.zst` since index format 4,
+`search-index.sqlite.gz` before it), and its manifest. Then, last, it writes `current.json`,
 which names that build's object and manifest by key and sha256. The pilot's function reads
 `current.json` and follows it, so a publish stopped part-way leaves the previous build current and
 whole. A rebuild identical to the published build re-uploads nothing and leaves the pointer: it writes

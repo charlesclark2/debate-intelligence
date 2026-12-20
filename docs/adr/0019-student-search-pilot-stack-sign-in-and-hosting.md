@@ -188,10 +188,25 @@ This record covers release v1.7 and its two environments. It decides the pilot o
 2. **Published compressed.** The SQLite file is uploaded as one gzip object (level 6, `mtime` 0,
    no file name in the header), so the same store still gives the same bytes. The manifest carries
    the sha256 of the compressed object and of the SQLite file.
+
+   **Amended 2026-12-19 (PM rulings Q1 and Q2, `v1-e39-t33`): zstd, not gzip.** Since index format 4
+   the object is one zstd frame, level 9 with its checksum, `search-index.sqlite.zst`, written by
+   `backports.zstd` in its threaded mode, whose output does not depend on the machine's cores. On the
+   index of 2026-12-17 (1,349,345,280 SQLite bytes) it is 411 MB where gzip is 501 MB, and it
+   decompresses in about a third of the time. The function reads formats 1 to 3 as gzip still.
+   Publish checks both digests before it uploads anything: the object's, and that of the SQLite file
+   it decompresses to.
 3. **The function downloads it to ephemeral storage the first time a request needs it.** It reads
    `current.json` and the manifest, then streams the object through `gunzip` and `sha256` into
    `/tmp`. It refuses the file on a digest mismatch and opens it read-only. Sign-in, the callback,
    the health check and the empty search page do not need the index, so they never wait for it.
+
+   **Amended 2026-12-19 (PM ruling Q3, `v1-e39-t33`): one digest on the function.** It checks the
+   compressed object's sha256, its size and the decompressed file's size, and no longer the SQLite
+   file's sha256, which cost 0.94 s of every first search. Nothing unchecked is served: the publish
+   decompressed an object with that sha256 and found the manifest's SQLite file in it, and the same
+   bytes decompress to the same file. The decompressor also checks zstd's checksum (gzip's CRC-32
+   before format 4) as the stream ends.
 4. **The index is not carried in the image.** That would put school, team code and card text in
    ECR. ECR is not one of the places the policy lets that data live: the local store, the
    buckets' `manifests/`, built files' provenance, the per-school view, and the pilot's index in
@@ -231,6 +246,16 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    - **The first search on that environment:** a further 2 to 4 s to download 110 to 220 MB at
      that cap, with decompression and hashing overlapped. That is 6 to 8 s at the 1 GB ceiling.
    - **A warm search:** `v1-e39-t03`'s measured 95th-percentile query time, plus the network.
+
+   **Amended 2026-12-19 (PM rulings Q4 and Q5, `v1-e39-t33`): the 8 s are the whole wait.** A first
+   search is under 8 s when the cold start, the index load, the query and the render together are, so
+   a search that is a new environment's first request is judged with its `Init Duration`. And
+   decompression and hashing are *not* overlapped, as the line above supposed: the function works on
+   each chunk one step after another in one thread. Measured on 2026-12-17 at 1.35 GB
+   ([the rounds](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start)), gzip took
+   6.8 s of a 10.6 s load, and a first search 13.2 s with its cold start. Format 4 and the one digest
+   are estimated to bring that to 7.6 s. Threads, which would save about another 0.7 s, are added only
+   if dev measures more than 8 s with the cold start.
 
    `v1-e39-t04` records the init duration from the function's `REPORT` lines, and `v1-e39-t02`
    records the index size.

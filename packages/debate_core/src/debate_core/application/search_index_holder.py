@@ -105,7 +105,6 @@ import os
 import threading
 import time
 import uuid
-import zlib
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -118,6 +117,7 @@ from pydantic import ValidationError
 
 from debate_core.application.errors import DomainError
 from debate_core.application.evidence_search import CardSource, EvidenceSearchService, SuppressionPredicate
+from debate_core.application.ports.search_index_object import ObjectDecoderFactory, UnreadableIndexObject
 from debate_core.application.ports.search_index_reader import SearchIndexReader, UnreadableSearchIndex
 from debate_core.application.ports.search_index_source import SearchIndexSource, SuppressionListSource
 from debate_core.application.ports.suppression import SuppressionEntry, SuppressionState
@@ -153,7 +153,6 @@ POINTER_RECHECK_INTERVAL: Final = timedelta(minutes=5)
 MANIFEST_MAX_BYTES: Final = 1024 * 1024
 """A manifest is a few kilobytes; a pointer naming anything this large names no manifest."""
 
-_INFLATE_CHUNK: Final = 1024 * 1024
 _INDEX_FILE_SUFFIX: Final = ".sqlite"
 _PARTIAL_FILE_SUFFIX: Final = ".part"
 
@@ -371,6 +370,7 @@ class SearchIndexHolder:
         *,
         directory: Path,
         open_reader: ReaderOpener,
+        object_decoder: ObjectDecoderFactory,
         clock: Callable[[], datetime],
         recheck_interval: timedelta = POINTER_RECHECK_INTERVAL,
         build_service: Callable[[SearchIndexReader], EvidenceSearchService] = EvidenceSearchService,
@@ -384,6 +384,7 @@ class SearchIndexHolder:
         self._suppression_etag: str | None = None
         self._directory = directory
         self._open_reader = open_reader
+        self._object_decoder = object_decoder
         self._clock = clock
         self._interval = recheck_interval
         self._build_service = build_service
@@ -593,7 +594,7 @@ class SearchIndexHolder:
         index_id = pointer.index_id
         object_limit, file_limit = manifest.gzip_object.bytes, manifest.sqlite_file.bytes
         compressed, inflated = hashlib.sha256(), hashlib.sha256()
-        inflater = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
+        decoder = self._object_decoder(manifest.format_version)
         received = written = 0
         partial = path.with_suffix(_PARTIAL_FILE_SUFFIX)
         watch = _Stopwatch(self._timer)
@@ -608,11 +609,7 @@ class SearchIndexHolder:
                         raise SearchIndexRefused(SearchIndexRefusal.OBJECT_DIGEST_MISMATCH, index_id)
                     compressed.update(chunk)
                     parts.object_sha256 += watch.lap()
-                    pending = chunk
-                    while pending:
-                        if inflater.eof:
-                            raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id)
-                        data = inflater.decompress(pending, _INFLATE_CHUNK)
+                    for data in decoder.decode(chunk):
                         parts.gunzip += watch.lap()
                         written += len(data)
                         if written > file_limit:
@@ -621,9 +618,9 @@ class SearchIndexHolder:
                         parts.file_sha256 += watch.lap()
                         out.write(data)
                         parts.writes += watch.lap()
-                        pending = inflater.unconsumed_tail or inflater.unused_data
+                    parts.gunzip += watch.lap()
                 parts.reading += watch.lap()
-            if not inflater.eof:
+            if not decoder.finished:
                 raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id)
             if received != object_limit or compressed.hexdigest() != pointer.object_sha256:
                 raise SearchIndexRefused(SearchIndexRefusal.OBJECT_DIGEST_MISMATCH, index_id)
@@ -632,7 +629,7 @@ class SearchIndexHolder:
             os.chmod(partial, 0o444)
             partial.rename(path)
             parts.writes += watch.lap()
-        except zlib.error:
+        except UnreadableIndexObject:
             partial.unlink(missing_ok=True)
             raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id) from None
         except BaseException:

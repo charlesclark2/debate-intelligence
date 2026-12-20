@@ -54,6 +54,7 @@ from debate_core.domain.search_index import (
     SEARCH_INDEX_POINTER_KEY,
     SearchIndexManifest,
 )
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.s3 import S3EvidenceObjectStore
 from debate_core.integrations.s3.run_lock_object import S3LockObject
 
@@ -258,7 +259,9 @@ def test_search_index_stage_a_restored_record_naming_another_manifest_is_not_tru
 def publisher(world: BucketWorld) -> SearchIndexPublishService:
     """`tub index publish`'s service over the bucket the index is published through."""
     return SearchIndexPublishService(
-        bucket=S3EvidenceObjectStore(bucket=world.bucket, client=world.writes), parser_version=PARSER
+        object_decoder=object_decoder,
+        bucket=S3EvidenceObjectStore(bucket=world.bucket, client=world.writes),
+        parser_version=PARSER,
     )
 
 

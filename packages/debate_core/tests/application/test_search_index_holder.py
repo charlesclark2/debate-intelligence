@@ -31,6 +31,7 @@ from debate_core.application.search_index_holder import (
 )
 from debate_core.domain.search_index import SEARCH_INDEX_POINTER_KEY
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.testing.search_index import InMemorySearchIndexSource, PublishedIndex, published_index
 
@@ -135,6 +136,7 @@ def make_holder(
             bucket,
             directory=tmp_path / "tub-index",
             open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+            object_decoder=object_decoder,
             clock=clock,
         )
         made.append(holder)
@@ -200,7 +202,13 @@ def test_the_checked_file_is_read_only_and_opened_read_only_and_immutable(
         opened.append((path, index_id))
         return SqliteSearchIndexReader(path, index_id=index_id)
 
-    holder = SearchIndexHolder(bucket, directory=tmp_path / "tub-index", open_reader=open_reader, clock=clock)
+    holder = SearchIndexHolder(
+        bucket,
+        directory=tmp_path / "tub-index",
+        open_reader=open_reader,
+        object_decoder=object_decoder,
+        clock=clock,
+    )
     try:
         found(holder)
         [(path, index_id)] = opened
@@ -685,6 +693,7 @@ def test_files_a_previous_process_left_are_deleted_when_a_holder_starts(
         bucket,
         directory=directory,
         open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+        object_decoder=object_decoder,
         clock=clock,
     )
 

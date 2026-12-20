@@ -68,6 +68,7 @@ from debate_core.domain.style_profile import StyleMatchSource
 from debate_core.evidence.fingerprints import FINGERPRINT_VERSION, card_fingerprint
 from debate_core.integrations.local import FsEvidenceObjectStore
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
 from debate_core.testing.fakes.caselist import InMemoryCaselistRepository
 from debate_core.testing.fakes.parsed_store import InMemoryParsedStore
@@ -325,7 +326,9 @@ class World:
             builder=self.builder,
             out=self.out,
             parser_version=PARSER,
-            publisher=SearchIndexPublishService(bucket=self.bucket, parser_version=PARSER)
+            publisher=SearchIndexPublishService(
+                object_decoder=object_decoder, bucket=self.bucket, parser_version=PARSER
+            )
             if publishing
             else None,
             bucket=self.bucket if publishing else None,

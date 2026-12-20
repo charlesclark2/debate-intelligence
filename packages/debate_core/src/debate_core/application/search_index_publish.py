@@ -73,7 +73,6 @@ Nothing here deletes. Pruning superseded versions is `v1-e39-t07`'s, under the r
 
 from __future__ import annotations
 
-import gzip
 import hashlib
 import json
 import logging
@@ -86,6 +85,7 @@ from pydantic import Field, ValidationError
 
 from debate_core.application.errors import DomainError, NotFound
 from debate_core.application.ports.evidence_store import EvidenceObjectStore, ObjectInfo
+from debate_core.application.ports.search_index_object import ObjectDecoderFactory, UnreadableIndexObject
 from debate_core.application.season_indexes import season_pointer_key
 from debate_core.domain.base import DomainModel, NonEmptyText, Sha256Hex
 from debate_core.domain.search_index import (
@@ -523,6 +523,7 @@ class SearchIndexPublishService:
         *,
         bucket: EvidenceObjectStore,
         parser_version: str,
+        object_decoder: ObjectDecoderFactory,
         fingerprint_version: str = FINGERPRINT_VERSION,
         format_version: int = SEARCH_INDEX_FORMAT_VERSION,
         minimum_share_percent: int = DEFAULT_MINIMUM_SHARE_PERCENT,
@@ -541,6 +542,7 @@ class SearchIndexPublishService:
         if not 0 <= minimum_share_percent <= 100:
             raise ValueError(f"minimum_share_percent is 0 to 100; got {minimum_share_percent}")
         self._bucket = bucket
+        self._object_decoder = object_decoder
         self._minimum_share_percent = minimum_share_percent
         self._season = season
         self._pointer_key = season_pointer_key(season) if season is not None else SEARCH_INDEX_POINTER_KEY
@@ -561,7 +563,7 @@ class SearchIndexPublishService:
         for field, running in self._running.items():
             if built[field] != running:
                 raise SearchIndexVersionMismatch(manifest.index_id, field, built[field], running)
-        _check_gzip_object(directory / SEARCH_INDEX_GZIP_NAME, manifest)
+        _check_gzip_object(directory / SEARCH_INDEX_GZIP_NAME, manifest, self._object_decoder)
         stores = tuple(store.caselist for store in manifest.stores)
         if self._season is not None and stores != (self._season,):
             raise SeasonIndexHoldsOtherStores(manifest.index_id, self._season, stores)
@@ -796,22 +798,28 @@ class SearchIndexPublishService:
         )
 
 
-def _check_gzip_object(path: Path, manifest: SearchIndexManifest) -> None:
+def _check_gzip_object(
+    path: Path, manifest: SearchIndexManifest, object_decoder: ObjectDecoderFactory
+) -> None:
     """The gzip object is the manifest's, and decompresses to the manifest's SQLite file."""
     name = manifest.gzip_object.name
     if not path.is_file():
         raise SearchIndexFilesDamaged(manifest.index_id, name, "is missing")
     if path.stat().st_size != manifest.gzip_object.bytes or _sha256_of(path) != manifest.gzip_object.sha256:
         raise SearchIndexFilesDamaged(manifest.index_id, name, "is not the file its manifest records")
+    decoder = object_decoder(manifest.format_version)
     inner = hashlib.sha256()
     size = 0
     try:
-        with gzip.open(path, "rb") as unzipped:
-            for chunk in iter(lambda: unzipped.read(_CHUNK), b""):
-                inner.update(chunk)
-                size += len(chunk)
-    except (OSError, EOFError):
+        with path.open("rb") as compressed:
+            for chunk in iter(lambda: compressed.read(_CHUNK), b""):
+                for piece in decoder.decode(chunk):
+                    inner.update(piece)
+                    size += len(piece)
+    except (OSError, UnreadableIndexObject):
         raise SearchIndexFilesDamaged(manifest.index_id, name, "does not decompress") from None
+    if not decoder.finished:
+        raise SearchIndexFilesDamaged(manifest.index_id, name, "does not decompress")
     if size != manifest.sqlite_file.bytes or inner.hexdigest() != manifest.sqlite_file.sha256:
         raise SearchIndexFilesDamaged(
             manifest.index_id, name, "does not decompress to the SQLite file its manifest records"

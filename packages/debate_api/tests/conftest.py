@@ -112,6 +112,7 @@ from debate_core.integrations.docx_file_writer.writer import DocxEvidenceFileWri
 from debate_core.integrations.docx_parser.package import declared_document_bytes
 from debate_core.integrations.docx_parser.parser import DebateDocxParser
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.testing.docx_builder import build_docx, paragraph_xml, run_xml
 from debate_core.testing.search_index import InMemorySearchIndexSource, PublishedIndex, published_index
@@ -1182,6 +1183,7 @@ class PilotWorld:
             NothingPublished(),
             directory=self.index_directory,
             open_reader=_no_index_to_open,
+            object_decoder=object_decoder,
             clock=self.clock,
         )
 
@@ -1331,6 +1333,7 @@ class SearchWorld(PilotWorld):
             self.index_source,
             directory=self.index_directory,
             open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+            object_decoder=object_decoder,
             clock=self.clock,
             build_service=(
                 EvidenceSearchService
@@ -1424,6 +1427,7 @@ class SeasonWorld(SearchWorld):
             self.season_pointer(season),
             directory=self.season_directory,
             open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+            object_decoder=object_decoder,
             clock=self.clock,
             suppression_list=self.index_source,
         )

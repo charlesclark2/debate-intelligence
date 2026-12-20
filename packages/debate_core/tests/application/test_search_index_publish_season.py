@@ -42,6 +42,7 @@ from debate_core.domain.style_profile import StyleMatchSource
 from debate_core.evidence.fingerprints import FINGERPRINT_VERSION, card_fingerprint
 from debate_core.integrations.local import FsEvidenceObjectStore
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
 from debate_core.testing.fakes.caselist import InMemoryCaselistRepository
 from debate_core.testing.fakes.parsed_store import InMemoryParsedStore
@@ -146,7 +147,9 @@ def build(tmp_path: Path, caselist: str, cards: int, *, tag: str = "a") -> Built
 
 
 def publisher(bucket: FsEvidenceObjectStore, season: str | None = None) -> SearchIndexPublishService:
-    return SearchIndexPublishService(bucket=bucket, parser_version=PARSER, season=season)
+    return SearchIndexPublishService(
+        object_decoder=object_decoder, bucket=bucket, parser_version=PARSER, season=season
+    )
 
 
 def pointer_at(bucket: FsEvidenceObjectStore, key: str, tmp_path: Path) -> SearchIndexPointer:

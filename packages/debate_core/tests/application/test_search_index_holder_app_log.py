@@ -18,7 +18,6 @@ import gzip
 import hashlib
 import logging
 import random
-import zlib
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -30,6 +29,7 @@ import pytest
 import debate_core.application.search_index_holder as holder_module
 from debate_core.application.evidence_search import EvidenceSearchService
 from debate_core.application.ports.search_index import IndexedOccurrence, SearchDocument
+from debate_core.application.ports.search_index_object import ObjectDecoderFactory, SearchIndexObjectDecoder
 from debate_core.application.ports.search_index_reader import SearchIndexReader
 from debate_core.application.search_index_holder import (
     POINTER_RECHECK_INTERVAL,
@@ -38,6 +38,7 @@ from debate_core.application.search_index_holder import (
 )
 from debate_core.domain.evidence_search import SearchPage
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.testing.search_index import InMemorySearchIndexSource, PublishedIndex, published_index
 
@@ -117,6 +118,7 @@ class Timings:
         self.bucket = bucket
         self.open_seconds = 0.0
         self.search_seconds = 0.0
+        self.object_decoder: ObjectDecoderFactory = object_decoder
 
     def set(
         self,
@@ -230,6 +232,7 @@ def make_holder(
             bucket,
             directory=tmp_path / "tub-index",
             open_reader=open_reader,
+            object_decoder=lambda version: timings.object_decoder(version),
             clock=clock,
             build_service=build_service,
             timer=timings.timer,
@@ -404,29 +407,21 @@ class TimedSha256:
         return self._hash.hexdigest()
 
 
-class TimedInflater:
-    """`zlib.decompressobj`, taking INFLATE_PER_BYTE on the test's timer for every byte it gives out."""
+class TimedDecoder:
+    """The real decoder, taking INFLATE_PER_BYTE on the test's timer for every byte it gives out."""
 
-    def __init__(self, timer: AdvancingTimer, wbits: int) -> None:
+    def __init__(self, timer: AdvancingTimer, inner: SearchIndexObjectDecoder) -> None:
         self._timer = timer
-        self._inflater = zlib.decompressobj(wbits=wbits)
-
-    def decompress(self, data: bytes, max_length: int = 0) -> bytes:
-        out = self._inflater.decompress(data, max_length)
-        self._timer.advance(len(out) * INFLATE_PER_BYTE)
-        return out
+        self._inner = inner
 
     @property
-    def eof(self) -> bool:
-        return self._inflater.eof
+    def finished(self) -> bool:
+        return self._inner.finished
 
-    @property
-    def unconsumed_tail(self) -> bytes:
-        return self._inflater.unconsumed_tail
-
-    @property
-    def unused_data(self) -> bytes:
-        return self._inflater.unused_data
+    def decode(self, chunk: bytes) -> Iterator[bytes]:
+        for piece in self._inner.decode(chunk):
+            self._timer.advance(len(piece) * INFLATE_PER_BYTE)
+            yield piece
 
 
 class TimedFile:
@@ -449,26 +444,15 @@ class TimedFile:
 
 @pytest.fixture
 def timed_steps(monkeypatch: pytest.MonkeyPatch, timings: Timings) -> None:
-    """The holder's hashes, inflater and partial file, each taking its rate on the test's timer."""
+    """The holder's hashes, decoder and partial file, each taking its rate on the test's timer."""
     timer = timings.timer
+    timings.object_decoder = lambda version: TimedDecoder(timer, object_decoder(version))
     monkeypatch.setattr(
         holder_module,
         "hashlib",
         SimpleNamespace(sha256=lambda data=b"": TimedSha256(timer, data)),
     )
 
-    def decompressobj(wbits: int) -> TimedInflater:
-        return TimedInflater(timer, wbits)
-
-    monkeypatch.setattr(
-        holder_module,
-        "zlib",
-        SimpleNamespace(
-            decompressobj=decompressobj,
-            MAX_WBITS=zlib.MAX_WBITS,
-            error=zlib.error,
-        ),
-    )
     real_open = Path.open
 
     def open_path(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:

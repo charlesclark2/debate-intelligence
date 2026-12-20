@@ -63,6 +63,7 @@ from debate_core.domain.search_index import (
     SearchIndexPointer,
 )
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
 from debate_core.integrations.s3 import S3EvidenceObjectStore
@@ -165,6 +166,7 @@ class BucketWorld:
             out=self.out,
             parser_version=PARSER,
             publisher=SearchIndexPublishService(
+                object_decoder=object_decoder,
                 bucket=ExpiringUploads(
                     S3EvidenceObjectStore(bucket=self.bucket, client=self.writes), self.session_expires_at
                 ),
@@ -516,6 +518,7 @@ def test_index_refresh_record_is_never_read_by_the_function_which_loads_the_inde
         S3SearchIndexSource(bucket=world.bucket, client=world.reads),
         directory=tmp_path / "function-tmp",
         open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+        object_decoder=object_decoder,
         clock=Clock(),
     )
     try:

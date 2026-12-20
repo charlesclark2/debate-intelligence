@@ -29,6 +29,7 @@ from debate_core.application.search_index_holder import (
 )
 from debate_core.domain.evidence_search import SearchNotice
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.testing.search_index import (
     InMemorySearchIndexSource,
@@ -145,6 +146,7 @@ def make_holder(
             bucket,
             directory=tmp_path / "tub-index",
             open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+            object_decoder=object_decoder,
             clock=clock,
         )
         made.append(holder)

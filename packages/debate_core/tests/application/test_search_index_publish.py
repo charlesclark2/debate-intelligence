@@ -47,6 +47,7 @@ from debate_core.domain.search_index import (
 from debate_core.domain.style_profile import StyleMatchSource
 from debate_core.evidence.fingerprints import FINGERPRINT_VERSION, card_fingerprint
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
 from debate_core.integrations.s3 import S3EvidenceObjectStore
 from debate_core.testing.fakes.caselist import InMemoryCaselistRepository
@@ -176,7 +177,9 @@ def bucket(evidence_bucket: str, s3_client: S3Client) -> S3EvidenceObjectStore:
 
 
 def publisher(store: EvidenceObjectStore, *, parser_version: str = PARSER) -> SearchIndexPublishService:
-    return SearchIndexPublishService(bucket=store, parser_version=parser_version)
+    return SearchIndexPublishService(
+        object_decoder=object_decoder, bucket=store, parser_version=parser_version
+    )
 
 
 def current_pointer(bucket: S3EvidenceObjectStore, tmp_path: Path) -> SearchIndexPointer:

@@ -76,6 +76,7 @@ from debate_core.integrations.docx_file_writer.base_template import load_base_te
 from debate_core.integrations.docx_file_writer.writer import DocxEvidenceFileWriter
 from debate_core.integrations.docx_parser.package import declared_document_bytes
 from debate_core.integrations.docx_parser.parser import DebateDocxParser
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.integrations.parameter_store import build_ssm_client, read_secure_parameter
 from debate_core.integrations.s3 import (
@@ -157,6 +158,7 @@ def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
         evidence,
         directory=Path(tempfile.gettempdir()) / INDEX_DIRECTORY_NAME,
         open_reader=_open_index,
+        object_decoder=object_decoder,
         clock=_now,
         build_service=build_service,
         suppression_list=evidence,
@@ -169,6 +171,7 @@ def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
             ),
             directory=Path(tempfile.gettempdir()) / SEASON_DIRECTORY_NAME,
             open_reader=_open_index,
+            object_decoder=object_decoder,
             clock=_now,
             build_service=build_service,
             suppression_list=evidence,

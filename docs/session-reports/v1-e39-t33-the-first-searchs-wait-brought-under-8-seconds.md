@@ -6,15 +6,20 @@
 | Spec | [`plan_specs/v1/e39-evidence-search-pilot/t33-the-first-searchs-wait-brought-under-8-seconds.yaml`](../../plan_specs/v1/e39-evidence-search-pilot/t33-the-first-searchs-wait-brought-under-8-seconds.yaml) |
 | Epic / release | `v1-e39-evidence-search-pilot` / `v1.7` |
 | Branch | `task/v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds` |
-| Session status | PARTIAL: benchmark and proposal done, waiting for the PM's rulings; no product change <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built and tested as ruled; dev's measurement (ac2) waits for the merge, two releases and a weekly run <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-The offline benchmark the PM asked for is done on today's index object, and the choice is below as
-numbered questions. **Nothing in the product has changed.** The recommendation is zstd at level 9 in
-place of gzip, with the function's second sha256 dropped: the first search is estimated at 5.3 s, and
-7.6 s with the cold start, against 11.0 s and 13.3 s today. Only zstd brings the wait under 8 s with
-the cold start counted.
+The published search index is now one zstd object (index format 4, level 9) where it was gzip, and the
+pilot's function no longer hashes the decompressed file. On today's real index, the finished code loads
+in 1.7 to 1.8 s on the operator's Mac against 4.1 to 4.3 s for gzip. **On dev's function the first search
+is estimated at 5.3 s, and 7.6 s with the cold start, against 11.0 s and 13.3 s today.** That is an
+estimate with about 0.4 s to spare, and the index's growth, about 64 MB a week, would use that up in
+about two weeks ([follow-up](#follow-up-work)). Only a round on dev after the merge can show that the wait
+is under 8 s, so the Goal stays `InProgress`.
+
+The function reads the old gzip indexes as well as the new one, so it is deployed first, then the weekly
+run's image. Publishing still checks both digests.
 
 ## Proposal (before building)
 
@@ -180,6 +185,20 @@ Prod follows the same order, by its own steps.
 * The whole affected set runs to the end (`hard_stop.py 600 affected_tests.py --run --slow`) before the
   report and after any sync.
 
+### The finished code on the real index, 2026-12-19
+
+The index of the benchmark, through the writer and the holder as committed, on the operator's Mac
+(no CPU limit, the object read from the disk). Two loads each:
+
+| | Load (s) | Reading | Decompressing | Object sha256 | File writes |
+|---|---|---|---|---|---|
+| Format 3, gzip, 500,731,041 bytes | 4.31, 4.12 | 72, 48 ms | 3,529, 3,553 ms | 190, 192 ms | 520, 330 ms |
+| Format 4, zstd, 411,339,469 bytes | 1.79, 1.70 | 40, 36 ms | 1,233, 1,244 ms | 152, 154 ms | 359, 268 ms |
+
+Decompressing took 0.35 of gzip's time, against the benchmark's 0.34. Writing the object took 4.96 s.
+Dev's real format 3 manifest, read and written back by the new model, gave the same bytes. The format 4
+copy was made from format 3's file by changing its version number, and deleted afterwards.
+
 ### The benchmark script
 
 Run as `python3 -I load_bench.py <object> <SQLite sha256> --codec <name> --rate 156250000 --recv-ms 1.8
@@ -195,11 +214,13 @@ The object is copied to /dev/shm first. The bucket is simulated: 1 MiB chunks ar
 4 MiB receive window, and each costs RECV_MS of CPU (the function's own 'reading the object', round two).
 Prints one JSON line of figures: no row of the index is read or printed.
 """
+
 import argparse, ctypes, hashlib, json, os, queue, resource, shutil, sys, threading, time, zlib
 
 MIB = 1024 * 1024
 ap = argparse.ArgumentParser()
-ap.add_argument("object"); ap.add_argument("sqlite_sha256")
+ap.add_argument("object")
+ap.add_argument("sqlite_sha256")
 ap.add_argument("--codec", required=True)
 ap.add_argument("--mode", choices=["serial", "threads"], default="serial")
 ap.add_argument("--no-file-sha", action="store_true")
@@ -213,8 +234,10 @@ if a.wheels:
 
 class StockZstd:
     """libzstd.so.1 of the image through ctypes: a stand-in until a binding's wheel is here."""
+
     class Buf(ctypes.Structure):
         _fields_ = [("p", ctypes.c_void_p), ("size", ctypes.c_size_t), ("pos", ctypes.c_size_t)]
+
     def __init__(self):
         L = self.L = ctypes.CDLL("libzstd.so.1")
         L.ZSTD_createDStream.restype = ctypes.c_void_p
@@ -223,57 +246,80 @@ class StockZstd:
         L.ZSTD_decompressStream.restype = ctypes.c_size_t
         self.d = L.ZSTD_createDStream()
         L.ZSTD_DCtx_setParameter(self.d, 100, 27)
-        self.out = ctypes.create_string_buffer(MIB); self.eof = False
+        self.out = ctypes.create_string_buffer(MIB)
+        self.eof = False
+
     def feed(self, chunk):
         src = ctypes.create_string_buffer(chunk, len(chunk))
         i = self.Buf(ctypes.addressof(src), len(chunk), 0)
         while True:
             o = self.Buf(ctypes.addressof(self.out), MIB, 0)
             r = self.L.ZSTD_decompressStream(self.d, ctypes.byref(o), ctypes.byref(i))
-            if self.L.ZSTD_isError(ctypes.c_size_t(r)): raise ValueError("zstd")
-            if o.pos: yield ctypes.string_at(self.out, o.pos)
+            if self.L.ZSTD_isError(ctypes.c_size_t(r)):
+                raise ValueError("zstd")
+            if o.pos:
+                yield ctypes.string_at(self.out, o.pos)
             self.eof = r == 0
-            if i.pos == i.size and o.pos < MIB: return
+            if i.pos == i.size and o.pos < MIB:
+                return
 
 
 class ZlibLike:
-    def __init__(self, module): self.d = module.decompressobj(wbits=31)
+    def __init__(self, module):
+        self.d = module.decompressobj(wbits=31)
+
     def feed(self, chunk):
         pending = chunk
         while pending:
             yield self.d.decompress(pending, MIB)
             pending = self.d.unconsumed_tail or self.d.unused_data
+
     @property
-    def eof(self): return self.d.eof
+    def eof(self):
+        return self.d.eof
 
 
 class ZstandardLib:
     def __init__(self):
         import zstandard
+
         self.d = zstandard.ZstdDecompressor(max_window_size=1 << 27).decompressobj(write_size=MIB)
-    def feed(self, chunk): yield self.d.decompress(chunk)
+
+    def feed(self, chunk):
+        yield self.d.decompress(chunk)
+
     @property
-    def eof(self): return self.d.eof
+    def eof(self):
+        return self.d.eof
 
 
 class BackportsZstd:
     def __init__(self):
         from backports import zstd
+
         self.d = zstd.ZstdDecompressor(options={zstd.DecompressionParameter.window_log_max: 27})
+
     def feed(self, chunk):
         yield self.d.decompress(chunk, MIB)
         while not self.d.eof and not self.d.needs_input:
             yield self.d.decompress(b"", MIB)
+
     @property
-    def eof(self): return self.d.eof
+    def eof(self):
+        return self.d.eof
 
 
 def make(codec):
-    if codec == "zlib": return ZlibLike(zlib)
+    if codec == "zlib":
+        return ZlibLike(zlib)
     if codec == "zlib-ng":
-        from zlib_ng import zlib_ng; return ZlibLike(zlib_ng)
+        from zlib_ng import zlib_ng
+
+        return ZlibLike(zlib_ng)
     if codec == "isal":
-        from isal import isal_zlib; return ZlibLike(isal_zlib)
+        from isal import isal_zlib
+
+        return ZlibLike(isal_zlib)
     return {"zstd-stock": StockZstd, "zstandard": ZstandardLib, "backports.zstd": BackportsZstd}[codec]()
 
 
@@ -287,12 +333,14 @@ timer = time.perf_counter
 def burn(ms):
     end = time.thread_time() + ms / 1000
     block = bytes(64 * 1024)
-    while time.thread_time() < end: hashlib.sha256(block).digest()
+    while time.thread_time() < end:
+        hashlib.sha256(block).digest()
 
 
 def bucket():
     """Chunks at the rate, a 4 MiB window: the sender stops while four chunks wait unread."""
-    arrived = timer(); taken = []
+    arrived = timer()
+    taken = []
     with open("/dev/shm/object", "rb", buffering=0) as f:
         n = 0
         while chunk := f.read(MIB):
@@ -300,9 +348,12 @@ def bucket():
                 room = taken[n - 4] if n >= 4 else 0.0
                 arrived = max(arrived, room) + len(chunk) / a.rate
                 wait = arrived - timer()
-                if wait > 0: time.sleep(wait)
-            if a.recv_ms: burn(a.recv_ms)
-            taken.append(timer()); n += 1
+                if wait > 0:
+                    time.sleep(wait)
+            if a.recv_ms:
+                burn(a.recv_ms)
+            taken.append(timer())
+            n += 1
             yield chunk
 
 
@@ -311,79 +362,193 @@ out = open("/tmp/index.part", "xb")
 t0, c0 = timer(), time.process_time()
 if a.mode == "serial":
     mark = t0
+
     def lap(name):
         global mark
-        now = timer(); parts[name] += now - mark; mark = now
+        now = timer()
+        parts[name] += now - mark
+        mark = now
+
     for chunk in bucket():
-        lap("read"); objh.update(chunk); lap("object_sha")
+        lap("read")
+        objh.update(chunk)
+        lap("object_sha")
         for data in dec.feed(chunk):
             lap("decode")
-            if not a.no_file_sha: fileh.update(data); lap("file_sha")
-            out.write(data); lap("write")
+            if not a.no_file_sha:
+                fileh.update(data)
+                lap("file_sha")
+            out.write(data)
+            lap("write")
         lap("decode")
 else:
     q1, q2 = queue.Queue(4), queue.Queue(4)
+
     def reader():
         for chunk in bucket():
-            objh.update(chunk); q1.put(chunk)
+            objh.update(chunk)
+            q1.put(chunk)
         q1.put(None)
+
     def writer():
         while (data := q2.get()) is not None:
-            if not a.no_file_sha: fileh.update(data)
+            if not a.no_file_sha:
+                fileh.update(data)
             out.write(data)
+
     ts = [threading.Thread(target=reader), threading.Thread(target=writer)]
     [t.start() for t in ts]
     while (chunk := q1.get()) is not None:
-        for data in dec.feed(chunk): q2.put(data)
-    q2.put(None); [t.join() for t in ts]
+        for data in dec.feed(chunk):
+            q2.put(data)
+    q2.put(None)
+    [t.join() for t in ts]
 out.close()
 total, cpu = timer() - t0, time.process_time() - c0
 assert dec.eof, "not one whole stream"
 hwm = next(int(l.split()[1]) for l in open("/proc/self/status") if l.startswith("VmHWM"))
 check = hashlib.file_digest(open("/tmp/index.part", "rb"), "sha256").hexdigest()
-print(json.dumps({"codec": a.codec, "mode": a.mode, "file_sha": not a.no_file_sha, "object": size,
-  "sqlite": os.path.getsize("/tmp/index.part"), "total": round(total, 2), "cpu": round(cpu, 2),
-  **({k: round(v, 2) for k, v in parts.items()} if a.mode == "serial" else {}),
-  "hwm_mib": hwm // 1024, "right_bytes": check == a.sqlite_sha256}))
+print(
+    json.dumps(
+        {
+            "codec": a.codec,
+            "mode": a.mode,
+            "file_sha": not a.no_file_sha,
+            "object": size,
+            "sqlite": os.path.getsize("/tmp/index.part"),
+            "total": round(total, 2),
+            "cpu": round(cpu, 2),
+            **({k: round(v, 2) for k, v in parts.items()} if a.mode == "serial" else {}),
+            "hwm_mib": hwm // 1024,
+            "right_bytes": check == a.sqlite_sha256,
+        }
+    )
+)
 ```
 
 </details>
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `the-first-searchs-wait-brought-under-8-s` | Built; its dev measurement waits | Refactor first (the decoder behind a port, no behaviour change), then 101 tests red, then format 4 |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1, the ruled change built, tests first, integrity checks as ruled | PASS | Red: 101 failed, 304 passed at `bc98127`, against names that did nothing new. Green: every affected test, [below](#the-affected-set-and-the-checks). [The mutants](#the-tests-shown-to-fail) |
+| ac2, the wait on dev's function after the deploy, under 8 s or the PM rules | NOT RUN | It needs the merge, the function's deploy, the run-image release and a weekly run, which are the operator's. [The steps](#operator-follow-ups) |
+| Node: index load tests pass | PASS | `pytest packages/debate_api/tests packages/debate_core/tests -k "index_holder or cold or first_search"` → 79 passed in 18 s |
+
+### The affected set and the checks
+
+The selection is 520 of 876 test files, 13,396 fast tests and 43 slow ones. **All have passed, but not in
+one 600-second run.** Two runs of the whole fast part were stopped at the limit with about 98% done, one
+while another session was measuring on the Mac. Nothing hung: run in two parts, the same tests take 551 s.
+
+| Part, each under `hard_stop.py 600` | Result |
+|---|---|
+| Fast, all but the next row: 459 files | 12,811 passed, **1 failed**, in 308 s |
+| Fast, `tests/smoke` and `bucket_mode`: 61 files | 584 passed in 239 s |
+| Slow tests: 9 files | 43 passed in 57 s |
+
+The failure was `test_no_python_version_is_named_outside_the_one_declaration`: this task's text named a
+Python version in three files. The text was reworded, in two comments and one document, and no code changed
+after the run. Then `tests/architecture`, `tests/docs`, the codec's tests and `test_installation.py` were
+run again: 575 passed. The two larger parts were not repeated.
+
+| Check | Result |
+|---|---|
+| `ruff format --check .`, `ruff check .`, `uv run pyright` | clean, 0 errors |
+| `lint-imports`, `check_thin_handlers.py` | 23 contracts kept; 79 handlers within 25 statements |
+| `validate_specs.py` | OK: 760 files, 42 epics, 695 tasks, 23 releases |
+| `check_links.py`, `docs_index.py --check-descriptions`, `check_command_blocks.py --base origin/dev` | all OK |
+| `uv lock --check --offline` | the lock matches |
+
+### The tests, shown to fail
+
+* **Red run:** against a skeleton that only had the new names, 101 tests failed for what was missing: a
+  gzip object where zstd was expected, a manifest without its zstd keys, a second hash, the old log line,
+  a verdict without the cold start. Two of the 101 failed on a mistake in the test and were corrected
+  (`BuiltSearchIndex` has no `sqlite`).
+* **Mutants:** 21, each in its own copy, on the integrity rules. 19 were caught at first. The two that
+  survived were real gaps, each now covered by a test and caught by its assertion:
+  * *A format 3 index counted as unchanged.* The weekly cloud run starts from a manifest restored from
+    the bucket, where the format check alone causes the rebuild. The test covered only a machine that
+    still had the files. Without that check, no weekly run would have published format 4.
+  * *Publish not comparing the object's digest.* The digest was still compared after the upload, so the
+    pointer was safe, but the rule is to refuse before anything is uploaded.
+* The mutant that dropped the function's object digest was caught only by a count of hashes. That digest
+  is now the function's only tie to what publish checked, so it has a test of its own: a whole object of
+  the right size under another digest is refused.
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* **`debate_core.domain`:** `search_index.py`, format 4, the object's name by format, and a manifest that
+  holds its own format's object and level and refuses the other's.
+* **`debate_core.application`:** the new port `ports/search_index_object.py`; the holder (one hash, two
+  sizes, the parts line); the publisher (both digests, by the port); the build; the weekly stage's wording.
+* **`debate_core.integrations.local`:** the new `search_index_object.py`, the only module that names a
+  compression library for the index; `search_index.py` writes through it.
+* **`debate_api`, `debate_cli`:** the containers pass the decoder; `tub index`'s wording.
+* **`debate_core.testing`:** a published index of any format, for tests.
+* **`scripts/first_search_wait.py`:** reads both parts lines and judges the wait with the cold start.
+* **Dependencies:** `backports.zstd` in `debate-core`'s `tub` extra, `uv.lock`, and an import contract that
+  keeps it in `integrations.local`.
+* **Docs:** ADR-0019 (c) 2, 3 and 7; the runbooks (a new *Moving the index to format 4*, the rollback
+  check, the log lines); the data model and its schema; the guide; the store layout.
+* **Tests:** beside each of these, with `tests/smoke`, `tests/scripts` and `tests/architecture`.
 
 ## Deviations from the spec
 
-None.
+* **Three places outside the widened scope:** `tests/scripts` (the round script's own test),
+  `tests/architecture` (the new contract's two probes) and `debate_core.testing` (the published index the
+  tests share). Each is the test side of a file that is in scope.
+* **The affected set was not run as one literal command.** `affected_tests.py` refuses to run while
+  `pyproject.toml` or `uv.lock` has changed. The accepted plan was to set those files aside, but the smoke
+  tests install the real CLI, which then lacks its zstd library. So the selection was computed from the
+  committed tree before the lock's commit, and run by that script's own command and slow-test function
+  with the final files in place. It was also split into parts, since it does not fit one 600-second run.
+* **No threads**, as ruled. This changes `v1-e39-t32`'s review, which had added them.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **`gzip_bytes` keeps its name** in the run record, and so does `GZIP_BYTES_WARNING`. The record's schema
+  is pinned and its history is read week on week. Both now mean the compressed object's bytes, and the
+  texts say so.
+* **The refusal `INDEX_DIGEST_MISMATCH` became `INDEX_SIZE_MISMATCH`**, since the size is what is checked.
+* **The one hash applies to the old formats too**, so the function's deploy saves about a second before any
+  format 4 index exists. Every format's publish checked both digests.
+* **The object does not depend on the machine's cores:** zstd's threaded mode gives the same bytes with 1
+  or 8 threads, and other bytes without it, so it is always on.
 
 ## Operator follow-ups
 
-**Done, 2026-12-19:** the download of the index object (`exit 0`, digest OK) and of the four decoder
-packages (`exit 0`), both into `~/t33-measure`.
+**Done, 2026-12-19:** the index object's download, the four decoder packages, and `uv lock`.
 
-**Delete the downloaded index**, which holds disclosed cards, once the PM has ruled and no other figure is
-wanted. Local, about a second. Success: `deleted`.
+**1. Before the pull request: the whole selection, once** (working agreement 10, because `uv.lock` and
+`pyproject.toml` changed). About 6 minutes, local. Success: a last line with `passed` and no `failed`.
+
+```bash
+cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds"; uv run pytest -n auto -m "not slow and not live"
+```
+
+**2. After the merge, in dev, in this order** (*Moving the index to format 4* in
+[the runbook](../runbooks/evidence-search.md#moving-the-index-to-format-4)):
+
+1. Deploy dev's function.
+2. Release the run image that carries this task. Its format check must print `OK`.
+3. Let the next Wednesday run publish format 4.
+4. Measure a round of the first search after a cold start, and record it in
+   [the table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start). Case (ii) with the cold
+   start is judged against 8 s, and closes ac2. Over it, the PM rules on threads.
+
+**3. Prod** takes the same order at its next promotion: the function first, then the run image.
+
+**4. Delete the downloaded index**, which holds disclosed cards. No other figure is needed from it. Local,
+about a second. Success: `deleted`.
 
 ```bash
 cd "${HOME}"; rm -rf "${HOME}/t33-measure" && echo "deleted"
@@ -391,10 +556,15 @@ cd "${HOME}"; rm -rf "${HOME}/t33-measure" && echo "deleted"
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **The weekly size warning is at an old line.** It fires past 400,000,000 bytes of compressed object, and
+  ADR-0019 moved that trigger to about 800 MB on 2026-11-05. Format 4's object is 411 MB, so every weekly
+  run will go on warning. Raising the constant is the PM's call (E39).
+* **The room this buys is small.** By the same estimate, the wait with the cold start passes 8 s at about
+  1.46 GB of SQLite, and reaches 8.9 s at the weekly warning's 1.7 GB. The index grew from 0.84 GB on
+  2026-10-22 to 1.35 GB on 2026-12-17, about 64 MB a week, so it reaches 1.46 GB in about two weeks from
+  that date. Dev's round may already be near the line. The PM may want the next step (threads, or a
+  smaller index) planned now.
+* **The earlier seasons' indexes stay gzip** until each is rebuilt. They load with one hash fewer.
 
 ## PM review
 

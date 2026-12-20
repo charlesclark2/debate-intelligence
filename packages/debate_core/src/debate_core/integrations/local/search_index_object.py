@@ -5,8 +5,8 @@ The one module that names a compression library for it. :func:`compress_object` 
 with, and :func:`object_decoder` is the :data:`~debate_core.application.ports.search_index_object.
 ObjectDecoderFactory` the composition roots wire.
 
-`backports.zstd` is the standard library's `compression.zstd` of Python 3.14, for the 3.12 this runs
-on. It comes with `debate-core`'s `tub` extra.
+`backports.zstd` is later Pythons' own `compression.zstd`, packaged for the one this runs on. It comes
+with `debate-core`'s `tub` extra.
 
 ## The same file gives the same object
 

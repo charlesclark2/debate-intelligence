@@ -449,7 +449,8 @@ manifest's sha256. Medians of three runs; the method and every figure are in
 | **zstd level 9, `backports.zstd`: format 4** | 411,339,470 | 1.65 |
 | zstd level 12 | 404,252,225 | 1.44 |
 
-The PM ruled for level 9 and `backports.zstd`, which is Python 3.14's own module for older Pythons.
+The PM ruled for level 9 and `backports.zstd`, which is later Pythons' own
+`compression.zstd` module, packaged for earlier ones.
 Compressing at level 9 takes about 7 s and half a gibibyte in the run image with eight workers.
 
 ## Format 2: the measurement before it

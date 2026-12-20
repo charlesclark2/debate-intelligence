@@ -49,6 +49,7 @@ from debate_core.integrations.local.parsed_store import LocalParsedStore
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
 from debate_core.testing.fakes.caselist import build_fake_caselist_repository
 
+from ..evidence.near_duplicates_at_start import NearDuplicateThresholds as ThresholdsAtStart
 from .rebuild_at_start import aggregates_at_start
 
 __all__ = [
@@ -340,7 +341,9 @@ class PlacementWorld:
             sources=await enumerate_sources(self.local, CASELIST),
             state=await load_suppression_state(self.suppression),
             markers=MARKERS,
-            thresholds=self.thresholds,
+            thresholds=ThresholdsAtStart(
+                jaccard=self.thresholds.jaccard, containment=self.thresholds.containment
+            ),
         )
 
     async def rebuilt_in_full(self) -> dict[str, bytes]:

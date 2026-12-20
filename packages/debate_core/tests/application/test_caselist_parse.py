@@ -86,6 +86,7 @@ from debate_core.domain.caselist import SnapshotDate, SourceDocument
 from debate_core.domain.debate_files import ParsedDocument, ParseFailure
 from debate_core.evidence.fingerprints import FINGERPRINT_VERSION
 from debate_core.evidence.near_duplicates import NearDuplicateThresholds
+from debate_core.evidence.placed_components import BodyPlace
 from debate_core.integrations.docx_parser import DOCX_PARSER_VERSION, DebateDocxParser
 from debate_core.integrations.local import FsEvidenceObjectStore
 from debate_core.integrations.local.parsed_store import LocalParsedStore
@@ -652,6 +653,7 @@ class PlacedAsCardFingerprintV1Did(CardPlacer):
         super().__init__(NearDuplicateThresholds(), None)
 
     def placements(self) -> list[ClusterPlacement]:
+        self._places = {fingerprint: BodyPlace(fingerprint, fingerprint, 1) for fingerprint in self._words}
         return [
             ClusterPlacement(
                 fingerprint,

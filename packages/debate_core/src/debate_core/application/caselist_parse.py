@@ -223,6 +223,7 @@ class PlacesCards(Protocol):
         *,
         parser_version: str,
         profile_version: str,
+        fingerprint_version: str,
         month: str,
     ) -> PlacementState:
         """The placement state of the cards placed, once they are."""
@@ -718,7 +719,11 @@ class CaselistParseService:
             plan.caselist,
             plan.version,
             placer.state(
-                kept, parser_version=plan.parser_version, profile_version=plan.profile_version, month=month
+                kept,
+                parser_version=plan.parser_version,
+                profile_version=plan.profile_version,
+                fingerprint_version=FINGERPRINT_VERSION,
+                month=month,
             ),
         )
         read = sum(1 for source in placed_sources if stored is None or source.sha256 not in stored.sources)

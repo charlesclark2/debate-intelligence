@@ -424,6 +424,7 @@ class CardPlacer:
         *,
         parser_version: str,
         profile_version: str,
+        fingerprint_version: str,
         month: str,
     ) -> PlacementState:
         """The placement state of the cards placed, `sources` being what :meth:`add` and
@@ -459,7 +460,7 @@ class CardPlacer:
         return PlacementState(
             parser_version=parser_version,
             profile_version=profile_version,
-            fingerprint_version=FINGERPRINT_VERSION,
+            fingerprint_version=fingerprint_version,
             rules=self.rules,
             month=month,
             vocabulary=tuple(map(self._spelled.__getitem__, order)),

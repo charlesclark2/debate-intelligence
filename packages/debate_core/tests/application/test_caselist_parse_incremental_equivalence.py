@@ -232,7 +232,7 @@ async def walk(world: PlacementWorld, first: list[list[Drawn]], later: list[tupl
                 "from the state" if "placement state" in line else line[line.index("(") : line.index(")") + 1]
             )
             event(f"{kind}: placed {way}")
-            assert way == WAYS.get(kind, way)
+            assert way == WAYS.get(str(kind), way)
             if kind == "week":
                 say_what_moved(before, clusters_of(world.written()["occurrences.jsonl"]))
             await check(world, (kind, way))

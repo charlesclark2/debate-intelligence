@@ -21,7 +21,26 @@ is public. So CI never runs the harness. The work is split in two halves:
 The file has one entry for every class that `config/model_routing.prod.yaml` routes. Each entry holds:
 
 * its model and `max_tokens`, which must equal the prod routing file's;
-* each prompt version that a call site sends on it.
+* each prompt version that a call site sends on it;
+* `prompt_routes`, when prod gives one of those prompts a route of its own (v1-e09-t30). No entry has it
+  today, because prod gives no prompt one.
+
+A recorded prompt route holds the provider, model, `max_tokens` and effort, under the class that pins the
+prompt. An example, for a card.select route:
+
+```yaml
+  complex_reasoning:
+    prompt_routes:
+      card.select:
+        provider: anthropic_api
+        model_id: claude-sonnet-5-5
+        max_tokens: 16384
+        effort: high
+```
+
+`PromotionManifest.consistency_problems` fails when a prompt route is in only one of the two files or any of
+the four fields differ, and the manifest is refused when a class records a route for a prompt it does not
+pin.
 
 `complex_reasoning` also names its golden evaluation's `report`. That is the committed replay report
 that measures the promoted state.
@@ -35,6 +54,9 @@ that measures the promoted state.
   also names the candidate's report under `golden_evaluation.report`.
 * **Moving a model** is the routing files plus the pin's `model_id` and `max_tokens`, in one pull
   request.
+* **Giving a prompt a route of its own in prod** is the prod routing file's `prompt_routes` plus the
+  manifest's, in one pull request. For a card prompt it also names a report recorded on that route
+  ([below](#promoting-a-card-prompt-route)).
 
 ## Making the candidate's report
 
@@ -54,9 +76,9 @@ card prompt versions from its own options, not from dev's profile: with none giv
 committed 1.1.0 hybrid (effort medium) with `--as-recorded` and its report. A recording needs the Claude
 key, which dev reads from `~/.debate-research/dev.env` since v1-e05-t25, or from the `.env` of the checkout
 it starts in ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
-The hybrid's report names both models, and the gate never measures it: prod routes no prompt on its
-own route, and `config/promoted.yaml` names no such report. A prod prompt route for a card prompt fails
-the check unless that report records it (step 7). To measure a candidate whose every prompt
+The hybrid's report names both models. Prod routes no prompt on its own route today, so
+`config/promoted.yaml` names no such report; the gate matches one once prod has the same routes (step 7,
+v1-e09-t30). To measure a candidate whose every prompt
 goes on `complex_reasoning`'s route, add `--routing-file config/model_routing.prod.yaml`, or a copy
 of dev's file without `prompt_routes`.
 
@@ -122,7 +144,11 @@ On every pull request into `main`, and on a dispatch of any branch:
    * `route.model_id`, `max_tokens` and `temperature` (and `effort`) equal prod's
      `complex_reasoning`. The route's name, inference profile and region are ignored, which is why the
      Sonnet 4.6 baseline, recorded on `deep_audit`'s route, matches;
-   * `answered_by` is that one model.
+   * each card prompt's own route, and `model.repair`'s, is in both the report and prod's file or in
+     neither, with the same `model_id`, `max_tokens`, `temperature` and `effort` (v1-e09-t30);
+   * `answered_by` is the models those routes send card.select and card.markup to: with no prompt route,
+     `complex_reasoning`'s one model. `model.repair`'s own model may be there too, only when the report shows
+     a repair that goes to it (`run.repair_schemas`).
 
    A missing or unmatched report fails. The failure names what differs, names any committed report
    that would match, and gives the harness commands above.
@@ -130,21 +156,41 @@ On every pull request into `main`, and on a dispatch of any branch:
    `config/promoted.yaml` names, read from main, under **main's** `config/eval_thresholds.yaml`. So a
    pull request can neither rewrite its own baseline nor loosen its own thresholds. The job summary
    holds the table: baseline, candidate and change for every metric, split and event, with the gated
-   rows marked.
+   rows marked. Below it the summary lists every other committed report that matches the same promoted
+   state, with pass or fail and why. The verdict is the named report's alone: recordings of one state can
+   differ, so read the list before trusting one that passes.
 6. **A first promotion.** When `main` has no `config/promoted.yaml`, the candidate must still match.
    The absolute rules gate it (unsupported text and the event floors), with no 2-point comparison and
    no refusal comparison, and the summary says so.
 7. **Prompt routes** (v1-e09-t14). A prod routing file's `prompt_routes` give a prompt a route of its own,
    and its repair goes there too ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
    The summary lists each under **Prompt routes in `config/model_routing.prod.yaml`**, with the class route
-   it takes the place of and main's route for the same prompt (`none`, `the same`, or main's). For
-   `card.select`, `card.markup` or `model.repair` the check fails unless the report the head's
-   `config/promoted.yaml` names records that prompt on the same route (`prompt_routes.<prompt id>`: model,
-   `max_tokens`, `temperature`, `effort`): step 4 matches a report against `complex_reasoning`'s route
-   alone, so it never measured that route. A report that does record it still fails step 4's
-   `answered_by`, since the check does not yet match a report answered by two models. A prompt route for
-   any other prompt is gated by name only. Prod's routing file has no prompt route today, and
-   `packages/debate_core/tests/integrations/models/test_prod_routes_hold.py` fails on one.
+   it takes the place of, main's route for the same prompt (`none`, `the same`, or main's) and the
+   provider. For `card.select`, `card.markup` or `model.repair` the check fails unless:
+   * the head's `config/promoted.yaml` records that route;
+   * the report it names records the prompt on the same route (step 4).
+
+   The provider is not compared with the report's: it decides the key and the data handling, not what was
+   measured. A difference is shown. Bedrock's model ids carry an `anthropic.` prefix, so a recording on the
+   first-party Claude API never matches a Bedrock route. A prompt route for any other prompt is gated by name
+   only here, and `test_promotion_manifest.py` holds it to the manifest.
+
+### Promoting a card prompt route
+
+Prod has no prompt route today. Matching a hybrid report does not make it pass: on 2026-12-21 every
+committed hybrid report of split `all` failed the held-out underline rule against main's baseline. A
+promotion needs all of these:
+
+1. **A report that passes under main's thresholds.** A threshold change has to reach `main` in an earlier
+   promotion ([below](#changing-thresholds-the-coach-approved-label)).
+2. **A provider prod can call.** `~/.debate-research/prod.env` refuses the Claude API key
+   ([claude-api-provider.md](claude-api-provider.md#rules-the-code-enforces)). The Bedrock grant
+   (`infrastructure/modules/bedrock_access`) reads the routing files' class routes only.
+3. **One pull request into `dev`** with prod's `prompt_routes`, the manifest's pin, `prompt_routes` and
+   report, and the call site's version constant.
+
+`packages/debate_core/tests/integrations/models/test_prod_routes_hold.py` lets a prompt and its repair leave
+the class's route only when the manifest records it, and holds every other call to its class's.
 
 ## The thresholds: `config/eval_thresholds.yaml`
 

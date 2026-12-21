@@ -1537,6 +1537,37 @@ def test_the_gate_never_takes_a_hybrid_report_for_prod_s_one_model(tmp_path: Pat
     ]
 
 
+def test_the_gate_takes_a_hybrid_report_for_a_prod_that_routes_its_prompts_the_same(tmp_path: Path) -> None:
+    """The report the harness writes, matched on the routing file it ran on, and on one effort away
+    (v1-e09-t30)."""
+    world, routing_file = _hybrid_world(tmp_path)
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+    import compare_evals  # noqa: PLC0415 - scripts/ is on the path above; the gate's own matcher
+
+    routed = yaml.safe_load(routing_file.read_text("utf-8"))
+    select = routed["prompt_routes"]["card.select"]
+
+    def route_problems(prompt_routes: dict[str, Any]) -> list[str]:
+        problems = compare_evals.match_problems(
+            _report(world, HYBRID_STEM),
+            pins={},
+            lock={},
+            route=routed["routes"]["complex_reasoning"],
+            split_digest="",
+            prompt_routes=prompt_routes,
+        )
+        return [
+            problem.split(" ")[0]
+            for problem in problems
+            if problem.startswith(("route.", "prompt_routes.", "answered_by"))
+        ]
+
+    assert route_problems({"card.select": select}) == []
+    assert route_problems({"card.select": select | {"effort": "high"}}) == [
+        "prompt_routes.card.select.effort"
+    ]
+
+
 def test_a_report_with_no_prompt_routes_has_no_prompt_routes_key(world: InventedWorld) -> None:
     assert harness.main(world.cli_arguments("--split", "all")) == 0
     report = _report(world)

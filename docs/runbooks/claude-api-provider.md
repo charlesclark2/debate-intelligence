@@ -233,12 +233,15 @@ Since v1-e09-t14 the checks read prompt routes too:
   A prompt on its class's route, card.markup and cite.choose on dev, has no row.
 * The first call above asks each prompt route's Claude model.
 * `doctor --claude` checks Claude Platform on AWS in a prompt route's region as well as a class route's.
-* The prompt-promotion check names prod's prompt routes, and fails one for a card prompt that the card
-  report was not matched against ([prompt-promotion.md](prompt-promotion.md#what-the-check-does), step 7).
+* The prompt-promotion check names prod's prompt routes, and fails one for a card prompt that the manifest
+  does not record or the card report was not recorded on
+  ([prompt-promotion.md](prompt-promotion.md#what-the-check-does), step 7).
+* The promotion manifest records prod's prompt routes, and its consistency check fails when the two files
+  differ (v1-e09-t30).
 
-Two still do not: the Bedrock first call (`debate_core.integrations.bedrock.first_call`) asks the class
-routes' Bedrock models only, and the promotion manifest's consistency check reads the prod file's class
-routes only. Prod's routing file has no prompt route, and `test_prod_routes_hold.py` fails on one.
+One still does not: the Bedrock first call (`debate_core.integrations.bedrock.first_call`) asks the class
+routes' Bedrock models only (v1-e41-t34). Prod's routing file has no prompt route, and
+`test_prod_routes_hold.py` fails on one the manifest does not record.
 
 A run whose routing file has a prompt route on `anthropic_api` needs the key, as a class route on it
 does. Until a dev build with v1-e05-t25 is installed, the coach runs the installed dev build from

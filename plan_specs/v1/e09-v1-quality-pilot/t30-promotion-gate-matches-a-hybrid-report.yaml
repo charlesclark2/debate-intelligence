@@ -63,7 +63,7 @@ spec:
       description: >-
         The gate for dev against main still passes, read back in the report.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -477,9 +477,9 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-21
 
-**Notes:**
+**Notes:** Built as ruled 2026-12-19 (Q1-4, Q6, Q7 A; Q5 monthly full rebuild). Deviations 1 and 2 are confirmed as ruled. Real store: tables and state equal to a whole placement, SHA a7c768ab…a99de, week of 12-15 at 67.55 s vs 187.5 s. The copy was deleted 12-21 01:21. The affected set ran to the end in three parts, and after fix 0cf87c4 its 47 dependent files re-ran (2,329 passed). That is accepted, and CI covers the whole selection. The 2 eval failures were the local path map, fixed (follow-up D). ac4 is open: if the build first runs 12-23, the components run is 12-30, otherwise 01-13, then a by-hand full rebuild must give the same occurrences.jsonl. Follow-ups (P3, E31): stagger the monthly full rebuild by caselist if the run grows; CutIndex shingles twice.

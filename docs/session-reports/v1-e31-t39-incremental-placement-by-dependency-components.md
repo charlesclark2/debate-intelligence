@@ -451,6 +451,17 @@ cd "$HOME/.debate-intelligence" && cp -p parser-eval-paths.json parser-eval-path
 
 Success: `13`, and `tests/evals/parser` passes.
 
+**E. ac4, after the merge: which weekly run counts.** The first run on the new build rebuilds in full (the
+state's new layout), and so does the first run of each month. A run placed by components is the first one
+after those. With Wednesday runs:
+
+| The new build first runs on | First run placed by components |
+|---|---|
+| 2026-12-23 | 2026-12-30 |
+| 2026-12-30 | 2027-01-13 (2027-01-06 is January's full rebuild) |
+
+Then a by-hand full rebuild of the same store must give the same `occurrences.jsonl`.
+
 ## Follow-up work
 
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.

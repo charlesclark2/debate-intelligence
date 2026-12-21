@@ -818,5 +818,43 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t34-dev-journey-checks-the-provenance-lines-season
+    - id: t35
+      kind: Task
+      name: 'The first search after a cold start stays under 8 seconds as the index grows'
+      description: >-
+        The index load keeps under 8 s with the cold start as the index grows, by the ruled change.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml
+        goalRef: v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows
+      dependsOn:
+      - t33
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows
+    - id: t36
+      kind: Task
+      name: 'The weekly run warns of the compressed index at ADR-0019''s 800 MB trigger'
+      description: >-
+        The compressed object's warning moves to 800,000,000 bytes.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t36-the-compressed-index-warning-moves-to-800-mb.yaml
+        goalRef: v1-e39-t36-the-compressed-index-warning-moves-to-800-mb
+      dependsOn:
+      - t09
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t36-the-compressed-index-warning-moves-to-800-mb reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t36-the-compressed-index-warning-moves-to-800-mb
 status:
   phase: Pending

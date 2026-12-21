@@ -1,0 +1,78 @@
+# TASK v1-e31-t44-cut-index-makes-each-shingle-once - CutIndex makes each shingle of a body once, not once to count and once to look up
+# Epic: E31 Debate File Parsing | Release: v1.1 | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e31-t44-cut-index-makes-each-shingle-once
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.1
+    debate/epic: v1-e31-debate-file-parsing
+  annotations:
+    debate/title: "CutIndex makes each shingle of a body once, not once to count and once to look up"
+spec:
+  # Filed by the PM, 2026-12-21, from v1-e31-t39's follow-up 2 (the PM's review of 2026-12-21).
+  description: >-
+    near_duplicates.CutIndex makes every shingle of a body it indexes twice: once to count and
+    once to look up the ends. v1-e31-t39's stored shingle count saves the first pass for stored
+    bodies only, so a full rebuild (the first run of each month, a removal, a new version) still
+    pays both. Make each shingle once per body on every path, measure a full rebuild on the
+    largest synthetic store before and after (and, in a read-only operator block, on a restored
+    copy of the real store if the PM asks), and keep every table and state byte for byte equal.
+    No change to the clustering rules or thresholds. Before the report and after any sync, run
+    the whole affected set to the end (hard_stop.py 600 affected_tests.py --run --slow).
+  priority: 3
+  constraints:
+    packages: [debate_core.evidence, debate_core.application, packages/debate_core/tests, scripts, docs/data]
+    forbidden:
+      - A table or placement state that differs from today's on the same store
+      - A change to the near-duplicate thresholds or rules
+      - A parser or fingerprint version change
+      - Real card text in any fixture, log or report
+  context:
+    - kind: TaskRef
+      name: v1-e31-t39-incremental-placement-by-dependency-components
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        CutIndex makes each shingle of a body once on every path, shown by a test that counts the shingling calls and fails first, with tables and state equal to today's.
+    - id: ac2
+      description: >-
+        A full rebuild on the largest synthetic store is timed before and after, with the figures in the report.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e31-t44-cut-index-makes-each-shingle-once-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.1
+    debate/epic: v1-e31-debate-file-parsing
+spec:
+  description: >-
+    Each shingle is made once per body.
+  goalRef:
+    name: v1-e31-t44-cut-index-makes-each-shingle-once
+  graph:
+    nodes:
+      - id: cut-index-makes-each-shingle-once
+        kind: Task
+        name: Shingles made once
+        description: >-
+          Each shingle is made once per body.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Near-duplicate tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/evidence, -k, near_duplicate or cut_index or placed]
+status:
+  phase: Pending

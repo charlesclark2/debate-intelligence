@@ -968,5 +968,43 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e31-t42-caselist-parse-logs-its-rebuild-line
+    - id: t43
+      kind: Task
+      name: 'Each caselist''s monthly full rebuild falls in its own week, if the first run of a month grows too long'
+      description: >-
+        The monthly full rebuild is measured, and staggered by caselist if ruled.
+      inputs:
+        specRef: plan_specs/v1/e31-debate-file-parsing/t43-the-monthly-full-rebuild-staggered-by-caselist.yaml
+        goalRef: v1-e31-t43-the-monthly-full-rebuild-staggered-by-caselist
+      dependsOn:
+      - t39
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e31-t43-the-monthly-full-rebuild-staggered-by-caselist reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e31-t43-the-monthly-full-rebuild-staggered-by-caselist
+    - id: t44
+      kind: Task
+      name: 'CutIndex makes each shingle of a body once, not once to count and once to look up'
+      description: >-
+        Each shingle is made once per body.
+      inputs:
+        specRef: plan_specs/v1/e31-debate-file-parsing/t44-cut-index-makes-each-shingle-once.yaml
+        goalRef: v1-e31-t44-cut-index-makes-each-shingle-once
+      dependsOn:
+      - t39
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e31-t44-cut-index-makes-each-shingle-once reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e31-t44-cut-index-makes-each-shingle-once
 status:
   phase: Pending

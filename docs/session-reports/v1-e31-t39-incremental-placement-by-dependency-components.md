@@ -483,3 +483,22 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 **Reviewed by / date:** PM (Claude), 2026-12-21
 
 **Notes:** Built as ruled 2026-12-19 (Q1-4, Q6, Q7 A; Q5 monthly full rebuild). Deviations 1 and 2 are confirmed as ruled. Real store: tables and state equal to a whole placement, SHA a7c768ab…a99de, week of 12-15 at 67.55 s vs 187.5 s. The copy was deleted 12-21 01:21. The affected set ran to the end in three parts, and after fix 0cf87c4 its 47 dependent files re-ran (2,329 passed). That is accepted, and CI covers the whole selection. The 2 eval failures were the local path map, fixed (follow-up D). ac4 is open: if the build first runs 12-23, the components run is 12-30, otherwise 01-13, then a by-hand full rebuild must give the same occurrences.jsonl. Follow-ups (P3, E31): stagger the monthly full rebuild by caselist if the run grows; CutIndex shingles twice.
+
+## After the review: two syncs with `dev`, 2026-12-21
+
+The branch was synced twice with `scripts/task sync`, cleanly both times. No commit it brought in touches a
+file this task changed. Commit ids changed: `21c0a27` above is now `e7eba3e`, and `0cf87c4` is `d8ea640`.
+
+| Sync | What came in | Tests after it |
+|---|---|---|
+| To `7388fb1` | `v1-e39-t33` and its new dependency | **The whole affected set, to the end, in three parts:** 8,510, 8,546 (and 2 expected failures) and 43 passed; none failed |
+| To `60bb914` | Spec files only | Every test file those specs can reach: 40 files, 2,235 passed. The whole set was started again but **did not finish** |
+
+In the second whole run both halves were stopped by their 600-second bound at 97%, with no failure until then:
+another session's tests were running on the same Mac. It was not repeated, because the Mac was on battery
+with 20% left. The pull request's CI runs the whole selection.
+
+`ruff`, `pyright`, `lint-imports` (23 kept), `check_links.py`, `check_command_blocks.py` and
+`check_thin_handlers.py` pass on the first synced branch, and `validate_specs.py` on both (764 files now).
+
+The PM has filed the two follow-ups as `v1-e31-t43` and `v1-e31-t44`.

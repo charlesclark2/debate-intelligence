@@ -1,0 +1,114 @@
+# TASK v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows - The first search after a cold start stays under 8 seconds as the index grows
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "The first search after a cold start stays under 8 seconds as the index grows"
+spec:
+  # Filed by the PM, 2026-12-21, from v1-e39-t33's follow-up 2 (the PM's review of 2026-12-21; the coach
+  # agreed to plan the next step now). P1: the margin is about 0.4 s and is used up in about two weeks.
+  # v1-e39-t33's ac2 stays its own: if dev measures over 8 s with the cold start, the PM's ruling Q4 A
+  # of 2026-12-19 adds threads under t33, and this task's proposal starts from that measurement.
+  description: >-
+    v1-e39-t33 moved the published index to format 4 (one zstd object at level 9) and dropped the
+    function's sha256 of the SQLite file. Its estimate for dev's function is 5.3 s for the first
+    search and 7.6 s with the cold start, against ADR-0019 (c) 7's 8 s, so about 0.4 s to spare.
+    The index grew from 0.84 GB of SQLite on 2026-10-22 to 1.35 GB on 2026-12-17, about 64 MB a
+    week; by the same estimate the wait with the cold start passes 8 s at about 1.46 GB, about two
+    weeks out, and reaches 8.9 s at SQLITE_BYTES_WARNING's 1.7 GB. Keep the wait with the cold
+    start under 8 s through the end of the 2026-27 season at that growth. Proposal first, with
+    figures, before any code: weigh at least (a) threads that overlap reading, decoding and writing
+    (t33's benchmark saved about 15% with both hashes and about 5% with the object hash only, on
+    about 1.16 CPUs), (b) a smaller index (which tables, columns or trigram data the pages do not
+    need, measured on today's index, and what each saves in SQLite and zstd bytes), and (c)
+    splitting the index (for example by caselist or by recency, loaded on demand like the earlier
+    seasons' indexes of v1-e39-t18), with what each does to a search's results, the shrink guard,
+    the suppression list, the swap's storage and the weekly run; and say where each option's wait
+    with the cold start crosses 8 s. Use dev's measurement under t33's ac2 when it exists, else
+    t33's estimates and benchmark script. The PM rules before any code. Build the ruled change by
+    tests shown failing first, correct ADR-0019 (c) 7 to what the holder does, and measure dev
+    again by t32's blocks (operator). A format change is published by the normal path, with the
+    function deployed before the run image, as in t33. Before the report and after any sync, run
+    the whole affected set to the end (hard_stop.py 600 affected_tests.py --run --slow).
+  priority: 1
+  constraints:
+    packages:
+      - debate_core.domain
+      - debate_core.application
+      - debate_core.integrations
+      - packages/debate_cli
+      - debate_api
+      - packages/debate_api/tests
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - scripts
+      - docs/runbooks
+      - docs/data
+      - docs/adr
+      - docs/architecture
+      - docs/guides
+      - tests/smoke
+      - pyproject.toml
+      - uv.lock
+    forbidden:
+      - "A card, school or team in what is printed"
+      - "A deploy by a session"
+      - "Code before the PM's ruling on the proposal"
+      - "Dropping an integrity check the ADR requires without the PM's ruling"
+      - "A search result a student can see changed without the PM's ruling"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal weighs threads, a smaller index and a split index with figures on today's index, says at what SQLite size each option's wait with the cold start crosses 8 s, and is ruled on by the PM before any code.
+    - id: ac2
+      description: >-
+        The ruled change is built by tests shown failing first, with the index's integrity checks and the search's results as ruled, and ADR-0019 (c) 7 says what the holder does.
+    - id: ac3
+      description: >-
+        The first search's wait with the cold start on dev's function after the deploy is recorded beside t32's and t33's figures, under 8 s, with the SQLite size at which it is estimated to cross 8 s (operator records).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    The index load keeps under 8 s with the cold start as the index grows, by the ruled change.
+  goalRef:
+    name: v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows
+  graph:
+    nodes:
+      - id: the-first-searchs-wait-stays-under-8-s
+        kind: Task
+        name: Load time with room to grow
+        description: >-
+          The index load keeps under 8 s with the cold start as the index grows, by the ruled change.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Index load tests pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests, packages/debate_core/tests, -k, index_holder or cold or first_search or search_index]
+status:
+  phase: Pending

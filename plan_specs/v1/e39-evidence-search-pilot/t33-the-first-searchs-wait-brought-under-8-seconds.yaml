@@ -22,6 +22,9 @@ spec:
   # start, which changes v1-e39-t32's review (Q4 A); the 8 s target is the wait including the cold start
   # (Q5 A); the first format 4 index is the next weekly run's, after the function's deploy and the
   # run-image release (Q7 A).
+  # PM 2026-12-21: merged as partial (PR #1070, dev 7388fb1d); ac2 stays open for dev's round after the function's
+  # deploy, the run-image release and the next weekly run. The phase stays InProgress. Follow-ups filed:
+  # v1-e39-t35 (P1, the next load-time step, proposal first) and v1-e39-t36 (P2, the 800 MB warning).
   description: >-
     v1-e39-t32 measured the first search after a cold start on dev's function at 11.75 s after
     sign-in and 11.18 s (13.68 s with the cold start) as a new environment's first request, over

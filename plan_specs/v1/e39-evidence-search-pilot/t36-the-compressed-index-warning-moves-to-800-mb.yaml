@@ -1,0 +1,87 @@
+# TASK v1-e39-t36-the-compressed-index-warning-moves-to-800-mb - The weekly run warns of the compressed index at ADR-0019's 800 MB trigger
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t36-the-compressed-index-warning-moves-to-800-mb
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "The weekly run warns of the compressed index at ADR-0019's 800 MB trigger"
+spec:
+  # Filed by the PM, 2026-12-21, from v1-e39-t33's follow-up 1 (the PM's review of 2026-12-21). P2: a warning
+  # every weekly run gives teaches the coach to skip the run record's warnings.
+  description: >-
+    search_index_refresh.GZIP_BYTES_WARNING is 400,000,000, ADR-0019 (c) 8's first revisit
+    trigger for a higher bandwidth quota. The quota was raised to 1,250 Mbps on 2026-11-04 and the
+    PM's note of 2026-11-05 moved the trigger to about 800 MB, but the constant was never changed.
+    Index format 4's zstd object is 411,339,470 bytes, so every weekly run now warns. Raise it to
+    800,000,000, keep the names GZIP_BYTES_WARNING and the run record's gzip_bytes (the record's
+    schema is pinned), and make the warning's text say the quota is already raised and that the
+    trigger is now about the first search's wait (ADR-0019 (c) 7) rather than asking v1-e39-t04 for a
+    higher quota. Update the pinned test and every doc line that names 400,000,000 or 400 MB as
+    the live trigger (docs/runbooks/evidence-search.md, docs/runbooks/caselist-scheduled-sync.md,
+    docs/data/search-index.md where it reads as current; history stays as written). Before the
+    report and after any sync, run the whole affected set to the end (hard_stop.py 600
+    affected_tests.py --run --slow).
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/runbooks
+      - docs/data
+      - docs/adr
+    forbidden:
+      - "Renaming GZIP_BYTES_WARNING or the run record's gzip_bytes"
+      - "A change to SQLITE_BYTES_WARNING"
+      - "An index format change"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t09-weekly-index-refresh
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A build whose compressed object is 411,339,470 bytes gives no size warning and one of 800,000,001 bytes does, by tests shown failing first, with the constant pinned at 800,000,000.
+    - id: ac2
+      description: >-
+        The warning's text and the docs that name the live trigger say 800,000,000 bytes, with the quota already raised.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t36-the-compressed-index-warning-moves-to-800-mb-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    The compressed object's warning moves to 800,000,000 bytes.
+  goalRef:
+    name: v1-e39-t36-the-compressed-index-warning-moves-to-800-mb
+  graph:
+    nodes:
+      - id: the-compressed-index-warning-moves-to-800-mb
+        kind: Task
+        name: Warning at 800 MB
+        description: >-
+          The compressed object's warning moves to 800,000,000 bytes.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Search index stage tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application/test_search_index_stage.py]
+status:
+  phase: Pending

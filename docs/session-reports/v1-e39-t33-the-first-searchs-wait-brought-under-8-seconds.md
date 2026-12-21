@@ -467,7 +467,7 @@ run again: 575 passed. The two larger parts were not repeated alone: the whole s
   are never committed, through a path list in the operator's home folder. The folder `LD Debate` is now
   called `LD-Debate`, so 13 of the list's 31 paths led nowhere.
 * With a temporary copy of the list that had the new name, all 31 files were found and both tests passed,
-  in 31 s. The copy was deleted, and the operator's list was not changed.
+  in 31 s. The copy was deleted. The operator corrected the list on 2026-12-21, and both tests pass with it.
 * The branch changes nothing under `tests/evals` or in the parser.
 
 | Check | Result |
@@ -542,15 +542,10 @@ run again: 575 passed. The two larger parts were not repeated alone: the whole s
 **Done, 2026-12-19:** the whole selection (working agreement 10, because `uv.lock` and `pyproject.toml`
 changed), with [the result above](#the-affected-set-and-the-checks), and the downloaded index deleted.
 
-**1. Correct the evaluation's path list**, which still has the folder's old name. Not part of this task, and
-the pull request does not wait for it: CI has no evaluation files and skips both tests. It keeps a copy of
-the old list beside it. Local, about a second. Success: `0` and then `13`.
+**Done, 2026-12-21:** the evaluation's path list has the folder's new name. All 31 files are found, and the
+two tests that failed in the whole selection pass on the operator's Mac.
 
-```bash
-cd "${HOME}/.debate-intelligence"; sed -i .before-rename 's#/2026-2027/LD Debate/#/2026-2027/LD-Debate/#g' parser-eval-paths.json; grep -c '/2026-2027/LD Debate/' parser-eval-paths.json; grep -c '/2026-2027/LD-Debate/' parser-eval-paths.json
-```
-
-**2. After the merge, in dev, in this order** (*Moving the index to format 4* in
+**1. After the merge, in dev, in this order** (*Moving the index to format 4* in
 [the runbook](../runbooks/evidence-search.md#moving-the-index-to-format-4)):
 
 1. Deploy dev's function.
@@ -560,7 +555,7 @@ cd "${HOME}/.debate-intelligence"; sed -i .before-rename 's#/2026-2027/LD Debate
    [the table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start). Case (ii) with the cold
    start is judged against 8 s, and closes ac2. Over it, the PM rules on threads.
 
-**3. Prod** takes the same order at its next promotion: the function first, then the run image.
+**2. Prod** takes the same order at its next promotion: the function first, then the run image.
 
 ## Follow-up work
 

@@ -574,9 +574,9 @@ two tests that failed in the whole selection pass on the operator's Mac.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-21
 
-**Notes:**
+**Notes:** Built as ruled 2026-12-19 (Q1–Q7 all A). Tests first (101 red), 21 mutants with the 2 survivors closed by new tests. Affected set passed in parts. The whole selection's 2 failures were local eval paths, fixed by the operator 2026-12-21. The deviations (three test-side dirs out of scope, split affected run under the lock exception) are accepted. ac2 stays open: deploy dev function -> release run image -> Wednesday run publishes format 4 -> measure the round with the cold start against 8 s. Over 8 s means threads. Follow-ups: (1) plan the next load-time step now, since the margin is about 0.4 s and growth of about 64 MB/week crosses 8 s in about 2 weeks; (2) raise GZIP_BYTES_WARNING to ADR-0019's about 800 MB.

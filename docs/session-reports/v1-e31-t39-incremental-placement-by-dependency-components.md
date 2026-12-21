@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e31-debate-file-parsing/t39-incremental-placement-by-dependency-components.yaml`](../../plan_specs/v1/e31-debate-file-parsing/t39-incremental-placement-by-dependency-components.yaml) |
 | Epic / release | `v1-e31-debate-file-parsing` / `v1.1` |
 | Branch | `task/v1-e31-t39-incremental-placement-by-dependency-components` |
-| Session status | IN PROGRESS: built and tested; the check on the real store is with the operator <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built, tested and checked on the real store; ac4 is the operator's after the merge <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -16,8 +16,12 @@ the 2,000-source synthetic store a 5% week takes **6.17 s against 49.95 s for a 
 asks for under 0.25); the same week took 13.95 s before. Each caselist is rebuilt in full once a calendar
 month.
 
-**Still to come:** the saving on the real hspolicy26 store and the deletion of its copy (operator block C,
-before the merge), and ac4 (after it).
+**On the real hspolicy26 store** the week of 2026-12-15 is placed in **67.55 s, against about 187.5 s
+before this task: 120 s, 64%, less**. A week three times its size saves less, about 40 to 50%. The last
+table and state equal those of placing everything at once, and the table is the store's own. The copy used
+for this is deleted.
+
+**Still to come:** ac4, after the merge.
 
 ## The PM's rulings of 2026-12-19
 
@@ -203,7 +207,7 @@ The second caselist, 400.8 s, is hspolicy26 by its 365 sources.
 
 | Node | Status | Notes |
 |---|---|---|
-| `incremental-placement-by-dependency-comp` | Done but for the check on the real store | Built to the rulings above |
+| `incremental-placement-by-dependency-comp` | Done | Built to the rulings above, and checked on the real store |
 
 ## How it was shown
 
@@ -252,6 +256,40 @@ store (`replay --weeks 4`) clustered 20.5%, 21.0%, 20.1% and 12.7% of the bodies
 the last table and state equal those of placing everything at once. Reading a week's documents is not in
 those seconds.
 
+## The saving on the real store (ruling 7)
+
+Block C, run by the operator on 2026-12-21: hspolicy26 as the run of 2026-12-16 left it, its last two weeks
+placed one after the other by components, and everything placed at once.
+
+| | Week of 2026-12-08 | Week of 2026-12-15 | Everything at once |
+|---|---|---|---|
+| New sources, new bodies | 1,074, 4,995 | 361, 1,372 | |
+| Bodies clustered | 14,070 of 51,011, 27.6% | 6,613 of 52,383, 12.6% | 52,383 |
+| **Seconds** | **102.58** | **67.55** | **182.88** |
+| Signing new bodies | 18.11 | 4.60 | 0 (all signatures stored) |
+| Finding what is reached | 8.97 | 5.88 | |
+| Clustering and naming components | 62.52 | 44.55 | 167.85 |
+| Linking, writing, state, ordering | 12.97 | 12.53 | 15.03 |
+| Peak memory | 1.19 GB | 1.28 GB | 1.16 GB |
+
+* **It is right on the real store.** `last_table_equals_the_wholes` and `last_state_equals_the_wholes` are
+  true, and the last table's SHA-256 is `a7c768ab…a99de`, the one the cloud run wrote and ac4 of `v1-e31-t10`
+  recorded. The shares of bodies clustered are those block A foresaw.
+* **The week of 2026-12-15.** Before this task a week placed everything and signed its new bodies:
+  182.88 + 4.60 = 187.5 s. Now it takes 67.55 s, **0.36 of that**.
+* **The week of 2026-12-08.** Placing everything as of that week was not timed. It took 149.23 s a week earlier and
+  182.88 s a week later, so the week would have cost 167 to 201 s. It saves 65 to 98 s, 39 to 49%.
+* **ac3's 0.12 is not the weekly saving.** It compares a week with a full rebuild, which also reads every
+  document and signs every body. A week did neither before this task.
+* **What it means for the parse stage, an estimate.** Finding and clustering fall by 70% in the smaller week and by 47
+  to 57% in the larger. If they are 60 to 85% of the 928.9 s that rebuilding and uploading took, and the other
+  two caselists are like this one, a run saves **roughly 260 to 550 s of its 1,027 s**. The proposal's 350 to
+  600 s was somewhat high. ac4 gives the real figure.
+* Seconds are compared only within this run: block A's placing of the same store took 247.36 s on 2026-12-19.
+
+**The copy is deleted.** The operator ran step 3 after `exit 0` and it printed `removed`, at 01:21 on
+2026-12-21; this session confirmed the folder is absent.
+
 ## Acceptance criteria
 
 <!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
@@ -285,7 +323,8 @@ after another, with the same markers: two halves, then the slow tests.
 * **The two in the second half are this Mac's, not the branch's.** Both read the parser evaluation's
   files through a path map kept outside the repository, and 13 of its 31 paths name a folder that has since
   been renamed. With a scratch copy of the map giving the new name, all 364 tests in `tests/evals/parser`
-  pass. The operator's own map is unchanged (follow-up D). CI has no such map and skips both tests.
+  pass. The operator then corrected the map (follow-up D), and all 364 pass with it. CI has
+  no such map and skips both tests.
 
 `ruff check`, `ruff format --check`, `pyright` (0 errors), `lint-imports` (22 kept, 0 broken),
 `check_thin_handlers.py`, `validate_specs.py`, `check_links.py` and `check_command_blocks.py` pass.
@@ -354,7 +393,8 @@ state, 0 of N placed sources read`, and `"table_equals_the_stores"` is `true`.
 
 Step 2 was to delete the copy. It was gone when the rulings arrived (block C).
 
-**C. The saving on the real store, and then the copy's deletion (ruling 7). Before the merge.**
+**C. The saving on the real store, and then the copy's deletion (ruling 7). Run 2026-12-21, all three steps
+as expected; the figures are under "The saving on the real store".**
 
 The copy that ruling 7 kept **was already gone**: `~/.debate-research` was last changed at 19:56 on
 2026-12-19, before the rulings reached this session, and nothing this session ran touches it. The check
@@ -402,8 +442,8 @@ Success: a start line, a progress line as each caselist's parsing begins and end
 seconds, and `lines: 8` or more. The gap between a caselist's `"sources_left": 0` line and the next
 caselist's first line is its rebuild and upload together.
 
-**D. The parser evaluation's path map names a renamed folder.** Not this task's, and it can wait, but two
-tests fail on this Mac until it is done. It keeps the old map beside the new one. A second.
+**D. The parser evaluation's path map named a renamed folder. Run 2026-12-21; it printed `13`.** Not this task's, but two
+tests failed on this Mac until it was done. It keeps the old map beside the new one. A second.
 
 ```bash
 cd "$HOME/.debate-intelligence" && cp -p parser-eval-paths.json parser-eval-paths.json.before-rename && sed -i '' 's#/2026-2027/LD Debate/#/2026-2027/LD-Debate/#g' parser-eval-paths.json && grep -c 'LD-Debate' parser-eval-paths.json

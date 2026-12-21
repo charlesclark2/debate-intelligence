@@ -11,7 +11,7 @@ than answered `NoSuchKey`; either way the holder gets a
   comes back as an unchanged :class:`~debate_core.application.ports.search_index_source.PointerRead`
   with no body.
 * A manifest is read whole, up to the size the caller allows.
-* The gzip object is streamed a megabyte at a time and never held whole.
+* The compressed object is streamed a megabyte at a time and never held whole.
 * The suppression list, `manifests/_suppression/suppression-list.jsonl`, is read as the pointer is,
   by conditional GET (`v1-e39-t07`). The role may `s3:GetObject` that one key and nothing else under
   `manifests/`. A list that does not exist has no lines: S3 answers `NoSuchKey` only to a caller

@@ -1,16 +1,17 @@
 """A published search index in memory, for tests of the pilot's index holder and pages (`v1-e39-t06`).
 
 :func:`published_index` turns the bytes of an index file a test built (with `v1-e39-t02`'s writer)
-into what `tub index publish` would put in the bucket: the gzip object, the manifest and the
+into what `tub index publish` would put in the bucket: the compressed object, the manifest and the
 pointer, each with the digests the real ones carry. :class:`InMemorySearchIndexSource` serves them
 the way the bucket does, entity tags and `304`s included, and records every read, so a test can see
 that an unchanged pointer cost no body and that nothing but the three keys was asked for. It also
 serves the suppression list beside them, the fourth key the function reads (`v1-e39-t07`), from
 :meth:`InMemorySearchIndexSource.write_suppression_list`.
 
-:func:`format_one_index` and :func:`format_two_index` turn an index the running writer wrote into the
-format 1 file the writer wrote before `v1-e39-t13`, or the format 2 file it wrote before `v1-e39-t16`,
-so a test can show what the function does while it serves one.
+:func:`format_one_index`, :func:`format_two_index` and :func:`format_three_index` turn an index the
+running writer wrote into the file the writer wrote before `v1-e39-t13`, `v1-e39-t16` or `v1-e39-t33`,
+so a test can show what the function does while it serves one. Published as format 3 or earlier, the
+object is gzip, and since format 4 it is zstd, as each format's publish wrote it.
 
 Every value here is synthetic: invented caselist slugs, versions and counts.
 """
@@ -24,6 +25,8 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Final
 
+from backports import zstd
+
 from debate_core.application.caselist.suppression import SUPPRESSION_LIST_KEY
 from debate_core.application.errors import NotFound, StoreError
 from debate_core.application.ports.search_index_source import SUPPRESSION_LIST_MAX_BYTES, PointerRead
@@ -31,11 +34,11 @@ from debate_core.application.ports.suppression import SuppressionEntry
 from debate_core.domain.search_index import (
     INDEX_ID_LENGTH,
     SEARCH_INDEX_FORMAT_VERSION,
-    SEARCH_INDEX_GZIP_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
     SEARCH_INDEX_SQLITE_NAME,
     SQLITE_FEATURE_CEILING,
+    ZSTD_OBJECT_FORMAT_VERSION,
     IndexCounts,
     IndexFile,
     SearchIndexManifest,
@@ -43,6 +46,7 @@ from debate_core.domain.search_index import (
     StoreState,
     SuppressionListState,
     index_object_key,
+    index_object_name,
 )
 
 __all__ = [
@@ -50,6 +54,7 @@ __all__ = [
     "InMemorySearchIndexSource",
     "PublishedIndex",
     "format_one_index",
+    "format_three_index",
     "format_two_index",
     "published_index",
 ]
@@ -59,6 +64,10 @@ FORMAT_ONE_TOKENIZER: Final = "unicode61 remove_diacritics 2"
 
 _ZERO_DIGEST: Final = "0" * 64
 _CHUNK: Final = 4096
+_OBJECT_OPTIONS: Final[Mapping[int, int]] = {
+    zstd.CompressionParameter.compression_level: 9,
+    zstd.CompressionParameter.checksum_flag: 1,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,10 +88,18 @@ class PublishedIndex:
 
     @property
     def object_key(self) -> str:
-        return index_object_key(self.index_id, SEARCH_INDEX_GZIP_NAME)
+        return next(key for key in self.objects if key != self.manifest_key)
+
+    @property
+    def sqlite(self) -> bytes:
+        """The SQLite file the object holds, decompressed by neither the holder nor its adapter."""
+        compressed = self.objects[self.object_key]
+        return (
+            zstd.decompress(compressed) if self.object_key.endswith(".zst") else gzip.decompress(compressed)
+        )
 
     def with_object(self, compressed: bytes) -> PublishedIndex:
-        """This index with another gzip object in place of its own, the pointer and manifest unchanged."""
+        """This index with another object in place of its own, the pointer and manifest unchanged."""
         return replace(self, objects={**self.objects, self.object_key: compressed})
 
     def with_pointer(self, pointer: bytes) -> PublishedIndex:
@@ -97,7 +114,7 @@ def published_index(
     manifest_format_version: int | None = None,
     parser_version: str = "2026.10.18-docx-5",
 ) -> PublishedIndex:
-    """`sqlite`, gzipped and described as `tub index publish` describes an index it uploads.
+    """`sqlite`, compressed and described as `tub index publish` describes an index it uploads.
 
     `format_version` is written into the pointer and `manifest_format_version` (the same, unless
     given) into the manifest, so a test can publish an index of a format this build does not read.
@@ -106,7 +123,18 @@ def published_index(
     """
     sqlite_sha256 = hashlib.sha256(sqlite).hexdigest()
     index_id = sqlite_sha256[:INDEX_ID_LENGTH]
-    compressed = gzip.compress(sqlite, compresslevel=6, mtime=0)
+    described = manifest_format_version if manifest_format_version is not None else format_version
+    compressed = (
+        zstd.compress(sqlite, options=_OBJECT_OPTIONS)
+        if format_version >= ZSTD_OBJECT_FORMAT_VERSION
+        else gzip.compress(sqlite, compresslevel=6, mtime=0)
+    )
+    recorded = IndexFile(
+        name=index_object_name(described),
+        bytes=len(compressed),
+        sha256=hashlib.sha256(compressed).hexdigest(),
+    )
+    zstd_described = described >= ZSTD_OBJECT_FORMAT_VERSION
     stores = tuple(
         StoreState(
             caselist=caselist,
@@ -119,12 +147,14 @@ def published_index(
     )
     documents = sum(documents_by_store.values())
     manifest = SearchIndexManifest(
-        format_version=manifest_format_version if manifest_format_version is not None else format_version,
+        format_version=described,
         index_id=index_id,
         parser_version=parser_version,
         fingerprint_version="card-fingerprint-v4",
         sqlite_version="3.50.4",
         sqlite_feature_ceiling=SQLITE_FEATURE_CEILING,
+        gzip_level=None if zstd_described else 6,
+        zstd_level=9 if zstd_described else None,
         provenance_limit=5,
         stores=stores,
         snapshot="2026-10-13",
@@ -140,20 +170,18 @@ def published_index(
             unattributed_representatives=0,
         ),
         sqlite_file=IndexFile(name=SEARCH_INDEX_SQLITE_NAME, bytes=len(sqlite), sha256=sqlite_sha256),
-        gzip_object=IndexFile(
-            name=SEARCH_INDEX_GZIP_NAME,
-            bytes=len(compressed),
-            sha256=hashlib.sha256(compressed).hexdigest(),
-        ),
+        gzip_object=None if zstd_described else recorded,
+        zstd_object=recorded if zstd_described else None,
     )
     manifest_bytes = manifest.to_json_bytes()
+    object_key = index_object_key(index_id, index_object_name(format_version))
     pointer = SearchIndexPointer(
         format_version=format_version,
         index_id=index_id,
         manifest_key=index_object_key(index_id, SEARCH_INDEX_MANIFEST_NAME),
         manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(),
-        object_key=index_object_key(index_id, SEARCH_INDEX_GZIP_NAME),
-        object_sha256=manifest.gzip_object.sha256,
+        object_key=object_key,
+        object_sha256=recorded.sha256,
         sqlite_sha256=sqlite_sha256,
     )
     return PublishedIndex(
@@ -161,9 +189,27 @@ def published_index(
         pointer=pointer.to_json_bytes(),
         objects={
             index_object_key(index_id, SEARCH_INDEX_MANIFEST_NAME): manifest_bytes,
-            index_object_key(index_id, SEARCH_INDEX_GZIP_NAME): compressed,
+            object_key: compressed,
         },
     )
+
+
+def format_three_index(sqlite: bytes) -> bytes:
+    """The format 3 file of the same rows as `sqlite`: only its version differs (`v1-e39-t33`)."""
+    connection = sqlite3.connect(":memory:", isolation_level=None)
+    try:
+        connection.deserialize(sqlite)
+        for statement in (
+            "BEGIN",
+            "UPDATE index_info SET value = '3' WHERE key = 'format_version'",
+            "PRAGMA user_version = 3",
+            "COMMIT",
+            "VACUUM",
+        ):
+            connection.execute(statement)
+        return connection.serialize()
+    finally:
+        connection.close()
 
 
 def format_two_index(sqlite: bytes) -> bytes:

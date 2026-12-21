@@ -3,8 +3,9 @@
 Every event below is written by hand in the shape `aws logs filter-log-events --output json` gives
 the function's log group: Lambda's own `START` and `REPORT` lines, and the app's lines as
 `debate_api.app_logging` writes them. The expected figures are worked out by hand from those events
-(ADR-0019 (c) 7's 8 s, the weekly warning's 1,700,000,000 SQLite bytes), never by running the script.
-Request ids, index ids and stream names are invented.
+(ADR-0019 (c) 7's 8 s, which include the cold start in case (ii), and the weekly warning's
+1,700,000,000 SQLite bytes), never by running the script. Request ids, index ids and stream names are
+invented.
 """
 
 from __future__ import annotations
@@ -36,6 +37,11 @@ PARTS_B: Final = (
     "manifest 50 ms, reading the object 2600 ms, gunzip 3400 ms, object sha256 320 ms, "
     "file sha256 850 ms, file writes 230 ms, open 50 ms"
 )
+PARTS_ZSTD: Final = (
+    "manifest 60 ms, reading the object 700 ms, unzstd 2900 ms, object sha256 360 ms, "
+    "file writes 1240 ms, open 10 ms"
+)
+"""The line as `v1-e39-t33`'s holder writes it: no hash of the file, and the object's own decoder named."""
 
 
 def event(stream: str, timestamp: int, message: str) -> dict[str, Any]:
@@ -118,9 +124,9 @@ TWO_TABS_REPORT: Final = [
     "  index load: 7.50 s",
     f"  load parts: {PARTS_B}",
     "  query: 30 ms; the rest of the request: 170 ms",
-    "  first search: 7.70 s, against ADR-0019 (c) 7's 8 s: within; with the cold start: 9.55 s",
-    "  load per GB of SQLite: 7.19 s; at 1700000000 bytes: load 12.22 s, first search 12.42 s, "
-    "over 8 s by 4.42 s",
+    "  first search: 7.70 s; with the cold start: 9.55 s, against ADR-0019 (c) 7's 8 s: over by 1.55 s",
+    "  load per GB of SQLite: 7.19 s; at 1700000000 bytes: load 12.22 s, "
+    "first search with the cold start 14.27 s, over 8 s by 6.27 s",
     "First searches measured: 2, on 2 environments in the window.",
 ]
 
@@ -141,6 +147,35 @@ def test_first_search_in_both_cases_each_from_its_own_streams_report(
 
     assert lines == TWO_TABS_REPORT
     assert code == first_search_wait.MEASURED == 0
+
+
+def test_first_search_of_a_zstd_index_names_its_parts_and_is_judged_with_the_cold_start(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The round `v1-e39-t33` asks dev for: 5.27 s of load, 5.32 s of request and a 2.28 s cold start."""
+    events = [
+        start(STREAM_A, 1_000, "a-search"),
+        loaded(STREAM_A, 6_280, "5.27"),
+        parts(STREAM_A, 6_281, PARTS_ZSTD),
+        answered(STREAM_A, 6_300, 20),
+        report(STREAM_A, 6_400, "a-search", "5320.00", init="2280.00"),
+    ]
+
+    code, lines = run(tmp_path, events, capsys)
+
+    assert lines == [
+        "Environment 1: a search as a new environment's first request (case ii)",
+        "  cold start: Init Duration 2280 ms, on this request",
+        f"  index {INDEX}: {SQLITE} SQLite bytes from a {GZIP}-byte object",
+        "  index load: 5.27 s",
+        f"  load parts: {PARTS_ZSTD}",
+        "  query: 20 ms; the rest of the request: 30 ms",
+        "  first search: 5.32 s; with the cold start: 7.60 s, against ADR-0019 (c) 7's 8 s: within",
+        "  load per GB of SQLite: 5.05 s; at 1700000000 bytes: load 8.59 s, "
+        "first search with the cold start 10.92 s, over 8 s by 2.92 s",
+        "First searches measured: 1, on 1 environment in the window.",
+    ]
+    assert code == 0
 
 
 def test_first_search_reads_events_in_time_order_whatever_order_the_file_holds(
@@ -206,9 +241,9 @@ def test_first_search_card_page_as_a_new_environments_first_request_is_case_two_
         "  index load: 7.00 s",
         f"  load parts: {PARTS_A}",
         "  query: none, this request was not a search; the rest of the request: 300 ms",
-        "  first page: 7.30 s, against ADR-0019 (c) 7's 8 s: within; with the cold start: 9.30 s",
-        "  load per GB of SQLite: 6.71 s; at 1700000000 bytes: load 11.41 s, first page 11.71 s, "
-        "over 8 s by 3.71 s",
+        "  first page: 7.30 s; with the cold start: 9.30 s, against ADR-0019 (c) 7's 8 s: over by 1.30 s",
+        "  load per GB of SQLite: 6.71 s; at 1700000000 bytes: load 11.41 s, "
+        "first page with the cold start 13.71 s, over 8 s by 5.71 s",
     ]
     assert lines[-1] == (
         "First searches measured: 2, and 1 first page that was not a search, on 3 environments in the window."

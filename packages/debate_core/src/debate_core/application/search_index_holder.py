@@ -8,17 +8,19 @@ the image; the function fetches it the first time a request needs one, and
 ## Fetching
 
 1. Read the pointer, `reports/tub/search/current.json` (:class:`~debate_core.domain.search_index.
-   SearchIndexPointer`), and refuse one whose format version this build does not read: format 2,
-   and format 1 while the first weekly update after `v1-e39-t13` builds format 2
+   SearchIndexPointer`), and refuse one whose format version this build does not read
    (:data:`~debate_core.domain.search_index.READABLE_SEARCH_INDEX_FORMAT_VERSIONS`). A refused index
    is never served: the one already loaded goes on serving, and with none the search page says
    search is not available.
 2. Read the manifest it names, check its bytes against the pointer's digest, and check it names the
    same index, format version and digests.
-3. Stream the gzip object through `gunzip` and `sha256` into a new file in the holder's directory,
-   counting as it goes, so neither the object nor the SQLite file is ever held in memory and an
-   object that inflates past the manifest's size stops there. Refuse it unless both digests and the
-   size are the manifest's.
+3. Stream the compressed object, zstd since format 4 and gzip before it, through `sha256` and its
+   decoder into a new file in the holder's directory, counting as it goes, so neither the object nor
+   the SQLite file is ever held in memory and an object that decompresses past the manifest's size
+   stops there. Refuse it unless the object's digest and both sizes are the manifest's. The SQLite
+   file is not hashed here (the PM's ruling Q3 of 2026-12-19): the publish checked that these very
+   bytes decompress to it before it wrote the pointer, and zstd's checksum, or gzip's, is checked
+   as the stream ends.
 4. Open it read-only and immutable, through the reader the composition root supplies
    (:class:`~debate_core.integrations.local.search_index_reader.SqliteSearchIndexReader`, which
    refuses a file whose application id or format version it does not know).
@@ -79,13 +81,13 @@ what:
   once per index an environment fetches. The time runs from the manifest's read to the reader's open,
   the fetch a cold start or a new pointer waits for. The directory's total is taken before the old
   index is deleted, so at a replacement it is the peak the holder puts on `/tmp`: both SQLite files.
-* `search index <id> load parts: manifest <n> ms, reading the object <n> ms, gunzip <n> ms, object
-  sha256 <n> ms, file sha256 <n> ms, file writes <n> ms, open <n> ms`, right after each load line
-  (`v1-e39-t32`): where the load's time went. *Reading the object* is the time spent waiting for the
-  bucket's next chunk, the first one's request included; the other parts are this process's own work
-  on each chunk, one after another in this one thread, so the parts add up to the load. They say
-  whether a first search's wait is the network or the CPU, and what dropping one of the two hashes
-  would save.
+* `search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object
+  sha256 <n> ms, file writes <n> ms, open <n> ms`, right after each load line (`v1-e39-t32`), with
+  `gunzip` in place of `unzstd` for an index of format 3 or earlier (`v1-e39-t33`): where the
+  load's time went. *Reading the object* is the time spent waiting for the bucket's next chunk, the
+  first one's request included; the other parts are this process's own work on each chunk, one after
+  another in this one thread, so the parts add up to the load. They say whether a first search's wait
+  is the network or the CPU.
 * `search answered in <n> ms`, once per search a lease answers, the index already loaded. Not even
   the search's mode: a passage search's words could be any word, that one included. No query, card,
   cursor, filter or user is in any of the three lines.
@@ -105,7 +107,6 @@ import os
 import threading
 import time
 import uuid
-import zlib
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -118,6 +119,7 @@ from pydantic import ValidationError
 
 from debate_core.application.errors import DomainError
 from debate_core.application.evidence_search import CardSource, EvidenceSearchService, SuppressionPredicate
+from debate_core.application.ports.search_index_object import ObjectDecoderFactory, UnreadableIndexObject
 from debate_core.application.ports.search_index_reader import SearchIndexReader, UnreadableSearchIndex
 from debate_core.application.ports.search_index_source import SearchIndexSource, SuppressionListSource
 from debate_core.application.ports.suppression import SuppressionEntry, SuppressionState
@@ -125,11 +127,12 @@ from debate_core.domain.evidence_search import Card, SearchFilters, SearchPage
 from debate_core.domain.search_index import (
     INDEX_ID_LENGTH,
     READABLE_SEARCH_INDEX_FORMAT_VERSIONS,
-    SEARCH_INDEX_GZIP_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
+    ZSTD_OBJECT_FORMAT_VERSION,
     SearchIndexManifest,
     SearchIndexPointer,
     index_object_key,
+    index_object_name,
     readable_formats_sentence,
 )
 
@@ -153,7 +156,6 @@ POINTER_RECHECK_INTERVAL: Final = timedelta(minutes=5)
 MANIFEST_MAX_BYTES: Final = 1024 * 1024
 """A manifest is a few kilobytes; a pointer naming anything this large names no manifest."""
 
-_INFLATE_CHUNK: Final = 1024 * 1024
 _INDEX_FILE_SUFFIX: Final = ".sqlite"
 _PARTIAL_FILE_SUFFIX: Final = ".part"
 
@@ -177,13 +179,14 @@ class SearchIndexRefusal(StrEnum):
     """The manifest names another index, format version or other digests than the pointer."""
 
     UNREADABLE_OBJECT = "UNREADABLE_OBJECT"
-    """The object is not one whole gzip stream: damaged, cut short, or followed by other bytes."""
+    """The object is not one whole stream of its format's compression: damaged, cut short, or followed by
+    other bytes."""
 
     OBJECT_DIGEST_MISMATCH = "OBJECT_DIGEST_MISMATCH"
     """The object's bytes, or their count, are not the ones the pointer and the manifest name."""
 
-    INDEX_DIGEST_MISMATCH = "INDEX_DIGEST_MISMATCH"
-    """The file the object inflates to, or its size, is not the one the pointer and the manifest name."""
+    INDEX_SIZE_MISMATCH = "INDEX_SIZE_MISMATCH"
+    """The file the object decompresses to is not the size its manifest records."""
 
     UNREADABLE_INDEX = "UNREADABLE_INDEX"
     """The file checks out, and the reader still refuses it, or it is another format than its manifest's."""
@@ -197,11 +200,11 @@ _REFUSAL_SENTENCES: Final = {
     SearchIndexRefusal.UNREADABLE_MANIFEST: "its manifest is not a search index manifest",
     SearchIndexRefusal.MANIFEST_DIGEST_MISMATCH: "its manifest is not the one the pointer names",
     SearchIndexRefusal.MANIFEST_DISAGREES: "its manifest and the pointer name different files or formats",
-    SearchIndexRefusal.UNREADABLE_OBJECT: "its object is not one whole gzip stream",
+    SearchIndexRefusal.UNREADABLE_OBJECT: "its object is not one whole compressed stream",
     SearchIndexRefusal.OBJECT_DIGEST_MISMATCH: "its object is not the one the pointer names",
-    SearchIndexRefusal.INDEX_DIGEST_MISMATCH: "its object does not inflate to the file the pointer names",
+    SearchIndexRefusal.INDEX_SIZE_MISMATCH: "its object does not decompress to the size its manifest records",
     SearchIndexRefusal.UNREADABLE_INDEX: (
-        "the reader refuses the file it inflates to, or it is not the format its manifest names"
+        "the reader refuses the file it decompresses to, or it is not the format its manifest names"
     ),
 }
 
@@ -303,9 +306,8 @@ class _LoadParts:
 
     manifest: float = 0.0
     reading: float = 0.0
-    gunzip: float = 0.0
+    decompressing: float = 0.0
     object_sha256: float = 0.0
-    file_sha256: float = 0.0
     writes: float = 0.0
     open: float = 0.0
 
@@ -315,9 +317,8 @@ class _LoadParts:
             for seconds in (
                 self.manifest,
                 self.reading,
-                self.gunzip,
+                self.decompressing,
                 self.object_sha256,
-                self.file_sha256,
                 self.writes,
                 self.open,
             )
@@ -371,6 +372,7 @@ class SearchIndexHolder:
         *,
         directory: Path,
         open_reader: ReaderOpener,
+        object_decoder: ObjectDecoderFactory,
         clock: Callable[[], datetime],
         recheck_interval: timedelta = POINTER_RECHECK_INTERVAL,
         build_service: Callable[[SearchIndexReader], EvidenceSearchService] = EvidenceSearchService,
@@ -384,6 +386,7 @@ class SearchIndexHolder:
         self._suppression_etag: str | None = None
         self._directory = directory
         self._open_reader = open_reader
+        self._object_decoder = object_decoder
         self._clock = clock
         self._interval = recheck_interval
         self._build_service = build_service
@@ -540,12 +543,14 @@ class SearchIndexHolder:
             index_id,
             watch.since_start(),
             path.stat().st_size,
-            manifest.gzip_object.bytes,
+            manifest.published_object.bytes,
             self._directory_bytes(),
         )
+        zstd = manifest.format_version >= ZSTD_OBJECT_FORMAT_VERSION
         logger.info(
-            "search index %s load parts: manifest %.0f ms, reading the object %.0f ms, gunzip %.0f ms, "
-            "object sha256 %.0f ms, file sha256 %.0f ms, file writes %.0f ms, open %.0f ms",
+            "search index %s load parts: manifest %.0f ms, reading the object %.0f ms, "
+            f"{'unzstd' if zstd else 'gunzip'} %.0f ms, "
+            "object sha256 %.0f ms, file writes %.0f ms, open %.0f ms",
             index_id,
             *parts.milliseconds(),
         )
@@ -576,7 +581,7 @@ class SearchIndexHolder:
         if (
             manifest.index_id,
             manifest.format_version,
-            manifest.gzip_object.sha256,
+            manifest.published_object.sha256,
             manifest.sqlite_file.sha256,
         ) != (index_id, pointer.format_version, pointer.object_sha256, pointer.sqlite_sha256):
             raise SearchIndexRefused(SearchIndexRefusal.MANIFEST_DISAGREES, index_id)
@@ -585,15 +590,15 @@ class SearchIndexHolder:
     def _download(
         self, pointer: SearchIndexPointer, manifest: SearchIndexManifest, path: Path, parts: _LoadParts
     ) -> None:
-        """The object through gunzip and sha256 into `path`, or nothing at `path` and an error.
+        """The object through sha256 and its decoder into `path`, or nothing at `path` and an error.
 
         Each step's time is added to its part in `parts`: waiting for a chunk to `reading`, the
         file's opening, writes, closing and rename to `writes`.
         """
         index_id = pointer.index_id
-        object_limit, file_limit = manifest.gzip_object.bytes, manifest.sqlite_file.bytes
-        compressed, inflated = hashlib.sha256(), hashlib.sha256()
-        inflater = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
+        object_limit, file_limit = manifest.published_object.bytes, manifest.sqlite_file.bytes
+        compressed = hashlib.sha256()
+        decoder = self._object_decoder(manifest.format_version)
         received = written = 0
         partial = path.with_suffix(_PARTIAL_FILE_SUFFIX)
         watch = _Stopwatch(self._timer)
@@ -608,31 +613,25 @@ class SearchIndexHolder:
                         raise SearchIndexRefused(SearchIndexRefusal.OBJECT_DIGEST_MISMATCH, index_id)
                     compressed.update(chunk)
                     parts.object_sha256 += watch.lap()
-                    pending = chunk
-                    while pending:
-                        if inflater.eof:
-                            raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id)
-                        data = inflater.decompress(pending, _INFLATE_CHUNK)
-                        parts.gunzip += watch.lap()
+                    for data in decoder.decode(chunk):
+                        parts.decompressing += watch.lap()
                         written += len(data)
                         if written > file_limit:
-                            raise SearchIndexRefused(SearchIndexRefusal.INDEX_DIGEST_MISMATCH, index_id)
-                        inflated.update(data)
-                        parts.file_sha256 += watch.lap()
+                            raise SearchIndexRefused(SearchIndexRefusal.INDEX_SIZE_MISMATCH, index_id)
                         out.write(data)
                         parts.writes += watch.lap()
-                        pending = inflater.unconsumed_tail or inflater.unused_data
+                    parts.decompressing += watch.lap()
                 parts.reading += watch.lap()
-            if not inflater.eof:
+            if not decoder.finished:
                 raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id)
             if received != object_limit or compressed.hexdigest() != pointer.object_sha256:
                 raise SearchIndexRefused(SearchIndexRefusal.OBJECT_DIGEST_MISMATCH, index_id)
-            if written != file_limit or inflated.hexdigest() != pointer.sqlite_sha256:
-                raise SearchIndexRefused(SearchIndexRefusal.INDEX_DIGEST_MISMATCH, index_id)
+            if written != file_limit:
+                raise SearchIndexRefused(SearchIndexRefusal.INDEX_SIZE_MISMATCH, index_id)
             os.chmod(partial, 0o444)
             partial.rename(path)
             parts.writes += watch.lap()
-        except zlib.error:
+        except UnreadableIndexObject:
             partial.unlink(missing_ok=True)
             raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id) from None
         except BaseException:
@@ -710,7 +709,7 @@ def _parse_pointer(raw: bytes) -> SearchIndexPointer:
     try:
         expected = (
             index_object_key(index_id, SEARCH_INDEX_MANIFEST_NAME),
-            index_object_key(index_id, SEARCH_INDEX_GZIP_NAME),
+            index_object_key(index_id, index_object_name(pointer.format_version)),
         )
     except ValueError:
         raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_POINTER) from None

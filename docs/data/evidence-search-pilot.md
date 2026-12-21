@@ -92,11 +92,13 @@ range, the peak column says *no replacement* rather than a number.
 
 `v1-e39-t32`: what a student waits for on an environment's first search, against ADR-0019 (c) 7's
 8 s (the PM's ruling of 2026-12-17: as written, though the index is past the 1 GB the band was set
-at). Each row is one environment of one round of
+at). Since the PM's ruling of 2026-12-19 (`v1-e39-t33`) the 8 s include the cold start in case (ii):
+rounds 1 and 2 below were judged without it, and the fourth of those rows is over by 5.19 with it. Each row is one environment of one round of
 [the runbook's procedure](../runbooks/evidence-search.md#the-first-search-after-a-cold-start-v1-e39-t32),
 as `scripts/first_search_wait.py` prints it: case (i) the first search after sign-in, case (ii) a
 search as a new environment's first request. Times in seconds unless marked; the load's parts in
-milliseconds, from images with `v1-e39-t32`'s parts line. The DevTools column is tab 1's *Waiting for
+milliseconds, from images with `v1-e39-t32`'s parts line; from `v1-e39-t33` on there is no *file
+sha256*, and *gunzip* is *unzstd* for an index of format 4. The DevTools column is tab 1's *Waiting for
 server response* and total, in a Mac's Chrome.
 
 | Round, date | Image digest | Case | Init Duration (ms) | SQLite bytes, gzip bytes | Index load | Load parts (ms): manifest, reading, gunzip, object sha256, file sha256, writes, open | Query (ms) | First search, against 8 s | With the cold start | Load per GB; at 1.7 GB, load and first search | DevTools (tab 1) |

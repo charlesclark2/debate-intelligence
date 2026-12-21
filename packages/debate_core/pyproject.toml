@@ -125,8 +125,14 @@ opencaselist = [
 # cloudwatch_audit and parameter_store, come with the `aws` extra, so a front end that wires them
 # asks for both: `debate-core[aws,tub]`. Kept apart from `aws` so that each distribution belongs to
 # one extra, which is how `debate_cli.installation` names the extra a missing module needs.
+#
+# And the pilot's search index as one zstd object (v1-e39-t33): the CLI compresses it and the function
+# decompresses it, in debate_core.integrations.local.search_index_object. backports.zstd is later
+# Pythons' own compression.zstd, with the same interface, so it goes when requires-python reaches a
+# Python that has it. A 0.5 MB wheel that bundles libzstd. PSF-2.0.
 tub = [
     "cryptography>=44",
+    "backports.zstd>=1.9",
 ]
 
 # The local classifier compared against the deterministic placements (v1-e32-t21): word and

@@ -142,7 +142,7 @@ def test_the_first_search_on_a_cold_app_logs_its_load_parts_after_its_load_and_n
     assert parts == [loads[0] + 1], lines
     assert re.fullmatch(
         rf"INFO {HOLDER}: search index {world.index.index_id} load parts: manifest \d+ ms, "
-        r"reading the object \d+ ms, gunzip \d+ ms, object sha256 \d+ ms, file sha256 \d+ ms, "
+        r"reading the object \d+ ms, unzstd \d+ ms, object sha256 \d+ ms, "
         r"file writes \d+ ms, open \d+ ms",
         lines[parts[0]],
     ), lines[parts[0]]

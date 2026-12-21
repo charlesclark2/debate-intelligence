@@ -55,6 +55,7 @@ from debate_core.application.tub.sessions import Session
 from debate_core.integrations.docx_file_writer.writer import DocxEvidenceFileWriter
 from debate_core.integrations.docx_parser.parser import DebateDocxParser
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.testing.docx_builder import build_docx, paragraph_xml, run_xml
 from debate_core.testing.file_builder import FileBuilderWorld
@@ -169,6 +170,7 @@ class Near:
             source,
             directory=directory / "index",
             open_reader=lambda file, index_id: SqliteSearchIndexReader(file, index_id=index_id),
+            object_decoder=object_decoder,
             clock=lambda: NOW,
         )
         self.writer = RecordingWriter()

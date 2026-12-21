@@ -275,6 +275,36 @@ source_modules = [
 forbidden_modules = ["keyring"]
 
 [[tool.importlinter.contracts]]
+name = "The zstd library stays inside debate_core.integrations.local"
+type = "forbidden"
+# backports.zstd is in the `tub` extra (v1-e39-t33): the published search index is one zstd object, written
+# and read by debate_core.integrations.local.search_index_object. The index holder and the publisher
+# are application code, and reach it through debate_core.application.ports.search_index_object.
+source_modules = [
+    "debate_core.domain",
+    "debate_core.retrieval",
+    "debate_core.arguments",
+    "debate_core.application",
+    "debate_core.integrations.landscape",
+    "debate_core.integrations.docx_file_writer",
+    "debate_core.integrations.file_streaming",
+    "debate_core.integrations.s3",
+    "debate_core.integrations.bedrock",
+    "debate_core.integrations.cognito",
+    "debate_core.integrations.cloudwatch_audit",
+    "debate_core.integrations.parameter_store",
+    "debate_core.integrations.secrets_manager",
+    "debate_core.integrations.sns",
+    "debate_core.integrations.discovery",
+    "debate_core.integrations.crossref_doi",
+    "debate_core.integrations.http_fetcher",
+    "debate_core.integrations.html_extractor",
+    "debate_core.integrations.pdf_extractor",
+    "debate_core.integrations.opencaselist",
+]
+forbidden_modules = ["backports"]
+
+[[tool.importlinter.contracts]]
 name = "The CLI reaches httpx and keyring only through debate_core.integrations"
 type = "forbidden"
 # The composition root builds the OpenCaselist client (and, from v1-e04-t06, the article fetcher),

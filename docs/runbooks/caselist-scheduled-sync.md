@@ -1302,7 +1302,7 @@ nothing. Run whichever the reason names; `--publish` is never wrong, only slower
 
 After the parse stage, a run keeps the student search pilot's index current (`v1-e39-t09`). The
 index is `tub index build`'s, from the parsed store on this Mac, for the run's caselists plus
-`openev`, and its publish is `tub index publish`'s: the gzip object, then the manifest, each checked
+`openev`, and its publish is `tub index publish`'s: the zstd object, then the manifest, each checked
 by sha256 as it lands, and `current.json` last
 ([`docs/runbooks/evidence-search.md`](evidence-search.md) runs the site that reads it). The stage
 runs whether or not the run imported anything, and is wired in only where the environment names a
@@ -1363,13 +1363,14 @@ run read it, a directory without a readable manifest, or a dot-directory, and a 
 nothing removes nothing. The copies in the bucket are not touched. A warning in the reason means the index has passed one of
 ADR-0019's lines: 1,700,000,000 SQLite bytes, where a swap's two copies fill 79% of the function's
 4,096 MB of temporary storage (moved from 900,000,000 by the PM's ruling of 2026-10-22,
-`v1-e39-t14`), or 400,000,000 gzip bytes, at which `v1-e39-t04` asks for a higher bandwidth quota.
+`v1-e39-t14`), or 400,000,000 bytes of compressed object, at which `v1-e39-t04` asks for a higher bandwidth quota.
 Bring either to the PM.
 
 **Each run's growth** (`v1-e39-t14`): when `current.json` named another index, the reason ends with
-`growth against <id>: +N documents, +B SQLite bytes, +G gzip bytes`, and the run summary's
+`growth against <id>: +N documents, +B SQLite bytes, +G compressed bytes`, and the run summary's
 `search_index` has `previous_index_id`, `documents_growth`, `sqlite_bytes_growth` and
-`gzip_bytes_growth`, negative for a shrink. A run that kept the index `current.json` already names
+`gzip_bytes_growth`, negative for a shrink. `gzip_bytes` and its growth keep the name they had when
+the object was gzip: since index format 4 they are the zstd object's bytes (`v1-e39-t33`). A run that kept the index `current.json` already names
 records none. `jq '.search_index'` over the week's summaries gives the series for ADR-0019's sizing.
 
 **What a build left out as no card** (`v1-e39-t12`): a run that built adds `N left out as no card (A

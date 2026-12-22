@@ -37,6 +37,16 @@ account no longer had a second factor it may sign in with (PM ruling, 2026-10-20
   which school or which position a page was: the kind is all a record holds of where a member was
   (the PM's ruling of 2026-10-25), as a search record holds none of its words.
 
+## Cuts (`v1-e42-t02`, the PM's ruling of 2026-12-22, Q12)
+
+* `cut-requested`: written by the tub when a student asks for a card, before the worker is started. A
+  cut whose record cannot be written is not started.
+* `cut-finished`: written by the cut worker when its job ends, with `DONE` or the failure's code, and the
+  cost in millionths of a dollar or `cut_cost_unknown`.
+
+Each names the job by its id and says whether it was asked with a sentence or a link. Neither has a
+field the sentence, the link, a title or a word of the card could go into.
+
 `docs/data/tub-audit-record.schema.json` is this shape as a JSON Schema; a test holds the two
 together.
 """
@@ -181,7 +191,7 @@ class AuditRecord:
             if (self.cut_job, self.cut_input, *finished) != (None,) * 4 or self.cut_cost_unknown:
                 raise ValueError(f"a {self.action.value} record names no cut")
             return
-        if self.cut_job is None or _JOB_ID.match(self.cut_job) is None:
+        if self.cut_job is None or _JOB_ID.fullmatch(self.cut_job) is None:
             raise ValueError("a cut is named by its job id")
         if self.cut_input not in {"sentence", "link"}:
             raise ValueError("a cut was asked with a sentence or a link")
@@ -191,7 +201,7 @@ class AuditRecord:
             if finished != (None, None) or self.cut_cost_unknown:
                 raise ValueError("a cut that was only requested has no outcome or cost")
             return
-        if self.cut_outcome is None or _OUTCOME.match(self.cut_outcome) is None:
+        if self.cut_outcome is None or _OUTCOME.fullmatch(self.cut_outcome) is None:
             raise ValueError("a finished cut names its outcome's code")
         if (self.cut_cost_microusd is None) is not self.cut_cost_unknown:
             raise ValueError("a finished cut gives its cost, or says it is unknown")

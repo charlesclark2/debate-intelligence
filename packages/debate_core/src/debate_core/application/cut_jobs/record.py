@@ -261,7 +261,7 @@ def job_id_for(owner: str, submission_token: str) -> str:
 
 def checked_sentence(sentence: str) -> str:
     """The sentence as a job keeps it: one line, single spaces, 1 to 300 characters."""
-    kept = " ".join(word for word in sentence.strip().split(" ") if word)
+    kept = " ".join(sentence.split())
     if not kept:
         raise InvalidCutRequest("it has no sentence")
     if len(kept) > MAX_SENTENCE_CHARACTERS:

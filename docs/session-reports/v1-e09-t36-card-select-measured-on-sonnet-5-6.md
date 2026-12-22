@@ -586,9 +586,16 @@ would build its router.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** Claude (PM), 2026-12-22
 
-**Notes:**
+**Notes:** Complete: ac1 to ac4 pass. Reviewed from the report's text; the PM did not rerun its tests or open the new reports.
+
+* **Ruling, recorded as given.** Q1 A: dev's card.select stays on Sonnet 5.5 at effort high. Q2 A: the PM files the E09 follow-up that also scores the selection of a card that card.markup refused. Dev keeps 1.2.0.
+* **Checked by the PM.** The cost totals, the means and the parts of the -0.088 recompute from the report's own figures. Against the reports already on dev: the 2026-12-15 figures for ld-011, pf-021, pf-014 and ld-015, ld-011's zero in v1-e09-t17's sample 1, the policy-005 effect of +0.252, and pf-001's refusal in 1.4.0's sample 1 all match.
+* **The 0.658 and 0.570 question is answered.** Different answers to the same requests explain it, and ld-011 alone is -0.077 of the -0.088. That the cause is sampling is an inference, as the report says.
+* **What follows from it.** One sample per arm on 10 held-out cards cannot settle a difference of this size. The PM weighs that when ruling on the samples v1-e09-t26 proposes, before any recording.
+* **The affected set** ran as two commands, the main run and its slow tests, each to the end. Accepted.
+* **Sync:** none needed. dev has moved only by a refresh of ROADMAP.md since the session's sync, as of 2026-12-22 02:05 CT.

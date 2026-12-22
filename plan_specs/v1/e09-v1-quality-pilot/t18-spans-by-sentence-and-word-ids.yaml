@@ -17,6 +17,20 @@ spec:
   # Filed by the PM, 2026-12-15, from the card-cutting accuracy research (project files
   # platform/card-cutting-accuracy-research.md, recommendation 5), approved by the coach 2026-12-14
   # as a P2 after Blake: start it once no other P1 or P2 is ready.
+  # PM ruling 2026-12-22 on the session's proposal (docs/adr/0022, all A with conditions):
+  #   Q1: the project's own sentence splitter; its version is part of the prompt contract.
+  #   Q2: card.select does not change. The offsets it could miscount are hardly used: 0 of 140
+  #       recorded 1.4.0 answers hold a counted offset, and 17 of 170 recorded 1.2.0 answers do.
+  #   Q3: markup names sentences and words by number. Every word it can name has its number in the
+  #       prompt; an id that does not exist goes to the repair and is never guessed.
+  #   Q4: the "less than half" wording stays for v1-e09-t26; the share underlined is reported.
+  #   Q5: v1-e09-t17's recorded answers are the baseline for unchanged golden cards only. A card
+  #       whose tag or article changed gets new cuts and new markup in both arms, three samples each.
+  #   Q6: the six conditions for bringing a dev move to the PM are fixed in the repo before any
+  #       recording (tests/evals/card_spans/markup_format_rule.py).
+  #   Q7: each report carries a digest of the golden set it was scored on; none means the old set.
+  #   Q8: the four paths below are added; config/profiles/dev.toml changes only on the PM's ruling.
+  # No recording runs before the repaired golden set, its own task, has merged.
   description: >-
     The model answers a paragraph number plus a code-point offset, and markup counts characters
     again; the literature finds raw offsets the worst span format (under 24% F1; ids in the
@@ -30,6 +44,9 @@ spec:
     selection and underlining. The new contract still carries highlight spans, so cards come out
     highlighted as they do now, but no part of it is there to improve them, and highlight scores
     and read-text completeness are reported only, never a reason to pick, pass or reject a design.
+    (PM ruling 2026-12-22, Q2 A.) card.select keeps its paragraph numbers, so the sentence ids
+    are card.markup's alone: 0 of 140 recorded card.select 1.4.0 answers and 17 of 170 recorded
+    1.2.0 answers used a counted offset, and v1-e09-t25 moves a cut's edges to paragraph edges.
   priority: 2
   constraints:
     packages:
@@ -41,6 +58,10 @@ spec:
       - tests/evals
       - docs/adr
       - docs/data
+      - prompts/prompts.lock.json
+      - scripts/run_card_span_eval.py
+      - scripts/compare_card_span_reports.py
+      - config/profiles/dev.toml
     forbidden:
       - A live model call by a session (the operator records)
       - A span the guard cannot verify against the snapshot text

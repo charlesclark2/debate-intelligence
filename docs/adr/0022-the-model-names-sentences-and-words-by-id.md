@@ -1,8 +1,8 @@
 # ADR-0022: The model marks a card up by sentence and word ids, not character offsets
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
-- Deciders: PM and Charlie Clark (coach, operator); not yet ruled
+- Deciders: PM and Charlie Clark (coach, operator); ruled by the PM 2026-12-22
 - Architecture references:
   - [§8 Evidence Integrity and Provenance](../architecture/architecture_proposal.md#8-evidence-integrity-and-provenance)
   - [§10 LLM and Retrieval Model Strategy](../architecture/architecture_proposal.md#10-llm-and-retrieval-model-strategy)
@@ -37,14 +37,17 @@ From `card.markup` 2.0.0, the model names places by labels it can read, and code
 1. **Sentence ids.** Code splits each paragraph into sentences and shows each with its label, `[P7.S3]`.
    A sentence never crosses a paragraph break. When the rule is unsure, it does not split.
 2. **Word ids.** Each word in a sentence is shown after its number in that sentence, such as `4|treaty`.
-   A word is a run of characters with no white space.
+   A word is a run of characters with no white space. Every word the model can name has its number printed
+   beside it, so it never counts.
 3. **The answer** names a paragraph, a first and a last sentence, and, for a phrase, a first and a last
    word. With no words given, whole sentences are marked. It has no field for the words themselves.
-4. **Code resolves ids to offsets first, then the existing checks run unchanged.** An id the source does
-   not have is refused, never moved to the nearest one. The result is today's `MarkupSuggestion`, so the
-   merge, the guard, the card mapping and the verifier do not change. Only offsets are stored.
-5. **Ids are never stored.** The splitter's version belongs to the prompt version. A new splitting rule
-   needs a new prompt version, and no stored card changes.
+4. **Code resolves ids to offsets first, then the existing checks run unchanged.** An id that was not shown
+   goes to the one repair and then a refusal. It is never moved to the nearest one. The result is today's
+   `MarkupSuggestion`, so the merge, the guard, the card mapping and the verifier do not change. Only
+   offsets are stored.
+5. **Ids are never stored, and the splitter's version is part of the prompt contract.** Each `card.markup`
+   version from 2.0.0 names the splitting rule it is shown with. A changed rule is a new rule version and a
+   new prompt version, and no stored card changes.
 6. **`card.select` keeps its paragraph numbers.** Its cuts already start and end at paragraph edges
    (`v1-e09-t25`).
 7. **Released versions do not change.** Offsets stay the contract of `card.markup` 1.x.

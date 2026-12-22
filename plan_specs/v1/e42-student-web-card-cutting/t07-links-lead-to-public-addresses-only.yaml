@@ -67,7 +67,7 @@ spec:
         With the setting on, a port other than 80 or 443 and a link holding credentials are refused;
         with it off, neither is refused on those grounds. Every earlier fetcher test still passes.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

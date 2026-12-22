@@ -132,6 +132,7 @@ __all__ = [
     "KEPT_APART_BY",
     "MATCHING_RULE_MODULES",
     "NO_WORDS",
+    "PLACED_COMPONENTS",
     "STOP_KEY",
     "ClusterChange",
     "Joined",
@@ -217,12 +218,16 @@ ASK_SHAPES = {
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PACKAGE_SOURCE = REPO_ROOT / "packages" / "debate_core" / "src"
 
+#: The one matching module an earlier ref may lack: `v1-e31-t39` added it.
+PLACED_COMPONENTS = "evidence/placed_components.py"
+
 #: The modules that decide a card's cluster, relative to the `debate_core` package. `--before-rules`
-#: takes these four from a git ref and everything else from the checkout, so the store's records
-#: are read by today's models and placed by that ref's rules.
+#: takes these from a git ref and everything else from the checkout, so the store's records are
+#: read by today's models and placed by that ref's rules.
 MATCHING_RULE_MODULES = (
     "evidence/fingerprints.py",
     "evidence/near_duplicates.py",
+    PLACED_COMPONENTS,
     "evidence/abbreviated_links.py",
     "application/caselist_card_stats.py",
 )
@@ -431,10 +436,12 @@ def placements_now(cards: Mapping[CardKey, ParsedCard], fingerprint_version: str
     }
 
 
-def _module_at(ref: str) -> Callable[[str], bytes]:
-    def read(module: str) -> bytes:
+def _module_at(ref: str) -> Callable[[str], bytes | None]:
+    def read(module: str) -> bytes | None:
         path = f"{ref}:packages/debate_core/src/debate_core/{module}"
         shown = subprocess.run(["git", "-C", str(REPO_ROOT), "show", path], capture_output=True, check=False)
+        if shown.returncode != 0 and module == PLACED_COMPONENTS:
+            return None
         if shown.returncode != 0:
             raise SystemExit(f"git has no {path}: {shown.stderr.decode('utf-8', 'replace').strip()}")
         return shown.stdout
@@ -443,19 +450,25 @@ def _module_at(ref: str) -> Callable[[str], bytes]:
 
 
 def placements_under_rules(
-    read_module: Callable[[str], bytes], data_dir: Path, caselist: str
+    read_module: Callable[[str], bytes | None], data_dir: Path, caselist: str
 ) -> dict[CardKey, Placement]:
     """Place a caselist's stored cards with other matching rules, in a process of their own.
 
-    `read_module` returns the source of each of :data:`MATCHING_RULE_MODULES`. They replace those
-    modules in a temporary copy of the package, which a child process imports ahead of the
-    installed one. The child prints one line of digests and ids per card and no text.
+    `read_module` returns the source of each of :data:`MATCHING_RULE_MODULES`, or None for one those
+    rules do not have. They replace those modules in a temporary copy of the package, which a child
+    process imports ahead of the installed one, and one they do not have is taken out of the copy:
+    today's is never run against earlier rules. The child prints one line of digests and ids per
+    card and no text.
     """
     with tempfile.TemporaryDirectory(prefix="card-matching-rules-") as temporary:
         package = Path(temporary) / "debate_core"
         shutil.copytree(PACKAGE_SOURCE / "debate_core", package, ignore=shutil.ignore_patterns("__pycache__"))
         for module in MATCHING_RULE_MODULES:
-            (package / module).write_bytes(read_module(module))
+            source = read_module(module)
+            if source is None:
+                (package / module).unlink()
+            else:
+                (package / module).write_bytes(source)
         environment = dict(os.environ)
         environment["PYTHONPATH"] = os.pathsep.join(
             part for part in (temporary, environment.get("PYTHONPATH", "")) if part

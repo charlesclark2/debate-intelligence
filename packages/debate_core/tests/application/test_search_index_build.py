@@ -93,6 +93,7 @@ from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
 from debate_core.testing.fakes.caselist import InMemoryCaselistRepository
 from debate_core.testing.fakes.parsed_store import InMemoryParsedStore
+from debate_core.testing.search_index import open_as_one_file
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[4]
 SCHEMA_PATH: Final = REPO_ROOT / "docs" / "data" / SEARCH_INDEX_MANIFEST_SCHEMA_FILENAME
@@ -409,8 +410,12 @@ class Built:
         return self.directory / SEARCH_INDEX_SQLITE_NAME
 
     def query(self, sql: str, *parameters: object) -> list[tuple[Any, ...]]:
-        with sqlite3.connect(f"file:{self.sqlite}?mode=ro", uri=True) as connection:
+        """Format 5's pair read as one file: what the index holds, not how it lays it out (`v1-e39-t35`)."""
+        connection = open_as_one_file(self.sqlite)
+        try:
             return connection.execute(sql, parameters).fetchall()
+        finally:
+            connection.close()
 
     def matches(self, expression: str) -> int:
         return int(self.query("SELECT count(*) FROM search WHERE search MATCH ?", expression)[0][0])

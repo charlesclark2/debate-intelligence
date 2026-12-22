@@ -149,7 +149,11 @@ def test_text_and_formatting_are_stored_compressed_one_row_at_a_time(
 
 
 def test_each_source_and_disclosure_is_stored_once(pair: Path, documents: tuple[SearchDocument, ...]) -> None:
-    pairs = {(held.source_sha256, held.disclosure) for one in documents for held in one.occurrences}
+    pairs = {
+        (held.source_sha256, held.disclosure, held.caselist, held.snapshot, held.last_snapshot, held.attributed)
+        for one in documents
+        for held in one.occurrences
+    }
 
     assert rows(pair, "SELECT count(*) FROM sources") == [(len(pairs),)]
     assert rows(pair, "SELECT count(*) FROM occurrences") == [
@@ -301,14 +305,67 @@ def test_an_occurrence_past_the_provenance_limit_reads_no_provenance_from_its_sh
     ]
 
 
+def camp_occurrence(ordinal: int, release: str, year: int, openev_id: int) -> IndexedOccurrence:
+    return IndexedOccurrence(
+        ordinal=ordinal,
+        caselist="openev",
+        source_sha256="c" * 64,
+        disclosure=None,
+        first_element_index=3,
+        last_element_index=4,
+        snapshot=release,
+        last_snapshot=release,
+        completeness="FULL",
+        attributed=True,
+        provenance=True,
+        camp="Invented Institute",
+        camp_year=year,
+        camp_event="Policy",
+        camp_file_title="Invented Affirmative",
+        openev_id=openev_id,
+    )
+
+
+@pytest.mark.parametrize(
+    "held",
+    [
+        (
+            camp_occurrence(0, "2025-invented-policy", 2025, 1001),
+            camp_occurrence(1, "2026-invented-policy", 2026, 2002),
+        ),
+        (
+            occurrence(0, provenance=True, school="Maple Grove"),
+            dataclasses.replace(
+                occurrence(1, provenance=True, school="Maple Grove"), last_snapshot="2026-09-15"
+            ),
+        ),
+    ],
+    ids=["one camp file in two releases", "two last snapshots for one disclosure"],
+)
+def test_occurrences_of_one_source_seen_at_other_snapshots_keep_their_own(
+    tmp_path: Path, documents: tuple[SearchDocument, ...], held: tuple[IndexedOccurrence, ...]
+) -> None:
+    """The parsed store gives a camp file one row per release, with no disclosure, and one disclosure
+    rows from other weeks: a `sources` row is one source, disclosure and snapshot, never merged."""
+    one = dataclasses.replace(documents[0], occurrences=held, caselist=held[0].caselist)
+    path = write(tmp_path / "snapshots", [one])
+
+    with SqliteSearchIndexReader(path, index_id=INDEX_ID) as reader:
+        read = reader.occurrences(one.doc_id)
+
+    assert rows(path, "SELECT count(*) FROM sources") == [(2,)]
+    assert [
+        (row.snapshot, row.last_snapshot, row.camp_year, row.openev_id, row.school) for row in read
+    ] == [(row.snapshot, row.last_snapshot, row.camp_year, row.openev_id, row.school) for row in held]
+
+
 @pytest.mark.parametrize(
     "second",
     [
         occurrence(1, provenance=True, school="Riverbend"),
         occurrence(1, provenance=False, school="Riverbend"),
-        dataclasses.replace(occurrence(1, provenance=True, school="Maple Grove"), snapshot="2026-09-15"),
     ],
-    ids=["two schools for one disclosure", "provenance past the limit", "two snapshots for one source"],
+    ids=["two schools for one disclosure", "provenance past the limit"],
 )
 def test_the_writer_refuses_rows_of_one_source_that_a_shared_row_would_change(
     tmp_path: Path, documents: tuple[SearchDocument, ...], second: IndexedOccurrence

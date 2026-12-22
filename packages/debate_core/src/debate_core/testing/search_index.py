@@ -13,6 +13,10 @@ running writer wrote into the file the writer wrote before `v1-e39-t13`, `v1-e39
 so a test can show what the function does while it serves one. Published as format 3 or earlier, the
 object is gzip, and since format 4 it is zstd, as each format's publish wrote it.
 
+:func:`open_as_one_file` opens a format 5 pair (`v1-e39-t35`) for a test that asks what the index holds
+rather than how it lays it out: temporary views named `documents` and `occurrences` give format 4's
+columns, each value decoded from where format 5 keeps it.
+
 Every value here is synthetic: invented caselist slugs, versions and counts.
 """
 
@@ -24,6 +28,7 @@ import json
 import sqlite3
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Final
 
 from backports import zstd
@@ -50,10 +55,13 @@ from debate_core.domain.search_index import (
     SearchIndexPointer,
     StoreState,
     SuppressionListState,
+    card_half_path,
+    decode_compact_formatting_spans,
     encode_font_size_spans,
     encode_formatting_spans,
     index_object_key,
     index_object_name,
+    read_aloud_text,
 )
 
 __all__ = [
@@ -61,9 +69,11 @@ __all__ = [
     "InMemorySearchIndexSource",
     "PublishedIndex",
     "format_four_index",
+    "format_four_of_pair",
     "format_one_index",
     "format_three_index",
     "format_two_index",
+    "open_as_one_file",
     "published_index",
 ]
 
@@ -304,6 +314,80 @@ def format_four_index(documents: Iterable[SearchDocument]) -> bytes:
     The writer writes format 5 since `v1-e39-t35`; this is the file the function read before it, and what
     formats 1 to 3 are made from here. Format 4 is format 3's SQLite file under another number.
     """
+    held = tuple(documents)
+    return _format_four_file(
+        (
+            (
+                one.doc_id,
+                one.caselist,
+                one.cluster_id,
+                one.event,
+                one.camp,
+                one.tag,
+                one.cite,
+                one.short_cite,
+                one.read_aloud,
+                one.text,
+                one.completeness,
+                encode_formatting_spans(one.formatting_spans),
+                encode_font_size_spans(one.font_size_spans),
+                json.dumps(list(one.sides), separators=(",", ":")),
+                one.first_seen,
+                one.last_seen,
+                one.file_count,
+                one.team_count,
+                len(one.occurrences),
+            )
+            for one in held
+        ),
+        (
+            (
+                one.doc_id,
+                row.ordinal,
+                row.caselist,
+                row.source_sha256,
+                row.disclosure,
+                row.first_element_index,
+                row.last_element_index,
+                row.snapshot,
+                row.last_snapshot,
+                row.completeness,
+                int(row.attributed),
+                int(row.provenance),
+                row.side,
+                row.school,
+                row.team_code,
+                row.tournament,
+                row.round,
+                row.camp,
+                row.camp_year,
+                row.camp_event,
+                row.camp_file_title,
+                row.openev_id,
+            )
+            for one in held
+            for row in one.occurrences
+        ),
+    )
+
+
+def format_four_of_pair(search_half: Path) -> bytes:
+    """The format 4 file holding what the format 5 pair at `search_half` holds: for a test that plants
+    an index as an older build published it, from an index the running writer wrote."""
+    connection = open_as_one_file(search_half)
+    try:
+        return _format_four_file(
+            connection.execute("SELECT * FROM documents ORDER BY doc_id").fetchall(),
+            connection.execute("SELECT * FROM occurrences ORDER BY doc_id, ordinal").fetchall(),
+        )
+    finally:
+        connection.close()
+
+
+def _format_four_file(
+    document_rows: Iterable[tuple[object, ...]], occurrence_rows: Iterable[tuple[object, ...]]
+) -> bytes:
+    """Format 4's file of its two tables' rows, each in its table's column order."""
     connection = sqlite3.connect(":memory:", isolation_level=None)
     try:
         for statement in (
@@ -322,61 +406,10 @@ def format_four_index(documents: Iterable[SearchDocument]) -> bytes:
                 ("sqlite_feature_ceiling", SQLITE_FEATURE_CEILING),
             ),
         )
-        for one in documents:
-            connection.execute(
-                "INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    one.doc_id,
-                    one.caselist,
-                    one.cluster_id,
-                    one.event,
-                    one.camp,
-                    one.tag,
-                    one.cite,
-                    one.short_cite,
-                    one.read_aloud,
-                    one.text,
-                    one.completeness,
-                    encode_formatting_spans(one.formatting_spans),
-                    encode_font_size_spans(one.font_size_spans),
-                    json.dumps(list(one.sides), separators=(",", ":")),
-                    one.first_seen,
-                    one.last_seen,
-                    one.file_count,
-                    one.team_count,
-                    len(one.occurrences),
-                ),
-            )
-            connection.executemany(
-                "INSERT INTO occurrences VALUES (" + ", ".join("?" * 22) + ")",
-                (
-                    (
-                        one.doc_id,
-                        held.ordinal,
-                        held.caselist,
-                        held.source_sha256,
-                        held.disclosure,
-                        held.first_element_index,
-                        held.last_element_index,
-                        held.snapshot,
-                        held.last_snapshot,
-                        held.completeness,
-                        int(held.attributed),
-                        int(held.provenance),
-                        held.side,
-                        held.school,
-                        held.team_code,
-                        held.tournament,
-                        held.round,
-                        held.camp,
-                        held.camp_year,
-                        held.camp_event,
-                        held.camp_file_title,
-                        held.openev_id,
-                    )
-                    for held in one.occurrences
-                ),
-            )
+        connection.executemany("INSERT INTO documents VALUES (" + ", ".join("?" * 19) + ")", document_rows)
+        connection.executemany(
+            "INSERT INTO occurrences VALUES (" + ", ".join("?" * 22) + ")", occurrence_rows
+        )
         for statement in (
             "INSERT INTO search (search) VALUES ('rebuild')",
             "INSERT INTO search (search) VALUES ('optimize')",
@@ -387,6 +420,77 @@ def format_four_index(documents: Iterable[SearchDocument]) -> bytes:
         return connection.serialize()
     finally:
         connection.close()
+
+
+_SOURCE_COLUMNS: Final = ("caselist", "source_sha256", "disclosure")
+_SHARED_SOURCE_COLUMNS: Final = ("snapshot", "last_snapshot")
+_MASKED_SOURCE_COLUMNS: Final = (
+    "side",
+    "school",
+    "team_code",
+    "tournament",
+    "round",
+    "camp",
+    "camp_year",
+    "camp_event",
+    "camp_file_title",
+    "openev_id",
+)
+
+_ONE_FILE_VIEWS: Final = (
+    "CREATE TEMP VIEW documents AS SELECT d.doc_id, d.caselist, d.cluster_id, d.event, d.camp, d.tag, "
+    "c.cite, d.short_cite, one_file_read_aloud(d.text, c.formatting_spans) AS read_aloud, "
+    "one_file_text(d.text) AS text, c.completeness, one_file_spans(c.formatting_spans) AS formatting_spans, "
+    "c.font_size_spans, d.sides, d.first_seen, c.last_seen, d.file_count, d.team_count, d.occurrence_count "
+    "FROM main.documents AS d JOIN cards.card_documents AS c ON c.doc_id = d.doc_id",
+    "CREATE TEMP VIEW occurrences AS SELECT r.doc_id, r.ordinal, "
+    + ", ".join(f"o.{column}" for column in _SOURCE_COLUMNS)
+    + ", r.first_element_index, r.last_element_index, "
+    + ", ".join(f"o.{column}" for column in _SHARED_SOURCE_COLUMNS)
+    + ", r.completeness, o.attributed, r.provenance, "
+    + ", ".join(
+        f"CASE WHEN r.provenance THEN o.{column} END AS {column}" for column in _MASKED_SOURCE_COLUMNS
+    )
+    + " FROM main.occurrences AS r JOIN main.sources AS o ON o.source_id = r.source_id",
+)
+"""Format 4's two tables as views over a format 5 pair, columns in format 4's order."""
+
+
+def _row_text(stored: bytes) -> str:
+    return zstd.decompress(stored).decode()
+
+
+def open_as_one_file(search_half: Path) -> sqlite3.Connection:
+    """A read-only connection to the format 5 pair at `search_half`, its card half beside it, where
+    `documents` and `occurrences` read as format 4's tables did. `search`, `index_info` and every other
+    table are the search half's own; the card half is attached as `cards`.
+
+    The views decode what format 5 compresses or leaves out: each document's text, its spans in
+    format 4's JSON, and its read-aloud text, made from those as the function makes it."""
+    connection = sqlite3.connect(f"{search_half.as_uri()}?mode=ro", uri=True)
+    try:
+        connection.execute("ATTACH DATABASE ? AS cards", (f"{card_half_path(search_half).as_uri()}?mode=ro",))
+        connection.create_function("one_file_text", 1, _row_text, deterministic=True)
+        connection.create_function(
+            "one_file_spans",
+            1,
+            lambda stored: encode_formatting_spans(decode_compact_formatting_spans(_row_text(stored))),
+            deterministic=True,
+        )
+        connection.create_function(
+            "one_file_read_aloud",
+            2,
+            lambda text, spans: read_aloud_text(
+                _row_text(text), decode_compact_formatting_spans(_row_text(spans))
+            ),
+            deterministic=True,
+        )
+        for statement in _ONE_FILE_VIEWS:
+            connection.execute(statement)
+    except BaseException:
+        connection.close()
+        raise
+    return connection
 
 
 def format_three_index(sqlite: bytes) -> bytes:

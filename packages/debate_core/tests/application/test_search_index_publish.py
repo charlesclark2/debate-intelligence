@@ -67,11 +67,12 @@ PROFILE: Final = "2026.09.20-verbatim-1"
 SOURCE: Final = "1" * 64
 
 
-def build(tmp_path: Path, text: str) -> BuiltSearchIndex:
-    """A one-document index of a card with `text`, built the way `tub index build` builds one."""
+def build(tmp_path: Path, text: str, cite: str = "Okonkwo 26") -> BuiltSearchIndex:
+    """A one-document index of a card with `text` and `cite`, built the way `tub index build` builds one.
+    The cite is in the card half; the text is not."""
     card = ParsedCard(
         tag="Invented growth claim",
-        full_cite="Okonkwo 26",
+        full_cite=cite,
         evidence_text=text,
         completeness=CardCompleteness.FULL,
         match_source=StyleMatchSource.HEURISTIC,
@@ -290,6 +291,8 @@ def test_search_index_publish_refuses_another_parser_version_and_uploads_nothing
                 "gzip_object": IndexFile(name="search-index.sqlite.gz", bytes=1, sha256="b" * 64),
                 "zstd_level": None,
                 "zstd_object": None,
+                "card_file": None,
+                "card_object": None,
             },
         ),
     ],
@@ -425,7 +428,7 @@ def test_search_index_publish_refuses_a_card_object_the_manifest_does_not_record
     tmp_path: Path, bucket: S3EvidenceObjectStore
 ) -> None:
     built = build(tmp_path, "Invented growth always ends badly")
-    other = build(tmp_path / "other", "Invented trade collapses without invented tariffs")
+    other = build(tmp_path / "other", "Invented growth always ends badly", cite="Adeyemi 25")
     (built.directory / SEARCH_INDEX_CARDS_ZSTD_NAME).write_bytes(
         (other.directory / SEARCH_INDEX_CARDS_ZSTD_NAME).read_bytes()
     )

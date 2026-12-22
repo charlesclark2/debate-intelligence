@@ -126,7 +126,12 @@ PROVENANCE_COLUMNS: Final = (
 read as `NULL` for the rest. Stored in `sources`, so read through an occurrence's `provenance`."""
 
 _SHARED_COLUMNS: Final = ("caselist", "snapshot", "last_snapshot", "attributed")
-"""What every occurrence of one source and disclosure has the same, provenance kept or not."""
+"""What, with the source's digest and disclosure, names one `sources` row: provenance kept or not, every
+occurrence of the row has these. The parsed store gives a camp file one row per release, with no
+disclosure, so one digest is at several snapshots, and a disclosure's rows may come from other weeks."""
+
+_SOURCE_KEY: Final = ("source_sha256", "disclosure", *_SHARED_COLUMNS)
+"""The columns a `sources` row is grouped by: two occurrences share one only when all of these agree."""
 
 WRITER_PRAGMAS: Final = (
     "PRAGMA page_size = 4096",
@@ -264,16 +269,17 @@ _INSERT_CARD: Final = (
     "VALUES (?, ?, ?, ?, ?, ?)"
 )
 
-_SOURCES_THAT_DISAGREE: Final = (
-    "SELECT count(*) FROM (SELECT 1 FROM temp.pending_occurrences GROUP BY source_sha256, disclosure HAVING "
-    + " OR ".join(f"count(DISTINCT quote({column})) > 1" for column in _SHARED_COLUMNS)
-    + " OR "
-    + " OR ".join(
-        f"count(DISTINCT CASE WHEN provenance THEN quote({column}) END) > 1" for column in PROVENANCE_COLUMNS
+_SOURCES_THAT_DISAGREE: Final = tuple(
+    (
+        column,
+        "SELECT count(*) FROM (SELECT 1 FROM temp.pending_occurrences GROUP BY "
+        + ", ".join(_SOURCE_KEY)
+        + f" HAVING count(DISTINCT CASE WHEN provenance THEN quote({column}) END) > 1)",
     )
-    + ")"
+    for column in PROVENANCE_COLUMNS
 )
-"""How many sources' occurrences disagree on what one `sources` row would hold for them all."""
+"""For each provenance column, how many `sources` rows' occurrences that keep their provenance disagree
+on what the one row would hold for them all. The key's columns cannot disagree: they make the row."""
 
 _PROVENANCE_PAST_THE_LIMIT: Final = (
     "SELECT count(*) FROM temp.pending_occurrences WHERE NOT provenance AND ("
@@ -283,22 +289,23 @@ _PROVENANCE_PAST_THE_LIMIT: Final = (
 """How many occurrences past the provenance limit carry provenance anyway, which the index would drop."""
 
 _FINISH: Final = (
-    "INSERT INTO sources (source_sha256, disclosure, "
-    + ", ".join((*_SHARED_COLUMNS, *PROVENANCE_COLUMNS))
-    + ") SELECT source_sha256, disclosure, "
+    "INSERT INTO sources ("
+    + ", ".join((*_SOURCE_KEY, *PROVENANCE_COLUMNS))
+    + ") SELECT "
     + ", ".join(
-        (
-            *(f"max({column})" for column in _SHARED_COLUMNS),
-            *(f"max(CASE WHEN provenance THEN {column} END)" for column in PROVENANCE_COLUMNS),
-        )
+        (*_SOURCE_KEY, *(f"max(CASE WHEN provenance THEN {column} END)" for column in PROVENANCE_COLUMNS))
     )
-    + " FROM temp.pending_occurrences GROUP BY source_sha256, disclosure ORDER BY source_sha256, disclosure",
-    "CREATE INDEX sources_by_digest ON sources (source_sha256, disclosure)",
+    + " FROM temp.pending_occurrences GROUP BY "
+    + ", ".join(_SOURCE_KEY)
+    + " ORDER BY "
+    + ", ".join(_SOURCE_KEY),
+    "CREATE INDEX sources_by_digest ON sources (" + ", ".join(_SOURCE_KEY) + ")",
     "INSERT INTO occurrences (doc_id, ordinal, source_id, first_element_index, last_element_index, "
     "completeness, provenance) SELECT o.doc_id, o.ordinal, s.source_id, o.first_element_index, "
     "o.last_element_index, o.completeness, o.provenance FROM temp.pending_occurrences AS o "
-    "JOIN sources AS s ON s.source_sha256 = o.source_sha256 AND s.disclosure IS o.disclosure "
-    "ORDER BY o.doc_id, o.ordinal",
+    "JOIN sources AS s ON "
+    + " AND ".join(f"s.{column} IS o.{column}" for column in _SOURCE_KEY)
+    + " ORDER BY o.doc_id, o.ordinal",
     "DROP INDEX sources_by_digest",
     "INSERT INTO search (rowid, "
     + ", ".join(SEARCHABLE_COLUMNS)
@@ -429,9 +436,15 @@ class _SqliteSink:
                 "INSERT INTO index_info (key, value) VALUES (?, ?)",
                 ("card_sqlite_sha256", _sha256_of(self._cards_path)),
             )
-            if self._search.execute(_SOURCES_THAT_DISAGREE).fetchone()[0]:
+            disagreeing = [
+                column
+                for column, statement in _SOURCES_THAT_DISAGREE
+                if self._search.execute(statement).fetchone()[0]
+            ]
+            if disagreeing:
                 raise ValueError(
-                    "occurrences of one source and disclosure disagree on what its one row in `sources` holds"
+                    "occurrences of one source, disclosure and snapshot disagree on what its one row in "
+                    f"`sources` holds: {', '.join(disagreeing)}"
                 )
             if self._search.execute(_PROVENANCE_PAST_THE_LIMIT).fetchone()[0]:
                 raise ValueError(

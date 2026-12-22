@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from backports import zstd
 
 from debate_core.application.caselist.suppression import RecordedSuppressionList
 from debate_core.application.caselist_sync import SearchIndexStageReport, StageOutcome
@@ -75,7 +76,7 @@ from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
 from debate_core.testing.fakes.caselist import InMemoryCaselistRepository
 from debate_core.testing.fakes.parsed_store import InMemoryParsedStore
-from debate_core.testing.search_index import format_three_index
+from debate_core.testing.search_index import format_four_of_pair, format_three_index
 
 CASELIST: Final = "hsld26"
 STORES: Final = (CASELIST, OPENEV_STORE)
@@ -411,61 +412,72 @@ def test_index_stage_builds_and_publishes_nothing_when_the_store_has_not_changed
 
 
 @pytest.mark.parametrize("restored", [True, False], ids=["as the cloud run restores it", "its files here"])
-def test_index_stage_replaces_a_format_three_index_though_no_store_changed(
-    world: World, restored: bool
+@pytest.mark.parametrize("older", [3, 4], ids=["format 3, gzip", "format 4, zstd"])
+def test_index_stage_replaces_an_older_format_index_though_no_store_changed(
+    world: World, restored: bool, older: int
 ) -> None:
-    """The first weekly run on the build that writes format 4 (the PM's ruling Q7 of 2026-12-19): what
-    current.json names was built from these very stores, as format 3's gzip object, and is replaced.
-    The cloud run has only its manifest, restored from the bucket; a Mac has the files too."""
+    """The first weekly run on the build that writes format 5 (`v1-e39-t35`), and before it format 4 (the
+    PM's ruling Q7 of 2026-12-19): what current.json names was built from these very stores, as the
+    older build published it, and is replaced. The cloud run has only its manifest, restored from the
+    bucket; a Mac has the files too."""
     first = world.refresh()
     assert first.counts is not None
     built = world.out / first.counts.index_id
-    sqlite = format_three_index((built / "search-index.sqlite").read_bytes())
-    three = hashlib.sha256(sqlite).hexdigest()
-    compressed = gzip.compress(sqlite, compresslevel=6, mtime=0)
+    sqlite = format_four_of_pair(built / "search-index.sqlite")
+    if older == 3:
+        sqlite = format_three_index(sqlite)
+        object_name, compressed = "search-index.sqlite.gz", gzip.compress(sqlite, compresslevel=6, mtime=0)
+    else:
+        object_name, compressed = "search-index.sqlite.zst", zstd.compress(sqlite, level=9)
+    older_sha256 = hashlib.sha256(sqlite).hexdigest()
+    older_id = older_sha256[:16]
     manifest = json.loads((built / SEARCH_INDEX_MANIFEST_NAME).read_bytes())
-    for key in ("zstd_level", "zstd_object"):
+    for key in ("zstd_level", "zstd_object", "card_file", "card_object"):
         manifest.pop(key, None)
-    manifest |= {
-        "format_version": 3,
-        "index_id": three[:16],
-        "gzip_level": 6,
-        "sqlite_file": {"name": "search-index.sqlite", "bytes": len(sqlite), "sha256": three},
-        "gzip_object": {
-            "name": "search-index.sqlite.gz",
-            "bytes": len(compressed),
-            "sha256": hashlib.sha256(compressed).hexdigest(),
-        },
+    published = {
+        "name": object_name,
+        "bytes": len(compressed),
+        "sha256": hashlib.sha256(compressed).hexdigest(),
     }
+    manifest |= {
+        "format_version": older,
+        "index_id": older_id,
+        "sqlite_file": {"name": "search-index.sqlite", "bytes": len(sqlite), "sha256": older_sha256},
+    }
+    manifest |= (
+        {"gzip_level": 6, "gzip_object": published}
+        if older == 3
+        else {"zstd_level": 9, "zstd_object": published}
+    )
     shutil.rmtree(built)
-    directory = world.out / three[:16]
+    directory = world.out / older_id
     directory.mkdir()
     files = {
         "search-index.sqlite": sqlite,
-        "search-index.sqlite.gz": compressed,
+        object_name: compressed,
         SEARCH_INDEX_MANIFEST_NAME: SearchIndexManifest.model_validate(manifest).to_json_bytes(),
     }
     for name, content in files.items():
         (directory / name).write_bytes(content)
-    prefix = f"reports/tub/search/{three[:16]}"
+    prefix = f"reports/tub/search/{older_id}"
     pointer = SearchIndexPointer(
-        format_version=3,
-        index_id=three[:16],
+        format_version=older,
+        index_id=older_id,
         manifest_key=f"{prefix}/{SEARCH_INDEX_MANIFEST_NAME}",
         manifest_sha256=hashlib.sha256(files[SEARCH_INDEX_MANIFEST_NAME]).hexdigest(),
-        object_key=f"{prefix}/search-index.sqlite.gz",
+        object_key=f"{prefix}/{object_name}",
         object_sha256=hashlib.sha256(compressed).hexdigest(),
-        sqlite_sha256=three,
+        sqlite_sha256=older_sha256,
     )
-    (world.root / "format-three-current.json").write_bytes(pointer.to_json_bytes())
+    (world.root / "older-current.json").write_bytes(pointer.to_json_bytes())
     for key, path in (
-        (pointer.object_key, directory / "search-index.sqlite.gz"),
+        (pointer.object_key, directory / object_name),
         (pointer.manifest_key, directory / SEARCH_INDEX_MANIFEST_NAME),
-        (SEARCH_INDEX_POINTER_KEY, world.root / "format-three-current.json"),
+        (SEARCH_INDEX_POINTER_KEY, world.root / "older-current.json"),
     ):
         asyncio.run(world.bucket.inner.put_file(key, path))
     if restored:
-        for name in ("search-index.sqlite", "search-index.sqlite.gz"):
+        for name in ("search-index.sqlite", object_name):
             (directory / name).unlink()
         (directory / RESTORED_INDEX_MARKER).write_text("invented", encoding="utf-8")
 
@@ -476,8 +488,9 @@ def test_index_stage_replaces_a_format_three_index_though_no_store_changed(
     assert (second.counts.built, second.counts.published) == (True, True)
     current = world.pointer()
     assert current is not None
-    assert (current.format_version, current.index_id) == (4, second.counts.index_id)
+    assert (current.format_version, current.index_id) == (5, second.counts.index_id)
     assert current.object_key == f"reports/tub/search/{current.index_id}/search-index.sqlite.zst"
+    assert current.card_object_key == f"reports/tub/search/{current.index_id}/search-index-cards.sqlite.zst"
     assert world.refresh().outcome is StageOutcome.SKIPPED, "and the week after builds nothing"
 
 

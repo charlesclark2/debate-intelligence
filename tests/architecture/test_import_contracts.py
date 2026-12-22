@@ -49,6 +49,7 @@ SAFE_XML_PARSER = "The safe XML parser stays inside debate_core.integrations.dis
 CLI_SAFE_XML_PARSER = "The CLI reaches defusedxml only through debate_core.integrations.discovery"
 EXTRACTION_LIBRARIES = "The extraction libraries stay inside the HTML and PDF extractors"
 CLI_EXTRACTION_LIBRARIES = "The CLI reaches the extraction libraries only through debate_core.integrations"
+WORKER_LIBRARIES = "The cut worker reaches its libraries only through debate_core.integrations"
 CORE_LAYERS = (
     "debate_core layers: integrations and testing above application above evidence and retrieval above domain"
 )
@@ -133,6 +134,26 @@ VIOLATIONS = [
         EXTRACTION_LIBRARIES,
     ),
     Violation("debate_cli.commands.boundary_probe", "from pypdf import PdfReader", CLI_EXTRACTION_LIBRARIES),
+    # The cut worker's composition root builds adapters over these (v1-e42-t02); none of its own modules
+    # imports one, and it has no keychain and no Claude SDK, even by a chain.
+    Violation("debate_workers.boundary_probe", "import boto3", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "from botocore.client import BaseClient", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "import httpx", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "from lxml import html", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "from docx import Document", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "import trafilatura", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "from pypdf import PdfReader", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "import defusedxml", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "import keyring", KEYCHAIN),
+    Violation(
+        "debate_workers.boundary_probe",
+        "from debate_core.integrations.claude_platform import router",
+        CLAUDE_SDK,
+    ),
+    Violation(
+        "debate_workers.boundary_probe", "from debate_core.integrations import cut_jobs", COMPOSITION_ROOT
+    ),
+    Violation("debate_core.integrations.cut_jobs.boundary_probe", "import httpx", HTTP_CLIENT),
     # Retrieval is the pure layer of E04: fetching and parsing are adapters (PM ruling, v1-e04-t01).
     Violation("debate_core.retrieval.boundary_probe", "import boto3", AWS_SDK),
     Violation("debate_core.retrieval.boundary_probe", "import httpx", HTTP_CLIENT),

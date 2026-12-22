@@ -202,7 +202,6 @@ source_modules = [
     "debate_core.integrations.http_fetcher",
     "debate_core.integrations.html_extractor",
     "debate_core.integrations.pdf_extractor",
-    "debate_workers",
 ]
 forbidden_modules = ["boto3", "botocore"]
 
@@ -234,10 +233,10 @@ source_modules = [
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
+    "debate_core.integrations.cut_jobs",
     "debate_core.integrations.html_extractor",
     "debate_core.integrations.pdf_extractor",
     "debate_api",
-    "debate_workers",
 ]
 forbidden_modules = ["httpx"]
 
@@ -264,6 +263,7 @@ source_modules = [
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
+    "debate_core.integrations.cut_jobs",
     "debate_core.integrations.discovery",
     "debate_core.integrations.crossref_doi",
     "debate_core.integrations.http_fetcher",
@@ -295,6 +295,7 @@ source_modules = [
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
+    "debate_core.integrations.cut_jobs",
     "debate_core.integrations.discovery",
     "debate_core.integrations.crossref_doi",
     "debate_core.integrations.http_fetcher",
@@ -359,6 +360,7 @@ source_modules = [
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
+    "debate_core.integrations.cut_jobs",
     "debate_core.integrations.docx_parser",
     "debate_core.integrations.docx_file_writer",
     "debate_core.integrations.file_streaming",
@@ -408,13 +410,13 @@ source_modules = [
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
+    "debate_core.integrations.cut_jobs",
     "debate_core.integrations.http_fetcher",
     "debate_core.integrations.pdf_extractor",
     # PM ruling 2026-10-22 (v1-e07-t05: feedparser falls back to a loose parser on a hostile feed).
     # The feed providers parse XML with defusedxml only, so lxml stays out of discovery too.
     "debate_core.integrations.discovery",
     "debate_core.integrations.crossref_doi",
-    "debate_workers",
 ]
 forbidden_modules = ["lxml", "docx"]
 
@@ -479,12 +481,12 @@ source_modules = [
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
+    "debate_core.integrations.cut_jobs",
     "debate_core.integrations.opencaselist",
     "debate_core.integrations.discovery",
     "debate_core.integrations.crossref_doi",
     "debate_core.integrations.http_fetcher",
     "debate_api",
-    "debate_workers",
 ]
 forbidden_modules = ["trafilatura", "readability", "pypdf", "htmldate"]
 
@@ -525,13 +527,13 @@ source_modules = [
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
+    "debate_core.integrations.cut_jobs",
     "debate_core.integrations.opencaselist",
     "debate_core.integrations.http_fetcher",
     "debate_core.integrations.crossref_doi",
     "debate_core.integrations.html_extractor",
     "debate_core.integrations.pdf_extractor",
     "debate_api",
-    "debate_workers",
 ]
 forbidden_modules = ["defusedxml"]
 
@@ -544,6 +546,29 @@ type = "forbidden"
 allow_indirect_imports = true
 source_modules = ["debate_cli"]
 forbidden_modules = ["defusedxml"]
+
+# v1-e42-t02 (ADR-0021 (1)). The tub's cut worker is a composition root over the CLI's own cut services,
+# so `debate_workers.container` reaches these libraries through the adapters it builds, and
+# `debate_workers` left the five lists above for this direct form, as the CLI and the API did before it.
+# It stays on the keychain's and the Claude SDK's lists: it reads its keys from Parameter Store, and a
+# web cut runs on Bedrock alone.
+[[tool.importlinter.contracts]]
+name = "The cut worker reaches its libraries only through debate_core.integrations"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["debate_workers"]
+forbidden_modules = [
+    "boto3",
+    "botocore",
+    "httpx",
+    "lxml",
+    "docx",
+    "trafilatura",
+    "readability",
+    "pypdf",
+    "htmldate",
+    "defusedxml",
+]
 
 # v1-e02-t06-import-boundary-guard. The contracts from here down are the shape of the architecture
 # itself (§1, §2): the ones above keep a named library inside its adapter, these keep each layer
@@ -612,9 +637,9 @@ name = "Delivery packages reach debate_core.integrations only through their comp
 type = "forbidden"
 # A command, route or job calls use cases in debate_core.application; which adapter implements a
 # port is decided in one place per front end, the composition root (`debate_cli.container` for the
-# CLI, `debate_api.container` for the pilot's app since v1-e39-t05; debate_workers adds its own to
-# ignore_imports when it gets one). Indirect
-# chains through that root are the design, so only direct imports are checked.
+# CLI, `debate_api.container` for the pilot's app since v1-e39-t05, and `debate_workers.container` for
+# the cut worker since v1-e42-t02). Indirect chains through that root are the design, so only direct
+# imports are checked.
 #
 # The composition roots are the only entries. The four command imports that were grandfathered here
 # when this contract was written (v1-e02-t06) were moved into debate_cli.container by
@@ -625,6 +650,7 @@ forbidden_modules = ["debate_core.integrations"]
 ignore_imports = [
     "debate_cli.container -> debate_core.integrations.**",
     "debate_api.container -> debate_core.integrations.**",
+    "debate_workers.container -> debate_core.integrations.**",
 ]
 
 [[tool.importlinter.contracts]]

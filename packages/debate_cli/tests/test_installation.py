@@ -452,7 +452,8 @@ def test_dropping_the_http_extra_leaves_the_client_without_httpx() -> None:
         "debate_core.integrations.discovery.govinfo": {"httpx"},
         "debate_core.integrations.discovery.openalex": {"httpx"},
         "debate_core.integrations.discovery.semantic_scholar": {"httpx"},
-        "debate_core.integrations.http_fetcher": {"httpx"},
+        # httpcore since v1-e42-t07: the fetcher's connections go only to the addresses it checked.
+        "debate_core.integrations.http_fetcher": {"httpcore", "httpx"},
         "debate_core.integrations.opencaselist": {"httpx"},
     }
 

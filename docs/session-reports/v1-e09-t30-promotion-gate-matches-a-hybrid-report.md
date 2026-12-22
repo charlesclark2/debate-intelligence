@@ -145,6 +145,30 @@ All ran on the code as committed in `8cf619b`; only this report and the task's p
 **No sync.** `origin/dev` gained `60bb914` while the tests ran: a PM batch that changes only specs of
 `v1-e31` and `v1-e39`.
 
+### After the sync onto `origin/dev` `3891e6e`
+
+After the PM's review, `scripts/task sync` rebased the branch onto `origin/dev` `3891e6e` (the PM batch of
+2026-12-21 and `v1-e31-t39`). The branch had not been pushed, so nothing was pushed. `git range-diff` shows
+all five commits unchanged.
+
+* **ac3, read again:** `.venv/bin/python scripts/compare_evals.py gate --main-ref refs/remotes/origin/main
+  --head-ref HEAD`, after a fetch, against `origin/main` `a42b615` → `### Prompt promotion: pass`, exit 0,
+  "Card selection's promoted state is unchanged: nothing to compare."
+* **The affected set: the same 272 files (of 878), every one run to the end, in parts.**
+  `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` was stopped at its
+  600-second limit (exit 124) at 97% of the fast tests, with no failure before the stop; the machine's load
+  rose from about 3 to about 60 during it, from other sessions' runs. The same files then ran in bounded
+  parts, with CI's markers:
+
+| Part | Result |
+|---|---|
+| 80 files outside `bucket_mode`, 600-second limit | `2490 passed, 1 warning in 245.76s` (a network-guard test's deliberate socket block) |
+| 81 files outside `bucket_mode`, 600-second limit | `2520 passed in 401.28s` |
+| 81 files outside `bucket_mode`, 600-second limit | `3614 passed in 338.76s` |
+| 15 `bucket_mode` files, 400-second limit | `208 passed in 167.19s` |
+| 15 `bucket_mode` files, 400-second limit | `198 passed in 167.19s` |
+| Slow tests, the script's own `run_slow_tests` over the 272 files | `Slow tests: 6 test files, pytest exited 0 after 7 s; passed.` |
+
 ## Files changed
 
 * **`scripts/compare_evals.py`:** the match reads prompt routes; the head check reads the manifest's; the

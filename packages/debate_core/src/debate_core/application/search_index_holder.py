@@ -138,6 +138,7 @@ from debate_core.domain.search_index import (
 
 __all__ = [
     "MANIFEST_MAX_BYTES",
+    "CardHalfUnavailable",
     "ScreenedSearch",
     "SuppressionListUnavailable",
     "POINTER_RECHECK_INTERVAL",
@@ -226,6 +227,15 @@ class SearchIndexUnavailable(DomainError):
         super().__init__("no search index is loaded")
 
 
+class CardHalfUnavailable(DomainError):
+    """A format 5 index's card half could not be fetched, checked or opened: no card is shown, and search
+    goes on (the PM's ruling Q2 of 2026-12-21). The cause is on `__cause__`."""
+
+    def __init__(self, index_id: str) -> None:
+        self.index_id = index_id
+        super().__init__(f"search index {index_id}'s card half is not available, so no card is shown")
+
+
 class SuppressionListUnavailable(DomainError):
     """The suppression list could not be read, or holds a line this build cannot read."""
 
@@ -294,6 +304,11 @@ class ClosableSearchIndexReader(SearchIndexReader, Protocol):
     """A reader the holder can close when its index is swapped out."""
 
     def close(self) -> None: ...
+
+    def attach_cards(self, path: Path, *, card_sqlite_sha256: str) -> None:
+        """Attach a format 5 index's checked card half; :class:`UnreadableSearchIndex` if it is not this
+        index's."""
+        ...
 
 
 ReaderOpener = Callable[[Path, str], ClosableSearchIndexReader]

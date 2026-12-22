@@ -327,7 +327,8 @@ def _sides(stored: str) -> tuple[str, ...]:
 class SqliteSearchIndexReader:
     """One index file, open read-only. Safe to share between threads: one statement runs at a time."""
 
-    def __init__(self, path: Path, *, index_id: str) -> None:
+    def __init__(self, path: Path, *, index_id: str, card_half: Path | None = None) -> None:
+        del card_half
         self._index_id = index_id
         self._lock = threading.Lock()
         self._expired = False
@@ -364,6 +365,15 @@ class SqliteSearchIndexReader:
     @property
     def format_version(self) -> int:
         return self._format_version
+
+    @property
+    def cards_attached(self) -> bool:
+        """Whether a card can be read: always before format 5, and once its card half is attached since."""
+        return True
+
+    def attach_cards(self, path: Path, *, card_sqlite_sha256: str) -> None:
+        """Attach a format 5 index's card half. Skeleton: attaches nothing."""
+        del path, card_sqlite_sha256
 
     def match(self, request: MatchRequest) -> MatchBatch:
         parameters: dict[str, object] = {

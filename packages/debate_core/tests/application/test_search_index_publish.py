@@ -40,6 +40,8 @@ from debate_core.domain.card_occurrence import ClusterMembership
 from debate_core.domain.caselist import Event, SourceFormat, SourceOrigin
 from debate_core.domain.debate_files import CardCompleteness, FileImportProvenance, ParsedCard, ParsedDocument
 from debate_core.domain.search_index import (
+    SEARCH_INDEX_CARDS_SQLITE_NAME,
+    SEARCH_INDEX_CARDS_ZSTD_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
     SEARCH_INDEX_SQLITE_NAME,
@@ -201,6 +203,7 @@ def test_search_index_publish_writes_the_object_then_the_manifest_then_the_point
     index_id = built.manifest.index_id
     assert recording.puts == [
         f"reports/tub/search/{index_id}/search-index.sqlite.zst",
+        f"reports/tub/search/{index_id}/search-index-cards.sqlite.zst",
         f"reports/tub/search/{index_id}/manifest.json",
         "reports/tub/search/current.json",
     ]
@@ -219,9 +222,21 @@ def test_search_index_publish_writes_the_object_then_the_manifest_then_the_point
     fetched = tmp_path / "fetched.zst"
     asyncio.run(bucket.get_file(pointer.object_key, fetched))
     assert hashlib.sha256(zstd.decompress(fetched.read_bytes())).hexdigest() == pointer.sqlite_sha256
+    card_object = (built.directory / SEARCH_INDEX_CARDS_ZSTD_NAME).read_bytes()
+    assert (pointer.card_object_key, pointer.card_object_sha256, pointer.card_sqlite_sha256) == (
+        f"reports/tub/search/{index_id}/search-index-cards.sqlite.zst",
+        hashlib.sha256(card_object).hexdigest(),
+        hashlib.sha256((built.directory / SEARCH_INDEX_CARDS_SQLITE_NAME).read_bytes()).hexdigest(),
+    )
+    fetched_cards = tmp_path / "fetched-cards.zst"
+    asyncio.run(bucket.get_file(pointer.card_object_key, fetched_cards))
+    assert fetched_cards.read_bytes() == card_object
 
 
-@pytest.mark.parametrize("refused", [SEARCH_INDEX_ZSTD_NAME, SEARCH_INDEX_MANIFEST_NAME, "current.json"])
+@pytest.mark.parametrize(
+    "refused",
+    [SEARCH_INDEX_ZSTD_NAME, SEARCH_INDEX_CARDS_ZSTD_NAME, SEARCH_INDEX_MANIFEST_NAME, "current.json"],
+)
 def test_search_index_publish_leaves_the_previous_pointer_when_a_write_fails(
     tmp_path: Path, bucket: S3EvidenceObjectStore, refused: str
 ) -> None:
@@ -380,9 +395,11 @@ def test_search_index_publish_refuses_a_directory_without_a_manifest(
 class MisreportingStore(RecordingStore):
     """A bucket that stores the compressed object and says it holds other bytes, as a damaged write would."""
 
+    misreported = SEARCH_INDEX_ZSTD_NAME
+
     async def put_file(self, key: str, source: Path) -> ObjectInfo:
         stored = await super().put_file(key, source)
-        if key.endswith(SEARCH_INDEX_ZSTD_NAME):
+        if key.endswith(f"/{self.misreported}"):
             return ObjectInfo(key=stored.key, size=stored.size, sha256="0" * 64, version_id=stored.version_id)
         return stored
 
@@ -395,5 +412,70 @@ def test_search_index_publish_stops_before_the_pointer_when_the_object_lands_wit
     with pytest.raises(SearchIndexFilesDamaged, match="landed in the bucket with another digest"):
         asyncio.run(publisher(misreporting).publish(built.directory))
     assert misreporting.puts == [f"reports/tub/search/{built.manifest.index_id}/search-index.sqlite.zst"]
+    with pytest.raises(NotFound):
+        asyncio.run(bucket.head(SEARCH_INDEX_POINTER_KEY))
+
+
+# ------------------------------------------------------------------------------------------------
+# Format 5's card half (`v1-e39-t35`): its object checked and uploaded as the search half's is
+# ------------------------------------------------------------------------------------------------
+
+
+def test_search_index_publish_refuses_a_card_object_the_manifest_does_not_record(
+    tmp_path: Path, bucket: S3EvidenceObjectStore
+) -> None:
+    built = build(tmp_path, "Invented growth always ends badly")
+    other = build(tmp_path / "other", "Invented trade collapses without invented tariffs")
+    (built.directory / SEARCH_INDEX_CARDS_ZSTD_NAME).write_bytes(
+        (other.directory / SEARCH_INDEX_CARDS_ZSTD_NAME).read_bytes()
+    )
+    recording = RecordingStore(bucket)
+    with pytest.raises(SearchIndexFilesDamaged, match="search-index-cards.sqlite.zst"):
+        asyncio.run(publisher(recording).publish(built.directory))
+    assert recording.puts == []
+
+
+def test_search_index_publish_refuses_a_missing_card_object(
+    tmp_path: Path, bucket: S3EvidenceObjectStore
+) -> None:
+    built = build(tmp_path, "Invented growth always ends badly")
+    (built.directory / SEARCH_INDEX_CARDS_ZSTD_NAME).unlink()
+    recording = RecordingStore(bucket)
+    with pytest.raises(SearchIndexFilesDamaged, match="is missing"):
+        asyncio.run(publisher(recording).publish(built.directory))
+    assert recording.puts == []
+
+
+def test_search_index_publish_refuses_a_card_object_that_holds_another_file(
+    tmp_path: Path, bucket: S3EvidenceObjectStore
+) -> None:
+    built = build(tmp_path, "Invented growth always ends badly")
+    cards = (built.directory / SEARCH_INDEX_CARDS_SQLITE_NAME).read_bytes()
+    compressed = zstd.compress(cards[:-1] + bytes([cards[-1] ^ 0x01]))
+    (built.directory / SEARCH_INDEX_CARDS_ZSTD_NAME).write_bytes(compressed)
+    recorded = IndexFile(
+        name=SEARCH_INDEX_CARDS_ZSTD_NAME,
+        bytes=len(compressed),
+        sha256=hashlib.sha256(compressed).hexdigest(),
+    )
+    manifest = built.manifest.model_copy(update={"card_object": recorded})
+    (built.directory / SEARCH_INDEX_MANIFEST_NAME).write_bytes(manifest.to_json_bytes())
+    recording = RecordingStore(bucket)
+    with pytest.raises(SearchIndexFilesDamaged, match="does not decompress to the SQLite file"):
+        asyncio.run(publisher(recording).publish(built.directory))
+    assert recording.puts == []
+
+
+def test_search_index_publish_stops_before_the_pointer_when_the_card_object_lands_with_another_digest(
+    tmp_path: Path, bucket: S3EvidenceObjectStore
+) -> None:
+    built = build(tmp_path, "Invented growth always ends badly")
+    misreporting = MisreportingStore(bucket)
+    misreporting.misreported = SEARCH_INDEX_CARDS_ZSTD_NAME
+    with pytest.raises(SearchIndexFilesDamaged, match="landed in the bucket with another digest"):
+        asyncio.run(publisher(misreporting).publish(built.directory))
+    assert (
+        misreporting.puts[-1] == f"reports/tub/search/{built.manifest.index_id}/search-index-cards.sqlite.zst"
+    )
     with pytest.raises(NotFound):
         asyncio.run(bucket.head(SEARCH_INDEX_POINTER_KEY))

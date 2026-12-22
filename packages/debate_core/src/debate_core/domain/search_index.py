@@ -35,6 +35,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable, Sequence
+from pathlib import Path
 from typing import Any, Final, Literal, NamedTuple, Self, cast
 
 from pydantic import Field, model_validator
@@ -46,7 +47,11 @@ from debate_core.domain.style_profile import RunEmphasis
 
 __all__ = [
     "DEFAULT_PROVENANCE_LIMIT",
+    "CARD_HALF_FORMAT_VERSION",
+    "EMPHASIS_CODES",
     "INDEX_ID_LENGTH",
+    "SEARCH_INDEX_CARDS_SQLITE_NAME",
+    "SEARCH_INDEX_CARDS_ZSTD_NAME",
     "SEARCH_INDEX_FORMAT_VERSION",
     "SEARCH_INDEX_GZIP_NAME",
     "SEARCH_INDEX_MANIFEST_NAME",
@@ -62,14 +67,19 @@ __all__ = [
     "ZSTD_OBJECT_FORMAT_VERSION",
     "IndexCounts",
     "IndexFile",
+    "IndexHalf",
     "IndexedFontSizeSpan",
     "IndexedFormattingSpan",
     "SearchIndexManifest",
     "SearchIndexPointer",
     "StoreState",
     "SuppressionListState",
+    "card_half_path",
+    "card_object_name",
+    "decode_compact_formatting_spans",
     "decode_font_size_spans",
     "decode_formatting_spans",
+    "encode_compact_formatting_spans",
     "encode_font_size_spans",
     "encode_formatting_spans",
     "index_object_key",
@@ -99,6 +109,9 @@ A camp card's link is built from its camp and year in every format since `v1-e39
 ZSTD_OBJECT_FORMAT_VERSION: Final = 4
 """The first format whose object is zstd, the PM's rulings Q1 and Q2 of 2026-12-19: today's index
 decompresses in about a third of gzip's time, from an object a sixth smaller. Earlier ones are gzip."""
+
+CARD_HALF_FORMAT_VERSION: Final = 5
+"""The first format in two halves (`v1-e39-t35`): what a search reads, and what only a card page reads."""
 
 READABLE_SEARCH_INDEX_FORMAT_VERSIONS: Final = frozenset(
     {1, STEMMED_FORMAT_VERSION, OPENEV_ID_FORMAT_VERSION, SEARCH_INDEX_FORMAT_VERSION}
@@ -134,6 +147,8 @@ SEARCH_INDEX_SQLITE_NAME: Final = "search-index.sqlite"
 SEARCH_INDEX_GZIP_NAME: Final = f"{SEARCH_INDEX_SQLITE_NAME}.gz"
 SEARCH_INDEX_ZSTD_NAME: Final = f"{SEARCH_INDEX_SQLITE_NAME}.zst"
 SEARCH_INDEX_MANIFEST_NAME: Final = "manifest.json"
+SEARCH_INDEX_CARDS_SQLITE_NAME: Final = "search-index-cards.sqlite"
+SEARCH_INDEX_CARDS_ZSTD_NAME: Final = f"{SEARCH_INDEX_CARDS_SQLITE_NAME}.zst"
 
 SEARCH_INDEX_MANIFEST_SCHEMA_FILENAME: Final = "search-index-manifest.schema.json"
 """The published schema's file name, under `docs/data/`."""
@@ -144,6 +159,17 @@ _INDEX_ID = re.compile(rf"^[0-9a-f]{{{INDEX_ID_LENGTH}}}$")
 def index_object_name(format_version: int) -> str:
     """The published object's file name for an index of `format_version`: zstd since format 4."""
     return SEARCH_INDEX_ZSTD_NAME if format_version >= ZSTD_OBJECT_FORMAT_VERSION else SEARCH_INDEX_GZIP_NAME
+
+
+def card_object_name() -> str:
+    """The card half's published object's file name, since format 5."""
+    return SEARCH_INDEX_CARDS_ZSTD_NAME
+
+
+def card_half_path(search_half: Path) -> Path:
+    """Where a writer puts the card half of the index it writes at `search_half`: beside it, as
+    `<stem>-cards<suffix>`, so `search-index.sqlite`'s is `search-index-cards.sqlite`."""
+    return search_half.with_name(f"{search_half.stem}-cards{search_half.suffix}")
 
 
 def index_object_key(index_id: str, name: str) -> str:
@@ -202,6 +228,16 @@ class IndexFile(DomainModel):
     sha256: Sha256Hex = Field(description="SHA-256 of the file's bytes.")
 
 
+class IndexHalf(NamedTuple):
+    """One half of an index as it is published: the object's file name, the object, and the SQLite file
+    it holds. The name is this build's own for the half, never the manifest's, so a manifest cannot name
+    a path or key of its choosing."""
+
+    object_name: str
+    published_object: IndexFile
+    sqlite_file: IndexFile
+
+
 def _not_recorded(value: object) -> bool:
     return value is None
 
@@ -254,6 +290,16 @@ class SearchIndexManifest(DomainModel):
         exclude_if=_not_recorded,
         description="The zstd object: what is published and downloaded, since format 4.",
     )
+    card_file: IndexFile | None = Field(
+        default=None,
+        exclude_if=_not_recorded,
+        description="The card half's SQLite file, since format 5.",
+    )
+    card_object: IndexFile | None = Field(
+        default=None,
+        exclude_if=_not_recorded,
+        description="The card half's zstd object, since format 5.",
+    )
 
     @model_validator(mode="after")
     def _check_manifest(self) -> Self:
@@ -282,6 +328,21 @@ class SearchIndexManifest(DomainModel):
             raise ValueError("this manifest does not record its format's object")
         return published
 
+    @property
+    def halves(self) -> tuple[IndexHalf, ...]:
+        """Each half's object and file, the search half first: one half before format 5."""
+        return (IndexHalf(index_object_name(self.format_version), self.published_object, self.sqlite_file),)
+
+    @property
+    def sqlite_bytes(self) -> int:
+        """The SQLite bytes of every half: what the function holds on `/tmp` for this index."""
+        return self.sqlite_file.bytes
+
+    @property
+    def object_bytes(self) -> int:
+        """The bytes of every half's object: what is published and downloaded for this index."""
+        return self.published_object.bytes
+
     def to_json_bytes(self) -> bytes:
         """The manifest's bytes: two-space indented JSON, keys in model order, UTF-8, a final newline."""
         return (json.dumps(self.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n").encode("utf-8")
@@ -298,6 +359,15 @@ class SearchIndexPointer(DomainModel):
     object_key: NonEmptyText = Field(description="The current index's compressed object, by bucket key.")
     object_sha256: Sha256Hex = Field(description="SHA-256 of that object's bytes.")
     sqlite_sha256: Sha256Hex = Field(description="SHA-256 of the SQLite file the object holds.")
+    card_object_key: NonEmptyText | None = Field(
+        default=None, exclude_if=_not_recorded, description="The card half's object, by bucket key, since format 5."
+    )
+    card_object_sha256: Sha256Hex | None = Field(
+        default=None, exclude_if=_not_recorded, description="SHA-256 of the card half's object's bytes."
+    )
+    card_sqlite_sha256: Sha256Hex | None = Field(
+        default=None, exclude_if=_not_recorded, description="SHA-256 of the SQLite file the card half's object holds."
+    )
 
     def to_json_bytes(self) -> bytes:
         """The pointer's bytes, written the way the manifest's are."""
@@ -321,7 +391,7 @@ class IndexedFontSizeSpan(NamedTuple):
     half_points: int
 
 
-def encode_formatting_spans(spans: Sequence[FormattingSpan]) -> str:
+def encode_formatting_spans(spans: Sequence[FormattingSpan | IndexedFormattingSpan]) -> str:
     """`documents.formatting_spans`: each span as `[emphasis, start, end]`, and a colour after a highlight's.
 
     In the parser's order, as compact JSON: `[["UNDERLINE",0,15],["HIGHLIGHT",9,22,"cyan"]]`. The
@@ -356,7 +426,7 @@ def decode_formatting_spans(stored: str) -> tuple[IndexedFormattingSpan, ...]:
     return tuple(decoded)
 
 
-def encode_font_size_spans(spans: Sequence[FontSizeSpan]) -> str:
+def encode_font_size_spans(spans: Sequence[FontSizeSpan | IndexedFontSizeSpan]) -> str:
     """`documents.font_size_spans`: each span as `[start, end, half_points]`, in order, as compact JSON."""
     return _compact([span.start_offset, span.end_offset, span.half_points] for span in spans)
 
@@ -405,6 +475,33 @@ def _offsets(start: object, end: object) -> tuple[int, int]:
     if not 0 <= first < last:
         raise ValueError("a stored span starts before it ends, at an offset of 0 or more")
     return first, last
+
+
+EMPHASIS_CODES: Final = {
+    RunEmphasis.UNDERLINE: "U",
+    RunEmphasis.EMPHASIS: "E",
+    RunEmphasis.CITE: "C",
+    RunEmphasis.UNDERTAG: "T",
+    RunEmphasis.ANALYTIC: "A",
+    RunEmphasis.HIGHLIGHT: "H",
+    RunEmphasis.BOLD: "B",
+    RunEmphasis.SHRUNK: "S",
+}
+"""Each emphasis's one letter in format 5's compact spans."""
+
+
+def encode_compact_formatting_spans(spans: Sequence[FormattingSpan | IndexedFormattingSpan]) -> str:
+    """Format 5's `formatting_spans`. Skeleton: the format 4 encoding."""
+    return _compact(
+        [span.emphasis.value, span.start_offset, span.end_offset]
+        + ([span.highlight_color] if span.highlight_color is not None else [])
+        for span in spans
+    )
+
+
+def decode_compact_formatting_spans(stored: str) -> tuple[IndexedFormattingSpan, ...]:
+    """The spans :func:`encode_compact_formatting_spans` wrote. Skeleton: the format 4 decoding."""
+    return decode_formatting_spans(stored)
 
 
 def read_aloud_text(text: str, spans: Iterable[FormattingSpan | IndexedFormattingSpan]) -> str:

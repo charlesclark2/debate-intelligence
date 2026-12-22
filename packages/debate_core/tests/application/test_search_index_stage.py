@@ -780,11 +780,16 @@ def test_index_stage_reports_the_sqlite_bytes_and_bytes_per_document_of_every_bu
     assert report.counts is not None
     newest = newest_local_index(world.out)
     assert newest is not None
-    sqlite_bytes = newest.manifest.sqlite_file.bytes
+    manifest = newest.manifest
+    assert manifest.card_file is not None and manifest.card_object is not None
+    sqlite_bytes = manifest.sqlite_file.bytes + manifest.card_file.bytes
+    gzip_bytes = manifest.published_object.bytes + manifest.card_object.bytes
+    # Both halves, the PM's ruling Q7 of 2026-12-21: the run record's figures are the index's, not a half's.
     assert report.counts.sqlite_bytes == sqlite_bytes
-    assert report.counts.gzip_bytes == newest.manifest.published_object.bytes
+    assert report.counts.gzip_bytes == gzip_bytes
     assert report.counts.bytes_per_document == sqlite_bytes // 3
-    assert f"SQLite file {sqlite_bytes:,} bytes, {sqlite_bytes // 3:,} bytes a document" in report.reason
+    assert f"SQLite {sqlite_bytes:,} bytes, {sqlite_bytes // 3:,} bytes a document" in report.reason
+    assert f"compressed {gzip_bytes:,} bytes" in report.reason
     assert report.counts.warnings == ()
 
 
@@ -793,6 +798,7 @@ def test_index_stage_reports_the_sqlite_bytes_and_bytes_per_document_of_every_bu
     [
         (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING, ()),
         (900_000_001, GZIP_BYTES_WARNING, ()),
+        (1_700_000_001, GZIP_BYTES_WARNING, ()),
         (SQLITE_BYTES_WARNING + 1, GZIP_BYTES_WARNING, ("10,240 MB of ephemeral storage",)),
         (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING + 1, ("revisit trigger",)),
         (SQLITE_BYTES_WARNING + 1, GZIP_BYTES_WARNING + 1, ("ephemeral storage", "revisit trigger")),
@@ -801,15 +807,27 @@ def test_index_stage_reports_the_sqlite_bytes_and_bytes_per_document_of_every_bu
 def test_index_stage_warns_past_each_of_adr_0019s_lines(
     world: World, sqlite_bytes: int, gzip_bytes: int, lines: tuple[str, ...]
 ) -> None:
-    # The SQLite line moved from 900,000,000 to 1,700,000,000 by the PM's ruling of 2026-10-22 (v1-e39-t14).
-    assert (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING) == (1_700_000_000, 400_000_000)
+    """Each line is of the two halves' bytes together: the card half holds a fifth of the SQLite bytes."""
+    # The SQLite line moved from 900,000,000 to 1,700,000,000 by the PM's ruling of 2026-10-22 (v1-e39-t14),
+    # and to 2,800,000,000 by the PM's ruling Q7 of 2026-12-21 and note on it (v1-e39-t35): format 5's bytes,
+    # with a season index held, against the 10,240 MB v1-e39-t37 gives the function.
+    assert (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING) == (2_800_000_000, 400_000_000)
     world.refresh()
     newest = newest_local_index(world.out)
     assert newest is not None
+    card_sqlite, card_object = sqlite_bytes // 5, gzip_bytes // 5
     manifest = newest.manifest.model_copy(
         update={
-            "sqlite_file": IndexFile(name="search-index.sqlite", bytes=sqlite_bytes, sha256="a" * 64),
-            "zstd_object": IndexFile(name="search-index.sqlite.zst", bytes=gzip_bytes, sha256="b" * 64),
+            "sqlite_file": IndexFile(
+                name="search-index.sqlite", bytes=sqlite_bytes - card_sqlite, sha256="a" * 64
+            ),
+            "zstd_object": IndexFile(
+                name="search-index.sqlite.zst", bytes=gzip_bytes - card_object, sha256="b" * 64
+            ),
+            "card_file": IndexFile(name="search-index-cards.sqlite", bytes=card_sqlite, sha256="c" * 64),
+            "card_object": IndexFile(
+                name="search-index-cards.sqlite.zst", bytes=card_object, sha256="d" * 64
+            ),
         }
     )
 

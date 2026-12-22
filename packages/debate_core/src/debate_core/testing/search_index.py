@@ -219,6 +219,7 @@ def published_index(
         card_object=card_object if described_halves else None,
     )
     manifest_bytes = manifest.to_json_bytes()
+    pointed_halves = format_version >= CARD_HALF_FORMAT_VERSION
     object_key = index_object_key(index_id, index_object_name(format_version))
     pointer = SearchIndexPointer(
         format_version=format_version,
@@ -228,9 +229,9 @@ def published_index(
         object_key=object_key,
         object_sha256=recorded.sha256,
         sqlite_sha256=sqlite_sha256,
-        card_object_key=index_object_key(index_id, SEARCH_INDEX_CARDS_ZSTD_NAME) if card_object else None,
-        card_object_sha256=card_object.sha256 if card_object else None,
-        card_sqlite_sha256=card_file.sha256 if card_file else None,
+        card_object_key=index_object_key(index_id, SEARCH_INDEX_CARDS_ZSTD_NAME) if pointed_halves else None,
+        card_object_sha256=card_object.sha256 if card_object and pointed_halves else None,
+        card_sqlite_sha256=card_file.sha256 if card_file and pointed_halves else None,
     )
     objects = {index_object_key(index_id, SEARCH_INDEX_MANIFEST_NAME): manifest_bytes, object_key: compressed}
     if card_object is not None:

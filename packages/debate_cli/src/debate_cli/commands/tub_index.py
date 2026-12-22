@@ -374,8 +374,8 @@ def _build_table(built: BuiltSearchIndex) -> TableSpec:
             f"{counts.occurrences} occurrences of {counts.occurrence_rows_read} rows read; "
             f"{counts.suppressed_occurrences} suppressed, {counts.clusters_left_out} clusters left out, "
             f"{not_cards_sentence(built.not_cards)}. "
-            f"SQLite file {manifest.sqlite_file.bytes:,} bytes, "
-            f"compressed object {manifest.published_object.bytes:,} bytes. "
+            f"SQLite {manifest.sqlite_bytes:,} bytes, "
+            f"compressed {manifest.object_bytes:,} bytes. "
             f"Parser {manifest.parser_version}, {manifest.fingerprint_version}, "
             f"SQLite {manifest.sqlite_version}."
         ),

@@ -90,10 +90,12 @@ from debate_core.application.ports.search_index_object import ObjectDecoderFacto
 from debate_core.application.season_indexes import season_pointer_key
 from debate_core.domain.base import DomainModel, NonEmptyText, Sha256Hex
 from debate_core.domain.search_index import (
+    SEARCH_INDEX_CARDS_ZSTD_NAME,
     SEARCH_INDEX_FORMAT_VERSION,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
     IndexCounts,
+    IndexHalf,
     SearchIndexManifest,
     SearchIndexPointer,
     StoreState,
@@ -564,7 +566,7 @@ class SearchIndexPublishService:
         for field, running in self._running.items():
             if built[field] != running:
                 raise SearchIndexVersionMismatch(manifest.index_id, field, built[field], running)
-        _check_object(directory, manifest, self._object_decoder)
+        _check_objects(directory, manifest, self._object_decoder)
         stores = tuple(store.caselist for store in manifest.stores)
         if self._season is not None and stores != (self._season,):
             raise SeasonIndexHoldsOtherStores(manifest.index_id, self._season, stores)
@@ -736,16 +738,20 @@ class SearchIndexPublishService:
             allowed = AllowedShrink(reason=reason, current_unreadable=unreadable.reason)
         manifest_path = directory / SEARCH_INDEX_MANIFEST_NAME
         manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-        object_name = index_object_name(manifest.format_version)
-        object_key = index_object_key(manifest.index_id, object_name)
+        object_key = index_object_key(manifest.index_id, index_object_name(manifest.format_version))
         manifest_key = index_object_key(manifest.index_id, SEARCH_INDEX_MANIFEST_NAME)
 
-        _landed(
-            manifest.index_id,
-            object_name,
-            await self._bucket.put_file(object_key, directory / object_name),
-            manifest.published_object.sha256,
-        )
+        # Each half's object, the search half's first, then the manifest, then the pointer: a pointer
+        # never names an object that is not in the bucket whole (`v1-e39-t35`).
+        for half in manifest.halves:
+            _landed(
+                manifest.index_id,
+                half.object_name,
+                await self._bucket.put_file(
+                    index_object_key(manifest.index_id, half.object_name), directory / half.object_name
+                ),
+                half.published_object.sha256,
+            )
         _landed(
             manifest.index_id,
             SEARCH_INDEX_MANIFEST_NAME,
@@ -761,6 +767,7 @@ class SearchIndexPublishService:
             object_key=object_key,
             object_sha256=manifest.published_object.sha256,
             sqlite_sha256=manifest.sqlite_file.sha256,
+            **_card_half_of(manifest),
         )
         with tempfile.TemporaryDirectory(prefix="tub-index-pointer-") as scratch:
             pointer_path = Path(scratch) / "current.json"
@@ -800,11 +807,31 @@ class SearchIndexPublishService:
         )
 
 
-def _check_object(
+def _card_half_of(manifest: SearchIndexManifest) -> dict[str, str]:
+    """The pointer's card half fields: its object's key and digest, and its file's digest. None before
+    format 5."""
+    if manifest.card_file is None or manifest.card_object is None:
+        return {}
+    return {
+        "card_object_key": index_object_key(manifest.index_id, SEARCH_INDEX_CARDS_ZSTD_NAME),
+        "card_object_sha256": manifest.card_object.sha256,
+        "card_sqlite_sha256": manifest.card_file.sha256,
+    }
+
+
+def _check_objects(
     directory: Path, manifest: SearchIndexManifest, object_decoder: ObjectDecoderFactory
 ) -> None:
-    """The compressed object is the manifest's, and decompresses to the manifest's SQLite file."""
-    name, recorded = index_object_name(manifest.format_version), manifest.published_object
+    """Each half's compressed object is the manifest's, and decompresses to the manifest's SQLite file."""
+    for half in manifest.halves:
+        _check_object(directory, manifest, half, object_decoder)
+
+
+def _check_object(
+    directory: Path, manifest: SearchIndexManifest, half: IndexHalf, object_decoder: ObjectDecoderFactory
+) -> None:
+    """One half's compressed object is the manifest's, and decompresses to the manifest's SQLite file."""
+    name, recorded, sqlite_file = half.object_name, half.published_object, half.sqlite_file
     path = directory / name
     if not path.is_file():
         raise SearchIndexFilesDamaged(manifest.index_id, name, "is missing")
@@ -823,7 +850,7 @@ def _check_object(
         raise SearchIndexFilesDamaged(manifest.index_id, name, "does not decompress") from None
     if not decoder.finished:
         raise SearchIndexFilesDamaged(manifest.index_id, name, "does not decompress")
-    if size != manifest.sqlite_file.bytes or inner.hexdigest() != manifest.sqlite_file.sha256:
+    if size != sqlite_file.bytes or inner.hexdigest() != sqlite_file.sha256:
         raise SearchIndexFilesDamaged(
             manifest.index_id, name, "does not decompress to the SQLite file its manifest records"
         )

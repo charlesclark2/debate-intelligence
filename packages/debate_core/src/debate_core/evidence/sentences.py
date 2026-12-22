@@ -34,7 +34,7 @@ __all__ = ["SENTENCE_RULE_VERSION", "split_sentences", "split_words"]
 
 SENTENCE_RULE_VERSION: Final = "1"
 """The version of the rule below. Raise it with any change that moves a split, and bind a new
-`card.markup` version to it (:data:`~debate_core.evidence.labelled_passages.SENTENCE_RULE_OF_MARKUP`)."""
+`card.markup` version to it (`MARKUP_SENTENCE_RULES` in :mod:`debate_core.application.card_selection`)."""
 
 _CLOSERS: Final = "\"'\u201d\u2019)\\]"
 _NOTES: Final = (

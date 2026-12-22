@@ -1552,6 +1552,82 @@ async def test_strict_links_is_off_unless_turned_on() -> None:
     assert HttpSettings().strict_links is False
 
 
+# Hosts refused by name (v1-e42-t02): the same list at every hop, off unless configured
+
+REFUSED = "tabroom.example"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param(f"https://{REFUSED}/index", id="the-host"),
+        pytest.param(f"https://api.{REFUSED}/index", id="a-subdomain"),
+        pytest.param("https://WWW.TabRoom.Example/index", id="another-case"),
+        pytest.param(f"https://{REFUSED}./index", id="a-trailing-dot"),
+        pytest.param("https://tabroom\u3002example/index", id="an-ideographic-dot"),
+        pytest.param("https://\uff54abroom.example/index", id="a-fullwidth-letter"),
+        pytest.param(f"http://reader@{REFUSED}/index", id="behind-a-user-name"),
+    ],
+)
+async def test_limits_a_host_refused_by_name_is_never_requested(
+    build: Callable[..., HttpArticleFetcher], web: Web, url: str
+) -> None:
+    web.router.route().respond(200)
+
+    async with build(refused_hosts=(REFUSED,)) as fetcher:
+        result = await fetcher.fetch(url)
+
+    assert result.error is not None
+    assert web.requested == []
+    assert isinstance(result.error, NonPublicAddress) or "InvalidURL" in result.error.message
+    assert "reader" not in result.error.message
+
+
+async def test_limits_a_redirect_to_a_host_refused_by_name_is_not_followed(
+    build: Callable[..., HttpArticleFetcher], web: Web
+) -> None:
+    web.allow_everything()
+    web.router.get(ARTICLE).respond(302, headers={"Location": f"https://files.{REFUSED}/case.docx"})
+
+    async with build(refused_hosts=(REFUSED,)) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert isinstance(result.error, NonPublicAddress)
+    assert result.error.host == f"files.{REFUSED}"
+    assert result.redirect_chain == (ARTICLE,)
+    assert web.requested == [ROBOTS, ARTICLE]
+
+
+async def test_robots_a_robots_txt_redirect_to_a_host_refused_by_name_is_not_followed(
+    build: Callable[..., HttpArticleFetcher], web: Web
+) -> None:
+    web.router.route(host=REFUSED).respond(200, content=b"User-agent: *\nAllow: /\n")
+    web.router.get(ROBOTS).respond(302, headers={"Location": f"https://{REFUSED}/robots.txt"})
+
+    async with build(refused_hosts=(REFUSED,)) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert isinstance(result.error, RobotsDisallowed)
+    assert web.requested == [ROBOTS]
+
+
+@pytest.mark.parametrize("host", [f"not{REFUSED}", f"{REFUSED}.example.org"])
+async def test_limits_a_host_that_only_resembles_a_refused_one_is_fetched(
+    build: Callable[..., HttpArticleFetcher], web: Web, host: str
+) -> None:
+    web.router.get(host=host, path="/robots.txt").respond(404)
+    web.router.get(host=host, path="/index").respond(200)
+
+    async with build(refused_hosts=(REFUSED,)) as fetcher:
+        result = await fetcher.fetch(f"https://{host}/index")
+
+    assert result.error is None
+
+
+async def test_no_host_is_refused_by_name_unless_configured() -> None:
+    assert HttpSettings().refused_hosts == ()
+
+
 # The pinned connection: a fake network under httpcore, so the real transport runs
 
 

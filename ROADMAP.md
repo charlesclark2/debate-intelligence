@@ -61,15 +61,15 @@ v2.3's extension work.
 | Release | Theme | Epics | Tasks | Done | Est. hours |
 |---|---|---|---|---|---|
 | [v1.0](plan_specs/releases/v1.0.yaml) | Foundation & verified evidence core | 3 | 55 | 55 | 252 |
-| [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 126 | 108 | 552 |
+| [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 128 | 108 | 557 |
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 107 | 92 | 390 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 28 | 25 | 132 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 67 | 55 | 198 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 33 | 17 | 159 |
-| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 33 | 28 | 172 |
-| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 34 | 27 | 107 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 33 | 19 | 159 |
+| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 35 | 28 | 175 |
+| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 36 | 28 | 114 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 90 | 61 | 168 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 6 | 0 | 29 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 7 | 1 | 34 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -264,10 +264,12 @@ OpenCaselist archives and OpenEv camp files for HS LD, Policy and PF are importe
 | [A bold in-round marker at reading size is not read as a tag](plan_specs/v1/e31-debate-file-parsing/t36-a-bold-marker-reads-as-a-marker-not-a-tag.yaml) `v1-e31-t36-a-bold-marker-reads-as-a-marker-not-a-tag` | Pending | 1 | 2.0 |
 | [The parser evaluation's baseline is refreshed from `docx-5` to the current parser](plan_specs/v1/e31-debate-file-parsing/t37-parser-evaluation-baseline-refreshed.yaml) `v1-e31-t37-parser-evaluation-baseline-refreshed` | Pending | 1 | 1.0 |
 | [A parse worker's time limit starts when the worker reports ready, not when it is spawned](plan_specs/v1/e31-debate-file-parsing/t38-a-parse-workers-time-limit-starts-when-it-is-ready.yaml) `v1-e31-t38-a-parse-workers-time-limit-starts-when-it-is-ready` | Succeeded | 1 | 2.0 |
-| [A weekly rebuild re-clusters only the dependency components the week's new bodies reach](plan_specs/v1/e31-debate-file-parsing/t39-incremental-placement-by-dependency-components.yaml) `v1-e31-t39-incremental-placement-by-dependency-components` | Pending | 1 | 9.0 |
+| [A weekly rebuild re-clusters only the dependency components the week's new bodies reach](plan_specs/v1/e31-debate-file-parsing/t39-incremental-placement-by-dependency-components.yaml) `v1-e31-t39-incremental-placement-by-dependency-components` | InProgress | 1 | 9.0 |
 | [caselist parse --publish-only has a dry run that lists what it would send and refuses what it would refuse](plan_specs/v1/e31-debate-file-parsing/t40-publish-only-dry-run.yaml) `v1-e31-t40-publish-only-dry-run` | Succeeded | 1 | 2.0 |
 | [The placement state's noncurrent versions expire in days, in both buckets](plan_specs/v1/e31-debate-file-parsing/t41-placement-state-versions-expire-in-days.yaml) `v1-e31-t41-placement-state-versions-expire-in-days` | Pending | 1 | 2.0 |
 | [caselist parse prints its rebuild line, on the CLI and in the weekly run's log](plan_specs/v1/e31-debate-file-parsing/t42-caselist-parse-logs-its-rebuild-line.yaml) `v1-e31-t42-caselist-parse-logs-its-rebuild-line` | Pending | 1 | 2.0 |
+| [Each caselist's monthly full rebuild falls in its own week, if the first run of a month grows too long](plan_specs/v1/e31-debate-file-parsing/t43-the-monthly-full-rebuild-staggered-by-caselist.yaml) `v1-e31-t43-the-monthly-full-rebuild-staggered-by-caselist` | Pending | 1 | 3.0 |
+| [CutIndex makes each shingle of a body once, not once to count and once to look up](plan_specs/v1/e31-debate-file-parsing/t44-cut-index-makes-each-shingle-once.yaml) `v1-e31-t44-cut-index-makes-each-shingle-once` | Pending | 1 | 2.0 |
 
 #### [E34 — Scheduled Caselist Sync](plan_specs/v1/e34-caselist-sync/epic.yaml)
 
@@ -596,11 +598,11 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [A cutter's mark written as a bare word or initials after a cite's closing bracket is scrubbed from the golden cards](plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml) `v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed` | Succeeded | 1 | 3.0 |
 | [The committed-reports pin compares the markup answer schema a repair carries, and the reports it then marks are replayed or re-recorded](plan_specs/v1/e09-v1-quality-pilot/t23-committed-reports-pin-compares-the-markup-answer-schema.yaml) `v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema` | Succeeded | 2 | 3.0 |
 | [Kritik guidance is tested once five kritik golden cards are in](plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) `v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` | Pending | 1 | 6.0 |
-| [Every cut starts at its paragraph's first word, typed or not](plan_specs/v1/e09-v1-quality-pilot/t25-a-cut-starts-at-its-paragraphs-first-word.yaml) `v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word` | Pending | 1 | 3.0 |
+| [A cut starts at its paragraph's first word and ends at its last, typed or not](plan_specs/v1/e09-v1-quality-pilot/t25-a-cut-starts-at-its-paragraphs-first-word.yaml) `v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word` | Succeeded | 1 | 3.0 |
 | [A card.markup candidate aimed at underline recall on Sonnet 5.5, held-out once](plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml) `v1-e09-t26-a-markup-candidate-aimed-at-underline-recall` | Pending | 3 | 4.0 |
 | [The paired comparison prints intervals for underline precision, highlight and read text](plan_specs/v1/e09-v1-quality-pilot/t27-paired-metrics-cover-underline-precision-highlight-and-read-text.yaml) `v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text` | Pending | 1 | 1.0 |
 | [pf-003's golden label starts at its paragraph's first word](plan_specs/v1/e09-v1-quality-pilot/t28-pf-003s-label-starts-at-its-paragraphs-first-word.yaml) `v1-e09-t28-pf-003s-label-starts-at-its-paragraphs-first-word` | Pending | 2 | 2.0 |
-| [V1 is promoted from dev to main, and prod catches up](plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml) `v1-e09-t29-v1-promoted-from-dev-to-main` | InProgress | 1 | 6.0 |
+| [V1 is promoted from dev to main, and prod catches up](plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml) `v1-e09-t29-v1-promoted-from-dev-to-main` | Succeeded | 1 | 6.0 |
 | [The promotion gate and the manifest check read prompt routes, so a card prompt route can reach prod](plan_specs/v1/e09-v1-quality-pilot/t30-promotion-gate-matches-a-hybrid-report.yaml) `v1-e09-t30-promotion-gate-matches-a-hybrid-report` | Pending | 2 | 4.0 |
 | [The card-span eval's figures line prints a run whose cost is unknown](plan_specs/v1/e09-v1-quality-pilot/t31-figures-line-survives-an-unknown-cost.yaml) `v1-e09-t31-figures-line-survives-an-unknown-cost` | Pending | 1 | 1.0 |
 | [The cite eval's report records run.repair_schemas, and the three cite.choose 1.0.0 reports carry it](plan_specs/v1/e09-v1-quality-pilot/t32-cite-report-records-its-repair-schemas.yaml) `v1-e09-t32-cite-report-records-its-repair-schemas` | Pending | 2 | 2.0 |
@@ -650,6 +652,8 @@ Whitefish Bay Debate has a public, mobile-friendly team website: team informatio
 | [Announcement guard follow-ups: a name's published form in free text, an image that exists, and names after the season rolls over](plan_specs/v1/e37-calendar-and-announcements/t16-announcement-guard-follow-ups.yaml) `v1-e37-t16-announcement-guard-follow-ups` | Succeeded | 2 | 2.0 |
 | [A speaker award in a partner event names the speaker alone](plan_specs/v1/e37-calendar-and-announcements/t17-a-speaker-award-names-the-speaker-alone.yaml) `v1-e37-t17-a-speaker-award-names-the-speaker-alone` | Succeeded | 1 | 1.0 |
 | [The consent guard's messages name no student, so a public build log carries none](plan_specs/v1/e37-calendar-and-announcements/t18-the-consent-guard-names-no-student-in-a-build-log.yaml) `v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log` | Succeeded | 1 | 2.0 |
+| [A Debater login link in the website's footer opens the tub at tub.wfbdebate.com](plan_specs/v1/e37-calendar-and-announcements/t19-a-debater-login-link-in-the-footer.yaml) `v1-e37-t19-a-debater-login-link-in-the-footer` | Pending | 2 | 2.0 |
+| [A short page on students and AI, linked in the website's footer](plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml) `v1-e37-t20-a-page-on-students-and-ai` | Blocked | 1 | 1.0 |
 
 #### [E38 — Team Donations](plan_specs/v1/e38-donations/epic.yaml)
 
@@ -699,9 +703,11 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [A camp card's OpenEv link takes the camp word the pull recorded, before the table's](plan_specs/v1/e39-evidence-search-pilot/t29-openev-camp-word-from-the-row-into-the-index.yaml) `v1-e39-t29-openev-camp-word-from-the-row-into-the-index` | Pending | 2 | 2.0 |
 | [The coach reviews a topic's taxonomy updates in the tub app, writing the decisions the apply step reads](plan_specs/v1/e39-evidence-search-pilot/t30-coach-reviews-taxonomy-updates-in-the-tub-app.yaml) `v1-e39-t30-coach-reviews-taxonomy-updates-in-the-tub-app` | Pending | 1 | 6.0 |
 | [A disclosed card's provenance line names its season after the caselist slug](plan_specs/v1/e39-evidence-search-pilot/t31-the-provenance-line-names-its-season.yaml) `v1-e39-t31-the-provenance-line-names-its-season` | Succeeded | 1 | 1.0 |
-| [The first search's wait after a cold start is measured on the function itself](plan_specs/v1/e39-evidence-search-pilot/t32-the-first-searchs-wait-measured-on-the-function.yaml) `v1-e39-t32-the-first-searchs-wait-measured-on-the-function` | InProgress | 1 | 1.0 |
-| [The first search after a cold start waits under ADR-0019's 8 seconds again](plan_specs/v1/e39-evidence-search-pilot/t33-the-first-searchs-wait-brought-under-8-seconds.yaml) `v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds` | Pending | 1 | 4.0 |
+| [The first search's wait after a cold start is measured on the function itself](plan_specs/v1/e39-evidence-search-pilot/t32-the-first-searchs-wait-measured-on-the-function.yaml) `v1-e39-t32-the-first-searchs-wait-measured-on-the-function` | Succeeded | 1 | 1.0 |
+| [The first search after a cold start waits under ADR-0019's 8 seconds again](plan_specs/v1/e39-evidence-search-pilot/t33-the-first-searchs-wait-brought-under-8-seconds.yaml) `v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds` | InProgress | 1 | 4.0 |
 | [The dev journey checks that the card page's provenance line names its season](plan_specs/v1/e39-evidence-search-pilot/t34-dev-journey-checks-the-provenance-lines-season.yaml) `v1-e39-t34-dev-journey-checks-the-provenance-lines-season` | Pending | 1 | 1.0 |
+| [The first search after a cold start stays under 8 seconds as the index grows](plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml) `v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows` | Pending | 1 | 6.0 |
+| [The weekly run warns of the compressed index at ADR-0019's 800 MB trigger](plan_specs/v1/e39-evidence-search-pilot/t36-the-compressed-index-warning-moves-to-800-mb.yaml) `v1-e39-t36-the-compressed-index-warning-moves-to-800-mb` | Pending | 1 | 1.0 |
 
 
 ### v1.8 — Weekly caselist run in the cloud
@@ -817,12 +823,13 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 
 | Task | Status | Prereqs | Est. hours |
 |---|---|---|---|
-| [ADR-0021: students cut a card on the tub, its jobs, spend caps, sign-in and data use](plan_specs/v1/e42-student-web-card-cutting/t01-web-cutting-adr-and-proposal.yaml) `v1-e42-t01-web-cutting-adr-and-proposal` | Pending | 3 | 4.0 |
-| [A cut job: the tub accepts a sentence or a link, runs find and cut in a worker, and keeps the result](plan_specs/v1/e42-student-web-card-cutting/t02-cut-jobs-api-and-runner.yaml) `v1-e42-t02-cut-jobs-api-and-runner` | Pending | 2 | 8.0 |
+| [ADR-0021: students cut a card on the tub, its jobs, spend caps, sign-in and data use](plan_specs/v1/e42-student-web-card-cutting/t01-web-cutting-adr-and-proposal.yaml) `v1-e42-t01-web-cutting-adr-and-proposal` | Succeeded | 3 | 4.0 |
+| [A cut job: the tub accepts a sentence or a link, runs find and cut in a worker, and keeps the result](plan_specs/v1/e42-student-web-card-cutting/t02-cut-jobs-api-and-runner.yaml) `v1-e42-t02-cut-jobs-api-and-runner` | Pending | 3 | 8.0 |
 | [Web cuts stop at each student's cap and the team's daily cap, under the environment's backstop](plan_specs/v1/e42-student-web-card-cutting/t03-spend-caps-and-rate-limits.yaml) `v1-e42-t03-spend-caps-and-rate-limits` | Pending | 1 | 6.0 |
 | [The Cut a card page: paste a sentence or link, watch the job, copy or download the card](plan_specs/v1/e42-student-web-card-cutting/t04-cut-pages.yaml) `v1-e42-t04-cut-pages` | Pending | 3 | 6.0 |
 | [Smoke checks and an operator-run dev journey for web cutting](plan_specs/v1/e42-student-web-card-cutting/t05-web-cutting-smoke-and-dev-journey.yaml) `v1-e42-t05-web-cutting-smoke-and-dev-journey` | Pending | 1 | 3.0 |
-| [The student pilot's five testers cut cards on prod, and the go or no-go for the team is recorded](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 3 | 2.0 |
+| [The student pilot's five testers cut cards on prod, and the go or no-go for the team is recorded](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 4 | 2.0 |
+| [The article fetcher connects only to public addresses, whatever name a link uses](plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml) `v1-e42-t07-links-lead-to-public-addresses-only` | Pending | 2 | 5.0 |
 
 
 ## V2

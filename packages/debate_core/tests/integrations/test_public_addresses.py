@@ -19,6 +19,7 @@ from typing import Any
 import httpcore
 import pytest
 
+from debate_core.integrations import public_addresses
 from debate_core.integrations.public_addresses import (
     CheckedHost,
     PinnedNetworkBackend,
@@ -150,12 +151,26 @@ async def test_the_system_resolver_lets_a_lookup_failure_through(monkeypatch: py
 # --------------------------------------------------------------------------------------------
 
 
+class MonotonicClock:
+    """Stands in for the `time` module the backend reads its deadline from."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+
 class RecordingBackend(httpcore.AsyncNetworkBackend):
     """Stands in for the real network: records where it was asked to connect, opens nothing."""
 
-    def __init__(self, refuse: Iterable[str] = ()) -> None:
+    def __init__(
+        self, refuse: Iterable[str] = (), *, clock: MonotonicClock | None = None, refusal_takes: float = 0.0
+    ) -> None:
         self.asked: list[tuple[str, int, float | None]] = []
         self.refuse = set(refuse)
+        self.clock = clock
+        self.refusal_takes = refusal_takes
 
     async def connect_tcp(
         self,
@@ -167,6 +182,8 @@ class RecordingBackend(httpcore.AsyncNetworkBackend):
     ) -> httpcore.AsyncNetworkStream:
         self.asked.append((host, port, timeout))
         if host in self.refuse:
+            if self.clock is not None:
+                self.clock.now += self.refusal_takes
             raise httpcore.ConnectError(f"{host} refused")
         return httpcore.AsyncMockStream([])
 
@@ -212,16 +229,30 @@ async def test_the_backend_refuses_a_checked_host_with_no_addresses() -> None:
     assert inner.asked == []
 
 
-async def test_the_backend_connects_to_the_checked_addresses_in_order_until_one_answers() -> None:
-    inner = RecordingBackend(refuse={"93.184.215.14"})
+async def test_the_backend_connects_to_the_checked_addresses_in_order_until_one_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = MonotonicClock()
+    monkeypatch.setattr(public_addresses, "time", clock)
+    inner = RecordingBackend(refuse={"93.184.215.14"}, clock=clock, refusal_takes=2.0)
 
     with pinned_to(CHECKED):
         await PinnedNetworkBackend(inner).connect_tcp("NEWS.example.org", 443, timeout=5)
 
-    assert [(host, port) for host, port, _ in inner.asked] == [("93.184.215.14", 443), ("8.8.8.8", 443)]
-    first_timeout, second_timeout = inner.asked[0][2], inner.asked[1][2]
-    assert first_timeout is not None and second_timeout is not None
-    assert 0 < second_timeout <= first_timeout <= 5, "the addresses share one connect timeout"
+    assert inner.asked == [("93.184.215.14", 443, 5.0), ("8.8.8.8", 443, 3.0)], (
+        "in order, and the second address gets what the first left of the one connect timeout"
+    )
+
+
+async def test_the_backend_stops_when_the_connect_timeout_is_spent(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = MonotonicClock()
+    monkeypatch.setattr(public_addresses, "time", clock)
+    inner = RecordingBackend(refuse={"93.184.215.14"}, clock=clock, refusal_takes=5.0)
+
+    with pinned_to(CHECKED), pytest.raises(httpcore.ConnectTimeout):
+        await PinnedNetworkBackend(inner).connect_tcp("news.example.org", 443, timeout=5)
+
+    assert [host for host, _, _ in inner.asked] == ["93.184.215.14"]
 
 
 async def test_the_backend_raises_the_last_failure_when_no_checked_address_answers() -> None:

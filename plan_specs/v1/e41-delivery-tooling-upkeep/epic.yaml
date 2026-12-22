@@ -993,5 +993,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e41-t37-no-route-sends-an-effort-its-model-refuses
+    - id: t38
+      kind: Task
+      name: 'The caller-identity no-answer tests wait until the client has been asked before they count'
+      description: >-
+        The two no-answer tests wait until the stand-in client has been asked before they count its
+        calls, and the other tests v1-e07-t16 changed are checked for the same race.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked.yaml
+        goalRef: v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked
+      dependsOn:
+      - ext-v1-e07-t16-public-pool-footer-test-on-an-injected-clock
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked
 status:
   phase: Pending

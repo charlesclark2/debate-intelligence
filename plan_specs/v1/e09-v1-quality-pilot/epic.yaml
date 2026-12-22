@@ -625,10 +625,10 @@ spec:
         - v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word
     - id: t26
       kind: Task
-      name: 'A card.markup candidate aimed at underline recall on Sonnet 5.5, held-out once'
+      name: 'A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, held-out once'
       description: >-
-        Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1),
-        recorded on dev and held-out once each, against t13's thresholds.
+        Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1), on Sonnet
+        5.5 and 5.6, recorded on dev and then held-out once, against t13's thresholds.
       inputs:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml
         goalRef: v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
@@ -636,6 +636,7 @@ spec:
       - t13
       - t17
       - t23
+      - t36
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t26-a-markup-candidate-aimed-at-underline-recall reports phase Succeeded
@@ -835,5 +836,29 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+    - id: t36
+      kind: Task
+      name: 'card.select on Sonnet 5.6 is measured against dev''s Sonnet 5.5 on the golden cards'
+      description: >-
+        card.select on Sonnet 5.6, at medium and high on dev and once on held-out, paired against
+        dev's Sonnet 5.5 route; the PM rules on the dev move.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml
+        goalRef: v1-e09-t36-card-select-measured-on-sonnet-5-6
+      dependsOn:
+      - t16
+      - t17
+      - t23
+      - t25
+      - ext-v1-e05-t23-claude-platform-on-aws-provider
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t36-card-select-measured-on-sonnet-5-6 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t36-card-select-measured-on-sonnet-5-6
 status:
   phase: Pending

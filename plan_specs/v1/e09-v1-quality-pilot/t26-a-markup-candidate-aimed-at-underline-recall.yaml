@@ -1,4 +1,4 @@
-# TASK v1-e09-t26-a-markup-candidate-aimed-at-underline-recall - A card.markup candidate aimed at underline recall on Sonnet 5.5, held-out once
+# TASK v1-e09-t26-a-markup-candidate-aimed-at-underline-recall - A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, held-out once
 # Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,7 +12,7 @@ metadata:
     debate/release: v1.5
     debate/epic: v1-e09-v1-quality-pilot
   annotations:
-    debate/title: "A card.markup candidate aimed at underline recall on Sonnet 5.5, held-out once"
+    debate/title: "A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, held-out once"
 spec:
   # Filed by the PM, 2026-12-16, from v1-e09-t13's final PM review (follow-ups for the next PM
   # batch).
@@ -27,12 +27,26 @@ spec:
     least the hybrid's 0.568704 minus 0.01, refused at most 4.6's, unsupported 0; a precision
     drop over 0.10 goes to the PM). Dev moves only on the PM's ruling, through the dev-only
     card_markup_version setting and dev routing; prod and config/promoted.yaml do not move.
+    (PM amendment 2026-12-21, on the coach's go.) Sonnet 5.6 joins as a candidate model beside
+    5.5, on the price entry and candidate routing file v1-e09-t36 adds, which is why this task now
+    follows it. Both prompts above are also recorded on dev on 5.6, at the efforts their 5.5 arms
+    use, always sent explicitly (5.6 defaults to medium). Only the better of the two 5.6 arms on
+    dev goes to held-out, once, so held-out reads three candidates and not four; the session names
+    it from dev alone, by underline recall and then selection F1. Every arm, the 4.6 baseline
+    included, cuts with the same card.select version, model and effort, so markup alone differs;
+    the session proposes which, and whether that baseline is a committed report or a new sample,
+    and the PM rules before any recording. The comparison is paired against card.markup 1.1.0 on
+    Sonnet 4.6, what dev marks up with, and t13's Q6 thresholds apply to the 5.6 arm unchanged.
+    5.6's thinking counts toward max_tokens, so the report counts the answers cut off there.
+    Before the report and after any sync, run the whole affected set to the end (hard_stop.py 600
+    affected_tests.py --run --slow).
   priority: 2
   constraints:
     packages:
       - prompts/card
       - prompts/prompts.lock.json
       - config/candidate_routing.claude-5-5.yaml
+      - config/candidate_routing.claude-5-6.yaml
       - tests/evals/card_spans
       - tests/evals/baselines/card_spans
       - docs/data
@@ -52,6 +66,10 @@ spec:
     - kind: TaskRef
       name: v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema
       relation: dependsOn
+    # PM amendment, 2026-12-21: the 5.6 price entry, its candidate routing file and the ruling on dev's select route.
+    - kind: TaskRef
+      name: v1-e09-t36-card-select-measured-on-sonnet-5-6
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
@@ -59,9 +77,10 @@ spec:
         version changes.
     - id: ac2
       description: >-
-        Both candidates are recorded on dev and held-out once each (operator), compared
-        paired against the hybrid with intervals, and t13's Q6 thresholds applied; any dev
-        move waits for the PM's ruling.
+        Both candidates are recorded on dev and held-out once each on Sonnet 5.5, and on dev on
+        Sonnet 5.6 with the better one held-out once (operator), compared paired against the
+        Sonnet 4.6 markup with intervals, and t13's Q6 thresholds applied; any dev move waits
+        for the PM's ruling.
 status:
   phase: Pending
 ---
@@ -77,8 +96,8 @@ metadata:
     debate/epic: v1-e09-v1-quality-pilot
 spec:
   description: >-
-    Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1), recorded on
-    dev and held-out once each, against t13's thresholds.
+    Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1), on Sonnet 5.5
+    and 5.6, recorded on dev and then held-out once, against t13's thresholds.
   goalRef:
     name: v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
   graph:
@@ -87,8 +106,8 @@ spec:
         kind: Task
         name: Recall-aimed markup
         description: >-
-          Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1),
-          recorded on dev and held-out once each, against t13's thresholds.
+          Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1), on Sonnet
+          5.5 and 5.6, recorded on dev and then held-out once, against t13's thresholds.
         estimatedEffort: 4h
         acceptanceCriteria:
           - type: test_passes

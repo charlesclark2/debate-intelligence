@@ -36,6 +36,12 @@ spec:
     profile names. Jobs and results are kept 7 days and the app refuses one past its time (Q7). The
     tub's function gains the job table, the result bucket's reads and the one invoke; the worker
     gets no evidence bucket and no Cognito. The record for the student is read by its owner alone.
+    (PM amendment 2026-12-21, from v1-e42-t07's review.) The worker's settings turn on
+    http.strict_links, which is off by default, so a link that names a port other than 80 or 443,
+    or holds a user name or password, is refused at every hop. Every request made for a student's
+    link, the page itself, its redirects and anything the pipeline fetches because of it, goes
+    through the fetcher that checks addresses (v1-e42-t07); no other HTTP client may reach a host
+    that the link chose.
   priority: 2
   constraints:
     packages:
@@ -62,6 +68,8 @@ spec:
       - "A model permission on the tub's own function"
       - "A web cut on a model provider other than Bedrock"
       - "A second run of a job that has already been claimed"
+      # PM amendment, 2026-12-21 (v1-e42-t07's review).
+      - "A request to a host a student's link chose that does not go through the address-checking fetcher"
   context:
     - kind: TaskRef
       name: v1-e42-t01-web-cutting-adr-and-proposal
@@ -94,6 +102,14 @@ spec:
       description: >-
         Terraform tests assert both roles entry by entry: the tub's function has no model
         permission, and the worker has no evidence bucket and no Cognito permission.
+    # PM amendment, 2026-12-21 (v1-e42-t07's review).
+    - id: ac6
+      description: >-
+        The worker as it is deployed has http.strict_links on, and refuses a job whose link names
+        a port other than 80 or 443 or holds credentials; and a job from a link, run whole with
+        every other way out of the process failing the test, makes all its requests for that link
+        through the address-checking fetcher, by tests shown failing first. The report lists each
+        place the pipeline fetches from.
 status:
   phase: Pending
 ---

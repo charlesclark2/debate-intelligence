@@ -69,7 +69,7 @@ spec:
         Prod's plan and apply, the PM reading the plan, the first call answered on each prod
         route, and the spend budget's lists checked after the first billed calls (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -1,0 +1,97 @@
+# TASK v1-e41-t36-installation-test-counts-direct-dependencies-only - The declared-distributions test stops counting a dependency's own dependencies as declared
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t36-installation-test-counts-direct-dependencies-only
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "The declared-distributions test stops counting a dependency's own dependencies as declared"
+spec:
+  # Filed by the PM, 2026-12-21, from v1-e42-t07's follow-up work and its PM review. P3: every
+  # import works today.
+  description: >-
+    test_debate_cli_declares_every_distribution_its_wired_integrations_import passes for a package
+    nobody declared, as long as a declared one brings it: _provided_distributions in
+    packages/debate_cli/tests/test_installation.py walks each requirement's own requirements.
+    v1-e42-t07 saw it pass with httpcore's declaration removed, because httpx depends on httpcore.
+    If httpx dropped it, the installed build would fail on import and this test would not have
+    said so. Count as declared only what debate_cli, debate_core and the debate_core extras
+    debate_cli takes name themselves; what an extra of a named package brings (boto3 through
+    anthropic[aws]) does not count. Then list every import the stricter test finds undeclared.
+    Declare each in the pyproject.toml and extra that owns the adapter, at a version the lock
+    already holds, so no locked version changes; if one should not be declared, stop and ask the
+    PM. Correct the tests that drop an extra and expect a dependency to supply the gap, and their
+    docstrings. Before the report and after any sync, run the whole affected set to the end
+    (hard_stop.py 600 affected_tests.py --run --slow). If a pyproject.toml changes,
+    affected_tests.py refuses to select: run the changed files' tests and its always-run list
+    (tests/architecture among them) instead, and the pull request's ci runs the whole suite and
+    must be green before the merge.
+  priority: 3
+  constraints:
+    packages:
+      - packages/debate_cli/tests
+      - packages/debate_cli/pyproject.toml
+      - packages/debate_core/pyproject.toml
+      - uv.lock
+    forbidden:
+      - "Changing a locked version"
+      - "An exception list that hides a gap without the PM's ruling"
+      - "Changing an adapter's imports to satisfy the test"
+  context:
+    - kind: TaskRef
+      name: v1-e01-t17-installed-build-extras
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        With httpcore's declaration removed from debate_core's http extra, the test fails and
+        names httpcore; it passed before the change. Both runs are in the report.
+    - id: ac2
+      description: >-
+        On the committed tree the test passes with every direct third-party import of a wired
+        integration declared by name, and the report lists each declaration added.
+    - id: ac3
+      description: >-
+        uv.lock holds the same version of every package as before.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t36-installation-test-counts-direct-dependencies-only-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    undeclared_imports in test_installation.py accepts only a direct dependency, with any gaps it
+    finds declared or ruled.
+  goalRef:
+    name: v1-e41-t36-installation-test-counts-direct-dependencies-only
+  graph:
+    nodes:
+      - id: installation-test-counts-direct-dependencies-only
+        kind: Task
+        name: Direct dependencies only
+        description: >-
+          undeclared_imports in test_installation.py accepts only a direct dependency, with any
+          gaps it finds declared or ruled.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Installation tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests/test_installation.py]
+status:
+  phase: Pending

@@ -1,0 +1,104 @@
+# TASK v1-e09-t38-a-refused-cards-selection-is-scored - The selection of a card that card.markup refused is scored too
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t38-a-refused-cards-selection-is-scored
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The selection of a card that card.markup refused is scored too"
+spec:
+  # Filed by the PM, 2026-12-22, from the PM's ruling on v1-e09-t36's proposal (Q2 A). P2: it is
+  # small, needs no recording, and takes noise out of every card.select measurement.
+  description: >-
+    The card span harness scores a refused card 0 on every metric. When card.select answered and
+    card.markup was then refused, that 0 is charged to a selection that was never at fault: in
+    v1-e09-t36 every refusal was card.markup's, and one refused card's selection scored 0.742 by
+    itself. Also score the selection of such a card: its precision, recall and F1 against the
+    coach's, in its own row and in a second selection mean that counts it. Today's metrics keep
+    their meaning and their values; a refused card is still counted as refused and still scores
+    0 in them. A card whose card.select was refused has no selection, and scores 0 in both.
+    A committed report is not edited and still replays figure for figure: one written before
+    this task lacks the new figures, and that is not a difference. The paired comparison prints
+    an interval for the new mean when both reports have it. Which of the two means a card.select
+    rule reads is the PM's to say in each task; this one changes no rule. The committed reports
+    that replay are read again offline (operator), and docs/data says how much v1-e09-t36's
+    differences move. It follows v1-e09-t37, which changes the same files; v1-e09-t18 does too,
+    so whichever merges second syncs.
+    Before the report and after any sync, run the whole affected set to the end (hard_stop.py
+    600 affected_tests.py --run --slow).
+  priority: 2
+  constraints:
+    packages:
+      - tests/evals/card_spans
+      - scripts/run_card_span_eval.py
+      - scripts/compare_card_span_reports.py
+      - tests/scripts
+      - docs/data
+    forbidden:
+      - "A live model call"
+      - "Editing a committed report"
+      - "Changing the value or meaning of an existing metric"
+      - "Changing the promotion gate, a threshold or a past ruling"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t36-card-select-measured-on-sonnet-5-6
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t37-the-golden-set-has-a-version-2
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A card refused by card.markup has its selection scored in its row and in the second
+        mean, a card refused by card.select scores 0 in both, and today's metrics are
+        unchanged, by tests shown failing first.
+    - id: ac2
+      description: >-
+        Every committed report that replayed before still does, unedited, and the paired
+        comparison pairs the new mean only when both reports have it, by tests.
+    - id: ac3
+      description: >-
+        docs/data gives v1-e09-t36's selection differences on both means, from an offline
+        replay (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t38-a-refused-cards-selection-is-scored-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A card that card.markup refused also has its selection scored, beside today's metrics, which
+    do not change.
+  goalRef:
+    name: v1-e09-t38-a-refused-cards-selection-is-scored
+  graph:
+    nodes:
+      - id: a-refused-cards-selection-is-scored
+        kind: Task
+        name: Refused card selection
+        description: >-
+          A card that card.markup refused also has its selection scored, beside today's
+          metrics, which do not change.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Refused card selection tests pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans, tests/scripts, -k, card_span or refused]
+status:
+  phase: Pending

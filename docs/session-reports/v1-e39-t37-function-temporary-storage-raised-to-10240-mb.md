@@ -179,3 +179,18 @@ does not show one environment holding both, which ac3 does not ask for.
 
 The Goal stays `InProgress`: ac3's last clause, ac2's two docstrings that `v1-e39-t35` rewrites, and
 ac4.
+
+## Operator records, continued (recorded by the PM, 2026-12-22)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+The operator confirmed that after the apply both searches on the dev tub showed results: one with no
+season picked, and one with last season's Policy (`hspolicy25`). `v1-e39-t35` has merged (#1081).
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac2: 10,240 MB stated as the live figure | two docstrings left to `v1-e39-t35` | PASS | `search_index_refresh.py` on `dev` at `5e88f506` states 10,240 MB in both; its one 4,096 MB is "before" the apply, which is history |
+| ac3: dev's plan, apply, read-back and a search | PARTLY MET | PASS | The section above, and the operator's confirmation of both searches |
+| ac4: prod's plan and read-back | not run | not run | With the next promotion |
+
+The Goal stays `InProgress` for ac4 alone.

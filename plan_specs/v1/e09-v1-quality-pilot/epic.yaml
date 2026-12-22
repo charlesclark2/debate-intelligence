@@ -629,18 +629,21 @@ spec:
         - v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word
     - id: t26
       kind: Task
-      name: 'A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, held-out once'
+      name: 'A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, three held-out samples each'
       description: >-
-        Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1), on Sonnet
-        5.5 and 5.6, recorded on dev and then held-out once, against t13's thresholds.
+        New card.markup candidates aimed at underline recall, in the span format v1-e09-t18
+        leaves, recorded on dev and three times on held-out against thresholds derived on
+        version 2.
       inputs:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml
         goalRef: v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
       dependsOn:
       - t13
       - t17
+      - t18
       - t23
       - t36
+      - t37
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t26-a-markup-candidate-aimed-at-underline-recall reports phase Succeeded
@@ -863,5 +866,69 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t36-card-select-measured-on-sonnet-5-6
+    - id: t37
+      kind: Task
+      name: 'The golden set has a version 2, with five held-out cards repaired'
+      description: >-
+        Five held-out golden cards are repaired as the coach approved, version 1 is frozen,
+        and no score is compared across versions, the promotion gate's included.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml
+        goalRef: v1-e09-t37-the-golden-set-has-a-version-2
+      dependsOn:
+      - t17
+      - t22
+      - t23
+      - t36
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t37-the-golden-set-has-a-version-2 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t37-the-golden-set-has-a-version-2
+    - id: t38
+      kind: Task
+      name: 'The selection of a card that card.markup refused is scored too'
+      description: >-
+        A card that card.markup refused also has its selection scored, beside today's
+        metrics, which do not change.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t38-a-refused-cards-selection-is-scored.yaml
+        goalRef: v1-e09-t38-a-refused-cards-selection-is-scored
+      dependsOn:
+      - t36
+      - t37
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t38-a-refused-cards-selection-is-scored reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t38-a-refused-cards-selection-is-scored
+    - id: t39
+      kind: Task
+      name: 'Four more weak golden cards are repaired, and the coach''s own cuts are added'
+      description: >-
+        The coach rules on four more weak golden cards and names cuts of the coach's own to
+        add; they become the golden set's next version.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t39-more-golden-cards-are-repaired-and-added.yaml
+        goalRef: v1-e09-t39-more-golden-cards-are-repaired-and-added
+      dependsOn:
+      - t37
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t39-more-golden-cards-are-repaired-and-added reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t39-more-golden-cards-are-repaired-and-added
 status:
   phase: Pending

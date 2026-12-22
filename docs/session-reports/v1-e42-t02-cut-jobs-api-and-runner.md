@@ -6,11 +6,24 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t02-cut-jobs-api-and-runner.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t02-cut-jobs-api-and-runner.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t02-cut-jobs-api-and-runner` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE |
 
 ## Summary
 
-No code yet. The [proposal](#proposal) below waits for the PM's rulings on its sixteen questions.
+The cut job exists in code: its record, its worker and its two routes. The worker cuts the same card
+`debate-research find` cuts, shown by running both on the same recorded pages. **No student or coach can
+start a job**: every path under `/cut` answers exactly as an unknown page does until `v1-e42-t03`. Nothing
+is in AWS yet; that is `v1-e42-t08`, filed here.
+
+ac1, ac2, ac4 and ac6 pass. ac6's "as it is deployed" is shown on the committed settings and the real
+worker; `t08` tests the deployed function's own environment.
+
+**The whole test selection was left to CI, which must be green before the merge.** A new field in
+`settings.py`, which the root `conftest.py` imports, makes the affected set the whole selection, as do the
+worker's `pyproject.toml` and `uv.lock`. @@RUNSUMMARY@@
+
+One thing to check: two of the six refused hosts rest on my memory, not on the repository
+([the list](#the-hosts-a-web-cut-refuses-ruling-9)).
 
 ## Proposal
 
@@ -313,45 +326,144 @@ All sixteen questions were ruled as recommended, with conditions. The conditions
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `cut-jobs-api-and-runner` | PASS | The node's command: @@NODE@@ |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: a sentence and a link each reach a verified card or a named failure | PASS | `test_cut_job_worker.py` runs the real worker over recorded pages: a sentence and a link each end with a VERIFIED card, and a paywall, a refused link, a dead search, the spending limit and a silent model each end with their own code. `test_cut_job_runner.py` covers the rest. `test_cut_job_parity.py`: same model calls and same card as `find --cards 1`, on four sets of pages |
+| ac2: a student reads only their own jobs | PASS | `test_someone_elses_cut_job_answers_exactly_as_one_that_does_not_exist`, for a student and the coach: status, body and headers equal those of an unknown id and an unknown page |
+| ac4: second delivery, non-Bedrock route, 7 days | PASS | A second delivery reads no key, searches nothing, calls no model. A worker whose routing file names another provider does not start, and its job stays queued. A job is readable a second before day 7 and unknown at it |
+| ac6: strict links, and one way out for a link's requests | PASS | `test_cut_job_requests.py` runs a link job whole on the fetcher's own connection pool, with DNS, sockets, httpx, urllib, urllib3 and subprocesses all refused and recorded. Each of five planted second clients is caught. `test_cut_job_settings.py`: no variable or `.env` turns `strict_links` off. `test_crossref_doi.py`: 17 hostile DOIs reach only `api.crossref.org`, and five redirect statuses are not followed |
+| Node: cut job tests pass | PASS | As above |
+
+ac3 and ac5 moved to `v1-e42-t08` (ruling 1).
+
+### Tests shown failing first
+
+Each group was first run against code that refuses nothing.
+
+| Tests | Against permissive code | Against the real code |
+|---|---|---|
+| Refused hosts and the fetcher | 9 failed, 178 passed | 187 passed |
+| The three AWS adapters and the store contract | 14 failed, 24 passed | 38 passed |
+| Record, limits, service and runner | 64 failed, 39 passed | 103 passed |
+| Audit record and its schema | 13 failed, 89 passed; on the old schema 5 failed, 97 passed | 102 passed |
+| Hostile DOIs | 9 failed, 38 passed | 47 passed |
+| The worker's settings file, unchecked and open to a variable | 15 failed, 22 passed | 37 passed |
+| Any provider's route allowed | 2 failed, 30 passed | 32 passed |
+| Every library's log lines kept | 5 failed, 38 passed | 43 passed |
+| Links not strict, no host refused | 14 failed, 55 passed | 69 passed |
+| The fetcher's address check ignored | 10 failed, 30 passed | 40 passed |
+| `/cut` open to any signed-in user | 20 failed, 427 passed | 447 passed |
+
+A further 14 single changes were each made and undone. Twelve were caught at once. Two were not, and both
+were gaps in my tests:
+
+* A second delivery that ran the job again passed, because the stand-in failed before the spending. It now
+  works and is counted, and the change fails.
+* The parity test did not notice a missing page-metadata reader. It now runs on four sets of pages and
+  still does not, because the cards come out the same. The five planted-client tests do notice it.
+
+### The runs under ruling 16
+
+After the last code change (`100e28c`), rebased onto `origin/dev` at `5e88f50`:
+
+@@RUNS@@
+
+The files were chosen by the affected-tests script with `settings.py` and the package files left out, plus
+every test file that names the HTTP settings, a profile or `config show`.
+
+Other checks, whole project: @@CHECKS@@
+
+## The places the pipeline fetches from (ac6)
+
+| Request | Whose choice the host is | How it goes |
+|---|---|---|
+| Name lookup, `robots.txt`, the page, its redirects and retries | The link's, or a search result's | The address-checking fetcher, strict, with the refused hosts |
+| The page's DOI at Crossref (the named exception) | Fixed: `api.crossref.org` | Its own client, no redirect followed |
+| OpenAlex, Crossref, Federal Register, GovInfo | Fixed | Each provider's client. A link job asks none |
+| DynamoDB, S3, Parameter Store, CloudWatch Logs, Bedrock | Fixed: AWS | The AWS SDK, as the worker's role |
+
+The topic decides which government providers are asked, as in the CLI. The military AI topic also names
+`crs`, which is not one of ADR-0021's four, so a web cut does not ask it.
+
+## The hosts a web cut refuses (ruling 9)
+
+Each with every subdomain, matched on whole labels, ignoring case and a trailing dot, at every redirect.
+
+| Host | Whose | Where I got it |
+|---|---|---|
+| `opencaselist.com` | OpenCaselist, its API and OpenEv | The repository |
+| `tabroom.com` | Tabroom | The repository |
+| `wfbdebate.com`, `wfbdebate.org` | The team | Ruling 9 |
+| `opencaselist.paperlessdebate.com` | OpenCaselist's older address | **My memory. Please confirm** |
+| `debatecoaches.org` | OpenEv's and the caselists' older addresses | **My memory. Please confirm** |
+
+The list is `debate_core.domain.refused_link_hosts`. The CLI refuses none of them unless
+`http.refused_hosts` is set.
+
+**OpenAlex's limits (ruling 14).** About 100 searches a day without a key and about 1,000 with one. The
+source is the description of `providers.openalex_api_key` in `settings.py`, from the PM's ruling of
+2026-10-21. I did not check it against OpenAlex's own pages.
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* **`debate_core/application/cut_jobs/`**, `ports/cut_jobs.py`: the record, the limits, the runner, the
+  service the tub calls, and the worker's settings.
+* **`debate_core/integrations/cut_jobs/`**: DynamoDB, S3 and Lambda-invoke adapters.
+* **`debate_core/domain/refused_link_hosts.py`**, `http_fetcher.py`, `settings.py`: hosts refused by name.
+* **`debate_core/application/tub/audit.py`** and `docs/data/tub-audit-record.schema.json`: `cut-requested`
+  and `cut-finished`.
+* **`debate_core/testing/`**: the in-memory stand-ins and the store's contract tests.
+* **`debate_workers`**: the wiring, the entry point, the log and the dependencies.
+* **`debate_api`**: the two routes, and the rule for every path under `/cut`.
+* **`config/cut_worker.toml`**: how a web cut runs, in dev and prod alike.
+* **`pyproject.toml`**, `tests/architecture`: the worker's import rules, with 12 planted violations.
+* **Specs and ADR-0021**: the rulings, and `v1-e42-t08`.
 
 ## Deviations from the spec
 
-None.
+1. **No smoke check.** Ruling 15 allowed one in `tests/smoke`. Those checks are signed out, and signed out
+   a closed route and an open one both ask for a sign-in, so it could never fail. The API's own tests
+   compare every method and eleven paths with an unknown page.
+2. **The status route carries the card as JSON**, as the spec says. `v1-e42-t04` may prefer to build its
+   page from the service and drop it.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **A cut that cannot be audited is not started**, as with a download. If the worker cannot be started
+  either, the job fails at once and nothing is spent.
+* **`cut-finished` is the worker's alone.** A job that never started, or whose worker was stopped by AWS,
+  has a `cut-requested` record and no `cut-finished`. `v1-e42-t03` should count such a job's reservation as
+  spent.
+* **An unknown cost** is `cut_cost_unknown: true` in the audit record and no figure anywhere. Any call that
+  was cut off, or that got no answer, makes it unknown.
+* **A provider key that is missing or still a placeholder** is a warning in the log. The search goes on:
+  OpenAlex allows fewer, and GovInfo is not asked.
+* **The worker's log keeps only its own lines.** Libraries write addresses and quote what they refuse, so
+  their lines and every traceback are dropped. A failure is logged as an exception's type and place. That
+  makes a strange failure harder to diagnose, and is the price of ruling 12.
+* **The CLI's wiring is written a second time** in the worker, because one delivery package may not import
+  another. The services are not. The parity test holds the two together.
+* **An existing bug fixed on the way:** a link with no usable host raised an httpx error out of the
+  fetcher. It is now a transport error like any other.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
-
-None.
+None from this task. The Terraform, the image, the keys and the runbook are `v1-e42-t08`'s, and it says
+first that no step redeploys the tub's function while the search index's format 5 waits for the PM.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **`v1-e42-t03`** opens the routes by building `PilotServices.cutting` with who may cut. Until then the
+  composition root always leaves it empty. Its reservation joins the same transaction as the job.
+* **`v1-e42-t04`** needs an index on the job's `owner` to list a student's jobs, and the delete permission
+  (ruling 13).
+* **`v1-e42-t08`** as filed, with the worker's handler, read-back answer and environment now named in it.
 
 ## PM review
 

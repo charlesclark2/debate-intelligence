@@ -149,9 +149,9 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-21
 
-**Notes:**
+**Notes:** Accepted for a partial merge. ac1 PASS, red first. ac2 PASS but for two docstrings in search_index_refresh.py, left on purpose: the brief limited that file to the warning's sentence, and v1-e39-t35 rewrites both, so ac2 closes when t35 merges. ac3 (dev's apply, before 2027-01-20) and ac4 (prod, at the next promotion) are the operator's, so the Goal stays InProgress. The PM recomputed the storage working and the added cost; they match. The Arm price is unconfirmed, and at about $0.002 a month it changes nothing. ADR-0019 (g)'s amendment and season_indexes.py's docstring are accepted. The affected set stopped at 600 seconds on a loaded machine and was finished in pieces with no failure; the PR's ci is the whole run and must be green before the merge. origin/dev has moved by #1077 and #1078, which hold plan specs and one session report only. So after the sync, by PM ruling, the session runs the spec checks, the docs checks, the Terraform checks and the warning's test, not the whole affected set again. v1-e39-t35's format 5 deploy waits for ac3's apply, and its docstring must not call 4,096 MB today's figure once that apply is done.

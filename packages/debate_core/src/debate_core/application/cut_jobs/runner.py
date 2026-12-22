@@ -66,7 +66,15 @@ from debate_core.domain import SearchStatus, Ulid
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.format_profile import ResolvedFormatProfile
 
-__all__ = ["WEB_CUT_OWNER_ID", "CutJobRunner", "CutPipeline", "OpenCutPipeline", "Reading", "Searching"]
+__all__ = [
+    "WEB_CUT_OWNER_ID",
+    "CutJobRunner",
+    "CutPipeline",
+    "OpenCutPipeline",
+    "Reading",
+    "Searching",
+    "describe_failure",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -220,7 +228,7 @@ class _Attempt:
                 else:
                     failure = outcome
         except Exception as problem:
-            logger.error("cut job %s failed: %s", self._job.job_id, _described(problem))
+            logger.error("cut job %s failed: %s", self._job.job_id, describe_failure(problem))
             failure = CutFailure.INTERNAL_ERROR
         return CutJobEnd(at=self._ports.clock(), cost=self._cost, failure=failure)
 
@@ -332,11 +340,11 @@ _LINK_REFUSALS: Final = frozenset({"non_public_address", "unsupported_scheme"})
 """The fetch errors that say the link itself may not be followed."""
 
 
-def _described(problem: BaseException) -> str:
+def describe_failure(problem: BaseException) -> str:
     """An exception's type and where it was raised, with no word of its message."""
     if isinstance(problem, BaseExceptionGroup):
         inner = cast("BaseExceptionGroup[BaseException]", problem).exceptions
-        return "; ".join(_described(one) for one in inner)
+        return "; ".join(describe_failure(one) for one in inner)
     frames = traceback.extract_tb(problem.__traceback__)
     where = f" at {PurePath(frames[-1].filename).name}:{frames[-1].lineno}" if frames else ""
     return f"{type(problem).__name__}{where}"

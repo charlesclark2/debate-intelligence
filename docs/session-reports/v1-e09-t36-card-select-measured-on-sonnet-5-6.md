@@ -169,15 +169,17 @@ Nine blocks, one step each, run from this worktree in this order.
 |---|---|---|
 | 1: Tuesday 2026-12-22 | 1 to 6: the first call and the five dev-split recordings | **Done**, $5.47 |
 | Then | The session names the effort from the dev split | **Done**: high |
-| 2: Thursday 2026-12-24, or a later day that is not a Wednesday | 7 to 9: the three held-out recordings | about $2.50 |
+| Also Tuesday 2026-12-22, at the operator's request; otherwise Thursday 2026-12-24 or later, not a Wednesday | 7 to 9: the three held-out recordings | about $2.50 |
 
 **Costs and times** come from Sonnet 5.5's committed reports: $0.80 to $1.16 for a dev-split recording and
 $0.63 to $0.89 for a held-out one, at about 4 to 8 minutes and 2 to 5 minutes. Sonnet 5.6 costs the same per
 token, but how much it thinks is not known yet, so its figures may differ. 1.4.0 was never recorded at medium, so
 block 5's figure is a guess from the others.
 
-**Room for the coach's cuts.** Each recording block needs its cap plus $2 left, both today and in the month
-to date: $4.00 for dev ($2 cap) and $3.50 for held-out ($1.50 cap). If a block stops for budget on day 1,
+**Room for the coach's cuts.** Each dev-split block needs $4.00 left, both today and in the month to date: its
+$2 cap plus $2 for the coach. The held-out blocks need only their $1.50 cap: the operator asked on 2026-12-22 to
+run them the same day, and about $4.52 was left after block 6. At about $2.50 for the three, about $2 stays for
+the coach. Dev's $10 limit is not raised. If a block stops for budget on day 1,
 run it and the ones after it on Thursday, and move the held-out blocks to a later day.
 
 **Every recording block stops before any call** on a Wednesday, with a `DEBATE_` override in the shell, if
@@ -405,11 +407,11 @@ else
   mkdir -p ${T}/routing-${E}
   cp ${W}/config/model_pricing.yaml ${T}/routing-${E}/model_pricing.yaml
   sed "s/^    effort: high$/    effort: ${E}/" ${W}/config/candidate_routing.claude-5-6.yaml > ${F}
-  B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=3.50 else "short", f"{m:.2f}")')
+  B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=1.50 else "short", f"{m:.2f}")')
   if [ "$(grep -A5 '^  card.select:' ${F} | grep -cxE "    model_id: claude-sonnet-5-6|    effort: ${E}")" != 2 ]; then
     echo "STOP: ${F} does not send card.select to claude-sonnet-5-6 at effort ${E}"
   elif [ "${B%% *}" != ok ]; then
-    echo "STOP: dev has under 3.50 USD left today or in the month to date [${B}]"
+    echo "STOP: dev has under 1.50 USD left today or in the month to date [${B}]"
   else
     echo "dev budget left: ${B#* } USD; card.select on claude-sonnet-5-6 at effort ${E}"
     uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 1.5 --split held-out --select-version 1.2.0 --routing-file ${F} --cassettes ${R}/cassettes --detail ${R}/detail; echo "held-out 1.2.0 record exit=$?"
@@ -440,11 +442,11 @@ else
   mkdir -p ${T}/routing-${E}
   cp ${W}/config/model_pricing.yaml ${T}/routing-${E}/model_pricing.yaml
   sed "s/^    effort: high$/    effort: ${E}/" ${W}/config/candidate_routing.claude-5-6.yaml > ${F}
-  B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=3.50 else "short", f"{m:.2f}")')
+  B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=1.50 else "short", f"{m:.2f}")')
   if [ "$(grep -A5 '^  card.select:' ${F} | grep -cxE "    model_id: claude-sonnet-5-6|    effort: ${E}")" != 2 ]; then
     echo "STOP: ${F} does not send card.select to claude-sonnet-5-6 at effort ${E}"
   elif [ "${B%% *}" != ok ]; then
-    echo "STOP: dev has under 3.50 USD left today or in the month to date [${B}]"
+    echo "STOP: dev has under 1.50 USD left today or in the month to date [${B}]"
   else
     echo "dev budget left: ${B#* } USD; card.select on claude-sonnet-5-6 at effort ${E}"
     uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 1.5 --split held-out --select-version 1.4.0 --routing-file ${F} --cassettes ${R}/cassettes --detail ${R}/detail; echo "held-out 1.4.0 record exit=$?"
@@ -472,11 +474,11 @@ elif [ -e ${R} ]; then
 elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
   echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
 else
-  B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=3.50 else "short", f"{m:.2f}")')
+  B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=1.50 else "short", f"{m:.2f}")')
   if [ "$(grep -A5 '^  card.select:' ${F} | grep -cxE "    model_id: claude-sonnet-5-5|    effort: ${E}")" != 2 ]; then
     echo "STOP: ${F} does not send card.select to claude-sonnet-5-5 at effort ${E}"
   elif [ "${B%% *}" != ok ]; then
-    echo "STOP: dev has under 3.50 USD left today or in the month to date [${B}]"
+    echo "STOP: dev has under 1.50 USD left today or in the month to date [${B}]"
   else
     echo "dev budget left: ${B#* } USD; card.select on claude-sonnet-5-5 at effort ${E}"
     uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --model-mode record --max-cost 1.5 --split held-out --select-version 1.2.0 --sample 4 --routing-file ${F} --cassettes ${R}/cassettes --detail ${R}/detail; echo "held-out baseline record exit=$?"

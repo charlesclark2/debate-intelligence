@@ -386,8 +386,18 @@ ap.add_argument("--part", choices=["search", "card"])
 a = ap.parse_args()
 t0 = time.time()
 
-MASKED = ("side", "school", "team_code", "tournament", "round", "camp", "camp_year", "camp_event", "camp_file_title",
-          "openev_id")
+MASKED = (
+    "side",
+    "school",
+    "team_code",
+    "tournament",
+    "round",
+    "camp",
+    "camp_year",
+    "camp_event",
+    "camp_file_title",
+    "openev_id",
+)
 SOURCE_COLS = ("caselist", "snapshot", "last_snapshot", "attributed") + MASKED
 
 c = sqlite3.connect(a.out, isolation_level=None)
@@ -426,10 +436,27 @@ search_part = a.part == "search"
 card_part = a.part == "card"
 
 # documents
-doc_cols = ["doc_id INTEGER PRIMARY KEY", "caselist TEXT NOT NULL", "cluster_id TEXT NOT NULL", "event TEXT NOT NULL",
-            "camp TEXT", "tag TEXT", "cite TEXT", "short_cite TEXT", "read_aloud TEXT", "text", "completeness TEXT",
-            "formatting_spans", "font_size_spans TEXT", "sides TEXT", "first_seen TEXT", "last_seen TEXT",
-            "file_count INTEGER", "team_count INTEGER", "occurrence_count INTEGER"]
+doc_cols = [
+    "doc_id INTEGER PRIMARY KEY",
+    "caselist TEXT NOT NULL",
+    "cluster_id TEXT NOT NULL",
+    "event TEXT NOT NULL",
+    "camp TEXT",
+    "tag TEXT",
+    "cite TEXT",
+    "short_cite TEXT",
+    "read_aloud TEXT",
+    "text",
+    "completeness TEXT",
+    "formatting_spans",
+    "font_size_spans TEXT",
+    "sides TEXT",
+    "first_seen TEXT",
+    "last_seen TEXT",
+    "file_count INTEGER",
+    "team_count INTEGER",
+    "occurrence_count INTEGER",
+]
 names = [d.split()[0] for d in doc_cols]
 drop = set()
 if a.no_read_aloud:
@@ -437,30 +464,64 @@ if a.no_read_aloud:
 if search_part:
     drop |= {"cite", "read_aloud", "completeness", "formatting_spans", "font_size_spans", "last_seen"}
 if card_part:
-    drop |= {"caselist", "cluster_id", "event", "camp", "tag", "short_cite", "read_aloud", "text", "sides",
-             "first_seen", "file_count", "team_count", "occurrence_count"}
+    drop |= {
+        "caselist",
+        "cluster_id",
+        "event",
+        "camp",
+        "tag",
+        "short_cite",
+        "read_aloud",
+        "text",
+        "sides",
+        "first_seen",
+        "file_count",
+        "team_count",
+        "occurrence_count",
+    }
 kept = [(d, n) for d, n in zip(doc_cols, names) if n not in drop]
-expr = {"text": "big(text)", "formatting_spans": "big(compact_spans(formatting_spans))" if a.compact_spans else "big(formatting_spans)"}
+expr = {
+    "text": "big(text)",
+    "formatting_spans": "big(compact_spans(formatting_spans))"
+    if a.compact_spans
+    else "big(formatting_spans)",
+}
 c.execute("CREATE TABLE documents (" + ", ".join(d for d, _ in kept) + ")")
-c.execute("INSERT INTO documents SELECT " + ", ".join(expr.get(n, n) for _, n in kept) + " FROM src.documents ORDER BY doc_id")
+c.execute(
+    "INSERT INTO documents SELECT "
+    + ", ".join(expr.get(n, n) for _, n in kept)
+    + " FROM src.documents ORDER BY doc_id"
+)
 if not card_part:
     c.execute("CREATE UNIQUE INDEX documents_key ON documents (caselist, cluster_id)")
 
 # occurrences
 reps = " WHERE ordinal = 0" if search_part else ""
 if a.normalize:
-    c.execute("CREATE TABLE sources (source_id INTEGER PRIMARY KEY, source_sha256 TEXT NOT NULL, disclosure TEXT, "
-              + ", ".join(SOURCE_COLS) + ")")
-    c.execute("INSERT INTO sources (source_sha256, disclosure, " + ", ".join(SOURCE_COLS) + ") SELECT source_sha256, disclosure, "
-              + ", ".join(f"max({x})" for x in SOURCE_COLS) + f" FROM src.occurrences{reps} GROUP BY source_sha256, disclosure "
-              "ORDER BY source_sha256, disclosure")
+    c.execute(
+        "CREATE TABLE sources (source_id INTEGER PRIMARY KEY, source_sha256 TEXT NOT NULL, disclosure TEXT, "
+        + ", ".join(SOURCE_COLS)
+        + ")"
+    )
+    c.execute(
+        "INSERT INTO sources (source_sha256, disclosure, "
+        + ", ".join(SOURCE_COLS)
+        + ") SELECT source_sha256, disclosure, "
+        + ", ".join(f"max({x})" for x in SOURCE_COLS)
+        + f" FROM src.occurrences{reps} GROUP BY source_sha256, disclosure "
+        "ORDER BY source_sha256, disclosure"
+    )
     c.execute("CREATE INDEX sources_key ON sources (source_sha256, disclosure)")
-    c.execute("CREATE TABLE occurrences (doc_id INTEGER NOT NULL, ordinal INTEGER NOT NULL, source_id INTEGER NOT NULL, "
-              "first_element_index INTEGER, last_element_index INTEGER, completeness TEXT NOT NULL, provenance INTEGER NOT NULL, "
-              "PRIMARY KEY (doc_id, ordinal)) WITHOUT ROWID")
-    c.execute("INSERT INTO occurrences SELECT o.doc_id, o.ordinal, s.source_id, o.first_element_index, o.last_element_index, "
-              f"o.completeness, o.provenance FROM src.occurrences AS o JOIN sources AS s ON s.source_sha256 = o.source_sha256 "
-              f"AND s.disclosure IS o.disclosure{reps.replace('ordinal', 'o.ordinal')} ORDER BY o.doc_id, o.ordinal")
+    c.execute(
+        "CREATE TABLE occurrences (doc_id INTEGER NOT NULL, ordinal INTEGER NOT NULL, source_id INTEGER NOT NULL, "
+        "first_element_index INTEGER, last_element_index INTEGER, completeness TEXT NOT NULL, provenance INTEGER NOT NULL, "
+        "PRIMARY KEY (doc_id, ordinal)) WITHOUT ROWID"
+    )
+    c.execute(
+        "INSERT INTO occurrences SELECT o.doc_id, o.ordinal, s.source_id, o.first_element_index, o.last_element_index, "
+        f"o.completeness, o.provenance FROM src.occurrences AS o JOIN sources AS s ON s.source_sha256 = o.source_sha256 "
+        f"AND s.disclosure IS o.disclosure{reps.replace('ordinal', 'o.ordinal')} ORDER BY o.doc_id, o.ordinal"
+    )
     c.execute("DROP INDEX sources_key")
 else:
     schema = c.execute("SELECT sql FROM src.sqlite_schema WHERE name = 'occurrences'").fetchone()[0]
@@ -474,9 +535,13 @@ if not card_part:
     content = "documents"
     if a.no_read_aloud or search_part or a.row_zstd:
         content = "search_content"
-        c.execute("CREATE VIEW search_content AS SELECT doc_id, tag, NULL AS cite, NULL AS read_aloud, text FROM documents")
-    c.execute("CREATE VIRTUAL TABLE search USING fts5(tag, cite, read_aloud, text, "
-              f"content='{content}', content_rowid='doc_id', tokenize='porter unicode61 remove_diacritics 2')")
+        c.execute(
+            "CREATE VIEW search_content AS SELECT doc_id, tag, NULL AS cite, NULL AS read_aloud, text FROM documents"
+        )
+    c.execute(
+        "CREATE VIRTUAL TABLE search USING fts5(tag, cite, read_aloud, text, "
+        f"content='{content}', content_rowid='doc_id', tokenize='porter unicode61 remove_diacritics 2')"
+    )
     for shadow in ("search_data", "search_idx", "search_docsize", "search_config"):
         c.execute(f"DELETE FROM {shadow}")
         c.execute(f"INSERT INTO {shadow} SELECT * FROM src.{shadow}")
@@ -488,8 +553,18 @@ c.execute("VACUUM")
 pages = c.execute("PRAGMA page_count").fetchone()[0]
 by = dict(c.execute("SELECT name, sum(pgsize) FROM dbstat GROUP BY name").fetchall())
 c.close()
-print(json.dumps({"out": a.out, "bytes": pages * 4096, "tables_mb": {k: round(v / 1e6, 1) for k, v in sorted(by.items(), key=lambda kv: -kv[1]) if v > 1e6},
-                  "seconds": round(time.time() - t0, 1)}))
+print(
+    json.dumps(
+        {
+            "out": a.out,
+            "bytes": pages * 4096,
+            "tables_mb": {
+                k: round(v / 1e6, 1) for k, v in sorted(by.items(), key=lambda kv: -kv[1]) if v > 1e6
+            },
+            "seconds": round(time.time() - t0, 1),
+        }
+    )
+)
 ```
 
 </details>
@@ -499,17 +574,25 @@ print(json.dumps({"out": a.out, "bytes": pages * 4096, "tables_mb": {k: round(v 
 ```python
 """Compress one SQLite file as format 4 does (the repo's own compress_object), and decode it three times.
 Prints sizes and the decoder's CPU seconds; the decoded bytes are counted and dropped."""
+
 import hashlib, json, os, sys, time
 from pathlib import Path
 from backports import zstd
 from debate_core.integrations.local.search_index_object import compress_object
-src = Path(sys.argv[1]); obj = Path(str(src) + ".zst")
-if obj.exists(): obj.unlink()
-t = time.time(); compress_object(src, obj); compress_s = time.time() - t
+
+src = Path(sys.argv[1])
+obj = Path(str(src) + ".zst")
+if obj.exists():
+    obj.unlink()
+t = time.time()
+compress_object(src, obj)
+compress_s = time.time() - t
 runs = []
 for _ in range(3):
-    d = zstd.ZstdDecompressor(options={zstd.DecompressionParameter.window_log_max: 27}); n = 0
-    c0 = time.process_time(); w0 = time.time()
+    d = zstd.ZstdDecompressor(options={zstd.DecompressionParameter.window_log_max: 27})
+    n = 0
+    c0 = time.process_time()
+    w0 = time.time()
     with obj.open("rb") as f:
         while chunk := f.read(1 << 20):
             n += len(d.decompress(chunk, 1 << 20))
@@ -517,9 +600,19 @@ for _ in range(3):
                 n += len(d.decompress(b"", 1 << 20))
     runs.append((round(time.process_time() - c0, 3), round(time.time() - w0, 3)))
     assert d.eof and n == src.stat().st_size
-print(json.dumps({"sqlite": src.stat().st_size, "zst": obj.stat().st_size, "compress_s": round(compress_s, 1),
-                  "decode_cpu_s": [r[0] for r in runs], "decode_wall_s": [r[1] for r in runs]}))
-if "--keep" not in sys.argv: obj.unlink()
+print(
+    json.dumps(
+        {
+            "sqlite": src.stat().st_size,
+            "zst": obj.stat().st_size,
+            "compress_s": round(compress_s, 1),
+            "decode_cpu_s": [r[0] for r in runs],
+            "decode_wall_s": [r[1] for r in runs],
+        }
+    )
+)
+if "--keep" not in sys.argv:
+    obj.unlink()
 ```
 
 </details>
@@ -543,7 +636,11 @@ from backports import zstd
 
 from debate_core.domain.search_index import decode_formatting_spans, read_aloud_text
 from debate_core.integrations.local.search_index_reader import (
-    COUNT_STATEMENT, DOCUMENT_STATEMENT, MATCH_STATEMENT, OCCURRENCES_STATEMENT)
+    COUNT_STATEMENT,
+    DOCUMENT_STATEMENT,
+    MATCH_STATEMENT,
+    OCCURRENCES_STATEMENT,
+)
 
 published, variant = sys.argv[1], sys.argv[2]
 row_zstd = "--row-zstd" in sys.argv
@@ -553,31 +650,67 @@ unbig = (lambda b: zstd.decompress(b).decode()) if row_zstd else (lambda s: s)
 v.create_function("unbig", 1, unbig, deterministic=True)
 if row_zstd:
     v.execute("DROP VIEW IF EXISTS search_content")
-    v.execute("CREATE VIEW search_content AS SELECT doc_id, tag, NULL AS cite, NULL AS read_aloud, unbig(text) AS text FROM documents")
+    v.execute(
+        "CREATE VIEW search_content AS SELECT doc_id, tag, NULL AS cite, NULL AS read_aloud, unbig(text) AS text FROM documents"
+    )
 
-MASKED = ("side", "school", "team_code", "tournament", "round", "camp", "camp_year", "camp_event", "camp_file_title")
-occ = ("o.doc_id, o.ordinal, s.caselist, s.source_sha256, s.disclosure, s.snapshot, s.last_snapshot, o.completeness, "
-       "s.attributed, o.provenance, " + ", ".join(f"CASE WHEN o.provenance THEN s.{c} END" for c in MASKED))
-join = (" FROM search JOIN documents AS d ON d.doc_id = search.rowid"
-        " JOIN occurrences AS o ON o.doc_id = d.doc_id AND o.ordinal = 0 JOIN sources AS s ON s.source_id = o.source_id")
-filters = MATCH_STATEMENT[MATCH_STATEMENT.index(" AND (:event"):MATCH_STATEMENT.index(" ORDER BY")]
-V_MATCH = ("SELECT d.doc_id, d.caselist, d.cluster_id, d.event, d.camp, d.tag, d.short_cite, "
-           "snippet(search, 3, :open, :close, :ellipsis, :tokens), d.file_count, d.team_count, " + occ + join
-           + " WHERE search MATCH :expression AND rank MATCH :rank" + filters + " ORDER BY rank LIMIT :limit OFFSET :offset")
-V_COUNT = ("SELECT d.doc_id, s.source_sha256, s.disclosure" + join + " WHERE search MATCH :expression AND search.rowid > :after"
-           + filters + " ORDER BY search.rowid LIMIT :limit")
+MASKED = (
+    "side",
+    "school",
+    "team_code",
+    "tournament",
+    "round",
+    "camp",
+    "camp_year",
+    "camp_event",
+    "camp_file_title",
+)
+occ = (
+    "o.doc_id, o.ordinal, s.caselist, s.source_sha256, s.disclosure, s.snapshot, s.last_snapshot, o.completeness, "
+    "s.attributed, o.provenance, " + ", ".join(f"CASE WHEN o.provenance THEN s.{c} END" for c in MASKED)
+)
+join = (
+    " FROM search JOIN documents AS d ON d.doc_id = search.rowid"
+    " JOIN occurrences AS o ON o.doc_id = d.doc_id AND o.ordinal = 0 JOIN sources AS s ON s.source_id = o.source_id"
+)
+filters = MATCH_STATEMENT[MATCH_STATEMENT.index(" AND (:event") : MATCH_STATEMENT.index(" ORDER BY")]
+V_MATCH = (
+    "SELECT d.doc_id, d.caselist, d.cluster_id, d.event, d.camp, d.tag, d.short_cite, "
+    "snippet(search, 3, :open, :close, :ellipsis, :tokens), d.file_count, d.team_count, "
+    + occ
+    + join
+    + " WHERE search MATCH :expression AND rank MATCH :rank"
+    + filters
+    + " ORDER BY rank LIMIT :limit OFFSET :offset"
+)
+V_COUNT = (
+    "SELECT d.doc_id, s.source_sha256, s.disclosure"
+    + join
+    + " WHERE search MATCH :expression AND search.rowid > :after"
+    + filters
+    + " ORDER BY search.rowid LIMIT :limit"
+)
 
 # terms from the vocabulary, spread over document frequency; never printed
 p.execute("CREATE VIRTUAL TABLE temp.vocab USING fts5vocab(main, search, row)")
-terms = [t for (t,) in p.execute("SELECT term FROM temp.vocab WHERE doc >= 3 AND term GLOB '[a-z]*' ORDER BY doc DESC")]
+terms = [
+    t
+    for (t,) in p.execute(
+        "SELECT term FROM temp.vocab WHERE doc >= 3 AND term GLOB '[a-z]*' ORDER BY doc DESC"
+    )
+]
 step = max(1, len(terms) // 200)
 picked = terms[::step][:200]
 queries = [f'"{t}"' for t in picked]
 queries += [f'"{a}" "{b}"' for a, b in zip(picked[::2], picked[1::2])]
 queries += [f'"{a} {b}"' for a, b in zip(picked[1::2], picked[2::2])]
-filter_sets = [dict(event=None, caselist=None, camp=None, side=None, first_seen=None),
-               dict(event="POLICY", caselist=None, camp=None, side='"AFF"', first_seen="2026-10-01")]
-base = dict(open="<b>", close="</b>", ellipsis="…", tokens=24, rank="bm25(8.0, 1.0, 3.0, 1.0)", limit=60, offset=0)
+filter_sets = [
+    dict(event=None, caselist=None, camp=None, side=None, first_seen=None),
+    dict(event="POLICY", caselist=None, camp=None, side='"AFF"', first_seen="2026-10-01"),
+]
+base = dict(
+    open="<b>", close="</b>", ellipsis="…", tokens=24, rank="bm25(8.0, 1.0, 3.0, 1.0)", limit=60, offset=0
+)
 same = differ = rows = 0
 for q in queries:
     for f in filter_sets:
@@ -605,17 +738,38 @@ for row in p.execute("SELECT doc_id, caselist, cluster_id FROM documents"):
         emph = {}
         raise SystemExit("decode the compact spans with the map the builder used")
     spans = decode_formatting_spans(spans_stored)
-    rebuilt = (got["doc_id"], got["caselist"], got["cluster_id"], got["event"], got["camp"], got["tag"], got["cite"],
-               got["short_cite"], read_aloud_text(text, spans), text, got["completeness"], spans_stored,
-               got["font_size_spans"], got["sides"], got["first_seen"], got["last_seen"], got["file_count"], got["team_count"])
+    rebuilt = (
+        got["doc_id"],
+        got["caselist"],
+        got["cluster_id"],
+        got["event"],
+        got["camp"],
+        got["tag"],
+        got["cite"],
+        got["short_cite"],
+        read_aloud_text(text, spans),
+        text,
+        got["completeness"],
+        spans_stored,
+        got["font_size_spans"],
+        got["sides"],
+        got["first_seen"],
+        got["last_seen"],
+        got["file_count"],
+        got["team_count"],
+    )
     if rebuilt == want:
         docs_same += 1
     else:
         docs_differ += 1
 print("documents: same", docs_same, "differ", docs_differ)
 
-V_OCC = ("SELECT " + occ + ", o.first_element_index, o.last_element_index, CASE WHEN o.provenance THEN s.openev_id END"
-         " FROM occurrences AS o JOIN sources AS s ON s.source_id = o.source_id ORDER BY o.doc_id, o.ordinal")
+V_OCC = (
+    "SELECT "
+    + occ
+    + ", o.first_element_index, o.last_element_index, CASE WHEN o.provenance THEN s.openev_id END"
+    " FROM occurrences AS o JOIN sources AS s ON s.source_id = o.source_id ORDER BY o.doc_id, o.ordinal"
+)
 P_OCC = OCCURRENCES_STATEMENT.replace(" WHERE doc_id = ? ORDER BY ordinal", " ORDER BY doc_id, ordinal")
 o_same = o_differ = 0
 for a, b in zip(p.execute(P_OCC), v.execute(V_OCC)):
@@ -633,22 +787,28 @@ print("occurrences: same", o_same, "differ", o_differ)
 ```python
 """t33's estimate, applied to each measured layout. Every constant is a measured figure:
 round two's parts on dev's function (2026-12-17, mean of its two environments) and t33's format 4 estimate."""
+
 from datetime import date, timedelta
+
 MB = 1e6
 PUBLISHED_SQLITE = 1349345280
-READ_AND_OBJECT_SHA_MS_PER_MB = (886 + 434) / (500731041 / MB)   # reading + object sha256, per object MB
-FN_UNZSTD_TODAY_MS = 2322        # t33: gunzip 6,830 ms x 0.34
-MAC_DECODE_TODAY_S = 1.340       # this session, median, format 4 object of the same index
+READ_AND_OBJECT_SHA_MS_PER_MB = (886 + 434) / (500731041 / MB)  # reading + object sha256, per object MB
+FN_UNZSTD_TODAY_MS = 2322  # t33: gunzip 6,830 ms x 0.34
+MAC_DECODE_TODAY_S = 1.340  # this session, median, format 4 object of the same index
 WRITES_MS_PER_MB = 1533 / (PUBLISHED_SQLITE / MB)
 MANIFEST_OPEN_MS = 65 + 11
 QUERY_MS, COLD_MS = 300, 2280
 TARGET = 8000
 STORAGE = 4096 * 1024 * 1024
-SEASON_INDEX = 0.90e9            # t18's upper estimate of one earlier season's index, today's layout
+SEASON_INDEX = 0.90e9  # t18's upper estimate of one earlier season's index, today's layout
 GROWTH = {"64 MB/wk": 64e6, "80 MB/wk": 80e6}
 START = date(2026, 12, 17)
 
-def med(xs): return sorted(xs)[len(xs) // 2]
+
+def med(xs):
+    return sorted(xs)[len(xs) // 2]
+
+
 layouts = {  # name: (sqlite bytes, zst bytes, mac decode cpu runs)
     "today (format 4)": (1349345280, 411339470, [1.34, 1.338, 1.352]),
     "b1 no source index": (1297571840, 406603938, [1.332, 1.384, 1.346]),
@@ -661,38 +821,74 @@ layouts = {  # name: (sqlite bytes, zst bytes, mac decode cpu runs)
     "c3 card half of b4": (184815616, 49533594, [0.18, 0.171, 0.17]),
     "c3 card half of b5": (128851968, 56570726, [0.143, 0.125, 0.127]),
 }
+
+
 def load_ms(sqlite, zst, runs):
-    return (MANIFEST_OPEN_MS + READ_AND_OBJECT_SHA_MS_PER_MB * zst / MB
-            + FN_UNZSTD_TODAY_MS * med(runs) / MAC_DECODE_TODAY_S + WRITES_MS_PER_MB * sqlite / MB)
+    return (
+        MANIFEST_OPEN_MS
+        + READ_AND_OBJECT_SHA_MS_PER_MB * zst / MB
+        + FN_UNZSTD_TODAY_MS * med(runs) / MAC_DECODE_TODAY_S
+        + WRITES_MS_PER_MB * sqlite / MB
+    )
+
+
 def crossing(load_today, saving=0.0):
-    slope = (load_today - MANIFEST_OPEN_MS) * (1 - saving) / (PUBLISHED_SQLITE / 1e9)  # ms per GB of today's layout
+    slope = (
+        (load_today - MANIFEST_OPEN_MS) * (1 - saving) / (PUBLISHED_SQLITE / 1e9)
+    )  # ms per GB of today's layout
     return (TARGET - COLD_MS - QUERY_MS - MANIFEST_OPEN_MS) / slope
-def when(gb, rate): return START + timedelta(weeks=(gb * 1e9 - PUBLISHED_SQLITE) / rate)
-def floor_s(zst, mbps): return zst / (mbps / 8 * 1e6)
-print(f"{'layout':30} {'SQLite MB':>9} {'zst MB':>7} {'load s':>6} {'first':>5} {'cold':>5} {'8 s at GB':>9} {'64/wk':>10} {'80/wk':>10} {'net floor 1250/625':>18}")
+
+
+def when(gb, rate):
+    return START + timedelta(weeks=(gb * 1e9 - PUBLISHED_SQLITE) / rate)
+
+
+def floor_s(zst, mbps):
+    return zst / (mbps / 8 * 1e6)
+
+
+print(
+    f"{'layout':30} {'SQLite MB':>9} {'zst MB':>7} {'load s':>6} {'first':>5} {'cold':>5} {'8 s at GB':>9} {'64/wk':>10} {'80/wk':>10} {'net floor 1250/625':>18}"
+)
 for name, (s, z, r) in layouts.items():
     L = load_ms(s, z, r)
     x = crossing(L)
-    print(f"{name:30} {s/MB:9.1f} {z/MB:7.1f} {L/1000:6.2f} {(L+QUERY_MS)/1000:5.2f} {(L+QUERY_MS+COLD_MS)/1000:5.2f} {x:9.2f} "
-          f"{when(x, 64e6)!s:>10} {when(x, 80e6)!s:>10} {floor_s(z,1250):8.2f}/{floor_s(z,625):.2f}")
+    print(
+        f"{name:30} {s / MB:9.1f} {z / MB:7.1f} {L / 1000:6.2f} {(L + QUERY_MS) / 1000:5.2f} {(L + QUERY_MS + COLD_MS) / 1000:5.2f} {x:9.2f} "
+        f"{when(x, 64e6)!s:>10} {when(x, 80e6)!s:>10} {floor_s(z, 1250):8.2f}/{floor_s(z, 625):.2f}"
+    )
 print()
-for name, saving in (("threads, 1.16 vCPU, as measured (5%)", 0.05), ("threads, 1.16 vCPU, t33's optimistic 14%", 0.14)):
+for name, saving in (
+    ("threads, 1.16 vCPU, as measured (5%)", 0.05),
+    ("threads, 1.16 vCPU, t33's optimistic 14%", 0.14),
+):
     for base in ("today (format 4)", "b4 + compact spans", "c3 search half of b4", "c3 search half of b5"):
-        L = load_ms(*layouts[base]); x = crossing(L, saving)
-        print(f"{name} on {base}: cold {(L*(1-saving)+QUERY_MS+COLD_MS)/1000:.2f} s, 8 s at {x:.2f} GB, {when(x, 64e6)} / {when(x, 80e6)}")
+        L = load_ms(*layouts[base])
+        x = crossing(L, saving)
+        print(
+            f"{name} on {base}: cold {(L * (1 - saving) + QUERY_MS + COLD_MS) / 1000:.2f} s, 8 s at {x:.2f} GB, {when(x, 64e6)} / {when(x, 80e6)}"
+        )
 print()
 for name, (s, z, r) in layouts.items():
-    if "card half" in name: continue
-    parts = {"today (format 4)": 1, "c3 search half of b4": (764866560 + 184815616) / PUBLISHED_SQLITE,
-             "c3 search half of b5": (509939712 + 128851968) / PUBLISHED_SQLITE}
+    if "card half" in name:
+        continue
+    parts = {
+        "today (format 4)": 1,
+        "c3 search half of b4": (764866560 + 184815616) / PUBLISHED_SQLITE,
+        "c3 search half of b5": (509939712 + 128851968) / PUBLISHED_SQLITE,
+    }
     ratio = parts.get(name, s / PUBLISHED_SQLITE)
     no_season = STORAGE / (2 * ratio) / 1e9
     with_season = (STORAGE / ratio - SEASON_INDEX) / 2 / 1e9
-    print(f"storage {name:30} ratio {ratio:.3f}: full at {no_season:.2f} GB ({when(no_season,64e6)}), with a season held {with_season:.2f} GB ({when(with_season,64e6)})")
+    print(
+        f"storage {name:30} ratio {ratio:.3f}: full at {no_season:.2f} GB ({when(no_season, 64e6)}), with a season held {with_season:.2f} GB ({when(with_season, 64e6)})"
+    )
 print()
 for rate in GROWTH.values():
     for end in (date(2027, 4, 25), date(2027, 6, 20), date(2027, 7, 31)):
-        print(f"index at {end} at {rate/1e6:.0f} MB/wk: {(PUBLISHED_SQLITE + rate * (end - START).days / 7)/1e9:.2f} GB")
+        print(
+            f"index at {end} at {rate / 1e6:.0f} MB/wk: {(PUBLISHED_SQLITE + rate * (end - START).days / 7) / 1e9:.2f} GB"
+        )
 ```
 
 </details>

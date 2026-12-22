@@ -129,8 +129,6 @@ def compress_row(value: str) -> bytes:
 
 def decompress_row(stored: bytes) -> str:
     """The text :func:`compress_row` stored. `ValueError` for bytes it did not write."""
-    if not isinstance(stored, bytes):
-        raise ValueError("a compressed row is bytes")
     try:
         return zstd.decompress(stored).decode("utf-8")
     except (zstd.ZstdError, UnicodeDecodeError):

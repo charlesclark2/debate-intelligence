@@ -41,7 +41,8 @@ START: Final = datetime(2026, 12, 23, 15, 0, tzinfo=UTC)
 
 LOADED: Final = re.compile(r"search index (?P<index>[0-9a-f]{16}) loaded in ")
 PARTS: Final = re.compile(r"search index (?P<index>[0-9a-f]{16}) load parts: ")
-"""`scripts/first_search_wait.py`'s two patterns, in their leading words: a card half's line matches neither."""
+"""`scripts/first_search_wait.py`'s two patterns, by their leading words: a card half's line matches
+neither."""
 
 
 class Clock:

@@ -28,9 +28,10 @@ Before anything is uploaded:
   pages do not agree with.
 * **Files that are not the manifest's** (:class:`SearchIndexFilesDamaged`): an object, of either half,
   whose size or digest is not the one the manifest records, or that does not decompress to the SQLite
-  file the manifest records for that half. **This is the only check of the SQLite file's digest** (the PM's ruling Q3 of
-  2026-12-19, ADR-0019 (c) 3): the function checks the object's digest, and so reads the very bytes
-  this one decompressed, and does not spend a second of a student's wait on hashing the file again.
+  file the manifest records for that half. **This is the only check of the SQLite files' digests** (the
+  PM's ruling Q3 of 2026-12-19, ADR-0019 (c) 3): the function checks each object's digest, and so reads
+  the very bytes this one decompressed, and does not spend a second of a student's wait on hashing a file
+  again.
 
 ## A backfile season's own index (`v1-e39-t18`)
 
@@ -767,6 +768,7 @@ class SearchIndexPublishService:
             manifest_sha256,
         )
 
+        card_object_key, card_object_sha256, card_sqlite_sha256 = _card_half_of(manifest)
         pointer = SearchIndexPointer(
             format_version=manifest.format_version,
             index_id=manifest.index_id,
@@ -775,7 +777,9 @@ class SearchIndexPublishService:
             object_key=object_key,
             object_sha256=manifest.published_object.sha256,
             sqlite_sha256=manifest.sqlite_file.sha256,
-            **_card_half_of(manifest),
+            card_object_key=card_object_key,
+            card_object_sha256=card_object_sha256,
+            card_sqlite_sha256=card_sqlite_sha256,
         )
         with tempfile.TemporaryDirectory(prefix="tub-index-pointer-") as scratch:
             pointer_path = Path(scratch) / "current.json"
@@ -816,16 +820,16 @@ class SearchIndexPublishService:
         )
 
 
-def _card_half_of(manifest: SearchIndexManifest) -> dict[str, str]:
-    """The pointer's card half fields: its object's key and digest, and its file's digest. None before
-    format 5."""
+def _card_half_of(manifest: SearchIndexManifest) -> tuple[str | None, str | None, str | None]:
+    """The pointer's card half fields: its object's key and digest, and its file's digest; `None` each
+    before format 5."""
     if manifest.card_file is None or manifest.card_object is None:
-        return {}
-    return {
-        "card_object_key": index_object_key(manifest.index_id, SEARCH_INDEX_CARDS_ZSTD_NAME),
-        "card_object_sha256": manifest.card_object.sha256,
-        "card_sqlite_sha256": manifest.card_file.sha256,
-    }
+        return None, None, None
+    return (
+        index_object_key(manifest.index_id, SEARCH_INDEX_CARDS_ZSTD_NAME),
+        manifest.card_object.sha256,
+        manifest.card_file.sha256,
+    )
 
 
 def _check_objects(

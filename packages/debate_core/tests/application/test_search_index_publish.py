@@ -230,6 +230,7 @@ def test_search_index_publish_writes_the_object_then_the_manifest_then_the_point
         hashlib.sha256((built.directory / SEARCH_INDEX_CARDS_SQLITE_NAME).read_bytes()).hexdigest(),
     )
     fetched_cards = tmp_path / "fetched-cards.zst"
+    assert pointer.card_object_key is not None
     asyncio.run(bucket.get_file(pointer.card_object_key, fetched_cards))
     assert fetched_cards.read_bytes() == card_object
 

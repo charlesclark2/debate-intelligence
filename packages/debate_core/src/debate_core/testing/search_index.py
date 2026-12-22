@@ -477,6 +477,16 @@ def _row_text(stored: bytes) -> str:
     return zstd.decompress(stored).decode()
 
 
+def _row_spans(stored: bytes) -> str:
+    """Format 5's compact spans as format 4's JSON."""
+    return encode_formatting_spans(decode_compact_formatting_spans(_row_text(stored)))
+
+
+def _row_read_aloud(text: bytes, spans: bytes) -> str:
+    """The read-aloud text format 5 leaves out, made from its text and spans as the function makes it."""
+    return read_aloud_text(_row_text(text), decode_compact_formatting_spans(_row_text(spans)))
+
+
 def open_as_one_file(search_half: Path) -> sqlite3.Connection:
     """A read-only connection to the format 5 pair at `search_half`, its card half beside it, where
     `documents` and `occurrences` read as format 4's tables did. `search`, `index_info` and every other
@@ -488,20 +498,8 @@ def open_as_one_file(search_half: Path) -> sqlite3.Connection:
     try:
         connection.execute("ATTACH DATABASE ? AS cards", (f"{card_half_path(search_half).as_uri()}?mode=ro",))
         connection.create_function("one_file_text", 1, _row_text, deterministic=True)
-        connection.create_function(
-            "one_file_spans",
-            1,
-            lambda stored: encode_formatting_spans(decode_compact_formatting_spans(_row_text(stored))),
-            deterministic=True,
-        )
-        connection.create_function(
-            "one_file_read_aloud",
-            2,
-            lambda text, spans: read_aloud_text(
-                _row_text(text), decode_compact_formatting_spans(_row_text(spans))
-            ),
-            deterministic=True,
-        )
+        connection.create_function("one_file_spans", 1, _row_spans, deterministic=True)
+        connection.create_function("one_file_read_aloud", 2, _row_read_aloud, deterministic=True)
         for statement in _ONE_FILE_VIEWS:
             connection.execute(statement)
     except BaseException:

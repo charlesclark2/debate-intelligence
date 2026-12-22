@@ -180,7 +180,7 @@ class ReaderStatements(NamedTuple):
     """Every statement the reader sends for one layout of the index."""
 
     match: str
-    count: str
+    result_count: str
     passage_match: str
     passage_count: str
     document: str
@@ -212,7 +212,7 @@ def _statements(
     )
     return ReaderStatements(
         match=match,
-        count=count,
+        result_count=count,
         passage_match=_SHARED_WORDS
         + match_columns
         + representative_join
@@ -276,7 +276,7 @@ shape whatever is asked. A side is matched in `sides`, a JSON array of quoted si
 of the quoted name: the names are a closed set, none inside another. A camp document's `first_seen`
 is `NULL`, which no date is on or after."""
 
-COUNT_STATEMENT: Final = _SINGLE_FILE.count
+COUNT_STATEMENT: Final = _SINGLE_FILE.result_count
 """One batch of the documents a query matches under its filters, by doc id: each one's id and its
 representative's digests, which is all a count needs to ask the suppression list. No rank is asked
 for, so FTS5 neither scores nor sorts: it walks its matches in rowid order and the statement stops
@@ -578,7 +578,7 @@ class SqliteSearchIndexReader:
             **_filter_parameters(request.filters),
             "limit": request.limit,
         }
-        statement = self._statements.count
+        statement = self._statements.result_count
         if request.passage_words:
             statement = self._statements.passage_count
             parameters.update(_passage_parameters(request.passage_words, request.minimum_shared))
@@ -625,10 +625,13 @@ class SqliteSearchIndexReader:
         if row is None:
             return None
         if self._recorded_card_half is not None:
+            # Format 5 keeps no read-aloud text: it is made again from the text and spans, as the
+            # writer checked it would be (`v1-e39-t35`).
             spans = decode_compact_formatting_spans(row[11])
-            row = (*row[:8], read_aloud_text(row[9], spans), *row[9:11], spans, *row[12:])
+            read_aloud = read_aloud_text(row[9], spans)
         else:
-            row = (*row[:11], decode_formatting_spans(row[11]), *row[12:])
+            spans = decode_formatting_spans(row[11])
+            read_aloud = row[8]
         return StoredDocument(
             doc_id=row[0],
             caselist=row[1],
@@ -638,10 +641,10 @@ class SqliteSearchIndexReader:
             tag=row[5],
             cite=row[6],
             short_cite=row[7],
-            read_aloud=row[8],
+            read_aloud=read_aloud,
             text=row[9],
             completeness=row[10],
-            formatting_spans=row[11],
+            formatting_spans=spans,
             font_size_spans=decode_font_size_spans(row[12]),
             sides=_sides(row[13]),
             first_seen=row[14],

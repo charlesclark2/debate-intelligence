@@ -39,11 +39,11 @@ from hypothesis import strategies as st
 
 from debate_core.application.evidence_search import EvidenceSearchService
 from debate_core.application.ports.search_index import IndexedOccurrence, SearchDocument
-from debate_core.domain.search_index import IndexedFormattingSpan, card_half_path
-from debate_core.domain.style_profile import RunEmphasis
 from debate_core.application.ports.search_index_reader import MatchRequest, UnreadableSearchIndex
 from debate_core.domain.caselist import Event, Side
 from debate_core.domain.evidence_search import SearchFilters, parse_query
+from debate_core.domain.search_index import IndexedFormattingSpan, card_half_path
+from debate_core.domain.style_profile import RunEmphasis
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
 from debate_core.integrations.local.search_index_object import decompress_row
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
@@ -442,11 +442,15 @@ def _passage_plan(path: Path, statement: str) -> list[str]:
         connection.close()
 
 
+def _no_text(_: bytes) -> str:
+    return ""
+
+
 def _planner(path: Path) -> sqlite3.Connection:
     """A connection that can plan the reader's statements over the index at `path`: format 5's search
     half needs its text function, whose body a plan never calls, and its card half attached."""
     connection = sqlite3.connect(path)
-    connection.create_function("search_index_text", 1, lambda _: "", deterministic=True)
+    connection.create_function("search_index_text", 1, _no_text, deterministic=True)
     cards = card_half_path(path)
     if cards.exists():
         connection.execute("ATTACH DATABASE ? AS cards", (str(cards),))

@@ -377,12 +377,8 @@ def _counts(
         warnings=size_warnings(manifest),
         previous_index_id=previous.index_id if previous is not None else None,
         documents_growth=documents - previous.counts.documents if previous is not None else None,
-        sqlite_bytes_growth=manifest.sqlite_bytes - previous.sqlite_bytes
-        if previous is not None
-        else None,
-        gzip_bytes_growth=manifest.object_bytes - previous.object_bytes
-        if previous is not None
-        else None,
+        sqlite_bytes_growth=manifest.sqlite_bytes - previous.sqlite_bytes if previous is not None else None,
+        gzip_bytes_growth=manifest.object_bytes - previous.object_bytes if previous is not None else None,
         not_cards_by_store=not_cards_by_store(index.not_cards) if index.not_cards is not None else None,
     )
 

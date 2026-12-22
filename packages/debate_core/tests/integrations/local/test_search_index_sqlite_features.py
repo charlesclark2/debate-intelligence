@@ -68,8 +68,8 @@ ALLOWED_STATEMENTS: Final = (
     r"BEGIN",
     r"COMMIT",
     r"VACUUM",
-    r"CREATE TABLE (index_info|documents|sources|card_documents) \((\n  [a-z_0-9]+ (TEXT|INTEGER|BLOB)[A-Z ]*,)+"
-    r"\n  [^\n]+\n\)",
+    r"CREATE TABLE (index_info|documents|sources|card_documents) "
+    r"\((\n  [a-z_0-9]+ (TEXT|INTEGER|BLOB)[A-Z ]*,)+\n  [^\n]+\n\)",
     r"CREATE TABLE occurrences \((\n  [a-z_0-9]+ (TEXT|INTEGER)[A-Z ()_a-z]*,)+"
     r"\n  PRIMARY KEY \(doc_id, ordinal\)\n\) WITHOUT ROWID",
     r"CREATE VIEW search_content AS SELECT doc_id, tag, NULL AS cite, NULL AS read_aloud, "
@@ -77,7 +77,8 @@ ALLOWED_STATEMENTS: Final = (
     r"CREATE VIRTUAL TABLE search USING fts5\(tag, cite, read_aloud, text, content='search_content', "
     r"content_rowid='doc_id', tokenize='porter unicode61 remove_diacritics 2'\)",
     r"CREATE TEMP TABLE pending_search \(doc_id INTEGER PRIMARY KEY, tag, cite, read_aloud, text\)",
-    r"CREATE TEMP TABLE pending_occurrences \(([a-z_0-9]+, )+PRIMARY KEY \(doc_id, ordinal\)\) WITHOUT ROWID",
+    r"CREATE TEMP TABLE pending_occurrences \(([a-z_0-9]+, )+PRIMARY KEY \(doc_id, ordinal\)\) "
+    r"WITHOUT ROWID",
     r"INSERT INTO index_info \(key, value\) VALUES \(.*\)",
     r"INSERT INTO documents \(doc_id, .*\) VALUES \(.*\)",
     r"INSERT INTO card_documents \(doc_id, .*\) VALUES \(.*\)",
@@ -86,16 +87,19 @@ ALLOWED_STATEMENTS: Final = (
     r"SELECT count\(\*\) FROM \(SELECT 1 FROM temp\.pending_occurrences "
     + _GROUPED_BY_SOURCE
     + r" HAVING count\(DISTINCT CASE WHEN provenance THEN quote\([a-z_]+\) END\) > 1\)",
-    r"SELECT count\(\*\) FROM temp\.pending_occurrences WHERE NOT provenance AND \(([a-z_]+ IS NOT NULL( OR )?)+\)",
+    r"SELECT count\(\*\) FROM temp\.pending_occurrences WHERE NOT provenance AND "
+    r"\(([a-z_]+ IS NOT NULL( OR )?)+\)",
     r"INSERT INTO sources \(source_sha256, [a-z_, ]+\) SELECT source_sha256, disclosure, caselist, snapshot, "
-    r"last_snapshot, attributed, (max\(CASE WHEN provenance THEN [a-z_]+ END\)(, )?)+ FROM temp\.pending_occurrences "
+    r"last_snapshot, attributed, (max\(CASE WHEN provenance THEN [a-z_]+ END\)(, )?)+ "
+    r"FROM temp\.pending_occurrences "
     + _GROUPED_BY_SOURCE
     + r" ORDER BY source_sha256, disclosure, caselist, snapshot, last_snapshot, attributed",
-    r"CREATE INDEX sources_by_digest ON sources \(source_sha256, disclosure, caselist, snapshot, last_snapshot, "
-    r"attributed\)",
+    r"CREATE INDEX sources_by_digest ON sources "
+    r"\(source_sha256, disclosure, caselist, snapshot, last_snapshot, attributed\)",
     r"INSERT INTO occurrences \(doc_id, ordinal, source_id, first_element_index, last_element_index, "
     r"completeness, provenance\) SELECT o\.doc_id, o\.ordinal, s\.source_id, o\.first_element_index, "
-    r"o\.last_element_index, o\.completeness, o\.provenance FROM temp\.pending_occurrences AS o JOIN sources AS s "
+    r"o\.last_element_index, o\.completeness, o\.provenance FROM temp\.pending_occurrences AS o "
+    r"JOIN sources AS s "
     r"ON (s\.[a-z_0-9]+ IS o\.[a-z_0-9]+( AND )?)+ ORDER BY o\.doc_id, o\.ordinal",
     r"DROP INDEX sources_by_digest",
     r"INSERT INTO search \(rowid, tag, cite, read_aloud, text\) SELECT doc_id, tag, cite, read_aloud, text "

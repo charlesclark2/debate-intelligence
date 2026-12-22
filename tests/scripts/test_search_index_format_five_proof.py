@@ -1,4 +1,4 @@
-"""`scripts/search_index_format_five_proof.py`: the PM's repeatable proof, on an invented index (`v1-e39-t35`).
+"""`scripts/search_index_format_five_proof.py`: the PM's repeatable proof, on invented data (`v1-e39-t35`).
 
 The script reads an index of format 1 to 4, writes the same documents as format 5 with the running
 writer, and compares the two through the real reader: searches, cards and occurrences. Here the index

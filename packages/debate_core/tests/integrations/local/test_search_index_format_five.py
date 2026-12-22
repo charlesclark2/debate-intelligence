@@ -16,7 +16,7 @@ import random
 import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import pytest
 
@@ -65,7 +65,7 @@ def pragma(path: Path, name: str) -> int:
         connection.close()
 
 
-def rows(path: Path, statement: str) -> list[tuple[object, ...]]:
+def rows(path: Path, statement: str) -> list[tuple[Any, ...]]:
     connection = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
     try:
         return connection.execute(statement).fetchall()
@@ -150,7 +150,14 @@ def test_text_and_formatting_are_stored_compressed_one_row_at_a_time(
 
 def test_each_source_and_disclosure_is_stored_once(pair: Path, documents: tuple[SearchDocument, ...]) -> None:
     pairs = {
-        (held.source_sha256, held.disclosure, held.caselist, held.snapshot, held.last_snapshot, held.attributed)
+        (
+            held.source_sha256,
+            held.disclosure,
+            held.caselist,
+            held.snapshot,
+            held.last_snapshot,
+            held.attributed,
+        )
         for one in documents
         for held in one.occurrences
     }
@@ -354,9 +361,9 @@ def test_occurrences_of_one_source_seen_at_other_snapshots_keep_their_own(
         read = reader.occurrences(one.doc_id)
 
     assert rows(path, "SELECT count(*) FROM sources") == [(2,)]
-    assert [
-        (row.snapshot, row.last_snapshot, row.camp_year, row.openev_id, row.school) for row in read
-    ] == [(row.snapshot, row.last_snapshot, row.camp_year, row.openev_id, row.school) for row in held]
+    assert [(row.snapshot, row.last_snapshot, row.camp_year, row.openev_id, row.school) for row in read] == [
+        (row.snapshot, row.last_snapshot, row.camp_year, row.openev_id, row.school) for row in held
+    ]
 
 
 @pytest.mark.parametrize(

@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml`](../../plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml) |
 | Epic / release | `v1-e39-evidence-search-pilot` / `v1.7` |
 | Branch | `task/v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows` |
-| Session status | IN PROGRESS: the proposal waits for the PM's ruling; no code written <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: ruled 2026-12-21; building format 5 <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -294,6 +294,46 @@ length of its step, and this step, the proposal's measuring, is done.
 * (A) **Delete it now, and fetch it again to measure the finished code on it**, as `v1-e39-t33` did.
   **Recommended.**
 * (B) Keep it until the build is measured.
+
+### The PM's rulings of 2026-12-21
+
+* **Q1: A.** 3.04 GB, at 2027-06-20, must stay under 8 s with the cold start.
+* **Q2: A.** Format 5, with the search and card halves. Conditions: both halves carry one index id and
+  are published and swapped as a pair; each object keeps its integrity checks (the object's sha256 on the
+  function, both digests at publish); a failed or missing card half gives a clear refusal on the card page
+  and never breaks search; the suppression list and the shrink guard act on the whole index; the function
+  reads formats 1 to 5. The proof on 798 searches, 81,944 cards and 678,171 occurrences is kept as a
+  repeatable check.
+* **Q3: A,** on one condition: Wednesday 2026-12-23's run should publish format 4, and the operator then
+  measures `v1-e39-t33`'s round. If that round shows the bucket under about 108 MB/s, the session stops and
+  brings Q3 back before format 5 is published.
+* **Q4: A.** No threads in this change.
+* **Q5: A.** The card half loads on demand, with no extra line on the page.
+* **Q6: A.** The PM files the ephemeral storage task (4,096 to 10,240 MB) separately; no Terraform here.
+* **Q7: A.** `SQLITE_BYTES_WARNING` is set to the new layout's storage line with a season held.
+  `GZIP_BYTES_WARNING` stays with `v1-e39-t36`, and the run record's `gzip_bytes` is the sum of the two
+  objects.
+* **Q8: A.** `debate_core.testing`, `tests/architecture` and `tests/scripts` added to the spec's
+  `constraints.packages` by this session (a comment above the list records the ruling).
+* **Q9: A.** The operator deletes the copy now; the fetch block comes again when the finished code is ready
+  to measure.
+* The acceptance criteria are unchanged. ADR-0019 (c) 7 is corrected, and the runbook says the order:
+  the function first, then the run image. Tests are shown failing first. The whole affected set runs to
+  the end before the report and after any sync. No deploys; no pull request.
+
+### A correction found while planning the build
+
+**The search half needs every occurrence, not only each document's representative.** The proposal's
+search half held the representatives alone. But a search under a suppression list, as every search on the
+function is, reads all of a result's occurrences to count the files and teams that survive the list
+(`EvidenceSearchService._hit`, `surviving_counts`). So in the build every occurrence and every source go
+in the search half, and the card half holds only what a card page alone reads: the cite, the spans, the
+font sizes, the completeness and the last-seen date. The normalized occurrences and sources are small, so
+the search half grows by about 18 MB of SQLite (16.1 + 7.6 MB in all, against 1.9 + 3.6 MB of
+representatives), and the card half shrinks by as much. By the same estimate that moves the wait with the
+cold start from about 4.96 s to about 5.0 s, and the 8 s crossing from 3.12 GB to about 3.05 GB: still at
+Q1's 3.04 GB, with almost no margin. The finished code is measured on the real index before the report,
+and these figures are replaced by that measurement.
 
 ### The proof that nothing a student sees changes
 

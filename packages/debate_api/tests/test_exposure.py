@@ -67,6 +67,8 @@ CONCRETE_PATHS: Final = {
         "/landscape/synthpolicy26/positions/no-such-position",
     ],
     "/coach": ["/coach"],
+    "/cut": ["/cut"],
+    "/cut/{job_id}/status": ["/cut/0123456789abcdef0123456789abcdef/status"],
 }
 """At least one real path for every route in `ROUTE_ACCESS`, including the ones that answer an error."""
 

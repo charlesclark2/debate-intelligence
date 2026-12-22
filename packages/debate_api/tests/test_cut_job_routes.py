@@ -12,7 +12,7 @@ import pytest
 from fastapi.routing import APIRoute
 
 from debate_api.access import Access, RouteAccess
-from debate_api.app import create_app
+from debate_api.app import PRIVATE_NO_STORE, create_app
 from debate_api.configuration import PilotConfiguration
 from debate_api.cutting import Cutting
 from debate_api.routes import ROUTE_ACCESS
@@ -414,6 +414,21 @@ def test_a_finished_cut_jobs_status_carries_its_card_only_when_it_is_verified(
         assert (answer["state"], answer["failure"]) == ("FAILED", CutFailure.RESULT_MISSING.value)
         assert "card" not in answer
         assert card.evidence_text not in json.dumps(answer)
+
+
+def test_no_answer_about_a_cut_job_is_ever_stored(cutting: OpenCutting) -> None:
+    """`test_exposure.py` asks the same of these routes closed, as they are until `v1-e42-t03`."""
+    session = cutting.student("debater.one")
+    queued = cutting.submit(session)
+    refused = cutting.submit(session, sentence="")
+    status = cutting.world.browser.get(f"/cut/{queued.json()['job']}/status")
+    unknown = cutting.world.browser.get("/cut/0123456789abcdef0123456789abcdef/status")
+    cutting.starter.failing.add("start")
+    unstarted = cutting.submit(session, token="synthetic-token-0002")
+
+    answers = [queued, refused, status, unknown, unstarted]
+    assert [answer.status_code for answer in answers] == [202, 400, 200, 404, 503]
+    assert {answer.headers["cache-control"] for answer in answers} == {PRIVATE_NO_STORE}
 
 
 @pytest.mark.parametrize("reader", ["student", "coach"])

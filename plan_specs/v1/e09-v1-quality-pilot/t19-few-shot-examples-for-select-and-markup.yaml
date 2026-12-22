@@ -21,8 +21,13 @@ spec:
     Neither card prompt shows an example. Add 2-3 select examples from the dev split only (the
     article's chosen sentences, compact), and 3 markup examples from OpenCaseList cards (MIT-
     licensed, check the licence and record it) picked by similarity to the need, showing real
-    underline and highlight density. Held-out cards never appear as examples. Measure with
-    v1-e09-t15's paired CI.
+    underline density. Held-out cards never appear as examples. Measure with v1-e09-t15's paired
+    CI.
+    (PM amendment 2026-12-21, on the coach's word that day.) The markup examples are chosen and
+    judged for underlining. They keep the highlighting their source card has, so the model goes on
+    highlighting as it does now, but no example is picked or worded to improve it, and highlight
+    scores and read-text completeness are reported only, never a reason to pick, pass or reject a
+    candidate.
     (PM amendment 2026-12-17, the coach's uniqueness rule from pf-014 in v1-e09-t17's recordings.)
     This task also revises the uniqueness paragraph of v1-e09-t17's card-type block, in the next
     version of the typed card.select prompt: a uniqueness card starts where the first claim or

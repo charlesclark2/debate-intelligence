@@ -1125,6 +1125,23 @@ TYPE_GUIDANCE_BASELINE_SAMPLE: Final = (
     "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high" + HYBRID_MARKUP + "__sample-"
 )
 """v1-e09-t17's baseline arm, one report per sample: dev's card.select 1.2.0 at high, recorded beside it."""
+SONNET_5_6_MEASURED: Final = (
+    *(
+        f"card.select-{version}+card.markup-1.1.0__claude-sonnet-5-6{rest}.json"
+        for version in ("1.2.0", "1.4.0")
+        for rest in (
+            f"{HYBRID_MARKUP}__dev",
+            f"@high{HYBRID_MARKUP}__dev",
+            f"@high{HYBRID_MARKUP}__held-out",
+        )
+    ),
+    *(
+        f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}__{split}__sample-4.json"
+        for split in ("dev", "held-out")
+    ),
+)
+"""v1-e09-t36's eight reports: card.select on Sonnet 5.6, and the 1.2.0 Sonnet 5.5 sample it is paired
+with, recorded on 2026-12-22 after v1-e09-t25's move."""
 TYPE_GUIDANCE_SAMPLES: Final = tuple(
     f"{stem}{number}.json"
     for stem in (TYPE_GUIDANCE_SAMPLE, TYPE_GUIDANCE_BASELINE_SAMPLE)
@@ -1154,12 +1171,13 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": DOES_NOT_REPLAY,
     **{f"{TYPE_GUIDANCE_SAMPLE}{number}.json": REPRODUCES for number in (1, 2, 3)},
     **{f"{TYPE_GUIDANCE_BASELINE_SAMPLE}{number}.json": DOES_NOT_REPLAY for number in (1, 2, 3)},
+    **dict.fromkeys(SONNET_5_6_MEASURED, REPRODUCES),
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
-* **Reproduces:** replayed and compared figure for figure. The three samples of v1-e09-t17's guidance arm
-  (card.select 1.4.0 given the coach's type): every cut in them is whole paragraphs as answered, and their
-  markup repairs carried today's schema.
+* **Reproduces:** replayed and compared figure for figure: 11. The three samples of v1-e09-t17's guidance
+  arm (card.select 1.4.0 given the coach's type): every cut in them is whole paragraphs as answered, and
+  their markup repairs carried today's schema. And v1-e09-t36's eight, recorded on this code.
 * **A record that does not replay from this checkout, for its markup repairs** (v1-e09-t23, the PM's
   rulings Q4 A and Q5 A of 2026-12-17): 13. Each made a card.markup repair that carried
   `MarkupSuggestion`'s schema from before v1-e09-t13, which raised the span cap to 300 and reworded
@@ -1238,6 +1256,7 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
     f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": (_MARKUP_BEFORE_T13),
     "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": {"card.markup": MARKUP_SCHEMA_SINCE_T13},
     **dict.fromkeys(TYPE_GUIDANCE_SAMPLES, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
+    **dict.fromkeys(SONNET_5_6_MEASURED, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
 }
 """The answer schemas each committed report's repairs carried, by the prompt repaired, written by hand from
 the operator's cassettes: each root's `model.repair` cassettes by `failed_prompt` and the SHA-256 of their
@@ -1286,7 +1305,7 @@ def test_each_committed_report_records_how_many_cards_it_cut_partway_through_a_p
 
 
 def test_every_committed_report_that_does_not_replay_has_its_reason() -> None:
-    """13 for their markup repairs' schema, 7 for their cuts alone; the other three reproduce."""
+    """13 for their markup repairs' schema, 7 for their cuts alone; the other eleven reproduce."""
     reasons = COMMITTED_REPORTS_THAT_DO_NOT_REPLAY
     assert sorted(reasons) == sorted(
         n for n, s in COMMITTED_REPORTS_REPRODUCE.items() if s is DOES_NOT_REPLAY
@@ -1820,6 +1839,53 @@ def test_a_recording_at_one_effort_never_overwrites_the_answers_given_at_another
         f"holds card.select answers from {SONNET_5_5} at effort medium; recording {SONNET_5_5} at effort high"
         in capsys.readouterr().err
     )
+
+
+@pytest.mark.parametrize(
+    ("where", "named"),
+    [("prompt_routes", "card.select"), ("routes", "complex_reasoning")],
+)
+def test_a_recording_on_a_claude_route_that_names_no_effort_is_refused_before_a_router_is_built(
+    where: str,
+    named: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The models' own defaults differ (Sonnet 5.5's is high, Sonnet 5.6's medium), and a recording left
+    to one says nowhere which effort it measured (v1-e09-t36)."""
+    world = build_invented_world(tmp_path)
+    source = (
+        _hybrid_routing(tmp_path)
+        if where == "prompt_routes"
+        else REPO_ROOT / "config" / "candidate_routing.claude-5-5.yaml"
+    )
+    document = yaml.safe_load(source.read_text(encoding="utf-8"))
+    del document[where][named]["effort"]
+    folder = tmp_path / "no-effort-routing"
+    folder.mkdir()
+    routing_file = folder / "routing.yaml"
+    routing_file.write_text(yaml.safe_dump(document), encoding="utf-8")
+    shutil.copyfile(REPO_ROOT / "config" / "model_pricing.yaml", folder / "model_pricing.yaml")
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    code = harness.main(
+        world.cli_arguments(
+            "--split",
+            "all",
+            "--routing-file",
+            str(routing_file),
+            "--cassettes",
+            str(tmp_path / "new-root"),
+            "--model-mode",
+            "record",
+            "--max-cost",
+            "1",
+        )
+    )
+
+    assert code == 2
+    assert f"{named} is recorded on {SONNET_5_5} with no effort named" in capsys.readouterr().err
 
 
 def test_a_replay_refuses_answers_given_at_another_effort_than_its_route_s(

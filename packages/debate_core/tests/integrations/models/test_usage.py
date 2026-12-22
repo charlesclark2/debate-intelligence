@@ -389,6 +389,25 @@ def test_pricing_every_committed_price_is_set_and_well_formed() -> None:
         assert entry.model_dump() == unset | prices | {"source": BEDROCK_PRICING_PAGE}, model_id
 
 
+def test_pricing_claude_sonnet_5_6_is_priced_from_the_claude_page_with_no_long_prompt_tier() -> None:
+    """$2 and $10 per million tokens, as Sonnet 5.5, read 2026-12-21 (v1-e09-t36). The page gives models
+    from 4.6 on, Haiku 5.5 apart, one price whatever the prompt's length."""
+    committed = ModelPricing.load(COMMITTED_PRICING)
+    entry = committed.price_for("claude-sonnet-5-6")
+
+    assert entry is not None
+    assert entry.model_dump() == {
+        "input_usd_per_1k_tokens": 0.002,
+        "output_usd_per_1k_tokens": 0.01,
+        "usd_per_1k_search_units": None,
+        "long_prompt": None,
+        "as_of": date(2026, 12, 21),
+        "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+    }
+    # 12,000 in at $0.002/1K = $0.024, 700 out at $0.01/1K = $0.007.
+    assert committed.structured_cost("claude-sonnet-5-6", 12000, 700) == pytest.approx(0.031)
+
+
 def test_pricing_the_committed_prices_price_each_kind_of_call() -> None:
     committed = ModelPricing.load(COMMITTED_PRICING)
 

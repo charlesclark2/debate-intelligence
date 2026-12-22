@@ -30,7 +30,8 @@ budget, and needs `--max-cost`, the binding cap on the whole run; `--route deep_
 writes its report into the detail folder only; the committed report is always the replay's, and a
 replay compares itself with that recording and exits 2 unless it reproduces it. A recording refuses a
 route folder that holds another model's answers, since a cassette's key does not name the model and
-the recording would overwrite them.
+the recording would overwrite them. It also refuses a Claude API route that names no effort: the
+models' own defaults differ, so the recording would not say which effort it measured (v1-e09-t36).
 
 **Exit status.** 0: scored, and no card quotes text its snapshot does not hold at the model's offsets.
 1: scored, and `unsupported_text_rate` is above 0 (ac3). 2: stopped before scoring, with no report
@@ -200,7 +201,11 @@ from debate_core.integrations.models.errors import UnknownPromptError  # noqa: E
 from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
 from debate_core.integrations.models.prompt_registry import PromptRegistry  # noqa: E402
 from debate_core.integrations.models.record_replay import RecordReplayModelRouter  # noqa: E402
-from debate_core.integrations.models.routing_policy import ModelRoute, RoutingPolicy  # noqa: E402
+from debate_core.integrations.models.routing_policy import (  # noqa: E402
+    CLAUDE_PROVIDERS,
+    ModelRoute,
+    RoutingPolicy,
+)
 from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing  # noqa: E402
 
 __all__ = [
@@ -880,6 +885,23 @@ def _check_answered_by(
         )
 
 
+def _check_claude_routes_name_their_effort(
+    arguments: argparse.Namespace, route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]
+) -> None:
+    """Refuse to record on a Claude API route that leaves its effort to the model (v1-e09-t36).
+
+    The adapter sends no effort when the route names none, and the default is the model's own: high on
+    Sonnet 5.5, medium on Sonnet 5.6. The report and the cassettes would then say no effort at all.
+    Bedrock's routes name none, since that adapter sends none.
+    """
+    for name, fields in {arguments.route: route, **prompt_routes}.items():
+        if fields["provider"] in CLAUDE_PROVIDERS and fields["effort"] is None:
+            raise SetupError(
+                f"{name} is recorded on {fields['model_id']} with no effort named, which leaves it to the "
+                f"model's default: name an effort in {arguments.routing_file}"
+            )
+
+
 def _check_folder_free_of_other_models(
     cassettes: Path, route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]] | None = None
 ) -> None:
@@ -986,6 +1008,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         else None
     )
     if recording:
+        _check_claude_routes_name_their_effort(arguments, route, prompt_routes)
         _check_folder_free_of_other_models(cassettes, route, prompt_routes)
         router = _recording_router(arguments, registry, cassettes)
     else:

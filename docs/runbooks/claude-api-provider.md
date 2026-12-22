@@ -28,6 +28,9 @@ Dev's class routes (`config/model_routing.dev.yaml`) stay on Bedrock's 4.x model
 and its repair, go to Sonnet 5.5 on this provider by a route of its own
 ([prompt routes](#a-prompt-on-a-route-of-its-own-prompt_routes)). An evaluation reads the candidate routes
 by name (`--routing-file config/candidate_routing.claude-5-5.yaml`).
+`config/candidate_routing.claude-5-6.yaml` is dev's file with card.select on Claude Sonnet 5.6
+(v1-e09-t36). Name an effort on every Claude route: Sonnet 5.6's own default is medium where Sonnet
+5.5's is high, and `scripts/run_card_span_eval.py` refuses to record on a route that leaves it out.
 
 ## The API key (`anthropic_api`)
 

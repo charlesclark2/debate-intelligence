@@ -107,7 +107,7 @@ spec:
         test_dev_routing.py name the measured model, effort and reports; with no move, dev's files
         are unchanged.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

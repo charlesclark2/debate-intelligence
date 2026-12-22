@@ -70,6 +70,7 @@ NEWS_PAGE: Final = (
     "https://www.dailymeridian.example/science/2026/09/14/mammoth-revival-years-away?utm_source=newsletter"
 )
 JOURNAL_PDF: Final = "https://journal.synthetic-conservation.example/doi/pdf/10.5555/jscs.2026.0012"
+THINK_TANK_PAGE: Final = "https://www.harwell-institute.example/research/opportunity-cost-of-de-extinction"
 PAYWALLED_PAGE: Final = "https://www.harborreview.example/politics/2026/10/inside-the-tariff-talks"
 
 TABLE: Final = "cut-jobs-test"
@@ -212,6 +213,8 @@ class SearchProviders:
 
     requests: list[httpx.Request] = field(default_factory=list[httpx.Request])
     status: int = 200
+    only_page: str | None = None
+    """The one page OpenAlex finds; None for all of them."""
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -219,7 +222,13 @@ class SearchProviders:
             return httpx.Response(self.status)
         match request.url.host:
             case "api.openalex.org":
-                return httpx.Response(200, content=OPENALEX_WORKS.read_bytes())
+                works = json.loads(OPENALEX_WORKS.read_text(encoding="utf-8"))
+                if self.only_page is not None:
+                    works["results"] = [
+                        work for work in works["results"] if self.only_page in json.dumps(work)
+                    ]
+                    assert len(works["results"]) == 1
+                return httpx.Response(200, json=works)
             case "api.crossref.org":
                 empty: dict[str, Any] = {
                     "status": "ok",

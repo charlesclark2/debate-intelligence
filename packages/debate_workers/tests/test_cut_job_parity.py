@@ -27,9 +27,12 @@ from debate_core.integrations import bedrock
 from .cut_worker_world import (
     API_DATA_GOV_KEY,
     JOB_ID,
+    JOURNAL_PDF,
+    NEWS_PAGE,
     OPENALEX_KEY,
     REPOSITORY_ROOT,
     SENTENCE,
+    THINK_TANK_PAGE,
     TOPIC,
     CutWorkerWorld,
 )
@@ -65,9 +68,12 @@ def give_the_cli_the_workers_settings(monkeypatch: pytest.MonkeyPatch, data_dir:
             monkeypatch.setenv(f"DEBATE_{section.upper()}__{name.upper()}", text)
 
 
+@pytest.mark.parametrize("page", [None, NEWS_PAGE, THINK_TANK_PAGE, JOURNAL_PDF])
 def test_a_cut_job_cuts_the_card_find_cuts(
-    cut_world: CutWorkerWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    cut_world: CutWorkerWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, page: str | None
 ) -> None:
+    """On every page found together, and on each page found alone: a report, a news page, a PDF with a DOI."""
+    cut_world.providers.only_page = page
     cut_world.queue()
     cut_world.run()
     workers_calls = list(cut_world.bedrock.calls)

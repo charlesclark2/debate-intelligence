@@ -13,6 +13,7 @@ import shutil
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -158,9 +159,12 @@ def test_a_second_delivery_of_a_cut_job_reads_no_key_searches_nothing_and_calls_
     first = cut_world.run()
     asked = (len(cut_world.bedrock.calls), len(cut_world.providers.requests), len(cut_world.pages.requested))
 
-    second = cut_world.run(cut_world.worker(ssm=Untouchable()))
+    parameters = Watched(cut_world.ssm)
+
+    second = cut_world.run(cut_world.worker(ssm=parameters))
 
     assert second == first
+    assert parameters.called == []
     assert asked == (
         len(cut_world.bedrock.calls),
         len(cut_world.providers.requests),
@@ -169,11 +173,17 @@ def test_a_second_delivery_of_a_cut_job_reads_no_key_searches_nothing_and_calls_
     assert len(cut_world.audit_records()) == 1
 
 
-class Untouchable:
-    """An AWS client nothing may use."""
+class Watched:
+    """An AWS client that works, and keeps the name of each call made on it. One that failed instead would
+    stop the run before the spending this looks for."""
 
-    def __getattr__(self, name: str) -> object:
-        raise AssertionError(f"the worker called {name}")
+    def __init__(self, client: Any) -> None:
+        self._client = client
+        self.called: list[str] = []
+
+    def __getattr__(self, name: str) -> Any:
+        self.called.append(name)
+        return getattr(self._client, name)
 
 
 def files_with(tmp_path: Path, **replaced: tuple[str, str]) -> dict[str, str]:

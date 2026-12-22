@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
 import pytest
+from backports import zstd
 
 from debate_core.application.ports.search_index import SearchDocument
 from debate_core.application.search_index_holder import (
@@ -268,6 +269,54 @@ def test_a_card_half_of_another_index_is_refused(
         with pytest.raises(CardHalfUnavailable):
             search.card(OPEN.caselist, OPEN.cluster_id)
 
+    assert directory_of(tmp_path) == ["search"]
+
+
+OBJECT_OPTIONS: Final[Mapping[int, int]] = {
+    zstd.CompressionParameter.compression_level: 9,
+    zstd.CompressionParameter.checksum_flag: 1,
+}
+"""How `tub index publish` and :func:`published_index` compress an object."""
+
+
+def forged_to_its_sizes(cards: bytes, published: bytes) -> bytes:
+    """Another card half, one letter of a cite changed, whose object is exactly as long as `published` and
+    decompresses to exactly as many bytes: so a valid zstd frame, its checksum right, that only the
+    object's digest tells apart. The letter is chosen until the compressed sizes agree."""
+    cite = OPEN.cite.encode()
+    at = cards.index(cite)
+    for offset in range(len(cite)):
+        for letter in b"abcdefghijklmnopqrstuvwxyz":
+            if cards[at + offset] == letter or not chr(cards[at + offset]).isalpha():
+                continue
+            forged = cards[: at + offset] + bytes([letter]) + cards[at + offset + 1 :]
+            compressed = zstd.compress(forged, options=OBJECT_OPTIONS)
+            if len(compressed) == len(published):
+                return compressed
+    raise AssertionError("no same-size forgery found: change the documents or the search")
+
+
+def test_a_card_object_forged_to_its_sizes_is_refused_by_its_digest_alone(
+    tmp_path: Path,
+    bucket: InMemorySearchIndexSource,
+    make_holder: Callable[[], SearchIndexHolder],
+    first_pair: tuple[bytes, bytes],
+    first_index: PublishedIndex,
+) -> None:
+    """The card half's file is not hashed on the function (the PM's ruling Q3 of 2026-12-19 and Q2 of
+    2026-12-21): the object's sha256 against the pointer is what stands between a student and a card
+    half nobody published. Sizes, zstd's checksum and the recorded digest all pass this forgery."""
+    published = first_index.objects[first_index.card_object_key]
+    bucket.publish(first_index.with_card_object(forged_to_its_sizes(first_pair[1], published)))
+    holder = make_holder()
+
+    with holder.lease() as search:
+        with pytest.raises(CardHalfUnavailable) as refused:
+            search.card(OPEN.caselist, OPEN.cluster_id)
+        assert search.search(WORD).hits
+
+    assert isinstance(refused.value.__cause__, SearchIndexRefused)
+    assert refused.value.__cause__.refusal is SearchIndexRefusal.OBJECT_DIGEST_MISMATCH
     assert directory_of(tmp_path) == ["search"]
 
 

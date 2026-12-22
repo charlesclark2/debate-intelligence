@@ -30,10 +30,12 @@ from debate_core.application.search_index_prune import (
     is_cloud_run_day,
 )
 from debate_core.domain.search_index import (
+    SEARCH_INDEX_CARDS_ZSTD_NAME,
     SEARCH_INDEX_GZIP_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
     SEARCH_INDEX_PREFIX,
+    SEARCH_INDEX_ZSTD_NAME,
     SearchIndexPointer,
 )
 from debate_core.integrations.s3 import S3EvidenceObjectStore, S3EvidenceVersionStore
@@ -247,6 +249,64 @@ def test_a_pointer_whose_gzip_object_is_deleted_is_refused(three_published: Buck
     plan = asyncio.run(prune_service(three_published).plan())
 
     assert [one.code for one in plan.refusals] == ["POINTER_NOT_IN_LISTING"]
+
+
+def pair_pointer(index_id: str) -> SearchIndexPointer:
+    """A format 5 pointer: the search half's object and the card half's, each named with its digest."""
+    prefix = f"{SEARCH_INDEX_PREFIX}{index_id}/"
+    return SearchIndexPointer(
+        format_version=5,
+        index_id=index_id,
+        manifest_key=f"{prefix}{SEARCH_INDEX_MANIFEST_NAME}",
+        manifest_sha256="1" * 64,
+        object_key=f"{prefix}{SEARCH_INDEX_ZSTD_NAME}",
+        object_sha256="2" * 64,
+        sqlite_sha256="3" * 64,
+        card_object_key=f"{prefix}{SEARCH_INDEX_CARDS_ZSTD_NAME}",
+        card_object_sha256="4" * 64,
+        card_sqlite_sha256="5" * 64,
+    )
+
+
+def publish_pair(world: Bucket, index_id: str, *, card: bool = True) -> None:
+    """A format 5 publish (`v1-e39-t35`): both objects, the manifest, then the pointer; or, without
+    `card`, a pair whose card object is not in the bucket."""
+    names = (
+        SEARCH_INDEX_ZSTD_NAME,
+        *((SEARCH_INDEX_CARDS_ZSTD_NAME,) if card else ()),
+        SEARCH_INDEX_MANIFEST_NAME,
+    )
+    for name in names:
+        world.files.setdefault(index_id, set()).add(world.put(f"{SEARCH_INDEX_PREFIX}{index_id}/{name}"))
+    world.pointers[index_id] = world.put(SEARCH_INDEX_POINTER_KEY, pair_pointer(index_id).to_json_bytes())
+
+
+def test_a_format_five_pair_is_kept_whole_and_a_superseded_pair_deleted_whole(bucket: Bucket) -> None:
+    """The card half's object lives in its index's directory: kept with the current index, and deleted
+    with a superseded one, so a removal reaches a card's text and its cite alike."""
+    publish_pair(bucket, SECOND)
+    publish_pair(bucket, CURRENT)
+
+    plan = asyncio.run(prune_service(bucket).plan())
+
+    assert plan.refusals == ()
+    assert written(plan.kept) == current(bucket)
+    assert written(plan.doomed) == bucket.files[SECOND] | {bucket.pointers[SECOND]}
+    cards = f"{SEARCH_INDEX_PREFIX}{{}}/{SEARCH_INDEX_CARDS_ZSTD_NAME}"
+    assert cards.format(CURRENT) in {key for key, _ in written(plan.kept)}
+    assert cards.format(SECOND) in {key for key, _ in written(plan.doomed)}
+
+
+def test_a_format_five_pointer_whose_card_object_is_not_listed_is_refused(bucket: Bucket) -> None:
+    """Nothing is kept by a guess: a pointer naming a card object the listing does not hold may be a
+    publish under way, so the plan refuses and nothing is deleted."""
+    publish_pair(bucket, SECOND)
+    publish_pair(bucket, CURRENT, card=False)
+
+    plan = asyncio.run(prune_service(bucket).plan())
+
+    assert [one.code for one in plan.refusals] == ["POINTER_NOT_IN_LISTING"]
+    assert plan.doomed == ()
 
 
 def test_a_pointer_whose_manifest_is_missing_is_refused(bucket: Bucket) -> None:

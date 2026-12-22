@@ -20,8 +20,10 @@ leaves a pointer naming an index the listing does not hold, which is refused.
 * **Deleted:** every other version and delete marker under `reports/tub/search/`, the older versions
   of `current.json` among them. They name superseded indexes and hold no card.
 * **Refused** (:class:`PruneRefusal`): a bucket with no `current.json`, a pointer this build cannot
-  read, and a pointer naming an index the listing does not hold, as current versions of both its
-  manifest and its compressed object inside its directory, with a current `current.json` beside them.
+  read, and a pointer naming an index the listing does not hold, as current versions of its manifest
+  and its compressed object, and since format 5 its card half's object (`v1-e39-t35`), inside its
+  directory, with a current `current.json` beside them. A format 5 index's two objects share its
+  directory, so they are kept together and deleted together.
   Nothing is kept by a guess, so nothing is deleted.
 
 ## Backfile seasons' pointers (`v1-e39-t18`)
@@ -449,9 +451,13 @@ def _holds(
     pointer_key: str = SEARCH_INDEX_POINTER_KEY,
 ) -> bool:
     """Whether the listing holds the pointer's index, current, inside its directory, and a current pointer
-    at `pointer_key`."""
+    at `pointer_key`: its manifest and its object, and since format 5 its card half's object too."""
     keep = _directory_of(pointer.index_id)
-    named = (pointer.manifest_key, pointer.object_key)
+    named = (
+        pointer.manifest_key,
+        pointer.object_key,
+        *((pointer.card_object_key,) if pointer.card_object_key is not None else ()),
+    )
     return (
         all(key.startswith(keep) for key in named)
         and all(any(_is_current(one, key) for one in listed) for key in named)

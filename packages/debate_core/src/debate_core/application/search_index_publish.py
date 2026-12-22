@@ -4,15 +4,19 @@
 `reports/tub/search/<index id>/` in the bucket, through the
 :class:`~debate_core.application.ports.evidence_store.EvidenceObjectStore` port the rest of the CLI
 publishes through. The pilot's function reads `reports/tub/search/current.json` and follows it
-(ADR-0019 (c) 3), so the order of the three writes is the whole safety argument:
+(ADR-0019 (c) 3), so the order of the writes is the whole safety argument:
 
-1. the compressed object, `search-index.sqlite.zst`, checked against the manifest's digest as it lands;
-2. the manifest, `manifest.json`, checked the same way;
-3. the pointer, `current.json`, **last**, naming both by key and digest.
+1. the search half's compressed object, `search-index.sqlite.zst`, checked against the manifest's
+   digest as it lands;
+2. since format 5 (`v1-e39-t35`), the card half's, `search-index-cards.sqlite.zst`, checked the same way;
+3. the manifest, `manifest.json`, checked the same way;
+4. the pointer, `current.json`, **last**, naming both objects and the manifest by key and digest.
 
 A failure at any step leaves the pointer where it was, so a reader that follows it finds the
-previous index whole, and never this one half-written. The SQLite file itself is not uploaded:
-the compressed object is what the function downloads, and the pointer names the SQLite file by digest.
+previous index whole, and never this one half-written: the two halves are published and swapped as a
+pair, under one index id, the search half's digest, whose `index_info` records the card half's (the
+PM's ruling Q2 of 2026-12-21). The SQLite files themselves are not uploaded: the compressed objects are
+what the function downloads, and the pointer names each SQLite file by digest.
 
 ## What it refuses
 
@@ -22,9 +26,9 @@ Before anything is uploaded:
   version is not the running build's, or whose format version this build does not write. An index
   built by another build would hold card offsets and cluster ids this build's file builder and
   pages do not agree with.
-* **Files that are not the manifest's** (:class:`SearchIndexFilesDamaged`): an object whose size or
-  digest is not the one the manifest records, or that does not decompress to the SQLite file the
-  manifest records. **This is the only check of the SQLite file's digest** (the PM's ruling Q3 of
+* **Files that are not the manifest's** (:class:`SearchIndexFilesDamaged`): an object, of either half,
+  whose size or digest is not the one the manifest records, or that does not decompress to the SQLite
+  file the manifest records for that half. **This is the only check of the SQLite file's digest** (the PM's ruling Q3 of
   2026-12-19, ADR-0019 (c) 3): the function checks the object's digest, and so reads the very bytes
   this one decompressed, and does not spend a second of a student's wait on hashing the file again.
 
@@ -382,6 +386,10 @@ class PublishedSearchIndex:
 
     allowed_shrink: AllowedShrink | None = None
     """What `--allow-shrink` let through, or `None` for a publish the guard passed by itself."""
+
+    card_object_key: str | None = None
+    """The card half's object, written after the search half's and before the manifest; `None` before
+    format 5 (`v1-e39-t35`)."""
 
 
 CHECKED_AGAINST_NAME: Final = "checked-against.json"
@@ -804,6 +812,7 @@ class SearchIndexPublishService:
             pointer=pointer,
             replaced=replaced,
             allowed_shrink=allowed,
+            card_object_key=pointer.card_object_key,
         )
 
 

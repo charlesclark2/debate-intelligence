@@ -235,7 +235,12 @@ def publish_summary(published: PublishedSearchIndex) -> dict[str, JsonValue]:
     allowed = published.allowed_shrink
     return {
         "index_id": published.index_id,
-        "written": [published.object_key, published.manifest_key, published.pointer_key],
+        "written": [
+            published.object_key,
+            *([published.card_object_key] if published.card_object_key is not None else []),
+            published.manifest_key,
+            published.pointer_key,
+        ],
         "pointer": published.pointer.model_dump(mode="json"),
         "replaced": published.replaced,
         "allowed_shrink": None

@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml`](../../plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml) |
 | Epic / release | `v1-e39-evidence-search-pilot` / `v1.7` |
 | Branch | `task/v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows` |
-| Session status | IN PROGRESS: format 5 built and documented; the real-index proof waits for a quiet window (Q12) <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: format 5 built, proved on dev's index and documented; ac3 is the operator's after the merge, so the Goal stays InProgress <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -983,25 +983,119 @@ for rate in GROWTH.values():
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-first-searchs-wait-stays-under-8-s` | Not started | The proposal waits for the PM's ruling; the spec forbids code before it |
+| `the-first-searchs-wait-stays-under-8-s` | Done | Format 5 (the PM's Q2 A, with the search and card halves), built test-first. Its criterion passes: `uv run pytest packages/debate_api/tests packages/debate_core/tests -k "index_holder or cold or first_search or search_index"` → **486 passed** in 73.09 s (2026-12-21) |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1, the proposal weighs threads, a smaller index and a split index with figures on today's index, says where each crosses 8 s, and is ruled on before any code | Proposal written; **waits for the ruling** | [The proposal](#proposal-before-building), measured on `ff205f4a3c8344b2` on 2026-12-21 |
-| ac2, the ruled change built by tests shown failing first; ADR-0019 (c) 7 says what the holder does | NOT RUN | Waits for the ruling |
-| ac3, the wait with the cold start on dev's function after the deploy, under 8 s, with the size at which it crosses (operator records) | NOT RUN | Waits for the build, the merge, the deploys and a Wednesday run |
-| Node: index load tests pass | NOT RUN | Nothing built yet |
+| ac1, the proposal weighs threads, a smaller index and a split index with figures on today's index, says where each crosses 8 s, and is ruled on before any code | **PASS** | [The proposal](#proposal-before-building) (commit `ae39237`), measured on `ff205f4a3c8344b2`; ruled Q1 to Q9 on 2026-12-21 ([rulings](#the-pms-rulings-of-2026-12-21)), before the first line of code (`2f4d7e1`) |
+| ac2, the ruled change built by tests shown failing first, with the index's integrity checks and the search's results as ruled; ADR-0019 (c) 7 says what the holder does | **PASS** | [Red, then green](#built-test-first); 21 of 21 planted breaks caught; [the proof on dev's index](#format-5-measured-on-devs-index-2026-12-22): 798 searches, 81,944 cards, 678,171 occurrences the same; ADR-0019 (c) 7 corrected (`d734a84`, figures `f981830`) |
+| ac3, the first search's wait with the cold start on dev's function after the deploy, recorded beside t32's and t33's, under 8 s, with the size at which it crosses (operator records) | **NOT RUN** | Only after this branch merges: `v1-e39-t37`'s apply on dev, Wednesday's format 4 round and the Q3 gate, then the function and the run image deployed and a Wednesday run ([follow-ups](#operator-follow-ups)). No session can close it |
+| Node: index load tests pass | **PASS** | 486 passed (above) |
+
+**The Goal stays InProgress:** ac3 is the operator's, after the merge.
+
+### Built test-first
+
+* **Red** against the skeleton (`2f4d7e1`, format 5's names with format 4's behaviour):
+  `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest <the new and changed tests>` →
+  **52 failed, 49 passed, 17 errors** in 7.75 s. The round script's new line (`d734a84`), the same way:
+  **7 failed, 10 passed**.
+* **Green:** the same tests, all passing (656 in the targeted runs); the plan node's criterion, 486 passed.
+* **Planted breaks:** 21, one at a time, each file restored byte for byte. All caught:
+
+| Break | First failure |
+|---|---|
+| publish checks only the search half's object | `test_search_index_publish_refuses_a_card_object_the_manifest_does_not_record` |
+| publish puts the search object's digest in the pointer's card field | `test_search_index_publish_writes_the_object_then_the_manifest_then_the_pointer` |
+| a manifest's card half is not tied to format 5 | `test_a_manifest_records_a_card_half_from_format_five_and_never_before` |
+| a pointer's card half is not tied to format 5 | `test_a_pointer_names_a_card_half_from_format_five_and_never_before` |
+| compact spans step from the last end, not the last start | `test_compact_spans_read_back_to_the_same_spans_in_the_same_order` |
+| the holder never checks an object's digest | `test_a_card_object_forged_to_its_sizes_is_refused_by_its_digest_alone` (added in `4728688`: on the first pass nothing caught it, because every tampered object also changed size) |
+| a failed card half is fetched again at once | `test_a_failed_card_half_is_tried_again_after_the_recheck_interval_and_not_before` |
+| a refused card half's file is left in the directory | `test_a_card_half_of_another_index_is_refused` |
+| a pointer's card key is not checked | `test_a_pointer_whose_card_half_is_not_its_manifests_is_refused_before_anything_loads` |
+| the manifest's card digests are not compared with the pointer's | the same, its other case |
+| the reader attaches a card half the search half does not record | `test_the_reader_refuses_the_card_half_of_another_index` |
+| the reader attaches any SQLite file as a card half | `test_the_reader_refuses_a_file_that_is_not_a_card_half_as_one` |
+| format 5 reads provenance past the limit | `test_a_format_five_pair_answers_every_search_card_and_occurrence_as_format_four_does` |
+| the writer lets a source's rows disagree | `test_the_writer_refuses_rows_of_one_source_that_a_shared_row_would_change` |
+| the writer lets provenance past the limit through | the same, its other case |
+| the writer stores any read-aloud text | `test_the_writer_refuses_a_read_aloud_text_its_spans_do_not_give` |
+| the search half records another card half's digest | `test_the_search_half_records_the_card_halfs_sha256_so_its_id_names_the_pair` |
+| a sources row is keyed by digest and disclosure alone | `test_the_writer_writes_format_five_as_a_search_half_and_a_card_half_beside_it`, at an assertion (it first crashed on a NOT NULL constraint, which is not a catch; the test now compares the rows) |
+| a card without its card half says the search is unavailable | `test_a_card_page_without_its_card_half_answers_503_and_says_the_search_still_works` |
+| the storage warning counts the search half alone | `test_index_stage_warns_past_each_of_adr_0019s_lines` |
+| the prune plans around a pointer whose card object is not listed | `test_a_format_five_pointer_whose_card_object_is_not_listed_is_refused` |
+
+### Checks before the report
+
+Run on 2026-12-22 at HEAD after the measured figures went in:
+
+| Check | Command | Result |
+|---|---|---|
+| The two SQLite 3.40 replays, in the function's base image | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests/integrations/local/test_search_index_sqlite_features.py packages/debate_core/tests/integrations/local/test_search_index_reader_sqlite_features.py -m slow -n 0` | **2 passed** in 13.84 s (image pulled 2026-12-22, created 2026-12-18) |
+| Format | `uv run ruff format --check .` | 2,450 files already formatted |
+| Lint | `uv run ruff check .` | All checks passed |
+| Types, whole project as CI | `uv run --frozen pyright` | 0 errors, 0 warnings |
+| Import contracts | `uv run lint-imports` | 23 kept, 0 broken |
+| Thin handlers | `uv run python scripts/check_thin_handlers.py` | OK, 79 handlers within 25 statements |
+| Specs | `uv run scripts/validate_specs.py` | OK: 764 files, 42 epics, 699 tasks, 23 releases |
+| Command blocks | `uv run scripts/check_command_blocks.py --base origin/dev` | OK, 799 blocks in 315 files |
+| Links | `uv run scripts/check_links.py` | OK, 4,505 links and anchors in 798 files |
+| The whole affected set | `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | {AFFECTED} |
 
 ## Files changed
 
-* `docs/session-reports/v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.md`:
-  this proposal. No code, test, spec or other document has changed.
+* **Format 5, `debate_core`:** the domain's card-half names, manifest and pointer fields and compact spans
+  (`domain/search_index.py`); the writer (`integrations/local/search_index.py`), the reader with
+  `attach_cards` (`search_index_reader.py`) and the object codec (`search_index_object.py`); the holder's
+  card half on demand and `CardHalfUnavailable` (`application/search_index_holder.py`); build, publish,
+  refresh and prune carrying the pair; the ports; `testing/search_index.py` (the published pair the tests
+  share) and `testing/search_index_proof.py` (the proof, as a library).
+* **The API:** `search_pages.py` and `download.py` refuse a card page, copy or download without its card
+  half (503), and never a search.
+* **The CLI:** `tub_index.py` reports both halves.
+* **Scripts:** `scripts/search_index_format_five_proof.py` (new: the proof, repeatable on a real index);
+  `scripts/first_search_wait.py` (the size at which 8 s is reached).
+* **Tests:** new `test_search_index_format_five.py`, `test_search_index_holder_card_half.py`,
+  `test_card_half_refusal.py`, `tests/scripts/test_search_index_format_five_proof.py`; the SQLite 3.40
+  pins, the holder, publish, prune, stage, build and API tests changed for the pair; the smoke test
+  builds, publishes and prunes a pair.
+* **Docs:** ADR-0019 (c) 1, 2, 3 and 6 amended, (c) 7 corrected; `docs/runbooks/evidence-search.md`
+  ("Moving the index to format 5": `v1-e39-t37`'s storage check and format 4's round with the Q3 gate
+  first, then the function, then the run image); the cloud-run, scheduled-sync and removal runbooks;
+  `docs/data/search-index.md` (format 5's two halves and the measured sizes), the manifest schema,
+  `docs/data/evidence-search-pilot.md`, `docs/architecture/evidence-store-layout.md`,
+  `docs/guides/search-index.md`.
+* **The spec:** `constraints.packages` widened (Q8 A); the Goal's phase.
+* **This report.**
 
 ## Deviations from the spec
 
-None so far.
+* **`constraints.packages` widened** by `debate_core.testing`, `tests/architecture` and `tests/scripts`:
+  the PM's ruling Q8 A, written into the spec with its comment.
+* **The search half holds every occurrence and source**, not only each document's representative, as the
+  proposal had it: a search under the suppression list counts every occurrence
+  ([the correction](#a-correction-found-while-planning-the-build)). It cost about 18 MB of SQLite and one
+  day of the proposal's margin, which the measurement confirms.
+* **A `sources` row is one source, disclosure and snapshot** with its provenance, keyed by every column
+  its rows share (`_SOURCE_KEY`), not by digest and disclosure alone: the parsed store gives a camp file
+  one row per release with no disclosure, and a disclosure's rows may carry other last snapshots.
+* **The compact spans name a heading `G`**, because `H` is a highlight.
+* **FTS5's integrity check runs on a full-content copy** in the tests: format 5's content is a view that
+  leaves cite and read-aloud empty, so the check compares the index with a copy holding every column
+  (`test_search_index_full_text_index_is_the_one_its_full_content_builds`).
+* **`ReaderStatements.count` is `result_count`**, since a `NamedTuple` field named `count` hides
+  `tuple.count`.
+* **The prune requires a format 5 pointer's card object in the listing** (`POINTER_NOT_IN_LISTING`
+  otherwise), and publish returns the card object's key it wrote.
+* **`scripts/first_search_wait.py` also prints the size at which 8 s is reached**, with its old 1.7 GB
+  line kept: accepted by the PM on 2026-12-21.
+* **Two runbook queries corrected on the way:** the removal check, which needs `sources` on format 5, and
+  the Logs Insights load filter, which would also have matched the card half's line.
+* **The copy of the index outlived Q9's ruling** by 2.5 hours ([the copy](#the-copy-that-outlived-q9)).
 
 ## Decisions and assumptions
 
@@ -1022,8 +1116,13 @@ measured: the session had put the delete block in the same message, so it was fe
 **Done, 2026-12-22T04:32:05Z:** the proposal's copy deleted, 2.5 hours after Q9's ruling
 ([the copy](#the-copy-that-outlived-q9)).
 
-**Waiting for a quiet window (Q12):** the proof on dev's real index and the Lambda image pull, then the
-proof's copy deleted in the same sitting.
+**Done, 2026-12-22, in a quiet window (Q12):** dev's index fetched again and the proof run on it
+([the measurement](#format-5-measured-on-devs-index-2026-12-22)). The proof's copy (about 4 GB) was
+deleted in the same sitting at **2026-12-22T06:05:05Z**, after the proof had exited 0; `ls` then reported
+`No such file or directory`. No copy of the index remains on the Mac.
+
+**Done, 2026-12-22:** the Lambda base image pulled, `public.ecr.aws/lambda/python:3.12`, arm64, created
+2026-12-18T06:40:50Z, digest `sha256:ac81fb445707cc12a7779355c6665683dbe1b52df528b67d87965cce11726fc1`.
 
 ## Follow-up work
 

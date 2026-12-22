@@ -128,12 +128,20 @@ page, copy or download, and refuses that request, never a search, when it cannot
 ([ADR-0019](../adr/0019-student-search-pilot-stack-sign-in-and-hosting.md) (c) 3).
 
 **Sizes, on dev's index of 2026-12-16** (1,349,345,280 SQLite bytes and 411,339,470 zstd bytes as
-format 4), estimated in the proposal from layouts made of the published file: the search half about
-528 MB of SQLite and 370 MB of zstd, the card half about 111 MB and 57 MB. The SQLite of both together
-is under half of format 4's; the objects together are about format 4's, because compressed rows do not
-compress again. A first search decodes and writes the search half alone, so its load follows the
-search half's SQLite bytes, not the object's: about 5.0 s with the cold start, against format 4's
-estimated 7.6 s.
+format 4), measured on 2026-12-22 by building format 5 from it with
+[`scripts/search_index_format_five_proof.py`](../../scripts/search_index_format_five_proof.py):
+
+| File | SQLite bytes | zstd bytes |
+|---|---:|---:|
+| Search half | 528,052,224 | 360,643,953 |
+| Card half | 107,184,128 | 49,848,714 |
+| Both | 635,236,352 | 410,492,667 |
+
+The SQLite of both together is 47% of format 4's; the objects together are about format 4's, because
+compressed rows do not compress again. A first search decodes and writes the search half alone, so its
+load follows the search half's SQLite bytes, not the object's: about 5.0 s with the cold start by
+`v1-e39-t33`'s estimate, against format 4's estimated 7.6 s. The same run answered all 798 searches,
+81,944 cards and 678,171 occurrences exactly as the published file does.
 
 ## The schema, format version 4
 

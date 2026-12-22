@@ -304,7 +304,7 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    **2,800,000,000 SQLite bytes, both halves together**: three of that are 8.4 GB, 78% of 10,240 MB.
    **The figure relies on `v1-e39-t37`'s apply:** against 4,096 MB it would be past the storage itself,
    so format 5's function is deployed to an environment only after `v1-e39-t37` is applied there (the
-   PM's order of 2026-12-21). The 8 s line in 7 comes long before it, at about 1.45 GB of format 5.
+   PM's order of 2026-12-21). The 8 s line in 7 comes long before it, at about 1.44 GB of format 5.
 7. **Expected cold start.** Lambda caps one execution environment at 625 Mbps, about 78 MB/s.
    - **A request to a new environment:** about 1 to 2 s to start Python, FastAPI and the adapter.
    - **The first search on that environment:** a further 2 to 4 s to download 110 to 220 MB at
@@ -325,11 +325,15 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    on one chunk of the object at a time, in one thread: it waits for the bucket's next chunk, adds it to
    the object's sha256, decompresses it and writes it to the file, and only then reads the next. Nothing
    overlaps, and the SQLite file is not hashed (3). Since format 5 a first search waits for the search
-   half alone; the card half's load, about 0.6 s on today's index, falls on an environment's first card
-   page, copy or download instead. Today's index, 1.35 GB as format 4, is estimated at about 5.0 s with
-   the cold start as format 5, and to cross 8 s at about 3.05 GB of format 4's layout, about 1.45 GB of
-   format 5 (both halves), around 2027-06-21 at 64 MB a week. The size that must stay under 8 s is
-   3.04 GB, reached around 2027-06-20, after the national tournament, when disclosure stops (ruling Q1).
+   half alone; the card half's load, about 0.4 to 0.6 s on today's index, falls on an environment's
+   first card page, copy or download instead. Format 5 was built from dev's index of 2026-12-16 on
+   2026-12-22 (1.35 GB as format 4): a search half of 528,052,224 SQLite and 360,643,953 zstd bytes and a
+   card half of 107,184,128 and 49,848,714. By `v1-e39-t33`'s estimate on those sizes the first search
+   waits about 5.0 s with the cold start, and crosses 8 s at about 3.06 GB of format 4's layout, about
+   1.44 GB of format 5 (both halves), around 2027-06-21 at 64 MB a week (2027-05-15 at 80). The size
+   that must stay under 8 s is 3.04 GB, reached around 2027-06-20, after the national tournament, when
+   disclosure stops (ruling Q1): there the estimate is 7.97 s, a margin of one day and 0.03 s, which
+   only dev's format 5 round can confirm.
    Row compression makes the search half's object larger and its work smaller, so it is faster only
    while the bucket delivers more than about 108 MB/s to one environment: format 4's round on dev
    measures that before format 5 is published (ruling Q3). Threads are not added (ruling Q4) unless

@@ -387,6 +387,49 @@ Run on the Mac against the published file, read-only:
   different**, on b3 and on b3 compressed by row.
 * **Spans:** b4's compact spans decoded back to the stored JSON: **81,944 the same, 0 different.**
 
+### Format 5 measured on dev's index, 2026-12-22
+
+The operator fetched dev's index again in a quiet window (no `v1-e40-t16` step and no pytest job
+running) and ran the finished code's proof on it:
+`scripts/search_index_format_five_proof.py`, which builds format 5 with the repository's own writer and
+compares it with the published file. The index was `ff205f4a3c8344b2`, format 3, `.gz`, with both
+digests matching the pointer. The proof took 235.5 s (192.4 s user, 32.5 s system) and exited 0.
+
+* **Nothing a student sees changes:** 798 searches, 81,944 cards and 678,171 occurrences, all the same,
+  0 different (197,139 rows compared).
+* **Sizes:**
+
+| File | SQLite bytes | zstd bytes | Decode CPU (s), one run |
+|---|---:|---:|---:|
+| Published, as format 4 | 1,349,345,280 | 411,339,470 | 2.700 |
+| Search half | 528,052,224 | 360,643,953 | 0.940 |
+| Card half | 107,184,128 | 49,848,714 | 0.126 |
+
+The decode times are one run each, under `process_time`, and the published file's 2.700 s is twice the
+proposal's three-run median of 1.340 s for the same object. So each half's unzstd is scaled by its ratio
+to format 4's **in the same run**: the search half's 0.348 matches the proposal's 0.342 for its search
+half. The card half's 0.047 is half its proposal ratio, so the card half is given as a range.
+
+**By `v1-e39-t33`'s estimate on these sizes** ([model.py](#the-measurement-scripts), with 2.700 s as the
+decode baseline):
+
+| | Read and sha256 | unzstd | Writes | Load | First search | With the cold start | 8 s at | Date, 64 / 80 MB a week |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Format 4 | 1.08 | 2.32 | 1.53 | 5.02 | 5.32 | 7.60 | 1.46 GB | 2026-12-29 / 12-26 |
+| **Format 5, search half** | 0.95 | 0.81 | 0.60 | **2.44** | 2.74 | **5.02** | **3.057 GB** | **2027-06-21** / 05-15 |
+| Format 5, card half, on demand | 0.13 | 0.11 to 0.22 | 0.12 | 0.44 to 0.55 | | | | |
+
+"8 s at" is in today's layout, as the weekly run reports it; in format 5's own bytes it is about
+1.44 GB, both halves together.
+
+**Against Q1:** the crossing is 3.057 GB, against 3.04 GB at 2027-06-20, so it is **not before
+2027-06-20**, and the PM's condition for going back with Q4's threads before the report is not met. The
+margin is what the proposal estimated: about 17 MB, one day at 64 MB a week, and 0.03 s (7.97 s at
+3.04 GB). It is an estimate on measured sizes, not a measured wait. Only dev's format 5 round (ac3)
+measures the wait. **Q4's conditions stand as ruled:** threads come back if that round is over 8 s, or if
+the index grows at 80 MB a week, which would put the crossing at 2027-05-15. With threads at the measured
+5% the crossing would be 3.22 GB (2027-07-09), and at t33's optimistic 14% it would be 3.55 GB (2027-08-15).
+
 ### The measurement scripts
 
 Run with the worktree's `.venv/bin/python -I`, each under `scripts/hard_stop.py 115`, from a scratch folder

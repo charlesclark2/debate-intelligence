@@ -1822,6 +1822,53 @@ def test_a_recording_at_one_effort_never_overwrites_the_answers_given_at_another
     )
 
 
+@pytest.mark.parametrize(
+    ("where", "named"),
+    [("prompt_routes", "card.select"), ("routes", "complex_reasoning")],
+)
+def test_a_recording_on_a_claude_route_that_names_no_effort_is_refused_before_a_router_is_built(
+    where: str,
+    named: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The models' own defaults differ (Sonnet 5.5's is high, Sonnet 5.6's medium), and a recording left
+    to one says nowhere which effort it measured (v1-e09-t36)."""
+    world = build_invented_world(tmp_path)
+    source = (
+        _hybrid_routing(tmp_path)
+        if where == "prompt_routes"
+        else REPO_ROOT / "config" / "candidate_routing.claude-5-5.yaml"
+    )
+    document = yaml.safe_load(source.read_text(encoding="utf-8"))
+    del document[where][named]["effort"]
+    folder = tmp_path / "no-effort-routing"
+    folder.mkdir()
+    routing_file = folder / "routing.yaml"
+    routing_file.write_text(yaml.safe_dump(document), encoding="utf-8")
+    shutil.copyfile(REPO_ROOT / "config" / "model_pricing.yaml", folder / "model_pricing.yaml")
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    code = harness.main(
+        world.cli_arguments(
+            "--split",
+            "all",
+            "--routing-file",
+            str(routing_file),
+            "--cassettes",
+            str(tmp_path / "new-root"),
+            "--model-mode",
+            "record",
+            "--max-cost",
+            "1",
+        )
+    )
+
+    assert code == 2
+    assert f"{named} is recorded on {SONNET_5_5} with no effort named" in capsys.readouterr().err
+
+
 def test_a_replay_refuses_answers_given_at_another_effort_than_its_route_s(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

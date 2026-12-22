@@ -1,0 +1,72 @@
+# Candidate routing for measuring card.select on Claude Sonnet 5.6
+# (v1-e09-t36-card-select-measured-on-sonnet-5-6). It is config/model_routing.dev.yaml with one line
+# changed, card.select's model: card.markup, the repairs that follow it and every other class stay on
+# dev's routes, so a comparison with dev's Sonnet 5.5 differs in the selection model and its effort
+# alone. test_routing_policy.py holds it to dev's file.
+#
+# Not an environment's routing file: no profile names it, and its name matches no
+# `model_routing.*.yaml` glob, so the build does not bundle it and the eval gate does not watch it. It
+# sits beside config/model_pricing.yaml because a run prices its calls from the pricing file beside its
+# routing file. An evaluation reads it by name:
+#
+#   uv run scripts/run_card_span_eval.py --routing-file config/candidate_routing.claude-5-6.yaml \
+#     --model-mode record --max-cost 2 --cassettes <a root of its own> --split dev
+#
+# Effort is always named. Sonnet 5.6's own default is medium where Sonnet 5.5's is high
+# (https://platform.claude.com/docs/en/build-with-claude/effort, read 2026-12-21), so a route that
+# left it out would measure another effort than dev's; the runner refuses to record one. This file is
+# the high arm. The medium arm is a copy outside the checkout with `effort: medium`, the pricing file
+# beside it; the commands are in docs/session-reports/v1-e09-t36-card-select-measured-on-sonnet-5-6.md.
+#
+# The adapter names no fallback model, so an answer the model declines is repaired on the same route or
+# the card is refused; no other model answers in its place.
+# Sonnet 5.6 always thinks, and its thinking counts toward max_tokens; 16384 is dev's limit, unchanged.
+
+version: 1
+
+routes:
+  complex_reasoning:
+    provider: bedrock
+    model_id: anthropic.claude-sonnet-4-6
+    inference_profile: us.anthropic.claude-sonnet-4-6
+    region: us-east-1
+    max_tokens: 16384
+    timeout_seconds: 600
+
+  high_volume:
+    provider: bedrock
+    model_id: anthropic.claude-haiku-4-5-20251001-v1:0
+    inference_profile: us.anthropic.claude-haiku-4-5-20251001-v1:0
+    region: us-east-1
+    max_tokens: 2048
+    timeout_seconds: 60
+
+  deep_audit:
+    provider: bedrock
+    model_id: anthropic.claude-sonnet-4-6
+    inference_profile: us.anthropic.claude-sonnet-4-6
+    region: us-east-1
+    max_tokens: 16384
+    timeout_seconds: 600
+
+  embeddings:
+    provider: bedrock
+    model_id: amazon.titan-embed-text-v2:0
+    region: us-east-1
+    timeout_seconds: 30
+
+  rerank:
+    provider: bedrock
+    model_id: cohere.rerank-v3-5:0
+    region: us-east-1
+    timeout_seconds: 30
+
+# card.select on the first-party Claude API, dev's route but for the model. A card.select repair goes on
+# this route too, as every repair goes on the route of the call it repairs (v1-e09-t16).
+prompt_routes:
+  card.select:
+    provider: anthropic_api
+    model_id: claude-sonnet-5-6
+    max_tokens: 16384
+    timeout_seconds: 600
+    effort: high

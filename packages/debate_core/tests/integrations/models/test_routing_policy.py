@@ -22,9 +22,19 @@ import pytest
 
 from debate_core.application.ports.model_router import RoutingConfigError
 from debate_core.application.settings import ConfigurationError, find_repository_root, load_settings
-from debate_core.domain.model_contracts import Effort, ModelParams, ModelProvider, ResolvedRoute, TaskClass
+from debate_core.application.structured_output import repair_prompt
+from debate_core.domain.model_contracts import (
+    Effort,
+    ModelParams,
+    ModelPrompt,
+    ModelProvider,
+    RenderedPrompt,
+    ResolvedRoute,
+    TaskClass,
+)
+from debate_core.evidence.selection_contract import CardSelection
 from debate_core.integrations.models import ROUTING_SCHEMA_VERSION, ModelRoute, RoutingPolicy
-from debate_core.integrations.models.routing_policy import DEFAULT_MAX_ATTEMPTS
+from debate_core.integrations.models.routing_policy import DEFAULT_MAX_ATTEMPTS, routed_prompt_id
 from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing
 
 REPOSITORY_ROOT = find_repository_root(Path(__file__).parent)
@@ -890,3 +900,63 @@ def test_the_candidate_file_keeps_dev_for_everything_else_and_leaves_dev_on_4_x(
         "candidate_routing" not in path.read_text(encoding="utf-8")
         for path in sorted((REPOSITORY_ROOT / "config" / "profiles").glob("*.toml"))
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# card.select on Sonnet 5.6 (v1-e09-t36)
+# ---------------------------------------------------------------------------------------------
+
+SONNET_5_6_ROUTING_FILE = Path("config") / "candidate_routing.claude-5-6.yaml"
+"""Dev's routing file with card.select's model changed, read by name as the 5.5 file is."""
+
+
+@pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
+def test_the_sonnet_5_6_file_sends_card_select_and_its_repair_to_it_at_a_named_effort() -> None:
+    assert REPOSITORY_ROOT is not None
+    policy = RoutingPolicy.load(REPOSITORY_ROOT / SONNET_5_6_ROUTING_FILE)
+
+    def sent_to(prompt: ModelPrompt) -> ResolvedRoute:
+        routed = routed_prompt_id(prompt, policy.prompt_routes.keys())
+        return policy.for_prompt(routed).resolve(TaskClass.COMPLEX_REASONING)
+
+    for version in ("1.2.0", "1.4.0"):
+        select = ModelPrompt(prompt_id="card.select", prompt_version=version)
+        repair = repair_prompt(select, RenderedPrompt(user="the request"), CardSelection, ())
+        for prompt in (select, repair):
+            route = sent_to(prompt)
+            assert (route.provider, route.model_id, route.max_tokens, route.effort) == (
+                ModelProvider.ANTHROPIC_API,
+                "claude-sonnet-5-6",
+                16384,
+                Effort.HIGH,
+            ), (prompt.prompt_id, version)
+
+
+@pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
+def test_the_sonnet_5_6_file_is_devs_but_for_card_selects_model() -> None:
+    """Every other call goes where dev sends it: card.markup and its repair stay on Sonnet 4.6. The effort
+    is left out of the comparison because the measurement may move dev's."""
+    assert REPOSITORY_ROOT is not None
+    development = RoutingPolicy.load(REPOSITORY_ROOT / "config" / "model_routing.dev.yaml")
+    candidate = RoutingPolicy.load(REPOSITORY_ROOT / SONNET_5_6_ROUTING_FILE)
+
+    assert candidate.routes == development.routes
+    assert set(candidate.prompt_routes) == set(development.prompt_routes) == {"card.select"}
+    measured = {"model_id", "effort"}
+    assert candidate.prompt_routes["card.select"].model_dump(exclude=measured) == (
+        development.prompt_routes["card.select"].model_dump(exclude=measured)
+    )
+    markup = candidate.for_prompt("card.markup").resolve(TaskClass.COMPLEX_REASONING)
+    assert markup.model_id == "anthropic.claude-sonnet-4-6"
+
+
+@pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
+def test_the_sonnet_5_6_file_is_no_environments_and_every_model_in_it_is_priced() -> None:
+    assert REPOSITORY_ROOT is not None
+    path = REPOSITORY_ROOT / SONNET_5_6_ROUTING_FILE
+    policy = RoutingPolicy.load(path)
+    pricing = ModelPricing.load(path.parent / PRICING_FILE_NAME)
+
+    assert not fnmatch.fnmatch(path.name, "model_routing.*.yaml")
+    routed = {route.model_id for route in (*policy.routes.values(), *policy.prompt_routes.values())}
+    assert [model_id for model_id in sorted(routed) if pricing.price_for(model_id) is None] == []

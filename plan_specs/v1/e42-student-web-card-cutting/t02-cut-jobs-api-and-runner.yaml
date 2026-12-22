@@ -128,7 +128,7 @@ spec:
         DOI a page gives can send it to a host other than api.crossref.org, and that it follows no
         redirect.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

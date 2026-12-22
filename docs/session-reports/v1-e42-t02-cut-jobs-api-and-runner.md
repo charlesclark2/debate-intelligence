@@ -20,7 +20,8 @@ worker; `t08` tests the deployed function's own environment.
 
 **The whole test selection was left to CI, which must be green before the merge.** A new field in
 `settings.py`, which the root `conftest.py` imports, makes the affected set the whole selection, as do the
-worker's `pyproject.toml` and `uv.lock`. @@RUNSUMMARY@@
+worker's `pyproject.toml` and `uv.lock`. Ruling 16's runs
+all passed at the last code change: [the runs](#the-runs-under-ruling-16).
 
 One thing to check: two of the six refused hosts rest on my memory, not on the repository
 ([the list](#the-hosts-a-web-cut-refuses-ruling-9)).
@@ -328,7 +329,7 @@ All sixteen questions were ruled as recommended, with conditions. The conditions
 
 | Node | Status | Notes |
 |---|---|---|
-| `cut-jobs-api-and-runner` | PASS | The node's command: @@NODE@@ |
+| `cut-jobs-api-and-runner` | PASS | The node's command: `uv run pytest packages/debate_api/tests packages/debate_workers/tests -k cut_job` → 168 passed |
 
 ## Acceptance criteria
 
@@ -360,7 +361,7 @@ Each group was first run against code that refuses nothing.
 | The fetcher's address check ignored | 10 failed, 30 passed | 40 passed |
 | `/cut` open to any signed-in user | 20 failed, 427 passed | 447 passed |
 
-A further 14 single changes were each made and undone. Twelve were caught at once. Two were not, and both
+A further 16 single changes were each made and undone. Fourteen were caught at once. Two were not, and both
 were gaps in my tests:
 
 * A second delivery that ran the job again passed, because the stand-in failed before the spending. It now
@@ -370,14 +371,34 @@ were gaps in my tests:
 
 ### The runs under ruling 16
 
-After the last code change (`100e28c`), rebased onto `origin/dev` at `5e88f50`:
+After the last code change (`44537c5`), rebased onto `origin/dev` at `6443216`, each to the end under
+`hard_stop.py 600`:
 
-@@RUNS@@
+| Run | Result |
+|---|---|
+| `packages/debate_workers/tests` and `packages/debate_api/tests`, whole | 1,397 passed |
+| `debate_core` and `debate_cli`: the 167 files covering the change, in two halves | 2,710 and 3,112 passed |
+| `tests/`: 135 files, the always-run group and all of `tests/architecture` among them | 4,370 passed |
+| The slow tests of all these files (`scripts/ci_slow_tests.py`) | 42 passed |
+
+Earlier tries found two things, both now fixed:
+
+* **The race test failed once in 5,822.** Four deliveries at once gave the job to two. The fault was in the
+  stand-in: moto checks a condition and then writes, with nothing held between, where DynamoDB does both as
+  one step for an item. The test now sends moto one whole request at a time, in the worst order. It passed
+  150 repeats, and a claim that reads first and writes second fails it.
+* **`test_exposure.py` did not know the two new routes.** It does now, and a new test holds that no answer
+  about a cut job may be stored by a browser, open or closed. Taking the header off `/cut` fails both.
+
+The 167 files as one run were stopped at 600 seconds with 97% done and nothing failed, so they were split.
+The few slow tests CI leaves to validate-dev were left out here too.
 
 The files were chosen by the affected-tests script with `settings.py` and the package files left out, plus
 every test file that names the HTTP settings, a profile or `config show`.
 
-Other checks, whole project: @@CHECKS@@
+Other checks, whole project: `ruff check`, `ruff format --check`, `pyright` (0 errors), `lint-imports` (24 kept,
+0 broken), `check_thin_handlers.py`, `validate_specs.py`, `docs_index.py --check-descriptions`,
+`check_links.py` and `check_command_blocks.py` all pass.
 
 ## The places the pipeline fetches from (ac6)
 
@@ -454,7 +475,7 @@ source is the description of `providers.openalex_api_key` in `settings.py`, from
 
 ## Operator follow-ups
 
-None from this task. The Terraform, the image, the keys and the runbook are `v1-e42-t08`'s, and it says
+Confirm the two hosts marked in [the list](#the-hosts-a-web-cut-refuses-ruling-9). Nothing to apply or deploy. The Terraform, the image, the keys and the runbook are `v1-e42-t08`'s, and it says
 first that no step redeploys the tub's function while the search index's format 5 waits for the PM.
 
 ## Follow-up work

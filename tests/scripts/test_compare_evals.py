@@ -974,6 +974,346 @@ def test_a_prod_file_with_no_prompt_route_at_either_end_has_no_prompt_route_sect
     assert "Prompt routes" not in result.summary
 
 
+# A hybrid report: card prompts answered on routes of their own (v1-e09-t30) ------------------------
+
+SELECT_MODEL = "claude-model-select"
+REPAIR_MODEL = "claude-model-repair"
+SELECT_ROUTE: dict[str, Any] = {
+    "provider": "anthropic_api",
+    "model_id": SELECT_MODEL,
+    "max_tokens": 4096,
+    "timeout_seconds": 600,
+    "effort": "high",
+}
+REPAIR_ROUTE = SELECT_ROUTE | {"model_id": REPAIR_MODEL}
+OTHER_SAMPLE = f"{REPORTS}/other-sample.json"
+
+
+def hybrid_report(
+    prompt_routes: dict[str, dict[str, Any]] | None = None,
+    *,
+    answered_by: list[str] | None = None,
+    repaired: tuple[str, ...] = (),
+    **figures: Any,
+) -> dict[str, Any]:
+    """A report as the harness writes one: by default select on its own route and markup on the class's."""
+    routes = {"card.select": SELECT_ROUTE} if prompt_routes is None else prompt_routes
+    report = invented_report(answered_by=answered_by or sorted([MODEL, SELECT_MODEL]), **figures)
+    report["prompt_routes"] = {prompt_id: recorded(route) for prompt_id, route in routes.items()}
+    if repaired:
+        report["run"]["repair_schemas"] = dict.fromkeys(repaired, "0" * 64)
+    return report
+
+
+def hybrid_problems(report: dict[str, Any], prompt_routes: dict[str, dict[str, Any]]) -> list[str]:
+    return ce.match_problems(
+        report,
+        pins=PINS,
+        lock=DIGESTS,
+        route=ROUTE,
+        split_digest=SPLIT_DIGEST,
+        prompt_routes=prompt_routes,
+    )
+
+
+def test_a_hybrid_report_whose_prompt_routes_are_prod_s_matches() -> None:
+    assert hybrid_problems(hybrid_report(), {"card.select": SELECT_ROUTE}) == []
+
+
+def test_a_report_with_every_card_prompt_on_a_route_of_its_own_matches_without_the_class_model() -> None:
+    """No call went to the class's route, so its model is not among the ones that answered."""
+    routes = {"card.select": SELECT_ROUTE, "card.markup": SELECT_ROUTE}
+
+    assert hybrid_problems(hybrid_report(routes, answered_by=[SELECT_MODEL]), routes) == []
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("model_id", "claude-model-other"), ("effort", "medium"), ("max_tokens", 8192), ("temperature", 0.5)],
+)
+def test_a_hybrid_report_of_another_prompt_route_does_not_match_naming_the_prompt_and_field(
+    field: str, value: Any
+) -> None:
+    problems = hybrid_problems(hybrid_report(), {"card.select": SELECT_ROUTE | {field: value}})
+
+    assert any(f"prompt_routes.card.select.{field}" in problem for problem in problems), problems
+
+
+@pytest.mark.parametrize("prompt_id", ["card.select", "card.markup", "model.repair"])
+def test_a_prompt_route_in_the_report_alone_or_in_prod_alone_does_not_match(prompt_id: str) -> None:
+    """Both directions, with one model everywhere, so answered_by cannot be what refuses it."""
+    same_model = SELECT_ROUTE | {"model_id": MODEL}
+    routes = {prompt_id: same_model}
+
+    in_report = hybrid_problems(hybrid_report(routes, answered_by=[MODEL]), {})
+    in_prod = hybrid_problems(hybrid_report({}, answered_by=[MODEL]), routes)
+
+    assert [problem for problem in in_report if f"prompt_routes.{prompt_id}" in problem] == in_report != []
+    assert [problem for problem in in_prod if f"prompt_routes.{prompt_id}" in problem] == in_prod != []
+
+
+def test_a_route_of_its_own_for_a_prompt_the_harness_does_not_run_does_not_match() -> None:
+    report = hybrid_report({"card.select": SELECT_ROUTE, "search.expand": SELECT_ROUTE})
+
+    problems = hybrid_problems(report, {"card.select": SELECT_ROUTE})
+
+    assert any("search.expand" in problem for problem in problems), problems
+
+
+def test_prod_s_route_for_a_prompt_that_is_not_card_selection_s_does_not_touch_the_match() -> None:
+    routes = {"card.select": SELECT_ROUTE, "search.expand": REPAIR_ROUTE}
+
+    assert hybrid_problems(hybrid_report(), routes) == []
+
+
+@pytest.mark.parametrize(
+    "answered_by",
+    [[MODEL], [SELECT_MODEL], sorted([MODEL, SELECT_MODEL, OTHER_MODEL])],
+    ids=["select-s-model-missing", "markup-s-model-missing", "a-third-model"],
+)
+def test_a_hybrid_report_answered_by_other_models_than_its_routes_does_not_match(
+    answered_by: list[str],
+) -> None:
+    problems = hybrid_problems(hybrid_report(answered_by=answered_by), {"card.select": SELECT_ROUTE})
+
+    assert len(problems) == 1, problems
+    assert problems[0].startswith("answered_by")
+
+
+def test_the_repair_s_own_model_may_answer_only_when_the_report_shows_a_repair_sent_there() -> None:
+    """card.markup's repair goes on model.repair's route; card.select's follows card.select (v1-e09-t16)."""
+    routes = {"card.select": SELECT_ROUTE, "model.repair": REPAIR_ROUTE}
+    three = sorted([MODEL, SELECT_MODEL, REPAIR_MODEL])
+
+    def problems(*repaired: str, answered_by: list[str] = three) -> list[str]:
+        return hybrid_problems(hybrid_report(routes, answered_by=answered_by, repaired=repaired), routes)
+
+    assert problems("card.markup") == []
+    assert [problem.split(" ")[0] for problem in problems("card.select")] == ["answered_by"]
+    assert [problem.split(" ")[0] for problem in problems()] == ["answered_by"]
+    assert problems(answered_by=sorted([MODEL, SELECT_MODEL])) == []
+
+
+def test_a_hybrid_recorded_on_another_provider_still_matches() -> None:
+    """The PM's ruling Q3 of 2026-12-21: the provider is shown and recorded, never compared."""
+    elsewhere = SELECT_ROUTE | {"provider": "claude_platform_aws", "region": "us-east-1"}
+
+    assert hybrid_problems(hybrid_report(), {"card.select": elsewhere}) == []
+
+
+def test_the_committed_recordings_of_1_2_0_at_high_match_that_hybrid_and_the_medium_one_does_not() -> None:
+    """The real reports, against the real lock, split and prod route: v1-e09-t16's and v1-e09-t17's."""
+    locked = json.loads((REPO_ROOT / ce.LOCK_FILE).read_text(encoding="utf-8"))["prompts"]
+    prod = yaml.safe_load((REPO_ROOT / ce.PROD_ROUTING_FILE).read_text(encoding="utf-8"))
+    route = {name: prod["routes"]["complex_reasoning"].get(name) for name in ce.ROUTE_FIELDS}
+    select = {"model_id": "claude-sonnet-5-5", "max_tokens": 16384, "effort": "high"}
+    stem = "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5"
+    tail = "+anthropic.claude-sonnet-4-6"
+
+    def problems(name: str) -> list[str]:
+        return ce.match_problems(
+            json.loads((REPO_ROOT / REPORTS / f"{name}.json").read_text(encoding="utf-8")),
+            pins={"card.select": "1.2.0", "card.markup": "1.1.0", "model.repair": "1.0.0"},
+            lock={
+                (p, v): entry["body_sha256"]
+                for p, versions in locked.items()
+                for v, entry in versions.items()
+            },
+            route=route,
+            split_digest=hashlib.sha256((REPO_ROOT / ce.SPLIT_FILE).read_bytes()).hexdigest(),
+            prompt_routes={"card.select": select},
+        )
+
+    for suffix in ("", "__sample-1", "__sample-2", "__sample-3"):
+        assert problems(f"{stem}@high{tail}{suffix}") == []
+    assert [problem.split(" ")[0] for problem in problems(f"{stem}{tail}")] == [
+        "prompt_routes.card.select.effort"
+    ]
+
+
+def with_manifest_routes(text: str, prompt_routes: dict[str, dict[str, Any]], *, under: str) -> str:
+    """The manifest `text`, recording `prompt_routes` under the class `under`."""
+    document = yaml.safe_load(text)
+    document["task_classes"][under]["prompt_routes"] = {
+        prompt_id: {name: route.get(name) for name in ("provider", "model_id", "max_tokens", "effort")}
+        for prompt_id, route in prompt_routes.items()
+    }
+    return yaml.safe_dump(document)
+
+
+def hybrid_promotion(
+    report: dict[str, Any] | None = None, *, prod: dict[str, Any] | None = None, **files: Any
+) -> dict[str, Any]:
+    """A head that gives card.select a route of its own in prod, records it and names a hybrid report."""
+    return tree_files(
+        **{
+            ce.PROD_ROUTING_FILE: with_prompt_routes(prod or {"card.select": SELECT_ROUTE}),
+            ce.PROMOTED_FILE: with_manifest_routes(
+                manifest(report=CANDIDATE), {"card.select": SELECT_ROUTE}, under="complex_reasoning"
+            ),
+            CANDIDATE: report or hybrid_report(held_out=(0.41, 0.31)),
+            **files,
+        }
+    )
+
+
+HYBRID_CHANGES = [ce.PROD_ROUTING_FILE, ce.PROMOTED_FILE, CANDIDATE]
+
+
+def summary_of(result: Any) -> str:
+    return " ".join(result.summary.split())
+
+
+def test_a_promotion_of_a_card_prompt_route_with_its_hybrid_report_passes_naming_the_route() -> None:
+    result = gate(hybrid_promotion(), tree_files(), HYBRID_CHANGES)
+
+    assert result.passed, result.summary
+    summary = summary_of(result)
+    assert f"Candidate: `{CANDIDATE}`, matched." in summary
+    assert (
+        f"card.select 1.0.0 on its own route (anthropic_api `{SELECT_MODEL}` at max_tokens 4096, effort "
+        f"high), card.markup 1.0.0 on `{MODEL}` at max_tokens 4096; main promotes card.select 1.0.0, "
+        f"card.markup 1.0.0 on `{MODEL}`"
+    ) in summary
+
+
+def test_a_promotion_of_a_hybrid_that_regresses_fails_on_the_thresholds_not_the_match() -> None:
+    result = gate(hybrid_promotion(hybrid_report(held_out=(0.50, 0.25))), tree_files(), HYBRID_CHANGES)
+
+    assert not result.passed
+    assert f"Candidate: `{CANDIDATE}`, matched." in summary_of(result)
+    assert "underline_recall on held-out (macro) fell from 0.300 to 0.250" in summary_of(result)
+
+
+def test_a_promotion_of_a_card_prompt_route_naming_a_hybrid_at_another_effort_fails() -> None:
+    report = hybrid_report({"card.select": SELECT_ROUTE | {"effort": "medium"}}, held_out=(0.60, 0.60))
+
+    result = gate(hybrid_promotion(report), tree_files(), HYBRID_CHANGES)
+
+    assert not result.passed
+    assert "prompt_routes.card.select.effort" in summary_of(result)
+
+
+def test_an_unmatched_hybrid_promotion_names_the_committed_hybrid_that_would_match() -> None:
+    head = hybrid_promotion(invented_report(), **{OTHER_SAMPLE: hybrid_report()})
+
+    result = gate(head, tree_files(), HYBRID_CHANGES)
+
+    assert not result.passed
+    assert f"`{OTHER_SAMPLE}` would match" in summary_of(result)
+
+
+def test_the_other_matching_reports_are_listed_with_pass_or_fail_and_leave_the_verdict_alone() -> None:
+    """The PM's ruling Q6 of 2026-12-21: several recordings of one state can differ, so all are shown."""
+    good, bad = hybrid_report(held_out=(0.41, 0.31)), hybrid_report(held_out=(0.41, 0.20))
+
+    passing = gate(hybrid_promotion(good, **{OTHER_SAMPLE: bad}), tree_files(), HYBRID_CHANGES)
+    failing = gate(hybrid_promotion(bad, **{OTHER_SAMPLE: good}), tree_files(), HYBRID_CHANGES)
+
+    assert passing.passed, passing.summary
+    assert f"* `{OTHER_SAMPLE}`: fail (underline_recall on held-out (macro) fell" in summary_of(passing)
+    assert not failing.passed
+    assert f"* `{OTHER_SAMPLE}`: pass" in summary_of(failing)
+    for result in (passing, failing):
+        assert f"`{CURRENT}`: " not in result.summary, "a report of another state is not listed"
+
+
+def test_no_other_matching_report_adds_nothing_and_an_unreadable_one_does_not_change_the_verdict() -> None:
+    alone = gate(hybrid_promotion(), tree_files(), HYBRID_CHANGES)
+    broken = gate(hybrid_promotion(**{OTHER_SAMPLE: "{not json"}), tree_files(), HYBRID_CHANGES)
+
+    assert "Other committed reports" not in alone.summary
+    assert broken.passed, broken.summary
+    assert broken.summary == alone.summary
+
+
+def test_a_provider_other_than_the_recording_s_is_shown_and_does_not_fail_the_promotion() -> None:
+    elsewhere = {"card.select": SELECT_ROUTE | {"provider": "claude_platform_aws", "region": "us-east-1"}}
+    head = hybrid_promotion(prod=elsewhere)
+    head[ce.PROMOTED_FILE] = with_manifest_routes(
+        manifest(report=CANDIDATE), elsewhere, under="complex_reasoning"
+    )
+
+    result = gate(head, tree_files(), HYBRID_CHANGES)
+
+    assert result.passed, result.summary
+    assert (
+        "card.select was recorded on anthropic_api and prod sends it to claude_platform_aws: shown, not "
+        "compared."
+    ) in summary_of(result)
+
+
+def test_a_provider_moved_between_main_and_the_head_is_named_beside_the_prompt_route() -> None:
+    elsewhere = {"card.select": SELECT_ROUTE | {"provider": "claude_platform_aws", "region": "us-east-1"}}
+
+    result = gate(hybrid_promotion(prod=elsewhere), hybrid_promotion(), [ce.PROD_ROUTING_FILE])
+
+    assert "main: the same. Provider: claude_platform_aws; main's: anthropic_api." in summary_of(result)
+
+
+@pytest.mark.parametrize("prompt_id", ["card.select", "card.markup", "model.repair"])
+def test_a_card_prompt_route_the_manifest_does_not_record_fails_the_head(prompt_id: str) -> None:
+    routes = {prompt_id: SELECT_ROUTE}
+    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(routes)})
+
+    result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
+
+    assert not result.passed
+    assert (
+        f"{ce.PROD_ROUTING_FILE} gives {prompt_id} a route of its own that config/promoted.yaml does not "
+        "record"
+    ) in summary_of(result)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("provider", "claude_platform_aws"),
+        ("model_id", "claude-model-other"),
+        ("max_tokens", 8192),
+        ("effort", "medium"),
+    ],
+)
+def test_a_manifest_recording_another_prompt_route_than_prod_s_fails_the_head(field: str, value: Any) -> None:
+    head = hybrid_promotion()
+    head[ce.PROMOTED_FILE] = with_manifest_routes(
+        manifest(report=CANDIDATE),
+        {"card.select": SELECT_ROUTE | {field: value}},
+        under="complex_reasoning",
+    )
+
+    result = gate(head, tree_files(), HYBRID_CHANGES)
+
+    assert not result.passed
+    assert f"card.select's own route: config/promoted.yaml records {field} {value!r}" in summary_of(result)
+
+
+def test_a_recorded_prompt_route_prod_does_not_have_fails_the_head_whatever_the_prompt() -> None:
+    text = with_manifest_routes(manifest(), {"search.expand": SELECT_ROUTE}, under="high_volume")
+
+    result = gate(tree_files(**{ce.PROMOTED_FILE: text}), tree_files(), [ce.PROMOTED_FILE])
+
+    assert not result.passed
+    assert (
+        f"config/promoted.yaml records a route of its own for search.expand, which {ce.PROD_ROUTING_FILE} "
+        "does not give it"
+    ) in summary_of(result)
+
+
+def test_a_prompt_route_recorded_under_a_class_that_does_not_pin_the_prompt_fails_the_head() -> None:
+    head = hybrid_promotion()
+    head[ce.PROMOTED_FILE] = with_manifest_routes(
+        manifest(report=CANDIDATE), {"card.select": SELECT_ROUTE}, under="high_volume"
+    )
+
+    result = gate(head, tree_files(), HYBRID_CHANGES)
+
+    assert not result.passed
+    assert "high_volume records a route of its own for card.select, which it does not pin" in summary_of(
+        result
+    )
+
+
 # The command line, over a real git repository ---------------------------------------------------
 
 

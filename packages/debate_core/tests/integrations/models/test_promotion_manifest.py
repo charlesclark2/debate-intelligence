@@ -295,6 +295,123 @@ def test_each_disagreement_with_the_lock_or_the_routing_file_is_a_problem_naming
     assert named in problems[0]
 
 
+# Prompt routes: a prompt prod gives a route of its own (v1-e09-t30) ------------------------------
+
+SELECT_ROUTE: dict[str, Any] = {
+    "provider": "anthropic_api",
+    "model_id": "claude-model-select",
+    "max_tokens": 4096,
+    "timeout_seconds": 600,
+    "effort": "high",
+}
+RECORDED = INVENTED.replace(
+    "    golden_evaluation:\n",
+    "    prompt_routes:\n"
+    "      card.select:\n"
+    "        provider: anthropic_api\n"
+    "        model_id: claude-model-select\n"
+    "        max_tokens: 4096\n"
+    "        effort: high\n"
+    "    golden_evaluation:\n",
+    1,
+)
+"""INVENTED, with card.select's own route recorded under the class that pins it."""
+
+
+def routing_with(prompt_routes: dict[str, dict[str, Any]]) -> RoutingPolicy:
+    document = invented_routing().model_dump(mode="json")
+    return RoutingPolicy.model_validate(document | {"prompt_routes": prompt_routes})
+
+
+def test_a_manifest_gives_each_recorded_prompt_route_and_none_when_it_records_none() -> None:
+    route = parse(RECORDED).prompt_routes["card.select"]
+
+    assert (route.provider, route.model_id, route.max_tokens, route.effort) == (
+        "anthropic_api",
+        "claude-model-select",
+        4096,
+        "high",
+    )
+    assert dict(parse().prompt_routes) == {}
+
+
+def test_a_manifest_that_records_prod_s_prompt_routes_has_no_problems() -> None:
+    routing = routing_with({"card.select": SELECT_ROUTE})
+
+    assert parse(RECORDED).consistency_problems(lock=invented_lock(), routing=routing) == ()
+
+
+@pytest.mark.parametrize(
+    ("manifest_text", "prompt_routes", "named"),
+    [
+        (INVENTED, {"card.select": SELECT_ROUTE}, ("card.select", "does not record")),
+        (INVENTED, {"search.expand": SELECT_ROUTE}, ("search.expand", "does not record")),
+        (INVENTED, {"cite.choose": SELECT_ROUTE}, ("cite.choose", "does not record")),
+        (RECORDED, {}, ("card.select", "does not give it")),
+        (
+            RECORDED,
+            {"card.select": SELECT_ROUTE | {"provider": "claude_platform_aws", "region": "us-east-1"}},
+            ("card.select", "provider", "claude_platform_aws"),
+        ),
+        (
+            RECORDED,
+            {"card.select": SELECT_ROUTE | {"model_id": "claude-other"}},
+            ("model_id", "claude-other"),
+        ),
+        (RECORDED, {"card.select": SELECT_ROUTE | {"max_tokens": 8192}}, ("max_tokens", "8192")),
+        (RECORDED, {"card.select": SELECT_ROUTE | {"effort": "medium"}}, ("effort", "medium")),
+        (RECORDED, {"card.select": SELECT_ROUTE | {"effort": None}}, ("effort", "None")),
+    ],
+    ids=[
+        "prod-routes-a-card-prompt-the-manifest-does-not-record",
+        "prod-routes-another-prompt-the-manifest-does-not-record",
+        "prod-routes-a-prompt-nothing-pins",
+        "the-manifest-records-a-route-prod-does-not-have",
+        "another-provider",
+        "another-model",
+        "another-max-tokens",
+        "another-effort",
+        "no-effort-in-prod",
+    ],
+)
+def test_each_disagreement_with_prod_s_prompt_routes_is_a_problem_naming_it(
+    manifest_text: str, prompt_routes: dict[str, dict[str, Any]], named: tuple[str, ...]
+) -> None:
+    problems = parse(manifest_text).consistency_problems(
+        lock=invented_lock(), routing=routing_with(prompt_routes)
+    )
+
+    assert len(problems) == 1, problems
+    assert all(name in problems[0] for name in named), problems
+
+
+def test_a_prompt_route_of_a_prompt_its_class_does_not_pin_is_refused() -> None:
+    text = RECORDED.replace(
+        "      card.select:\n        provider", "      search.expand:\n        provider", 1
+    )
+
+    with pytest.raises(PromptRegistryError, match=r"complex_reasoning.*search\.expand"):
+        parse(text)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("        provider: anthropic_api\n", ""),
+        ("        model_id: claude-model-select\n", ""),
+        ("provider: anthropic_api", "provider: elsewhere"),
+        ("effort: high", "effort: enormous"),
+        ("        effort: high\n", "        effort: high\n        temperature: 0.2\n"),
+    ],
+    ids=["no-provider", "no-model", "an-unknown-provider", "an-unknown-effort", "an-unknown-key"],
+)
+def test_a_recorded_prompt_route_that_is_not_one_is_refused_naming_the_prompt(old: str, new: str) -> None:
+    assert old in RECORDED
+
+    with pytest.raises(PromptRegistryError, match=r"prompt_routes\.card\.select"):
+        parse(RECORDED.replace(old, new, 1))
+
+
 # The committed manifest -------------------------------------------------------------------------
 
 

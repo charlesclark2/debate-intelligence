@@ -35,6 +35,12 @@ spec:
       - debate_core.application
       - packages/debate_core/tests
       - docs/runbooks
+      # PM ruling 2026-12-21 (Q2 of this task's proposal): the pinned connection imports httpcore,
+      # declared in debate_core's `http` extra, and debate_cli's installation test pins the
+      # fetcher's third-party imports. Added by the session, as the ruling asked.
+      - packages/debate_core/pyproject.toml
+      - uv.lock
+      - packages/debate_cli/tests
     forbidden:
       - "A live network call or a live name lookup in a test"
       - "A connection to an address other than the one checked"

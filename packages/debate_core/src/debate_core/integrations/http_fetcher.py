@@ -71,11 +71,18 @@ from types import TracebackType
 from typing import Final, Self
 from urllib.parse import urlsplit
 
+import httpcore
 import httpx
 
 from debate_core.application.ports.providers import Clock
 from debate_core.application.settings import HttpSettings
 from debate_core.domain import AccessStatus
+from debate_core.integrations.public_addresses import (
+    PinnedNetworkBackend,
+    PinnedTransport,
+    Resolver,
+    SystemResolver,
+)
 from debate_core.integrations.retry_after import retry_after_seconds
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.fetch_types import (
@@ -231,7 +238,14 @@ class HttpArticleFetcher:
         sleep: Sleep = asyncio.sleep,
         jitter: Callable[[], float] = random.random,
         transport: httpx.AsyncBaseTransport | None = None,
+        resolver: Resolver | None = None,
+        network_backend: httpcore.AsyncNetworkBackend | None = None,
     ) -> None:
+        if transport is None:
+            transport = PinnedTransport(PinnedNetworkBackend(network_backend))
+            resolver = resolver if resolver is not None else SystemResolver()
+        self._resolver = resolver
+        self._transport = transport
         self._settings = settings
         self._user_agent = settings.user_agent(version)
         self._clock = clock
@@ -254,6 +268,16 @@ class HttpArticleFetcher:
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(user_agent={self._user_agent!r})"
+
+    @property
+    def resolver(self) -> Resolver | None:
+        """What names are looked up with; `None` only under a test's injected transport."""
+        return self._resolver
+
+    @property
+    def pins_connections(self) -> bool:
+        """Whether connections go only to the addresses the public-address gate checked."""
+        return isinstance(self._transport, PinnedTransport)
 
     async def __aenter__(self) -> Self:
         return self

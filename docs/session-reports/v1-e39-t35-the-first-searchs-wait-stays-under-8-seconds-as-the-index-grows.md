@@ -6,53 +6,720 @@
 | Spec | [`plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml`](../../plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml) |
 | Epic / release | `v1-e39-evidence-search-pilot` / `v1.7` |
 | Branch | `task/v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: the proposal waits for the PM's ruling; no code written <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+The proposal is below, measured on dev's current index (`ff205f4a3c8344b2`, 1,349,345,280 SQLite bytes,
+fetched again on 2026-12-21, both digests matching). **No search result changes in the recommended
+option, and no integrity check is dropped.** Threads alone buy about two to four weeks. A smaller index of
+the same content, proved to answer every search, card and occurrence exactly as today's, takes the wait
+with the cold start from an estimated 7.60 s to 6.41 s. Splitting that index into a search half, loaded
+by the first search, and a card half, loaded by the first card page, with the large columns compressed
+row by row, takes it to 4.96 s. That last option crosses 8 s at about 3.12 GB of today's layout, around
+the end of June 2027 at 64 MB a week. **Two things the PM should see first:** the function's `/tmp`
+fills before the wait crosses 8 s, at about 1.70 GB (around 2027-01-24) once an earlier season's index
+is held beside a swap ([Q6](#questions-for-the-pm)). And the smallest layouts' estimates need the bucket
+to deliver about 150 MB/s, which no round has measured yet ([Q3](#questions-for-the-pm)).
+
+## Proposal (before building)
+
+### How it was measured, 2026-12-21
+
+* **The object:** dev's current index, `ff205f4a3c8344b2`, format 3, published by the Wednesday run of
+  2026-12-16. It is the same object `v1-e39-t32` and `v1-e39-t33` measured, so their figures apply to it
+  as they are. The operator fetched it to `/tmp/t35-index`. The object's sha256 and the SQLite file's
+  sha256 both matched the pointer. It holds 81,944 documents and 678,171 occurrences (273,390 on
+  2026-10-20).
+* **Dev has no format 4 index yet,** so `v1-e39-t33`'s ac2 is not measured. Every function figure below
+  is `v1-e39-t33`'s estimate method, anchored on round two's parts on dev's function. Dev's format 4 round
+  replaces the anchor when it exists.
+* **Where:** the operator's Mac, in the worktree's virtual environment (SQLite 3.51.1, `backports.zstd`).
+  The Mac was shared with other sessions (load average 58 at the start, 4 to 14 while measuring), so the
+  decoder is timed by CPU time, not wall clock. Three runs each; the medians are used.
+* **What ran:** each smaller layout was made from the published file into a new file: its tables
+  rewritten, the FTS5 index's four shadow tables copied byte for byte, then `VACUUM`. It was compressed by
+  the repository's own `compress_object` (format 4, zstd level 9), and the object decoded three times.
+  The method costs nothing: the first layout, the published file less one index, came out at exactly the
+  published bytes less that index's pages. Today's file compressed to 411,339,470 bytes, `v1-e39-t33`'s
+  figure to the byte.
+* **Nothing from the index was printed:** counts, sizes and times only. The scripts are
+  [below](#the-measurement-scripts).
+
+### Where today's 1.35 GB goes
+
+From SQLite's `dbstat` and the columns' byte lengths, in MB:
+
+| Part | MB | Share | What reads it |
+|---|---:|---:|---|
+| `documents.text` | 421.3 | 31.2% | Snippets, the card page |
+| `search_data` (the FTS5 index) | 257.6 | 19.1% | Every search |
+| `documents.formatting_spans` | 219.3 | 16.3% | The card page |
+| `occurrences` | 146.3 | 10.8% | A search's representative, the card page, downloads |
+| `documents.read_aloud` | 105.9 | 7.8% | The card page. It is `read_aloud_text(text, formatting_spans)`, and both are stored |
+| `occurrences_by_source` (its index) | 51.8 | 3.8% | **Nothing.** No statement of the reader or the function uses it |
+| `documents.font_size_spans` | 32.0 | 2.4% | The card page |
+| `documents.cite` | 26.7 | 2.0% | The card page |
+| The rest of `documents` (tag, keys, filters, counts) and its record overhead | 80.0 | 5.9% | Searches |
+| The `(caselist, cluster_id)` index, `search_docsize`, the rest | 8.2 | 0.6% | Searches, the card page |
+
+* **There is no trigram data.** The index never had a trigram table: `v1-e39-t13` measured one and it was
+  not adopted.
+* **Free space inside pages is small:** 65 MB of unused bytes in all, so a page size change would not help.
+* **The occurrences repeat their source's fields.** 678,171 rows hold 33,495 distinct (source, disclosure)
+  pairs. Within a pair, every column is the same except `completeness` (44 pairs differ) and `provenance`,
+  the flag that the first five occurrences of a document keep their school, team, tournament and round. When
+  `provenance` is 0, exactly ten columns are empty: side, school, team code, tournament, round, the four camp
+  columns and the OpenEv id.
+
+### The growth
+
+The weekly sync records hold no index sizes, so the growth comes from the index itself: each document's
+`first_seen`. At today's 16,467 bytes a document:
+
+| Weeks | Documents a week | MB a week |
+|---|---:|---:|
+| The last six (2026-11-09 to 2026-12-15) | 3,989 | 65.7 |
+| The fall, 2026-09-07 to 2026-12-15 (15 weeks) | 4,795 | 79.0 |
+
+Occurrences add bytes to documents already there as well, so these are lower bounds. The figures below use
+the spec's **64 MB a week** and show **80 MB a week** beside it. At those rates today's layout reaches:
+
+| Date | At 64 MB a week | At 80 MB a week |
+|---|---:|---:|
+| 2027-04-25, after the TOC | 2.53 GB | 2.82 GB |
+| **2027-06-20, after the NSDA national tournament, when disclosure stops** | **3.04 GB** | **3.46 GB** |
+| 2027-07-31, the site's season end (`seasonEnd`) | 3.42 GB | 3.93 GB |
+
+### The estimate
+
+`v1-e39-t33`'s method, with each part scaled by what drives it:
+
+* reading the object and its sha256: 2.636 ms per MB of object (round two: 886 + 434 ms for 500.7 MB);
+* unzstd: `v1-e39-t33`'s 2,322 ms for today's object, times the layout's decode CPU over today's 1.340 s;
+* file writes: 1.136 ms per MB of SQLite (round two: 1,533 ms for 1,349 MB);
+* the manifest and the open, 76 ms; the query and the rest of the request, 300 ms; the cold start, 2,280 ms.
+
+A layout's wait grows with the index in proportion to today's layout, so "8 s at" is the size of
+**today's layout** at which it crosses, the figure the weekly run reports and the growth above uses. Its
+date is at 64 MB a week from 2026-12-17, then at 80.
+
+**The network floor.** The serial estimate assumes the bucket delivers faster than the function works,
+as it does today. With threads, or once the work per MB is small, a load cannot be shorter than the object
+takes to arrive: at the raised quota of 1,250 Mbps (156 MB/s) and, if a single stream does not reach it,
+at 625 Mbps. Round two cannot tell which: its 10.6 s load needed only 47 MB/s. Dev's format 4 round will
+show it in its *reading the object* part.
+
+### The options, on today's index
+
+**(b) A smaller index, the same content.** Each row adds to the one above. In b1 to b5 no search result,
+card or occurrence changes; this was proved, not argued, under [the proof](#the-proof-that-nothing-a-student-sees-changes).
+
+| Layout | SQLite MB | zstd MB | Decode CPU (s) | Load | First search | With the cold start | 8 s at | Date, 64 / 80 MB a week | Network floor, 1,250 / 625 Mbps |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| Today, format 4 | 1,349.3 | 411.3 | 1.340 | 5.02 | 5.32 | **7.60** | 1.46 GB | 2026-12-29 / 12-26 | 2.63 / 5.27 |
+| b1: no `occurrences_by_source` | 1,297.6 | 406.6 | 1.346 | 4.95 | 5.25 | 7.53 | 1.48 GB | 2026-12-31 / 12-28 | 2.60 / 5.20 |
+| b2: and no stored `read_aloud` | 1,191.3 | 397.3 | 1.342 | 4.80 | 5.10 | 7.38 | 1.53 GB | 2027-01-05 / 01-01 | 2.54 / 5.09 |
+| b3: and occurrences by source | 1,068.7 | 384.5 | 1.288 | 4.54 | 4.84 | 7.12 | 1.62 GB | 2027-01-15 / 01-09 | 2.46 / 4.92 |
+| b4: and compact formatting spans | 917.3 | 358.8 | 1.019 | 3.83 | 4.13 | **6.41** | 1.92 GB | 2027-02-17 / 02-05 | 2.30 / 4.59 |
+| b5: and text and spans compressed row by row | 630.2 | 411.3 | 0.600 | 2.92 | 3.22 | **5.50** | 2.54 GB | 2027-04-26 / 03-31 | 2.63 / 5.27 |
+
+What each step is, and what it saves:
+
+* **b1, drop `occurrences_by_source`:** -51.8 MB of SQLite, -4.7 MB of zstd. It is never read.
+* **b2, `read_aloud` not stored:** -106.3 MB and -9.3 MB. The function computes it on the card page with the
+  build's own `read_aloud_text`, from the stored text and spans. On today's index all 81,944 documents give
+  back the stored value exactly, at 0.26 ms each. The FTS5 index still holds its words: the full-text
+  table's content becomes a view that gives the text and leaves the other three columns empty, which only
+  a snippet of the text ever reads.
+* **b3, occurrences by source:** -122.6 MB and -12.8 MB. A `sources` table holds each (source, disclosure)
+  pair's fields once (33,495 rows). An occurrence keeps its document, ordinal, location, `completeness` and
+  `provenance`, and the ten provenance fields are read as empty when its `provenance` is 0, as they are
+  stored today. Grows best: occurrences grew 2.5 times since October, documents 1.8.
+* **b4, compact spans:** -151.4 MB and -25.8 MB. `[["UNDERLINE",0,15],["HIGHLIGHT",9,22,"cyan"]]` becomes
+  one letter per kind, each start as the step from the last, and the length. All 81,944 documents' spans
+  come back as the same JSON, to the byte.
+* **b5, row compression:** -287.0 MB of SQLite, and **+52.6 MB** of zstd: compressed rows do not compress
+  again, so the object is back at today's 411 MB. It pays because decoding and writing follow the SQLite
+  bytes, not the object's. A snippet and a card decompress their own row: 1.6 ms more at the 95th
+  percentile of a 60-result search, on the Mac.
+* **Not offered, a smaller FTS5 index:** without positions (`detail=column`) it is 97.0 MB, not 257.6, but
+  a quoted phrase could no longer be searched. That changes results, so it is a figure, not an option.
+
+**(c) A split index.**
+
+* **By caselist or event, loaded on demand** (as the earlier seasons are). The search form defaults to
+  *Any event* and *Any caselist*, so a default first search needs every part, and waits what it waits
+  today. Ranking would change too: FTS5 weighs a word by how rare it is in its own table, so a word's
+  weight would differ part by part, and merging their orders is not today's order. Only a first search
+  filtered to one event gains: policy (with the camp files) is 49.8% of the text and spans, LD 28.6%, PF
+  21.6%. **Not recommended.**
+* **By recency** (say, the last eight weeks, 38% of today's documents): the same two problems. **Not
+  recommended.**
+* **c3: by what a page reads, on demand.** The *search half* holds what a search reads: the FTS5 index,
+  each document's keys, filters, tag, short cite, text and counts, and each document's representative
+  occurrence with its source. The *card half* holds what only a card page, a copy or a download reads: the
+  cite, spans, font sizes, completeness, last seen, and every occurrence. The first search loads the search
+  half only. The first card page, copy or download on an environment also loads the card half. The same
+  798 searches as below give the same rows from the search half alone.
+
+| Layout | SQLite MB | zstd MB | Decode CPU (s) | Load | First search | With the cold start | 8 s at | Date, 64 / 80 MB a week | Network floor, 1,250 / 625 Mbps |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| c3 on b4, the search half | 764.9 | 306.4 | 0.880 | 3.28 | 3.58 | 5.86 | 2.25 GB | 2027-03-25 / 03-06 | 1.96 / 3.92 |
+| c3 on b4, the card half | 184.8 | 49.5 | 0.171 | 0.71 | | | | | 0.32 / 0.63 |
+| **c3 on b5, the search half** | 509.9 | 354.5 | 0.458 | 2.38 | 2.68 | **4.96** | **3.12 GB** | **2027-06-29 / 05-21** | 2.27 / 4.54 |
+| c3 on b5, the card half | 128.9 | 56.6 | 0.127 | 0.59 | | | | | 0.36 / 0.72 |
+
+The card half's load is what an environment's first card page adds today: 0.6 to 0.7 s, and 1.2 to 1.5 s at
+3.04 GB. A card page as an environment's very first request waits for both halves, about 3.0 s today against
+5.0 s now.
+
+**(a) Threads** that overlap reading, decoding and writing. The function has about 1.16 CPUs, so threads
+mostly overlap the waits. `v1-e39-t33` measured 5% with one hash, and estimated 14% at best:
+
+| Threads on | With the cold start, 5% / 14% | 8 s at, 5% / 14% | Date at 64 MB a week, 5% / 14% |
+|---|---|---|---|
+| Today, format 4 | 7.34 / 6.89 | 1.54 / 1.70 GB | 2027-01-06 / 01-24 |
+| b4 | 6.22 / 5.87 | 2.02 / 2.23 GB | 2027-02-28 / 03-23 |
+| c3 on b4 | 5.69 / 5.40 | 2.37 / 2.62 GB | 2027-04-07 / 05-04 |
+| c3 on b5 | 4.84 / 4.63 | 3.29 / 3.63 GB | 2027-07-17 / 08-23 |
+
+More memory would give threads more CPUs (Lambda gives about 2.3 at 4,096 MB), but ADR-0019 (a) 1 fixes
+2,048 MB, Terraform is outside this task's packages, and the load would then wait on the network floor
+above. It is not offered here; Q4 keeps it as the next step after a measurement.
+
+### What each option does to the rest
+
+| | Search results | Integrity checks | Shrink guard | Suppression list | Swap storage | Weekly run |
+|---|---|---|---|---|---|---|
+| (a) Threads | None | The same three; the refusal paths run across threads and need their own tests | None | None | None | None |
+| (b) b1 to b4 | **None (proved)** | The same: the object's sha256 and both sizes on the function, zstd's checksum, both sha256s at publish | None: it compares the manifests' documents store by store, which do not change | None: each occurrence's source digest and disclosure, the two values the list is checked against, are read from `sources` and are the same (proved) | 32% smaller | Format 5. The writer lays out the new tables; publish and the function as today |
+| (b) b5 | **None (proved)** | As b1 to b4, and each compressed row's own zstd frame | None | None | 53% smaller | As b4; compressing the object takes 3.2 s, not 5.6 |
+| (c) by caselist or recency | **Changed order and counts**, a PM ruling | One more object per part | Per part | Every part reads the one list | About today's | One file and object per part |
+| (c3) search and card halves | **None (proved)**; a first card page waits 0.6 to 0.7 s more | Each half's object checked as today's one is; publish checks both digests of both halves | None: one manifest, its counts as today | Searches and counts read the search half's representatives; the card page, copy and download read the card half's occurrences; the same list | 30% (b4) or 53% (b5) smaller than today | Two files and two objects, both uploaded and checked before the manifest and the pointer |
+
+Every format change ships as format 4 did: the function first, then the run image, then a Wednesday run
+publishes it. The function keeps reading formats 1 to 4, the earlier seasons' indexes stay on their format
+until each is rebuilt, and the runbook's rollback check moves to 5.
+
+### The storage line comes first
+
+ADR-0019 (c) 6 puts the line at about 2 GB of SQLite for a same-size swap in 4,096 MB of `/tmp`. Since
+`v1-e39-t18`, an environment that served a search of an earlier season also holds that season's index
+(t18 estimated up to 0.90 GB). At a weekly swap an environment can then hold the live index, the incoming
+one and the season's:
+
+| Layout | `/tmp` full at, no season held | With a season held |
+|---|---|---|
+| Today | 2.15 GB (2027-03-14) | **1.70 GB (2027-01-24)** |
+| b4 | 3.16 GB (2027-07-02) | 2.71 GB (2027-05-14) |
+| c3 on b4, both halves | 3.05 GB (2027-06-21) | 2.60 GB (2027-05-02) |
+| b5, or c3 on b5 | 4.6 GB (December 2027) | 4.1 GB (October 2027) |
+
+The season rows assume a season's index is rebuilt in the same layout. With a season held, today's layout
+fills `/tmp` at about the weekly warning's own 1.7 GB (`SQLITE_BYTES_WARNING`), set on 2026-10-22 before
+seasons were held. When the disk is full the incoming file is refused and deleted, and the environment
+keeps serving the old index while every recheck downloads again. Today's index is 1.35 GB, so this is
+about five weeks out, and a format 5 is unlikely to be published on dev and prod before then.
+
+### Questions for the PM
+
+**Q1. Which size must stay under 8 s?** The spec says the end of the 2026-27 season at 64 MB a week.
+* (A) **3.04 GB, at 2027-06-20**, after the national tournament, when disclosure stops. **Recommended:**
+  no caselist grows after it, and the season's caselists leave the default index when the next season
+  starts.
+* (B) 3.42 GB, the site's season end of 31 July.
+* (C) 2.53 GB at the TOC, with the rest planned in the spring.
+
+**Q2. Which change?**
+* (A) **Format 5: b1 to b5 with the search and card halves (c3 on b5).** About 4.96 s with the cold start
+  today; 8 s at about 3.12 GB, around 2027-06-29 at 64 MB a week (2027-05-21 at 80). `/tmp` lasts into the
+  next season. No result changes and no check is dropped. **Recommended:** it is the only option estimated
+  to reach Q1 (A). Q3 is the risk in it.
+* (B) Format 5 without the halves (b1 to b5): one object, a simpler holder. 5.50 s; 8 s at 2.54 GB, around
+  2027-04-26. A second step would be needed in the spring.
+* (C) b1 to b4 only: 6.41 s; 8 s at 1.92 GB, around 2027-02-17.
+* (D) Threads only: 8 s at 1.54 to 1.70 GB, in January.
+
+**Q3. Row compression and the network.** Row compression makes the search half's object larger (354.5 MB
+against 306.4) and its work smaller, so which half is faster depends on how fast the bucket delivers to one
+environment, which nothing has measured. Dev's format 4 round cannot settle it: a 5.0 s load of 411 MB needs
+only 82 MB/s. The search half's load, by the bucket's speed:
+
+| The bucket delivers | 78 MB/s (625 Mbps) | 100 MB/s | 125 MB/s | 156 MB/s (1,250 Mbps) |
+|---|---:|---:|---:|---:|
+| Search half of b4 | 3.93 s | 3.28 s | 3.28 s | 3.28 s |
+| Search half of b5 | 4.54 s | 3.54 s | 2.84 s | 2.38 s |
+
+Row compression is faster above about 108 MB/s and slower below it, by at most 0.6 s.
+* (A) **Build it in.** **Recommended:** it gains up to 0.9 s where it wins, loses at most 0.6 s where it
+  loses, and halves `/tmp` either way. Format 5's round under ac3 measures the bucket's speed in its
+  *reading the object* part. If the load waits on the bucket, the next step is reading the object in
+  parallel ranges, not another layout.
+* (B) Leave it out: the smaller object, the safer choice if the bucket gives under about 100 MB/s.
+
+**Q4. Threads.**
+* (A) **Not in this change.** Measure format 5 on dev with t32's blocks (ac3), and add threads, or ask for
+  more memory, only if that round is over 8 s or the growth runs at 80 MB a week. **Recommended:** at most
+  5 to 14% here, and they would make the halves' refusal paths harder to get right.
+* (B) In this change.
+
+**Q5. The card half's wait.** An environment's first card page, copy or download loads the card half: about
+0.6 to 0.7 s today and 1.2 to 1.5 s at 3.04 GB, under 8 s even with a cold start.
+* (A) **Load it on demand with no extra line on the page. Recommended.**
+* (B) Show "Loading the card..." while it loads, as an earlier season's first search does.
+
+**Q6. `/tmp` before format 5 arrives.** With a season held, today's layout fills it at about 1.70 GB,
+around 2027-01-24.
+* (A) **A stopgap now, outside this task:** raise the function's ephemeral storage from 4,096 to 10,240 MB.
+  It is one Terraform value, fixed by ADR-0019 (a) 1, applied by the operator; it costs a few cents a
+  month at the pilot's use. **Recommended**, filed by the PM as its own E39 task.
+* (B) Rely on format 5 reaching dev and prod before late January.
+* (C) Let an environment drop a held season's index before it downloads a new current one.
+
+**Q7. The weekly warning.** `SQLITE_BYTES_WARNING`, 1.7 GB, was set for two copies with no season held, in
+today's layout.
+* (A) **Set it in this change to the storage line of the new layout with a season held**, and say so in
+  ADR-0019 (c) 6. `GZIP_BYTES_WARNING` is not touched (`v1-e39-t36`). **Recommended.**
+* (B) Leave it as it is.
+
+**Q8. The scope.** The spec's packages cover the change, as `v1-e39-t33`'s did, except three test-side places
+t33 also needed: `debate_core.testing` (the published index the tests share), `tests/architecture` and
+`tests/scripts`.
+* (A) **Widen the spec to those three. Recommended.**
+* (B) Keep the spec, and record them as deviations.
+
+**Q9. The copy of the index.** Under policy versions 1.18 and 1.19 a restored working copy lasts the
+length of its step, and this step, the proposal's measuring, is done.
+* (A) **Delete it now, and fetch it again to measure the finished code on it**, as `v1-e39-t33` did.
+  **Recommended.**
+* (B) Keep it until the build is measured.
+
+### The proof that nothing a student sees changes
+
+Run on the Mac against the published file, read-only:
+
+* **Searches:** the reader's own `MATCH_STATEMENT` and `COUNT_STATEMENT` on the published file, against the
+  same statements adapted to the layout's tables. 399 expressions drawn from the index's own vocabulary
+  (200 single terms spread across document frequency, 100 pairs of terms, 99 two-word phrases), each with no
+  filter and with event, side and first-seen filters: **798 searches, 197,139 rows, every row the same**,
+  order and snippet included. The same on b3, on b3 compressed by row, and on both search halves.
+* **Cards:** every document's fields as `DOCUMENT_STATEMENT` returns them, with `read_aloud` recomputed:
+  **81,944 the same, 0 different**, on b3 and on b3 compressed by row.
+* **Occurrences:** every occurrence as `OCCURRENCES_STATEMENT` returns it: **678,171 the same, 0
+  different**, on b3 and on b3 compressed by row.
+* **Spans:** b4's compact spans decoded back to the stored JSON: **81,944 the same, 0 different.**
+
+### The measurement scripts
+
+Run with the worktree's `.venv/bin/python -I`, each under `scripts/hard_stop.py 115`, from a scratch folder
+outside the repository; every file they wrote was under `/tmp/t35-index`. `anatomy.py` (the `dbstat` and
+column table above) and the `first_seen` count are plain `SELECT`s of counts and lengths, not repeated here.
+
+<details><summary>variant.py: one layout, from the published file</summary>
+
+```python
+"""Build one smaller layout of a search index from the published file, for measuring only.
+
+variant.py <source.sqlite> <out.sqlite> [--drop-source-index] [--no-read-aloud] [--normalize]
+           [--compact-spans] [--row-zstd] [--part search|card]
+
+The FTS5 index is copied shadow table by shadow table, so its bytes, and every rank it gives, are the
+published file's. Prints sizes only."""
+
+import argparse
+import json
+import sqlite3
+import time
+
+from backports import zstd
+
+ap = argparse.ArgumentParser()
+ap.add_argument("source")
+ap.add_argument("out")
+ap.add_argument("--drop-source-index", action="store_true")
+ap.add_argument("--no-read-aloud", action="store_true")
+ap.add_argument("--normalize", action="store_true")
+ap.add_argument("--compact-spans", action="store_true")
+ap.add_argument("--row-zstd", action="store_true")
+ap.add_argument("--part", choices=["search", "card"])
+a = ap.parse_args()
+t0 = time.time()
+
+MASKED = ("side", "school", "team_code", "tournament", "round", "camp", "camp_year", "camp_event", "camp_file_title",
+          "openev_id")
+SOURCE_COLS = ("caselist", "snapshot", "last_snapshot", "attributed") + MASKED
+
+c = sqlite3.connect(a.out, isolation_level=None)
+for p in ("PRAGMA page_size = 4096", "PRAGMA journal_mode = OFF", "PRAGMA synchronous = OFF"):
+    c.execute(p)
+c.execute(f"ATTACH 'file:{a.source}?mode=ro&immutable=1' AS src")
+c.execute("BEGIN")
+
+EMPH = {}
+
+
+def compact_spans(stored: str) -> str:
+    out, prev = [], 0
+    for item in json.loads(stored):
+        e = EMPH.setdefault(item[0], str(len(EMPH)))
+        start, end = item[1], item[2]
+        piece = f"{e}{start - prev},{end - start}"
+        if len(item) == 4:
+            piece += "," + item[3]
+        out.append(piece)
+        prev = start
+    return ";".join(out)
+
+
+row_zstd = zstd.ZstdCompressor(level=9) if a.row_zstd else None
+
+
+def big(value):
+    return zstd.compress(value.encode(), level=9) if row_zstd else value
+
+
+c.create_function("compact_spans", 1, compact_spans, deterministic=True)
+c.create_function("big", 1, big, deterministic=True)
+
+search_part = a.part == "search"
+card_part = a.part == "card"
+
+# documents
+doc_cols = ["doc_id INTEGER PRIMARY KEY", "caselist TEXT NOT NULL", "cluster_id TEXT NOT NULL", "event TEXT NOT NULL",
+            "camp TEXT", "tag TEXT", "cite TEXT", "short_cite TEXT", "read_aloud TEXT", "text", "completeness TEXT",
+            "formatting_spans", "font_size_spans TEXT", "sides TEXT", "first_seen TEXT", "last_seen TEXT",
+            "file_count INTEGER", "team_count INTEGER", "occurrence_count INTEGER"]
+names = [d.split()[0] for d in doc_cols]
+drop = set()
+if a.no_read_aloud:
+    drop.add("read_aloud")
+if search_part:
+    drop |= {"cite", "read_aloud", "completeness", "formatting_spans", "font_size_spans", "last_seen"}
+if card_part:
+    drop |= {"caselist", "cluster_id", "event", "camp", "tag", "short_cite", "read_aloud", "text", "sides",
+             "first_seen", "file_count", "team_count", "occurrence_count"}
+kept = [(d, n) for d, n in zip(doc_cols, names) if n not in drop]
+expr = {"text": "big(text)", "formatting_spans": "big(compact_spans(formatting_spans))" if a.compact_spans else "big(formatting_spans)"}
+c.execute("CREATE TABLE documents (" + ", ".join(d for d, _ in kept) + ")")
+c.execute("INSERT INTO documents SELECT " + ", ".join(expr.get(n, n) for _, n in kept) + " FROM src.documents ORDER BY doc_id")
+if not card_part:
+    c.execute("CREATE UNIQUE INDEX documents_key ON documents (caselist, cluster_id)")
+
+# occurrences
+reps = " WHERE ordinal = 0" if search_part else ""
+if a.normalize:
+    c.execute("CREATE TABLE sources (source_id INTEGER PRIMARY KEY, source_sha256 TEXT NOT NULL, disclosure TEXT, "
+              + ", ".join(SOURCE_COLS) + ")")
+    c.execute("INSERT INTO sources (source_sha256, disclosure, " + ", ".join(SOURCE_COLS) + ") SELECT source_sha256, disclosure, "
+              + ", ".join(f"max({x})" for x in SOURCE_COLS) + f" FROM src.occurrences{reps} GROUP BY source_sha256, disclosure "
+              "ORDER BY source_sha256, disclosure")
+    c.execute("CREATE INDEX sources_key ON sources (source_sha256, disclosure)")
+    c.execute("CREATE TABLE occurrences (doc_id INTEGER NOT NULL, ordinal INTEGER NOT NULL, source_id INTEGER NOT NULL, "
+              "first_element_index INTEGER, last_element_index INTEGER, completeness TEXT NOT NULL, provenance INTEGER NOT NULL, "
+              "PRIMARY KEY (doc_id, ordinal)) WITHOUT ROWID")
+    c.execute("INSERT INTO occurrences SELECT o.doc_id, o.ordinal, s.source_id, o.first_element_index, o.last_element_index, "
+              f"o.completeness, o.provenance FROM src.occurrences AS o JOIN sources AS s ON s.source_sha256 = o.source_sha256 "
+              f"AND s.disclosure IS o.disclosure{reps.replace('ordinal', 'o.ordinal')} ORDER BY o.doc_id, o.ordinal")
+    c.execute("DROP INDEX sources_key")
+else:
+    schema = c.execute("SELECT sql FROM src.sqlite_schema WHERE name = 'occurrences'").fetchone()[0]
+    c.execute(schema)
+    c.execute(f"INSERT INTO occurrences SELECT * FROM src.occurrences{reps} ORDER BY doc_id, ordinal")
+    if not a.drop_source_index:
+        c.execute("CREATE INDEX occurrences_by_source ON occurrences (source_sha256)")
+
+# the FTS5 index, copied as it is
+if not card_part:
+    content = "documents"
+    if a.no_read_aloud or search_part or a.row_zstd:
+        content = "search_content"
+        c.execute("CREATE VIEW search_content AS SELECT doc_id, tag, NULL AS cite, NULL AS read_aloud, text FROM documents")
+    c.execute("CREATE VIRTUAL TABLE search USING fts5(tag, cite, read_aloud, text, "
+              f"content='{content}', content_rowid='doc_id', tokenize='porter unicode61 remove_diacritics 2')")
+    for shadow in ("search_data", "search_idx", "search_docsize", "search_config"):
+        c.execute(f"DELETE FROM {shadow}")
+        c.execute(f"INSERT INTO {shadow} SELECT * FROM src.{shadow}")
+c.execute("CREATE TABLE index_info (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+c.execute("INSERT INTO index_info SELECT * FROM src.index_info")
+c.execute("COMMIT")
+c.execute("DETACH src")
+c.execute("VACUUM")
+pages = c.execute("PRAGMA page_count").fetchone()[0]
+by = dict(c.execute("SELECT name, sum(pgsize) FROM dbstat GROUP BY name").fetchall())
+c.close()
+print(json.dumps({"out": a.out, "bytes": pages * 4096, "tables_mb": {k: round(v / 1e6, 1) for k, v in sorted(by.items(), key=lambda kv: -kv[1]) if v > 1e6},
+                  "seconds": round(time.time() - t0, 1)}))
+```
+
+</details>
+
+<details><summary>measure.py: its object, and the decoder's CPU time</summary>
+
+```python
+"""Compress one SQLite file as format 4 does (the repo's own compress_object), and decode it three times.
+Prints sizes and the decoder's CPU seconds; the decoded bytes are counted and dropped."""
+import hashlib, json, os, sys, time
+from pathlib import Path
+from backports import zstd
+from debate_core.integrations.local.search_index_object import compress_object
+src = Path(sys.argv[1]); obj = Path(str(src) + ".zst")
+if obj.exists(): obj.unlink()
+t = time.time(); compress_object(src, obj); compress_s = time.time() - t
+runs = []
+for _ in range(3):
+    d = zstd.ZstdDecompressor(options={zstd.DecompressionParameter.window_log_max: 27}); n = 0
+    c0 = time.process_time(); w0 = time.time()
+    with obj.open("rb") as f:
+        while chunk := f.read(1 << 20):
+            n += len(d.decompress(chunk, 1 << 20))
+            while not d.eof and not d.needs_input:
+                n += len(d.decompress(b"", 1 << 20))
+    runs.append((round(time.process_time() - c0, 3), round(time.time() - w0, 3)))
+    assert d.eof and n == src.stat().st_size
+print(json.dumps({"sqlite": src.stat().st_size, "zst": obj.stat().st_size, "compress_s": round(compress_s, 1),
+                  "decode_cpu_s": [r[0] for r in runs], "decode_wall_s": [r[1] for r in runs]}))
+if "--keep" not in sys.argv: obj.unlink()
+```
+
+</details>
+
+<details><summary>compare.py: the proof</summary>
+
+```python
+"""Does a slim layout answer exactly as the published file does? compare.py <published> <variant> [--row-zstd]
+
+Searches: the reader's own MATCH_STATEMENT and COUNT_STATEMENT on the published file, against the same
+statements adapted to the variant's tables, for terms the index's own vocabulary gives (one term, two terms,
+a two-word phrase), with and without filters; every row compared whole, snippet and order included.
+Cards: every document's fields, read-aloud recomputed and spans decoded; every occurrence of every document.
+Prints counts only."""
+
+import json
+import sqlite3
+import sys
+
+from backports import zstd
+
+from debate_core.domain.search_index import decode_formatting_spans, read_aloud_text
+from debate_core.integrations.local.search_index_reader import (
+    COUNT_STATEMENT, DOCUMENT_STATEMENT, MATCH_STATEMENT, OCCURRENCES_STATEMENT)
+
+published, variant = sys.argv[1], sys.argv[2]
+row_zstd = "--row-zstd" in sys.argv
+p = sqlite3.connect(f"file:{published}?mode=ro&immutable=1", uri=True)
+v = sqlite3.connect(variant)
+unbig = (lambda b: zstd.decompress(b).decode()) if row_zstd else (lambda s: s)
+v.create_function("unbig", 1, unbig, deterministic=True)
+if row_zstd:
+    v.execute("DROP VIEW IF EXISTS search_content")
+    v.execute("CREATE VIEW search_content AS SELECT doc_id, tag, NULL AS cite, NULL AS read_aloud, unbig(text) AS text FROM documents")
+
+MASKED = ("side", "school", "team_code", "tournament", "round", "camp", "camp_year", "camp_event", "camp_file_title")
+occ = ("o.doc_id, o.ordinal, s.caselist, s.source_sha256, s.disclosure, s.snapshot, s.last_snapshot, o.completeness, "
+       "s.attributed, o.provenance, " + ", ".join(f"CASE WHEN o.provenance THEN s.{c} END" for c in MASKED))
+join = (" FROM search JOIN documents AS d ON d.doc_id = search.rowid"
+        " JOIN occurrences AS o ON o.doc_id = d.doc_id AND o.ordinal = 0 JOIN sources AS s ON s.source_id = o.source_id")
+filters = MATCH_STATEMENT[MATCH_STATEMENT.index(" AND (:event"):MATCH_STATEMENT.index(" ORDER BY")]
+V_MATCH = ("SELECT d.doc_id, d.caselist, d.cluster_id, d.event, d.camp, d.tag, d.short_cite, "
+           "snippet(search, 3, :open, :close, :ellipsis, :tokens), d.file_count, d.team_count, " + occ + join
+           + " WHERE search MATCH :expression AND rank MATCH :rank" + filters + " ORDER BY rank LIMIT :limit OFFSET :offset")
+V_COUNT = ("SELECT d.doc_id, s.source_sha256, s.disclosure" + join + " WHERE search MATCH :expression AND search.rowid > :after"
+           + filters + " ORDER BY search.rowid LIMIT :limit")
+
+# terms from the vocabulary, spread over document frequency; never printed
+p.execute("CREATE VIRTUAL TABLE temp.vocab USING fts5vocab(main, search, row)")
+terms = [t for (t,) in p.execute("SELECT term FROM temp.vocab WHERE doc >= 3 AND term GLOB '[a-z]*' ORDER BY doc DESC")]
+step = max(1, len(terms) // 200)
+picked = terms[::step][:200]
+queries = [f'"{t}"' for t in picked]
+queries += [f'"{a}" "{b}"' for a, b in zip(picked[::2], picked[1::2])]
+queries += [f'"{a} {b}"' for a, b in zip(picked[1::2], picked[2::2])]
+filter_sets = [dict(event=None, caselist=None, camp=None, side=None, first_seen=None),
+               dict(event="POLICY", caselist=None, camp=None, side='"AFF"', first_seen="2026-10-01")]
+base = dict(open="<b>", close="</b>", ellipsis="…", tokens=24, rank="bm25(8.0, 1.0, 3.0, 1.0)", limit=60, offset=0)
+same = differ = rows = 0
+for q in queries:
+    for f in filter_sets:
+        args = dict(base, expression=q, **f)
+        a = p.execute(MATCH_STATEMENT, args).fetchall()
+        b = v.execute(V_MATCH, args).fetchall()
+        ca = p.execute(COUNT_STATEMENT, dict(expression=q, after=0, limit=100000, **f)).fetchall()
+        cb = v.execute(V_COUNT, dict(expression=q, after=0, limit=100000, **f)).fetchall()
+        rows += len(a) + len(ca)
+        if a == b and ca == cb:
+            same += 1
+        else:
+            differ += 1
+print("searches: same", same, "differ", differ, "rows compared", rows)
+
+# every document's card fields
+cols = [r[1] for r in v.execute("PRAGMA table_info(documents)")]
+docs_same = docs_differ = 0
+for row in p.execute("SELECT doc_id, caselist, cluster_id FROM documents"):
+    want = p.execute(DOCUMENT_STATEMENT, row[1:]).fetchone()
+    got = dict(zip(cols, v.execute("SELECT * FROM documents WHERE doc_id = ?", (row[0],)).fetchone()))
+    text = unbig(got["text"])
+    spans_stored = unbig(got["formatting_spans"])
+    if ";" in spans_stored or (spans_stored and spans_stored[0].isdigit()):
+        emph = {}
+        raise SystemExit("decode the compact spans with the map the builder used")
+    spans = decode_formatting_spans(spans_stored)
+    rebuilt = (got["doc_id"], got["caselist"], got["cluster_id"], got["event"], got["camp"], got["tag"], got["cite"],
+               got["short_cite"], read_aloud_text(text, spans), text, got["completeness"], spans_stored,
+               got["font_size_spans"], got["sides"], got["first_seen"], got["last_seen"], got["file_count"], got["team_count"])
+    if rebuilt == want:
+        docs_same += 1
+    else:
+        docs_differ += 1
+print("documents: same", docs_same, "differ", docs_differ)
+
+V_OCC = ("SELECT " + occ + ", o.first_element_index, o.last_element_index, CASE WHEN o.provenance THEN s.openev_id END"
+         " FROM occurrences AS o JOIN sources AS s ON s.source_id = o.source_id ORDER BY o.doc_id, o.ordinal")
+P_OCC = OCCURRENCES_STATEMENT.replace(" WHERE doc_id = ? ORDER BY ordinal", " ORDER BY doc_id, ordinal")
+o_same = o_differ = 0
+for a, b in zip(p.execute(P_OCC), v.execute(V_OCC)):
+    if a == b:
+        o_same += 1
+    else:
+        o_differ += 1
+print("occurrences: same", o_same, "differ", o_differ)
+```
+
+</details>
+
+<details><summary>model.py: every estimate in the tables</summary>
+
+```python
+"""t33's estimate, applied to each measured layout. Every constant is a measured figure:
+round two's parts on dev's function (2026-12-17, mean of its two environments) and t33's format 4 estimate."""
+from datetime import date, timedelta
+MB = 1e6
+PUBLISHED_SQLITE = 1349345280
+READ_AND_OBJECT_SHA_MS_PER_MB = (886 + 434) / (500731041 / MB)   # reading + object sha256, per object MB
+FN_UNZSTD_TODAY_MS = 2322        # t33: gunzip 6,830 ms x 0.34
+MAC_DECODE_TODAY_S = 1.340       # this session, median, format 4 object of the same index
+WRITES_MS_PER_MB = 1533 / (PUBLISHED_SQLITE / MB)
+MANIFEST_OPEN_MS = 65 + 11
+QUERY_MS, COLD_MS = 300, 2280
+TARGET = 8000
+STORAGE = 4096 * 1024 * 1024
+SEASON_INDEX = 0.90e9            # t18's upper estimate of one earlier season's index, today's layout
+GROWTH = {"64 MB/wk": 64e6, "80 MB/wk": 80e6}
+START = date(2026, 12, 17)
+
+def med(xs): return sorted(xs)[len(xs) // 2]
+layouts = {  # name: (sqlite bytes, zst bytes, mac decode cpu runs)
+    "today (format 4)": (1349345280, 411339470, [1.34, 1.338, 1.352]),
+    "b1 no source index": (1297571840, 406603938, [1.332, 1.384, 1.346]),
+    "b2 + no stored read_aloud": (1191313408, 397291659, [1.342, 1.471, 1.339]),
+    "b3 + occurrences by source": (1068683264, 384540223, [1.276, 1.288, 1.316]),
+    "b4 + compact spans": (917286912, 358778924, [1.019, 1.014, 1.03]),
+    "b5 + per-row zstd": (630247424, 411342375, [0.6, 0.579, 0.627]),
+    "c3 search half of b4": (764866560, 306363266, [0.897, 0.854, 0.88]),
+    "c3 search half of b5": (509939712, 354533740, [0.45, 0.467, 0.458]),
+    "c3 card half of b4": (184815616, 49533594, [0.18, 0.171, 0.17]),
+    "c3 card half of b5": (128851968, 56570726, [0.143, 0.125, 0.127]),
+}
+def load_ms(sqlite, zst, runs):
+    return (MANIFEST_OPEN_MS + READ_AND_OBJECT_SHA_MS_PER_MB * zst / MB
+            + FN_UNZSTD_TODAY_MS * med(runs) / MAC_DECODE_TODAY_S + WRITES_MS_PER_MB * sqlite / MB)
+def crossing(load_today, saving=0.0):
+    slope = (load_today - MANIFEST_OPEN_MS) * (1 - saving) / (PUBLISHED_SQLITE / 1e9)  # ms per GB of today's layout
+    return (TARGET - COLD_MS - QUERY_MS - MANIFEST_OPEN_MS) / slope
+def when(gb, rate): return START + timedelta(weeks=(gb * 1e9 - PUBLISHED_SQLITE) / rate)
+def floor_s(zst, mbps): return zst / (mbps / 8 * 1e6)
+print(f"{'layout':30} {'SQLite MB':>9} {'zst MB':>7} {'load s':>6} {'first':>5} {'cold':>5} {'8 s at GB':>9} {'64/wk':>10} {'80/wk':>10} {'net floor 1250/625':>18}")
+for name, (s, z, r) in layouts.items():
+    L = load_ms(s, z, r)
+    x = crossing(L)
+    print(f"{name:30} {s/MB:9.1f} {z/MB:7.1f} {L/1000:6.2f} {(L+QUERY_MS)/1000:5.2f} {(L+QUERY_MS+COLD_MS)/1000:5.2f} {x:9.2f} "
+          f"{when(x, 64e6)!s:>10} {when(x, 80e6)!s:>10} {floor_s(z,1250):8.2f}/{floor_s(z,625):.2f}")
+print()
+for name, saving in (("threads, 1.16 vCPU, as measured (5%)", 0.05), ("threads, 1.16 vCPU, t33's optimistic 14%", 0.14)):
+    for base in ("today (format 4)", "b4 + compact spans", "c3 search half of b4", "c3 search half of b5"):
+        L = load_ms(*layouts[base]); x = crossing(L, saving)
+        print(f"{name} on {base}: cold {(L*(1-saving)+QUERY_MS+COLD_MS)/1000:.2f} s, 8 s at {x:.2f} GB, {when(x, 64e6)} / {when(x, 80e6)}")
+print()
+for name, (s, z, r) in layouts.items():
+    if "card half" in name: continue
+    parts = {"today (format 4)": 1, "c3 search half of b4": (764866560 + 184815616) / PUBLISHED_SQLITE,
+             "c3 search half of b5": (509939712 + 128851968) / PUBLISHED_SQLITE}
+    ratio = parts.get(name, s / PUBLISHED_SQLITE)
+    no_season = STORAGE / (2 * ratio) / 1e9
+    with_season = (STORAGE / ratio - SEASON_INDEX) / 2 / 1e9
+    print(f"storage {name:30} ratio {ratio:.3f}: full at {no_season:.2f} GB ({when(no_season,64e6)}), with a season held {with_season:.2f} GB ({when(with_season,64e6)})")
+print()
+for rate in GROWTH.values():
+    for end in (date(2027, 4, 25), date(2027, 6, 20), date(2027, 7, 31)):
+        print(f"index at {end} at {rate/1e6:.0f} MB/wk: {(PUBLISHED_SQLITE + rate * (end - START).days / 7)/1e9:.2f} GB")
+```
+
+</details>
+
+### Seen on the way
+
+* **`openev_id` is empty on every occurrence**, the camp occurrences with provenance included (7,855 rows
+  with a camp, 0 with an OpenEv id). Format 3 (`v1-e39-t16`) added it so that a camp card's page links to
+  OpenEv. See [follow-up work](#follow-up-work).
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `the-first-searchs-wait-stays-under-8-s` | Not started | The proposal waits for the PM's ruling; the spec forbids code before it |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1, the proposal weighs threads, a smaller index and a split index with figures on today's index, says where each crosses 8 s, and is ruled on before any code | Proposal written; **waits for the ruling** | [The proposal](#proposal-before-building), measured on `ff205f4a3c8344b2` on 2026-12-21 |
+| ac2, the ruled change built by tests shown failing first; ADR-0019 (c) 7 says what the holder does | NOT RUN | Waits for the ruling |
+| ac3, the wait with the cold start on dev's function after the deploy, under 8 s, with the size at which it crosses (operator records) | NOT RUN | Waits for the build, the merge, the deploys and a Wednesday run |
+| Node: index load tests pass | NOT RUN | Nothing built yet |
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* `docs/session-reports/v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.md`:
+  this proposal. No code, test, spec or other document has changed.
 
 ## Deviations from the spec
 
-None.
+None so far.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **"Trigram data" in the brief:** the index has none, so (b) weighs the tables and columns it has.
+* **No dev measurement of format 4 exists** (dev's index is still format 3), so `v1-e39-t33`'s estimates
+  are the anchor, as the spec allows.
+* **The growth rate:** the spec's 64 MB a week, with 80 beside it, from the index's own `first_seen` dates,
+  since the sync records carry no index sizes.
+* **The season's end:** 2027-06-20, after the national tournament, offered to the PM as Q1.
+* **The earlier season's index held beside a swap:** `v1-e39-t18`'s upper estimate of 0.90 GB, scaled to
+  each layout as if rebuilt in it.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+**Done, 2026-12-21:** dev's index fetched to `/tmp/t35-index` (the first fetch was deleted before it was
+measured: the session had put the delete block in the same message, so it was fetched again).
 
-None.
+**1. Delete the copy of the index and the layouts made from it** (seconds; Q9 (A)). Where: your Mac, any
+terminal. It deletes `/tmp/t35-index` and everything in it (the object, the SQLite file, the nine layouts,
+the sync records), about 9 GB:
+```bash
+rm -r /tmp/t35-index
+ls -d /tmp/t35-index
+```
+Success looks like `ls` reporting `No such file or directory`.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **`openev_id` is empty on every occurrence of dev's index** (E39, after `v1-e39-t16`). 7,855 camp
+  occurrences keep their provenance, and none has an OpenEv id, so no camp card's page can link to OpenEv.
+  Format 3 added the column; either the build is not given the ids, or the camp store has none. Worth a
+  look before format 5 copies the column into `sources`.
+* **`/tmp` with an earlier season held** fills at about 1.70 GB of today's layout (Q6), before format 5 can
+  ship. If the PM takes Q6 (A), it is a task of its own: ADR-0019 (a) 1 and one Terraform value.
 
 ## PM review
 

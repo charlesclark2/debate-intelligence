@@ -226,6 +226,7 @@ def test_the_six_conditions_are_judged_over_three_samples_of_every_card(arms: Ar
     assert formats["not_judged"] is None
     assert [clause["holds"] for clause in formats["clauses"]] == [True] * 6
     assert formats["clauses"][3]["figure"].startswith(f"{1 - 36 / 48:+.3f}"), "the held-out card alone"
+    assert formats["clauses"][1]["figure"].startswith(f"{CANDIDATE_F1 - FINISHED_F1:+.3f}"), "the free fix"
     assert formats["clauses"][5]["figure"] == "0 refused, 0 with unsupported text"
     assert "All six clauses hold: the dev move may be put to the PM." in comparison.render(result)
 

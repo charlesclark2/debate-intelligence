@@ -201,9 +201,9 @@ recordings of one state instead of naming one (Q6).
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-21
 
-**Notes:**
+**Notes:** Built as ruled 2026-12-21 (Q1-Q8 all accept). Tests first (49 red, then 523 passed), 20 planted breaks all caught, no earlier gate test changed. ac1-ac3 PASS. The PM recomputed the held-out figures from the committed reports: 12 hybrid reports, underline recall down 0.040 to 0.163 against 0.02 allowed. The affected set ran to the end in parts after the 600-second stop: accepted. The stricter match on a card prompt's own route is accepted. Next PM batch: Bedrock grant reads prompt_routes; a way to promote a typed select version; prod's provider and key for a card prompt route; the one out-of-date gate test docstring. Thresholds and pooled recordings stay open for the coach, after v1-e09-t26.

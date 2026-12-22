@@ -32,7 +32,7 @@ from debate_core.application.search_index_holder import (
     SearchIndexRefused,
     SearchIndexUnavailable,
 )
-from debate_core.domain.search_index import SEARCH_INDEX_POINTER_KEY, SearchIndexManifest
+from debate_core.domain.search_index import SEARCH_INDEX_POINTER_KEY, SearchIndexManifest, card_half_path
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
 from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
@@ -95,27 +95,28 @@ def document(doc_id: int, words: str) -> SearchDocument:
     )
 
 
-def built(directory: Path, *documents: SearchDocument) -> bytes:
+def built(directory: Path, *documents: SearchDocument) -> tuple[bytes, bytes]:
+    """The search half and the card half the writer writes for `documents` (format 5, `v1-e39-t35`)."""
     path = directory / "search-index.sqlite"
     sink = SqliteSearchIndexWriter().create(path)
     for one in documents:
         sink.add(one)
     sink.finish()
-    return path.read_bytes()
+    return path.read_bytes(), card_half_path(path).read_bytes()
 
 
 @pytest.fixture(scope="module")
 def first_index(tmp_path_factory: pytest.TempPathFactory) -> PublishedIndex:
-    sqlite = built(tmp_path_factory.mktemp("first"), document(1, "zephyr granite"))
-    return published_index(sqlite, documents_by_store={"hsld26": 1})
+    sqlite, cards = built(tmp_path_factory.mktemp("first"), document(1, "zephyr granite"))
+    return published_index(sqlite, cards=cards, documents_by_store={"hsld26": 1})
 
 
 @pytest.fixture(scope="module")
 def second_index(tmp_path_factory: pytest.TempPathFactory) -> PublishedIndex:
-    sqlite = built(
+    sqlite, cards = built(
         tmp_path_factory.mktemp("second"), document(1, "zephyr granite"), document(2, "zephyr basalt")
     )
-    return published_index(sqlite, documents_by_store={"hsld26": 2})
+    return published_index(sqlite, cards=cards, documents_by_store={"hsld26": 2})
 
 
 @pytest.fixture
@@ -396,8 +397,8 @@ def test_a_manifest_whose_digest_is_not_the_pointers_is_refused_before_the_objec
 def test_a_pointer_of_an_unknown_format_version_is_refused_before_anything_else_is_read(
     make_holder: Callable[..., SearchIndexHolder], bucket: InMemorySearchIndexSource, tmp_path: Path
 ) -> None:
-    sqlite = built(tmp_path, document(1, "zephyr granite"))
-    bucket.publish(published_index(sqlite, documents_by_store={"hsld26": 1}, format_version=5))
+    sqlite, cards = built(tmp_path, document(1, "zephyr granite"))
+    bucket.publish(published_index(sqlite, cards=cards, documents_by_store={"hsld26": 1}, format_version=6))
     holder = make_holder()
 
     assert refusal_of(holder) is SearchIndexRefusal.UNKNOWN_FORMAT_VERSION
@@ -407,8 +408,8 @@ def test_a_pointer_of_an_unknown_format_version_is_refused_before_anything_else_
 def test_a_manifest_of_an_unknown_format_version_is_refused(
     make_holder: Callable[..., SearchIndexHolder], bucket: InMemorySearchIndexSource, tmp_path: Path
 ) -> None:
-    sqlite = built(tmp_path, document(1, "zephyr granite"))
-    index = published_index(sqlite, documents_by_store={"hsld26": 1}, manifest_format_version=5)
+    sqlite, cards = built(tmp_path, document(1, "zephyr granite"))
+    index = published_index(sqlite, cards=cards, documents_by_store={"hsld26": 1}, manifest_format_version=6)
     bucket.publish(index)
     holder = make_holder()
 
@@ -546,7 +547,11 @@ def test_an_object_that_decompresses_past_the_manifests_size_stops_there(
 def test_a_file_that_checks_out_but_is_no_index_is_refused_by_the_reader(
     make_holder: Callable[..., SearchIndexHolder], bucket: InMemorySearchIndexSource, tmp_path: Path
 ) -> None:
-    bucket.publish(published_index(b"SQLite format 3\x00 but not really", documents_by_store={"hsld26": 1}))
+    bucket.publish(
+        published_index(
+            b"SQLite format 3\x00 but not really", cards=b"nor this", documents_by_store={"hsld26": 1}
+        )
+    )
     holder = make_holder()
 
     assert refusal_of(holder) is SearchIndexRefusal.UNREADABLE_INDEX

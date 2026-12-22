@@ -42,6 +42,11 @@ PARTS_ZSTD: Final = (
     "file writes 1240 ms, open 10 ms"
 )
 """The line as `v1-e39-t33`'s holder writes it: no hash of the file, and the object's own decoder named."""
+PARTS_FIVE: Final = (
+    "manifest 50 ms, reading the object 900 ms, unzstd 800 ms, object sha256 250 ms, "
+    "file writes 460 ms, open 20 ms"
+)
+"""Format 5's search half, as `v1-e39-t35`'s holder writes its parts: the same words as format 4's."""
 
 
 def event(stream: str, timestamp: int, message: str) -> dict[str, Any]:
@@ -118,6 +123,7 @@ TWO_TABS_REPORT: Final = [
     "  first search: 7.12 s, against ADR-0019 (c) 7's 8 s: within",
     "  load per GB of SQLite: 6.67 s; at 1700000000 bytes: load 11.34 s, first search 11.50 s, "
     "over 8 s by 3.50 s",
+    "  8 s reached at about 1.18 GB of this SQLite file, 1.13 times its size",
     "Environment 2: a search as a new environment's first request (case ii)",
     "  cold start: Init Duration 1848 ms, on this request",
     f"  index {INDEX}: {SQLITE} SQLite bytes from a {GZIP}-byte object",
@@ -127,6 +133,7 @@ TWO_TABS_REPORT: Final = [
     "  first search: 7.70 s; with the cold start: 9.55 s, against ADR-0019 (c) 7's 8 s: over by 1.55 s",
     "  load per GB of SQLite: 7.19 s; at 1700000000 bytes: load 12.22 s, "
     "first search with the cold start 14.27 s, over 8 s by 6.27 s",
+    "  8 s reached at about 0.83 GB of this SQLite file, 0.79 times its size",
     "First searches measured: 2, on 2 environments in the window.",
 ]
 
@@ -173,8 +180,73 @@ def test_first_search_of_a_zstd_index_names_its_parts_and_is_judged_with_the_col
         "  first search: 5.32 s; with the cold start: 7.60 s, against ADR-0019 (c) 7's 8 s: within",
         "  load per GB of SQLite: 5.05 s; at 1700000000 bytes: load 8.59 s, "
         "first search with the cold start 10.92 s, over 8 s by 2.92 s",
+        "  8 s reached at about 1.12 GB of this SQLite file, 1.08 times its size",
         "First searches measured: 1, on 1 environment in the window.",
     ]
+    assert code == 0
+
+
+def test_first_search_of_a_format_five_index_counts_the_search_half_and_not_the_card_half(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Format 5 (`v1-e39-t35`): the first search loads the search half alone, and its size is the one the
+    wait grows with. A card page later loads the card half, whose line is not a load of the index.
+    The rest of the wait is 3.02 + 2.10 - 2.48 = 2.64 s, so 8 s is reached at (8 - 2.64) / 2.48 = 2.16
+    times 540,000,000 bytes."""
+    events = [
+        start(STREAM_A, 1_000, "a-search"),
+        event(
+            STREAM_A,
+            3_480,
+            f"{HOLDER}search index {INDEX} loaded in 2.48 s: 540000000 bytes from a 370000000-byte object; "
+            "540000000 bytes in its directory",
+        ),
+        parts(STREAM_A, 3_481, PARTS_FIVE),
+        answered(STREAM_A, 3_500, 25),
+        report(STREAM_A, 4_020, "a-search", "3020.00", init="2100.00"),
+        start(STREAM_A, 9_000, "a-card"),
+        event(
+            STREAM_A,
+            9_600,
+            f"{HOLDER}search index {INDEX} card half loaded in 0.58 s: 110000000 bytes from a "
+            "57000000-byte object; 650000000 bytes in its directory",
+        ),
+        report(STREAM_A, 9_700, "a-card", "700.00"),
+    ]
+
+    code, lines = run(tmp_path, events, capsys)
+
+    assert lines == [
+        "Environment 1: a search as a new environment's first request (case ii)",
+        "  cold start: Init Duration 2100 ms, on this request",
+        f"  index {INDEX}: 540000000 SQLite bytes from a 370000000-byte object",
+        "  index load: 2.48 s",
+        f"  load parts: {PARTS_FIVE}",
+        "  query: 25 ms; the rest of the request: 515 ms",
+        "  first search: 3.02 s; with the cold start: 5.12 s, against ADR-0019 (c) 7's 8 s: within",
+        "  load per GB of SQLite: 4.59 s; at 1700000000 bytes: load 7.81 s, "
+        "first search with the cold start 10.45 s, over 8 s by 2.45 s",
+        "  8 s reached at about 1.17 GB of this SQLite file, 2.16 times its size",
+        "First searches measured: 1, on 1 environment in the window.",
+    ]
+    assert code == 0
+
+
+def test_first_search_whose_wait_without_the_load_is_past_eight_seconds_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A cold start of 7.9 s leaves 8 s past before any load: no size reaches it, so none is named."""
+    events = [
+        start(STREAM_A, 1_000, "a-search"),
+        loaded(STREAM_A, 2_000, "1.00"),
+        parts(STREAM_A, 2_001, PARTS_ZSTD),
+        answered(STREAM_A, 2_020, 20),
+        report(STREAM_A, 2_200, "a-search", "1200.00", init="7900.00"),
+    ]
+
+    code, lines = run(tmp_path, events, capsys)
+
+    assert lines[-2] == "  8 s reached without the load: the rest of the wait is 8.10 s"
     assert code == 0
 
 
@@ -213,6 +285,7 @@ def test_first_search_card_page_over_eight_seconds_without_parts_is_not_called_a
         "  first page: 9.61 s, against ADR-0019 (c) 7's 8 s: over by 1.61 s",
         "  load per GB of SQLite: 9.01 s; at 1700000000 bytes: load 15.32 s, first page 15.53 s, "
         "over 8 s by 7.53 s",
+        "  8 s reached at about 0.86 GB of this SQLite file, 0.83 times its size",
         "First searches measured: 0, and 1 first page that was not a search, on 1 environment in the window.",
     ]
     assert code == 0
@@ -233,7 +306,7 @@ def test_first_search_card_page_as_a_new_environments_first_request_is_case_two_
 
     code, lines = run(tmp_path, events, capsys)
 
-    assert lines[:8] == [
+    assert lines[:9] == [
         "Environment 1: the first page to need the index was not a search (a card's), "
         "as a new environment's first request (case ii)",
         "  cold start: Init Duration 2000 ms, on this request",
@@ -244,6 +317,7 @@ def test_first_search_card_page_as_a_new_environments_first_request_is_case_two_
         "  first page: 7.30 s; with the cold start: 9.30 s, against ADR-0019 (c) 7's 8 s: over by 1.30 s",
         "  load per GB of SQLite: 6.71 s; at 1700000000 bytes: load 11.41 s, "
         "first page with the cold start 13.71 s, over 8 s by 5.71 s",
+        "  8 s reached at about 0.85 GB of this SQLite file, 0.81 times its size",
     ]
     assert lines[-1] == (
         "First searches measured: 2, and 1 first page that was not a search, on 3 environments in the window."

@@ -235,7 +235,12 @@ def publish_summary(published: PublishedSearchIndex) -> dict[str, JsonValue]:
     allowed = published.allowed_shrink
     return {
         "index_id": published.index_id,
-        "written": [published.object_key, published.manifest_key, published.pointer_key],
+        "written": [
+            published.object_key,
+            *([published.card_object_key] if published.card_object_key is not None else []),
+            published.manifest_key,
+            published.pointer_key,
+        ],
         "pointer": published.pointer.model_dump(mode="json"),
         "replaced": published.replaced,
         "allowed_shrink": None
@@ -374,8 +379,8 @@ def _build_table(built: BuiltSearchIndex) -> TableSpec:
             f"{counts.occurrences} occurrences of {counts.occurrence_rows_read} rows read; "
             f"{counts.suppressed_occurrences} suppressed, {counts.clusters_left_out} clusters left out, "
             f"{not_cards_sentence(built.not_cards)}. "
-            f"SQLite file {manifest.sqlite_file.bytes:,} bytes, "
-            f"compressed object {manifest.published_object.bytes:,} bytes. "
+            f"SQLite {manifest.sqlite_bytes:,} bytes, "
+            f"compressed {manifest.object_bytes:,} bytes. "
             f"Parser {manifest.parser_version}, {manifest.fingerprint_version}, "
             f"SQLite {manifest.sqlite_version}."
         ),

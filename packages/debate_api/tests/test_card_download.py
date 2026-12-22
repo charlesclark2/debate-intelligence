@@ -41,7 +41,7 @@ from debate_core.domain.caselist import SourceDocument, SourceFormat, SourceOrig
 from debate_core.domain.debate_files import ParsedDocument
 from debate_core.domain.file_provenance import formatting_sha256
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
-from debate_core.testing.search_index import published_index
+from debate_core.testing.search_index import published_pair
 
 W: Final = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 CASELIST_STORE: Final = "raw/caselist/hsld26"
@@ -611,7 +611,7 @@ def republished(world: Any, path: Any, *, parser_version: str, without: int = 25
     stores: dict[str, int] = {}
     for document in kept:
         stores[document.caselist] = stores.get(document.caselist, 0) + 1
-    return published_index(path.read_bytes(), documents_by_store=stores, parser_version=parser_version)
+    return published_pair(path, documents_by_store=stores, parser_version=parser_version)
 
 
 def test_download_is_switched_off_with_a_message_when_the_index_was_built_by_another_parser(

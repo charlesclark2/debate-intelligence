@@ -49,6 +49,7 @@ from debate_core.domain.search_index import (
     SEARCH_INDEX_FORMAT_VERSION,
     IndexedFontSizeSpan,
     IndexedFormattingSpan,
+    card_half_path,
     read_aloud_text,
 )
 from debate_core.domain.style_profile import RunEmphasis, StyleMatchSource
@@ -176,7 +177,9 @@ def build(directory: Path, documents: Iterable[SearchDocument]) -> Path:
 
 
 def service(path: Path, *, index_id: str = INDEX_ID, **options: Any) -> EvidenceSearchService:
-    return EvidenceSearchService(SqliteSearchIndexReader(path, index_id=index_id), **options)
+    """A service over the format 5 pair at `path`, its card half attached as a card page attaches it."""
+    reader = SqliteSearchIndexReader(path, index_id=index_id, card_half=card_half_path(path))
+    return EvidenceSearchService(reader, **options)
 
 
 def ids(page: SearchPage) -> list[int]:

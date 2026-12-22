@@ -311,6 +311,30 @@
       ],
       "default": null,
       "description": "The zstd object: what is published and downloaded, since format 4."
+    },
+    "card_file": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IndexFile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The card half's SQLite file, since format 5."
+    },
+    "card_object": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IndexFile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The card half's zstd object, since format 5."
     }
   },
   "required": [

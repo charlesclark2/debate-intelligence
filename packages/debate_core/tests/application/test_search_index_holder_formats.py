@@ -1,12 +1,14 @@
-"""The index holder through the move from index format 1 to format 2 (`v1-e39-t13` ac4).
+"""The index holder through the move from index format 1 to format 2 (`v1-e39-t13` ac4), and on to 5.
 
 The PM's ruling of 2026-10-23: the function is deployed before the first format 2 index is published,
 so it reads both. On format 1 a plain search runs and says its words are matched as written, and a
 passage search says it is unavailable until the next weekly update; any other format is refused with
 a message, never by failing queries. So deploying the function first cannot take search down.
 
-Each index is a real SQLite file built by the running writer, and `format_one_index` turns it into
-the format 1 file of the same rows. Expected values are written by hand. Every value is synthetic.
+The format 4 file is the one `format_four_index` writes as `v1-e39-t33`'s writer did, and
+`format_one_index` and `format_three_index` turn it into the file of the same rows in those formats;
+format 5 is the running writer's pair (`v1-e39-t35`). Expected values are written by hand. Every value
+is synthetic.
 """
 
 from __future__ import annotations
@@ -28,13 +30,14 @@ from debate_core.application.search_index_holder import (
     SearchIndexUnavailable,
 )
 from debate_core.domain.evidence_search import SearchNotice
-from debate_core.domain.search_index import SearchIndexPointer
+from debate_core.domain.search_index import SearchIndexPointer, card_half_path
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
 from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.testing.search_index import (
     InMemorySearchIndexSource,
     PublishedIndex,
+    format_four_index,
     format_one_index,
     format_three_index,
     published_index,
@@ -97,27 +100,38 @@ def document(doc_id: int, words: str) -> SearchDocument:
     )
 
 
-def built(directory: Path) -> bytes:
+DOCUMENTS: Final = (
+    document(1, "zephyr granite tariff"),
+    document(2, "zephyr granite tariffs"),
+    document(3, "x y"),
+)
+
+
+def built(directory: Path) -> tuple[bytes, bytes]:
+    """The running writer's format 5 pair of :data:`DOCUMENTS`."""
     path = directory / "search-index.sqlite"
     sink = SqliteSearchIndexWriter().create(path)
-    for one in (
-        document(1, "zephyr granite tariff"),
-        document(2, "zephyr granite tariffs"),
-        document(3, "x y"),
-    ):
+    for one in DOCUMENTS:
         sink.add(one)
     sink.finish()
-    return path.read_bytes()
+    return path.read_bytes(), card_half_path(path).read_bytes()
 
 
 @pytest.fixture(scope="module")
-def format_two_sqlite(tmp_path_factory: pytest.TempPathFactory) -> bytes:
-    return built(tmp_path_factory.mktemp("format-two"))
+def format_two_sqlite() -> bytes:
+    """The format 4 file of :data:`DOCUMENTS`: format 2's rows and stems, the file every older one is made
+    from. Named for the format whose search this file first had."""
+    return format_four_index(DOCUMENTS)
+
+
+@pytest.fixture(scope="module")
+def format_five_pair(tmp_path_factory: pytest.TempPathFactory) -> tuple[bytes, bytes]:
+    return built(tmp_path_factory.mktemp("format-five"))
 
 
 @pytest.fixture(scope="module")
 def format_two(format_two_sqlite: bytes) -> PublishedIndex:
-    return published_index(format_two_sqlite, documents_by_store={"hsld26": 3})
+    return published_index(format_two_sqlite, documents_by_store={"hsld26": 3}, format_version=4)
 
 
 @pytest.fixture(scope="module")
@@ -232,7 +246,7 @@ def test_holder_moves_from_a_gzip_format_three_index_to_a_zstd_format_four_one(
     three = published_index(
         format_three_index(format_two_sqlite), documents_by_store={"hsld26": 3}, format_version=3
     )
-    four = published_index(format_two_sqlite, documents_by_store={"hsld26": 3})
+    four = published_index(format_two_sqlite, documents_by_store={"hsld26": 3}, format_version=4)
     assert three.objects[three.object_key][:2] == b"\x1f\x8b", "gzip's magic number"
     assert four.objects[four.object_key][:4] == b"\x28\xb5\x2f\xfd", "zstd's magic number"
     bucket.publish(three)
@@ -271,15 +285,50 @@ def test_holder_refuses_a_pointer_whose_object_is_named_for_another_format(
     assert refused(make_holder()).refusal is SearchIndexRefusal.UNREADABLE_POINTER
 
 
-def test_holder_refuses_a_format_it_does_not_read_with_a_message(
-    make_holder: Callable[[], SearchIndexHolder], bucket: InMemorySearchIndexSource, format_two_sqlite: bytes
+def test_holder_moves_from_a_format_four_index_to_a_format_five_pair(
+    make_holder: Callable[[], SearchIndexHolder],
+    bucket: InMemorySearchIndexSource,
+    clock: Clock,
+    format_two_sqlite: bytes,
+    format_five_pair: tuple[bytes, bytes],
+    tmp_path: Path,
 ) -> None:
-    bucket.publish(published_index(format_two_sqlite, documents_by_store={"hsld26": 3}, format_version=5))
+    """`v1-e39-t35`'s switch, in the runbook's order: the function is deployed while format 4 is
+    published, then a weekly run publishes format 5, and the function swaps to its search half, then
+    fetches the card half for the first card."""
+    four = published_index(format_two_sqlite, documents_by_store={"hsld26": 3}, format_version=4)
+    five = published_index(format_five_pair[0], cards=format_five_pair[1], documents_by_store={"hsld26": 3})
+    bucket.publish(four)
+    holder = make_holder()
+    assert sorted(search(holder, "tariff")[0]) == [1, 2]
+    with holder.lease() as before:
+        card_before = before.card("hsld26", f"{1:064x}")
+
+    bucket.publish(five)
+    clock.advance(POINTER_RECHECK_INTERVAL)
+    assert sorted(search(holder, "tariff")[0]) == [1, 2]
+    assert holder.loaded_index_id == five.index_id != four.index_id
+    assert five.card_object_key not in bucket.reads
+    with holder.lease() as after:
+        assert after.card("hsld26", f"{1:064x}") == card_before is not None
+    assert bucket.reads.count(five.card_object_key) == 1
+    assert sorted(one.read_bytes() for one in (tmp_path / "tub-index").iterdir()) == sorted(format_five_pair)
+
+
+def test_holder_refuses_a_format_it_does_not_read_with_a_message(
+    make_holder: Callable[[], SearchIndexHolder],
+    bucket: InMemorySearchIndexSource,
+    format_five_pair: tuple[bytes, bytes],
+) -> None:
+    sqlite, cards = format_five_pair
+    bucket.publish(published_index(sqlite, cards=cards, documents_by_store={"hsld26": 3}, format_version=6))
     holder = make_holder()
 
     refusal = refused(holder)
     assert refusal.refusal is SearchIndexRefusal.UNKNOWN_FORMAT_VERSION
-    assert str(refusal).endswith("was refused: its format version is not one this build reads, 1, 2, 3 or 4")
+    assert str(refusal).endswith(
+        "was refused: its format version is not one this build reads, 1, 2, 3, 4 or 5"
+    )
 
 
 def test_holder_keeps_serving_when_a_format_it_does_not_read_is_published(
@@ -287,7 +336,7 @@ def test_holder_keeps_serving_when_a_format_it_does_not_read_is_published(
     bucket: InMemorySearchIndexSource,
     clock: Clock,
     format_two: PublishedIndex,
-    format_two_sqlite: bytes,
+    format_five_pair: tuple[bytes, bytes],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A newer format published before the function that reads it: the loaded index goes on serving."""
@@ -295,30 +344,34 @@ def test_holder_keeps_serving_when_a_format_it_does_not_read_is_published(
     holder = make_holder()
     assert sorted(search(holder, "tariff")[0]) == [1, 2]
 
-    bucket.publish(published_index(format_two_sqlite, documents_by_store={"hsld26": 3}, format_version=5))
+    sqlite, cards = format_five_pair
+    bucket.publish(published_index(sqlite, cards=cards, documents_by_store={"hsld26": 3}, format_version=6))
     clock.advance(POINTER_RECHECK_INTERVAL)
     with caplog.at_level(logging.WARNING, logger="debate_core.application.search_index_holder"):
         hits, notices = search(holder, "tariff")
     assert (sorted(hits), notices) == ([1, 2], ())
     assert holder.loaded_index_id == format_two.index_id
     assert any(
-        "its format version is not one this build reads, 1, 2, 3 or 4" in one.getMessage()
+        "its format version is not one this build reads, 1, 2, 3, 4 or 5" in one.getMessage()
         for one in caplog.records
     )
     assert all("tariff" not in one.getMessage() for one in caplog.records), "no query text in any log line"
 
 
-@pytest.mark.parametrize(("pointer", "manifest"), [(1, 2), (2, 1), (3, 4), (4, 3)])
+@pytest.mark.parametrize(("pointer", "manifest"), [(1, 2), (2, 1), (3, 4), (4, 3), (4, 5), (5, 4)])
 def test_holder_refuses_a_pointer_and_manifest_that_name_different_formats(
     make_holder: Callable[[], SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     format_two_sqlite: bytes,
+    format_five_pair: tuple[bytes, bytes],
     pointer: int,
     manifest: int,
 ) -> None:
+    halves = max(pointer, manifest) >= 5
     bucket.publish(
         published_index(
-            format_two_sqlite,
+            format_five_pair[0] if halves else format_two_sqlite,
+            cards=format_five_pair[1] if halves else None,
             documents_by_store={"hsld26": 3},
             format_version=pointer,
             manifest_format_version=manifest,

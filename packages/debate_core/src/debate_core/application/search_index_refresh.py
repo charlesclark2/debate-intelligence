@@ -59,7 +59,7 @@ fails the stage, and the previous index stays (PM ruling 2026-10-20, question 3)
 
 ## What is kept on this machine
 
-An index directory is about a gigabyte (the SQLite file and its compressed object), so after a
+An index directory is about a gigabyte (its SQLite files and their compressed objects), so after a
 successful build the stage removes superseded ones (PM amendment 2026-10-20, `v1-e39-t09` review;
 :func:`remove_superseded`). It never removes the two newest (:data:`KEEP_NEWEST`, by
 :func:`newest_local_index`'s order), the one `current.json` names when the stage read it this run,
@@ -70,10 +70,12 @@ A run that built nothing removes nothing. The bucket's copies are not this stage
 ## Size
 
 Every build's SQLite bytes and bytes per document are reported, with a warning past either of
-ADR-0019's lines: 1,700,000,000 SQLite bytes, where a same-size swap would fill 79% of the function's
-4,096 MB of temporary storage (moved from 900,000,000 by the PM's ruling of 2026-10-22, `v1-e39-t14`),
-and 400,000,000 bytes of compressed object, its trigger for asking for a higher bandwidth quota (PM ruling
-2026-10-20, question 5).
+ADR-0019's lines. From format 5 each figure is the index's, both halves' bytes together (PM ruling Q7,
+2026-12-21, `v1-e39-t35`): 2,800,000,000 SQLite bytes, where a swap holding a season index would fill 78%
+of the 10,240 MB of temporary storage `v1-e39-t37` gives the function (moved from 900,000,000 by the PM's
+ruling of 2026-10-22, `v1-e39-t14`, and from 1,700,000,000 by `v1-e39-t35`), and 400,000,000 bytes of
+compressed objects, its trigger for asking for a higher bandwidth quota (PM ruling 2026-10-20,
+question 5).
 
 ## What is logged and reported
 
@@ -152,9 +154,12 @@ SEARCH_INDEX_DIRECTORY: Final = "tub-index"
 """Where built indexes live under the data directory, `<data_dir>/tub-index/<index id>/`: where
 `tub index build` writes by default, and where this stage builds and looks for the newest."""
 
-SQLITE_BYTES_WARNING: Final = 1_700_000_000
-"""SQLite bytes past which a build is warned of: ADR-0019 (c) 6's storage line. A swap holds the old file
-and the new one, so two of this size are 79% of the function's 4,096 MB (`v1-e39-t14`)."""
+SQLITE_BYTES_WARNING: Final = 2_800_000_000
+"""SQLite bytes, both halves together, past which a build is warned of: ADR-0019 (c) 6's storage line.
+A swap holds the old pair and the new one, and a season index of at most the same size may be held
+beside them (`v1-e39-t18`), so three of this size, 8,400,000,000 bytes, are 78% of the 10,240 MB of
+ephemeral storage `v1-e39-t37` gives the function (PM ruling Q7 of 2026-12-21 and its note, `v1-e39-t35`).
+It relies on `v1-e39-t37`'s apply: against the 4,096 MB before it, it would be past the storage itself."""
 
 GZIP_BYTES_WARNING: Final = 400_000_000
 """Compressed object bytes past which a build is warned of: ADR-0019's trigger for a higher bandwidth
@@ -336,15 +341,15 @@ def built_from(
 def size_warnings(manifest: SearchIndexManifest) -> tuple[str, ...]:
     """A sentence for each of ADR-0019's lines the index has passed; none for an index under both."""
     warnings: list[str] = []
-    if manifest.sqlite_file.bytes > SQLITE_BYTES_WARNING:
+    if manifest.sqlite_bytes > SQLITE_BYTES_WARNING:
         warnings.append(
-            f"the SQLite file is {manifest.sqlite_file.bytes:,} bytes, past {SQLITE_BYTES_WARNING:,}: "
-            "a swap holds two copies of it in the function's 10,240 MB of ephemeral storage, so revisit "
-            "ADR-0019's storage line"
+            f"the index's SQLite is {manifest.sqlite_bytes:,} bytes, past {SQLITE_BYTES_WARNING:,}: "
+            "a swap holds two copies of it and a season index in the function's 10,240 MB of ephemeral "
+            "storage, so revisit ADR-0019's storage line"
         )
-    if manifest.published_object.bytes > GZIP_BYTES_WARNING:
+    if manifest.object_bytes > GZIP_BYTES_WARNING:
         warnings.append(
-            f"the compressed object is {manifest.published_object.bytes:,} bytes, past "
+            f"the compressed index is {manifest.object_bytes:,} bytes, past "
             f"{GZIP_BYTES_WARNING:,}: ADR-0019's revisit trigger, at which v1-e39-t04 asks for a higher "
             "bandwidth quota"
         )
@@ -366,18 +371,14 @@ def _counts(
         built=built,
         published=published,
         documents=documents,
-        sqlite_bytes=manifest.sqlite_file.bytes,
-        gzip_bytes=manifest.published_object.bytes,
-        bytes_per_document=manifest.sqlite_file.bytes // documents if documents else None,
+        sqlite_bytes=manifest.sqlite_bytes,
+        gzip_bytes=manifest.object_bytes,
+        bytes_per_document=manifest.sqlite_bytes // documents if documents else None,
         warnings=size_warnings(manifest),
         previous_index_id=previous.index_id if previous is not None else None,
         documents_growth=documents - previous.counts.documents if previous is not None else None,
-        sqlite_bytes_growth=manifest.sqlite_file.bytes - previous.sqlite_file.bytes
-        if previous is not None
-        else None,
-        gzip_bytes_growth=manifest.published_object.bytes - previous.published_object.bytes
-        if previous is not None
-        else None,
+        sqlite_bytes_growth=manifest.sqlite_bytes - previous.sqlite_bytes if previous is not None else None,
+        gzip_bytes_growth=manifest.object_bytes - previous.object_bytes if previous is not None else None,
         not_cards_by_store=not_cards_by_store(index.not_cards) if index.not_cards is not None else None,
     )
 
@@ -395,8 +396,8 @@ def _size_sentence(counts: SearchIndexStageCounts) -> str:
         f", {counts.bytes_per_document:,} bytes a document" if counts.bytes_per_document is not None else ""
     )
     said = (
-        f"{counts.documents:,} documents, SQLite file {counts.sqlite_bytes:,} bytes{per_document}, "
-        f"compressed object {counts.gzip_bytes:,} bytes"
+        f"{counts.documents:,} documents, SQLite {counts.sqlite_bytes:,} bytes{per_document}, "
+        f"compressed {counts.gzip_bytes:,} bytes"
     )
     return said + "".join(f"; warning: {one}" for one in counts.warnings)
 

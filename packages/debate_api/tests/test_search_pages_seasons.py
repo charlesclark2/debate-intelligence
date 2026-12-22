@@ -164,12 +164,18 @@ def test_one_season_is_held_at_a_time(world: Any) -> None:
     held_b = world.season_files()
     world.browser.get(world.season_card_path(SEASON_A, SEASON_A_CARD))
     held_again = world.season_files()
+    world.browser.get(f"/search?q=pumice&season={SEASON_B}")
+    held_b_again = world.season_files()
 
     index_a = world.season_indexes[SEASON_A].manifest.index_id
     index_b = world.season_indexes[SEASON_B].manifest.index_id
     assert [name[:16] for name in held_a] == [index_a]
     assert [name[:16] for name in held_b] == [index_b]
-    assert [name[:16] for name in held_again] == [index_a]
+    # Since format 5 (v1-e39-t35) a season's card page also holds its card half: two files, one index.
+    assert [name[:16] for name in held_again] == [index_a, index_a]
+    assert sorted(name.endswith("-cards.sqlite") for name in held_again) == [False, True]
+    # The next season's search lets go of both halves of the one before.
+    assert [name[:16] for name in held_b_again] == [index_b]
 
 
 def test_the_current_index_stays_loaded_while_seasons_come_and_go(world: Any) -> None:

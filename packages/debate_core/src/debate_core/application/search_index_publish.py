@@ -4,15 +4,19 @@
 `reports/tub/search/<index id>/` in the bucket, through the
 :class:`~debate_core.application.ports.evidence_store.EvidenceObjectStore` port the rest of the CLI
 publishes through. The pilot's function reads `reports/tub/search/current.json` and follows it
-(ADR-0019 (c) 3), so the order of the three writes is the whole safety argument:
+(ADR-0019 (c) 3), so the order of the writes is the whole safety argument:
 
-1. the compressed object, `search-index.sqlite.zst`, checked against the manifest's digest as it lands;
-2. the manifest, `manifest.json`, checked the same way;
-3. the pointer, `current.json`, **last**, naming both by key and digest.
+1. the search half's compressed object, `search-index.sqlite.zst`, checked against the manifest's
+   digest as it lands;
+2. since format 5 (`v1-e39-t35`), the card half's, `search-index-cards.sqlite.zst`, checked the same way;
+3. the manifest, `manifest.json`, checked the same way;
+4. the pointer, `current.json`, **last**, naming both objects and the manifest by key and digest.
 
 A failure at any step leaves the pointer where it was, so a reader that follows it finds the
-previous index whole, and never this one half-written. The SQLite file itself is not uploaded:
-the compressed object is what the function downloads, and the pointer names the SQLite file by digest.
+previous index whole, and never this one half-written: the two halves are published and swapped as a
+pair, under one index id, the search half's digest, whose `index_info` records the card half's (the
+PM's ruling Q2 of 2026-12-21). The SQLite files themselves are not uploaded: the compressed objects are
+what the function downloads, and the pointer names each SQLite file by digest.
 
 ## What it refuses
 
@@ -22,11 +26,12 @@ Before anything is uploaded:
   version is not the running build's, or whose format version this build does not write. An index
   built by another build would hold card offsets and cluster ids this build's file builder and
   pages do not agree with.
-* **Files that are not the manifest's** (:class:`SearchIndexFilesDamaged`): an object whose size or
-  digest is not the one the manifest records, or that does not decompress to the SQLite file the
-  manifest records. **This is the only check of the SQLite file's digest** (the PM's ruling Q3 of
-  2026-12-19, ADR-0019 (c) 3): the function checks the object's digest, and so reads the very bytes
-  this one decompressed, and does not spend a second of a student's wait on hashing the file again.
+* **Files that are not the manifest's** (:class:`SearchIndexFilesDamaged`): an object, of either half,
+  whose size or digest is not the one the manifest records, or that does not decompress to the SQLite
+  file the manifest records for that half. **This is the only check of the SQLite files' digests** (the
+  PM's ruling Q3 of 2026-12-19, ADR-0019 (c) 3): the function checks each object's digest, and so reads
+  the very bytes this one decompressed, and does not spend a second of a student's wait on hashing a file
+  again.
 
 ## A backfile season's own index (`v1-e39-t18`)
 
@@ -90,10 +95,12 @@ from debate_core.application.ports.search_index_object import ObjectDecoderFacto
 from debate_core.application.season_indexes import season_pointer_key
 from debate_core.domain.base import DomainModel, NonEmptyText, Sha256Hex
 from debate_core.domain.search_index import (
+    SEARCH_INDEX_CARDS_ZSTD_NAME,
     SEARCH_INDEX_FORMAT_VERSION,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
     IndexCounts,
+    IndexHalf,
     SearchIndexManifest,
     SearchIndexPointer,
     StoreState,
@@ -381,6 +388,10 @@ class PublishedSearchIndex:
     allowed_shrink: AllowedShrink | None = None
     """What `--allow-shrink` let through, or `None` for a publish the guard passed by itself."""
 
+    card_object_key: str | None = None
+    """The card half's object, written after the search half's and before the manifest; `None` before
+    format 5 (`v1-e39-t35`)."""
+
 
 CHECKED_AGAINST_NAME: Final = "checked-against.json"
 """The record beside a published index's manifest, `reports/tub/search/<index id>/checked-against.json`."""
@@ -564,7 +575,7 @@ class SearchIndexPublishService:
         for field, running in self._running.items():
             if built[field] != running:
                 raise SearchIndexVersionMismatch(manifest.index_id, field, built[field], running)
-        _check_object(directory, manifest, self._object_decoder)
+        _check_objects(directory, manifest, self._object_decoder)
         stores = tuple(store.caselist for store in manifest.stores)
         if self._season is not None and stores != (self._season,):
             raise SeasonIndexHoldsOtherStores(manifest.index_id, self._season, stores)
@@ -736,16 +747,20 @@ class SearchIndexPublishService:
             allowed = AllowedShrink(reason=reason, current_unreadable=unreadable.reason)
         manifest_path = directory / SEARCH_INDEX_MANIFEST_NAME
         manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-        object_name = index_object_name(manifest.format_version)
-        object_key = index_object_key(manifest.index_id, object_name)
+        object_key = index_object_key(manifest.index_id, index_object_name(manifest.format_version))
         manifest_key = index_object_key(manifest.index_id, SEARCH_INDEX_MANIFEST_NAME)
 
-        _landed(
-            manifest.index_id,
-            object_name,
-            await self._bucket.put_file(object_key, directory / object_name),
-            manifest.published_object.sha256,
-        )
+        # Each half's object, the search half's first, then the manifest, then the pointer: a pointer
+        # never names an object that is not in the bucket whole (`v1-e39-t35`).
+        for half in manifest.halves:
+            _landed(
+                manifest.index_id,
+                half.object_name,
+                await self._bucket.put_file(
+                    index_object_key(manifest.index_id, half.object_name), directory / half.object_name
+                ),
+                half.published_object.sha256,
+            )
         _landed(
             manifest.index_id,
             SEARCH_INDEX_MANIFEST_NAME,
@@ -753,6 +768,7 @@ class SearchIndexPublishService:
             manifest_sha256,
         )
 
+        card_object_key, card_object_sha256, card_sqlite_sha256 = _card_half_of(manifest)
         pointer = SearchIndexPointer(
             format_version=manifest.format_version,
             index_id=manifest.index_id,
@@ -761,6 +777,9 @@ class SearchIndexPublishService:
             object_key=object_key,
             object_sha256=manifest.published_object.sha256,
             sqlite_sha256=manifest.sqlite_file.sha256,
+            card_object_key=card_object_key,
+            card_object_sha256=card_object_sha256,
+            card_sqlite_sha256=card_sqlite_sha256,
         )
         with tempfile.TemporaryDirectory(prefix="tub-index-pointer-") as scratch:
             pointer_path = Path(scratch) / "current.json"
@@ -797,14 +816,35 @@ class SearchIndexPublishService:
             pointer=pointer,
             replaced=replaced,
             allowed_shrink=allowed,
+            card_object_key=pointer.card_object_key,
         )
 
 
-def _check_object(
+def _card_half_of(manifest: SearchIndexManifest) -> tuple[str | None, str | None, str | None]:
+    """The pointer's card half fields: its object's key and digest, and its file's digest; `None` each
+    before format 5."""
+    if manifest.card_file is None or manifest.card_object is None:
+        return None, None, None
+    return (
+        index_object_key(manifest.index_id, SEARCH_INDEX_CARDS_ZSTD_NAME),
+        manifest.card_object.sha256,
+        manifest.card_file.sha256,
+    )
+
+
+def _check_objects(
     directory: Path, manifest: SearchIndexManifest, object_decoder: ObjectDecoderFactory
 ) -> None:
-    """The compressed object is the manifest's, and decompresses to the manifest's SQLite file."""
-    name, recorded = index_object_name(manifest.format_version), manifest.published_object
+    """Each half's compressed object is the manifest's, and decompresses to the manifest's SQLite file."""
+    for half in manifest.halves:
+        _check_object(directory, manifest, half, object_decoder)
+
+
+def _check_object(
+    directory: Path, manifest: SearchIndexManifest, half: IndexHalf, object_decoder: ObjectDecoderFactory
+) -> None:
+    """One half's compressed object is the manifest's, and decompresses to the manifest's SQLite file."""
+    name, recorded, sqlite_file = half.object_name, half.published_object, half.sqlite_file
     path = directory / name
     if not path.is_file():
         raise SearchIndexFilesDamaged(manifest.index_id, name, "is missing")
@@ -823,7 +863,7 @@ def _check_object(
         raise SearchIndexFilesDamaged(manifest.index_id, name, "does not decompress") from None
     if not decoder.finished:
         raise SearchIndexFilesDamaged(manifest.index_id, name, "does not decompress")
-    if size != manifest.sqlite_file.bytes or inner.hexdigest() != manifest.sqlite_file.sha256:
+    if size != sqlite_file.bytes or inner.hexdigest() != sqlite_file.sha256:
         raise SearchIndexFilesDamaged(
             manifest.index_id, name, "does not decompress to the SQLite file its manifest records"
         )

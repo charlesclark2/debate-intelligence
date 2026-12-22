@@ -20,6 +20,7 @@ from debate_core.domain.evidence_search import SearchFilters
 from debate_core.domain.search_index import IndexedFontSizeSpan, IndexedFormattingSpan
 
 __all__ = [
+    "CardHalfNotAttached",
     "CountBatch",
     "CountRequest",
     "CountedRepresentative",
@@ -35,6 +36,12 @@ __all__ = [
 
 class UnreadableSearchIndex(Exception):
     """An index file this build cannot read: not an index, or a format version it does not read."""
+
+
+class CardHalfNotAttached(Exception):
+    """A card was asked of a format 5 index whose card half is not attached (`v1-e39-t35`).
+
+    The holder attaches it before any card is read, so this is a caller's mistake, never a student's."""
 
 
 @dataclass(frozen=True, slots=True)

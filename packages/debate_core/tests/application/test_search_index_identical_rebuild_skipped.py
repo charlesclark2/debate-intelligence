@@ -49,6 +49,7 @@ from debate_core.application.search_index_publish import (
 )
 from debate_core.application.search_index_refresh import RESTORED_INDEX_MARKER
 from debate_core.domain.search_index import (
+    SEARCH_INDEX_CARDS_ZSTD_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
     SEARCH_INDEX_ZSTD_NAME,
@@ -192,6 +193,7 @@ def test_search_index_stage_rebuilds_and_publishes_when_a_store_changed_past_the
         **published_once(first),
         record_key(first): 1,
         key(second, SEARCH_INDEX_ZSTD_NAME): 1,
+        key(second, SEARCH_INDEX_CARDS_ZSTD_NAME): 1,
         key(second, SEARCH_INDEX_MANIFEST_NAME): 1,
         SEARCH_INDEX_POINTER_KEY: 2,
     }
@@ -331,6 +333,7 @@ def test_publish_newest_on_another_index_publishes_it_as_before(world: BucketWor
     assert world.versions() == {
         **published_once(first),
         key(directory.name, SEARCH_INDEX_ZSTD_NAME): 1,
+        key(directory.name, SEARCH_INDEX_CARDS_ZSTD_NAME): 1,
         key(directory.name, SEARCH_INDEX_MANIFEST_NAME): 1,
         SEARCH_INDEX_POINTER_KEY: 2,
     }

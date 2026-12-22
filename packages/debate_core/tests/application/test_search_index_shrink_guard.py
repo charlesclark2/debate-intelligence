@@ -57,6 +57,7 @@ from debate_core.domain.card_occurrence import ClusterMembership
 from debate_core.domain.caselist import Event, SourceFormat, SourceOrigin
 from debate_core.domain.debate_files import CardCompleteness, FileImportProvenance, ParsedCard, ParsedDocument
 from debate_core.domain.search_index import (
+    SEARCH_INDEX_CARDS_ZSTD_NAME,
     SEARCH_INDEX_FORMAT_VERSION,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
@@ -136,6 +137,10 @@ def manifest(
         sqlite_file=IndexFile(name="search-index.sqlite", bytes=40_000, sha256=sqlite_sha),
         zstd_level=9,
         zstd_object=IndexFile(name="search-index.sqlite.zst", bytes=12_000, sha256=sha(f"zstd {sqlite_sha}")),
+        card_file=IndexFile(name="search-index-cards.sqlite", bytes=8_000, sha256=sha(f"cards {sqlite_sha}")),
+        card_object=IndexFile(
+            name="search-index-cards.sqlite.zst", bytes=3_000, sha256=sha(f"cards zstd {sqlite_sha}")
+        ),
     )
 
 
@@ -150,6 +155,9 @@ def current_of(documents: Mapping[str, int]) -> CurrentSearchIndex:
         object_key=index_object_key(held.index_id, SEARCH_INDEX_ZSTD_NAME),
         object_sha256=held.published_object.sha256,
         sqlite_sha256=held.sqlite_file.sha256,
+        card_object_key=index_object_key(held.index_id, SEARCH_INDEX_CARDS_ZSTD_NAME),
+        card_object_sha256=sha(f"cards zstd {held.sqlite_file.sha256}"),
+        card_sqlite_sha256=sha(f"cards {held.sqlite_file.sha256}"),
     )
     return CurrentSearchIndex(pointer=pointer, manifest=held)
 

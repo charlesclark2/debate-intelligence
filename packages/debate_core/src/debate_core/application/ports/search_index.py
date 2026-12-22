@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 from debate_core.domain.debate_files import FontSizeSpan, FormattingSpan
+from debate_core.domain.search_index import IndexedFontSizeSpan, IndexedFormattingSpan
 
 __all__ = [
     "IndexedOccurrence",
@@ -91,8 +92,8 @@ class SearchDocument:
     read_aloud: str = field(repr=False)
     text: str = field(repr=False)
     completeness: str
-    formatting_spans: tuple[FormattingSpan, ...] = field(repr=False)
-    font_size_spans: tuple[FontSizeSpan, ...] = field(repr=False)
+    formatting_spans: tuple[FormattingSpan | IndexedFormattingSpan, ...] = field(repr=False)
+    font_size_spans: tuple[FontSizeSpan | IndexedFontSizeSpan, ...] = field(repr=False)
     sides: tuple[str, ...]
     first_seen: str | None
     last_seen: str | None
@@ -128,7 +129,9 @@ class SearchIndexWriter(Protocol):
         ...
 
     def create(self, destination: Path) -> SearchIndexSink:
-        """Start a new index at `destination`, which must not exist yet."""
+        """Start a new index at `destination`, which must not exist yet. Since format 5 its card half
+        is written beside it, at :func:`~debate_core.domain.search_index.card_half_path`, which must
+        not exist either."""
         ...
 
     def compress(self, source: Path, destination: Path) -> None:

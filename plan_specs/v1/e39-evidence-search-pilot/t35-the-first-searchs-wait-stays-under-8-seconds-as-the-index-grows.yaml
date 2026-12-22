@@ -41,6 +41,8 @@ spec:
     the whole affected set to the end (hard_stop.py 600 affected_tests.py --run --slow).
   priority: 1
   constraints:
+    # PM ruling Q8 A, 2026-12-21: debate_core.testing, tests/architecture and tests/scripts added, as for
+    # v1-e39-t33 (the published index the tests share, the import contract's probes, the round script's test).
     packages:
       - debate_core.domain
       - debate_core.application
@@ -59,6 +61,9 @@ spec:
       - tests/smoke
       - pyproject.toml
       - uv.lock
+      - debate_core.testing
+      - tests/architecture
+      - tests/scripts
     forbidden:
       - "A card, school or team in what is printed"
       - "A deploy by a session"
@@ -80,7 +85,7 @@ spec:
       description: >-
         The first search's wait with the cold start on dev's function after the deploy is recorded beside t32's and t33's figures, under 8 s, with the SQLite size at which it is estimated to cross 8 s (operator records).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

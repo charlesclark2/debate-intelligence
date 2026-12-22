@@ -115,7 +115,7 @@ from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
 from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.testing.docx_builder import build_docx, paragraph_xml, run_xml
-from debate_core.testing.search_index import InMemorySearchIndexSource, PublishedIndex, published_index
+from debate_core.testing.search_index import InMemorySearchIndexSource, PublishedIndex, published_pair
 
 REGION = "us-east-1"
 POOL_ID = "us-east-1_SyntheticPool"
@@ -1028,13 +1028,12 @@ def published_corpus(
         for document in corpus:
             sink.add(document)
         sink.finish()
-        sqlite = path.read_bytes()
-    stores: dict[str, int] = {}
-    for document in corpus:
-        stores[document.caselist] = stores.get(document.caselist, 0) + 1
-    if parser_version is None:
-        return published_index(sqlite, documents_by_store=stores)
-    return published_index(sqlite, documents_by_store=stores, parser_version=parser_version)
+        stores: dict[str, int] = {}
+        for document in corpus:
+            stores[document.caselist] = stores.get(document.caselist, 0) + 1
+        if parser_version is None:
+            return published_pair(path, documents_by_store=stores)
+        return published_pair(path, documents_by_store=stores, parser_version=parser_version)
 
 
 def configuration() -> PilotConfiguration:

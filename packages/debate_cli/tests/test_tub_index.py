@@ -48,6 +48,7 @@ from debate_core.evidence.fingerprints import FINGERPRINT_VERSION, card_fingerpr
 from debate_core.integrations.docx_parser import DebateDocxParser
 from debate_core.integrations.local.parsed_store import LocalParsedStore
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
+from debate_core.testing.search_index import open_as_one_file
 
 if TYPE_CHECKING:  # pragma: no cover - import for the type checker only
     from mypy_boto3_s3.client import S3Client
@@ -218,6 +219,8 @@ def test_tub_index_build_writes_one_directory_under_the_data_directory(parsed: P
     assert directory == parsed / "tub-index" / manifest["index_id"]
     assert sorted(path.name for path in directory.iterdir()) == [
         "manifest.json",
+        "search-index-cards.sqlite",
+        "search-index-cards.sqlite.zst",
         "search-index.sqlite",
         "search-index.sqlite.zst",
     ]
@@ -325,11 +328,14 @@ def test_tub_index_build_gives_a_camp_occurrence_the_openev_id_its_release_manif
 
     assert result.exit_code == ExitCode.OK, result.stdout
     data = envelope_of(result)["data"]
-    assert data["manifest"]["format_version"] == 4
-    with sqlite3.connect(Path(data["directory"]) / "search-index.sqlite") as connection:
+    assert data["manifest"]["format_version"] == 5
+    connection = open_as_one_file(Path(data["directory"]) / "search-index.sqlite")
+    try:
         assert connection.execute("SELECT caselist, openev_id FROM occurrences").fetchall() == [
             ("openev", 4021)
         ]
+    finally:
+        connection.close()
 
 
 def test_tub_index_build_says_what_it_left_out_as_no_card_by_store(parsed: Path) -> None:
@@ -366,6 +372,7 @@ def test_tub_index_publish_writes_the_dev_bucket_pointer_last(parsed: Path, buck
     index_id = data["index_id"]
     assert data["written"] == [
         f"reports/tub/search/{index_id}/search-index.sqlite.zst",
+        f"reports/tub/search/{index_id}/search-index-cards.sqlite.zst",
         f"reports/tub/search/{index_id}/manifest.json",
         "reports/tub/search/current.json",
     ]
@@ -628,6 +635,7 @@ def versions_in(client: S3Client, bucket: str) -> dict[str, int]:
 def published_whole(index_id: str, times: int = 1) -> dict[str, int]:
     return {
         f"reports/tub/search/{index_id}/search-index.sqlite.zst": times,
+        f"reports/tub/search/{index_id}/search-index-cards.sqlite.zst": times,
         f"reports/tub/search/{index_id}/manifest.json": times,
         "reports/tub/search/current.json": times,
     }

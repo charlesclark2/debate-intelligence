@@ -36,15 +36,17 @@ from debate_core.application.search_index_holder import (
     SearchIndexUnavailable,
 )
 from debate_core.domain.evidence_search import SearchPage
-from debate_core.domain.search_index import SEARCH_INDEX_FORMAT_VERSION
+from debate_core.domain.search_index import CARD_HALF_FORMAT_VERSION, SEARCH_INDEX_FORMAT_VERSION
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
 from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.testing.search_index import (
     InMemorySearchIndexSource,
     PublishedIndex,
+    format_four_index,
     format_three_index,
     published_index,
+    published_pair,
 )
 
 HOLDER_LOGGER: Final = "debate_core.application.search_index_holder"
@@ -189,17 +191,20 @@ def document(doc_id: int, words: str) -> SearchDocument:
 def published(
     directory: Path, *documents: SearchDocument, version: int = SEARCH_INDEX_FORMAT_VERSION
 ) -> tuple[PublishedIndex, int]:
-    """An index of `documents`, published in memory in format 3 or 4, and its SQLite file's size."""
+    """An index of `documents`, published in memory in format 3, 4 or 5, and the size of the SQLite file
+    the first search loads: format 5's search half, the one file before it."""
     directory.mkdir()
-    path = directory / "search-index.sqlite"
-    sink = SqliteSearchIndexWriter().create(path)
-    for one in documents:
-        sink.add(one)
-    sink.finish()
-    sqlite = path.read_bytes()
+    stores = {"hsld26": len(documents)}
+    if version >= CARD_HALF_FORMAT_VERSION:
+        path = directory / "search-index.sqlite"
+        sink = SqliteSearchIndexWriter().create(path)
+        for one in documents:
+            sink.add(one)
+        sink.finish()
+        return published_pair(path, documents_by_store=stores), path.stat().st_size
+    sqlite = format_four_index(documents)
     if version == 3:
         sqlite = format_three_index(sqlite)
-    stores = {"hsld26": len(documents)}
     return published_index(sqlite, documents_by_store=stores, format_version=version), len(sqlite)
 
 
@@ -364,7 +369,9 @@ def test_a_lease_that_only_reads_a_card_logs_no_search_time(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A card page is not a query, so it is not among the times p50 and p95 are read from."""
+    """A card page is not a query, so it is not among the times p50 and p95 are read from. The first
+    card loads format 5's card half, whose line is its own and no search's (`v1-e39-t35`); the second
+    logs nothing."""
     index, _ = published(tmp_path / "first", document(1, "zephyr granite"))
     bucket.publish(index)
     timings.set(manifest=0.1)
@@ -374,7 +381,14 @@ def test_a_lease_that_only_reads_a_card_logs_no_search_time(
 
     with caplog.at_level(logging.INFO, logger=HOLDER_LOGGER), holder.lease() as search:
         assert search.card("hsld26", f"{1:064x}") is not None
+    first = holder_lines(caplog)
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger=HOLDER_LOGGER), holder.lease() as search:
+        assert search.card("hsld26", f"{1:064x}") is not None
 
+    assert [message.split(" loaded in ")[0] for _, message in first] == [
+        f"search index {index.index_id} card half"
+    ]
     assert holder_lines(caplog) == []
 
 
@@ -485,7 +499,7 @@ def ms(seconds: float) -> str:
 
 
 @pytest.mark.usefixtures("timed_steps")
-@pytest.mark.parametrize(("version", "step"), [(4, "unzstd"), (3, "gunzip")])
+@pytest.mark.parametrize(("version", "step"), [(5, "unzstd"), (4, "unzstd"), (3, "gunzip")])
 def test_first_search_load_parts_give_each_steps_time_on_a_line_after_the_load_line(
     version: int,
     step: str,

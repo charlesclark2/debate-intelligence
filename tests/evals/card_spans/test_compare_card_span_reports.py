@@ -219,7 +219,12 @@ def test_without_the_local_folders_only_the_report_measures_are_given(
 ) -> None:
     result = _compare(arms, local=False)
 
-    assert set(result["paired"]) == {"selection_f1", "underline_recall", "underline_f1"}
+    assert set(result["paired"]) == {
+        "selection_f1",
+        "underline_precision",
+        "underline_recall",
+        "underline_f1",
+    }
     assert result["roles"] == {"baseline": None, "candidate": None}
     assert result["extraction_miss"] is None
     assert "token_selection_f1" not in result["by_type"]["baseline"]["link"]

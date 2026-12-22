@@ -112,6 +112,15 @@ report, the recording and the detail are `<name>__sample-<N>`, and the report's 
 sample, so `--as-recorded` replays it under its own name. The paired comparison reads each arm's
 samples by those names.
 
+**Another recording's answers** (`--reuse FOLDER`, v1-e09-t18). A recording can read the cassettes roots of
+earlier recordings first: a call one of them answered is copied into `--cassettes`, and only the others are
+asked of the model (`tests/evals/card_spans/reused_answers.py`). So a second arm marks up the first arm's
+own cuts, and after a golden card is repaired only that card is asked again. Every answer in the folder must
+be from this run's models and efforts. Given the recording's own root, it goes on with one that stopped.
+
+**The golden set.** Each report's run names the set it was scored on (`run.golden_set`, defined in
+`tests/evals/card_spans/golden_set.py`), and the comparison refuses reports of two sets.
+
 The local detail folder (`<detail>/<report stem>/`; `<report stem>__replayed/` for a record's
 replay) holds `detail.json`, the model's offsets, tags and rationales per card, and `lowest-f1/`, the
 five cards with the lowest selection F1 rendered as DOCX beside the case's `expected.docx`: how the
@@ -159,6 +168,7 @@ from tests.evals.card_spans.corpus import (  # noqa: E402
     outside_checkout,
     read_corpus,
 )
+from tests.evals.card_spans.golden_set import golden_set_digest  # noqa: E402
 from tests.evals.card_spans.report import (  # noqa: E402
     RunInfo,
     build_report,
@@ -167,6 +177,7 @@ from tests.evals.card_spans.report import (  # noqa: E402
     render_markdown,
     report_stem,
 )
+from tests.evals.card_spans.reused_answers import ReusingRouter  # noqa: E402
 from tests.evals.card_spans.runner import (  # noqa: E402
     CallRecord,
     CardRun,
@@ -179,6 +190,7 @@ from tests.evals.card_spans.runner import (  # noqa: E402
 from debate_core.application.card_selection import (  # noqa: E402
     CARD_MARKUP_VERSION,
     CARD_SELECT_VERSION,
+    markup_sentence_rule,
     markup_snap_and_merge_revision,
     takes_card_type,
 )
@@ -293,6 +305,15 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         type=int,
         metavar="N",
         help="one of several recordings of the same versions and route; names the report <name>__sample-<N>",
+    )
+    parser.add_argument(
+        "--reuse",
+        type=Path,
+        action="append",
+        default=[],
+        metavar="FOLDER",
+        help="record: another recording's cassettes root, read first; a call it answered is copied into "
+        "--cassettes and not asked of the model again",
     )
     parser.add_argument("--snapshots", type=Path, default=DEFAULT_SNAPSHOTS)
     parser.add_argument("--cassettes", type=Path, default=DEFAULT_CASSETTES)
@@ -963,6 +984,21 @@ def _check_folder_free_of_other_models(
         )
 
 
+def _reusable(
+    folder: Path, route_name: str, route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]
+) -> Path:
+    """The route's folder of a `--reuse` root, whose every answer is this run's own models' and efforts'
+    (v1-e09-t18): the key names neither, so another model's answer would be reused as this one's."""
+    source = outside_checkout(folder, "reused cassette") / route_name
+    if not source.is_dir():
+        raise SetupError(f"--reuse {folder} holds no cassettes for the {route_name} route")
+    try:
+        _check_folder_free_of_other_models(source, route, prompt_routes)
+    except SetupError as other:
+        raise SetupError(f"--reuse {folder} is not a recording on this run's routes: {other}") from other
+    return source
+
+
 def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     as_recorded = _resolve_as_recorded(arguments)
     if arguments.sample is not None and arguments.sample < 1:
@@ -970,6 +1006,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     recording = arguments.model_mode == "record"
     if recording and arguments.max_cost is None:
         raise SetupError("a recording needs --max-cost, the cap on the whole run, in USD")
+    if arguments.reuse and not recording:
+        raise SetupError("--reuse is for a recording: a replay reads --cassettes alone")
     snapshot_folder = outside_checkout(arguments.snapshots, "snapshot")
     cassette_root = outside_checkout(arguments.cassettes, "cassette")
     detail_root = outside_checkout(arguments.detail, "detail")
@@ -1007,10 +1045,14 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         if as_recorded is not None and (record_only or as_recorded.replay_of is not None)
         else None
     )
+    reusing: ReusingRouter | None = None
     if recording:
         _check_claude_routes_name_their_effort(arguments, route, prompt_routes)
         _check_folder_free_of_other_models(cassettes, route, prompt_routes)
+        reused_from = [_reusable(folder, arguments.route, route, prompt_routes) for folder in arguments.reuse]
         router = _recording_router(arguments, registry, cassettes)
+        if reused_from:
+            router = reusing = ReusingRouter(router, reused_from, cassettes)
     else:
         if not cassettes.is_dir():
             raise SetupError(
@@ -1051,6 +1093,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         sample=arguments.sample,
         repair_schemas=repair_schemas,
         cards_cut_partway_through_a_paragraph=sum(run.cut_partway for run in runs),
+        golden_set=golden_set_digest(cases),
+        markup_sentence_rule=markup_sentence_rule(versions.markup),
     )
     report = build_report([run.result for run in runs], info)
     stem = report_stem(prompts, stem_model(route, prompt_routes), arguments.split)
@@ -1138,6 +1182,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         f"{totals['repairs']} repairs, unsupported_text_rate {report['unsupported_text_rate']:.3f}"
     )
     print(_figures_line(stem, report, arguments.split))
+    if reusing is not None:
+        print(f"{stem}: {reusing.summary()}; the cost above counts both")
     for prompt_id, digest in repair_schemas.items():
         print(f"{stem}: its repairs carried {prompt_id}'s answer schema {digest}")
     if not_rendered:

@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass
 from statistics import fmean
 from typing import Any, Final
 
+from tests.evals.card_spans.golden_set import RUN_KEY
 from tests.evals.card_spans.metrics import METRICS, CaseCounts, case_scores, f1, ratio
 from tests.evals.card_spans.split import DEV, HELD_OUT
 
@@ -104,6 +105,12 @@ class RunInfo:
     cards_cut_partway_through_a_paragraph: int = 0
     """How many of the run's cards were cut partway through a paragraph (v1-e09-t25); a run with none, as
     every run since is, has no such key."""
+    golden_set: str | None = None
+    """The digest of the golden set the run was scored on (`golden_set.py`, v1-e09-t18); a report written
+    before names none, and counts as version 1 of the set."""
+    markup_sentence_rule: str | None = None
+    """The sentence rule a labelled `card.markup` version is shown with (v1-e09-t18); a run at one that
+    answers in offsets has no such key."""
 
 
 def _mean(values: Sequence[float | None]) -> float | None:
@@ -229,6 +236,12 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
             **(
                 {"cards_cut_partway_through_a_paragraph": run.cards_cut_partway_through_a_paragraph}
                 if run.cards_cut_partway_through_a_paragraph
+                else {}
+            ),
+            **({RUN_KEY: run.golden_set} if run.golden_set is not None else {}),
+            **(
+                {"markup_sentence_rule": run.markup_sentence_rule}
+                if run.markup_sentence_rule is not None
                 else {}
             ),
         },

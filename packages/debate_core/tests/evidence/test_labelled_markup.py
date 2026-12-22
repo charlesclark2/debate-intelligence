@@ -21,6 +21,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
+from debate_core.application import card_selection
 from debate_core.application.card_selection import (
     MARKUP_SENTENCE_RULES,
     CardSelector,
@@ -615,3 +616,12 @@ def test_2_0_0_is_released_and_locked_and_changes_only_how_a_place_is_named(regi
         assert [line for line in kept if line not in body] == []
     body = (REPOSITORY_ROOT / "prompts/card/markup@2.0.0.md").read_text(encoding="utf-8").split("---\n", 2)[2]
     assert "offset" not in body
+
+
+def test_a_version_shown_with_another_rule_than_this_build_s_is_refused_before_any_call(
+    registry: PromptRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(card_selection, "MARKUP_SENTENCE_RULES", {"2.0.0": "2"})
+
+    with pytest.raises(ValueError, match="sentence rule 2, and this build splits by rule 1"):
+        CardSelector(StructuredOutputGuard(ScriptedModelRouter(), registry), markup_version="2.0.0")

@@ -20,6 +20,10 @@ spec:
   description: >-
     Build golden-card and LLM evaluation harnesses that gate prompt/model promotion, package the CLI,
     and pilot it with the team.
+    (PM amendment 2026-12-21, the coach's priority from that day until the coach changes it.) Work on card
+    quality goes to selection and underlining. Cards keep the highlighting they have now, and no task
+    here works to improve it. Highlight scores, and read-text completeness, which is scored on the
+    coach's highlight, are reported and never a reason to pick, pass or reject a candidate.
   priority: 6
   constraints:
     majorVersion: v1
@@ -648,10 +652,9 @@ spec:
         - v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
     - id: t27
       kind: Task
-      name: 'The paired comparison prints intervals for underline precision, highlight and read text'
+      name: 'The paired comparison prints an interval for underline precision'
       description: >-
-        PAIRED_METRICS gains underline precision, highlight and read text, with
-        highlight-free cards left out of highlight.
+        PAIRED_METRICS gains underline precision.
       inputs:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t27-paired-metrics-cover-underline-precision-highlight-and-read-text.yaml
         goalRef: v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text

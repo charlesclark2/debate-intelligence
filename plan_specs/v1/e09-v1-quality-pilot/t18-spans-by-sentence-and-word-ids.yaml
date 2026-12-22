@@ -26,6 +26,10 @@ spec:
     with inline tags verified by alignment in code; how the guard, the golden mapping and replay
     of older cassettes keep working. Then build the ruled design as new contract and prompt
     versions, measured with v1-e09-t15's paired CI against the best prompts then promoted.
+    (PM amendment 2026-12-21, on the coach's word that day.) The design is chosen and judged for
+    selection and underlining. The new contract still carries highlight spans, so cards come out
+    highlighted as they do now, but no part of it is there to improve them, and highlight scores
+    and read-text completeness are reported only, never a reason to pick, pass or reject a design.
   priority: 2
   constraints:
     packages:

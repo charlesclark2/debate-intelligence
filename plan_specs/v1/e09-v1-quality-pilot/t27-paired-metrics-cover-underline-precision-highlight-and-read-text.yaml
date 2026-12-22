@@ -1,4 +1,4 @@
-# TASK v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text - The paired comparison prints intervals for underline precision, highlight and read text
+# TASK v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text - The paired comparison prints an interval for underline precision
 # Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,15 +12,20 @@ metadata:
     debate/release: v1.5
     debate/epic: v1-e09-v1-quality-pilot
   annotations:
-    debate/title: "The paired comparison prints intervals for underline precision, highlight and read text"
+    debate/title: "The paired comparison prints an interval for underline precision"
 spec:
   # Filed by the PM, 2026-12-16, from v1-e09-t13's final PM review (follow-ups for the next PM
   # batch).
   description: >-
     t13's Q6 asked for intervals beside every point estimate, and compare_card_span_reports.py's
-    PAIRED_METRICS needed a scratch widening for underline precision, highlight and read text.
-    Add those to PAIRED_METRICS, with a highlight-free card's None left out of the highlight
-    metric, so the script's own table carries them.
+    PAIRED_METRICS (selection F1, underline recall, underline F1) needed a scratch widening for
+    underline precision, highlight and read text. Add underline precision, so the script's own
+    table carries the number t13's precision rule reads (a drop over 0.10 goes to the PM).
+    (PM amendment 2026-12-21, on the coach's word that day: card work goes to selection and
+    underlining, none to highlighting.) Highlight precision and recall and read-text completeness
+    leave this task: each report still prints them, with no interval. (Read-text completeness is
+    scored on the coach's highlight.) The task's id keeps its old words, so nothing that names it
+    breaks.
   priority: 3
   constraints:
     packages:
@@ -37,9 +42,8 @@ spec:
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The comparison prints paired intervals for underline precision, highlight and read
-        text, and a highlight-free card is left out of highlight, by tests shown failing
-        first.
+        The comparison prints a paired interval for underline precision, by a test shown failing
+        first, and the metrics it already pairs are unchanged.
 status:
   phase: Pending
 ---
@@ -55,8 +59,7 @@ metadata:
     debate/epic: v1-e09-v1-quality-pilot
 spec:
   description: >-
-    PAIRED_METRICS gains underline precision, highlight and read text, with highlight-free cards
-    left out of highlight.
+    PAIRED_METRICS gains underline precision.
   goalRef:
     name: v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text
   graph:
@@ -65,8 +68,7 @@ spec:
         kind: Task
         name: Paired metrics widened
         description: >-
-          PAIRED_METRICS gains underline precision, highlight and read text, with
-          highlight-free cards left out of highlight.
+          PAIRED_METRICS gains underline precision.
         estimatedEffort: 1h
         acceptanceCriteria:
           - type: test_passes

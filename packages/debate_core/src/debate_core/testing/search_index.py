@@ -75,6 +75,7 @@ __all__ = [
     "format_two_index",
     "open_as_one_file",
     "published_index",
+    "published_pair",
 ]
 
 FORMAT_ONE_TOKENIZER: Final = "unicode61 remove_diacritics 2"
@@ -140,6 +141,22 @@ class PublishedIndex:
 
     def with_pointer(self, pointer: bytes) -> PublishedIndex:
         return replace(self, pointer=pointer)
+
+
+def published_pair(
+    search_half: Path,
+    *,
+    documents_by_store: Mapping[str, int],
+    parser_version: str = "2026.10.18-docx-5",
+) -> PublishedIndex:
+    """The format 5 pair the running writer wrote at `search_half`, its card half beside it, published
+    as :func:`published_index` publishes one."""
+    return published_index(
+        search_half.read_bytes(),
+        cards=card_half_path(search_half).read_bytes(),
+        documents_by_store=documents_by_store,
+        parser_version=parser_version,
+    )
 
 
 def published_index(

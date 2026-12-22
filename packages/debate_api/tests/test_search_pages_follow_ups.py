@@ -23,7 +23,7 @@ from debate_api.configuration import ConfigurationMissing, PilotConfiguration
 from debate_core.application.search_index_holder import SearchIndexHolder
 from debate_core.domain.evidence_search import ResultCount, SearchHit, SearchPage, SnippetSegment
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
-from debate_core.testing.search_index import published_index
+from debate_core.testing.search_index import published_pair
 
 LINKED_URL: Final = "https://opencaselist.com/hsld26/Cedarbrook/LM"
 
@@ -319,9 +319,7 @@ def test_a_cursor_from_an_index_since_replaced_lands_on_a_new_search(student: An
     for document in student.corpus[:-1]:
         sink.add(document)
     sink.finish()
-    replacement = published_index(
-        path.read_bytes(), documents_by_store={"hsld26": 23, "hspf26": 1, "openev": 1}
-    )
+    replacement = published_pair(path, documents_by_store={"hsld26": 23, "hspf26": 1, "openev": 1})
     student.index_source.publish(replacement)
     student.clock.advance(timedelta(minutes=5))
 

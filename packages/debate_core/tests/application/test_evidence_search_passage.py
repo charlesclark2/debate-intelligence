@@ -32,9 +32,10 @@ from debate_core.domain.evidence_search import (
     SearchNotice,
     SearchPage,
 )
+from debate_core.domain.search_index import card_half_path
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
-from debate_core.testing.search_index import format_one_index
+from debate_core.testing.search_index import format_four_of_pair, format_one_index
 
 INDEX_ID: Final = "0123456789abcdef"
 
@@ -93,7 +94,8 @@ def build(directory: Path, documents: Iterable[SearchDocument], *, format_one: b
         sink.add(one)
     sink.finish()
     if format_one:
-        path.write_bytes(format_one_index(path.read_bytes()))
+        path.write_bytes(format_one_index(format_four_of_pair(path)))
+        card_half_path(path).unlink()
     return path
 
 
@@ -287,7 +289,7 @@ def format_one(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def test_format_one_reader_says_its_format(format_one: Path, forms: Path) -> None:
     assert SqliteSearchIndexReader(format_one, index_id=INDEX_ID).format_version == 1
-    assert SqliteSearchIndexReader(forms, index_id=INDEX_ID).format_version == 4
+    assert SqliteSearchIndexReader(forms, index_id=INDEX_ID).format_version == 5
 
 
 @pytest.mark.parametrize(

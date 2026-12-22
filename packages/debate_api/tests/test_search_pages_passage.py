@@ -21,7 +21,7 @@ import pytest
 
 from debate_api.configuration import ConfigurationMissing, PilotConfiguration
 from debate_core.application.tub.audit import AuditAction
-from debate_core.testing.search_index import format_one_index, published_index
+from debate_core.testing.search_index import format_four_index, format_one_index, published_index
 
 FEATURED_PASSAGE: Final = "The basalt holds when zephyr winds raise granite costs, and then prices tumble"
 """Nine content words once `the`, `when`, `and` and `then` are left out, so a card must hold six. The
@@ -214,7 +214,7 @@ def test_a_prefix_under_three_letters_is_refused_with_a_message_and_no_record(st
 
 def _publish_format_one(world: Any) -> None:
     """Publish the world's corpus as the format 1 index the function serves until the first format 2."""
-    format_one = format_one_index(world.index.sqlite)
+    format_one = format_one_index(format_four_index(world.corpus))
     world.index_source.publish(
         published_index(
             format_one,

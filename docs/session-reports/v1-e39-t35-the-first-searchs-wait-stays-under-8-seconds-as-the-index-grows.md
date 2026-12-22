@@ -1059,8 +1059,11 @@ Run on 2026-12-22 at HEAD after the measured figures went in:
 | Links | `uv run scripts/check_links.py` | OK, 4,505 links and anchors in 798 files |
 | The whole affected set | see below | **524 files: 13,494 passed, 1 failed, fixed; slow step 43 passed after one fix** |
 
-**The whole affected set, run to the end** (2026-12-22, 00:33 to 01:03 Central, after `v1-e40-t16`'s prod
-publish ended and with no other pytest job running):
+**The whole affected set, run to the end** (2026-12-22, 00:33 to 01:03 Central). **Corrected at the PM's
+review:** it did not run after `v1-e40-t16`'s prod publish ended. The session saw that publish's
+step 5 end at 00:33 and took it for the end of the publish, but step 6's uploads were running from 00:35,
+for the whole run. No other pytest job was running. The results stand, since they passed under that
+load:
 
 1. `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` chose 524 of
    882 test files (13,495 tests) and was **stopped at its 600-second bound at 97%**, before the slow step.

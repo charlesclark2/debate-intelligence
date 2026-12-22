@@ -159,7 +159,7 @@ SQLITE_BYTES_WARNING: Final = 2_800_000_000
 A swap holds the old pair and the new one, and a season index of at most the same size may be held
 beside them (`v1-e39-t18`), so three of this size, 8,400,000,000 bytes, are 78% of the 10,240 MB of
 ephemeral storage `v1-e39-t37` gives the function (PM ruling Q7 of 2026-12-21 and its note, `v1-e39-t35`).
-It relies on `v1-e39-t37`'s apply: against today's 4,096 MB it would be past the storage itself."""
+It relies on `v1-e39-t37`'s apply: against the 4,096 MB before it, it would be past the storage itself."""
 
 GZIP_BYTES_WARNING: Final = 400_000_000
 """Compressed object bytes past which a build is warned of: ADR-0019's trigger for a higher bandwidth

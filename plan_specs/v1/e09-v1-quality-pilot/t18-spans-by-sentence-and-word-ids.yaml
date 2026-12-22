@@ -62,7 +62,7 @@ spec:
         The ruled contract version holds by tests shown failing first, and its paired
         comparison is in docs/data; dev moves only on the ruled rule (operator records).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

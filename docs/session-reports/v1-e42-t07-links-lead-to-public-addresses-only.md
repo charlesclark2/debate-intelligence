@@ -283,9 +283,9 @@ None. The PR's `ci` runs the whole selection, which `pyproject.toml` and `uv.loc
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-21
 
-**Notes:**
+**Notes:** Built as ruled 2026-12-21 (Q1-Q9 as recommended, with the conditions on Q1, Q2, Q3 and Q7 all met). ac1-ac3 PASS: 81 of 99 new tests red on the skeleton, 205 passed after, the 105 earlier fetcher tests unchanged. 19 of 20 mutants caught. The survivor, the explicit IPv4-mapped unwrap, is kept as an exception to agreement 8: only the Python minor version is pinned, and the check guards a security boundary. No local affected set, as ruled in Q2: the PR's ci runs the whole selection and must be green before the merge. Follow-ups for the next PM batch: v1-e42-t02 turns on http.strict_links in the cut worker, and shows that every request made for a student's link goes through this fetcher; E41 P3, test_installation.py's "declares every distribution" stops counting a dependency's own dependencies as declared.

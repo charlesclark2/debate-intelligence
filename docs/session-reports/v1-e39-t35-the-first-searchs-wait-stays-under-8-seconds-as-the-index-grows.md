@@ -1057,7 +1057,35 @@ Run on 2026-12-22 at HEAD after the measured figures went in:
 | Specs | `uv run scripts/validate_specs.py` | OK: 764 files, 42 epics, 699 tasks, 23 releases |
 | Command blocks | `uv run scripts/check_command_blocks.py --base origin/dev` | OK, 799 blocks in 315 files |
 | Links | `uv run scripts/check_links.py` | OK, 4,505 links and anchors in 798 files |
-| The whole affected set | `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | {AFFECTED} |
+| The whole affected set | see below | **524 files: 13,494 passed, 1 failed, fixed; slow step 43 passed after one fix** |
+
+**The whole affected set, run to the end** (2026-12-22, 00:33 to 01:03 Central, after `v1-e40-t16`'s prod
+publish ended and with no other pytest job running):
+
+1. `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` chose 524 of
+   882 test files (13,495 tests) and was **stopped at its 600-second bound at 97%**, before the slow step.
+   One `F` showed at about 10%, unnamed because the run was stopped before its summary.
+2. So the same 524 files ran to the end in two halves, each under the bound, with CI's markers
+   (`-n auto -m "not slow and not live"`), and then the script's own slow step (`run_slow_tests`) over the
+   same list:
+   * first 262 files: **1 failed, 5,453 passed** in 397 s.
+     `test_search_pages_seasons.py::test_one_season_is_held_at_a_time` expected one file per held
+     season, but under format 5 a season's card page also holds its card half. The test now says so,
+     and also checks that the next season's search lets go of both halves. Planted break: with the card
+     half's `unlink` and `_clear_leftovers` both disabled, it fails at that new assertion. With only the
+     `unlink` disabled it passes, because the next holder's clearing deletes the file.
+   * next 262 files: **8,041 passed** in 326 s.
+   * slow step: **1 failed, 42 passed**.
+     `test_evidence_search_scale.py::test_search_p95_on_a_synthetic_index_of_250000_documents` built
+     synthetic cards whose read-aloud their spans did not give, which format 5's writer refuses. Each
+     synthetic card now underlines its read-aloud stretch. Rerun: **43 passed** in 70 s (p95 231.5 ms on
+     250,000 documents).
+3. After the two fixes: both files again (24 passed), ruff, whole-project pyright (0 errors) and
+   lint-imports (23 kept).
+
+pytest's last-failed cache also named three `tests/integration/test_e2e_research.py` tests at 00:41, which
+touch nothing this task changed. They passed alone, three times under 11 workers, and in the second half
+above, so they are not counted as failures of this branch.
 
 ## Files changed
 
@@ -1075,7 +1103,8 @@ Run on 2026-12-22 at HEAD after the measured figures went in:
 * **Tests:** new `test_search_index_format_five.py`, `test_search_index_holder_card_half.py`,
   `test_card_half_refusal.py`, `tests/scripts/test_search_index_format_five_proof.py`; the SQLite 3.40
   pins, the holder, publish, prune, stage, build and API tests changed for the pair; the smoke test
-  builds, publishes and prunes a pair.
+  builds, publishes and prunes a pair; `test_search_pages_seasons.py` and `test_evidence_search_scale.py`
+  changed for format 5's halves and read-aloud check.
 * **Docs:** ADR-0019 (c) 1, 2, 3 and 6 amended, (c) 7 corrected; `docs/runbooks/evidence-search.md`
   ("Moving the index to format 5": `v1-e39-t37`'s storage check and format 4's round with the Q3 gate
   first, then the function, then the run image); the cloud-run, scheduled-sync and removal runbooks;
@@ -1108,6 +1137,9 @@ Run on 2026-12-22 at HEAD after the measured figures went in:
   line kept: accepted by the PM on 2026-12-21.
 * **Two runbook queries corrected on the way:** the removal check, which needs `sources` on format 5, and
   the Logs Insights load filter, which would also have matched the card half's line.
+* **Two tests the affected set reached were changed for format 5**: the season page's "one season at a
+  time" now counts a season's two halves, and the scale test's synthetic cards underline their
+  read-aloud ([the affected set](#checks-before-the-report)). Neither changes what a student sees.
 * **The copy of the index outlived Q9's ruling** by 2.5 hours ([the copy](#the-copy-that-outlived-q9)).
 
 ## Decisions and assumptions
@@ -1136,6 +1168,18 @@ deleted in the same sitting at **2026-12-22T06:05:05Z**, after the proof had exi
 
 **Done, 2026-12-22:** the Lambda base image pulled, `public.ecr.aws/lambda/python:3.12`, arm64, created
 2026-12-18T06:40:50Z, digest `sha256:ac81fb445707cc12a7779355c6665683dbe1b52df528b67d87965cce11726fc1`.
+
+**Still to do, after this branch merges (ac3; the runbook's [Moving the index to format
+5](../runbooks/evidence-search.md#moving-the-index-to-format-5) has every command):**
+
+1. `v1-e39-t37`'s apply on dev: the function's ephemeral storage must read `10240`.
+2. Wednesday 2026-12-23's run publishes format 4. Measure `v1-e39-t33`'s round, then read the Q3 gate as
+   the PM ruled it (Q11). Below the gate, stop and bring Q3 back before format 5 is published.
+3. Deploy the function first, then the run image. A deploy is the operator's, never the session's.
+4. The next Wednesday run publishes format 5. Then measure its round by `v1-e39-t32`'s blocks: the first
+   search's wait with the cold start, beside t32's and t33's figures, under 8 s, with the size at which
+   8 s is reached. Over 8 s, or growth at 80 MB a week, brings Q4's threads back to the PM.
+5. Then set the Goal to Succeeded.
 
 ## Follow-up work
 

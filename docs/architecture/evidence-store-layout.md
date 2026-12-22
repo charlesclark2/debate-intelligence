@@ -113,7 +113,8 @@ reports/hsld26/2026-09-15/argument-landscape.json       what the field is runnin
 reports/sync/2026-09-15T06-00Z.json                     one scheduled sync run
 reports/sync/run-lock.json                              which runner may write to the bucket now
 reports/sync/state/caselist-sync-download-starts.json   the run's download ledger, and its other state
-reports/tub/search/3f9a0c1d2e4b5a69/search-index.sqlite.gz  one build of the search pilot's index
+reports/tub/search/3f9a0c1d2e4b5a69/search-index.sqlite.zst  one build of the search pilot's index
+reports/tub/search/3f9a0c1d2e4b5a69/search-index-cards.sqlite.zst  its card half (format 5)
 reports/tub/search/3f9a0c1d2e4b5a69/manifest.json       what that build is and was built from
 reports/tub/search/3f9a0c1d2e4b5a69/checked-against.json  what an identical rebuild last checked it against
 reports/tub/search/current.json                         which build the pilot serves; written last
@@ -153,8 +154,11 @@ lock through the everyday profile, as it writes rewritten manifests.
 `debate-research tub index publish` (`v1-e39-t02`, [ADR-0019](../adr/0019-student-search-pilot-stack-sign-in-and-hosting.md)
 (c)) writes one directory per build, named by its index id, the first 16 hex characters of the
 SQLite file's sha256: the SQLite file compressed (`search-index.sqlite.zst` since index format 4,
-`search-index.sqlite.gz` before it), and its manifest. Then, last, it writes `current.json`,
-which names that build's object and manifest by key and sha256. The pilot's function reads
+`search-index.sqlite.gz` before it), and its manifest. Since format 5 (`v1-e39-t35`) a build is two
+SQLite files, each compressed on its own: the search half, `search-index.sqlite.zst`, whose sha256
+names the build, and the card half, `search-index-cards.sqlite.zst`. Both objects are uploaded before
+the manifest. Then, last, it writes `current.json`, which names that build's objects and manifest by
+key and sha256. The pilot's function reads
 `current.json` and follows it, so a publish stopped part-way leaves the previous build current and
 whole. A rebuild identical to the published build re-uploads nothing and leaves the pointer: it writes
 `checked-against.json` beside the manifest, recording the suppression list and stores it was checked

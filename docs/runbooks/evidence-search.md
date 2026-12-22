@@ -1371,7 +1371,11 @@ and 7 ask for come from, and nothing about who searched or for what
 * `INFO debate_core.application.search_index_holder: search index <id> loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its directory`,
   once each time an environment fetches an index: the cold start's index load, the SQLite file's
   bytes, the compressed object's bytes, and what the holder has on `/tmp` at that moment. At a replacement
-  that moment is before the old file is deleted, so `<t>` is the peak: both files.
+  that moment is before the old file is deleted, so `<t>` is the peak: both files. For an index of
+  format 5 it is the search half's load, and its bytes are the search half's.
+* `INFO debate_core.application.search_index_holder: search index <id> card half loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its directory`,
+  since format 5 (`v1-e39-t35`): once each time an environment fetches a card half, at its first card
+  page, copy or download. It is not an index load, and the query below leaves it out.
 * `INFO debate_core.application.search_index_holder: search answered in <n> ms`, once each search,
   the index already loaded.
 
@@ -1391,7 +1395,7 @@ fields @timestamp, @message
 
 ```text
 fields @timestamp, @logStream, @message
-| filter @message like /search index .* loaded in/
+| filter @message like /search index [0-9a-f]+ loaded in/
 | parse @message "search index * loaded in * s: * bytes from a *-byte object; * bytes in its directory" as index_id, seconds, sqlite_bytes, gzip_bytes, directory_bytes
 | sort @timestamp asc
 ```
@@ -1435,7 +1439,10 @@ writes no parts line; the round still measures the wait.
 `scripts/first_search_wait.py` reads one round's events from a file, pairs each environment's first
 load with its own `REPORT` line, and prints, per environment, the case, the cold start, the load and
 its parts, the query, and the first search against (c) 7's 8 s, with its cold start in case (ii),
-then the load per GB of SQLite and both projected to the weekly warning's 1,700,000,000 bytes. It prints figures and the index id, never
+then the load per GB of SQLite and both projected to 1,700,000,000 bytes (the weekly warning until
+`v1-e39-t35`, kept so rounds compare), then the size of that SQLite file at which the wait reaches 8 s
+(`8 s reached at about <n> GB of this SQLite file`). For an index of format 5 the file is the search
+half, the one a first search waits for; the card half's `card half loaded in` line is not a load. It prints figures and the index id, never
 a log line, a stream or a request id, and makes no AWS call. It exits 0 when it measured a first
 search or another page's first load, 1 when the round was warm or unfinished, and 2 when the file
 is not one read's events.
@@ -1642,7 +1649,7 @@ the login's, and none goes on the request.
 ## What the function fetches, and when
 
 ADR-0019 (c) 3 and 5, as `v1-e39-t06` and `v1-e39-t07` built them. The function holds no index in
-its image. It reads four things from its own environment's evidence bucket, with `s3:GetObject` and
+its image. It reads four things, five since index format 5, from its own environment's evidence bucket, with `s3:GetObject` and
 nothing else, and only when a request needs them:
 
 | What | Key | When it is read | What an unchanged read costs |
@@ -1650,7 +1657,8 @@ nothing else, and only when a request needs them:
 | The suppression list | `manifests/_suppression/suppression-list.jsonl` | Before the pointer, at most five minutes apart | A conditional GET answered `304`, no body |
 | The pointer | `reports/tub/search/current.json` | Right after the list, in the same pass | A conditional GET answered `304`, no body |
 | The manifest | `reports/tub/search/<index id>/manifest.json` | When the pointer names an index this environment has not loaded | — |
-| The index | `reports/tub/search/<index id>/search-index.sqlite.zst` (`.gz` before format 4) | Right after its manifest, streamed through `sha256` and the decompressor into `/tmp/tub-index` | — |
+| The index | `reports/tub/search/<index id>/search-index.sqlite.zst` (`.gz` before format 4); the search half since format 5 | Right after its manifest, streamed through `sha256` and the decompressor into `/tmp/tub-index` | — |
+| The card half (format 5) | `reports/tub/search/<index id>/search-index-cards.sqlite.zst` | At the first card page, copy or download on an environment, the same way (`v1-e39-t35`) | — |
 
 - **Who waits.** Only a request that searches or shows a card: a results page, a card page, a copy
   and, from `v1-e39-t08`, a download. Sign-in, the callback, `/healthz`, the account page and the
@@ -2076,6 +2084,87 @@ on threads is what the ruling of 2026-12-19 keeps for that case.
 **To go back**, the function is never the first step: one that reads format 3 at most refuses the
 published index. Take it to the PM.
 
+## Moving the index to format 5
+
+`v1-e39-t35` changed the index's format from 4 to 5, to keep the first search after a cold start under
+8 s through the season (ADR-0019 (c) 7). An index is now a pair under one index id, each half its own
+zstd object: the *search half*, `search-index.sqlite.zst`, which a first search waits for, and the
+*card half*, `search-index-cards.sqlite.zst`, which an environment's first card page, copy or download
+fetches ([format 5 in the data model](../data/search-index.md#format-5-two-halves)). No search result
+or card changes. A function from `v1-e39-t35` on reads formats 1 to 5; an older one reads 1 to 4 and
+refuses a format 5 index with `its format version is not one this build reads, 1, 2, 3 or 4`. The
+weekly cloud run's first run on an image carrying `v1-e39-t35` builds and publishes format 5 even when
+no store changed. So **dev's function is deployed with `v1-e39-t35` first, and only then the cloud
+run's image that carries it**, then the same in prod. [A new image, later](caselist-cloud-run.md#a-new-image-later)
+checks the order before every run image is applied.
+
+**What the wrong order does.** The function refuses the format 5 index. An environment that already
+holds an index goes on serving it; a new one answers every search with *Search is not available right
+now*. Deploying the function (step 1) ends it within five minutes.
+
+**Before step 1: format 4's round** (the PM's ruling Q3 of 2026-12-21). Format 5's search half is a
+larger object than it would be without row compression, with less work in it, so it is the faster
+choice only while the bucket delivers more than about 108 MB/s to one environment. Format 4 is
+measured on dev first: Wednesday 2026-12-23's run publishes it, and step 3 of
+[Moving the index to format 4](#moving-the-index-to-format-4) measures its round. The parts line's
+*reading the object* is not the bucket's speed on its own: the connection goes on filling while the
+function decodes. So read the round this way:
+
+* If *reading the object* is the largest part of the parts line, the load waited on the bucket, and
+  the bucket's speed is about the load line's object bytes over the whole load: bytes ÷ seconds ÷
+  1,000,000 is MB/s. **Under 108, stop:** take the round to the PM before step 1. Q3 comes back
+  before format 5 is published.
+* If another part is the largest, the load waited on its own work, and the bucket was at least that
+  fast. Go on.
+
+**1. Deploy dev's function**, with the two blocks of
+[format 3's step 1](#moving-the-index-to-format-3): the rehearsal, then the deploy. Success looks like
+`{"status":"ok"}` and `Deployed <sha> to dev`, where `<sha>` holds `v1-e39-t35`'s merge. Then sign in,
+search for any word and open one of its cards: the results carry a count above zero and the card page
+shows the card, so the new function serves the format 4 index.
+
+**2. The cloud run's image**, by [A new image, later](caselist-cloud-run.md#a-new-image-later), from a
+dev pre-release that holds `v1-e39-t35`'s merge. Its format check prints `OK: the image writes index
+format 5 ...` only once step 1 is done. The next Wednesday run builds format 5, checks it against the
+shrink guard and publishes it: the search object, the card object, the manifest, then `current.json`.
+Dev's function swaps to the pair within five minutes. The run record's `gzip_bytes` is the two
+objects' bytes together. A build and publish by hand from a checkout holding `v1-e39-t35` writes
+format 5 too, so it waits for step 1 as well.
+
+**3. Measure the wait** with a round of
+[the first search after a cold start](#the-first-search-after-a-cold-start-v1-e39-t32), an hour or
+more after the run. The load line's SQLite bytes are the search half's, under half of format 4's file.
+Case (ii)'s figure *with the cold start* is the one judged against 8 s, and its `8 s reached at about`
+line is the size the round records (`v1-e39-t35`'s ac3). Then open one card on the same tab: the app
+log gains one `card half loaded in` line for that environment, and the page shows the card. Over 8 s,
+take the lines to the PM: threads, or more memory, are what the ruling of 2026-12-21 keeps for that
+case (Q4).
+
+**To go back**, the function is never the first step: one that reads format 4 at most refuses the
+published index. Take it to the PM.
+
+**The proof, again.** `scripts/search_index_format_five_proof.py` writes an index of format 1 to 4 as
+format 5 and checks that the running reader gives every search, card and occurrence the same answer
+from both: on dev's index of 2026-12-16, 798 searches, 81,944 cards and 678,171 occurrences (the PM's
+ruling Q2 of 2026-12-21). It also prints each file's SQLite and zstd bytes and its decode time. It
+reads no network and prints counts and sizes only, never a term, tag, cite or card. `INDEX` is a
+decompressed index file of format 1 to 4 on your Mac, such as one under
+`~/.debate-research/dev/tub-index/` built before `v1-e39-t35`, or a published object decompressed.
+The work directory takes about twice the index's size.
+
+**Operator command** (expected runtime about 5 to 15 minutes for dev's index of 2026-12-16)
+Where: `$WT`, a checkout that holds `v1-e39-t35`
+```bash
+cd "$WT"
+INDEX=put-the-index-file-here
+WORK="$(mktemp -d)/proof"
+uv run scripts/search_index_format_five_proof.py "$INDEX" "$WORK"; echo "exit $?"
+rm -r "$(dirname "$WORK")"
+```
+Success looks like one JSON object whose `proof` has `"all_same": true`, and `searches_differ`,
+`documents_differ` and `occurrences_differ` of 0, then `exit 0`. `exit 1` means an answer differed: stop, and send the JSON, which holds counts and sizes
+only, to the PM. `exit 2` names the argument it refused.
+
 ## Download .docx and the cart
 
 `v1-e39-t08`. A card page's **Download .docx** and the cart's **Download cart** build one Verbatim
@@ -2236,7 +2325,9 @@ first (mean-size): 8 cards, 1,886,141 file bytes, 8,338,181 document.xml bytes
 (c) refusal check: 8 cards, 26,309,272 file bytes, 44,031,336 document.xml bytes
 ```
 Other totals mean the store or the index is not the one these were measured on. Stop and send the
-four lines to the PM before timing anything.
+four lines to the PM before timing anything. The block reads that index, of format 1; an index of
+format 5 keeps a source's digest in `sources` and a card's completeness in its card half
+([format 5](../data/search-index.md#format-5-two-halves)), so the block does not read one.
 
 **Time each cart.** Sign in on dev. For each cart in turn: choose **Empty the cart**, open its eight
 URLs and choose **Add to cart** on each, then **Download cart**, then read the function's latest
@@ -2492,16 +2583,21 @@ The function logs to `debate-<env>-tub-app` (30 days), one line a record, `<LEVE
 text, a school, a team code, a username or an address (data-use policy, E39 gate item 4); what it
 logs about the index is the index id and the kind of failure. A student sees one page for every
 refusal below, **Search is not available right now** (`503`), or for Copy card the same sentence
-beside the button.
+beside the button. A format 5 index's card half that is not loaded refuses only a card page, a copy
+or a download, with **Cards are not available right now** and *The search still works, but this card
+could not be loaded. Try again in a few minutes.* (`503`; a download says *the cards could not be
+loaded for a download*), and never a search (`v1-e39-t35`).
 
 | App log line (`WARNING` unless marked) | What happened | What to do |
 |---|---|---|
 | `search index <id> loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its directory` (`INFO`) | An environment fetched and checked an index, in that time, and has `<t>` bytes on `/tmp` (`v1-e39-t10`) | Nothing; [the app log's measurements](#measuring-the-pilot-from-the-app-log-v1-e39-t10) read it |
 | `search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object sha256 <n> ms, file writes <n> ms, open <n> ms` (`INFO`) | Right after each load line: where that load's time went (`v1-e39-t32`); `gunzip` for an index of format 3 or earlier | Nothing; [the first search after a cold start](#the-first-search-after-a-cold-start-v1-e39-t32) reads it |
 | `search answered in <n> ms` (`INFO`) | A search was answered in that time | Nothing; the query-time measurement reads it |
+| `search index <id> card half loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its directory` (`INFO`) | A format 5 index's card half was fetched and checked at the environment's first card page, copy or download (`v1-e39-t35`) | Nothing. Not a load of the index: the round's script does not read it |
+| `search index <id> card half was not loaded, so no card is shown: <reason>` | The card half was missing, damaged or another index's (`<reason>` is the refusal's code, such as `OBJECT_DIGEST_MISMATCH`, or an error's type, such as `OSError` for a full `/tmp`). That request's card was refused; searches go on; the next card request a full five minutes later fetches it again | Nothing if it does not repeat. If it does, publish again: `tub index publish` checks both halves before it uploads either |
 | `search index <id> closed and deleted` (`INFO`) | A newer index replaced it, or the environment closed it | Nothing |
 | `the published search index was refused: the pointer is not a search index pointer this build reads` | `current.json` is not a pointer, or names keys outside its own index's directory | Publish again with `tub index publish`. If it says `current.json is not a pointer this build reads ... cannot be compared`, the shrink guard cannot read the current index either: compare the newest index's counts with the last run's `search_index` row, then publish with `--allow-shrink "<reason>"` ([the shrink guard](caselist-scheduled-sync.md#the-shrink-guard)) |
-| `search index <id> was refused: its format version is not one this build reads, 1, 2, 3 or 4` | The index was built by a build whose format this deploy does not read | Deploy the build that wrote it, or rebuild and publish with this one |
+| `search index <id> was refused: its format version is not one this build reads, 1, 2, 3, 4 or 5` (`1, 2, 3 or 4` from a build before `v1-e39-t35`) | The index was built by a build whose format this deploy does not read | Deploy the build that wrote it, or rebuild and publish with this one |
 | `search index <id> was refused: its manifest is not a search index manifest` | The manifest is unreadable or too large | Publish again. The shrink guard reads that manifest first and refuses with `cannot be compared`; then publish with `--allow-shrink "<reason>"` ([the shrink guard](caselist-scheduled-sync.md#the-shrink-guard)) |
 | `search index <id> was refused: its manifest is not the one the pointer names` | The manifest's sha256 is not the pointer's | Publish again, with `--allow-shrink "<reason>"` when the shrink guard says `cannot be compared`; if it repeats, compare the bucket's objects with the build directory |
 | `search index <id> was refused: its manifest and the pointer name different files` | The manifest and the pointer disagree on the index or its digests | Publish again |
@@ -2523,7 +2619,7 @@ request. Find the lines with:
 Where: your Mac, anywhere
 ```bash
 aws logs filter-log-events --profile debate-admin --region us-east-1 --log-group-name debate-dev-tub-app \
-  --filter-pattern '?refused ?"not read" ?"not refreshed" ?"not written"' \
+  --filter-pattern '?refused ?"not read" ?"not refreshed" ?"not written" ?"not loaded"' \
   --query 'events[-20:].message' --output text
 ```
 Success looks like nothing printed. Any line is one of the rows above. For prod, the same with
@@ -2583,11 +2679,12 @@ Success looks like `InProgress`, then `{"status":"ok"}`. For prod, the same with
 
 **An index rolls back only to a function that reads its format** (`v1-e39-t13`, `v1-e39-t16`,
 `v1-e39-t33`). An image built before `v1-e39-t13` reads format 1 alone, one built before `v1-e39-t16`
-reads formats 1 and 2, and one built before `v1-e39-t33` reads 1 to 3. Pointed at one while `current.json` names an index of a newer format, a new environment
+reads formats 1 and 2, one built before `v1-e39-t33` reads 1 to 3, and one built before `v1-e39-t35`
+reads 1 to 4. Pointed at one while `current.json` names an index of a newer format, a new environment
 refuses the index and answers every search with *Search is not available right now* until an index
 of a format it reads is published, and only an older build writes one. So before you roll back,
-check that the digest's image reads the published format, 4 once a weekly run has published one
-([Moving the index to format 4](#moving-the-index-to-format-4)) and 3 until then: its tag is the
+check that the digest's image reads the published format, 5 once a weekly run has published one
+([Moving the index to format 5](#moving-the-index-to-format-5)) and 4 until then: its tag is the
 commit it was built from, and that commit's `search_index.py` names the format it writes, which it
 reads with every earlier one.
 
@@ -2596,12 +2693,12 @@ cd "$WT"
 git fetch origin
 ROLLBACK_COMMIT='the-tag-from-the-list'
 git show "${ROLLBACK_COMMIT%%-uncommitted-*}:packages/debate_core/src/debate_core/domain/search_index.py" \
-  | grep -cE '^SEARCH_INDEX_FORMAT_VERSION: Final = [4-9]$'
+  | grep -cE '^SEARCH_INDEX_FORMAT_VERSION: Final = [5-9]$'
 ```
-Success looks like `1`: that image writes format 4 or later and reads format 4, and the rollback is
-safe. `0`, or `fatal:` for a commit git does not have, means it reads format 3 at most: do not roll
-back to it once the published index is format 4; take it to the PM. While the published index is still
-format 3, `[3-9]` in place of `[4-9]` is the check.
+Success looks like `1`: that image writes format 5 or later and reads format 5, and the rollback is
+safe. `0`, or `fatal:` for a commit git does not have, means it reads format 4 at most: do not roll
+back to it once the published index is format 5; take it to the PM. While the published index is still
+format 4, `[4-9]` in place of `[5-9]` is the check.
 
 ## What this runbook deliberately does not do
 

@@ -20,8 +20,10 @@ The search half:
 * `documents`: one row per card cluster, `doc_id` its rank in (caselist, cluster id) order: the stored
   fields a results page shows and filters by, and the representative's evidence text as one zstd frame
   (:func:`~debate_core.integrations.local.search_index_object.compress_row`), which a snippet reads.
-* `sources`: each (source SHA-256, disclosure digest) once, with what every occurrence of it shares:
-  its caselist, snapshots, attribution, and the provenance the first few occurrences of a document keep.
+* `sources`: what occurrences share, once: each source SHA-256 and disclosure digest with a caselist,
+  first and last snapshot and attribution (:data:`_SHARED_COLUMNS`), and the provenance the first few
+  occurrences of a document keep. One source file is usually one row; a camp file in two releases, or a
+  disclosure whose rows were listed in other weeks, is one row for each.
 * `occurrences`: every surviving occurrence of every document, `ordinal` 0 the representative: its
   source's row, where it is in the source, its completeness, and whether its provenance is kept. An
   occurrence past the provenance limit reads no provenance, though its source row has it. **Nothing
@@ -43,7 +45,7 @@ not what that gives.
 
 The rows may arrive in any order. Documents and cards go in by `doc_id`; occurrences and the
 searchable text wait in temporary tables. At the end the card half is written out first, so its
-sha256 goes into the search half; then `sources` is filled in digest order, `occurrences` in key
+sha256 goes into the search half; then `sources` is filled in its key's order, `occurrences` in key
 order, and the full-text index by inserting every document's searchable text in `doc_id` order, as
 format 4's `rebuild` read it, merged into one b-tree by `optimize`. `VACUUM` then writes each file in
 key order with no free pages. So both files depend on the rows and on the SQLite and zstd libraries,

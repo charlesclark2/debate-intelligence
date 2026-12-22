@@ -98,7 +98,10 @@ rounds 1 and 2 below were judged without it, and the fourth of those rows is ove
 as `scripts/first_search_wait.py` prints it: case (i) the first search after sign-in, case (ii) a
 search as a new environment's first request. Times in seconds unless marked; the load's parts in
 milliseconds, from images with `v1-e39-t32`'s parts line; from `v1-e39-t33` on there is no *file
-sha256*, and *gunzip* is *unzstd* for an index of format 4. The DevTools column is tab 1's *Waiting for
+sha256*, and *gunzip* is *unzstd* for an index of format 4. For an index of format 5 (`v1-e39-t35`)
+the SQLite and object bytes are the search half's, the file a first search waits for, and the round
+also prints where the wait reaches 8 s (`8 s reached at about <n> GB of this SQLite file`): record it
+beside the row, as `v1-e39-t35`'s ac3 asks. The DevTools column is tab 1's *Waiting for
 server response* and total, in a Mac's Chrome.
 
 | Round, date | Image digest | Case | Init Duration (ms) | SQLite bytes, gzip bytes | Index load | Load parts (ms): manifest, reading, gunzip, object sha256, file sha256, writes, open | Query (ms) | First search, against 8 s | With the cold start | Load per GB; at 1.7 GB, load and first search | DevTools (tab 1) |

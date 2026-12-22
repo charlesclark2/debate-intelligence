@@ -1361,17 +1361,22 @@ build the stage removes superseded ones from this Mac and says how many and the 
 (`removed`, `bytes_freed`). It never removes the two newest, the one `current.json` named when the
 run read it, a directory without a readable manifest, or a dot-directory, and a run that built
 nothing removes nothing. The copies in the bucket are not touched. A warning in the reason means the index has passed one of
-ADR-0019's lines: 1,700,000,000 SQLite bytes, where a swap's two copies and the largest earlier
-season's index fill 40% of the function's 10,240 MB of temporary storage (`v1-e39-t37`; the line was
-moved from 900,000,000 by the PM's ruling of 2026-10-22, `v1-e39-t14`, when the storage was 4,096 MB
-and two copies filled 79% of it), or 400,000,000 bytes of compressed object, at which `v1-e39-t04` asks for a higher bandwidth quota.
-Bring either to the PM.
+ADR-0019's lines: 2,800,000,000 SQLite bytes, where a swap's two pairs and an earlier season's index
+fill 78% of the function's 10,240 MB of temporary storage (`v1-e39-t37`), or 400,000,000 bytes of
+compressed object, at which `v1-e39-t04` asks for a higher bandwidth quota. Bring either to the PM. The
+SQLite line was moved from 900,000,000 by the PM's ruling of 2026-10-22 (`v1-e39-t14`), when the storage
+was 4,096 MB and two copies filled 79% of it; at 1,700,000,000 a swap's two copies and the largest
+earlier season's index fill 40% of 10,240 MB (`v1-e39-t37`); and it was moved from there by the PM's
+ruling Q7 of 2026-12-21 (`v1-e39-t35`), a figure that relies on `v1-e39-t37`'s apply in that
+environment. From index format 5 an index is two files, its search half and its card half, and every
+size here, its warnings and its growth, is the two together.
 
 **Each run's growth** (`v1-e39-t14`): when `current.json` named another index, the reason ends with
 `growth against <id>: +N documents, +B SQLite bytes, +G compressed bytes`, and the run summary's
 `search_index` has `previous_index_id`, `documents_growth`, `sqlite_bytes_growth` and
 `gzip_bytes_growth`, negative for a shrink. `gzip_bytes` and its growth keep the name they had when
-the object was gzip: since index format 4 they are the zstd object's bytes (`v1-e39-t33`). A run that kept the index `current.json` already names
+the object was gzip: since index format 4 they are the zstd object's bytes (`v1-e39-t33`), and since
+format 5 both zstd objects' bytes together (`v1-e39-t35`). A run that kept the index `current.json` already names
 records none. `jq '.search_index'` over the week's summaries gives the series for ADR-0019's sizing.
 
 **What a build left out as no card** (`v1-e39-t12`): a run that built adds `N left out as no card (A

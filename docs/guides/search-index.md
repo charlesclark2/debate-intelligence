@@ -26,7 +26,9 @@ list here; no command yet copies a removal made on another machine down from the
 manifest's `suppression.sha256` says which list a build applied.
 
 It writes one directory, `<data_dir>/tub-index/<index id>/`, and prints the index id, the counts
-and the sizes. `--out` puts it somewhere else; `--provenance-limit` (default 5) is how many
+and the sizes. Since index format 5 (`v1-e39-t35`) the index is two SQLite files, the search half
+`search-index.sqlite` and the card half `search-index-cards.sqlite`, each beside its zstd object, and
+the sizes printed are the two together. `--out` puts it somewhere else; `--provenance-limit` (default 5) is how many
 occurrences of each card keep who disclosed them. `--json` prints the whole manifest.
 
 It leaves out every entry that is no card: a cite with no text (CITE_ONLY), or no cite and fewer
@@ -67,11 +69,14 @@ DEBATE_ENV=prod debate-research tub index publish --env prod --index ~/.debate-r
 Replace `INDEX_ID` with the id `build` printed. The dev data directory is the one the parsed store
 lives in, so the build and both publishes read it.
 
-It writes three objects, in this order, each checked against the manifest's sha256 as it lands:
+It writes four objects, in this order, each checked against the manifest's sha256 as it lands:
 
-1. `reports/tub/search/<index id>/search-index.sqlite.zst`
-2. `reports/tub/search/<index id>/manifest.json`
-3. `reports/tub/search/current.json`, which the pilot follows, **last**
+1. `reports/tub/search/<index id>/search-index.sqlite.zst`, the search half
+2. `reports/tub/search/<index id>/search-index-cards.sqlite.zst`, the card half
+3. `reports/tub/search/<index id>/manifest.json`
+4. `reports/tub/search/current.json`, which the pilot follows, **last**
+
+An index built before format 5 has no card half and writes the other three.
 
 If any write fails, `current.json` still names the previous index, which is still whole; run the
 publish again. It deletes nothing: superseded builds stay until the removal steps of `v1-e39-t07`
@@ -81,8 +86,8 @@ It refuses, before uploading anything:
 
 * `SEARCH_INDEX_VERSION_MISMATCH`: the index was built by a build with another parser or fingerprint
   version, or another index format. Rebuild it with this build.
-* `SEARCH_INDEX_FILES_DAMAGED`: the zstd object is not the one its manifest records, or does not
-  decompress to the SQLite file the manifest records. Rebuild it.
+* `SEARCH_INDEX_FILES_DAMAGED`: a zstd object, either half's, is not the one its manifest records,
+  or does not decompress to the SQLite file the manifest records. Rebuild it.
 * `ENVIRONMENT_MISMATCH`: `--env` is not the environment `DEBATE_ENV` selects.
 * `CONFIRMATION_REQUIRED`: prod without `--confirm-prod`.
 * `SEARCH_INDEX_WOULD_SHRINK`: the shrink guard (`v1-e39-t14`). The new index holds none of a

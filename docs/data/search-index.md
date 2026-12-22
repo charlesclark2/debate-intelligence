@@ -8,15 +8,19 @@ refresh (`v1-e39-t09`) read the index by. Decision:
 [`v1-e39-t02`](../../plan_specs/v1/e39-evidence-search-pilot/t02-search-index-build.yaml). How to
 build and publish one: [docs/guides/search-index.md](../guides/search-index.md).
 
-## One build is three files
+## One build's files
 
 ```
-<data_dir>/tub-index/<index id>/search-index.sqlite       the index: SQLite 3, FTS5
-<data_dir>/tub-index/<index id>/search-index.sqlite.zst   the same file as one zstd frame: what is published
-<data_dir>/tub-index/<index id>/manifest.json             what the build is and was built from
+<data_dir>/tub-index/<index id>/search-index.sqlite             the index, or its search half: SQLite 3, FTS5
+<data_dir>/tub-index/<index id>/search-index.sqlite.zst         the same file as one zstd frame: what is published
+<data_dir>/tub-index/<index id>/search-index-cards.sqlite       format 5's card half
+<data_dir>/tub-index/<index id>/search-index-cards.sqlite.zst   the card half as one zstd frame
+<data_dir>/tub-index/<index id>/manifest.json                   what the build is and was built from
 ```
 
-The **index id** is the first 16 hex characters of the SQLite file's sha256. The same store gives
+An index of format 4 or earlier is one SQLite file and its object; from format 5 it is two
+([below](#format-5-two-halves)). The **index id** is the first 16 hex characters of the SQLite file's
+sha256, the search half's from format 5, which records the card half's sha256. The same store gives
 the same bytes, built by the same SQLite and zstd library, so a rebuild of an unchanged store has the same
 id. Published, the zstd object and the manifest go to
 `reports/tub/search/<index id>/` and the pointer to `reports/tub/search/current.json`, last. A
@@ -81,7 +85,59 @@ kept, numbered among themselves. Timed read-only on the operator's Mac on 2026-1
 sources), about 2.1 ms a document, so roughly 100 s more for the whole dev store's 52,059. The full
 build is not re-timed here.
 
+## Format 5: two halves
+
+`v1-e39-t35`, the PM's rulings Q1 and Q2 of 2026-12-21, to keep the first search after a cold start
+under 8 s through the season ([ADR-0019](../adr/0019-student-search-pilot-stack-sign-in-and-hosting.md)
+(c) 7). The rows are format 4's; how they are laid out is not. **Nothing a student sees changes**: on
+dev's index of 2026-12-16, 798 searches, 81,944 cards and 678,171 occurrences answer the same from both
+formats, every row and snippet in order, and `scripts/search_index_format_five_proof.py` repeats that
+check on any index of format 1 to 4
+([the runbook](../runbooks/evidence-search.md#moving-the-index-to-format-5)).
+
+**The search half**, `search-index.sqlite`, `PRAGMA application_id` `TUBS`, `user_version` 5, is what a
+search reads, and the only file a first search waits for:
+
+| Table | What changes from format 4 |
+|---|---|
+| `index_info` | A third key, `card_sqlite_sha256`: the card half's sha256, so the search half, whose sha256 makes the index id, names its card half. The reader attaches no card half with another digest |
+| `documents` | Keeps `doc_id`, `caselist`, `cluster_id`, `event`, `camp`, `tag`, `short_cite`, `text`, `sides`, `first_seen` and the three counts. `text` is a blob: the text as UTF-8 in one zstd frame at level 9, with no checksum of its own (the object's covers it). `cite`, `read_aloud`, `completeness`, `formatting_spans`, `font_size_spans` and `last_seen` move to the card half, or, `read_aloud`, are stored nowhere |
+| `sources` | New. `source_id`, then what occurrences share, once: `source_sha256`, `disclosure`, `caselist`, `snapshot`, `last_snapshot`, `attributed`, and the ten provenance columns, `side` to `openev_id`. A source file is one row; a camp file in two releases, or a disclosure listed again in other weeks, is a row for each. The provenance columns hold what the occurrences that keep provenance hold; the writer refuses rows that disagree |
+| `occurrences` | `doc_id`, `ordinal`, `source_id`, `first_element_index`, `last_element_index`, `completeness` and `provenance`, `WITHOUT ROWID`. An occurrence with `provenance` 0 reads its source's provenance columns as null, as format 4 stored them. No index on a source's digest: nothing looked one up |
+| `search` | The same four columns, tokenizer and ranking, over the view `search_content`, which gives the tag and the decompressed text and leaves `cite` and `read_aloud` empty. The FTS5 index still holds their words, written from the build's rows, so a search matches and ranks them as format 4's does; a snippet reads only the text |
+
+The view calls `search_index_text`, a function the reader registers on its connection, so the search
+half opened by the `sqlite3` shell can be read table by table, but not searched.
+
+**The card half**, `search-index-cards.sqlite`, `PRAGMA application_id` `TUBC`, so no reader opens it as
+an index, holds what only a card page, Copy card or a download reads: `index_info` (the format version
+and the SQLite ceiling), and `card_documents`, one row per document by `doc_id`: `cite`,
+`completeness`, `formatting_spans`, `font_size_spans` (format 4's JSON) and `last_seen`.
+`formatting_spans` is the spans in a compact form, then one zstd frame: each span is its emphasis's
+letter (`U` underline, `E` emphasis, `C` cite, `T` undertag, `A` analytic, `H` highlight, `B` bold, `S`
+shrunk, `G` heading), its start as a step from the start before it, a comma and its length, and after
+a highlight's, a comma and its colour, joined by `;`:
+`[["UNDERLINE",0,15],["HIGHLIGHT",9,22,"cyan"]]` is `U0,15;H9,13,cyan`. The read-aloud text is
+`read_aloud_text(text, spans)`, recomputed by the card page; the writer refuses a document whose
+read-aloud text is not what that gives.
+
+**Published,** each half is its own zstd object at level 9 with its checksum, the search half's first.
+The manifest's `card_file` and `card_object`, and the pointer's three `card_` fields, name the card half;
+both are absent before format 5. The function fetches the card half at an environment's first card
+page, copy or download, and refuses that request, never a search, when it cannot
+([ADR-0019](../adr/0019-student-search-pilot-stack-sign-in-and-hosting.md) (c) 3).
+
+**Sizes, on dev's index of 2026-12-16** (1,349,345,280 SQLite bytes and 411,339,470 zstd bytes as
+format 4), estimated in the proposal from layouts made of the published file: the search half about
+528 MB of SQLite and 370 MB of zstd, the card half about 111 MB and 57 MB. The SQLite of both together
+is under half of format 4's; the objects together are about format 4's, because compressed rows do not
+compress again. A first search decodes and writes the search half alone, so its load follows the
+search half's SQLite bytes, not the object's: about 5.0 s with the cold start, against format 4's
+estimated 7.6 s.
+
 ## The schema, format version 4
+
+Formats 1 to 4 are one file in this schema. Format 5's two halves are [above](#format-5-two-halves).
 
 `PRAGMA user_version` is the format version, and `PRAGMA application_id` is `0x54554253`
 (`TUBS`). **Format 4** (`v1-e39-t33`) has format 3's schema unchanged: it differs in the object the
@@ -362,7 +418,9 @@ model by `uv run scripts/export_search_index_schema.py` and checked against it b
 run. It records the format version, the parser and fingerprint versions, the building SQLite version
 and the 3.40.0 ceiling, the provenance limit, each store read (version directory, latest snapshot,
 row count and a digest of its rows), the suppression list's digest, the counts, and the size and
-sha256 of the SQLite file and of the compressed object. It holds no time, host or path.
+sha256 of the SQLite file and of the compressed object, and from format 5 of the card half's file and
+object (`card_file`, `card_object`). It holds no time, host or path. Its sizes as the weekly run reports
+them, and as its warnings read them, are both halves' together.
 
 The compressed object is `zstd_object`, with `zstd_level` 9, since format 4, and `gzip_object`, with
 `gzip_level` 6, in formats 1 to 3. A manifest holds its own format's two keys and not the other's, so
@@ -380,6 +438,7 @@ an earlier format's manifest reads, and is written back, byte for byte.
 | `manifest_key`, `manifest_sha256` | Its manifest, by key and digest |
 | `object_key`, `object_sha256` | Its compressed object, by key and digest: `search-index.sqlite.zst` since format 4, `search-index.sqlite.gz` before |
 | `sqlite_sha256` | The digest of the SQLite file the object decompresses to. The publish checks it; the function does not hash the file again (ADR-0019 (c) 3) |
+| `card_object_key`, `card_object_sha256`, `card_sqlite_sha256` | Since format 5: the card half's object, by key and digest, and the digest of the SQLite file it decompresses to; absent before. The function refuses a pointer and a manifest that disagree on them |
 
 `publish` refuses an index whose parser or fingerprint version is not the running build's, or whose
 format version it does not write, before it uploads anything.
@@ -497,6 +556,13 @@ once: about 13 s of download at the 625 Mbps cap instead of about 4 s. Format 2 
 smaller than format 1 on every count.
 
 ## The function's temporary storage while one index replaces another
+
+**Since format 5 and `v1-e39-t18`** (`v1-e39-t35`, the PM's ruling Q7 of 2026-12-21 and its note): a
+swap holds the old pair and the new one, and an environment that answered a search of an earlier
+season holds that season's index beside them. The weekly stage warns at 2,800,000,000 SQLite bytes,
+both halves together: three of that, 8,400,000,000 bytes, are 78% of the 10,240 MB of ephemeral storage
+`v1-e39-t37` gives the function. **That line relies on `v1-e39-t37`'s apply:** against 4,096 MB it would
+be past the storage itself. The working below is `v1-e39-t14`'s, for one file and 4,096 MB.
 
 Worked out from `SearchIndexHolder`'s code (`debate_core.application.search_index_holder`) by
 `v1-e39-t14`, 2026-10-22. It is not a measurement taken on the function: no log line records the

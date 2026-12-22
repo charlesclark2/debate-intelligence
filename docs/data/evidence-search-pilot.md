@@ -50,9 +50,9 @@ ticked yes or no with its date, before the coach's beta (`v1-e39-t10` ac7).
 | 3. Step 11 in full, nothing destroyed | yes | 2026-11-03 | 105 added, 6 changed, 0 destroyed over two passes, then `No changes`; settings, keys, the deploy and its checks ([the record](../runbooks/evidence-search.md#step-11--prod)) |
 | 4. `v1-e29-t08`'s prod plan | yes | 2026-11-03 | Covered by step 11: the plan after it says `No changes` |
 | 5. Prod's suppression list exists | yes | 2026-11-03 | It did not; created empty by the takedown role, 0 bytes, `aws:kms` |
-| 6. A second promotion, carrying `2026.11.03-docx-9` | no | | Added by the PM, 2026-11-06 (`v1-e40-t16`): prod's function and index at the same parser version; after dev's run of 2026-11-11 |
-| 7. Prod's parsed store current | no | | Dev holds `docx-7` since the hand run of 2026-11-05 (`20261105T034547Z`); prod goes straight to `docx-9` by `v1-e40-t16`'s steps, after item 6 |
-| 8. Prod's first index published | no | | After item 7, from the same restored copy, straight after prod's function is deployed at `docx-9` (`v1-e40-t16`) |
+| 6. A second promotion, carrying `2026.11.03-docx-9` | yes | 2026-12-18 | #1067, `main` at `a42b615` (`v1-e09-t29`) |
+| 7. Prod's parsed store current | yes | 2026-12-22 | `docx-9` for the four stores, by `v1-e40-t16`'s hand publish: 30,311 objects, 0 failed, the weeks to 2026-12-15 |
+| 8. Prod's first index published | yes | 2026-12-22 | `ff205f4a3c8344b2`, format 3, equal to dev's; the function at `docx-9` deployed first |
 | 9. `v1-e39-t07`'s prod removal exercise | no | | `v1-e30-t33`'s removal was proved in dev's journey on 2026-11-07 (J7 and J8). Prod's removal runs from a build carrying it, after `v1-e32-t54`'s grant is applied in prod |
 | 10. Superseded parsed directories retired in prod | no | 2026-11-03 | Dry run only: all 20 directories (`docx-1` to `docx-6`, four caselists) `not yet superseded` until item 7; then five directories, judged by a `docx-9` build |
 | 11. The request to school IT | | | |

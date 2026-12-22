@@ -17,7 +17,7 @@ quarter more for selection at high effort. The full comparison is in
 reports are committed and pinned. All four criteria pass, and the
 [ruling](#the-pms-ruling-2026-12-22-ac4) is recorded. The Goal is Succeeded. The new Sonnet 5.5 sample scored below
 v1-e09-t16's for the same configuration, and [the reason](#why-120-on-sonnet-55-scored-0658-on-2026-12-15-and-0570-here)
-is one card answered differently. Dev's and prod's files are unchanged, and no session made a model call.
+is mostly one card answered differently. Dev's and prod's files are unchanged, and no session made a model call.
 
 ## Plan nodes
 
@@ -33,17 +33,17 @@ is one card answered differently. Dev's and prod's files are unchanged, and no s
 | ac2: a stop with `schema_enforcement_failed` or `max_tokens` goes to the repair and is never accepted | PASS | `test_stopped_card_select_answers.py`, 21 passed. **All 21 already passed on the adapter as it was**: they needed the new routing file and no code change. Accepting either stop reason fails 8 of them |
 | ac3: the operator's recordings, replayed, committed and pinned; the comparison with the rule in docs/data | PASS | Nine operator runs on 2026-12-22, each `exit=0`, held-out once per version. Eight replays printed `this replay reproduces the recording`, and the eight committed reports each reproduce with `--as-recorded`. Pinned in `test_card_span_runner.py` (red first: `1 failed, 99 passed`, the eight reports unlisted; then `221 passed` with the new rule test). The rule is in `docs/data/card-select-sonnet-5-6.md` |
 | ac4: the PM's ruling recorded; with no move, dev's files unchanged | PASS | [The ruling](#the-pms-ruling-2026-12-22-ac4), no move. `git diff --stat origin/dev -- config/model_routing.dev.yaml config/profiles packages/debate_core/tests/integrations/models/test_dev_routing.py` prints nothing |
-| Node: `uv run pytest tests/evals/card_spans tests/scripts packages/debate_core/tests -k "card_span or routing or pricing or claude"` | PASS | 784 passed in 45.92s |
+| Node: `uv run pytest tests/evals/card_spans tests/scripts packages/debate_core/tests -k "card_span or routing or pricing or claude"` | PASS | 795 passed in 52.13s, after the sync |
 
 Other checks:
 
 | Check | Result |
 |---|---|
-| The affected set, on the final code | Run as two commands side by side, so the 600-second limit cut neither. `hard_stop.py 600 affected_tests.py --run`: `9285 passed, 2 xfailed` over 295 files, exit 0 after 434 s. Its slow tests, through the same script's `run_slow_tests`: exit 0, passed. v1-e41-t38's race did not show |
+| The affected set, after the last change and the sync onto dev | Run as two commands side by side, so the 600-second limit cut neither. `hard_stop.py 600 affected_tests.py --run`: `9305 passed, 2 xfailed` over 295 files, exit 0 after 489 s. Its slow tests, through the same script's `run_slow_tests`: exit 0, `1 passed`. Only this report changed afterwards. v1-e41-t38's race did not show |
 | `ruff format --check .`, `ruff check .` | clean |
 | `pyright` (whole project) | 0 errors |
 | `lint-imports` | 23 kept, 0 broken |
-| `validate_specs.py` | OK, 706 tasks |
+| `validate_specs.py` | OK, 708 tasks |
 | `check_thin_handlers.py`, `docs_index.py --check-descriptions`, `check_links.py` | OK |
 | `check_command_blocks.py --base origin/dev` | OK |
 

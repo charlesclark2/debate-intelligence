@@ -1199,9 +1199,29 @@ deleted in the same sitting at **2026-12-22T06:05:05Z**, after the proof had exi
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-22
 
 **Notes:**
+
+Accepted as PARTIAL. ac1 and ac2 pass. ac3 is the operator's after the merge, so the Goal stays InProgress and the PR is opened with `--partial`. I reviewed this report, not the diff: the branch is not on origin.
+
+* **The proof.** The operator's output, which I read on 2026-12-22, matches the report: 798 searches, 81,944 cards and 678,171 occurrences the same, 0 different, 197,139 rows compared, exit 0, and the same sizes.
+* **The estimate.** I recomputed it from the measured sizes: 2.44 s load, 5.02 s with the cold start, 8 s at 3.057 GB (2027-06-21 at 64 MB a week, 2027-05-15 at 80), 7.97 s at 3.04 GB. All match. So does the threads row (3.22 and 3.55 GB) and the card half's 0.44 to 0.55 s.
+* **The margin is inside the noise, and is not a pass of Q1.** The search half's decode ratio (0.348) comes from one run. At 0.355 the crossing is already 2027-06-19. The condition for coming back before the report was not met, so the build goes on, but nothing may cite 2027-06-21 as settled. ac3's measured round decides it: record the crossing recomputed from that round, and bring Q4's threads to the PM if it is before 2027-06-20, as well as if the wait is over 8 s or growth runs at 80 MB a week.
+* **The deviations are accepted,** including every occurrence in the search half, the wider `sources` key, and the two tests changed for format 5.
+* **The affected set in two halves is accepted** for this run: 5,454 + 8,041 is the 13,495 chosen, and the slow step passed after its fix.
+* **One statement to correct.** The set did not run after `v1-e40-t16`'s prod publish ended. Step 5 ended at 00:33 Central, and step 6's uploads were running from 00:35. The results stand, since they passed under that load. Correct the sentence.
+
+**Before the PR, by the session, in this order:**
+
+1. Commit this verdict.
+2. Sync with origin/dev. `v1-e39-t37` merged (#1079) and changed ADR-0019 (a) 1 and (c) 6, `docs/runbooks/evidence-search.md`, `docs/data/search-index.md`, `search_index_refresh.py`, `season_indexes.py` and `test_search_index_stage.py`. Keep both tasks' amendments. No text may give 4,096 MB as today's storage in the code or docs; dev's function itself reads 10,240 only after its apply. Bring any conflict that changes behaviour to the PM.
+3. Run the whole affected set again to the end, the slow step included, in halves under the bound if it needs them. Start it only when the operator says the prod publish is finished.
+4. Append the sync and the results to this report below this review, and commit. Do not push or open a PR.
+
+**After the merge:** no format 5 deploy, and no format 5 build installed on the Mac, until `v1-e39-t37`'s dev apply and Wednesday's format 4 round with the Q3 gate (Q11) are done.
+
+**Follow-ups:** the empty `openev_id` column goes to the PM's next batch, checked first against `v1-e39-t28`, which sends the link to the camp's page. The other two stay as written.

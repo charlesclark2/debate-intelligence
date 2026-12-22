@@ -80,7 +80,7 @@ spec:
       description: >-
         The first search's wait with the cold start on dev's function after the deploy is recorded beside t32's and t33's figures, under 8 s, with the SQLite size at which it is estimated to cross 8 s (operator records).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

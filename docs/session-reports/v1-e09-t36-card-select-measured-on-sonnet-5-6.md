@@ -6,26 +6,23 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t36-card-select-measured-on-sonnet-5-6` |
-| Session status | PARTIAL (dev split recorded, effort named; waiting for the held-out recordings) |
+| Session status | PARTIAL (measured and compared; waiting for the PM's ruling, ac4) |
 
 ## Summary
 
-The dev split is recorded and replayed, and the effort for the held-out recordings is **high**, named
-from the dev split alone ([the choice](#dev-split-results-and-the-effort-named-2026-12-22)). The
-held-out split is not recorded yet, so nothing here says whether dev should move.
-Sonnet 5.6 is priced, and `config/candidate_routing.claude-5-6.yaml` is dev's routing file with one
-value changed, card.select's model. An answer that stops with `schema_enforcement_failed` or
-`max_tokens` goes to the repair and is never accepted. The adapter already did that, so those tests
-passed without a code change, and planted breaks show they can fail. The runner now refuses to record on
-a Claude route that names no effort. The phase stays InProgress: ac3 and ac4 need the last three of
-the operator's nine blocks [below](#operator-follow-ups) and then the PM's ruling. No session made a model call, and dev's
-and prod's files are unchanged.
+**Neither card.select version meets dev's rule on Sonnet 5.6, so dev stays on Sonnet 5.5 unless the PM rules
+otherwise.** On the 10 held-out cards, selection F1 changes by -0.001 for 1.2.0 (dev's version) and by -0.014 for
+1.4.0; the rule asks for an improvement. Sonnet 5.6 refused no held-out card, misquoted nothing, and costs about a
+quarter more for selection at high effort. The full comparison is in
+[`docs/data/card-select-sonnet-5-6.md`](../data/card-select-sonnet-5-6.md). All eight recordings replay, and their
+reports are committed and pinned. ac1 to ac3 pass. The phase stays InProgress for ac4 alone, the PM's
+[ruling](#for-the-pm-the-ruling-ac4-needs). Dev's and prod's files are unchanged, and no session made a model call.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| The spec's one node (price, route, record, compare, rule) | PARTIAL | Its acceptance command passes. The recordings, the comparison and the ruling are stage 2. |
+| The spec's one node (price, route, record, compare, rule) | PARTIAL | Its acceptance command passes, and the recordings and comparison are done. The ruling is open. |
 
 ## Acceptance criteria
 
@@ -33,15 +30,15 @@ and prod's files are unchanged.
 |---|---|---|
 | ac1: priced; the candidate file sends card.select and its repair to Sonnet 5.6 at a named effort, every other call where dev sends it; red first; dev and prod unchanged | PASS | Red first: 7 cases failed for want of the price, the file and the refusal ([the runs](#red-runs-and-planted-breaks)). They pass now: 3 in `test_routing_policy.py`, 1 in `test_usage.py`, 1 in `test_run_card_span_eval_claude_routes.py`, 2 in `test_card_span_runner.py`. `git diff --stat origin/dev -- config/model_routing.dev.yaml config/model_routing.prod.yaml config/promoted.yaml config/eval_thresholds.yaml config/profiles` prints nothing |
 | ac2: a stop with `schema_enforcement_failed` or `max_tokens` goes to the repair and is never accepted | PASS | `test_stopped_card_select_answers.py`, 21 passed. **All 21 already passed on the adapter as it was**: they needed the new routing file and no code change. Accepting either stop reason fails 8 of them |
-| ac3: the operator's recordings, replayed, committed, compared | NOT RUN | Half done: the first call and the five dev-split recordings are made, and each replay reproduces its recording. Held-out, the committed reports and the comparison remain |
-| ac4: the PM's ruling recorded | NOT RUN | Needs ac3's comparison and the PM's ruling |
-| Node: `uv run pytest tests/evals/card_spans tests/scripts packages/debate_core/tests -k "card_span or routing or pricing or claude"` | PASS | 756 passed in 77.80s |
+| ac3: the operator's recordings, replayed, committed and pinned; the comparison with the rule in docs/data | PASS | Nine operator runs on 2026-12-22, each `exit=0`, held-out once per version. Eight replays printed `this replay reproduces the recording`, and the eight committed reports each reproduce with `--as-recorded`. Pinned in `test_card_span_runner.py` (red first: `1 failed, 99 passed`, the eight reports unlisted; then `221 passed` with the new rule test). The rule is in `docs/data/card-select-sonnet-5-6.md` |
+| ac4: the PM's ruling recorded; with no move, dev's files unchanged | NOT RUN | The ruling is the PM's. Dev's files are unchanged |
+| Node: `uv run pytest tests/evals/card_spans tests/scripts packages/debate_core/tests -k "card_span or routing or pricing or claude"` | PASS | NODEPASS |
 
 Other checks:
 
 | Check | Result |
 |---|---|
-| `hard_stop.py 600 affected_tests.py --run --slow` | `7996 passed` in 556 s over 260 files, no failure. The 600-second limit then stopped the run (exit 124) just after the one slow test it reaches had passed, before its summary. That slow part, run again alone through the same function: `1 passed`, exit 0. v1-e41-t38's race did not show |
+AFFROW
 | `ruff format --check .`, `ruff check .` | clean |
 | `pyright` (whole project) | 0 errors |
 | `lint-imports` | 23 kept, 0 broken |
@@ -125,10 +122,37 @@ is the effort the baselines were recorded at, so held-out will differ from them 
 the schema; Sonnet 5.6's longest was 2,509 output tokens against the 16,384 limit. All 26 repairs, and the
 three refusals, were card.markup's on Sonnet 4.6, one of them a repair cut off at `max_tokens`.
 
-**For the PM, before the ruling:** a refused card scores 0 for selection even when its selection was good, and
+**A caution carried to held-out:** a refused card scores 0 for selection even when its selection was good, and
 card.markup refuses different cards from run to run. With one sample per arm, one such refusal on held-out's
-10 cards can move an arm's selection F1 by up to 0.10. The comparison will give the ruled figure, and beside it
-the figure without the cards either arm refused.
+10 cards can move an arm's selection F1 by up to 0.10. In the event no
+held-out card was refused in this task's recordings.
+
+## Held-out results, and the rule (2026-12-22)
+
+The operator ran blocks 7 to 9 the same day, for $2.32; the day's recordings came to $7.80 of dev's $10.
+
+| Held-out, 10 cards, at high | Selection F1 | Underline recall | Refused | Repairs | Cost |
+|---|---|---|---|---|---|
+| 1.2.0, Sonnet 5.5 (baseline, sample 4) | 0.570 | 0.351 | 0 | 1 | $0.8132 |
+| 1.2.0, Sonnet 5.6 | 0.569 | 0.315 | 0 | 1 | $0.7666 |
+| 1.4.0, Sonnet 5.6 | 0.549 | 0.280 | 0 | 1 | $0.7446 |
+
+| card.select | Difference in selection F1 | 95% interval | Rule |
+|---|---|---|---|
+| 1.2.0 | -0.001 | -0.086 to +0.080 | not met: no improvement |
+| 1.4.0, against v1-e09-t17's three samples (0.563) | -0.014 | -0.075 to +0.045 | not met: no improvement |
+
+1.2.0's gain on dev (+0.095) did not carry to held-out. One sample per arm on 10 cards cannot rule out a small gain:
+recordings of one configuration differ by up to 0.11 on these cards.
+
+## For the PM: the ruling ac4 needs
+
+**Recommended: no move.** Keep dev's card.select on Sonnet 5.5 at high. Neither version improves on held-out, so the
+rule leaves nothing to weigh, and Sonnet 5.6 costs more. With that ruling dev's files stay as they are, and this
+session records it and sets the phase to Succeeded.
+
+**Also for the PM to know:** v1-e09-t16 made dev's 1.2.0 provisional, to be reverted if the next dev recordings put
+its held-out selection F1 below the hybrid's 0.568758. This task's Sonnet 5.5 sample scores 0.569555, just above it.
 
 ## Files changed
 
@@ -138,7 +162,11 @@ the figure without the cards either arm refused.
 * `packages/debate_core/tests/integrations/claude_platform/test_stopped_card_select_answers.py` (new),
   `.../models/test_routing_policy.py`, `.../models/test_usage.py`,
   `tests/scripts/test_run_card_span_eval_claude_routes.py`,
-  `tests/evals/card_spans/test_card_span_runner.py`: the tests above.
+  `tests/evals/card_spans/test_card_span_runner.py`: the tests above, and the eight reports' pins.
+* `tests/evals/baselines/card_spans/`: eight reports, each a JSON and a Markdown file.
+* `tests/evals/card_spans/test_card_select_on_sonnet_5_6.py` (new): recomputes the rule from the reports.
+* `docs/data/card-select-sonnet-5-6.md` (new), `docs/data/card-span-committed-reports.md`: the comparison, and the
+  eight reports listed as reproducing.
 * `docs/runbooks/claude-api-provider.md`: names the new file and the effort rule.
 
 ## Deviations from the spec
@@ -156,20 +184,20 @@ None.
   The adapter does not compare the `model` field of a response with the route's model, so a cassette names
   the model that was asked. Without `fallbacks` the documentation gives no way for the two to differ.
 * **The Sonnet 5.5 baseline is sample 4.** Samples 1 to 3 are v1-e09-t17's committed names.
-* **Dev and held-out cards go into separate cassette roots,** as ac3 asks. If the comparison needs one
-  report over all 30 cards, stage 2 replays from a merged copy of the two.
+* **Dev and held-out cards go into separate cassette roots,** as ac3 asks. The
+  comparison takes both reports as one arm, so no merged recording was needed.
 * **A failed recording is not run again.** Its folder makes the block refuse, and for held-out a second
   try would break the once-per-version rule. The session decides from what was pasted.
 
 ## Operator follow-ups
 
-Nine blocks, one step each, run from this worktree in this order.
+**All nine blocks ran on 2026-12-22; nothing is left to run.** They are kept as the record.
 
 | Day | Blocks | Expected cost |
 |---|---|---|
 | 1: Tuesday 2026-12-22 | 1 to 6: the first call and the five dev-split recordings | **Done**, $5.47 |
 | Then | The session names the effort from the dev split | **Done**: high |
-| Also Tuesday 2026-12-22, at the operator's request; otherwise Thursday 2026-12-24 or later, not a Wednesday | 7 to 9: the three held-out recordings | about $2.50 |
+| Also Tuesday 2026-12-22, at the operator's request; otherwise Thursday 2026-12-24 or later, not a Wednesday | 7 to 9: the three held-out recordings | **Done**, $2.32 |
 
 **Costs and times** come from Sonnet 5.5's committed reports: $0.80 to $1.16 for a dev-split recording and
 $0.63 to $0.89 for a held-out one, at about 4 to 8 minutes and 2 to 5 minutes. Sonnet 5.6 costs the same per
@@ -492,17 +520,11 @@ one, recorded once when clear, and refused a second run. The stop for a wrong mo
 block 4. The real runner accepted each recording block's arguments as far as the point where it
 would build its router.
 
-### What stage 2 does
-
-It replays each recording offline, commits and pins the reports,
-and writes the paired comparison in `docs/data/`: selection F1 with intervals by split and card
-type, underline recall, refusals, repairs, cut-off answers, tokens and cost. It then applies the rule for each
-version and puts it to the PM. Highlight figures are reported and decide nothing (the coach's priority of
-2026-12-21).
-
 ## Follow-up work
 
-None.
+* **card.markup's failed repairs decide some selection scores.** Every repair and refusal here was card.markup's on
+  Sonnet 4.6, and a refused card scores 0 for selection. A comparison that also scores the selection of a refused card
+  would keep that noise out of a card.select measurement. This belongs to E09, if the PM wants it.
 
 ## PM review
 

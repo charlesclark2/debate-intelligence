@@ -5,8 +5,8 @@ The card span evaluation's committed reports (`tests/evals/baselines/card_spans/
 recordings kept on the operator's Mac. This page says, for each one, whether dev can replay it today.
 It is checked offline by `scripts/run_card_span_eval.py --as-recorded`. The pin
 `COMMITTED_REPORTS_REPRODUCE` (`tests/evals/card_spans/test_card_span_runner.py`) holds the same
-answer. Measured on 2026-12-17 (v1-e09-t23, then v1-e09-t25). **3 of the 23 reports reproduce; 20 are
-records**, for one or both of two reasons.
+answer. Measured on 2026-12-17 (v1-e09-t23, then v1-e09-t25), and on 2026-12-22 for
+v1-e09-t36's eight. **11 of the 31 reports reproduce; 20 are records**, for one or both of two reasons.
 
 ## Reason 1: the markup repairs' schema (13 reports, v1-e09-t23)
 
@@ -77,6 +77,14 @@ measured, and replays from an earlier commit:
 | `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-1` (the baseline arm, v1-e09-t17) | card.markup since t13 | 1 | record (reason 2) |
 | `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-2` (the baseline arm, v1-e09-t17) | card.markup since t13 | 2 | record (reason 2) |
 | `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample-3` (the baseline arm, v1-e09-t17) | card.markup since t13 | 3 | record (reason 2) |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-6+anthropic.claude-sonnet-4-6__dev` (v1-e09-t36) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-6@high+anthropic.claude-sonnet-4-6__dev` (v1-e09-t36) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-6@high+anthropic.claude-sonnet-4-6__held-out` (v1-e09-t36) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-6+anthropic.claude-sonnet-4-6__dev` (v1-e09-t36) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-6@high+anthropic.claude-sonnet-4-6__dev` (v1-e09-t36) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-6@high+anthropic.claude-sonnet-4-6__held-out` (v1-e09-t36) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__dev__sample-4` (the baseline, v1-e09-t36) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__held-out__sample-4` (the baseline, v1-e09-t36) | card.markup since t13 | 0 | reproduces |
 
 ## What a record still serves
 
@@ -87,7 +95,8 @@ measured, and replays from an earlier commit:
 * **Dev's configuration** is card.select 1.2.0 on Sonnet 5.5 at high, with card.markup 1.1.0 on Sonnet
   4.6. Its current-schema measurement is v1-e09-t17's three 1.2.0-high baseline samples, recorded from
   2026-12-17 on today's schema and cut before v1-e09-t25's move. The committed 1.2.0-high report stays
-  the record that v1-e09-t16's ruling was made on.
+  the record that v1-e09-t16's ruling was made on. v1-e09-t36's sample 4 (2026-12-22) is the one measured
+  since the move, and it reproduces.
 * **v1-e09-t26** decides whether to record a fresh 1.1.0 hybrid on today's schema to compare its
   candidates against, or to compare against the committed record.
 
@@ -95,6 +104,6 @@ measured, and replays from an earlier commit:
 
 Figures recorded before 2026-12-15 measured card.markup under the pre-v1-e09-t13 schema wording. The
 schema reaches the model with every markup call, not only with a repair. That is true of every report
-above except v1-e09-t13's candidate and v1-e09-t17's six samples. A first markup call's key covers the
+above except v1-e09-t13's candidate, v1-e09-t17's six samples and v1-e09-t36's eight reports. A first markup call's key covers the
 schema's name, not its text, so such an answer can replay under today's wording without having been given
 under it.

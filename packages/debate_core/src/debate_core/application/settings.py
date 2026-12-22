@@ -648,6 +648,13 @@ class HttpSettings(SettingsGroup):
     max_redirects: int = Field(
         default=5, ge=0, le=20, description="Redirects one fetch may follow; each one is a new request."
     )
+    strict_links: bool = Field(
+        default=False,
+        description=(
+            "Links come from people, not from the operator's own searches (the tub's cut worker, "
+            "v1-e42-t07): refuse a port other than 80 or 443, and a user name or password in a link."
+        ),
+    )
 
     @field_validator("contact_url")
     @classmethod

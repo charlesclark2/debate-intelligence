@@ -527,6 +527,7 @@ feeds = [
     { name = "defusedxml" },
 ]
 http = [
+    { name = "httpcore" },
     { name = "httpx" },
 ]
 local-classifier = [
@@ -548,6 +549,7 @@ requires-dist = [
     { name = "cryptography", marker = "extra == 'tub'", specifier = ">=44" },
     { name = "defusedxml", marker = "extra == 'feeds'", specifier = ">=0.7.1" },
     { name = "htmldate", marker = "extra == 'extraction'", specifier = ">=1.11" },
+    { name = "httpcore", marker = "extra == 'http'", specifier = ">=1.0,<2" },
     { name = "httpx", marker = "extra == 'http'", specifier = ">=0.28" },
     { name = "idna", specifier = ">=3.7" },
     { name = "jinja2", specifier = ">=3.1" },

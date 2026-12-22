@@ -13,6 +13,10 @@ and backoff below is asserted exactly.
 
 Test names carry the spec's `-k` filters: `limits` for the http-client node, `retry` for the retry
 policy, and `robots` or `rate` for robots.txt and the per-host limiter.
+
+The last section (v1-e42-t07) looks names up with :class:`FakeResolver`, never the system's, and
+connects through :class:`FakeNetwork`, an httpcore network backend that answers HTTP/1.1 from a
+table: no socket is opened and no name is looked up.
 """
 
 from __future__ import annotations
@@ -20,11 +24,16 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
-from collections.abc import AsyncIterator, Callable, Iterator
+import socket
+import ssl
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from ipaddress import ip_address
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
+import httpcore
 import httpx
 import pytest
 import respx
@@ -38,6 +47,7 @@ from debate_core.integrations.http_fetcher import (
     HttpArticleFetcher,
     RequestUrlLogFilter,
 )
+from debate_core.integrations.public_addresses import IpAddress, SystemResolver
 from debate_core.retrieval.canonical_url import canonicalize_url
 from debate_core.retrieval.fetch_types import (
     FetchResult,
@@ -1250,3 +1260,544 @@ def _once(body: bytes) -> httpx.AsyncByteStream:
                 yield body[start : start + 64 * 1024]
 
     return Once()
+
+
+# --------------------------------------------------------------------------------------------
+# v1-e42-t07: every name is looked up, and only a public answer is connected to
+# --------------------------------------------------------------------------------------------
+
+PUBLIC = "93.184.215.14"
+OTHER_PUBLIC = "8.8.8.8"
+PUBLIC_V6 = "2606:4700::1111"
+NAME = "news.example.org"
+
+
+class FakeResolver:
+    """Answers lookups from a table, never from the system's resolver.
+
+    Each name has a list of answers, given out one per lookup, the last one repeated: an answer is
+    a list of addresses, or an exception to raise. A name with no entry fails the test.
+    """
+
+    def __init__(self, table: Mapping[str, Sequence[Sequence[str] | Exception]]) -> None:
+        self.table = {name: list(answers) for name, answers in table.items()}
+        self.lookups: list[tuple[str, int]] = []
+        self.hang = asyncio.Event()
+        """Set by nothing: a name answered with :data:`NEVER` waits on it until the lookup times out."""
+
+    async def __call__(self, host: str, port: int) -> Sequence[IpAddress]:
+        self.lookups.append((host, port))
+        assert host in self.table, f"the test gave no answer for {host}"
+        answers = self.table[host]
+        answer = answers.pop(0) if len(answers) > 1 else answers[0]
+        if answer is NEVER:
+            await self.hang.wait()
+        if isinstance(answer, Exception):
+            raise answer
+        return [ip_address(text) for text in answer]
+
+
+NEVER: Final = ["never-answers"]
+"""An answer that never comes: the lookup waits until the fetcher's connect timeout."""
+
+
+@pytest.fixture
+def build_resolving(web: Web, time: SimulatedTime) -> Callable[..., HttpArticleFetcher]:
+    """A fetcher on `web` that looks names up with the given resolver."""
+
+    def factory(resolver: FakeResolver, **overrides: Any) -> HttpArticleFetcher:
+        return HttpArticleFetcher(
+            make_settings(**overrides),
+            version=VERSION,
+            clock=time.clock,
+            sleep=time.sleep,
+            jitter=lambda: 1.0,
+            transport=httpx.MockTransport(web.handle),
+            resolver=resolver,
+        )
+
+    return factory
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(["127.0.0.1"], id="loopback"),
+        pytest.param(["10.0.0.5"], id="private"),
+        pytest.param(["169.254.169.254"], id="cloud-metadata"),
+        pytest.param(["100.64.0.1"], id="shared-address-space"),
+        pytest.param(["::1"], id="ipv6-loopback"),
+        pytest.param(["fe80::1"], id="ipv6-link-local"),
+        pytest.param(["fd00:ec2::254"], id="ipv6-unique-local"),
+        pytest.param(["::ffff:127.0.0.1"], id="ipv4-mapped-loopback"),
+        pytest.param(["224.0.0.1"], id="multicast"),
+        pytest.param([PUBLIC, "192.168.1.1"], id="one-public-one-private"),
+        pytest.param([PUBLIC_V6, "::ffff:10.0.0.1"], id="public-ipv6-and-mapped-private"),
+    ],
+)
+async def test_limits_a_name_that_leads_to_a_non_public_address_is_refused_before_anything_is_sent(
+    build_resolving: Callable[..., HttpArticleFetcher], web: Web, answer: list[str]
+) -> None:
+    resolver = FakeResolver({NAME: [answer]})
+
+    async with build_resolving(resolver) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert isinstance(result.error, NonPublicAddress)
+    assert result.error.host == NAME
+    assert result.access_status is AccessStatus.UNKNOWN
+    assert web.requested == [], "neither robots.txt nor the page may be requested"
+    for address in answer:
+        assert address not in result.error.message, "the refusal names the host, never an address"
+    assert NAME in result.error.message
+
+
+async def test_limits_a_redirect_to_a_name_that_leads_to_a_private_address_is_refused_before_it_is_requested(
+    build_resolving: Callable[..., HttpArticleFetcher], web: Web
+) -> None:
+    resolver = FakeResolver({NAME: [[PUBLIC]], "intranet.example.net": [["10.1.2.3"]]})
+    web.allow_everything()
+    web.router.get(ARTICLE).respond(302, headers={"Location": "https://intranet.example.net/wiki"})
+
+    async with build_resolving(resolver) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert isinstance(result.error, NonPublicAddress)
+    assert result.error.host == "intranet.example.net"
+    assert result.redirect_chain == (ARTICLE,)
+    assert web.requested == [ROBOTS, ARTICLE]
+
+
+async def test_robots_a_robots_txt_redirect_to_a_name_that_leads_to_loopback_is_never_requested(
+    build_resolving: Callable[..., HttpArticleFetcher], web: Web
+) -> None:
+    resolver = FakeResolver({NAME: [[PUBLIC]], "internal.example.net": [["127.0.0.1"]]})
+    web.router.get(ROBOTS).respond(301, headers={"Location": "http://internal.example.net/robots.txt"})
+    target = web.router.get(ARTICLE).respond(200)
+
+    async with build_resolving(resolver, max_retries=0) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert isinstance(result.error, RobotsDisallowed)
+    assert result.error.reason is RobotsRefusalReason.ROBOTS_UNREACHABLE
+    assert web.requested == [ROBOTS]
+    assert not target.called
+
+
+async def test_limits_a_name_is_looked_up_once_for_each_hop_before_robots_txt_and_not_again_for_a_retry(
+    build_resolving: Callable[..., HttpArticleFetcher], web: Web
+) -> None:
+    other = "https://www.example.org"
+    resolver = FakeResolver({NAME: [[PUBLIC]], "www.example.org": [[OTHER_PUBLIC]]})
+    web.allow_everything()
+    web.allow_everything(other)
+    web.router.get(ARTICLE).respond(301, headers={"Location": f"{other}/moved"})
+    web.router.get(f"{other}/moved").mock(side_effect=[httpx.Response(503), httpx.Response(200)])
+
+    async with build_resolving(resolver) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert result.error is None
+    assert resolver.lookups == [
+        (NAME, 443),
+        (NAME, 443),
+        ("www.example.org", 443),
+        ("www.example.org", 443),
+    ], "the page's hop, then its robots.txt hop, for each of the two hosts; the 503's retry looks nothing up"
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(socket.gaierror(socket.EAI_NONAME, "nodename nor servname provided"), id="no-such-name"),
+        pytest.param([], id="no-addresses"),
+    ],
+)
+async def test_retry_a_name_that_does_not_resolve_ends_as_a_transport_error_after_its_retries(
+    build_resolving: Callable[..., HttpArticleFetcher], web: Web, time: SimulatedTime, failure: Any
+) -> None:
+    resolver = FakeResolver({NAME: [failure]})
+
+    async with build_resolving(resolver, max_retries=2) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert isinstance(result.error, TransportError)
+    assert result.error.reason == "NameNotResolved"
+    assert result.access_status is AccessStatus.UNKNOWN
+    assert len(resolver.lookups) == 3
+    assert time.sleeps == [1.0, 2.0]
+    assert web.requested == []
+
+
+async def test_retry_a_lookup_slower_than_the_connect_timeout_is_a_connect_timeout(
+    build_resolving: Callable[..., HttpArticleFetcher], web: Web
+) -> None:
+    resolver = FakeResolver({NAME: [NEVER]})
+
+    async with build_resolving(resolver, max_retries=1, connect_timeout_seconds=0.01) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert isinstance(result.error, Timeout)
+    assert result.error.phase is TimeoutPhase.CONNECT
+    assert len(resolver.lookups) == 2
+    assert web.requested == []
+
+
+async def test_limits_an_injected_transport_with_no_resolver_looks_nothing_up_and_still_refuses_literals(
+    fetcher: HttpArticleFetcher, web: Web
+) -> None:
+    web.allow_everything()
+    web.router.get(ARTICLE).respond(200)
+
+    fetched = await fetcher.fetch(ARTICLE)
+    refused = await fetcher.fetch("http://localhost./admin")
+
+    assert fetched.error is None
+    assert isinstance(refused.error, NonPublicAddress)
+    assert fetcher.resolver is None
+    assert not fetcher.pins_connections
+
+
+# The setting for links that come from people: standard ports only, no credentials
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param(f"https://{NAME}:8443/2026/10/grid-storage", id="https-on-8443"),
+        pytest.param(f"http://{NAME}:8080/", id="http-on-8080"),
+        pytest.param(f"https://{NAME}:22/", id="ssh-port"),
+        pytest.param(f"https://reader:hunter2@{NAME}/2026/10/grid-storage", id="user-and-password"),
+        pytest.param(f"https://reader@{NAME}/2026/10/grid-storage", id="user-only"),
+        pytest.param(f"https://:hunter2@{NAME}/2026/10/grid-storage", id="password-only"),
+        pytest.param(f"https://@{NAME}/2026/10/grid-storage", id="empty-user"),
+    ],
+)
+async def test_limits_with_strict_links_a_port_or_credentials_are_refused_before_anything_is_sent(
+    build: Callable[..., HttpArticleFetcher], web: Web, url: str
+) -> None:
+    async with build(strict_links=True) as fetcher:
+        result = await fetcher.fetch(url)
+
+    assert isinstance(result.error, NonPublicAddress)
+    assert result.error.host == NAME
+    assert web.requested == []
+    assert "reader" not in result.error.message
+    assert "hunter2" not in result.error.message
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param(ARTICLE, id="no-port"),
+        pytest.param(f"https://{NAME}:443/2026/10/grid-storage", id="https-on-443"),
+        pytest.param(f"http://{NAME}:80/2026/10/grid-storage", id="http-on-80"),
+        pytest.param(f"http://{NAME}:443/2026/10/grid-storage", id="http-on-443"),
+    ],
+)
+async def test_limits_with_strict_links_the_standard_ports_are_fetched(
+    build: Callable[..., HttpArticleFetcher], web: Web, url: str
+) -> None:
+    web.router.get(host=NAME, path="/robots.txt").respond(404)
+    web.router.get(host=NAME, path="/2026/10/grid-storage").respond(200)
+
+    async with build(strict_links=True) as fetcher:
+        result = await fetcher.fetch(url)
+
+    assert result.error is None
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        pytest.param(f"https://{NAME}:8443/elsewhere", id="to-another-port"),
+        pytest.param(f"https://reader:hunter2@{NAME}/elsewhere", id="to-credentials"),
+    ],
+)
+async def test_limits_with_strict_links_a_redirect_to_a_port_or_credentials_is_refused_before_it_is_requested(
+    build: Callable[..., HttpArticleFetcher], web: Web, location: str
+) -> None:
+    web.allow_everything()
+    web.router.get(ARTICLE).respond(302, headers={"Location": location})
+
+    async with build(strict_links=True) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert isinstance(result.error, NonPublicAddress)
+    assert result.redirect_chain == (ARTICLE,)
+    assert web.requested == [ROBOTS, ARTICLE]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param(f"https://{NAME}:8443/2026/10/grid-storage", id="https-on-8443"),
+        pytest.param(f"https://reader:hunter2@{NAME}/2026/10/grid-storage", id="user-and-password"),
+    ],
+)
+async def test_limits_without_strict_links_a_port_or_credentials_are_not_refused_for_that(
+    build: Callable[..., HttpArticleFetcher], web: Web, url: str
+) -> None:
+    web.router.get(host=NAME, path="/robots.txt").respond(404)
+    page = web.router.get(host=NAME, path="/2026/10/grid-storage").respond(200)
+
+    async with build() as fetcher:
+        result = await fetcher.fetch(url)
+
+    assert result.error is None
+    assert page.called
+
+
+async def test_strict_links_is_off_unless_turned_on() -> None:
+    assert HttpSettings().strict_links is False
+
+
+# The pinned connection: a fake network under httpcore, so the real transport runs
+
+
+@dataclass
+class FakeConnection:
+    """One connection the fetcher opened: where to, what TLS it asked for, and what it sent."""
+
+    address: str
+    port: int
+    tls: list[tuple[ssl.SSLContext, str | None]] = field(
+        default_factory=list[tuple[ssl.SSLContext, str | None]]
+    )
+    host_headers: list[str] = field(default_factory=list[str])
+
+
+class FakeStream(httpcore.AsyncNetworkStream):
+    """Answers each HTTP/1.1 request written to it from the network's pages, by Host and path."""
+
+    def __init__(self, network: FakeNetwork, connection: FakeConnection) -> None:
+        self.network = network
+        self.connection = connection
+        self.sent = b""
+        self.pending = b""
+
+    async def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        self.sent += buffer
+        while b"\r\n\r\n" in self.sent:
+            head, self.sent = self.sent.split(b"\r\n\r\n", 1)
+            lines = head.decode("ascii").split("\r\n")
+            path = lines[0].split(" ")[1]
+            host = next(
+                line.split(":", 1)[1].strip() for line in lines[1:] if line.lower().startswith("host:")
+            )
+            self.connection.host_headers.append(host)
+            status, body = self.network.pages.get((host, path), (404, b""))
+            self.pending += f"HTTP/1.1 {status} X\r\nContent-Length: {len(body)}\r\n\r\n".encode() + body
+
+    async def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        chunk, self.pending = self.pending[:max_bytes], self.pending[max_bytes:]
+        return chunk
+
+    async def start_tls(
+        self, ssl_context: ssl.SSLContext, server_hostname: str | None = None, timeout: float | None = None
+    ) -> httpcore.AsyncNetworkStream:
+        self.connection.tls.append((ssl_context, server_hostname))
+        return self
+
+    async def aclose(self) -> None:
+        return None
+
+    def get_extra_info(self, info: str) -> Any:
+        return None
+
+
+class FakeNetwork(httpcore.AsyncNetworkBackend):
+    """The network under the fetcher's real transport: records every connection, opens no socket."""
+
+    def __init__(self, pages: Mapping[tuple[str, str], tuple[int, bytes]]) -> None:
+        self.pages = dict(pages)
+        self.connections: list[FakeConnection] = []
+        self.unreachable: set[str] = set()
+        """Addresses whose connection is refused."""
+        self.hold_until: int = 0
+        """Connections wait until this many have been asked for, so concurrent fetches overlap."""
+        self._asked = asyncio.Condition()
+
+    async def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+    ) -> httpcore.AsyncNetworkStream:
+        connection = FakeConnection(host, port)
+        self.connections.append(connection)
+        async with self._asked:
+            self._asked.notify_all()
+            await asyncio.wait_for(
+                self._asked.wait_for(lambda: len(self.connections) >= self.hold_until), timeout=5
+            )
+        if host in self.unreachable:
+            raise httpcore.ConnectError(f"{host} refused the connection")
+        return FakeStream(self, connection)
+
+    async def connect_unix_socket(
+        self,
+        path: str,
+        timeout: float | None = None,
+        socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+    ) -> httpcore.AsyncNetworkStream:
+        raise AssertionError("the fetcher never opens a unix socket")
+
+    async def sleep(self, seconds: float) -> None:
+        await asyncio.sleep(0)
+
+    @property
+    def addresses(self) -> list[str]:
+        return [connection.address for connection in self.connections]
+
+
+def site_pages(host: str = NAME) -> dict[tuple[str, str], tuple[int, bytes]]:
+    return {(host, "/robots.txt"): (404, b""), (host, "/2026/10/grid-storage"): (200, b"<p>stored</p>")}
+
+
+@pytest.fixture
+def build_pinned(time: SimulatedTime) -> Callable[..., HttpArticleFetcher]:
+    """A fetcher on its real, pinned transport, over a fake network and a fake resolver."""
+
+    def factory(resolver: FakeResolver, network: FakeNetwork, **overrides: Any) -> HttpArticleFetcher:
+        return HttpArticleFetcher(
+            make_settings(**overrides),
+            version=VERSION,
+            clock=time.clock,
+            sleep=time.sleep,
+            jitter=lambda: 1.0,
+            resolver=resolver,
+            network_backend=network,
+        )
+
+    return factory
+
+
+async def test_limits_the_connection_goes_to_the_checked_address_even_when_a_later_lookup_answers_loopback(
+    build_pinned: Callable[..., HttpArticleFetcher],
+) -> None:
+    resolver = FakeResolver({NAME: [[PUBLIC], [PUBLIC], ["127.0.0.1"]]})
+    network = FakeNetwork(site_pages())
+
+    async with build_pinned(resolver, network) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert result.error is None
+    assert result.body == b"<p>stored</p>"
+    assert len(resolver.lookups) == 2, "one lookup per hop, at the gate; none when connecting"
+    assert network.addresses and set(network.addresses) == {PUBLIC}
+    assert fetcher.pins_connections
+
+
+async def test_limits_tls_checks_the_host_name_and_the_host_header_is_the_name(
+    build_pinned: Callable[..., HttpArticleFetcher],
+) -> None:
+    resolver = FakeResolver({NAME: [[PUBLIC]]})
+    network = FakeNetwork(site_pages())
+
+    async with build_pinned(resolver, network) as fetcher:
+        await fetcher.fetch(ARTICLE)
+
+    assert network.connections
+    for connection in network.connections:
+        assert (connection.address, connection.port) == (PUBLIC, 443)
+        assert connection.host_headers and set(connection.host_headers) == {NAME}
+        assert len(connection.tls) == 1
+        context, server_hostname = connection.tls[0]
+        assert server_hostname == NAME
+        assert context.check_hostname is True
+        assert context.verify_mode is ssl.CERT_REQUIRED
+
+
+async def test_limits_an_ipv6_answer_is_connected_to_by_its_address(
+    build_pinned: Callable[..., HttpArticleFetcher],
+) -> None:
+    resolver = FakeResolver({NAME: [[PUBLIC_V6]]})
+    network = FakeNetwork(site_pages())
+
+    async with build_pinned(resolver, network) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert result.error is None
+    assert set(network.addresses) == {PUBLIC_V6}
+
+
+async def test_limits_a_name_with_several_public_addresses_falls_back_to_the_next_checked_one(
+    build_pinned: Callable[..., HttpArticleFetcher],
+) -> None:
+    resolver = FakeResolver({NAME: [[PUBLIC, OTHER_PUBLIC]]})
+    network = FakeNetwork(site_pages())
+    network.unreachable.add(PUBLIC)
+
+    async with build_pinned(resolver, network) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert result.error is None
+    assert network.addresses[:2] == [PUBLIC, OTHER_PUBLIC]
+    assert set(network.addresses) == {PUBLIC, OTHER_PUBLIC}
+
+
+async def test_limits_a_literal_public_address_is_connected_to_without_a_lookup(
+    build_pinned: Callable[..., HttpArticleFetcher],
+) -> None:
+    resolver = FakeResolver({})
+    network = FakeNetwork({(PUBLIC, "/robots.txt"): (404, b""), (PUBLIC, "/report"): (200, b"ok")})
+
+    async with build_pinned(resolver, network) as fetcher:
+        result = await fetcher.fetch(f"http://{PUBLIC}/report")
+
+    assert result.error is None
+    assert resolver.lookups == []
+    assert set(network.addresses) == {PUBLIC}
+
+
+async def test_limits_two_concurrent_fetches_never_use_each_others_addresses(
+    build_pinned: Callable[..., HttpArticleFetcher],
+) -> None:
+    first, second = "first.example.org", "second.example.org"
+    resolver = FakeResolver({first: [[PUBLIC]], second: [[OTHER_PUBLIC]]})
+    network = FakeNetwork({**site_pages(first), **site_pages(second)})
+    network.hold_until = 2
+
+    async with build_pinned(resolver, network) as fetcher:
+        results = await asyncio.gather(
+            fetcher.fetch(f"https://{first}/2026/10/grid-storage"),
+            fetcher.fetch(f"https://{second}/2026/10/grid-storage"),
+        )
+
+    assert [result.error for result in results] == [None, None]
+    checked = {first: PUBLIC, second: OTHER_PUBLIC}
+    assert {connection.address for connection in network.connections} == {PUBLIC, OTHER_PUBLIC}
+    for connection in network.connections:
+        assert connection.host_headers
+        for host in connection.host_headers:
+            assert connection.address == checked[host], (
+                f"{host} was sent over a connection to another host's address"
+            )
+        assert [server_hostname for _, server_hostname in connection.tls] == connection.host_headers[:1]
+
+
+async def test_limits_a_proxy_in_the_environment_is_never_used(
+    build_pinned: Callable[..., HttpArticleFetcher], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for variable in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        monkeypatch.setenv(variable, "http://proxy.example.net:3128")
+    resolver = FakeResolver({NAME: [[PUBLIC]]})
+    network = FakeNetwork(site_pages())
+
+    async with build_pinned(resolver, network) as fetcher:
+        result = await fetcher.fetch(ARTICLE)
+
+    assert result.error is None
+    assert set(network.addresses) == {PUBLIC}
+    assert [connection.port for connection in network.connections] == [443] * len(network.connections)
+
+
+async def test_limits_a_fetcher_built_for_production_pins_connections_and_uses_the_system_resolver(
+    time: SimulatedTime,
+) -> None:
+    async with HttpArticleFetcher(make_settings(), version=VERSION, clock=time.clock) as fetcher:
+        assert fetcher.pins_connections
+        assert isinstance(fetcher.resolver, SystemResolver)

@@ -148,12 +148,14 @@ class UnsupportedScheme(FetchErrorBase):
 
 
 class NonPublicAddress(FetchErrorBase):
-    """The URL names a loopback, private, link-local or otherwise non-public address.
+    """The URL leads to a loopback, private, link-local or otherwise non-public address.
 
-    Checked for the URL asked for and for every redirect hop, before any request, so a public page
-    cannot redirect the fetcher into the machine it runs on or that machine's network. Only literal
-    addresses and `localhost` are recognised; a public name that resolves to a private address is
-    not (the check would need a resolver of its own).
+    Checked for the URL asked for, for every redirect hop and for robots.txt, before any request, so
+    neither a public page nor a name's DNS can lead the fetcher into the machine it runs on or that
+    machine's network. A literal address or `localhost` is judged as written; a name is looked up and
+    refused if any of its addresses is not public (`v1-e42-t07`). Under `http.strict_links` a port
+    other than 80 or 443, or a user name or password in the link, is refused this way too. The message
+    names the host, never an address or a user name.
     """
 
     kind: Literal["non_public_address"] = "non_public_address"

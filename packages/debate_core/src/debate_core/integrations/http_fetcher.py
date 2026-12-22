@@ -12,10 +12,20 @@ canonicalizes, upgrades http to https, or adds `www.`.
 
 **Every request, and every redirect hop, goes through the same four gates, in order:**
 
-1. *A public address.* A host that is a loopback, private, link-local or reserved literal address,
-   or `localhost`, is refused with `NonPublicAddress` before anything is sent. Without this a public
-   page could redirect the fetcher to `http://169.254.169.254/` or a router's admin page and have
-   the answer stored as a source.
+1. *A public address* (`v1-e42-t07`). `localhost`, and a host written as an address that is not
+   public, are refused at once. Any other name is looked up, and it is refused if any address it
+   resolves to is not public (:mod:`~debate_core.integrations.public_addresses` gives the rule). The
+   request then connects only to the addresses checked here, with the name still used for TLS and the
+   `Host` header, and its retries look nothing up again. The lookup comes before robots.txt, so a
+   private name is refused as itself, not as an unreachable robots.txt. A name with no answer is
+   `TransportError` (`NameNotResolved`), and one slower than `http.connect_timeout_seconds` is a
+   connect `Timeout`. Both are retried like a failed connection. Every refusal is
+   `NonPublicAddress`, naming the host and never an address. Without this gate a public page could
+   redirect the fetcher to `http://169.254.169.254/`, or a name could point at a router's admin
+   page, and the answer would be stored as a source. With `http.strict_links` on (off by default,
+   on in the tub's cut worker, whose links come from a web form), the gate first refuses a port
+   other than 80 or 443 and a link holding a user name or password. Under a test's injected
+   transport, which opens no connection, a name is looked up only if the test injects a resolver too.
 2. *robots.txt.* The rules for the hop's origin are read once and used for up to 24 hours by the
    injected clock, as RFC 9309 §2.4 sets out; :mod:`~debate_core.retrieval.robots_rules` documents
    what each answer means. A refusal is `RobotsDisallowed`, recorded as `ROBOTS_DISALLOWED`, and
@@ -40,7 +50,8 @@ limit and one chunk is ever held.
 
 **Nothing to bypass with.** The client keeps no cookies (its jar refuses every domain) and does not
 read the environment (`trust_env=False`), so a `~/.netrc` login or a proxy set for something else
-is never used. It sends one header of its own, the identifying User-Agent from settings,
+is never used. A proxy would do its own lookup, out of the public-address gate's reach, so the
+fetcher takes none. It sends one header of its own, the identifying User-Agent from settings,
 `debate-research/<version> (+<contact_url>)`, and nothing that impersonates a browser.
 
 **Time is injected.** The :class:`~debate_core.application.ports.providers.Clock` stamps
@@ -69,13 +80,24 @@ from datetime import datetime
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from types import TracebackType
 from typing import Final, Self
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
+import httpcore
 import httpx
 
 from debate_core.application.ports.providers import Clock
 from debate_core.application.settings import HttpSettings
 from debate_core.domain import AccessStatus
+from debate_core.integrations.public_addresses import (
+    CheckedHost,
+    IpAddress,
+    PinnedNetworkBackend,
+    PinnedTransport,
+    Resolver,
+    SystemResolver,
+    is_public_address,
+    pinned_to,
+)
 from debate_core.integrations.retry_after import retry_after_seconds
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.fetch_types import (
@@ -138,6 +160,9 @@ REDIRECT_STATUSES: Final = frozenset({301, 302, 303, 307, 308})
 """Statuses followed to their `Location`, each hop a new request."""
 
 _HTTP_SCHEMES: Final = frozenset({"http", "https"})
+
+_STANDARD_PORTS: Final = frozenset({80, 443})
+"""The only ports a link may name under `http.strict_links`, for either scheme."""
 
 _SET_ASIDE_LOCATION: Final = "debate_core.redirect_location"
 """Response extension the redirect `Location` is moved to; see :func:`_set_location_aside`."""
@@ -231,7 +256,14 @@ class HttpArticleFetcher:
         sleep: Sleep = asyncio.sleep,
         jitter: Callable[[], float] = random.random,
         transport: httpx.AsyncBaseTransport | None = None,
+        resolver: Resolver | None = None,
+        network_backend: httpcore.AsyncNetworkBackend | None = None,
     ) -> None:
+        if transport is None:
+            transport = PinnedTransport(PinnedNetworkBackend(network_backend))
+            resolver = resolver if resolver is not None else SystemResolver()
+        self._resolver = resolver
+        self._transport = transport
         self._settings = settings
         self._user_agent = settings.user_agent(version)
         self._clock = clock
@@ -254,6 +286,16 @@ class HttpArticleFetcher:
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(user_agent={self._user_agent!r})"
+
+    @property
+    def resolver(self) -> Resolver | None:
+        """What names are looked up with; `None` only under a test's injected transport."""
+        return self._resolver
+
+    @property
+    def pins_connections(self) -> bool:
+        """Whether connections go only to the addresses the public-address gate checked."""
+        return isinstance(self._transport, PinnedTransport)
 
     async def __aenter__(self) -> Self:
         return self
@@ -328,23 +370,15 @@ class HttpArticleFetcher:
         chain: list[str] = []
         current = url
         while True:
-            refused = _non_public_host(current)
-            if refused is not None:
-                return (
-                    NonPublicAddress(
-                        url=current,
-                        message=f"{refused} is not a public address; the fetcher does not request it",
-                        host=refused,
-                    ),
-                    current,
-                    chain,
-                )
+            checked = await self._public_address_gate(current)
+            if isinstance(checked, FetchErrorBase):
+                return checked, current, chain
             if not for_robots:
                 robots_refusal = await self._robots_refusal(current)
                 if robots_refusal is not None:
                     return robots_refusal, current, chain
             limit = ROBOTS_MAX_BYTES if for_robots else self._settings.max_response_bytes
-            outcome = await self._send(current, body_limit=limit, cut_at_limit=for_robots)
+            outcome = await self._send(current, checked, body_limit=limit, cut_at_limit=for_robots)
             if isinstance(outcome, FetchErrorBase) or outcome.location is None:
                 return outcome, current, chain
             target, scheme = _redirect_target(current, outcome.location)
@@ -374,6 +408,65 @@ class HttpArticleFetcher:
                     chain[:-1],
                 )
             current = target
+
+    # ----------------------------------------------------------------------------------------
+    # The public-address gate: the link's own form, then what its name leads to
+    # ----------------------------------------------------------------------------------------
+
+    async def _public_address_gate(self, url: str) -> CheckedHost | FetchError:
+        """The host and the addresses checked for it, or the refusal or lookup failure that ends the hop.
+
+        Every refusal is `NonPublicAddress` and names the host as the URL spelled it, never an address
+        and never a user name.
+        """
+        parts = urlsplit(url)
+        host = parts.hostname
+        if host is None:
+            return CheckedHost("", ())
+        if self._settings.strict_links:
+            refused = _strict_link_refusal(url, host)
+            if refused is not None:
+                return refused
+        if _names_localhost(host):
+            return _not_public(url, host, f"{host} is not a public address")
+        connect_host = _connect_host(url)
+        literal = _literal_address(host)
+        if literal is not None:
+            if not is_public_address(literal):
+                return _not_public(url, host, f"{host} is not a public address")
+            return CheckedHost(connect_host, (literal,))
+        if self._resolver is None:
+            return CheckedHost(connect_host, ())
+        port = _port(parts)
+        attempts = 0
+        while True:
+            attempts += 1
+            answer = await self._look_up(url, connect_host, port)
+            if isinstance(answer, _ConnectFailed):
+                wait = self._retry_wait(answer, attempts)
+                if wait is None:
+                    return answer.error
+                logger.info("Looking %s up again in %.1fs (attempt %d)", host, wait, attempts + 1)
+                await self._sleep(wait)
+                continue
+            if not all(is_public_address(address) for address in answer):
+                return _not_public(url, host, f"{host} leads to an address that is not public")
+            return CheckedHost(connect_host, tuple(answer))
+
+    async def _look_up(self, url: str, host: str, port: int) -> tuple[IpAddress, ...] | _ConnectFailed:
+        """The addresses `host` resolves to, or the failure to retry like a failed connection."""
+        assert self._resolver is not None
+        try:
+            answer = await asyncio.wait_for(
+                self._resolver(host, port), self._settings.connect_timeout_seconds
+            )
+        except TimeoutError:
+            return _ConnectFailed(self._timeout(url, TimeoutPhase.CONNECT))
+        except OSError:
+            answer = ()
+        if not answer:
+            return _ConnectFailed(_transport_error(url, "NameNotResolved"))
+        return tuple(answer)
 
     # ----------------------------------------------------------------------------------------
     # robots.txt
@@ -413,14 +506,20 @@ class HttpArticleFetcher:
     # One URL: spacing and retries
     # ----------------------------------------------------------------------------------------
 
-    async def _send(self, url: str, *, body_limit: int, cut_at_limit: bool) -> _Answer | FetchError:
-        """Request `url` until it answers for good: spaced per host, retried within the bounds."""
+    async def _send(
+        self, url: str, checked: CheckedHost, *, body_limit: int, cut_at_limit: bool
+    ) -> _Answer | FetchError:
+        """Request `url` until it answers for good: spaced per host, retried within the bounds.
+
+        Every attempt connects only to `checked`'s addresses; a retry looks nothing up again.
+        """
         host = _host(url)
         attempts = 0
         while True:
             attempts += 1
             await self._limiter.wait_turn(host)
-            outcome = await self._attempt(url, body_limit=body_limit, cut_at_limit=cut_at_limit)
+            with pinned_to(checked):
+                outcome = await self._attempt(url, body_limit=body_limit, cut_at_limit=cut_at_limit)
             wait = self._retry_wait(outcome, attempts)
             if wait is None:
                 if isinstance(outcome, _ConnectFailed):
@@ -590,22 +689,59 @@ def _redirect_target(current: str, location: str) -> tuple[str | None, str]:
     return str(target), scheme
 
 
-def _non_public_host(url: str) -> str | None:
-    """The host, when it is `localhost` or a literal address outside the public internet; else None.
+def _not_public(url: str, host: str, reason: str) -> NonPublicAddress:
+    return NonPublicAddress(url=url, message=f"{reason}; the fetcher does not request it", host=host)
+
+
+def _strict_link_refusal(url: str, host: str) -> NonPublicAddress | None:
+    """Under `http.strict_links`: a port other than 80 or 443, or a user name or password, is refused."""
+    parts = urlsplit(url)
+    if parts.username is not None or parts.password is not None:
+        return _not_public(url, host, f"the link to {host} holds a user name or password")
+    try:
+        port = parts.port
+    except ValueError:
+        port = -1
+    if port is not None and port not in _STANDARD_PORTS:
+        return _not_public(url, host, f"{host} is named on a port other than 80 or 443")
+    return None
+
+
+def _names_localhost(host: str) -> bool:
+    """`localhost` and its subdomains (RFC 6761 §6.3), with or without the root's trailing dot."""
+    name = host.rstrip(".")
+    return name == "localhost" or name.endswith(".localhost")
+
+
+def _literal_address(host: str) -> IpAddress | None:
+    """The address `host` spells out, or `None` for a name.
 
     `socket.inet_aton` is a parser, not a lookup: it reads the legacy spellings an OS resolver also
     accepts (`127.1`, `0x7f000001`, `2130706433`), which `ipaddress` alone would take for names.
     """
-    host = urlsplit(url).hostname
-    if host is None:
-        return None
-    if host == "localhost" or host.endswith(".localhost"):
-        return host
     try:
-        address: ipaddress.IPv4Address | ipaddress.IPv6Address = ipaddress.ip_address(host)
+        return ipaddress.ip_address(host)
     except ValueError:
         try:
-            address = ipaddress.IPv4Address(socket.inet_aton(host))
+            return ipaddress.IPv4Address(socket.inet_aton(host))
         except OSError:
             return None
-    return None if address.is_global else host
+
+
+def _connect_host(url: str) -> str:
+    """The host as httpcore will ask to connect to it: lower case, IDNA-encoded, no IPv6 brackets."""
+    try:
+        return httpx.URL(url).raw_host.decode("ascii").lower()
+    except (httpx.InvalidURL, UnicodeDecodeError):
+        return ""
+
+
+def _port(parts: SplitResult) -> int:
+    """The URL's port, or its scheme's default."""
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    if port is not None:
+        return port
+    return 443 if parts.scheme.lower() == "https" else 80

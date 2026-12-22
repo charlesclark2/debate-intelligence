@@ -187,6 +187,20 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    So the index uses no SQLite or FTS5 feature added after 3.40.0. The manifest records the
    building SQLite version and an index format version, and the function refuses an index whose
    format version it does not know.
+
+   **Amended 2026-12-21 (PM rulings Q1 and Q2, `v1-e39-t35`): two files since format 5.** An index of
+   format 5 is a pair under one index id. The *search half*, `search-index.sqlite`, holds what a search
+   reads: the FTS5 index, each document's keys, filters, tag, short cite and text, and every occurrence,
+   with what an occurrence shares with the others of its source file stored once, in a `sources` table.
+   The *card half*, `search-index-cards.sqlite`, holds what only a card page, a copy or a download reads:
+   the cite, the formatting and font-size spans, the completeness and the last-seen date. The text and
+   the spans are compressed row by row with zstd, the spans are written in a compact form, and the
+   read-aloud text is no longer stored: the card page computes it from the text and the spans with the
+   build's own function. The `occurrences_by_source` index, which nothing read, is gone. The search half
+   records the card half's sha256, so the index id, the first 16 characters of the search half's sha256,
+   names the pair. Nothing a student sees changes: on dev's index of 2026-12-16, 798 searches, 81,944
+   cards and 678,171 occurrences answer exactly as format 4 does, a check
+   `scripts/search_index_format_five_proof.py` repeats on any index. It uses nothing past SQLite 3.40.0.
 2. **Published compressed.** The SQLite file is uploaded as one gzip object (level 6, `mtime` 0,
    no file name in the header), so the same store still gives the same bytes. The manifest carries
    the sha256 of the compressed object and of the SQLite file.
@@ -198,6 +212,14 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    decompresses in about a third of the time. The function reads formats 1 to 3 as gzip still.
    Publish checks both digests before it uploads anything: the object's, and that of the SQLite file
    it decompresses to.
+
+   **Amended 2026-12-21 (PM rulings Q2 and Q7, `v1-e39-t35`): two objects since format 5.** Each half is
+   published as its own zstd object, as in format 4: `search-index.sqlite.zst` and
+   `search-index-cards.sqlite.zst`, in the index's directory. The manifest carries both objects' sha256
+   and sizes and both SQLite files' sha256 and sizes, and `current.json` the digests. Publish decompresses
+   and checks both halves before it uploads anything, then uploads the search object, the card object,
+   the manifest and, last, `current.json`, so the pair is published and swapped together. The run
+   record's `gzip_bytes` is the two objects together.
 3. **The function downloads it to ephemeral storage the first time a request needs it.** It reads
    `current.json` and the manifest, then streams the object through `gunzip` and `sha256` into
    `/tmp`. It refuses the file on a digest mismatch and opens it read-only. Sign-in, the callback,
@@ -209,6 +231,18 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    decompressed an object with that sha256 and found the manifest's SQLite file in it, and the same
    bytes decompress to the same file. The decompressor also checks zstd's checksum (gzip's CRC-32
    before format 4) as the stream ends.
+
+   **Amended 2026-12-21 (PM rulings Q2 and Q5, `v1-e39-t35`): the card half on demand.** For an index of
+   format 5 the first search fetches the search half alone, checked as above. The first request on an
+   environment that shows a card, copies one or downloads one fetches the card half the same way: its
+   object's sha256 and both sizes against the manifest, zstd's checksum as the stream ends, and, when it
+   is attached, the sha256 the search half records for it, so a card half of another index is refused.
+   The page shows no extra line while it loads. A card half that is missing, damaged or another index's
+   refuses that request with *Cards are not available right now* (`503`) and never a search, and it is
+   fetched again a full five minutes later, not at every card page in between. The two halves are
+   swapped and deleted together. The suppression list screens the search half's occurrences for searches
+   and counts and the same occurrences for a card, and the shrink guard compares the pair's one manifest,
+   so both act on the whole index. The function reads formats 1 to 5.
 4. **The index is not carried in the image.** That would put school, team code and card text in
    ECR. ECR is not one of the places the policy lets that data live: the local store, the
    buckets' `manifests/`, built files' provenance, the per-school view, and the pilot's index in
@@ -262,6 +296,14 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    10,240 MB is the most Lambda gives a function, so past that size the index has to shrink or a swap
    has to stop holding both copies. The added cost is in
    [(g)](#g-monthly-cost-at-30-users).
+
+   **Amended 2026-12-21 (PM ruling Q7 and its note, `v1-e39-t35`): both halves and a season index, in
+   10,240 MB.** Since `v1-e39-t18` an environment that answered a search of an earlier season also holds
+   that season's index, so a swap can hold the live pair, the incoming pair and a season's index at once.
+   `v1-e39-t37` raises the function's ephemeral storage to 10,240 MB. The weekly stage warns at
+   **2,800,000,000 SQLite bytes, both halves together**: three of that are 8.4 GB, 78% of 10,240 MB.
+   **The figure relies on `v1-e39-t37`'s apply:** against 4,096 MB it would be past the storage itself.
+   The 8 s line in 7 comes long before it, at about 1.45 GB of format 5.
 7. **Expected cold start.** Lambda caps one execution environment at 625 Mbps, about 78 MB/s.
    - **A request to a new environment:** about 1 to 2 s to start Python, FastAPI and the adapter.
    - **The first search on that environment:** a further 2 to 4 s to download 110 to 220 MB at
@@ -277,6 +319,20 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    6.8 s of a 10.6 s load, and a first search 13.2 s with its cold start. Format 4 and the one digest
    are estimated to bring that to 7.6 s. Threads, which would save about another 0.7 s, are added only
    if dev measures more than 8 s with the cold start.
+
+   **Corrected 2026-12-21 (PM rulings Q1 to Q4, `v1-e39-t35`): what the holder does.** The holder works
+   on one chunk of the object at a time, in one thread: it waits for the bucket's next chunk, adds it to
+   the object's sha256, decompresses it and writes it to the file, and only then reads the next. Nothing
+   overlaps, and the SQLite file is not hashed (3). Since format 5 a first search waits for the search
+   half alone; the card half's load, about 0.6 s on today's index, falls on an environment's first card
+   page, copy or download instead. Today's index, 1.35 GB as format 4, is estimated at about 5.0 s with
+   the cold start as format 5, and to cross 8 s at about 3.05 GB of format 4's layout, about 1.45 GB of
+   format 5 (both halves), around 2027-06-21 at 64 MB a week. The size that must stay under 8 s is
+   3.04 GB, reached around 2027-06-20, after the national tournament, when disclosure stops (ruling Q1).
+   Row compression makes the search half's object larger and its work smaller, so it is faster only
+   while the bucket delivers more than about 108 MB/s to one environment: format 4's round on dev
+   measures that before format 5 is published (ruling Q3). Threads are not added (ruling Q4) unless
+   dev's format 5 round measures over 8 s with the cold start, or the index grows at 80 MB a week.
 
    `v1-e39-t04` records the init duration from the function's `REPORT` lines, and `v1-e39-t02`
    records the index size.

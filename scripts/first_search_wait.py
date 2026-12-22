@@ -27,8 +27,13 @@ holder's `search index <id> loaded in <s> s ...` line), and reports:
   ADR-0019 (c) 7's 8 s. The 8 s are the student's whole wait, cold start included (the PM's ruling Q5
   of 2026-12-19 on `v1-e39-t33`), so a case (ii) request under 8 s whose cold start takes it past
   them is over;
-* **the load per GB of SQLite**, and the load and that same wait projected to the weekly stage's
-  warning, 1,700,000,000 SQLite bytes, on the assumption that a load grows in step with its file.
+* **the load per GB of SQLite**, and the load and that same wait projected to 1,700,000,000 SQLite
+  bytes, the weekly stage's warning until `v1-e39-t35`, kept so that rounds compare with earlier ones,
+  on the assumption that a load grows in step with its file;
+* **the size at which the wait reaches 8 s**, on the same assumption, the rest of the wait unchanged
+  (`v1-e39-t35`'s ac3): in bytes of the file the load line names, and as a multiple of it. For an index
+  of format 5 that is the search half, the file a first search waits for; the card half's own line,
+  `card half loaded in`, is not a load of the index and is not read.
 
 A load into a directory that already held an index file is a new pointer's replacement, not a cold
 start, and is named as such and not measured. A load whose `REPORT` is not in the window yet is not
@@ -57,7 +62,8 @@ ADR_FIRST_SEARCH_SECONDS: Final = 8.0
 """ADR-0019 (c) 7: the first search's wait at the top of its band, the cold start included."""
 
 WEEKLY_WARNING_SQLITE_BYTES: Final = 1_700_000_000
-"""The weekly stage's warning on the index's SQLite bytes (ADR-0019 (c) 6, amended 2026-10-22)."""
+"""The weekly stage's warning on the index's SQLite bytes from 2026-10-22 (ADR-0019 (c) 6) until
+`v1-e39-t35` moved it: the projection's fixed point still, so that every round's line compares."""
 
 BYTES_PER_GB: Final = 1_000_000_000
 
@@ -266,7 +272,18 @@ def _environment_lines(number: int, requests: list[Request]) -> tuple[list[str],
         f"  load per GB of SQLite: {per_gb:.2f} s; at {WEEKLY_WARNING_SQLITE_BYTES} bytes: "
         f"load {projected_load:.2f} s, {what} {projected_wait:.2f} s, "
         + _against(projected_wait, f" {ADR_FIRST_SEARCH_SECONDS:.0f} s"),
+        _reached(waited - load.seconds, load),
     ], SEARCH if searched else OTHER_PAGE
+
+
+def _reached(rest: float, load: IndexLoad) -> str:
+    """Where the wait reaches 8 s: the rest of the wait stays, and the load grows with its file."""
+    line = f"{ADR_FIRST_SEARCH_SECONDS:.0f} s"
+    if rest >= ADR_FIRST_SEARCH_SECONDS:
+        return f"  {line} reached without the load: the rest of the wait is {rest:.2f} s"
+    times = (ADR_FIRST_SEARCH_SECONDS - rest) / load.seconds
+    size = times * load.sqlite_bytes / BYTES_PER_GB
+    return f"  {line} reached at about {size:.2f} GB of this SQLite file, {times:.2f} times its size"
 
 
 def _against(seconds: float, named: str) -> str:

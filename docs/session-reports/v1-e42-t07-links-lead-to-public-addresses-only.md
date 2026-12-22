@@ -6,11 +6,24 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t07-links-lead-to-public-addresses-only` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+The article fetcher now looks up every name it is about to request: the first URL, each redirect
+hop and each robots.txt hop. It refuses the name, as the existing `NonPublicAddress`, if any address
+the name resolves to is not public. That happens before robots.txt is read and before anything is
+sent. The request then connects only to the addresses it checked. A new httpcore network backend
+connects to nothing else and looks nothing up, while TLS and the `Host` header still use the name.
+A new setting, `http.strict_links` (off by default; `t02` turns it on in the cut worker), refuses a
+port other than 80 or 443 and a link holding a user name or password. All three acceptance criteria
+pass. The 105 earlier fetcher tests pass unchanged. Of the 100 new tests, 99 were run first
+against a refuse-nothing skeleton, where 81 failed. The other 18 are the complementary cases
+(public addresses, standard ports, the setting off) and the production wiring, and mutants show the
+wiring tests failing for their reason. The 100th, a spent connect timeout, was added afterwards,
+and a mutant shows it failing. The PM may want to look first at how the pinned pool is
+installed (`PinnedTransport`, which replaces httpx's private `_pool` and checks for it when built)
+and at the one mutant that survived (Q7's IPv4-mapped unwrap, under Decisions).
 
 ## Proposal
 
@@ -111,47 +124,159 @@ catch `127/8`, `10/8`, `172.16/12`, `192.168/16`, `169.254/16` (including `169.2
 9. **No runbook change.** `t02` turns the setting on in the worker's profile, and the module
    docstring describes it. **Recommend as stated.**
 
-## Plan nodes
+## PM rulings (2026-12-21)
 
-<!-- One row per Plan graph node, in the order they were completed. -->
+All nine questions were ruled as recommended, with these conditions, each met as follows:
+
+* **Q1 (a), failing closed.** `PinnedNetworkBackend` holds no resolver, so it cannot look a name
+  up. It refuses (`httpcore.ConnectError`, so `TransportError`) when this request checked nothing,
+  checked another host, or checked no addresses. Two concurrent fetches never use each other's
+  addresses: `test_limits_two_concurrent_fetches_never_use_each_others_addresses` holds both
+  connections open together and checks each `Host` sent against the address its connection went to.
+* **Q2 (a1).** `httpcore>=1.0,<2` is declared in debate_core's `http` extra (`uv.lock` relocked
+  offline: two lines). The spec's `constraints.packages` gains `packages/debate_core/pyproject.toml`,
+  `uv.lock` and `packages/debate_cli/tests`, with a comment naming the ruling. Because
+  `pyproject.toml` and `uv.lock` select the whole suite, no affected set ran locally. The files
+  the ruling names ran to the end instead (below).
+* **Q3 (a)**, with `packages/debate_cli/tests/test_article_fetcher_wiring.py`: the container, with
+  no transport registered, builds a fetcher that pins its connections and uses `SystemResolver`.
+* **Q7**, plus `fec0::/10` and every row the PM listed, in `test_public_addresses.py`'s
+  hand-written table.
+
+## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `public-address-check` (Public addresses only) | Done | Tests red at `cf89c17`, green at `f38f185`, the shared connect timeout tightened at `e19d5e1`, httpcore declared at `8a0d00c`. Synced onto `origin/dev` (`10f3f33`) and rerun |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: a name that resolves to a loopback, private, link-local or other non-public address is refused before any connection, on the first request, on a redirect and for robots.txt, by tests shown failing first | PASS | `test_limits_a_name_that_leads_to_a_non_public_address_is_refused_before_anything_is_sent` (11 answers: loopback, private, instance metadata, shared space, IPv6 loopback, link-local, unique local, mapped loopback, multicast, and two with one public and one private address). Each asserts nothing was requested (robots.txt included) and that the message names the host and no address. Also `..._a_redirect_to_a_name_that_leads_to_a_private_address_is_refused_before_it_is_requested` and `test_robots_a_robots_txt_redirect_to_a_name_that_leads_to_loopback_is_never_requested`. Red run on the skeleton (commit `cf89c17`): `hard_stop.py 115 pytest test_http_fetcher.py test_public_addresses.py test_article_fetcher_wiring.py -n 0` → `81 failed, 123 passed` (the 123 are the 105 earlier tests and 18 new ones the skeleton already satisfies, listed under Decisions). Green: `205 passed` |
+| ac2: the connection goes to the address that was checked even when a second lookup would answer differently, and TLS still checks the host name, by tests on a fake resolver | PASS | `test_limits_the_connection_goes_to_the_checked_address_even_when_a_later_lookup_answers_loopback`: the resolver's third answer is `127.0.0.1`. There are exactly 2 lookups (one per hop) and every connection goes to the checked public address. `test_limits_tls_checks_the_host_name_and_the_host_header_is_the_name`: `start_tls` gets `server_hostname="news.example.org"` and a context with `check_hostname` on and `CERT_REQUIRED`, while the connection goes to `93.184.215.14:443`. These run the real httpx transport and httpcore pool over `FakeNetwork`, which opens no socket. Red: both failed on the skeleton (connections went to the name) |
+| ac3: with the setting on, a port other than 80 or 443 and a link holding credentials are refused; with it off, neither is refused on those grounds; every earlier fetcher test still passes | PASS | `..._with_strict_links_a_port_or_credentials_are_refused_before_anything_is_sent` (7 cases: 8443, 8080, 22, user and password, user only, password only, empty user), `..._with_strict_links_a_redirect_to_a_port_or_credentials_is_refused...` (2), `..._with_strict_links_the_standard_ports_are_fetched` (4), `..._without_strict_links_a_port_or_credentials_are_not_refused_for_that` (2), and `test_strict_links_is_off_unless_turned_on`. All 105 tests the file held before this task pass unchanged |
+| Node criterion: Fetcher tests pass (`uv run pytest packages/debate_core/tests/integrations/test_http_fetcher.py`) | PASS | `hard_stop.py 115 uv run pytest packages/debate_core/tests/integrations/test_http_fetcher.py` → `147 passed in 2.36s` |
+
+**The PM's named runs (Q2), all to the end, slow tests included (`-m "not live"`, 12 slow
+tests among them), each under `hard_stop.py 115`. Run before the sync and again after it; the
+results after the sync:**
+
+| Batch | Files | Result |
+|---|---|---|
+| Fetcher tests | `debate_core/tests/integrations/test_http_fetcher.py`, `test_public_addresses.py`, `test_one_retry_after_reader.py`; `application/test_card_service_e2e.py`, `test_snapshot_canonical_url.py`, `test_settings.py`; `retrieval/test_access.py` | `474 passed in 4.41s` |
+| Injected-transport files (CLI), installation and container | `debate_cli/tests/test_crs_command.py`, `test_cut_command.py`, `test_daily_command.py`, `test_search_command.py`, `test_installation.py`, `test_article_fetcher_wiring.py`, `commands/test_doctor.py`, `test_container_factories.py` | `383 passed in 32.94s` |
+| Injected-transport files (repository tests) | `tests/cli/test_fetch_cli.py`; `tests/integration/test_e2e_caselist.py`, `test_e2e_failures.py`, `test_e2e_research.py` (the users of `e2e_harness.py`) | `36 passed in 7.04s` |
+
+**Whole-repository checks:**
+* `ruff format --check .` → 2448 files already formatted.
+* `ruff check .` → all checks passed.
+* `pyright`, whole project → 0 errors, 0 warnings, in about 45 s. It ran before the sync, which
+  brought only spec files.
+* `lint-imports` → 23 contracts kept, 0 broken.
+* `scripts/check_thin_handlers.py` → 79 handlers within 25 statements.
+* `scripts/validate_specs.py` → OK, 768 files.
+* `scripts/affected_tests.py` → "The whole selection is affected: packages/debate_core/pyproject.toml
+  is shared test ground", so it ran nothing. The PR's `ci` runs the whole selection, as the ruling
+  says.
+
+**Mutants (20, the cap): 19 caught.** Each was applied to the committed source and restored with
+`git checkout HEAD --`; the tree was clean afterwards. The run was the three new-test files, `-n 0`.
+
+| Mutant | Caught by |
+|---|---|
+| multicast not refused | address table; the name-refusal test's multicast answer |
+| NAT64 not unwrapped | address table (`64:ff9b::7f00:1`, `64:ff9b::a9fe:a9fe`) |
+| site-local not refused | address table (`fec0::1`, `feff:ffff::1`) |
+| IPv4-compatible not refused | address table (`::127.0.0.1`, `::8.8.8.8`) |
+| zone id not refused | address table (`2606:4700::1111%en0`) |
+| IPv4-mapped not unwrapped | **missed**, see Decisions |
+| backend ignores which host was checked | `test_the_backend_refuses_a_host_other_than_the_one_checked_for_this_request` |
+| checked answer kept in a shared variable, host unchecked | the concurrent-fetches test, and the other-host test |
+| each address gets the whole connect timeout | `test_the_backend_connects_to_the_checked_addresses_in_order_until_one_answers` |
+| backend tries only the first address | 4 tests, including the fetcher's fallback test |
+| `any` instead of `all` over the answers | the two mixed-answer rows |
+| names never looked up | 23 tests |
+| no default system resolver | the fetcher's and the container's production-wiring tests |
+| production transport unpinned | 9 tests, including both production-wiring tests |
+| strict links ignores credentials | the empty-user and password-only rows |
+| strict links ignores ports | 4 tests |
+| strict links always on | the strict-links-off tests |
+| a slow lookup reported as a missing name | the slow-lookup test |
+| lookup failures not retried | the slow-lookup test and the missing-name tests |
+| `localhost.` (trailing dot) not refused | the injected-transport test |
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* **`packages/debate_core/src/debate_core/integrations/public_addresses.py`** (new): the rule
+  (`is_public_address`), `SystemResolver`, the per-request checked answer (`pinned_to`, a context
+  variable), `PinnedNetworkBackend` and `PinnedTransport`.
+* **`.../integrations/http_fetcher.py`**: gate 1 becomes `_public_address_gate`: strict-link rules,
+  `localhost` and literals, then the lookup with its retries. The gate's answer is carried into
+  every attempt, and the constructor gains `resolver` and `network_backend`. There are two new
+  read-only properties, `resolver` and `pins_connections`, and the module docstring is updated.
+* **`.../application/settings.py`**: `HttpSettings.strict_links`, off by default.
+* **`.../retrieval/fetch_types.py`**: `NonPublicAddress`'s docstring, which said names were not
+  looked up.
+* **`packages/debate_core/pyproject.toml`, `uv.lock`**: `httpcore` in the `http` extra (Q2).
+* **Tests**: `test_http_fetcher.py` (42 new cases; the 105 earlier ones untouched, with the imports
+  and the module docstring extended), `test_public_addresses.py` (new, 57 cases),
+  `debate_cli/tests/test_article_fetcher_wiring.py` (new, 1 case), and `test_installation.py`, whose
+  pin of the fetcher's third-party imports gains `httpcore`.
+* **The spec**: `constraints.packages` (Q2), and the phase set to `Succeeded`.
 
 ## Deviations from the spec
 
-None.
+* **`constraints.packages` widened by the PM's ruling (Q2)** to `packages/debate_core/pyproject.toml`,
+  `uv.lock` and `packages/debate_cli/tests`, made by the session as the ruling asked.
+* **No affected-set run before the report.** The brief asked for
+  `hard_stop.py 600 affected_tests.py --run --slow`. The PM's Q2 ruling replaced it, because the
+  whole selection is affected: the named files were run instead (above), and the PR's `ci` runs
+  everything.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **The surviving mutant: the IPv4-mapped unwrap is kept.** On this interpreter (3.12.7),
+  `ipaddress` already judges an IPv4-mapped address by the IPv4 address inside it (its `is_global`
+  and `is_private` docstrings say so, `ipaddress.py` lines 1347 to 1370). So removing the explicit
+  unwrap changes nothing here, and no test can tell. It is kept because only the minor version is
+  pinned (`.python-version` is `3.12`, and the Dockerfiles take `PYTHON_VERSION`). A 3.12 patch
+  release whose stdlib does not unwrap would otherwise let `::ffff:127.0.0.1` through, and the
+  table's mapped rows would catch it there. Agreement 8 says such a check is usually removed. It
+  is the PM's call.
+* **The pin keys on httpx's `raw_host`, not `urlsplit`'s host.** httpcore asks the backend for the
+  lower-cased, IDNA-encoded host (`bücher.de` becomes `xn--bcher-kva.de`), so the checked answer
+  is recorded under that form, and an international name is pinned like any other. Messages still
+  name the host as the URL spelled it.
+* **A literal address is pinned to itself and not looked up.** `localhost.` (with the root's
+  trailing dot) is now refused like `localhost`. Before, it reached the network.
+* **Under strict links, an unparseable port counts as non-standard** and is refused.
+* **18 new tests pass on the skeleton.** They are the complementary sides: 8 public-address rows,
+  4 standard-port cases, 2 strict-links-off cases, the setting's default, a literal public address
+  connected to without a lookup, and the two production-wiring tests (the skeleton already wired
+  them). The mutants "no default system resolver" and "production transport unpinned" show the
+  wiring tests failing for their reason.
+* **`test_installation.py`'s "declares every distribution" test passes without the httpcore
+  declaration.** It was run once with the declaration removed: that test passed, and only the
+  http-extra pin failed. It counts httpx's own dependencies as declared. The declaration rests on
+  the ruling, and the pin now records it.
+* **The fake network's concurrency hold has a 5-second safety limit.** If the two fetches ever
+  stopped overlapping, the test would fail at that limit rather than hang.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
-
-None.
+None. The PR's `ci` runs the whole selection, which `pyproject.toml` and `uv.lock` select (Q2).
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **`v1-e42-t02`**: turn on `http.strict_links` in the cut worker's settings. Until then, a URL
+  holding a user name and password is still sent as Basic auth, as before this task.
+* **E41 upkeep, if the PM wants it**: `test_installation.py`'s "declares every distribution"
+  counts a declared package's own dependencies as declared. So a direct import of a transitive
+  dependency, like this task's `httpcore` before the declaration, passes it.
+* **A lookup the fetcher stops waiting for still finishes in its thread.** This is documented in
+  `SystemResolver`. It matters only if a resolver hangs for long and many links are fetched at
+  once, which the cut worker's one job per student does not do.
 
 ## PM review
 

@@ -353,8 +353,10 @@ Q9 ruled the proposal's copy deleted on 2026-12-21. It was not: on 2026-12-21 at
 still held **9.1 GB**: the published object (500,731,041 bytes), its decompressed SQLite file
 (1,349,345,280 bytes), a zstd copy (411,339,470 bytes), the pointer, the manifest, the 24 run records and
 the measured layouts. Its files were written between 20:38 and 20:56 that day. The session had sent the
-delete block at the end of the proposal and did not ask whether it had run. Deleted on the operator's run
-of the delete block (Q10): *time recorded below when the operator confirms*.
+delete block at the end of the proposal and did not ask whether it had run. **Deleted at
+2026-12-22T04:32:05Z** (22:32 CT on 2026-12-21) by the operator's run of the delete block (Q10); `ls`
+then reported `No such file or directory`. `rm -r` stopped once to ask about the read-only SQLite file,
+and the operator answered yes; the proof's delete block uses `rm -rf` on its one fixed path.
 
 ### A correction found while planning the build
 
@@ -974,14 +976,11 @@ None so far.
 **Done, 2026-12-21:** dev's index fetched to `/tmp/t35-index` (the first fetch was deleted before it was
 measured: the session had put the delete block in the same message, so it was fetched again).
 
-**1. Delete the copy of the index and the layouts made from it** (seconds; Q9 (A)). Where: your Mac, any
-terminal. It deletes `/tmp/t35-index` and everything in it (the object, the SQLite file, the nine layouts,
-the sync records), about 9 GB:
-```bash
-rm -r /tmp/t35-index
-ls -d /tmp/t35-index
-```
-Success looks like `ls` reporting `No such file or directory`.
+**Done, 2026-12-22T04:32:05Z:** the proposal's copy deleted, 2.5 hours after Q9's ruling
+([the copy](#the-copy-that-outlived-q9)).
+
+**Waiting for a quiet window (Q12):** the proof on dev's real index and the Lambda image pull, then the
+proof's copy deleted in the same sitting.
 
 ## Follow-up work
 

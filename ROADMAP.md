@@ -65,7 +65,7 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 107 | 93 | 390 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 28 | 25 | 132 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 68 | 55 | 201 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 36 | 20 | 173 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 36 | 21 | 173 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 35 | 28 | 175 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 37 | 28 | 116 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 94 | 62 | 175 |
@@ -610,7 +610,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [The promotion PR template's checklist names the prompt-promotion check](plan_specs/v1/e09-v1-quality-pilot/t33-promotion-template-names-prompt-promotion.yaml) `v1-e09-t33-promotion-template-names-prompt-promotion` | Pending | 2 | 0.5 |
 | [A typed card.select version can be promoted to prod beside the untyped one](plan_specs/v1/e09-v1-quality-pilot/t34-a-typed-select-version-can-be-promoted.yaml) `v1-e09-t34-a-typed-select-version-can-be-promoted` | Pending | 3 | 6.0 |
 | [Which provider and key a card prompt route uses in prod is decided, for the coach's CLI and for web cutting](plan_specs/v1/e09-v1-quality-pilot/t35-prods-provider-for-a-card-prompt-route-decided.yaml) `v1-e09-t35-prods-provider-for-a-card-prompt-route-decided` | Pending | 2 | 4.0 |
-| [card.select on Sonnet 5.6 is measured against dev's Sonnet 5.5 on the golden cards](plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml) `v1-e09-t36-card-select-measured-on-sonnet-5-6` | Pending | 5 | 4.0 |
+| [card.select on Sonnet 5.6 is measured against dev's Sonnet 5.5 on the golden cards](plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml) `v1-e09-t36-card-select-measured-on-sonnet-5-6` | Succeeded | 5 | 4.0 |
 
 
 ### v1.6 — Public team website

@@ -1,0 +1,121 @@
+# TASK v1-e39-t37-function-temporary-storage-raised-to-10240-mb - The tub function has 10,240 MB of temporary storage, so a weekly swap fits with a season index held
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t37-function-temporary-storage-raised-to-10240-mb
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "The tub function has 10,240 MB of temporary storage, so a weekly swap fits with a season index held"
+spec:
+  # Filed by the PM, 2026-12-22, from v1-e39-t35's proposal (Q6 A of the PM's rulings of 2026-12-21),
+  # which keeps Terraform out of that task. P1: dev's function runs out of room at a weekly swap around
+  # 2027-01-24. It does not list v1-e39-t35 as a prerequisite on purpose: this must not wait for format
+  # 5.
+  description: >-
+    The pilot function has 4,096 MB (4,294,967,296 bytes) of ephemeral storage. ADR-0019 (c) 6
+    sized it for two copies of the current index at a weekly swap, about 2 GB of SQLite each. It
+    left out the earlier season's index that v1-e39-t18 lets an environment hold at the same
+    time, the largest of which is 878,616,576 bytes (hspolicy25). With that one held, two copies
+    fit only up to about 1.70 GB each. The index was 1.35 GB on 2026-12-17 and grows about 64 MB
+    a week, so by v1-e39-t35's estimate a swap in dev can fill /tmp from about 2027-01-24. Raise
+    function_ephemeral_storage_mb in infrastructure/modules/evidence_search/main.tf from 4096 to
+    10240, Lambda's maximum, with the module's test changed first. Correct every place that
+    states the live figure: ADR-0019 (a) 1 and (c) 6 (a dated amendment that adds the held
+    season to the working and gives the new limit; earlier amendments stay as written), the
+    module's README, the storage section of docs/data/search-index.md (add the held-season case
+    to its table), docs/runbooks/caselist-scheduled-sync.md, and the figure in the SQLite
+    warning's sentence in search_index_refresh.py. The constant SQLITE_BYTES_WARNING itself is
+    v1-e39-t35's (its Q7 A): do not change it, and say in the report whether t35 had merged.
+    ADR-0019 (c) 7 is t35's too. State the added monthly cost from the Lambda pricing page, read
+    that day. Write the operator's dev plan and apply as two blocks in
+    docs/runbooks/evidence-search.md, in the pattern of "Granting the read, then deploying"; no
+    image deploy is needed. Prod offers no earlier season today, so its two copies fit up to
+    about 2.1 GB: its apply goes with the next promotion's prod plan, and the runbook says it
+    comes before prod is given an earlier season. Before the report and after any sync, run the
+    whole affected set to the end (hard_stop.py 600 affected_tests.py --run --slow).
+  priority: 1
+  constraints:
+    packages:
+      - infrastructure/modules/evidence_search
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/adr
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "A Terraform plan or apply, or a deploy, by a session"
+      - "A change to SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING or the index format"
+      - "A change to the function's memory, timeout or reserved concurrency"
+      - "Another resource changed by the plan"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t04-pilot-infrastructure
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e39-t14-index-shrink-guard
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e39-t18-backfiles-in-the-pilot-index
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The module's test asserts 10,240 MB of ephemeral storage with the memory, timeout and
+        concurrency unchanged, shown failing first, and scripts/terraform_checks.sh passes.
+    - id: ac2
+      description: >-
+        ADR-0019 (a) 1 and (c) 6, the module's README, the search index data model, the
+        scheduled-sync runbook and the SQLite warning's sentence state 10,240 MB as the live figure,
+        with the held season in the working and the size at which a swap would fill it; no line
+        outside a dated history note still gives 4,096 MB as the live figure.
+    - id: ac3
+      description: >-
+        The operator's dev plan, read by the PM before the apply, is 0 to add, 1 to change, 0 to
+        destroy, with the function's ephemeral storage the only change; after the apply, the
+        function's configuration reads 10,240 MB and a search on the dev tub returns results
+        (operator records, before 2027-01-20).
+    - id: ac4
+      description: >-
+        The prod plan of the next promotion shows the same one change on prod's function, and the
+        read-back after its apply is recorded (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t37-function-temporary-storage-raised-to-10240-mb-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    The pilot function's ephemeral storage moves from 4,096 to 10,240 MB, and ADR-0019 says why.
+  goalRef:
+    name: v1-e39-t37-function-temporary-storage-raised-to-10240-mb
+  graph:
+    nodes:
+      - id: function-temporary-storage-raised
+        kind: Task
+        name: Temporary storage at 10,240 MB
+        description: >-
+          The pilot function's ephemeral storage moves from 4,096 to 10,240 MB, and ADR-0019 says
+          why.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Terraform checks pass
+            command: bash
+            args: [scripts/terraform_checks.sh]
+status:
+  phase: Pending

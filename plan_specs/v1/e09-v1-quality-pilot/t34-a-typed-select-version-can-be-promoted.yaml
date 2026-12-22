@@ -1,0 +1,129 @@
+# TASK v1-e09-t34-a-typed-select-version-can-be-promoted - A typed card.select version can be promoted to prod beside the untyped one
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t34-a-typed-select-version-can-be-promoted
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A typed card.select version can be promoted to prod beside the untyped one"
+spec:
+  # Filed by the PM, 2026-12-22, from v1-e09-t30's follow-up 2 (its Q8). P2: card types cannot reach the
+  # coach's stable install, or a student's web cut, without it. ac4 is the out-of-date docstring
+  # v1-e09-t30 left alone; it joins this task because it is in the same gate test file.
+  description: >-
+    Dev selects a card whose type is known with card.select 1.4.0
+    (models.card_select_typed_version, v1-e09-t17) and any other with 1.2.0. Prod can do
+    neither: config/promoted.yaml pins one version per prompt, the call site ties one constant
+    (CARD_SELECT_VERSION) to that pin, and prod's settings refuse the typed setting. ADR-0021
+    (7) says v1-e09-t30 is how card types reach students; t30 lets the gate match a hybrid
+    report, which is not enough alone. Build the way to promote a typed version, without
+    promoting one. Proposal first, before any code, with a recommendation for each of these: (1)
+    how the manifest records a second, typed pin for card.select, and whether MANIFEST_FORMAT
+    changes; (2) what ties prod's typed version to that pin, and whether prod's refusal of the
+    setting stays (the setting is dev's trial; the pin is prod's); (3) which golden evidence a
+    typed pin needs, since a typed report and an untyped one are two reports of the same 30
+    cards and the gate compares one: whether both must pass main's thresholds, what the baseline
+    of a first typed pin is, and what happens when only one of the two versions changes; (4)
+    what the gate's summary shows; (5) which commands cut typed in prod (cut --type, search
+    --auto-cut), and how v1-e42-t04's page can tell that the environment has a typed prompt.
+    Kritik cards stay without guidance until v1-e09-t24. The PM rules before any code. Then
+    build by tests shown failing first, and correct ADR-0021 (7) 3 and 4 and
+    docs/runbooks/prompt-promotion.md. With no typed pin in config/promoted.yaml, prod behaves
+    exactly as today. Before the report and after any sync, run the whole affected set to the
+    end (hard_stop.py 600 affected_tests.py --run --slow).
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations.models
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - scripts
+      - tests/scripts
+      - tests/evals
+      - tests/cli
+      - docs/adr
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "Changing config/promoted.yaml, config/model_routing.prod.yaml or config/eval_thresholds.yaml"
+      - "Changing a released prompt version"
+      - "A live model call by a session"
+      - "A card type guessed by the model"
+      - "Loosening the gate for an untyped promotion"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t17-card-type-guidance-oracle-experiment
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t04-prompt-promotion-gate
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal answers the five questions with a recommendation each and is ruled on by the PM
+        before any code.
+    - id: ac2
+      description: >-
+        The manifest, its consistency check and the gate accept a typed pin that meets the ruled
+        evidence and refuse one that does not, on fixtures, by tests shown failing first; the
+        assertions of every earlier gate test are unchanged.
+    - id: ac3
+      description: >-
+        With a typed pin in a fixture manifest, a prod cut of a known type selects with it and a cut
+        of an unknown type selects with the untyped pin; with the committed manifest prod's cuts are
+        unchanged, and the gate for dev against main still passes, read back in the report.
+    - id: ac4
+      description: >-
+        The docstring of
+        test_a_card_report_that_records_the_same_prompt_route_is_not_failed_by_the_prompt_route_rule
+        in tests/scripts/test_compare_evals.py no longer says the gate does not match a hybrid, and
+        says why that test's report still fails the match; the test's code is unchanged.
+    - id: ac5
+      description: >-
+        ADR-0021 (7) and the prompt-promotion runbook say how a typed version is promoted.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t34-a-typed-select-version-can-be-promoted-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The manifest, the gate and prod's cut carry a typed card.select version, by the ruled design.
+  goalRef:
+    name: v1-e09-t34-a-typed-select-version-can-be-promoted
+  graph:
+    nodes:
+      - id: a-typed-select-version-can-be-promoted
+        kind: Task
+        name: Typed select promotion
+        description: >-
+          The manifest, the gate and prod's cut carry a typed card.select version, by the ruled
+          design.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Gate and manifest tests pass
+            command: uv
+            args: [run, pytest, tests/scripts, packages/debate_core/tests, -k, promotion or gate or manifest or typed]
+status:
+  phase: Pending

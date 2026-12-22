@@ -412,7 +412,7 @@ upper estimate and under the 0.9 GB the PM set as the line for an ADR note. It l
 1 GB the plan allows for the season, about 33% growth at today's 16,125 bytes a document. The gzip
 object, 282 MB, is above the 110 to 220 MB estimate and below the 400 MB revisit trigger; at 78 MB/s
 it downloads in about 3.6 s. A live copy and an incoming one at a weekly swap take 1.50 GB of the
-function's 4,096 MB of ephemeral storage.
+4,096 MB of ephemeral storage the function had then.
 
 Where the space goes in the second build, as a share of the 752 MB file (MB from SQLite's `dbstat`
 and the columns' byte lengths, read-only):
@@ -500,8 +500,8 @@ smaller than format 1 on every count.
 
 Worked out from `SearchIndexHolder`'s code (`debate_core.application.search_index_holder`) by
 `v1-e39-t14`, 2026-10-22. It is not a measurement taken on the function: no log line records the
-bytes on `/tmp`. Sizes are bytes; the function has 4,096 MB of ephemeral storage, 4,294,967,296
-bytes.
+bytes on `/tmp`. Sizes are bytes; the function has 10,240 MB of ephemeral storage, 10,737,418,240
+bytes, since `v1-e39-t37` (4,096 MB before it).
 
 **What exists at once.** While an environment serves index A and the pointer names index B:
 
@@ -516,24 +516,34 @@ bytes.
    one request at a time. A refused download deletes its `.part` file, and a new process deletes any
    `.sqlite` or `.part` file an earlier one left.
 
-So the peak is **A's SQLite file plus B's**, during step 2, and the compressed object adds nothing. The
-holder never keeps more than one old index. Only a request still reading A at the swap would keep A
+So, with no earlier season held, the peak is **A's SQLite file plus B's**, during step 2, and the
+compressed object adds nothing. The holder never keeps more than one old index. Only a request still reading A at the swap would keep A
 until it finishes, and the function never has one. The reader opens the file `mode=ro&immutable=1`,
 so SQLite writes no journal beside it. SQLite's own temporary files for a large sort are not
 counted here.
 
-| Case | A's SQLite | B's SQLite | Peak | Share of 4,096 MB |
-|---|---|---|---|---|
-| Today, B the same size as A | 839,438,336 | 839,438,336 | 1,678,876,672 | 39.1% |
-| Next week at 2026-10-22's 11.6% | 839,438,336 | 936,813,183 | 1,776,251,519 | 41.4% |
-| ADR-0019's 1 GB allowance | 1,000,000,000 | 1,000,000,000 | 2,000,000,000 | 46.6% |
-| A SQLite file of 2,029,757,701 bytes, growing 11.6% | 2,029,757,701 | 2,265,209,594 | 4,294,967,295 | 100% |
+| Case | A's SQLite | B's SQLite | Season held | Peak | Share of 10,240 MB |
+|---|---|---|---|---|---|
+| 2026-10-22, B the same size as A | 839,438,336 | 839,438,336 | none | 1,678,876,672 | 15.6% |
+| 2026-12-17, B the same size as A | 1,349,345,280 | 1,349,345,280 | none | 2,698,690,560 | 25.1% |
+| **The same, with `hspolicy25` held** | 1,349,345,280 | 1,349,345,280 | 878,616,576 | 3,577,307,136 | 33.3% |
+| The same, B a week's 64 MB larger | 1,349,345,280 | 1,413,345,280 | 878,616,576 | 3,641,307,136 | 33.9% |
+| The swap that fills it, with `hspolicy25` held | 4,929,400,832 | 4,929,400,832 | 878,616,576 | 10,737,418,240 | 100.0% |
+| The swap that fills it, with no season held | 5,368,709,120 | 5,368,709,120 | none | 10,737,418,240 | 100.0% |
+
+**With an earlier season held** (`v1-e39-t37`, 2026-12-21). An environment also keeps the last earlier
+season a student picked, one at a time (`v1-e39-t18`), and a swap of the current index leaves it in
+place, so the peak is A's file, B's file and the season's. The largest season measured is `hspolicy25`,
+878,616,576 bytes. Until `v1-e39-t37` the function had 4,096 MB, which that swap filled once A
+reached 1,708,175,360 bytes. It now fills 10,240 MB when A reaches **4,929,400,832 bytes**, 3.7 times
+2026-12-17's index.
 
 The 11.6% of the week to 2026-10-22 is new documents: index `767b9c7c056b80cb` holds 52,059 of
 them, 11.6% more than the 46,658 of 2026-10-20, at the same 16,125 SQLite bytes a document. At that
 rate every week, the SQLite file passes `v1-e39-t09`'s 900,000,000-byte warning within the week (the
 PM moved that warning to 1,700,000,000 on 2026-10-22, from this working),
-ADR-0019's 1 GB allowance in about two, and fills `/tmp` at a swap in about eight. The gzip object,
+ADR-0019's 1 GB allowance in about two, and fills the 4,096 MB of that date at a swap in about eight.
+The gzip object,
 314,054,035 bytes, passes the 400,000,000-byte revisit trigger in about three. Each weekly run's
 growth is in its summary from `v1-e39-t14` on (`documents_growth`, `sqlite_bytes_growth`,
 `gzip_bytes_growth`), so the rate can be read rather than assumed.

@@ -829,11 +829,11 @@ run "function_has_the_settings_adr_0019_gives_it" {
       aws_lambda_function.pilot.package_type == "Image" &&
       aws_lambda_function.pilot.architectures == tolist(["arm64"]) &&
       aws_lambda_function.pilot.memory_size == 2048 &&
-      aws_lambda_function.pilot.ephemeral_storage[0].size == 4096 &&
+      aws_lambda_function.pilot.ephemeral_storage[0].size == 10240 &&
       aws_lambda_function.pilot.timeout == 30 &&
       aws_lambda_function.pilot.reserved_concurrent_executions == 10
     )
-    error_message = "debate-<env>-tub: an arm64 image, 2,048 MB, 4,096 MB of /tmp, 30 s, reserved concurrency 10."
+    error_message = "debate-<env>-tub: an arm64 image, 2,048 MB, 10,240 MB of /tmp, 30 s, reserved concurrency 10."
   }
 
   assert {

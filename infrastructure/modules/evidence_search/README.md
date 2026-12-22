@@ -17,7 +17,7 @@ evidence bucket are inputs.
 | File | Resources | Why it is the way it is |
 |---|---|---|
 | `main.tf` | ECR repository and lifecycle policy | `debate-<env>-tub`, scan on push, the last five images kept. The deploy script owns the code |
-| | Lambda function and its URL, two invoke permissions | arm64 image, 2,048 MB, 4,096 MB `/tmp`, 30 s, reserved concurrency 10. The URL requires `AWS_IAM`; CloudFront may invoke it only for this environment's distribution. The image URI is ignored after creation |
+| | Lambda function and its URL, two invoke permissions | arm64 image, 2,048 MB, 10,240 MB `/tmp`, 30 s, reserved concurrency 10. The URL requires `AWS_IAM`; CloudFront may invoke it only for this environment's distribution. The image URI is ignored after creation |
 | | IAM role, its one inline policy, and the two exclusive-policy resources | ADR-0019's role table, exactly. The exclusive resources remove any other inline or managed policy at the next apply |
 | | Two log groups and one stream | `debate-<env>-tub-audit`, 400 days, append-only; `debate-<env>-tub-app`, 30 days, the function's own log; `tub-users`, the coach's account changes |
 | `distribution.tf` | Origin access control (type `lambda`), response headers policy, distribution | One origin, the function URL. CachingDisabled and AllViewerExceptHostHeader. CSP, HSTS, nosniff, `no-referrer`, `DENY`, a Permissions-Policy, and `noindex` on dev. **No logging and no WAF** |

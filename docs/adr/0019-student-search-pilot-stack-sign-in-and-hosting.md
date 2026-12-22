@@ -87,6 +87,8 @@ This record covers release v1.7 and its two environments. It decides the pilot o
      emulation.
    - **Memory:** 2,048 MB.
    - **Ephemeral storage:** 4,096 MB, sized in [(c)](#c-the-index-one-sqlite-fts5-file-fetched-at-cold-start).
+     **Amended 2026-12-21 (PM ruling Q6 A, `v1-e39-t37`): 10,240 MB**, Lambda's maximum, so that a
+     weekly swap fits with an earlier season's index held; the working is in (c) 6.
    - **Timeout:** 30 s, matching CloudFront's default origin response timeout.
    - **Reserved concurrency:** 10, a ceiling on cost and on how many copies of the index can be
      live at once.
@@ -241,6 +243,25 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    2026-10-22 the index was 839,438,336 SQLite bytes, a peak of 1,678,876,672 at a swap (39.1%).
    The working is in [the search index data model](../data/search-index.md#the-functions-temporary-storage-while-one-index-replaces-another)
    and [the task's session report](../session-reports/v1-e39-t14-index-shrink-guard.md#the-storage-measurement).
+
+   **Amended 2026-12-21 (PM ruling Q6 A, `v1-e39-t37`): the storage is 10,240 MB (10,737,418,240
+   bytes), because a swap can hold three files, not two.** Since `v1-e39-t18` an environment also
+   holds the last earlier season a student picked, and keeps it through a swap of the current index.
+   The largest season measured is `hspolicy25`, 878,616,576 SQLite bytes. The working:
+
+   - **Under 4,096 MB:** (4,294,967,296 − 878,616,576) ÷ 2 = 1,708,175,360, so a same-size swap with
+     that season held fits only up to 1.71 GB of current index, not the 2 GB above. The index was
+     1,349,345,280 bytes on 2026-12-17 and grows about 64 MB a week, so a dev swap could fill the
+     storage from about 2027-01-24.
+   - **On 2026-12-17's index:** 2 × 1,349,345,280 + 878,616,576 = 3,577,307,136 bytes at a swap,
+     83.3% of 4,096 MB and 33.3% of 10,240 MB.
+   - **The new limit:** (10,737,418,240 − 878,616,576) ÷ 2 = 4,929,400,832. **A weekly swap with that
+     season held fills 10,240 MB when the current index reaches about 4.93 GB of SQLite**, or
+     4.90 GB when the incoming index is a week's 64 MB larger. With no season held it is 5.37 GB.
+
+   10,240 MB is the most Lambda gives a function, so past that size the index has to shrink or a swap
+   has to stop holding both copies. The added cost is in
+   [(g)](#g-monthly-cost-at-30-users).
 7. **Expected cold start.** Lambda caps one execution environment at 625 Mbps, about 78 MB/s.
    - **A request to a new environment:** about 1 to 2 s to start Python, FastAPI and the adapter.
    - **The first search on that environment:** a further 2 to 4 s to download 110 to 220 MB at
@@ -523,6 +544,14 @@ index of up to 0.5 GB kept in up to three versions. Up to 500 emails.
 **If every free tier ended, the total would be under $2 a month:** Cognito $0.45, Lambda about
 $0.50, CloudFront about $0.40, the rest unchanged. Either way it fits ADR-0010's $25 and $50
 budgets. The pilot's own budget alarm is set at $10 a month per environment.
+
+**Amended 2026-12-21 (`v1-e39-t37`): 10,240 MB of ephemeral storage adds about $0.002 a month.** The
+[Lambda pricing page](https://aws.amazon.com/lambda/pricing/), read that day, gives $0.0000000309
+for every GB-second above the 512 MB included, with 1 GB as 1,024 MB. The added storage is
+(10,240 − 4,096) ÷ 1,024 = 6 GB, so 12,000 billed seconds × 6 GB × $0.0000000309 = $0.0022, and the
+storage line is now 9.5 GB and $0.0035, still under the 0.01 in the table. The most it could add is
+$4.81 in a 30-day month for one function, if all 10 of its environments ran without a pause:
+2,592,000 s × 10 × 6 GB × $0.0000000309.
 
 ### Where the code goes
 

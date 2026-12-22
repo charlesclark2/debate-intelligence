@@ -19,6 +19,7 @@ import pytest
 from pydantic import ValidationError
 
 from debate_core.domain.search_index import (
+    EMPHASIS_CODES,
     READABLE_SEARCH_INDEX_FORMAT_VERSIONS,
     SEARCH_INDEX_FORMAT_VERSION,
     IndexedFormattingSpan,
@@ -257,6 +258,12 @@ SPANS: Final = (
         if emphasis is not RunEmphasis.HIGHLIGHT
     ),
 )
+
+
+def test_every_emphasis_has_its_own_letter() -> None:
+    assert set(EMPHASIS_CODES) == set(RunEmphasis)
+    assert len(set(EMPHASIS_CODES.values())) == len(EMPHASIS_CODES)
+    assert all(len(code) == 1 and code.isalpha() for code in EMPHASIS_CODES.values())
 
 
 def test_compact_spans_are_a_letter_a_step_from_the_last_start_and_a_length() -> None:

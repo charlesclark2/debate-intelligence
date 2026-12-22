@@ -239,11 +239,60 @@ def published_index(
 
 
 _FORMAT_FOUR_SCHEMA: Final = (
-    "CREATE TABLE index_info (\n  key TEXT PRIMARY KEY NOT NULL,\n  value TEXT NOT NULL\n)",
-    "CREATE TABLE documents (\n  doc_id INTEGER PRIMARY KEY,\n  caselist TEXT NOT NULL,\n  cluster_id TEXT NOT NULL,\n  event TEXT NOT NULL,\n  camp TEXT,\n  tag TEXT,\n  cite TEXT NOT NULL,\n  short_cite TEXT,\n  read_aloud TEXT NOT NULL,\n  text TEXT NOT NULL,\n  completeness TEXT NOT NULL,\n  formatting_spans TEXT NOT NULL,\n  font_size_spans TEXT NOT NULL,\n  sides TEXT NOT NULL,\n  first_seen TEXT,\n  last_seen TEXT,\n  file_count INTEGER NOT NULL,\n  team_count INTEGER NOT NULL,\n  occurrence_count INTEGER NOT NULL,\n  UNIQUE (caselist, cluster_id)\n)",
-    "CREATE TABLE occurrences (\n  doc_id INTEGER NOT NULL REFERENCES documents (doc_id),\n  ordinal INTEGER NOT NULL,\n  caselist TEXT NOT NULL,\n  source_sha256 TEXT NOT NULL,\n  disclosure TEXT,\n  first_element_index INTEGER NOT NULL,\n  last_element_index INTEGER NOT NULL,\n  snapshot TEXT NOT NULL,\n  last_snapshot TEXT NOT NULL,\n  completeness TEXT NOT NULL,\n  attributed INTEGER NOT NULL,\n  provenance INTEGER NOT NULL,\n  side TEXT,\n  school TEXT,\n  team_code TEXT,\n  tournament TEXT,\n  round TEXT,\n  camp TEXT,\n  camp_year INTEGER,\n  camp_event TEXT,\n  camp_file_title TEXT,\n  openev_id INTEGER,\n  PRIMARY KEY (doc_id, ordinal)\n) WITHOUT ROWID",
+    """CREATE TABLE index_info (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL
+)""",
+    """CREATE TABLE documents (
+  doc_id INTEGER PRIMARY KEY,
+  caselist TEXT NOT NULL,
+  cluster_id TEXT NOT NULL,
+  event TEXT NOT NULL,
+  camp TEXT,
+  tag TEXT,
+  cite TEXT NOT NULL,
+  short_cite TEXT,
+  read_aloud TEXT NOT NULL,
+  text TEXT NOT NULL,
+  completeness TEXT NOT NULL,
+  formatting_spans TEXT NOT NULL,
+  font_size_spans TEXT NOT NULL,
+  sides TEXT NOT NULL,
+  first_seen TEXT,
+  last_seen TEXT,
+  file_count INTEGER NOT NULL,
+  team_count INTEGER NOT NULL,
+  occurrence_count INTEGER NOT NULL,
+  UNIQUE (caselist, cluster_id)
+)""",
+    """CREATE TABLE occurrences (
+  doc_id INTEGER NOT NULL REFERENCES documents (doc_id),
+  ordinal INTEGER NOT NULL,
+  caselist TEXT NOT NULL,
+  source_sha256 TEXT NOT NULL,
+  disclosure TEXT,
+  first_element_index INTEGER NOT NULL,
+  last_element_index INTEGER NOT NULL,
+  snapshot TEXT NOT NULL,
+  last_snapshot TEXT NOT NULL,
+  completeness TEXT NOT NULL,
+  attributed INTEGER NOT NULL,
+  provenance INTEGER NOT NULL,
+  side TEXT,
+  school TEXT,
+  team_code TEXT,
+  tournament TEXT,
+  round TEXT,
+  camp TEXT,
+  camp_year INTEGER,
+  camp_event TEXT,
+  camp_file_title TEXT,
+  openev_id INTEGER,
+  PRIMARY KEY (doc_id, ordinal)
+) WITHOUT ROWID""",
     "CREATE INDEX occurrences_by_source ON occurrences (source_sha256)",
-    "CREATE VIRTUAL TABLE search USING fts5(tag, cite, read_aloud, text, content='documents', content_rowid='doc_id', tokenize='porter unicode61 remove_diacritics 2')",
+    "CREATE VIRTUAL TABLE search USING fts5(tag, cite, read_aloud, text, content='documents', "
+    "content_rowid='doc_id', tokenize='porter unicode61 remove_diacritics 2')",
 )
 """The format 4 writer's schema (`v1-e39-t33`), as it wrote it: one file, every column in it."""
 
@@ -298,7 +347,7 @@ def format_four_index(documents: Iterable[SearchDocument]) -> bytes:
                 ),
             )
             connection.executemany(
-                "INSERT INTO occurrences VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO occurrences VALUES (" + ", ".join("?" * 22) + ")",
                 (
                     (
                         one.doc_id,

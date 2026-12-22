@@ -1,5 +1,9 @@
 """The published search index's compressed object: written as zstd, read as zstd or gzip (`v1-e39-t33`).
 
+Since format 5 (`v1-e39-t35`) the same library compresses one row's text or formatting at a time,
+inside the index: :func:`compress_row` as the writer stores it, :func:`decompress_row` as the reader
+reads it.
+
 The one module that names a compression library for it. :func:`compress_object` is what
 :class:`~debate_core.integrations.local.search_index.SqliteSearchIndexWriter` compresses a built index
 with, and :func:`object_decoder` is the :data:`~debate_core.application.ports.search_index_object.
@@ -28,7 +32,15 @@ from backports import zstd
 from debate_core.application.ports.search_index_object import SearchIndexObjectDecoder, UnreadableIndexObject
 from debate_core.domain.search_index import ZSTD_OBJECT_FORMAT_VERSION
 
-__all__ = ["ZSTD_LEVEL", "GzipObjectDecoder", "ZstdObjectDecoder", "compress_object", "object_decoder"]
+__all__ = [
+    "ZSTD_LEVEL",
+    "GzipObjectDecoder",
+    "ZstdObjectDecoder",
+    "compress_object",
+    "compress_row",
+    "decompress_row",
+    "object_decoder",
+]
 
 ZSTD_LEVEL: Final = 9
 """ADR-0019 (c) 2, by the PM's ruling Q2 of 2026-12-19."""
@@ -107,3 +119,19 @@ class ZstdObjectDecoder:
 def object_decoder(format_version: int) -> SearchIndexObjectDecoder:
     """A new decoder for an object of an index of `format_version`."""
     return ZstdObjectDecoder() if format_version >= ZSTD_OBJECT_FORMAT_VERSION else GzipObjectDecoder()
+
+
+def compress_row(value: str) -> bytes:
+    """One row's text, UTF-8, as one zstd frame at :data:`ZSTD_LEVEL` with its content size and no
+    checksum: the object's checksum covers every row of the file it holds."""
+    return zstd.compress(value.encode("utf-8"), level=ZSTD_LEVEL)
+
+
+def decompress_row(stored: bytes) -> str:
+    """The text :func:`compress_row` stored. `ValueError` for bytes it did not write."""
+    if not isinstance(stored, bytes):
+        raise ValueError("a compressed row is bytes")
+    try:
+        return zstd.decompress(stored).decode("utf-8")
+    except (zstd.ZstdError, UnicodeDecodeError):
+        raise ValueError("a compressed row is not one zstd frame of UTF-8 text") from None

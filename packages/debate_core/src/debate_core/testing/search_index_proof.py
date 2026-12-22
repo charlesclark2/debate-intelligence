@@ -38,7 +38,7 @@ from debate_core.application.ports.search_index_reader import (
     SearchIndexReader,
 )
 from debate_core.domain.caselist import Event, Side
-from debate_core.domain.evidence_search import RankingWeights, SearchFilters
+from debate_core.domain.evidence_search import RANKING_WEIGHTS, SearchFilters
 from debate_core.domain.search_index import (
     OPENEV_ID_FORMAT_VERSION,
     decode_font_size_spans,
@@ -226,7 +226,8 @@ def vocabulary_terms(path: Path, *, terms: int = PROOF_TERMS) -> tuple[str, ...]
         held = [
             term
             for (term,) in connection.execute(
-                "SELECT term FROM temp.vocabulary WHERE doc >= ? AND term GLOB '[a-z]*' ORDER BY doc DESC, term",
+                "SELECT term FROM temp.vocabulary WHERE doc >= ? AND term GLOB '[a-z]*' "
+                "ORDER BY doc DESC, term",
                 (_MINIMUM_DOCUMENTS,),
             )
         ]
@@ -273,7 +274,7 @@ def compare_readers(
     """Ask `before` and `after` the same searches, and the card and occurrences of every document `keys`
     names as `(caselist, cluster id, doc id)`, and count the answers that are the same."""
     counts = ProofCounts()
-    rank = RankingWeights().bm25()
+    rank = RANKING_WEIGHTS.bm25()
     for expression in expressions:
         for filters in PROOF_FILTERS:
             request = MatchRequest(
@@ -299,10 +300,38 @@ def compare_readers(
 
 
 _WORDS: Final = (
-    "zephyr granite basalt quorum lattice meridian cobalt tundra harbor ember solstice vertex prism "
-    "cascade orchard falcon summit glacier beacon mosaic lantern thicket canyon bramble delta copper "
-    "willow aurora fjord ridge sable"
-).split()
+    "zephyr",
+    "granite",
+    "basalt",
+    "quorum",
+    "lattice",
+    "meridian",
+    "cobalt",
+    "tundra",
+    "harbor",
+    "ember",
+    "solstice",
+    "vertex",
+    "prism",
+    "cascade",
+    "orchard",
+    "falcon",
+    "summit",
+    "glacier",
+    "beacon",
+    "mosaic",
+    "lantern",
+    "thicket",
+    "canyon",
+    "bramble",
+    "delta",
+    "copper",
+    "willow",
+    "aurora",
+    "fjord",
+    "ridge",
+    "sable",
+)
 _SCHOOLS: Final = ("Maple Grove", "Riverbend", "Cedar Hollow", "Lakeshore")
 _TEAMS: Final = ("QX", "ZT", "LM", "PR")
 _STORES: Final = (("hsld26", "LD"), ("hspf26", "PF"), ("hspolicy26", "POLICY"), ("openev", "POLICY"))
@@ -320,7 +349,11 @@ def synthetic_documents(count: int, *, seed: int = 35) -> tuple[SearchDocument, 
 
     chance = Random(seed)
     documents: list[SearchDocument] = []
-    sources = [f"{number:064x}"[::-1] for number in range(1, max(4, count // 3) + 1)]
+    per_store = max(2, count // 10)
+    sources = {
+        caselist: [f"{place * 1000 + number:064x}"[::-1] for number in range(1, per_store + 1)]
+        for place, (caselist, _) in enumerate(_STORES)
+    }
     for doc_id in range(1, count + 1):
         caselist, event = _STORES[doc_id % len(_STORES)]
         camp = caselist == "openev"
@@ -338,9 +371,9 @@ def synthetic_documents(count: int, *, seed: int = 35) -> tuple[SearchDocument, 
         )
         held: list[IndexedOccurrence] = []
         for ordinal in range(chance.choice((1, 1, 2, 3, 7))):
-            source = chance.choice(sources)
+            source = chance.choice(sources[caselist])
             provenance = ordinal < 5
-            number = sources.index(source)
+            number = sources[caselist].index(source) + 1
             school, team = _SCHOOLS[number % len(_SCHOOLS)], _TEAMS[number % len(_TEAMS)]
             held.append(
                 IndexedOccurrence(

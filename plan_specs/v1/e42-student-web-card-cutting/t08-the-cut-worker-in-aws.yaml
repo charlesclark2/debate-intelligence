@@ -36,6 +36,10 @@ spec:
     index's format 5 (v1-e39-t35), which is not deployed until the PM clears it. v1-e39-t37's dev
     apply was done on 2026-12-22 and its prod apply was still pending then, so prod's plan may show
     it. No student can start a job from this task: the route stays closed until v1-e42-t03.
+    The function's handler is debate_workers.cut_handler.handler, its answer to the read-back is
+    {"outcome": "not-claimed"}, and its environment is the names debate_workers.configuration reads
+    and no DEBATE_ variable: TUB_CUT_TABLE, TUB_CUT_RESULT_BUCKET, TUB_AUDIT_LOG_GROUP,
+    TUB_CUT_OPENALEX_KEY_PARAMETER, TUB_CUT_API_DATA_GOV_KEY_PARAMETER and TUB_CUT_FILES_ROOT.
   priority: 1
   constraints:
     packages:

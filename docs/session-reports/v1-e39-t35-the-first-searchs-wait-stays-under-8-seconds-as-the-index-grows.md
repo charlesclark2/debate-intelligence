@@ -1228,3 +1228,53 @@ Accepted as PARTIAL. ac1 and ac2 pass. ac3 is the operator's after the merge, so
 **After the merge:** no format 5 deploy, and no format 5 build installed on the Mac, until `v1-e39-t37`'s dev apply and Wednesday's format 4 round with the Q3 gate (Q11) are done.
 
 **Follow-ups:** the empty `openev_id` column goes to the PM's next batch, checked first against `v1-e39-t28`, which sends the link to the camp's page. The other two stay as written.
+
+## After the PM's review: the sync and the affected set again (2026-12-22)
+
+**The verdict** was committed first, as the review's list asks.
+
+**The sync.** The operator ran `scripts/task sync v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows`
+from origin/dev `66c8c04`, which has `v1-e39-t37` (#1079). The branch was not on origin, so nothing was
+pushed. The rebase stopped four times, and the session resolved each in the worktree. None changes
+behaviour, so none went to the PM:
+
+| File | The two sides | Resolved |
+|---|---|---|
+| `packages/debate_core/tests/application/test_search_index_stage.py` | Both changed the warning test's cases: t37 kept 900,000,001 below the line, t35 moved it to 1,700,000,001; both pin "10,240 MB of ephemeral storage" | Both cases kept, each below the 2,800,000,000 line |
+| `packages/debate_core/src/debate_core/application/search_index_refresh.py` | The SQLite warning's sentence: both say 10,240 MB; t35's counts both halves and a held season | t35's sentence (Q7) |
+| `docs/adr/0019-student-search-pilot-stack-sign-in-and-hosting.md` (c) 6 | Two amendments of the same item | Both kept, t37's first |
+| `docs/runbooks/caselist-scheduled-sync.md` | One paragraph on the SQLite line | One text: the 2.8 GB line now; t37's 1.7 GB at 40% of 10,240 MB in its history |
+
+`docs/runbooks/evidence-search.md` and `docs/data/search-index.md` merged without a conflict, and both
+tasks' sections are in them. Format 5's storage precondition now links to t37's apply section.
+
+**The 4,096 MB rule.** Every mention of 4,096 MB in code and docs was checked. One gave it as today's
+storage: this task's own `SQLITE_BYTES_WARNING` docstring ("against today's 4,096 MB"), now "against the
+4,096 MB before it". ADR-0019 (a) 1 keeps t37's original figure with its 10,240 MB amendment beneath it,
+as the ADR records changes. The others name the storage before t37, or a different 4096 altogether (page
+sizes, byte limits, token counts).
+
+**The corrected sentence** on when the first affected set ran is in
+[the checks](#checks-before-the-report).
+
+**The whole affected set, after the sync**, started when the operator said the prod upload was finished
+(2026-12-22, 01:16 to 01:32 Central; load 4.8 at the start; the only other job was `v1-e40-t16`'s cleanup
+deleting its publish directory). `uv run scripts/affected_tests.py` chose **524 of 884 test files**
+from 61 changed files. The undivided command had passed its 600 s bound at 97% before, so the selection
+ran as the PM accepted then: in two halves with CI's markers, each under the bound, then the script's
+own slow step over the same files:
+
+| Run | Command | Result |
+|---|---|---|
+| First 262 files | `.venv/bin/python scripts/hard_stop.py 600 .venv/bin/python -m pytest -n auto -m "not slow and not live" <files>` | **5,454 passed** in 448 s |
+| Next 262 files | the same | **8,050 passed** in 370 s |
+| Slow step | `affected_tests.run_slow_tests` over the 524 files, under `hard_stop.py 600` | **43 passed** in 91 s (9 files) |
+| Format | `uv run ruff format --check .` | 2,456 files already formatted |
+| Lint | `uv run ruff check .` | All checks passed |
+| Types, whole project | `uv run --frozen pyright` | 0 errors, 0 warnings |
+| Import contracts | `uv run lint-imports` | 23 kept, 0 broken |
+| Thin handlers | `uv run python scripts/check_thin_handlers.py` | OK, 79 handlers |
+| Specs, links, command blocks | `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | OK: 772 files; 4,542 links; 803 blocks |
+
+**13,504 passed and 0 failed**, and the slow step passed: everything the branch reaches, after the sync.
+Nothing was pushed and no PR was opened. The Goal stays InProgress (ac3).

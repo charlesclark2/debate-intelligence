@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml`](../../plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml) |
 | Epic / release | `v1-e39-evidence-search-pilot` / `v1.7` |
 | Branch | `task/v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows` |
-| Session status | IN PROGRESS: ruled 2026-12-21; building format 5 <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: format 5 built and documented; the real-index proof waits for a quiet window (Q12) <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -320,6 +320,41 @@ length of its step, and this step, the proposal's measuring, is done.
 * The acceptance criteria are unchanged. ADR-0019 (c) 7 is corrected, and the runbook says the order:
   the function first, then the run image. Tests are shown failing first. The whole affected set runs to
   the end before the report and after any sync. No deploys; no pull request.
+
+### The PM's rulings of 2026-12-21, Q10 to Q12
+
+Asked once the build and its documents were done, before the real-index measurement:
+
+* **Q10: A.** The copy of the index from the proposal is deleted now, and the proof fetches afresh. The
+  report records that the copy outlived Q9's ruling (below, [the copy](#the-copy-that-outlived-q9)), and
+  the proof's own copy is deleted in the same sitting, after a stop too.
+* **Q11: A, with one case tightened.** The object's bytes over the whole load are a lower bound on the
+  bucket's speed. At or above 108 MB/s, go on. Below it with *reading the object* the largest part, stop
+  and bring Q3 back. Below it with another part largest, go on only if *reading the object* is under a
+  quarter of the load, else bring the parts line to the PM. The runbook says so, and why the reading time
+  alone is not the bucket's speed.
+* **Q12: B.** `v1-e40-t16`'s prod publish is running on the same Mac: its restore from the dev bucket (15
+  to 20 GB) tonight, a full index build and the prod upload tomorrow. It does not change dev's
+  `current.json`, but it takes the network, the CPU and the disk. The proof runs only when none of its
+  steps and no pytest job is running, and the Lambda image is pulled in the same window. Dev's index is
+  `ff205f4a3c8344b2` until Wednesday's 06:00 CT run replaces it with format 4; a proof not run by Tuesday
+  night waits for that run and uses the new index.
+* **The deviation** (`scripts/first_search_wait.py` also prints the size at which 8 s is reached):
+  accepted, with the old line kept.
+* **The order:** format 5's deploy to dev waits for `v1-e39-t37`'s dev apply, since the 2,800,000,000
+  warning needs 10,240 MB; the runbook says so ahead of the function's deploy. If `v1-e39-t37` merges
+  first, sync and run the whole affected set again.
+* **The risk:** one day of estimated margin is not a pass. If the real index puts the crossing before
+  2027-06-20, the figures and Q4's threads go to the PM before the report.
+
+### The copy that outlived Q9
+
+Q9 ruled the proposal's copy deleted on 2026-12-21. It was not: on 2026-12-21 at 22:24 `/tmp/t35-index`
+still held **9.1 GB**: the published object (500,731,041 bytes), its decompressed SQLite file
+(1,349,345,280 bytes), a zstd copy (411,339,470 bytes), the pointer, the manifest, the 24 run records and
+the measured layouts. Its files were written between 20:38 and 20:56 that day. The session had sent the
+delete block at the end of the proposal and did not ask whether it had run. Deleted on the operator's run
+of the delete block (Q10): *time recorded below when the operator confirms*.
 
 ### A correction found while planning the build
 

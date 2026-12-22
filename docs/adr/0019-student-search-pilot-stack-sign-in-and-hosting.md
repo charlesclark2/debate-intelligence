@@ -302,8 +302,9 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    that season's index, so a swap can hold the live pair, the incoming pair and a season's index at once.
    `v1-e39-t37` raises the function's ephemeral storage to 10,240 MB. The weekly stage warns at
    **2,800,000,000 SQLite bytes, both halves together**: three of that are 8.4 GB, 78% of 10,240 MB.
-   **The figure relies on `v1-e39-t37`'s apply:** against 4,096 MB it would be past the storage itself.
-   The 8 s line in 7 comes long before it, at about 1.45 GB of format 5.
+   **The figure relies on `v1-e39-t37`'s apply:** against 4,096 MB it would be past the storage itself,
+   so format 5's function is deployed to an environment only after `v1-e39-t37` is applied there (the
+   PM's order of 2026-12-21). The 8 s line in 7 comes long before it, at about 1.45 GB of format 5.
 7. **Expected cold start.** Lambda caps one execution environment at 625 Mbps, about 78 MB/s.
    - **A request to a new environment:** about 1 to 2 s to start Python, FastAPI and the adapter.
    - **The first search on that environment:** a further 2 to 4 s to download 110 to 220 MB at

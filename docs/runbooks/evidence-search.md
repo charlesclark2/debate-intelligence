@@ -2102,20 +2102,46 @@ checks the order before every run image is applied.
 holds an index goes on serving it; a new one answers every search with *Search is not available right
 now*. Deploying the function (step 1) ends it within five minutes.
 
-**Before step 1: format 4's round** (the PM's ruling Q3 of 2026-12-21). Format 5's search half is a
-larger object than it would be without row compression, with less work in it, so it is the faster
+Two things come before step 1, in this order.
+
+**Before step 1: 10,240 MB of temporary storage** (the PM's order of 2026-12-21). Format 5's weekly
+warning, 2,800,000,000 SQLite bytes, assumes a swap's two pairs and an earlier season's index fit in
+10,240 MB of the function's ephemeral storage, which `v1-e39-t37` applies. So format 5's function is
+deployed to dev only after `v1-e39-t37`'s dev apply, and to prod only after its prod apply. Check it:
+
+**Operator command** (expected runtime seconds; read-only)
+Where: your Mac, anywhere
+```bash
+aws lambda get-function-configuration --profile debate-admin --region us-east-1 --function-name debate-dev-tub --query EphemeralStorage.Size --output text
+```
+Success looks like `10240`. `4096` means `v1-e39-t37` is not applied to dev yet: stop here until it is.
+For prod, the same with `debate-prod-tub` and a profile that reads the prod account.
+
+**Before step 1: format 4's round** (the PM's rulings Q3 and Q11 of 2026-12-21). Format 5's search half
+is a larger object than it would be without row compression, with less work in it, so it is the faster
 choice only while the bucket delivers more than about 108 MB/s to one environment. Format 4 is
 measured on dev first: Wednesday 2026-12-23's run publishes it, and step 3 of
-[Moving the index to format 4](#moving-the-index-to-format-4) measures its round. The parts line's
-*reading the object* is not the bucket's speed on its own: the connection goes on filling while the
-function decodes. So read the round this way:
+[Moving the index to format 4](#moving-the-index-to-format-4) measures its round.
 
-* If *reading the object* is the largest part of the parts line, the load waited on the bucket, and
-  the bucket's speed is about the load line's object bytes over the whole load: bytes ÷ seconds ÷
-  1,000,000 is MB/s. **Under 108, stop:** take the round to the PM before step 1. Q3 comes back
-  before format 5 is published.
-* If another part is the largest, the load waited on its own work, and the bucket was at least that
-  fast. Go on.
+**Why *reading the object* alone is not the bucket's speed.** The holder takes one chunk, then hashes,
+decompresses and writes it before it asks for the next, and meanwhile the connection goes on receiving
+into its buffer. So the next read often finds its bytes already there, and *reading the object* counts
+only the waits the buffer did not cover. Round two of 2026-12-17 read 500,731,041 bytes with 765 to
+1,006 ms of reading: 498 to 655 MB/s by that time alone, more than the 1,250 Mbps (156 MB/s) quota
+allows. The object's bytes over the **whole load** are a lower bound instead: the whole object arrived
+within the load, so the bucket delivered at least that fast.
+
+Read the round's case (ii) environment this way. The speed is the load line's object bytes ÷ the load's
+seconds ÷ 1,000,000, in MB/s:
+
+* **At or above 108 MB/s: go on**, whichever part is largest.
+* **Below 108 MB/s, and *reading the object* is the largest part: stop.** Take the round to the PM before
+  step 1: Q3 comes back before format 5 is published.
+* **Below 108 MB/s, and another part is the largest:** go on only if *reading the object* is under a
+  quarter of the load. Otherwise take the parts line to the PM before step 1.
+
+For example, `v1-e39-t33`'s estimate for format 4 is 411,339,470 bytes in a 5.27 s load, 78 MB/s, with
+*unzstd* the largest part at 2,900 ms and *reading the object* 700 ms, under a quarter of 5,270: go on.
 
 **1. Deploy dev's function**, with the two blocks of
 [format 3's step 1](#moving-the-index-to-format-3): the rehearsal, then the deploy. Success looks like

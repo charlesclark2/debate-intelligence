@@ -2114,7 +2114,8 @@ Where: your Mac, anywhere
 ```bash
 aws lambda get-function-configuration --profile debate-admin --region us-east-1 --function-name debate-dev-tub --query EphemeralStorage.Size --output text
 ```
-Success looks like `10240`. `4096` means `v1-e39-t37` is not applied to dev yet: stop here until it is.
+Success looks like `10240`. `4096` means `v1-e39-t37` is not applied to dev yet: stop here until it is,
+by [Raising the function's temporary storage to 10,240 MB](#raising-the-functions-temporary-storage-to-10240-mb-v1-e39-t37).
 For prod, the same with `debate-prod-tub` and a profile that reads the prod account.
 
 **Before step 1: format 4's round** (the PM's rulings Q3 and Q11 of 2026-12-21). Format 5's search half

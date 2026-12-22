@@ -6,17 +6,19 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t36-card-select-measured-on-sonnet-5-6` |
-| Session status | PARTIAL (stage 1 of 2: built, waiting for the operator's recordings) |
+| Session status | PARTIAL (dev split recorded, effort named; waiting for the held-out recordings) |
 
 ## Summary
 
-Stage 1 is done: `card.select` can be recorded on Claude Sonnet 5.6, and nothing has been measured yet.
+The dev split is recorded and replayed, and the effort for the held-out recordings is **high**, named
+from the dev split alone ([the choice](#dev-split-results-and-the-effort-named-2026-12-22)). The
+held-out split is not recorded yet, so nothing here says whether dev should move.
 Sonnet 5.6 is priced, and `config/candidate_routing.claude-5-6.yaml` is dev's routing file with one
 value changed, card.select's model. An answer that stops with `schema_enforcement_failed` or
 `max_tokens` goes to the repair and is never accepted. The adapter already did that, so those tests
 passed without a code change, and planted breaks show they can fail. The runner now refuses to record on
-a Claude route that names no effort. The phase stays InProgress: ac3 and ac4 need the operator's nine
-blocks [below](#operator-follow-ups) and then the PM's ruling. No session made a model call, and dev's
+a Claude route that names no effort. The phase stays InProgress: ac3 and ac4 need the last three of
+the operator's nine blocks [below](#operator-follow-ups) and then the PM's ruling. No session made a model call, and dev's
 and prod's files are unchanged.
 
 ## Plan nodes
@@ -31,7 +33,7 @@ and prod's files are unchanged.
 |---|---|---|
 | ac1: priced; the candidate file sends card.select and its repair to Sonnet 5.6 at a named effort, every other call where dev sends it; red first; dev and prod unchanged | PASS | Red first: 7 cases failed for want of the price, the file and the refusal ([the runs](#red-runs-and-planted-breaks)). They pass now: 3 in `test_routing_policy.py`, 1 in `test_usage.py`, 1 in `test_run_card_span_eval_claude_routes.py`, 2 in `test_card_span_runner.py`. `git diff --stat origin/dev -- config/model_routing.dev.yaml config/model_routing.prod.yaml config/promoted.yaml config/eval_thresholds.yaml config/profiles` prints nothing |
 | ac2: a stop with `schema_enforcement_failed` or `max_tokens` goes to the repair and is never accepted | PASS | `test_stopped_card_select_answers.py`, 21 passed. **All 21 already passed on the adapter as it was**: they needed the new routing file and no code change. Accepting either stop reason fails 8 of them |
-| ac3: the operator's recordings, replayed, committed, compared | NOT RUN | Needs the operator's live calls; stage 2 |
+| ac3: the operator's recordings, replayed, committed, compared | NOT RUN | Half done: the first call and the five dev-split recordings are made, and each replay reproduces its recording. Held-out, the committed reports and the comparison remain |
 | ac4: the PM's ruling recorded | NOT RUN | Needs ac3's comparison and the PM's ruling |
 | Node: `uv run pytest tests/evals/card_spans tests/scripts packages/debate_core/tests -k "card_span or routing or pricing or claude"` | PASS | 756 passed in 77.80s |
 
@@ -87,6 +89,47 @@ the adapter. So ac2 rests on the planted breaks.
 | The candidate file moves card.markup too | 2 |
 | Sonnet 5.6's output priced at $15 per million | 1 |
 
+## Dev-split results, and the effort named (2026-12-22)
+
+The operator ran blocks 1 to 6 on 2026-12-22, for $5.47. The first call was accepted ($0.000636). Each
+recording ended `record exit=0`, and each offline replay printed `this replay reproduces the recording`.
+Every arm has unsupported text 0.000.
+
+| Dev split, 20 cards | Selection F1 | Underline recall | Read-text completeness | Refused | Repairs | Cost |
+|---|---|---|---|---|---|---|
+| 1.2.0, Sonnet 5.5 at high (baseline) | 0.573 | 0.383 | 0.375 | 1 (`ld-016`) | 6 | $0.9310 |
+| 1.2.0, Sonnet 5.6 at medium | 0.584 | 0.338 | 0.340 | 2 (`ld-009`, `pf-008`) | 5 | $1.2159 |
+| 1.2.0, Sonnet 5.6 at high | 0.668 | 0.373 | 0.392 | 0 | 8 | $1.3127 |
+| 1.4.0, Sonnet 5.6 at medium | 0.633 | 0.283 | 0.324 | 0 | 3 | $0.9158 |
+| 1.4.0, Sonnet 5.6 at high | 0.670 | 0.362 | 0.366 | 0 | 4 | $1.0972 |
+
+**High against medium, card by card** (`compare_card_span_reports.py`, 95% intervals by article):
+
+| Version | Selection F1 | Interval | Underline recall | Interval |
+|---|---|---|---|---|
+| 1.2.0 | +0.084 | -0.007 to +0.203 | +0.036 | -0.053 to +0.128 |
+| 1.4.0 | +0.037 | +0.001 to +0.100 | +0.079 | -0.010 to +0.187 |
+
+**The effort named is high, for both versions.** It is ahead on selection and underlining for each, and it
+is the effort the baselines were recorded at, so held-out will differ from them in the model alone.
+
+**The evidence is thin.**
+
+* On 1.2.0 nearly all of the gap is medium's two refused cards, which score 0. Without them the difference
+  is +0.008 over 18 cards. Neither refusal was card.select's.
+* On 1.4.0 four cards rose, none fell by more than 0.005, and one card (`pf-022`, +0.55) makes most of the
+  difference.
+* High costs about $0.10 (1.2.0) to $0.18 (1.4.0) more over the 20 cards.
+
+**card.select answered cleanly.** None of its 100 answers on either model was repaired, cut off or stopped by
+the schema; Sonnet 5.6's longest was 2,509 output tokens against the 16,384 limit. All 26 repairs, and the
+three refusals, were card.markup's on Sonnet 4.6, one of them a repair cut off at `max_tokens`.
+
+**For the PM, before the ruling:** a refused card scores 0 for selection even when its selection was good, and
+card.markup refuses different cards from run to run. With one sample per arm, one such refusal on held-out's
+10 cards can move an arm's selection F1 by up to 0.10. The comparison will give the ruled figure, and beside it
+the figure without the cards either arm refused.
+
 ## Files changed
 
 * `config/model_pricing.yaml`: the `claude-sonnet-5-6` price.
@@ -124,9 +167,9 @@ Nine blocks, one step each, run from this worktree in this order.
 
 | Day | Blocks | Expected cost |
 |---|---|---|
-| 1: Tuesday 2026-12-22 | 1 to 6: the first call and the five dev-split recordings | about $5 |
-| Then | Paste the results back; the session names the effort from the dev split | none |
-| 2: Thursday 2026-12-24, or a later day that is not a Wednesday | 7 to 9: the three held-out recordings | about $2.20 |
+| 1: Tuesday 2026-12-22 | 1 to 6: the first call and the five dev-split recordings | **Done**, $5.47 |
+| Then | The session names the effort from the dev split | **Done**: high |
+| 2: Thursday 2026-12-24, or a later day that is not a Wednesday | 7 to 9: the three held-out recordings | about $2.50 |
 
 **Costs and times** come from Sonnet 5.5's committed reports: $0.80 to $1.16 for a dev-split recording and
 $0.63 to $0.89 for a held-out one, at about 4 to 8 minutes and 2 to 5 minutes. Sonnet 5.6 costs the same per
@@ -340,21 +383,18 @@ fi
 
 ### 7. Held-out, 1.2.0 on Sonnet 5.6
 
-**Not before the session names the effort.** As written, blocks 7 and 8 stop with
-`STOP: the session has not named the effort yet`; the session gives them back with `E=` filled in. About
-$0.70, 2 to 5 minutes. Once only.
+Until 2026-12-22 blocks 7 and 8 stopped with `STOP: the session has not named the effort yet`; high is now
+filled in. About $0.95, 2 to 5 minutes. Once only.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t36-card-select-measured-on-sonnet-5-6
 W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t36-card-select-measured-on-sonnet-5-6
 T=${HOME}/.debate-intelligence/t36-select-sonnet-5-6
 R=${T}/held-out-1.2.0-sonnet-5-6
-E=NOT-NAMED-YET
+E=high
 F=${T}/routing-${E}/routing.yaml
 if [ "$(date +%u)" = 3 ]; then
   echo "STOP: no recording on a Wednesday"
-elif [ "${E}" != medium ] && [ "${E}" != high ]; then
-  echo "STOP: the session has not named the effort yet"
 elif env | grep -q '^DEBATE_'; then
   echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
 elif [ -e ${R} ]; then
@@ -379,19 +419,17 @@ fi
 
 ### 8. Held-out, 1.4.0 on Sonnet 5.6
 
-About $0.80, 2 to 5 minutes. Once only.
+About $0.85, 2 to 5 minutes. Once only.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t36-card-select-measured-on-sonnet-5-6
 W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t36-card-select-measured-on-sonnet-5-6
 T=${HOME}/.debate-intelligence/t36-select-sonnet-5-6
 R=${T}/held-out-1.4.0-sonnet-5-6
-E=NOT-NAMED-YET
+E=high
 F=${T}/routing-${E}/routing.yaml
 if [ "$(date +%u)" = 3 ]; then
   echo "STOP: no recording on a Wednesday"
-elif [ "${E}" != medium ] && [ "${E}" != high ]; then
-  echo "STOP: the session has not named the effort yet"
 elif env | grep -q '^DEBATE_'; then
   echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
 elif [ -e ${R} ]; then
@@ -454,8 +492,8 @@ would build its router.
 
 ### What stage 2 does
 
-It replays each recording offline, commits and pins the reports, names one effort from the dev split alone,
-and after held-out writes the paired comparison in `docs/data/`: selection F1 with intervals by split and card
+It replays each recording offline, commits and pins the reports,
+and writes the paired comparison in `docs/data/`: selection F1 with intervals by split and card
 type, underline recall, refusals, repairs, cut-off answers, tokens and cost. It then applies the rule for each
 version and puts it to the PM. Highlight figures are reported and decide nothing (the coach's priority of
 2026-12-21).

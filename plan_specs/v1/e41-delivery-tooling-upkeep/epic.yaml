@@ -944,5 +944,54 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e41-t35-bedrock-grant-reads-prompt-routes
+    - id: ext-v1-e01-t17-installed-build-extras
+      kind: External
+      name: 'Prerequisite from E01: The installed build carries what its commands need'
+      description: >-
+        Cross-epic prerequisite owned by v1-e01-repo-foundation.
+      inputs:
+        goalRef: v1-e01-t17-installed-build-extras
+        specRef: plan_specs/v1/e01-repo-foundation/t17-installed-build-extras.yaml
+    - id: t36
+      kind: Task
+      name: 'The declared-distributions test stops counting a dependency''s own dependencies as declared'
+      description: >-
+        undeclared_imports in test_installation.py accepts only a direct dependency, with any gaps
+        it finds declared or ruled.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t36-installation-test-counts-direct-dependencies-only.yaml
+        goalRef: v1-e41-t36-installation-test-counts-direct-dependencies-only
+      dependsOn:
+      - ext-v1-e01-t17-installed-build-extras
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t36-installation-test-counts-direct-dependencies-only reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t36-installation-test-counts-direct-dependencies-only
+    - id: t37
+      kind: Task
+      name: 'No route or prompt sends an effort to a model that refuses one'
+      description: >-
+        A test over the committed routing files and every registered prompt that no resolved call
+        carries an effort its model refuses.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t37-no-route-sends-an-effort-its-model-refuses.yaml
+        goalRef: v1-e41-t37-no-route-sends-an-effort-its-model-refuses
+      dependsOn:
+      - ext-v1-e05-t20-prod-routes-on-the-4x-models
+      - ext-v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t37-no-route-sends-an-effort-its-model-refuses reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t37-no-route-sends-an-effort-its-model-refuses
 status:
   phase: Pending

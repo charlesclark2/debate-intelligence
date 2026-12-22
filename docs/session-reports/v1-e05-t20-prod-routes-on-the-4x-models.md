@@ -401,3 +401,14 @@ section is not a review. The promotion's whole record is in
 | Step 7: the spend names | NOT RUN | From 2026-12-19 on, because Cost Explorer lags by up to a day |
 
 ac3 waits on step 7 alone. The Goal stays `InProgress` until then.
+
+## Operator records (recorded by the PM, 2026-12-21)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac3, step 7: the spend budget's lists checked after prod's first billed calls | NOT RUN (operator) | PASS | 2026-12-21, three days after the first calls of 2026-12-18. The operator's counts block printed `model charge rows this month: 6` and `SPEND NAMES OK: nothing to add`, so `model_spend_budget`'s lists already name every service and usage type billed, and nothing changes |
+
+Steps 3 to 6 passed on 2026-12-18 (the promotion record above), so ac3 is complete, ac1 passed at the
+first review and ac2 is not applicable by ruling. The Goal is `Succeeded`.

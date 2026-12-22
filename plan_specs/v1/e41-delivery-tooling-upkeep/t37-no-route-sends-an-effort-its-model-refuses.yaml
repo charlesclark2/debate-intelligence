@@ -1,0 +1,92 @@
+# TASK v1-e41-t37-no-route-sends-an-effort-its-model-refuses - No route or prompt sends an effort to a model that refuses one
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t37-no-route-sends-an-effort-its-model-refuses
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "No route or prompt sends an effort to a model that refuses one"
+spec:
+  # Filed by the PM, 2026-12-21, from v1-e09-t29's follow-ups (its PM review of 2026-12-18). It
+  # belongs to E05's routing, but E05 ships in v1.2, so it joins the upkeep epic
+  # (plan_specs/README.md, Dependencies), as v1-e41-t34 and t35 did. P3: no prod route sets an
+  # effort today.
+  description: >-
+    Prod's first calls had one refusal: a probe at effort low on Claude Haiku 4.5, "This model
+    does not support the effort parameter". No committed route sends Haiku 4.5 an effort, but
+    nothing stops one: a line in a routing file would pass every test and then fail each call on
+    that route in production. Add a test that resolves every registered prompt, and its repair, on
+    config/model_routing.prod.yaml and config/model_routing.dev.yaml, class routes and prompt
+    routes alike, and fails when a call would carry an effort to a model recorded as refusing one.
+    The record is one small table in the tests of which routed models take an effort, each with
+    its source (the first-call records in docs/runbooks, or Anthropic's effort page); a routed
+    model missing from it fails too, so a new model is looked up before it is routed. Tests only:
+    the routing schema and the adapters do not change. Before the report and after any sync, run
+    the whole affected set to the end (hard_stop.py 600 affected_tests.py --run --slow).
+  priority: 3
+  constraints:
+    packages:
+      - packages/debate_core/tests
+    forbidden:
+      - "A live model call"
+      - "Changing a routing file or the routing schema"
+      - "An entry in the table with no source"
+  context:
+    - kind: TaskRef
+      name: v1-e05-t20-prod-routes-on-the-4x-models
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On fixture routing files, an effort on a class route or on a prompt route to Haiku 4.5
+        fails the check and names the file, route and model; so does a routed model the table does
+        not hold.
+    - id: ac2
+      description: >-
+        The committed prod and dev routing files pass for every registered prompt and its repair,
+        on a run that is shown to have checked each of them.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t37-no-route-sends-an-effort-its-model-refuses-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    A test over the committed routing files and every registered prompt that no resolved call
+    carries an effort its model refuses.
+  goalRef:
+    name: v1-e41-t37-no-route-sends-an-effort-its-model-refuses
+  graph:
+    nodes:
+      - id: no-route-sends-an-effort-its-model-refuses
+        kind: Task
+        name: Effort only where accepted
+        description: >-
+          A test over the committed routing files and every registered prompt that no resolved
+          call carries an effort its model refuses.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Effort route tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations/models, -k, effort]
+status:
+  phase: Pending

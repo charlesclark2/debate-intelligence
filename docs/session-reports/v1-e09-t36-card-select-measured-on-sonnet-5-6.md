@@ -32,13 +32,13 @@ reports are committed and pinned. ac1 to ac3 pass. The phase stays InProgress fo
 | ac2: a stop with `schema_enforcement_failed` or `max_tokens` goes to the repair and is never accepted | PASS | `test_stopped_card_select_answers.py`, 21 passed. **All 21 already passed on the adapter as it was**: they needed the new routing file and no code change. Accepting either stop reason fails 8 of them |
 | ac3: the operator's recordings, replayed, committed and pinned; the comparison with the rule in docs/data | PASS | Nine operator runs on 2026-12-22, each `exit=0`, held-out once per version. Eight replays printed `this replay reproduces the recording`, and the eight committed reports each reproduce with `--as-recorded`. Pinned in `test_card_span_runner.py` (red first: `1 failed, 99 passed`, the eight reports unlisted; then `221 passed` with the new rule test). The rule is in `docs/data/card-select-sonnet-5-6.md` |
 | ac4: the PM's ruling recorded; with no move, dev's files unchanged | NOT RUN | The ruling is the PM's. Dev's files are unchanged |
-| Node: `uv run pytest tests/evals/card_spans tests/scripts packages/debate_core/tests -k "card_span or routing or pricing or claude"` | PASS | NODEPASS |
+| Node: `uv run pytest tests/evals/card_spans tests/scripts packages/debate_core/tests -k "card_span or routing or pricing or claude"` | PASS | 784 passed in 45.92s |
 
 Other checks:
 
 | Check | Result |
 |---|---|
-AFFROW
+| The affected set, on the final code | Run as two commands side by side, so the 600-second limit cut neither. `hard_stop.py 600 affected_tests.py --run`: `9285 passed, 2 xfailed` over 295 files, exit 0 after 434 s. Its slow tests, through the same script's `run_slow_tests`: exit 0, passed. v1-e41-t38's race did not show |
 | `ruff format --check .`, `ruff check .` | clean |
 | `pyright` (whole project) | 0 errors |
 | `lint-imports` | 23 kept, 0 broken |
@@ -59,7 +59,7 @@ Read 2026-12-21. Nothing disagrees with the spec.
 | A structured answer can stop with `max_tokens` **before** it reaches the limit | `build-with-claude/structured-outputs/later-models` |
 | Another model answers only when the request asks for it, with `fallbacks` and a beta header | the refusals and fallback page |
 
-The `max_tokens` row matters in stage 2: cut-off answers have to be counted by stop reason, not by
+The `max_tokens` row matters to the comparison: cut-off answers have to be counted by stop reason, not by
 token count.
 
 ### Red runs and planted breaks

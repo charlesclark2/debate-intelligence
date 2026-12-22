@@ -61,7 +61,14 @@ OPERATOR_PROFILE: Final = "debate-dev-evidence"
 REMOVAL_PROFILE: Final = "debate-dev-evidence-removal"
 PREFIX: Final = "reports/tub/search/"
 POINTER: Final = f"{PREFIX}current.json"
-INDEX_FILES: Final = ("manifest.json", "search-index.sqlite", "search-index.sqlite.zst")
+INDEX_FILES: Final = (
+    "manifest.json",
+    "search-index-cards.sqlite",
+    "search-index-cards.sqlite.zst",
+    "search-index.sqlite",
+    "search-index.sqlite.zst",
+)
+"""Format 5's two halves, each with its compressed object, and the manifest (`v1-e39-t35`)."""
 
 WEEKS: Final = (
     (
@@ -227,6 +234,9 @@ def test_tub_index_build_writes_the_parsed_cards_into_one_directory_and_its_json
     sqlite_bytes = (directory / "search-index.sqlite").read_bytes()
     assert index_id == hashlib.sha256(sqlite_bytes).hexdigest()[:16]
     assert zstd.decompress((directory / "search-index.sqlite.zst").read_bytes()) == sqlite_bytes
+    card_bytes = (directory / "search-index-cards.sqlite").read_bytes()
+    assert zstd.decompress((directory / "search-index-cards.sqlite.zst").read_bytes()) == card_bytes
+    assert manifest["card_file"]["sha256"] == hashlib.sha256(card_bytes).hexdigest()
     assert (manifest["parser_version"], manifest["fingerprint_version"]) == (
         DebateDocxParser().parser_version,
         FINGERPRINT_VERSION,
@@ -267,19 +277,21 @@ def test_tub_index_publish_writes_the_index_then_current_json_and_newest_replace
     published = ok(run(installed_cli, "tub", "index", "publish", "--env", "dev", "--index", str(directory)))
 
     object_key = f"{PREFIX}{first_id}/search-index.sqlite.zst"
+    card_key = f"{PREFIX}{first_id}/search-index-cards.sqlite.zst"
     manifest_key = f"{PREFIX}{first_id}/manifest.json"
     assert set(published) == {"index_id", "written", "pointer", "replaced", "allowed_shrink"}
     assert published["index_id"] == first_id
-    assert published["written"] == [object_key, manifest_key, POINTER]
+    assert published["written"] == [object_key, card_key, manifest_key, POINTER]
     assert (published["replaced"], published["allowed_shrink"]) == (None, None)
     puts = [
         one.key
         for one in s3_stand_in.requests_since(mark)
         if one.operation == "PutObject" and one.key and one.key.startswith(PREFIX)
     ]
-    assert puts == [object_key, manifest_key, POINTER], "the pointer is written last, once"
-    assert set(current_versions(bucket)) == {object_key, manifest_key, POINTER}
+    assert puts == [object_key, card_key, manifest_key, POINTER], "the pointer is written last, once"
+    assert set(current_versions(bucket)) == {object_key, card_key, manifest_key, POINTER}
     assert body(bucket, object_key) == (directory / "search-index.sqlite.zst").read_bytes()
+    assert body(bucket, card_key) == (directory / "search-index-cards.sqlite.zst").read_bytes()
     assert body(bucket, manifest_key) == (directory / "manifest.json").read_bytes()
     pointer = json.loads(body(bucket, POINTER))
     assert pointer == published["pointer"]
@@ -289,6 +301,10 @@ def test_tub_index_publish_writes_the_index_then_current_json_and_newest_replace
         manifest_key,
     )
     assert pointer["object_sha256"] == hashlib.sha256(body(bucket, object_key)).hexdigest()
+    assert (pointer["card_object_key"], pointer["card_object_sha256"]) == (
+        card_key,
+        hashlib.sha256(body(bucket, card_key)).hexdigest(),
+    )
     assert lock_state(bucket) == "free", "the publish held the run lock and released it"
 
     second_id = build_week(installed_cli, tmp_path, 1)["manifest"]["index_id"]
@@ -320,11 +336,13 @@ def test_tub_index_prune_dry_run_deletes_nothing_and_execute_deletes_only_the_su
     current = listing(bucket) - superseded
     assert {key for key, _ in superseded} == {
         f"{PREFIX}{first['manifest']['index_id']}/search-index.sqlite.zst",
+        f"{PREFIX}{first['manifest']['index_id']}/search-index-cards.sqlite.zst",
         f"{PREFIX}{first['manifest']['index_id']}/manifest.json",
         POINTER,
     }
     assert {key for key, _ in current} == {
         f"{PREFIX}{current_id}/search-index.sqlite.zst",
+        f"{PREFIX}{current_id}/search-index-cards.sqlite.zst",
         f"{PREFIX}{current_id}/manifest.json",
         POINTER,
     }
@@ -342,11 +360,11 @@ def test_tub_index_prune_dry_run_deletes_nothing_and_execute_deletes_only_the_su
     )
     assert {(one["key"], one["version_id"]) for one in planned["delete"]} == superseded
     assert planned["counts"] == {
-        "versions": 3,
+        "versions": 4,
         "delete_markers": 0,
-        "keys": 3,
+        "keys": 4,
         "superseded_directories": 1,
-        "kept": 3,
+        "kept": 4,
     }
     assert listing(bucket) == superseded | current
     assert not [one for one in s3_stand_in.requests_since(mark) if one.operation.startswith("Delete")]
@@ -374,7 +392,7 @@ def test_tub_index_prune_dry_run_deletes_nothing_and_execute_deletes_only_the_su
     assert False in on_cloud_run_day, "a Wednesday in Chicago, and --execute did not refuse"
     assert wrong["error"]["code"] == "CONFIRMATION_MISMATCH", wrong
     data = ok(executed)
-    assert (data["applied"], data["deleted"], data["index_id"]) == (True, 3, current_id)
+    assert (data["applied"], data["deleted"], data["index_id"]) == (True, 4, current_id)
     assert listing(bucket) == current, "everything but the current index and the current current.json is gone"
     assert json.loads(body(bucket, POINTER))["index_id"] == current_id
     deletes = [one for one in s3_stand_in.requests_since(mark) if one.operation.startswith("Delete")]
@@ -385,4 +403,4 @@ def test_tub_index_prune_dry_run_deletes_nothing_and_execute_deletes_only_the_su
     assert lock_state(bucket) == "free", "the prune held the run lock and released it"
 
     again = ok(run(installed_cli, *prune, env=takedown))
-    assert (again["index_id"], again["delete"], again["counts"]["kept"]) == (current_id, [], 3)
+    assert (again["index_id"], again["delete"], again["counts"]["kept"]) == (current_id, [], 4)

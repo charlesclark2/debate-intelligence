@@ -1,0 +1,121 @@
+# TASK v1-e07-t36-a-crs-search-returns-its-reports - A CRS search returns its reports: the live detail is read, and a slow update does not empty the answer
+# Epic: E07 Discovery Provider Adapters | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e07-t36-a-crs-search-returns-its-reports
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+  annotations:
+    debate/title: "A CRS search returns its reports: the live detail is read, and a slow update does not empty the answer"
+spec:
+  # Filed by the PM, 2026-12-22, from the operator's live smoke of v1-e07-t12's provider that day: the
+  # key check and the refresh passed, the search returned nothing. P2 as v1-e07-t34, which waits on it:
+  # CRS reports for the LD military AI topic.
+  description: >-
+    The live smoke of 2026-12-22 found two faults in
+    packages/debate_core/src/debate_core/integrations/discovery/crs_reports.py. (1) The live
+    detail answer (`/crsreport/<id>`) has `currentVersion` and no `version`. detail_from_document
+    requires `version`, so every detail reads as "unreadable response", every hit is left out and
+    the search answers partial with 0 results. The fixtures follow the API's documentation, not
+    the live answer, so no test saw it. Read `currentVersion`, and still accept `version`. The live
+    type of `currentVersion` was not recorded: _whole_number takes an int only, so also accept a
+    string of digits. The list's items do carry `version` (the refresh read them). Check both
+    places that compare a cached detail's version with the list's (the topics match, which wants
+    them equal, and _detail_for, which wants the detail's at least the entry's), and say in the
+    report what happens when the two numbers differ for one product: a detail must not be asked
+    for again on every search, nor its topics silently never matched. (2) The updates request
+    (`fromDateTime`) took 11.19 s the first time and 0.31 s and 0.33 s after, and
+    providers.timeout_seconds is 10. An update that fails or times out fails every query of the
+    search, though a catalog refreshed that day is on disk. Proposal first, for the PM's ruling
+    before any code: search the held catalog instead and mark the answer partial, with a note that
+    says the updates could not be read and the date the catalog is current to. The proposal says
+    how long the update may take so that matching and the details still fit inside the provider's
+    own limit, which failures fall back (a timeout, a 5xx, a 429, a refused key) and which do not,
+    what a 429 on the update means for the details, and that `updated_through` stays where it was,
+    so the next search asks for the same updates. (3) The docs say about 95 pages and the operator
+    block about 23,000 reports; the refresh of 2026-12-22 read 58 pages and 14,329. Correct
+    packages/debate_cli/README.md, the docstring of debate_cli/commands/crs.py and the module's own;
+    past session reports stay as written. The report carries the operator's block for the search,
+    with the key read from ~/.debate-research/dev.env, where it is, not from the checkout's .env.
+    Before the report and after any sync, run the whole affected set to the end (hard_stop.py 600
+    affected_tests.py --run --slow).
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.integrations
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+    forbidden:
+      - "A live request in a test"
+      - "A congress.gov web page fetched or stored"
+      - "crs enabled in a profile (v1-e07-t34)"
+      - "A key written into the repository, a log line or the report"
+      - "providers.timeout_seconds raised for every provider"
+  context:
+    - kind: TaskRef
+      name: v1-e07-t12-gao-and-crs-reports
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A detail shaped like the live answer (keys authors, contentType, currentVersion, formats, id,
+        publishDate, relatedMaterials, status, summary, title, topics, updateDate, url, and no
+        version) gives its result with its PDF, from a fixture with invented text; one with
+        `version` still does; and a cached detail is judged against the list's version as the
+        report says. By tests shown failing first.
+    - id: ac2
+      description: >-
+        The PM has ruled on the proposal for an update that fails or times out, and the ruled
+        behaviour is built: with a catalog on disk the search answers from it, partial and with
+        the note, within the provider's time limit, and the catalog's date does not move. By tests on
+        virtual time or a fake transport, shown failing first.
+    - id: ac3
+      description: >-
+        The CLI's README and the two docstrings give the measured 58 pages and 14,329 reports, with
+        the date, and say what a search does when the update cannot be read.
+    - id: ac4
+      description: >-
+        The operator reruns the search of v1-e07-t12's follow-up 3 on dev: results above 0, each url a
+        congress.gov PDF, and no "unreadable response" among the reasons (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e07-t36-a-crs-search-returns-its-reports-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+spec:
+  description: >-
+    A CRS search reads the live detail answer, and answers from its held catalog when the update
+    cannot be read.
+  goalRef:
+    name: v1-e07-t36-a-crs-search-returns-its-reports
+  graph:
+    nodes:
+      - id: a-crs-search-returns-its-reports
+        kind: Task
+        name: A CRS search returns its reports
+        description: >-
+          A CRS search reads the live detail answer, and answers from its held catalog when the
+          update cannot be read.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: CRS tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, crs]
+status:
+  phase: Pending

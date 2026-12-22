@@ -155,3 +155,27 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 **Reviewed by / date:** PM (Claude), 2026-12-21
 
 **Notes:** Accepted for a partial merge. ac1 PASS, red first. ac2 PASS but for two docstrings in search_index_refresh.py, left on purpose: the brief limited that file to the warning's sentence, and v1-e39-t35 rewrites both, so ac2 closes when t35 merges. ac3 (dev's apply, before 2027-01-20) and ac4 (prod, at the next promotion) are the operator's, so the Goal stays InProgress. The PM recomputed the storage working and the added cost; they match. The Arm price is unconfirmed, and at about $0.002 a month it changes nothing. ADR-0019 (g)'s amendment and season_indexes.py's docstring are accepted. The affected set stopped at 600 seconds on a loaded machine and was finished in pieces with no failure; the PR's ci is the whole run and must be green before the merge. origin/dev has moved by #1077 and #1078, which hold plan specs and one session report only. So after the sync, by PM ruling, the session runs the spec checks, the docs checks, the Terraform checks and the warning's test, not the whole affected set again. v1-e39-t35's format 5 deploy waits for ac3's apply, and its docstring must not call 4,096 MB today's figure once that apply is done.
+
+## Operator records (recorded by the PM, 2026-12-22)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+Dev's plan, apply and read-back, about 01:25 CT on 2026-12-22.
+
+| Step | Result | Record |
+|---|---|---|
+| Dev's plan | read by the PM before the apply | 0 to add, 1 to change, 0 to destroy; `ephemeral_storage` on the pilot function the only change |
+| Dev's apply | done | 0 added, 1 changed, 0 destroyed |
+| The read-back | done | `10240 2048 30 Successful`, then `10` |
+| The searches | loads seen, results not stated | Index `ff205f4a3c8344b2` loaded in 10.05 s (1,349,345,280 bytes) and `hspolicy25`'s `823a47c2588567f0` in 6.56 s (878,616,576 bytes) |
+
+Each load line's directory held that index alone, so the two were in separate environments. The log
+does not show one environment holding both, which ac3 does not ask for.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac3: dev's plan, apply, read-back and a search | not run | PARTLY MET | The plan, the apply and 10,240 MB are recorded. A load follows a request, but the operator did not say what the pages showed, so *a search returns results* waits for one line from the operator |
+| ac4: prod's plan and read-back | not run | not run | With the next promotion |
+
+The Goal stays `InProgress`: ac3's last clause, ac2's two docstrings that `v1-e39-t35` rewrites, and
+ac4.

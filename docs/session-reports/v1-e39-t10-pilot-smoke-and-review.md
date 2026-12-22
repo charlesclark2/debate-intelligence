@@ -378,3 +378,17 @@ section is not a review. The promotion's whole record is in
 
 The table in `docs/data/evidence-search-pilot.md` still shows item 6 open: that file is outside
 `v1-e09-t29`'s packages. The Goal stays `InProgress`.
+
+## Operator records (recorded by the PM, 2026-12-22)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Step | Result | Record |
+|---|---|---|
+| Promotion item 7: prod's parsed store current | done, 2026-12-22 | `v1-e40-t16`'s hand publish: `2026.11.03-docx-9`, four stores, 30,311 objects, 0 failed |
+| Promotion item 8: prod's first index | done, 2026-12-22 | `ff205f4a3c8344b2`, format 3, equal to dev's; published straight after prod's function was deployed at `docx-9` |
+
+The task's one open prerequisite is `v1-e39-t33` (the first search's wait, measured on dev after the
+2026-12-23 run). Items 9 to 12 of the promotion list are still to do before the beta, and item 10 can
+now run, since prod holds `docx-9`. `docs/data/evidence-search-pilot.md` is ticked for items 6, 7 and
+8. The Goal stays `InProgress`.

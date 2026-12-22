@@ -10,17 +10,30 @@
 
 ## Summary
 
-The proposal is below, measured on dev's current index (`ff205f4a3c8344b2`, 1,349,345,280 SQLite bytes,
-fetched again on 2026-12-21, both digests matching). **No search result changes in the recommended
-option, and no integrity check is dropped.** Threads alone buy about two to four weeks. A smaller index of
-the same content, proved to answer every search, card and occurrence exactly as today's, takes the wait
-with the cold start from an estimated 7.60 s to 6.41 s. Splitting that index into a search half, loaded
-by the first search, and a card half, loaded by the first card page, with the large columns compressed
-row by row, takes it to 4.96 s. That last option crosses 8 s at about 3.12 GB of today's layout, around
-the end of June 2027 at 64 MB a week. **Two things the PM should see first:** the function's `/tmp`
-fills before the wait crosses 8 s, at about 1.70 GB (around 2027-01-24) once an earlier season's index
-is held beside a swap ([Q6](#questions-for-the-pm)). And the smallest layouts' estimates need the bucket
-to deliver about 150 MB/s, which no round has measured yet ([Q3](#questions-for-the-pm)).
+**PARTIAL: built, proved and documented; ac3 waits for the operator after the merge, so the Goal stays
+InProgress.**
+
+The PM ruled on the proposal on 2026-12-21: format 5 with a search half and a card half (Q2 A), no threads
+(Q4 A), the card half loaded on demand (Q5 A). It is built test-first: 52 tests failed against the skeleton
+first, and all 21 planted breaks in the integrity checks are caught. The two halves carry one index id and
+are published, swapped and pruned as a pair. Each object keeps its sha256 on the function and both
+digests at publish. A missing or failed card half refuses only a card page, copy or download, never a
+search. The suppression list and the shrink guard act on the whole index, and the function reads formats
+1 to 5.
+
+**On dev's index** (`ff205f4a3c8344b2`, 2026-12-22), the finished code's proof answered all 798
+searches, 81,944 cards and 678,171 occurrences exactly as the published file does. The search half
+measures 528 MB of SQLite (360.6 MB zstd), the card half 107 MB (49.8 MB). By `v1-e39-t33`'s estimate the
+first search's wait with the cold start goes from 7.60 s to about **5.02 s**, and crosses 8 s at
+**3.057 GB** of today's layout, around **2027-06-21** at 64 MB a week. That is past Q1's 3.04 GB
+(2027-06-20), so the PM's condition for returning to threads first is not met, but the margin is one day
+and 0.03 s ([the measurement](#format-5-measured-on-devs-index-2026-12-22)). Only ac3, dev's format 5
+round after the deploys, measures the wait itself.
+
+**Before format 5 is deployed to an environment** (the runbook's "Moving the index to format 5"):
+`v1-e39-t37`'s apply there, because SQLITE_BYTES_WARNING's 2.8 GB relies on 10,240 MB of storage.
+Wednesday 2026-12-23's format 4 round and the Q3 gate as the PM ruled it. Then the function, then the run
+image. GZIP_BYTES_WARNING is untouched (`v1-e39-t36`). No deploy, push or PR by the session.
 
 ## Proposal (before building)
 
@@ -1130,8 +1143,12 @@ deleted in the same sitting at **2026-12-22T06:05:05Z**, after the proof had exi
   occurrences keep their provenance, and none has an OpenEv id, so no camp card's page can link to OpenEv.
   Format 3 added the column; either the build is not given the ids, or the camp store has none. Worth a
   look before format 5 copies the column into `sources`.
-* **`/tmp` with an earlier season held** fills at about 1.70 GB of today's layout (Q6), before format 5 can
-  ship. If the PM takes Q6 (A), it is a task of its own: ADR-0019 (a) 1 and one Terraform value.
+* **`/tmp` with an earlier season held** fills at about 1.70 GB of today's layout (Q6): filed by the PM as
+  `v1-e39-t37` (ephemeral storage 4,096 → 10,240 MB). Format 5's deploy to an environment waits for its
+  apply there; SQLITE_BYTES_WARNING's 2.8 GB relies on it.
+* **Dev's format 5 round (ac3)** decides Q4: if it measures over 8 s with the cold start, or the index
+  grows at 80 MB a week (the crossing would then be 2027-05-15), threads come back to the PM. At the
+  measured 5% they move the crossing to 3.22 GB (2027-07-09).
 
 ## PM review
 

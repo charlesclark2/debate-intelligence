@@ -6,23 +6,24 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t36-card-select-measured-on-sonnet-5-6` |
-| Session status | PARTIAL (measured and compared; waiting for the PM's ruling, ac4) |
+| Session status | COMPLETE |
 
 ## Summary
 
-**Neither card.select version meets dev's rule on Sonnet 5.6, so dev stays on Sonnet 5.5 unless the PM rules
-otherwise.** On the 10 held-out cards, selection F1 changes by -0.001 for 1.2.0 (dev's version) and by -0.014 for
+**Neither card.select version meets dev's rule on Sonnet 5.6, and the PM ruled that dev does not move.** On the 10 held-out cards, selection F1 changes by -0.001 for 1.2.0 (dev's version) and by -0.014 for
 1.4.0; the rule asks for an improvement. Sonnet 5.6 refused no held-out card, misquoted nothing, and costs about a
 quarter more for selection at high effort. The full comparison is in
 [`docs/data/card-select-sonnet-5-6.md`](../data/card-select-sonnet-5-6.md). All eight recordings replay, and their
-reports are committed and pinned. ac1 to ac3 pass. The phase stays InProgress for ac4 alone, the PM's
-[ruling](#for-the-pm-the-ruling-ac4-needs). Dev's and prod's files are unchanged, and no session made a model call.
+reports are committed and pinned. All four criteria pass, and the
+[ruling](#the-pms-ruling-2026-12-22-ac4) is recorded. The Goal is Succeeded. The new Sonnet 5.5 sample scored below
+v1-e09-t16's for the same configuration, and [the reason](#why-120-on-sonnet-55-scored-0658-on-2026-12-15-and-0570-here)
+is one card answered differently. Dev's and prod's files are unchanged, and no session made a model call.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| The spec's one node (price, route, record, compare, rule) | PARTIAL | Its acceptance command passes, and the recordings and comparison are done. The ruling is open. |
+| The spec's one node (price, route, record, compare, rule) | DONE | Its acceptance command passes; recorded, compared and ruled. |
 
 ## Acceptance criteria
 
@@ -31,7 +32,7 @@ reports are committed and pinned. ac1 to ac3 pass. The phase stays InProgress fo
 | ac1: priced; the candidate file sends card.select and its repair to Sonnet 5.6 at a named effort, every other call where dev sends it; red first; dev and prod unchanged | PASS | Red first: 7 cases failed for want of the price, the file and the refusal ([the runs](#red-runs-and-planted-breaks)). They pass now: 3 in `test_routing_policy.py`, 1 in `test_usage.py`, 1 in `test_run_card_span_eval_claude_routes.py`, 2 in `test_card_span_runner.py`. `git diff --stat origin/dev -- config/model_routing.dev.yaml config/model_routing.prod.yaml config/promoted.yaml config/eval_thresholds.yaml config/profiles` prints nothing |
 | ac2: a stop with `schema_enforcement_failed` or `max_tokens` goes to the repair and is never accepted | PASS | `test_stopped_card_select_answers.py`, 21 passed. **All 21 already passed on the adapter as it was**: they needed the new routing file and no code change. Accepting either stop reason fails 8 of them |
 | ac3: the operator's recordings, replayed, committed and pinned; the comparison with the rule in docs/data | PASS | Nine operator runs on 2026-12-22, each `exit=0`, held-out once per version. Eight replays printed `this replay reproduces the recording`, and the eight committed reports each reproduce with `--as-recorded`. Pinned in `test_card_span_runner.py` (red first: `1 failed, 99 passed`, the eight reports unlisted; then `221 passed` with the new rule test). The rule is in `docs/data/card-select-sonnet-5-6.md` |
-| ac4: the PM's ruling recorded; with no move, dev's files unchanged | NOT RUN | The ruling is the PM's. Dev's files are unchanged |
+| ac4: the PM's ruling recorded; with no move, dev's files unchanged | PASS | [The ruling](#the-pms-ruling-2026-12-22-ac4), no move. `git diff --stat origin/dev -- config/model_routing.dev.yaml config/profiles packages/debate_core/tests/integrations/models/test_dev_routing.py` prints nothing |
 | Node: `uv run pytest tests/evals/card_spans tests/scripts packages/debate_core/tests -k "card_span or routing or pricing or claude"` | PASS | 784 passed in 45.92s |
 
 Other checks:
@@ -145,14 +146,68 @@ The operator ran blocks 7 to 9 the same day, for $2.32; the day's recordings cam
 1.2.0's gain on dev (+0.095) did not carry to held-out. One sample per arm on 10 cards cannot rule out a small gain:
 recordings of one configuration differ by up to 0.11 on these cards.
 
-## For the PM: the ruling ac4 needs
+## Why 1.2.0 on Sonnet 5.5 scored 0.658 on 2026-12-15 and 0.570 here
 
-**Recommended: no move.** Keep dev's card.select on Sonnet 5.5 at high. Neither version improves on held-out, so the
-rule leaves nothing to weigh, and Sonnet 5.6 costs more. With that ruling dev's files stay as they are, and this
-session records it and sets the phase to Succeeded.
+card.select 1.2.0 on Sonnet 5.5 at high scored 0.658 on held-out in v1-e09-t16
+([card-span-select-candidates.md](../data/card-span-select-candidates.md)) and 0.570 in this task's sample 4. **The drop is different answers to
+the same requests, and one card, `ld-011`, makes most of it.** Neither the cut edges nor refusals caused it.
 
-**Also for the PM to know:** v1-e09-t16 made dev's 1.2.0 provisional, to be reverted if the next dev recordings put
-its held-out selection F1 below the hybrid's 0.568758. This task's Sonnet 5.5 sample scores 0.569555, just above it.
+| Held-out card | 2026-12-15 (v1-e09-t16) | 2026-12-22 (sample 4) | Difference |
+|---|---|---|---|
+| `ld-011` | 0.772 | 0.000 | -0.772 |
+| `pf-021` | 0.171 | 0.090 | -0.081 |
+| `pf-014` | 1.000 | 0.922 | -0.078 |
+| `ld-015` | 0.645 | 0.692 | +0.047 |
+| the other six | as before | as before | 0.000 |
+| **Mean of the 10** | **0.658** | **0.570** | **-0.088** |
+
+**Measured,** from the committed reports and by scoring the recorded card.select answers again offline:
+
+| What could have changed | Its part of the -0.088 | How it was measured |
+|---|---|---|
+| v1-e09-t25's cut edges | **+0.025** | Each sample's answers scored with the move off and on. It moves none of the 2026-12-15 cuts. In sample 4 it moves one, `policy-005`, by +0.252; without it sample 4 would be 0.544 |
+| card.markup refusals | **0** | No held-out card was refused in either sample |
+| Different card.select answers | **-0.114** | What is left: both samples with the move off, 0.658 and 0.544. `ld-011` alone is -0.077 |
+
+* **The requests were the same.** For all 10 cards the recorded request, the prompt's text, the model, the effort and
+  the billed input tokens are equal in the two samples.
+* **`ld-011` has two answers that recur.** The coach's passage was cut on 2026-12-15 and in v1-e09-t17's samples 2 and
+  3; a passage that shares nothing with it was cut in v1-e09-t17's sample 1 and in sample 4.
+
+**Inferred:** that the answers differ by sampling, the model's own variation from call to call. The same requests and
+`ld-011`'s wrong answer already appearing on 2026-12-17 both point to it. A change to the model on Anthropic's side
+between the two days cannot be ruled out from recordings.
+
+**What it means for the rule.** The one new sample is a low draw for 1.2.0, not a high one. With the move on, its five
+recordings score 0.658, 0.550, 0.628, 0.648 and 0.570, a mean of 0.611, and Sonnet 5.6's single 0.569 is 0.042 below
+that. So a luckier baseline would not have helped Sonnet 5.6. This is a check, not the ruled comparison.
+
+## Held-out cards refused, by arm
+
+| card.select | Model, at high | Sample | Refused of 10 | Which |
+|---|---|---|---|---|
+| 1.2.0 | Sonnet 5.5 | 2026-12-15 (v1-e09-t16) | 0 | none |
+| 1.2.0 | Sonnet 5.5 | v1-e09-t17's 1, 2 and 3 | 0, 0, 0 | none |
+| 1.2.0 | Sonnet 5.5 | 4, **the ruled baseline** | 0 | none |
+| 1.2.0 | Sonnet 5.6 | the one recording | 0 | none |
+| 1.4.0 | Sonnet 5.5 | v1-e09-t17's 1, 2 and 3, **the ruled baseline** | 1, 0, 0 | `pf-001`, in sample 1 |
+| 1.4.0 | Sonnet 5.6 | the one recording | 0 | none |
+
+`pf-001`'s refusal was card.markup's; its selection, scored alone, is 0.742. Counting it would raise the 1.4.0 baseline
+from 0.563 to 0.588 and put Sonnet 5.6 0.038 below it instead of 0.014. The result is the same.
+
+## The PM's ruling (2026-12-22, ac4)
+
+* **Q1, A: dev's card.select route does not move.** It stays on Sonnet 5.5 at effort high. Neither version meets the
+  rule, and Sonnet 5.6 costs more. Dev's and prod's files stay unchanged.
+* **Q2, A: the PM files an E09 follow-up** in the next PM batch: also score the selection of a card that card.markup
+  refused. It is not built here.
+* **Dev keeps 1.2.0.** Its provisional revert is not triggered: 0.569555 is not below the hybrid's 0.568758.
+* **Before closing,** the PM asked for the two sections above, from the committed reports and existing cassettes only.
+
+**One fact found after that ruling:** sample 4's 0.569555 includes v1-e09-t25's cut edges, which dev runs. Without them
+it is 0.544. The hybrid's figure is the same either way, since none of its cuts move. So today's code is compared with
+today's code and the trigger holds, by 0.0008 on one sample. 1.2.0's five samples average 0.611.
 
 ## Files changed
 
@@ -524,7 +579,7 @@ would build its router.
 
 * **card.markup's failed repairs decide some selection scores.** Every repair and refusal here was card.markup's on
   Sonnet 4.6, and a refused card scores 0 for selection. A comparison that also scores the selection of a refused card
-  would keep that noise out of a card.select measurement. This belongs to E09, if the PM wants it.
+  would keep that noise out of a card.select measurement. The PM files it in E09 (Q2).
 
 ## PM review
 

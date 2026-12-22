@@ -37,11 +37,12 @@ following applies:
 * It carries a zone id (`fe80::1%eth0`). Only a link-scoped address has one.
 
 An IPv4-mapped (`::ffff:0:0/96`) or NAT64 (`64:ff9b::/96`) address is judged by the IPv4 address
-inside it. `is_global` calls `64:ff9b::7f00:1`, which is 127.0.0.1, global. Everything else comes from
-`is_global` as Python 3.12 implements the IANA registries: loopback, private, link-local (instance
-metadata included), shared address space, this-host, reserved, documentation, benchmarking, unique
-local, 6to4 and Teredo. `tests/integrations/test_public_addresses.py` pins each range by hand, so a
-Python release that changes the stdlib's table shows up as a failing row.
+inside it. `is_global` calls `64:ff9b::7f00:1`, which is 127.0.0.1, global. Everything else comes
+from `is_global` as the interpreter that `requires-python` names implements the IANA registries:
+loopback, private, link-local (instance metadata included), shared address space, this-host,
+reserved, documentation, benchmarking, unique local, 6to4 and Teredo.
+`tests/integrations/test_public_addresses.py` pins each range by hand, so a Python release that
+changes the stdlib's table shows up as a failing row.
 """
 
 from __future__ import annotations

@@ -263,6 +263,23 @@ results after the sync:**
 * **The fake network's concurrency hold has a 5-second safety limit.** If the two fetches ever
   stopped overlapping, the test would fail at that limit rather than hang.
 
+## CI failure on the pull request, and its fix
+
+The PR's `ci` failed in `test (1)` on one test:
+`tests/architecture/test_single_interpreter_source.py::test_no_python_version_is_named_outside_the_one_declaration`
+(`1 failed, 2765 passed, 1 skipped`). The new module's docstring said "`is_global` as Python 3.12
+implements the IANA registries" (`public_addresses.py`, line 41). It now says "as the interpreter
+that `requires-python` names implements". That was the only mention the test found. It failed locally
+the same way before the fix (`1 failed, 54 passed`) and passes after it.
+
+**Why the session missed it.** `tests/architecture/` is on `scripts/affected_tests.py`'s always-run
+list. Because this branch changes `pyproject.toml`, the script refused to run any selection, and the
+named batches above did not include the always-run list. After the fix, the whole always-run list
+ran to the end, slow tests included:
+`hard_stop.py 115 pytest tests/architecture tests/specs packages/debate_cli/tests/test_app.py packages/debate_cli/tests/test_help_rendering.py packages/debate_cli/tests/test_container_factories.py -m "not live"`
+→ `392 passed in 30.88s`. Also rerun: `tests/architecture` with both new-test files (`474 passed`),
+`ruff format --check` and `ruff check` on the file (clean), and `pyright` on it (0 errors).
+
 ## Operator follow-ups
 
 None. The PR's `ci` runs the whole selection, which `pyproject.toml` and `uv.lock` select (Q2).

@@ -20,6 +20,14 @@ from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobE
 from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import Session
+from debate_core.domain import Card, VerificationStatus
+from debate_core.evidence.manifest import (
+    MANIFEST_VERSION,
+    CardManifest,
+    SnapshotReference,
+    serialize_manifest,
+)
+from debate_core.testing.builders import build_card, build_source_snapshot
 from debate_core.testing.fakes.cut_jobs import (
     InMemoryCutJobStore,
     InMemoryCutResultStore,
@@ -374,6 +382,38 @@ def test_a_cut_jobs_status_follows_it_to_its_end(cutting: OpenCutting) -> None:
     assert (ended["state"], ended["failure"]) == ("FAILED", "NO_ARTICLE_FOUND")
     assert ended["message"]
     assert SENTENCE not in json.dumps(ended)
+
+
+@pytest.mark.parametrize("verified", [True, False])
+def test_a_finished_cut_jobs_status_carries_its_card_only_when_it_is_verified(
+    cutting: OpenCutting, verified: bool
+) -> None:
+    job_id = cutting.submit(cutting.student("debater.one")).json()["job"]
+    card = build_card(
+        verification_status=VerificationStatus.VERIFIED if verified else VerificationStatus.UNVERIFIED
+    )
+    manifest = serialize_manifest(
+        CardManifest(
+            manifest_version=MANIFEST_VERSION,
+            generated_at=cutting.world.clock(),
+            cards=(card,),
+            snapshots=(SnapshotReference.of(build_source_snapshot()),),
+        )
+    )
+    cutting.results.write(job_id, manifest=manifest, document=b"PK")
+    cutting.jobs.claim(job_id, claim_id="a-claim", now=cutting.world.clock())
+    end = CutJobEnd(at=cutting.world.clock(), cost=CutCost(1))
+    cutting.jobs.finish(job_id, claim_id="a-claim", end=end)
+
+    answer = cutting.world.browser.get(f"/cut/{job_id}/status").json()
+
+    if verified:
+        assert answer["state"] == "DONE"
+        assert Card.model_validate(answer["card"]) == card
+    else:
+        assert (answer["state"], answer["failure"]) == ("FAILED", CutFailure.RESULT_MISSING.value)
+        assert "card" not in answer
+        assert card.evidence_text not in json.dumps(answer)
 
 
 @pytest.mark.parametrize("reader", ["student", "coach"])

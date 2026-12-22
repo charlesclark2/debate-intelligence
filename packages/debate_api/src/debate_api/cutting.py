@@ -1,8 +1,8 @@
 """The cut job's two routes: ask for a card, and see how the job is doing (`v1-e42-t02`, ADR-0021 (1)).
 
 `POST /cut` starts a job and answers `202` with its id. `GET /cut/{job_id}/status` answers with its state,
-for the student who asked for it and nobody else. The pages that call them, and the finished card's own, are
-`v1-e42-t04`'s.
+and with why it failed or its verified card, for the student who asked for it and nobody else. The pages
+that call them, and the finished card's own, are `v1-e42-t04`'s.
 
 **Closed until `v1-e42-t03`.** `PilotServices.cutting` is None in every function: no composition root
 builds it. While it is None, the gate (:mod:`debate_api.access`) answers every path under `/cut` as a page
@@ -77,7 +77,10 @@ async def start_cut(request: Request) -> JSONResponse:
 
 
 def cut_status(request: Request, job_id: str) -> JSONResponse:
-    """The job's state. Someone else's job, an expired one and an id nobody has answer alike."""
+    """The job's state, and its card once it is done.
+
+    Someone else's job, an expired one and an id nobody has answer alike.
+    """
     try:
         job = _open(request).jobs.view(job_id, subject=_session(request).subject)
     except StoreError:
@@ -85,13 +88,15 @@ def cut_status(request: Request, job_id: str) -> JSONResponse:
     return not_found() if job is None else JSONResponse(_as_answer(job))
 
 
-def _as_answer(job: CutJobView) -> dict[str, str]:
-    answer = {"job": job.job_id, "state": job.state.value, "input": job.input.value}
+def _as_answer(job: CutJobView) -> dict[str, object]:
+    answer: dict[str, object] = {"job": job.job_id, "state": job.state.value, "input": job.input.value}
     if job.stage is not None:
         answer["stage"] = job.stage.value
     if job.failure is not None:
         answer["failure"] = job.failure.value
         answer["message"] = failure_message(job.failure)
+    if job.card is not None:
+        answer["card"] = job.card.model_dump(mode="json")
     return answer
 
 

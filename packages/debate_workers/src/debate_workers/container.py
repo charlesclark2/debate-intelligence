@@ -23,7 +23,7 @@ import asyncio
 import logging
 import tempfile
 import uuid
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -132,10 +132,16 @@ class WorkerSeams:
     logs: Any = None
     ssm: Any = None
     article_transport: Any = None
+    resolver: Any = None
+    """What looks a link's host up, and `network_backend` what connects to it, both beneath the fetcher's
+    address check. With `article_transport` None, the fetcher is the one the function runs."""
+    network_backend: Any = None
     crossref_transport: Any = None
     discovery_transport: Any = None
     bedrock: Callable[[PromptRegistry], RealRouterFactory] = field(default=bedrock_router_factory)
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
+    sleep: Callable[[float], Awaitable[None]] = field(default=asyncio.sleep)
+    """How the article fetcher waits between two requests to one host."""
 
 
 class _Clock:
@@ -231,7 +237,13 @@ class CutWorker:
             blobs=FsSnapshotStore(settings.storage.data_dir), clock=clock, id_generator=ids
         )
         fetcher = HttpArticleFetcher(
-            settings.http, version=self._version, clock=clock, transport=self._seams.article_transport
+            settings.http,
+            version=self._version,
+            clock=clock,
+            sleep=self._seams.sleep,
+            transport=self._seams.article_transport,
+            resolver=self._seams.resolver,
+            network_backend=self._seams.network_backend,
         )
         dois = crossref_doi_client(
             settings.http,

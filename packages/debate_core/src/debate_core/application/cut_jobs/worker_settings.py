@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Final
 
-from pydantic import SecretStr, ValidationError
+from pydantic import BaseModel, SecretStr, ValidationError
 
 from debate_core.application.settings import (
     ConfigurationError,
@@ -78,18 +78,14 @@ def load_cut_worker_settings(
         unknown = sorted(written.keys() - _SECTIONS)
         if unknown:
             raise _refused(unknown[0], "is not a section of this file")
-        http = HttpSettings.model_validate(written.get("http", {}))
-        providers = ProviderSettings.model_validate(written.get("providers", {}))
-        models = ModelSettings.model_validate(_anchored(written.get("models", {}), root))
+        http = _section(HttpSettings, "http", written.get("http", {}))
+        providers = _section(ProviderSettings, "providers", written.get("providers", {}))
+        models = _section(ModelSettings, "models", _anchored(written.get("models", {}), root))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         raise ConfigurationError(
             f"the cut worker's settings file did not read: {type(error).__name__}",
             field=str(CUT_WORKER_SETTINGS_PATH),
         ) from error
-    except ValidationError as error:
-        # Pydantic's own message quotes the value it refused, which could be a key somebody pasted.
-        where = ".".join(str(part) for part in error.errors()[0]["loc"])
-        raise _refused(where, "has a value the setting does not take") from None
     _check_links(http)
     _check_providers(providers)
     _check_models(models)
@@ -103,6 +99,15 @@ def load_cut_worker_settings(
         providers=keyed,
         models=models,
     )
+
+
+def _section[SectionT: BaseModel](section: type[SectionT], name: str, values: Mapping[str, Any]) -> SectionT:
+    try:
+        return section.model_validate(values)
+    except ValidationError as error:
+        # Pydantic's own message quotes the value it refused, which could be a key somebody pasted.
+        where = ".".join((name, *(str(part) for part in error.errors()[0]["loc"])))
+        raise _refused(where, "has a value the setting does not take") from None
 
 
 def _anchored(models: Mapping[str, Any], root: Path) -> dict[str, Any]:

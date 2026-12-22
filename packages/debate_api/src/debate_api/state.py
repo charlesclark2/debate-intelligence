@@ -4,7 +4,8 @@
 configuration, the cookie keys, the two sign-in use cases, the search index holder (`v1-e39-t06`),
 the access audit (`v1-e39-t07`), the card download (`v1-e39-t08`), the landscape bundles
 (`v1-e39-t17`), each camp's OpenEv word for the card page's camp link (`v1-e39-t28`), the clock, and
-the backfile seasons' indexes (`v1-e39-t18`), none unless the composition root offers some.
+the backfile seasons' indexes (`v1-e39-t18`), none unless the composition root offers some, and web
+cutting (`v1-e42-t02`), which no composition root offers before `v1-e42-t03`.
 `debate_api.container` builds it from the function's environment; a test builds it from fakes.
 :class:`PilotState` adds what the app derives from it once, and lives on `app.state.pilot` for the
 gate and the routes.
@@ -15,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from fastapi import Request, Response
 
@@ -50,6 +51,9 @@ from debate_core.application.tub.sessions import (
 )
 from debate_core.application.tub.sign_in import SignInService
 
+if TYPE_CHECKING:
+    from debate_api.cutting import Cutting
+
 __all__ = ["PilotServices", "PilotState", "pilot_state"]
 
 
@@ -68,6 +72,8 @@ class PilotServices:
     clock: Callable[[], datetime]
     seasons: SeasonIndexes = field(default_factory=SeasonIndexes.none)
     """The backfile seasons' own indexes, one held at a time; `search_index` never reaches them."""
+    cutting: Cutting | None = None
+    """Web cutting, or None while it is closed: then no path under `/cut` exists for anyone."""
 
 
 @dataclass(frozen=True, slots=True)

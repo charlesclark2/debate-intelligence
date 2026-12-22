@@ -11,6 +11,7 @@ import json
 import logging
 import threading
 from collections.abc import Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import Any, cast
 
@@ -108,23 +109,47 @@ def test_a_cut_job_is_one_item_with_its_expiry_seven_days_on(
     }
 
 
+class OneRequestAtATime:
+    """A DynamoDB client whose requests are each whole, as the service's are for one item, and whose callers
+    all finish their first request before any sends a second.
+
+    moto checks a condition and then writes, with nothing held between, so two threads can both pass. The
+    lock gives it the service's rule. The barrier is the worst order for a claim made of two requests.
+    """
+
+    def __init__(self, client: Any, callers: int) -> None:
+        self._client = client
+        self._whole = threading.Lock()
+        self._first_done = threading.Barrier(callers, timeout=30)
+        self._asked = threading.local()
+
+    def __getattr__(self, name: str) -> Any:
+        def ask(**request: Any) -> Any:
+            first = not hasattr(self._asked, "before")
+            self._asked.before = True
+            try:
+                with self._whole:
+                    return getattr(self._client, name)(**request)
+            finally:
+                if first:
+                    self._first_done.wait()
+
+        return ask
+
+
 def test_two_deliveries_at_once_give_the_cut_job_to_one(dynamodb_store: DynamoDbCutJobStore) -> None:
     dynamodb_store.create(a_cut_job())
-    start = threading.Barrier(4)
-    claimed: list[str] = []
+    deliveries = 4
+    client = cast(Any, OneRequestAtATime(build_dynamodb_client(region=REGION), deliveries))
+    store = DynamoDbCutJobStore(client, table=TABLE)
 
-    def deliver(claim_id: str) -> None:
-        start.wait()
-        if dynamodb_store.claim(JOB_ID, claim_id=claim_id, now=CREATED_AT) is not None:
-            claimed.append(claim_id)
+    def deliver(number: int) -> bool:
+        return store.claim(JOB_ID, claim_id=f"claim-{number}", now=CREATED_AT) is not None
 
-    workers = [threading.Thread(target=deliver, args=(f"claim-{number}",)) for number in range(4)]
-    for worker in workers:
-        worker.start()
-    for worker in workers:
-        worker.join()
+    with ThreadPoolExecutor(deliveries) as workers:
+        claimed = list(workers.map(deliver, range(deliveries)))
 
-    assert len(claimed) == 1
+    assert claimed.count(True) == 1
 
 
 def test_a_claim_sent_again_after_a_lost_answer_finds_itself(dynamodb_store: DynamoDbCutJobStore) -> None:

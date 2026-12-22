@@ -6,32 +6,136 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t18-spans-by-sentence-and-word-ids` |
-| Session status | PARTIAL: stopped at the proposal for the PM's ruling (ac1). No code is written. <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built and tested. The recording waits for `v1-e09-t37` to merge. <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Stopped at the proposal, as the task asks.** The draft decision is
-[ADR-0022](../adr/0022-the-model-names-sentences-and-words-by-id.md), status Proposed. The eight questions
-are under [Questions for the PM](#questions-for-the-pm).
+**The new format is built, and nothing has been recorded.** `card.markup` 2.0.0 shows the model each sentence with
+a label and each word with its number. The model answers with those numbers, and code turns them into offsets.
+Whether it underlines better is not known yet: no model has been asked.
 
-* **The offsets are a cause, now measured.** Sonnet 4.6 marks cards up in dev and prod. When it has to
-  count characters, its underline edges fall on a word edge no more often than a random position would:
-  0.32 of ends, against 0.34 by chance.
-* **Recommended:** `card.markup` 2.0.0 names labelled sentences and numbered words, and code turns them
-  into the offsets every later step already uses. `card.select` does not change.
-* **Inline tags break the evidence rule.** The model would write the evidence text out.
-* **The "less than half" wording should stay with `v1-e09-t26`.** The golden cards cannot judge it: they are
-  underlined at about 0.41, and the coach's 24 re-underlined cards appear to be much denser.
-* **Cost:** about $3, up to $4.50, for three samples of the new format. The baseline is already recorded.
+* **The design** is [ADR-0022](../adr/0022-the-model-names-sentences-and-words-by-id.md), accepted with the PM's
+  rulings of 2026-12-22.
+* **Dev and prod are unchanged.** Both still mark up with 1.1.0. No golden card, label, routing file or
+  promotion changed.
+* **The recording** costs about $3.70 for three samples. It must wait for `v1-e09-t37`, and the command refuses to
+  start before that.
+* **For the PM:** `v1-e09-t37`'s spec describes a wider digest than ruling Q7 did. See
+  [The golden set digest](#the-golden-set-digest).
 
-No model was called. No golden card, label, prompt, routing file or promotion changed.
+The Goal stays InProgress, because ac2 needs the recorded comparison.
 
-## What was measured
+## How each ruling is met
 
-All of it is offline, from the committed golden labels and the recordings on the operator's Mac. Only
-counts were printed. The scratch scripts are not committed (`/private/tmp/claude-501/s/869632333011/scratchpad/`).
-The figures use today's labels, before the repair of the five held-out cards, and a prototype of the
-sentence rule below.
+| Ruling | What was built |
+|---|---|
+| Q1: own splitter, versioned | `debate_core/evidence/sentences.py`, rule version 1. 2.0.0 is bound to it, and `CardSelector` refuses to start on another rule. All the cases named in the ruling are tested |
+| Q2: spec amended | Done, with the 0 of 140 and 17 of 170 figures |
+| Q3: the model never counts | Each word is printed with its own number, such as `4\|treaty`. A number that was not shown goes to the one repair, then the card is refused. It is never moved to a near one |
+| Q4: wording stays | "Usually less than half" and the highlight lines are 1.1.0's, word for word. The comparison prints each card's underlined share for both arms and the coach |
+| Q5: reuse unchanged cards only | `--reuse` copies an answer only when the whole question is the same, so a new tag or article is asked again. See [Same passages](#both-arms-mark-up-the-same-passages) and [Cost](#cost) |
+| Q6: six conditions fixed first | `tests/evals/card_spans/markup_format_rule.py`, committed before any recording. See [The six conditions](#the-six-conditions) |
+| Q7: digest | `tests/evals/card_spans/golden_set.py`. The comparison refuses a mix |
+| Q8: four paths | Added to the spec. `config/profiles/dev.toml` is not touched |
+
+## The golden set digest
+
+**Where it lives:** `golden_set_digest(cases)` in `tests/evals/card_spans/golden_set.py`, tested by
+`test_golden_set.py` beside it. Nothing else in the repository defines one.
+
+**What it covers,** for every distinct card in the corpus, whichever split a run scores:
+
+* the tag the model is asked about (`research_need` in `case.json`);
+* the article's text (`normalized_text_sha256`);
+* the coach's selection (`segments` in `expected.json`);
+* the coach's underlining, with touching or overlapping spans joined.
+
+**What it leaves out:** the case id, highlighting, the cite, span purposes, the split, the card types, and how
+often a card is repeated.
+
+**What `v1-e09-t37` does with it:**
+
+1. Changes the cards.
+2. Adds `2: "<digest>"` to `GOLDEN_SETS`. The test
+   `test_the_committed_corpus_is_the_last_version_listed` fails until it does.
+
+Each new report carries the digest as `run.golden_set`. A report without one counts as version 1, whose digest
+starts `3a516d97`. `compare_card_span_reports.py` stops with exit 2 on two sets, and also when it is given
+`--detail` from a set this checkout does not hold.
+
+**A difference for the PM to settle.** `v1-e09-t37`'s spec says the digest covers "the labels, the needs, the
+split and the types". Ruling Q7 named the tag, article, selection and underlining, and that is what is built.
+I recommend keeping it. The split already has its own digest in every report (`split_digest`), and moving a card
+between splits changes no card's score. The card type does change what the model is asked, though, so if the PM
+wants it covered, `v1-e09-t37` can add it to this one function before anything is recorded.
+
+## Both arms mark up the same passages
+
+**All 90 cuts are identical.** This was shown offline, on the 30 cards and `v1-e09-t17`'s three samples, using the
+same commands the operator will run:
+
+1. The baseline step reused all 196 recorded answers and asked the model nothing.
+2. The new arm reused the same 90 cuts. A stand-in answered `card.markup` 2.0.0, underlining each passage's first
+   sentence.
+3. The comparison read both: the same passages on 90 cuts, different on 0.
+
+`v1-e09-t25`'s edge move happens in code before markup is asked, at every version, so it cannot separate them.
+The comparison repeats this check on the real recording and names any cut that differs.
+
+**Selection F1 can still differ between the arms.** A refused card scores 0 on everything, so an arm with fewer
+refusals gets a higher selection F1 on the same cuts. In the rehearsal that alone was +0.030. It is not an effect
+of the format, and `v1-e09-t38` will score those selections separately.
+
+## Cost
+
+**Input tokens per card:** about 1,460 more than 1.1.0's 2,563, or $0.004. The largest card adds about 5,200.
+This is an estimate: no tokenizer was run. It assumes 3 tokens for each word number, over a mean of 427 words
+shown. At 2 tokens it would be about 1,030.
+
+| What is recorded | Basis | Three samples |
+|---|---|---|
+| New format, the 27 unchanged cards | The baseline's own markup and repair cost, plus the word numbers | $2.88 |
+| Changed cards: new cuts, and markup in both arms | `ld-011`, `pf-003` and `pf-021` as recorded, at their old articles' lengths | $0.84 |
+| Baseline, the 27 unchanged cards | Reused | $0 |
+| **Total** | | **About $3.70** |
+
+* Per changed card, for all three samples: `pf-003` $0.19, `pf-021` $0.30, and `ld-011`'s place $0.35. The
+  replacement article's length is not known here, so that last figure is a guess at its old length.
+* Both arms share each new cut, as they must to mark up the same passages. So a changed card needs three new
+  cuts, not six.
+* All of it fits within dev's $10 for one day. The caps are $1.50 and $2 a sample.
+
+## The six conditions
+
+They are judged only on the whole golden set with three samples of every card in both arms. Otherwise the
+comparison says they are not judged, and why.
+
+| Clause | Holds when |
+|---|---|
+| 1 | Underline F1 is up, and its 95% interval is above zero |
+| 2 | Underline F1 is above the baseline's with each sentence finished in code, on the same cards. The interval is printed beside it |
+| 3 | Underline recall is not resolved worse |
+| 4 | The held-out difference in underline F1 is not below zero |
+| 5 | At most 0.55 of stretches of 15 words or more end mid-sentence |
+| 6 | At most 3 of 90 cuts are refused, and no card holds unsupported text |
+
+If clause 2 fails, the output names finishing each sentence in code as the fallback. Nothing here moves dev.
+
+**The new code reproduces the proposal's figures** on `v1-e09-t17`'s recordings, on version 1 labels:
+
+| Underlining | Stretches | End mid-sentence | Of 15 words or more, end mid-sentence | Underline F1 |
+|---|---|---|---|---|
+| Coach | 477 | 0.616 | 0.292 | |
+| Baseline | 326 | 0.840 | 0.847 | 0.359 |
+| Baseline, sentences finished in code | 272 | 0.000 | 0.000 | 0.410 (+0.029 to +0.075 on the baseline) |
+
+**Underline precision is now paired with an interval** in every comparison, which replaces the cancelled
+`v1-e09-t27`.
+
+## What was measured for the proposal
+
+All of it is offline, from the version 1 labels and the recordings on the operator's Mac. Only counts were printed.
+These figures used a prototype of the sentence rule.
 
 ### Where the model's edges land
 
@@ -90,234 +194,158 @@ never touched, which no such fix can reach.
 
 Since `v1-e09-t25`, code moves a cut's outer edges to its paragraphs' edges anyway.
 
-## Proposal
-
-### 1. Sentence ids
-
-`[P7.S3]` is sentence 3 of paragraph 7. The rule is the project's own, deterministic and versioned:
-
-| Case | Rule | In the 30 golden articles |
-|---|---|---|
-| Paragraph break | Always ends a sentence. One that runs over a break is two ids, and is marked with two spans, as today | 162 paragraphs start in lower case |
-| Heading, list item, caption | Its paragraph is one sentence when it has no closing punctuation inside it | 673 paragraphs have no closing punctuation |
-| Abbreviation, initial, `U.S.`, `et al.` | A listed abbreviation or a single initial does not end a sentence. Nor does a full stop before a lower-case word | 708 such full stops |
-| Quotation | Closing quote marks and brackets stay with the sentence they close | 224 |
-| Citation or note number | `[12]` or a number straight after the full stop stays with that sentence | 490 |
-| Unsure | Do not split. The model can still name part of a long sentence by its words | 25 of 5,414 sentences are over 80 words |
-
-A wrong split never misquotes. It can only make a whole-sentence mark too long or too short.
-
-### 2. `card.select`
-
-No change. It names whole paragraphs, and code holds the cut to paragraph edges. Sentence ids would name
-positions that code then moves. They would also change selection, and so blur what this comparison measures.
-The spec asks for them, so this needs a ruling (Q2).
-
-### 3. `card.markup`: word ids against inline tags
-
-| | Word ids (recommended) | Passage returned with inline tags |
-|---|---|---|
-| **The evidence rule** | Fits. A word number is a place, as a paragraph number is | **Breaks it.** The answer is the evidence text. ADR-0006 and CLAUDE.md allow offsets, ids and metadata only |
-| Accuracy at best | 0.994 | 1.0, only when the text comes back unchanged |
-| Input tokens | About 3 more a word, roughly 1,300 a card (estimate) | As today |
-| Output tokens | About as today (640 a card), or slightly more | The whole passage and its tags, roughly 600 to 800 for a typical card and 2,500 or more for the longest recorded cut |
-| Cost a card, Sonnet 4.6 | About $0.004 more than today's $0.030 | Similar for short cards, more for long ones |
-| How it fails | A wrong but valid number marks the wrong word. A number out of range is caught and repaired | One changed quote mark, dash or note number fails the match, so the card is repaired or refused. Loosening the match is the fuzzy matching ADR-0006 rejected |
-| The guard | Unchanged | Needs an exemption from the 12-word quotation check |
-
-The token figures for both new formats are estimates. No tokenizer was run.
-
-**The answer's shape:** `paragraph`, `first_sentence`, `last_sentence`, `first_word` (or null), `last_word`
-(or null), `style`, `purpose`.
-
-### 4. Short phrases
-
-With no words given, whole sentences are marked. With words given, the mark runs from the first word to the
-last, both included. So a phrase is as easy to name as a sentence, and the default is no longer a cut-off
-sentence. A mark on part of a word cannot be named; code has widened those since `v1-e09-t10`.
-
-### 5. The "less than half" wording
-
-It stays word for word in 2.0.0, so the measured difference is the format's alone. `v1-e09-t26` then changes
-the wording on the winning format.
-
-**The golden cards would punish a denser prompt.** On them the coach underlines a median 0.41 of the card. In
-the PM's audit, 96.5% of the tool's underlining was kept and 48% of the final underlining was added, so the
-coach ended with about 1.9 times what the tool marked. At the typed cuts' median share of 0.35 that would be
-about 0.64 of the card. That last figure is inferred: the 24 cards' own shares were not measured here. `t26`
-needs to know which density is the target before it is judged.
-
-### 6. What keeps working
-
-| Piece | How |
-|---|---|
-| Verification guard | Ids become offsets first, then `markup_problems` runs as it is. The evidence is still sliced from the snapshot |
-| Golden mapping | Labels stay snapshot offsets. Nothing is relabelled |
-| `v1-e09-t10`'s snap and merge | The snap finds nothing to move. The merge, and the repair of a first answer that overlaps, stay the same |
-| `v1-e09-t25`'s paragraph edges | They apply to the cut before markup is asked, as now. If an untyped cut of several passages breaks inside a sentence, only the words inside the cut are shown |
-| `v1-e09-t13`'s share check | Stays with 1.3.x. Today it runs for every version from 1.3.0 up, so it must be told that 2.0.0 is not one |
-| Committed cassettes | A new version and a new answer type have new keys. `MarkupSuggestion`'s schema is not touched, so recorded repairs still match |
-
-### 7. New versions
-
-`card.markup` 2.0.0, with a new answer type beside `MarkupSuggestion`. Every released version stays as it is.
-2.0.0 is 1.1.0's text with only the naming changed:
-
-* **The label paragraph:** "Each sentence starts with its label, such as [P3.S2]. Each word in it is shown
-  after its number in that sentence, such as 4|treaty. The labels, numbers and bars are not part of the source."
-* **The span rules:** "paragraph and first_sentence are the numbers in the label where the span starts, and
-  last_sentence is the sentence it ends in. Leave first_word and last_word null to mark whole sentences. To
-  mark a phrase, give first_word, its first word's number in first_sentence, and last_word, its last word's
-  number in last_sentence. Both words are included."
-* **Removed:** the line about starting and ending on a whole word, which the format now guarantees.
-* **"By paragraph number and character offsets"** becomes "by their labels" in the two places it appears, and the
-  card's passages are listed by their first and last sentence labels.
-
-The highlight lines are unchanged.
-
-In `debate_core.application`, where `v1-e42-t02` is also working, one file changes: `card_selection.py`.
-
-### 8. The measurement
-
-**Both arms mark up the same recorded cuts.** `card.select`'s answers come from `v1-e09-t17`'s three 1.4.0
-samples (Sonnet 5.5, high), replayed. Selection is then identical by construction, and none of its noise is
-in the result.
-
-| Arm | Markup | Model and effort | Samples | New cost |
-|---|---|---|---|---|
-| Offsets (baseline) | 1.1.0 | Sonnet 4.6, which takes no effort setting | 3, already recorded by `v1-e09-t17` | $0 |
-| Offsets, sentences finished in code (reference) | 1.1.0 | The same answers | 3, computed | $0 |
-| Word ids | 2.0.0 | Sonnet 4.6 | 3 new | About $1 each: $3, capped at $4.50 |
-
-* **Price basis:** the baseline's markup and repairs cost $1.08, $0.72 and $0.88 for 30 cards. Word numbers
-  add about $0.12.
-* **Dev's $10 a day:** all three fit in one day with over half left. Never on a Wednesday.
-* **Other models** stay with `v1-e09-t26`. Sonnet 5.5 counts better but thinks first: a median 4,092 output
-  tokens an answer, against 646.
-* **What it can resolve:** the free fix, on the same answers, has an interval of about 0.023 either side.
-  `v1-e09-t17`'s comparison, where the cuts and the answers both differed, had about 0.061. This one should fall
-  between, so a real gain under about 0.03 to 0.06 may not resolve.
-
-**Reported for every arm:** underline precision, recall and F1, with paired intervals; the end-of-sentence
-rates above, for the model and the coach; refusals and repairs; dev and held-out apart; and by card type.
-Highlight scores are reported only.
-
-**The repaired golden set.** Nothing is recorded until the PM says the set is settled.
-
-* All arms are scored on the settled labels, the baseline by replaying its recorded answers.
-* A card whose article or need changes has no recorded answer. Its cut and both arms are recorded again.
-* Each new report names a digest of the labels it was scored on. The comparison refuses two arms whose digests
-  differ, and reads a report with none as the old set.
-* **For whoever repairs the cards:** 6 of the 11 committed reports that replay today hold held-out cards, so
-  they will stop reproducing. `config/promoted.yaml`'s report is on the old set too, so the promotion gate
-  would compare old scores with new ones.
-
-## Questions for the PM
-
-**Q1. How are sentences split?**
-* **A (recommended):** the project's own rule in section 1, tested against hand-written expectations.
-* **B:** a library such as pysbd. It is a new dependency, and its changes would change our prompts.
-
-**Q2. Does `card.select` change in this task?**
-* **A (recommended):** no. Please amend the spec's "so select names passages from sentence to sentence".
-* **B:** yes, as a new version with three samples of its own, about $3 more. Typed cuts used no counted offset
-  in 140 answers, so there is little for it to fix.
-
-**Q3. How does markup name what to mark?**
-* **A (recommended):** sentence ids, with word ids for a phrase.
-* **B:** inline tags. This needs ADR-0006 and CLAUDE.md changed first.
-* **C:** sentence ids only. Simpler, but it cannot say the coach's phrases, and it tops out at F1 0.85.
-
-**Q4. Where does the "less than half" wording change?**
-* **A (recommended):** in `v1-e09-t26`, which then waits for this result and builds on the winning format. Before
-  it is judged, please ask the coach how much of a card should be underlined, and consider scoring it on the 24
-  re-underlined cards as well.
-* **B:** here, as a third arm: 2.1.0, the same but for that sentence. About $3 more. Word ids against offsets
-  still gives the format's effect, and 2.1.0 against 2.0.0 the wording's. The golden cards may still mark it down
-  for being denser.
-
-**Q5. Is the baseline reused or recorded again?**
-* **A (recommended):** reused: `v1-e09-t17`'s three samples, scored on the settled labels. $0.
-* **B:** recorded again on the same days. About $2.70. It guards against the model having changed since
-  2026-12-17, which nothing suggests.
-
-**Q6. When does dev move?**
-* **A (recommended):** when all of these hold over the 30 cards, and the PM then rules:
-  1. underline F1 is up, with its interval above zero;
-  2. underline F1 is above the free code fix's (0.410 on today's labels);
-  3. underline recall is not resolved worse;
-  4. the held-out difference in underline F1 is not below zero;
-  5. of stretches of 15 words or more, at most 0.55 end mid-sentence, about halfway from 0.85 to the coach's 0.29;
-  6. no more cards are refused than the baseline's 3 of 90, and unsupported text is 0.
-* **B:** clauses 1 and 6 only.
-
-If only clause 1 fails because the interval spans zero, the figures come to the PM to rule on. If the ids fail, the
-free code fix is the fallback to rule on.
-
-**Q7. Is the label digest the way to keep old and repaired scores apart?**
-* **A (recommended):** yes, as in section 8, with the comparison refusing a mix.
-* **B:** a rule in the docs only.
-
-**Q8. May the task touch these files?** They are outside the spec's packages.
-* **A (recommended):** yes, please add them:
-  * `prompts/prompts.lock.json`, to lock 2.0.0;
-  * `scripts/run_card_span_eval.py`, to replay the recorded cuts while it records markup;
-  * `scripts/compare_card_span_reports.py`, for the end-of-sentence rates, underline precision and the digest
-    check. Underline precision is `v1-e09-t27`'s, so that task would then be done or shrink;
-  * `config/profiles/dev.toml`, only if the PM rules the move.
-* **B:** no. The recording then needs another task first.
-
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `spans-by-sentence-and-word-ids` | Not started | Waits for the ruling (ac1) |
+| `spans-by-sentence-and-word-ids` | Built, tests pass | Its Goal waits for the recording (ac2) |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal and its ADR are ruled on by the PM before any code | NOT RUN | Both are written. The ruling is the PM's |
-| ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data | NOT RUN | Nothing is built before ac1. The recording also waits for the golden set to be settled |
-| Node: Id-based spans tests pass | NOT RUN | No code yet |
+| ac1: the proposal and its ADR are ruled on by the PM before any code | PASS | Proposal in `84af4c7`; the PM's rulings of 2026-12-22 are in the spec and ADR-0022 (`26562ee`); the first code is `76b4b18` |
+| ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data | NOT RUN | The first half holds: the contract's tests failed first, and pass (below). The comparison needs the operator's recording, which waits for `v1-e09-t37` |
+| Node: Id-based spans tests pass | PASS | `pytest packages/debate_core/tests -k "snapshot or selection or markup"` → 1,086 passed in 51 s |
 
 ## Checks run
 
 | Command | Result |
 |---|---|
-| `.venv/bin/python scripts/validate_specs.py` | OK: 773 files, 42 epics, 708 tasks, 23 releases |
-| `.venv/bin/python scripts/docs_index.py --check-descriptions` | all 86 indexed documents have a description |
-| `.venv/bin/python scripts/check_links.py` | OK: 4,557 links in 812 files |
-| `.venv/bin/python scripts/check_command_blocks.py` | OK |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Not finished.** All 893 test files are selected, because the root `conftest.py` reaches `card_selection.py`. The 600-second limit stopped it twice: at 19% (5,184 passed) and at 84% (22,907 passed, 2 expected failures). Neither run had a failure. The slow tests come last and were not reached |
+| The suites nearest the change, each to its end | `tests/evals/card_spans` 511 passed; `packages/debate_core/tests/evidence` 2,202 passed; `tests/architecture`, `integrations/models` and the prompt lock 1,162 passed |
+| `.venv/bin/ruff format --check .` and `.venv/bin/ruff check .` | 2,486 files formatted; all checks passed |
+| `.venv/bin/pyright` (whole project) | 0 errors |
+| `.venv/bin/lint-imports` | 23 kept, 0 broken |
+| `scripts/check_thin_handlers.py`, `scripts/lock_prompts.py --check` | OK; the lock matches |
+| `scripts/validate_specs.py` | OK: 773 files, 42 epics, 708 tasks, 23 releases |
+| `scripts/docs_index.py --check-descriptions`, `scripts/check_links.py`, `scripts/check_command_blocks.py` | OK |
+| `v1-e09-t17`'s three 1.4.0 reports replayed with `--as-recorded` | Each one reproduces, so 1.x answers, repairs and scores are unchanged |
 
-The affected set was not run: only documents changed. It runs to the end before the final report.
+**The affected run is left to the pull request's `ci`,** as working agreement 10 says for a run the 600-second limit
+stops. The Mac's load was 25 to 43 on 11 cores, with `v1-e42-t02` testing beside it. The changed test files hold no
+slow test. The set must run again after the sync in any case.
+
+**Shown failing first,** against skeletons that did nothing:
+
+* The splitter: 34 failed, 13 passed. The 13 are cases where nothing should be split.
+* The labelled contract: 41 failed, 4 passed.
+
+**The comparison's tests were not shown failing first.** They were written after the code. Planted breaks stand in
+for that:
+
+* 18 in the comparison, its rule and the digest: 17 were caught. The survivor read the wrong arm for clause 2;
+  a test was added, and it is now caught.
+* 17 in the splitter, resolver and selector: 16 were caught. The survivor accepted a mismatched sentence rule.
+  A test was added for it, but that break was not planted again.
 
 ## Files changed
 
-* `docs/adr/0022-the-model-names-sentences-and-words-by-id.md`: the draft ADR.
-* `docs/adr/README.md`: its index row, and 0023 as the next free number.
-* This report.
+**In `debate_core.application`, where `v1-e42-t02` works:** `card_selection.py` only.
+
+**In `debate_core.evidence`:** new `sentences.py`, `labelled_markup_contract.py` and `labelled_passages.py`;
+`selection_guard.py` gains two problem types and can name a problem by its label.
+
+**Prompts:** new `prompts/card/markup@2.0.0.md`, and its line in `prompts.lock.json`.
+
+**Files `v1-e09-t37` also changes,** with the size of the edit here:
+
+| File | Edit |
+|---|---|
+| `tests/evals/card_spans/report.py` | 13 lines: two optional `run` keys |
+| `scripts/run_card_span_eval.py` | 46 lines: `--reuse`, and those two keys |
+| `scripts/compare_card_span_reports.py` | About 60 lines: the digest check, underline precision, `--markup-formats` |
+| `test_compare_card_span_reports.py` | One pinned set |
+| `runner.py`, the committed baselines, `docs/data` | None |
+
+**New in `tests/evals/card_spans/`:** `golden_set.py`, `reused_answers.py`, `sentence_ends.py`,
+`markup_format_rule.py`, `markup_formats.py`, and a test file for each. No case id is written into any of them.
+
+**Documents:** ADR-0022, the ADR index, the task spec and this report.
 
 ## Deviations from the spec
 
-* **Select keeps its paragraph numbers in the proposal,** where the spec describes sentence ids for it. Not acted
-  on: Q2 asks for the ruling.
+* **`card.select` does not change,** where the spec first described sentence ids for it. The PM ruled so (Q2), and
+  the spec is amended.
 
 ## Decisions and assumptions
 
-* **Which mid-sentence rate.** The PM's audit counts every stretch. This report also counts stretches of 15 words or
-  more, because the coach's own phrases end mid-sentence by design.
+* **Either word number may be left out alone.** The mark then runs from the sentence's start, or to its end. The
+  proposal had both or neither.
+* **A numbered word includes its punctuation.** Marking the last word of a sentence also marks its full stop, which
+  the scorer counts as one character. The effect on a score is tiny.
+* **The new samples are numbered 4 to 6.** `v1-e09-t17`'s committed reports hold 1 to 3 under the same names, so
+  nothing committed can be overwritten. The unchanged cards' baseline answers in samples 4 to 6 are its 1 to 3.
 * **The PM's audit figures are quoted, not checked.** The 85 cuts and the 24 re-underlined cards were not read here.
 
 ## Operator follow-ups
 
-None yet. The recording commands come after the ruling, the build and the settled golden set.
+Nothing to run now. After `v1-e09-t37` merges, there are two steps, with this session in between.
+
+### 1. Bring this branch up to date
+
+Run this once `v1-e09-t37` is on `dev`. It takes under a minute. Then come back to this session, which tests the
+merged code before anything is recorded.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t18-spans-by-sentence-and-word-ids
+scripts/task sync v1-e09-t18-spans-by-sentence-and-word-ids
+```
+
+### 2. Record three samples of both arms
+
+About $3.70 and roughly 25 minutes, never on a Wednesday. The time is an estimate. For each sample it records the
+baseline's changed cards, then the new format, and replays both. Everything goes under
+`~/.debate-intelligence/t18-spans-by-id/`, and nothing in the repository changes.
+
+**Success:** `sample 4 exit=0`, `sample 5 exit=0` and `sample 6 exit=0`. Paste back everything it prints.
+
+* **`STOP`** says why, and no further call is made. Today it stops because the golden set is still version 1.
+* **`exit=1`:** a card quoted text its source does not hold. Paste it and stop.
+* **`exit=2`:** it stopped before scoring, and the line above says why. Paste it.
+* **If it is interrupted,** run the same block again. Answers already recorded are reused, not paid for twice.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t18-spans-by-sentence-and-word-ids
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t18-spans-by-sentence-and-word-ids
+T=${HOME}/.debate-intelligence/t18-spans-by-id
+Q=${HOME}/.debate-intelligence/t17-type-guidance-synced
+G=$(uv run --frozen --project ${W} python -c 'from tests.evals.card_spans.corpus import FIXTURES_DIR, read_corpus; from tests.evals.card_spans.golden_set import golden_set_digest, golden_set_name; print(golden_set_name(golden_set_digest(read_corpus(FIXTURES_DIR))))')
+if [ "$(date +%u)" = 3 ]; then
+  echo "STOP: no recording on a Wednesday"
+elif [ "${G}" != "version 2" ]; then
+  echo "STOP: this checkout holds golden set [${G}], not version 2; v1-e09-t37 must merge and this branch be synced first"
+elif env | grep -q '^DEBATE_'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
+  echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
+else
+  for N in 1 2 3; do
+    M=$((N + 3))
+    O=${T}/offsets-sample-${M}/cassettes
+    L=${T}/labels-sample-${M}/cassettes
+    B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=3.50 else "short", f"{m:.2f}")')
+    if [ "${B%% *}" != ok ]; then
+      echo "STOP before sample ${M}: dev has under 3.50 USD left today or in the month to date [${B}]"; break
+    fi
+    echo "sample ${M}: dev budget left ${B#* } USD"
+    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
+    V=(); [ -d ${L}/complex_reasoning ] && V=(--reuse ${L})
+    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split all --select-version 1.4.0 --sample ${M} --detail ${T}/detail)
+    "${R[@]}" --markup-version 1.1.0 --model-mode record --max-cost 1.50 "${P[@]}" --reuse ${Q}/guided-sample-${N}/cassettes --cassettes ${O} && "${R[@]}" --markup-version 1.1.0 --cassettes ${O} --reports ${T}/reports && "${R[@]}" --markup-version 2.0.0 --model-mode record --max-cost 2 "${V[@]}" --reuse ${O} --cassettes ${L} && "${R[@]}" --markup-version 2.0.0 --cassettes ${L} --reports ${T}/reports
+    X=$?
+    echo "sample ${M} exit=${X}"
+    [ ${X} = 0 ] || break
+  done
+fi
+```
+
+The session then runs the comparison offline and writes it into `docs/data`.
 
 ## Follow-up work
 
-* **The golden-card repair:** 6 committed reports stop reproducing, and the promotion gate needs a baseline on the
-  new labels (section 8).
-* **`v1-e09-t26`:** its candidates are written on offsets. If ids win, it should start from 2.0.0.
+* **`v1-e09-t37`:** use `golden_set.py`, and settle the difference in what the digest covers.
+* **`v1-e09-t26`:** it already waits for this task. If the new format wins, its candidates start from 2.0.0.
 
 ## PM review
 

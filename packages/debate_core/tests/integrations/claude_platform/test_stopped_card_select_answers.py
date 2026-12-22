@@ -25,13 +25,12 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
+from debate_core.application.model_errors import ModelOutputError, ValidationPolicy
 from debate_core.application.settings import find_repository_root
 from debate_core.application.structured_output import (
     REPAIR_PROMPT_ID,
-    ModelOutputError,
     StructuredOutputGuard,
     StructuredResult,
-    ValidationPolicy,
 )
 from debate_core.domain.model_contracts import ModelPrompt, ModelProvider, TaskClass
 from debate_core.evidence.selection_contract import CardSelection

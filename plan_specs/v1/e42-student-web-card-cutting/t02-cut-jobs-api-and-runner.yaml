@@ -111,7 +111,7 @@ spec:
         through the address-checking fetcher, by tests shown failing first. The report lists each
         place the pipeline fetches from.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

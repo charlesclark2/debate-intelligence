@@ -14,6 +14,9 @@ metadata:
   annotations:
     debate/title: "The paired comparison prints an interval for underline precision"
 spec:
+  # Cancelled by the PM, 2026-12-22: v1-e09-t18 adds the paired interval for underline precision to
+  # scripts/compare_card_span_reports.py (its Q8 A of that day), and that was all this task had
+  # left.
   # Filed by the PM, 2026-12-16, from v1-e09-t13's final PM review (follow-ups for the next PM
   # batch).
   description: >-
@@ -45,7 +48,7 @@ spec:
         The comparison prints a paired interval for underline precision, by a test shown failing
         first, and the metrics it already pairs are unchanged.
 status:
-  phase: Pending
+  phase: Cancelled
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

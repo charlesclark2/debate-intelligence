@@ -1,4 +1,4 @@
-# TASK v1-e09-t26-a-markup-candidate-aimed-at-underline-recall - A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, held-out once
+# TASK v1-e09-t26-a-markup-candidate-aimed-at-underline-recall - A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, three held-out samples each
 # Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,7 +12,7 @@ metadata:
     debate/release: v1.5
     debate/epic: v1-e09-v1-quality-pilot
   annotations:
-    debate/title: "A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, held-out once"
+    debate/title: "A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, three held-out samples each"
 spec:
   # Filed by the PM, 2026-12-16, from v1-e09-t13's final PM review (follow-ups for the next PM
   # batch).
@@ -42,6 +42,21 @@ spec:
     keeps 1.3.0's highlight instructions word for word, no candidate is worded for highlighting,
     and highlight scores and read-text completeness are reported only, never a reason to pick,
     pass or reject one.
+    (PM amendment 2026-12-22, from the golden card audit and the rulings on v1-e09-t18.) Where
+    it differs from the text above, this paragraph wins. The task waits for v1-e09-t18 and
+    v1-e09-t37. The candidates are written in the span format v1-e09-t18's ruling leaves dev
+    with: if sentence and word ids win, they are new versions of that prompt and not 1.3.0 and
+    1.3.1, and the baseline is what dev then marks up with. The words "usually less than half"
+    change here, in this task's own candidate, because the audit names them as a likely cause of
+    too little underlining: before any candidate is judged, the coach says how much of a card
+    should be underlined, and the prompt's wording follows that answer. t13's Q6 numbers
+    (0.424412, and 0.568704 minus 0.01) come from version 1 of the golden set, so they do not
+    apply: the session derives them again the same way on version 2, and the PM rules on them
+    before any recording. Each arm sent to held-out, the baseline included, has three samples
+    there, not one, because one sample on so few cards cannot settle a small difference; dev
+    samples, the arms to keep and the cost are in the proposal. The proposal also says whether
+    to score the candidates on the cards the coach re-underlined after a tool cut, for
+    underlining only.
     Before the report and after any sync, run the whole affected set to the end (hard_stop.py 600
     affected_tests.py --run --slow).
   priority: 2
@@ -59,6 +74,7 @@ spec:
       - Changing an existing card.select or card.markup version
       - Moving prod's routes, config/promoted.yaml or dev's routing without the PM's ruling
       - A live model call by a session (the operator records)
+      - Judging a candidate before the coach's answer on how much to underline, or by version 1's thresholds
       - Recording on a Wednesday or past dev's daily limit
   context:
     - kind: TaskRef
@@ -74,17 +90,28 @@ spec:
     - kind: TaskRef
       name: v1-e09-t36-card-select-measured-on-sonnet-5-6
       relation: dependsOn
+    # PM amendment, 2026-12-22: the span format, and the golden set the candidates are judged on.
+    - kind: TaskRef
+      name: v1-e09-t18-spans-by-sentence-and-word-ids
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t37-the-golden-set-has-a-version-2
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
-        1.3.1 is registered and locked with tests shown failing first, and no existing
-        version changes.
+        Each new card.markup version is registered and locked with tests shown failing
+        first, and no existing version changes.
     - id: ac2
       description: >-
-        Both candidates are recorded on dev and held-out once each on Sonnet 5.5, and on dev on
-        Sonnet 5.6 with the better one held-out once (operator), compared paired against the
-        Sonnet 4.6 markup with intervals, and t13's Q6 thresholds applied; any dev move waits
-        for the PM's ruling.
+        Before any recording, the coach's answer on how much of a card to underline is
+        recorded, and the PM has ruled on the arms, the baseline and the thresholds derived
+        on version 2.
+    - id: ac3
+      description: >-
+        The arms are recorded on dev, and those sent to held-out three times each there with
+        the baseline (operator), compared paired with intervals on version 2 and read
+        against the ruled thresholds; any dev move waits for the PM's ruling.
 status:
   phase: Pending
 ---
@@ -100,8 +127,8 @@ metadata:
     debate/epic: v1-e09-v1-quality-pilot
 spec:
   description: >-
-    Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1), on Sonnet 5.5
-    and 5.6, recorded on dev and then held-out once, against t13's thresholds.
+    New card.markup candidates aimed at underline recall, in the span format v1-e09-t18 leaves,
+    recorded on dev and three times on held-out against thresholds derived on version 2.
   goalRef:
     name: v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
   graph:
@@ -110,8 +137,9 @@ spec:
         kind: Task
         name: Recall-aimed markup
         description: >-
-          Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1), on Sonnet
-          5.5 and 5.6, recorded on dev and then held-out once, against t13's thresholds.
+          New card.markup candidates aimed at underline recall, in the span format
+          v1-e09-t18 leaves, recorded on dev and three times on held-out against
+          thresholds derived on version 2.
         estimatedEffort: 4h
         acceptanceCriteria:
           - type: test_passes

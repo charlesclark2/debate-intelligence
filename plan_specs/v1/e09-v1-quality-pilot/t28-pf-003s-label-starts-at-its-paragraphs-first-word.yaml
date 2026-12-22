@@ -14,6 +14,8 @@ metadata:
   annotations:
     debate/title: "pf-003's golden label starts at its paragraph's first word"
 spec:
+  # Cancelled by the PM, 2026-12-22, and folded into v1-e09-t37: the coach approved a new tag for
+  # pf-003 that day, so its start and its tag change once, together, in the golden set's version 2.
   # Filed by the PM, 2026-12-16, from v1-e09-t17's CQ1 (session report, Follow-up work).
   description: >-
     The coach's held-out pf-003 card starts 59 words into its paragraph, the one card of 30 that
@@ -49,7 +51,7 @@ spec:
         Every committed report is replayed on the new label or pinned as a record with its
         reason, and the pin's test passes.
 status:
-  phase: Pending
+  phase: Cancelled
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

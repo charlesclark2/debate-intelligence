@@ -1,0 +1,101 @@
+# TASK v1-e09-t39-more-golden-cards-are-repaired-and-added - Four more weak golden cards are repaired, and the coach's own cuts are added
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t39-more-golden-cards-are-repaired-and-added
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Four more weak golden cards are repaired, and the coach's own cuts are added"
+spec:
+  # Filed by the PM, 2026-12-22, from the golden card audit of that day. P3, for later: the coach
+  # has not ruled on these four repairs or on any new card.
+  description: >-
+    The audit also found four weak cards on the dev split: ld-003, ld-013, pf-010 and pf-022. It
+    has a possible repair for each, and the coach has not approved any. It also asks for more
+    cards, since the held-out set is small enough that chance moves a comparison. First, the
+    coach rules on each of the four repairs and names the cards to add. Only a card the coach
+    confirms the coach cut is added: a card with no tool original in the coach's files is not
+    evidence of that. A card that began as a tool cut whose selection was kept grades
+    underlining only, unless the coach rules otherwise for that card as for v1-e09-t37's
+    replacement, because grading selection with it would reward the tool for agreeing with
+    itself.
+    The result is the golden set's next version, by v1-e09-t37's rules: each new card's split
+    and type are decided before any score on it is seen, no score is compared across versions,
+    saved answers are rescored where only labels changed, and the recordings still needed are
+    listed with their cost. Each new card needs a public page that can be saved, a name review,
+    and underlines that start and stop at whole words.
+    Before the report and after any sync, run the whole affected set to the end (hard_stop.py
+    600 affected_tests.py --run --slow).
+  priority: 3
+  constraints:
+    packages:
+      - tests/fixtures/golden_cards
+      - tests/golden
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - docs/data
+    forbidden:
+      - "A live model call by a session (the operator records)"
+      - "A card the coach has not confirmed the coach cut"
+      - "A repair the coach has not approved"
+      - "A tool's selection used to grade selection without the coach's ruling on that card"
+      - "Editing a committed report, or comparing scores across versions"
+      - "A person's name, initials or cutter's mark, or a source page, in the repository"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t37-the-golden-set-has-a-version-2
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The coach's ruling on each of the four repairs, and the coach's list of cards to add
+        with who cut each, are recorded before any fixture changes (operator).
+    - id: ac2
+      description: >-
+        The approved repairs and cards are in the set's next version, each new card with its
+        split, its type and what it may grade, and the golden, scrub and split tests pass.
+    - id: ac3
+      description: >-
+        The rescored figures and the list of recordings still needed are in docs/data.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t39-more-golden-cards-are-repaired-and-added-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The coach rules on four more weak golden cards and names cuts of the coach's own to add;
+    they become the golden set's next version.
+  goalRef:
+    name: v1-e09-t39-more-golden-cards-are-repaired-and-added
+  graph:
+    nodes:
+      - id: more-golden-cards-are-repaired-and-added
+        kind: Task
+        name: More golden cards
+        description: >-
+          The coach rules on four more weak golden cards and names cuts of the coach's own
+          to add; they become the golden set's next version.
+        estimatedEffort: 5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: More golden cards tests pass
+            command: uv
+            args: [run, pytest, tests/golden, tests/evals/card_spans, -k, golden or split]
+status:
+  phase: Pending

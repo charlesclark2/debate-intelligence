@@ -856,5 +856,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t36-the-compressed-index-warning-moves-to-800-mb
+    - id: t37
+      kind: Task
+      name: 'The tub function has 10,240 MB of temporary storage, so a weekly swap fits with a season index held'
+      description: >-
+        The pilot function's ephemeral storage moves from 4,096 to 10,240 MB, and ADR-0019 says why.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t37-function-temporary-storage-raised-to-10240-mb.yaml
+        goalRef: v1-e39-t37-function-temporary-storage-raised-to-10240-mb
+      dependsOn:
+      - t04
+      - t14
+      - t18
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t37-function-temporary-storage-raised-to-10240-mb reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t37-function-temporary-storage-raised-to-10240-mb
 status:
   phase: Pending

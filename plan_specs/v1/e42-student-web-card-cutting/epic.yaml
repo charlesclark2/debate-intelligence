@@ -33,6 +33,8 @@ spec:
     (PM amendment 2026-12-17, from the rulings on v1-e42-t01.) ADR-0021's questions are ruled, each
     as recommended. A link always comes with a sentence (Q5). Card types are offered on the web only
     after a promotion that follows v1-e09-t30 (Q6). t07, split from t02, comes before it.
+    (PM ruling 2026-12-22, Q1 of v1-e42-t02's proposal.) t08, also split from t02, is the worker in
+    AWS and comes after it. t03 waits for both.
   priority: 2
   constraints:
     majorVersion: v1
@@ -167,6 +169,27 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t02-cut-jobs-api-and-runner
+    # PM ruling, 2026-12-22 (Q1 of v1-e42-t02's proposal): the worker's Terraform, image, deploy script
+    # and runbook, split from t02.
+    - id: t08
+      kind: Task
+      name: 'The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod'
+      description: >-
+        The cut worker's Terraform, image, deploy script and runbook.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml
+        goalRef: v1-e42-t08-the-cut-worker-in-aws
+      dependsOn:
+      - t02
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t08-the-cut-worker-in-aws reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t08-the-cut-worker-in-aws
     - id: t03
       kind: Task
       name: 'Web cuts stop at each student''s cap and the team''s daily cap, under the environment''s backstop'
@@ -177,6 +200,7 @@ spec:
         goalRef: v1-e42-t03-spend-caps-and-rate-limits
       dependsOn:
       - t02
+      - t08
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t03-spend-caps-and-rate-limits reports phase Succeeded

@@ -106,11 +106,15 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
 7. **Only the owner reads a job.** Every read compares the job's owner with the session's subject. A
    job that belongs to someone else answers exactly as one that does not exist.
 8. **Deadlines.** The worker starts no new article after 8 minutes and no model call it could not
-   finish before 14, and then ends the job as `FAILED` with "took too long". If a worker dies, the
+   finish before 14, and then ends the job as `FAILED` with "took too long". *(PM ruling, 2026-12-22:)* a
+   call still running at minute 14 is cut off, and none starts with under 120 seconds left, a repair
+   call included. A call cut off may still be billed, so the job's cost is then unknown. If a worker dies, the
    status route reports the job as failed once it has been `QUEUED` for 11 minutes or `RUNNING` for 16.
 9. **What a job does.**
    - *A sentence:* the sentence is read into queries, the article search runs, and the results are cut
-     in rank order until **one** card is verified, with at most **3** articles tried.
+     in rank order until **one** card is verified, with at most **3** articles cut and at most **10**
+     fetched *(amended by the PM, 2026-12-22: this said "at most 3 articles tried", and many publishers
+     refuse an AWS address before anything is spent)*.
    - *A link:* that one article is fetched and cut for the sentence the student gives with it. The
      sentence is required, because the pipeline cuts an article *for* an argument.
    - Both run the same `debate_core` services as `find` and `cut`. The worker adds only their wiring.
@@ -119,12 +123,17 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
 
 | | Tub function (added to what it has) | Worker |
 |---|---|---|
-| Job table | Read and write | Read and update |
-| Result bucket | Read | Write |
+| Job table | Read and write, and delete from `v1-e42-t04` | Read and update |
+| Result bucket | Read, and delete from `v1-e42-t04` | Write |
 | Worker function | Invoke, this one only | None |
 | Models | **None** | The inference profiles prod's routing file names, and no other |
 | Evidence bucket, Cognito | Unchanged | **None** |
 | Parameters | Unchanged | Its own provider keys, under `/debate-<env>-tub-cut/` |
+| Access audit log | Unchanged: append | Append, and nothing else |
+
+*Amended by the PM, 2026-12-22 (`v1-e42-t02`'s proposal, Q12 and Q13).* The worker writes `cut-finished`,
+so its role may append to the audit log. A student may delete a job, so the tub's role gains the two
+deletes with the code that uses them, in `v1-e42-t04`, and not before.
 
 **Lambda's current maximum timeout is 1,800 s,** not the 900 s the task's spec assumed. 900 s is kept,
 because a student should not wait longer than that for one card.
@@ -483,3 +492,10 @@ Later the same day, on the three questions left:
 | 11. The public statement on students and AI | A: a short page of its own, linked in the website's footer and published before the first prod grant ([`v1-e37-t20`](../../plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml)) |
 | 12. A content filter | A: none beyond the model's own refusals for the five pilot testers. The coach reads a sample of their cards and decides for the team, and tells the school of the gap |
 | 13. This record | **Accepted** |
+
+On 2026-12-22 the PM ruled on `v1-e42-t02`'s proposal
+([its report](../session-reports/v1-e42-t02-cut-jobs-api-and-runner.md#pm-rulings-2026-12-22)). This record
+changed in three places, each marked where it stands: how many articles a job may fetch and cut, what
+happens to a model call at minute 14, and two rows of the permission table with one added. The worker's
+AWS half became its own task,
+[`v1-e42-t08`](../../plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml).

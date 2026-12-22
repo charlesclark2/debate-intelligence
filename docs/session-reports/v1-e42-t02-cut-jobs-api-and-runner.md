@@ -285,6 +285,32 @@ treats the placeholder as absent, and never puts it in an environment variable o
     files change, then the worker's and the always-run tests after it, and the pull request's CI runs
     everything. (B) The operator runs the whole selection once. **Recommend A**, as you ruled for `t07`.
 
+## PM rulings (2026-12-22)
+
+All sixteen questions were ruled as recommended, with conditions. The conditions, in short:
+
+* **Q1.** `v1-e42-t08` filed on this branch with ac3 and ac5. `t03` depends on both.
+* **Q2.** 3 cut, 10 fetched. ADR-0021 (1) item 9 amended.
+* **Q3.** No new article after minute 8. A repair call follows the same rule. An unknown cost is recorded
+  as unknown, never as 0.
+* **Q4.** As stated. In `t08`, result objects are gone within days of day 7, older versions included.
+* **Q5.** A path under `/cut` never falls back to "any signed-in user", and answers exactly as an unknown
+  page does until `t03`, for the coach too.
+* **Q6.** The settings file holds nothing of one environment. Table, bucket and parameter names come from
+  the function's environment.
+* **Q8.** ac6 names the exception. A hostile DOI reaches only `api.crossref.org`, and no redirect is followed.
+* **Q9.** The team's hosts are `wfbdebate.com` and `wfbdebate.org`, with their subdomains. Whole labels,
+  ignoring case and a trailing dot. Off for the CLI unless configured.
+* **Q12.** No audit record or log line holds the sentence, the link, the title or any card text.
+* **Q13.** B: the PM amends `t04`. The ADR's table is amended here.
+* **Q14.** No contact email. The coach stores the keys himself.
+* **Q15.** In `docs/data`, only `tub-audit-record.schema.json`.
+* **Q16.** After the last code change: `debate_workers` and `debate_api` in full, every `debate_core` and
+  `debate_cli` file covering the change, and the always-run group with `tests/architecture`, each to the end
+  under `hard_stop.py 600`. This replaces the brief's affected-set line. The whole selection is left to CI.
+
+`v1-e39-t37`'s dev apply was done on 2026-12-22 (10,240 MB read back). Its prod apply is pending.
+
 ## Plan nodes
 
 <!-- One row per Plan graph node, in the order they were completed. -->

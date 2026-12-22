@@ -42,6 +42,17 @@ spec:
     link, the page itself, its redirects and anything the pipeline fetches because of it, goes
     through the fetcher that checks addresses (v1-e42-t07); no other HTTP client may reach a host
     that the link chose.
+    (PM rulings 2026-12-22, on this task's proposal.) Split in two (Q1): this task is the job in
+    code, and v1-e42-t08 is the worker in AWS (Terraform, the image, its deploy script and the
+    runbook). At most 3 articles are cut and 10 fetched for a job (Q2). A model call is cut off at
+    minute 14 and none starts with under 120 seconds left, a repair call included, and an unknown
+    cost is recorded as unknown, never as 0 (Q3). Every /cut path answers exactly as an unknown page
+    does until v1-e42-t03, for the coach too (Q5). The worker's settings are one committed file for
+    dev and prod, holding nothing of one environment (Q6). The worker checks the topic before any
+    call, and any card type is refused until prod has a typed prompt (Q7). Crossref's DOI lookup,
+    whose host is fixed, keeps its own client (Q8). The fetcher refuses a list of hosts by name at
+    every hop, off unless configured (Q9). The tub writes cut-requested and the worker cut-finished
+    (Q12).
   priority: 2
   constraints:
     packages:
@@ -57,8 +68,17 @@ spec:
       - packages/debate_api/tests
       - packages/debate_core/tests
       - packages/debate_workers/tests
-      - infrastructure
-      - docs/runbooks
+      # PM ruling, 2026-12-22 (Q15 of this task's proposal): the import rules, the worker's dependencies
+      # and their lock, the contracts' own tests, the smoke check and the audit record's published
+      # schema. Nothing else in docs/data, which v1-e09-t36 holds. `infrastructure` and
+      # `docs/runbooks` left with v1-e42-t08 (Q1). docs/adr for the amendments the rulings asked for.
+      - pyproject.toml
+      - packages/debate_workers/pyproject.toml
+      - uv.lock
+      - tests/architecture
+      - tests/smoke
+      - docs/data/tub-audit-record.schema.json
+      - docs/adr
     forbidden:
       - "A live model call in a test"
       - "An apply or deploy by a session"
@@ -88,20 +108,14 @@ spec:
     - id: ac2
       description: >-
         A student reads only their own jobs, by tests.
-    - id: ac3
-      description: >-
-        The dev plan for the worker and its job table is read by the PM before the coach applies it (operator).
+    # ac3 (the PM reads the dev plan) and ac5 (both roles entry by entry) moved to v1-e42-t08, by the
+    # PM's ruling of 2026-12-22 (Q1). The other ids are kept, since the rulings cite them.
     # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
     - id: ac4
       description: >-
         A second delivery of the same job makes no model call, a route whose provider is not Bedrock
         is refused before any call, and a job past its 7 days is not readable, by tests shown
         failing first.
-    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
-    - id: ac5
-      description: >-
-        Terraform tests assert both roles entry by entry: the tub's function has no model
-        permission, and the worker has no evidence bucket and no Cognito permission.
     # PM amendment, 2026-12-21 (v1-e42-t07's review).
     - id: ac6
       description: >-
@@ -109,7 +123,10 @@ spec:
         a port other than 80 or 443 or holds credentials; and a job from a link, run whole with
         every other way out of the process failing the test, makes all its requests for that link
         through the address-checking fetcher, by tests shown failing first. The report lists each
-        place the pipeline fetches from.
+        place the pipeline fetches from. (PM ruling 2026-12-22, Q8.) One request is a named exception:
+        the citation step's Crossref lookup of the page's DOI, whose host is fixed. Tests show that no
+        DOI a page gives can send it to a host other than api.crossref.org, and that it follows no
+        redirect.
 status:
   phase: InProgress
 ---

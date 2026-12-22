@@ -42,7 +42,7 @@ locals {
   # ADR-0019 (a) 1. Fixed by the decision record rather than offered as inputs: changing one is a
   # change to the ADR first.
   function_memory_mb            = 2048
-  function_ephemeral_storage_mb = 4096
+  function_ephemeral_storage_mb = 10240
   function_timeout_seconds      = 30
   function_reserved_concurrency = 10
 

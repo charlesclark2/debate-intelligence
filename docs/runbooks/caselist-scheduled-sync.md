@@ -1361,9 +1361,10 @@ build the stage removes superseded ones from this Mac and says how many and the 
 (`removed`, `bytes_freed`). It never removes the two newest, the one `current.json` named when the
 run read it, a directory without a readable manifest, or a dot-directory, and a run that built
 nothing removes nothing. The copies in the bucket are not touched. A warning in the reason means the index has passed one of
-ADR-0019's lines: 1,700,000,000 SQLite bytes, where a swap's two copies fill 79% of the function's
-4,096 MB of temporary storage (moved from 900,000,000 by the PM's ruling of 2026-10-22,
-`v1-e39-t14`), or 400,000,000 bytes of compressed object, at which `v1-e39-t04` asks for a higher bandwidth quota.
+ADR-0019's lines: 1,700,000,000 SQLite bytes, where a swap's two copies and the largest earlier
+season's index fill 40% of the function's 10,240 MB of temporary storage (`v1-e39-t37`; the line was
+moved from 900,000,000 by the PM's ruling of 2026-10-22, `v1-e39-t14`, when the storage was 4,096 MB
+and two copies filled 79% of it), or 400,000,000 bytes of compressed object, at which `v1-e39-t04` asks for a higher bandwidth quota.
 Bring either to the PM.
 
 **Each run's growth** (`v1-e39-t14`): when `current.json` named another index, the reason ends with

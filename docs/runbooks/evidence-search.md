@@ -2395,6 +2395,8 @@ environment's root and apply: the function's `TUB_EARLIER_SEASONS` lists them, a
 *Season* choice offers each by its slug and years, `hspolicy25 (2025-26)`. Name a season only once its
 pointer is published: a season picked before it is there answers "Search is not available right now".
 With the list empty the function has no `TUB_EARLIER_SEASONS`, and the page has no *Season* choice.
+Prod is given its first season only after its function has 10,240 MB of temporary storage
+([below](#raising-the-functions-temporary-storage-to-10240-mb-v1-e39-t37)).
 
 **A removal of a backfile card.** The one suppression list hides it from that season's search, its
 page and its copy within five minutes, as for a current card (gate item 1). To take it out of the
@@ -2405,6 +2407,84 @@ P4 prune, which deletes the season's superseded versions.
 **Retiring a season.** Take it out of `earlier_seasons` and apply, so no student can pick it; then
 delete its pointer with the takedown credential and run P4: a season pointer whose current version
 is a delete marker keeps nothing, so its index's versions are deleted with the rest.
+
+## Raising the function's temporary storage to 10,240 MB (`v1-e39-t37`)
+
+One Terraform change to one resource: the function's ephemeral storage, 4,096 to 10,240 MB. A weekly
+swap holds the old index and the new one, beside the last earlier season a student picked, and by
+[ADR-0019 (c) 6](../adr/0019-student-search-pilot-stack-sign-in-and-hosting.md#c-the-index-one-sqlite-fts5-file-fetched-at-cold-start)
+the three could fill 4,096 MB on dev from about 2027-01-24. **Dev's apply is done before 2027-01-20.**
+No image deploy is needed. Agreement 11 applies: the plan is one block, **the PM reads it**, and the
+apply is another block. **Nothing is applied on a Wednesday**, when the weekly run publishes an index;
+the apply block refuses that day.
+
+**Operator command, dev's plan** (expected runtime ~1 min)
+Where: `$WT`, a checkout of `dev` with `v1-e39-t37` merged, its `infrastructure/envs/dev/owner.auto.tfvars` in place
+```bash
+cd "$WT"
+if env | grep -q '^DEBATE_'; then echo "STOP: unset these first: $(env | grep '^DEBATE_' | cut -d= -f1 | tr '\n' ' ')"; elif ! grep -q 'function_ephemeral_storage_mb = 10240' infrastructure/modules/evidence_search/main.tf; then echo "STOP: this checkout does not hold v1-e39-t37"; elif [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' infrastructure/envs/dev/owner.auto.tfvars)" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the pilot's two lines"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev init -input=false > /dev/null && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev plan -input=false -out=function-storage.tfplan && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev show -json function-storage.tfplan | jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | .change as $c | "\(.address) \($c.actions | join("+")): \([($c.after // {}) | keys[] | select(($c.before // {})[.] != $c.after[.])] | join(", "))"'; fi
+```
+The plan should say `Plan: 0 to add, 1 to change, 0 to destroy.` The one resource is
+`module.evidence_search.aws_lambda_function.pilot`, updated in place, with `size` in its
+`ephemeral_storage` block going `4096 -> 10240`. The last line lists every resource the plan changes
+and which of its settings, and should be this line alone:
+
+```text
+module.evidence_search.aws_lambda_function.pilot update: ephemeral_storage
+```
+The plan may also show the function's `last_modified` as `(known after apply)`: AWS writes that date
+itself, and the last line leaves it out. **Stop at anything else**: another resource, a destroy, an
+account assignment, or another setting of the function (memory, timeout, concurrency, environment).
+It means `dev` holds another task's unapplied change, or `owner.auto.tfvars` is stale. Either way,
+send the PM the whole output, and wait for the PM's answer before the next block.
+
+**Operator command, dev's apply** (expected runtime ~1 min)
+Where: `$WT`, after the PM has read the plan above, not on a Wednesday
+```bash
+cd "$WT"
+if env | grep -q '^DEBATE_'; then echo "STOP: unset the DEBATE_ overrides first"; elif [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; apply tomorrow"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev apply -input=false function-storage.tfplan && rm infrastructure/envs/dev/function-storage.tfplan; fi
+```
+Success looks like `Apply complete! Resources: 0 added, 1 changed, 0 destroyed.` If it says the saved
+plan is stale, something else was applied since: plan again, and have the new plan read. The function's
+next request starts a new environment, so the first search afterwards is a cold start.
+
+**Operator command, the read-back** (expected runtime seconds)
+Where: your Mac, anywhere
+```bash
+aws lambda get-function-configuration --profile debate-admin --region us-east-1 --function-name debate-dev-tub \
+  --query '[EphemeralStorage.Size,MemorySize,Timeout,LastUpdateStatus]' --output text
+aws lambda get-function-concurrency --profile debate-admin --region us-east-1 --function-name debate-dev-tub \
+  --query ReservedConcurrentExecutions --output text
+```
+Success looks like `10240 2048 30 Successful` (separated by tabs), then `10`: the storage is raised, and
+the memory, timeout and reserved concurrency are what they were. `InProgress` means the update is still
+running: repeat the block.
+
+**A search on the dev tub.** Signed in on `https://tub.dev.wfbdebate.com/`, in a browser:
+
+1. Search a word of this season's topic, with no season chosen. It returns results.
+2. Choose *Season* `hspolicy25 (2025-26)` and search again. It returns results. The environment now
+   holds the current index and a season's, the case this change is for.
+
+Then the loads those two searches made:
+
+**Operator command** (expected runtime seconds)
+Where: your Mac, anywhere, within an hour of the searches
+```bash
+aws logs filter-log-events --profile debate-admin --region us-east-1 --log-group-name debate-dev-tub-app \
+  --start-time "$(( $(date +%s) - 3600 ))000" --filter-pattern '"loaded in"' --query 'events[].message' --output text
+```
+Success looks like at least two `search index <id> loaded in ...` lines with different ids, the current
+index's and the season's. Record the plan's last line, the apply's, the read-back and the two searches
+in [What to record](#what-to-record).
+
+**Prod.** Prod's apply goes with the next promotion's prod plan, from the `main` worktree, and it
+**comes before prod is given an earlier season**: `evidence_search_earlier_seasons` in prod names none
+until prod's function reads back 10,240 MB. With no season to hold, prod's two copies fit in 4,096 MB up
+to about 2.1 GB of SQLite each, so prod does not need it sooner. That promotion's plan may carry other
+tasks' changes; for `module.evidence_search.aws_lambda_function.pilot` it should show the one change
+dev's showed. The PM reads it before the apply, which is not on a Wednesday. Afterwards, run the
+read-back with `debate-prod-tub` in both commands, expect the same two lines, and record them.
 
 ## What a refusal looks like in the app log
 
@@ -2475,6 +2555,8 @@ for.
 | 12: IT request sent; confirmed and date | n/a | |
 | Landscape pages: the read grant's apply (`0 added, 1 changed`); deploy digest | | |
 | Landscape pages: the coach saw the hspolicy26 report and its school view; the `landscape-viewed` lines | | |
+| Temporary storage at 10,240 MB: the plan's last line, read by the PM; the apply's line and date | | |
+| Temporary storage at 10,240 MB: the read-back (`10240 2048 30 Successful`, `10`); on dev, a search with no season and one with `hspolicy25` returned results | | |
 
 ## Rolling back a deploy
 

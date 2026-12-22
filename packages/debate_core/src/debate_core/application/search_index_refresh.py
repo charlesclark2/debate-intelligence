@@ -339,7 +339,7 @@ def size_warnings(manifest: SearchIndexManifest) -> tuple[str, ...]:
     if manifest.sqlite_file.bytes > SQLITE_BYTES_WARNING:
         warnings.append(
             f"the SQLite file is {manifest.sqlite_file.bytes:,} bytes, past {SQLITE_BYTES_WARNING:,}: "
-            "a swap holds two copies of it in the function's 4,096 MB of ephemeral storage, so revisit "
+            "a swap holds two copies of it in the function's 10,240 MB of ephemeral storage, so revisit "
             "ADR-0019's storage line"
         )
     if manifest.published_object.bytes > GZIP_BYTES_WARNING:

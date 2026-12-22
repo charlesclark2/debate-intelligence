@@ -793,7 +793,7 @@ def test_index_stage_reports_the_sqlite_bytes_and_bytes_per_document_of_every_bu
     [
         (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING, ()),
         (900_000_001, GZIP_BYTES_WARNING, ()),
-        (SQLITE_BYTES_WARNING + 1, GZIP_BYTES_WARNING, ("ephemeral storage",)),
+        (SQLITE_BYTES_WARNING + 1, GZIP_BYTES_WARNING, ("10,240 MB of ephemeral storage",)),
         (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING + 1, ("revisit trigger",)),
         (SQLITE_BYTES_WARNING + 1, GZIP_BYTES_WARNING + 1, ("ephemeral storage", "revisit trigger")),
     ],

@@ -21,8 +21,8 @@ with a `season`).
 SearchIndexHolder` the first time a request picks that season, and keeps at most one: picking
 another closes the held one, which deletes its file, before the next is built. Every season's holder
 works in one directory, so building one also clears what an earlier process left there. So the
-function's `/tmp` holds the current index, at a swap its replacement, and one season, which the
-PM's ruling measured at 2.99 GB at most against 4,096 MB. A request holds the shelf's lock for its
+function's `/tmp` holds the current index, at a swap its replacement, and one season: ADR-0019 (c) 6
+sizes the function's 10,240 MB for the three (`v1-e39-t37`). A request holds the shelf's lock for its
 whole lease, so a season is never closed while it is read; the function serves one request at a
 time, and only season requests wait on each other.
 

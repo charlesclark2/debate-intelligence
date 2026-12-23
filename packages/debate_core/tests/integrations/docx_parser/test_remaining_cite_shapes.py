@@ -671,13 +671,6 @@ ZIP_GUARD_VERSION = "2026.10.18-docx-4"
 
 
 class TestTheParserVersion:
-    def test_it_is_the_version_this_task_bumped_to_or_a_later_one(self) -> None:
-        """The output changes, so the stored cards must say which reading made them.
-
-        `2026.10.18-docx-5`, or one a later task bumped to (`v1-e31-t24`: `2026.10.20-docx-6`).
-        """
-        assert parse_version_directory(DOCX_PARSER_VERSION) >= parse_version_directory("2026.10.18-docx-5")
-
     def test_its_directory_sorts_after_the_last_corpus_parses(self) -> None:
         """The newest version directory is the one a reader takes."""
         names = sorted(

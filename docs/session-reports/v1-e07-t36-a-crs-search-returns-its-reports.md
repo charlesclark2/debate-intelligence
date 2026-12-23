@@ -262,9 +262,15 @@ refresh that moved the catalog's date (see Follow-up work), and `ac4` still pass
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-22
 
-**Notes:**
+**Notes:** Reviewed from the report. All five criteria pass, ac4 by the operator's run of 2026-12-22 (19 reports on "missile defense" read ahead, then 8 results with congress.gov PDF links), so this task closes complete.
+
+* **Both sets of rulings are built as given.** The reversal of `v1-e07-t12`'s "a failed update fails CRS for that search" is confirmed.
+* **The deviations are accepted:** CRS's own four contract checks on an empty recording, the shared presenter saying a repeated reason once, `crs_catalog` among the packages, and no smoke check.
+* **The full test set is left to CI by the PM's rule of 2026-12-22.** The pull request's `ci` must be green before the merge. The one failed test in the stopped run is unidentified, so a red `ci` is read for it first.
+* **Follow-ups for the PM to file:** a search that skips the update when the catalog was caught up within about the last hour (E07, P3). The contract kit change waits until a second provider needs it.
+* `v1-e07-t34` waits only for this merge.

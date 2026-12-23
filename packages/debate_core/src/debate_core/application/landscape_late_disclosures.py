@@ -5,8 +5,8 @@ late, from a space colonization tournament before 2026-11-06, would be counted o
 2026-11-10 that was 356 of 1,639 disclosures. The PM's ruling of 2026-11-12 (Q1) put them on the earlier
 topic by spelling history, behind a key on the range (:meth:`~debate_core.domain.landscape.TopicMap.is_late`
 and :meth:`~debate_core.domain.landscape.TopicMap.resolve_disclosure`). This module counts them for one
-snapshot, from this machine's manifests and parsed store, for `scripts/count_late_disclosures.py` and for
-the landscape report's line (Q2), in counts only:
+snapshot, from this machine's manifests and parsed store, for the landscape report's line (Q2), in counts
+only:
 
 * **the snapshot** must be on its topic by a range, and the caselist must have an earlier topic's range.
 * **late** is the domain's test: the spelling was first seen, among the caselist's live disclosures, in

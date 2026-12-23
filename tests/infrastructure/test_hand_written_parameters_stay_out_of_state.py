@@ -1,4 +1,4 @@
-"""The parameters a person fills in never enter Terraform state, and no later edit writes over them (`v1-e39-t38`).
+"""A parameter a person fills in stays out of state, and no later edit writes over it (`v1-e39-t38`).
 
 The tub's cookie keys and the cut worker's provider keys are created with a placeholder, and a person
 stores the real value. `terraform test` shows the write-only version; it cannot see a `lifecycle` block,
@@ -32,7 +32,9 @@ def test_a_hand_written_parameter_is_write_only_and_a_new_description_leaves_it_
     )
     arguments = set(re.findall(r"^\s*(\w+)\s*=", body, re.MULTILINE))
     ignored = {
-        name for names in re.findall(r"ignore_changes\s*=\s*([^\n]+)", body) for name in re.findall(r"\w+", names)
+        name
+        for names in re.findall(r"ignore_changes\s*=\s*([^\n]+)", body)
+        for name in re.findall(r"\w+", names)
     }
 
     assert {"value_wo", "value_wo_version"} <= arguments

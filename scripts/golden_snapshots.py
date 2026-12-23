@@ -512,6 +512,10 @@ def reproduces(
 # The structure CI checks: what a committed case must record, and nothing it may not
 # --------------------------------------------------------------------------------------------
 
+#: Where a case's selection came from, when that is not the coach's own cut. Only `tool-cut` is
+#: known: the platform cut it and the coach kept it (the coach's ruling of 2026-12-22).
+SELECTION_ORIGINS: Final = frozenset({"tool-cut"})
+
 _CASE_KEYS: Final = frozenset(
     {
         "case_id",
@@ -522,6 +526,7 @@ _CASE_KEYS: Final = frozenset(
         "length_band",
         "omission_cut",
         "coach_cut_and_reviewed_for_names",
+        "selection_origin",
         "research_need",
         "source_link",
         "parser_version",
@@ -541,6 +546,8 @@ def case_structure_problems(case: Mapping[str, Any], folder_name: str) -> list[s
     extra = sorted(set(case) - _CASE_KEYS)
     if extra:
         problems.append(f"unexpected keys: {', '.join(extra)}")
+    if "selection_origin" in case and case["selection_origin"] not in SELECTION_ORIGINS:
+        problems.append("selection_origin is not a known origin")
     snapshot = case.get("snapshot")
     if not isinstance(snapshot, dict):
         return [*problems, "no snapshot record"]

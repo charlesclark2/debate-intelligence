@@ -20,6 +20,9 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
+from tests.evals.card_spans.card_types import read_card_types
+from tests.evals.card_spans.corpus import read_corpus
+from tests.evals.card_spans.golden_set import golden_set_digest
 from tests.evals.card_spans.invented_corpus import (
     LD_CARD,
     PF_CARD,
@@ -154,13 +157,23 @@ def test_a_guided_run_refuses_a_card_types_file_that_does_not_cover_the_corpus(
     assert not world.reports.exists()
 
 
-def test_a_version_that_reads_no_type_never_reads_the_card_types_file(tmp_path: Path) -> None:
-    """The baseline cuts as dev does, whatever the types file holds: it is not even opened."""
-    world = _world(tmp_path, UNGUIDED)
+def test_a_version_that_reads_no_type_reads_the_file_for_its_golden_set_alone(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The baseline cuts as dev does, on types no coach has confirmed too; but its report names the golden
+    set, which the types are part of, so a file that cannot be read stops the run (v1-e09-t18)."""
+    world = _world(tmp_path, UNGUIDED, confirmed=False)
     assert world.card_types_file is not None
+    assert harness.main(world.cli_arguments(*_options(UNGUIDED))) == 0
+    digest = golden_set_digest(read_corpus(world.fixtures), read_card_types(world.card_types_file))
+    report = json.loads((world.reports / f"{UNGUIDED_STEM}.json").read_text(encoding="utf-8"))
+    assert report["run"]["golden_set"] == digest
+    capsys.readouterr()
+
     world.card_types_file.write_text("not a card types file", encoding="utf-8")
 
-    assert harness.main(world.cli_arguments(*_options(UNGUIDED))) == 0
+    assert harness.main(world.cli_arguments(*_options(UNGUIDED))) == 2
+    assert "card types file" in capsys.readouterr().err
 
 
 # --------------------------------------------------------------------------------------------

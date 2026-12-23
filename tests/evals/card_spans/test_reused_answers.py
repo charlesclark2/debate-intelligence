@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
+from tests.evals.card_spans.card_types import read_card_types
 from tests.evals.card_spans.corpus import read_corpus
 from tests.evals.card_spans.golden_set import golden_set_digest
 from tests.evals.card_spans.invented_corpus import (
@@ -236,7 +237,8 @@ def test_a_report_names_its_golden_set_and_a_labelled_run_its_sentence_rule(
     def run(stem: str) -> dict[str, Any]:
         return json.loads((world.reports / f"{stem}.json").read_text(encoding="utf-8"))["run"]
 
-    digest = golden_set_digest(read_corpus(world.fixtures))
+    assert world.card_types_file is not None
+    digest = golden_set_digest(read_corpus(world.fixtures), read_card_types(world.card_types_file))
     assert (run(OFFSETS_STEM)["golden_set"], run(LABELS_STEM)["golden_set"]) == (digest, digest)
     assert run(LABELS_STEM)["markup_sentence_rule"] == "1"
     assert "markup_sentence_rule" not in run(OFFSETS_STEM)

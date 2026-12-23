@@ -29,6 +29,9 @@ spec:
   #   Q6: the six conditions for bringing a dev move to the PM are fixed in the repo before any
   #       recording (tests/evals/card_spans/markup_format_rule.py).
   #   Q7: each report carries a digest of the golden set it was scored on; none means the old set.
+  #       (PM ruling 2026-12-22, later the same day.) It covers the tag, article, selection,
+  #       underlining and card type. The split keeps its own digest in each report, and a comparison
+  #       is refused if either differs. v1-e09-t37 uses the function as it is.
   #   Q8: the four paths below are added; config/profiles/dev.toml changes only on the PM's ruling.
   # No recording runs before the repaired golden set, its own task, has merged.
   description: >-

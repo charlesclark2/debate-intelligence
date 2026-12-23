@@ -333,6 +333,35 @@ def test_reports_of_two_golden_sets_are_refused_and_no_set_named_is_version_one(
             arms.compare(**{arm: "old"}, **extra)
 
 
+def _split_of(digest: str | None) -> Callable[[dict[str, Any]], None]:
+    def edit(report: dict[str, Any]) -> None:
+        report["run"]["split_digest"] = digest
+
+    return edit
+
+
+@pytest.mark.parametrize("arm", ["baseline", "candidate"])
+@pytest.mark.parametrize("digest", ["e" * 64, None])
+def test_reports_of_two_splits_are_refused(arms: Arms, tmp_path: Path, arm: str, digest: str | None) -> None:
+    """The golden set's digest leaves the split out, so its own digest is compared beside it (the PM's
+    ruling of 2026-12-22)."""
+    arms.reports["moved"] = arms.edited(arm, tmp_path / "moved", _split_of(digest))
+    for extra in ({}, {"detail": [], "snapshots": None, "markup_formats": False}):
+        with pytest.raises(SetupError, match="different dev and held-out splits"):
+            arms.compare(**{arm: "moved"}, **extra)
+
+
+def test_a_detail_is_not_read_against_other_card_types_than_its_report_s(arms: Arms, tmp_path: Path) -> None:
+    """The same cards and marks, one card of another type in the checkout."""
+    document = json.loads(Path(arms.options["card_types"]).read_text(encoding="utf-8"))
+    document["cases"]["ld-901"]["card_type"] = "uniqueness"
+    types = tmp_path / "types.json"
+    types.write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(SetupError, match="and this checkout holds"):
+        arms.compare(card_types=types)
+
+
 def test_a_detail_is_not_read_against_another_set_than_its_report_s(arms: Arms, tmp_path: Path) -> None:
     """Both reports of version 1, over a checkout that holds another set: their scores still compare, and
     their marks do not, since the coach's marks in the checkout are not the ones they were scored on."""

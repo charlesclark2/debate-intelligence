@@ -93,7 +93,11 @@ def _card_types(world: InventedWorld) -> Path:
 @pytest.fixture(scope="module")
 def arms(tmp_path_factory: pytest.TempPathFactory) -> tuple[InventedWorld, Path, Path, Path]:
     world = build_invented_world(
-        tmp_path_factory.mktemp("arms"), (LD_INSIDE_WORDS_CARD, PF_CARD), BOTH_DEV, versions=BASELINE_VERSIONS
+        tmp_path_factory.mktemp("arms"),
+        (LD_INSIDE_WORDS_CARD, PF_CARD),
+        BOTH_DEV,
+        versions=BASELINE_VERSIONS,
+        card_types={"ld-901": "link", "pf-901": "answers"},
     )
     assert (
         harness.main(

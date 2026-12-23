@@ -105,12 +105,12 @@ v1-e09-t25's merge.
 **The card's type, and samples** (v1-e09-t17). A `card.select` version that reads a card's type
 (1.4.0 on) is given each card's from `--card-types` (the coach's, `tests/evals/card_spans/card_types.json`
 by default): the file must name exactly the corpus's cases, and every card the run cuts must carry a
-type the coach has confirmed, or the run stops. A version that reads no type is given none and never
-opens the file. `--sample N` names one of several recordings of the same versions and route, each into
-its own cassette root (a cassette's key is the call, and the samples of one card are one call): the
-report, the recording and the detail are `<name>__sample-<N>`, and the report's run records the
-sample, so `--as-recorded` replays it under its own name. The paired comparison reads each arm's
-samples by those names.
+type the coach has confirmed, or the run stops. A version that reads no type is given none: its run reads
+the file for the golden set's digest alone, confirmed or not. `--sample N` names one of several recordings
+of the same versions and route, each into its own cassette root (a cassette's key is the call, and the
+samples of one card are one call): the report, the recording and the detail are `<name>__sample-<N>`, and
+the report's run records the sample, so `--as-recorded` replays it under its own name. The paired
+comparison reads each arm's samples by those names.
 
 **Another recording's answers** (`--reuse FOLDER`, v1-e09-t18). A recording can read the cassettes roots of
 earlier recordings first: a call one of them answered is copied into `--cassettes`, and only the others are
@@ -119,7 +119,7 @@ own cuts, and after a golden card is repaired only that card is asked again. Eve
 be from this run's models and efforts. Given the recording's own root, it goes on with one that stopped.
 
 **The golden set.** Each report's run names the set it was scored on (`run.golden_set`, defined in
-`tests/evals/card_spans/golden_set.py`), and the comparison refuses reports of two sets.
+`tests/evals/card_spans/golden_set.py`), card types included, and the comparison refuses reports of two sets.
 
 The local detail folder (`<detail>/<report stem>/`; `<report stem>__replayed/` for a record's
 replay) holds `detail.json`, the model's offsets, tags and rationales per card, and `lowest-f1/`, the
@@ -298,7 +298,7 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         "--card-types",
         type=Path,
         default=CARD_TYPES_FILE,
-        help="the coach's card types, each card's given to a card.select version that reads one",
+        help="the coach's card types: part of the golden set's digest, and given to a version that reads one",
     )
     parser.add_argument(
         "--sample",
@@ -1019,6 +1019,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     groups = select_groups(group_cases(cases), assignments, arguments.split)
     if not groups:
         raise SetupError(f"the {arguments.split} split holds no case")
+    golden_set = golden_set_digest(cases, read_card_types(arguments.card_types))
 
     registry = PromptRegistry.load(REPO_ROOT / "prompts")
     if as_recorded is not None:
@@ -1093,7 +1094,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         sample=arguments.sample,
         repair_schemas=repair_schemas,
         cards_cut_partway_through_a_paragraph=sum(run.cut_partway for run in runs),
-        golden_set=golden_set_digest(cases),
+        golden_set=golden_set,
         markup_sentence_rule=markup_sentence_rule(versions.markup),
     )
     report = build_report([run.result for run in runs], info)

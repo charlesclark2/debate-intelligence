@@ -28,9 +28,10 @@ It prints Markdown holding counts, scores, card types and case IDs only, never a
 
 Reports scored on different golden sets are refused, and so is a detail read against another golden set
 than its report's (`tests/evals/card_spans/golden_set.py`): the labels moved, so the scores do not compare.
+Reports of different dev and held-out splits (`run.split_digest`) are refused too.
 
 Exit status: 0 compared; 2 a report, a detail file, a fixture or a snapshot could not be read, or the
-arms share no card or were scored on different golden sets.
+arms share no card or were scored on different golden sets or splits.
 """
 
 from __future__ import annotations
@@ -152,10 +153,11 @@ def _refuse_one_name_twice(arm: str, paths: Sequence[Path]) -> None:
 
 
 def _refuse_mixed_golden_sets(
-    reports: Mapping[str, Mapping[str, Mapping[str, Any]]], corpus: Sequence[GoldenCase] | None
+    reports: Mapping[str, Mapping[str, Mapping[str, Any]]], checkout: str | None
 ) -> None:
-    """Refuse reports scored on different golden sets, and, when `corpus` is read for its marks, reports
-    scored on another set than it (v1-e09-t18, the PM's ruling Q7). A report that names no set is version 1's.
+    """Refuse reports scored on different golden sets or splits, and, when the checkout's own marks are
+    read, reports scored on another set than `checkout`, its digest (v1-e09-t18, the PM's rulings of
+    2026-12-22). A report that names no set is version 1's.
     """
     named: dict[str, str] = {}
     for arm in reports.values():
@@ -164,9 +166,17 @@ def _refuse_mixed_golden_sets(
     if len(named) > 1:
         each = "; ".join(f"{name} on {golden_set_name(digest)}" for digest, name in named.items())
         raise SetupError(f"the reports were scored on different golden sets, so they do not compare: {each}")
-    if corpus is not None and named:
+    split_of: dict[str | None, str] = {}
+    for arm in reports.values():
+        for name, report in arm.items():
+            split_of.setdefault((report.get("run") or {}).get("split_digest"), name)
+    if len(split_of) > 1:
+        each = "; ".join(f"{name} on {(digest or 'none named')[:12]}" for digest, name in split_of.items())
+        raise SetupError(
+            f"the reports were scored on different dev and held-out splits, so they do not compare: {each}"
+        )
+    if checkout is not None and named:
         ((digest, name),) = named.items()
-        checkout = golden_set_digest(corpus)
         if digest != checkout:
             raise SetupError(
                 f"{name} was scored on {golden_set_name(digest)} of the golden set, and this checkout holds "
@@ -313,7 +323,7 @@ def compare_reports(
     }
     paths = {"baseline": baseline, "candidate": candidate}
     local = bool(detail)
-    _refuse_mixed_golden_sets(reports, corpus if local else None)
+    _refuse_mixed_golden_sets(reports, golden_set_digest(corpus, types) if local else None)
     if markup_formats and (not local or snapshots is None):
         raise SetupError("--markup-formats reads the model's offsets: give it --detail and --snapshots")
     details_of: dict[str, dict[str, Any]] = {arm: {} for arm in ARMS}

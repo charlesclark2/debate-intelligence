@@ -720,9 +720,16 @@ does not refuse a finished epic listed as unfinished, since that claims too litt
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-23
 
-**Notes:**
+**Notes:** Reviewed from the report, with the CHANGELOG section, the epics check and the workflow's diff read on the branch. Accepted for a `--partial` merge. ac1 stands. ac3's refusals and ac4 pass as ruled. ac2, ac3's publication and the `install-check` node wait for the `v1.1.0` tag, so the Goal stays InProgress.
+
+* **The six rulings are built as given.** The epics check reads the tag's own CHANGELOG section. It no longer catches a tag cut while planned work is open; that is the PM's decision, stated in the notes.
+* **The tests are enough:** two new behaviours, seen failing first, and four tests of the old rule removed. The other-major-version rule broke with a `KeyError` when removed, so it is not counted as caught. That is accepted.
+* **The full test set is left to CI,** the real wheel build and `actionlint` included. It must be green before the merge.
+* **The promotion is set for Friday 2026-12-25.** This merges by Thursday night. The operator blocks 1 to 5 in this report are the ones to use, in the order of Question 6's steps.
+* **The PM's next batch** amends ac3, ac4, the release specs' "tagged" criteria and tag steps, the Releases section with the numbering rule, and `v1-e09-t08`'s block 4, and puts the prod index warning in `v1-e40-t02`. It merges before the promotion too. If it sets E08, E33 or E34 to Succeeded, it moves them to "Epics complete" in the CHANGELOG.
+* **The `1.2.0` version bump** merges after the promotion, never before it.

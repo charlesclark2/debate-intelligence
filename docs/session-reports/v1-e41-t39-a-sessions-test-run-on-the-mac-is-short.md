@@ -953,9 +953,16 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-23
 
-**Notes:**
+**Notes:** Reviewed from the report. All six criteria pass, ac3 as reworded. The task closes complete.
+
+* **CI's coverage holds.** 42 of 45 replayed changes choose the same files, and none gains one. The 724 files the other three no longer choose share one checked reason, two help texts read as an import. dev's push run still runs everything.
+* **ac5 is met by the pair as measured:** 423 s before and 238 s after, on a busy Mac. No speedup is claimed from it, which is right.
+* **Accepted:** the lock in the repository's common git directory; the clock file between a waiting run and hard_stop.py; the narrow reading of a sentence; `--run`'s exception for what settings.py imports, which it prints.
+* **Known limit:** a script killed without its process group leaves its pytest running with the lock free. hard_stop.py stops the whole group, so sessions run it that way.
+* **CI must be green before the merge.** It runs the 11 files left to it.
+* `v1-e41-t33` was already cancelled in batch 2026-12-23a. `v1-e41-t40` can start once this merges.

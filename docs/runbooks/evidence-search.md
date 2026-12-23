@@ -2745,5 +2745,7 @@ format 4, `[4-9]` in place of `[5-9]` is the check.
   it after a removal and the annual purge's step 5 each September.
 - **Turn on access logging, a WAF or a second origin.** The pilot keeps no per-request record of a
   student's address, and CloudFront reaches nothing but the function (ADR-0019 (a) 4).
+- **Set up or deploy the cut worker**, `debate-<env>-tub-cut`. That is [its own runbook](cut-worker.md)
+  (`v1-e42-t08`), and no step of it deploys the tub.
 - **Change the evidence bucket.** Its Block Public Access settings and policy are untouched; the
   function reads through its role.

@@ -11,5 +11,9 @@ Lambda function that takes one cut job's id, claims the job, runs the CLI's own 
 
 How a cut runs is `config/cut_worker.toml`, the same in dev and prod.
 
+`Dockerfile` is the image, built and deployed by `scripts/tub_cut_deploy.sh` (`v1-e42-t08`,
+[the runbook](../../docs/runbooks/cut-worker.md)). Its table, bucket, role and function are
+[`infrastructure/modules/tub_cut`](../../infrastructure/modules/tub_cut/README.md).
+
 SQS and Step Functions workers for the other jobs are planned in
 `plan_specs/v2/e13-async-jobs/t02-sqs-workers.yaml`.

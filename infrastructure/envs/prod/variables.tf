@@ -225,6 +225,25 @@ variable "evidence_search_earlier_seasons" {
   default     = []
 }
 
+# --- The tub's cut worker (v1-e42-t08-the-cut-worker-in-aws, ADR-0021) ---
+
+variable "tub_cut_bucket_suffix" {
+  description = "Suffix making the cut worker's result bucket name unique in S3's global namespace: the committed constant the other buckets use."
+  type        = string
+  default     = "a7508de8"
+}
+
+variable "tub_cut_image_digest" {
+  description = <<-EOT
+    The digest of the first cut worker image scripts/tub_cut_deploy.sh pushed, sha256:<64 hex digits>.
+    Null, the default, applies everything but the function; set, it adds the function. Set once, in the
+    gitignored owner.auto.tfvars: the deploy script moves the function to later images. A plan without
+    it, once the function exists, destroys the function.
+  EOT
+  type        = string
+  default     = null
+}
+
 # --- The weekly caselist run in the cloud (v1-e40-t02-secrets-token-store-and-login, ADR-0020) ---
 #
 # Identical in both roots; the people are in the gitignored owner.auto.tfvars. The image digest is

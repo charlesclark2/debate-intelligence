@@ -267,6 +267,17 @@ def test_an_account_whose_cut_is_running_loses_nothing_until_the_cut_must_be_ove
     assert world.recorded() == [("account-disabled", ACCOUNT), ("account-removed", ACCOUNT)]
 
 
+def test_an_account_already_gone_when_its_turn_comes_is_removed_and_recorded(world: World) -> None:
+    """botocore sends a delete again when its answer is lost, and the pool then says there is no account."""
+    world.calls.fail_at, world.calls.answer_lost = 12, True
+    world.calls.error = NotFound("account", NAME)
+
+    world.remove()
+
+    assert world.directory.account is None
+    assert world.recorded()[-1] == ("account-removed", ACCOUNT)
+
+
 def test_before_the_apply_a_removal_with_no_cutting_permission_says_nothing_was_changed(world: World) -> None:
     world.calls.fail_at = 2
     world.calls.error = StoreAccessDenied("Query", "debate-test-tub-cut", hint="the apply comes first")

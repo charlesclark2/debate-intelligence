@@ -31,6 +31,11 @@
         "body_sha256": "e0e55db6f4ecff43eed4eb285eeedeaa1aac49d4f7c9dfcb63c039ac3d4c9d14",
         "output_schema": "debate_core.evidence.labelled_markup_contract.LabelledMarkup",
         "task_class": "complex_reasoning"
+      },
+      "2.2.0": {
+        "body_sha256": "326d7d84beb21c244b6316bdc5aa3b568a6688758d3de36a84d4c012f5788950",
+        "output_schema": "debate_core.evidence.labelled_markup_contract.LabelledMarkup",
+        "task_class": "complex_reasoning"
       }
     },
     "card.select": {

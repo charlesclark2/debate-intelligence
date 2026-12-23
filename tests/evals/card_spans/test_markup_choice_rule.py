@@ -50,16 +50,19 @@ def test_each_condition_fails_alone_just_past_its_edge(figures: ArmFigures, fail
     assert [one.number for one in judge(figures) if not one.holds] == failed
 
 
-def test_2_1_0_changes_only_what_2_0_0_says_about_underlining() -> None:
+def test_2_2_0_changes_only_underlining_and_the_length_of_the_rationale() -> None:
     """Protects the comparison: a change to highlighting or to the answer's form would be scored with it."""
-    before, after = (
+    baseline, wording, candidate = (
         (REPO_ROOT / "prompts/card" / f"markup@{version}.md").read_text(encoding="utf-8").split("---\n", 2)[2]
-        for version in ("2.0.0", "2.1.0")
+        for version in ("2.0.0", "2.1.0", "2.2.0")
     )
-    changes = [line for line in ndiff(before.splitlines(), after.splitlines()) if line[0] in "+-"]
+    changes = [line for line in ndiff(baseline.splitlines(), wording.splitlines()) if line[0] in "+-"]
     removed = [line for line in changes if line.startswith("- ")]
     added = [line for line in changes if line.startswith("+ ")]
 
     assert [line.startswith("- - Underline the sentences and phrases") for line in removed] == [True]
     assert added
     assert [line for line in added if "highlight" in line.lower()] == []
+    assert [line for line in ndiff(wording.splitlines(), candidate.splitlines()) if line[0] in "+-"] == [
+        "+ Keep the rationale to two or three sentences, well under 1,000 characters in all."
+    ]

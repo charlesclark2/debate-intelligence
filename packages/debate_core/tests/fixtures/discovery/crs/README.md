@@ -21,6 +21,7 @@ from the bodies beside it (working agreement 6).
 | `details.json` | The cached details: IF11150 at v12, now stale because the update brings v13, and LSB11000 at v3, current. Each has topics and a PDF URL. |
 | `update_page.body.json` | The one page of updates since 2026-12-01, four items: a new R48999, IF11150 moved to v13, an item with no id (skipped), and R48998 with a blank title (skipped). |
 | `detail_R48999.body.json` | R48999's detail, wrapped in `CRSReport` as the API documents it, with an HTML format and a PDF format. |
+| `detail_R48999_live_shape.body.json` | The same report with the keys the live detail had on 2026-12-22 (`v1-e07-t36`): `currentVersion`, and no `version`. Only the keys come from the live answer, as the operator listed them; every value is invented. |
 | `detail_IF11150.body.json` | IF11150 v13's detail as the object itself, unwrapped, so both forms are read. |
 | `search_results.json` | "autonomous weapon" since 2024-01-01, three results asked for. The update page, then a detail call for R48999 (new) and one for IF11150 (stale). LSB11000's detail is cached at its version, so it is not asked. IF12000 is the fourth match and falls outside the three. |
 | `search_results.expected.json` | R48999, IF11150 v13 and LSB11000, newest first, each linking to its PDF. |

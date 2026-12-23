@@ -17,6 +17,14 @@ spec:
   # Filed by the PM, 2026-12-22, from the operator's live smoke of v1-e07-t12's provider that day: the
   # key check and the refresh passed, the search returned nothing. P2 as v1-e07-t34, which waits on it:
   # CRS reports for the LD military AI topic.
+  # PM rulings 2026-12-22 on the proposal (all A), before the build: 40% of providers.timeout_seconds for
+  # a search's update and 90% for its answer; a slow or passing failure of the update searches the held
+  # catalog, a refusal does not; a cached detail is judged by the list's version alone.
+  # PM rulings 2026-12-22, after the operator's first live search returned nothing (the API takes 10
+  # seconds and more over an address it has not been asked for lately): `crs refresh --details "<words>"`
+  # reads the details ahead, here, in this task (part (4), ac5); it reads again those already held; ac4
+  # is held open for words nobody has searched. The whole affected set is no longer run on the
+  # operator's Mac: the pull request's CI runs it, and must be green before the merge.
   description: >-
     The live smoke of 2026-12-22 found two faults in
     packages/debate_core/src/debate_core/integrations/discovery/crs_reports.py. (1) The live
@@ -41,14 +49,24 @@ spec:
     so the next search asks for the same updates. (3) The docs say about 95 pages and the operator
     block about 23,000 reports; the refresh of 2026-12-22 read 58 pages and 14,329. Correct
     packages/debate_cli/README.md, the docstring of debate_cli/commands/crs.py and the module's own;
-    past session reports stay as written. The report carries the operator's block for the search,
+    past session reports stay as written. (4) (PM ruling 2026-12-22.) `debate-research crs refresh
+    --details "<words>"` catches the catalog up, then reads and keeps the details of the reports a
+    search for those words matches, within the API's rate limit and the refresh's concurrency. It says
+    how many before it starts, shows progress, saves each as it is read, carries on past a failure and
+    ends with the counts read, already held and failed; run again, it picks the failures up. Details
+    already held are read again, and one whose re-read fails stays. More than 200 matches read nothing
+    and ask for narrower words. A search that leaves reports out says how many and prints the exact
+    command with its words; its time limits do not change. The docs say a search can show an older
+    version until the command is run again. The report carries the operator's block for the search,
     with the key read from ~/.debate-research/dev.env, where it is, not from the checkout's .env.
-    Before the report and after any sync, run the whole affected set to the end (hard_stop.py 600
-    affected_tests.py --run --slow).
+    Before the report, run the test files for the code changed, the slow tests among them, and the
+    lint, type and spec checks; the report lists what is left to CI.
   priority: 2
   constraints:
     packages:
       - debate_core.integrations
+      # PM ruling 2026-12-22 (part (4)): the refresh's port, which the command reads
+      - debate_core.application.crs_catalog
       - packages/debate_core/tests
       - debate_cli
       - packages/debate_cli/tests
@@ -82,10 +100,15 @@ spec:
         the date, and say what a search does when the update cannot be read.
     - id: ac4
       description: >-
-        The operator reruns the search of v1-e07-t12's follow-up 3 on dev: results above 0, each url a
-        congress.gov PDF, and no "unreadable response" among the reasons (operator).
+        The operator picks words nobody has searched, runs `crs refresh --details` for them on dev, and
+        a search for those words then returns results above 0, each url a working congress.gov PDF link
+        (operator; PM ruling 2026-12-22, which holds this open past the reruns of that evening).
+    - id: ac5
+      description: >-
+        `crs refresh --details "<words>"` does what part (4) says, and a search that leaves reports out
+        prints it with that search's words. By tests shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

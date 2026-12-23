@@ -84,6 +84,17 @@ spec:
     monthly $100 stay, each sample keeps a cap, and $3 is kept for the coach's own cutting.
     The re-underlined cards stay with v1-e09-t39. Nothing moves dev without a later ruling.
     Tests follow CLAUDE.md's rule and working agreement 12.
+    (PM amendment 2026-12-23, after the first recording stopped.) Where it differs from anything
+    above, this paragraph wins. The candidate is card.markup 2.2.0 and not 2.1.0. Nine of the 17
+    first answers recorded with 2.1.0 on Sonnet 4.6 ran past the rationale's 1,000 characters,
+    which no version told the model about, and their repairs used up the sample's cap. That
+    partial run cost $0.74, is written off and counts toward nothing, so 2.1.0 stays released,
+    unused and untested. 2.2.0 is 2.1.0 plus one line that asks for a rationale of two or three
+    sentences, well under 1,000 characters. All three arms use it and start from sample 4. The
+    caps are $1.25 a sample on Sonnet 4.6, $1.75 on 5.5 and $3.00 on 5.6. For each arm the report
+    gives how many first answers ran over that limit, how many were repaired and how many were
+    refused, and an arm whose sample 4 has more than three over it stops before sample 5. The
+    seven conditions, the band and the baseline do not change, and neither does the limit in code.
   priority: 2
   constraints:
     packages:
@@ -95,7 +106,7 @@ spec:
       - tests/evals/baselines/card_spans
       - docs/data
       - packages/debate_core/tests
-      # PM amendment, 2026-12-23: one line each, to register 2.1.0 with its sentence rule.
+      # PM amendment, 2026-12-23: one line each, to register 2.1.0 and 2.2.0 with its sentence rule.
       - packages/debate_core/src/debate_core/application/card_selection.py
       - packages/debate_core/tests/evidence/test_labelled_markup.py
     forbidden:

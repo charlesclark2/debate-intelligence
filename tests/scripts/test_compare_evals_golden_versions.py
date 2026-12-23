@@ -96,7 +96,7 @@ def head_tree(**files: Any) -> dict[str, Any]:
     )
 
 
-def baseline_only(report: dict[str, Any] | None = None, **files: Any) -> dict[str, Any]:
+def baseline_only(report: dict[str, Any] | None = None, /, **files: Any) -> dict[str, Any]:
     """A head that changes only the report named, to one of what main promotes, on version 2."""
     return head_tree(
         **{ce.PROMOTED_FILE: manifest(report=CANDIDATE), CANDIDATE: report or on_version_2()} | files

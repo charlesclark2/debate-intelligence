@@ -13,12 +13,12 @@ import hashlib
 import json
 import shutil
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
 
 import pytest
-from tests.evals.card_spans import golden_set, split
+from tests.evals.card_spans import golden_set, label_effect, split
 from tests.evals.card_spans.card_types import read_card_types
 from tests.evals.card_spans.corpus import SetupError, read_corpus
 from tests.evals.card_spans.invented_corpus import (
@@ -344,3 +344,52 @@ def test_a_comparison_also_gives_held_out_selection_f1_without_a_tool_s_cut(tmp_
         "candidate (+0.000, 1 card)."
     ) in printed
     assert compared(split="dev")["without_tool_cuts"] is None
+
+
+# The labels' effect on saved answers (ac6) -------------------------------------------------------
+
+
+def _effects(versions: TwoVersions, **new: Any) -> list[label_effect.LabelEffect]:
+    old = {case.case_id: case for case in golden_set.golden_set_files(1).cases()}
+    current = {case.case_id: case for case in golden_set.golden_set_files(2).cases()}
+    current["ld-901"] = replace(current["ld-901"], **new)
+    return label_effect.label_effects(
+        ["ld-901"],
+        old=old,
+        new=current,
+        baselines=versions.world.reports,
+        answers=versions.world.detail,
+        snapshots=versions.world.snapshots,
+    )
+
+
+def test_a_saved_answer_is_scored_under_both_labels_from_the_version_1_report_alone(
+    versions: TwoVersions,
+) -> None:
+    """The version 2 report beside it already has the new label, so it shows no effect and is left out."""
+    assert versions.run() == 0
+    assert versions.second_report.is_file()
+
+    [effect] = _effects(versions)
+
+    assert (effect.report, effect.case_id) == (versions.stem, "ld-901")
+    assert effect.before["underline_precision"] == 1.0
+    assert effect.after["underline_precision"] == pytest.approx(RELABELLED)
+    assert effect.before["selection_f1"] == effect.after["selection_f1"]
+    assert "1.000 → 0.433 (-0.567)" in label_effect.render([effect])
+
+
+def test_an_answer_that_does_not_give_the_committed_counts_is_refused(versions: TwoVersions) -> None:
+    path = versions.world.detail / versions.stem / "detail.json"
+    detail = json.loads(path.read_text(encoding="utf-8"))
+    for card in detail["cards"]:
+        card["model"]["underline"] = []
+    path.write_text(json.dumps(detail), encoding="utf-8")
+
+    with pytest.raises(SetupError, match="no saved answer gives the committed counts of ld-901"):
+        _effects(versions)
+
+
+def test_a_card_with_a_new_tag_is_not_rescored(versions: TwoVersions) -> None:
+    with pytest.raises(SetupError, match="answer another question"):
+        _effects(versions, research_need="A tag the model was never asked with")

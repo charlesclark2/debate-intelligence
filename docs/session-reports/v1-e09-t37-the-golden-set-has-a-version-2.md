@@ -397,9 +397,16 @@ No recording is needed now. The ones version 2 will need, with costs, are on
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-23
 
-**Notes:**
+**Notes:** Reviewed from the report. All six criteria pass, ac2 by the coach's confirmation of the five cards and the operator's render check of 2026-12-23 (31 compared, 0 differ). The task closes complete.
+
+* **Q1 to Q11 are built as ruled.** Version 1 is frozen, the committed reports are untouched, and the gate, the harness and the comparisons refuse to mix versions.
+* **The deviations are accepted:** the digest leaves the split out, as ruled; `GOLDEN_SETS` read from `versions.json`, which Q2 A rules; the session's own renders and rescoring, since both repeat exactly; `eval_thresholds.yaml` unchanged, where no key means version 1.
+* **The rescoring is the labels' effect.** It is not read as a model's gain anywhere.
+* **The full test set is left to CI,** which must be green before the merge.
+* **`v1-e09-t18` resumes after this merges,** with `__golden-2` in its comparison block as given here. It records on no Wednesday.
+* **The PM files** the gate not noticing a rewritten promoted report at the same path (E09, P3).

@@ -94,7 +94,7 @@ spec:
         Working agreement 10, CLAUDE.md, the task workflow and scripts/task_helper.py state
         the new rule, and the interim rule is gone.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

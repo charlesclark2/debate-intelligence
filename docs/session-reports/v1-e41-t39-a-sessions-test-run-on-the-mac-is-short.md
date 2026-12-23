@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e41-delivery-tooling-upkeep/t39-a-sessions-test-run-on-the-mac-is-short.yaml`](../../plan_specs/v1/e41-delivery-tooling-upkeep/t39-a-sessions-test-run-on-the-mac-is-short.yaml) |
 | Epic / release | `v1-e41-delivery-tooling-upkeep` / `v1.8` |
 | Branch | `task/v1-e41-t39-a-sessions-test-run-on-the-mac-is-short` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -17,15 +17,16 @@ selection has none of those exceptions. The one change to it is that a sentence 
 string is no longer a dependency on the module it names.
 
 Of 45 merged changes replayed, CI's selection is the same for 42. The other three all changed
-`card_selection.py`: they chose 853, 874 and 905 files, and now choose 189, 211 and 211. Choosing takes about a third of the
-time or less, with the same files. **ac5's two timed runs on the Mac are not done yet**: they need a quiet
-moment from the operator.
+`card_selection.py`: they chose 853, 874 and 905 files, and now choose 189, 211 and 211.
+Choosing takes 17% to 39% of the time it did, in nine timed pairs. On the operator's Mac, one
+`--run --slow` for the same change took 423 s with dev's scripts and 238 s with these. The second ran under
+a clearly higher load, so the pair gives no precise speedup.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-sessions-test-run-on-the-mac-is-short` | Built | All but ac5's timing |
+| `a-sessions-test-run-on-the-mac-is-short` | Succeeded | |
 
 ## Acceptance criteria
 
@@ -33,9 +34,9 @@ moment from the operator.
 |---|---|---|
 | ac1: both slow groups left out of `--run` and `--run --slow`, printed, still in CI's selection | PASS | `test_a_run_leaves_the_two_slow_groups_to_ci_which_still_chooses_them`, both flags. Red on dev's scripts: the run took the groups' failing tests. CI's side is read from `ci_test_selection.py` itself. |
 | ac2: two worktrees never overlap; the wait names the holder, is not counted, and a killed holder frees the lock | PASS | `test_a_second_worktrees_run_waits_for_the_first_and_its_clock_waits_too`, holder ending and holder killed; `test_hard_stop_gives_a_run_that_waited_its_whole_limit_and_no_more`. Red: the second run started at once, and hard_stop.py stopped the waiting run at its limit. |
-| ac3: `card_selection.py` no longer chooses every test; `settings.py` chooses fewer in `--run`, everything in CI | PASS | `test_a_module_named_in_a_package_modules_prose_is_no_dependency` (two sentences red before; three strings that are still dependencies pass before and after) and `test_a_settings_change_runs_what_reaches_it_another_way_and_ci_runs_every_test` (red before). On the real repository: `ce41193`, 905 files before and 211 after. |
+| ac3 (amended): `card_selection.py` no longer chooses every test; `settings.py`, or a module it imports, chooses fewer in `--run`, which prints what it left, and everything in CI | PASS | `test_a_module_named_in_a_package_modules_prose_is_no_dependency` (two sentences red before; three strings that are still dependencies pass before and after) and `test_a_settings_change_runs_what_reaches_it_another_way_and_ci_runs_every_test`, for `settings.py` and for a module it imports (the choice red on dev's scripts, the printed line red before it was written). On the real repository: `ce41193`, 905 files before and 211 after. |
 | ac4: at least 40 merged changes replayed, files and time, every dropped file explained | PASS | 45 replayed; see [The replay](#the-replay). Times are for nine of them, not all 45. |
-| ac5: both passes carry `--dist worksteal`; one real run before and after on the Mac | PENDING | The test part passes: `test_both_passes_deal_their_tests_with_worksteal`, red before (the not-slow pass dealt with `load`). The two timed runs: @@AC5@@ |
+| ac5: both passes carry `--dist worksteal`; one real run before and after on the Mac | PASS | `test_both_passes_deal_their_tests_with_worksteal`, red before (the not-slow pass dealt with `load`). Before: 423 s, exit 0. After: 238 s, exit 0. See [The two timed runs](#the-two-timed-runs). |
 | ac6: the four places state the new rule and the interim rule is gone | PASS | `test_the_agreement_the_prompt_the_guide_and_claude_md_state_the_rule_and_not_the_interim_one`, red before. |
 | Node: Short Mac runs checks pass | PASS | `uv run pytest tests/scripts -k 'affected_tests and not planted or hard_stop'`, on five workers: 191 passed in 45.24s. |
 
@@ -48,10 +49,34 @@ moment from the operator.
   `test_ci_slow_tests_the_affected_set_reaches.py`, and three in `tests/architecture`): 428 passed in 57 s.
 * `ruff format --check`, `ruff check`, `pyright` (whole project), `lint-imports` (24 kept),
   `check_thin_handlers.py`, `check_links.py`, `check_command_blocks.py`, `validate_specs.py`: all clean.
+* The "after" timed run is also this branch's affected set on its final code: 4,660 passed, then 12 slow
+  tests passed. It holds the changed test files again and `test_ci_workflow_test_job.py`.
 
-**Left to the pull request's CI:** the rest of what this branch reaches, `test_ci_workflow_test_job.py` among
-it. The only slow tests in the changed files' neighbourhood are the planted breaks, which are
-validate-dev's alone (agreement 10) and were not run.
+**Left to the pull request's CI:** 11 files of `tests/smoke` and `bucket_mode`, 166 tests. They passed in the
+"before" run, on the same tree. The planted-break cases are validate-dev's alone (agreement 10) and were not
+run. No failure was seen in either run.
+
+## The two timed runs
+
+Run back to back on 2026-12-23, with nothing paused, by the PM's ruling. The change was this branch plus one
+comment line in `debate_core/integrations/discovery/crs_reports.py`, which is out again and was never
+committed. Each run was `hard_stop.py 600 ... affected_tests.py --run --slow`, and neither reached the limit.
+
+| | Before (dev's scripts, `edc11ca`) | After (this branch) |
+|---|---|---|
+| Whole run | 423 s | 238 s |
+| Choosing | 29.3 s | 9.1 s |
+| Not-slow pass | 372 s, 126 files, 4,826 passed | 204 s, 115 files, 4,660 passed |
+| Slow pass | 20 s, 12 passed | 21 s, 12 passed |
+| Left to CI | nothing | 11 files, 166 tests |
+| 1-minute load at start, highest, end | 2.9, 35.6, 10.5 | 10.5, 54.1, 43.5 |
+| Test processes of other worktrees, sampled every 20 s | `v1-e39-t38` in 7 of 22 samples; the main checkout in 1 | the main checkout in 1 of 13 samples |
+
+The load differed a lot. The second run started and finished under more of it, though part of any run's load
+is its own workers, which `worksteal` keeps busier. So the times stand as measured, with no speedup claimed
+from them. The other sessions open on the Mac were "Spans by sentence and word IDs" and "Tub cookie keys out
+of Terraform state" just before the runs. Just after them, "Spend caps and rate limits" had opened and the
+second of those had closed.
 
 ## The replay
 
@@ -883,7 +908,8 @@ reading took them as `settings.py` depending on `card_selection.py`. A file then
 The Mac was busy, at load averages from 12 to 23, and each pair ran one straight after the other. On a
 calmer Mac `60907e4` took 27.7 s before and 10.6 s after. The time hardly depends on the change, because
 the same graph is built for each. The other 36 were compared for files only, by a scratch harness that
-kept parsed files between commits. The nine uncached pairs chose the same files as that harness.
+kept parsed files between commits. The one code change since the replay is the line `--run` prints for
+`settings.py`, which chooses nothing. The nine uncached pairs chose the same files as that harness.
 
 ## Files changed
 
@@ -895,14 +921,14 @@ kept parsed files between commits. The nine uncached pairs chose the same files 
 
 ## Deviations from the spec
 
-None.
+ac3's words were amended by the PM's ruling of 2026-12-23: what `settings.py` imports is narrowed in `--run` as
+`settings.py` is, and `--run` prints how many files that left to CI.
 
 ## Decisions and assumptions
 
-* **The `settings.py` exception covers what `settings.py` imports too.** `--run` drops the root conftest's
-  edge to `settings.py`, so a change to a module it imports no longer reaches every test through it
-  either. The spec names only `settings.py`; the other reading would run more tests for a change behind
-  `settings.py` than for one to it. CI still runs them all.
+* **The `settings.py` exception covers what `settings.py` imports too** (accepted by the PM, 2026-12-23).
+  `--run` drops the root conftest's edge to `settings.py`. A change that also reaches every test another way,
+  such as `d6ed0d0`'s to `domain/enums.py`, is not narrowed.
 * **The lock lives in the repository's common git directory**, which every worktree shares whatever `HOME` or
   `TMPDIR` a session has. A separate clone has its own lock.
 * **The lock is taken before choosing**, so a run chooses from the files as they are when its turn comes.
@@ -916,7 +942,7 @@ None.
 
 ## Operator follow-ups
 
-None after the two timed runs.
+None.
 
 ## Follow-up work
 

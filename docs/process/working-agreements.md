@@ -338,7 +338,7 @@ tests its changes reach, and the whole selection runs once per merge instead (`v
     the tests and 45% of their time. It prints how many files and tests it left. A session that changes
     a file in either group runs that file by name. And where a change reaches
     `debate_core/application/settings.py`, which the root `conftest.py` imports for every test, `--run`
-    takes only the tests that reach it another way. CI's selection has neither exception, so `ci` must be
+    takes only the tests that reach it another way, and prints how many files it left. CI's selection has neither exception, so `ci` must be
     green before the merge, and the report says what was left to it;
   * **one run at a time on the machine** (`v1-e41-t39`). `--run` takes a lock that every worktree
     shares. A second run waits, and says which worktree holds the lock and since when. The wait does

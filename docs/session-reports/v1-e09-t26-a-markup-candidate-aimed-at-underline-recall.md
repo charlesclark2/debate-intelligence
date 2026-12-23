@@ -274,6 +274,23 @@ Run exactly as printed below, with a scratch home folder, every socket blocked, 
 **Not tested, because it needs a live call:** the AWS session, the Claude API key, and how well any model answers the
 new wording. The rehearsal's scores are invented.
 
+### The first recording, stopped on 2026-12-23
+
+The operator ran block 1 (Sonnet 4.6 on dev). Sample 4 stopped at `exit=2` on its 1.00 USD cap, and samples 5 and 6 did
+not start. It spent 0.735 USD: 0.497 on 17 first answers and 0.238 on 8 repairs. No answer was cut off at `max_tokens`.
+
+* **Cause: the rationale was too long.** Its limit is 1,000 characters. In 9 of the 17 first answers it ran from 1,009 to
+  1,380, and that was the only fault found in them. Seven were repaired, one (`pf-024`) was refused after its repair, and
+  the cap stopped the last one's repair (`policy-006`).
+* **2.0.0 was already near the limit:** its longest rationales in samples 4, 5 and 6 are 908, 964 and 1,034 characters,
+  and 1 of its 90 first answers was over. Neither version tells the model the limit. That 2.1.0's longer instructions
+  make the model explain itself at more length is inferred, not tested.
+* **Partial scores were seen before any fix.** On the 15 cards that finished and were not refused, against 2.0.0's sample 4
+  on the same cards: precision 0.434 to 0.456, recall 0.587 to 0.616, average share 0.586 to 0.560. This is part of one
+  sample, so it decides nothing.
+
+Blocks 1 to 3 below are on hold until the PM rules on the rationale's length. The pass rule has not changed.
+
 ## Plan nodes
 
 | Node | Status | Notes |

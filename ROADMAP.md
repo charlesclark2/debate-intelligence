@@ -61,14 +61,14 @@ v2.3's extension work.
 | Release | Theme | Epics | Tasks | Done | Est. hours |
 |---|---|---|---|---|---|
 | [v1.0](plan_specs/releases/v1.0.yaml) | Foundation & verified evidence core | 3 | 55 | 55 | 252 |
-| [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 128 | 108 | 557 |
+| [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 129 | 109 | 560 |
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 107 | 93 | 390 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 28 | 25 | 132 |
-| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 68 | 55 | 201 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 39 | 21 | 189 |
-| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 35 | 28 | 175 |
-| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 37 | 28 | 116 |
-| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 94 | 62 | 175 |
+| [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 40 | 22 | 191 |
+| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 35 | 29 | 175 |
+| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 38 | 28 | 119 |
+| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 96 | 62 | 184 |
 | [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 8 | 3 | 42 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
@@ -241,7 +241,7 @@ OpenCaselist archives and OpenEv camp files for HS LD, Policy and PF are importe
 | [Split a cite from its words when a card or wiki entry is one paragraph](plan_specs/v1/e31-debate-file-parsing/t13-one-paragraph-cards-and-wiki-entries.yaml) `v1-e31-t13-one-paragraph-cards-and-wiki-entries` | Pending | 1 | 6.0 |
 | [A card with no tag has no tag in memory and in every output](plan_specs/v1/e31-debate-file-parsing/t14-card-tag-optional.yaml) `v1-e31-t14-card-tag-optional` | Succeeded | 2 | 2.0 |
 | [The zip guard judges only the parts it reads, and exporter quirks are decided](plan_specs/v1/e31-debate-file-parsing/t15-zip-guard-and-exporter-quirks.yaml) `v1-e31-t15-zip-guard-and-exporter-quirks` | Succeeded | 1 | 2.0 |
-| [Superseded parsed-store version directories are retired, locally and in both buckets](plan_specs/v1/e31-debate-file-parsing/t16-version-directory-retention.yaml) `v1-e31-t16-version-directory-retention` | InProgress | 1 | 3.0 |
+| [Superseded parsed-store version directories are retired, locally and in both buckets](plan_specs/v1/e31-debate-file-parsing/t16-version-directory-retention.yaml) `v1-e31-t16-version-directory-retention` | Succeeded | 1 | 3.0 |
 | [A transient parse failure is retried, and one data directory publishes a bucket's parsed store](plan_specs/v1/e31-debate-file-parsing/t17-parse-retries-and-one-publisher.yaml) `v1-e31-t17-parse-retries-and-one-publisher` | Pending | 1 | 2.0 |
 | [The parser evaluation's labels are corrected one keypress per row, in a local page](plan_specs/v1/e31-debate-file-parsing/t18-click-through-labeller.yaml) `v1-e31-t18-click-through-labeller` | Succeeded | 1 | 5.0 |
 | [The cite shapes the parser still misses, counted first](plan_specs/v1/e31-debate-file-parsing/t19-remaining-cite-shapes.yaml) `v1-e31-t19-remaining-cite-shapes` | Succeeded | 1 | 6.0 |
@@ -312,6 +312,7 @@ OpenCaselist archives and OpenEv camp files for HS LD, Policy and PF are importe
 | [A Mac run stopped for a missing token says to log in again](plan_specs/v1/e34-caselist-sync/t35-token-missing-hint-on-the-mac.yaml) `v1-e34-t35-token-missing-hint-on-the-mac` | Succeeded | 1 | 0.5 |
 | [A Mac run stopped for an unreadable token says to log out and log in again](plan_specs/v1/e34-caselist-sync/t36-token-unreadable-hint-on-the-mac.yaml) `v1-e34-t36-token-unreadable-hint-on-the-mac` | Succeeded | 1 | 0.5 |
 | [A listed camp file is not taken as already imported because a file of another camp shares its name](plan_specs/v1/e34-caselist-sync/t37-listed-camp-file-with-a-hand-imported-name.yaml) `v1-e34-t37-listed-camp-file-with-a-hand-imported-name` | Succeeded | 1 | 1.0 |
+| [A withdrawn disclosure is visible within a month](plan_specs/v1/e34-caselist-sync/t38-a-withdrawn-disclosure-shows-within-a-month.yaml) `v1-e34-t38-a-withdrawn-disclosure-shows-within-a-month` | Pending | 1 | 3.0 |
 
 
 ### v1.2 — Argument landscape & file building
@@ -525,9 +526,10 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [The Conversation's feed is seeded page by page with ?page=N](plan_specs/v1/e07-discovery-adapters/t31-the-conversation-paged-by-page.yaml) `v1-e07-t31-the-conversation-paged-by-page` | Pending | 1 | 0.5 |
 | [The feed history drops the file of a feed no longer configured](plan_specs/v1/e07-discovery-adapters/t32-feed-history-of-a-removed-feed-pruned.yaml) `v1-e07-t32-feed-history-of-a-removed-feed-pruned` | Pending | 1 | 1.0 |
 | [Google News is kept on the military AI topic only if it adds results the feeds do not](plan_specs/v1/e07-discovery-adapters/t33-google-news-kept-or-turned-off.yaml) `v1-e07-t33-google-news-kept-or-turned-off` | Pending | 1 | 1.0 |
-| [CRS is enabled in dev after its live smoke, and the credentials guide says the api.data.gov key asks it](plan_specs/v1/e07-discovery-adapters/t34-crs-enabled-in-dev-and-its-key-documented.yaml) `v1-e07-t34-crs-enabled-in-dev-and-its-key-documented` | Pending | 2 | 1.0 |
+| [CRS is enabled in dev after its live smoke, and the credentials guide says the api.data.gov key asks it](plan_specs/v1/e07-discovery-adapters/t34-crs-enabled-in-dev-and-its-key-documented.yaml) `v1-e07-t34-crs-enabled-in-dev-and-its-key-documented` | Succeeded | 2 | 1.0 |
 | [GAO reports are found from GAO's topic feeds, kept in a local catalog](plan_specs/v1/e07-discovery-adapters/t35-gao-reports-from-its-topic-feeds.yaml) `v1-e07-t35-gao-reports-from-its-topic-feeds` | Pending | 1 | 3.0 |
-| [A CRS search returns its reports: the live detail is read, and a slow update does not empty the answer](plan_specs/v1/e07-discovery-adapters/t36-a-crs-search-returns-its-reports.yaml) `v1-e07-t36-a-crs-search-returns-its-reports` | Pending | 1 | 3.0 |
+| [A CRS search returns its reports: the live detail is read, and a slow update does not empty the answer](plan_specs/v1/e07-discovery-adapters/t36-a-crs-search-returns-its-reports.yaml) `v1-e07-t36-a-crs-search-returns-its-reports` | Succeeded | 1 | 3.0 |
+| [A CRS search skips its update when the catalog was caught up within the last hour](plan_specs/v1/e07-discovery-adapters/t37-a-crs-search-skips-the-update-when-just-caught-up.yaml) `v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up` | Pending | 2 | 2.0 |
 
 #### [E08 — Federated Research Workflows](plan_specs/v1/e08-research-workflows/epic.yaml)
 
@@ -611,9 +613,10 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [A typed card.select version can be promoted to prod beside the untyped one](plan_specs/v1/e09-v1-quality-pilot/t34-a-typed-select-version-can-be-promoted.yaml) `v1-e09-t34-a-typed-select-version-can-be-promoted` | Pending | 3 | 6.0 |
 | [Which provider and key a card prompt route uses in prod is decided, for the coach's CLI and for web cutting](plan_specs/v1/e09-v1-quality-pilot/t35-prods-provider-for-a-card-prompt-route-decided.yaml) `v1-e09-t35-prods-provider-for-a-card-prompt-route-decided` | Pending | 2 | 4.0 |
 | [card.select on Sonnet 5.6 is measured against dev's Sonnet 5.5 on the golden cards](plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml) `v1-e09-t36-card-select-measured-on-sonnet-5-6` | Succeeded | 5 | 4.0 |
-| [The golden set has a version 2, with five held-out cards repaired](plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml) `v1-e09-t37-the-golden-set-has-a-version-2` | Pending | 4 | 8.0 |
+| [The golden set has a version 2, with five held-out cards repaired](plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml) `v1-e09-t37-the-golden-set-has-a-version-2` | Succeeded | 4 | 8.0 |
 | [The selection of a card that card.markup refused is scored too](plan_specs/v1/e09-v1-quality-pilot/t38-a-refused-cards-selection-is-scored.yaml) `v1-e09-t38-a-refused-cards-selection-is-scored` | Pending | 2 | 3.0 |
 | [Four more weak golden cards are repaired, and the coach's own cuts are added](plan_specs/v1/e09-v1-quality-pilot/t39-more-golden-cards-are-repaired-and-added.yaml) `v1-e09-t39-more-golden-cards-are-repaired-and-added` | Pending | 1 | 5.0 |
+| [The prompt gate notices a promoted report rewritten at the same path](plan_specs/v1/e09-v1-quality-pilot/t40-a-rewritten-promoted-report-is-noticed.yaml) `v1-e09-t40-a-rewritten-promoted-report-is-noticed` | Pending | 2 | 2.0 |
 
 
 ### v1.6 — Public team website
@@ -643,7 +646,7 @@ Whitefish Bay Debate has a public, mobile-friendly team website: team informatio
 |---|---|---|---|
 | [How coaches edit content (ADR-0015)](plan_specs/v1/e37-calendar-and-announcements/t01-content-editing-decision.yaml) `v1-e37-t01-content-editing-decision` | Succeeded | 1 | 13.0 |
 | [Events and tournaments calendar](plan_specs/v1/e37-calendar-and-announcements/t02-events-calendar.yaml) `v1-e37-t02-events-calendar` | Succeeded | 2 | 11.0 |
-| [Announcements and news](plan_specs/v1/e37-calendar-and-announcements/t03-announcements.yaml) `v1-e37-t03-announcements` | InProgress | 2 | 10.0 |
+| [Announcements and news](plan_specs/v1/e37-calendar-and-announcements/t03-announcements.yaml) `v1-e37-t03-announcements` | Succeeded | 2 | 10.0 |
 | [Automatic republish on content changes](plan_specs/v1/e37-calendar-and-announcements/t04-auto-republish.yaml) `v1-e37-t04-auto-republish` | Cancelled | 3 | 11.0 |
 | [Parent email updates](plan_specs/v1/e37-calendar-and-announcements/t05-parent-email-signup.yaml) `v1-e37-t05-parent-email-signup` | Succeeded | 2 | 6.0 |
 | [Season results: how the team's students placed at each tournament](plan_specs/v1/e37-calendar-and-announcements/t06-season-results.yaml) `v1-e37-t06-season-results` | Succeeded | 2 | 6.0 |
@@ -688,7 +691,7 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [Removal, access audit and exposure: the pilot meets the policy's E39 gate](plan_specs/v1/e39-evidence-search-pilot/t07-removal-audit-and-exposure.yaml) `v1-e39-t07-removal-audit-and-exposure` | Succeeded | 1 | 5.0 |
 | [Download a card or a small file as Verbatim .docx through the E33 writer](plan_specs/v1/e39-evidence-search-pilot/t08-card-download.yaml) `v1-e39-t08-card-download` | Succeeded | 3 | 4.0 |
 | [The weekly agent run rebuilds and publishes the search index when the parsed store changed](plan_specs/v1/e39-evidence-search-pilot/t09-weekly-index-refresh.yaml) `v1-e39-t09-weekly-index-refresh` | Succeeded | 1 | 3.0 |
-| [Dev smoke checks, the coach's beta and the student pilot](plan_specs/v1/e39-evidence-search-pilot/t10-pilot-smoke-and-review.yaml) `v1-e39-t10-pilot-smoke-and-review` | InProgress | 4 | 3.0 |
+| [Dev smoke checks, the coach's beta and the student pilot](plan_specs/v1/e39-evidence-search-pilot/t10-pilot-smoke-and-review.yaml) `v1-e39-t10-pilot-smoke-and-review` | InProgress | 5 | 3.0 |
 | [Search pages: a result count, a way back to the results, a link to the disclosed file, and Copy card without the provenance line](plan_specs/v1/e39-evidence-search-pilot/t11-search-pages-follow-ups.yaml) `v1-e39-t11-search-pages-follow-ups` | Succeeded | 2 | 4.0 |
 | [Only real cards come back: entries with no cite or a few words of text, counted before any rule](plan_specs/v1/e39-evidence-search-pilot/t12-card-only-results.yaml) `v1-e39-t12-card-only-results` | Succeeded | 1 | 3.0 |
 | [Find a card that says something: passage search, word stems and prefixes](plan_specs/v1/e39-evidence-search-pilot/t13-passage-search.yaml) `v1-e39-t13-passage-search` | Succeeded | 2 | 5.0 |
@@ -716,6 +719,7 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [The first search after a cold start stays under 8 seconds as the index grows](plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml) `v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows` | InProgress | 1 | 6.0 |
 | [The weekly run warns of the compressed index at ADR-0019's 800 MB trigger](plan_specs/v1/e39-evidence-search-pilot/t36-the-compressed-index-warning-moves-to-800-mb.yaml) `v1-e39-t36-the-compressed-index-warning-moves-to-800-mb` | Pending | 1 | 1.0 |
 | [The tub function has 10,240 MB of temporary storage, so a weekly swap fits with a season index held](plan_specs/v1/e39-evidence-search-pilot/t37-function-temporary-storage-raised-to-10240-mb.yaml) `v1-e39-t37-function-temporary-storage-raised-to-10240-mb` | InProgress | 3 | 2.0 |
+| [The tub's cookie keys stay out of Terraform state, and both keys are replaced in dev and prod](plan_specs/v1/e39-evidence-search-pilot/t38-the-tubs-cookie-keys-stay-out-of-terraform-state.yaml) `v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state` | Pending | 2 | 3.0 |
 
 
 ### v1.8 — Weekly caselist run in the cloud
@@ -819,12 +823,14 @@ The weekly caselist run (pull, import, publish, parse, search index) runs in the
 | [A site task's test criterion hands vitest its filter, not a literal --](plan_specs/v1/e41-delivery-tooling-upkeep/t30-site-test-criteria-pass-their-filter-to-vitest.yaml) `v1-e41-t30-site-test-criteria-pass-their-filter-to-vitest` | Pending | 1 | 1.0 |
 | [The smoke tier has a discovery provider stand-in, so an installed build's search and find return results offline](plan_specs/v1/e41-delivery-tooling-upkeep/t31-smoke-tier-provider-stand-in.yaml) `v1-e41-t31-smoke-tier-provider-stand-in` | Pending | 1 | 4.0 |
 | [The card span eval files are under pyright's include](plan_specs/v1/e41-delivery-tooling-upkeep/t32-eval-files-under-pyrights-include.yaml) `v1-e41-t32-eval-files-under-pyrights-include` | Pending | 1 | 2.0 |
-| [affected_tests.py --run deals tests with --dist worksteal, as CI does](plan_specs/v1/e41-delivery-tooling-upkeep/t33-affected-tests-run-uses-worksteal.yaml) `v1-e41-t33-affected-tests-run-uses-worksteal` | Pending | 1 | 1.0 |
+| [affected_tests.py --run deals tests with --dist worksteal, as CI does](plan_specs/v1/e41-delivery-tooling-upkeep/t33-affected-tests-run-uses-worksteal.yaml) `v1-e41-t33-affected-tests-run-uses-worksteal` | Cancelled | 1 | 1.0 |
 | [The Bedrock first call probes each prompt's own route, not only its task class's](plan_specs/v1/e41-delivery-tooling-upkeep/t34-bedrock-first-call-reads-prompt-routes.yaml) `v1-e41-t34-bedrock-first-call-reads-prompt-routes` | Pending | 1 | 3.0 |
 | [The Bedrock grant covers a prompt's own route, not only its task class's](plan_specs/v1/e41-delivery-tooling-upkeep/t35-bedrock-grant-reads-prompt-routes.yaml) `v1-e41-t35-bedrock-grant-reads-prompt-routes` | Pending | 2 | 2.0 |
 | [The declared-distributions test stops counting a dependency's own dependencies as declared](plan_specs/v1/e41-delivery-tooling-upkeep/t36-installation-test-counts-direct-dependencies-only.yaml) `v1-e41-t36-installation-test-counts-direct-dependencies-only` | Pending | 1 | 2.0 |
 | [No route or prompt sends an effort to a model that refuses one](plan_specs/v1/e41-delivery-tooling-upkeep/t37-no-route-sends-an-effort-its-model-refuses.yaml) `v1-e41-t37-no-route-sends-an-effort-its-model-refuses` | Pending | 2 | 2.0 |
 | [The caller-identity no-answer tests wait until the client has been asked before they count](plan_specs/v1/e41-delivery-tooling-upkeep/t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked.yaml) `v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked` | Pending | 1 | 1.0 |
+| [A session's test run on the Mac is short: the slow groups go to CI, one run at a time, and fewer tests chosen by mistake](plan_specs/v1/e41-delivery-tooling-upkeep/t39-a-sessions-test-run-on-the-mac-is-short.yaml) `v1-e41-t39-a-sessions-test-run-on-the-mac-is-short` | Pending | 1 | 5.0 |
+| [The obsolete tests are deleted, and a rule limits new ones](plan_specs/v1/e41-delivery-tooling-upkeep/t40-obsolete-tests-deleted-and-new-ones-limited.yaml) `v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited` | Pending | 1 | 4.0 |
 
 
 ### v1.9 — Students cut a card on the tub
@@ -842,7 +848,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [Smoke checks and an operator-run dev journey for web cutting](plan_specs/v1/e42-student-web-card-cutting/t05-web-cutting-smoke-and-dev-journey.yaml) `v1-e42-t05-web-cutting-smoke-and-dev-journey` | Pending | 1 | 3.0 |
 | [The student pilot's five testers cut cards on prod, and the go or no-go for the team is recorded](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 4 | 2.0 |
 | [The article fetcher connects only to public addresses, whatever name a link uses](plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml) `v1-e42-t07-links-lead-to-public-addresses-only` | Succeeded | 2 | 5.0 |
-| [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | Pending | 1 | 8.0 |
+| [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | InProgress | 1 | 8.0 |
 
 
 ## V2

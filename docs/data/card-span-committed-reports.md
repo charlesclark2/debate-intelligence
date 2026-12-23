@@ -5,12 +5,13 @@ The card span evaluation's committed reports (`tests/evals/baselines/card_spans/
 recordings kept on the operator's Mac. This page says, for each one, whether dev can replay it today.
 It is checked offline by `scripts/run_card_span_eval.py --as-recorded`. The pin
 `COMMITTED_REPORTS_REPRODUCE` (`tests/evals/card_spans/test_card_span_runner.py`) holds the same
-answer. Measured on 2026-12-17 (v1-e09-t23, then v1-e09-t25), and on 2026-12-22 for
-v1-e09-t36's eight. **11 of the 31 reports reproduce; 20 are records**, for one or both of two reasons.
+answer. Measured on 2026-12-17 (v1-e09-t23, then v1-e09-t25), on 2026-12-22 for
+v1-e09-t36's eight, and on 2026-12-23 for v1-e09-t18's six. **17 of the 37 reports reproduce; 20 are records**, for
+one or both of two reasons.
 
-**All 31 were scored on version 1 of the golden set.** The set has been at version 2 since v1-e09-t37
+**The six with `__golden-2` in their name were scored on version 2 of the golden set, and the other 31 on version 1.** The set has been at version 2 since v1-e09-t37
 (2026-12-22, [golden-set-versions.md](golden-set-versions.md)). `--as-recorded` reads the version a report was
-scored on, so the 11 replay against version 1's frozen files. All 11 were replayed that way on 2026-12-22 and
+scored on, so 11 of those 31 replay against version 1's frozen files. All 11 were replayed that way on 2026-12-22 and
 reproduced. None is compared with a version 2 report, whose name holds `__golden-2`. No report was edited.
 `tests/evals/card_spans/test_golden_versions.py` fails if a committed report names a set or a split that is
 not listed.
@@ -33,6 +34,7 @@ not listed.
 | `CardSelection` | `d2012ad0437ec219d840e5c1c2ffb3ec80d5c2080f0b988329151ee670498a2d` |
 | `MarkupSuggestion`, before v1-e09-t13 | `c55a434a52fc27e1684afb38c985399f42505941d9c652a0ac339f0bddff74b3` |
 | `MarkupSuggestion`, since v1-e09-t13 | `cb8da6363a675bc395f8d83aceead8674c3242b143adfa81d706e762e6e24007` |
+| `LabelledMarkup`, card.markup 2.0.0 (v1-e09-t18) | `df5e1bb631b6881181d1465d24eae945bd20732df65ab6ddb796979e972e5e0b` |
 
 ## Reason 2: a card cut partway through a paragraph (18 reports, v1-e09-t25)
 
@@ -92,6 +94,12 @@ measured, and replays from an earlier commit:
 | `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-6@high+anthropic.claude-sonnet-4-6__held-out` (v1-e09-t36) | card.markup since t13 | 0 | reproduces |
 | `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__dev__sample-4` (the baseline, v1-e09-t36) | card.markup since t13 | 0 | reproduces |
 | `card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__held-out__sample-4` (the baseline, v1-e09-t36) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample-4` (the baseline, v1-e09-t18) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample-5` (the baseline, v1-e09-t18) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample-6` (the baseline, v1-e09-t18) | card.markup since t13 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.0.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample-4` (the new format, v1-e09-t18) | card.markup 2.0.0 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.0.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample-5` (the new format, v1-e09-t18) | card.markup 2.0.0 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.0.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample-6` (the new format, v1-e09-t18) | card.markup 2.0.0 | 0 | reproduces |
 
 ## What a record still serves
 
@@ -99,18 +107,21 @@ measured, and replays from an earlier commit:
   the promotion gate (`scripts/compare_evals.py`) read a report's figures and never replay it. A record
   serves either one as it did before. The PM ruled that none of the 13 is recorded again (2026-12-17),
   `config/promoted.yaml`'s among them.
-* **Dev's configuration** is card.select 1.2.0 on Sonnet 5.5 at high, with card.markup 1.1.0 on Sonnet
-  4.6. Its current-schema measurement is v1-e09-t17's three 1.2.0-high baseline samples, recorded from
+* **Dev's configuration** since 2026-12-23 marks up every cut with card.markup 2.0.0 on Sonnet 4.6. A typed cut
+  selects with card.select 1.4.0 on Sonnet 5.5 at high, and v1-e09-t18's three 2.0.0 samples measured that
+  ([the comparison](card-span-markup-by-number.md)). An untyped cut selects with 1.2.0, and that pair is unmeasured.
+* **Untyped cuts before that date** ran card.select 1.2.0 on Sonnet 5.5 at high, with card.markup 1.1.0 on Sonnet
+  4.6. The current-schema measurement of that is v1-e09-t17's three 1.2.0-high baseline samples, recorded from
   2026-12-17 on today's schema and cut before v1-e09-t25's move. The committed 1.2.0-high report stays
   the record that v1-e09-t16's ruling was made on. v1-e09-t36's sample 4 (2026-12-22) is the one measured
   since the move, and it reproduces.
-* **v1-e09-t26** decides whether to record a fresh 1.1.0 hybrid on today's schema to compare its
-  candidates against, or to compare against the committed record.
+* **v1-e09-t26**'s candidates start from card.markup 2.0.0, by the PM's ruling of 2026-12-23. That task proposes which
+  samples they are compared against.
 
 ## Figures recorded before 2026-12-15
 
 Figures recorded before 2026-12-15 measured card.markup under the pre-v1-e09-t13 schema wording. The
 schema reaches the model with every markup call, not only with a repair. That is true of every report
-above except v1-e09-t13's candidate, v1-e09-t17's six samples and v1-e09-t36's eight reports. A first markup call's key covers the
+above except v1-e09-t13's candidate, v1-e09-t17's six samples, v1-e09-t36's eight reports and v1-e09-t18's six. A first markup call's key covers the
 schema's name, not its text, so such an answer can replay under today's wording without having been given
 under it.

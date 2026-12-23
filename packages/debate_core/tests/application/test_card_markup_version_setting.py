@@ -1,9 +1,9 @@
 """`models.card_markup_version`: the card.markup version dev cuts with (v1-e09-t13).
 
 The PM's ruling (2026-12-15, Q7): a dev-only setting names the card.markup version, in v1-e09-t16's pattern
-for card.select, committed unset until the operator has recorded card.markup 1.3.0 and the spec's rule (Q6)
-has been applied. Every profile leaves it unset, prod refuses it, and the promotion manifest's pin and the
-constant pinned with it stay at 1.1.0.
+for card.select. Dev's profile names 2.0.0 by the PM's ruling of 2026-12-23 (v1-e09-t18). Prod's and test's
+leave it unset, prod refuses it, and the promotion manifest's pin and the constant pinned with it stay at
+1.1.0.
 """
 
 from __future__ import annotations
@@ -37,12 +37,12 @@ def settings_of(environment: str, tmp_path: Path, **models: object) -> Settings:
     return load_settings(environment=environment, overrides=overrides, env_file=tmp_path / "no.env")
 
 
-@pytest.mark.parametrize("environment", ["dev", "prod", "test"])
-def test_every_committed_profile_leaves_the_card_markup_version_unset(
-    environment: str, tmp_path: Path
+@pytest.mark.parametrize(("environment", "version"), [("dev", "2.0.0"), ("prod", None), ("test", None)])
+def test_only_dev_s_committed_profile_names_a_card_markup_version(
+    environment: str, version: str | None, tmp_path: Path
 ) -> None:
-    """Unset until the operator's held-out recording passes the spec's rule (Q6, Q7)."""
-    assert settings_of(environment, tmp_path).models.card_markup_version is None
+    """v1-e09-t18: dev marks up by sentence and word number; prod and test keep the promoted version."""
+    assert settings_of(environment, tmp_path).models.card_markup_version == version
 
 
 def test_dev_takes_a_card_markup_version_from_its_variable(

@@ -64,7 +64,7 @@ spec:
         The report lists the other tests v1-e07-t16 changed, with what each waits on, and every one
         with the same race is fixed the same way or named for the PM.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

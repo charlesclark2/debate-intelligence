@@ -22,7 +22,8 @@ spec:
     deep-copies the whole bucket on each page, which makes the longest tests (13-46 s under
     xdist). Cut that cost (a shared botocore loader or session per test process, fewer pages or
     objects where a test does not need them), and record the directory's time before and after.
-  priority: 3
+  # PM, 2026-12-23, from the review of test time: P3 -> P2; bucket_mode took 1,442 s of the suite's 6,758.
+  priority: 2
   constraints:
     packages:
       - packages/debate_cli/tests

@@ -392,3 +392,14 @@ The task's one open prerequisite is `v1-e39-t33` (the first search's wait, measu
 2026-12-23 run). Items 9 to 12 of the promotion list are still to do before the beta, and item 10 can
 now run, since prod holds `docx-9`. `docs/data/evidence-search-pilot.md` is ticked for items 6, 7 and
 8. The Goal stays `InProgress`.
+
+## Operator records (recorded by the PM, 2026-12-23)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Step | Result | Record |
+|---|---|---|
+| Promotion item 10: the superseded parsed directories retired in prod | done, 2026-12-22 | 20 directories, 60,415 objects tagged, each read back as tagged (`v1-e31-t16`) |
+
+Items 9, 11 and 12 are left. Item 12, the beta's prod accounts, now also waits for `v1-e39-t38`, which
+replaces prod's cookie keys, and the task depends on it. The Goal stays `InProgress`.

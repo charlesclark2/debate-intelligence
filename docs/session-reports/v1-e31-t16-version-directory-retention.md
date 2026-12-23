@@ -471,3 +471,25 @@ Added by the PM. Nothing above is changed, and this section is not a review.
 | Dev's `2026.10.20-docx-6` (the PM's amendment of 2026-11-03) | not yet superseded | Retired in the dev bucket | 2026-11-05, build 1.1.0.dev342: the dry run read docx-6 superseded in hsld26, hspf26, hspolicy26 and openev and docx-7 current; --execute tagged 16,299 objects (6,417, 5,429, 4,345, 108), and the dry run after it read Tagged equal to Objects |
 
 This machine's docx-6 directory stays while v1-e32-t49 replays the coach's sample from it. Prod's five directories follow promotion item 6.
+
+## Operator records (recorded by the PM, 2026-12-23)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac4: prod's retirements | waiting for prod to hold the installed build's parser version | PASS | 2026-12-22, build 1.1.0.dev554, parser `2026.11.03-docx-9`, prod bucket. The dry run read all 20 directories superseded, `--execute` tagged 60,415 objects, and the dry run after it showed Tagged equal to Objects on all 20 |
+
+Objects tagged, by caselist:
+
+| Directory | hsld26 | hspf26 | hspolicy26 | openev | All |
+|---|---|---|---|---|---|
+| `2026.09.20-docx-1` | 4,464 | 3,909 | 2,660 | 105 | 11,138 |
+| `2026.10.10-docx-2` | 4,464 | 3,909 | 2,660 | 105 | 11,138 |
+| `2026.10.12-docx-3` | 4,973 | 4,440 | 3,193 | 107 | 12,713 |
+| `2026.10.18-docx-5` | 4,973 | 4,440 | 3,193 | 107 | 12,713 |
+| `2026.10.20-docx-6` | 4,973 | 4,440 | 3,193 | 107 | 12,713 |
+
+The Goal is `Succeeded`. Three things are left for later, and none holds it: the check that the first
+lifecycle run expired the objects, the 32-day check, and this machine's `2026.10.20-docx-6` directory, which
+was kept for `v1-e32-t49`. That task has since succeeded, so the directory can go by the runbook's step 4.

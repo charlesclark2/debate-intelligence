@@ -96,7 +96,8 @@ Before the report the session runs the affected set once, with
 can reach (`--explain` says why each one was chosen). When the branch changes shared test ground,
 such as `pyproject.toml` or `uv.lock`, the script says the whole selection is affected and runs
 nothing; if a whole-selection run before the pull request is warranted, the session hands it to you
-as one operator command.
+as one operator command. Until `v1-e41-t39` merges, the session leaves this run to the pull
+request's CI and runs only the test files for the code it changed (working agreement 10's first point).
 
 `scripts/task resume <task>` reopens the worktree in VS Code; continue the task's conversation
 from Claude Code's past-conversations list. With `--launch terminal` it runs `claude --continue`.

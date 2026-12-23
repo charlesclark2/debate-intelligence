@@ -1,0 +1,89 @@
+# TASK v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up - A CRS search skips its update when the catalog was caught up within the last hour
+# Epic: E07 Discovery Provider Adapters | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+  annotations:
+    debate/title: "A CRS search skips its update when the catalog was caught up within the last hour"
+spec:
+  # Filed by the PM, 2026-12-23, from v1-e07-t36's follow-up work (the PM's review, 2026-12-22).
+  description: >-
+    Every CRS search first asks for the updates since the catalog's date. A refresh that finds
+    something moves that date, so the next search asks for an address the API has not seen,
+    which is slow: it gives up after 4 seconds and marks its answer partial, right after the
+    operator caught the catalog up. A search skips the update when the catalog was caught up
+    within the last hour. `updated_through` does not say that: it is the newest update date
+    read, not when the API was asked. So the catalog also keeps the time of its last complete
+    catch-up, by a refresh or by a search's own update, taken from the injected clock. A catalog
+    without the field, as today's are, asks as now. An update that failed, or stopped at its
+    page limit, does not count as a catch-up. A skipped update makes no answer partial, since
+    the answer is current to within the hour.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.integrations
+      - debate_core.application.crs_catalog
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - packages/debate_cli/README.md
+    forbidden:
+      - "A live request in a test"
+      - "updated_through moved by a skipped or failed update"
+  context:
+    - kind: TaskRef
+      name: v1-e07-t36-a-crs-search-returns-its-reports
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A search within an hour of a complete catch-up asks for no update and its answer is
+        not partial for it; one after an hour, one after a failed or cut-short update, and
+        one on a catalog without the new field each ask, by tests on an injected clock shown
+        failing first.
+    - id: ac2
+      description: >-
+        An existing catalog.json still loads and the README says when a search skips the
+        update.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+spec:
+  description: >-
+    A search skips the updates request when the catalog was completely caught up within the last
+    hour.
+  goalRef:
+    name: v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up
+  graph:
+    nodes:
+      - id: a-crs-search-skips-the-update-when-just
+        kind: Task
+        name: CRS update skip
+        description: >-
+          A search skips the updates request when the catalog was completely caught up
+          within the last hour.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: CRS update skip checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, crs]
+status:
+  phase: Pending

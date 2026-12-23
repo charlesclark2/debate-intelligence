@@ -23,9 +23,9 @@ Rules:
 * Tests never hit the live network or real models: recorded fixtures and the fake/replay
   ModelRouter only.
 * Never run the whole test suite, in one command or in parts: run the tests for what you change
-  while working, and the affected set once before the report, to the end, with `--run --slow`
-  under a 600-second bound (working agreement 10). CI runs the affected set on a pull
-  request into dev and everything on dev's push run (working agreement 10).
+  while working and, before the report, the test files for the code you changed, slow tests
+  included. Until `v1-e41-t39` merges, leave the affected set to the pull request's CI, which must
+  be green before the merge, and list in the report what you left to it (working agreement 10).
 * Finish by setting the task Goal to `Succeeded`, running `uv run scripts/validate_specs.py`, and
   completing `docs/session-reports/<task-name>.md` (leave its PM review section alone).
   Don't regenerate `ROADMAP.md` or the table in `docs/README.md` in a task: a workflow refreshes

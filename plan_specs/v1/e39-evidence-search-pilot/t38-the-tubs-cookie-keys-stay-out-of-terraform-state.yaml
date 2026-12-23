@@ -1,0 +1,129 @@
+# TASK v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state - The tub's cookie keys stay out of Terraform state, and both keys are replaced in dev and prod
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "The tub's cookie keys stay out of Terraform state, and both keys are replaced in dev and prod"
+spec:
+  # Filed by the PM, 2026-12-23, from v1-e42-t08's follow-up: its session showed, with provider
+  # 5.100.0 against a stand-in for Parameter Store, that value with ignore_changes puts the stored
+  # value into state at the next refresh. P1: it comes before the beta's prod accounts (v1-e39-t10).
+  description: >-
+    infrastructure/modules/evidence_search/parameters.tf creates the cookie-keys parameter with
+    `value` and `ignore_changes = [value]`, and says the real keys never enter state. They
+    probably do, in dev and in prod: the real state has not been looked at. Whoever reads the
+    state could forge a sign-in cookie. Move the parameter to `value_wo` with `value_wo_version
+    = 1`, as infrastructure/modules/tub_cut does, drop the ignore, raise the module's required
+    Terraform version to 1.11, and correct the module's comment, infrastructure/README.md and
+    step 6 of docs/runbooks/evidence-search.md. client-secret stays as it is: Terraform makes
+    that secret, and its place in state was accepted on 2026-10-19.
+    **The apply overwrites the real keys with the placeholder.** Going from no
+    `value_wo_version` to 1 is a change, and provider 5.100's update then writes `value_wo` to
+    the parameter. The app refuses the placeholder, so from the apply until new keys are
+    written, a new environment of the function does not start. Confirm this against the
+    stand-in, and write the operator's blocks for it: the apply, the new keys and the restart
+    are one sitting, in that order, with no stop between them.
+    The rotation replaces both `current` and `previous`, since both may be exposed. It is not
+    step 6's later rotation, which keeps the old key as `previous`. It signs everyone out, and
+    the blocks say so first. A running environment holds the old keys until it is replaced, so
+    the blocks end by replacing every environment without shipping newer code: dev's function
+    must not take the index format 5 code until the PM clears it, so tub_deploy.sh is not the
+    way. They then show that a cookie from before is refused and that a fresh sign-in works.
+    Each block prints no key.
+    Old state is covered. The state bucket keeps superseded versions for 90 days, and a saved
+    plan file on the Mac can hold the keys too. After the rotation those copies hold only dead
+    keys, so no state version is deleted; the runbook says so, and a read-only block shows,
+    printing no value, that the current state holds no cookie key. Saved plan files are deleted.
+    Dev goes first. Prod's apply is from `main`, so it goes with or after the next promotion,
+    and before the coach makes the beta's prod accounts.
+  priority: 1
+  constraints:
+    packages:
+      - infrastructure
+      - tests/infrastructure
+      - tests/docs
+      - docs/runbooks
+    forbidden:
+      - "A plan, apply, rotation or read of real state by a session"
+      - "An operator step on a Wednesday"
+      - "A key printed, or written to the repository, a command line or a log"
+      - "The old current key kept as previous in this rotation"
+      - "A state version deleted"
+      - "Newer function code deployed by the rotation's blocks"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t04-pilot-infrastructure
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e39-t05-accounts-and-sign-in
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The module writes the parameter with value_wo at version 1, requires Terraform 1.11
+        or later, and its tests fail when `value` or `ignore_changes` comes back, shown
+        failing first; scripts/terraform_checks.sh passes.
+    - id: ac2
+      description: >-
+        Against a stand-in for Parameter Store, moving from the old module to the new one
+        leaves a stored key in neither the state nor the plan's JSON, and the report says
+        what the apply writes to the parameter.
+    - id: ac3
+      description: >-
+        The runbook's blocks for dev and prod apply, replace both keys, replace the running
+        environments and check the result, refuse a Wednesday, say that everyone is signed
+        out, and cover old state versions and saved plan files; the module's comment and
+        step 6 say what is true.
+    - id: ac4
+      description: >-
+        Dev: the PM reads the plan, which changes the cookie-keys parameter and nothing else
+        that is unexplained; after the blocks an old cookie is refused, a fresh sign-in
+        works and the current state holds no cookie key (operator).
+    - id: ac5
+      description: >-
+        Prod: the same, with or after the next promotion and before the beta's prod accounts
+        are made (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    The cookie-keys parameter moves to a write-only value, and the operator's blocks replace
+    both keys in dev and prod.
+  goalRef:
+    name: v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state
+  graph:
+    nodes:
+      - id: the-tubs-cookie-keys-stay-out-of-terraf
+        kind: Task
+        name: Cookie keys out of state
+        description: >-
+          The cookie-keys parameter moves to a write-only value, and the operator's blocks
+          replace both keys in dev and prod.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: command_succeeds
+            name: Cookie keys out of state checks pass
+            command: terraform
+            args: [-chdir=infrastructure/modules/evidence_search, test]
+status:
+  phase: Pending

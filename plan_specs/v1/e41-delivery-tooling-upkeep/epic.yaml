@@ -1013,5 +1013,45 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked
+    - id: t39
+      kind: Task
+      name: 'A session''s test run on the Mac is short: the slow groups go to CI, one run at a time, and fewer tests chosen by mistake'
+      description: >-
+        The Mac's run leaves the slow groups to CI, runs one at a time, stops choosing tests
+        by mistake and chooses faster.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t39-a-sessions-test-run-on-the-mac-is-short.yaml
+        goalRef: v1-e41-t39-a-sessions-test-run-on-the-mac-is-short
+      dependsOn:
+      - ext-v1-e01-t28-affected-test-selection
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t39-a-sessions-test-run-on-the-mac-is-short reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t39-a-sessions-test-run-on-the-mac-is-short
+    - id: t40
+      kind: Task
+      name: 'The obsolete tests are deleted, and a rule limits new ones'
+      description: >-
+        The approved list of obsolete tests and unused scripts is deleted, and the rule for
+        new tests is written down.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t40-obsolete-tests-deleted-and-new-ones-limited.yaml
+        goalRef: v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited
+      dependsOn:
+      - ext-v1-e01-t28-affected-test-selection
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited
 status:
   phase: Pending

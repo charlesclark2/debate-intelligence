@@ -18,7 +18,8 @@ through and the command that catches it up.
 **This reverses a decision accepted in `v1-e07-t12`**, "a failed update fails CRS for that search", on the
 PM's rulings of 2026-12-22. The module's docstring says so too.
 
-`ac1` to `ac3` pass. **`ac4` is the operator's live search and is open**, so the Goal stays `InProgress`.
+`ac1` to `ac3` pass. **`ac4`, the operator's live search, failed on its first run**: the fallback worked, but no
+detail answered in the time left, so there were 0 results. The Goal stays `InProgress`.
 The block is under Operator follow-ups, ready to run from this worktree. It also prints the list's version
 beside the detail's `currentVersion` for each hit, which nobody has seen side by side yet. `crs` is still
 enabled in no profile (`v1-e07-t34`).
@@ -36,7 +37,7 @@ enabled in no profile (`v1-e07-t34`).
 | ac1: a detail in the live shape gives its result with its PDF, one with `version` still does, and a cached detail is judged as this report says | PASS | `test_crs_search_over_a_live_shaped_detail_returns_the_report_with_its_pdf`; `test_crs_detail_version_is_current_version_then_version` (12 cases: numbers, strings of digits, both, neither); `test_crs_detail_is_asked_once_per_list_version_whatever_number_it_carries` for a lower, equal and higher number. Shown failing first. |
 | ac2: the ruled behaviour for an update that fails or times out, within the time limit, the catalog's date unmoved | PASS | On virtual time and through the wrapper's own 10 s timeout, an 11.19 s update is given up at 4 s and both queries answer; with slow details too, the answer comes at 9 s; at a timeout of 20 s the limits are 8 s and 18 s. Fallbacks, refusals, the `429`, a second page that fails, and `catalog.json` byte for byte unchanged each have a test. Shown failing first. |
 | ac3: the README and two docstrings give 58 pages and 14,329 reports, with the date, and say what a search does when the update cannot be read | PASS | `packages/debate_cli/README.md`, `debate_cli/commands/crs.py` and `crs_reports.py`. |
-| ac4: the operator's live search | **NOT RUN** | It needs the operator's key and the live API. The block is under Operator follow-ups. |
+| ac4: the operator's live search | **FAIL** (first run, 2026-12-22) | 0 results, partial. The update got no answer in 4 s, so the catalog on disk was searched and matched three reports (IN12669, IF11150, IF11294). None of their details answered before the query's 9 s, about 5 s after they were asked. No reason said "unreadable response". See Operator follow-ups. |
 | Node: CRS tests pass | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests packages/debate_cli/tests -k crs -q -n 4` → `143 passed in 31.89s`. |
 
 **Failing first.** The final tests against the source before this task: `37 failed, 105 passed`. The 105
@@ -143,6 +144,12 @@ operator's machine had no `details.json` on 2026-12-22.
 * **Past session reports keep the old figures** (95 pages, 23,000 reports), as the spec asks.
 
 ## Operator follow-ups
+
+**First run of the live search, 2026-12-22: 0 results.** The update and all three details were too slow. A
+check over real local connections (a server holding the update for 20 s and answering details in 0.3 s) gave
+up on the update at 4 s and had every detail by 4.4 s, so giving up on the update does not hold up the
+details. How long the API takes for each address, the first time and the second, is being measured before
+anything is changed.
 
 **The live search (`ac4`).** From this worktree. It makes no model call and takes
 a few seconds. The key is read from `~/.debate-research/dev.env` and is not printed.

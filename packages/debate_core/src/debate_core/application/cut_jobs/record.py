@@ -1,0 +1,288 @@
+"""The cut job's record: what it holds, its four states, its deadlines and its seven days (ADR-0021 (1)).
+
+A job is written `QUEUED` by the tub, claimed `RUNNING` by the worker with a conditional write, and ends
+`DONE` or `FAILED`, which are final. Nothing sweeps the table, so what a job *is* depends on when it is
+read, and :func:`standing` is the one place that says so:
+
+* past :data:`JOB_LIFETIME` it does not exist, whatever the table still holds;
+* `QUEUED` for :data:`QUEUED_LIMIT`, or `RUNNING` for :data:`RUNNING_LIMIT`, it has failed: Lambda
+  drops an event after ten minutes and stops a worker after fifteen. A claim refuses a job that old too,
+  so a job once reported failed never starts afterwards.
+
+**Costs.** :class:`CutCost` is whole millionths of a dollar, or unknown. An unknown cost is never 0: a
+model call that was cut off, or that got no answer, may still be billed.
+
+**Words.** The record holds a :class:`CutFailure` code; :func:`failure_message` gives the sentence a
+student reads, chosen when the job is read. No message repeats what the student typed.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta
+from enum import StrEnum
+from typing import Final
+from urllib.parse import urlsplit
+
+from debate_core.application.errors import DomainError
+from debate_core.application.tub.identity import Role
+from debate_core.evidence.card_types import CardType
+
+__all__ = [
+    "JOB_ID_PATTERN",
+    "JOB_LIFETIME",
+    "MAX_LINK_CHARACTERS",
+    "MAX_SENTENCE_CHARACTERS",
+    "NO_COST",
+    "QUEUED_LIMIT",
+    "RUNNING_LIMIT",
+    "UNKNOWN_COST",
+    "CutCost",
+    "CutFailure",
+    "CutInput",
+    "CutJob",
+    "CutJobEnd",
+    "CutStage",
+    "CutState",
+    "InvalidCutRequest",
+    "checked_link",
+    "checked_sentence",
+    "failure_message",
+    "is_job_id",
+    "job_id_for",
+    "standing",
+]
+
+JOB_LIFETIME: Final = timedelta(days=7)
+"""How long a job and its result are kept, from the moment it is created (ADR-0021 (5))."""
+
+QUEUED_LIMIT: Final = timedelta(minutes=11)
+"""How long a job may wait to be claimed: Lambda's ten-minute event age, and a minute over."""
+
+RUNNING_LIMIT: Final = timedelta(minutes=16)
+"""How long a claimed job may run: the function's fifteen-minute timeout, and a minute over."""
+
+MAX_SENTENCE_CHARACTERS: Final = 300
+MAX_LINK_CHARACTERS: Final = 2_048
+"""The most a record holds of either (ADR-0021 (4)). `v1-e42-t03` adds the rest of the submission's limits."""
+
+JOB_ID_PATTERN: Final = "^[0-9a-f]{32}$"
+_JOB_ID: Final = re.compile(r"[0-9a-f]{32}")
+_SUBMISSION_TOKEN: Final = re.compile(r"[A-Za-z0-9_-]{16,64}")
+
+
+class CutState(StrEnum):
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    DONE = "DONE"
+    FAILED = "FAILED"
+
+    @property
+    def is_final(self) -> bool:
+        return self in {CutState.DONE, CutState.FAILED}
+
+
+class CutStage(StrEnum):
+    """What a running job is doing, as the page shows it (ADR-0021 (1) 6)."""
+
+    READING_SENTENCE = "reading-sentence"
+    SEARCHING = "searching"
+    READING_ARTICLE = "reading-article"
+    CUTTING = "cutting"
+    CHECKING = "checking"
+
+
+class CutInput(StrEnum):
+    """What the student gave: a sentence to search for, or a link to cut for a sentence."""
+
+    SENTENCE = "sentence"
+    LINK = "link"
+
+
+class CutFailure(StrEnum):
+    """Why a job ended with no card. Values are stable: records and the audit log hold them."""
+
+    COULD_NOT_START = "COULD_NOT_START"
+    NEVER_STARTED = "NEVER_STARTED"
+    WORKER_STOPPED = "WORKER_STOPPED"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
+    UNKNOWN_TOPIC = "UNKNOWN_TOPIC"
+    CARD_TYPE_NOT_OFFERED = "CARD_TYPE_NOT_OFFERED"
+    SEARCH_UNAVAILABLE = "SEARCH_UNAVAILABLE"
+    NO_ARTICLE_FOUND = "NO_ARTICLE_FOUND"
+    LINK_NOT_ALLOWED = "LINK_NOT_ALLOWED"
+    ARTICLE_NOT_READABLE = "ARTICLE_NOT_READABLE"
+    MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"
+    NO_VERIFIED_CARD = "NO_VERIFIED_CARD"
+    LIMIT_REACHED = "LIMIT_REACHED"
+    TOOK_TOO_LONG = "TOOK_TOO_LONG"
+    RESULT_MISSING = "RESULT_MISSING"
+
+
+_MESSAGES: Final = {
+    CutFailure.COULD_NOT_START: "The cut could not be started. Try again in a minute.",
+    CutFailure.NEVER_STARTED: "The cut waited too long to start. Try again.",
+    CutFailure.WORKER_STOPPED: "The cut stopped before it finished. Try again.",
+    CutFailure.INTERNAL_ERROR: (
+        "Something went wrong on our side. Try again, and tell your coach if it repeats."
+    ),
+    CutFailure.UNKNOWN_TOPIC: "That topic is not one we can search. Pick another.",
+    CutFailure.CARD_TYPE_NOT_OFFERED: "Card types are not offered yet. Leave the type empty.",
+    CutFailure.SEARCH_UNAVAILABLE: "The article search did not answer. Try again in a few minutes.",
+    CutFailure.NO_ARTICLE_FOUND: "No article was found for that sentence. Try saying it another way.",
+    CutFailure.LINK_NOT_ALLOWED: "That link cannot be used here. Give the address of a public article.",
+    CutFailure.ARTICLE_NOT_READABLE: (
+        "The article could not be read. It may be behind a paywall, or its site may refuse us. Try another."
+    ),
+    CutFailure.MODEL_UNAVAILABLE: "The model that cuts cards did not answer. Try again in a few minutes.",
+    CutFailure.NO_VERIFIED_CARD: "No passage held up when it was checked against its article. Try another.",
+    CutFailure.LIMIT_REACHED: "This cut reached its spending limit before a card was finished.",
+    CutFailure.TOOK_TOO_LONG: "The cut took too long, so it was stopped. Try again.",
+    CutFailure.RESULT_MISSING: "The card is no longer available. Cut it again.",
+}
+
+
+def failure_message(failure: CutFailure) -> str:
+    """What a student is told: a fixed sentence for the code."""
+    return _MESSAGES[failure]
+
+
+class InvalidCutRequest(DomainError):
+    """A request no job is made from. The message says which rule it broke, never what was typed."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+        super().__init__(f"not a cut request: {reason}")
+
+
+@dataclass(frozen=True, slots=True)
+class CutCost:
+    """What a job's model calls cost, in millionths of a dollar, or None when that is unknown."""
+
+    microusd: int | None
+
+    def __post_init__(self) -> None:
+        if self.microusd is not None and self.microusd < 0:
+            raise ValueError("a cost is never negative")
+
+    @classmethod
+    def of_usd(cls, usd: float | None) -> CutCost:
+        """`usd` rounded up to a whole millionth, so a cost is never recorded as less than it was."""
+        return cls(None if usd is None else math.ceil(round(usd * 1_000_000, 3)))
+
+    @property
+    def known(self) -> bool:
+        return self.microusd is not None
+
+
+NO_COST: Final = CutCost(0)
+UNKNOWN_COST: Final = CutCost(None)
+
+
+@dataclass(frozen=True, slots=True)
+class CutJobEnd:
+    """How a job ended: DONE, or FAILED with its code; when; and what it cost."""
+
+    at: datetime
+    cost: CutCost
+    failure: CutFailure | None = None
+
+    @property
+    def state(self) -> CutState:
+        return CutState.DONE if self.failure is None else CutState.FAILED
+
+
+@dataclass(frozen=True, slots=True)
+class CutJob:
+    """One job. Its `repr` leaves out what the student typed, so no log line can hold it by accident."""
+
+    job_id: str
+    owner: str
+    """The owner's Cognito subject: an opaque identifier, never a username."""
+    owner_role: Role
+    sentence: str = field(repr=False)
+    topic_id: str
+    created_at: datetime
+    link: str | None = field(default=None, repr=False)
+    card_type: CardType | None = None
+    state: CutState = CutState.QUEUED
+    stage: CutStage | None = None
+    claim_id: str | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    failure: CutFailure | None = None
+    cost: CutCost | None = None
+    """Set when the job ends, unknown or not; None until then."""
+
+    @property
+    def expires_at(self) -> datetime:
+        return self.created_at + JOB_LIFETIME
+
+    @property
+    def input(self) -> CutInput:
+        return CutInput.SENTENCE if self.link is None else CutInput.LINK
+
+    def claimed(self, claim_id: str, now: datetime) -> CutJob:
+        return replace(self, state=CutState.RUNNING, claim_id=claim_id, started_at=now)
+
+    def ended(self, end: CutJobEnd) -> CutJob:
+        return replace(self, state=end.state, finished_at=end.at, failure=end.failure, cost=end.cost)
+
+    def may_be_claimed(self, now: datetime) -> bool:
+        """Whether a worker may start this job: queued, and neither expired nor waited out."""
+        return self.state is CutState.QUEUED and now - self.created_at < QUEUED_LIMIT
+
+
+def standing(job: CutJob, now: datetime) -> CutJob | None:
+    """`job` as it stands at `now`: None once expired, and failed once it has waited or run too long."""
+    if now >= job.expires_at:
+        return None
+    if job.state is CutState.QUEUED and now - job.created_at >= QUEUED_LIMIT:
+        return replace(job, state=CutState.FAILED, failure=CutFailure.NEVER_STARTED)
+    if job.state is CutState.RUNNING and now - (job.started_at or job.created_at) >= RUNNING_LIMIT:
+        return replace(job, state=CutState.FAILED, failure=CutFailure.WORKER_STOPPED)
+    return job
+
+
+def is_job_id(text: str) -> bool:
+    """Whether `text` has a job id's shape, checked before a path's words reach the table."""
+    return _JOB_ID.fullmatch(text) is not None
+
+
+def job_id_for(owner: str, submission_token: str) -> str:
+    """The job id of one owner's one submission: the same click sent twice names the same job."""
+    if _SUBMISSION_TOKEN.fullmatch(submission_token) is None:
+        raise InvalidCutRequest("its submission token is not one the page makes")
+    return hashlib.sha256(f"{owner}\n{submission_token}".encode()).hexdigest()[:32]
+
+
+def checked_sentence(sentence: str) -> str:
+    """The sentence as a job keeps it: one line, single spaces, 1 to 300 characters."""
+    kept = " ".join(sentence.split())
+    if not kept:
+        raise InvalidCutRequest("it has no sentence")
+    if len(kept) > MAX_SENTENCE_CHARACTERS:
+        raise InvalidCutRequest(f"its sentence is over {MAX_SENTENCE_CHARACTERS} characters")
+    if not kept.isprintable():
+        raise InvalidCutRequest("its sentence is not one line of text")
+    return kept
+
+
+def checked_link(link: str | None) -> str | None:
+    """The link as a job keeps it, or None for an empty one. The fetcher judges where it leads."""
+    kept = (link or "").strip()
+    if not kept:
+        return None
+    if len(kept) > MAX_LINK_CHARACTERS:
+        raise InvalidCutRequest(f"its link is over {MAX_LINK_CHARACTERS} characters")
+    try:
+        parts = urlsplit(kept)
+        named = bool(parts.hostname)
+    except ValueError:
+        raise InvalidCutRequest("its link is not a web address") from None
+    if parts.scheme not in {"http", "https"} or not named or not kept.isprintable() or " " in kept:
+        raise InvalidCutRequest("its link is not a web address")
+    return kept

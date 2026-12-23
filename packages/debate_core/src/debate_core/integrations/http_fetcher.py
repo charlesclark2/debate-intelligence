@@ -24,7 +24,9 @@ canonicalizes, upgrades http to https, or adds `www.`.
    redirect the fetcher to `http://169.254.169.254/`, or a name could point at a router's admin
    page, and the answer would be stored as a source. With `http.strict_links` on (off by default,
    on in the tub's cut worker, whose links come from a web form), the gate first refuses a port
-   other than 80 or 443 and a link holding a user name or password. Under a test's injected
+   other than 80 or 443 and a link holding a user name or password. A host in `http.refused_hosts`
+   (`v1-e42-t02`; none unless configured), or a subdomain of one, is refused by name at every hop too,
+   and a name with no ASCII form ends as `TransportError` (`InvalidURL`). Under a test's injected
    transport, which opens no connection, a name is looked up only if the test injects a resolver too.
 2. *robots.txt.* The rules for the hop's origin are read once and used for up to 24 hours by the
    injected clock, as RFC 9309 §2.4 sets out; :mod:`~debate_core.retrieval.robots_rules` documents
@@ -88,6 +90,7 @@ import httpx
 from debate_core.application.ports.providers import Clock
 from debate_core.application.settings import HttpSettings
 from debate_core.domain import AccessStatus
+from debate_core.domain.refused_link_hosts import is_refused_link_host
 from debate_core.integrations.public_addresses import (
     CheckedHost,
     IpAddress,
@@ -430,6 +433,11 @@ class HttpArticleFetcher:
         if _names_localhost(host):
             return _not_public(url, host, f"{host} is not a public address")
         connect_host = _connect_host(url)
+        if not connect_host:
+            # A name with no ASCII form, or a port that is not a number: httpx would raise, not answer.
+            return _transport_error(url, "InvalidURL")
+        if is_refused_link_host(connect_host, self._settings.refused_hosts):
+            return _not_public(url, host, f"{host} is a host this fetcher refuses by name")
         literal = _literal_address(host)
         if literal is not None:
             if not is_public_address(literal):

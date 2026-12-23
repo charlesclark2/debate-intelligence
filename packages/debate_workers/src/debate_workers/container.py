@@ -1,0 +1,392 @@
+"""The cut worker's composition root: the only module of this package that builds an adapter (`v1-e42-t02`).
+
+ADR-0021. :class:`CutWorker` is built once per process, from the function's environment and the committed
+`config/cut_worker.toml`, and refuses to start on settings or routes a web cut may not run with. Each job
+then gets a pipeline of its own: `find`'s and `cut`'s services, composed as `debate_cli.container` composes
+them, over a temporary directory that is deleted when the job ends.
+
+**One pipeline.** The services are the CLI's. Only the wiring is written again, since one delivery package
+may not import another, and `tests/test_cut_job_parity.py` holds the two to the same card.
+
+**What differs from the CLI, all of it from the ADR.** The model router is given Bedrock's factory alone
+and signs with the function's role. There is no replay default, because a worker exists to make real calls.
+Four search providers are built and no feeds. The provider keys come from Parameter Store, read once a job
+has been claimed. No draft prompt, cite chooser or card type is wired.
+
+**The seams.** :class:`WorkerSeams` is what a test replaces: the AWS clients, the HTTP transports and the
+Bedrock factory. Everything between them runs as it does in the function.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import tempfile
+import uuid
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import aclosing, asynccontextmanager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+from typing import Any, Final
+
+from pydantic import SecretStr
+
+from debate_core.application.article_fetch import ArticleFetch
+from debate_core.application.article_service import ArticleService
+from debate_core.application.budget import BudgetRun, RunSpend
+from debate_core.application.card_selection import CardSelector
+from debate_core.application.card_service import CardService
+from debate_core.application.citation_service import CitationService
+from debate_core.application.claim_reading import ClaimReader
+from debate_core.application.cut_jobs.record import CutJob
+from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline
+from debate_core.application.cut_jobs.worker_settings import load_cut_worker_settings
+from debate_core.application.errors import NotFound, StoreError, error_code_of
+from debate_core.application.evidence_verifier import EvidenceVerifier
+from debate_core.application.export_service import ExportService
+from debate_core.application.federated_dedupe import DedupeStage
+from debate_core.application.federated_ranking import (
+    FEDERATED_RANKING_CONFIG_PATH,
+    FederatedRankStage,
+    load_federated_ranking_config,
+)
+from debate_core.application.federated_search import FederatedSearchService, SearchTopics
+from debate_core.application.federated_search_articles import ArticleMatchingStage
+from debate_core.application.federated_search_types import StagesInOrder
+from debate_core.application.ports.card_edit_log import CardEditEntry
+from debate_core.application.ports.model_router import ModelRouter
+from debate_core.application.query_expansion import (
+    ARGUMENT_TAXONOMY_PATH,
+    QueryExpansionStage,
+    load_argument_taxonomy,
+)
+from debate_core.application.settings import ConfigurationError, SearchProviderName, Settings
+from debate_core.application.snapshot_service import SnapshotService
+from debate_core.application.structured_output import StructuredOutputGuard
+from debate_core.domain.base import new_id
+from debate_core.domain.model_contracts import ModelProvider
+from debate_core.evidence.docx_renderer import render_cards_docx
+from debate_core.evidence.format_profile import load_format_profiles
+from debate_core.integrations.bedrock import bedrock_router_factory
+from debate_core.integrations.cloudwatch_audit import CloudWatchAuditSink, build_logs_client
+from debate_core.integrations.crossref_doi import (
+    CROSSREF_CACHE_DIRECTORY,
+    FileDoiCache,
+    crossref_doi_client,
+)
+from debate_core.integrations.cut_jobs import (
+    DynamoDbCutJobStore,
+    S3CutResultStore,
+    build_dynamodb_client,
+    build_result_bucket_client,
+)
+from debate_core.integrations.discovery.crossref import crossref_factory
+from debate_core.integrations.discovery.federal_register import federal_register_factory
+from debate_core.integrations.discovery.feed_config import (
+    load_feed_directory,
+    search_topic_ids,
+    topic_providers,
+)
+from debate_core.integrations.discovery.govinfo import govinfo_factory
+from debate_core.integrations.discovery.openalex import openalex_factory
+from debate_core.integrations.discovery.registry import ProviderRegistry
+from debate_core.integrations.html_extractor import TrafilaturaExtractor
+from debate_core.integrations.http_fetcher import HttpArticleFetcher
+from debate_core.integrations.local import (
+    FsSnapshotStore,
+    SqliteArticleRepository,
+    SqliteCardRepository,
+    SqliteDatabase,
+    SqliteSearchRepository,
+)
+from debate_core.integrations.models.factory import RealRouterFactory, build_model_router
+from debate_core.integrations.models.model_mode import ModelMode
+from debate_core.integrations.models.prompt_registry import DEFAULT_PROMPT_DIRECTORY, PromptRegistry
+from debate_core.integrations.models.routing_policy import RoutingPolicy
+from debate_core.integrations.models.usage import UsageLog
+from debate_core.integrations.page_metadata import PageMetadata
+from debate_core.integrations.parameter_store import build_ssm_client, read_secure_parameter
+from debate_core.integrations.pdf_extractor import PdfExtractor
+from debate_core.integrations.secrets_manager import quiet_wire_log
+from debate_core.retrieval.extraction import ContentTypeDispatcher
+from debate_workers.configuration import CutWorkerConfiguration
+
+__all__ = ["CutWorker", "WorkerSeams"]
+
+logger = logging.getLogger(__name__)
+
+_FORMAT_PROFILES: Final = Path("config") / "format_profiles"
+_FEEDS: Final = Path("config") / "feeds"
+_CARD_FORMAT: Final = "team-default"
+"""The format `find` cuts in when it is not told another."""
+
+
+@dataclass(frozen=True, slots=True)
+class WorkerSeams:
+    """What a test puts in place of the outside. Each default is the real thing."""
+
+    dynamodb: Any = None
+    s3: Any = None
+    logs: Any = None
+    ssm: Any = None
+    article_transport: Any = None
+    resolver: Any = None
+    """What looks a link's host up, and `network_backend` what connects to it, both beneath the fetcher's
+    address check. With `article_transport` None, the fetcher is the one the function runs."""
+    network_backend: Any = None
+    crossref_transport: Any = None
+    discovery_transport: Any = None
+    bedrock: Callable[[PromptRegistry], RealRouterFactory] = field(default=bedrock_router_factory)
+    clock: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
+    sleep: Callable[[float], Awaitable[None]] = field(default=asyncio.sleep)
+    """How the article fetcher waits between two requests to one host."""
+
+
+class _Clock:
+    def __init__(self, now: Callable[[], datetime]) -> None:
+        self._now = now
+
+    def now(self) -> datetime:
+        return self._now()
+
+
+class _Ids:
+    def new_id(self) -> str:
+        return new_id()
+
+
+class _NoCardEdits:
+    """A card the worker has just cut has no edits, and none is made here."""
+
+    async def append(self, entry: CardEditEntry) -> None:
+        raise NotImplementedError("the cut worker edits no card")
+
+    async def entries_for(self, card_id: str) -> tuple[CardEditEntry, ...]:
+        return ()
+
+
+class CutWorker:
+    """Runs one cut job at a time, in one process."""
+
+    def __init__(self, configuration: CutWorkerConfiguration, seams: WorkerSeams | None = None) -> None:
+        """Raises :class:`ConfigurationError` when the settings or the routes are not a web cut's."""
+        self._configuration = configuration
+        self._seams = seams = seams or WorkerSeams()
+        self._ssm = seams.ssm
+        self._version = _package_version()
+        settings = load_cut_worker_settings(configuration.files_root, data_dir=Path(tempfile.gettempdir()))
+        _refuse_other_providers(RoutingPolicy.from_settings(settings))
+        region = configuration.region
+        self._runner = CutJobRunner(
+            jobs=DynamoDbCutJobStore(
+                seams.dynamodb or build_dynamodb_client(region=region), table=configuration.table
+            ),
+            results=S3CutResultStore(
+                seams.s3 or build_result_bucket_client(region=region), bucket=configuration.result_bucket
+            ),
+            audit=CloudWatchAuditSink(
+                client=seams.logs or build_logs_client(profile=None, region=region),
+                log_group=configuration.audit_log_group,
+                log_stream=f"tub-cut-{seams.clock():%Y-%m-%d}-{uuid.uuid4().hex}",
+                create_stream=True,
+            ),
+            clock=seams.clock,
+            open_pipeline=self.open_pipeline,
+        )
+
+    async def run(self, job_id: str) -> CutJob | None:
+        """Run the job, and return it ended; None when it was not there to be claimed."""
+        return await self._runner.run(job_id)
+
+    @asynccontextmanager
+    async def open_pipeline(
+        self, *, watch: Callable[[ModelRouter], ModelRouter]
+    ) -> AsyncGenerator[CutPipeline]:
+        """The services one claimed job runs with, over a directory of its own."""
+        openalex, api_data_gov = await asyncio.to_thread(self._provider_keys)
+        with tempfile.TemporaryDirectory(prefix="cut-job-", ignore_cleanup_errors=True) as directory:
+            settings = load_cut_worker_settings(
+                self._configuration.files_root,
+                data_dir=Path(directory),
+                openalex_api_key=openalex,
+                api_data_gov_key=api_data_gov,
+            )
+            with SqliteDatabase.open(settings.storage.data_dir) as database:
+                async with self._composed(settings, database, watch) as pipeline:
+                    yield pipeline
+
+    @asynccontextmanager
+    async def _composed(
+        self, settings: Settings, database: SqliteDatabase, watch: Callable[[ModelRouter], ModelRouter]
+    ) -> AsyncGenerator[CutPipeline]:
+        root = self._configuration.files_root
+        clock, ids = _Clock(self._seams.clock), _Ids()
+        taxonomy = load_argument_taxonomy(root / ARGUMENT_TAXONOMY_PATH)
+        feeds = load_feed_directory(root / _FEEDS)
+        topics = SearchTopics(
+            known=tuple(dict.fromkeys((*(topic.id for topic in taxonomy.topics), *search_topic_ids(feeds)))),
+            providers=topic_providers(feeds),
+        )
+        registry = PromptRegistry.load(root / DEFAULT_PROMPT_DIRECTORY)
+        usage, budget = UsageLog.for_data_dir(settings.storage.data_dir), BudgetRun()
+        guard = StructuredOutputGuard(watch(self._model_router(settings, registry, usage, budget)), registry)
+        articles = SqliteArticleRepository(database)
+        snapshots = SnapshotService(
+            blobs=FsSnapshotStore(settings.storage.data_dir), clock=clock, id_generator=ids
+        )
+        fetcher = HttpArticleFetcher(
+            settings.http,
+            version=self._version,
+            clock=clock,
+            sleep=self._seams.sleep,
+            transport=self._seams.article_transport,
+            resolver=self._seams.resolver,
+            network_backend=self._seams.network_backend,
+        )
+        dois = crossref_doi_client(
+            settings.http,
+            settings.providers,
+            version=self._version,
+            cache=FileDoiCache(settings.storage.data_dir / CROSSREF_CACHE_DIRECTORY),
+            transport=self._seams.crossref_transport,
+        )
+        providers = self._discovery(settings, clock)
+        ranking = load_federated_ranking_config(root / FEDERATED_RANKING_CONFIG_PATH)
+        async with fetcher, aclosing(dois), aclosing(providers):
+            yield CutPipeline(
+                topics=topics,
+                reading=ClaimReader(taxonomy, guard=guard),
+                searching=FederatedSearchService(
+                    providers,
+                    SqliteSearchRepository(database),
+                    clock=clock,
+                    ids=ids,
+                    deadline_seconds=settings.providers.search_deadline_seconds,
+                    topics=topics,
+                    expand=QueryExpansionStage(taxonomy, clock=clock, guard=None),
+                    normalize=DedupeStage(),
+                    rank=StagesInOrder(
+                        FederatedRankStage(ranking, clock=clock),
+                        ArticleMatchingStage(articles, clock=clock, ids=ids),
+                    ),
+                ),
+                fetching=ArticleFetch(
+                    articles=ArticleService(
+                        articles=articles,
+                        snapshots=snapshots,
+                        fetcher=fetcher,
+                        extractor=_extractor(settings),
+                        clock=clock,
+                        id_generator=ids,
+                        settings=settings.articles,
+                        max_user_text_bytes=settings.http.max_response_bytes,
+                    ),
+                    snapshots=snapshots,
+                    connection=fetcher,
+                ),
+                cutting=CardService(
+                    articles=articles,
+                    snapshots=snapshots,
+                    selector=CardSelector(guard),
+                    citations=CitationService(
+                        articles=articles,
+                        snapshots=snapshots,
+                        edit_log=_NoCardEdits(),
+                        doi_metadata=dois,
+                        page_metadata=PageMetadata(),
+                    ),
+                    verifier=EvidenceVerifier(articles=articles, snapshots=snapshots, clock=clock),
+                    cards=SqliteCardRepository(database),
+                    clock=clock,
+                    id_generator=ids,
+                ),
+                export=ExportService(articles=articles, clock=clock, render_docx=render_cards_docx),
+                profile=load_format_profiles(root / _FORMAT_PROFILES)[_CARD_FORMAT],
+                spend=RunSpend(budget, ledger=usage, clock=clock, local_zone=usage.local_zone),
+            )
+
+    def _model_router(
+        self, settings: Settings, registry: PromptRegistry, usage: UsageLog, budget: BudgetRun
+    ) -> ModelRouter:
+        """Bedrock, behind the usage log and the job's spending limit."""
+        return build_model_router(
+            settings,
+            mode=ModelMode.LIVE,
+            environ={},
+            real_router={ModelProvider.BEDROCK: self._seams.bedrock(registry)},
+            clock=_Clock(self._seams.clock),
+            run=budget,
+            usage_log=usage,
+            cassette_dir=settings.storage.data_dir / "model-cassettes",
+        )
+
+    def _discovery(self, settings: Settings, clock: _Clock) -> ProviderRegistry:
+        """The four search providers a web cut may ask: Semantic Scholar has no adapter here."""
+        factories = {
+            name: factory(
+                settings.http, version=self._version, clock=clock, transport=self._seams.discovery_transport
+            )
+            for name, factory in (
+                (SearchProviderName.OPENALEX, openalex_factory),
+                (SearchProviderName.CROSSREF, crossref_factory),
+                (SearchProviderName.FEDERAL_REGISTER, federal_register_factory),
+                (SearchProviderName.GOVINFO, govinfo_factory),
+            )
+        }
+        return ProviderRegistry.from_settings(settings.providers, factories, clock=clock)
+
+    def _provider_keys(self) -> tuple[SecretStr | None, SecretStr | None]:
+        """OpenAlex's and api.data.gov's keys, each None when it is not there to be read."""
+        if self._ssm is None:
+            self._ssm = build_ssm_client(region=self._configuration.region)
+        return (
+            self._provider_key(self._configuration.openalex_key_parameter),
+            self._provider_key(self._configuration.api_data_gov_key_parameter),
+        )
+
+    def _provider_key(self, parameter: str) -> SecretStr | None:
+        """A search goes on without a key: OpenAlex then allows fewer, and GovInfo is not asked."""
+        try:
+            with quiet_wire_log():
+                value = read_secure_parameter(self._ssm, parameter).strip()
+        except (NotFound, StoreError) as problem:
+            logger.warning("the provider key %s was not read: %s", parameter, error_code_of(problem))
+            return None
+        if not value or "placeholder" in value.lower():
+            logger.warning("the provider key %s is not set", parameter)
+            return None
+        return SecretStr(value)
+
+
+def _extractor(settings: Settings) -> ContentTypeDispatcher:
+    limits = settings.articles
+    return ContentTypeDispatcher(
+        html=TrafilaturaExtractor(
+            minimum_characters=limits.html_fallback_minimum_characters, max_bytes=limits.html_max_bytes
+        ),
+        pdf=PdfExtractor(
+            max_bytes=limits.pdf_max_bytes,
+            max_pages=limits.pdf_max_pages,
+            max_stream_bytes=limits.pdf_max_stream_bytes,
+        ),
+    )
+
+
+def _refuse_other_providers(policy: RoutingPolicy) -> None:
+    """ADR-0021 (3): a web cut's words go to Bedrock and to no other model provider."""
+    others = sorted(provider.value for provider in policy.providers - {ModelProvider.BEDROCK})
+    if others:
+        raise ConfigurationError(
+            f"the cut worker cannot start: its routing file sends calls to {', '.join(others)}, and a web "
+            "cut runs on Bedrock alone",
+            field="models.routing_file",
+        )
+
+
+def _package_version() -> str:
+    try:
+        return version("debate-workers")
+    except PackageNotFoundError:
+        return "0.0.0+unknown"

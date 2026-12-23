@@ -83,10 +83,14 @@ ROUTE_REQUESTS: list[RouteRequest] = [
         "/landscape/synthpolicy26/positions/invented-da",
     ),
     RouteRequest("GET", "/coach", "/coach"),
+    RouteRequest("POST", "/cut", "/cut", {"sentence": "synthetic"}),
+    RouteRequest("GET", "/cut/{job_id}/status", "/cut/0123456789abcdef0123456789abcdef/status"),
 ]
 
 SESSION_FREE = {"/healthz", "/static/{digest}/{name}", "/auth/callback", "/signed-out"}
 COACH_ONLY = {"/coach"}
+CLOSED = {"/cut", "/cut/{job_id}/status"}
+"""Not there for anyone until `v1-e42-t03` opens them (`test_cut_job_routes.py`)."""
 PENDING_ENROLMENT_ONLY = {"/account/authenticator"}
 """A full session is sent to `/account` from these (PM ruling (d), 2026-10-20)."""
 
@@ -228,6 +232,8 @@ def test_with_a_valid_session_every_route_answers_but_coach_and_enrolment_routes
     elif route.path in PENDING_ENROLMENT_ONLY:
         assert response.status_code == 403
         assert response.json()["location"] == "/account"
+    elif route.path in CLOSED:
+        assert (response.status_code, response.json()) == (404, {"detail": "Not Found"})
     else:
         assert not refused_by_the_gate(response), (response.status_code, response.text[:200])
 

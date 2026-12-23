@@ -660,11 +660,11 @@ name = "debate-workers"
 version = "1.1.0"
 source = { editable = "packages/debate_workers" }
 dependencies = [
-    { name = "debate-core" },
+    { name = "debate-core", extra = ["aws", "docx", "extraction", "feeds", "http"] },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "debate-core", editable = "packages/debate_core" }]
+requires-dist = [{ name = "debate-core", extras = ["aws", "docx", "extraction", "feeds", "http"], editable = "packages/debate_core" }]
 
 [[package]]
 name = "defusedxml"

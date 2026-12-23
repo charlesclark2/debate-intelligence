@@ -1,0 +1,134 @@
+# TASK v1-e42-t08-the-cut-worker-in-aws - The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t08-the-cut-worker-in-aws
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod"
+spec:
+  # Filed 2026-12-22 by v1-e42-t02's session, on the PM's ruling of that day (Q1 of t02's proposal):
+  # t02 split, the job in code first and its AWS half here. t02's ac3 and ac5 are this task's ac1 and ac2.
+  description: >-
+    The AWS half of ADR-0021's cut job, whose code is v1-e42-t02's. A Terraform module for dev and
+    prod holds the job table, the result bucket, the image repository, the worker function (arm64,
+    2,048 MB, timeout 900 s, reserved concurrency 3, retry attempts 0, event age 600 s, no URL), its
+    log group, its role and its parameters, and adds the job table, the result bucket's reads and the
+    one invoke to the tub function's role. The table's TTL attribute is expires_at, with no
+    point-in-time recovery (Q4). The bucket is private and TLS only, expires objects at 7 days, and
+    keeps no older version past that (Q4). An image-digest variable, null at first, holds back the
+    function until an image is pushed, so that no other plan fails meanwhile (Q10). The worker's image
+    carries the wheels, config/ and prompts/. Its deploy script follows scripts/tub_deploy.sh, and its
+    read-back invokes the worker with a job id that does not exist, which spends nothing. TubDeployer
+    gains the worker's repository, its function's code and the invoke of that one function (Q11). The
+    worker may append to the access audit log and do nothing else to it (Q12). The keys are OpenAlex's
+    and api.data.gov's, SecureStrings under /debate-<env>-tub-cut/, created by Terraform with a
+    placeholder and stored by the coach himself; there is no contact email (Q14). No key is in chat,
+    the repository, Terraform state or a log. The runbook gives the operator's order for dev and for
+    prod. It says first that no step redeploys the tub's function, because dev carries the search
+    index's format 5 (v1-e39-t35), which is not deployed until the PM clears it. v1-e39-t37's dev
+    apply was done on 2026-12-22 and its prod apply was still pending then, so prod's plan may show
+    it. No student can start a job from this task: the route stays closed until v1-e42-t03.
+    The function's handler is debate_workers.cut_handler.handler, its answer to the read-back is
+    {"outcome": "not-claimed"}, and its environment is the names debate_workers.configuration reads
+    and no DEBATE_ variable: TUB_CUT_TABLE, TUB_CUT_RESULT_BUCKET, TUB_AUDIT_LOG_GROUP,
+    TUB_CUT_OPENALEX_KEY_PARAMETER, TUB_CUT_API_DATA_GOV_KEY_PARAMETER and TUB_CUT_FILES_ROOT.
+  priority: 1
+  constraints:
+    packages:
+      - infrastructure
+      - scripts
+      - tests/scripts
+      - debate_workers
+      - packages/debate_workers/tests
+      - config
+      - docs/runbooks
+    forbidden:
+      - "A plan, apply or deploy by a session"
+      - "An apply on a Wednesday"
+      - "A redeploy of the tub's function"
+      - "A model permission on the tub's own function"
+      - "An evidence bucket or Cognito permission on the worker"
+      - "A provider key in the repository, Terraform state, an environment variable or a log"
+      - "A setting in the deployed worker's environment that overrides http.strict_links"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t02-cut-jobs-api-and-runner
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The dev plan for the worker and its job table is read by the PM before the coach applies it
+        (operator). Moved from v1-e42-t02's ac3.
+    - id: ac2
+      description: >-
+        Terraform tests assert both roles entry by entry: the tub's function has no model permission,
+        and the worker has no evidence bucket and no Cognito permission. Moved from v1-e42-t02's ac5.
+        They also assert that the worker's only actions on the audit log are the append's, and that
+        TubDeployer invokes the worker's function and no other.
+    - id: ac3
+      description: >-
+        A test over the function's environment as Terraform gives it, and over the image, shows that
+        nothing there turns http.strict_links off or empties the refused hosts.
+    - id: ac4
+      description: >-
+        A result object and every version of it are gone within days of its seventh day, by a Terraform
+        test on the bucket's lifecycle and versioning.
+    - id: ac5
+      description: >-
+        The deploy script's tests cover the push by digest, the read-back with a job id that does not
+        exist, and a refusal to name the tub's function; and the runbook's blocks give the operator's
+        order for dev and prod, with nothing on a Wednesday.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t08-the-cut-worker-in-aws-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The cut worker's Terraform, image, deploy script and runbook.
+  goalRef:
+    name: v1-e42-t08-the-cut-worker-in-aws
+  graph:
+    nodes:
+      - id: cut-worker-terraform
+        kind: Task
+        name: The cut worker's Terraform
+        description: >-
+          The module, both roles and their tests, called from dev and prod.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: command_succeeds
+            name: Terraform tests of the cut worker's module pass
+            command: terraform
+            args: [-chdir=infrastructure/modules/tub_cut, test]
+      - id: cut-worker-image-and-deploy
+        kind: Task
+        name: The cut worker's image and deploy
+        description: >-
+          The image, its deploy script and the runbook's operator blocks.
+        estimatedEffort: 4h
+        dependsOn:
+          - cut-worker-terraform
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cut worker deploy tests pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, tub_cut]
+status:
+  phase: Pending

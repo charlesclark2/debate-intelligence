@@ -655,6 +655,14 @@ class HttpSettings(SettingsGroup):
             "v1-e42-t07): refuse a port other than 80 or 443, and a user name or password in a link."
         ),
     )
+    refused_hosts: tuple[str, ...] = Field(
+        default=(),
+        description=(
+            "Hosts never requested, by name, each with its subdomains, at every redirect and for "
+            "robots.txt (v1-e42-t02). Empty for the command line; the tub's cut worker names the "
+            "hosts ADR-0021 refuses."
+        ),
+    )
 
     @field_validator("contact_url")
     @classmethod

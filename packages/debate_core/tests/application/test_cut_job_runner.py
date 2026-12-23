@@ -1,0 +1,496 @@
+"""One cut job, claimed to finished, over the CLI's own cut services (`v1-e42-t02`, ac1 and ac4).
+
+The cuts are real: `CardService`, the selector, the citation service and the verifier, over the card
+world's in-memory stores and pages, so only the verifier makes a card VERIFIED. The model is
+`EveryPageRouter`, whose answers are offsets. The reading, the search and the fetch are stand-ins that
+say what each test needs. The whole pipeline on recorded pages is the worker's own test.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncGenerator, Callable, Mapping
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta
+from typing import Final
+
+import pytest
+from tests.fixtures.card.card_world import REPOSITORY_ROOT, CardWorld
+from tests.fixtures.card.every_page_router import EveryPageRouter
+
+from debate_core.application.article_fetch import FetchReport, SnapshotSummary
+from debate_core.application.budget import BudgetExceededError
+from debate_core.application.claim_reading import ClaimReading
+from debate_core.application.cut_jobs.record import (
+    CutCost,
+    CutFailure,
+    CutInput,
+    CutJob,
+    CutStage,
+    CutState,
+)
+from debate_core.application.cut_jobs.runner import WEB_CUT_OWNER_ID, CutJobRunner, CutPipeline
+from debate_core.application.errors import ProviderUnavailable, StoreUnavailable
+from debate_core.application.export_service import ExportService
+from debate_core.application.federated_ranking import RankedCandidate
+from debate_core.application.federated_search import SearchTopics
+from debate_core.application.federated_search_types import SearchOutcome, SearchRequest
+from debate_core.application.ports.model_router import ModelRouter
+from debate_core.application.tub.audit import AuditAction, AuditRecord
+from debate_core.domain import AccessStatus, SearchStatus, VerificationStatus
+from debate_core.evidence.card_types import CardType
+from debate_core.evidence.docx_renderer import render_cards_docx
+from debate_core.evidence.format_profile import load_format_profiles
+from debate_core.evidence.manifest import CardManifest
+from debate_core.retrieval.access import AccessEvidence
+from debate_core.testing.builders import build_candidate_result, build_search
+from debate_core.testing.contracts.cut_job_store import CREATED_AT, JOB_ID, a_cut_job
+from debate_core.testing.fakes.cut_jobs import InMemoryCutJobStore, InMemoryCutResultStore
+
+pytestmark = pytest.mark.anyio
+
+TOPIC: Final = "ld-2027-jan-feb-military-ai"
+PROFILE: Final = load_format_profiles(REPOSITORY_ROOT / "config" / "format_profiles")["team-default"]
+LINK: Final = "https://news.example/article"
+VERIFYING, UNVERIFYING = "news-article", "government-press-release"
+"""Card-world pages: one whose card verifies with the router's answers, and one that names no author."""
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+def url(name: str) -> str:
+    return f"https://{name}.example/article"
+
+
+@dataclass(frozen=True)
+class Refused:
+    """A page that gives no snapshot, and the fetch error that says why."""
+
+    status: AccessStatus = AccessStatus.PAYWALLED
+    fetch_error: str | None = None
+
+
+@dataclass
+class Stage:
+    """Everything one test sets, and everything its job did."""
+
+    pages: Mapping[str, str | Refused] = field(default_factory=lambda: {"news": VERIFYING})
+    """What each found page is, in rank order."""
+    router: EveryPageRouter = field(default_factory=EveryPageRouter)
+    search_status: SearchStatus = SearchStatus.COMPLETE
+    spent: float | None = 0.25
+    card_types: frozenset[CardType] = frozenset()
+    now: datetime = CREATED_AT + timedelta(seconds=3)
+    each_fetch_takes: timedelta = timedelta(0)
+    open_error: Exception | None = None
+    search_error: Exception | None = None
+
+    opened: int = 0
+    closed: int = 0
+    readings: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
+    searches: list[SearchRequest] = field(default_factory=list[SearchRequest])
+    fetched: list[str] = field(default_factory=list[str])
+    records: list[AuditRecord] = field(default_factory=list[AuditRecord])
+    audit_failing: bool = False
+
+    def __post_init__(self) -> None:
+        self.jobs = InMemoryCutJobStore()
+        self.results = InMemoryCutResultStore()
+        self.runner = CutJobRunner(
+            jobs=self.jobs,
+            results=self.results,
+            audit=self,
+            clock=lambda: self.now,
+            open_pipeline=self.open_pipeline,
+        )
+        self.world: CardWorld | None = None
+
+    async def run(self, job: CutJob | None = None) -> CutJob:
+        """Run `job` to its end and return it as the table holds it."""
+        self.jobs.create(job or a_cut_job())
+        await self.runner.run(JOB_ID)
+        return self.jobs.jobs[JOB_ID]
+
+    @asynccontextmanager
+    async def open_pipeline(
+        self, *, watch: Callable[[ModelRouter], ModelRouter]
+    ) -> AsyncGenerator[CutPipeline]:
+        self.opened += 1
+        if self.open_error is not None:
+            raise self.open_error
+        self.world = CardWorld(watch(self.router))
+        try:
+            yield CutPipeline(
+                topics=SearchTopics(known=(TOPIC,)),
+                reading=self,
+                searching=self,
+                fetching=self,
+                cutting=self.world.card_service,
+                export=ExportService(
+                    articles=self.world.articles,
+                    clock=self.world.clock,
+                    render_docx=render_cards_docx,
+                ),
+                profile=PROFILE,
+                spend=self,
+                card_types=self.card_types,
+            )
+        finally:
+            self.closed += 1
+
+    # The stand-ins ------------------------------------------------------------------------------
+
+    def record(self, record: AuditRecord) -> None:
+        if self.audit_failing:
+            raise StoreUnavailable("PutLogEvents", "the audit log", "told to fail")
+        self.records.append(record)
+
+    def usd(self) -> float | None:
+        return self.spent
+
+    async def read(self, sentence: str, *, topic_id: str) -> ClaimReading:
+        self.readings.append((sentence, topic_id))
+        return ClaimReading(sentence=sentence, queries=("one query", "another query"))
+
+    async def search(self, request: SearchRequest) -> SearchOutcome:
+        self.searches.append(request)
+        if self.search_error is not None:
+            raise self.search_error
+        ranked = tuple(
+            RankedCandidate.model_construct(
+                candidate=build_candidate_result(url=url(name), title=f"Title of {name}"), rank=rank
+            )
+            for rank, name in enumerate(self.pages, start=1)
+        )
+        return SearchOutcome(
+            search=build_search(status=self.search_status),
+            provider_statuses=(),
+            candidates=(),
+            results=(),
+            provider_health=(),
+            ranked_candidates=ranked,
+        )
+
+    async def retrieve(self, url: str) -> FetchReport:
+        self.fetched.append(url)
+        self.now += self.each_fetch_takes
+        page = self.pages[url.removeprefix("https://").split(".")[0]]
+        if isinstance(page, Refused):
+            return FetchReport.model_construct(
+                access_status=page.status,
+                reason="refused",
+                evidence=AccessEvidence(fetch_error=page.fetch_error),
+                fetched=True,
+                snapshot=None,
+            )
+        assert self.world is not None
+        snapshot = (await self.world.add_page(page)).snapshot
+        return FetchReport.model_construct(
+            access_status=AccessStatus.ACCESSIBLE,
+            reason="read",
+            evidence=None,
+            fetched=True,
+            snapshot=SnapshotSummary.model_construct(snapshot_id=snapshot.snapshot_id),
+        )
+
+
+# ------------------------------------------------------------------------------------------------
+# A verified card
+# ------------------------------------------------------------------------------------------------
+
+
+async def test_a_cut_job_from_a_sentence_ends_with_a_verified_card() -> None:
+    stage = Stage()
+
+    job = await stage.run()
+
+    assert (job.state, job.failure, job.cost) == (CutState.DONE, None, CutCost(250_000))
+    (card,) = CardManifest.model_validate_json(stage.results.manifests[JOB_ID]).cards
+    assert card.verification_status is VerificationStatus.VERIFIED
+    assert card.owner_id == WEB_CUT_OWNER_ID
+    assert stage.results.documents[JOB_ID].startswith(b"PK")
+    assert stage.readings == [(job.sentence, TOPIC)]
+    (request,) = stage.searches
+    assert (request.query, tuple(request.queries), request.topic_id) == (
+        job.sentence,
+        ("one query", "another query"),
+        TOPIC,
+    )
+    assert stage.jobs.stages == [
+        CutStage.READING_SENTENCE,
+        CutStage.SEARCHING,
+        CutStage.READING_ARTICLE,
+        CutStage.CUTTING,
+        CutStage.CHECKING,
+    ]
+    assert (stage.opened, stage.closed) == (1, 1)
+
+
+async def test_a_cut_job_from_a_link_reads_no_sentence_and_searches_nothing() -> None:
+    stage = Stage()
+
+    job = await stage.run(a_cut_job(link=LINK))
+
+    assert job.state is CutState.DONE
+    assert (stage.readings, stage.searches) == ([], [])
+    assert stage.fetched == [LINK]
+    assert stage.router.prompts == ["card.select", "card.markup"]
+
+
+async def test_a_cut_job_goes_on_to_the_next_article_until_one_card_verifies() -> None:
+    stage = Stage({"wall": Refused(), "release": UNVERIFYING, "news": VERIFYING, "unused": VERIFYING})
+
+    job = await stage.run()
+
+    assert job.state is CutState.DONE
+    assert stage.fetched == [url("wall"), url("release"), url("news")]
+
+
+async def test_a_cut_jobs_files_are_kept_before_the_job_says_it_is_done() -> None:
+    stage = Stage()
+    stage.results.failing = {"write"}
+
+    job = await stage.run()
+
+    assert (job.state, job.failure) == (CutState.FAILED, CutFailure.INTERNAL_ERROR)
+    assert job.cost == CutCost(250_000), "what was spent is still recorded"
+
+
+# ------------------------------------------------------------------------------------------------
+# A second delivery
+# ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("case", ["running", "done", "failed", "too-old", "unknown"])
+async def test_a_second_delivery_of_a_cut_job_opens_nothing(case: str) -> None:
+    stage = Stage()
+    if case != "unknown":
+        stage.jobs.create(a_cut_job())
+    if case == "too-old":
+        stage.now = CREATED_AT + timedelta(minutes=11)
+    elif case == "running":
+        stage.jobs.claim(JOB_ID, claim_id="the first delivery", now=stage.now)
+    elif case in {"done", "failed"}:
+        stage.pages = {"news": VERIFYING if case == "done" else Refused()}
+        await stage.runner.run(JOB_ID)
+    before = stage.jobs.jobs.get(JOB_ID)
+    opened, prompts, records = stage.opened, list(stage.router.prompts), list(stage.records)
+
+    assert await stage.runner.run(JOB_ID) is None
+
+    assert stage.opened == opened, "nothing is opened: no key read, no search, no model"
+    assert stage.router.prompts == prompts
+    assert stage.records == records
+    assert stage.jobs.jobs.get(JOB_ID) == before
+
+
+async def test_a_cut_job_whose_claim_cannot_be_tried_opens_nothing() -> None:
+    stage = Stage()
+    stage.jobs.failing = {"claim"}
+
+    with pytest.raises(StoreUnavailable):
+        await stage.run()
+
+    assert stage.opened == 0
+
+
+# ------------------------------------------------------------------------------------------------
+# Named failures
+# ------------------------------------------------------------------------------------------------
+
+UNAVAILABLE = ProviderUnavailable("bedrock", "no answer")
+OVER = BudgetExceededError.__new__(BudgetExceededError)
+
+
+@pytest.mark.parametrize(
+    ("stage", "job", "failure", "cost"),
+    [
+        (Stage({}), a_cut_job(), CutFailure.NO_ARTICLE_FOUND, 250_000),
+        (Stage({}, search_status=SearchStatus.PARTIAL), a_cut_job(), CutFailure.SEARCH_UNAVAILABLE, 250_000),
+        (Stage({}, search_status=SearchStatus.FAILED), a_cut_job(), CutFailure.SEARCH_UNAVAILABLE, 250_000),
+        (Stage({"a": Refused(), "b": Refused()}), a_cut_job(), CutFailure.ARTICLE_NOT_READABLE, 250_000),
+        (Stage({"a": UNVERIFYING}), a_cut_job(), CutFailure.NO_VERIFIED_CARD, 250_000),
+        (Stage({"news": Refused()}), a_cut_job(link=LINK), CutFailure.ARTICLE_NOT_READABLE, 250_000),
+        (
+            Stage({"news": Refused(AccessStatus.ERROR, "non_public_address")}),
+            a_cut_job(link=LINK),
+            CutFailure.LINK_NOT_ALLOWED,
+            250_000,
+        ),
+        (
+            Stage({"a": Refused(AccessStatus.ERROR, "non_public_address")}),
+            a_cut_job(),
+            CutFailure.ARTICLE_NOT_READABLE,
+            250_000,
+        ),
+        (
+            Stage(router=EveryPageRouter(refuse={1: UNAVAILABLE})),
+            a_cut_job(),
+            CutFailure.MODEL_UNAVAILABLE,
+            None,
+        ),
+        (Stage(router=EveryPageRouter(refuse={1: OVER})), a_cut_job(), CutFailure.LIMIT_REACHED, 250_000),
+        (Stage(each_fetch_takes=timedelta(minutes=13)), a_cut_job(), CutFailure.TOOK_TOO_LONG, 250_000),
+        (
+            Stage(card_types=frozenset()),
+            a_cut_job(card_type=CardType.LINK),
+            CutFailure.CARD_TYPE_NOT_OFFERED,
+            250_000,
+        ),
+        (Stage(open_error=ValueError("x")), a_cut_job(), CutFailure.INTERNAL_ERROR, 0),
+        (Stage(search_error=ValueError("x")), a_cut_job(), CutFailure.INTERNAL_ERROR, 250_000),
+        (Stage(spent=None), a_cut_job(), None, None),
+    ],
+    ids=[
+        "nothing-found",
+        "nothing-found-by-the-providers-that-answered",
+        "no-provider-answered",
+        "every-article-refused",
+        "no-card-verified",
+        "link-behind-a-paywall",
+        "link-to-a-private-address",
+        "found-article-at-a-private-address",
+        "model-did-not-answer",
+        "over-the-jobs-limit",
+        "out-of-time",
+        "card-type",
+        "pipeline-did-not-open",
+        "search-broke",
+        "unreadable-spend",
+    ],
+)
+async def test_a_cut_job_ends_by_name_with_its_cost(
+    stage: Stage, job: CutJob, failure: CutFailure | None, cost: int | None
+) -> None:
+    ended = await stage.run(job)
+
+    assert ended.failure is failure
+    assert ended.state is (CutState.DONE if failure is None else CutState.FAILED)
+    assert ended.cost == CutCost(cost)
+    assert (JOB_ID in stage.results.manifests) is (failure is None)
+    (record,) = stage.records
+    assert record == AuditRecord(
+        time=stage.now,
+        action=AuditAction.CUT_FINISHED,
+        actor_role=job.owner_role,
+        actor_subject=job.owner,
+        cut_job=JOB_ID,
+        cut_input=(CutInput.SENTENCE if job.link is None else CutInput.LINK).value,
+        cut_outcome="DONE" if failure is None else failure.value,
+        cut_cost_microusd=cost,
+        cut_cost_unknown=cost is None,
+    )
+
+
+async def test_a_cut_job_on_an_unknown_topic_asks_nobody_anything() -> None:
+    stage = Stage()
+
+    job = await stage.run(_with_topic("not-a-topic"))
+
+    assert job.failure is CutFailure.UNKNOWN_TOPIC
+    assert (stage.readings, stage.searches, stage.fetched, stage.router.prompts) == ([], [], [], [])
+
+
+async def test_a_cut_job_cuts_three_articles_and_no_fourth() -> None:
+    stage = Stage({name: UNVERIFYING for name in ("a", "b", "c", "d", "e")})
+
+    job = await stage.run()
+
+    assert job.failure is CutFailure.NO_VERIFIED_CARD
+    assert stage.fetched == [url("a"), url("b"), url("c")]
+
+
+async def test_a_cut_job_fetches_ten_articles_and_no_eleventh() -> None:
+    stage = Stage({f"wall-{number}": Refused() for number in range(12)})
+
+    job = await stage.run()
+
+    assert job.failure is CutFailure.ARTICLE_NOT_READABLE
+    assert len(stage.fetched) == 10
+
+
+async def test_a_cut_job_starts_no_article_after_minute_eight() -> None:
+    stage = Stage({"a": Refused(), "b": Refused(), "c": VERIFYING}, each_fetch_takes=timedelta(minutes=4))
+
+    job = await stage.run()
+
+    assert job.failure is CutFailure.TOOK_TOO_LONG
+    assert stage.fetched == [url("a"), url("b")]
+
+
+# ------------------------------------------------------------------------------------------------
+# What a store's own failures leave
+# ------------------------------------------------------------------------------------------------
+
+
+async def test_a_cut_job_goes_on_when_its_stage_cannot_be_written() -> None:
+    stage = Stage()
+    stage.jobs.failing = {"record_stage"}
+
+    assert (await stage.run()).state is CutState.DONE
+
+
+async def test_a_cut_job_whose_claim_was_lost_writes_no_ending() -> None:
+    stage = Stage()
+
+    def lose_the_claim(job_id: str, *, manifest: bytes, document: bytes) -> None:
+        stage.jobs.jobs[job_id] = a_cut_job().claimed("another", stage.now)
+
+    stage.results.write = lose_the_claim
+
+    job = await stage.run()
+
+    assert (job.state, job.claim_id) == (CutState.RUNNING, "another")
+    assert stage.records == []
+
+
+async def test_a_cut_job_that_cannot_be_audited_keeps_its_ending(caplog: pytest.LogCaptureFixture) -> None:
+    stage = Stage(audit_failing=True)
+
+    assert (await stage.run()).state is CutState.DONE
+    assert "has no cut-finished record" in caplog.text
+
+
+async def test_a_cut_job_whose_ending_cannot_be_written_is_still_audited() -> None:
+    stage = Stage()
+    stage.jobs.failing = {"finish"}
+
+    await stage.run()
+
+    assert [record.cut_outcome for record in stage.records] == ["DONE"]
+
+
+@pytest.mark.parametrize("link", [None, LINK])
+async def test_no_cut_job_log_line_or_audit_record_holds_the_sentence_the_link_the_title_or_the_card(
+    link: str | None, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="debate_core.application.cut_jobs")
+    good = Stage()
+    await good.run(a_cut_job(link=link))
+    (card,) = CardManifest.model_validate_json(good.results.manifests[JOB_ID]).cards
+    broken = Stage(
+        router=EveryPageRouter(refuse={1: ValueError(f"Autonomous weapons {LINK} Title of news {card.tag}")})
+    )
+    assert (await broken.run(a_cut_job(link=link))).failure is CutFailure.INTERNAL_ERROR
+
+    logged = [r.getMessage() + str(r.exc_info) for r in caplog.records if ".cut_jobs" in r.name]
+    said = "\n".join(logged) + "".join(r.to_json() for r in good.records + broken.records)
+    assert "ValueError at" in said, "a failure is still named by its type and its place"
+    for words in (
+        "Autonomous",
+        "weapons",
+        "news.example",
+        "Title of",
+        card.tag,
+        card.evidence_text[:30],
+        "another query",
+    ):
+        assert words not in said
+
+
+def _with_topic(topic: str) -> CutJob:
+    return replace(a_cut_job(), topic_id=topic)

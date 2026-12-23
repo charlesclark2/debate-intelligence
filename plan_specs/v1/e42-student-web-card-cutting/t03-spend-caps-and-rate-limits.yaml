@@ -64,6 +64,11 @@ spec:
     - kind: TaskRef
       name: v1-e42-t02-cut-jobs-api-and-runner
       relation: dependsOn
+    # PM ruling, 2026-12-22 (Q1 of v1-e42-t02's proposal): t02's AWS half is its own task, and this one
+    # extends its Terraform.
+    - kind: TaskRef
+      name: v1-e42-t08-the-cut-worker-in-aws
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-

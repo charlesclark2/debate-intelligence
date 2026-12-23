@@ -12,9 +12,11 @@ and card text), and shows none of them in it. The schema refuses each forbidden 
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import json
-from collections.abc import Sequence
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
@@ -23,6 +25,8 @@ from typing import Any, Final
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 
+from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline
+from debate_core.application.cut_jobs.service import CutJobService, CutRequest
 from debate_core.application.ports.tub import DirectoryAccount
 from debate_core.application.tub.access_audit import AccessAuditService
 from debate_core.application.tub.accounts import AccountAdministration
@@ -35,6 +39,11 @@ from debate_core.application.tub.audit import (
 from debate_core.application.tub.identity import Role, TemporaryPassword
 from debate_core.application.tub.sessions import Session
 from debate_core.domain.landscape_pages import LandscapePage
+from debate_core.testing.fakes.cut_jobs import (
+    InMemoryCutJobStore,
+    InMemoryCutResultStore,
+    RecordingCutWorkerStarter,
+)
 
 AUDIT_RECORD_SCHEMA: Final = (
     Path(__file__).resolve().parents[3] / "docs" / "data" / "tub-audit-record.schema.json"
@@ -61,6 +70,8 @@ ACTIONS: Final = (
     "card-copied",
     "cards-downloaded",
     "landscape-viewed",
+    "cut-requested",
+    "cut-finished",
 )
 FIELDS: Final = {
     "format_version",
@@ -74,6 +85,11 @@ FIELDS: Final = {
     "caselist",
     "snapshot",
     "page",
+    "cut_job",
+    "cut_input",
+    "cut_outcome",
+    "cut_cost_microusd",
+    "cut_cost_unknown",
 }
 
 # What the event around a record held, every one of which a record must never hold.
@@ -102,6 +118,10 @@ FORBIDDEN_FIELDS: Final = (
     "ip_address",
     "filters",
     "cursor",
+    "sentence",
+    "link",
+    "title",
+    "tag",
 )
 CARDS: Final = (f"hsld26/{1:064x}", f"openev/{3:064x}")
 
@@ -261,10 +281,48 @@ def every_action() -> dict[str, AuditRecord]:
                 account_subject=SUBJECT,
             )
         )
+    cut_job_records(sink)
     return {record.action.value: record for record in sink.records}
 
 
+def cut_job_records(sink: Sink) -> None:
+    """A cut asked for with a sentence and a link, and finished: the tub's record and the worker's."""
+    jobs, worker = InMemoryCutJobStore(), RecordingCutWorkerStarter()
+    service = CutJobService(
+        jobs=jobs, results=InMemoryCutResultStore(), worker=worker, audit=sink, clock=lambda: NOW
+    )
+    asked = CutRequest(
+        submission_token="synthetic-token-0001", sentence=CARD_TEXT, topic_id="ld-2027", link=URL
+    )
+    service.submit(asked, subject=SUBJECT, role=Role.STUDENT)
+
+    @asynccontextmanager
+    async def refuses_to_open(**_: object) -> AsyncGenerator[CutPipeline]:
+        raise RuntimeError(f"{CARD_TEXT} {URL}")
+        yield
+
+    runner = CutJobRunner(
+        jobs=jobs,
+        results=InMemoryCutResultStore(),
+        audit=sink,
+        clock=lambda: NOW,
+        open_pipeline=refuses_to_open,
+    )
+    asyncio.run(runner.run(worker.started[0]))
+
+
 EVERY_ACTION: Final = every_action()
+CUT: Final[dict[str, Any]] = {
+    "action": AuditAction.CUT_REQUESTED,
+    "cut_job": "0" * 32,
+    "cut_input": "link",
+}
+FINISHED: Final[dict[str, Any]] = {
+    **CUT,
+    "action": AuditAction.CUT_FINISHED,
+    "cut_outcome": "DONE",
+    "cut_cost_microusd": 5,
+}
 
 
 def test_audit_every_action_has_a_record() -> None:
@@ -284,7 +342,7 @@ def test_audit_every_actions_record_meets_the_schema_and_holds_no_forbidden_valu
 
 
 def test_audit_the_access_records_carry_exactly_their_fields() -> None:
-    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-5:]}
+    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-7:]}
 
     common = {"format_version", "time", "action", "actor_role", "actor_subject"}
     assert shapes == {
@@ -293,9 +351,26 @@ def test_audit_the_access_records_carry_exactly_their_fields() -> None:
         "card-copied": common | {"cards"},
         "cards-downloaded": common | {"cards"},
         "landscape-viewed": common | {"caselist", "snapshot", "page"},
+        "cut-requested": common | {"cut_job", "cut_input"},
+        "cut-finished": common | {"cut_job", "cut_input", "cut_outcome", "cut_cost_microusd"},
     }
     assert json.loads(EVERY_ACTION["landscape-viewed"].to_json())["page"] == "school"
     assert json.loads(EVERY_ACTION["cards-downloaded"].to_json())["cards"] == list(CARDS)
+
+
+def test_audit_a_cut_job_of_unknown_cost_says_so_and_gives_no_number() -> None:
+    record = AuditRecord(
+        time=NOW,
+        actor_role=Role.STUDENT,
+        actor_subject=SUBJECT,
+        **{**FINISHED, "cut_cost_microusd": None, "cut_cost_unknown": True},
+    )
+
+    written = json.loads(record.to_json())
+
+    audit_record_validator().validate(written)
+    assert written["cut_cost_unknown"] is True
+    assert "cut_cost_microusd" not in written
 
 
 # ------------------------------------------------------------------------------------------------
@@ -338,6 +413,17 @@ def test_audit_schema_refuses_a_record_with_a_forbidden_field(field: str) -> Non
         pytest.param("landscape-viewed", {"page": "caselists"}, id="the caselists naming a bundle"),
         pytest.param("searched", {"page": "report"}, id="a search naming a landscape page"),
         pytest.param("card-viewed", {"caselist": "hspolicy26"}, id="a card view naming a bundle"),
+        pytest.param("cut-requested", {"cut_job": CARD_TEXT}, id="a cut job named by its words"),
+        pytest.param("cut-requested", {"cut_input": URL}, id="a cut's input given whole"),
+        pytest.param("cut-requested", {"cut_outcome": "DONE"}, id="a cut finished before it started"),
+        pytest.param("cut-requested", {"cut_cost_unknown": True}, id="a cut costed before it started"),
+        pytest.param("cut-requested", {"cards": [CARDS[0]]}, id="a cut naming a card of the store"),
+        pytest.param("cut-finished", {"cut_outcome": f"No card for {CARD_TEXT}"}, id="an outcome in words"),
+        pytest.param("cut-finished", {"cut_cost_unknown": True}, id="a cost both known and unknown"),
+        pytest.param("cut-finished", {"cut_cost_microusd": -1}, id="a negative cost"),
+        pytest.param("cut-finished", {"cut_cost_microusd": 0.5}, id="a cost in part units"),
+        pytest.param("cut-finished", {"count": 1}, id="a cut with a count"),
+        pytest.param("searched", {"cut_job": "0" * 32}, id="a search naming a cut job"),
     ],
 )
 def test_audit_schema_refuses_a_record_out_of_shape(action: str, change: dict[str, Any]) -> None:
@@ -389,6 +475,21 @@ def test_audit_schema_refuses_a_record_out_of_shape(action: str, change: dict[st
         pytest.param(
             {"action": AuditAction.SEARCHED, "count": 1, "page": LandscapePage.REPORT},
             id="a search naming a page",
+        ),
+        pytest.param({"action": AuditAction.CUT_REQUESTED, "cut_input": "link"}, id="a cut with no job"),
+        pytest.param({**CUT, "cut_job": CARD_TEXT}, id="a cut job named by its words"),
+        pytest.param({**CUT, "cut_job": "0" * 32 + "\n"}, id="a cut job with a line after it"),
+        pytest.param({**CUT, "cut_input": URL}, id="a cut's input given whole"),
+        pytest.param({**CUT, "cut_outcome": "DONE"}, id="a cut finished before it started"),
+        pytest.param({**CUT, "cut_cost_unknown": True}, id="a cut costed before it started"),
+        pytest.param({**CUT, "count": 1}, id="a cut with a count"),
+        pytest.param({**FINISHED, "cut_outcome": None}, id="a finished cut with no outcome"),
+        pytest.param({**FINISHED, "cut_outcome": CARD_TEXT}, id="an outcome in words"),
+        pytest.param({**FINISHED, "cut_cost_microusd": None}, id="an unknown cost not said to be"),
+        pytest.param({**FINISHED, "cut_cost_unknown": True}, id="a cost both known and unknown"),
+        pytest.param({**FINISHED, "cut_cost_microusd": -1}, id="a negative cost"),
+        pytest.param(
+            {"action": AuditAction.SEARCHED, "count": 1, "cut_job": "0" * 32}, id="a search naming a cut"
         ),
     ],
 )

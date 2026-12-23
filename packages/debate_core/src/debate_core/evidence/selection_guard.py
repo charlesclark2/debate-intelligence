@@ -52,6 +52,7 @@ __all__ = [
     "GuardProblemType",
     "QuotedRun",
     "SnapshotWords",
+    "joined_ranges",
     "markup_problems",
     "quoted_text_problems",
     "selection_problems",
@@ -59,6 +60,9 @@ __all__ = [
 
 QUOTED_RUN_WORDS: Final = 12
 """How many consecutive snapshot words in a free-text field make it quoted evidence (spec ac3)."""
+
+OFFSETS_NAME_EVIDENCE: Final = "paragraph number and offsets"
+"""How `card.select` and `card.markup` 1.x name evidence, for the problem that tells a model to."""
 
 _WORD: Final = re.compile(r"\w+")
 
@@ -80,6 +84,9 @@ class GuardProblemType(StrEnum):
 
     EMPTY_RANGE = "empty_range"
     """A passage or span that selects no characters."""
+
+    LABEL_NOT_SHOWN = "label_not_shown"
+    """A paragraph, sentence or word number the model was not shown (`card.markup` 2.0.0, v1-e09-t18)."""
 
     OVERLAPPING_PASSAGES = "overlapping_passages"
     """Two passages that share a character."""
@@ -185,13 +192,21 @@ def markup_problems(
     selection: CardSelection,
     numbered: NumberedSnapshot,
     words: SnapshotWords | None = None,
+    *,
+    named: Sequence[str] | None = None,
+    evidence_named_by: str = OFFSETS_NAME_EVIDENCE,
 ) -> tuple[GuardProblem, ...]:
     """Everything wrong with ``markup`` as markup of ``selection``; empty when it can be used.
+
+    A problem names a span by its paragraph and offsets, which is how `card.markup` 1.x answers. For an
+    answer given in labels, ``named`` says what to call each span instead, in the answer's order, and
+    ``evidence_named_by`` how evidence is named (v1-e09-t18): the repair then reads the model's own terms.
 
     ``selection`` must be one :func:`selection_problems` accepted for ``numbered``; any other is a
     caller's mistake and raises :class:`~debate_core.evidence.numbered_snapshot.NumberedOffsetError`.
     """
-    selected = _joined(sorted(numbered.passage_range(passage) for passage in selection.passages))
+    names = [_where(span) for span in markup.spans] if named is None else named
+    selected = joined_ranges(sorted(numbered.passage_range(passage) for passage in selection.passages))
     problems: list[GuardProblem] = []
     by_style: dict[SpanStyle, list[tuple[int, int, int]]] = {style: [] for style in SpanStyle}
     for index, span in enumerate(markup.spans):
@@ -205,7 +220,7 @@ def markup_problems(
                 GuardProblem(
                     ("spans", index),
                     GuardProblemType.OUTSIDE_SELECTION,
-                    f"span {index} ({_where(span)}) is not wholly inside one selected passage",
+                    f"span {index} ({names[index]}) is not wholly inside one selected passage",
                 )
             )
             continue
@@ -219,21 +234,27 @@ def markup_problems(
             )
             for earlier, later in _overlaps(spans)
         )
-    underlined = _joined(sorted((start, end) for start, end, _ in by_style[SpanStyle.UNDERLINE]))
+    underlined = joined_ranges(sorted((start, end) for start, end, _ in by_style[SpanStyle.UNDERLINE]))
     problems.extend(
         GuardProblem(
             ("spans", index),
             GuardProblemType.HIGHLIGHT_NOT_UNDERLINED,
-            f"highlight span {index} ({_where(markup.spans[index])}) is not wholly underlined",
+            f"highlight span {index} ({names[index]}) is not wholly underlined",
         )
         for start, end, index in by_style[SpanStyle.HIGHLIGHT]
         if not any(low <= start and end <= high for low, high in underlined)
     )
-    problems.extend(quoted_text_problems(markup, words or SnapshotWords(numbered.source.text)))
+    problems.extend(
+        quoted_text_problems(
+            markup, words or SnapshotWords(numbered.source.text), evidence_named_by=evidence_named_by
+        )
+    )
     return tuple(problems)
 
 
-def quoted_text_problems(answer: BaseModel, words: SnapshotWords) -> tuple[GuardProblem, ...]:
+def quoted_text_problems(
+    answer: BaseModel, words: SnapshotWords, *, evidence_named_by: str = OFFSETS_NAME_EVIDENCE
+) -> tuple[GuardProblem, ...]:
     """One problem for each string in ``answer`` that holds a run of the snapshot's words.
 
     Every string field is checked, at any depth, whatever it is called. Enum members are labels
@@ -249,7 +270,7 @@ def quoted_text_problems(answer: BaseModel, words: SnapshotWords) -> tuple[Guard
                     GuardProblemType.QUOTED_SNAPSHOT_TEXT,
                     f"{run.words} consecutive words of this field are the snapshot's own words (snapshot "
                     f"offsets {run.start} to {run.end}); write it in your own words and name evidence by "
-                    "paragraph number and offsets only",
+                    f"{evidence_named_by} only",
                 )
             )
     return tuple(problems)
@@ -286,7 +307,7 @@ def _overlaps(ranges: Sequence[tuple[int, int, int]]) -> Iterator[tuple[int, int
             furthest = (end, index)
 
 
-def _joined(ranges: Sequence[tuple[int, int]]) -> list[tuple[int, int]]:
+def joined_ranges(ranges: Sequence[tuple[int, int]]) -> list[tuple[int, int]]:
     """Sorted ``ranges`` with touching and overlapping ones made one."""
     joined: list[tuple[int, int]] = []
     for start, end in ranges:

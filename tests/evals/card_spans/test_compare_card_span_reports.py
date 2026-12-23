@@ -93,7 +93,11 @@ def _card_types(world: InventedWorld) -> Path:
 @pytest.fixture(scope="module")
 def arms(tmp_path_factory: pytest.TempPathFactory) -> tuple[InventedWorld, Path, Path, Path]:
     world = build_invented_world(
-        tmp_path_factory.mktemp("arms"), (LD_INSIDE_WORDS_CARD, PF_CARD), BOTH_DEV, versions=BASELINE_VERSIONS
+        tmp_path_factory.mktemp("arms"),
+        (LD_INSIDE_WORDS_CARD, PF_CARD),
+        BOTH_DEV,
+        versions=BASELINE_VERSIONS,
+        card_types={"ld-901": "link", "pf-901": "answers"},
     )
     assert (
         harness.main(
@@ -219,7 +223,12 @@ def test_without_the_local_folders_only_the_report_measures_are_given(
 ) -> None:
     result = _compare(arms, local=False)
 
-    assert set(result["paired"]) == {"selection_f1", "underline_recall", "underline_f1"}
+    assert set(result["paired"]) == {
+        "selection_f1",
+        "underline_precision",
+        "underline_recall",
+        "underline_f1",
+    }
     assert result["roles"] == {"baseline": None, "candidate": None}
     assert result["extraction_miss"] is None
     assert "token_selection_f1" not in result["by_type"]["baseline"]["link"]

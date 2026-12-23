@@ -306,6 +306,8 @@ POLICY_DUPLICATE: Final = InventedCard(**{**POLICY_CARD.__dict__, "case_id": "po
 """The same card again under another case ID, as policy-002 and policy-016 are in the real corpus."""
 
 CARDS: Final = (LD_CARD, PF_CARD, POLICY_CARD, POLICY_DUPLICATE)
+UNTYPED_WORLD_TYPE: Final = "link"
+"""Every card's type in the card types file of a world built without types."""
 SPLIT: Final = {"ld-901": "dev", "pf-901": "dev", "policy-901": "held-out", "policy-902": "held-out"}
 
 
@@ -325,8 +327,9 @@ class InventedWorld:
     """The routing file a run reads unless the test names another: dev's class routes alone."""
     card_types: Mapping[str, str] = field(default_factory=dict)
     """Each case's card type, when the world has them: recorded into a `card.select` call that reads
-    one, and written to `card_types_file` (v1-e09-t17)."""
+    one (v1-e09-t17)."""
     card_types_file: Path | None = None
+    """Every case's type, `card_types`' or `UNTYPED_WORLD_TYPE`: a run names its golden set by it."""
 
     def cli_arguments(self, *extra: str) -> list[str]:
         routing = ["--routing-file", str(self.routing_file)] if self.routing_file is not None else []
@@ -463,8 +466,9 @@ def build_invented_world(
     """The world, its cassettes answered by `model_id` at `versions` (`card.select`, `card.markup`)
     and filed under `route_directory`.
 
-    With `card_types` (case ID to type), the world has a card types file whose every entry is
-    `confirmed` or not, and each card's type is recorded into a `card.select` version that reads one."""
+    With `card_types` (case ID to type), each card's type is recorded into a `card.select` version that
+    reads one, and the card types file's every entry is `confirmed` or not. Without, the file gives every
+    card `UNTYPED_WORLD_TYPE`, which is recorded into no call."""
     world = InventedWorld(
         root=root,
         fixtures=root / "golden_cards",
@@ -477,12 +481,13 @@ def build_invented_world(
         routing_file=write_class_routing(root / "routing"),
         card_types=dict(card_types or {}),
     )
-    if card_types is not None:
-        world.card_types_file = root / "card_types.json"
-        types = {case_id: {"card_type": kind, "confirmed": confirmed} for case_id, kind in card_types.items()}
-        world.card_types_file.write_text(
-            json.dumps({"format": "card-span-card-types/1", "cases": types}, indent=2), encoding="utf-8"
-        )
+    world.card_types_file = root / "card_types.json"
+    kinds = card_types if card_types is not None else {card.case_id: UNTYPED_WORLD_TYPE for card in cards}
+    types = {case_id: {"card_type": kind, "confirmed": confirmed} for case_id, kind in kinds.items()}
+    root.mkdir(parents=True, exist_ok=True)
+    world.card_types_file.write_text(
+        json.dumps({"format": "card-span-card-types/1", "cases": types}, indent=2), encoding="utf-8"
+    )
     registry = PromptRegistry.load(REPO_ROOT / "prompts")
     recorded: set[tuple[str, str]] = set()
     for number, card in enumerate(cards, start=1):

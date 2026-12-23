@@ -10,17 +10,32 @@
 
 ## Summary
 
-**This is a proposal. No prompt, code, routing or golden card has changed, and no model was called.** It waits for the
-PM's rulings on [the questions](#questions-for-the-pm).
+**card.markup 2.1.0 and its rule are built and tested, and the recording blocks are rehearsed. No model has been
+asked.** Next, the operator records three samples of each arm on dev. The Goal stays InProgress.
 
-* **The coach has answered** how much to underline: "usually around 50% of the selection", with the right sentences
-  mattering more than the number. The answer is [below, word for word](#the-coachs-answer).
-* **So the fault is which sentences, more than how many.** card.markup 2.0.0 underlines 0.55 of a cut, near the coach's
-  50%. But 41% of the sentences it marks have no underlining by the coach, and it misses 29% of the ones the coach
-  did underline.
-* **Recommended:** one new wording, tried on Sonnet 4.6 and on Sonnet 5.5. Three samples each on dev, then three on
-  held-out for the better one. About $4.50 to $7.40 over two days.
-* **The baseline costs nothing:** `v1-e09-t18`'s committed samples 4 to 6 serve, held-out included.
+* **The aim is the right sentences.** The coach says "usually around 50% of the selection", with the right sentences
+  before the number. 2.0.0 underlines 0.55 of a cut, but 41% of the sentences it marks have no underlining by the
+  coach, and it misses 29% of the ones the coach did underline.
+* **One new wording on three models:** Sonnet 4.6, Sonnet 5.5 at medium and Sonnet 5.6 at medium.
+* **The seven conditions were committed before the prompt existed** (`16e9ebd`, then `aa70752`), and do not change.
+* **Dev costs about $7 to $12,** and held-out $1 to $3.50 more. The 5.5 and 5.6 figures are estimates.
+* **Nothing moves dev or prod.**
+
+## The rulings of 2026-12-23
+
+| Subject | Ruling | Where it is |
+|---|---|---|
+| Share | 0.35 to 0.55. The coach's 0.50 is a target and not a ceiling, and precision decides | Condition 4 |
+| Conditions | The seven, in place of `v1-e09-t13`'s Q6, committed before any recording and not changed after | `markup_choice_rule.py` |
+| Arms | One wording on Sonnet 4.6 and Sonnet 5.5 at medium. **The coach then added Sonnet 5.6 at medium** as a third dev arm, always sent explicitly, with its cut-off answers counted | Section 2 |
+| Baseline | `v1-e09-t18`'s 2.0.0 samples 4 to 6, held-out included | Section 3 |
+| Samples | Three an arm on dev, then three on held-out for the best | Section 5 |
+| Which arm | The highest F1. When others are within 0.02, Sonnet 4.6 if it is one of them, else the cheapest | `markup_choice_rule.py` |
+| No arm meets conditions 1 to 5 on dev | Stop, and bring the figures to the PM | |
+| Budget | **The coach accepts going over $10 a day:** a block may set $20 for its own commands. The monthly $100 stays, and $3 is kept for the coach | The blocks |
+| Days | Any day, for a recording that writes only to the Mac. All three dev arms may run today | |
+| Re-underlined cards | They stay with `v1-e09-t39` | |
+| Two files, and the spec | Accepted, and amended on this branch | The spec |
 
 ## The coach's answer
 
@@ -60,7 +75,9 @@ longest (625 to 2,020).
 * **Answers.** The coach says nearer 50%. `pf-010`, at 4%, is one of the four weak cards `v1-e09-t39` holds.
 * **Kritik.** The coach says more. The golden set has none.
 
-## Proposal
+## Proposal, as ruled
+
+Sections 1, 3 and 6 are as proposed. Sections 2, 4, 5 and 7 carry the rulings.
 
 ### 1. Where 2.0.0 over-underlines
 
@@ -115,6 +132,7 @@ leaves precision where it was. The pass rule below is built on that.
 |---|---|---|---|
 | Wording only | card.markup 2.1.0 | Sonnet 4.6, dev's route | The cheapest, and dev's route would not move |
 | Wording and model | card.markup 2.1.0 | Sonnet 5.5, effort medium | The best evidence of a model that picks better: on 1.3.0 its held-out underline precision was 0.602 against Sonnet 4.6's 0.435 on 1.1.0, resolved, on version 1 of the set |
+| Wording and the newest model | card.markup 2.1.0 | Sonnet 5.6, effort medium | The coach's decision. No markup was ever recorded on it, and in `v1-e09-t36` it selected no better than 5.5 |
 
 **One wording, from 2.0.0, changing only the lines on what and how much to underline:**
 
@@ -128,8 +146,6 @@ The highlight lines, the labels, the answer format and the sentence rule stay 2.
 
 **Left out, and why:**
 
-* **Sonnet 5.6.** No markup has been recorded on it, and in `v1-e09-t36` it selected no better than 5.5. It is held as
-  a dev-only third arm, if both arms fail and the PM rules so. This changes the amendment of 2026-12-21.
 * **2.0.0's own wording on 5.5, and effort high.** They would explain a result, not change the decision.
 * **Card types.** card.markup is not told the type, so this would need code. The set has three uniqueness cards and no
   kritik card to test it on.
@@ -155,7 +171,7 @@ Fixed before any recording. Paired on all 30 cards, three samples each, with 95%
 | 1 | Underline precision is up, its interval above zero | 0.484 | Underlining less at random leaves it unchanged, so only better choices raise it |
 | 2 | Underline F1 is not below the baseline's | 0.490 | Every word of the cut scores 0.442, so this also beats that |
 | 3 | Underline recall falls by at most 0.05 | 0.585 | What thinning at random to the coach's 50% costs. It keeps about three quarters of the gain over 1.1.0's 0.375 |
-| 4 | The average share underlined is 0.35 to 0.50 | 0.55 | 0.50 is the coach's answer. 0.35 is what the coach underlined in the same cuts |
+| 4 | The average share underlined is 0.35 to 0.55 | 0.553 | The PM's band around the coach's 50%, which is reported beside it. 0.35 is what the coach underlined in the same cuts |
 | 5 | At most 2 of 30 cards are over three quarters underlined | 5 | Stops a good average from hiding full cards |
 | 6 | On held-out, neither precision nor F1 is below the baseline's | 0.508, 0.492 | As `v1-e09-t18`'s clause 4 |
 | 7 | At most 3 of 90 cuts refused, and no unsupported text | 1, 0 | As `v1-e09-t18`'s clause 6 |
@@ -166,37 +182,34 @@ Fixed before any recording. Paired on all 30 cards, three samples each, with 95%
 * **Also reported, never judged:** highlighting, selection F1, stretches ending mid-sentence, scores by type and length,
   and the scores without `pf-010`.
 
-**`v1-e09-t13`'s Q6, derived again the same way on version 2,** for the ruling the spec asks for: held-out underline
+**`v1-e09-t13`'s Q6, derived again the same way on version 2, is not used,** by the PM's ruling. It would have been: held-out underline
 recall at least 0.543, selection F1 at least 0.652 (0.662 minus 0.01), refused at most 1 of 90, unsupported text 0. A
-precision fall over 0.10 goes to the PM. **I recommend against using it.** It allows no recall to be traded for
+precision fall over 0.10 goes to the PM. It allows no recall to be traded for
 better choices, does not look at density, and its selection F1 test is empty when both arms share their cuts.
 
 ### 5. Samples, cost, time and budget
 
-| Step | Calls | Cost | Time |
-|---|---|---|---|
-| Dev, Sonnet 4.6: 20 cards, three samples | 60 | $1.80 | 7 minutes |
-| Dev, Sonnet 5.5: the same | 60 | $1.80 to $3.70 | 15 to 30 minutes |
-| Held-out, the better arm: 10 cards, three samples | 30 | $0.90 to $1.90 | 4 to 15 minutes |
-| **Total** | **150, plus repairs** | **$4.50 to $7.40** | **about 25 to 55 minutes** |
+| Step | Calls | Cost | Time | Cap a sample |
+|---|---|---|---|---|
+| Dev, Sonnet 4.6: 20 cards, three samples | 60 | $1.80 | 7 minutes | $1.00 |
+| Dev, Sonnet 5.5 | 60 | $1.80 to $3.70 | 15 to 30 minutes | $1.75 |
+| Dev, Sonnet 5.6 | 60 | $3.20 to $6.70 | 30 to 75 minutes | $3.00 |
+| Held-out, the best arm: 10 cards, three samples | 30 | $0.90 to $3.40 | 4 to 40 minutes | Set with its block |
+| **Total** | **210, plus repairs** | **$7.70 to $15.60** | **about 1 to 2.5 hours** | |
 
-* **Sonnet 4.6's figures are measured** on 2.0.0. **Sonnet 5.5's are estimates:** it has never answered in this
-  format. The range runs from its 1.1.0 answers (2,015 output tokens) to its 1.3.0 answers (4,681).
-* **Which arm goes to held-out,** from dev alone: it meets conditions 1 to 5 on the averages, without the intervals and
-  with condition 5 read as at most 1 of 20 cards. If both do, the higher F1 goes, and Sonnet 4.6 when they are
-  within 0.02. If neither does, nothing goes to held-out and the figures come to the PM.
+* **Sonnet 4.6's figures are measured** on 2.0.0.
+* **Sonnet 5.5's are estimates:** it has never answered in this format. The range runs from its 1.1.0 answers (2,015
+  output tokens) to its 1.3.0 answers (4,681).
+* **Sonnet 5.6's are rougher:** 5.5's range times 2.2, how much more it wrote than 5.5 on card.select at high. Its first
+  sample will show the real cost.
+* **Which arm goes to held-out** is read from dev alone: conditions 1 to 5 on the averages, with no interval, and at most
+  1 of 20 cards over three quarters underlined.
 
-**Dev's budget, read from the local usage log on 2026-12-23:**
+**Dev's budget, read on 2026-12-23 before any recording here:** $5.14 spent today, which leaves $14.86 of $20. The
+month to date has $17.88 left, and gains about $3.23 a day.
 
-| | Spent | Left |
-|---|---|---|
-| Today, of $10 | $5.14 | $4.86 |
-| Month to date, of $74.19 accrued | $56.32 | $17.88, and about $3.23 more each day |
-
-* The coach's own cutting took about $1.94 of today's spend, at about $0.14 a card.
-* **Use two days:** dev on the first, held-out on the second. The dearest dev day leaves about $4.50, or about 30 cards.
-* The command stops before a sample unless its cap and $3 for the coach's cutting are both left, today and in the month.
-* **5.5 would cost more in use as well:** 14 to 29 seconds a card for markup against 6.5, at up to twice the price.
+* **Each sample starts only when its cap and $3 are both left,** today and in the month to date.
+* **All three dev arms should fit today** unless 5.6 is near the top of its range. Held-out may need to wait a day.
 
 ### 6. The cards the coach re-underlined
 
@@ -216,79 +229,90 @@ better choices, does not look at density, and its selection F1 test is empty whe
 | `packages/debate_core/src/debate_core/application/card_selection.py` | One entry: 2.1.0 uses sentence rule 1. Without it the version is refused before any call | With the prompt |
 | `packages/debate_core/tests/evidence/test_labelled_markup.py` | One existing test lists the labelled versions as 2.0.0 alone. In the spec's packages, but outside this task's test limit | With the prompt |
 | `config/profiles/dev.toml`, and the setting's test | The version dev marks up with | Only on a ruling to move dev |
-| `config/model_routing.dev.yaml`, `candidate_routing.claude-5-6.yaml` and their tests | A card.markup route | Only if the 5.5 arm wins and the PM moves dev |
+| `config/model_routing.dev.yaml`, `candidate_routing.claude-5-6.yaml` and their tests | A card.markup route | Only if the 5.5 or 5.6 arm wins and the PM moves dev |
 
-* `v1-e42-t03` may change files in `debate_core.application`, and `v1-e41-t40` in `packages/debate_core/tests`. Both
-  edits here are one line, and neither is cut job code.
-* The 5.5 arm's routing file is a copy outside the checkout, as `v1-e09-t36` did. The committed 5.5 file sends
-  card.select at effort medium, which is not dev's.
+* `v1-e42-t03` and `v1-e41-t40` had both merged before the sync, and neither edit here is cut job code.
+* The 5.5 and 5.6 arms' routing files are copies outside the checkout, as `v1-e09-t36` did. The committed 5.5 file sends
+  card.select at effort medium, which is not dev's, and the committed 5.6 file moves card.select.
 * The rule and its table go in a module of their own in `tests/evals/card_spans`, so no script changes.
 
 **New tests, two:**
 
 | Test | What it protects |
 |---|---|
-| Each condition fails alone on figures that break only it | A rule that passes a candidate it should not |
+| Each condition fails alone just past its edge | A rule that passes a candidate it should not |
 | 2.1.0 differs from 2.0.0 only in the underlining lines | A change to highlighting or the answer format slipping in |
 
-### How the spec should change
+## What was built
 
-* **Title:** "A card.markup candidate that underlines the right sentences, at about the coach's density".
-* **Description:** from "aimed at underline recall" to "2.0.0 finds more of the coach's underlining, but 41% of the
-  sentences it marks are ones the coach left bare. The candidates are new versions of 2.0.0, judged against it. The aim
-  is to choose the right sentences, at about the share the coach named, and keep most of the recall."
-* **Also:** the arms, baseline and rule as ruled; the Wednesday line replaced by the ruling of 2026-12-23; the last
-  paragraph replaced by CLAUDE.md's rule for tests; the two files in section 7 added.
+* **`prompts/card/markup@2.1.0.md`,** from 2.0.0. One line on underlining became five: start from the tag's claim and its
+  warrant; leave a sentence bare unless the card would prove its tag less well without it; take a phrase when only part
+  of a sentence is needed; let whole paragraphs of a long card stay bare; and about half as a guide, never a quota.
+* **`tests/evals/card_spans/markup_choice_rule.py`,** the seven conditions and dev's choice of arm. It reads reports
+  alone, and refuses an arm that marked up other cuts, lacks a sample or was scored on another golden set. On the
+  committed reports it gives `v1-e09-t18`'s published figures.
+* **One entry in `card_selection.py`,** so 2.1.0 is shown with sentence rule 1.
 
-## Questions for the PM
+**The wording comes from the dev cards only.** Seven dev cards were read beside the coach's and the tool's marks, with
+held-out cards left out by the script. The new lines share no run of five words with any dev article or tag. Held-out was
+not checked for this, because that would open it.
 
-1. **What share should the rule aim for?** The coach says about 50%, and to put the right sentences first. Your brief
-   says about as much as the coach underlines, which is 0.35 in these cuts. **Recommend:** 0.35 to 0.50, with
-   precision deciding.
-2. **Do you accept the seven conditions,** in place of Q6 derived again? **Recommend:** yes, as written.
-3. **Two arms, one wording, on Sonnet 4.6 and Sonnet 5.5 at medium?** **Recommend:** yes, with Sonnet 5.6 held back.
-   That sets aside the coach's go of 2026-12-21 on 5.6 for now.
-4. **Do `v1-e09-t18`'s samples 4 to 6 of 2.0.0 serve as the baseline,** held-out included? **Recommend:** yes.
-5. **Three samples of each arm on dev, then three on held-out for the better one,** over two days, for $4.50 to $7.40
-   with $3 a day kept for the coach? **Recommend:** yes.
-6. **Leave the re-underlined cards to `v1-e09-t39`?** **Recommend:** yes, for underlining only.
-7. **May I edit `card_selection.py` and `test_labelled_markup.py`,** one line each, while the other two tasks run?
-   **Recommend:** yes. No 2.x version can run without the first.
-8. **Will you amend the spec's title and description as above?** **Recommend:** yes, before the prompt is written.
+### The recording blocks, rehearsed
+
+Run exactly as printed below, with a scratch home folder, every socket blocked, and stand-ins for `aws` and the models:
+
+| Case | What it did |
+|---|---|
+| Each arm, everything in place | `exit=0` on samples 4, 5 and 6. Every replay reproduced its recording |
+| What was asked | 60 markups an arm, on the right model and effort. All cuts came from the baseline |
+| An answer cut off at max_tokens (Sonnet 5.6) | Saved, repaired and counted |
+| A sample left half done, then run again | Asked only for the one missing answer |
+| Another `DEBATE_` setting, or the daily budget at another value | `STOP`, naming it |
+| No AWS session | `STOP`, with the sign-in command |
+| $5.76 left where $6.00 is needed | `STOP before sample 4` |
+
+**Not tested, because it needs a live call:** the AWS session, the Claude API key, and how well any model answers the
+new wording. The rehearsal's scores are invented.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-markup-candidate-aimed-at-underline-recall` | Not started | Waits for the PM's rulings |
+| `a-markup-candidate-aimed-at-underline-recall` | Built, tests pass | Waits for the recordings |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1: each new version is registered and locked, with tests shown failing first | NOT RUN | No prompt is written before the rulings |
-| ac2: the coach's answer is recorded and the PM has ruled, before any recording | NOT RUN | The coach's answer is recorded above. The PM has not ruled |
-| ac3: the arms are recorded, compared and read against the ruled thresholds | NOT RUN | The operator records after the rulings |
-| Node: recall-aimed markup tests pass | NOT RUN | No code yet |
+| ac1: each new version is registered and locked, with tests shown failing first | PASS | Red, then green: 10 of the rule's 12 cases failed with every condition made to hold; the version test failed with 2.1.0 unregistered; the lock check named it unlocked; the wording test failed with a highlight line changed. 2.0.0 and earlier are unchanged |
+| ac2: before any recording, the coach's answer is recorded and the PM has ruled | PASS | Both are above, and in the spec |
+| ac3: the arms are recorded, compared and read against the ruled conditions | NOT RUN | The operator records, below |
+| Node: `pytest tests/evals/card_spans -k markup` | PASS | 227 passed in 9 s |
 
 ## Checks run
 
 | Command | Result |
 |---|---|
-| `scripts/run_card_span_eval.py --as-recorded` on the three committed 2.0.0 samples | Each reproduces its report |
-| `debate-research --json usage`, dev | The budget figures above |
-| Scratch scripts over the saved answers, using the harness's own metrics | Their figures for 2.0.0 and 1.1.0 match the committed ones. The scripts are not committed |
+| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | Running when the first block was handed over; the result goes here when it ends |
+| `ruff format --check .`, `ruff check .`, `pyright` (whole project), `lint-imports`, `check_thin_handlers.py` | All pass. 24 contracts kept |
+| `lock_prompts.py --check`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | OK |
+| `run_card_span_eval.py --as-recorded` on the three committed 2.0.0 samples | Each reproduces its report |
 
-No test was run, because nothing but this report has changed.
+**Left to CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. `ci` must be green before the merge.
+
+**Tests added: 2, in 13 cases. Removed: 0. Seconds added: 0.2.**
 
 ## Files changed
 
-This report only.
+* **`prompts/card`, `prompts.lock.json`:** 2.1.0 and its lock entry.
+* **`packages/debate_core`:** one entry in `card_selection.py`, and `test_labelled_markup.py`.
+* **`tests/evals/card_spans`:** the rule and its test file.
+* **`plan_specs`:** this task's spec, amended with the rulings. **`docs`:** this report.
 
 ## Deviations from the spec
 
-* **The aim has changed** from recall to choosing the right sentences, by the operator's brief for this session and the
-  coach's answer. The spec is not edited, and waits for question 8.
+* **`test_labelled_markup.py` changed by three lines, where the ruling said one.** Two list the labelled versions, and one
+  used 2.1.0 as its example of an unknown version, which is now 2.2.0.
 
 ## Decisions and assumptions
 
@@ -299,10 +323,148 @@ This report only.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+**Run the three blocks one at a time, in this order.** Everything goes under `~/.debate-intelligence/t26-markup-choice/`,
+and nothing in the repository changes. The commands need the Claude API key for Sonnet 5.5 and 5.6, and an AWS session.
 
-None.
+**Success, for each:** `sample 4 exit=0`, `sample 5 exit=0` and `sample 6 exit=0`. Paste back everything it prints.
+
+* **`STOP`** says why, and no further call is made.
+* **`exit=1`:** a card quoted text its source does not hold. Paste it, and stop.
+* **`exit=2`:** it stopped before scoring, and the line above says why. Paste it.
+* **If it is interrupted, or stops for budget,** run the same block again. Saved answers are reused, not paid for twice.
+
+### 1. Dev, Sonnet 4.6
+
+About $1.80 and 7 minutes. Each sample is capped at $1.00 and needs $4.00 left.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+T=${HOME}/.debate-intelligence/t26-markup-choice
+Q=${HOME}/.debate-intelligence/t18-spans-by-id
+F=${W}/config/model_routing.dev.yaml
+if env | grep '^DEBATE_' | grep -qvx 'DEBATE_MODELS__BUDGET_USD_DAILY=20'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep '^DEBATE_' | grep -vx 'DEBATE_MODELS__BUDGET_USD_DAILY=20' | grep -oE '^DEBATE_[A-Z_]*'
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
+  echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
+else
+  for N in 4 5 6; do
+    C=${T}/cuts-sample-${N}/cassettes
+    O=${T}/sonnet-4-6-dev-sample-${N}/cassettes
+    B=$(DEBATE_ENV=dev DEBATE_MODELS__BUDGET_USD_DAILY=20 uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.00 else "short", f"{m:.2f}")')
+    if [ "${B%% *}" != ok ]; then
+      echo "STOP before sample ${N}: dev has under 4.00 USD left today or in the month to date [${B}]"; break
+    fi
+    echo "sonnet-4-6 sample ${N}: dev budget left ${B#* } USD"
+    mkdir -p ${C}/complex_reasoning
+    cp -R ${Q}/labels-sample-${N}/cassettes/complex_reasoning/card.select ${C}/complex_reasoning/
+    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
+    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --markup-version 2.1.0 --sample ${N} --routing-file ${F} --cassettes ${O} --detail ${T}/detail)
+    DEBATE_MODELS__BUDGET_USD_DAILY=20 "${R[@]}" --model-mode record --max-cost 1.00 "${P[@]}" --reuse ${C} && "${R[@]}" --reports ${T}/reports
+    X=$?
+    python3 -I -c 'import json,pathlib,sys; print("answers cut off at max_tokens:", sum("max_tokens" in p["msg"] for f in pathlib.Path(sys.argv[1]).rglob("*.json") for p in json.loads(f.read_text())["response"].get("problems", [])))' ${O}
+    echo "sonnet-4-6 sample ${N} exit=${X}"
+    [ ${X} = 0 ] || break
+  done
+fi
+```
+
+### 2. Dev, Sonnet 5.5 at medium
+
+About $1.80 to $3.70 and 15 to 30 minutes. Each sample is capped at $1.75 and needs $4.75 left.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+T=${HOME}/.debate-intelligence/t26-markup-choice
+Q=${HOME}/.debate-intelligence/t18-spans-by-id
+F=${T}/routing-sonnet-5-5/routing.yaml
+if env | grep '^DEBATE_' | grep -qvx 'DEBATE_MODELS__BUDGET_USD_DAILY=20'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep '^DEBATE_' | grep -vx 'DEBATE_MODELS__BUDGET_USD_DAILY=20' | grep -oE '^DEBATE_[A-Z_]*'
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
+  echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
+else
+  mkdir -p ${F:h}
+  cp ${W}/config/model_pricing.yaml ${F:h}/model_pricing.yaml
+  cp ${W}/config/model_routing.dev.yaml ${F}
+  printf '  card.markup:\n    provider: anthropic_api\n    model_id: claude-sonnet-5-5\n    max_tokens: 16384\n    timeout_seconds: 600\n    effort: medium\n' >> ${F}
+  for N in 4 5 6; do
+    C=${T}/cuts-sample-${N}/cassettes
+    O=${T}/sonnet-5-5-dev-sample-${N}/cassettes
+    if [ "$(grep -A5 '^  card.markup:' ${F} | grep -cxE '    model_id: claude-sonnet-5-5|    effort: medium')" != 2 ]; then
+      echo "STOP before sample ${N}: ${F} does not send card.markup to claude-sonnet-5-5 at effort medium"; break
+    fi
+    B=$(DEBATE_ENV=dev DEBATE_MODELS__BUDGET_USD_DAILY=20 uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.75 else "short", f"{m:.2f}")')
+    if [ "${B%% *}" != ok ]; then
+      echo "STOP before sample ${N}: dev has under 4.75 USD left today or in the month to date [${B}]"; break
+    fi
+    echo "sonnet-5-5 sample ${N}: dev budget left ${B#* } USD"
+    mkdir -p ${C}/complex_reasoning
+    cp -R ${Q}/labels-sample-${N}/cassettes/complex_reasoning/card.select ${C}/complex_reasoning/
+    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
+    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --markup-version 2.1.0 --sample ${N} --routing-file ${F} --cassettes ${O} --detail ${T}/detail)
+    DEBATE_MODELS__BUDGET_USD_DAILY=20 "${R[@]}" --model-mode record --max-cost 1.75 "${P[@]}" --reuse ${C} && "${R[@]}" --reports ${T}/reports
+    X=$?
+    python3 -I -c 'import json,pathlib,sys; print("answers cut off at max_tokens:", sum("max_tokens" in p["msg"] for f in pathlib.Path(sys.argv[1]).rglob("*.json") for p in json.loads(f.read_text())["response"].get("problems", [])))' ${O}
+    echo "sonnet-5-5 sample ${N} exit=${X}"
+    [ ${X} = 0 ] || break
+  done
+fi
+```
+
+### 3. Dev, Sonnet 5.6 at medium
+
+About $3.20 to $6.70 and 30 to 75 minutes. Each sample is capped at $3.00 and needs $6.00 left.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+T=${HOME}/.debate-intelligence/t26-markup-choice
+Q=${HOME}/.debate-intelligence/t18-spans-by-id
+F=${T}/routing-sonnet-5-6/routing.yaml
+if env | grep '^DEBATE_' | grep -qvx 'DEBATE_MODELS__BUDGET_USD_DAILY=20'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep '^DEBATE_' | grep -vx 'DEBATE_MODELS__BUDGET_USD_DAILY=20' | grep -oE '^DEBATE_[A-Z_]*'
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
+  echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
+else
+  mkdir -p ${F:h}
+  cp ${W}/config/model_pricing.yaml ${F:h}/model_pricing.yaml
+  cp ${W}/config/model_routing.dev.yaml ${F}
+  printf '  card.markup:\n    provider: anthropic_api\n    model_id: claude-sonnet-5-6\n    max_tokens: 16384\n    timeout_seconds: 600\n    effort: medium\n' >> ${F}
+  for N in 4 5 6; do
+    C=${T}/cuts-sample-${N}/cassettes
+    O=${T}/sonnet-5-6-dev-sample-${N}/cassettes
+    if [ "$(grep -A5 '^  card.markup:' ${F} | grep -cxE '    model_id: claude-sonnet-5-6|    effort: medium')" != 2 ]; then
+      echo "STOP before sample ${N}: ${F} does not send card.markup to claude-sonnet-5-6 at effort medium"; break
+    fi
+    B=$(DEBATE_ENV=dev DEBATE_MODELS__BUDGET_USD_DAILY=20 uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=6.00 else "short", f"{m:.2f}")')
+    if [ "${B%% *}" != ok ]; then
+      echo "STOP before sample ${N}: dev has under 6.00 USD left today or in the month to date [${B}]"; break
+    fi
+    echo "sonnet-5-6 sample ${N}: dev budget left ${B#* } USD"
+    mkdir -p ${C}/complex_reasoning
+    cp -R ${Q}/labels-sample-${N}/cassettes/complex_reasoning/card.select ${C}/complex_reasoning/
+    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
+    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --markup-version 2.1.0 --sample ${N} --routing-file ${F} --cassettes ${O} --detail ${T}/detail)
+    DEBATE_MODELS__BUDGET_USD_DAILY=20 "${R[@]}" --model-mode record --max-cost 3.00 "${P[@]}" --reuse ${C} && "${R[@]}" --reports ${T}/reports
+    X=$?
+    python3 -I -c 'import json,pathlib,sys; print("answers cut off at max_tokens:", sum("max_tokens" in p["msg"] for f in pathlib.Path(sys.argv[1]).rglob("*.json") for p in json.loads(f.read_text())["response"].get("problems", [])))' ${O}
+    echo "sonnet-5-6 sample ${N} exit=${X}"
+    [ ${X} = 0 ] || break
+  done
+fi
+```
+
+### 4. For the session: which arm goes to held-out
+
+Offline, a few seconds. It prints each arm's conditions and names the arm, or none.
+
+```zsh
+R=${HOME}/.debate-intelligence/t26-markup-choice/reports
+.venv/bin/python -m tests.evals.card_spans.markup_choice_rule --split dev --arm "Sonnet 4.6" ${R}/*anthropic*__dev__*.json --arm "Sonnet 5.5" ${R}/*+claude-sonnet-5-5__dev__*.json --arm "Sonnet 5.6" ${R}/*+claude-sonnet-5-6__dev__*.json
+```
+
+The held-out block is written once an arm is named.
 
 ## Follow-up work
 

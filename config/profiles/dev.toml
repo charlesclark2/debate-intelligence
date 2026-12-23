@@ -44,10 +44,11 @@ aws_profile = "debate-dev-evidence"
 # Only providers this build has an adapter for and whose live smoke has passed on the operator's
 # machine (v1-e07-t13): the registry refuses to build any search while a name it cannot build is
 # enabled (v1-e07-t01). Crossref, the Federal Register and GovInfo passed theirs on 2026-11-02, and
-# Semantic Scholar its keyed smoke, over HTTPS, on 2026-12-02 (v1-e07-t20). GDELT has no adapter in
-# this build. Google News is the one exception, on dev only: the PM turned it on before its live smoke
-# was recorded, for the military AI topic's Blake Tournament cutting (v1-e07-t09, 2026-12-12); prod
-# does not enable it.
+# Semantic Scholar its keyed smoke, over HTTPS, on 2026-12-02 (v1-e07-t20). CRS passed its own on
+# 2026-12-22 (v1-e07-t36), and is on dev only until the next promotion (v1-e07-t34). GDELT has no
+# adapter in this build. Google News is the one exception, on dev only: the PM turned it on before its
+# live smoke was recorded, for the military AI topic's Blake Tournament cutting (v1-e07-t09,
+# 2026-12-12); prod does not enable it.
 #
 # None of them needs anything in this file, and nothing secret may go here. Each machine sets its
 # own in the per-user file ~/.debate-research/dev.env, the environment or an uncommitted .env
@@ -66,13 +67,18 @@ aws_profile = "debate-dev-evidence"
 #   asked. Every search then names "semantic_scholar: not configured" with its cure, a key through
 #   the form on semanticscholar.org/product/api, and does not count it as partial. Prod enables it
 #   too, last as here (v1-e07-t26). It is asked over HTTPS only.
+# * crs, the Congressional Research Service's reports, is asked only by a search whose --topic lists it
+#   (today military-ai.yaml's, ld-2027-jan-feb-military-ai). It needs GovInfo's key,
+#   DEBATE_PROVIDERS__API_DATA_GOV_KEY, and its catalog, which `debate-research crs refresh` fills once
+#   on each machine. Without either, a search on that topic names "crs: not configured" with its cure
+#   and does not count it as partial.
 # * google_news needs nothing here either. It asks Google News's RSS search only while a topic file in
 #   config/feeds/ turns it on (today military-ai.yaml), and then on every search, as the feeds are read
 #   on every search. It is asked nothing but the search feed: an item reaches the results when its
 #   link decodes to the publisher's URL, or when its headline is in that publisher's own configured
 #   feed as the feed cache last read it, so a machine's first search after a fresh install matches no
 #   headline (v1-e07-t09). Last, so the other providers keep their order.
-enabled = ["openalex", "crossref", "rss", "federal_register", "govinfo", "semantic_scholar", "google_news"]
+enabled = ["openalex", "crossref", "rss", "federal_register", "govinfo", "semantic_scholar", "crs", "google_news"]
 
 [http]
 # Slower than prod on purpose: dev is where a new adapter's first, wrong version runs.

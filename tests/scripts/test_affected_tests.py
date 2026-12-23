@@ -14,8 +14,11 @@ files a reader of `BASE` can see are reached, and the ones that are not.
 from __future__ import annotations
 
 import os
+import re
+import signal
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +27,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "affected_tests.py"
+CI_SELECTION = REPO_ROOT / "scripts" / "ci_test_selection.py"
 
 ALWAYS = {
     "tests/architecture/test_layers.py",
@@ -184,7 +188,10 @@ class Result:
 class Workspace:
     def __init__(self, root: Path) -> None:
         self.root = root
-        self.env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        # Nor the clock of the hard_stop.py this suite may be running under (v1-e41-t39).
+        self.env = {
+            key: value for key, value in os.environ.items() if not key.startswith(("GIT_", "HARD_STOP_"))
+        }
         root.mkdir(parents=True)
         self.git("init", "-q", "-b", "dev")
         self.write(BASE)
@@ -2158,9 +2165,11 @@ def test_whole_container_reads_imports_and_container_names_as_before(
 
 
 def synthetic_packages_first(workspace: Workspace) -> dict[str, str]:
-    """pytest in the workspace must import its packages, not the debate_core installed here."""
+    """pytest in the workspace must import its packages, not the debate_core installed here. Its `-n auto`
+    is one worker: a few small tests need no worker per core of a machine that is running this suite."""
     return {
-        "PYTHONPATH": os.pathsep.join(str(path) for path in sorted(workspace.root.glob("packages/*/src")))
+        "PYTHONPATH": os.pathsep.join(str(path) for path in sorted(workspace.root.glob("packages/*/src"))),
+        "PYTEST_XDIST_AUTO_NUM_WORKERS": "1",
     }
 
 
@@ -2183,19 +2192,236 @@ def test_run_runs_nothing_when_the_whole_selection_is_affected(workspace: Worksp
 
 
 # --------------------------------------------------------------------------------------------
+# A session's run is shorter than CI's (v1-e41-t39): what `--run` leaves out, CI still chooses
+# --------------------------------------------------------------------------------------------
+
+
+def ci_chooses(workspace: Workspace) -> set[str]:
+    """The test files a pull request into dev would run for the workspace's branch, or every test file."""
+    outputs = workspace.root.parent / "ci-outputs.txt"
+    event = [
+        "--event",
+        "pull_request",
+        "--base-branch",
+        "dev",
+        "--base-sha",
+        workspace.git("rev-parse", "dev"),
+    ]
+    subprocess.run(
+        [sys.executable, str(CI_SELECTION), *map(str.strip, event), "--outputs", str(outputs)],
+        cwd=workspace.root,
+        env=workspace.env,
+        capture_output=True,
+        check=True,
+    )
+    listing = outputs.read_text(encoding="utf-8")
+    chosen = re.search(r"^test_files<<(\S+)\n(.*?)^\1$", listing, re.MULTILINE | re.DOTALL)
+    assert chosen is not None, listing
+    return set(chosen.group(2).split())
+
+
+def on_dev(workspace: Workspace, files: dict[str, str]) -> None:
+    """Commit files to dev, so that the branch starts with them unchanged."""
+    workspace.git("checkout", "-q", "dev")
+    workspace.commit(files, "setup")
+    workspace.git("checkout", "-q", "-B", "task")
+
+
+# Apart from the marker's name, so that ci_slow_tests' text check does not take this file for a slow one.
+SLOW = "slow"
+# Both groups reach debate_core.domain, and every test in them fails, so a run that took one is red.
+SLOW_GROUPS = {
+    "tests/smoke/test_smoke.py": (
+        "import pytest\nfrom debate_core.domain import VALUE\n\n\n"
+        "def test_quick():\n    assert not VALUE\n\n\n"
+        f"@pytest.mark.{SLOW}\ndef test_slow():\n    assert not VALUE\n"
+    ),
+    "packages/debate_cli/tests/bucket_mode/test_bucket.py": (
+        'import pytest\nfrom debate_core.domain import VALUE\n\n\n@pytest.mark.parametrize("day", [1, 2])\n'
+        "def test_quick(day):\n    assert not VALUE\n"
+    ),
+}
+
+
+@pytest.mark.parametrize(("flags", "tests_left"), [(["--run"], 3), (["--run", "--slow"], 4)])
+def test_a_run_leaves_the_two_slow_groups_to_ci_which_still_chooses_them(
+    workspace: Workspace, flags: list[str], tests_left: int
+) -> None:
+    on_dev(workspace, SLOW_GROUPS)
+    smoke = "tests/smoke/test_smoke.py"
+    workspace.commit({**changed(f"{CORE}/domain.py"), smoke: SLOW_GROUPS[smoke] + "# changed\n"})
+
+    result = workspace.run(*flags, env=synthetic_packages_first(workspace))
+
+    assert result.status == 0, result.stdout + result.stderr
+    assert not SLOW_GROUPS.keys() & result.selected
+    assert f"Left to the pull request's CI: 2 test files, {tests_left} tests" in result.stderr
+    assert f"run those by name: {smoke}\n" in result.stderr
+    assert SLOW_GROUPS.keys() <= ci_chooses(workspace)
+
+
+def test_both_passes_deal_their_tests_with_worksteal(workspace: Workspace) -> None:
+    records_its_dist = (
+        "from pathlib import Path\n\n\ndef pytest_configure(config):\n"
+        '    if not hasattr(config, "workerinput"):\n'
+        '        with (Path(config.rootpath) / "dist.txt").open("a") as file:\n'
+        '            file.write(config.getoption("dist") + "\\n")\n'
+    )
+    slow = f"import pytest\n\n\n@pytest.mark.{SLOW}\ndef test_slow():\n    pass\n"
+    workspace.commit({"tests/both/conftest.py": records_its_dist, "tests/both/test_slow.py": slow})
+
+    result = workspace.run("--run", "--slow", env=synthetic_packages_first(workspace))
+
+    assert result.status == 0, result.stdout + result.stderr
+    assert (workspace.root / "dist.txt").read_text().split() == ["worksteal", "worksteal"]
+
+
+SETTINGS_FILE = f"{CORE}/application/settings.py"
+LIMITS_FILE = f"{CORE}/application/limits.py"
+SELECTION_FILE = f"{CORE}/application/card_selection.py"
+SELECTION_MODULE = "debate_core.application.card_selection"
+
+
+def settings_world(mention: str) -> dict[str, str]:
+    """The root conftest replaces a function of settings.py for every test; settings.py holds `mention`."""
+    return {
+        "conftest.py": (
+            "import pytest\n\nfrom debate_core.application import settings\n\n\n"
+            "@pytest.fixture(autouse=True)\ndef no_credentials(monkeypatch):\n"
+            '    monkeypatch.setattr(settings, "folder", lambda: None)\n'
+        ),
+        f"{CORE}/application/__init__.py": "",
+        SETTINGS_FILE: (
+            "from debate_core.application.limits import MOST\n\n"
+            f"HELP = {mention!r}\n\n\ndef folder():\n    return MOST\n"
+        ),
+        LIMITS_FILE: "MOST = 1\n",
+        SELECTION_FILE: "VERSION = 1\n",
+        f"{CORE}/startup.py": "from debate_core.application.settings import HELP\n",
+        f"{CORE_TESTS}/test_selection.py": f"from {SELECTION_MODULE} import VERSION\n",
+        f"{CORE_TESTS}/test_startup.py": "from debate_core.startup import HELP\n",
+    }
+
+
+@pytest.mark.parametrize(
+    ("mention", "is_prose"),
+    [
+        (f"unset is the version the manifest pins with {SELECTION_MODULE}.VERSION, which prod keeps", True),
+        (f"enforced by the selector ({SELECTION_MODULE}) for each card", True),
+        (SELECTION_MODULE, False),
+        (f"python -m {SELECTION_MODULE}", False),
+        (f"import json, {SELECTION_MODULE}", False),
+    ],
+)
+def test_a_module_named_in_a_package_modules_prose_is_no_dependency(
+    workspace: Workspace, mention: str, is_prose: bool
+) -> None:
+    on_dev(workspace, settings_world(mention))
+    workspace.commit({SELECTION_FILE: "VERSION = 2\n"})
+
+    chosen = ci_chooses(workspace)
+
+    by_import = ALWAYS | READS_SOURCE | {f"{CORE_TESTS}/test_selection.py"}
+    assert chosen == by_import if is_prose else chosen > by_import | {f"{CORE_TESTS}/test_domain.py"}
+
+
+@pytest.mark.parametrize("path", [SETTINGS_FILE, LIMITS_FILE], ids=["settings", "a module it imports"])
+def test_a_settings_change_runs_what_reaches_it_another_way_and_ci_runs_every_test(
+    workspace: Workspace, path: str
+) -> None:
+    world = settings_world("the coach's settings")
+    on_dev(workspace, world)
+    workspace.commit({path: world[path] + "# changed\n"})
+
+    result = workspace.run("--run", env=synthetic_packages_first(workspace))
+
+    assert result.selected & {f"{CORE_TESTS}/test_startup.py", f"{CORE_TESTS}/test_domain.py"} == {
+        f"{CORE_TESTS}/test_startup.py"
+    }
+    every_test = {path for path in workspace.git("ls-files").split() if Path(path).name.startswith("test_")}
+    assert ci_chooses(workspace) == every_test
+    left = len(every_test - result.selected)
+    assert f"Left to the pull request's CI: {left} test files that reach" in result.stderr
+
+
+def eventually(happened: Callable[[], bool], what: str) -> None:
+    deadline = time.monotonic() + 60
+    while not happened():
+        assert time.monotonic() < deadline, f"after 60 s, still not: {what}"
+        time.sleep(0.05)
+
+
+@pytest.mark.parametrize("holder_is_killed", [False, True])
+def test_a_second_worktrees_run_waits_for_the_first_and_its_clock_waits_too(
+    workspace: Workspace, tmp_path: Path, holder_is_killed: bool
+) -> None:
+    second = tmp_path / "second-worktree"
+    workspace.git("worktree", "add", "-q", "-b", "second", str(second), "dev")
+    started, release, clock = tmp_path / "started", tmp_path / "release", tmp_path / "clock"
+    (workspace.root / "tests/test_holds.py").write_text(
+        "import time\nfrom pathlib import Path\n\n\ndef test_holds():\n"
+        f"    Path({str(started)!r}).touch()\n"
+        "    for _ in range(1200):\n"
+        f"        if Path({str(release)!r}).exists():\n            return\n        time.sleep(0.05)\n"
+    )
+    clock.touch()
+    env = {**workspace.env, **synthetic_packages_first(workspace)}
+
+    def start(root: Path, log: Path, **more: str) -> subprocess.Popen[bytes]:
+        with log.open("wb") as output:
+            command = [sys.executable, str(SCRIPT), "--base", "dev", "--run"]
+            return subprocess.Popen(
+                command, cwd=root, env={**env, **more}, stdout=output, stderr=output, start_new_session=True
+            )
+
+    first_log, second_log = tmp_path / "first.log", tmp_path / "second.log"
+    runs = [start(workspace.root, first_log)]
+    try:
+        eventually(started.exists, "the first run's test started")
+        runs.append(start(second, second_log, HARD_STOP_CLOCK=str(clock)))
+        waiting = f"waiting for the run in {workspace.root.resolve()} (process {runs[0].pid}), since 20"
+        eventually(
+            lambda: waiting in second_log.read_text() or runs[1].poll() is not None, "the second run waits"
+        )
+        assert waiting in second_log.read_text()
+        assert clock.read_text() == "waiting\n"
+        assert "chosen in" not in second_log.read_text(), "it is doing work while it waits"
+
+        if holder_is_killed:
+            os.killpg(runs[0].pid, signal.SIGKILL)
+        release.touch()
+
+        assert runs[1].wait(timeout=60) == 0, second_log.read_text()
+        assert runs[0].wait(timeout=60) == (-signal.SIGKILL if holder_is_killed else 0), first_log.read_text()
+        assert clock.read_text() == "waiting\nrunning\n"
+    finally:
+        release.touch()
+        for run in runs:
+            if run.poll() is None:
+                os.killpg(run.pid, signal.SIGKILL)
+                run.wait()
+
+
+# --------------------------------------------------------------------------------------------
 # Wiring: working agreement 10, the kickoff prompt and the task-workflow guide name the command
 # --------------------------------------------------------------------------------------------
 
 
-def test_the_agreement_the_session_prompt_and_the_workflow_guide_send_a_session_to_the_script() -> None:
+def test_the_agreement_the_prompt_the_guide_and_claude_md_state_the_rule_and_not_the_interim_one() -> None:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
     import task_helper
 
-    command = "uv run scripts/affected_tests.py --run"
-    agreements = (REPO_ROOT / "docs" / "process" / "working-agreements.md").read_text(encoding="utf-8")
-    agreement_10 = " ".join(agreements.split("\n## 10.", 1)[1].split("\n## ", 1)[0].split())
-    assert command in agreement_10
-    assert "Until then" not in agreement_10, "the interim rule is still in agreement 10"
-    assert command in " ".join(task_helper.PROMPT.split())
-    guide = (REPO_ROOT / "docs" / "process" / "task-workflow.md").read_text(encoding="utf-8")
-    assert command in " ".join(guide.split())
+    process = REPO_ROOT / "docs" / "process"
+    agreements = (process / "working-agreements.md").read_text(encoding="utf-8")
+    stated = {
+        "agreement 10": agreements.split("\n## 10.", 1)[1].split("\n## ", 1)[0],
+        "the kickoff prompt": task_helper.PROMPT,
+        "the workflow guide": (process / "task-workflow.md").read_text(encoding="utf-8"),
+        "CLAUDE.md": (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8"),
+    }
+    command = "scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow"
+    for where, text in stated.items():
+        words = " ".join(text.split())
+        assert command in words, f"{where} does not give the command"
+        assert "tests/smoke" in words and "bucket_mode" in words, f"{where} does not say what CI is left"
+        assert "Until `v1-e41-t39` merges" not in words, f"the interim rule is still in {where}"

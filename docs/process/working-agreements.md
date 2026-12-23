@@ -276,14 +276,6 @@ rather than once per idea. (Added by the PM, 2026-10-19.) By 2026-10-26 that run
 5-minute budget of [agreement 1](#1-ci-stays-light), so a pull request into `dev` now runs only the
 tests its changes reach, and the whole selection runs once per merge instead (`v1-e01-t38`).
 
-* **Until `v1-e41-t39` merges, a session does not run the affected set** (the PM's ruling of 2026-12-22:
-  the runs took most of a session's time, and several sessions competed for one Mac). This replaces
-  *Before the report* and *After a sync or rebase* below, and `v1-e41-t39` takes it out:
-  * before the report, a session runs the test files for the code it changed, the slow tests among
-    them, and the lint, type and spec checks;
-  * after a sync, it runs them again only if the sync touched files it changed or imports;
-  * the pull request's `ci` runs the full set, and must be green before the merge;
-  * the report lists what was left to `ci`, and names any failure seen and not identified.
 * **A pull request into `dev` runs the affected set.** ci.yml's `test-selection` job reads
   `scripts/affected_tests.py`'s selection against the pull request's base commit, always-run list
   included, once, with the deal of its files to the parts, and the `test` parts follow it. When the pull request changes
@@ -341,16 +333,27 @@ tests its changes reach, and the whole selection runs once per merge instead (`v
     the branch changes shared test ground (`pyproject.toml`, `uv.lock`, the root `conftest.py`,
     `tests/pytest_plugins/`, `ci.yml`) it prints that the whole selection is affected and runs
     nothing: that run is CI's, or the operator's under the exception below;
+  * **the run is shorter than CI's, on purpose** (`v1-e41-t39`). `--run` leaves two groups to the pull
+    request's `ci`, in both passes: `tests/smoke` and `packages/debate_cli/tests/bucket_mode`, 2% of
+    the tests and 45% of their time. It prints how many files and tests it left. A session that changes
+    a file in either group runs that file by name. And where a change reaches
+    `debate_core/application/settings.py`, which the root `conftest.py` imports for every test, `--run`
+    takes only the tests that reach it another way, and prints how many files it left. CI's selection has neither exception, so `ci` must be
+    green before the merge, and the report says what was left to it;
+  * **one run at a time on the machine** (`v1-e41-t39`). `--run` takes a lock that every worktree
+    shares. A second run waits, and says which worktree holds the lock and since when. The wait does
+    not count toward the 600 seconds, so a session starts the run in the background and lets it wait;
+    it never stops another session's run. A run that is killed frees the lock;
   * **the affected set runs to the end, once, under a 600-second bound** (the PM's ruling of
     2026-12-12, which replaces the two-minute hand-off of 2026-10-19). Task pull requests kept failing
     `ci` on tests the session had left to it, and each failure cost the coach a paste, a fix and a
     push. So the run before the report is
     `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, one
     run, after the last code change and again after a sync. Every failure is fixed, and the failing
-    tests rerun by name, before the report. Only two cases still go to the pull request's `ci`: a
-    branch that touches shared test ground (the whole selection, which the script refuses to run),
-    and a run the 600-second bound stops. The report then says which case applied, and how far the
-    run got;
+    tests rerun by name, before the report. Beside what `--run` always leaves, only two cases still go
+    to the pull request's `ci`: a branch that touches shared test ground (the whole selection, which the
+    script refuses to run), and a run the 600-second bound stops. The report then says which case
+    applied, and how far the run got;
   * `ruff format --check`, `ruff check`, `pyright packages/<changed packages>`, `lint-imports`,
     `scripts/validate_specs.py`, and the docs checks when docs changed. These take seconds.
 * **A test run's time limit stops its whole process group.** A session bounds every test run it

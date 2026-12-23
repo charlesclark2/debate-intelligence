@@ -18,11 +18,11 @@ edit it by hand. The research need is the card's tag, which says what the card i
 | `ld-006` | LD | 2024-25 | news | short | no | Independently, deep sea mining obliterates tuna populations |
 | `ld-007` | LD | 2026-27 | think tank | short | yes | Colonization risks causing suffering for extraterrestrial sentient life. |
 | `ld-009` | LD | 2024-25 | government | multi-paragraph | yes | ‘Living wage’ applies to everyone. The aff doesn’t. |
-| `ld-011` | LD | 2025-26 | government | multi-paragraph | no | Judicial independence high now. |
 | `ld-013` | LD | 2026-27 | unknown | short | no | Helium 3 provides key REEs and renewable energy back on earth. |
 | `ld-015` | LD | 2025-26 | news | short | yes | Single payer lowers pharma prices |
 | `ld-016` | LD | 2024-25 | news | multi-paragraph | yes | Rapidly increases coal production. |
 | `ld-017` | LD | 2024-25 | think tank | multi-paragraph | yes | Successful invasion causes extinction from a litany of crises. |
+| `ld-019` | LD | 2026-27 | news | multi-paragraph | no | Ethnic cleansing is happening in Sudan now---satellite imagery shows mass killings in el-Fasher |
 | `pf-001` | PF | 2024-25 | news | short | yes | 3. T: Without commitments to Taiwan, the US can strengthen allied commitments |
 | `pf-003` | PF | 2024-25 | think tank | short | yes | Piracy at maritime chokepoints threatens global commerce and undersea cables---it already ties down the world's navies |
 | `pf-004` | PF | 2025-26 | think tank | multi-paragraph | yes | China’s investment of Africa consistently traps countries in debt, causing financial troubles and widespread instability. |
@@ -48,5 +48,5 @@ edit it by hand. The research need is the card's tag, which says what the card i
 
 31 cases.
 By event: Policy 8, LD 9, PF 14.
-By source type: news 6, think tank 14, government 2, journal 2, unknown 7.
-Retired: ld-001, ld-002, ld-004, ld-005, ld-008, ld-010, ld-012, ld-014, ld-018, pf-002, pf-005, pf-006, pf-007, pf-009, pf-012, pf-013, pf-015, pf-016, pf-017, pf-018, pf-019, pf-020, pf-023, pf-025, pf-028, pf-029, pf-030, pf-031, pf-032, pf-034, pf-036, policy-001, policy-004, policy-007, policy-008, policy-009, policy-010, policy-012, policy-013, policy-017.
+By source type: news 7, think tank 14, government 1, journal 2, unknown 7.
+Retired: ld-001, ld-002, ld-004, ld-005, ld-008, ld-010, ld-011, ld-012, ld-014, ld-018, pf-002, pf-005, pf-006, pf-007, pf-009, pf-012, pf-013, pf-015, pf-016, pf-017, pf-018, pf-019, pf-020, pf-023, pf-025, pf-028, pf-029, pf-030, pf-031, pf-032, pf-034, pf-036, policy-001, policy-004, policy-007, policy-008, policy-009, policy-010, policy-012, policy-013, policy-017.

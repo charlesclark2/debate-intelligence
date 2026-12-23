@@ -1,0 +1,72 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "ld-019",
+  "tag": "Ethnic cleansing is happening in Sudan now---satellite imagery shows mass killings in el-Fasher",
+  "cite": {
+    "short_cite": "Salhani 25",
+    "full_cite": "Salhani 25 [Justin Salhani (journalist reporting on Sudan for Al Jazeera); \"Yale report finds evidence of RSF mass killings in Sudan’s el-Fasher\"; Al Jazeera; October 28, 2025; https://www.aljazeera.com/news/2025/10/28/yale-report-finds-evidence-of-rsf-mass-killings-in-sudans-el-fasher; accessed December 18, 2026]"
+  },
+  "research_need": "Ethnic cleansing is happening in Sudan now---satellite imagery shows mass killings in el-Fasher",
+  "segments": [
+    [
+      0,
+      2542
+    ]
+  ],
+  "spans": [
+    {
+      "start": 0,
+      "end": 215,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 627,
+      "end": 684,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 736,
+      "end": 802,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 829,
+      "end": 1007,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1022,
+      "end": 1230,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1336,
+      "end": 1419,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1421,
+      "end": 1552,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1711,
+      "end": 1863,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1955,
+      "end": 2076,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

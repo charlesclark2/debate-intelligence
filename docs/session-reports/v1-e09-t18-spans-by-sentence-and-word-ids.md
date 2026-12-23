@@ -419,15 +419,56 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * **The six conditions stand as committed.** They are not changed after a recording. Selection F1 differences between the arms are not read as an effect of the format.
 * **Nothing moves dev or prod** without a later PM ruling.
 
-## Resumed 2026-12-23: checked on golden set version 2, ready to record
+## Resumed 2026-12-23: recorded and compared on golden set version 2
 
-**Status: PARTIAL. The recording can run on any day, with the block below.** Nothing was recorded, no model was
-called, and no code changed. ac2 stays open, so the Goal stays InProgress.
+**Status: PARTIAL. All six conditions hold, so the dev move may be put to the PM.** The operator recorded the three
+samples on 2026-12-23. The comparison is in
+[docs/data/card-span-markup-by-number.md](../data/card-span-markup-by-number.md). Nothing has moved dev or prod, so the
+Goal stays InProgress until the PM rules.
 
-* **The planted break is caught** by the test added for it.
-* **The merged code works on version 2,** and the recording block ran from start to finish with a stand-in in
-  place of the model.
-* **The recording costs about $3.50** and takes about 15 to 20 minutes.
+* **Underline F1 rises from 0.381 to 0.490:** +0.110 (+0.075 to +0.146). Held-out gains +0.097.
+* **The gain is in recall,** 0.375 to 0.585. Precision does not fall.
+* **The new format underlines more than the coach does:** 0.55 of a cut on average, against the coach's 0.35. See
+  [What the PM should weigh](#what-the-pm-should-weigh).
+* **It costs the same:** $5.22 for its 90 cuts, against $5.26.
+
+### The recording and the comparison
+
+All three samples exited 0. The recording cost **$3.20** and took **13 minutes**, against the $3.50 and 15 to 20
+minutes estimated. This session replayed all six reports again, and each reproduced. Both arms marked up the same
+passages on all 90 cuts.
+
+| Condition | Asks | Result | Holds |
+|---|---|---|---|
+| 1 | Underline F1 up, its interval above zero | +0.110 (+0.075 to +0.146) | yes |
+| 2 | Underline F1 above the baseline's with each sentence finished in code | +0.063 (+0.035 to +0.093) | yes |
+| 3 | Underline recall not resolved worse | +0.210 (+0.164 to +0.258) | yes |
+| 4 | Held-out underline F1 difference not below zero | +0.097 (+0.048 to +0.150) | yes |
+| 5 | At most 0.55 of stretches of 15 words or more end mid-sentence | 0.127 | yes |
+| 6 | At most 3 cuts refused, and no unsupported text | 1 refused, 0 unsupported | yes |
+
+The conditions are as committed on 2026-12-22. Selection F1 differs by +0.023, which is refused cards scoring 0 and not
+an effect of the format.
+
+### What the PM should weigh
+
+* **It underlines a lot.** Over half of the cut on 17 of 30 cards, and over three quarters on five. The baseline does
+  so on 7 and 1. The coach has not yet said how much of a card to underline (`v1-e09-t26`'s ac2).
+* **The margin over underlining every word is small:** 0.492 against 0.448 on the 86 cuts neither arm refused. The
+  baseline scores 0.394 there, below underlining everything.
+* **Highlighting changed as well.** It is reported and judges nothing.
+* **Only typed cuts were measured.** `card_markup_version` in dev's profile also covers cuts whose type is not known.
+
+### Ruling needed: does dev move to card.markup 2.0.0?
+
+* **A (recommended).** Dev moves: `card_markup_version = "2.0.0"` in `config/profiles/dev.toml`, for every cut. The rule
+  fixed for this passed on every condition, the cost is the same, and it is one line to reverse. The coach sees the
+  denser underlining on real cuts, which helps answer `v1-e09-t26`'s question.
+* **B.** The coach first reads some of the new format's cards in Word, the densest among them, and then the PM rules.
+* **C.** Dev stays on 1.1.0 until `v1-e09-t26` has worked on the density.
+
+Under A or B this task makes the change, with the tests that pin dev's configuration, and then closes. Prod and
+`config/promoted.yaml` do not move in any of them.
 
 ### The PM's ruling on Wednesdays, 2026-12-23
 
@@ -531,36 +572,56 @@ and this asks for about 120 calls. The block's own work adds a little over a min
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data | NOT RUN | The first half holds, and the last planted break is now caught. The comparison needs the operator's recording |
+| ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data; dev moves only on the ruled rule | PARTIAL | The contract's tests hold and the last planted break is caught. The comparison is in [docs/data](../data/card-span-markup-by-number.md), and all six conditions hold. **Open: the PM's ruling on the dev move** |
 | Node: Id-based spans tests pass | PASS | 1,087 passed on golden set version 2 |
 
 ### Checks run
 
+After the comparison, on the finished branch:
+
 | Command | Result |
 |---|---|
-| `ruff format --check .`; `ruff check .` | 2,534 files formatted; all checks passed |
+| `run_card_span_eval.py --as-recorded`, on the six committed reports | Each reproduces |
+| The page's own comparison command, from the committed reports | The same figures; all six conditions hold |
+| `pytest` on `tests/evals/card_spans`, the two `compare_evals` files, the promotion workflow and the promotion manifest | 821 passed |
+| `pytest tests/docs tests/specs` | 327 passed |
+| `ruff format --check .`; `ruff check .` | 2,541 files formatted; all checks passed |
 | `pyright`, whole project | 0 errors |
 | `lint-imports` | 24 kept, 0 broken |
-| `scripts/validate_specs.py` | OK: 781 files, 42 epics, 716 tasks, 23 releases |
-| `scripts/lock_prompts.py --check`, `check_links.py`, `check_command_blocks.py --base origin/dev`, `docs_index.py --check-descriptions` | OK |
-| `pytest tests/docs tests/specs` | 327 passed |
+| `scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev`, `docs_index.py --check-descriptions` | OK |
 
-**Left to the pull request's CI:** everything else. The affected set was not run here, on the PM's rule for this task.
-No code changed on this branch, so no test file is known to need it.
+**Shown failing first:** with the six reports in place and not yet listed,
+`test_every_committed_report_is_listed_with_whether_it_reproduces` failed.
+
+**Left to the pull request's CI:** the rest of the affected set, on the PM's rule. No application code changed since the
+merge.
 
 ### Files changed
 
-This report only.
+| Path | Change |
+|---|---|
+| `docs/data/card-span-markup-by-number.md` | New: the comparison |
+| `docs/data/card-span-committed-reports.md` | The six new reports: 37 in all, 17 of which reproduce |
+| `tests/evals/baselines/card_spans/` | The six reports, each as JSON and Markdown: scores and counts only |
+| `tests/evals/card_spans/test_card_span_runner.py` | Lists them, and the schema a 2.0.0 repair carries |
+| This report | |
 
 ### Deviations from the spec
 
 None.
 
+### Decisions and assumptions
+
+* **The six reports are committed,** as every earlier recording's were. They are the first on version 2, and
+  `v1-e09-t26` can use them as its baseline.
+* **The checks on refusals and density were made after the result was known.** They are labelled so on the page, and no
+  condition reads them.
+
 ### Operator follow-ups
 
-#### 1. Record three samples of both arms, on any day
+#### 1. Record three samples of both arms: done, 2026-12-23
 
-About $3.50 and 15 to 20 minutes. This block replaces the first session's. Everything goes under
+Kept as it was run. About $3.50 and 15 to 20 minutes. This block replaces the first session's. Everything goes under
 `~/.debate-intelligence/t18-spans-by-id/`, and nothing in the repository changes.
 
 **Success:** `sample 4 exit=0`, `sample 5 exit=0` and `sample 6 exit=0`. Paste back everything it prints.
@@ -604,7 +665,7 @@ else
 fi
 ```
 
-#### 2. For this session, after the recording: compare them
+#### 2. Compare them: done, 2026-12-23
 
 Offline, about 15 seconds. `Z` now names golden set version 2.
 
@@ -617,8 +678,7 @@ B=(); for N in 4 5 6; do B+=(--baseline ${T}/reports/${A}-1.1.0__${Z}-${N}.json 
 uv run --frozen scripts/compare_card_span_reports.py --markup-formats --detail ${T}/detail --snapshots ${HOME}/.debate-intelligence/golden-snapshots "${B[@]}"
 ```
 
-The output goes into `docs/data`, and the six conditions' result goes to the PM. The conditions are not changed, and
-nothing moves dev or prod without a ruling.
+The page in `docs/data` has the same command on the committed reports.
 
 ## PM review
 

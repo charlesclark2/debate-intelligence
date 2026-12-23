@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Task | `v1-e09-t26-a-markup-candidate-aimed-at-underline-recall` — A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, three held-out samples each |
+| Task | `v1-e09-t26-a-markup-candidate-aimed-at-underline-recall` — A card.markup candidate that underlines the right sentences, at about the coach's density |
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall` |

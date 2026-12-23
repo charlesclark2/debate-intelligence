@@ -46,6 +46,15 @@ Tagged on `main`.
 
 * One command installs it.
 
+### Epics complete
+
+* v1.4, research: E08
+* v1.5, quality gate: E09
+
+### Epics in this build, unfinished
+
+* v1.5, quality gate: E42
+
 ## v1.4.0: Federated research from the CLI
 
 Not yet released.
@@ -63,23 +72,20 @@ def write_checkout(
     version: str = "1.5.0",
     changelog: str = FILLED_CHANGELOG,
     e09_phase: str = "Succeeded",
-    e42_phase: str = "Succeeded",
+    e08_phase: str = "Succeeded",
 ) -> Path:
     for relative in (*csr.release_version.WORKSPACE_PYPROJECTS, csr.release_version.VERSION_SOURCE):
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         (root / relative).write_text(f'[project]\nname = "x"\nversion = "{version}"\n', encoding="utf-8")
     (root / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
     SpecTree(
-        # v1.6 has a spec and no epic yet.
-        releases={"v1.4": "Succeeded", "v1.5": "Pending", "v1.6": "Pending"},
+        releases={"v1.4": "Pending", "v1.5": "Pending"},
         epics=[
-            Epic("e08", "research", "v1.4", [Task("t01", "search", phase="Succeeded")], phase="Succeeded"),
+            Epic("e08", "research", "v1.4", [Task("t01", "search", phase="Succeeded")], phase=e08_phase),
             Epic(
                 "e09", "quality-pilot", "v1.5", [Task("t01", "packaging", phase="Succeeded")], phase=e09_phase
             ),
-            Epic(
-                "e42", "pilot-upkeep", "v1.5", [Task("t01", "feedback", phase="Succeeded")], phase=e42_phase
-            ),
+            Epic("e42", "pilot-upkeep", "v1.5", [Task("t01", "feedback", phase="InProgress")]),
         ],
     ).write(root)
     return root
@@ -208,8 +214,8 @@ def test_a_validated_promotion_on_main_passes_every_check(checkout: Path) -> Non
     assert list(results) == [
         "stable-tag",
         "version",
-        "epics",
         "changelog",
+        "epics",
         "on-main",
         "promotion-merge",
         "validate-dev",
@@ -274,51 +280,41 @@ def test_a_patch_tag_names_its_patch_version(tmp_path: Path) -> None:
 
 
 # --------------------------------------------------------------------------------------------
-# epics: the release spec's epics are Succeeded
+# epics: the tag's CHANGELOG section says truly which V1 epics are complete
 # --------------------------------------------------------------------------------------------
 
 
-def test_a_release_whose_epic_is_not_succeeded_is_refused_naming_it(tmp_path: Path) -> None:
-    checkout = write_checkout(tmp_path, e42_phase="InProgress")
+def test_an_epic_called_complete_that_is_not_succeeded_is_refused_naming_it(tmp_path: Path) -> None:
+    checkout = write_checkout(tmp_path, e08_phase="InProgress", e09_phase="Pending")
 
     assert refused(outcomes(checkout)) == {
-        "epics": "plan_specs/releases/v1.5.yaml: v1-e42-pilot-upkeep is InProgress"
+        "epics": "CHANGELOG.md's v1.5.0 section lists as complete: v1-e08-research, which is InProgress; "
+        "v1-e09-quality-pilot, which is Pending"
     }
 
 
-def test_every_unfinished_epic_is_named(tmp_path: Path) -> None:
-    checkout = write_checkout(tmp_path, e09_phase="Pending", e42_phase="Blocked")
+@pytest.mark.parametrize(
+    ("line", "replacement", "problem"),
+    [
+        ("* v1.5, quality gate: E42\n", "", "v1-e42-pilot-upkeep is in neither list"),
+        ("quality gate: E42", "quality gate: E42, E09", "v1-e09-quality-pilot is listed 2 times"),
+        ("research: E08", "research: E08, E10", "E10 is not a v1 epic"),
+    ],
+    ids=["left out", "in both lists", "not of this major version"],
+)
+def test_every_epic_of_the_major_version_is_in_exactly_one_list(
+    tmp_path: Path, line: str, replacement: str, problem: str
+) -> None:
+    assert line in FILLED_CHANGELOG
+    checkout = write_checkout(tmp_path, changelog=FILLED_CHANGELOG.replace(line, replacement))
 
-    assert refused(outcomes(checkout)).get("epics") == (
-        "plan_specs/releases/v1.5.yaml: v1-e09-quality-pilot is Pending; v1-e42-pilot-upkeep is Blocked"
-    )
-
-
-def test_a_tag_with_no_release_spec_is_refused(tmp_path: Path) -> None:
-    checkout = write_checkout(
-        tmp_path, version="1.7.0", changelog=FILLED_CHANGELOG.replace("v1.5.0", "v1.7.0")
-    )
-
-    assert refused(outcomes(checkout, tag="v1.7.0")) == {
-        "epics": "no release spec plan_specs/releases/v1.7.yaml for v1.7.0"
-    }
-
-
-def test_a_release_spec_that_lists_no_epics_is_refused(tmp_path: Path) -> None:
-    """Nothing to be Succeeded is not every epic Succeeded."""
-    checkout = write_checkout(
-        tmp_path, version="1.6.0", changelog=FILLED_CHANGELOG.replace("v1.5.0", "v1.6.0")
-    )
-
-    assert refused(outcomes(checkout, tag="v1.6.0")) == {
-        "epics": "plan_specs/releases/v1.6.yaml lists no epics"
-    }
+    assert refused(outcomes(checkout)) == {"epics": f"CHANGELOG.md's v1.5.0 section: {problem}"}
 
 
 def test_the_epics_check_is_validate_specs_require_succeeded(
     checkout: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The rule is the command's, not a copy of it: each epic is asked of validate_specs.main."""
+    """The rule is the command's, not a copy of it: each complete epic is asked of validate_specs.main."""
     asked: list[Sequence[str]] = []
 
     def main(argv: Sequence[str]) -> int:
@@ -329,14 +325,9 @@ def test_the_epics_check_is_validate_specs_require_succeeded(
 
     assert csr.check_epics(TAG, checkout).passed
     assert asked == [
+        ["--root", str(checkout), "--require-succeeded", "v1-e08-research"],
         ["--root", str(checkout), "--require-succeeded", "v1-e09-quality-pilot"],
-        ["--root", str(checkout), "--require-succeeded", "v1-e42-pilot-upkeep"],
     ]
-
-
-@pytest.mark.parametrize(("tag", "release"), [("v1.5.0", "v1.5"), ("v1.5.12", "v1.5"), ("v2.0.3", "v2.0")])
-def test_a_stable_tag_belongs_to_its_minor_release(tag: str, release: str) -> None:
-    assert csr.release_of(tag) == release
 
 
 # --------------------------------------------------------------------------------------------
@@ -350,7 +341,8 @@ def test_a_tag_whose_changelog_section_is_not_yet_released_is_refused(tmp_path: 
     )
 
     assert refused(outcomes(checkout)) == {
-        "changelog": "CHANGELOG.md's v1.5.0 section still says 'Not yet released'; write it before tagging"
+        "epics": "not checked: the changelog section that lists the epics is not written",
+        "changelog": "CHANGELOG.md's v1.5.0 section still says 'Not yet released'; write it before tagging",
     }
 
 
@@ -366,7 +358,8 @@ def test_a_tag_with_no_changelog_section_is_refused(tmp_path: Path, changelog: s
     checkout = write_checkout(tmp_path, changelog=changelog)
 
     assert refused(outcomes(checkout)) == {
-        "changelog": "CHANGELOG.md has no `## v1.5.0` section for the release notes"
+        "epics": "not checked: the changelog section that lists the epics is not written",
+        "changelog": "CHANGELOG.md has no `## v1.5.0` section for the release notes",
     }
 
 
@@ -376,7 +369,9 @@ def test_the_notes_are_the_section_s_body_up_to_the_next_release(
     assert csr.main(["notes", "--tag", TAG, "--root", str(checkout)]) == 0
 
     assert capsys.readouterr().out == (
-        "Tagged on `main`.\n\n### For students and coaches\n\n* One command installs it.\n"
+        "Tagged on `main`.\n\n### For students and coaches\n\n* One command installs it.\n\n"
+        "### Epics complete\n\n* v1.4, research: E08\n* v1.5, quality gate: E09\n\n"
+        "### Epics in this build, unfinished\n\n* v1.5, quality gate: E42\n"
     )
 
 
@@ -390,15 +385,18 @@ def test_notes_for_an_unwritten_section_are_refused(
     assert "still says 'Not yet released'" in captured.err
 
 
-def test_the_committed_changelog_has_a_section_for_each_v1_release() -> None:
-    """ac4: v1.0 through v1.5, each linking its release spec; only v1.0.0 is written yet."""
+def test_the_committed_changelog_s_first_stable_build_covers_the_v1_plan_releases() -> None:
+    """ac4: v1.0.0 has its section, and v1.1.0's is written and links plan releases v1.1 to v1.5."""
     text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
-    for minor in range(6):
-        section = csr.changelog_section(text, f"v1.{minor}.0")
-        assert section is not None, f"no v1.{minor}.0 section"
-        assert f"plan_specs/releases/v1.{minor}.yaml" in section[1]
-        assert (csr.NOT_YET_RELEASED in section[1]) == (minor > 0)
+    foundation = csr.changelog_section(text, "v1.0.0")
+    assert foundation is not None
+    assert "plan_specs/releases/v1.0.yaml" in foundation[1]
+    assert csr.check_changelog("v1.1.0", REPO_ROOT).passed
+    first_stable_build = csr.changelog_section(text, "v1.1.0")
+    assert first_stable_build is not None
+    for minor in range(1, 6):
+        assert f"plan_specs/releases/v1.{minor}.yaml" in first_stable_build[1]
 
 
 # --------------------------------------------------------------------------------------------

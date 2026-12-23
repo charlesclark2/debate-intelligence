@@ -319,6 +319,63 @@ def test_crs_note_is_said_once_when_its_queries_also_differ() -> None:
     assert summary.reasons == (HELD_NOTE, missing)
 
 
+def details_of(api: CongressApi, answer: httpx.Response) -> None:
+    """The catalog filled, nothing new since, and `answer` for the one matching report's detail."""
+    filled(api)
+    api.answers[UPDATES_AFTER_THE_FILL] = json_answer({"CRSReports": [], "pagination": {"count": 0}})
+    api.answers[f"{LIST}/R48999?format=json"] = answer
+
+
+def test_crs_refresh_details_reads_a_searchs_reports_ahead_so_that_the_search_asks_for_none(
+    api: CongressApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1-e07-t36, ac4's route: read the details for words nobody has searched, then search for them."""
+    details_of(api, json_answer(DETAIL))
+
+    read = invoke("--json", "crs", "refresh", "--details", "autonomous weapon")
+
+    assert read.exit_code == ExitCode.OK, read.output
+    data = envelope(read)["data"]
+    assert data["reports"] == 2, "the catalog is caught up first, and reported as before"
+    assert data["details"] == {
+        "words": "autonomous weapon",
+        "matched": 1,
+        "already_held": 0,
+        "read": 1,
+        "failed": 0,
+        "failed_reports": [],
+    }
+    events = [json.loads(line)["data"] for line in read.stderr.splitlines() if '"event"' in line]
+    assert [(event["matched"], event["read"]) for event in events] == [(1, 0), (1, 1)]
+
+    api.answers[f"{LIST}/R48999?format=json"] = httpx.Response(503)
+    monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["crs"]')
+    found = invoke("search", "autonomous weapon", "--topic", MILITARY_AI, "--format", "json")
+    assert found.exit_code == ExitCode.OK, found.output
+    assert [report["url"] for report in envelope(found)["data"]["results"]] == [PDF]
+
+
+def test_crs_refresh_details_that_fail_end_with_the_counts_and_the_retrieval_exit_code(
+    api: CongressApi,
+) -> None:
+    details_of(api, httpx.Response(503))
+
+    result = invoke("crs", "refresh", "--details", "autonomous weapon")
+
+    assert result.exit_code == ExitCode.RETRIEVAL_FAILURE, result.output
+    said = " ".join(result.output.replace("│", " ").split())
+    assert '1 report matches "autonomous weapon", 0 already held; reading 1' in said
+    assert "0 read, 0 already held, 1 failed" in said
+    assert "Run the same command again" in said
+
+
+def test_crs_refresh_details_for_words_nothing_matches_says_so(api: CongressApi) -> None:
+    details_of(api, json_answer(DETAIL))
+    result = invoke("crs", "refresh", "--details", "zeppelin")
+    assert result.exit_code == ExitCode.OK, result.output
+    assert 'No report matches "zeppelin"' in " ".join(result.output.split())
+
+
 def test_crs_is_not_asked_by_a_search_with_no_topic(
     api: CongressApi, monkeypatch: pytest.MonkeyPatch
 ) -> None:

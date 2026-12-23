@@ -29,7 +29,7 @@ import respx
 from pydantic import SecretStr
 
 from debate_core.application.crs_catalog import CatalogRefreshSummary
-from debate_core.application.errors import ProviderRateLimited, ProviderUnavailable
+from debate_core.application.errors import DomainError, ProviderRateLimited, ProviderUnavailable
 from debate_core.application.federated_search import FanOutStage, SearchTopics
 from debate_core.application.federated_search_types import SearchRequest, SearchState
 from debate_core.application.ports.providers import SearchProvider
@@ -219,6 +219,14 @@ def pdf_detail(report: str, **fields: Any) -> dict[str, Any]:
             **fields,
         }
     }
+
+
+def left_out(count: str, words: str = '"autonomous weapon"') -> str:
+    """How an answer that left reports out ends: how many, and the command that reads their details."""
+    return (
+        f"crs: {count} left out, run `debate-research crs refresh --details {words}` to read the details, "
+        "or search again shortly"
+    )
 
 
 def recorded_table() -> dict[str, httpx.Response]:
@@ -639,7 +647,9 @@ async def test_crs_detail_that_fails_leaves_its_hit_out_and_the_answer_partial(t
     response = await crs_over(answers(table, []), fixture_store(tmp_path)).search(AUTONOMOUS_WEAPON)
 
     assert [result.provider_record_id for result in response.results] == ["IF11150", "LSB11000"]
-    assert response.partial and response.error == "crs: no detail for R48999: HTTP 503"
+    assert response.partial and response.error == (
+        f"crs: no detail for R48999: HTTP 503; {left_out('1 report')}"
+    )
 
 
 async def test_crs_detail_rate_limited_sends_no_further_detail_call(tmp_path: Path) -> None:
@@ -721,7 +731,9 @@ async def test_crs_update_429_answers_from_cached_details_and_nothing_else_is_se
     assert [result.provider_record_id for result in response.results] == ["IF11150", "LSB11000"]
     assert response.partial
     assert (
-        response.error == f"{held_note('HTTP 429')}; crs: no detail for IF12000: not asked after a rate limit"
+        response.error
+        == f"{held_note('HTTP 429')}; crs: no detail for IF12000: not asked after a rate limit; "
+        f"{left_out('1 report')}"
     )
 
 
@@ -1097,7 +1109,7 @@ def test_crs_slow_detail_is_left_out_at_the_answers_share_and_the_others_are_kep
     assert found(answer) == ["R48999", "LSB11000"]
     assert (answer.partial, answer.error) == (
         True,
-        f"crs: no detail for IF11150: no answer in the search's {limit} s",
+        f"crs: no detail for IF11150: no answer in the search's {limit} s; {left_out('1 report')}",
     )
     assert at == pytest.approx(float(limit))
     assert api.cut_off == [(detail_url("IF11150"), pytest.approx(float(limit)))], "its request is cancelled"
@@ -1117,7 +1129,8 @@ def test_crs_slow_update_and_slow_details_still_answer_inside_the_timeout(tmp_pa
     assert found(answer) == ["IF11150", "LSB11000"]
     assert at == pytest.approx(9.0)
     assert answer.error == (
-        f"{held_note('no answer in 4 s')}; crs: no detail for IF12000: no answer in the search's 9 s"
+        f"{held_note('no answer in 4 s')}; crs: no detail for IF12000: no answer in the search's 9 s; "
+        f"{left_out('1 report')}"
     )
 
 
@@ -1456,6 +1469,132 @@ def test_crs_refresh_without_a_key_is_not_configured(tmp_path: Path, key: str | 
     with pytest.raises(ProviderNotConfigured) as raised:
         refresh_over(FileCrsStore(tmp_path / "new"), answers({}, []), key=key)
     assert raised.value.reason == MISSING_KEY
+
+
+# --------------------------------------------------------------------------------------------
+# Details read ahead for chosen words: `crs refresh --details` (v1-e07-t36, the PM's rulings on ac4)
+# --------------------------------------------------------------------------------------------
+
+
+def unwatched(_: object) -> None:
+    """A progress callback for a test that does not look at it."""
+
+
+def details_reader(store: FileCrsStore, handle: Callable[[httpx.Request], Any], clock: Any = None) -> Any:
+    factory = crs_refresh_factory(
+        HttpSettings(),
+        version=VERSION,
+        clock=clock or FixedClock(),
+        store=store,
+        transport=httpx.MockTransport(handle),
+    )
+    return factory(provider_settings())
+
+
+async def test_crs_details_are_read_for_a_searchs_matches_and_a_second_run_picks_up_a_failure(
+    tmp_path: Path,
+) -> None:
+    """Two of the four matches are held. Each detail is on disk by the time it is reported, a failure does not
+    stop the rest, and a held detail whose re-read fails stays."""
+    store = fixture_store(tmp_path)
+    down = {"IF11150", "RL31111"}
+    asked: list[str] = []
+    seen: list[tuple[int, int, int, int, bool]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        report = request.url.path.rsplit("/", 1)[-1]
+        asked.append(report)
+        if report in down:
+            return json_response(b"", status=503)
+        return json_response(pdf_detail(report, currentVersion=40))
+
+    def progress(now: Any) -> None:
+        saved = (
+            now.report is None or now.problem is not None or store.load_details()[now.report].version == 40
+        )
+        seen.append((now.matched, now.already_held, now.read, now.failed, saved))
+
+    first = await details_reader(store, handle).read_details("autonomous weapon", progress)
+
+    assert seen[0] == (4, 2, 0, 0, True), "how many it will read, before it asks anything"
+    assert len(seen) == 5 and all(saved for *_, saved in seen)
+    assert sorted(asked) == ["IF11150", "IF12000", "LSB11000", "RL31111"], "a search's matches, held or not"
+    assert (first.matched, first.already_held, first.read, sorted(first.failed)) == (4, 2, 2, sorted(down))
+    held = store.load_details()
+    assert (held["LSB11000"].version, held["IF11150"].version) == (40, 12), "re-read, and kept"
+
+    down.clear()
+    again = await details_reader(store, handle).read_details("autonomous weapon", unwatched)
+
+    assert (again.already_held, again.read, again.failed) == (3, 4, ())
+    assert store.load_details()["RL31111"].version == 40
+
+
+async def test_crs_details_for_more_than_200_reports_are_not_read(tmp_path: Path) -> None:
+    store = FileCrsStore(tmp_path / "many")
+
+    def catalog(count: int) -> None:
+        store.save_catalog(a_catalog(*(an_entry(id=f"R{n}", title="Drones") for n in range(count))))
+
+    asked: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return json_response(pdf_detail(request.url.path.rsplit("/", 1)[-1]))
+
+    catalog(201)
+    with pytest.raises(DomainError, match="201 reports.*narrower"):
+        await details_reader(store, handle).read_details("drones", unwatched)
+    assert asked == []
+
+
+def test_crs_details_wait_as_long_as_the_refresh_does_and_five_at_a_time(tmp_path: Path) -> None:
+    store = FileCrsStore(tmp_path / "slow")
+    store.save_catalog(a_catalog(*(an_entry(id=f"R{n}", title="Drones") for n in range(30))))
+    running: list[int] = [0, 0]
+
+    async def handle(request: httpx.Request) -> httpx.Response:
+        running[0] += 1
+        running[1] = max(running)
+        await asyncio.sleep(17)
+        running[0] -= 1
+        return json_response(pdf_detail(request.url.path.rsplit("/", 1)[-1]))
+
+    async def main() -> Any:
+        return await details_reader(store, handle, EventLoopClock()).read_details("drones", unwatched)
+
+    summary = run_in_virtual_time(main())
+    assert (summary.read, summary.failed, running[1]) == (30, (), 5)
+
+
+async def test_crs_details_stop_asking_after_a_rate_limit(tmp_path: Path) -> None:
+    store = FileCrsStore(tmp_path / "limited")
+    store.save_catalog(a_catalog(*(an_entry(id=f"R{n}", title="Drones") for n in range(30))))
+    asked: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return json_response({"error": {"code": "OVER_RATE_LIMIT"}}, status=429)
+
+    summary = await details_reader(store, handle).read_details("drones", unwatched)
+
+    assert (summary.read, len(summary.failed)) == (0, 30)
+    assert len(asked) <= 5, "only those already in the air"
+
+
+async def test_crs_search_that_leaves_reports_out_prints_the_command_with_its_own_words(
+    tmp_path: Path,
+) -> None:
+    store = FileCrsStore(tmp_path / "words")
+    titles = ("Artificial Intelligence and Drones", "Drones and Artificial Intelligence")
+    store.save_catalog(a_catalog(*(an_entry(id=f"R{n}", title=title) for n, title in enumerate(titles))))
+    table = {UPDATE_URL: json_response(EMPTY_PAGE)}
+    table |= {detail_url(f"R{n}"): json_response(b"", status=503) for n in range(2)}
+
+    response = await crs_over(answers(table, []), store).search(query('"artificial intelligence" drones'))
+
+    assert response.error is not None
+    assert response.error.endswith(left_out("2 reports", words="'\"artificial intelligence\" drones'"))
 
 
 # --------------------------------------------------------------------------------------------

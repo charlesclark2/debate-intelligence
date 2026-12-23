@@ -669,6 +669,16 @@ asks for no details, so only products whose details are already cached are retur
 `4xx` or a redirect is still an error. A query answers by 9 of its 10 seconds (90%): a detail not back by
 then is left out and named, and the ones already read are kept.
 
+Congress.gov takes over 10 seconds the first time it is asked for a report, and a quarter of a second soon
+after, so a first search usually leaves new reports out. It says how many, and prints the command that reads
+them ahead with its own words: `debate-research crs refresh --details "missile defense"`. That catches the
+catalog up, says how many reports the words match (as a search matches them, of any date), then reads and
+saves each one's detail, five at a time. It carries on past one that fails, ends with the counts read,
+already held and failed, and exits 3 while any failed; run it again to pick those up. Words that match more
+than 200 reports read nothing and ask for narrower ones. A saved detail is not asked for again by a search,
+and CRS can revise a report without its list showing it, so **a search can show an older version of a report,
+and link to its older PDF, until the command is run again for words that match it**.
+
 **The feeds' thirty days** (`v1-e07-t28`). A publisher feed lists only its newest 2 to 4 days of
 entries, so every entry a search reads from a configured feed is kept for thirty days on this machine, in
 the data directory's `feed_history/` (one file per feed, at most 3,000 entries or 4 MiB each), and later

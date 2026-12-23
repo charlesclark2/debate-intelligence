@@ -6,12 +6,12 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t37-the-golden-set-has-a-version-2` |
-| Session status | PARTIAL: ruled 2026-12-22 (Q1 to Q11 all A); four of the five repairs are in; waiting for the coach's yes on the replacement's cite and for `v1-e09-t18`'s code on `dev` <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: ruled 2026-12-22 (Q1 to Q11 all A); four of the five repairs are in; the fifth's cite is approved; waiting for `v1-e09-t18`'s code on `dev` <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Four of the five repairs are in the fixtures.** The fifth waits for the coach's yes on its cite, and everything
-on the shared files waits for `v1-e09-t18`'s code on `dev`. No committed report, config file or shared file has
+**Four of the five repairs are in the fixtures.** The fifth is built and its cite approved. It, and everything
+on the shared files, waits for `v1-e09-t18`'s code on `dev`. No committed report, config file or shared file has
 changed. The points below are the proposal's, as ruled on 2026-12-22.
 
 * **The approved text matches its sources.** Every stretch was found once at the place it names, and both word
@@ -49,13 +49,14 @@ already holds. The labels and renders were then made by the existing commands.
   with the `--check` command above.
 
 **Not in yet:** `ld-011`'s retirement and its replacement, `ld-019`. The replacement was built in a
-scratch copy: 429 words, the 9 approved underlines, no highlights, `selection_origin: tool-cut`. Two
-things hold it:
+scratch copy: 429 words, the 9 approved underlines, no highlights, `selection_origin: tool-cut`.
 
-1. The coach's yes on its cite. The team file's cite had a cutter's mark inside its closing bracket,
-   where the importer's own rule does not look. The command refuses a cite with one there.
-2. The swap changes `split.json` and `card_types.json`, which must name exactly the corpus's cases, and
-   version 1's reports need the old ones. So it goes in with the frozen version 1, after the sync.
+* **The cite is approved** (coach, 2026-12-22), exactly as shown to them. The team file's cite had a
+  cutter's mark inside its closing bracket, where the importer's own rule does not look; it is removed.
+  The command refuses a cite with one there.
+* **What holds it:** the swap changes `split.json` and `card_types.json`, which must name exactly the
+  corpus's cases, and version 1's reports need the old ones. So it goes in with the frozen version 1,
+  after the sync.
 
 **Found on the way: CI does not see a label change.** `test_which_committed_reports_reproduce_from_this_checkout`
 compares repair schemas and cuts, never the golden labels, so it still calls 11 reports reproducible. On

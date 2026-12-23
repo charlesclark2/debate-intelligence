@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t18-spans-by-sentence-and-word-ids` |
-| Session status | PARTIAL: built and tested. The recording waits for `v1-e09-t37` to merge. <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the code is finished and ready for review. The recordings are open, and wait for `v1-e09-t37`. <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -20,10 +20,16 @@ Whether it underlines better is not known yet: no model has been asked.
   promotion changed.
 * **The recording** costs about $3.70 for three samples. It must wait for `v1-e09-t37`, and the command refuses to
   start before that.
-* **For the PM:** `v1-e09-t37`'s spec describes a wider digest than ruling Q7 did. See
+* **The golden set digest** now covers each card's type as well, as the PM ruled later on 2026-12-22. See
   [The golden set digest](#the-golden-set-digest).
 
-The Goal stays InProgress, because ac2 needs the recorded comparison.
+**What is open,** in the order the PM set:
+
+1. This task merges with `--partial`, after PM review.
+2. `v1-e09-t37` merges. It uses the digest here as it is.
+3. This task resumes: the operator records three samples of both arms, and the session compares them (ac2).
+
+The Goal stays InProgress until then.
 
 ## How each ruling is met
 
@@ -35,39 +41,46 @@ The Goal stays InProgress, because ac2 needs the recorded comparison.
 | Q4: wording stays | "Usually less than half" and the highlight lines are 1.1.0's, word for word. The comparison prints each card's underlined share for both arms and the coach |
 | Q5: reuse unchanged cards only | `--reuse` copies an answer only when the whole question is the same, so a new tag or article is asked again. See [Same passages](#both-arms-mark-up-the-same-passages) and [Cost](#cost) |
 | Q6: six conditions fixed first | `tests/evals/card_spans/markup_format_rule.py`, committed before any recording. See [The six conditions](#the-six-conditions) |
-| Q7: digest | `tests/evals/card_spans/golden_set.py`. The comparison refuses a mix |
+| Q7, and the ruling after it: digest | `tests/evals/card_spans/golden_set.py`, card types included. The comparison refuses a mix of golden sets or of splits |
 | Q8: four paths | Added to the spec. `config/profiles/dev.toml` is not touched |
 
 ## The golden set digest
 
-**Where it lives:** `golden_set_digest(cases)` in `tests/evals/card_spans/golden_set.py`, tested by
-`test_golden_set.py` beside it. Nothing else in the repository defines one.
+**Where it lives:** `golden_set_digest(cases, types)` in `tests/evals/card_spans/golden_set.py`, tested by
+`test_golden_set.py` beside it. Nothing else in the repository defines one. `types` is what
+`read_card_types()` returns.
 
 **What it covers,** for every distinct card in the corpus, whichever split a run scores:
 
-* the tag the model is asked about (`research_need` in `case.json`);
+* the tag, read as `research_need` in `case.json`, which is what the model is asked;
+* the card's type (`card_type` in `card_types.json`);
 * the article's text (`normalized_text_sha256`);
 * the coach's selection (`segments` in `expected.json`);
 * the coach's underlining, with touching or overlapping spans joined.
 
-**What it leaves out:** the case id, highlighting, the cite, span purposes, the split, the card types, and how
-often a card is repeated.
+**The tag and the need are the same in all 31 cases.** `test_every_golden_card_s_tag_is_its_research_need`
+fails if any case's ever differ.
+
+**What it leaves out:** the case id, highlighting, the cite, span purposes, whether the coach has confirmed the
+type, how often a card is repeated, and the split.
+
+**The split keeps its own digest** in every report (`run.split_digest`). `compare_card_span_reports.py` stops with
+exit 2 when either digest differs between two reports. It also stops when it is given `--detail` for a golden set
+this checkout does not hold. All 31 committed reports name one split, so none is newly refused.
 
 **What `v1-e09-t37` does with it:**
 
-1. Changes the cards.
+1. Changes the cards, and the types file for the replacement.
 2. Adds `2: "<digest>"` to `GOLDEN_SETS`. The test
    `test_the_committed_corpus_is_the_last_version_listed` fails until it does.
 
 Each new report carries the digest as `run.golden_set`. A report without one counts as version 1, whose digest
-starts `3a516d97`. `compare_card_span_reports.py` stops with exit 2 on two sets, and also when it is given
-`--detail` from a set this checkout does not hold.
+now starts `7c53dca5`. No committed report carried the earlier value.
 
-**A difference for the PM to settle.** `v1-e09-t37`'s spec says the digest covers "the labels, the needs, the
-split and the types". Ruling Q7 named the tag, article, selection and underlining, and that is what is built.
-I recommend keeping it. The split already has its own digest in every report (`split_digest`), and moving a card
-between splits changes no card's score. The card type does change what the model is asked, though, so if the PM
-wants it covered, `v1-e09-t37` can add it to this one function before anything is recorded.
+**One change in behaviour.** Every run now reads the card types file, because its report names the set. Until now a
+run on a `card.select` version that takes no type never opened it. Such a run still gives the model no type, and
+the types need not be confirmed. If the file cannot be read, or leaves out a case, the run stops before it asks
+the model anything.
 
 ## Both arms mark up the same passages
 
@@ -206,14 +219,14 @@ Since `v1-e09-t25`, code moves a cut's outer edges to its paragraphs' edges anyw
 |---|---|---|
 | ac1: the proposal and its ADR are ruled on by the PM before any code | PASS | Proposal in `84af4c7`; the PM's rulings of 2026-12-22 are in the spec and ADR-0022 (`26562ee`); the first code is `76b4b18` |
 | ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data | NOT RUN | The first half holds: the contract's tests failed first, and pass (below). The comparison needs the operator's recording, which waits for `v1-e09-t37` |
-| Node: Id-based spans tests pass | PASS | `pytest packages/debate_core/tests -k "snapshot or selection or markup"` → 1,086 passed in 51 s |
+| Node: Id-based spans tests pass | PASS | `pytest packages/debate_core/tests -k "snapshot or selection or markup"` → 1,086 passed in 28 s |
 
 ## Checks run
 
 | Command | Result |
 |---|---|
-| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Not finished.** All 893 test files are selected, because the root `conftest.py` reaches `card_selection.py`. The 600-second limit stopped it twice: at 19% (5,184 passed) and at 84% (22,907 passed, 2 expected failures). Neither run had a failure. The slow tests come last and were not reached |
-| The suites nearest the change, each to its end | `tests/evals/card_spans` 511 passed; `packages/debate_core/tests/evidence` 2,202 passed; `tests/architecture`, `integrations/models` and the prompt lock 1,162 passed |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Not finished.** All 893 test files are selected, because the root `conftest.py` reaches `card_selection.py`. On the finished code (`601468c`) the 600-second limit stopped it at 85%: 23,404 passed, 2 expected failures, no failure. Two earlier runs stopped at 19% and 84%, also with none. The slow tests come last and were not reached |
+| The suites nearest the change, each to its end | `tests/evals/card_spans`, `tests/golden`, `tests/architecture` and the `tests/scripts` files that name card spans, `compare_evals` or golden cards: 1,262 passed on the finished code. Before the digest change, which touches nothing in `packages/`: `packages/debate_core/tests/evidence` 2,202 passed, and `integrations/models` with the prompt lock and `tests/architecture` 1,162 passed |
 | `.venv/bin/ruff format --check .` and `.venv/bin/ruff check .` | 2,486 files formatted; all checks passed |
 | `.venv/bin/pyright` (whole project) | 0 errors |
 | `.venv/bin/lint-imports` | 23 kept, 0 broken |
@@ -223,19 +236,24 @@ Since `v1-e09-t25`, code moves a cut's outer edges to its paragraphs' edges anyw
 | `v1-e09-t17`'s three 1.4.0 reports replayed with `--as-recorded` | Each one reproduces, so 1.x answers, repairs and scores are unchanged |
 
 **The affected run is left to the pull request's `ci`,** as working agreement 10 says for a run the 600-second limit
-stops. The Mac's load was 25 to 43 on 11 cores, with `v1-e42-t02` testing beside it. The changed test files hold no
-slow test. The set must run again after the sync in any case.
+stops. All 893 files need more than ten minutes on this Mac even when it is quiet at the start, as it was for the
+last run. The changed test files hold no slow test. The set must run again after a sync.
 
 **Shown failing first,** against skeletons that did nothing:
 
 * The splitter: 34 failed, 13 passed. The 13 are cases where nothing should be split.
 * The labelled contract: 41 failed, 4 passed.
 
-**The comparison's tests were not shown failing first.** They were written after the code. Planted breaks stand in
+* The card types in the digest: with the type accepted and ignored, 3 failed and 16 passed.
+* The split check: 4 failed. The check of a detail against another types file: 1 failed.
+
+**The rest of the comparison's tests were not shown failing first.** They were written after the code. Planted breaks stand in
 for that:
 
 * 18 in the comparison, its rule and the digest: 17 were caught. The survivor read the wrong arm for clause 2;
   a test was added, and it is now caught.
+* 6 for the card types and the split, planted in the digest, the comparison, the run script, a golden card's tag
+  and the types file: all were caught.
 * 17 in the splitter, resolver and selector: 16 were caught. The survivor accepted a mismatched sentence rule.
   A test was added for it, but that break was not planted again.
 
@@ -253,9 +271,10 @@ for that:
 | File | Edit |
 |---|---|
 | `tests/evals/card_spans/report.py` | 13 lines: two optional `run` keys |
-| `scripts/run_card_span_eval.py` | 46 lines: `--reuse`, and those two keys |
-| `scripts/compare_card_span_reports.py` | About 60 lines: the digest check, underline precision, `--markup-formats` |
-| `test_compare_card_span_reports.py` | One pinned set |
+| `scripts/run_card_span_eval.py` | About 60 lines: `--reuse`, those two keys, and the types file read for the digest |
+| `scripts/compare_card_span_reports.py` | About 75 lines: the digest and split checks, underline precision, `--markup-formats` |
+| `invented_corpus.py` | About 20 lines: every invented world has a types file |
+| `test_compare_card_span_reports.py`, `test_card_type_guidance_samples.py` | A pinned set and a world's types; one test replaced |
 | `runner.py`, the committed baselines, `docs/data` | None |
 
 **New in `tests/evals/card_spans/`:** `golden_set.py`, `reused_answers.py`, `sentence_ends.py`,
@@ -267,6 +286,9 @@ for that:
 
 * **`card.select` does not change,** where the spec first described sentence ids for it. The PM ruled so (Q2), and
   the spec is amended.
+* **`test_a_version_that_reads_no_type_never_reads_the_card_types_file` (`v1-e09-t17`) is replaced.** It pinned that
+  an untyped run never opens the types file, which the digest now needs. Its replacement checks what an untyped
+  run does with the file.
 
 ## Decisions and assumptions
 
@@ -280,16 +302,18 @@ for that:
 
 ## Operator follow-ups
 
-Nothing to run now. After `v1-e09-t37` merges, there are two steps, with this session in between.
+These wait for the merges, in order: this branch with `--partial`, then `v1-e09-t37`.
 
-### 1. Bring this branch up to date
+### 1. Resume this task
 
-Run this once `v1-e09-t37` is on `dev`. It takes under a minute. Then come back to this session, which tests the
+Run this once `v1-e09-t37` is on `dev` and this task's first worktree is closed with `scripts/task finish --partial`.
+It makes a new worktree at the same path, from `dev`, so it holds version 2 of the golden set. Its session tests the
 merged code before anything is recorded.
 
 ```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t18-spans-by-sentence-and-word-ids
-scripts/task sync v1-e09-t18-spans-by-sentence-and-word-ids
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence
+git pull --ff-only
+scripts/task resume v1-e09-t18-spans-by-sentence-and-word-ids
 ```
 
 ### 2. Record three samples of both arms
@@ -310,7 +334,7 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t18-spans-by-sentence-and-word-ids
 T=${HOME}/.debate-intelligence/t18-spans-by-id
 Q=${HOME}/.debate-intelligence/t17-type-guidance-synced
-G=$(uv run --frozen --project ${W} python -c 'from tests.evals.card_spans.corpus import FIXTURES_DIR, read_corpus; from tests.evals.card_spans.golden_set import golden_set_digest, golden_set_name; print(golden_set_name(golden_set_digest(read_corpus(FIXTURES_DIR))))')
+G=$(uv run --frozen --project ${W} python -c 'from tests.evals.card_spans.card_types import read_card_types; from tests.evals.card_spans.corpus import FIXTURES_DIR, read_corpus; from tests.evals.card_spans.golden_set import golden_set_digest, golden_set_name; print(golden_set_name(golden_set_digest(read_corpus(FIXTURES_DIR), read_card_types())))')
 if [ "$(date +%u)" = 3 ]; then
   echo "STOP: no recording on a Wednesday"
 elif [ "${G}" != "version 2" ]; then
@@ -340,11 +364,22 @@ else
 fi
 ```
 
-The session then runs the comparison offline and writes it into `docs/data`.
+### 3. For the session that resumes: compare them
+
+Offline, about a minute. The output holds counts, scores and case ids only. It goes into `docs/data`, and the six
+conditions' result goes to the PM.
+
+```zsh
+T=${HOME}/.debate-intelligence/t18-spans-by-id
+A="card.select-1.4.0+card.markup"
+Z="claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__sample"
+B=(); for N in 4 5 6; do B+=(--baseline ${T}/reports/${A}-1.1.0__${Z}-${N}.json --candidate ${T}/reports/${A}-2.0.0__${Z}-${N}.json); done
+uv run --frozen scripts/compare_card_span_reports.py --markup-formats --detail ${T}/detail --snapshots ${HOME}/.debate-intelligence/golden-snapshots "${B[@]}"
+```
 
 ## Follow-up work
 
-* **`v1-e09-t37`:** use `golden_set.py`, and settle the difference in what the digest covers.
+* **`v1-e09-t37`:** use `golden_set.py` as it is. The PM is correcting its spec, which describes a wider digest.
 * **`v1-e09-t26`:** it already waits for this task. If the new format wins, its candidates start from 2.0.0.
 
 ## PM review

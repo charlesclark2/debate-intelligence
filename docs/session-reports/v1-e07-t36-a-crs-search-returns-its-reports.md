@@ -148,8 +148,18 @@ operator's machine had no `details.json` on 2026-12-22.
 **First run of the live search, 2026-12-22: 0 results.** The update and all three details were too slow. A
 check over real local connections (a server holding the update for 20 s and answering details in 0.3 s) gave
 up on the update at 4 s and had every detail by 4.4 s, so giving up on the update does not hold up the
-details. How long the API takes for each address, the first time and the second, is being measured before
-anything is changed.
+details. The operator then timed four addresses twice each, all `200`, connecting in 0.05 to 0.19 s:
+
+| Address | First | Second |
+|---|---|---|
+| The update since 2026-12-22 02:27 UTC | 17.69 s | 0.35 s |
+| `crsreport/IF10237`, never asked before | 10.65 s | 0.26 s |
+| `crsreport/IF11150`, asked and given up on by the search | 0.26 s | 0.26 s |
+| `crsreport/IN12669`, asked and given up on by the search | 0.23 s | 0.25 s |
+
+So the API is slow the first time it is asked for an address and fast soon after, and it seems to finish a
+request the search has given up on. How long it stays fast is not known. A report's first detail does not
+fit in a search's limits, so what to do about it is a question for the PM.
 
 **The live search (`ac4`).** From this worktree. It makes no model call and takes
 a few seconds. The key is read from `~/.debate-research/dev.env` and is not printed.

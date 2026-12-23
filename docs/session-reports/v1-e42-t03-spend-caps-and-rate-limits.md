@@ -347,9 +347,18 @@ None. This may merge once it is accepted, outside a promotion hold. It needs no 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-23
 
-**Notes:**
+**Notes:** Accepted as complete: ac1, ac2 and ac6. ac3, ac4, ac5 and ac7 are `v1-e42-t09`'s, by the ruling of 2026-12-23. Read from the report, with the transaction, the settlement and the closed state read in the code.
+
+* **The rulings are met as listed.** A cut is reserved with its $0.75 or not written, and it is given back only when its start definitely failed or it failed at a known cost of $0.
+* **Cutting stays closed to everyone, the coach included,** until `v1-e42-t09` is applied. This branch changes no permission, budget or Terraform.
+* **Accepted:** the tests written after the code, because each rule was taken out and its test then failed; the one audit case where a request could show no finish and count at $0, because no worker was asked.
+* **The worker image:** if this merges before `v1-e42-t08`'s dev image is built, that image already reads the switch and settles. `v1-e42-t09` still checks which commit the deployed worker is from before cutting is turned on.
+* **The PM adds `debate_core` to `v1-e42-t04`'s packages** in the next batch.
+* **After the sync, the pull request's `ci` must be green before the merge.** It runs the affected set and `tests/smoke`, which were not run here.
+* **For `v1-e42-t09`, from the code reading:** the table rounds `created_at` to the millisecond, so a job made in the last half millisecond of a Chicago day or month would settle against the next one. Truncate it instead. The PM adds this to that spec.
+* **It must not merge between Friday's `validate-dev` reading and the promotion's merge.**

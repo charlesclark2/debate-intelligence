@@ -2227,12 +2227,14 @@ def on_dev(workspace: Workspace, files: dict[str, str]) -> None:
     workspace.git("checkout", "-q", "-B", "task")
 
 
+# Apart from the marker's name, so that ci_slow_tests' text check does not take this file for a slow one.
+SLOW = "slow"
 # Both groups reach debate_core.domain, and every test in them fails, so a run that took one is red.
 SLOW_GROUPS = {
     "tests/smoke/test_smoke.py": (
         "import pytest\nfrom debate_core.domain import VALUE\n\n\n"
         "def test_quick():\n    assert not VALUE\n\n\n"
-        "@pytest.mark.slow\ndef test_slow():\n    assert not VALUE\n"
+        f"@pytest.mark.{SLOW}\ndef test_slow():\n    assert not VALUE\n"
     ),
     "packages/debate_cli/tests/bucket_mode/test_bucket.py": (
         'import pytest\nfrom debate_core.domain import VALUE\n\n\n@pytest.mark.parametrize("day", [1, 2])\n'
@@ -2265,7 +2267,7 @@ def test_both_passes_deal_their_tests_with_worksteal(workspace: Workspace) -> No
         '        with (Path(config.rootpath) / "dist.txt").open("a") as file:\n'
         '            file.write(config.getoption("dist") + "\\n")\n'
     )
-    slow = "import pytest\n\n\n@pytest.mark.slow\ndef test_slow():\n    pass\n"
+    slow = f"import pytest\n\n\n@pytest.mark.{SLOW}\ndef test_slow():\n    pass\n"
     workspace.commit({"tests/both/conftest.py": records_its_dist, "tests/both/test_slow.py": slow})
 
     result = workspace.run("--run", "--slow", env=synthetic_packages_first(workspace))

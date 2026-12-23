@@ -35,8 +35,8 @@ from typing import Annotated, Final
 
 import typer
 
-from debate_cli.commands.tub_users import EnvironmentOption, PilotEnvironment, ProfileOption
 from debate_cli.context import cli_context, command_name
+from debate_cli.options.tub import EnvironmentOption, PilotEnvironment, ProfileOption
 from debate_cli.output import JsonValue, TableSpec
 from debate_core.application.budget import BUDGET_MONTH_ZONE, budget_day
 from debate_core.application.cut_jobs.usage import AccountUsage, DayUsage

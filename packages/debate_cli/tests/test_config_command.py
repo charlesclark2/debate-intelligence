@@ -353,16 +353,14 @@ def test_version_does_not_load_settings(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 @pytest.mark.parametrize(
-    ("environment", "budget"),
-    # Both profiles set the $10 backstop on the day and $100 a month since v1-e05-t22 (the PM's ruling
-    # of 2026-12-03); before it dev's $2 and prod's $3 a day differed too.
-    [("dev", 10.0), ("prod", 10.0)],
+    ("environment", "daily", "monthly"),
+    [("dev", 8.0, 90.0), ("prod", 7.0, 70.0)],
 )
 def test_the_committed_dev_and_prod_profiles_differ_in_config_show(
-    environment: str, budget: float, monkeypatch: pytest.MonkeyPatch
+    environment: str, daily: float, monthly: float, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """v1-e01-t09 ac4, from a source checkout: data_dir and routing file differ, and each profile's
-    budgets are its own (the same values in both since v1-e05-t22)."""
+    budgets are its own."""
     from debate_core.application.settings import find_repository_root
 
     root = find_repository_root(Path(__file__).parent)
@@ -375,8 +373,8 @@ def test_the_committed_dev_and_prod_profiles_differ_in_config_show(
 
     assert settings["storage.data_dir"] == str(Path(f"~/.debate-research/{environment}").expanduser())
     assert settings["models.routing_file"] == str(root / "config" / f"model_routing.{environment}.yaml")
-    assert settings["models.budget_usd_daily"] == budget
-    assert settings["models.budget_usd_monthly"] == 100.0
+    assert settings["models.budget_usd_daily"] == daily
+    assert settings["models.budget_usd_monthly"] == monthly
 
 
 SMOKE_PASSED_PROVIDERS = ["openalex", "crossref", "rss", "federal_register", "govinfo"]

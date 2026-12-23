@@ -181,6 +181,9 @@ def test_doctor_reports_the_environment_as_json() -> None:
         "search_index_publish",
         "search_index_store_check",
         "tub_account_administration",
+        "tub_account_removal",
+        "tub_cutting_control",
+        "tub_cutting_spend",
         "verify_manifest",
     ]
 

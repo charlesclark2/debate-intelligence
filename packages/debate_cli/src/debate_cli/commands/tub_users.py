@@ -50,15 +50,13 @@ from typing import Annotated
 import typer
 
 from debate_cli.context import cli_context, command_name
+from debate_cli.options.tub import EnvironmentOption, PilotEnvironment, ProfileOption
 from debate_cli.output import TableSpec
 from debate_core.application.tub.accounts import AccountSummary, IssuedPassword
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.removal import AccountRemovalNotFinished
 
 __all__ = [
-    "EnvironmentOption",
-    "PilotEnvironment",
-    "ProfileOption",
     "add",
     "cutting",
     "disable",
@@ -70,20 +68,11 @@ __all__ = [
 ]
 
 
-class PilotEnvironment(StrEnum):
-    DEV = "dev"
-    PROD = "prod"
-
-
 class Given(StrEnum):
     ON = "on"
     OFF = "off"
 
 
-EnvironmentOption = Annotated[
-    PilotEnvironment,
-    typer.Option("--env", help="Which pilot: dev or prod. Its profile, pool and audit log follow from it."),
-]
 PoolOption = Annotated[
     str,
     typer.Option(
@@ -91,10 +80,6 @@ PoolOption = Annotated[
         envvar="TUB_USER_POOL_ID",
         help="The pilot's user pool id (terraform output -raw evidence_search_user_pool_id).",
     ),
-]
-ProfileOption = Annotated[
-    str | None,
-    typer.Option("--profile", help="The AWS profile to use. Default: debate-<env>-tub-accounts."),
 ]
 UsernameArgument = Annotated[str, typer.Argument(help="3 to 32 lowercase letters, digits and dots.")]
 

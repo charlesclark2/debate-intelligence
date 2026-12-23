@@ -123,7 +123,7 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
 
 | | Tub function (added to what it has) | Worker |
 |---|---|---|
-| Job table | Read and write, and delete from `v1-e42-t04` | Read and update |
+| Job table | Read and write, query its owner index, and delete from `v1-e42-t04` | Read and update |
 | Result bucket | Read, and delete from `v1-e42-t04` | Write |
 | Worker function | Invoke, this one only | None |
 | Models | **None** | The inference profiles prod's routing file names, and no other |
@@ -134,6 +134,11 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
 *Amended by the PM, 2026-12-22 (`v1-e42-t02`'s proposal, Q12 and Q13).* The worker writes `cut-finished`,
 so its role may append to the audit log. A student may delete a job, so the tub's role gains the two
 deletes with the code that uses them, in `v1-e42-t04`, and not before.
+
+*Amended by the PM, 2026-12-22 (ruling 4 on the same proposal).* The job table has one index, on `owner` and
+`created_at`, that holds keys only. The tub's role may query that index and not the table. `tub users remove`
+finds an account's jobs through the same index, but it runs as the coach's `TubAccounts` permission set, which
+`v1-e42-t03` extends.
 
 **Lambda's current maximum timeout is 1,800 s,** not the 900 s the task's spec assumed. 900 s is kept,
 because a student should not wait longer than that for one card.

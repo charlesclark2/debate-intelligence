@@ -40,6 +40,16 @@ spec:
     {"outcome": "not-claimed"}, and its environment is the names debate_workers.configuration reads
     and no DEBATE_ variable: TUB_CUT_TABLE, TUB_CUT_RESULT_BUCKET, TUB_AUDIT_LOG_GROUP,
     TUB_CUT_OPENALEX_KEY_PARAMETER, TUB_CUT_API_DATA_GOV_KEY_PARAMETER and TUB_CUT_FILES_ROOT.
+    (PM amendment 2026-12-22, ruling 4 on v1-e42-t02, left out when this task was filed.) The
+    job table has one global secondary index: partition key owner (a string), sort key
+    created_at (a number, in milliseconds, as the store writes it), projection KEYS_ONLY, so
+    that no sentence, link or cost is copied into it. Only a job's record carries owner, so
+    v1-e42-t03's counters must not. The tub function's role gains dynamodb:Query on that index's
+    own ARN, and not on the table or on index/*. Its whole addition is therefore GetItem,
+    PutItem and UpdateItem on the table, Query on the index, s3:GetObject on the bucket's jobs/
+    objects and the one invoke. The worker's role gets no Query. v1-e42-t04 lists a student's
+    jobs through the index, and v1-e42-t03's `tub users remove` finds an account's jobs through
+    it, under the coach's own permission set, which t03 extends and this task does not.
   priority: 1
   constraints:
     packages:
@@ -56,6 +66,9 @@ spec:
       - "A redeploy of the tub's function"
       - "A model permission on the tub's own function"
       - "An evidence bucket or Cognito permission on the worker"
+      # PM ruling, 2026-12-22 (ruling 4 on v1-e42-t02).
+      - "dynamodb:Query or dynamodb:Scan on the job table itself, or an index that holds more than keys"
+      - "A delete permission on the tub's function, which is v1-e42-t04's"
       - "A provider key in the repository, Terraform state, an environment variable or a log"
       - "A setting in the deployed worker's environment that overrides http.strict_links"
   context:
@@ -86,6 +99,14 @@ spec:
         The deploy script's tests cover the push by digest, the read-back with a job id that does not
         exist, and a refusal to name the tub's function; and the runbook's blocks give the operator's
         order for dev and prod, with nothing on a Wednesday.
+    # PM ruling, 2026-12-22 (ruling 4 on v1-e42-t02).
+    - id: ac6
+      description: >-
+        Terraform tests, shown failing first, assert the job table's one index (owner, then
+        created_at, keys only) and the tub role's dynamodb:Query on that index's ARN alone.
+        They fail when the index is missing, has another key or projects more than keys, and
+        when the Query is missing, names the table, index/* or a wildcard, or is given to
+        the worker.
 status:
   phase: Pending
 ---

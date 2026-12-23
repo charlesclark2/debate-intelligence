@@ -40,6 +40,10 @@ spec:
     objects, and nothing else, as ADR-0021's permission table says. The worker's role does not
     change. A delete removes the job and its results, and only the student who made the job can
     do it. The operator applies dev's plan after the PM reads it.
+    The page also lists the student's recent jobs (ADR-0021 (1), item 6). It finds them through
+    the job table's owner index, whose dynamodb:Query the tub's role already has from
+    v1-e42-t08, so the list needs no new permission. The index gives keys only, and each job is
+    then read as its owner's.
   priority: 2
   constraints:
     packages:

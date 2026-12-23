@@ -355,3 +355,14 @@ Added by the PM. Nothing above is changed, and this section is not a review.
 | ac5 (part): the pages through dev and prod | NOT RUN (operator) | live in both; the real announcement still to come | 2026-11-03: the dev preview at `e83c607b`, 41 of 41 smoke checks passed and read on a phone; prod from `main` at `3f827613` (promotion #810), 41 of 41 passed, pages indexable and `robots.txt` allowing crawling. No announcement is published yet |
 
 The Goal stays `InProgress` for the real announcement: published on one day and expired on another, neither a Wednesday, through dev and then prod.
+
+## Operator records (recorded by the PM, 2026-12-22)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac5 (part): one real announcement published through dev and prod | still to come | done | 2026-12-14: the Blake tournament announcement (`02c18c41`, `site/content/announcements/2026-12-14-blake-tournament.md`), merged by the site lane in #1038, prod deployed from `main` at `47a9e627`, 44 of 44 smoke checks passed, back-merged in #1040 |
+| ac5 (part): the same announcement expired | still to come | done in dev and prod; the back-merge is pending | 2026-12-22: `expires: 2026-12-21` added in `8229dddd`. Dev deployed at that commit, 44 of 44 smoke checks passed, and the announcement is gone from the dev site. Merged to `main` in #1089. Prod deployed from `main` at `8803d272`, 44 of 44 smoke checks passed; its sitemap lists 12 pages, and the announcement's page is not one of them. The back-merge (#1090) was still running when this was written |
+
+The Goal stays `InProgress` until the back-merge is in `dev`. Nothing else is left.

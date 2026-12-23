@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from debate_core.application.errors import DomainError
+from debate_core.application.errors import DomainError, NotFound
 from debate_core.application.tub.audit import AuditRecord
 from debate_core.application.tub.identity import AuthenticatorSecret, TemporaryPassword
 from debate_core.application.tub.sessions import SignInTransaction
@@ -27,6 +27,7 @@ __all__ = [
     "AuditSink",
     "CodeRefused",
     "DirectoryAccount",
+    "GroupNotFound",
     "IdentityProvider",
     "IssuedTokens",
     "TokenRefused",
@@ -49,6 +50,17 @@ class TokenRefused(DomainError):
     def __init__(self, reason: str) -> None:
         self.reason = reason
         super().__init__(f"sign-in refused: {reason}")
+
+
+class GroupNotFound(NotFound):
+    """The pool has no such group. For `card-cutting`, `v1-e42-t09`'s apply has not reached it yet."""
+
+    def __init__(self, group: str) -> None:
+        self.hint = (
+            f"this environment's pool has no {group} group yet; v1-e42-t09's apply makes it "
+            "(docs/runbooks/cut-worker.md)"
+        )
+        super().__init__("group", group)
 
 
 class CodeRefused(DomainError):
@@ -82,14 +94,22 @@ class AccountDirectory(Protocol):
         """Create the account with the invitation suppressed; return its subject. `AlreadyExists` if taken."""
         ...
 
-    def add_to_group(self, username: str, group: str) -> None: ...
+    def has_group(self, group: str) -> bool:
+        """Whether the pool has `group` at all."""
+        ...
 
-    def remove_from_group(self, username: str, group: str) -> None: ...
+    def add_to_group(self, username: str, group: str) -> None:
+        """Raises :class:`GroupNotFound` for `card-cutting` when the pool has no such group."""
+        ...
+
+    def remove_from_group(self, username: str, group: str) -> None:
+        """Raises as :meth:`add_to_group` does."""
+        ...
 
     def get(self, username: str) -> DirectoryAccount: ...
 
     def list_accounts(self) -> Sequence[DirectoryAccount]:
-        """Every account in the pool, with its groups."""
+        """Every account in the pool, with its groups. Nobody is in a `card-cutting` group not made yet."""
         ...
 
     def set_temporary_password(self, username: str, temporary_password: TemporaryPassword) -> None:

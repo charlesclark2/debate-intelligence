@@ -79,6 +79,7 @@ from debate_cli.commands import (
     landscape_state,
     search,
     store,
+    tub_cutting,
     tub_index,
     tub_index_prune,
     tub_users,
@@ -185,7 +186,7 @@ def register_commands(app: typer.Typer) -> None:
     search_index.command("prune")(tub_index_prune.prune)
     search_pilot.add_typer(search_index)
     pilot_accounts = command_group(
-        "users", "The coach's accounts for the pilot: add, list, reset, disable, remove."
+        "users", "The coach's accounts for the pilot: add, list, reset, disable, remove, cutting."
     )
     pilot_accounts.command("add")(tub_users.add)
     pilot_accounts.command("list")(tub_users.list_accounts)
@@ -193,8 +194,18 @@ def register_commands(app: typer.Typer) -> None:
     pilot_accounts.command("disable")(tub_users.disable)
     pilot_accounts.command("enable")(tub_users.enable)
     pilot_accounts.command("remove")(tub_users.remove)
+    pilot_accounts.command("cutting")(tub_users.cutting)
     pilot_accounts.command("email-second-factor")(tub_users.email_second_factor)
     search_pilot.add_typer(pilot_accounts)
+    # Web cutting's switch and spend (v1-e42-t09).
+    web_cutting = command_group(
+        "cutting", "Students' cuts on the pilot: turn them on or off, and see what they cost."
+    )
+    web_cutting.command("on")(tub_cutting.turn_on)
+    web_cutting.command("off")(tub_cutting.turn_off)
+    web_cutting.command("status")(tub_cutting.status)
+    web_cutting.command("usage")(tub_cutting.usage)
+    search_pilot.add_typer(web_cutting)
     app.add_typer(search_pilot)
 
 

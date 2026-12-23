@@ -8,7 +8,9 @@ process. Every value is synthetic.
 from __future__ import annotations
 
 import base64
+import io
 import json
+import logging
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -16,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 import boto3
 import pytest
+from botocore.awsrequest import AWSResponse
 from botocore.stub import ANY, Stubber
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.asymmetric.padding import PKCS1v15
@@ -34,6 +37,7 @@ from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import new_sign_in_transaction
 from debate_core.integrations.cloudwatch_audit import CloudWatchAuditSink
 from debate_core.integrations.cognito import (
+    CognitoAccountDirectory,
     CognitoIdTokenVerifier,
     CognitoOAuthClient,
     CognitoSelfService,
@@ -311,6 +315,36 @@ def _id_token(**claims: object) -> str:
     payload = _b64url(json.dumps(body).encode())
     signature = KEY.sign(f"{head}.{payload}".encode(), PKCS1v15(), SHA256())
     return f"{head}.{payload}.{_b64url(signature)}"
+
+
+# ------------------------------------------------------------------------------------------------
+# The coach's directory
+# ------------------------------------------------------------------------------------------------
+
+
+class _Listing(io.BytesIO):
+    def stream(self, **_: object) -> Iterator[bytes]:
+        yield self.getvalue()
+
+
+def test_a_listing_that_names_every_student_leaves_no_name_in_a_log(caplog: pytest.LogCaptureFixture) -> None:
+    """botocore writes each response body to its own log at DEBUG. A `Stubber` would skip that, so the
+    answers are given where the request would have been sent."""
+    client: Any = _cognito_client()
+    names = {"Users": [{"Username": "debater.one", "Attributes": [{"Name": "sub", "Value": "sub-1"}]}]}
+
+    def answered(request: Any, **_: object) -> AWSResponse:
+        return AWSResponse(request.url, 200, {}, _Listing(json.dumps(names).encode()))  # pyright: ignore[reportArgumentType]
+
+    client.meta.events.register("before-send.cognito-identity-provider", answered)
+    caplog.set_level(logging.DEBUG)
+
+    directory = CognitoAccountDirectory(client=client, user_pool_id="us-east-1_SyntheticPool", profile=None)
+    accounts = directory.list_accounts()
+
+    assert [account.username for account in accounts] == ["debater.one"]
+    assert directory.has_group("card-cutting")
+    assert "debater.one" not in caplog.text
 
 
 @dataclass

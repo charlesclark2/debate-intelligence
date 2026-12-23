@@ -3,6 +3,9 @@
 The landscape pages (v1-e39-t17) are in it: a student and a coach alike may read them (data-use
 policy 1.16), and every other session state is refused.
 
+The cutting routes (`v1-e42-t02`) are in it twice: closed, as every function without their settings has
+them, and open, with and without the coach's grant (`v1-e42-t09`).
+
 Each route is asked for as a student and as a coach, with a session that is valid, expired,
 idle, tampered, sealed under keys the app does not hold, sealed as another cookie, or absent. Only
 the four session-free routes answer without a valid session, and a coach route refuses a student.
@@ -26,6 +29,9 @@ from debate_api.access import SESSION_FREE_PATHS, Access, RouteAccess
 from debate_api.configuration import CookieKeys
 from debate_api.cookies import SESSION_COOKIE, SIGN_IN_COOKIE, CookieSealer
 from debate_api.routes import ROUTE_ACCESS
+from debate_core.testing.contracts.cut_job_store import a_cut_job
+
+from .test_cut_job_routes import FORM, OpenCutting
 
 
 @pytest.fixture
@@ -89,15 +95,17 @@ ROUTE_REQUESTS: list[RouteRequest] = [
 
 SESSION_FREE = {"/healthz", "/static/{digest}/{name}", "/auth/callback", "/signed-out"}
 COACH_ONLY = {"/coach"}
-CLOSED = {"/cut", "/cut/{job_id}/status"}
-"""Not there for anyone until `v1-e42-t09` is applied (`test_cut_job_routes.py`)."""
+CLOSED = {path for path, access in ROUTE_ACCESS.items() if access is Access.CUTTING}
+"""Not there for anyone on a function without web cutting's settings, which this file's world is. The last
+section opens them."""
 PENDING_ENROLMENT_ONLY = {"/account/authenticator"}
 """A full session is sent to `/account` from these (PM ruling (d), 2026-10-20)."""
 
 
 def send(world: Any, request: RouteRequest, csrf_token: str | None) -> Any:
     url = _script_url(world) if request.url == "<script>" else request.url
-    url = url.replace("<card featured>", world.card_path("featured"))
+    if "<card featured>" in url:
+        url = url.replace("<card featured>", world.card_path("featured"))
     if request.method == "GET":
         return world.browser.get(url)
     return world.post(url, request.data, csrf_token=csrf_token or "no-session-token")
@@ -236,6 +244,70 @@ def test_with_a_valid_session_every_route_answers_but_coach_and_enrolment_routes
         assert (response.status_code, response.json()) == (404, {"detail": "Not Found"})
     else:
         assert not refused_by_the_gate(response), (response.status_code, response.text[:200])
+
+
+# --------------------------------------------------------------------------------------------
+# The cutting routes, once they are open (v1-e42-t09 ac5)
+# --------------------------------------------------------------------------------------------
+
+CUTTING_ROUTES = [request for request in ROUTE_REQUESTS if ROUTE_ACCESS[request.path] is Access.CUTTING]
+WHO_CUTS = [("coach", False, True), ("student", True, True), ("student", False, False)]
+"""A role, whether the coach gave the account cutting, and so whether the routes exist for it."""
+
+
+@dataclass(frozen=True)
+class OpenToSomeone:
+    cutting: OpenCutting
+    username: str
+
+    def send(self, route: RouteRequest, csrf_token: str | None) -> Any:
+        """The route asked for as someone it exists for would: a whole form, and a job of their own."""
+        world = self.cutting.world
+        subject = world.login.accounts[self.username].subject
+        job = a_cut_job("0123456789abcdef0123456789abcdef", owner=subject, created_at=world.clock())
+        self.cutting.jobs.jobs[job.job_id] = job
+        asked = replace(route, data=FORM) if route.method == "POST" else route
+        return send(world, asked, csrf_token)
+
+
+def opened(world: Any, role: str, granted: bool) -> OpenToSomeone:
+    cutting = OpenCutting(world)
+    world.login.add_account("someone", role, *(["card-cutting"] if granted else []))
+    return OpenToSomeone(cutting, "someone")
+
+
+@pytest.mark.parametrize("route", CUTTING_ROUTES, ids=lambda route: f"{route.method} {route.path}")
+@pytest.mark.parametrize(
+    ("role", "granted", "may_cut"), WHO_CUTS, ids=["coach", "student-given-it", "student-not-given-it"]
+)
+def test_once_open_a_cutting_route_exists_for_the_coach_and_for_a_student_given_it_alone(
+    auth_world: Any, route: RouteRequest, role: str, granted: bool, may_cut: bool
+) -> None:
+    someone = opened(auth_world, role, granted)
+    session = auth_world.use_session(auth_world.session_for("someone"))
+
+    answer = someone.send(route, session.csrf_token)
+
+    if may_cut:
+        assert answer.status_code in {200, 202}, answer.text
+        assert someone.cutting.jobs.calls != []
+    else:
+        assert (answer.status_code, answer.json()) == (404, {"detail": "Not Found"})
+        assert someone.cutting.jobs.calls == []
+
+
+@pytest.mark.parametrize("route", CUTTING_ROUTES, ids=lambda route: f"{route.method} {route.path}")
+@pytest.mark.parametrize("session_state", NOT_A_SESSION, ids=lambda state: state.__name__)
+def test_once_open_a_cutting_route_is_nothing_to_someone_given_it_without_a_valid_session(
+    auth_world: Any, route: RouteRequest, session_state: Callable[[Any, str], str | None]
+) -> None:
+    someone = opened(auth_world, "student", granted=True)
+    with_cookie(auth_world, session_state(auth_world, "someone"))
+
+    answer = someone.send(route, csrf_token=None)
+
+    assert sent_to_sign_in(answer) if route.method == "GET" else answer.status_code == 401
+    assert someone.cutting.jobs.calls == []
 
 
 def test_a_session_that_ended_is_cleared_from_the_browser(world: Any) -> None:

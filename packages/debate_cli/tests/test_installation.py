@@ -97,12 +97,14 @@ def test_the_container_wires_these_integrations() -> None:
     # the live-mode hint of a refusal under the replay default (v1-e06-t09).
     # Since v1-e05-t23 the three model router factories import `claude_platform`, whose `real_routers`
     # builds Bedrock's factory too, in place of `bedrock`, so `bedrock` is no longer imported directly.
+    # `cut_jobs` is inside the coach's cutting factories and under TYPE_CHECKING (v1-e42-t09).
     assert wired_integrations() == (
         "debate_core.integrations.cite_pages",
         "debate_core.integrations.claude_platform",
         "debate_core.integrations.cloudwatch_audit",
         "debate_core.integrations.cognito",
         "debate_core.integrations.crossref_doi",
+        "debate_core.integrations.cut_jobs",
         "debate_core.integrations.discovery.crossref",
         "debate_core.integrations.discovery.crs_reports",
         "debate_core.integrations.discovery.federal_register",
@@ -291,7 +293,7 @@ def test_the_check_exits_zero_and_reports_json_for_this_checkout(capsys: pytest.
     report = json.loads(capsys.readouterr().out)
     assert report["complete"] is True
     assert report["covered"] is True
-    assert len(report["imported"]) == len(report["wired"]) == 54
+    assert len(report["imported"]) == len(report["wired"]) == 55
 
 
 # ---------------------------------------------------------------------------------------------
@@ -399,6 +401,7 @@ def test_dropping_the_aws_extra_leaves_the_s3_adapter_without_boto3() -> None:
         "debate_core.integrations.s3": {"boto3", "botocore"},
         "debate_core.integrations.cognito": {"boto3", "botocore"},
         "debate_core.integrations.cloudwatch_audit": {"boto3", "botocore"},
+        "debate_core.integrations.cut_jobs": {"boto3", "botocore"},
         "debate_core.integrations.secrets_manager": {"boto3", "botocore"},
         "debate_core.integrations.sns": {"boto3", "botocore"},
         # The bucket's run lock (v1-e40-t04) reads a conditional write's refusal off botocore's error.

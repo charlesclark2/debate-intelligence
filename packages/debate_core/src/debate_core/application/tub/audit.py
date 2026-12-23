@@ -44,8 +44,13 @@ account no longer had a second factor it may sign in with (PM ruling, 2026-10-20
 * `cut-finished`: written by the cut worker when its job ends, with `DONE` or the failure's code, and the
   cost in millionths of a dollar or `cut_cost_unknown`.
 
-Each names the job by its id and says whether it was asked with a sentence or a link. Neither has a
-field the sentence, the link, a title or a word of the card could go into.
+* `card-cutting-allowed` and `card-cutting-withdrawn` (`v1-e42-t09`): the coach gave one account cutting, or
+  took it back, with the account's subject.
+* `cutting-turned-on` and `cutting-turned-off` (`v1-e42-t09`): the coach's switch, which is every account's,
+  so the record names none.
+
+`cut-requested` and `cut-finished` name the job by its id and say whether it was asked with a sentence or
+a link. No record has a field the sentence, the link, a title or a word of the card could go into.
 
 `docs/data/tub-audit-record.schema.json` is this shape as a JSON Schema; a test holds the two
 together.
@@ -117,6 +122,10 @@ class AuditAction(StrEnum):
     ACCOUNT_REMOVED = "account-removed"
     EMAIL_SECOND_FACTOR_ALLOWED = "email-second-factor-allowed"
     EMAIL_SECOND_FACTOR_WITHDRAWN = "email-second-factor-withdrawn"
+    CARD_CUTTING_ALLOWED = "card-cutting-allowed"
+    CARD_CUTTING_WITHDRAWN = "card-cutting-withdrawn"
+    CUTTING_TURNED_ON = "cutting-turned-on"
+    CUTTING_TURNED_OFF = "cutting-turned-off"
     BACKUP_EMAIL_ADDED = "backup-email-added"
     BACKUP_EMAIL_REMOVED = "backup-email-removed"
     AUTHENTICATOR_REGISTERED = "authenticator-registered"

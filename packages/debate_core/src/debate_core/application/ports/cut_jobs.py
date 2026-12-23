@@ -9,6 +9,7 @@ the student typed in a message.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
@@ -18,8 +19,11 @@ from debate_core.application.cut_jobs.spending import CutCaps, CutRefusal, Tally
 from debate_core.application.errors import StoreError
 
 __all__ = [
+    "AccountCutRemover",
+    "CoachCutSwitch",
     "CutCreation",
     "CutJobStore",
+    "CutResultRemover",
     "CutResultStore",
     "CutSpendReader",
     "CutSwitch",
@@ -51,6 +55,14 @@ class CutSwitch(Protocol):
 
     def is_on(self) -> bool:
         """Whether web cutting is on."""
+        ...
+
+
+class CoachCutSwitch(CutSwitch, Protocol):
+    """The switch as the coach's command line has it: it can be turned as well as read."""
+
+    def turn(self, *, on: bool, at: datetime) -> None:
+        """Set the switch."""
         ...
 
 
@@ -102,6 +114,35 @@ class CutJobStore(CutSwitch, Protocol):
 
     def fail_unstarted(self, job: CutJob, *, end: CutJobEnd) -> bool:
         """End a job no worker was started for, and settle it, if it is still QUEUED; False when not."""
+        ...
+
+
+class AccountCutRemover(Protocol):
+    """What removing an account does to the job table (`v1-e42-t09`). It reads no job, so no sentence."""
+
+    def jobs_of(self, account: str) -> Sequence[str]:
+        """The ids of every job the account asked for that is still kept, oldest first."""
+        ...
+
+    def keep_from_cutting(self, account: str, *, now: datetime, until: datetime) -> datetime | None:
+        """Refuse the account every new job until `until`, in one step.
+
+        Returns until when a job it asked for before may still be running, or None when none can be.
+        Asked again, it still knows. A job that ends in between settles as always and does not give the
+        account's place back.
+        """
+        ...
+
+    def delete_job(self, job_id: str) -> None:
+        """Delete the job's record; nothing if it is gone. What it spent stays counted."""
+        ...
+
+
+class CutResultRemover(Protocol):
+    """What removing an account does to the result bucket (`v1-e42-t09`)."""
+
+    def delete(self, job_id: str) -> None:
+        """Delete both files of one job; nothing if they are gone."""
         ...
 
 

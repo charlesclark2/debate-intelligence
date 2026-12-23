@@ -277,7 +277,7 @@ def test_every_cut_job_route_says_so(world: Any) -> None:
 
 
 # ------------------------------------------------------------------------------------------------
-# Open: only for an account given cutting
+# Open: only for an account given cutting (the routes themselves: test_auth_authorization_matrix.py)
 # ------------------------------------------------------------------------------------------------
 
 
@@ -288,13 +288,6 @@ def test_an_account_not_given_cutting_finds_no_cut_job_page(cutting: OpenCutting
     assert as_answered(cutting.world.browser.get(path)) == as_answered(
         cutting.world.browser.get("/no-such-page")
     )
-
-
-def test_an_account_not_given_cutting_starts_no_cut_job(cutting: OpenCutting) -> None:
-    session = cutting.student("debater.one", granted=False)
-
-    assert cutting.submit(session).status_code == 404
-    assert (cutting.jobs.calls, cutting.starter.calls) == ([], [])
 
 
 # ------------------------------------------------------------------------------------------------
@@ -387,12 +380,6 @@ def test_a_web_cut_that_is_refused_says_why_and_a_seventh_in_the_hour_when_to_co
     assert turned_off.status_code == 409
     assert turned_off.json() == {"message": "Your coach has turned off card cutting for now."}
     assert (cutting.jobs.jobs, cutting.starter.calls) == ({}, [])
-
-
-def test_the_coach_starts_a_web_cut_without_being_given_cutting(cutting: OpenCutting) -> None:
-    cutting.world.login.add_account("the.coach", "coach")
-
-    assert cutting.submit(cutting.student("the.coach", granted=False)).status_code == 202
 
 
 def test_a_web_cut_given_or_taken_away_takes_effect_within_five_minutes(cutting: OpenCutting) -> None:

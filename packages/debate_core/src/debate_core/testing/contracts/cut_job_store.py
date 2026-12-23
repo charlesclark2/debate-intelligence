@@ -36,7 +36,13 @@ from debate_core.application.cut_jobs.spending import (
     CutRefusal,
     Tally,
 )
-from debate_core.application.ports.cut_jobs import CutCreation, CutJobStore, CutSpendReader
+from debate_core.application.ports.cut_jobs import (
+    AccountCutRemover,
+    CoachCutSwitch,
+    CutCreation,
+    CutJobStore,
+    CutSpendReader,
+)
 from debate_core.application.tub.identity import Role
 from debate_core.evidence.card_types import CardType
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
@@ -64,10 +70,8 @@ ROOMY_CAPS = CutCaps(100, 100_000_000, 100_000_000, 100_000_000)
 DONE = CutJobEnd(at=CREATED_AT + timedelta(minutes=3), cost=CutCost(123_456))
 
 
-class SwitchedCutJobStore(CutJobStore, CutSpendReader, Protocol):
-    """A whole store: the tub's and the worker's part, what `usage` reads, and the coach's switch."""
-
-    def turn(self, *, on: bool, at: datetime) -> None: ...
+class SwitchedCutJobStore(CutJobStore, CutSpendReader, CoachCutSwitch, AccountCutRemover, Protocol):
+    """A whole store: the tub's and the worker's part, and what the coach's commands use."""
 
 
 def reserve(store: SwitchedCutJobStore, job: CutJob) -> CutJob:
@@ -360,3 +364,80 @@ class CutJobStoreContract:
         assert counted == [True] * 6 + [False]
         assert store.count_submission(OTHER_ACCOUNT, last_of_the_hour)
         assert store.count_submission(ACCOUNT, last_of_the_hour + timedelta(seconds=1))
+
+    # What removing an account does ----------------------------------------------------------------
+
+    def test_an_accounts_cut_jobs_are_found_oldest_first_and_deleted_but_stay_counted(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        later = CREATED_AT + timedelta(minutes=1)
+        reserve(store, a_cut_job("b" * 32, created_at=later - LONGEST_JOB))
+        reserve(store, a_cut_job("a" * 32, created_at=later))
+        others = reserve(store, a_cut_job("c" * 32, owner=OTHER_ACCOUNT))
+        spent = store.team_day(DAY), store.account_day(ACCOUNT, DAY)
+
+        found = store.jobs_of(ACCOUNT)
+        for job_id in (*found, "d" * 32):
+            store.delete_job(job_id)
+
+        assert list(found) == ["b" * 32, "a" * 32]
+        assert (list(store.jobs_of(ACCOUNT)), store.read("a" * 32), store.read("b" * 32)) == ([], None, None)
+        assert store.read("c" * 32) == others
+        assert (store.team_day(DAY), store.account_day(ACCOUNT, DAY)) == spent
+
+    @pytest.mark.parametrize("had_a_cut", [False, True], ids=["never-cut", "its-last-cut-is-over"])
+    def test_an_account_kept_from_cutting_has_no_cut_job_written_until_then(
+        self, store: SwitchedCutJobStore, had_a_cut: bool
+    ) -> None:
+        now, until = DONE.at, DONE.at + timedelta(days=1)
+        store.turn(on=True, at=CREATED_AT)
+        if had_a_cut:
+            job = reserve(store, a_cut_job())
+            store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+            store.finish(job, claim_id="first", end=DONE)
+
+        assert store.keep_from_cutting(ACCOUNT, now=now, until=until) is None
+
+        def asked(at: datetime, owner: str = ACCOUNT) -> CutCreation:
+            return store.create(
+                a_cut_job(OTHER_JOB_ID, owner=owner, created_at=at), caps=ROOMY_CAPS, instead_of=JOB_ID
+            )
+
+        assert asked(now) == CutCreation(CutRefusal.ALREADY_RUNNING)
+        assert asked(until - timedelta(milliseconds=1)) == CutCreation(CutRefusal.ALREADY_RUNNING)
+        assert store.read(OTHER_JOB_ID) is None
+        assert store.keep_from_cutting(OTHER_ACCOUNT, now=now, until=now) is None
+        assert asked(now, owner=OTHER_ACCOUNT) == CutCreation()
+        store.delete_job(OTHER_JOB_ID)
+        assert asked(until) == CutCreation()
+
+    def test_keeping_an_account_from_cutting_says_how_long_its_cut_job_may_run(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        job = reserve(store, a_cut_job())
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        over = CREATED_AT + LONGEST_JOB
+
+        def kept(now: datetime) -> datetime | None:
+            return store.keep_from_cutting(ACCOUNT, now=now, until=now + timedelta(days=1))
+
+        assert kept(CREATED_AT + timedelta(minutes=1)) == over
+        assert store.finish(job, claim_id="first", end=DONE), "the cut ends and settles as always"
+        assert store.team_day(DAY)[0].committed_microusd == 123_456
+        assert store.create(a_cut_job(OTHER_JOB_ID, created_at=DONE.at), caps=ROOMY_CAPS) == CutCreation(
+            CutRefusal.ALREADY_RUNNING
+        ), "and does not give the place back"
+        assert kept(over - timedelta(milliseconds=1)) == over
+        assert kept(over) is None
+
+    def test_an_account_kept_from_cutting_once_and_let_back_is_asked_about_its_new_cut_job(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        reserve(store, a_cut_job())
+        store.keep_from_cutting(ACCOUNT, now=CREATED_AT, until=CREATED_AT + LONGEST_JOB)
+        again = CREATED_AT + timedelta(days=2)
+        reserve(store, a_cut_job(OTHER_JOB_ID, created_at=again))
+
+        assert store.keep_from_cutting(ACCOUNT, now=again, until=again + timedelta(days=1)) == (
+            again + LONGEST_JOB
+        )

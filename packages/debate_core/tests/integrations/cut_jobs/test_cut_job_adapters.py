@@ -13,6 +13,7 @@ import threading
 from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from pathlib import Path
 from typing import Any, cast
 
 import boto3
@@ -22,17 +23,21 @@ from botocore.exceptions import (
     ConnectionClosedError,
     ConnectTimeoutError,
     EndpointConnectionError,
+    NoCredentialsError,
     ReadTimeoutError,
+    SSOTokenLoadError,
+    UnauthorizedSSOTokenError,
 )
 from moto import mock_aws
 
 from debate_core.application.cut_jobs.record import CutCost, CutJobEnd
 from debate_core.application.cut_jobs.service import CutJobService, CutRefused, CutRequest
-from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS, CutRefusal
+from debate_core.application.cut_jobs.spending import LONGEST_JOB, WEB_CUT_CAPS, CutRefusal
 from debate_core.application.errors import (
     StoreAccessDenied,
     StoreCredentialsExpired,
     StoreError,
+    StoreProfileNotConfigured,
     StoreUnavailable,
 )
 from debate_core.application.ports.cut_jobs import CutCreation, CutWorkerNotStarted
@@ -68,6 +73,7 @@ REGION = "us-east-1"
 TABLE = "debate-test-tub-cut"
 BUCKET = "debate-test-tub-cut-results-moto"
 DONE = CutJobEnd(at=CREATED_AT + timedelta(minutes=3), cost=CutCost(5))
+EXPIRED_LOGIN = ClientError({"Error": {"Code": "ExpiredTokenException", "Message": "m"}}, "Any")
 
 
 @pytest.fixture
@@ -78,7 +84,7 @@ def moto_account(fake_aws_credentials: None) -> Iterator[None]:
 
 @pytest.fixture
 def table(moto_account: None) -> Any:
-    """The table with the keys the Terraform gives it."""
+    """The table with the keys and the one index the Terraform gives it."""
     resource: Any = boto3
     made = resource.resource("dynamodb", region_name=REGION).create_table(
         TableName=TABLE,
@@ -86,6 +92,18 @@ def table(moto_account: None) -> Any:
         AttributeDefinitions=[
             {"AttributeName": "pk", "AttributeType": "S"},
             {"AttributeName": "sk", "AttributeType": "S"},
+            {"AttributeName": "owner", "AttributeType": "S"},
+            {"AttributeName": "created_at", "AttributeType": "N"},
+        ],
+        GlobalSecondaryIndexes=[
+            {
+                "IndexName": "owner-created-at",
+                "KeySchema": [
+                    {"AttributeName": "owner", "KeyType": "HASH"},
+                    {"AttributeName": "created_at", "KeyType": "RANGE"},
+                ],
+                "Projection": {"ProjectionType": "KEYS_ONLY"},
+            }
         ],
         BillingMode="PAY_PER_REQUEST",
     )
@@ -288,6 +306,96 @@ def test_a_cut_result_is_kept_as_two_files_under_its_job(moto_account: None) -> 
     ]
 
 
+def test_deleting_a_cut_result_takes_both_files_of_its_job_and_no_others(moto_account: None) -> None:
+    client = build_result_bucket_client(region=REGION)
+    cast(Any, client).create_bucket(Bucket=BUCKET)
+    results = S3CutResultStore(client, bucket=BUCKET)
+    for job_id in (JOB_ID, "f" * 32):
+        results.write(job_id, manifest=b"{}", document=b"PK")
+
+    results.delete(JOB_ID)
+    results.delete(JOB_ID)
+
+    listed = cast(Any, client).list_objects_v2(Bucket=BUCKET)["Contents"]
+    assert sorted(entry["Key"] for entry in listed) == [
+        f"jobs/{'f' * 32}/card.docx",
+        f"jobs/{'f' * 32}/card.json",
+    ]
+
+
+def test_an_accounts_cut_jobs_are_read_to_the_last_page_of_the_owner_index() -> None:
+    """A page left unread would be a student's sentences left behind."""
+    pages: list[Mapping[str, Any]] = [
+        {"Items": [{"pk": {"S": f"JOB#{'a' * 32}"}}], "LastEvaluatedKey": {"pk": {"S": "somewhere"}}},
+        {"Items": [], "LastEvaluatedKey": {"pk": {"S": "further"}}},
+        {"Items": [{"pk": {"S": f"JOB#{'b' * 32}"}}]},
+    ]
+    sent: list[dict[str, Any]] = []
+
+    class Pages(_Answers):
+        def query(self, **arguments: Any) -> Mapping[str, Any]:
+            sent.append(arguments)
+            return pages[len(sent) - 1]
+
+    assert DynamoDbCutJobStore(Pages({}), table=TABLE).jobs_of(ACCOUNT) == ("a" * 32, "b" * 32)
+    assert [request.get("ExclusiveStartKey") for request in sent] == [
+        None,
+        {"pk": {"S": "somewhere"}},
+        {"pk": {"S": "further"}},
+    ]
+    assert {request["IndexName"] for request in sent} == {"owner-created-at"}
+
+
+def test_a_cut_job_made_as_its_account_is_kept_from_cutting_is_waited_for(
+    dynamodb_store: DynamoDbCutJobStore,
+) -> None:
+    """The submission lands after the removal has read the account's place and before it takes it."""
+    dynamodb_store.turn(on=True, at=CREATED_AT)
+
+    class SubmittedMeanwhile:
+        def __init__(self) -> None:
+            self._client: Any = build_dynamodb_client(region=REGION)
+            self.submitted = False
+
+        def __getattr__(self, name: str) -> Any:
+            if name == "update_item" and not self.submitted:
+                self.submitted = True
+                assert dynamodb_store.create(a_cut_job(), caps=ROOMY_CAPS) == CutCreation()
+            return getattr(self._client, name)
+
+    removing = DynamoDbCutJobStore(cast(Any, SubmittedMeanwhile()), table=TABLE)
+
+    may_run_until = removing.keep_from_cutting(ACCOUNT, now=CREATED_AT, until=CREATED_AT + timedelta(days=1))
+
+    assert may_run_until == CREATED_AT + LONGEST_JOB
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [EXPIRED_LOGIN, SSOTokenLoadError(error_msg="m"), UnauthorizedSSOTokenError(), NoCredentialsError()],
+    ids=["expired", "no-login", "login-expired", "no-credentials"],
+)
+def test_the_coachs_expired_login_says_how_to_sign_in_to_cutting(failure: Exception) -> None:
+    client = _Answers(failure)
+
+    for call in (
+        DynamoDbCutJobStore(client, table=TABLE, profile="synthetic-accounts").is_on,
+        lambda: S3CutResultStore(client, bucket=BUCKET, profile="synthetic-accounts").delete(JOB_ID),
+    ):
+        with pytest.raises(StoreCredentialsExpired) as expired:
+            call()
+        assert expired.value.hint == "aws sso login --profile synthetic-accounts"
+
+
+def test_a_profile_this_machine_does_not_have_is_named_for_cutting(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "config"))
+    for build in (build_dynamodb_client, build_result_bucket_client):
+        with pytest.raises(StoreProfileNotConfigured):
+            build(region=REGION, profile="no-such-profile")
+
+
 class _Answers:
     """A client whose every call gives one answer, or raises it, and is remembered."""
 
@@ -301,7 +409,8 @@ class _Answers:
             raise self._answer
         return self._answer
 
-    get_item = update_item = transact_write_items = get_object = put_object = invoke = _call
+    get_item = update_item = transact_write_items = query = delete_item = _call
+    get_object = put_object = delete_object = invoke = _call
 
 
 def test_the_cut_worker_is_started_with_the_job_id_and_nothing_else() -> None:
@@ -417,6 +526,11 @@ def test_what_aws_refuses_a_cut_job_is_a_store_error(failure: Exception, expecte
         jobs.is_on,
         lambda: jobs.count_submission("an-account", CREATED_AT),
         lambda: jobs.team_day(DAY),
+        lambda: jobs.turn(on=True, at=CREATED_AT),
+        lambda: jobs.jobs_of(ACCOUNT),
+        lambda: jobs.keep_from_cutting(ACCOUNT, now=CREATED_AT, until=DONE.at),
+        lambda: jobs.delete_job(JOB_ID),
+        lambda: results.delete(JOB_ID),
     ):
         with pytest.raises(expected) as refused:
             call()

@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from debate_core.application.errors import NotFound
-from debate_core.application.ports.tub import AccountStanding, DirectoryAccount
+from debate_core.application.ports.tub import AccountStanding, DirectoryAccount, GroupNotFound
 from debate_core.application.tub.account_page import InvalidEmail, authenticator_uri, parse_email
 from debate_core.application.tub.accounts import AccountAdministration
 from debate_core.application.tub.audit import AuditAction, AuditRecord
@@ -298,6 +298,11 @@ def test_the_authenticator_uri_is_totp_sha1_six_digits_thirty_seconds() -> None:
 class RecordingDirectory:
     accounts: dict[str, DirectoryAccount] = field(default_factory=lambda: {})
     calls: list[tuple[str, str]] = field(default_factory=lambda: [])
+    groups: set[str] = field(default_factory=lambda: {"card-cutting"})
+
+    def has_group(self, group: str) -> bool:
+        self.calls.append((f"has-{group}", ""))
+        return group in self.groups
 
     def create(self, username: str, temporary_password: TemporaryPassword) -> str:
         self.calls.append(("create", username))
@@ -363,7 +368,6 @@ def administration() -> tuple[AccountAdministration, RecordingDirectory, Recordi
         ),
         ("disable", ["get", "sign-out-everywhere", "disable"], "account-disabled"),
         ("enable", ["get", "enable"], "account-enabled"),
-        ("remove", ["get", "sign-out-everywhere", "delete"], "account-removed"),
     ],
 )
 def test_each_command_makes_its_calls_in_order_and_writes_one_record(
@@ -393,6 +397,46 @@ def test_add_puts_the_account_in_its_role_and_the_fallback_group_when_asked() ->
     assert [record.action for record in audit.records] == [AuditAction.ACCOUNT_ADDED]
 
 
+@pytest.mark.parametrize("allowed", [True, False])
+def test_cutting_is_given_and_taken_back_by_the_group_and_recorded(allowed: bool) -> None:
+    accounts, directory, audit = administration()
+
+    accounts.set_cutting("debater.one", allowed=allowed)
+
+    changed = "add-to-card-cutting" if allowed else "remove-from-card-cutting"
+    assert directory.calls == [("get", "debater.one"), (changed, "debater.one")]
+    assert [(record.action, record.account_subject) for record in audit.records] == [
+        (AuditAction.CARD_CUTTING_ALLOWED if allowed else AuditAction.CARD_CUTTING_WITHDRAWN, "sub-1")
+    ]
+
+
+def test_an_account_added_with_cutting_has_it_and_both_are_recorded() -> None:
+    accounts, directory, audit = administration()
+
+    accounts.add("debater.two", Role.STUDENT, cutting=True)
+
+    assert [call for call, _ in directory.calls] == [
+        "has-card-cutting",
+        "create",
+        "add-to-student",
+        "add-to-card-cutting",
+    ]
+    assert [(record.action, record.account_subject) for record in audit.records] == [
+        (AuditAction.ACCOUNT_ADDED, "sub-debater.two"),
+        (AuditAction.CARD_CUTTING_ALLOWED, "sub-debater.two"),
+    ]
+
+
+def test_an_account_added_with_cutting_before_the_group_exists_is_not_made() -> None:
+    accounts, directory, audit = administration()
+    directory.groups.clear()
+
+    with pytest.raises(GroupNotFound):
+        accounts.add("debater.two", Role.STUDENT, cutting=True)
+
+    assert (list(directory.accounts), audit.records) == (["debater.one"], [])
+
+
 def test_a_command_on_an_account_that_does_not_exist_changes_and_records_nothing() -> None:
     accounts, directory, audit = administration()
 
@@ -403,18 +447,22 @@ def test_a_command_on_an_account_that_does_not_exist_changes_and_records_nothing
     assert audit.records == []
 
 
-def test_list_gives_usernames_and_roles_by_username_and_records_the_count() -> None:
+def test_list_gives_usernames_roles_and_cutting_by_username_and_records_the_count() -> None:
     accounts, directory, audit = administration()
+    directory.accounts["debater.two"] = DirectoryAccount(
+        "debater.two", "sub-4", frozenset({"student", "card-cutting"}), True
+    )
     directory.accounts["coach.one"] = DirectoryAccount("coach.one", "sub-2", frozenset({"coach"}), True)
     directory.accounts["left.over"] = DirectoryAccount("left.over", "sub-3", frozenset(), True)
 
     summaries = accounts.list()
 
-    assert [(s.username, s.role) for s in summaries] == [
-        ("coach.one", Role.COACH),
-        ("debater.one", Role.STUDENT),
-        ("left.over", None),
+    assert [(s.username, s.role, s.cutting) for s in summaries] == [
+        ("coach.one", Role.COACH, False),
+        ("debater.one", Role.STUDENT, False),
+        ("debater.two", Role.STUDENT, True),
+        ("left.over", None, False),
     ]
     assert [(r.action, r.count, r.account_subject) for r in audit.records] == [
-        (AuditAction.ACCOUNTS_LISTED, 3, None)
+        (AuditAction.ACCOUNTS_LISTED, 4, None)
     ]

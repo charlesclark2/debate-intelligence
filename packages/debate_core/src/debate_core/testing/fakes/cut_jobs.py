@@ -56,6 +56,8 @@ class InMemoryCutJobStore(_MayFail):
         """By account, or None for the team, and by day or month."""
         self.places: dict[str, tuple[str | None, datetime]] = {}
         """The job that holds each account's one place, and until when."""
+        self.last_cut_until: dict[str, datetime] = {}
+        """Of an account kept from cutting, until when a cut it asked for before may still be running."""
         self.submissions: dict[tuple[str, datetime], int] = {}
         self.stages: list[CutStage] = []
         """Every stage written, in order."""
@@ -66,6 +68,7 @@ class InMemoryCutJobStore(_MayFail):
         return self.on
 
     def turn(self, *, on: bool, at: datetime) -> None:
+        self._called("turn")
         self.on = on
 
     def account_day(self, account: str, day: date) -> Tally:
@@ -137,6 +140,25 @@ class InMemoryCutJobStore(_MayFail):
         self._called("fail_unstarted")
         return self._ended(job, lambda held: held.state is CutState.QUEUED, end)
 
+    def jobs_of(self, account: str) -> tuple[str, ...]:
+        self._called("jobs_of")
+        owned = (job for job in self.jobs.values() if job.owner == account)
+        return tuple(job.job_id for job in sorted(owned, key=lambda job: job.created_at))
+
+    def keep_from_cutting(self, account: str, *, now: datetime, until: datetime) -> datetime | None:
+        self._called("keep_from_cutting")
+        with self._lock:
+            running, busy_until = self.places.get(account, (None, now))
+            if running is not None:
+                self.last_cut_until[account] = busy_until
+            self.places[account] = (None, until)
+            may_run_until = self.last_cut_until.get(account)
+            return may_run_until if may_run_until is not None and may_run_until > now else None
+
+    def delete_job(self, job_id: str) -> None:
+        self._called("delete_job")
+        self.jobs.pop(job_id, None)
+
     def _ended(self, job: CutJob, allowed: Callable[[CutJob], bool], end: CutJobEnd) -> bool:
         if not self._changed(job.job_id, allowed, lambda held: held.ended(end)):
             return False
@@ -183,6 +205,11 @@ class InMemoryCutResultStore(_MayFail):
     def read_manifest(self, job_id: str) -> bytes | None:
         self._called("read_manifest")
         return self.manifests.get(job_id)
+
+    def delete(self, job_id: str) -> None:
+        self._called("delete")
+        self.manifests.pop(job_id, None)
+        self.documents.pop(job_id, None)
 
 
 class RecordingCutWorkerStarter(_MayFail):

@@ -285,11 +285,12 @@ def test_a_failed_audit_write_reports_the_failure_and_shows_no_password(pilot: S
 # --------------------------------------------------------------------------------------------
 
 
-def test_list_shows_usernames_and_roles_only(pilot: StubbedPilot) -> None:
+def test_list_shows_usernames_roles_and_cutting_only(pilot: StubbedPilot) -> None:
     for group, members in [
         ("coach", ["coach.one"]),
         ("student", ["debater.one", "debater.two"]),
         ("email-second-factor", ["debater.two"]),
+        ("card-cutting", ["debater.one"]),
     ]:
         pilot.expect(
             "list_users_in_group",
@@ -318,10 +319,10 @@ def test_list_shows_usernames_and_roles_only(pilot: StubbedPilot) -> None:
     assert result.exit_code == ExitCode.OK, result.output
     assert json.loads(result.stdout)["data"] == {
         "accounts": [
-            {"username": "coach.one", "role": "coach"},
-            {"username": "debater.one", "role": "student"},
-            {"username": "debater.two", "role": "student"},
-            {"username": "left.over", "role": "none"},
+            {"username": "coach.one", "role": "coach", "cutting": False},
+            {"username": "debater.one", "role": "student", "cutting": True},
+            {"username": "debater.two", "role": "student", "cutting": False},
+            {"username": "left.over", "role": "none", "cutting": False},
         ]
     }
     assert "@example.test" not in result.output
@@ -330,8 +331,28 @@ def test_list_shows_usernames_and_roles_only(pilot: StubbedPilot) -> None:
     pilot.assert_done()
 
 
+def test_before_the_apply_list_copes_with_the_missing_card_cutting_group(pilot: StubbedPilot) -> None:
+    for group in ("coach", "student", "email-second-factor"):
+        pilot.expect("list_users_in_group", {"GroupName": group}, {"Users": [{"Username": "debater.one"}]})
+    pilot.users.add_client_error("list_users_in_group", "ResourceNotFoundException")
+    pilot.expect("list_users", {"AttributesToGet": ["sub"]}, {"Users": [{"Username": "debater.one"}]})
+    pilot.expect_audit()
+
+    result = tub_users("list", "--env", "dev", json_output=True)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert [account["cutting"] for account in json.loads(result.stdout)["data"]["accounts"]] == [False]
+
+
+def test_a_pool_with_no_student_group_is_the_wrong_pool_and_not_an_empty_list(pilot: StubbedPilot) -> None:
+    pilot.expect("list_users_in_group", {"GroupName": "coach"}, {"Users": []})
+    pilot.users.add_client_error("list_users_in_group", "ResourceNotFoundException")
+
+    assert tub_users("list", "--env", "dev").exit_code == ExitCode.RETRIEVAL_FAILURE
+
+
 # --------------------------------------------------------------------------------------------
-# reset, disable, enable, remove, email-second-factor
+# reset, disable, enable, cutting, email-second-factor (remove is in test_tub_cutting.py)
 # --------------------------------------------------------------------------------------------
 
 
@@ -398,34 +419,29 @@ def test_enable_enables(pilot: StubbedPilot) -> None:
     pilot.assert_done()
 
 
-def test_remove_signs_out_everywhere_then_deletes(pilot: StubbedPilot) -> None:
-    pilot.expect_account("debater.one")
-    pilot.expect("admin_user_global_sign_out", {"Username": "debater.one"})
-    pilot.expect("admin_delete_user", {"Username": "debater.one"})
-    pilot.expect_audit()
-
-    result = tub_users("remove", "debater.one", "--env", "dev")
-
-    assert result.exit_code == ExitCode.OK, result.output
-    assert pilot.audit_records()[0]["action"] == "account-removed"
-    pilot.assert_done()
-
-
 @pytest.mark.parametrize(
-    ("flag", "operation", "action"),
+    ("command", "flag", "operation", "action"),
     [
-        ("--allow", "admin_add_user_to_group", "email-second-factor-allowed"),
-        ("--withdraw", "admin_remove_user_from_group", "email-second-factor-withdrawn"),
+        ("email-second-factor", "--allow", "admin_add_user_to_group", "email-second-factor-allowed"),
+        (
+            "email-second-factor",
+            "--withdraw",
+            "admin_remove_user_from_group",
+            "email-second-factor-withdrawn",
+        ),
+        ("cutting", "on", "admin_add_user_to_group", "card-cutting-allowed"),
+        ("cutting", "off", "admin_remove_user_from_group", "card-cutting-withdrawn"),
     ],
 )
-def test_email_second_factor_puts_the_account_in_or_out_of_the_group(
-    pilot: StubbedPilot, flag: str, operation: str, action: str
+def test_email_second_factor_and_cutting_put_the_account_in_or_out_of_their_group(
+    pilot: StubbedPilot, command: str, flag: str, operation: str, action: str
 ) -> None:
+    group = "card-cutting" if command == "cutting" else command
     pilot.expect_account("debater.two")
-    pilot.expect(operation, {"Username": "debater.two", "GroupName": "email-second-factor"})
+    pilot.expect(operation, {"Username": "debater.two", "GroupName": group})
     pilot.expect_audit()
 
-    result = tub_users("email-second-factor", "debater.two", flag, "--env", "dev")
+    result = tub_users(command, "debater.two", flag, "--env", "dev")
 
     assert result.exit_code == ExitCode.OK, result.output
     assert pilot.audit_records()[0]["action"] == action
@@ -434,11 +450,11 @@ def test_email_second_factor_puts_the_account_in_or_out_of_the_group(
 
 @pytest.mark.parametrize(
     "command",
-    [["disable"], ["enable"], ["remove"], ["email-second-factor", "--allow"], ["list"]],
+    [["disable"], ["enable"], ["cutting", "on"], ["email-second-factor", "--allow"], ["list"]],
 )
 def test_no_other_command_shows_a_password(pilot: StubbedPilot, command: list[str]) -> None:
     if command == ["list"]:
-        for group in ("coach", "student", "email-second-factor"):
+        for group in ("coach", "student", "email-second-factor", "card-cutting"):
             pilot.expect("list_users_in_group", {"GroupName": group}, {"Users": []})
         pilot.expect("list_users", {"AttributesToGet": ["sub"]}, {"Users": []})
         pilot.expect_audit()
@@ -448,7 +464,7 @@ def test_no_other_command_shows_a_password(pilot: StubbedPilot, command: list[st
         follow_on = {
             "disable": [("admin_user_global_sign_out", {}), ("admin_disable_user", {})],
             "enable": [("admin_enable_user", {})],
-            "remove": [("admin_user_global_sign_out", {}), ("admin_delete_user", {})],
+            "cutting": [("admin_add_user_to_group", {"GroupName": "card-cutting"})],
             "email-second-factor": [("admin_add_user_to_group", {"GroupName": "email-second-factor"})],
         }[command[0]]
         for operation, extra in follow_on:
@@ -459,6 +475,28 @@ def test_no_other_command_shows_a_password(pilot: StubbedPilot, command: list[st
     assert result.exit_code == ExitCode.OK, result.output
     assert passwords_in(result.output) == []
     pilot.assert_done()
+
+
+@pytest.mark.parametrize("given", ["on", "off"])
+def test_before_the_apply_giving_cutting_says_what_comes_first(pilot: StubbedPilot, given: str) -> None:
+    pilot.expect_account("debater.one")
+    operation = "admin_add_user_to_group" if given == "on" else "admin_remove_user_from_group"
+    pilot.users.add_client_error(operation, "ResourceNotFoundException")
+
+    result = tub_users("cutting", "debater.one", given, "--env", "dev", json_output=True)
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE
+    assert "apply" in json.loads(result.stdout)["error"]["hint"]
+    assert pilot.audit_records() == []
+
+
+def test_before_the_apply_an_account_added_with_cutting_is_not_made(pilot: StubbedPilot) -> None:
+    pilot.users.add_client_error("list_users_in_group", "ResourceNotFoundException")
+
+    result = tub_users("add", "debater.two", "--cutting", "--env", "dev")
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE
+    assert [operation for operation, _ in pilot.sent] == ["ListUsersInGroup"]
 
 
 def test_an_account_that_does_not_exist_is_reported(pilot: StubbedPilot) -> None:
@@ -503,7 +541,16 @@ NOT_USERNAMES = [
 
 @pytest.mark.parametrize("username", NOT_USERNAMES)
 @pytest.mark.parametrize(
-    "command", [["add"], ["reset"], ["disable"], ["enable"], ["remove"], ["email-second-factor", "--allow"]]
+    "command",
+    [
+        ["add"],
+        ["reset"],
+        ["disable"],
+        ["enable"],
+        ["remove"],
+        ["cutting", "on"],
+        ["email-second-factor", "--allow"],
+    ],
 )
 def test_a_name_that_is_not_a_username_is_refused_before_the_pool_is_asked(
     pilot: StubbedPilot, username: str, command: list[str]

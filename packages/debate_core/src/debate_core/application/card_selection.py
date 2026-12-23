@@ -137,7 +137,7 @@ anything else reads it. 2.0.0 comes from 1.1.0: its answer is snapped, merged an
 and its share is not checked, which stays 1.3.x's.
 """
 
-MARKUP_SENTENCE_RULES: Final[Mapping[str, str]] = {"2.0.0": "1"}
+MARKUP_SENTENCE_RULES: Final[Mapping[str, str]] = {"2.0.0": "1", "2.1.0": "1"}
 """The sentence rule (:data:`~debate_core.evidence.sentences.SENTENCE_RULE_VERSION`) each labelled
 `card.markup` version is shown with. Which sentence a number means is part of the prompt's contract, so a
 changed rule needs a new version here (the PM's ruling Q1 of 2026-12-22)."""

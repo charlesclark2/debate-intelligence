@@ -582,12 +582,12 @@ def test_every_labelled_markup_version_is_bound_to_a_sentence_rule_this_checkout
         if registry.get("card.markup", version).schema is LabelledMarkup
     ]
 
-    assert versions == ["2.0.0"]
-    assert MARKUP_SENTENCE_RULES == {"2.0.0": "1"}
+    assert versions == ["2.0.0", "2.1.0"]
+    assert MARKUP_SENTENCE_RULES == {"2.0.0": "1", "2.1.0": "1"}
     assert {MARKUP_SENTENCE_RULES[version] for version in versions} == {SENTENCE_RULE_VERSION}
 
 
-@pytest.mark.parametrize("version", ["2.0.1", "2.1.0", "3.0.0"])
+@pytest.mark.parametrize("version", ["2.0.1", "2.2.0", "3.0.0"])
 def test_a_later_version_with_no_sentence_rule_is_refused_before_any_call(
     registry: PromptRegistry, version: str
 ) -> None:

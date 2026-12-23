@@ -144,9 +144,15 @@ None to close this task. On a machine whose dev catalog is not filled, run `crs 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-23
 
-**Notes:**
+**Notes:** Reviewed from the report. Both criteria pass, ac1 by the operator's run of 2026-12-22 recorded in `v1-e07-t36`'s report. The task closes complete.
+
+* **CRS is on in dev only,** pinned by the committed-profiles test, shown failing first. Prod's change is a comment.
+* **The cost to a search is accepted:** only the military AI topic asks CRS, it adds at most about 9 seconds, and a first search after a refresh is often partial. `v1-e07-t37` takes the last one.
+* **The second changed test is accepted.** `doctor --providers` lists every enabled provider.
+* **The full test set is left to CI,** which must be green before the merge.
+* **The PM adds to `v1-e07-t37`:** the README lines and the container docstring that still say no profile enables `crs`, and the missing-catalog reason that tells a user with a key to get one.

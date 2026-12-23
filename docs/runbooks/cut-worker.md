@@ -15,7 +15,13 @@ The cut worker is the function that cuts one card for a student's request on the
 Module: [`infrastructure/modules/tub_cut`](../../infrastructure/modules/tub_cut/README.md). Every step is
 an operator's: CI has no AWS credentials, and an agent session never plans, applies or deploys.
 
-No student can start a cut after this runbook. The `/cut` route stays closed until `v1-e42-t03`.
+No student can start a cut after this runbook. The `/cut` route stays closed until
+[`v1-e42-t09`](../../plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml) is
+applied, and the coach's switch is off until it is set.
+
+**Deploy the worker again before cutting is ever turned on**, from a build that has `v1-e42-t03`
+([A new image, later](#a-new-image-later)). An older image does not read the switch, and it never gives back what
+a job did not spend, so every cut would count at $0.75.
 
 ## What this builds
 

@@ -17,6 +17,7 @@ from fastapi.routing import APIRoute
 import debate_api.container as container
 from debate_api.access import Access, RouteAccess
 from debate_api.app import PRIVATE_NO_STORE, create_app
+from debate_api.cookies import SESSION_COOKIE, session_payload
 from debate_api.cutting import Cutting, may_cut
 from debate_api.routes import ROUTE_ACCESS
 from debate_api.state import PilotServices
@@ -412,6 +413,26 @@ def test_a_web_cut_given_or_taken_away_takes_effect_within_five_minutes(cutting:
     assert finds_the_page()
     groups.discard("card-cutting")
     assert not finds_the_page()
+
+
+@pytest.mark.parametrize("granted", [True, False])
+def test_a_sign_in_finds_whether_the_account_was_given_web_cuts(world: Any, granted: bool) -> None:
+    world.login.add_account("debater.one", "student", *(["card-cutting"] if granted else []))
+
+    world.sign_in("debater.one")
+
+    assert world.session_cookie().card_cutting is granted
+
+
+def test_a_session_from_before_web_cuts_stays_signed_in_without_them(world: Any) -> None:
+    session = world.signed_in_student()
+    older = {name: value for name, value in session_payload(session).items() if name != "card_cutting"}
+    world.browser.cookies.set(
+        SESSION_COOKIE, world.sealer.seal(SESSION_COOKIE, older), domain="tub.example.test"
+    )
+
+    assert world.browser.get("/account").status_code == 200
+    assert not world.session_cookie().card_cutting
 
 
 @pytest.mark.parametrize("without", ["csrf", "origin"])

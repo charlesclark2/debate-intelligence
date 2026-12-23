@@ -6,11 +6,21 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t03-spend-caps-and-rate-limits.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t03-spend-caps-and-rate-limits.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t03-spend-caps-and-rate-limits` |
-| Session status | IN PROGRESS: proposal written, waiting for the PM's rulings <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+The money rules for web cuts are built, in code only: no Terraform, no committed budget change, no permission.
+A new cut is written in one DynamoDB transaction with its $0.75 reservation, or not at all. Its end settles it
+in one more. The hourly limit, one cut at a time, the caps and the coach's switch all refuse before the worker
+starts, and the worker reads the switch again before it begins and before each article.
+
+**Cutting stays closed.** The routes exist only on a function that is given three settings, and no function has
+them until `v1-e42-t09` is applied. A test runs the function's own startup code in that state: the coach and a
+granted student both get "no such page", while the home, search, account, landscape and health pages still answer.
+
+**Look at first:** [what `v1-e42-t09` inherits](#follow-up-work), above all that the cut worker must be deployed
+again before cutting is ever turned on. The image from `v1-e42-t08` does not read the switch and never settles.
 
 ## Proposal
 
@@ -204,13 +214,33 @@ tub's new code is not deployed.
     accounts guide), `docs/adr` (the rulings), `tests/smoke` (`test_cli_smoke.py` pins the old budgets), and
     `plan_specs` for the split. **Recommend all.**
 
+## PM rulings, 2026-12-23
+
+A on questions 1 to 9 and all of question 10, with these conditions.
+
+| Ruling | Where it is now |
+|---|---|
+| 1. Split. `v1-e42-t09` (P2) depends on this task and `v1-e42-t08`; `v1-e42-t04` depends on both. The wait for Saturday's promotion moves to `t09`. A test shows nobody reaches a cut route before `t09` is applied, and nothing else errors | Specs amended; `test_before_its_settings_are_deployed_nobody_reaches_a_web_cut_and_every_other_page_works` |
+| 2. A cut is given back only when its start definitely failed. An unclear answer keeps the $0.75. A late worker for a closed job does nothing. A settled job counts at its actual cost even if its `cut-finished` record failed | Built; ADR-0021 (2) |
+| 3. `ConditionCheckItem`, on the job table only | `t09`; ADR-0021 (1) |
+| 4. A clock hour. A mistake in the form alone does not count; anything that reaches the link check does. Times are Chicago's | Built; ADR-0021 (4) |
+| 5. The coach's web cuts have a student's limits and need no grant | Built; ADR-0021 (3) |
+| 6. `usage` shows usernames, looked up live and kept nowhere; an id for a removed account; the figures print if the lookup fails | `t09`; ADR-0021 (2). The figures are built here |
+| 7. Removal during a running cut says it is not finished and gives the command to run again; no sign-in or cut in between | `t09`; ADR-0021 (1). The store can already hold an account's place with no job in it |
+| 8. `TubAccounts` limited by key, with a permitted and a refused read shown in dev | `t09`, as its ac8 |
+| 9. The command line's budgets drop with `t09` | `t09`, ac4 |
+| 10. All the packages | Both specs |
+
+**Where each criterion went:** ac1, ac2 and ac6 stay here. ac3, ac4, ac5 and ac7 are `v1-e42-t09`'s, under the
+same ids.
+
 ## Plan nodes
 
 <!-- One row per Plan graph node, in the order they were completed. -->
 
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `spend-caps-and-rate-limits` | Done | Its test command passes, run in two halves |
 
 ## Acceptance criteria
 
@@ -218,33 +248,99 @@ tub's new code is not deployed.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: a job past a cap is refused before any call, two racing jobs included | PASS | `test_a_cut_job_that_would_pass_a_cap_is_not_written` (both stores), `test_a_web_cut_past_a_cap_is_refused_before_the_worker_starts`, `test_two_web_cut_submissions_at_once_reserve_what_is_left_once` |
+| ac2: rate limits refuse before any call; the switch stops new jobs | PASS | `test_a_web_cut_is_asked_for_six_times_an_hour_and_only_a_forms_own_mistake_is_free`, `test_a_web_cut_is_refused_while_the_students_last_one_runs_and_not_once_it_is_dead`, `test_a_web_cut_is_refused_while_the_coach_has_cutting_off`, and two in the worker's tests |
+| ac6: no `cut-finished`, or an unknown cost, counts at $0.75 in the caps and in usage | PASS | `test_a_cut_job_is_settled_at_what_it_cost_or_keeps_its_reservation` (both stores), `test_web_cut_usage_counts_a_dead_job_and_an_unknown_cost_at_the_whole_reservation` |
+| Node: cap tests pass | PASS | The node's `pytest … -k "cut_job or web_cut"`: `debate_core` 196 passed; `debate_api` and `debate_workers` 176 passed, before the last three test cases were added |
+
+**The backstop in ac1.** The web's team caps ($2 and $10 in dev, $3 and $30 in prod) are what a web cut is held
+to. That they and the command line's budgets add up to $10 and $100 is ac4, and becomes true with `v1-e42-t09`.
+
+**The race** is two threads, each a whole submission through the service, against the DynamoDB stand-in (moto).
+Both finish every read before either sends its transaction. moto does not isolate transactions, so the test
+sends each one whole, as DynamoDB does. It has two cases: two students for the team's last dollars, and one
+student in two tabs.
+
+### Shown failing first
+
+The tests were written after the code, then run against temporary versions of it, each restored from its commit.
+
+| Version | Result |
+|---|---|
+| Refuses, settles and checks nothing; every account may cut; the routes always open | 48 of 178 `debate_core` tests failed; 15 of 82 route tests failed |
+| Reads the caps first, then writes without a condition | 6 failed, with both race cases: both submissions got through |
+| An unknown cost settles at $0 | 4 test groups failed |
+| A mistake in the form counts toward the hour | 1 failed |
+| A bad link does not count | 1 failed |
+| A cut is given back though its $0 record failed | 1 failed |
+| A job whose place was taken never settles | 1 failed |
+| The time shown is UTC | 1 failed |
+| A late worker may claim a closed job | 5 failed |
+| A job whose worker never came blocks its student for 27 minutes, not 11 | 1 failed |
+
+### Other checks
+
+| Check | Result |
+|---|---|
+| The other test files that load what changed (sign-in, sessions, cookies, container, images, accounts, import contracts, thin handlers) | 657, 235 and 112 passed, in three runs |
+| `ruff format`, `ruff check` | Clean |
+| `pyright` over every configured path, in two halves | 0 errors |
+| `lint-imports` | 24 kept, 0 broken |
+| `scripts/check_thin_handlers.py` | OK, 81 handlers |
+| `scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | OK |
+
+**Left to the pull request's CI:** the affected set, as the brief says, and `tests/smoke`. No Terraform check was
+run, because no Terraform changed. No model, AWS or network call was made.
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+| Where | Why |
+|---|---|
+| `debate_core/application/cut_jobs/spending.py`, `usage.py` (new) | The caps, the reservation, the settlement, each refusal and its message; the figures `usage` will print |
+| `debate_core/application/cut_jobs/service.py`, `record.py` | The order of refusals, a worker that did not start, the sentence and link rules |
+| `debate_core/application/cut_jobs/runner.py`, `limits.py` | The worker's switch checks |
+| `debate_core/application/ports/cut_jobs.py`, `integrations/cut_jobs` | The store's transactions, tallies and switch; a start sent once, and only a definite failure called one |
+| `debate_core/application/tub` (`identity`, `sessions`, `sign_in`) | Whether an account is in `card-cutting`, read with its other groups |
+| `debate_api` (`configuration`, `container`, `cutting`, `cookies`, and docstrings) | The three optional settings, who may cut, and the refusals' answers |
+| `debate_core/testing`, and the tests of three packages | The in-memory store, the shared store contract, and the tests above |
+| `docs/adr`, `docs/runbooks/cut-worker.md`, `plan_specs/v1/e42…` | The rulings, and the split |
 
 ## Deviations from the spec
 
-None.
+- **The tests came after the code**, and were shown failing against versions with the rules taken out, as above.
+- **The specs were changed as ruled:** `t03`, `t04`, `epic.yaml`, and `t09`, which is new.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+- **A setting that is missing closes cutting and stops nothing else.** With one or two of the three, the function
+  starts, logs which is missing, and has no cut route.
+- **An unreadable switch is off** in the worker: it spends nothing more. A job stopped before it began gives the
+  cut back; one stopped between articles counts at what it spent.
+- **A start is sent once.** AWS's client would otherwise retry, and a refused second try could hide a first that
+  was accepted.
+- **A job that is never picked up** stops blocking its student after 11 minutes, and one whose worker died 16
+  minutes after it started. Its $0.75 stays.
+- **A cut that could not be audited** is not started and is given back, as in `v1-e42-t02`. The worker was never
+  asked, so this is a definite failure to start. If AWS kept that `cut-requested` record but its answer was lost,
+  the log would show a request with no finish that counts at $0.
+- **A new grant** reaches a signed-in student within five minutes. A session from before this change stays signed
+  in, without cutting.
+- **The same click sent twice** answers with the same job before anything else is checked, so it never counts twice.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+None. This may merge once it is accepted, outside a promotion hold. It needs no apply and no deploy.
 
-None.
+`origin/dev` has moved since this branch was made, so expect `scripts/task sync` first.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+- **`v1-e42-t09`: deploy the cut worker again before cutting is ever turned on.** The image from `v1-e42-t08`
+  ignores the switch and never settles, so every cut would count at $0.75. The runbook now says so.
+- **`v1-e42-t09`: the tub's role needs `dynamodb:ConditionCheckItem`** before a submission can succeed. Without it
+  AWS refuses the whole transaction, so no job is made and no worker starts.
+- **`v1-e42-t04`'s packages leave out `debate_core`.** "You have 3 cuts left today", the list of recent jobs and a
+  student's delete all need code there. The PM may want to add it before that task starts.
 
 ## PM review
 

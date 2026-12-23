@@ -138,7 +138,17 @@ deletes with the code that uses them, in `v1-e42-t04`, and not before.
 *Amended by the PM, 2026-12-22 (ruling 4 on the same proposal).* The job table has one index, on `owner` and
 `created_at`, that holds keys only. The tub's role may query that index and not the table. `tub users remove`
 finds an account's jobs through the same index, but it runs as the coach's `TubAccounts` permission set, which
-`v1-e42-t03` extends.
+`v1-e42-t09` extends.
+
+*Amended by the PM, 2026-12-23 (`v1-e42-t03`'s proposal, rulings 3 and 8).* The tub's role also gains
+`dynamodb:ConditionCheckItem` on the job table and nowhere else, because the submission's transaction checks
+the coach's switch without writing it. It gains no delete. `TubAccounts` is limited to the keys its commands
+use, so the coach's credentials can read the switch and the tallies but no sentence, and can change no tally.
+Both are `v1-e42-t09`'s Terraform.
+
+*Added by the PM, 2026-12-23 (ruling 7 on the same proposal).* `tub users remove` on an account whose cut is
+running signs the account out, keeps it from signing in or asking for another cut, and says plainly that the
+removal is not finished, with the exact command to run again once the cut must be over (27 minutes at most).
 
 **Lambda's current maximum timeout is 1,800 s,** not the 900 s the task's spec assumed. 900 s is kept,
 because a student should not wait longer than that for one card.
@@ -193,11 +203,26 @@ about $1, enough for one job, and the $3 day already limits a runaway.
 A job that fails before any model call (a dead link, a paywall) gives the cut back. One that fails after
 a call counts.
 
+*Added by the PM, 2026-12-23 (`v1-e42-t03`'s proposal, ruling 2).* **A worker that did not start** gives the cut
+back only when the start definitely failed: AWS refused the request, or no connection was made. The job is
+then closed with a `cut-finished` record of $0, and a worker that turns up for it does nothing. If the answer
+is unclear, such as a timeout, the job keeps its $0.75, because a worker may be running it. If the $0 record
+cannot be written, the job keeps its $0.75 too. A job that ran and settled counts at its actual cost even if
+its `cut-finished` record could not be written.
+
+**Where the counts live.** The job table holds one tally an account a day, one for the team a day and one for
+the team a month, under keys of their own. A tally counts what ended jobs cost and the whole $0.75 of every
+other job, so a job that dies needs nothing to notice it. The dollars and counts are kept 400 days, as (5) says.
+
 **The coach's switch** is one item in the job table, set with `tub cutting on|off` and shown by
 `tub cutting status`. The submission's transaction checks it, and the worker checks it again before it
 starts and before each article. Switching off therefore stops new jobs at once, and a running job ends
 before its next article. If the switch is missing, cutting is off. `tub cutting usage` prints jobs and
 dollars per day and per account. It cannot print a sentence, because it does not read one.
+
+*Amended by the PM, 2026-12-23 (ruling 6 on the same proposal).* `usage` also shows each account's username,
+looked up when the command runs and stored and logged nowhere. A removed account shows its id, and if the
+lookup fails the figures still print.
 
 ### (3) Who may cut: a Cognito group the coach grants
 
@@ -211,7 +236,9 @@ dollars per day and per account. It cannot print a sentence, because it does not
 4. **Without the group,** the navigation shows no Cut a card link, and every cutting route answers 404.
    The check is an access level on the route, beside the existing ones, so the authorization matrix
    covers it.
-5. **The coach needs no grant** and counts against the team's caps.
+5. **The coach needs no grant** and has a student's limits: the same cuts and dollars a day, one at a time,
+   six submissions an hour, and the team's caps. *(Amended by the PM, 2026-12-23, ruling 5 on `v1-e42-t03`'s
+   proposal.)*
 
 ### (4) Limits against abuse
 
@@ -220,12 +247,17 @@ All of these are checked before any model call, and the first five before a job 
 | Limit | Value |
 |---|---|
 | Jobs running per student | 1 |
-| Submissions per student per hour | 6, refused ones included |
-| Sentence | One line, 15 to 300 characters |
+| Submissions per student per clock hour | 6, refused ones included, except one refused only for its form |
+| Sentence | One line, 15 to 300 characters. More than one line is refused, not joined |
 | Link | `http` or `https`, at most 2,048 characters, the standard ports only, no user name or password in it |
 | Hosts refused by name | OpenCaselist, OpenEv, Tabroom and the team's own hosts |
 | Where a link may lead | Public internet addresses only, checked at every redirect |
 | Article | The existing robots, paywall and redirect rules, and a 5 MB download limit (the CLI's is 25 MB) |
+
+*Amended by the PM, 2026-12-23 (ruling 4 on `v1-e42-t03`'s proposal).* The hour is the clock's, so a refusal can
+say "Try again at 3:00 PM", in Chicago's time. Up to twelve submissions can then fall around the turn of an
+hour; the daily caps still hold. A submission refused only for its form (its length, more than one line, a
+missing field) does not count. Anything that gets as far as the link's check counts, whatever becomes of it.
 
 **The address check is new work.** Today's fetcher refuses `localhost` and private addresses written as
 numbers, but it does not look up what a *name* resolves to. On the coach's Mac that is a small risk. In a
@@ -504,3 +536,11 @@ changed in three places, each marked where it stands: how many articles a job ma
 happens to a model call at minute 14, and two rows of the permission table with one added. The worker's
 AWS half became its own task,
 [`v1-e42-t08`](../../plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml).
+
+On 2026-12-23 the PM ruled on `v1-e42-t03`'s proposal
+([its report](../session-reports/v1-e42-t03-spend-caps-and-rate-limits.md#pm-rulings-2026-12-23)). This
+record changed where a worker does not start, in the hour's submissions, in the coach's own limits, in the
+two roles' permissions, in what `usage` shows and in removing an account. The task became two. `v1-e42-t03` is
+the rules in code. [`v1-e42-t09`](../../plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml)
+is the coach's commands, the group, the permissions, the function's settings and the command line's lower
+budgets. Until `v1-e42-t09` is applied no cutting route exists.

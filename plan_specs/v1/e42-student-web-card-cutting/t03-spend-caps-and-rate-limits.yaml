@@ -110,7 +110,7 @@ spec:
         count at the full $0.75 against every cap and in the usage report, by tests shown
         failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

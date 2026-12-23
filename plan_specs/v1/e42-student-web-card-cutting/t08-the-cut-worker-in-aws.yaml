@@ -108,7 +108,7 @@ spec:
         when the Query is missing, names the table, index/* or a wildcard, or is given to
         the worker.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

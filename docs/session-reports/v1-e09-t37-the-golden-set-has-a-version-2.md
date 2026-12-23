@@ -331,9 +331,9 @@ By the PM's rule for this task, only the test files for the changed code were ru
 **Left to the pull request's CI:** `scripts/affected_tests.py` chooses 316 of 909 test files for this branch, and 250 of
 them were not run here. No application code under `packages/` changed. They are:
 
-* 51 in `tests/scripts`, 35 in `tests/smoke`, and 13 in `tests/architecture`, `tests/cli`, `tests/fixtures`,
+* 51 in `tests/scripts`, 35 in `tests/smoke`, and 15 in `tests/architecture`, `tests/cli`, `tests/fixtures`,
   `tests/infrastructure` and `tests/integration`;
-* 56 in `packages/debate_cli/tests`, 90 in `packages/debate_core/tests` and 5 in `packages/debate_workers/tests`.
+* 56 in `packages/debate_cli/tests`, 88 in `packages/debate_core/tests` and 5 in `packages/debate_workers/tests`.
 
 CI must be green before the merge.
 

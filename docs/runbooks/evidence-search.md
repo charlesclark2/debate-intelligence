@@ -2698,18 +2698,35 @@ tub_keys_plan_holds() {
   tub_keys_terraform show -json "$TUB_PLAN" | jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | .change as $c | "\($c.actions | join("+")) \(.address): \([($c.after // {}) | keys[] | select(($c.before // {})[.] != $c.after[.]) | if . == "value_wo_version" then "\(.) \(($c.before // {})[.]) to \($c.after[.])" else . end] | join(", "))"'
 }
 
+tub_keys_interrupted() {
+  exec >&2
+  trap '' INT TERM HUP
+  if [ -n "$TUB_RUN_NOW" ]; then echo "STOP: interrupted, and the keys may be gone. Run now: ${TUB_RUN_NOW}"; else echo "STOP: interrupted. Nothing has changed."; fi
+  exit 130
+}
+
+tub_keys_plan_ends() {
+  trap '' INT TERM HUP
+  [ "$TUB_PLAN_IS_OK" = yes ] && return 0
+  rm -f "${TUB_ROOT}/${TUB_PLAN}"
+  echo "No saved plan is kept." >&2
+}
+
 tub_keys_plan() (
   tub_keys_setup "$1" || exit 1
+  TUB_RUN_NOW=""
+  TUB_PLAN_IS_OK=no
+  trap tub_keys_plan_ends EXIT
+  trap tub_keys_interrupted INT TERM HUP
   if [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' "${TUB_ROOT}/owner.auto.tfvars")" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the tub's two lines"; exit 1; fi
   rm -f "${TUB_ROOT}/${TUB_PLAN}"
   tub_keys_terraform init -input=false > /dev/null || exit 1
-  if ! tub_keys_terraform plan -input=false -no-color "-out=${TUB_PLAN}" > "/tmp/cookie-keys-${TUB_ENV}-plan.txt"; then rm -f "${TUB_ROOT}/${TUB_PLAN}"; echo "STOP: the plan failed"; exit 1; fi
+  if ! tub_keys_terraform plan -input=false -no-color "-out=${TUB_PLAN}" > "/tmp/cookie-keys-${TUB_ENV}-plan.txt"; then echo "STOP: the plan failed"; exit 1; fi
   grep -E '^(Plan:|No changes)' "/tmp/cookie-keys-${TUB_ENV}-plan.txt"
   held=$(tub_keys_plan_holds) || held="the saved plan could not be read"
   echo "$held"
-  if [ "$held" = "$TUB_MIGRATION" ]; then echo "OK: the plan moves the cookie keys' parameter and does nothing else. Send the PM these lines."; exit 0; fi
-  rm -f "${TUB_ROOT}/${TUB_PLAN}"
-  if [ -z "$held" ]; then echo "STOP: nothing to change. The parameter has moved already."; else echo "STOP: the plan is not the migration alone. It is deleted. Send the PM these lines."; fi
+  if [ "$held" = "$TUB_MIGRATION" ]; then trap '' INT TERM HUP; TUB_PLAN_IS_OK=yes; echo "OK: the plan moves the cookie keys' parameter and does nothing else. Send the PM these lines."; exit 0; fi
+  if [ -z "$held" ]; then echo "STOP: nothing to change. The parameter has moved already."; else echo "STOP: the plan is not the migration alone. Send the PM these lines."; fi
   exit 1
 )
 
@@ -2759,12 +2776,15 @@ tub_keys_replace_by_image() {
 tub_keys_describe() { tub_keys_admin lambda update-function-configuration --function-name "$TUB_NAME" --description "$1" > /dev/null; }
 
 tub_keys_description_back() {
+  exec >&2
+  trap '' INT TERM HUP
   for attempt in 1 2 3 4 5; do
     tub_keys_admin lambda wait function-updated --function-name "$TUB_NAME"
     if tub_keys_describe "$TUB_WAS" && [ "$(tub_keys_admin lambda get-function-configuration --function-name "$TUB_NAME" --query Description --output text)" = "$TUB_WAS" ]; then echo "The function's description is back as it was."; return 0; fi
     sleep 5
   done
-  echo "STOP: the function's description still ends '(new cookie keys)'. Tell the PM."
+  echo "STOP: the function's description could not be put back, and may still end '(new cookie keys)'."
+  return 1
 }
 
 tub_keys_replace_by_description() {
@@ -2772,11 +2792,16 @@ tub_keys_replace_by_description() {
   TUB_WAS="${TUB_WAS% (new cookie keys)}"
   TUB_ASKED_AT=$(date +%s)
   (
-    trap tub_keys_description_back EXIT
+    trap 'tub_keys_description_back || exit 3' EXIT
     trap 'exit 130' INT TERM HUP
     tub_keys_describe "${TUB_WAS} (new cookie keys)" && tub_keys_admin lambda wait function-updated --function-name "$TUB_NAME"
     exit $?
-  ) || return 1
+  )
+  case $? in
+    0) ;;
+    3) TUB_DESCRIPTION_IS_BACK=no ;;
+    *) return 1 ;;
+  esac
   tub_keys_admin lambda wait function-updated --function-name "$TUB_NAME"
 }
 
@@ -2831,6 +2856,7 @@ sys.exit(0 if new else 1)
 
 tub_keys_finish() {
   tub_keys_write || { echo "STOP: the new keys were not stored. Run now: tub_keys_resume ${TUB_ENV}"; return 1; }
+  TUB_DESCRIPTION_IS_BACK=yes
   "tub_keys_replace_by_$1" || { echo "STOP: the environments were not replaced. Run now: tub_keys_resume ${TUB_ENV}"; return 1; }
   now=$(tub_keys_deployer lambda get-function --function-name "$TUB_NAME" --query '[Configuration.LastUpdateStatus, Code.ResolvedImageUri]' --output text)
   [ "$now" = "$(printf 'Successful\t%s' "$TUB_IMAGE")" ] || { echo "STOP: the function's update is not Successful, or its image is not the one it ran. Tell the PM."; return 1; }
@@ -2845,19 +2871,28 @@ tub_keys_finish() {
   tub_keys_old_cookie_is_refused || wrong=1
   tub_keys_environments_are_new || wrong=1
   tub_keys_are_new || wrong=1
+  [ "$TUB_DESCRIPTION_IS_BACK" = yes ] || wrong=1
   if [ "$wrong" = 0 ]; then echo "Finished: go on to the browser check."; else echo "STOP: read the STOP lines above, and tell the PM."; return 1; fi
+}
+
+tub_keys_sitting_ends() {
+  trap '' INT TERM HUP
+  rm -rf "$TUB_KEPT" "${TUB_ROOT}/${TUB_PLAN}"
+  echo "The saved plan is deleted." >&2
 }
 
 tub_keys_sitting() (
   tub_keys_setup "$1" || exit 1
+  TUB_RUN_NOW=""
   if ! test -f "${TUB_ROOT}/${TUB_PLAN}"; then echo "STOP: there is no saved plan. Plan first, and have the PM read it."; exit 1; fi
   TUB_KEPT=$(mktemp -d) || exit 1
-  trap 'rm -rf "$TUB_KEPT" "${TUB_ROOT}/${TUB_PLAN}"; echo "The saved plan is deleted."' EXIT
-  trap 'exit 130' INT TERM HUP
+  trap tub_keys_sitting_ends EXIT
+  trap tub_keys_interrupted INT TERM HUP
   echo "This signs everyone out of ${TUB_ORIGIN}."
   if [ "$(tub_keys_plan_holds)" != "$TUB_MIGRATION" ]; then echo "STOP: the saved plan is not the migration alone. Nothing has changed."; exit 1; fi
   tub_keys_can_replace image || { echo "Nothing has changed."; exit 1; }
   tub_keys_take_cookie || { echo "STOP: the tub did not answer the old-cookie check. Nothing has changed."; exit 1; }
+  TUB_RUN_NOW="tub_keys_resume ${TUB_ENV}"
   if ! tub_keys_terraform apply -input=false "$TUB_PLAN"; then
     case "$(tub_keys_admin ssm get-parameter --name "$TUB_PARAMETER" --with-decryption --query "contains(Parameter.Value, 'placeholder')" --output text)" in
       False) echo "STOP: the apply failed, and the old keys are still in place. Nobody is signed out. Plan again." ;;
@@ -2876,8 +2911,9 @@ tub_keys_resume() (
     *) echo "STOP: say nothing more, or description"; exit 1 ;;
   esac
   TUB_KEPT=$(mktemp -d) || exit 1
+  TUB_RUN_NOW="tub_keys_resume ${TUB_ENV}${2:+ $2}"
   trap 'rm -rf "$TUB_KEPT"' EXIT
-  trap 'exit 130' INT TERM HUP
+  trap tub_keys_interrupted INT TERM HUP
   echo "This writes two more new keys, and signs everyone out of ${TUB_ORIGIN}."
   tub_keys_can_replace "$method" || exit 1
   tub_keys_take_cookie || TUB_TAKEN_AT=0
@@ -2952,8 +2988,9 @@ OK: the plan moves the cookie keys' parameter and does nothing else. Send the PM
 **Send the PM those lines, and wait for the PM's word.** Any other plan ends in `STOP`, and the block
 deletes it. `17 to add` means the cut worker is not applied: its two applies come first.
 
-The saved plan holds the old keys. Only your user can read it, and the sitting deletes it. If the sitting is
-put off to another day, delete it with `rm "$WT/infrastructure/envs/dev/cookie-keys.tfplan"` and plan again.
+The saved plan holds the old keys. Only your user can read it, and the sitting deletes it. A plan block that
+ends without its `OK` line, Ctrl-C included, keeps no saved plan. If the sitting is put off to another day,
+delete it with `rm "$WT/infrastructure/envs/dev/cookie-keys.tfplan"` and plan again.
 
 **The sitting.** Before it, sign in on `https://tub.dev.wfbdebate.com/` in a normal window and leave that
 tab open for the browser check. Tell the PM that dev is about to be signed out.
@@ -2998,8 +3035,8 @@ cd "$WT"
 tub_keys_state dev
 ```
 Success looks like `OK: the current state holds none of the 4 keys the parameter has ever held.` The count
-grows by two each time keys are stored. A `STOP` right after an apply that failed means Terraform did not
-save its new state: tell the PM, and do the plan and the sitting again.
+grows by two each time keys are stored. A `STOP` right after an apply that failed or was interrupted means
+Terraform did not save its new state: tell the PM, and do the plan and the sitting again.
 
 **The old saved plans.** Older state versions and saved plans hold the keys that are now dead. **No state
 version is deleted**: the state bucket keeps superseded versions for 90 days, and then removes them itself.
@@ -3030,9 +3067,11 @@ The last `STOP` line says which of these it is.
 
 | What stopped | Where things are | What to do |
 |---|---|---|
-| Before the apply (`Nothing has changed.`) | The old keys work, nobody is signed out | Fix what it names, then plan again |
+| Before the apply (`Nothing has changed.`), Ctrl-C included | The old keys work, nobody is signed out | Fix what it names, then plan again |
 | The apply, `the old keys are still in place` | The same | Plan again |
 | The apply, `the keys may be gone`, or anything until `healthz` answers | New environments may not start | The resume block, now |
+| `interrupted, and the keys may be gone`: Ctrl-C once the apply had started | The placeholder may be live, or the new keys may be stored and not in use everywhere | The command the line names, now |
+| The terminal closed during the sitting, so there is no last line | The same | In a new terminal, paste [the functions](#the-functions-the-blocks-use) again, then the resume block, now |
 | `environments ... started before the new keys` | The new keys are stored, but an old environment still holds the old ones | The fallback |
 | Any other check | The new keys are stored and in use | Send the PM the lines |
 
@@ -3051,7 +3090,8 @@ Success looks like the sitting's lines from `Two new keys are stored` on. Then g
 **The fallback.** AWS does not document that pointing a function at the image it already runs replaces its
 environments, which is why the sitting reads the app log. If an older environment still answers, this does
 the same as the resume block, but replaces them by changing the function's description and changing it back.
-The description goes back even if a later step fails.
+The description goes back even if a later step fails, and Ctrl-C does not stop that part. If it could not be
+put back, the run says so, still makes every check, and ends in `STOP`.
 
 **Operator command** (expected runtime ~4 min; signs everyone out)
 Where: `$WT`

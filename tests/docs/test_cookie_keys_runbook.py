@@ -4,6 +4,9 @@ The functions are read out of `docs/runbooks/evidence-search.md` and run as the 
 `terraform`, `aws`, `curl` and `date` stubbed. The stubs keep a small world: the parameter's versions, the
 function's description, and when each environment started. `/tmp` is a folder of the test's own, so a
 broken delete can reach nobody's files. No key here is real.
+
+The operator's shell is zsh, whose traps and variables differ from bash's, so a full sitting and every
+interrupt run in both. A stub interrupts as Ctrl-C does: one SIGINT to the shell and all it started.
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -29,24 +33,31 @@ IMAGE = "111122223333.dkr.ecr.us-east-1.amazonaws.com/debate-{}-tub@sha256:" + "
 ADDRESS = "module.evidence_search.aws_ssm_parameter.cookie_keys"
 MOVE = {"actions": ["update"], "before": {"value_wo_version": None}, "after": {"value_wo_version": 1}}
 
-TERRAFORM = r"""
+INTERRUPT = r"""
+interrupted_at() { if [ "$FAILS" = "interrupted-$1" ]; then kill -INT 0; fi; }
+"""
+
+TERRAFORM = INTERRUPT + r"""
 [ "$2" = plan ] && touch "$WORLD/checkout/${1#-chdir=}/cookie-keys.tfplan"
 [ "$2" = plan ] && echo 'Plan: 0 to add, 1 to change, 0 to destroy.'
+interrupted_at "$2-before"
 [ "$2" = show ] && cat "$WORLD/plan.json"
 [ "$2" = state ] && cat "$WORLD/state.json"
 if [ "$2" = apply ]; then
   [ "$FAILS" = apply-before ] && exit 1
   python3 "$WORLD/put.py" '{"placeholder": "Not a key."}' > /dev/null
   [ "$FAILS" = apply-after ] && exit 1
+  interrupted_at apply-after
 fi
 exit 0
 """
 
-AWS = r"""
+AWS = INTERRUPT + r"""
 all="$*"
 case "$1 $2" in
   "ssm put-parameter")
     [ "$FAILS" = put ] && exit 1
+    interrupted_at put
     file="${all##*file://}"; python3 "$WORLD/put.py" "$(cat "${file%% *}")"
     [ "$FAILS" = late ] && echo 400 > "$WORLD/later" ;;
   "ssm get-parameter") grep -q placeholder "$WORLD/newest" && echo True || echo False ;;
@@ -59,12 +70,18 @@ case "$1 $2" in
     esac ;;
   "lambda update-function-code")
     [ "$FAILS" = update ] && exit 1
+    interrupted_at update
     touch "$WORLD/replaced" ;;
   "lambda update-function-configuration")
+    case "$FAILS $all" in "not-back "*"(new cookie keys)"*) ;; "not-back "*) exit 1 ;; esac
     description="${all##*--description }"; printf '%s' "${description%% --profile*}" > "$WORLD/description"
     touch "$WORLD/replaced" ;;
   "lambda get-function-configuration") cat "$WORLD/description" ;;
-  "lambda wait") [ "$FAILS" = wait ] && grep -q 'new cookie keys' "$WORLD/description" && exit 1 ;;
+  "lambda wait")
+    if grep -q 'new cookie keys' "$WORLD/description"; then
+      [ "$FAILS" = wait ] && exit 1
+      interrupted_at described
+    fi ;;
   "logs filter-log-events") printf 'an-environment\tan-environment\n' ;;
   "logs describe-log-streams") [ "$FAILS" = older ] && echo 1000000000000 || echo 9999999999999 ;;
 esac
@@ -149,14 +166,24 @@ class World:
     def newest_keys(self) -> dict[str, str]:
         return json.loads((self.root / "newest").read_text())
 
-    def run(self, command: str, *, fails: str = "", weekday: str = TUESDAY, answers: str = "") -> str:
+    def run(
+        self,
+        command: str,
+        *,
+        fails: str = "",
+        weekday: str = TUESDAY,
+        answers: str = "",
+        shell: str = "bash",
+    ) -> str:
         clear_calls(self.root / "calls")
-        bash = shutil.which("bash")
-        assert bash
+        program = shutil.which(shell)
+        if program is None:
+            pytest.skip(f"{shell} is not installed here; the operator's Mac has it, and the bash case ran")
         completed = subprocess.run(
-            [bash, "-c", f"{functions()}\n{command}".replace("/tmp/", f"{self.tmp}/")],
+            [program, *(["-f"] if shell == "zsh" else []), "-c", f"{functions()}\n{command}".replace("/tmp/", f"{self.tmp}/")],
             input=answers,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
             text=True,
             cwd=self.checkout,
             env={
@@ -169,9 +196,11 @@ class World:
                 "WEEKDAY": weekday,
             },
             timeout=60,
+            start_new_session=True,
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
         )
         self.calls = [" ".join(call) for call in read_calls(self.root / "calls")]
-        return completed.stdout + completed.stderr
+        return completed.stdout
 
     def order_of(self, *words: str) -> list[int]:
         return [next(number for number, call in enumerate(self.calls) if word in call) for word in words]
@@ -182,6 +211,7 @@ def world(tmp_path: Path) -> World:
     return World(tmp_path)
 
 
+BOTH_SHELLS = pytest.mark.parametrize("shell", ["bash", "zsh"])
 COMMANDS = ("plan", "sitting", "resume", "state", "saved_plans", "delete_saved_plans")
 
 
@@ -213,15 +243,27 @@ def test_a_plan_is_kept_for_the_pm_only_when_it_is_the_migration_alone(world: Wo
         assert not world.saved_plan.exists()
 
 
-@pytest.mark.parametrize("environment", ["dev", "prod"])
+@BOTH_SHELLS
+@pytest.mark.parametrize("fails", ["interrupted-plan-before", "interrupted-show-before"])
+def test_a_plan_that_is_interrupted_before_its_check_says_ok_is_deleted(
+    world: World, fails: str, shell: str
+) -> None:
+    said = world.run("tub_keys_plan dev", fails=fails, shell=shell)
+
+    assert not world.saved_plan.exists()
+    assert "STOP: interrupted. Nothing has changed.\nNo saved plan is kept.\n" in said
+    assert "OK" not in said
+
+
+@pytest.mark.parametrize(("environment", "shell"), [("dev", "bash"), ("prod", "bash"), ("dev", "zsh")])
 def test_the_sitting_replaces_both_keys_and_every_environment_on_the_same_image(
-    tmp_path: Path, environment: str
+    tmp_path: Path, environment: str, shell: str
 ) -> None:
     world = World(tmp_path, environment)
 
     image = IMAGE.format(environment)
 
-    said = world.run(f"tub_keys_sitting {environment}")
+    said = world.run(f"tub_keys_sitting {environment}", shell=shell)
 
     assert said.startswith("This signs everyone out of https://tub.")
     assert "STOP" not in said and "NOT PROVEN" not in said
@@ -263,6 +305,32 @@ def test_a_sitting_that_fails_says_what_to_run_and_deletes_the_plan(
     assert not world.saved_plan.exists()
 
 
+@BOTH_SHELLS
+@pytest.mark.parametrize(
+    ("command", "fails", "says"),
+    [
+        ("sitting dev", "interrupted-show-before", "STOP: interrupted. Nothing has changed."),
+        ("sitting dev", "interrupted-apply-before", "Run now: tub_keys_resume dev\n"),
+        ("sitting dev", "interrupted-apply-after", "Run now: tub_keys_resume dev\n"),
+        ("sitting dev", "interrupted-put", "Run now: tub_keys_resume dev\n"),
+        ("sitting dev", "interrupted-update", "Run now: tub_keys_resume dev\n"),
+        ("resume dev", "interrupted-put", "Run now: tub_keys_resume dev\n"),
+        ("resume dev description", "interrupted-described", "Run now: tub_keys_resume dev description\n"),
+    ],
+)
+def test_an_interrupt_says_what_to_run_once_the_keys_may_be_gone(
+    world: World, command: str, fails: str, says: str, shell: str
+) -> None:
+    said = world.run(f"tub_keys_{command}", fails=fails, shell=shell)
+
+    assert said.count("STOP: interrupted") == 1 and says in said
+    assert "Finished" not in said
+    assert "healthz" not in "".join(world.calls)
+    assert world.saved_plan.exists() == command.startswith("resume")
+    assert not list(world.root.glob("tmp*"))
+    assert (world.root / "description").read_text() == "The tub."
+
+
 def test_the_resume_block_needs_no_plan_and_says_when_its_old_cookie_check_ran_late(world: World) -> None:
     world.saved_plan.unlink()
 
@@ -282,6 +350,16 @@ def test_the_fallback_puts_the_description_back_even_when_a_step_fails(
     assert says in said
     assert any("--description The tub. (new cookie keys)" in call for call in world.calls)
     assert (world.root / "description").read_text() == "The tub."
+
+
+@BOTH_SHELLS
+def test_a_fallback_that_cannot_put_the_description_back_ends_in_stop(world: World, shell: str) -> None:
+    said = world.run("tub_keys_resume dev description", fails="not-back", shell=shell)
+
+    assert "STOP: the function's description could not be put back" in said
+    assert "OK: a cookie from before is refused" in said
+    assert said.splitlines()[-1].startswith("STOP: ")
+    assert "Finished" not in said
 
 
 def test_the_state_check_stops_on_a_state_that_holds_any_key_the_parameter_ever_held(world: World) -> None:

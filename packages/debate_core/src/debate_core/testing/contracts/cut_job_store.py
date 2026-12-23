@@ -338,6 +338,20 @@ class CutJobStoreContract:
 
         assert store.team_day(date(2026, 12, 31))[0].cuts == store.team_day(date(2027, 1, 1))[0].cuts == 1
 
+    def test_a_cut_job_made_as_the_year_ends_settles_in_that_year(self, store: SwitchedCutJobStore) -> None:
+        """The worker settles the job it read back, so the moment it reads must be in the day reserved in."""
+        last_moment = datetime(2027, 1, 1, 6, tzinfo=UTC) - timedelta(microseconds=400)
+        reserve(store, a_cut_job(created_at=last_moment))
+        claimed = store.claim(JOB_ID, claim_id="first", now=last_moment)
+        assert claimed is not None
+
+        assert store.finish(
+            claimed, claim_id="first", end=CutJobEnd(DONE.at, CutCost(0), CutFailure.INTERNAL_ERROR)
+        )
+
+        assert store.team_day(date(2026, 12, 31))[0].committed_microusd == 0
+        assert store.team_day(date(2027, 1, 1)) == (Tally(), frozenset())
+
     def test_an_account_asks_for_six_cut_jobs_in_a_clock_hour(self, store: SwitchedCutJobStore) -> None:
         last_of_the_hour = CREATED_AT.replace(minute=59, second=59)
 

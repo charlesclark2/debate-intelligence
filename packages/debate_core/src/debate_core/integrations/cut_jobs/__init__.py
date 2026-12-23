@@ -101,6 +101,8 @@ _NEVER_SENT: Final = (EndpointConnectionError, ConnectTimeoutError, NoCredential
 _MAX_MANIFEST_BYTES: Final = 4 * 1024 * 1024
 """A manifest of one card is some tens of kilobytes; one past this is not one."""
 
+_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+
 _DOCX_TYPE: Final = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 type _Item = Mapping[str, Mapping[str, Any]]
@@ -557,8 +559,12 @@ def _tally_of(item: _Item) -> Tally:
 
 
 def _moment(at: datetime) -> dict[str, str]:
-    """An instant, in whole milliseconds since 1970."""
-    return {"N": str(round(at.timestamp() * 1000))}
+    """An instant, in whole milliseconds since 1970, cut short and never rounded up.
+
+    A job reserves in the day it was made and settles in the day it reads back, so a moment before
+    midnight must not come back as midnight. Integers throughout: a float would round it again.
+    """
+    return {"N": str((at - _EPOCH) // timedelta(milliseconds=1))}
 
 
 def _item_of(job: CutJob) -> dict[str, Any]:

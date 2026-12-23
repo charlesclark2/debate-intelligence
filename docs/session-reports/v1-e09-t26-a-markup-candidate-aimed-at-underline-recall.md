@@ -216,11 +216,13 @@ The $0.74 already spent on 2.1.0 is not in the table.
 * **Which arm goes to held-out** is read from dev alone: conditions 1 to 5 on the averages, with no interval, and at most
   1 of 20 cards over three quarters underlined.
 
-**Dev's budget, read at 02:04 on 2026-12-23, after the stopped run:** $13.10 is left of the day's $20, and $16.11 in the
-month to date. With $3 kept for the coach's cutting, $10.10 is free today.
+**Dev's budget, read at 02:15 on 2026-12-23, after the stopped run:** $11.97 is left of the day's $20, and $14.99 in the
+month to date. With $3 kept for the coach's cutting, $8.97 is free today. Card cutting used $1.13 of it since 02:04, so
+it can be lower by the morning.
 
-* **Sonnet 4.6 and 5.5 fit today,** even if every sample reaches its cap ($9.00).
-* **Sonnet 5.6 waits for 2026-12-24.** The three arms together could cost $12.45, which is more than $10.10.
+* **Sonnet 4.6 and 5.5 fit today:** $5.75 at the top of their ranges. If every sample reached its cap they would need
+  $9.00, and the last one would then wait.
+* **Sonnet 5.6 waits for 2026-12-24.** The three arms together could cost $12.45, which is more than $8.97.
 * **On 2026-12-24** the day has $20 again, and the month to date gains $3.23. Held-out can follow 5.6 that day if the room
   is there, and otherwise the day after.
 * **Each sample starts only when its cap and $3 are both left,** today and in the month to date. So if the coach cuts more

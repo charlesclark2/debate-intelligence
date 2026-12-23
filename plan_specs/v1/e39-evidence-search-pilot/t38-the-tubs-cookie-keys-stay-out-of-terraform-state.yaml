@@ -67,16 +67,20 @@ spec:
       name: v1-e39-t05-accounts-and-sign-in
       relation: dependsOn
   acceptanceCriteria:
+    # ac1 and ac2 amended by the PM's rulings of 2026-12-23: an ignored description is what stops a
+    # new sentence from writing an empty value over the keys, and the migration's own saved plan holds
+    # the old key whatever is done, so it is deleted at the end of the sitting.
     - id: ac1
       description: >-
         The module writes the parameter with value_wo at version 1, requires Terraform 1.11
-        or later, and its tests fail when `value` or `ignore_changes` comes back, shown
-        failing first; scripts/terraform_checks.sh passes.
+        or later, and its tests fail when `value` comes back or when `ignore_changes` names
+        `value`, `value_wo` or `value_wo_version`, shown failing first;
+        scripts/terraform_checks.sh passes.
     - id: ac2
       description: >-
         Against a stand-in for Parameter Store, moving from the old module to the new one
-        leaves a stored key in neither the state nor the plan's JSON, and the report says
-        what the apply writes to the parameter.
+        leaves a stored key in no state and no plan's JSON made after the migration's apply,
+        and the report says what the apply writes to the parameter.
     - id: ac3
       description: >-
         The runbook's blocks for dev and prod apply, replace both keys, replace the running

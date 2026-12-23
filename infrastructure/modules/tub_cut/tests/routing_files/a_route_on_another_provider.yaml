@@ -1,0 +1,26 @@
+# A routing file whose card selection has left Bedrock and whose deep audit uses a model a web cut
+# never calls: the worker is granted neither.
+version: 1
+
+routes:
+  complex_reasoning:
+    provider: anthropic
+    model_id: claude-example
+    max_tokens: 16384
+    timeout_seconds: 600
+
+  high_volume:
+    provider: bedrock
+    model_id: anthropic.claude-haiku-example
+    inference_profile: us.anthropic.claude-haiku-example
+    region: us-east-1
+    max_tokens: 2048
+    timeout_seconds: 60
+
+  deep_audit:
+    provider: bedrock
+    model_id: anthropic.claude-opus-example
+    inference_profile: us.anthropic.claude-opus-example
+    region: us-east-1
+    max_tokens: 16384
+    timeout_seconds: 600

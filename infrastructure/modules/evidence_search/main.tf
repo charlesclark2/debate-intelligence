@@ -15,7 +15,8 @@
 #   budget.tf           the pilot's own monthly budget
 #   pilot_access.tf     the TubDeployer and TubAccounts permission sets
 #
-# The function's role is ADR-0019's role table, exactly, and tests/evidence_search.tftest.hcl
+# The function's role is ADR-0019's role table and what ADR-0021 adds to it for a cut job
+# (v1-e42-t08), exactly, and tests/evidence_search.tftest.hcl
 # checks it entry by entry. Every policy here is built with jsonencode rather than an
 # aws_iam_policy_document data source, because a data source's rendered JSON is opaque to
 # `terraform test` under a mocked provider and these policies are what the tests have to read.
@@ -152,7 +153,7 @@ resource "aws_cloudwatch_log_group" "app" {
 }
 
 # ---------------------------------------------------------------------------------------------
-# The function's role: ADR-0019's role table, exactly
+# The function's role: ADR-0019's role table and ADR-0021's additions, exactly
 # ---------------------------------------------------------------------------------------------
 
 locals {
@@ -241,6 +242,33 @@ locals {
           aws_ssm_parameter.client_secret.arn,
           aws_ssm_parameter.cookie_keys.arn,
         ]
+      },
+      # ADR-0021's additions for a student's cut (v1-e42-t08), whole. No model permission: the worker
+      # calls the models. No delete: that is v1-e42-t04's, with the code that uses it.
+      {
+        Sid      = "CreateReadAndUpdateCutJobs"
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
+        Resource = var.cut_worker.job_table_arn
+      },
+      {
+        # The index's own ARN. The table itself cannot be queried or scanned.
+        Sid      = "ListAnOwnersCutJobsByTheOwnerIndex"
+        Effect   = "Allow"
+        Action   = "dynamodb:Query"
+        Resource = var.cut_worker.owner_index_arn
+      },
+      {
+        Sid      = "ReadAFinishedCut"
+        Effect   = "Allow"
+        Action   = "s3:GetObject"
+        Resource = var.cut_worker.job_objects_arn
+      },
+      {
+        Sid      = "StartTheCutWorker"
+        Effect   = "Allow"
+        Action   = "lambda:InvokeFunction"
+        Resource = var.cut_worker.function_arn
       },
     ]
   })

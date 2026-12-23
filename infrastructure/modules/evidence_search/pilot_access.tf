@@ -3,7 +3,9 @@
 #
 #   TubDeployer   what scripts/tub_deploy.sh runs as: push to this environment's repository,
 #                 point this environment's function at the pushed image, and read the function
-#                 back while waiting for the update. Nothing else.
+#                 back while waiting for the update. The same for the cut worker, which
+#                 scripts/tub_cut_deploy.sh deploys, and the invoke of the worker its read-back makes
+#                 (v1-e42-t08). Nothing else.
 #   TubAccounts   what the coach's `tub users` commands run as (v1-e39-t05): the administrative
 #                 Cognito actions the account lifecycle of ADR-0019 (d) names, on this
 #                 environment's pool, and PutLogEvents on the account-changes stream of its audit
@@ -50,7 +52,7 @@ locals {
           "ecr:BatchGetImage",
           "ecr:GetDownloadUrlForLayer",
         ]
-        Resource = aws_ecr_repository.function.arn
+        Resource = [aws_ecr_repository.function.arn, var.cut_worker.repository_arn]
       },
       {
         # Point the function at a digest, then read it back: `aws lambda wait function-updated`
@@ -63,7 +65,15 @@ locals {
           "lambda:GetFunction",
           "lambda:GetFunctionConfiguration",
         ]
-        Resource = aws_lambda_function.pilot.arn
+        Resource = [aws_lambda_function.pilot.arn, var.cut_worker.function_arn]
+      },
+      {
+        # The read-back's job id does not exist, so it spends nothing. An invoke can only run a job the
+        # tub has queued. Never the pilot's own function.
+        Sid      = "InvokeTheCutWorker"
+        Effect   = "Allow"
+        Action   = "lambda:InvokeFunction"
+        Resource = var.cut_worker.function_arn
       },
     ]
   })
@@ -114,7 +124,7 @@ resource "aws_ssoadmin_permission_set" "deployer" {
   count = local.create_permission_sets ? 1 : 0
 
   name             = local.deployer_permission_set_name
-  description      = "Deploys the ${var.environment} student search pilot: push to ${local.repository_name} and update that function's code. Nothing else (ADR-0019)."
+  description      = "Deploys the ${var.environment} student search pilot: push to ${local.repository_name} and update that function's code, the same for its cut worker, and invoke the worker. Nothing else (ADR-0019, ADR-0021)."
   instance_arn     = var.identity_center_instance_arn
   session_duration = "PT1H"
 }

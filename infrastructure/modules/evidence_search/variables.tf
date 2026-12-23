@@ -81,6 +81,41 @@ variable "evidence_kms_key_arn" {
   }
 }
 
+variable "cut_worker" {
+  description = <<-EOT
+    The cut worker's resources (module.tub_cut.tub_access, ADR-0021), which this module grants on: the
+    function reads and writes jobs, queries the owner index, reads results and invokes the worker;
+    TubDeployer pushes the worker's image, updates its code and invokes it.
+  EOT
+  type = object({
+    job_table_arn   = string
+    owner_index_arn = string
+    job_objects_arn = string
+    function_arn    = string
+    repository_arn  = string
+  })
+
+  validation {
+    # Query is granted on one index by name, so never on the table, index/* or a wildcard.
+    condition = (
+      startswith(var.cut_worker.owner_index_arn, "${var.cut_worker.job_table_arn}/index/") &&
+      can(regex(":table/[A-Za-z0-9_.-]+/index/[A-Za-z0-9_.-]+$", var.cut_worker.owner_index_arn))
+    )
+    error_message = "cut_worker.owner_index_arn must be the ARN of one named index of the job table, with no wildcard."
+  }
+
+  validation {
+    # This environment's worker, by name: never the other environment's, and never the pilot itself.
+    condition = (
+      endswith(var.cut_worker.function_arn, ":function:${var.name_prefix}-cut") &&
+      endswith(var.cut_worker.repository_arn, ":repository/${var.name_prefix}-cut") &&
+      endswith(var.cut_worker.job_table_arn, ":table/${var.name_prefix}-cut") &&
+      can(regex(":::${var.name_prefix}-cuts-[a-z0-9]+/jobs/[*]$", var.cut_worker.job_objects_arn))
+    )
+    error_message = "cut_worker must be this environment's own: the function, repository and table <name_prefix>-cut, and jobs/* in the bucket <name_prefix>-cuts-<suffix>."
+  }
+}
+
 variable "budget_limit_usd" {
   description = "The pilot's own monthly budget in this environment. ADR-0019 (g): $10, against an expected cost well under a dollar."
   type        = number

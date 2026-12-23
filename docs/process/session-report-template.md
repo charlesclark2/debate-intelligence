@@ -60,6 +60,15 @@ Rules for the session:
 
 <!-- Group by package or directory; one line on why each group changed. -->
 
+## Tests added and removed
+
+<!-- Working agreement 12. More than 25 added tests, or more than 10 seconds, needs a sentence saying
+why. Evidence text, removals, access control and spending limits keep their thorough tests. -->
+
+| Tests added | Tests removed | Seconds added |
+|---|---|---|
+| | | |
+
 ## Deviations from the spec
 
 None.

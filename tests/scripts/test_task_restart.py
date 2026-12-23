@@ -10,12 +10,12 @@ guards the second pull request:
 * a step that fails after the worktree exists removes what that run created, and only that, so a
   retry starts clean (ac2);
 * the last `**Verdict:**` line in a report decides, so a report carrying an ACCEPTED review of
-  earlier work and a PENDING one for the current work is refused by `scripts/task pr` (ac3). Every
-  report already in `docs/session-reports/` that reads ACCEPTED keeps reading ACCEPTED;
+  earlier work and a PENDING one for the current work is refused by `scripts/task pr` (ac3);
 * `pr --partial` reads the open items (NOT RUN, NOT APPLICABLE, PARTIAL, FAIL) only from the current
   session's part of the report, after the last-but-one PM review, so an earlier session's NOT RUN
-  cannot stand in for the current session's (v1-e01-t24). Every report `--partial` accepted before
-  that change is still accepted.
+  cannot stand in for the current session's (v1-e01-t24).
+
+The two cases generated for each finished task's report were deleted by v1-e41-t40.
 
 The shell tests run the real `scripts/task` and `scripts/task_helper.py` in a throwaway repository
 built in `tmp_path`, with a local bare repository as `origin`. `uv`, `gh`, `pbcopy`, `code` and
@@ -625,11 +625,6 @@ def test_the_walk_over_existing_reports_is_not_vacuous() -> None:
     assert len(names) >= 60
 
 
-@pytest.mark.parametrize("report", REPORTS_ACCEPTED_TODAY, ids=lambda path: path.stem)
-def test_an_existing_accepted_report_still_reads_accepted(report: Path) -> None:
-    assert helper.report_verdict(report.read_text()) == "ACCEPTED"
-
-
 # --------------------------------------------------------------------------------------
 # finish --partial confirms the merge of the work it is about to delete.
 # --------------------------------------------------------------------------------------
@@ -940,13 +935,6 @@ def test_the_walk_over_reports_partial_accepts_is_not_vacuous() -> None:
     # their shapes are pinned by the case tests above, so this names no task, whose phase moves.
     assert len(in_progress) >= 5
     assert len(names) >= 60
-
-
-@pytest.mark.parametrize("report", REPORTS_PARTIAL_ACCEPTS_TODAY, ids=lambda path: path.stem)
-def test_an_existing_report_partial_accepts_is_still_accepted(report: Path) -> None:
-    assert partial_accepts(
-        report.read_text(), PHASES[report.stem], lambda text: bool(helper.open_items(text))
-    )
 
 
 def test_the_reports_the_marker_check_alone_now_refuses_are_all_of_succeeded_tasks() -> None:

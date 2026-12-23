@@ -2,7 +2,7 @@
 # What a card's block gives the cards the matcher leaves unplaced (`v1-e32-t65`)
 
 The product owner's point of 2026-11-14 was that a card's argument comes from the block it is read in. Before
-any rule was built, `scripts/count_block_inheritance.py` measured it: the operator ran it three times on
+any rule was built, a one-off script (deleted since, by `v1-e41-t40`) measured it: the operator ran it three times on
 2026-11-20 and once on 2026-11-25, in their terminal, over this Mac's store. Counts, position kinds and scores
 only. No tag, heading, cite, school, team, row or item id is written here or was printed.
 

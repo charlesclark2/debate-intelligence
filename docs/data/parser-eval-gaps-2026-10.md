@@ -345,8 +345,8 @@ Overall on the subset:
 
 ### The store, before and after
 
-`scripts/diff_cite_lines_by_their_place.py` re-parses each stored `docx-6` source with `docx-7` and
-compares the cards by their last paragraph. It is read-only. In the session, openev took 19 s; the
+`v1-e31-t31`'s comparison (a script `v1-e41-t40` deleted) re-parsed each stored `docx-6` source with `docx-7`
+and compared the cards by their last paragraph. It was read-only. In the session, openev took 19 s; the
 other three caselists each run past two minutes and are the operator's.
 
 | openev, 102 sources, 8,081 cards | |

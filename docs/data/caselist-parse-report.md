@@ -6,6 +6,10 @@ The first full-corpus run of `debate-research caselist parse` over the caselist 
 code, path, filename or card text appears here (`docs/policies/caselist-data-use.md`). The store
 these runs write is described in [parsed-card-store.md](parsed-card-store.md).
 
+Some figures below came from one-off counting, comparing and sampling scripts that `v1-e41-t40` deleted
+once their tasks had closed. Each such figure names its task; that task's session report names the
+script, and git history keeps it.
+
 **Status: run in dev and prod on 2026-10-10.** The operator ran the parse from the dev data
 directory with the merged pipeline (#207), publishing to dev and then to prod. Each table below is
 from that run's `--json` summary. The steps are in the task's session report under "Operator
@@ -1973,7 +1977,7 @@ sources), counts and rule names only. Every source parsed again gave back its st
 
 ### The counts, before any rule changed
 
-`scripts/count_tag_above_bracketed_cite.py --expect-version 2026.10.18-docx-5`, in the session,
+`v1-e31-t24`'s count (a script since deleted), with `--expect-version 2026.10.18-docx-5`, in the session,
 2026-10-19, 15 seconds; `--every-source` by the operator, 2026-10-19, 353 seconds.
 
 | | hsld26 | hspf26 | hspolicy26 | openev | Total |
@@ -2018,7 +2022,7 @@ Undertag line when it looks for the body below a highlighted cite (ac4).
 
 ### Before and after, over the files the rule can reach
 
-`scripts/diff_tag_above_a_cite.py`, in the session, 2026-10-20, 175 seconds: every source whose
+`v1-e31-t24`'s comparison (a script since deleted), in the session, 2026-10-20, 175 seconds: every source whose
 stored cards hold a card with no tag and a cite (2,373), parsed twice by `docx-6`, with the rule off
 and on. With the rule off every one gives back its stored cards' ranges, so the Undertag step-over
 changes none of them.
@@ -2191,7 +2195,7 @@ nothing, so a tail of two unbolded runs with a space between them is one stretch
 
 ### Before and after, over the Mac's store
 
-`scripts/diff_tag_above_a_cite.py --rule unbolded-tail`, by the operator, 2026-11-03, 218 seconds: the
+The same comparison for `v1-e31-t32`'s rule, by the operator, 2026-11-03, 218 seconds: the
 2,680 sources whose stored cards hold a card with no tag, each parsed as `docx-7` read it and as
 `docx-8` does.
 
@@ -2213,7 +2217,7 @@ nothing, so a tail of two unbolded runs with a space between them is one stretch
 ### The re-parse to `docx-8` (operator-run, after the merge)
 
 Recorded by the PM, 2026-11-12. The rule shipped in `2026.11.03-docx-9`; the run of 2026-11-11 parsed
-every caselist in full at it. `scripts/count_tags_by_rule.py` over a copy restored before (2026-11-05,
+every caselist in full at it. `v1-e31-t32`'s count (a script since deleted) over a copy restored before (2026-11-05,
 docx-7) and one after (2026-11-12, docx-9):
 
 | Caselist | Sources | Cards | `no_tag` | `tagged_by_bold_tag` | `tagged_by_unbolded_tail` |
@@ -2247,7 +2251,7 @@ own `2026.11.03-docx-8`, so this task's rules ship as `2026.11.03-docx-9`, which
 N1 together (the PM, 2026-11-03). Where a table below says `docx-8`, it means the branch's reading
 before t32 merged.
 
-`scripts/count_in_round_markers.py`, run by the operator on 2026-11-02 in 661 seconds over the dev
+`v1-e31-t23`'s count (a script since deleted), run by the operator on 2026-11-02 in 661 seconds over the dev
 data directory on the operator's Mac. That store holds hspolicy26 at `2026.10.27-docx-7` and hsld26,
 hspf26 and openev at `2026.10.20-docx-6`. Every one of its 13,518 parsed sources was parsed again by
 `2026.10.27-docx-7`, and every line below is counted on that parse: 0 without a blob, 0 not parsed,
@@ -2366,7 +2370,7 @@ fingerprint, of up to 19,121 cards.
 
 ### Before and after M3, over the same sources (operator-run, 2026-11-03)
 
-`scripts/count_in_round_markers.py` again, from the task branch after M3 was built, over the same
+`v1-e31-t23`'s count again, from the task branch after M3 was built, over the same
 13,518 sources of the same store (902 seconds). Every line is counted on `2026.11.03-docx-8`'s parse
 this time. The store and its occurrence tables are unchanged.
 
@@ -2429,7 +2433,7 @@ rule. The sample's table is above.
 
 ### N1, before and after over the same sources (operator-run, 2026-11-03)
 
-`scripts/diff_lines_between_body_paragraphs.py`: every one of the 13,518 sources read twice by the
+`v1-e31-t23`'s comparison (a script since deleted): every one of the 13,518 sources read twice by the
 branch's `docx-8`, N1 off and on, 768 seconds. 0 without a blob, 0 not parsed; 287,543 cards either
 way.
 
@@ -2484,7 +2488,7 @@ under `labels/prelabels/`). Its import recorded **75 of 255 labelled rows change
 pre-label**, the coach's 74 and paragraph 16, and only paragraph 16 moved; the label tests passed (125).
 The evaluation baseline is unchanged. The `docx-9` gate pytest run: `1 passed in 4.71s`.
 
-**N1's before and after on the shipped `docx-9`** (`scripts/diff_lines_between_body_paragraphs.py`, the
+**N1's before and after on the shipped `docx-9`** (the same comparison, the
 operator, 2026-11-03, 841 seconds): every N1 figure equals the `docx-8` table above in every caselist.
 That is 10,692 sentences and 3,213 long lines made body, 595 and 197 held back, 5,831 cards whose
 evidence text changed, in 2,554 files, and 0 other cards changed. The cards number 287,538, 5 fewer
@@ -2512,7 +2516,7 @@ PM ordered. Counts only; no card text, tag, cite or name.
 **The store.** The operator ran both counts on 2026-11-03 against the Mac's dev store as it stood:
 hsld26, hspf26 and openev in `2026.10.20-docx-6`, hspolicy26 in `2026.10.27-docx-7`, every table
 `card-fingerprint-v4`, 13,518 parsed sources. It lacks the weeks the cloud has run since the
-cutover; nothing was fetched. `scripts/count_matching_recall.py` took 527 s and
+cutover; nothing was fetched. `v1-e31-t29`'s count (a script since deleted) took 527 s and
 `scripts/count_card_boundaries.py` 558 s, both `exit 0`. The figures below are of the store's own
 tables, not of a new placement.
 
@@ -2551,7 +2555,7 @@ sharing nothing. `v1-e31-t22`'s count also re-parses long bodies; this checkout'
 
 ### The sample
 
-`scripts/sample_matching_recall.py --seed 20261103`, run and answered by the operator on
+`v1-e31-t29`'s sample (a script since deleted), `--seed 20261103`, run and answered by the operator on
 2026-11-03, 42 items in `less`, answers on a tally sheet holding no text. It ran before two changes
 to the sample (`bcac62f`, `b05fe2a`): the items showed the short cites of a pair beside each other,
 and a holder's tag and cite cut at the screen's edge, not whole; and same-cite pairs under other

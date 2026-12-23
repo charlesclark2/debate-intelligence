@@ -3,9 +3,12 @@
 The Congress.gov API lists CRS products but takes no keyword, so a search on a topic whose feed file
 lists `crs` matches a catalog kept on this machine, in `<data dir>/crs/`
 (:mod:`debate_core.integrations.discovery.crs_reports`). This command fills it the first time, listing
-every product page by page (about 95 pages of 250, a minute or two), and afterwards lists only the
-products updated since its last run. Each search catches it up too, so it needs running again only
-when a search says the catalog is too far behind.
+every product page by page (58 pages of 250 and 14,329 reports when it was measured on 2026-12-22, a
+minute or two), and afterwards lists only the products updated since its last run. Each search catches
+it up too, so it needs running again only when a search says so: the catalog is too far behind, or the
+updates could not be read. In the second case the search gave the API a share of its own time limit,
+then answered, partial, from the catalog as it was on disk (v1-e07-t36). This command waits longer for
+each page, so it catches the catalog up when the API is slow.
 
 It needs the api.data.gov key, `DEBATE_PROVIDERS__API_DATA_GOV_KEY`. A missing key is a configuration
 error, and an API failure ends the command with the retrieval exit code and leaves the catalog as it

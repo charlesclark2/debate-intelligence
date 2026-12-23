@@ -650,7 +650,7 @@ today `--topic ld-2027-jan-feb-military-ai` (`config/feeds/military-ai.yaml`). N
 enables `crs` until its live smoke passes, so name it in `providers.enabled` to ask it. The Congress.gov
 API's `/crsreport` takes no keyword, so CRS is searched in a local catalog of every product's title,
 kept under the data directory's `crs/`. `debate-research crs refresh` fills it once (about a minute or
-two, some 95 pages of 250), and later runs fetch only what changed since the last one. A search first
+two: 58 pages of 250 and 14,329 reports on 2026-12-22), and later runs fetch only what changed since the last one. A search first
 fetches the updates since the catalog's last update date, up to four pages. It then matches every query
 word, as a whole word, against each title, and against the topics of a product whose detail is already
 cached. It fetches one detail (`/crsreport/<id>`) for each result it returns, for the authors, summary and
@@ -659,6 +659,15 @@ left out. The key is the same `DEBATE_PROVIDERS__API_DATA_GOV_KEY`. Without it, 
 refresh, CRS is `not configured`, and the reason says to run `debate-research crs refresh` once.
 A catalog more than four pages behind still answers, partial, and says to run the refresh. The
 API allows a key 5,000 requests an hour; after a `429` the search asks for no more details and is partial.
+
+When the updates cannot be read (`v1-e07-t36`), because the API is slow, down, over its limit or answers
+something unreadable, the search answers from the catalog as it is on disk. It gives the updates 4 of the
+provider's 10 seconds (40% of `providers.timeout_seconds`). The answer is partial, and says once why, the
+date the catalog is updated through and to run `debate-research crs refresh`, which waits longer. The
+catalog's date does not move, so the next search asks for the same updates. After a `429` on the updates it
+asks for no details, so only products whose details are already cached are returned. A refused key, another
+`4xx` or a redirect is still an error. A query answers by 9 of its 10 seconds (90%): a detail not back by
+then is left out and named, and the ones already read are kept.
 
 **The feeds' thirty days** (`v1-e07-t28`). A publisher feed lists only its newest 2 to 4 days of
 entries, so every entry a search reads from a configured feed is kept for thirty days on this machine, in

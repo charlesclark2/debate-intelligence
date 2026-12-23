@@ -6,53 +6,151 @@
 | Spec | [`plan_specs/v1/e39-evidence-search-pilot/t38-the-tubs-cookie-keys-stay-out-of-terraform-state.yaml`](../../plan_specs/v1/e39-evidence-search-pilot/t38-the-tubs-cookie-keys-stay-out-of-terraform-state.yaml) |
 | Epic / release | `v1-e39-evidence-search-pilot` / `v1.7` |
 | Branch | `task/v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: finished but for ac4 and ac5, which are the operator's after the merge |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+The tub's cookie keys no longer enter Terraform state, and the runbook has the operator's blocks that replace
+both keys in dev and prod. **Nothing is in AWS**: I ran no plan or apply, and read no real state or plan file.
+
+ac1, ac2 and ac3 pass. **ac4 (dev) and ac5 (prod) are NOT RUN**, so the phase stays `InProgress` and the merge
+is `--partial`.
+
+**Look first at two things:**
+
+1. **The merge has conditions.** It waits for the 2026-12-25 promotion and for both of the cut worker's dev
+   applies. From the merge until dev's sitting, nobody applies any other dev Terraform.
+2. **`/tmp/caselist-new-image-plan.json` on the coach's Mac probably holds dev's live cookie keys now**, and
+   every user of that Mac can read it. See [Operator follow-ups](#operator-follow-ups).
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `the-tubs-cookie-keys-stay-out-of-terraf` | Done, but for the operator's steps | `terraform -chdir=infrastructure/modules/evidence_search test`: 27 passed |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: `value_wo` at version 1, Terraform 1.11, tests that fail when the old form comes back | PASS | Red on the old module: `terraform test` 26 passed, 1 failed on the new assertion; `test_hand_written_parameters_stay_out_of_state.py` 2 failed. Green: 27 and 2 passed. `scripts/terraform_checks.sh` → `All Terraform checks passed.` |
+| ac2: no stored key in any state or plan made after the migration's apply | PASS | [Measured](#what-the-apply-does-measured) on the module's own resource, taken from git before and after |
+| ac3: the runbook's blocks, the module's comment and step 6 | PASS | `test_cookie_keys_runbook.py` → 22 passed, in bash and in zsh. A [rehearsal](#the-rehearsal) ran the pasted blocks from the plan to the state check |
+| ac4: dev | NOT RUN | The operator's, after the merge |
+| ac5: prod | NOT RUN | The operator's, after dev's sitting and the next promotion |
+| Node: `terraform test` in the module | PASS | 27 passed, 0 failed |
+
+### What the apply does, measured
+
+Provider 5.100.0 and Terraform 1.16.3, against a stand-in for Parameter Store on this Mac, with made-up keys.
+
+| Step | What is written to the parameter | A stored key in the state | In the plan's JSON |
+|---|---|---|---|
+| Old module, any later apply | Nothing | **Yes** | **Yes** |
+| **The migration** | **The placeholder, over the real keys** | No, afterwards | **Yes, the old key** |
+| New keys written, then a plan and an apply | Nothing | No | No |
+| The description reworded | Nothing: `No changes` | No | No |
+| A tag changed | Nothing | No | Not checked |
+| An apply from a checkout older than this | **An empty value** | No | No |
+
+* **`ignore_changes = [description]` works.** Without it, a reworded description sent an empty value over the
+  keys. With it, the plan says `No changes`. It adds nothing to a first plan, creating or migrating, so both
+  modules have it.
+* **Whether AWS refuses an empty value is not confirmed.** The API page I had read gives no minimum length,
+  and a search said it is 1. The runbook says we have not confirmed it.
+
+### Tests, and what they catch
+
+The Terraform assertion and the text test were run red before the module changed. The runbook's tests were
+written after its functions, so I showed them failing with planted breaks instead: 20 breaks, 17 in the runbook
+and 3 in the modules, all caught by an assertion. Among them: a Wednesday allowed, an older checkout accepted,
+the plan kept after the sitting, the environments replaced before the keys are stored, another image, an older
+environment ignored, the description not put back, and a delete that does not ask.
+
+### The rehearsal
+
+The functions were pasted into an interactive zsh, then run in order: plan, sitting, state check, resume, state
+check, plan. Terraform and the AWS CLI's `ssm` calls were real, against the stand-in; `lambda`, `ecr`, `logs`
+and `curl` were stubs. The plan file's mode was `0600` and it was gone after the sitting. The state check found
+none of the keys. No key was printed, and no key file was left.
+
+Separately, against the real app code: a sign-in cookie from before gets "did not check out" while its key is
+held, and "took too long" once both keys are replaced.
+
+### Final checks
+
+| Check | Result |
+|---|---|
+| The changed tests, `tests/infrastructure`, and every test file that names the two runbooks or the two modules | 380 passed in 38 s |
+| `scripts/terraform_checks.sh`, both modules' `terraform test` among it | passed |
+| ruff check and format, pyright on the whole project, lint-imports (24 contracts) | clean |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev`, `docs_index.py --check-descriptions` | clean |
+
+**Left to CI**, by the coach's order for this task: the whole affected set, which I never started, and any slow
+or browser test in the files above, which the default run leaves out. CI must be green before the merge.
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+| Where | Why |
+|---|---|
+| `infrastructure/modules/evidence_search/` | The parameter, its comment, the 1.11 floor, the README and the module's test |
+| `infrastructure/modules/tub_cut/` | The same `ignore_changes`, and the comment and README on the empty value |
+| `infrastructure/README.md` | How a parameter a person fills in is made, and the 1.11 floor |
+| `docs/runbooks/evidence-search.md` | The new section, step 6, the order table, promotion item 12 and two record rows |
+| `tests/infrastructure/`, `tests/docs/` | One test of both parameters' text, and the runbook's tests |
+| The task spec | ac1 and ac2, reworded by the PM's rulings of 2026-12-23 |
 
 ## Deviations from the spec
 
-None.
+ac1 and ac2 are reworded in the spec, as the PM ruled. Nothing else.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **The blocks are functions, pasted once.** Dev and prod then run the same code, and the sitting has no point
+  where the operator has to decide something while the placeholder is live.
+* **AWS does not document that pointing a function at its own image replaces its environments.** So the sitting
+  waits for the update to be Successful, then checks in the app log that each environment that answered started
+  after the new keys. An old environment that answers nothing in that minute would not be seen.
+* **An older environment is judged by its log stream's creation time**, compared with this Mac's clock.
+* **The fallback is `tub_keys_resume <env> description`.** It stores fresh keys again, so that its old-cookie
+  check has a cookie to test.
+* **A Wednesday or another refusal at the start leaves the saved plan in place.** Once the sitting starts, the
+  plan is deleted however it ends. The runbook says to delete it by hand if the sitting is put off.
+* **The delete block asks about each file**, so a plan that is waiting to be applied is kept by answering `n`.
+* **Expected plan counts come from the merged code**, not from a real plan.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+All in [the runbook's section](../runbooks/evidence-search.md#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38).
+Nothing is done on a Wednesday.
 
-None.
+1. **Now, before the merge: the JSON plan in `/tmp`.** It was made on 2026-12-21 under the old module. I have
+   not opened it. It is only a printout of a saved plan and can be made again. Deleting it waits for the coach's
+   word.
+2. Before the merge: the 2026-12-25 promotion, and the cut worker's two dev applies.
+3. Dev: the plan, **which the PM reads**, then the sitting (about 4 minutes), the browser check, the state check
+   and the old saved plans.
+4. Pull every checkout that applies, `caselist-credentials-dev` among them, before its next apply.
+5. Prod: the same after a promotion that carries this, with the cut worker and `v1-e39-t37`'s storage applied
+   first. Then the coach's own prod account, before any tester's.
+
+**The saved plans on this Mac**, by name and date only. I opened none.
+
+| Folder | Files |
+|---|---|
+| `caselist-credentials-dev/infrastructure/envs/dev` | `caselist-credentials` 10-24, `caselist-run` 10-24, `caselist-tasks` 10-24, `caselist-alerts` 10-25, `landscape-read` 10-25, `caselist-cutover-image` 10-25, `caselist-run-schedule` 10-26, `caselist-late-alarm` 10-26, `run-lock-conditional-writes` 10-31, `caselist-run-memory` 11-01, `caselist-schedule-scheduled` 11-15, `caselist-run-schedule-alone` 11-19, `bedrock-access` 12-14, `caselist-new-image` 12-21 |
+| `prod-deploy/infrastructure/envs/prod` | `v1-promotion` 12-18, applied that day |
+| `/tmp` | `caselist-new-image-plan.json` 12-21 |
+
+I do not know whether `caselist-new-image` of 12-21 has been applied.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **Other runbooks write a plan's full JSON to `/tmp`, readable by every user, and leave it there**
+  (`caselist-cloud-run.md`, `caselist-run-alerts.md`, `caselist-cutover.md`, `caselist-cloud-credentials.md`,
+  `bedrock-access.md`, `run-lock-conditional-writes.md`). After this task it holds no cookie key, but it still
+  holds the Cognito client secret, which is in state by the PM's decision of 2026-10-19. I suggest a small task:
+  pipe the JSON to the check, or write it for the operator alone and delete it.
 
 ## PM review
 

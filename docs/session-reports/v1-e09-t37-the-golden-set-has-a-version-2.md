@@ -6,13 +6,13 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t37-the-golden-set-has-a-version-2` |
-| Session status | PARTIAL: built and tested. ac2 stays open for the coach's look at the five cards and the operator's check of the renders <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: every criterion passes. The pull request's CI must be green before the merge <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
 **The golden set is at version 2, version 1 is frozen, and no tool compares a score across the two.** All five
-repairs are in. Everything is built and tested. ac2 stays open, because it needs the coach and the operator (see
-[Operator follow-ups](#operator-follow-ups)), so the Goal stays InProgress.
+repairs are in, and everything is built and tested. On 2026-12-23 the coach confirmed all five cards and the operator
+ran the render check, which closes ac2, so the Goal is Succeeded.
 
 * **The committed reports are untouched.** `git diff origin/dev -- tests/evals/baselines` is empty. All 11 that
   replayed before still do, now against the frozen version 1.
@@ -299,14 +299,14 @@ A markup repair can add up to about $0.17 to a card. Sonnet 5.6's arms were not 
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-golden-set-has-a-version-2` | Built, tests pass | ac2's coach and operator steps are open |
+| `the-golden-set-has-a-version-2` | Done | |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the PM rules on the proposal before any code | PASS | Proposal in `b6166d4`; Q1 to Q11 ruled 2026-12-22; first code in `4805dda` |
-| ac2: the five repairs are in the fixtures | NOT RUN | The fixtures are done: 31 of 31 verified and reproduced, 31 renders compared with 0 differing, and the golden, scrub and split tests pass. Open: **the coach's confirmation of each changed card, and the operator's run of the render check** |
+| ac2: the five repairs are in the fixtures | PASS | **The coach confirmed all five cards as they appear in Word** (`ld-007`, `pf-001`, `pf-003`, `pf-021`, `ld-019`; 2026-12-23). **The operator ran** `label_golden_card.py --render-expected --check` → `rendered and compared 31, differ 0, not rendered 0` (2026-12-23). 31 of 31 cases verified and reproduced; the golden, scrub and split tests pass |
 | ac3: versions, digests and refusals | PASS | `test_golden_versions.py`, `test_golden_versions_in_reports.py`, `test_compare_evals_golden_versions.py`, each shown failing first (above) |
 | ac4: every committed report replays or is pinned | PASS | `--as-recorded` on the 11: `this replay reproduces …` 11 times, in 28 s. The other 20 keep their pinned reasons. The diff against `origin/dev` for `tests/evals/baselines` is 0 lines. `config/promoted.yaml` keeps naming the version 1 report (Q7 A) |
 | ac5: the tool cut is recorded and the extra figure printed | PASS | `ld-019/case.json` has `selection_origin: tool-cut`; report and comparison tests, shown failing first |
@@ -357,7 +357,7 @@ CI must be green before the merge.
 
 * **The digest does not cover the split** (the PM's note of 2026-12-22). The spec on this branch says so.
 * **The session made the renders and ran the rescoring;** the spec gives both to the operator. Both are offline and give
-  the same result every time. ac2 stays open until the operator has run the render check.
+  the same result every time. The operator has since run the render check, with 0 differing.
 * **`GOLDEN_SETS` is read from `versions.json`,** not written in `golden_set.py` as the last instruction says. Q2 A
   rules the file, and two lists could disagree. `golden_set_digest()` itself is unchanged.
 * **`config/eval_thresholds.yaml` did not change.** I wrote a comment and `golden_set_version: 1` into it, and the gate
@@ -377,18 +377,9 @@ CI must be green before the merge.
 
 ## Operator follow-ups
 
-**1. Confirm the renders.** On the Mac with the saved articles, under a minute. It writes nothing. Success is
-`rendered and compared 31, differ 0, not rendered 0`.
+The render check and the coach's confirmation of the five cards are done (2026-12-23, ac2).
 
-```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t37-the-golden-set-has-a-version-2
-uv run scripts/label_golden_card.py --render-expected --check
-```
-
-**2. The coach opens the five cards and confirms each** (ac2). They are in `tests/fixtures/golden_cards/`, as
-`ld-007/expected.docx`, `pf-001/expected.docx`, `pf-003/expected.docx`, `pf-021/expected.docx` and `ld-019/expected.docx`.
-
-**3. Merge order.** This merges before `v1-e09-t18` records anything.
+**Merge order.** This merges before `v1-e09-t18` records anything.
 
 No recording is needed now. The ones version 2 will need, with costs, are on
 [the page](../data/golden-set-versions.md#recordings-version-2-still-needs).

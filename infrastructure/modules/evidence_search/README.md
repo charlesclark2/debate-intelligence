@@ -18,15 +18,15 @@ evidence bucket are inputs. So are the ARNs of the environment's cut worker, `cu
 | File | Resources | Why it is the way it is |
 |---|---|---|
 | `main.tf` | ECR repository and lifecycle policy | `debate-<env>-tub`, scan on push, the last five images kept. The deploy script owns the code |
-| | Lambda function and its URL, two invoke permissions | arm64 image, 2,048 MB, 10,240 MB `/tmp`, 30 s, reserved concurrency 10. The URL requires `AWS_IAM`; CloudFront may invoke it only for this environment's distribution. The image URI is ignored after creation |
-| | IAM role, its one inline policy, and the two exclusive-policy resources | ADR-0019's role table and ADR-0021's additions for a cut job (`cut_worker`), exactly. No model permission and no delete. The exclusive resources remove any other inline or managed policy at the next apply |
+| | Lambda function and its URL, two invoke permissions | arm64 image, 2,048 MB, 10,240 MB `/tmp`, 30 s, reserved concurrency 10. It is told the job table, the result bucket and the cut worker by name; without all three the app keeps cutting closed. The URL requires `AWS_IAM`; CloudFront may invoke it only for this environment's distribution. The image URI is ignored after creation |
+| | IAM role, its one inline policy, and the two exclusive-policy resources | ADR-0019's role table and ADR-0021's additions for a cut job (`cut_worker`), exactly, the check of the coach's switch included. No model permission and no delete. The exclusive resources remove any other inline or managed policy at the next apply |
 | | Two log groups and one stream | `debate-<env>-tub-audit`, 400 days, append-only; `debate-<env>-tub-app`, 30 days, the function's own log; `tub-users`, the coach's account changes |
 | `distribution.tf` | Origin access control (type `lambda`), response headers policy, distribution | One origin, the function URL. CachingDisabled and AllViewerExceptHostHeader. CSP, HSTS, nosniff, `no-referrer`, `DENY`, a Permissions-Policy, and `noindex` on dev. **No logging and no WAF** |
 | `certificate.tf` | ACM certificate, its validation, alias records, DKIM records | One certificate for the pilot and login hosts. A and AAAA aliases for both. The zone is read by the calling root, never created |
 | `user_pool.tf` | SES identity, user pool, groups, managed login domain, app client | See [The pool](#the-pool) |
 | `parameters.tf` | Two SecureString parameters | The client secret (copied from the client, so in state); the cookie keys (a placeholder through `value_wo`, so the keys the operator writes never enter state) |
 | `budget.tf` | A $10 monthly budget | Scoped to this environment's tag and the pilot's services |
-| `pilot_access.tf` | `TubDeployer` and `TubAccounts` permission sets with their assignments | Push and update the tub's function and its cut worker, and invoke the worker alone; manage one pool and append to one audit stream |
+| `pilot_access.tf` | `TubDeployer` and `TubAccounts` permission sets with their assignments | Push and update the tub's function and its cut worker, and invoke the worker alone. Manage one pool and append to one audit stream; and, by key, set the cutting switch, read the spend counters, and delete a removed account's cut jobs and results. `TubAccounts` can read no job, which holds what a student typed, and change no counter |
 
 ### The pool
 
@@ -34,7 +34,7 @@ Essentials plan; sign-in by username only, case-insensitive; no required or cust
 administrator-created users only; recovery `admin_only`; passwords of 12 or more characters with no
 class rules; MFA required, with the authenticator app and email offered and no SMS configuration at
 all; the password as the only first factor; no device remembering; email sent through the pool's
-own SES identity; a new email held unverified until confirmed; groups `coach` and `student`;
+own SES identity; a new email held unverified until confirmed; groups `coach`, `student`, `email-second-factor` and `card-cutting`;
 deletion protection on in prod. The app client is confidential, authorization code only, scopes
 `openid` and `aws.cognito.signin.user.admin`, `COGNITO` as the only identity provider, no password
 flow, reads `email` and `email_verified`, writes `email`.

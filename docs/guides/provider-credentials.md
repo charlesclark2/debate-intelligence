@@ -8,7 +8,7 @@ of them work better, or at all, with a credential of your own:
 |---|---|
 | `DEBATE_PROVIDERS__CONTACT_EMAIL` | Crossref serves you from its public pool, one query a second instead of three, so a long search can leave some of its Crossref queries unasked. |
 | `DEBATE_PROVIDERS__OPENALEX_API_KEY` | OpenAlex answers keyless, with a lower daily allowance. |
-| `DEBATE_PROVIDERS__API_DATA_GOV_KEY` | GovInfo is not asked. The key is free from api.data.gov. |
+| `DEBATE_PROVIDERS__API_DATA_GOV_KEY` | Neither GovInfo nor CRS is asked: the one key asks both. It is free from api.data.gov. CRS also needs its catalog on this machine: see [CRS reports: the same key, and a catalog](#crs-reports-the-same-key-and-a-catalog). |
 | `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY` | Semantic Scholar is not asked. Each student needs a key of their own, because Semantic Scholar throttles requests without one. Both profiles enable Semantic Scholar, so without a key a search names it `not configured` with the cure, request a key through the form on Semantic Scholar's API page (semanticscholar.org/product/api), and does not count it as partial. A search that names it with `--providers` gives the same cure and is partial; one that has no other provider to ask exits `1`, and its message names Semantic Scholar with the cure too (`v1-e07-t23`), with no hint after it telling you to enable a provider that is already enabled (`v1-e07-t24`). See [Semantic Scholar: your own key](#semantic-scholar-your-own-key). |
 
 **When a provider is held.** A provider that answers `429` is asking us to slow down, and a search
@@ -47,6 +47,40 @@ now, `~/Documents/debate/crossref-smoke`). No command writes it: you do, with th
   `dotenv:<path>` for a `.env`, and `env:DEBATE_...` for an exported variable. A variable exported
   empty also wins, which is how to force Crossref's public pool for one command.
 * **The `test` environment never reads it.**
+
+## CRS reports: the same key, and a catalog
+
+`DEBATE_PROVIDERS__API_DATA_GOV_KEY` asks two providers: GovInfo, and `crs`, the Congressional Research
+Service's reports through the Congress.gov API. There is no second key to get. The operator's is in
+`~/.debate-research/dev.env`, not in a checkout's `.env`, so a dev search finds it from any folder.
+
+Only the dev profile enables `crs`, since its live smoke passed on 2026-12-22 (`v1-e07-t34`); prod follows
+with the next promotion. Only a search on a topic that lists CRS asks it, today
+`--topic ld-2027-jan-feb-military-ai`.
+
+**Fill the catalog once on each machine.** The API has no keyword search, so CRS is searched in a catalog
+of its reports' titles kept in the environment's data folder. This fills it, in about a minute or two, and
+later runs fetch only what changed:
+
+```bash
+DEBATE_ENV=dev debate-research crs refresh
+```
+
+**Before searching new words, read their reports ahead.** Congress.gov can take over 10 seconds the first
+time it is asked for a report, longer than a search waits, so a first search usually leaves new reports out.
+This catches the catalog up, then reads and keeps every report the words match:
+
+```bash
+DEBATE_ENV=dev debate-research crs refresh --details "missile defense"
+```
+
+Use the words you will search for. It took 22.5 seconds for 19 reports on 2026-12-22. If any report failed it
+exits `3`; run it again to pick those up. In a source checkout, put `uv run` in front of `debate-research`.
+
+**Without the key or the catalog,** the search goes on without CRS, does not count it as partial, and names
+it in the footer: `crs: not configured`, with what is missing and `debate-research crs refresh` as the cure.
+**When Congress.gov is too slow to catch the catalog up,** the search uses the catalog as it is, is partial
+(exit `6`), and says so in the footer with the date the catalog is updated through.
 
 ## Semantic Scholar: your own key
 
@@ -170,9 +204,10 @@ Each credential you wrote should show `***` and the source `user-env:~/.debate-r
 and the `Credentials file` row should say `~/.debate-research/dev.env: read`. A provider without
 its credential says what a search does without it, for example `Crossref | no contact email:
 Crossref's public pool` or `GovInfo | no GovInfo key: GovInfo not asked`; `doctor --providers`
-never fails for that. Semantic Scholar's row without a key reads `Semantic Scholar | no Semantic Scholar
-key: Semantic Scholar not asked`, with the cure. If a command stops instead, its message names the file,
-the line and the fix.
+never fails for that. On dev, `CRS (Congress.gov)` has a row too, from the same key. With the key set it
+says that `debate-research crs refresh` fills the catalog, but it does not check that you have run it.
+Semantic Scholar's row without a key reads `Semantic Scholar | no Semantic Scholar key: Semantic Scholar
+not asked`, with the cure. If a command stops instead, its message names the file, the line and the fix.
 
 To check prod's file, put `DEBATE_ENV=prod` in front of each command: `DEBATE_ENV=prod
 debate-research doctor --providers`.

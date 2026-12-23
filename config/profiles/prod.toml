@@ -33,7 +33,8 @@ region = "us-east-1"
 aws_profile = "debate-prod-evidence"
 
 [providers]
-# The same providers as dev, in the same order, for the same reasons (v1-e07-t13): an adapter in this
+# Dev's providers but crs (v1-e07-t34: prod follows with the next promotion) and google_news
+# (v1-e07-t09), in the same order, for the same reasons (v1-e07-t13): an adapter in this
 # build and a live smoke passed on the operator's machine, Crossref, the Federal Register and GovInfo
 # on 2026-11-02, and Semantic Scholar its keyed smoke over HTTPS on 2026-12-02 (v1-e07-t20; enabled
 # here with v1-e07-t26). Semantic Scholar is last: without a key it is not built, so a keyless search

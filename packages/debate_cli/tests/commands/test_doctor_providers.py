@@ -183,7 +183,8 @@ def test_on_the_committed_profile_a_student_without_keys_sees_each_provider_and_
 ) -> None:
     """Both committed profiles enable Semantic Scholar, dev since v1-e07-t20 and prod since v1-e07-t26, so a
     student without its key sees it named not asked, with the cure, on either. Dev alone enables Google
-    News, which needs no key (v1-e07-t09, the PM's scope amendment of 2026-12-12)."""
+    News, which needs no key (v1-e07-t09, the PM's scope amendment of 2026-12-12), and CRS, which needs the
+    key GovInfo does (v1-e07-t34)."""
     from debate_core.application.settings import find_repository_root
 
     root = find_repository_root(Path(__file__).parent)
@@ -203,6 +204,7 @@ def test_on_the_committed_profile_a_student_without_keys_sees_each_provider_and_
         *(["Google News no key needed"] if environment == "dev" else []),
         "Federal Register no key needed",
         "GovInfo no GovInfo key: GovInfo not asked",
+        *(["CRS (Congress.gov) no CRS key: CRS not asked"] if environment == "dev" else []),
     ]
 
 

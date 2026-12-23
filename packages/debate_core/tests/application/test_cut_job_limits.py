@@ -252,8 +252,16 @@ class Articles:
         self.stages: list[CutStage] = []
         self.clock = EventLoopClock(FAKE_EPOCH + elapsed)
         self.watched = WatchedArticles(
-            fetching=self, cutting=self, started_at=FAKE_EPOCH, clock=self.clock.now, report=self._report
+            fetching=self,
+            cutting=self,
+            started_at=FAKE_EPOCH,
+            clock=self.clock.now,
+            report=self._report,
+            cutting_is_on=self._on,
         )
+
+    async def _on(self) -> bool:
+        return True
 
     async def _report(self, stage: CutStage) -> None:
         self.stages.append(stage)

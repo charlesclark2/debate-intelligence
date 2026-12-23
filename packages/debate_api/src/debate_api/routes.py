@@ -12,7 +12,8 @@ A state-changing route is a POST that `app.js` sends with `fetch`, and it answer
 The search pages' handlers are in :mod:`debate_api.search_pages`; every one is a `GET`. Download
 (`v1-e39-t08`) is :mod:`debate_api.download`'s, a POST like the rest, answered with the file or JSON.
 The landscape pages' handlers are in :mod:`debate_api.landscape_pages`, every one a `GET` for any
-session. The cut job's are in :mod:`debate_api.cutting` (`v1-e42-t02`), and closed.
+session. The cut job's are in :mod:`debate_api.cutting` (`v1-e42-t02`), open only once `v1-e42-t09`
+is deployed.
 """
 
 from __future__ import annotations

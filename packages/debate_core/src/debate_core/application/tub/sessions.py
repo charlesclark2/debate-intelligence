@@ -79,6 +79,8 @@ class Session:
     revalidated_at: datetime
     csrf_token: str = field(repr=False)
     refresh_token: str = field(repr=False)
+    card_cutting: bool = False
+    """Whether the account is in `card-cutting`, as of the last revalidation."""
 
     def seen(self, now: datetime) -> Session:
         """This session, with a request at `now`."""

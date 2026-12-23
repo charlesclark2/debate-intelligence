@@ -1259,6 +1259,7 @@ class PilotWorld:
             revalidated_at=self.clock(),
             csrf_token=secrets.token_urlsafe(32),
             refresh_token=self.login.issue_refresh_token(username),
+            card_cutting="card-cutting" in account.groups,
         )
         return replace(session, **changes)
 

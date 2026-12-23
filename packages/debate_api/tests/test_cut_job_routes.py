@@ -1,23 +1,28 @@
-"""The cut job's routes, closed as they are deployed and open as `v1-e42-t03` will open them."""
+"""The cut job's routes, closed as they are deployed and open as `v1-e42-t09` will deploy them."""
 
 from __future__ import annotations
 
 import base64
 import json
-from dataclasses import dataclass, field, replace
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from datetime import timedelta
+from pathlib import Path
 from typing import Any, Final, cast
 
 import pytest
 from fastapi.routing import APIRoute
 
+import debate_api.container as container
 from debate_api.access import Access, RouteAccess
 from debate_api.app import PRIVATE_NO_STORE, create_app
-from debate_api.configuration import PilotConfiguration
-from debate_api.cutting import Cutting
+from debate_api.cutting import Cutting, may_cut
 from debate_api.routes import ROUTE_ACCESS
+from debate_api.state import PilotServices
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobEnd, CutStage, CutState
 from debate_core.application.cut_jobs.service import CutJobService
+from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import Session
 from debate_core.domain import Card, VerificationStatus
@@ -33,6 +38,8 @@ from debate_core.testing.fakes.cut_jobs import (
     InMemoryCutResultStore,
     RecordingCutWorkerStarter,
 )
+
+from .test_search_pages_seasons import REQUIRED_ENVIRONMENT
 
 SENTENCE: Final = "Autonomous weapons lower the threshold for war"
 FORM: Final = {
@@ -63,13 +70,13 @@ def world(auth_world: Any) -> Any:
 
 @dataclass
 class OpenCutting:
-    """Cutting opened over the fakes, for the accounts in `granted`."""
+    """Cutting deployed over the fakes, and turned on, with prod's caps."""
 
     world: Any
-    granted: set[str] = field(default_factory=set[str])
 
     def __post_init__(self) -> None:
         self.jobs = InMemoryCutJobStore()
+        self.jobs.on = True
         self.results = InMemoryCutResultStore()
         self.starter = RecordingCutWorkerStarter()
         service = CutJobService(
@@ -78,21 +85,19 @@ class OpenCutting:
             worker=self.starter,
             audit=self.world.audit,
             clock=self.world.clock,
+            caps=WEB_CUT_CAPS["prod"],
         )
-        cutting = Cutting(jobs=service, may_cut=self.may_cut)
+        cutting = Cutting(jobs=service, may_cut=may_cut)
         self.world.services = replace(self.world.services, cutting=cutting)
         self.world.app = create_app(self.world.services)
         self.world.browser = self.world.new_browser()
-
-    def may_cut(self, session: Session) -> bool:
-        return session.username in self.granted
 
     def student(self, username: str, *, granted: bool = True) -> Session:
         """An account and its session, now in the browser."""
         if username not in self.world.login.accounts:
             self.world.login.add_account(username, "student")
         if granted:
-            self.granted.add(username)
+            self.world.login.accounts[username].groups.add("card-cutting")
         return cast(Session, self.world.use_session(self.world.session_for(username)))
 
     def submit(self, session: Session, **changes: str) -> Any:
@@ -156,14 +161,17 @@ def test_signed_out_a_cut_job_path_asks_for_a_sign_in_as_an_unknown_page_does(wo
         assert world.post(path, {}, csrf_token=None).status_code == 401
 
 
-def test_no_environment_variable_opens_cut_jobs(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
-    """The function's own composition root, over an environment naming all a later task might."""
-    import tempfile
+RESOURCES: Final = {
+    "TUB_CUT_TABLE": "debate-test-tub-cut",
+    "TUB_CUT_RESULT_BUCKET": "debate-test-tub-cut-results",
+    "TUB_CUT_WORKER_FUNCTION": "debate-test-tub-cut-worker",
+}
+CUT_CLIENTS: Final = ("build_dynamodb_client", "build_result_bucket_client", "build_lambda_client")
 
-    import debate_api.container as container
 
-    from .test_search_pages_seasons import REQUIRED_ENVIRONMENT
-
+@pytest.fixture
+def deployed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[..., PilotServices]:
+    """The function's own composition root, its clients stubbed, over what Terraform sets today and more."""
     keys = {
         name: base64.b64encode(bytes([n]) * 32).decode() for n, name in enumerate(("current", "previous"))
     }
@@ -173,6 +181,7 @@ def test_no_environment_variable_opens_cut_jobs(monkeypatch: pytest.MonkeyPatch,
         "build_s3_client",
         "build_logs_client",
         "build_cognito_self_service_client",
+        *CUT_CLIENTS,
     ):
         monkeypatch.setattr(container, builder, lambda **_named: object())
     monkeypatch.setattr(
@@ -180,27 +189,59 @@ def test_no_environment_variable_opens_cut_jobs(monkeypatch: pytest.MonkeyPatch,
         "read_secure_parameter",
         lambda _client, name: json.dumps(keys) if "cookie" in name else "synthetic-secret",
     )
-    switches = {
-        name: value
-        for value in ("on",)
-        for name in (
-            "TUB_CUTTING",
-            "TUB_CUT",
-            "TUB_CUT_ENABLED",
-            "TUB_CUT_TABLE",
-            "TUB_CUT_RESULT_BUCKET",
-            "TUB_CUT_WORKER_FUNCTION",
-            "DEBATE_CUTTING",
-        )
-    }
 
-    services = container.build_pilot_services({**REQUIRED_ENVIRONMENT, **switches})
+    def build(**more: str) -> PilotServices:
+        return container.build_pilot_services({**REQUIRED_ENVIRONMENT, **more})
 
-    assert services.cutting is None
+    return build
 
 
-def test_no_cut_job_setting_is_in_the_tubs_configuration() -> None:
-    assert [name for name in PilotConfiguration.__dataclass_fields__ if "cut" in name.lower()] == []
+def test_before_its_settings_are_deployed_nobody_reaches_a_web_cut_and_every_other_page_works(
+    search_world: Any, deployed: Callable[..., PilotServices], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The deployed function until `v1-e42-t09`: no cut setting, and no permission on the job table.
+
+    A client of any of web cutting's three services would fail there, so making one fails here.
+    """
+
+    world = search_world
+
+    def not_permitted(**_named: object) -> object:
+        raise AssertionError("the function has no permission for this yet")
+
+    for builder in CUT_CLIENTS:
+        monkeypatch.setattr(container, builder, not_permitted)
+    world.services = replace(world.services, cutting=deployed().cutting)
+    world.app = create_app(world.services)
+    world.browser = world.new_browser()
+    world.login.add_account("the.coach", "coach")
+    world.login.add_account("debater.one", "student", "card-cutting")
+
+    for username in ("the.coach", "debater.one"):
+        session = world.use_session(world.session_for(username))
+        for path in ("/cut", "/cut/0123456789abcdef0123456789abcdef/status"):
+            assert as_answered(world.browser.get(path)) == as_answered(world.browser.get("/no-such-page"))
+        assert world.post("/cut", FORM, csrf_token=session.csrf_token).status_code == 404
+        for path in ("/", "/search?q=zephyr&event=LD", "/account", "/landscape", "/healthz"):
+            assert world.browser.get(path).status_code == 200, path
+
+
+@pytest.mark.parametrize("unset", [None, *RESOURCES])
+def test_a_web_cut_needs_all_three_settings_and_one_missing_stops_nothing_else(
+    deployed: Callable[..., PilotServices], unset: str | None, caplog: pytest.LogCaptureFixture
+) -> None:
+    services = deployed(**{name: value for name, value in RESOURCES.items() if name != unset})
+
+    assert (services.cutting is not None) is (unset is None)
+    assert [record.getMessage() for record in caplog.records if record.name.startswith("debate_api")] == (
+        [] if unset is None else [f"web cutting stays closed: {unset} not set"]
+    )
+
+
+def test_no_other_environment_variable_opens_cut_jobs(deployed: Callable[..., PilotServices]) -> None:
+    named = ("TUB_CUTTING", "TUB_CUT", "TUB_CUT_ENABLED", "DEBATE_CUTTING")
+
+    assert deployed(**dict.fromkeys(named, "on")).cutting is None
 
 
 @pytest.mark.parametrize("path", ["/cut", "/cut/", "/cut/anything/at/all", "/cut/{job_id}/status"])
@@ -324,9 +365,53 @@ def test_a_form_no_cut_job_can_be_made_from_is_refused_and_not_repeated(
     answer = cutting.submit(session, **changes)
 
     assert answer.status_code == 400
-    assert answer.json()["message"].startswith("That cut was not started: ")
+    assert answer.json()["message"].endswith(".")
     assert "example.org" not in answer.text and "aaaa" not in answer.text
     assert (cutting.jobs.jobs, cutting.starter.calls) == ({}, [])
+
+
+def test_a_web_cut_that_is_refused_says_why_and_a_seventh_in_the_hour_when_to_come_back(
+    cutting: OpenCutting,
+) -> None:
+    session = cutting.student("debater.one")
+    for _ in range(6):
+        assert cutting.submit(session, link="https%3A%2F%2Fexample.org%3A8443%2Fa").status_code == 400
+
+    seventh = cutting.submit(session)
+    cutting.jobs.on = False
+    turned_off = cutting.submit(session)
+
+    assert seventh.status_code == 429
+    assert seventh.json()["message"].startswith("You've asked for 6 cuts this hour. Try again at ")
+    assert turned_off.status_code == 409
+    assert turned_off.json() == {"message": "Your coach has turned off card cutting for now."}
+    assert (cutting.jobs.jobs, cutting.starter.calls) == ({}, [])
+
+
+def test_the_coach_starts_a_web_cut_without_being_given_cutting(cutting: OpenCutting) -> None:
+    cutting.world.login.add_account("the.coach", "coach")
+
+    assert cutting.submit(cutting.student("the.coach", granted=False)).status_code == 202
+
+
+def test_a_web_cut_given_or_taken_away_takes_effect_within_five_minutes(cutting: OpenCutting) -> None:
+    cutting.student("debater.one", granted=False)
+    groups = cutting.world.login.accounts["debater.one"].groups
+
+    def finds_the_page() -> bool:
+        cutting.world.clock.advance(timedelta(minutes=5))
+        answer = cutting.world.browser.get(f"/cut/{'0' * 32}/status")
+        # A job nobody has and a page nobody has look alike, so ask whether the table was read.
+        assert answer.status_code == 404
+        read = "read" in cutting.jobs.calls
+        cutting.jobs.calls.clear()
+        return read
+
+    assert not finds_the_page()
+    groups.add("card-cutting")
+    assert finds_the_page()
+    groups.discard("card-cutting")
+    assert not finds_the_page()
 
 
 @pytest.mark.parametrize("without", ["csrf", "origin"])
@@ -347,7 +432,9 @@ def test_a_cut_job_is_not_started_from_another_site(cutting: OpenCutting, withou
 @pytest.mark.parametrize("broken", ["create", "start"])
 def test_a_cut_job_that_cannot_be_started_says_to_try_again(cutting: OpenCutting, broken: str) -> None:
     session = cutting.student("debater.one")
-    (cutting.jobs if broken == "create" else cutting.starter).failing.add(broken)
+    cutting.starter.refuses = broken == "start"
+    if broken == "create":
+        cutting.jobs.failing.add("create")
 
     answer = cutting.submit(session)
 
@@ -377,7 +464,7 @@ def test_a_cut_jobs_status_follows_it_to_its_end(cutting: OpenCutting) -> None:
     }
 
     end = CutJobEnd(at=cutting.world.clock(), cost=CutCost(1), failure=CutFailure.NO_ARTICLE_FOUND)
-    cutting.jobs.finish(job_id, claim_id="a-claim", end=end)
+    cutting.jobs.finish(cutting.jobs.jobs[job_id], claim_id="a-claim", end=end)
     ended = cutting.world.browser.get(status).json()
     assert (ended["state"], ended["failure"]) == ("FAILED", "NO_ARTICLE_FOUND")
     assert ended["message"]
@@ -403,7 +490,7 @@ def test_a_finished_cut_jobs_status_carries_its_card_only_when_it_is_verified(
     cutting.results.write(job_id, manifest=manifest, document=b"PK")
     cutting.jobs.claim(job_id, claim_id="a-claim", now=cutting.world.clock())
     end = CutJobEnd(at=cutting.world.clock(), cost=CutCost(1))
-    cutting.jobs.finish(job_id, claim_id="a-claim", end=end)
+    cutting.jobs.finish(cutting.jobs.jobs[job_id], claim_id="a-claim", end=end)
 
     answer = cutting.world.browser.get(f"/cut/{job_id}/status").json()
 
@@ -417,17 +504,18 @@ def test_a_finished_cut_jobs_status_carries_its_card_only_when_it_is_verified(
 
 
 def test_no_answer_about_a_cut_job_is_ever_stored(cutting: OpenCutting) -> None:
-    """`test_exposure.py` asks the same of these routes closed, as they are until `v1-e42-t03`."""
+    """`test_exposure.py` asks the same of these routes closed, as they are until `v1-e42-t09`."""
     session = cutting.student("debater.one")
     queued = cutting.submit(session)
-    refused = cutting.submit(session, sentence="")
+    refused = cutting.submit(session, token="synthetic-token-0003", sentence="")
     status = cutting.world.browser.get(f"/cut/{queued.json()['job']}/status")
     unknown = cutting.world.browser.get("/cut/0123456789abcdef0123456789abcdef/status")
-    cutting.starter.failing.add("start")
-    unstarted = cutting.submit(session, token="synthetic-token-0002")
+    running = cutting.submit(session, token="synthetic-token-0002")
+    cutting.starter.refuses = True
+    unstarted = cutting.submit(cutting.student("debater.two"))
 
-    answers = [queued, refused, status, unknown, unstarted]
-    assert [answer.status_code for answer in answers] == [202, 400, 200, 404, 503]
+    answers = [queued, refused, status, unknown, running, unstarted]
+    assert [answer.status_code for answer in answers] == [202, 400, 200, 404, 409, 503]
     assert {answer.headers["cache-control"] for answer in answers} == {PRIVATE_NO_STORE}
 
 

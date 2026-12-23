@@ -17,17 +17,27 @@ from typing import Any, cast
 
 import boto3
 import pytest
-from botocore.exceptions import ClientError, ConnectTimeoutError
+from botocore.exceptions import (
+    ClientError,
+    ConnectionClosedError,
+    ConnectTimeoutError,
+    EndpointConnectionError,
+    ReadTimeoutError,
+)
 from moto import mock_aws
 
 from debate_core.application.cut_jobs.record import CutCost, CutJobEnd
+from debate_core.application.cut_jobs.service import CutJobService, CutRefused, CutRequest
+from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS, CutRefusal
 from debate_core.application.errors import (
     StoreAccessDenied,
     StoreCredentialsExpired,
     StoreError,
     StoreUnavailable,
 )
-from debate_core.application.ports.cut_jobs import CutJobStore
+from debate_core.application.ports.cut_jobs import CutCreation, CutWorkerNotStarted
+from debate_core.application.tub.audit import AuditRecord
+from debate_core.application.tub.identity import Role
 from debate_core.integrations.cut_jobs import (
     DynamoDbCutJobStore,
     LambdaCutWorkerStarter,
@@ -36,8 +46,23 @@ from debate_core.integrations.cut_jobs import (
     build_lambda_client,
     build_result_bucket_client,
 )
-from debate_core.testing.contracts.cut_job_store import CREATED_AT, JOB_ID, CutJobStoreContract, a_cut_job
-from debate_core.testing.fakes.cut_jobs import InMemoryCutJobStore
+from debate_core.testing.contracts.cut_job_store import (
+    ACCOUNT,
+    CREATED_AT,
+    DAY,
+    JOB_ID,
+    OTHER_ACCOUNT,
+    ROOMY_CAPS,
+    CutJobStoreContract,
+    SwitchedCutJobStore,
+    a_cut_job,
+    reserve,
+)
+from debate_core.testing.fakes.cut_jobs import (
+    InMemoryCutJobStore,
+    InMemoryCutResultStore,
+    RecordingCutWorkerStarter,
+)
 
 REGION = "us-east-1"
 TABLE = "debate-test-tub-cut"
@@ -74,22 +99,22 @@ def dynamodb_store(table: Any) -> DynamoDbCutJobStore:
 
 class TestInMemoryCutJobStore(CutJobStoreContract):
     @pytest.fixture
-    def store(self) -> CutJobStore:
+    def store(self) -> SwitchedCutJobStore:
         return InMemoryCutJobStore()
 
 
 class TestDynamoDbCutJobStore(CutJobStoreContract):
     @pytest.fixture
-    def store(self, dynamodb_store: DynamoDbCutJobStore) -> CutJobStore:
+    def store(self, dynamodb_store: DynamoDbCutJobStore) -> SwitchedCutJobStore:
         return dynamodb_store
 
 
 def test_a_cut_job_is_one_item_with_its_expiry_seven_days_on(
     dynamodb_store: DynamoDbCutJobStore, table: Any
 ) -> None:
-    dynamodb_store.create(a_cut_job(link="https://example.org/a"))
+    reserve(dynamodb_store, a_cut_job(link="https://example.org/a"))
 
-    item = table.scan()["Items"][0]
+    (item,) = [item for item in table.scan()["Items"] if "owner" in item]
 
     assert (item["pk"], item["sk"]) == (f"JOB#{JOB_ID}", "JOB")
     assert int(item["expires_at"]) == int((CREATED_AT + timedelta(days=7)).timestamp())
@@ -138,7 +163,7 @@ class OneRequestAtATime:
 
 
 def test_two_deliveries_at_once_give_the_cut_job_to_one(dynamodb_store: DynamoDbCutJobStore) -> None:
-    dynamodb_store.create(a_cut_job())
+    reserve(dynamodb_store, a_cut_job())
     deliveries = 4
     client = cast(Any, OneRequestAtATime(build_dynamodb_client(region=REGION), deliveries))
     store = DynamoDbCutJobStore(client, table=TABLE)
@@ -152,8 +177,78 @@ def test_two_deliveries_at_once_give_the_cut_job_to_one(dynamodb_store: DynamoDb
     assert claimed.count(True) == 1
 
 
+class AllReserveAtOnce:
+    """A DynamoDB client whose callers all stand at their first transaction before any is sent.
+
+    So each has read all it will read, and each transaction is then whole, as the service's are.
+    """
+
+    def __init__(self, client: Any, callers: int) -> None:
+        self._client = client
+        self._whole = threading.Lock()
+        self._ready = threading.Barrier(callers, timeout=30)
+        self._asked = threading.local()
+
+    def __getattr__(self, name: str) -> Any:
+        def ask(**request: Any) -> Any:
+            if name == "transact_write_items" and not hasattr(self._asked, "before"):
+                self._asked.before = True
+                self._ready.wait()
+            with self._whole:
+                return getattr(self._client, name)(**request)
+
+        return ask
+
+
+class _Audit:
+    def __init__(self) -> None:
+        self.records: list[AuditRecord] = []
+
+    def record(self, record: AuditRecord) -> None:
+        self.records.append(record)
+
+
+@pytest.mark.parametrize(
+    ("accounts", "refusal"),
+    [((ACCOUNT, OTHER_ACCOUNT), CutRefusal.TEAM_BUSY), ((ACCOUNT, ACCOUNT), CutRefusal.ALREADY_RUNNING)],
+    ids=["two-students-for-the-teams-last-dollars", "one-student-in-two-tabs"],
+)
+def test_two_web_cut_submissions_at_once_reserve_what_is_left_once(
+    dynamodb_store: DynamoDbCutJobStore, accounts: tuple[str, str], refusal: CutRefusal
+) -> None:
+    """Two students press Cut together, with $1.25 of the team's day left in dev and $0.75 a cut."""
+    spent = reserve(dynamodb_store, a_cut_job("e" * 32, owner="an-earlier-student"))
+    dynamodb_store.claim(spent.job_id, claim_id="c", now=CREATED_AT)
+    dynamodb_store.finish(spent, claim_id="c", end=CutJobEnd(at=CREATED_AT, cost=CutCost(750_000)))
+    client = cast(Any, AllReserveAtOnce(build_dynamodb_client(region=REGION), 2))
+    worker = RecordingCutWorkerStarter()
+    service = CutJobService(
+        jobs=DynamoDbCutJobStore(client, table=TABLE),
+        results=InMemoryCutResultStore(),
+        worker=worker,
+        audit=_Audit(),
+        clock=lambda: CREATED_AT,
+        caps=WEB_CUT_CAPS["dev"],
+    )
+
+    def press_cut(number: int) -> str | CutRefusal:
+        asked = CutRequest(f"synthetic-token-{number}", "Zephyr winds raise granite costs", "ld-2027")
+        try:
+            return service.submit(asked, subject=accounts[number], role=Role.STUDENT)
+        except CutRefused as refused:
+            return refused.refusal
+
+    with ThreadPoolExecutor(2) as students:
+        answers = list(students.map(press_cut, range(2)))
+
+    assert refusal in answers
+    assert [answer for answer in answers if answer is not refusal] == worker.started
+    team, _ = dynamodb_store.team_day(DAY)
+    assert (team.cuts, team.committed_microusd) == (2, 1_500_000)
+
+
 def test_a_claim_sent_again_after_a_lost_answer_finds_itself(dynamodb_store: DynamoDbCutJobStore) -> None:
-    dynamodb_store.create(a_cut_job())
+    reserve(dynamodb_store, a_cut_job())
     first = dynamodb_store.claim(JOB_ID, claim_id="same", now=CREATED_AT)
 
     assert first is not None
@@ -163,7 +258,7 @@ def test_a_claim_sent_again_after_a_lost_answer_finds_itself(dynamodb_store: Dyn
 def test_a_record_this_build_cannot_read_is_a_store_error_without_its_words(
     dynamodb_store: DynamoDbCutJobStore, table: Any
 ) -> None:
-    dynamodb_store.create(a_cut_job())
+    reserve(dynamodb_store, a_cut_job())
     table.update_item(
         Key={"pk": f"JOB#{JOB_ID}", "sk": "JOB"},
         UpdateExpression="SET stage = :later",
@@ -230,6 +325,71 @@ def _refused(code: str) -> ClientError:
     return ClientError({"Error": {"Code": code, "Message": "arn:aws:iam::000000000000:role/x"}}, "Any")
 
 
+def _answered(status: int, code: str = "AnyError") -> ClientError:
+    return ClientError(
+        {"Error": {"Code": code, "Message": "m"}, "ResponseMetadata": {"HTTPStatusCode": status}},  # pyright: ignore[reportArgumentType]
+        "Invoke",
+    )
+
+
+@pytest.mark.parametrize(
+    ("failure", "certain"),
+    [
+        (_answered(403, "AccessDeniedException"), True),
+        (_answered(429, "TooManyRequestsException"), True),
+        (EndpointConnectionError(endpoint_url="https://example.invalid"), True),
+        (ConnectTimeoutError(endpoint_url="https://example.invalid"), True),
+        (ReadTimeoutError(endpoint_url="https://example.invalid"), False),
+        (ConnectionClosedError(endpoint_url="https://example.invalid"), False),
+        (_answered(500, "ServiceException"), False),
+    ],
+    ids=["denied", "throttled", "no-connection", "no-connection-in-time", "no-answer", "cut-off", "a-fault"],
+)
+def test_only_a_cut_job_start_that_reached_nothing_or_was_refused_is_called_not_started(
+    failure: Exception, certain: bool
+) -> None:
+    with pytest.raises(StoreError) as refused:
+        LambdaCutWorkerStarter(_Answers(failure), function="f").start(JOB_ID)
+
+    assert isinstance(refused.value, CutWorkerNotStarted) is certain
+
+
+def test_a_cut_job_start_is_sent_once(fake_aws_credentials: None) -> None:
+    """A second try that was refused would hide a first that was taken."""
+    client = cast(Any, build_lambda_client(region=REGION))
+
+    assert client.meta.config.retries["total_max_attempts"] == 1
+
+
+def test_a_cut_job_that_met_another_at_the_table_is_written_on_the_next_try(
+    dynamodb_store: DynamoDbCutJobStore,
+) -> None:
+    dynamodb_store.turn(on=True, at=CREATED_AT)
+    waits: list[float] = []
+    met = ClientError(
+        {
+            "Error": {"Code": "TransactionCanceledException", "Message": "m"},
+            "CancellationReasons": [{"Code": "None"}, {"Code": "TransactionConflict"}],
+        },  # pyright: ignore[reportArgumentType]
+        "TransactWriteItems",
+    )
+
+    class MeetsAnotherOnce:
+        def __init__(self) -> None:
+            self._client: Any = build_dynamodb_client(region=REGION)
+
+        def __getattr__(self, name: str) -> Any:
+            if name == "transact_write_items" and not waits:
+                return _Answers(met).transact_write_items
+            return getattr(self._client, name)
+
+    store = DynamoDbCutJobStore(cast(Any, MeetsAnotherOnce()), table=TABLE, sleep=waits.append)
+
+    assert store.create(a_cut_job(), caps=ROOMY_CAPS) == CutCreation()
+    assert len(waits) == 1
+    assert store.team_day(DAY)[0].cuts == 1
+
+
 @pytest.mark.parametrize(
     ("failure", "expected"),
     [
@@ -247,14 +407,16 @@ def test_what_aws_refuses_a_cut_job_is_a_store_error(failure: Exception, expecte
     results = S3CutResultStore(client, bucket=BUCKET)
 
     for call in (
-        lambda: jobs.create(a_cut_job()),
+        lambda: jobs.create(a_cut_job(), caps=ROOMY_CAPS),
         lambda: jobs.read(JOB_ID),
         lambda: jobs.claim(JOB_ID, claim_id="c", now=CREATED_AT),
-        lambda: jobs.finish(JOB_ID, claim_id="c", end=DONE),
-        lambda: jobs.fail_unstarted(JOB_ID, end=DONE),
+        lambda: jobs.finish(a_cut_job(), claim_id="c", end=DONE),
+        lambda: jobs.fail_unstarted(a_cut_job(), end=DONE),
         lambda: results.write(JOB_ID, manifest=b"", document=b""),
         lambda: results.read_manifest(JOB_ID),
-        lambda: LambdaCutWorkerStarter(client, function="f").start(JOB_ID),
+        jobs.is_on,
+        lambda: jobs.count_submission("an-account", CREATED_AT),
+        lambda: jobs.team_day(DAY),
     ):
         with pytest.raises(expected) as refused:
             call()
@@ -267,7 +429,7 @@ def test_no_log_line_holds_what_the_student_typed(
     caplog.set_level(logging.DEBUG)
     job = a_cut_job(link="https://example.org/a-private-link")
 
-    dynamodb_store.create(job)
+    reserve(dynamodb_store, job)
     dynamodb_store.claim(JOB_ID, claim_id="c", now=CREATED_AT)
     dynamodb_store.read(JOB_ID)
 

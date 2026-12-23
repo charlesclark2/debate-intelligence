@@ -5,7 +5,8 @@ The pipeline is the CLI's, unchanged. What a web job adds sits on two of its por
 
 * :class:`WatchedArticles` is the port that reads an article. It starts none after minute 8
   (:data:`ARTICLE_DEADLINE`), fetches at most :data:`MAX_ARTICLES_FETCHED` and lets at most
-  :data:`MAX_ARTICLES_CUT` be cut (PM ruling, 2026-12-22, Q2).
+  :data:`MAX_ARTICLES_CUT` be cut (PM ruling, 2026-12-22, Q2). Before each it looks at the coach's switch,
+  and starts none once cutting is off (`v1-e42-t03`).
 * :class:`WatchedModel` is the model router. A call starts only with :data:`MINIMUM_CALL_TIME` left
   before minute 14 (:data:`MODEL_DEADLINE`), and is cut off then if it is still running (Q3). It is the
   outermost router, so a repair call follows the same rule as a first one.
@@ -62,6 +63,7 @@ __all__ = [
     "MODEL_DEADLINE",
     "ArticleLimitReached",
     "CutTookTooLong",
+    "CuttingTurnedOff",
     "ReportStage",
     "WatchedArticles",
     "WatchedModel",
@@ -107,6 +109,13 @@ class ArticleLimitReached(DomainError):
         super().__init__("this cut has tried as many articles as one job may")
 
 
+class CuttingTurnedOff(DomainError):
+    """The coach turned web cutting off while the job ran, so it starts no further article."""
+
+    def __init__(self) -> None:
+        super().__init__("web cutting has been turned off")
+
+
 class WatchedArticles:
     """`ArticleFetch` and `CardService` as one job may use them: counted, timed and reported."""
 
@@ -118,15 +127,18 @@ class WatchedArticles:
         started_at: datetime,
         clock: Callable[[], datetime],
         report: ReportStage,
+        cutting_is_on: Callable[[], Awaitable[bool]],
     ) -> None:
         self._fetching = fetching
         self._cutting = cutting
         self._started_at = started_at
         self._clock = clock
         self._report = report
+        self._cutting_is_on = cutting_is_on
         self.fetched = 0
         self.cut = 0
         self.out_of_time = False
+        self.turned_off = False
         self.last_fetch_error: str | None = None
         """The kind of the last fetch's failure, when it had one: `non_public_address`, say."""
 
@@ -137,6 +149,9 @@ class WatchedArticles:
             raise CutTookTooLong
         if self.fetched >= MAX_ARTICLES_FETCHED or self.cut >= MAX_ARTICLES_CUT:
             raise ArticleLimitReached
+        if self.turned_off or not await self._cutting_is_on():
+            self.turned_off = True
+            raise CuttingTurnedOff
         self.fetched += 1
         await self._report(CutStage.READING_ARTICLE)
         try:

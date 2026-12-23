@@ -27,6 +27,7 @@ from debate_core.application.cut_jobs.record import (
     CutFailure,
     CutInput,
     CutJob,
+    CutJobEnd,
     CutStage,
     CutState,
 )
@@ -45,7 +46,7 @@ from debate_core.evidence.format_profile import load_format_profiles
 from debate_core.evidence.manifest import CardManifest
 from debate_core.retrieval.access import AccessEvidence
 from debate_core.testing.builders import build_candidate_result, build_search
-from debate_core.testing.contracts.cut_job_store import CREATED_AT, JOB_ID, a_cut_job
+from debate_core.testing.contracts.cut_job_store import CREATED_AT, DAY, JOB_ID, a_cut_job, reserve
 from debate_core.testing.fakes.cut_jobs import InMemoryCutJobStore, InMemoryCutResultStore
 
 pytestmark = pytest.mark.anyio
@@ -96,6 +97,12 @@ class Stage:
     fetched: list[str] = field(default_factory=list[str])
     records: list[AuditRecord] = field(default_factory=list[AuditRecord])
     audit_failing: bool = False
+    off_after: int | None = None
+    """How many articles are fetched before the coach turns cutting off."""
+
+    def turn_off_after(self, fetched: int) -> None:
+        if self.off_after == fetched:
+            self.jobs.turn(on=False, at=self.now)
 
     def __post_init__(self) -> None:
         self.jobs = InMemoryCutJobStore()
@@ -111,7 +118,8 @@ class Stage:
 
     async def run(self, job: CutJob | None = None) -> CutJob:
         """Run `job` to its end and return it as the table holds it."""
-        self.jobs.create(job or a_cut_job())
+        reserve(self.jobs, job or a_cut_job())
+        self.turn_off_after(0)
         await self.runner.run(JOB_ID)
         return self.jobs.jobs[JOB_ID]
 
@@ -178,6 +186,7 @@ class Stage:
     async def retrieve(self, url: str) -> FetchReport:
         self.fetched.append(url)
         self.now += self.each_fetch_takes
+        self.turn_off_after(len(self.fetched))
         page = self.pages[url.removeprefix("https://").split(".")[0]]
         if isinstance(page, Refused):
             return FetchReport.model_construct(
@@ -265,15 +274,18 @@ async def test_a_cut_jobs_files_are_kept_before_the_job_says_it_is_done() -> Non
 # ------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("case", ["running", "done", "failed", "too-old", "unknown"])
+@pytest.mark.parametrize("case", ["running", "done", "failed", "not-started", "too-old", "unknown"])
 async def test_a_second_delivery_of_a_cut_job_opens_nothing(case: str) -> None:
     stage = Stage()
     if case != "unknown":
-        stage.jobs.create(a_cut_job())
+        reserve(stage.jobs, a_cut_job())
     if case == "too-old":
         stage.now = CREATED_AT + timedelta(minutes=11)
     elif case == "running":
         stage.jobs.claim(JOB_ID, claim_id="the first delivery", now=stage.now)
+    elif case == "not-started":
+        end = CutJobEnd(at=stage.now, cost=CutCost(0), failure=CutFailure.COULD_NOT_START)
+        assert stage.jobs.fail_unstarted(a_cut_job(), end=end), "closed because its start was refused"
     elif case in {"done", "failed"}:
         stage.pages = {"news": VERIFYING if case == "done" else Refused()}
         await stage.runner.run(JOB_ID)
@@ -423,6 +435,32 @@ async def test_a_cut_job_starts_no_article_after_minute_eight() -> None:
 
 
 # ------------------------------------------------------------------------------------------------
+# The coach's switch
+# ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("switch", ["off", "unreadable"])
+async def test_a_cut_job_asks_nobody_anything_once_cutting_is_off(switch: str) -> None:
+    stage = Stage(off_after=0 if switch == "off" else None)
+    stage.jobs.failing = {"is_on"} if switch == "unreadable" else set()
+
+    job = await stage.run()
+
+    assert (job.failure, job.cost) == (CutFailure.CUTTING_OFF, CutCost(0))
+    assert (stage.opened, stage.router.prompts) == (0, [])
+    assert stage.jobs.team_day(DAY)[0].cuts == 0, "the cut is given back"
+
+
+async def test_a_cut_job_starts_no_further_article_once_cutting_is_off() -> None:
+    stage = Stage({"wall": Refused(), "news": VERIFYING}, off_after=1)
+
+    job = await stage.run()
+
+    assert (job.failure, job.cost) == (CutFailure.CUTTING_OFF, CutCost(250_000))
+    assert stage.fetched == [url("wall")]
+
+
+# ------------------------------------------------------------------------------------------------
 # What a store's own failures leave
 # ------------------------------------------------------------------------------------------------
 
@@ -452,6 +490,7 @@ async def test_a_cut_job_that_cannot_be_audited_keeps_its_ending(caplog: pytest.
     stage = Stage(audit_failing=True)
 
     assert (await stage.run()).state is CutState.DONE
+    assert stage.jobs.team_day(DAY)[0].committed_microusd == 250_000, "and its actual cost"
     assert "has no cut-finished record" in caplog.text
 
 

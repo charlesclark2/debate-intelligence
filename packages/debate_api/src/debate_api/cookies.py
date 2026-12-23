@@ -112,6 +112,7 @@ def session_payload(session: Session) -> dict[str, object]:
         "revalidated_at": _timestamp(session.revalidated_at),
         "csrf_token": session.csrf_token,
         "refresh_token": session.refresh_token,
+        "card_cutting": session.card_cutting,
     }
 
 
@@ -129,6 +130,8 @@ def session_from_payload(payload: Mapping[str, object] | None) -> Session | None
             revalidated_at=_time(payload, "revalidated_at"),
             csrf_token=_text(payload, "csrf_token"),
             refresh_token=_text(payload, "refresh_token"),
+            # A cookie from before `v1-e42-t03` has none, and still opens.
+            card_cutting="card_cutting" in payload and _flag(payload, "card_cutting"),
         )
     except (KeyError, TypeError, ValueError):
         return None

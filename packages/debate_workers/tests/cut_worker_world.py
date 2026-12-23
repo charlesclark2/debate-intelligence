@@ -46,7 +46,7 @@ from debate_core.integrations.cut_jobs import DynamoDbCutJobStore, S3CutResultSt
 from debate_core.integrations.models.factory import RealRouterFactory
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.integrations.models.routing_policy import RoutingPolicy
-from debate_core.testing.contracts.cut_job_store import JOB_ID, a_cut_job
+from debate_core.testing.contracts.cut_job_store import JOB_ID, a_cut_job, reserve
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 from debate_workers.configuration import CutWorkerConfiguration
 from debate_workers.container import CutWorker, WorkerSeams
@@ -316,8 +316,7 @@ class CutWorkerWorld:
         """Put a job on the table, asked for a few seconds before the worker's clock."""
         fields: dict[str, Any] = {"sentence": sentence, "topic_id": TOPIC, "created_at": self.now, **changes}
         job = replace(a_cut_job(link=link), **fields)
-        self.jobs.create(job)
-        return job
+        return reserve(self.jobs, job)
 
     def run(self, worker: CutWorker | None = None) -> CutJob:
         """Run the queued job to its end, and return it as the table then holds it."""

@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 
 from debate_core.application.errors import DomainError
 from debate_core.application.tub.identity import Role
+from debate_core.domain.refused_link_hosts import is_refused_link_host
 from debate_core.evidence.card_types import CardType
 
 __all__ = [
@@ -36,6 +37,7 @@ __all__ = [
     "JOB_LIFETIME",
     "MAX_LINK_CHARACTERS",
     "MAX_SENTENCE_CHARACTERS",
+    "MIN_SENTENCE_CHARACTERS",
     "NO_COST",
     "QUEUED_LIMIT",
     "RUNNING_LIMIT",
@@ -65,9 +67,13 @@ QUEUED_LIMIT: Final = timedelta(minutes=11)
 RUNNING_LIMIT: Final = timedelta(minutes=16)
 """How long a claimed job may run: the function's fifteen-minute timeout, and a minute over."""
 
+MIN_SENTENCE_CHARACTERS: Final = 15
 MAX_SENTENCE_CHARACTERS: Final = 300
 MAX_LINK_CHARACTERS: Final = 2_048
-"""The most a record holds of either (ADR-0021 (4)). `v1-e42-t03` adds the rest of the submission's limits."""
+"""How much a student may give of either (ADR-0021 (4))."""
+
+_LINK_PORTS: Final = frozenset({80, 443})
+"""The ports the worker's fetcher follows under `http.strict_links`, for either scheme."""
 
 JOB_ID_PATTERN: Final = "^[0-9a-f]{32}$"
 _JOB_ID: Final = re.compile(r"[0-9a-f]{32}")
@@ -106,6 +112,7 @@ class CutFailure(StrEnum):
     """Why a job ended with no card. Values are stable: records and the audit log hold them."""
 
     COULD_NOT_START = "COULD_NOT_START"
+    CUTTING_OFF = "CUTTING_OFF"
     NEVER_STARTED = "NEVER_STARTED"
     WORKER_STOPPED = "WORKER_STOPPED"
     INTERNAL_ERROR = "INTERNAL_ERROR"
@@ -124,6 +131,7 @@ class CutFailure(StrEnum):
 
 _MESSAGES: Final = {
     CutFailure.COULD_NOT_START: "The cut could not be started. Try again in a minute.",
+    CutFailure.CUTTING_OFF: "Your coach has turned off card cutting for now.",
     CutFailure.NEVER_STARTED: "The cut waited too long to start. Try again.",
     CutFailure.WORKER_STOPPED: "The cut stopped before it finished. Try again.",
     CutFailure.INTERNAL_ERROR: (
@@ -151,7 +159,7 @@ def failure_message(failure: CutFailure) -> str:
 
 
 class InvalidCutRequest(DomainError):
-    """A request no job is made from. The message says which rule it broke, never what was typed."""
+    """A request no job is made from. `reason` is what the student is told, never what was typed."""
 
     def __init__(self, reason: str) -> None:
         self.reason = reason
@@ -255,34 +263,51 @@ def is_job_id(text: str) -> bool:
 def job_id_for(owner: str, submission_token: str) -> str:
     """The job id of one owner's one submission: the same click sent twice names the same job."""
     if _SUBMISSION_TOKEN.fullmatch(submission_token) is None:
-        raise InvalidCutRequest("its submission token is not one the page makes")
+        raise InvalidCutRequest("Reload the page and try again.")
     return hashlib.sha256(f"{owner}\n{submission_token}".encode()).hexdigest()[:32]
 
 
 def checked_sentence(sentence: str) -> str:
-    """The sentence as a job keeps it: one line, single spaces, 1 to 300 characters."""
+    """The sentence as a job keeps it: one line, single spaces, 15 to 300 characters."""
+    lines = sentence.strip().splitlines()
     kept = " ".join(sentence.split())
-    if not kept:
-        raise InvalidCutRequest("it has no sentence")
-    if len(kept) > MAX_SENTENCE_CHARACTERS:
-        raise InvalidCutRequest(f"its sentence is over {MAX_SENTENCE_CHARACTERS} characters")
-    if not kept.isprintable():
-        raise InvalidCutRequest("its sentence is not one line of text")
+    if (
+        len(lines) != 1
+        or not MIN_SENTENCE_CHARACTERS <= len(kept) <= MAX_SENTENCE_CHARACTERS
+        or not kept.isprintable()
+    ):
+        raise InvalidCutRequest(
+            f"Write one sentence, on one line, of {MIN_SENTENCE_CHARACTERS} to "
+            f"{MAX_SENTENCE_CHARACTERS} characters."
+        )
     return kept
 
 
 def checked_link(link: str | None) -> str | None:
-    """The link as a job keeps it, or None for an empty one. The fetcher judges where it leads."""
+    """The link as a job keeps it, or None for an empty one (ADR-0021 (4)).
+
+    What can be told from the link alone is refused here, before a job exists. Where its name leads is
+    the fetcher's to judge, at every redirect.
+    """
     kept = (link or "").strip()
     if not kept:
         return None
-    if len(kept) > MAX_LINK_CHARACTERS:
-        raise InvalidCutRequest(f"its link is over {MAX_LINK_CHARACTERS} characters")
     try:
         parts = urlsplit(kept)
-        named = bool(parts.hostname)
+        allowed = (
+            len(kept) <= MAX_LINK_CHARACTERS
+            and kept.isprintable()
+            and " " not in kept
+            and parts.scheme in {"http", "https"}
+            and bool(parts.hostname)
+            and parts.username is None
+            and parts.password is None
+            and (parts.port is None or parts.port in _LINK_PORTS)
+        )
     except ValueError:
-        raise InvalidCutRequest("its link is not a web address") from None
-    if parts.scheme not in {"http", "https"} or not named or not kept.isprintable() or " " in kept:
-        raise InvalidCutRequest("its link is not a web address")
+        allowed = False
+    if not allowed:
+        raise InvalidCutRequest("That link can't be used here. Give the address of a public article.")
+    if is_refused_link_host(urlsplit(kept).hostname or ""):
+        raise InvalidCutRequest("Cards can't be cut from that site. Give a link to a public article.")
     return kept

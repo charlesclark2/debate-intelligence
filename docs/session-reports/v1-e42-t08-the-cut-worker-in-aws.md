@@ -143,9 +143,15 @@ The 17 and the 2 are from a plan of the module against a mocked provider. The 3 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-22
 
-**Notes:**
+**Notes:** Reviewed from the report. Accepted for a `--partial` merge: ac2 to ac6 pass, and ac1 waits for the operator's dev plan, which the PM reads before any apply. The Goal stays InProgress.
+
+* **ac6 holds as ruled:** one keys-only index, the tub's Query on that index's ARN alone, shown failing first and by planted breaks.
+* **The decisions are accepted,** `value_wo` for the provider keys' placeholder included. It needs Terraform 1.11 or later, so the module's required version must say so and `ci` must run it.
+* **The full test set is left to CI by the PM's rule of 2026-12-22,** on the merge with `v1-e09-t18`'s `card_selection.py`. The pull request's `ci` must be green before the merge.
+* **No apply on a Wednesday.** The first plan is read against 17 to add and 3 to change, and the second against 2 to add. Any other count, or any change to the tub's function, stops there.
+* **The tub's cookie keys:** the module does use `value` with `ignore_changes`, as the report says, so the stored keys may be in Terraform state. The PM files a task to move the parameter to `value_wo` and rotate the keys, in dev and prod.

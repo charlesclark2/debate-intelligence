@@ -51,7 +51,9 @@ working tree's uncommitted and untracked files, and selects every test file one 
   or, when it starts with a slash, only one from the repository root or the file's own folder: a
   route (`"/account/email/verify"`) or an f-string's tail (`f"{CORE}/retrieval/identifiers.py"`)
   denotes nothing. A string with a wildcard denotes the folder before it; one with whitespace is
-  prose or a command, and its words are searched. Any other string is a word: it names a file by
+  prose or a command, and its words are searched, except that a package module's sentence naming
+  another module (a help text, an error message) is no dependency on it (v1-e41-t39,
+  :func:`only_in_prose`). Any other string is a word: it names a file by
   its file name wherever it is, but a folder or a script by its bare name only where a path is
   built from it (an operand of `/`, an argument of `Path` or `joinpath`, an item a `for` walks)
   and only from four letters up. `"flow"` as a label and `"s3"` as boto3's service name name
@@ -151,6 +153,13 @@ files. It cannot be combined with `--run`, which runs the working tree's tests.
 does (v1-e41-t29, scripts/ci_slow_tests.py): validate-dev's slow-tier markers over the selected
 files that may hold one, less the tests left to validate-dev, a skip counted as a failure. A session
 runs it once before its report (working agreement 10).
+
+**`--run` is shorter than CI's selection** (v1-e41-t39), and prints what it left out. In both passes it
+leaves the two slowest groups, `tests/smoke` and `packages/debate_cli/tests/bucket_mode`, to the pull
+request's CI. It also does not count the root conftest.py's import of settings.py, which would choose
+every test for a change that reaches settings: it takes the tests that reach it another way. Without
+`--run` the script prints CI's selection, with neither exception. One `--run` goes at a time on a
+machine; a second waits its turn (scripts/one_run_at_a_time.py).
 
 Usage:
   uv run scripts/affected_tests.py                     # this branch against origin/dev, as printed paths

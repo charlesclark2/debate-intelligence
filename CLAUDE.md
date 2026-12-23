@@ -23,9 +23,11 @@ Rules:
 * Tests never hit the live network or real models: recorded fixtures and the fake/replay
   ModelRouter only.
 * Never run the whole test suite, in one command or in parts: run the tests for what you change
-  while working and, before the report, the test files for the code you changed, slow tests
-  included. Until `v1-e41-t39` merges, leave the affected set to the pull request's CI, which must
-  be green before the merge, and list in the report what you left to it (working agreement 10).
+  while working and, once before the report, the affected set:
+  `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`. It waits
+  while another worktree's run is going, and leaves `tests/smoke` and the CLI's `bucket_mode` tests to
+  the pull request's CI, which must be green before the merge; run a file you changed there by name,
+  and say in the report what was left to CI (working agreement 10).
 * Finish by setting the task Goal to `Succeeded`, running `uv run scripts/validate_specs.py`, and
   completing `docs/session-reports/<task-name>.md` (leave its PM review section alone).
   Don't regenerate `ROADMAP.md` or the table in `docs/README.md` in a task: a workflow refreshes

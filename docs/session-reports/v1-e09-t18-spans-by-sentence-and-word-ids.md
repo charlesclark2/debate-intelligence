@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t18-spans-by-sentence-and-word-ids` |
-| Session status | PARTIAL: the code is finished and ready for review. The recordings are open, and wait for `v1-e09-t37`. <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -421,17 +421,40 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 
 ## Resumed 2026-12-23: recorded and compared on golden set version 2
 
-**Status: COMPLETE. All six conditions hold, and dev now marks up every cut with card.markup 2.0.0,** by the PM's
-ruling of 2026-12-23. Prod and `config/promoted.yaml` do not move. The Goal is Succeeded. The comparison is in
-[docs/data/card-span-markup-by-number.md](../data/card-span-markup-by-number.md).
+The operator recorded the three samples, the PM ruled on the dev move, and this session made it.
 
-* **Only typed cuts were measured.** Cuts whose type is not known get 2.0.0 unmeasured, by that ruling.
-* **Open finding, not a pass: it underlines too much,** 0.55 of a cut on average against the coach's 0.35. `v1-e09-t26`
-  takes it on.
+## Summary
 
-* **Underline F1 rises from 0.381 to 0.490:** +0.110 (+0.075 to +0.146). Held-out gains +0.097.
-* **The gain is in recall,** 0.375 to 0.585. Precision does not fall.
-* **It costs the same:** $5.22 for its 90 cuts, against $5.26.
+**The new format is measured, and dev now marks up every cut with card.markup 2.0.0,** by the PM's ruling of
+2026-12-23. The model names sentences and words by number instead of counting characters. Prod and
+`config/promoted.yaml` do not move, and nothing is open in this task.
+
+* **All six conditions fixed before the recording hold.** Underline F1 rises from 0.381 to 0.490: +0.110 (+0.075 to
+  +0.146), on the same passages in all 90 cuts. Held-out gains +0.097.
+* **The gain is in recall,** 0.375 to 0.585. Precision does not fall. The cost is the same.
+* **Open finding, not a pass: it underlines too much,** 0.55 of a cut on average against the coach's 0.35. Part of the
+  gain comes from that. `v1-e09-t26` takes it on, starting from 2.0.0.
+* **Only typed cuts were measured.** Cuts whose type is not known get 2.0.0 unmeasured, by the same ruling.
+* **To go back,** delete `card_markup_version` from `config/profiles/dev.toml`. Dev returns to 1.1.0.
+
+The full comparison is in `docs/data/card-span-markup-by-number.md`.
+
+## Acceptance criteria
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| ac1: the proposal and its ADR are ruled on by the PM before any code | PASS | Three commits in this order: the proposal and draft ADR-0022 (`789879f`); the PM's rulings of 2026-12-22 (`8074ef5`); the first code (`5ce0ed8`) |
+| ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data; dev moves only on the ruled rule | PASS | The contract's tests were shown failing first, and the last planted break is caught. The comparison is in `docs/data/card-span-markup-by-number.md`. All six conditions hold, and dev moved on the PM's ruling of 2026-12-23 |
+| Node: Id-based spans tests pass | PASS | `pytest packages/debate_core/tests -k "snapshot or selection or markup"`: 1,087 passed on golden set version 2 |
+
+## Operator follow-ups
+
+Nothing is left to run.
+
+* **Record three samples of both arms:** done, 2026-12-23. All three exited 0, for $3.20 in 13 minutes.
+* **Compare them:** done, 2026-12-23. All six conditions hold.
+
+## The resumed session in detail
 
 ### The recording and the comparison
 
@@ -592,13 +615,6 @@ medians.
 **Time: about 15 to 20 minutes,** where the first session said 25. `v1-e09-t17`'s samples took 5.5 to 9 seconds a call,
 and this asks for about 120 calls. The block's own work adds a little over a minute.
 
-### Acceptance criteria
-
-| Criterion | Status | Evidence |
-|---|---|---|
-| ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data; dev moves only on the ruled rule | PASS | The contract's tests hold and the last planted break is caught. The comparison is in [docs/data](../data/card-span-markup-by-number.md), and all six conditions hold. Dev moved on the PM's ruling |
-| Node: Id-based spans tests pass | PASS | 1,087 passed on golden set version 2 |
-
 ### Checks run
 
 **For the dev move:**
@@ -660,7 +676,7 @@ profile. No test was added: two were changed to the new version, and the smoke c
 * **The checks on refusals and density were made after the result was known.** They are labelled so on the page, and no
   condition reads them.
 
-### Operator follow-ups
+### The two operator blocks, as they were run
 
 #### 1. Record three samples of both arms: done, 2026-12-23
 
@@ -728,9 +744,16 @@ The page in `docs/data` has the same command on the committed reports.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-23
 
-**Notes:**
+**Notes:** Accepted as complete, for a plain merge. Read from the report, with the settings, the comparison page, the fixed conditions and the committed reports checked on the branch.
+
+* **All six conditions hold as fixed on 2026-12-22.** Underline F1 rises from 0.381 to 0.490 on the same passages, and long stretches that end mid-sentence fall to 0.127.
+* **Dev moves to card.markup 2.0.0 for every cut,** by the ruling of 2026-12-23. Untyped cuts get it unmeasured. Prod, config/promoted.yaml and the cloud cut worker do not move.
+* **Too much underlining is an open finding, not a pass:** 0.55 of a cut against the coach's 0.35. v1-e09-t26 takes it on, starting from 2.0.0, once the coach has said how much to underline.
+* **The three conditions of the first review are met:** the sentence rule break was planted again and caught, the merged code was tested on golden set version 2, and ld-019's cost was estimated from its real length.
+* **The pull request's ci must be green before the merge.** It runs what was left out here, on the synced branch. The unidentified failure of 2026-12-22 is read for first if ci is red.
+* **The PM corrects** the runbooks and specs that still forbid Mac-only recordings on Wednesdays, and records this result in v1-e09-t26.

@@ -16,7 +16,7 @@ edit it by hand. The research need is the card's tag, which says what the card i
 |---|---|---|---|---|---|---|
 | `ld-003` | LD | 2024-25 | think tank | multi-paragraph | yes | Expanding the EITC is a disaster for the already cash strapped IRS---turns case---harker in yellow |
 | `ld-006` | LD | 2024-25 | news | short | no | Independently, deep sea mining obliterates tuna populations |
-| `ld-007` | LD | 2026-27 | think tank | short | no | Colonization risks causing suffering for extraterrestrial sentient life. |
+| `ld-007` | LD | 2026-27 | think tank | short | yes | Colonization risks causing suffering for extraterrestrial sentient life. |
 | `ld-009` | LD | 2024-25 | government | multi-paragraph | yes | ‘Living wage’ applies to everyone. The aff doesn’t. |
 | `ld-011` | LD | 2025-26 | government | multi-paragraph | no | Judicial independence high now. |
 | `ld-013` | LD | 2026-27 | unknown | short | no | Helium 3 provides key REEs and renewable energy back on earth. |
@@ -24,13 +24,13 @@ edit it by hand. The research need is the card's tag, which says what the card i
 | `ld-016` | LD | 2024-25 | news | multi-paragraph | yes | Rapidly increases coal production. |
 | `ld-017` | LD | 2024-25 | think tank | multi-paragraph | yes | Successful invasion causes extinction from a litany of crises. |
 | `pf-001` | PF | 2024-25 | news | short | yes | 3. T: Without commitments to Taiwan, the US can strengthen allied commitments |
-| `pf-003` | PF | 2024-25 | think tank | short | yes | Piracy in the Strait of Hormuz risks reducing SLOCS |
+| `pf-003` | PF | 2024-25 | think tank | short | yes | Piracy at maritime chokepoints threatens global commerce and undersea cables---it already ties down the world's navies |
 | `pf-004` | PF | 2025-26 | think tank | multi-paragraph | yes | China’s investment of Africa consistently traps countries in debt, causing financial troubles and widespread instability. |
 | `pf-008` | PF | 2024-25 | unknown | short | yes | Unfortunately, perception of US support kills Taiwanesne self-defense - politicians use US presence to justify other spending |
 | `pf-010` | PF | 2025-26 | think tank | short | no | People don’t trust the government to use data |
 | `pf-011` | PF | 2024-25 | think tank | multi-paragraph | no | Selloffs cause Middle East war. |
 | `pf-014` | PF | 2024-25 | think tank | short | yes | China needs absolute certainty and will indefinitely delay invasion |
-| `pf-021` | PF | 2024-25 | journal | short | no | Xi has to respond --- Lai’s rhetoric decks legitimacy and causes secessionist chaos while harming perceptions of China in Taiwan. |
+| `pf-021` | PF | 2024-25 | journal | short | no | Beijing can't risk Taiwanese independence---it undermines CCP legitimacy and encourages Tibetan and Uyghur secession |
 | `pf-022` | PF | 2024-25 | unknown | short | no | No country dares recklessly start conflict now |
 | `pf-024` | PF | 2025-26 | news | multi-paragraph | no | People of color will be targeted. Professor Friedman of the University of Southern California notes that |
 | `pf-026` | PF | 2025-26 | think tank | multi-paragraph | no | 4. Cartels aren’t dependent on the US |

@@ -130,7 +130,7 @@ spec:
         ld-007 and pf-001 are rescored from saved answers (operator, offline), and docs/data
         has the change per card and the list of recordings still needed with their cost.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

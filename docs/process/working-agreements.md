@@ -423,3 +423,21 @@ bucket. Its success check, "0 parsed", is also what an empty store prints. (Adde
   `Sources` equal to `Skipped` and above zero.
 * **The PM checks these three things** when reviewing a session's operator blocks, and a session
   writing a runbook step follows them too.
+
+## 12. A new test earns its place
+
+The last 29 task merges before 2026-12-23 added 906 test functions and removed 25, and a review that day
+found about 1,420 tests that no longer protected anything. The reason for the rule is upkeep more than
+time. (Approved by the coach, 2026-12-23, `v1-e41-t40`.)
+
+1. A new test names a failure that could happen and that no existing test catches.
+2. Each behavior is tested once, at the lowest level that can show it. A command gets one full run that
+   works and one that is refused.
+3. A task that replaces a behavior deletes the old behavior's tests in the same pull request.
+4. No test loops over the project's own records, such as session reports or finished specs.
+5. A one-off script gets one test at most, and both are deleted when its task closes.
+6. The session report states tests added, tests removed and seconds added. More than 25 added tests, or
+   more than 10 seconds, needs a sentence saying why.
+
+Evidence text, removals, access control and spending limits keep their thorough tests. No test enforces
+this agreement: the PM reads it in the report.

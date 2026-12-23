@@ -28,6 +28,9 @@ Rules:
   while another worktree's run is going, and leaves `tests/smoke` and the CLI's `bucket_mode` tests to
   the pull request's CI, which must be green before the merge; run a file you changed there by name,
   and say in the report what was left to CI (working agreement 10).
+* A new test names a failure no existing test catches, each behavior is tested once, and replaced
+  behavior's tests are deleted; evidence text, removals, access control and spending limits keep their
+  thorough tests. The report states tests added, tests removed and seconds added (working agreement 12).
 * Finish by setting the task Goal to `Succeeded`, running `uv run scripts/validate_specs.py`, and
   completing `docs/session-reports/<task-name>.md` (leave its PM review section alone).
   Don't regenerate `ROADMAP.md` or the table in `docs/README.md` in a task: a workflow refreshes

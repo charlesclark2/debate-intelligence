@@ -114,7 +114,7 @@ spec:
         with dynamodb:Query on the owner index alone and deletes on the job table and the
         bucket's jobs/ objects alone, and show that the tub function's role gains no delete.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

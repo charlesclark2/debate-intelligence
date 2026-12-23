@@ -293,12 +293,12 @@ new wording. The rehearsal's scores are invented.
 
 | Command | Result |
 |---|---|
-| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | Running when the first block was handed over; the result goes here when it ends |
+| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | Exit 0. 200 test files, 7,070 passed in 289 s; then 4 slow files, 12 passed in 22 s |
 | `ruff format --check .`, `ruff check .`, `pyright` (whole project), `lint-imports`, `check_thin_handlers.py` | All pass. 24 contracts kept |
 | `lock_prompts.py --check`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | OK |
 | `run_card_span_eval.py --as-recorded` on the three committed 2.0.0 samples | Each reproduces its report |
 
-**Left to CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. `ci` must be green before the merge.
+**Left to CI:** 13 test files, 183 tests, in `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. `ci` must be green before the merge.
 
 **Tests added: 2, in 13 cases. Removed: 0. Seconds added: 0.2.**
 

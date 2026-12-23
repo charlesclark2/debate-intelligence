@@ -9,7 +9,9 @@
 #   TubAccounts   what the coach's `tub users` commands run as (v1-e39-t05): the administrative
 #                 Cognito actions the account lifecycle of ADR-0019 (d) names, on this
 #                 environment's pool, and PutLogEvents on the account-changes stream of its audit
-#                 group.
+#                 group. For `tub cutting` and an account's removal (v1-e42-t09): the cutting switch,
+#                 the spend counters, an account's place, and the delete of its jobs and results, each
+#                 limited to the keys its command uses.
 #
 # Neither exists without an Identity Center instance, so the module stays testable without one.
 # Neither carries a long-lived access key: the operator signs in with SSO and assumes the set
@@ -80,8 +82,8 @@ locals {
 
   # The account lifecycle of ADR-0019 (d), command by command: add (create, add to group), list
   # (list, get, groups), reset (set a temporary password, remove the authenticator, sign out
-  # everywhere), disable and enable, remove (sign out, delete), and email-second-factor (add to or
-  # remove from that group, v1-e39-t05). Exactly the calls debate_core.integrations.cognito.accounts
+  # everywhere), disable and enable, remove (sign out, disable, delete), and email-second-factor and
+  # cutting (add to or remove from that group, v1-e39-t05 and v1-e42-t09). Exactly the calls debate_core.integrations.cognito.accounts
   # makes; tests/evidence_search.tftest.hcl lists them.
   accounts_cognito_actions = [
     "cognito-idp:AdminCreateUser",
@@ -115,6 +117,56 @@ locals {
         Action   = "logs:PutLogEvents"
         Resource = aws_cloudwatch_log_stream.account_changes.arn
       },
+      # The coach's cutting commands and an account's removal (v1-e42-t09). The job table keeps four
+      # kinds of item, told apart by their partition key: SWITCH, SPEND#, HOLD# (an account's one place)
+      # and JOB#, which holds the sentence a student typed. So each statement names the keys its command
+      # uses, and the coach's credentials can read no sentence and change no counter. ForAllValues is
+      # also true of a request with no key at all, which the Null test refuses.
+      {
+        Sid      = "ReadTheCuttingSwitchCountersAndPlaces"
+        Effect   = "Allow"
+        Action   = "dynamodb:GetItem"
+        Resource = var.cut_worker.job_table_arn
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["SWITCH", "SPEND#*", "HOLD#*"] }
+          Null                      = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Sid      = "SetTheCuttingSwitchAndKeepAnAccountFromCutting"
+        Effect   = "Allow"
+        Action   = "dynamodb:UpdateItem"
+        Resource = var.cut_worker.job_table_arn
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["SWITCH", "HOLD#*"] }
+          Null                      = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        # The index holds keys only: which jobs are an account's, and nothing in them.
+        Sid      = "FindAnAccountsCutJobsByTheOwnerIndex"
+        Effect   = "Allow"
+        Action   = "dynamodb:Query"
+        Resource = var.cut_worker.owner_index_arn
+      },
+      {
+        # A delete can answer with the item it deleted, sentence and all, so it must ask for nothing back.
+        Sid      = "DeleteARemovedAccountsCutJobs"
+        Effect   = "Allow"
+        Action   = "dynamodb:DeleteItem"
+        Resource = var.cut_worker.job_table_arn
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["JOB#*"] }
+          Null                      = { "dynamodb:LeadingKeys" = "false" }
+          StringEqualsIfExists      = { "dynamodb:ReturnValues" = "NONE" }
+        }
+      },
+      {
+        Sid      = "DeleteARemovedAccountsCutResults"
+        Effect   = "Allow"
+        Action   = "s3:DeleteObject"
+        Resource = var.cut_worker.job_objects_arn
+      },
     ]
   })
 }
@@ -142,7 +194,7 @@ resource "aws_ssoadmin_permission_set" "accounts" {
   count = local.create_permission_sets ? 1 : 0
 
   name             = local.accounts_permission_set_name
-  description      = "The coach's tub users commands for the ${var.environment} pilot: manage accounts in its pool and record each change in its audit log (ADR-0019)."
+  description      = "The coach's tub users commands for the ${var.environment} pilot: manage accounts in its pool and record each change in its audit log (ADR-0019). For web cutting: set the switch, read the spend, and delete a removed account's cuts; it can read no cut and change no counter (ADR-0021)."
   instance_arn     = var.identity_center_instance_arn
   session_duration = "PT1H"
 }

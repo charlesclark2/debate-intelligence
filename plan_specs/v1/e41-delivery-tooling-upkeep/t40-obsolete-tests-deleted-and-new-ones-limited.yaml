@@ -89,7 +89,7 @@ spec:
         report template, and says that the thorough tests of evidence text, removals, access
         control and spending limits stay.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

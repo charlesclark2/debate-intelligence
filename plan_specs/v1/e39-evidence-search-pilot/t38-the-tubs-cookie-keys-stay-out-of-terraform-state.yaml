@@ -93,7 +93,7 @@ spec:
         Prod: the same, with or after the next promotion and before the beta's prod accounts
         are made (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

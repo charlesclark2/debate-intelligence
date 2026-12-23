@@ -418,3 +418,194 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * **When this task resumes,** before any recording: plant the mismatched sentence rule break again and record that its new test catches it; test the merged code on golden set version 2; and replace the cost estimate for `ld-011`'s place, which is `ld-019` in version 2, with one from the real article's length.
 * **The six conditions stand as committed.** They are not changed after a recording. Selection F1 differences between the arms are not read as an effect of the format.
 * **Nothing moves dev or prod** without a later PM ruling.
+
+## Resumed 2026-12-23: checked on golden set version 2, ready to record
+
+**Status: PARTIAL. The recording can run on Thursday 2026-12-24, with the block below as it is.** Nothing was
+recorded, no model was called, and no code changed. ac2 stays open, so the Goal stays InProgress.
+
+* **The planted break is caught** by the test added for it.
+* **The merged code works on version 2,** and the recording block ran from start to finish with a stand-in in
+  place of the model.
+* **The recording costs about $3.50** and takes about 15 to 20 minutes.
+
+### The mismatched sentence rule, planted again
+
+`CardSelector` was changed to accept a `card.markup` version bound to another sentence rule than this build's. The file
+was then restored, with the same SHA-256 as before.
+
+| Run of `test_labelled_markup.py` | Result |
+|---|---|
+| With the break | 1 failed, 45 passed. `test_a_version_shown_with_another_rule_than_this_build_s_is_refused_before_any_call`: `DID NOT RAISE ValueError` |
+| Restored | 46 passed |
+
+This closes the one gap the first session's report left.
+
+### The merged code on version 2
+
+| Check | Result |
+|---|---|
+| `pytest packages/debate_core/tests -k "snapshot or selection or markup"` | 1,087 passed |
+| `pytest tests/evals/card_spans tests/golden`, and the `tests/scripts` files for `compare_evals`, the prompt lock, the promotion workflow and the card span run, with `-m "not live"` | 1,123 passed |
+| The recording block, rehearsed (below) | Exit 0 on all three samples |
+| The comparison block, on the rehearsal's reports | Exit 0. The same passages on 90 cuts, different on 0, and all six conditions judged |
+
+### The recording block, rehearsed
+
+The block was taken from this report and run unedited. Around it, for the rehearsal only:
+
+* a scratch home folder, so the real budget log and `~/.debate-intelligence/t18-spans-by-id/` were not touched;
+* every socket blocked, and a stand-in that answered in place of both models;
+* a stand-in `date` for the Thursday runs, and a stand-in `aws` for the sign-in check.
+
+| Case | What it did |
+|---|---|
+| Today, a Wednesday | `STOP: no recording on a Wednesday` |
+| A `DEBATE_` setting in the shell | `STOP`, naming it |
+| No AWS session | `STOP`, with the sign-in command |
+| Thursday | `sample 4 exit=0`, `sample 5 exit=0`, `sample 6 exit=0`. Every replay reproduced its recording |
+| Sample 4 again, with 12 of its new-format answers missing | Asked only for those 12 and one repair, then exit 0 |
+
+* **For each sample it asked for** 3 new cuts and 3 baseline markups (`pf-003`, `pf-021`, `ld-019`), then 30 new-format
+  markups, and repairs. Everything else came from `v1-e09-t17`'s answers.
+* **The reports are named with `__golden-2`,** as `v1-e09-t37` said.
+* **Not tested, because it needs a live call:** the AWS session, the Claude API key, and whether Sonnet 4.6 answers
+  the new format well. The rehearsal's scores come from invented answers and mean nothing.
+
+### Cost, with `ld-019` in place of `ld-011`
+
+`ld-019`'s article has 429 words (2,542 characters) in 9 paragraphs. `ld-011`'s had 13,073 words. The input tokens
+come from rates fitted to `v1-e09-t17`'s saved calls, which they match within 4%. The output tokens are those calls'
+medians.
+
+| `ld-019`, for one sample | Input tokens | Output tokens | Cost |
+|---|---|---|---|
+| The cut, on Sonnet 5.5 | 4,360 | 570 | $0.014 |
+| Baseline markup, on Sonnet 4.6 | 2,510 | 630 | $0.017 |
+| New-format markup, on Sonnet 4.6 | 4,010 | 630 | $0.022 |
+| **One sample** | | | **$0.053** |
+
+| Samples 4 to 6 | Cost |
+|---|---|
+| New format, the 27 unchanged cards | $2.88 |
+| `pf-003` | $0.19 |
+| `pf-021` | $0.30 |
+| `ld-019` (it was $0.35 for `ld-011`) | $0.16 |
+| **Total** | **About $3.50** |
+
+* This replaces the first session's $3.70. `pf-003` and `pf-021` keep their articles, so their figures stand.
+* **The $2.88 includes repairs at the baseline's rate,** $1.11 over all three samples. Three repairs that ran to
+  about 17,000 output tokens made most of that. If the new format needs fewer repairs it costs less.
+* It still assumes 3 tokens for each word number. The caps are unchanged: $1.50 and $2 a sample, $10.50 in all.
+* **Dev's budget allows it.** On 2026-12-23 the block's own check read $10.00 left for the day and $23.02 in the month
+  to date. The block needs $3.50 before each sample.
+
+**Time: about 15 to 20 minutes,** where the first session said 25. `v1-e09-t17`'s samples took 5.5 to 9 seconds a call,
+and this asks for about 120 calls. The block's own work adds a little over a minute.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data | NOT RUN | The first half holds, and the last planted break is now caught. The comparison needs the operator's recording, planned for 2026-12-24 |
+| Node: Id-based spans tests pass | PASS | 1,087 passed on golden set version 2 |
+
+### Checks run
+
+| Command | Result |
+|---|---|
+| `ruff format --check .`; `ruff check .` | 2,534 files formatted; all checks passed |
+| `pyright`, whole project | 0 errors |
+| `lint-imports` | 24 kept, 0 broken |
+| `scripts/validate_specs.py` | OK: 781 files, 42 epics, 716 tasks, 23 releases |
+| `scripts/lock_prompts.py --check`, `check_links.py`, `check_command_blocks.py --base origin/dev`, `docs_index.py --check-descriptions` | OK |
+| `pytest tests/docs tests/specs` | 327 passed |
+
+**Left to the pull request's CI:** everything else. The affected set was not run here, on the PM's rule for this task.
+No code changed on this branch, so no test file is known to need it.
+
+### Files changed
+
+This report only.
+
+### Deviations from the spec
+
+None.
+
+### Operator follow-ups
+
+#### 1. Record three samples of both arms, on Thursday 2026-12-24
+
+About $3.50 and 15 to 20 minutes. This is the first session's block, unchanged. Everything goes under
+`~/.debate-intelligence/t18-spans-by-id/`, and nothing in the repository changes.
+
+**Success:** `sample 4 exit=0`, `sample 5 exit=0` and `sample 6 exit=0`. Paste back everything it prints.
+
+* **`structured output failed validation` is normal.** Saved answers that needed a repair print it again.
+* **`STOP`** says why, and no further call is made.
+* **`exit=1`:** a card holds text its source does not. Paste it and stop.
+* **`exit=2`:** it stopped before scoring, and the line above says why. Paste it.
+* **If it is interrupted,** run the same block again. Answers already recorded are reused, not paid for twice.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t18-spans-by-sentence-and-word-ids
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t18-spans-by-sentence-and-word-ids
+T=${HOME}/.debate-intelligence/t18-spans-by-id
+Q=${HOME}/.debate-intelligence/t17-type-guidance-synced
+G=$(uv run --frozen --project ${W} python -c 'from tests.evals.card_spans.card_types import read_card_types; from tests.evals.card_spans.corpus import FIXTURES_DIR, read_corpus; from tests.evals.card_spans.golden_set import golden_set_digest, golden_set_name; print(golden_set_name(golden_set_digest(read_corpus(FIXTURES_DIR), read_card_types())))')
+if [ "$(date +%u)" = 3 ]; then
+  echo "STOP: no recording on a Wednesday"
+elif [ "${G}" != "version 2" ]; then
+  echo "STOP: this checkout holds golden set [${G}], not version 2; v1-e09-t37 must merge and this branch be synced first"
+elif env | grep -q '^DEBATE_'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
+  echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
+else
+  for N in 1 2 3; do
+    M=$((N + 3))
+    O=${T}/offsets-sample-${M}/cassettes
+    L=${T}/labels-sample-${M}/cassettes
+    B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=3.50 else "short", f"{m:.2f}")')
+    if [ "${B%% *}" != ok ]; then
+      echo "STOP before sample ${M}: dev has under 3.50 USD left today or in the month to date [${B}]"; break
+    fi
+    echo "sample ${M}: dev budget left ${B#* } USD"
+    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
+    V=(); [ -d ${L}/complex_reasoning ] && V=(--reuse ${L})
+    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split all --select-version 1.4.0 --sample ${M} --detail ${T}/detail)
+    "${R[@]}" --markup-version 1.1.0 --model-mode record --max-cost 1.50 "${P[@]}" --reuse ${Q}/guided-sample-${N}/cassettes --cassettes ${O} && "${R[@]}" --markup-version 1.1.0 --cassettes ${O} --reports ${T}/reports && "${R[@]}" --markup-version 2.0.0 --model-mode record --max-cost 2 "${V[@]}" --reuse ${O} --cassettes ${L} && "${R[@]}" --markup-version 2.0.0 --cassettes ${L} --reports ${T}/reports
+    X=$?
+    echo "sample ${M} exit=${X}"
+    [ ${X} = 0 ] || break
+  done
+fi
+```
+
+#### 2. For this session, after the recording: compare them
+
+Offline, about 15 seconds. `Z` now names golden set version 2.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t18-spans-by-sentence-and-word-ids
+T=${HOME}/.debate-intelligence/t18-spans-by-id
+A="card.select-1.4.0+card.markup"
+Z="claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample"
+B=(); for N in 4 5 6; do B+=(--baseline ${T}/reports/${A}-1.1.0__${Z}-${N}.json --candidate ${T}/reports/${A}-2.0.0__${Z}-${N}.json); done
+uv run --frozen scripts/compare_card_span_reports.py --markup-formats --detail ${T}/detail --snapshots ${HOME}/.debate-intelligence/golden-snapshots "${B[@]}"
+```
+
+The output goes into `docs/data`, and the six conditions' result goes to the PM. The conditions are not changed, and
+nothing moves dev or prod without a ruling.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

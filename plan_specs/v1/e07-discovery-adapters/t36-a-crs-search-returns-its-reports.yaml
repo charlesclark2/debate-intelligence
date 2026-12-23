@@ -108,7 +108,7 @@ spec:
         `crs refresh --details "<words>"` does what part (4) says, and a search that leaves reports out
         prints it with that search's words. By tests shown failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

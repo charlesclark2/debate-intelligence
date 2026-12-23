@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e07-discovery-adapters/t36-a-crs-search-returns-its-reports.yaml`](../../plan_specs/v1/e07-discovery-adapters/t36-a-crs-search-returns-its-reports.yaml) |
 | Epic / release | `v1-e07-discovery-adapters` / `v1.4` |
 | Branch | `task/v1-e07-t36-a-crs-search-returns-its-reports` |
-| Session status | PARTIAL <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -23,15 +23,15 @@ that leaves reports out says how many and prints that command with its own words
 **This reverses a decision accepted in `v1-e07-t12`**, "a failed update fails CRS for that search", on the
 PM's rulings of 2026-12-22. The module's docstring says so too.
 
-`ac1` to `ac3` and `ac5` pass. **`ac4` is the operator's and is held open** by the PM until words nobody has
-searched work by the new route, so the Goal stays `InProgress`. The blocks are under Operator follow-ups.
+All five criteria pass. `ac4`, the operator's, passed on 2026-12-22 by the new route: 19 reports on "missile
+defense", none held before, were read ahead in 22.5 s, and the search returned 8 with working PDF links.
 `crs` is still enabled in no profile (`v1-e07-t34`).
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-crs-search-returns-its-reports` | Built; its criterion passes | The Goal's `ac4` (operator) is open. |
+| `a-crs-search-returns-its-reports` | Done | Its criterion passes. |
 
 ## Acceptance criteria
 
@@ -40,7 +40,7 @@ searched work by the new route, so the Goal stays `InProgress`. The blocks are u
 | ac1: a detail in the live shape gives its result with its PDF, one with `version` still does, and a cached detail is judged as this report says | PASS | `test_crs_search_over_a_live_shaped_detail_returns_the_report_with_its_pdf`; `test_crs_detail_version_is_current_version_then_version` (12 cases: numbers, strings of digits, both, neither); `test_crs_detail_is_asked_once_per_list_version_whatever_number_it_carries` for a lower, equal and higher number. Shown failing first. |
 | ac2: the ruled behaviour for an update that fails or times out, within the time limit, the catalog's date unmoved | PASS | On virtual time and through the wrapper's own 10 s timeout, an 11.19 s update is given up at 4 s and both queries answer; with slow details too, the answer comes at 9 s; at a timeout of 20 s the limits are 8 s and 18 s. Fallbacks, refusals, the `429`, a second page that fails, and `catalog.json` byte for byte unchanged each have a test. Shown failing first. |
 | ac3: the README and two docstrings give 58 pages and 14,329 reports, with the date, and say what a search does when the update cannot be read | PASS | `packages/debate_cli/README.md`, `debate_cli/commands/crs.py` and `crs_reports.py`. |
-| ac4: words nobody has searched, read with the new command, then searched | **Open: opening the links is not confirmed yet** | The operator's run of 2026-12-22, "missile defense": 19 reports matched, 0 held, 19 read, 0 failed, in 22.5 s. The search then returned 8 results, each a congress.gov PDF address, and left no report out. It was `partial` only because the updates got no answer in 4 s. That a few of the links open as PDFs is still to be confirmed. |
+| ac4: words nobody has searched, read with the new command, then searched | PASS | The operator's run of 2026-12-22, "missile defense": 19 reports matched, 0 held, 19 read, 0 failed, in 22.5 s. The search then returned 8 results, each a congress.gov PDF address, and left no report out. It was `partial` only because the updates got no answer in 4 s. The operator opened three of the links (IF13299, RL33745, IN12668) in a browser, and each is a PDF. |
 | ac5: `crs refresh --details` does what the spec's part (4) says, and a search that leaves reports out prints it | PASS | Eight tests: a search's matches, held or not; how many before anything is asked; each saved by the time it is reported; a failure passed over, its held detail kept and picked up by the next run; 200 read and 201 refused with nothing asked; 17-second answers waited for, five at a time; a `429` stops the asking; the search's own words in the printed command, quoted phrases included; and, through the CLI, the command and then a search that needs no detail call. Shown failing first. |
 | Node: CRS tests pass | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests packages/debate_cli/tests -k crs -q -n 2` → `151 passed in 42.57s`. |
 
@@ -201,6 +201,8 @@ version and the detail's `currentVersion` differ for two of the three, the detai
 | IF11294 | 8 | 8 | `IF11294.8.pdf` |
 | IN12669 | 1 | 5 | `IN12669.5.pdf` |
 
+Over the 22 reports held after the `ac4` run, 14 numbers are equal, 8 are higher in the detail and none is lower.
+
 So the two numbers cannot be compared with each other, which is why a detail is judged by the list's alone. It
 also shows that a report can gain versions the list's number does not show. If the list's number then stays
 where it is, the cached detail and its PDF link stay at the older version.
@@ -208,8 +210,8 @@ where it is, the cached detail and its PDF link stay at the older version.
 **`ac4`, run on 2026-12-22 with the blocks below.** The first: `19 reports match "missile defense", 0 already
 held`, then `19 read, 0 already held, 0 failed`, 22.5 s in all, with 27 catalog entries changed. The second:
 8 results, all congress.gov PDF addresses (IF13299, IN12668, RL33745, IF11623, IF10541, IF12297, IF11681,
-IN12174), `partial` with "the updates could not be read (no answer in 4 s)" as its only reason. Left: opening
-two or three of the links in a browser.
+IN12174), `partial` with "the updates could not be read (no answer in 4 s)" as its only reason. The
+operator then opened three of the links in a browser (IF13299, RL33745, IN12668), and each is a PDF.
 
 The blocks, as run from this worktree. The words are "missile defense": on 2026-12-22 the catalog had 19
 such reports, 8 of them since 2023, and none has been read. The key is read from `~/.debate-research/dev.env`
@@ -253,7 +255,7 @@ refresh that moved the catalog's date (see Follow-up work), and `ac4` still pass
   something moves the catalog's date, so the next search asks for an address the API has not seen, which is slow.
   The search still answers, 4 seconds later and marked partial. A search could skip the update when the catalog
   was caught up in the last hour or so. That is a change to when a search is partial, so it is the PM's to rule.
-* **`v1-e07-t34`** (enable `crs` in dev) waits for `ac4`.
+* **`v1-e07-t34`** (enable `crs` in dev) no longer waits for `ac4`, only for this task's merge.
 
 ## PM review
 

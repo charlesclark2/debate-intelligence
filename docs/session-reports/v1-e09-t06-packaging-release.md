@@ -343,3 +343,273 @@ rather than from anything a person can edit, and refused with a named reason at 
    blocks and the specs are clean. actionlint runs in this pull request's `workflow-lint` job.
 8. **Merge:** `scripts/task pr --partial` once `ci` is green. The Goal stays `InProgress` until the
    first stable release and ac2.
+
+## Resumed 2026-12-23: the first stable tag, a proposal for the PM's rulings
+
+Step 1 only. No code, spec, CHANGELOG or workflow changed, and nothing was tagged, published, merged or
+installed. The GitHub, git and Mac reads below are read-only, taken on 2026-12-23 just after midnight CT.
+
+**In short:** tag **`v1.1.0`**, on the merge of **one new dev-to-main promotion**, on **Thursday
+2026-12-24** at the earliest. Nothing on `main` today can take a tag. The epics check needs a ruling,
+because as written it holds `v1.1.0` for weeks, and it can never pass `v1.5.0`.
+
+### What the release check says today
+
+`check_stable_release.py`'s checks, run against each commit's own files and GitHub's records, for both
+candidate commits on `main`:
+
+| Check | `v1.1.0` at `a42b615` (promotion #1067, 2026-12-18) | `v1.1.0` at `8803d27` (`main`'s head, site merge #1089) |
+|---|---|---|
+| stable-tag, version, on-main, full-suite | pass | pass |
+| promotion-merge | pass | **refused**: `site/expire-blake-announcement`, not `dev` |
+| validate-dev | pass | **refused**: not a promotion merge |
+| epics | **refused**: E29, E30, E31, E34 `Pending` | **refused**: the same |
+| changelog | **refused**: "Not yet released" | **refused**: the same |
+
+At `a42b615`, `v1.5.0` is refused on version, epics (E09) and changelog, and `v1.0.1` on version and
+changelog.
+
+### Question 1: the first stable tag's number
+
+| Option | For | Against |
+|---|---|---|
+| **A. `v1.1.0`, a product number separate from the plan's labels (recommended)** | The version source already says it, 582 dev builds lead up to it, and it sorts after all of them. No version edit before the tag. | It looks like plan release v1.1. The rule has to be written down: the minor number goes up by one at each stable release, and plan labels only group epics. |
+| B. `v1.5.0`, this task's plan label | Matches the spec's first wording. | A deadlock: E09 cannot be `Succeeded` until t06 and t08 are, and both need the tag. Also a version edit. |
+| C. `v1.10.0`, above every plan label | No clash with a label. | A version edit and a new dev series before the promotion, and the clash returns if the plan reaches v1.10. |
+| D. `v1.0.1` | The epics check passes unchanged. | It passes only because v1.0's epics are done, so it checks nothing about this build. It also sorts below every `v1.1.0-dev.N`. |
+
+### Question 2: what the epics check reads
+
+Today it reads `plan_specs/releases/vX.Y.yaml` for the tag's X.Y and wants every epic there `Succeeded`.
+For `v1.1.0` these block it:
+
+| Epic | Tasks still open | What is left |
+|---|---|---|
+| E29 cloud evidence store | 1 of 13 | t10 |
+| E30 caselist ingestion | 1 of 34 | t14 |
+| E31 debate file parsing | 16 of 44 | t05, t13, t16, t17, t27, t28, t33 to t37, t39, t41 to t44 |
+| E34 caselist sync | 0 of 37 | Only the epic's own phase, which the PM sets |
+
+E08 and E33, in later plan releases, are in E34's position: every task closed, the epic still `Pending`.
+
+| Option | What it would stop catching |
+|---|---|
+| A. Leave it | Nothing. The tag waits for E31's 16 tasks, and both P1s wait with it. |
+| **B. Read the release's own statement (recommended)** | A tag cut while planned work in its label is still open. That becomes the PM's decision, made in the CHANGELOG. |
+| C. Drop the check | That, and also a release whose notes call an unfinished epic complete. |
+
+**How B works.** The tag's CHANGELOG section gets two lists, "Complete" and "In this build,
+unfinished". The check refuses the tag unless every V1 epic (22 today) is in exactly one list and every
+epic in "Complete" is `Succeeded`, by the same `--require-succeeded` rule. It still catches a false claim
+of completeness and an epic left out of the notes. The other seven checks do not change. The plan keeps
+its own guard: `validate_specs.py` still refuses a plan release marked `Succeeded` before its epics.
+
+B needs the PM's amendments to ac3 and to v1.1 to v1.9's release specs. Each has a "tagged" criterion and
+a `git rev-parse v1.N.0` step, which would wrongly pass for plan v1.1 once this tag exists.
+
+### Question 3: the commit
+
+**A new promotion is needed.** Pushing a tag runs the tagged commit's own workflow, check and CHANGELOG, so
+no later fix can reach `a42b615`, and `8803d27` is a site merge. A site merge that lands after the next
+promotion does no harm: the tag goes on the promotion's merge commit, not on `main`'s head.
+
+| Option | Earliest | Cost |
+|---|---|---|
+| **A. Promote `dev` again and tag that merge (recommended)** | Thursday 2026-12-24 | A promotion's usual steps, and it carries what `dev` gained (below) |
+| B. Let `release.yml` be started by hand from `dev`, to release `a42b615` with `dev`'s check and notes | Thursday 2026-12-24 | A second way to publish, judged by rules that were never promoted, kept for one use |
+
+B's attraction is that `a42b615` is what prod runs now, and it already has what both P1s need. It is no
+sooner, because the runbook counts a stable tag among prod's steps and so rules out Wednesday. Keep it as
+the fallback if the promotion is held up for days.
+
+**What the promotion carries** (205 commits, 30 first-parent, to `575b7c9`):
+
+* **Unchanged:** prod's profile, prod's model routes, the promoted card prompts and the parser version
+  (`2026.11.03-docx-9`). The prompt gate says `pass`, with nothing to compare.
+* **Prod Terraform stops reading `No changes.`** E42's cut worker is in it (its runbook expects 17 to add
+  and 3 to change), and so is `v1-e39-t37`'s storage setting. The tag needs no apply. t02's apply B does, so
+  its plan would show these too, and the PM decides their order. E42's runbook wants dev applied first.
+* **The search index moves to format 4.** Prod's function is on `a42b615`, which cannot read it. Until that
+  function is redeployed, nobody publishes prod's index from the stable build.
+
+### Question 4: the stable build beside the Mac's current build
+
+The spec says the Mac's launchd agent runs the weekly work. That is out of date: the agent is unloaded and
+disabled since the cutover, and its plist is kept for a fallback week. The plist and hand-run commands both
+still use `~/.local/bin/debate-research`, which is `v1.1.0-dev.554` (`c93d294`), so it must not change.
+
+| Option | Effect |
+|---|---|
+| **A. Its own tool folders and its own command, `debate-research-stable` (recommended)** | The current build, its command and the plist are untouched |
+| B. Its own folders, run by full path | The same, but easy to run the wrong build |
+| C. A plain install | Replaces the current build. Refused by the PM's amendment. |
+
+`install_channel.sh` already supports A through `UV_TOOL_DIR` and `UV_TOOL_BIN_DIR`, so no code changes.
+The two builds share no data by default: stable runs as `prod` in `~/.debate-research/prod`, the current
+build as `dev` in `~/.debate-research/dev`. An exported `DEBATE_ENV` overrides that, so the blocks refuse one.
+
+**t08's block 4 has to change.** It runs plain `debate-research` with `DEBATE_ENV=prod`, which on this Mac is
+the dev build. It would look like a pass without testing the stable build. It must call
+`debate-research-stable`.
+
+**There is no older stable build to go back to:** `v1.0.0`'s release has no files. Going back means deleting
+the stable folder and its command.
+
+### Question 5: the CHANGELOG before the tag
+
+1. **`v1.1.0` is written**, as the first installable stable build: what the coach can do with it, grouped
+   under plan releases v1.1 to v1.9 with a link to each spec, then Question 2's two lists. I draft it in
+   step 2 and the PM edits it. It is public, so it names no student, school or account.
+2. **The `v1.2.0` to `v1.5.0` placeholders are removed.** Under product numbers they promise the wrong
+   contents. ac4 is amended to match: `v1.1.0`'s section covers plan releases v1.1 to v1.5 and links them.
+3. **The introduction** says what a product number is.
+4. `v1.0.0` stays as it is. The tag's date goes in afterwards, with the version bump, as #275 did.
+
+If the PM sets E08, E33 and E34 to `Succeeded` first, "Complete" is E01, E02, E03, E08, E33 and E34, and the
+other 16 are unfinished. Otherwise it is E01 to E03.
+
+### Question 6: from the merge to the installed build
+
+"Charlie" is the operator. Times marked * are measured from recent runs.
+
+| # | Step | Who | Wednesday? |
+|---|---|---|---|
+| 1 | Rulings on this proposal | PM | yes |
+| 2 | Build it: the epics check and its tests, the CHANGELOG, the README's install section, the workflow's comments | session | yes |
+| 3 | Review; amend ac3, ac4, the release specs and the Releases section; set E08, E33, E34 if ready | PM | yes |
+| 4 | `scripts/task pr --partial`, wait for green CI, merge into `dev` | Charlie | yes |
+| 5 | Hold merges into `dev`; wait for its pre-release and `validate-dev` (about 10 min*) | PM holds, Charlie watches | yes |
+| 6 | The promotion: its read-only checks, pull request, sign-off and merge (runbook, "The order", 1 to 3) | Charlie; the session writes the body | **no** |
+| 7 | CI's push run on `main` (7 to 8 min*) | automatic | |
+| 8 | Block 1: the release check, every line `pass` | Charlie | with step 9 |
+| 9 | The version bump to `1.2.0` is ready as a pull request. It merges into `dev` after step 6, never before | PM writes, Charlie merges | yes |
+| 10 | Block 2: push the tag; the workflow publishes | Charlie | **no** |
+| 11 | Blocks 3 and 4: install beside the current build, and check both | Charlie | **no** |
+| 12 | t08's block 4 with `debate-research-stable`; t02's image and apply B in their own order | Charlie, PM reads the plan | **no** |
+| 13 | Record ac2, ac3 and the install node; set the Goal | session, PM | yes |
+
+**Step 9's order matters.** Merged before the promotion, the bump puts `1.2.0` on `main` and the tag is
+refused. Left until after the tag, every `dev` merge in between fails to get a pre-release.
+
+The merge in step 6 changes nothing in prod by itself. I still list it as not on a Wednesday, because the
+runbook's rule does not exempt it. If Thursday does not fit, the next days are Friday 2026-12-25 to Tuesday
+2026-12-29.
+
+### The operator blocks, to run only after the rulings and the promotion
+
+They assume Question 1 A and Question 4 A. They replace "Operator follow-ups" 1 to 3 above, the
+student-laptop block included.
+
+**Block 1, the check** (about 1 min). Where: this task's worktree. Success is `pass` on all eight lines.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t06-packaging-release
+git fetch --tags origin
+RELEASE_SHA=$(git log origin/main --first-parent --merges --grep='from charlesclark2/dev$' -1 --format=%H)
+git worktree add --detach ../stable-release "$RELEASE_SHA"
+cd ../stable-release
+git log -1 --oneline
+uv run scripts/check_stable_release.py check --tag v1.1.0 --sha "$(git rev-parse HEAD)" --repository charlesclark2/debate-intelligence --wait-minutes 0
+```
+
+**Block 2, the tag** (seconds, then a few minutes for the workflow). Where: the same worktree, only after
+eight `pass` lines. Success is three green jobs, then `false` and four files: two wheels, `SHA256SUMS` and
+`build-info.json`.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/stable-release
+if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday"; else git tag -a v1.1.0 -m "debate-research v1.1.0" HEAD && git push origin v1.1.0; fi
+sleep 15
+gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status
+gh release view v1.1.0 --json isPrerelease,assets --jq '.isPrerelease, .assets[].name'
+```
+
+**Block 3, the install** (2 to 4 min, an estimate). Where: the same worktree. The installer warns that
+`debate-research` on the PATH is another build, which is what we want. Success ends with
+`the current build is untouched`.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/stable-release
+STABLE="$HOME/.local/share/debate-research/stable"
+current_build() { readlink "$HOME/.local/bin/debate-research"; shasum -a 256 "$HOME/.local/share/uv/tools/debate-cli/uv-receipt.toml"; "$HOME/.local/bin/debate-research" --version --json; }
+BEFORE=$(current_build)
+if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ override is set in this shell"; else env UV_TOOL_DIR="$STABLE/tools" UV_TOOL_BIN_DIR="$STABLE/bin" scripts/install_channel.sh v1.1.0 && ln -sfn "$STABLE/bin/debate-research" "$HOME/.local/bin/debate-research-stable"; fi
+if [ "$BEFORE" = "$(current_build)" ]; then echo "the current build is untouched"; else echo "STOP: the current build changed"; fi
+```
+
+**Block 4, which build each command runs** (seconds). Where: any terminal, any time.
+
+```bash
+cd "$HOME"
+for BUILD in "$HOME/.local/bin/debate-research" "$HOME/.local/bin/debate-research-stable"; do "$BUILD" --version --json | python3 -I -c 'import json, sys; d = json.load(sys.stdin)["data"]; print(sys.argv[1], d["tag"], d["channel"], d["environment"], d["commit"][:7])' "$BUILD"; done
+plutil -extract EnvironmentVariables.DEBATE_RESEARCH_BIN raw "$HOME/Library/LaunchAgents/com.debate-intelligence.caselist-sync.plist"
+debate-research-stable --help
+```
+
+Success is `…/debate-research v1.1.0-dev.554 dev dev c93d294`, then `…/debate-research-stable v1.1.0 stable
+prod` and the promotion's commit, then the plist still naming `…/bin/debate-research`, then the help text.
+
+Of these blocks I ran only the reads: Block 1's commit lookup (it finds `a42b615` today), and Block 4's
+version line and plist line for the current build. The tag, install and link lines are untested.
+
+### Acceptance criteria in this session
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| ac1 | not touched | PASS above stands |
+| ac2: the stable tag installs, and `--version` says its version, stable, prod | NOT RUN | No stable build exists. Blocks 3 and 4. |
+| ac3 (refusals) | not touched | PASS above stands; Question 2 may change what the epics check reads |
+| ac3 (publication) | NOT RUN | Runs on the first stable tag. Block 2. |
+| ac4: CHANGELOG entries for v1.0 to v1.5 | not touched | PASS above stands; Question 5 changes what it asks for |
+| Node `install-check`, both criteria | NOT RUN | Wait for the tag. Blocks 3 and 4. |
+
+The Goal stays `InProgress`.
+
+### Deviations
+
+* **The spec's account of the launchd agent is out of date** (Question 4). I propose no spec edit beyond the
+  PM's own amendment.
+* **Step 2 would touch only this task's packages.** The release specs, the Releases section, the epic phases
+  and the version bump (which includes the root, API and workers pyprojects and `uv.lock`) are the PM's.
+
+### Tests planned for step 2, and what is left to CI
+
+One test for each behaviour that changes: a false "Complete" is refused, and an epic missing from the lists
+is refused. The existing epic tests are rewritten or removed, and the committed-CHANGELOG test follows ac4.
+This session changed only this report, so no test file applies.
+
+### The rulings needed
+
+```text
+v1-e09-t06, first stable tag: six rulings.
+
+1. Number. A: v1.1.0 as a product number, separate from plan labels [recommended: already the version
+   source, no edit]. B: v1.5.0 (deadlocks on E09). C: v1.10.0. D: v1.0.1 (an empty check).
+2. Epics check. A: unchanged, waits for E29, E30, E31 (18 open tasks). B: every V1 epic is listed in the
+   tag's CHANGELOG as complete or unfinished, and each "complete" one must be Succeeded [recommended].
+   It stops catching a tag cut while planned work is open; that becomes your decision. C: drop it.
+   With B: you amend ac3 and the "tagged" criterion and tag step in release specs v1.1 to v1.9.
+3. Commit. A: a new promotion, Thursday 2026-12-24 at the earliest [recommended]. B: a hand-started
+   release of a42b615 from dev, as the fallback only. With A: say the order of E42's prod Terraform,
+   v1-e39-t37's storage change and t02's apply B, since one prod plan would now show all three.
+4. Install. A: its own folders and a debate-research-stable command [recommended]. B: full path only.
+   With A: t08's block 4 must call debate-research-stable; as written it would test the dev build.
+   Confirm the coach's Mac with separate folders closes ac2's "clean machine".
+5. CHANGELOG. I draft v1.1.0 covering plan releases v1.1 to v1.9 and remove the v1.2.0 to v1.5.0
+   placeholders; you edit it and amend ac4 [recommended]. Can E08, E33 and E34 be set Succeeded now?
+   All their tasks are closed.
+6. Steps. Confirm the order, that the promotion's merge is not done on a Wednesday, and that you write
+   the 1.2.0 version bump, merged after the promotion and before or right after the tag.
+```
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

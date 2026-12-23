@@ -6,28 +6,28 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t37-the-golden-set-has-a-version-2` |
-| Session status | PARTIAL: ruled 2026-12-22 (Q1 to Q11 all A); four of the five repairs are in; the fifth's cite is approved; waiting for `v1-e09-t18`'s code on `dev` <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built and tested. ac2 stays open for the coach's look at the five cards and the operator's check of the renders <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Four of the five repairs are in the fixtures.** The fifth is built and its cite approved. It, and everything
-on the shared files, waits for `v1-e09-t18`'s code on `dev`. No committed report, config file or shared file has
-changed. The points below are the proposal's, as ruled on 2026-12-22.
+**The golden set is at version 2, version 1 is frozen, and no tool compares a score across the two.** All five
+repairs are in. Everything is built and tested. ac2 stays open, because it needs the coach and the operator (see
+[Operator follow-ups](#operator-follow-ups)), so the Goal stays InProgress.
 
-* **The approved text matches its sources.** Every stretch was found once at the place it names, and both word
-  counts (399 and 429) are right. Two things need the coach: a footnote inside `ld-007`'s last sentence (Q10), and
-  the replacement card's event and cite (Q11).
-* **Version 1 can be kept usable.** The 11 committed reports that replay today would still replay, against a frozen
-  copy. Without one, comparisons of two version 1 reports that hold `ld-011` would stop working.
-* **The gate needs a new step.** As it stands, once `split.json` changes no version 2 baseline can ever reach
-  `main`: the first one would be compared with version 1's and refused (Q6).
-* **Cost:** about $0.14 for dev's current baseline, and about $2.04 for prod's, which can wait (Q7).
+* **The committed reports are untouched.** `git diff origin/dev -- tests/evals/baselines` is empty. All 11 that
+  replayed before still do, now against the frozen version 1.
+* **The gate refuses a comparison across versions,** and has one way past it: a promotion that moves only the
+  baseline. No card change can reach `main` until that promotion, which needs a recording of about $2.04.
+* **Rescored:** `ld-007`'s repair raises underline recall for all 21 saved answers, by 0.06 to 0.60. `pf-001`'s
+  changes little. That is the labels' effect, not a model's.
+* **`v1-e09-t18` can record once this merges.** Its recording block needs no change. Its comparison block needs one
+  ([below](#what-v1-e09-t18-must-use)).
 
 ## Build, step 1: the repairs
 
 Ruled on 2026-12-22: Q1 to Q11 all A, with conditions. The spec on this branch carries them.
 
-**In the fixtures:** `ld-007`, `pf-001`, `pf-003` and `pf-021`, applied by a new command,
+**The first four:** `ld-007`, `pf-001`, `pf-003` and `pf-021`, applied by a new command,
 `import_golden_card.py repair`. It reads the approved text from a file outside the repository, finds
 each stretch exactly once or refuses the whole file, and writes only words the card or the saved page
 already holds. The labels and renders were then made by the existing commands.
@@ -48,23 +48,66 @@ already holds. The labels and renders were then made by the existing commands.
 * The session made the renders. They are the same bytes every time, so the operator can confirm them
   with the `--check` command above.
 
-**Not in yet:** `ld-011`'s retirement and its replacement, `ld-019`. The replacement was built in a
-scratch copy: 429 words, the 9 approved underlines, no highlights, `selection_origin: tool-cut`.
+## Build, step 2: the versions
 
-* **The cite is approved** (coach, 2026-12-22), exactly as shown to them. The team file's cite had a
-  cutter's mark inside its closing bracket, where the importer's own rule does not look; it is removed.
-  The command refuses a cite with one there.
-* **What holds it:** the swap changes `split.json` and `card_types.json`, which must name exactly the
-  corpus's cases, and version 1's reports need the old ones. So it goes in with the frozen version 1,
-  after the sync.
+**The replacement, `ld-019`, is in, and `ld-011` is retired.** It has 429 words, the nine approved underlines, the
+cite as the coach approved it, and `selection_origin: tool-cut`. The team file's cite had a cutter's mark inside its
+closing bracket, where the importer's own rule does not look. It is removed, and the `repair` command refuses a cite
+with one there.
 
-**Found on the way: CI does not see a label change.** `test_which_committed_reports_reproduce_from_this_checkout`
-compares repair schemas and cuts, never the golden labels, so it still calls 11 reports reproducible. On
-this branch the replay of the 1.2.0 Sonnet 5.6 held-out report exits 2, because `pf-003` and `pf-021` now
-ask different questions. The frozen version 1 fixes the replay. The pin will also check the set each
-report was scored on, so that CI fails on this in future.
+| Part | What was built |
+|---|---|
+| Q1: version 1 | `golden_sets/version-1/`: offsets, needs, snapshot digests, split and types. No evidence text, no cite. `test_golden_versions.py` holds the three files byte for byte |
+| Q2: the list | `golden_sets/versions.json`: both digests of each version, and `current`. `golden_set_digest()` is `v1-e09-t18`'s, unchanged. `GOLDEN_SETS` now reads this file, because the gate must read the same list and cannot import the module |
+| Q3: names | `__golden-2` after the split's name and before `__sample-N`. The harness refuses an unlisted set, and refuses to write over another version's report |
+| Q4: the reports | `--as-recorded` and the paired comparison read the version a report was scored on |
+| Q6: the gate | Refuses a candidate not on the head's current set and split, and a baseline on another version. The baseline-only promotion is the way past |
+| Q8: the floors | `golden_set_version` (none means 1) and `ruled: {by, date}`. Floors of another version are shown, not applied, and stop a card change |
+| Q9: the cite set | Reads the frozen version 1, and `cite_gold.json` says so. A replay reproduces the committed deterministic report exactly |
+| ac5's figure | Reports and comparisons on version 2 print held-out selection F1 without `ld-019`, "for information only" |
+| ac6 | `tests/evals/card_spans/label_effect.py`, and [`docs/data/golden-set-versions.md`](../data/golden-set-versions.md) |
+
+**CI now sees a label change.** Before this task it called 11 reports reproducible whatever the labels said. A committed
+card that `versions.json` does not list now fails a test.
+
+### What `v1-e09-t18` must use
+
+* **Its recording block (block 2): no change.** Its own check reads `version 2` from this branch, and the harness
+  names the reports by itself. `--reuse` with `v1-e09-t17`'s answers asks card.select again only for `pf-003`,
+  `pf-021` and `ld-019`.
+* **The names it will write:**
+  `card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample-4` (then
+  5 and 6), and the same with `card.markup-2.0.0`.
+* **Its comparison block (block 3) needs `__golden-2` in `Z`,** or it looks for files that are not there:
+
+```zsh
+T=${HOME}/.debate-intelligence/t18-spans-by-id
+A="card.select-1.4.0+card.markup"
+Z="claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample"
+B=(); for N in 4 5 6; do B+=(--baseline ${T}/reports/${A}-1.1.0__${Z}-${N}.json --candidate ${T}/reports/${A}-2.0.0__${Z}-${N}.json); done
+uv run --frozen scripts/compare_card_span_reports.py --markup-formats --detail ${T}/detail --snapshots ${HOME}/.debate-intelligence/golden-snapshots "${B[@]}"
+```
+
+* It compares its new samples with each other only. A comparison with `v1-e09-t17`'s committed reports is refused:
+  they are version 1's.
+
+### Tests shown failing first
+
+| Tests | Red run | Why it failed |
+|---|---|---|
+| The frozen version and the list | 5 failed | The repaired cards' digest was not version 1's |
+| Versions in reports, the comparison and ac5 | 14 failed | A version 2 run wrote over the version 1 report |
+| The gate | 50 failed | Against a gate that enforced nothing: a label-only change passed |
+| The labels' effect | 3 failed | With its three guards removed |
+
+**19 planted breaks, 19 caught,** each at an assertion about the refusal: 12 in the gate and the `compare` command, 7
+in the harness, the comparison and the report. They include comparing across versions, a card change riding with the
+baseline, a provider left out of the match, a missing card, an edited old version, floors of another version applied,
+and the tool cut kept in ac5's figure.
 
 ## Proposal
+
+As written before the rulings. Where a ruling differs (`ld-019`'s season is 2026-27), the ruling is what was built.
 
 ### Already settled by the PM, 2026-12-22
 
@@ -256,46 +299,107 @@ A markup repair can add up to about $0.17 to a card. Sonnet 5.6's arms were not 
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-golden-set-has-a-version-2` | Not started | Waits for the rulings |
+| `the-golden-set-has-a-version-2` | Built, tests pass | ac2's coach and operator steps are open |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the PM rules on the proposal before any code | NOT RUN | The proposal is above; no ruling yet |
-| ac2: the five repairs are in the fixtures | NOT RUN | Not built. The approved text was checked against the saved copies (see "The repairs") |
-| ac3: versions, digests and refusals | NOT RUN | Not built |
-| ac4: every committed report replays or is pinned | NOT RUN | Not built |
-| ac5: the tool cut is recorded and the extra figure printed | NOT RUN | Not built |
-| ac6: rescoring, and the recordings still needed | NOT RUN | Not built. 21 of 21 reports have matching saved answers |
-| Node: Golden set version 2 tests pass | NOT RUN | Not built |
+| ac1: the PM rules on the proposal before any code | PASS | Proposal in `b6166d4`; Q1 to Q11 ruled 2026-12-22; first code in `4805dda` |
+| ac2: the five repairs are in the fixtures | NOT RUN | The fixtures are done: 31 of 31 verified and reproduced, 31 renders compared with 0 differing, and the golden, scrub and split tests pass. Open: **the coach's confirmation of each changed card, and the operator's run of the render check** |
+| ac3: versions, digests and refusals | PASS | `test_golden_versions.py`, `test_golden_versions_in_reports.py`, `test_compare_evals_golden_versions.py`, each shown failing first (above) |
+| ac4: every committed report replays or is pinned | PASS | `--as-recorded` on the 11: `this replay reproduces …` 11 times, in 28 s. The other 20 keep their pinned reasons. The diff against `origin/dev` for `tests/evals/baselines` is 0 lines. `config/promoted.yaml` keeps naming the version 1 report (Q7 A) |
+| ac5: the tool cut is recorded and the extra figure printed | PASS | `ld-019/case.json` has `selection_origin: tool-cut`; report and comparison tests, shown failing first |
+| ac6: rescoring, and the recordings still needed | PASS | `python -m tests.evals.card_spans.label_effect --card ld-007 --card pf-001`: 21 saved answers for each card, each reproducing its committed counts first. [The page](../data/golden-set-versions.md) has the change per card and the recordings with costs |
+| Node: Golden set version 2 tests pass | PASS | `pytest tests/golden tests/evals/card_spans tests/scripts -k "golden or card_span or compare_evals"` → `1111 passed in 41.35s` |
+
+### Checks run
+
+By the PM's rule for this task, only the test files for the changed code were run here, slow ones included.
+
+| Check | Result |
+|---|---|
+| `tests/golden`, `tests/evals`, the four `tests/scripts` files and the six `debate_core` files that read this code, with `-m "not live"` | `1959 passed in 21.78s` |
+| `tests/docs`, `tests/specs`, `tests/config` | `462 passed in 5.18s` |
+| `ruff format --check .`; `ruff check .` | `2526 files already formatted`; `All checks passed!` |
+| `pyright`, whole project | `0 errors, 0 warnings, 0 informations` |
+| `lint-imports` | `24 kept, 0 broken` |
+| `scripts/validate_specs.py` | `OK: 777 files, 42 epics, 712 tasks, 23 releases` |
+| `check_links.py`, `check_command_blocks.py --base origin/dev`, `docs_index.py --check-descriptions`, `check_thin_handlers.py` | OK |
+| `compare_evals.py gate`, `origin/main` against this branch | `Prompt promotion: pass`, nothing compared, with the note that `main`'s baseline is version 1's |
+
+**Left to the pull request's CI:** `scripts/affected_tests.py` chooses 316 of 909 test files for this branch, and 250 of
+them were not run here. No application code under `packages/` changed. They are:
+
+* 51 in `tests/scripts`, 35 in `tests/smoke`, and 13 in `tests/architecture`, `tests/cli`, `tests/fixtures`,
+  `tests/infrastructure` and `tests/integration`;
+* 56 in `packages/debate_cli/tests`, 90 in `packages/debate_core/tests` and 5 in `packages/debate_workers/tests`.
+
+CI must be green before the merge.
 
 ## Files changed
 
-This report only.
+| Path | Change |
+|---|---|
+| `tests/fixtures/golden_cards/` | Four cards repaired, `ld-011` out, `ld-019` in, `INDEX.md`, and the README's versions and exception |
+| `tests/evals/card_spans/golden_sets/` | New: `versions.json` and the frozen `version-1/` |
+| `tests/evals/card_spans/` | `golden_set.py`, `corpus.py`, `report.py`, `runner.py` (one line), `split.json`, `card_types.json`; new `label_effect.py` and two test files; two test files updated |
+| `scripts/compare_evals.py` | The versions, the baseline-only promotion, the floors' version and ruling |
+| `scripts/run_card_span_eval.py`, `scripts/compare_card_span_reports.py` | Read a report's own version; names; refusals; ac5's figure |
+| `scripts/import_golden_card.py`, `scripts/golden_snapshots.py` | The `repair` command; the `selection_origin` key |
+| `scripts/run_cite_eval.py`, `tests/evals/cites/` | The cite set reads version 1 and says so |
+| `config/promoted.yaml` | A comment only |
+| `docs/data/`, `docs/runbooks/prompt-promotion.md` | The new page, the committed-reports page, and how the baseline moves |
+| `tests/golden/`, `tests/scripts/` | Tests for the repair command and the gate |
+| The spec and this report | The rulings, the two added paths, the digest's wording |
 
 ## Deviations from the spec
 
-* **The digest does not cover the split.** The PM's note of 2026-12-22 replaces the spec's wording.
-* **Two paths are missing from the spec's list.** See "Paths to add to the spec".
+* **The digest does not cover the split** (the PM's note of 2026-12-22). The spec on this branch says so.
+* **The session made the renders and ran the rescoring;** the spec gives both to the operator. Both are offline and give
+  the same result every time. ac2 stays open until the operator has run the render check.
+* **`GOLDEN_SETS` is read from `versions.json`,** not written in `golden_set.py` as the last instruction says. Q2 A
+  rules the file, and two lists could disagree. `golden_set_digest()` itself is unchanged.
+* **`config/eval_thresholds.yaml` did not change.** I wrote a comment and `golden_set_version: 1` into it, and the gate
+  then failed this branch against `main`: a diff that touches that file and any card prompt needs `coach-approved`, and
+  `v1-e09-t18`'s new prompt is in the same promotion. I took it out. No key means version 1, and the runbook explains both keys.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **The frozen cases keep each article's public URL and digests,** which scoring needs to load the saved copy. They hold no
+  evidence text and no cite.
+* **The gate also runs on a change to `versions.json` or `split.json`,** so a promotion that changes only the labels is
+  seen and noted.
+* **"Failed card" in a baseline-only promotion** means one refused or with unsupported text.
+* **A baseline-only promotion also compares the inference profile and region,** which a card promotion ignores: "exactly"
+  is the ruling's word.
+* **A frozen version's extraction miss is not counted,** because its Word files were not kept. The comparison says so.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+**1. Confirm the renders.** On the Mac with the saved articles, under a minute. It writes nothing. Success is
+`rendered and compared 31, differ 0, not rendered 0`.
 
-None.
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t37-the-golden-set-has-a-version-2
+uv run scripts/label_golden_card.py --render-expected --check
+```
+
+**2. The coach opens the five cards and confirms each** (ac2). They are in `tests/fixtures/golden_cards/`, as
+`ld-007/expected.docx`, `pf-001/expected.docx`, `pf-003/expected.docx`, `pf-021/expected.docx` and `ld-019/expected.docx`.
+
+**3. Merge order.** This merges before `v1-e09-t18` records anything.
+
+No recording is needed now. The ones version 2 will need, with costs, are on
+[the page](../data/golden-set-versions.md#recordings-version-2-still-needs).
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **A rewritten promoted report is not noticed by the gate.** If a pull request edits the bytes of the report `main`
+  already names, at the same path, the gate calls the state unchanged. That was so before this task. A plain byte check
+  would fail today, because `v1-e09-t25` added one run key to that file on `dev`. For the PM to place in `v1-e09`.
+* **`v1-e09-t39` makes version 3.** The [corpus README](../../tests/fixtures/golden_cards/README.md#the-set-has-versions)
+  has the steps, and `repair` and `label_effect.py` can be used again.
 
 ## PM review
 

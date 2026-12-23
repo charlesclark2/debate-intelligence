@@ -58,6 +58,10 @@ spec:
     - kind: TaskRef
       name: v1-e37-t20-a-page-on-students-and-ai
       relation: dependsOn
+    # PM amendment, 2026-12-23: nor drop boxed text without saying so.
+    - kind: TaskRef
+      name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-

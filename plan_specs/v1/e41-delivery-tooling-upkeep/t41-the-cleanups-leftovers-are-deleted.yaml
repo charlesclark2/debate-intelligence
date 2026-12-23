@@ -20,14 +20,17 @@ spec:
     Delete: (a) three tests in tests/scripts/test_task_restart.py that loop over past reports,
     with the helpers only they use: test_the_walk_over_existing_reports_is_not_vacuous,
     test_the_walk_over_reports_partial_accepts_is_not_vacuous and
-    test_the_reports_the_marker_check_alone_now_refuses_are_all_of_succeeded_tasks. (b) Six
+    test_the_reports_the_marker_check_alone_now_refuses_are_all_of_succeeded_tasks. (b) Eight
     tests in packages/debate_core/tests/integrations/docx_parser that compare the parser version
     with an older one: in test_cite_detection.py,
     test_it_is_not_the_version_the_second_corpus_parse_wrote and
     test_its_directory_sorts_after_the_second_corpus_parses; and the one
     test_its_directory_sorts_after_... in each of test_zip_guard_and_exporter_quirks.py,
     test_cite_lines_by_their_place.py, test_remaining_cite_shapes.py and
-    test_tag_above_a_cite.py. (c) debate_core/evidence/recall_shapes.py and its test file (21
+    test_tag_above_a_cite.py; and in test_first_corpus_parse_findings.py,
+    test_it_is_not_the_version_the_first_corpus_parse_wrote and
+    test_its_directory_sorts_after_the_first_corpus_parses, which the coach approved later the
+    same day. That file's test_a_refusal_names_the_version_that_refused stays. (c) debate_core/evidence/recall_shapes.py and its test file (21
     tests).
     The report says only two deleted scripts used recall_shapes. Two live tests in
     packages/debate_core/tests/evidence/test_near_duplicates.py also import it, for one
@@ -40,10 +43,7 @@ spec:
     that a second one finished it.
     **Not approved, so they stay:** the parts of in_round_markers.py and line_above_a_cite.py
     that only deleted scripts used; hits_by_section in landscape_scan.py;
-    compare_semantic_scholar_searches.py; tally_missed_units.py; and two more tests of (b)'s
-    kind that the report did not count, both in test_first_corpus_parse_findings.py:
-    test_it_is_not_the_version_the_first_corpus_parse_wrote and
-    test_its_directory_sorts_after_the_first_corpus_parses. Whatever else the deletions leave
+    compare_semantic_scholar_searches.py; and tally_missed_units.py. Whatever else the deletions leave
     unused is reported, not deleted.
   priority: 3
   constraints:

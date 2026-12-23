@@ -536,6 +536,7 @@ spec:
         goalRef: v1-e09-t21-extraction-keeps-the-whole-argument
       dependsOn:
       - t15
+      - t44
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t21-extraction-keeps-the-whole-argument reports phase Succeeded
@@ -992,5 +993,45 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t42-author-credentials-are-found-far-more-often
+    - id: t43
+      kind: Task
+      name: 'A cut is one unbroken passage: nothing between its first and last word is left out'
+      description: >-
+        Code joins a selection of several passages into one, an edit cannot make a hole, and
+        verify names the cards that have one.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t43-a-cut-never-leaves-text-out-of-its-middle.yaml
+        goalRef: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      dependsOn:
+      - t25
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+    - id: t44
+      kind: Task
+      name: 'Text inside an article is never dropped without a word: boxes, sidebars and epigraphs are kept or named'
+      description: >-
+        The extractor keeps boxed and set-off text in its place, and a cut names any it
+        still lacks.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml
+        goalRef: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+      dependsOn:
+      - t43
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t44-boxed-text-in-an-article-is-kept-or-named reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
 status:
   phase: Pending

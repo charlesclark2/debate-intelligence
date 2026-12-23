@@ -1,0 +1,98 @@
+# TASK v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal - A site whose robots.txt cannot be reached says try again later, not that its rules forbid the page
+# Epic: E04 Article Retrieval & Extraction | Release: v1.3 (URL → verified card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.3
+    debate/epic: v1-e04-article-retrieval
+  annotations:
+    debate/title: "A site whose robots.txt cannot be reached says try again later, not that its rules forbid the page"
+spec:
+  # Filed by the PM, 2026-12-23. The coach's cut of a SIPRI page that day failed because the site's
+  # robots.txt could not be read, and the message said that the site's rules did not allow it.
+  description: >-
+    The fetcher asks for robots.txt first and refuses the page in three cases, all recorded as
+    ROBOTS_DISALLOWED: the rules forbid it, the site denies the file (401 or 403), or the file
+    cannot be reached (429, a 5xx answer, a timeout or a failed connection). `cut` prints one
+    sentence for all three: "the site's robots rules do not allow this URL to be fetched". For
+    the third that is not known to be true, and a person gives up on a page that may work in an
+    hour.
+    Say what happened in each case. Unreachable: the site could not be reached to read its
+    robots rules, so nothing was fetched; try again later. Denied: the site refused to show its
+    robots rules, so the page is not fetched. Forbidden: today's sentence. It holds in every
+    place that says it to a person: `cut`, `fetch`, auto-cut's list of what failed, and the web
+    cut's message. What is fetched does not change: an unreachable file still refuses the page.
+    The status, the exit code and the stored records stay, and the reason already recorded
+    beside the status picks the sentence. If the page is asked again while a failed read is
+    remembered, the message says from when a new try reads the file again.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_cli.presenters
+      - debate_cli.commands
+      - packages/debate_cli/tests
+      - packages/debate_cli/README.md
+      - debate_api
+      - packages/debate_api/tests
+    forbidden:
+      - "A page fetched when its robots.txt was not read"
+      - "An access status or an exit code changed"
+      - "A live request in a test"
+  context:
+    - kind: TaskRef
+      name: v1-e04-t03-access-status
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Each of the three cases gives its own sentence in `cut`, `fetch`, auto-cut and the
+        web cut's message, by tests shown failing first, and none but the forbidden one says
+        that the rules forbid the page.
+    - id: ac2
+      description: >-
+        The page is still not fetched in any of the three, and the status, exit code and
+        stored reason are unchanged, by tests.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.3
+    debate/epic: v1-e04-article-retrieval
+spec:
+  description: >-
+    An unreachable robots.txt is reported as a site to try again later, not as a refusal.
+  goalRef:
+    name: v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal
+  graph:
+    nodes:
+      - id: an-unreachable-robots-file-is-not-a-ref
+        kind: Task
+        name: Robots messages
+        description: >-
+          An unreachable robots.txt is reported as a site to try again later, not as a
+          refusal.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Robots messages checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, robots]
+status:
+  phase: Pending

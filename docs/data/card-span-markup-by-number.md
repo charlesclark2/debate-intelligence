@@ -2,8 +2,14 @@
 # Card span evaluation: markup by sentence and word number (card.markup 2.0.0 against 1.1.0)
 
 **The new format passes all six conditions fixed before the recording.** Underline F1 rises from 0.381 to 0.490, a gain
-of 0.110 (95% interval +0.075 to +0.146). The gain is in recall. The new format also underlines more of each cut than
-the coach does.
+of 0.110 (95% interval +0.075 to +0.146). The gain is in recall.
+
+**Dev marks up every cut with 2.0.0, by the PM's ruling of 2026-12-23.** Prod and `config/promoted.yaml` stay on 1.1.0.
+Two things come with that ruling:
+
+* **Only typed cuts were measured.** A cut whose type is not known gets 2.0.0 too, unmeasured.
+* **Open finding: it underlines too much.** It marks 0.55 of a cut on average, and the coach marks 0.35. See
+  [Open finding: density](#open-finding-density).
 
 Recorded by `v1-e09-t18-spans-by-sentence-and-word-ids` on 2026-12-23, on version 2 of the golden set. Every figure
 comes from offline replays of the operator's recordings, committed in `tests/evals/baselines/card_spans/` as
@@ -14,7 +20,7 @@ comes from offline replays of the operator's recordings, committed in `tests/eva
 Both arms use card.select 1.4.0 on Sonnet 5.5 at effort high, and card.markup on Sonnet 4.6. Only the card.markup
 version differs:
 
-* **Baseline: 1.1.0,** what dev and prod run. The model answers with character offsets.
+* **Baseline: 1.1.0,** what prod runs, and what dev ran until this ruling. The model answers with character offsets.
 * **New format: 2.0.0** ([ADR-0022](../adr/0022-the-model-names-sentences-and-words-by-id.md)). Each sentence has a
   label, each word has its number, and the model answers with those.
 
@@ -83,19 +89,40 @@ These checks were made after the result was known. They are not part of the rule
 * **It is not the refusals.** On the 86 cuts neither arm refused, underline F1 goes from 0.394 to 0.492: +0.098 (+0.067
   to +0.130).
 * **It is wide.** 28 of the 30 cards improve. `policy-003` falls by 0.122 and `ld-015` by 0.035.
-* **Part of it is underlining more.** On those 86 cuts the baseline underlines 0.37 of a cut on average, the new format
-  0.55, and the coach 0.35. The new format underlines over half of the cut on 17 of 30 cards, where the prompt says
-  "usually less than half". The baseline does on 7. On five cards it underlines over three quarters: `ld-013`,
-  `ld-017`, `pf-003`, `pf-033` and `policy-002`.
-* **It is more than that.** Precision does not fall as recall rises. Underlining every word of the same cuts would score
-  0.448. The new format beats that by 0.044 (+0.012 to +0.074), and the baseline is below it by 0.054.
-* **The margin over underlining everything is small.** Choosing less, and better, is what is left to gain.
-  `v1-e09-t26` works on that.
+* **Part of it comes from underlining more.** Underlining every word of those 86 cuts would score 0.448, above the
+  baseline's 0.394. The new format beats that by only 0.044 (+0.012 to +0.074).
+* **Not all of it does.** Precision does not fall as recall rises.
+
+## Open finding: density
+
+**This is not a pass.** No condition measured how much is underlined, and the new format underlines more than the coach.
+
+| On the 86 cuts neither arm refused | Coach | Baseline | New format |
+|---|---|---|---|
+| Share of a cut underlined, on average | 0.35 | 0.37 | 0.55 |
+| Cards with over half underlined, of 30 | | 7 | 17 |
+| Cards with over three quarters underlined, of 30 | | 1 | 5 |
+
+The five are `ld-013`, `ld-017`, `pf-003`, `pf-033` and `policy-002`. The prompt says "usually less than half".
+
+`v1-e09-t26` takes this on, and its candidates start from 2.0.0. What is left to gain is choosing less, and better.
+
+## Going back to 1.1.0
+
+Delete this line from `config/profiles/dev.toml`:
+
+```toml
+card_markup_version = "2.0.0"
+```
+
+Dev then marks up with 1.1.0 again, the version `config/promoted.yaml` pins. Two tests pin the setting and change with it:
+`test_card_markup_version_setting.py` and `test_dev_routing.py`. An installed dev build keeps the setting it was built
+with until a newer one is installed.
 
 ## Limits
 
-* **Only typed cuts were measured.** Dev uses card.select 1.2.0 when a card's type is not known, and no 2.0.0 markup of
-  those cuts was recorded.
+* **Only typed cuts were measured.** Dev selects with card.select 1.2.0 when a card's type is not known, and no 2.0.0
+  markup of those cuts was recorded. They get 2.0.0 unmeasured, by the PM's ruling.
 * **Highlighting changed too,** though the format was not built to change it. Mean highlight recall goes from 0.265 to
   0.432, highlight precision from 0.185 to 0.252, and read-text completeness from 0.379 to 0.598. These are reported
   only, and judge nothing.

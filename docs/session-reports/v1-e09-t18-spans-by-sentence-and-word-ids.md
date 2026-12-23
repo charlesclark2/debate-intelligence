@@ -421,15 +421,16 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 
 ## Resumed 2026-12-23: recorded and compared on golden set version 2
 
-**Status: PARTIAL. All six conditions hold, so the dev move may be put to the PM.** The operator recorded the three
-samples on 2026-12-23. The comparison is in
-[docs/data/card-span-markup-by-number.md](../data/card-span-markup-by-number.md). Nothing has moved dev or prod, so the
-Goal stays InProgress until the PM rules.
+**Status: COMPLETE. All six conditions hold, and dev now marks up every cut with card.markup 2.0.0,** by the PM's
+ruling of 2026-12-23. Prod and `config/promoted.yaml` do not move. The Goal is Succeeded. The comparison is in
+[docs/data/card-span-markup-by-number.md](../data/card-span-markup-by-number.md).
+
+* **Only typed cuts were measured.** Cuts whose type is not known get 2.0.0 unmeasured, by that ruling.
+* **Open finding, not a pass: it underlines too much,** 0.55 of a cut on average against the coach's 0.35. `v1-e09-t26`
+  takes it on.
 
 * **Underline F1 rises from 0.381 to 0.490:** +0.110 (+0.075 to +0.146). Held-out gains +0.097.
 * **The gain is in recall,** 0.375 to 0.585. Precision does not fall.
-* **The new format underlines more than the coach does:** 0.55 of a cut on average, against the coach's 0.35. See
-  [What the PM should weigh](#what-the-pm-should-weigh).
 * **It costs the same:** $5.22 for its 90 cuts, against $5.26.
 
 ### The recording and the comparison
@@ -450,25 +451,48 @@ passages on all 90 cuts.
 The conditions are as committed on 2026-12-22. Selection F1 differs by +0.023, which is refused cards scoring 0 and not
 an effect of the format.
 
-### What the PM should weigh
+### The PM's ruling on the dev move, 2026-12-23
 
-* **It underlines a lot.** Over half of the cut on 17 of 30 cards, and over three quarters on five. The baseline does
-  so on 7 and 1. The coach has not yet said how much of a card to underline (`v1-e09-t26`'s ac2).
-* **The margin over underlining every word is small:** 0.492 against 0.448 on the 86 cuts neither arm refused. The
-  baseline scores 0.394 there, below underlining everything.
-* **Highlighting changed as well.** It is reported and judges nothing.
-* **Only typed cuts were measured.** `card_markup_version` in dev's profile also covers cuts whose type is not known.
+**A: dev moves to card.markup 2.0.0, for every cut.** The options put to the PM were A, the coach reading some of the new
+cards first (B), and waiting for `v1-e09-t26` (C).
 
-### Ruling needed: does dev move to card.markup 2.0.0?
+**The change** is one line in `config/profiles/dev.toml`: `card_markup_version = "2.0.0"`. The route does not change.
 
-* **A (recommended).** Dev moves: `card_markup_version = "2.0.0"` in `config/profiles/dev.toml`, for every cut. The rule
-  fixed for this passed on every condition, the cost is the same, and it is one line to reverse. The coach sees the
-  denser underlining on real cuts, which helps answer `v1-e09-t26`'s question.
-* **B.** The coach first reads some of the new format's cards in Word, the densest among them, and then the PM rules.
-* **C.** Dev stays on 1.1.0 until `v1-e09-t26` has worked on the density.
+**Only typed cuts were measured.** Every recorded cut had its card type. Dev also cuts cards whose type is not known,
+with card.select 1.2.0. Those get 2.0.0 unmeasured, by this ruling.
 
-Under A or B this task makes the change, with the tests that pin dev's configuration, and then closes. Prod and
-`config/promoted.yaml` do not move in any of them.
+**It does not reach the cloud cut worker,** which reads `config/cut_worker.toml` and runs prod's promoted prompts in dev
+too.
+
+**To go back,** delete that one line. Dev returns to 1.1.0. This was tried: every version and route resolved as before
+the move, and the cut smoke passed. Two tests pin the setting and change with it. An installed dev build keeps its
+setting until a newer one is installed.
+
+### Open finding: it underlines too much
+
+No condition measured density, so nothing here passed it.
+
+* **0.55 of a cut is underlined on average,** against the coach's 0.35 and the baseline's 0.37.
+* **Over half of the cut on 17 of 30 cards, and over three quarters on 5.** The baseline does so on 7 and 1.
+* **Part of the gain in F1 comes from underlining more.** On the 86 cuts neither arm refused, underlining every word
+  would score 0.448. The new format scores 0.492 and the baseline 0.394.
+* **`v1-e09-t26` takes this on,** and its candidates start from 2.0.0. The coach has not yet said how much of a card to
+  underline (its ac2).
+
+Highlighting changed as well. It is reported and judges nothing.
+
+### Prod does not change, and the prompt gate passes
+
+| Check | Result |
+|---|---|
+| Prod's resolved versions and routes, before and after | Identical: card.select 1.1.0, card.markup 1.1.0, no typed version, no `cite.choose`, no prompt route, and the same five class routes |
+| Dev's, before and after | One difference: card.markup 1.1.0 becomes 2.0.0 |
+| `config/promoted.yaml`, `eval_thresholds.yaml`, `model_routing.prod.yaml`, `profiles/prod.toml`, `model_routing.dev.yaml`, `cut_worker.toml` | Not changed by this branch |
+| `compare_evals.py gate`, this branch against `origin/main` (`8803d27`) | `Prompt promotion: pass`, exit 0. "Card selection's promoted state is unchanged: nothing to compare" |
+| The same, on a trial merge of this branch with `origin/dev` (`8b6047c`), which is what Friday's promotion would carry | `pass`, exit 0. The merge has no conflict |
+
+**The gate also prints a note, which is not from this change:** `main`'s baseline is of golden set version 1, so no card
+change can be promoted to prod until a baseline-only promotion moves it. `dev` alone prints the same.
 
 ### The PM's ruling on Wednesdays, 2026-12-23
 
@@ -572,12 +596,26 @@ and this asks for about 120 calls. The block's own work adds a little over a min
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data; dev moves only on the ruled rule | PARTIAL | The contract's tests hold and the last planted break is caught. The comparison is in [docs/data](../data/card-span-markup-by-number.md), and all six conditions hold. **Open: the PM's ruling on the dev move** |
+| ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data; dev moves only on the ruled rule | PASS | The contract's tests hold and the last planted break is caught. The comparison is in [docs/data](../data/card-span-markup-by-number.md), and all six conditions hold. Dev moved on the PM's ruling |
 | Node: Id-based spans tests pass | PASS | 1,087 passed on golden set version 2 |
 
 ### Checks run
 
-After the comparison, on the finished branch:
+**For the dev move:**
+
+| Command | Result |
+|---|---|
+| With the line set and no test changed: 15 test files that read dev's settings or routes, 7 CLI test files, and the cut, search and daily smokes | 9 failed, as they should: the two tests that pin the setting, and 7 in the cut smoke, which had no recorded 2.0.0 answer |
+| With the tests updated: the 15 files | 494 passed |
+| The 7 CLI files, which needed no change | 364 passed |
+| `tests/smoke/test_cut_smoke.py`, on the checkout and on a stamped, installed build of `261b643` | 12 passed on each |
+| The search and daily smokes, which needed no change | Passed |
+| With the line deleted again, to go back | The cut smoke passed. The two tests that pin the setting failed, as they should |
+| On the finished files: `tests/docs tests/specs`, the two setting tests and the cut smoke | 358 passed |
+| `ruff format --check .`; `ruff check .`; `pyright`, whole project; `lint-imports` | 2,541 files formatted; passed; 0 errors; 24 kept, 0 broken |
+| `scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev`, `docs_index.py --check-descriptions` | OK |
+
+**After the comparison, before the ruling:**
 
 | Command | Result |
 |---|---|
@@ -594,7 +632,7 @@ After the comparison, on the finished branch:
 `test_every_committed_report_is_listed_with_whether_it_reproduces` failed.
 
 **Left to the pull request's CI:** the rest of the affected set, on the PM's rule. No application code changed since the
-merge.
+merge. The branch is not synced with today's `dev`, which has changed the test tooling (`v1-e41-t39`).
 
 ### Files changed
 
@@ -604,11 +642,16 @@ merge.
 | `docs/data/card-span-committed-reports.md` | The six new reports: 37 in all, 17 of which reproduce |
 | `tests/evals/baselines/card_spans/` | The six reports, each as JSON and Markdown: scores and counts only |
 | `tests/evals/card_spans/test_card_span_runner.py` | Lists them, and the schema a 2.0.0 repair carries |
+| `config/profiles/dev.toml` | `card_markup_version = "2.0.0"`, with the ruling and how to go back |
+| `test_card_markup_version_setting.py`, `tests/evals/card_spans/test_dev_routing.py` | Pin dev on 2.0.0, on the route the samples were measured on; prod and test unset |
+| `tests/smoke/test_cut_smoke.py` | Replays a 2.0.0 answer that marks the same words, and expects dev's version |
+| The task spec | The ruling, the smoke test's path, and the Goal |
 | This report | |
 
 ### Deviations from the spec
 
-None.
+None. `tests/smoke/test_cut_smoke.py` was added to the spec's packages under the PM's ruling, because it runs dev's
+profile. No test was added: two were changed to the new version, and the smoke check gained a recorded answer.
 
 ### Decisions and assumptions
 

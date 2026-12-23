@@ -107,13 +107,16 @@ measured, and replays from an earlier commit:
   the promotion gate (`scripts/compare_evals.py`) read a report's figures and never replay it. A record
   serves either one as it did before. The PM ruled that none of the 13 is recorded again (2026-12-17),
   `config/promoted.yaml`'s among them.
-* **Dev's configuration** is card.select 1.2.0 on Sonnet 5.5 at high, with card.markup 1.1.0 on Sonnet
-  4.6. Its current-schema measurement is v1-e09-t17's three 1.2.0-high baseline samples, recorded from
+* **Dev's configuration** since 2026-12-23 marks up every cut with card.markup 2.0.0 on Sonnet 4.6. A typed cut
+  selects with card.select 1.4.0 on Sonnet 5.5 at high, and v1-e09-t18's three 2.0.0 samples measured that
+  ([the comparison](card-span-markup-by-number.md)). An untyped cut selects with 1.2.0, and that pair is unmeasured.
+* **Untyped cuts before that date** ran card.select 1.2.0 on Sonnet 5.5 at high, with card.markup 1.1.0 on Sonnet
+  4.6. The current-schema measurement of that is v1-e09-t17's three 1.2.0-high baseline samples, recorded from
   2026-12-17 on today's schema and cut before v1-e09-t25's move. The committed 1.2.0-high report stays
   the record that v1-e09-t16's ruling was made on. v1-e09-t36's sample 4 (2026-12-22) is the one measured
   since the move, and it reproduces.
-* **v1-e09-t26** decides whether to record a fresh 1.1.0 hybrid on today's schema to compare its
-  candidates against, or to compare against the committed record.
+* **v1-e09-t26**'s candidates start from card.markup 2.0.0, by the PM's ruling of 2026-12-23. That task proposes which
+  samples they are compared against.
 
 ## Figures recorded before 2026-12-15
 

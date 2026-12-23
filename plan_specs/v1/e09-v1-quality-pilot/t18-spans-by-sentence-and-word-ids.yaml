@@ -34,6 +34,11 @@ spec:
   #       is refused if either differs. v1-e09-t37 uses the function as it is.
   #   Q8: the four paths below are added; config/profiles/dev.toml changes only on the PM's ruling.
   # No recording runs before the repaired golden set, its own task, has merged.
+  # PM ruling 2026-12-23, on the recorded comparison (docs/data/card-span-markup-by-number.md): all six
+  # conditions hold, so dev moves to card.markup 2.0.0 for every cut (config/profiles/dev.toml). Only
+  # typed cuts were measured. The underline density is an open finding, for v1-e09-t26. Prod and
+  # config/promoted.yaml do not move. tests/smoke/test_cut_smoke.py is added below: it runs dev's
+  # profile, so it pins the version this ruling moves.
   description: >-
     The model answers a paragraph number plus a code-point offset, and markup counts characters
     again; the literature finds raw offsets the worst span format (under 24% F1; ids in the
@@ -65,6 +70,7 @@ spec:
       - scripts/run_card_span_eval.py
       - scripts/compare_card_span_reports.py
       - config/profiles/dev.toml
+      - tests/smoke/test_cut_smoke.py
     forbidden:
       - A live model call by a session (the operator records)
       - A span the guard cannot verify against the snapshot text
@@ -86,7 +92,7 @@ spec:
         The ruled contract version holds by tests shown failing first, and its paired
         comparison is in docs/data; dev moves only on the ruled rule (operator records).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

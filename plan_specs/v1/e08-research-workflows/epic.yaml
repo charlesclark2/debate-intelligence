@@ -38,7 +38,14 @@ spec:
     description: >-
       `--auto-cut N` and `daily <topic> --date` produce verified cards and a failure report.
 status:
-  phase: Pending
+  # Set by the PM, 2026-12-23, before the first V1 stable release: all 32 tasks Succeeded. ac1:
+  # `search` has the six options (t05), merges duplicates (t02) and ranks by seven features, each
+  # explained (t03); the coach's blind labels of 2026-11-02 gave the ranking nDCG@10 0.746. ac2: a
+  # failed provider gives a PARTIAL answer, exit 6, with the provider and the reason named (t05);
+  # source quality is one of t03's ranking features. ac3: `--auto-cut`
+  # with its report.json (t06), `daily` with its digest and cards (t07), an end-to-end bundle that
+  # verifies (t28), and a live find of three cards, 3 of 3 VERIFIED (t31).
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

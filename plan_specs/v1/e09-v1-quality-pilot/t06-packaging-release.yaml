@@ -47,6 +47,14 @@ spec:
   # spec's epics are Succeeded" check reads for it, with options and a recommendation (for example,
   # one product number for the coach's install, separate from the plan's release labels), and the
   # PM rules. ac4's CHANGELOG entries follow the ruling.
+  # PM amendment 2026-12-23, the rulings on this task's proposal of that day. Where the
+  # description differs, this holds. (1) A stable release's number is a product number: the minor
+  # number goes up by one at each stable release, and plan labels only group epics. The first is
+  # v1.1.0. (2) The release check no longer reads one release spec's epics. The tag's CHANGELOG
+  # section lists every V1 epic exactly once, as complete or as unfinished, and each one listed as
+  # complete must be Succeeded. (3) The coach's Mac with separate tool folders is the clean
+  # machine of ac2; the stable build is the command `debate-research-stable`, and
+  # `debate-research` stays the dev build that the Mac's agent runs.
   priority: 2
   constraints:
     # PM ruling 2026-11-02 (1): scripts/ and tests/scripts/, where the release checks and their tests
@@ -71,16 +79,22 @@ spec:
         source, and a test inspects the wheel file list to confirm no fixtures, .env or data files ship.
     - id: ac2
       description: >-
-        On a clean machine, installing from the stable tag installs `debate-research`, and
-        `debate-research --version` prints the tagged version with channel stable and env prod.
+        On the coach's Mac, in tool folders of its own, installing from the stable tag adds
+        the command `debate-research-stable`, whose `--version` prints the tagged version
+        with channel stable and env prod, and leaves the build behind `debate-research` as
+        it was (operator; PM amendment 2026-12-23).
     - id: ac3
       description: >-
-        The release workflow fails if the tagged commit is not a validated promotion on main, the tag and
-        package version differ, or the release's epics are not Succeeded, and otherwise publishes a
-        stable GitHub Release with changelog notes and built artifacts; -dev.N tags never trigger it.
+        The release workflow fails if the tagged commit is not a validated promotion on
+        main, the tag and package version differ, the tag's CHANGELOG section does not name
+        every V1 epic in exactly one of its two lists, complete and unfinished, or an epic
+        it calls complete is not Succeeded, and otherwise publishes a stable GitHub Release
+        with changelog notes and built artifacts; -dev.N tags never trigger it (epics
+        refusal amended by the PM, 2026-12-23).
     - id: ac4
       description: >-
-        CHANGELOG.md has entries for v1.0 through v1.5 referencing their release specs.
+        CHANGELOG.md has a section for v1.0.0 and one for v1.1.0. v1.1.0's covers plan
+        releases v1.1 to v1.9 and links each one's release spec (PM amendment 2026-12-23).
 status:
   phase: InProgress
 ---
@@ -127,14 +141,14 @@ spec:
         kind: Task
         name: CHANGELOG with release sections
         description: >-
-          Create CHANGELOG.md with v1.0-v1.5 sections linked to plan_specs/releases.
+          CHANGELOG.md has v1.0.0 and v1.1.0 sections linked to plan_specs/releases.
         outputs: [CHANGELOG.md]
         estimatedEffort: 1h
         acceptanceCriteria:
           - type: artifact_exists
-            name: Changelog has v1.5 section
+            name: Changelog has a v1.1.0 section
             path: CHANGELOG.md
-            contentMatch: "v1.5"
+            contentMatch: "## v1.1.0"
       - id: release-workflow
         kind: Task
         name: Tag-triggered release workflow

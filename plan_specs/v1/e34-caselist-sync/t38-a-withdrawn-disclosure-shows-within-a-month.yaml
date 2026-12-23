@@ -1,0 +1,103 @@
+# TASK v1-e34-t38-a-withdrawn-disclosure-shows-within-a-month - A withdrawn disclosure is visible within a month
+# Epic: E34 Caselist Sync | Release: v1.1 | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e34-t38-a-withdrawn-disclosure-shows-within-a-month
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.1
+    debate/epic: v1-e34-caselist-sync
+  annotations:
+    debate/title: "A withdrawn disclosure is visible within a month"
+spec:
+  # Filed by the PM, 2026-12-23, from the check of E34's own criteria before the first V1 stable
+  # release. Every other E34 task is closed; this one closes the epic's ac4. Proposal first.
+  description: >-
+    The epic's ac4 says the complete archive is refreshed on a rotation, at most one per run and
+    never at the cost of that run's weeklies, so that a withdrawn disclosure is visible within a
+    month. The rotation works, but not within a month. The complete archives in dev's store are
+    35 days apart for hsld26 (2026-11-10 to 2026-12-15) and hspolicy26 (2026-10-20 to
+    2026-11-24), and 42 for hspf26 (2026-10-20 to 2026-12-01). A complete archive is due when
+    the last one is older than `caselist.full_archive_interval_days`, 30 by default; the run is
+    weekly, so 30 days becomes 35, and a caselist that waits its turn behind another becomes 42.
+    **Stop at a proposal; the PM rules before any code.** Show with an injected clock, over a
+    season of Wednesdays and the three caselists, the longest gap each option gives, with a
+    missed run and a failed download included. Options to weigh: a shorter interval, which with
+    three caselists and one archive a run can reach 21 to 28 days; more than one complete
+    archive in a run, which changes ac4's "at most one per run"; the caselist whose archive is
+    oldest goes first, if it does not already. Give each option's cost: download size, run time,
+    storage, and the maintainer's limit of 10 file downloads a minute. Check
+    docs/policies/caselist-data-use.md for what it says of the complete archive's frequency.
+    Loosening the month to what is built today (about six weeks) is the coach's decision: name
+    it as an option for the coach, never as the default or the recommendation.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - config
+      - docs/runbooks
+      - docs/data
+    forbidden:
+      - "Code before the PM rules on the proposal"
+      - "A weekly archive skipped or delayed for a complete one"
+      - "ac4's month loosened without the coach's yes"
+      - "A live download by a session or in a test"
+  context:
+    - kind: TaskRef
+      name: v1-e34-t04-full-archive-refresh
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives each option's longest gap, its cost and a recommendation, and the
+        PM's ruling is in the session report before any code changes.
+    - id: ac2
+      description: >-
+        A test on an injected clock runs a season of weekly runs over the three caselists as
+        ruled: no two complete archives of a caselist are more than 31 days apart when no
+        run is missed, and no run's weeklies are lost, shown failing first.
+    - id: ac3
+      description: >-
+        After the ruled change runs in dev, two complete archives of each caselist are
+        recorded no more than 31 days apart (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e34-t38-a-withdrawn-disclosure-shows-within-a-month-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.1
+    debate/epic: v1-e34-caselist-sync
+spec:
+  description: >-
+    The complete-archive rotation is tightened as the PM rules, so a removal shows within a
+    month.
+  goalRef:
+    name: v1-e34-t38-a-withdrawn-disclosure-shows-within-a-month
+  graph:
+    nodes:
+      - id: a-withdrawn-disclosure-shows-within-a-m
+        kind: Task
+        name: Complete archives within a month
+        description: >-
+          The complete-archive rotation is tightened as the PM rules, so a removal shows
+          within a month.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Complete archives within a month checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application, -k, caselist_sync]
+status:
+  phase: Pending

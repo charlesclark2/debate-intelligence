@@ -284,9 +284,15 @@ Added as the tasks land:
 
 ## Releases
 
-Release tags (`v1.1.0` …) are cut **from `main`** after the promotion that completes a release's
-epics. Each `dev` merge produces the next pre-release (`v1.1.0-dev.7`). The release review Gate
-in `plan_specs/releases/<version>.yaml` is approved on the promotion PR.
+A stable release's number is a product number: the minor number goes up by one at each stable
+release, and plan labels only group epics. The CHANGELOG section lists every V1 epic as complete or
+unfinished. So `v1.1.0` is the second stable release, after `v1.0.0`, and not plan release `v1.1`:
+it holds work from plan releases v1.1 to v1.9. A plan release is done when its epics are Succeeded and
+a published stable release lists them as complete. Its review Gate, in
+`plan_specs/releases/<label>.yaml`, is approved on that stable release's promotion pull request.
+
+Stable tags are cut **from `main`**, on a promotion's merge commit. Each `dev` merge produces the next
+pre-release (`v1.1.0-dev.7`).
 
 ### The V1 CLI channels: dev pre-releases and stable releases
 
@@ -298,20 +304,33 @@ in `plan_specs/releases/<version>.yaml` is approved on the promotion PR.
 | GitHub release | always a **pre-release**; never PyPI | a full release |
 | Default `DEBATE_ENV` | `dev` | `prod` |
 
-**Cutting a stable release** (`v1-e09-t06`). When a release's epics are Succeeded and the
-promotion that completes them has merged into `main`, the PM writes the release's CHANGELOG section
-(replacing "Not yet released") in a batch that is promoted with it. The operator then runs the
-release check as a dry run from a scratch worktree of `main`
-(`uv run scripts/check_stable_release.py check --tag vX.Y.Z --sha <merge commit> --repository
-charlesclark2/debate-intelligence --wait-minutes 0`): every line must say `pass`. Then the operator
-pushes an annotated tag `vX.Y.Z` at that commit. `release.yml` checks again before building: the
-commit is on main's first-parent line and is a dev-to-main promotion merge whose dev parent has a
-green `validate-dev`; the tag equals the version source; the release's epics are Succeeded; the
-CHANGELOG section is written; and `ci`'s push run on `main` for that commit passed (it waits for
-it). It builds the wheels with channel `stable`, checks their contents, rehearses
-`install_channel.sh`, and publishes a full GitHub release with the wheels, `SHA256SUMS`,
-`build-info.json` and the section as notes. A patch after a hotfix waits for the back-merge and the
-next promotion. The commands are in `v1-e09-t06`'s session report, "Operator follow-ups".
+**Cutting a stable release** (`v1-e09-t06`). The commands are in `v1-e09-t06`'s session report, under
+"The operator blocks". No step runs on a Wednesday.
+
+1. **Before the promotion.** The PM writes the tag's CHANGELOG section in a batch that is promoted with
+   it. The section says what the build holds, and lists every V1 epic exactly once, as complete or as
+   unfinished. An epic it calls complete must be `Succeeded`. An epic filed after the section is
+   written has to be added to it, or the tag is refused. The version source already says `X.Y.Z`.
+2. **The promotion.** `dev` merges into `main` as [the promotion runbook](../runbooks/dev-to-main-promotion.md)
+   says. The tag goes on that merge commit, never on a later commit of `main`, such as a site merge.
+3. **The dry run.** From a scratch worktree at the merge commit, once `ci` has passed on `main`:
+   `uv run scripts/check_stable_release.py check --tag vX.Y.Z --sha <merge commit> --repository
+   charlesclark2/debate-intelligence --wait-minutes 0`. Every line must say `pass`.
+4. **The tag.** The operator pushes an annotated tag `vX.Y.Z` at that commit; the tag waits for no apply.
+   `release.yml` checks again before building: the commit is on main's first-parent line and is a
+   dev-to-main promotion merge whose dev parent has a green `validate-dev`; the tag equals the version
+   source; the CHANGELOG section is written, and its epic lists are whole and true; and `ci`'s push run
+   on `main` for that commit passed (it waits for it). It builds the wheels with channel `stable`,
+   checks their contents, rehearses `install_channel.sh`, and publishes a full GitHub release with the
+   wheels, `SHA256SUMS`, `build-info.json` and the section as notes.
+5. **The install.** The coach's Mac runs a dev build as `debate-research`, which the weekly work can
+   fall back on. The stable build goes beside it, in tool folders of its own, as
+   `debate-research-stable`, which defaults to prod.
+6. **The next version.** The version bump merges into `dev` after the promotion, never before: merged
+   before, it puts the wrong version on `main` and the tag is refused. Once the tag exists, no `dev`
+   merge gets a pre-release until the bump is in.
+
+A patch after a hotfix waits for the back-merge and the next promotion.
 
 **Where `X.Y.Z` comes from.** For a merge to `dev`, the `version` in
 `packages/debate_cli/pyproject.toml`, the single version source. Once `vX.Y.Z` is released, that

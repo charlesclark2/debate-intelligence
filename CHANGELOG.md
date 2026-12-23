@@ -14,19 +14,20 @@ work, numbered E01 on). So `v1.1.0` below is the second stable release, not plan
 The PM writes a release's section before its tag is cut from `main`. It ends with two lists, the epics
 that are complete and the epics that are in the build unfinished, and every V1 epic is in exactly one
 of them. The release workflow (`.github/workflows/release.yml`) publishes the section as the GitHub
-Release's notes. It refuses a tag whose section is missing or says "Not yet released", leaves an epic
-out, or calls an epic complete before it is.
+Release's notes, so its links are full addresses at the tag. It refuses a tag whose section is missing
+or says "Not yet released", leaves an epic out, or calls an epic complete before it is.
 
 ## v1.1.0: The first build to install
 
 The first stable build with files to install (`v1.0.0` was a tag alone). It is for the coach's Mac, and
-[its README](packages/debate_cli/README.md#install-a-stable-release-beside-a-dev-build) says how to
+[its README](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/packages/debate_cli/README.md#install-a-stable-release-beside-a-dev-build) says how to
 install it.
 
 ### What you can do with it
 
 * **Cut a card from one sentence.** `debate-research find` takes what a card should prove, searches for
-  it and cuts the best cards it finds into Word files. `cut` does the same for one article you choose.
+  it and cuts the best cards it finds into one Word file, with a manifest and a report beside it. `cut`
+  makes a card from one article you choose.
 * **Trust what it cut.** Every card's words are compared with a saved copy of its source. A card that
   does not match is marked `UNVERIFIED` and never shown as finished. `verify` checks a card file again
   later, edits by hand included.
@@ -43,7 +44,9 @@ install it.
 
 * The team website, with its calendar, announcements and donation page.
 * The student evidence search, in pilot: a sign-in-only web page over the same cards.
-* The weekly caselist run, which now happens in the cloud instead of on the coach's Mac.
+* The weekly caselist run, which now happens in the cloud instead of on the coach's Mac. That is true of
+  the development environment only. Production's weekly run stays off until the student search there has
+  been redeployed from this release.
 
 ### Known limits
 
@@ -53,19 +56,21 @@ install it.
 
 ### Epics complete
 
-* [v1.0, foundation](plan_specs/releases/v1.0.yaml): E01, E02, E03
+* [v1.0, foundation](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.0.yaml): E01, E02, E03
+* [v1.2, argument landscape and file building](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.2.yaml): E33
+* [v1.4, research from the command line](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.4.yaml): E08
 
 ### Epics in this build, unfinished
 
-* [v1.1, caselist evidence store](plan_specs/releases/v1.1.yaml): E29, E30, E31, E34
-* [v1.2, argument landscape and file building](plan_specs/releases/v1.2.yaml): E05, E32, E33
-* [v1.3, from a link to a verified card](plan_specs/releases/v1.3.yaml): E04, E06
-* [v1.4, research from the command line](plan_specs/releases/v1.4.yaml): E07, E08
-* [v1.5, quality checks and packaging](plan_specs/releases/v1.5.yaml): E09
-* [v1.6, team website](plan_specs/releases/v1.6.yaml): E36, E37, E38
-* [v1.7, student evidence search](plan_specs/releases/v1.7.yaml): E39
-* [v1.8, weekly run in the cloud, and upkeep](plan_specs/releases/v1.8.yaml): E40, E41
-* [v1.9, students cut a card on the web](plan_specs/releases/v1.9.yaml): E42
+* [v1.1, caselist evidence store](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.1.yaml): E29, E30, E31, E34
+* [v1.2, argument landscape and file building](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.2.yaml): E05, E32
+* [v1.3, from a link to a verified card](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.3.yaml): E04, E06
+* [v1.4, research from the command line](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.4.yaml): E07
+* [v1.5, quality checks and packaging](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.5.yaml): E09
+* [v1.6, team website](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.6.yaml): E36, E37, E38
+* [v1.7, student evidence search](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.7.yaml): E39
+* [v1.8, weekly run in the cloud, and upkeep](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.8.yaml): E40, E41
+* [v1.9, students cut a card on the web](https://github.com/charlesclark2/debate-intelligence/blob/v1.1.0/plan_specs/releases/v1.9.yaml): E42
 
 ## v1.0.0: Foundation and verified evidence core
 

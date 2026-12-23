@@ -114,9 +114,14 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-23
 
-**Notes:**
+**Notes:** Accepted as complete. Read from the report, with the change checked on the branch.
+
+* **The race is fixed as the spec asks.** Both tests failed with the 50 ms delay before the change and pass with it after. The exact counts and virtual times are unchanged, and so is the adapter.
+* **A call that never comes now fails within 30 seconds and names itself.**
+* **None of the other tests `v1-e07-t16` changed has the race,** shown by reading each one and by recording every thread and process they start.
+* **No test was added.** The pull request's `ci` must be green before the merge.

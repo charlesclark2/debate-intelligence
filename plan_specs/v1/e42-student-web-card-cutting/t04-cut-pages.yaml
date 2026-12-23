@@ -44,11 +44,22 @@ spec:
     the job table's owner index, whose dynamodb:Query the tub's role already has from
     v1-e42-t08, so the list needs no new permission. The index gives keys only, and each job is
     then read as its owner's.
+    (PM amendment 2026-12-23, from v1-e42-t03.) The cuts left today, the list of recent jobs and a
+    student's own delete need code in debate_core, so its cut job packages are this task's too. The
+    cuts left are the fewer of the cuts and what the student's dollars still allow at $0.75 a cut,
+    so the page shows 0 when no further cut would be accepted. Deleting a job never gives a cut or
+    a dollar back.
   priority: 2
   constraints:
     packages:
       - debate_api
       - packages/debate_api/tests
+      # PM amendment, 2026-12-23 (v1-e42-t03's follow-up): the cuts left, the recent jobs and the delete.
+      - debate_core.application.cut_jobs
+      - debate_core.application.ports
+      - debate_core.integrations.cut_jobs
+      - debate_core.testing
+      - packages/debate_core/tests
       - packages/debate_api/src/debate_api/templates
       - packages/debate_api/src/debate_api/static
       - docs/runbooks

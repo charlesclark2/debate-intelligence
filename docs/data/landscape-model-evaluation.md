@@ -739,7 +739,7 @@ of 2026-11-14 on the size, the draw and the exclusions, as recorded in `v1-e32-t
   has its score.
 
 The scores are recorded here by the PM from the record run the ruling allows: both routes, on one day after both
-sittings, not on a Wednesday, as an exception to the hold on live runs for these recordings only. Each is
+sittings, as an exception to the hold on live runs for these recordings only. Each is
 recorded beside the snapshot and parser version the holdout was drawn from. With both samples evaluated, the
 exit code reads the bar on the holdout:
 
@@ -772,7 +772,8 @@ the first sample). The PM's rulings of 2026-11-25 set it up as follows. Counts, 
   The per-card stage's score at the same snapshot and taxonomy is recorded beside it, for comparison only.
 * **The stage is off:** not wired into `landscape report`. The holdout is not read unless a round reaches
   0.85 on the first sample. At most three rounds, each recorded by the operator after the PM authorizes it,
-  never on a Wednesday, at most $5 a round (`--max-cost 5`).
+  at most $5 a round (`--max-cost 5`). Any day will do: a recording writes only to the Mac (the PM's
+  ruling of 2026-12-23).
 
 What the builder gives, measured on this Mac's store on 2026-11-25 (hspolicy26 at 2026-11-03,
 `2026.10.27-docx-7`, taxonomy 1.5.1), matching the proposal's counts:

@@ -513,3 +513,9 @@ if [ -z "$URL" ] || [ -z "$NEED" ]; then echo "STOP: set URL and NEED"; elif env
 Success looks like block 3b's, against prod's $10 daily limit: `exit 0`, `code None`, `status VERIFIED`,
 and `card.select` and `card.markup` both on `anthropic.claude-sonnet-4-6`. Prod's routing has no separate
 route for `card.select`, as dev's has. Paste those lines back.
+
+## PM correction (2026-12-23, later): blocks 4a and 4b may run on a Wednesday
+
+Added by the PM. Nothing above is changed, and this section is not a review. Cutting a card writes only to the
+Mac, so 4a and 4b may run on any day once `v1-e09-t06`'s build is installed. The Terraform blocks above still
+never run on a Wednesday.

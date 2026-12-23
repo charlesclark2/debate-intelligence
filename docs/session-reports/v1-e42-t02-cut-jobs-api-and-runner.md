@@ -491,9 +491,9 @@ first that no step redeploys the tub's function while the search index's format 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-22
 
-**Notes:**
+**Notes:** Reviewed from the report. ac1, ac2, ac4 and ac6 pass as ruled 2026-12-22 (Q1-16). ac3 and ac5 moved to v1-e42-t08 by ruling 1, so this task closes complete. The runs under ruling 16 are after the last code change and on dev's current head, so no sync is needed. The whole selection is left to CI, as ruled: CI must be green before the merge. Deviations 1 and 2 are accepted. The split of the 167 files into two runs and the race test's one-request-at-a-time stand-in are accepted. The refused-host list stands, with opencaselist.paperlessdebate.com and debatecoaches.org kept: refusing an old address costs nothing. A job with cut-requested and no cut-finished counts as spent in v1-e42-t03. The owner index approved in ruling 4 is needed by v1-e42-t03 as well as v1-e42-t04, because `tub users remove` deletes an account's jobs; it belongs in v1-e42-t08's table.

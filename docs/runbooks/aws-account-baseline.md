@@ -393,8 +393,8 @@ is sized correctly.
 ## The model spend budget
 
 `debate-shared-bedrock-monthly` holds the account's model spend to the coach's ceiling: $100 a month
-in each profile, dev and prod (the coach's decision of 2026-12-03, `v1-e05-t21`), so $200 a month for
-the account. It sends notices at $100, $160 and $200 of actual spend and $200 of forecast spend, by
+in each environment, dev and prod (the coach's decision of 2026-12-03, `v1-e05-t21`), web cuts included
+(`v1-e42-t09`), so $200 a month for the account. It sends notices at $100, $160 and $200 of actual spend and $200 of forecast spend, by
 email to `model_budget_notification_emails` (the coach's address, in this root's gitignored
 `terraform.tfvars`). It is [`modules/model_spend_budget`](../../infrastructure/modules/model_spend_budget/),
 called from `budgets.tf`. Spec:

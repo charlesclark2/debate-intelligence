@@ -226,11 +226,9 @@ def test_an_installed_dev_build_run_from_home_gets_the_dev_profile_and_the_casel
     )
 
 
-# Both profiles' budgets are the same since v1-e05-t22, a $10 backstop on the day and $100 a month, so
-# the data directory and the routing file are what show a build that read the other environment's.
-@pytest.mark.parametrize(("environment", "budget"), [("dev", 10.0), ("prod", 10.0)])
+@pytest.mark.parametrize(("environment", "daily", "monthly"), [("dev", 8.0, 90.0), ("prod", 7.0, 70.0)])
 def test_config_show_differs_between_dev_and_prod_in_an_installed_build(
-    environment: str, budget: float, bundled: Path, monkeypatch: pytest.MonkeyPatch
+    environment: str, daily: float, monthly: float, bundled: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     stamp_dev_prerelease(monkeypatch)
     monkeypatch.setenv("DEBATE_ENV", environment)
@@ -239,8 +237,8 @@ def test_config_show_differs_between_dev_and_prod_in_an_installed_build(
 
     assert data["storage.data_dir"] == str(Path(f"~/.debate-research/{environment}").expanduser())
     assert data["models.routing_file"] == str(bundled / "config" / f"model_routing.{environment}.yaml")
-    assert data["models.budget_usd_daily"] == budget
-    assert data["models.budget_usd_monthly"] == 100.0
+    assert data["models.budget_usd_daily"] == daily
+    assert data["models.budget_usd_monthly"] == monthly
 
 
 def test_the_environment_turns_the_bundled_caselist_gate_off(

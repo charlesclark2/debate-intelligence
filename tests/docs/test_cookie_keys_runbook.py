@@ -37,7 +37,9 @@ INTERRUPT = r"""
 interrupted_at() { if [ "$FAILS" = "interrupted-$1" ]; then kill -INT 0; fi; }
 """
 
-TERRAFORM = INTERRUPT + r"""
+TERRAFORM = (
+    INTERRUPT
+    + r"""
 [ "$2" = plan ] && touch "$WORLD/checkout/${1#-chdir=}/cookie-keys.tfplan"
 [ "$2" = plan ] && echo 'Plan: 0 to add, 1 to change, 0 to destroy.'
 interrupted_at "$2-before"
@@ -51,8 +53,11 @@ if [ "$2" = apply ]; then
 fi
 exit 0
 """
+)
 
-AWS = INTERRUPT + r"""
+AWS = (
+    INTERRUPT
+    + r"""
 all="$*"
 case "$1 $2" in
   "ssm put-parameter")
@@ -87,6 +92,7 @@ case "$1 $2" in
 esac
 exit 0
 """
+)
 
 CURL = r"""
 case "$*" in
@@ -180,7 +186,12 @@ class World:
         if program is None:
             pytest.skip(f"{shell} is not installed here; the operator's Mac has it, and the bash case ran")
         completed = subprocess.run(
-            [program, *(["-f"] if shell == "zsh" else []), "-c", f"{functions()}\n{command}".replace("/tmp/", f"{self.tmp}/")],
+            [
+                program,
+                *(["-f"] if shell == "zsh" else []),
+                "-c",
+                f"{functions()}\n{command}".replace("/tmp/", f"{self.tmp}/"),
+            ],
             input=answers,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

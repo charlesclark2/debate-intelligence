@@ -35,7 +35,7 @@ is `--partial`.
 |---|---|---|
 | ac1: `value_wo` at version 1, Terraform 1.11, tests that fail when the old form comes back | PASS | Red on the old module: `terraform test` 26 passed, 1 failed on the new assertion; `test_hand_written_parameters_stay_out_of_state.py` 2 failed. Green: 27 and 2 passed. `scripts/terraform_checks.sh` → `All Terraform checks passed.` |
 | ac2: no stored key in any state or plan made after the migration's apply | PASS | [Measured](#what-the-apply-does-measured) on the module's own resource, taken from git before and after |
-| ac3: the runbook's blocks, the module's comment and step 6 | PASS | `test_cookie_keys_runbook.py` → 22 passed, in bash and in zsh. A [rehearsal](#the-rehearsal) ran the pasted blocks from the plan to the state check |
+| ac3: the runbook's blocks, the module's comment and step 6 | PASS | `test_cookie_keys_runbook.py` → 43 passed: 22 before [the PM's review](#changes-after-the-pms-review-of-2026-12-23), 21 added by it. A [rehearsal](#the-rehearsal) ran the pasted blocks from the plan to the state check |
 | ac4: dev | NOT RUN | The operator's, after the merge |
 | ac5: prod | NOT RUN | The operator's, after dev's sitting and the next promotion |
 | Node: `terraform test` in the module | PASS | 27 passed, 0 failed |
@@ -77,7 +77,42 @@ none of the keys. No key was printed, and no key file was left.
 Separately, against the real app code: a sign-in cookie from before gets "did not check out" while its key is
 held, and "took too long" once both keys are replaced.
 
+### Changes after the PM's review of 2026-12-23
+
+Four changes to the runbook's blocks, against the stubs only. Nothing outside the runbook, its test file and
+this report changed.
+
+| Asked | What the block does now | Test, in bash and in zsh |
+|---|---|---|
+| 1. An interrupt during the sitting | From the moment the apply starts: `STOP: interrupted, and the keys may be gone. Run now: tub_keys_resume <env>`. Before it: `STOP: interrupted. Nothing has changed.` | Seven points, in the sitting and in the resume block |
+| 2. An interrupted plan | The saved plan is deleted on every exit that did not say `OK`, and the block says `No saved plan is kept.` | While Terraform plans, and while the plan is read |
+| 3. A description that cannot be put back | Every check still runs, then the run ends in `STOP`, never `Finished` | The restore fails all five times |
+| 4. zsh | Skipped, with the reason, where zsh is not installed | The tests above, and one full dev sitting |
+
+**Red first:** 20 of the 21 new cases failed on the old blocks, each for the reason in the review. The 21st, the
+full sitting in zsh, passed at once, because the blocks already worked there. I showed it failing with a break
+that only zsh sees, a variable named `status`: the bash cases passed and the zsh ones failed. Seven more planted
+breaks were all caught.
+
+**Three things the review did not name, fixed with it:**
+
+* The first version of the STOP line was lost when the interrupt landed on a command whose output goes to a
+  file, as the plan and the key write do. The line now goes to stderr.
+* A second Ctrl-C while the fallback was putting the description back left it changed. That part now ignores
+  Ctrl-C.
+* An interrupted resume block says what to run too, with `description` when it was the fallback.
+
+The "If the sitting stops" table has a row for the interrupt, and one for a terminal that closed, which leaves
+no last line to read. I also pressed a real Ctrl-C in an interactive zsh, during the plan, the apply and the key
+write: the STOP line showed each time, and no plan or key file was left.
+
+**Checks for this round:** the runbook's test file, 43 passed; ruff check and format, `check_links.py` and
+`check_command_blocks.py --base origin/dev`, clean. As ordered, nothing else was run again, so pyright on the
+changed test file is CI's. The branch was not synced.
+
 ### Final checks
+
+These are from before the review.
 
 | Check | Result |
 |---|---|

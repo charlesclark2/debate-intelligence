@@ -15,15 +15,17 @@ longer thrown away as "unreadable response". An update that is slow or fails no 
 answer: the search uses the catalog on disk, is partial, and says why, the date the catalog is updated
 through and the command that catches it up.
 
+The operator's first live search still returned nothing, because Congress.gov takes over 10 seconds the
+first time it is asked for a report. So, by the PM's second set of rulings, **`debate-research crs refresh
+--details "<words>"`** reads the reports for chosen words ahead of a search and keeps them, and a search
+that leaves reports out says how many and prints that command with its own words.
+
 **This reverses a decision accepted in `v1-e07-t12`**, "a failed update fails CRS for that search", on the
 PM's rulings of 2026-12-22. The module's docstring says so too.
 
-`ac1` to `ac3` pass. **`ac4`, the operator's live search, gave 0 results on its first run and 3 on its second**: the
-API is slow the first time it is asked for an address, and no detail answered in time. What to do about a first
-search is with the PM, so the Goal stays `InProgress`.
-The block is under Operator follow-ups, ready to run from this worktree. It also prints the list's version
-beside the detail's `currentVersion` for each hit, which nobody has seen side by side yet. `crs` is still
-enabled in no profile (`v1-e07-t34`).
+`ac1` to `ac3` and `ac5` pass. **`ac4` is the operator's and is held open** by the PM until words nobody has
+searched work by the new route, so the Goal stays `InProgress`. The blocks are under Operator follow-ups.
+`crs` is still enabled in no profile (`v1-e07-t34`).
 
 ## Plan nodes
 
@@ -38,14 +40,21 @@ enabled in no profile (`v1-e07-t34`).
 | ac1: a detail in the live shape gives its result with its PDF, one with `version` still does, and a cached detail is judged as this report says | PASS | `test_crs_search_over_a_live_shaped_detail_returns_the_report_with_its_pdf`; `test_crs_detail_version_is_current_version_then_version` (12 cases: numbers, strings of digits, both, neither); `test_crs_detail_is_asked_once_per_list_version_whatever_number_it_carries` for a lower, equal and higher number. Shown failing first. |
 | ac2: the ruled behaviour for an update that fails or times out, within the time limit, the catalog's date unmoved | PASS | On virtual time and through the wrapper's own 10 s timeout, an 11.19 s update is given up at 4 s and both queries answer; with slow details too, the answer comes at 9 s; at a timeout of 20 s the limits are 8 s and 18 s. Fallbacks, refusals, the `429`, a second page that fails, and `catalog.json` byte for byte unchanged each have a test. Shown failing first. |
 | ac3: the README and two docstrings give 58 pages and 14,329 reports, with the date, and say what a search does when the update cannot be read | PASS | `packages/debate_cli/README.md`, `debate_cli/commands/crs.py` and `crs_reports.py`. |
-| ac4: the operator's live search | **Met as written on the second run; the PM's to judge** | Second run, 2026-12-22: `ok`, 3 results, each a congress.gov PDF, no "unreadable response". The API had by then been asked for those reports. First run, the same evening: 0 results, partial. The update got no answer in 4 s, so the catalog on disk was searched and matched three reports (IN12669, IF11150, IF11294). None of their details answered before the query's 9 s, about 5 s after they were asked. No reason said "unreadable response". See Operator follow-ups. |
-| Node: CRS tests pass | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests packages/debate_cli/tests -k crs -q -n 4` → `143 passed in 31.89s`. |
+| ac4: words nobody has searched, read with the new command, then searched | **NOT RUN** | The operator's. The two searches of 2026-12-22, before the command existed, are recorded under Operator follow-ups: the first returned nothing, the second three reports. |
+| ac5: `crs refresh --details` does what the spec's part (4) says, and a search that leaves reports out prints it | PASS | Eight tests: a search's matches, held or not; how many before anything is asked; each saved by the time it is reported; a failure passed over, its held detail kept and picked up by the next run; 200 read and 201 refused with nothing asked; 17-second answers waited for, five at a time; a `429` stops the asking; the search's own words in the printed command, quoted phrases included; and, through the CLI, the command and then a search that needs no detail call. Shown failing first. |
+| Node: CRS tests pass | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest packages/debate_core/tests packages/debate_cli/tests -k crs -q -n 4` → `151 passed in 42.57s`. |
 
-**Failing first.** The final tests against the source before this task: `37 failed, 105 passed`. The 105
+**Failing first.** The first build's tests against the source before this task: `37 failed, 105 passed`. The 105
 include guards that hold either way: `crs refresh` keeping its own limit, and the refused key, other `4xx`
 and redirect still failing. Each of those guards was then shown failing by a mutant.
 
-**Planted mutants.** 20 of 20 caught, among them: the detail judged by its own number, the higher number
+For `--details`, the new and changed tests against
+the first build: `13 failed, 137 passed`.
+
+**Planted mutants.** 8 of 8 caught for `--details`: the limit off by one, held details skipped, a detail kept
+only in memory, asking on after a `429`, a search's short wait, words quoted blindly, the left-out count not
+said, and failures ending with exit 0. One of them first hung a test instead of failing it, so that test and
+the rate-limit one now run on virtual time. For the first build, 20 of 20 caught, among them: the detail judged by its own number, the higher number
 stored, fixed 4 and 9 seconds, no update limit, details asked after a `429`, a refusal falling back, a page
 saved before the update ends, a given-up request left running, a request cancelled while another query waits
 for it, the refresh given a search's limit, and the note repeated in the footer.
@@ -55,30 +64,35 @@ test files, the slow tests among them, and the lint, type and spec checks):
 
 | Command | Result |
 |---|---|
-| pytest on nine files: `test_crs_reports.py`, `test_crs_command.py`, `test_search_presenter.py`, `test_search_presenter_not_configured.py`, `test_search_presenter_standing_feed.py`, the two `test_presenters_*` files, `test_daily_command.py`, `test_search_command.py` | `384 passed in 30.69s` |
+| pytest on nine files: `test_crs_reports.py`, `test_crs_command.py`, `test_search_presenter.py`, `test_search_presenter_not_configured.py`, `test_search_presenter_standing_feed.py`, the two `test_presenters_*` files, `test_daily_command.py`, `test_search_command.py` | `392 passed in 48.02s` |
 | The slow tests among those files | There are none. |
 | `ruff format --check`, `ruff check`, `pyright` (whole project), `lint-imports` | Clean: 2,502 files formatted; pyright 0 errors; 24 import contracts kept, 0 broken |
 | `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py`, `docs_index.py --check-descriptions` | All OK, exit 0 |
 
-**One failure seen and not identified.** Before that rule arrived, one run of the whole affected set was
-going (`hard_stop.py 600 affected_tests.py --run --slow`, 151 files). It was stopped at its 600-second limit,
+**One failure seen and not identified.** During the first build, before that rule arrived, one run of the whole affected set was
+going (`hard_stop.py 600 affected_tests.py --run --slow`, 151 files, without `--details`, which came later). It was stopped at its 600-second limit,
 at about 96% of its fast tests, with the machine at a load average of 50 to 78 and another session running its
 own affected set. It showed **one failed test**, at about 65%. pytest prints names only at the end, so the
-test is not known, nor whether this change, the load or something else caused it. The nine files above pass.
-It was not run again, as the PM asked.
+test is not known, nor whether this change, the load or something else caused it. The files above pass, and
+so they did then. It was not run again, as the PM asked.
 
 **Left to the pull request's CI**, which must be green before the merge:
 
-* the rest of the affected set, including the last 4% or so that never ran and the unidentified failure;
+* the whole affected set of the finished branch, including the last 4% or so that never ran and the unidentified failure;
 * every slow test the affected set reaches, none of which ran here;
 * `tests/smoke/test_search_smoke.py`, which was not run on its own here.
 
 ## Files changed
 
 * **`debate_core.integrations`**, `discovery/crs_reports.py`: reading the detail's number, the version a
-  cached detail is judged by, the update's and the answer's shares of the timeout, the fallback and its note.
+  cached detail is judged by, the update's and the answer's shares of the timeout, the fallback and its note,
+  the refresh's `read_details`, and what an answer that left reports out says.
 * **`debate_cli`**, `presenters/search_presenter.py`: a problem several partial answers share is said once.
-  `commands/crs.py` (docstring) and `README.md`: the measured figures, and what a failed update does.
+  `commands/crs.py`: `--details`, its progress lines, counts and exit code; the docstring and `README.md`: the
+  measured figures, what a failed update does, and that a search can show an older version.
+* **`debate_core.application`**, `crs_catalog.py`: the port's `read_details`, its progress and summary, the limit
+  of 200 and its error.
+* **The task's spec**: the PM's rulings, part (4), `ac4` as held open, and `ac5`.
 * **`packages/debate_core/tests`**: `test_crs_reports.py`, the new fixture `detail_R48999_live_shape.body.json`
   (invented values under the live answer's keys) and the fixtures' README.
 * **`packages/debate_cli/tests`**: `test_crs_command.py`.
@@ -97,6 +111,11 @@ It was not run again, as the PM asked.
   its reason (the contract kit checks it), so each query's stored answer and `provider_calls` keep the note,
   and the footer, the JSON's `reasons` and the partial message say it once. Before, a query that added a
   problem of its own repeated it. The rule applies to every provider's partial answers, not to failed calls.
+* **The spec was amended on the PM's rulings of 2026-12-22**, as asked: part (4) and `ac5` for `--details`, `ac4`
+  held open for words nobody has searched, the test rule, and `debate_core.application.crs_catalog` among the
+  packages, because the command reads the refresh through that port.
+* **One more `v1-e07-t12` test changed its expected text**, for the ruled count and command at the end of an
+  answer that left a report out (`test_crs_detail_that_fails_leaves_its_hit_out_and_the_answer_partial`).
 * **The affected set was not run to the end**, though the spec asks for it: the PM replaced that rule during the
   session (2026-12-22). What ran and what is left to CI are under Acceptance criteria.
 * **No smoke check was added.** The changed behaviour needs an answer from the API, which the smoke suite's
@@ -130,6 +149,17 @@ The cost: if the API's detail lags behind its list, the older text and PDF are k
 moves again. A cached detail with no `listed_version` is judged by its own number, as before; the
 operator's machine had no `details.json` on 2026-12-22.
 
+**`crs refresh --details`, as built**
+
+* It catches the catalog up first, so it needs the update to be read; if that fails, the command fails as
+  `crs refresh` does and reads no detail.
+* It matches as a search with no dates does. A search with `--since` finds some of the same reports.
+* Reports not yet held are read first, then the held ones again.
+* It stops asking after a `429`, as a search does, and counts the rest as failed.
+* It exits 3, "try again later", while any report failed, with the counts; 0 otherwise, no match included.
+* An expanded search asks several queries, each with words of its own, so the footer can print one command per
+  query that left reports out.
+
 **The rest**
 
 * **The note** reads: "crs: the updates could not be read (no answer in 4 s); searched the catalog as updated
@@ -146,7 +176,7 @@ operator's machine had no `details.json` on 2026-12-22.
 
 ## Operator follow-ups
 
-**First run of the live search, 2026-12-22: 0 results.** The update and all three details were too slow. A
+**The two live searches of 2026-12-22, before `--details` existed.** The first returned 0 results. The update and all three details were too slow. A
 check over real local connections (a server holding the update for 20 s and answering details in 0.3 s) gave
 up on the update at 4 s and had every detail by 4.4 s, so giving up on the update does not hold up the
 details. The operator then timed four addresses twice each, all `200`, connecting in 0.05 to 0.19 s:
@@ -160,9 +190,9 @@ details. The operator then timed four addresses twice each, all `200`, connectin
 
 So the API is slow the first time it is asked for an address and fast soon after, and it seems to finish a
 request the search has given up on. How long it stays fast is not known. A report's first detail does not
-fit in a search's limits, so what to do about it is a question for the PM.
+fit in a search's limits, which is why the PM ruled for `--details`.
 
-**Second run, 2026-12-22, after those timings: `ok`, 3 results**, each with its congress.gov PDF. The list's
+**The second search, after those timings: `ok`, 3 results**, each with its congress.gov PDF. The list's
 version and the detail's `currentVersion` differ for two of the three, the detail's being higher each time:
 
 | Report | List's version | Detail's `currentVersion` | PDF |
@@ -175,40 +205,48 @@ So the two numbers cannot be compared with each other, which is why a detail is 
 also shows that a report can gain versions the list's number does not show. If the list's number then stays
 where it is, the cached detail and its PDF link stay at the older version.
 
-**The live search (`ac4`).** From this worktree. It makes no model call and takes
-a few seconds. The key is read from `~/.debate-research/dev.env` and is not printed.
+**`ac4`, still to run**, from this worktree. The words are "missile defense": on 2026-12-22 the catalog had 19
+such reports, 8 of them since 2023, and none has been read. The key is read from `~/.debate-research/dev.env`
+and is not printed.
 
 ```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e07-t36-a-crs-search-returns-its-reports
 ```
 
+First read the reports. Expect one to two minutes:
+
 ```bash
-KEY="$(sed -n 's/^DEBATE_PROVIDERS__API_DATA_GOV_KEY=//p' "${HOME}/.debate-research/dev.env")"; env DEBATE_ENV=dev DEBATE_PROVIDERS__API_DATA_GOV_KEY="${KEY}" DEBATE_PROVIDERS__ENABLED='["crs"]' uv run debate-research search "autonomous weapon" --topic ld-2027-jan-feb-military-ai --since 2023-01-01 --format json | jq '(.data // .error.details) | {providers: [.providers[] | {provider, outcome, reasons}], results: ((.results // []) | length), not_a_congress_pdf: [(.results // [])[] | select((.url // "") | test("^https://www[.]congress[.]gov/.*[.]pdf$"; "i") | not) | .url], first: [(.results // [])[:5][] | {title, url}]}'
+KEY="$(sed -n 's/^DEBATE_PROVIDERS__API_DATA_GOV_KEY=//p' "${HOME}/.debate-research/dev.env")"; time env DEBATE_ENV=dev DEBATE_PROVIDERS__API_DATA_GOV_KEY="${KEY}" uv run debate-research crs refresh --details "missile defense"
+```
+
+Success: it says about 19 reports match and 0 are already held, counts up to that number, and ends with
+"19 read, 0 already held, 0 failed". If any failed, run the same line again. If it stops before saying how many
+match, the update itself was too slow: run it again too.
+
+Then search for the same words, a few seconds:
+
+```bash
+KEY="$(sed -n 's/^DEBATE_PROVIDERS__API_DATA_GOV_KEY=//p' "${HOME}/.debate-research/dev.env")"; env DEBATE_ENV=dev DEBATE_PROVIDERS__API_DATA_GOV_KEY="${KEY}" DEBATE_PROVIDERS__ENABLED='["crs"]' uv run debate-research search "missile defense" --topic ld-2027-jan-feb-military-ai --since 2023-01-01 --format json | jq '(.data // .error.details) | {providers: [.providers[] | {provider, outcome, reasons}], results: ((.results // []) | length), not_a_congress_pdf: [(.results // [])[] | select((.url // "") | test("^https://www[.]congress[.]gov/.*[.]pdf$"; "i") | not) | .url], all: [(.results // [])[] | {title, url}]}'
 ```
 
 Success:
 
-* `results` is above 0;
+* `results` is about 8, and above 0;
 * `not_a_congress_pdf` is `[]`;
-* no reason says "unreadable response".
+* no reason says a report was left out;
+* two or three of the links open as PDFs in a browser.
 
-`outcome` is normally `ok`. If the API is slow it is `partial`, with a reason beginning "the updates could not
-be read". That is this task's fallback working, and `ac4` is still met if the three points above hold.
-
-**The two version numbers, for each hit.** Run it straight after the search. It reads two files on this
-machine and asks nothing:
-
-```bash
-C="${HOME}/.debate-research/dev/crs"; jq -n --slurpfile catalog "${C}/catalog.json" --slurpfile details "${C}/details.json" '($catalog[0].reports | map({(.id): .version}) | add) as $listed | [$details[0].details[] | {id, list_version: $listed[.id], detail_current_version: .version}] | {hits: length, differ: (map(select(.list_version != .detail_current_version)) | length), versions: .}'
-```
-
-`differ` is 0 if the list's `version` and the detail's `currentVersion` agree for every hit. Any other number
-is not a failure: it says the numbers do differ, which the search now allows for. Please paste both outputs.
+`outcome` may be `partial` with "the updates could not be read (no answer in 4 s)". That is expected right after a
+refresh that moved the catalog's date (see Follow-up work), and `ac4` still passes.
 
 ## Follow-up work
 
 * **The discovery contract kit** (E07): it could let a provider declare that it answers from data it holds, so
   that CRS's binding need not replace four checks. Worth doing if a second provider does the same.
+* **The first search after a refresh often says its updates could not be read** (E07). A refresh that finds
+  something moves the catalog's date, so the next search asks for an address the API has not seen, which is slow.
+  The search still answers, 4 seconds later and marked partial. A search could skip the update when the catalog
+  was caught up in the last hour or so. That is a change to when a search is partial, so it is the PM's to rule.
 * **`v1-e07-t34`** (enable `crs` in dev) waits for `ac4`.
 
 ## PM review

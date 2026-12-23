@@ -1530,22 +1530,22 @@ async def test_crs_details_are_read_for_a_searchs_matches_and_a_second_run_picks
     assert store.load_details()["RL31111"].version == 40
 
 
-async def test_crs_details_for_more_than_200_reports_are_not_read(tmp_path: Path) -> None:
+def test_crs_details_for_more_than_200_reports_are_not_read(tmp_path: Path) -> None:
     store = FileCrsStore(tmp_path / "many")
-
-    def catalog(count: int) -> None:
-        store.save_catalog(a_catalog(*(an_entry(id=f"R{n}", title="Drones") for n in range(count))))
-
     asked: list[httpx.Request] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
         asked.append(request)
         return json_response(pdf_detail(request.url.path.rsplit("/", 1)[-1]))
 
-    catalog(201)
+    async def read(matching: int) -> Any:
+        store.save_catalog(a_catalog(*(an_entry(id=f"R{n}", title="Drones") for n in range(matching))))
+        return await details_reader(store, handle, EventLoopClock()).read_details("drones", unwatched)
+
     with pytest.raises(DomainError, match="201 reports.*narrower"):
-        await details_reader(store, handle).read_details("drones", unwatched)
+        run_in_virtual_time(read(201))
     assert asked == []
+    assert run_in_virtual_time(read(200)).read == 200
 
 
 def test_crs_details_wait_as_long_as_the_refresh_does_and_five_at_a_time(tmp_path: Path) -> None:
@@ -1567,7 +1567,7 @@ def test_crs_details_wait_as_long_as_the_refresh_does_and_five_at_a_time(tmp_pat
     assert (summary.read, summary.failed, running[1]) == (30, (), 5)
 
 
-async def test_crs_details_stop_asking_after_a_rate_limit(tmp_path: Path) -> None:
+def test_crs_details_stop_asking_after_a_rate_limit(tmp_path: Path) -> None:
     store = FileCrsStore(tmp_path / "limited")
     store.save_catalog(a_catalog(*(an_entry(id=f"R{n}", title="Drones") for n in range(30))))
     asked: list[httpx.Request] = []
@@ -1576,7 +1576,10 @@ async def test_crs_details_stop_asking_after_a_rate_limit(tmp_path: Path) -> Non
         asked.append(request)
         return json_response({"error": {"code": "OVER_RATE_LIMIT"}}, status=429)
 
-    summary = await details_reader(store, handle).read_details("drones", unwatched)
+    async def main() -> Any:
+        return await details_reader(store, handle, EventLoopClock()).read_details("drones", unwatched)
+
+    summary = run_in_virtual_time(main())
 
     assert (summary.read, len(summary.failed)) == (0, 30)
     assert len(asked) <= 5, "only those already in the air"

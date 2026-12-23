@@ -1567,31 +1567,41 @@ class RepairRefused(Exception):
         self.reason = reason
 
 
-def _on_word_edges(text: str, start: int, end: int) -> bool:
-    return not (start > 0 and text[start - 1].isalnum() and text[start].isalnum()) and not (
-        end < len(text) and text[end - 1].isalnum() and text[end].isalnum()
-    )
+def _is_edge(text: str, position: int) -> bool:
+    """Whether no word runs across `position`. A letter beside a digit is an edge: a footnote's
+    number stands against the word it follows."""
+    if not 0 < position < len(text):
+        return True
+    before, after = text[position - 1], text[position]
+    return not ((before.isalpha() and after.isalpha()) or (before.isdigit() and after.isdigit()))
 
 
-def _occurrences(text: str, stretch: str, *, start: int = 0) -> list[tuple[int, int]]:
+def _occurrences(
+    text: str, stretch: str, *, start: int = 0, edge: Callable[[int], bool] | None = None
+) -> list[tuple[int, int]]:
     """Where `stretch` stands in `text` from `start` on, in whole words, compared as a label is
-    (`golden_snapshots.comparison_view`). The ranges are of `text` itself."""
+    (`golden_snapshots.comparison_view`). The ranges are of `text` itself. `edge` says where else
+    a stretch may start or end."""
     view = snapshots.comparison_view(text)
     wanted = snapshots.comparison_form(stretch)
     found: list[tuple[int, int]] = []
     at = view.text.find(wanted) if wanted else -1
     while at >= 0:
         first, last = view.positions[at], view.positions[at + len(wanted) - 1] + 1
-        if first >= start and _on_word_edges(text, first, last):
+        if first >= start and all(
+            _is_edge(text, side) or (edge is not None and edge(side)) for side in (first, last)
+        ):
             found.append((first, last))
         at = view.text.find(wanted, at + 1)
     return found
 
 
-def _ranges_of(text: str, wanted: Any, *, start: int = 0) -> list[tuple[int, int]]:
+def _ranges_of(
+    text: str, wanted: Any, *, start: int = 0, edge: Callable[[int], bool] | None = None
+) -> list[tuple[int, int]]:
     """Every range `wanted` names: a stretch, or `from` its first words `through` its next last ones."""
     if isinstance(wanted, str):
-        return _occurrences(text, wanted, start=start)
+        return _occurrences(text, wanted, start=start, edge=edge)
     if not isinstance(wanted, dict) or not {"from", "through"} <= set(wanted) <= {"from", "through", "words"}:
         raise ValueError
     ranges: list[tuple[int, int]] = []
@@ -1697,6 +1707,13 @@ class _CardBody:
             for first, last, run in self._placed()
             if first < end and start < last and text[max(first, start) : min(last, end)].strip()
         )
+
+    def underline_edge(self, position: int) -> bool:
+        """Whether an underline starts or stops at `position`: a link's words may stand against the
+        word before them, its space lost in the cutting."""
+        beside = [self.state[run] for first, last, run in self._placed() if first < position <= last]
+        after = [self.state[run] for first, last, run in self._placed() if first <= position < last]
+        return beside[-1:] != after[:1]
 
     def underline(self, start: int, end: int, on: bool) -> None:
         for run in self._runs_in(start, end):
@@ -1907,7 +1924,10 @@ def _repair_body(
             body.underline(start, end, True)
         changed.append(f"underlining replaced ({len(ranges)})")
     removed = [
-        _the_one(case_id, [r for r in _ranges_of(text, wanted) if body.is_underlined(*r)])
+        _the_one(
+            case_id,
+            [r for r in _ranges_of(text, wanted, edge=body.underline_edge) if body.is_underlined(*r)],
+        )
         for wanted in underline.get("remove", ())
     ]
     added = [_the_one(case_id, _ranges_of(text, wanted)) for wanted in underline.get("add", ())]

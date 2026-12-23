@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -133,6 +134,38 @@ def test_removing_a_word_takes_only_its_underlined_occurrence(world: World) -> N
     assert _repair(world, {"case_id": "ld-001", "underline": {"remove": ["regional"]}}) == 0
     assert _label(world) == 0
     assert _ranges(world, "underline")[0] == _stretch("Plain words the")
+
+
+def test_an_underlined_word_run_into_the_one_before_it_can_be_removed(world: World, tmp_path: Path) -> None:
+    """A link's words sometimes lose the space before them. The underline's own edge is an edge."""
+    path = world.fixtures / "ld-001" / golden.EXCERPT_NAME
+    with zipfile.ZipFile(path) as archive:
+        parts = [(name, archive.read(name)) for name in archive.namelist()]
+    fused = [(name, data.replace(b"forecast </w:t>", b"forecast</w:t>")) for name, data in parts]
+    assert fused != parts
+    path.write_bytes(golden.write_package(fused))
+    removal = {"from": "the warrant the card", "through": "is read for"}
+    assert _repair(world, {"case_id": "ld-001", "underline": {"remove": [removal]}}) == 1  # two of them
+    only_first = {"case_id": "ld-001", "selection": {"from": "Plain words", "through": "and more"}}
+    assert _repair(world, only_first) == 0
+    assert _repair(world, {"case_id": "ld-001", "underline": {"remove": [WARRANT]}}) == 0
+    assert _label(world) == 0
+    assert _ranges(world, "underline") == []
+
+
+@pytest.mark.parametrize(
+    ("text", "stretch", "found"),
+    [
+        ("killed for fun4. Then", "for fun", [(7, 14)]),
+        ("killed for funds", "for fun", []),
+        ("in 1992 or 92", "92", [(11, 13)]),
+        ("a “quoted” word", '"quoted" word', [(2, 15)]),
+    ],
+)
+def test_a_stretch_is_whole_words_and_a_footnote_number_ends_one(
+    text: str, stretch: str, found: list[tuple[int, int]]
+) -> None:
+    assert golden._occurrences(text, stretch) == found
 
 
 def test_only_replaces_the_whole_underlining_and_leaves_the_highlighting_runs(world: World) -> None:

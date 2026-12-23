@@ -14,6 +14,7 @@ metadata:
   annotations:
     debate/title: "affected_tests.py --run deals tests with --dist worksteal, as CI does"
 spec:
+  # Cancelled by the PM, 2026-12-23, and folded into v1-e41-t39, which changes the same run.
   # Filed by the PM, 2026-12-16, from v1-e40-t51's follow-ups (the PM's review, 2026-12-14).
   description: >-
     With pytest-xdist's default load scheduler, a session's pre-report affected run ends with
@@ -38,7 +39,7 @@ spec:
         The pytest command affected_tests.py --run builds carries --dist worksteal on both
         passes, by a test shown failing first.
 status:
-  phase: Pending
+  phase: Cancelled
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

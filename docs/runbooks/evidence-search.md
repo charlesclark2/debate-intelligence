@@ -1546,8 +1546,9 @@ real run, in a window with no leftover `DEBATE_*` override.
    2026-11-03, on `docx-7`, with `docx-6` the newest there). These are the five versions, 20
    directories, of that dry run.
 11. **Step 12**, the request to school IT, with prod's hostnames only.
-12. **The coach creates the beta's prod accounts.** The two debaters who used dev on 2026-10-22 get
-    new prod accounts; dev accounts are never carried over.
+12. **The coach creates the beta's prod accounts,** once `v1-e39-t38` has replaced prod's cookie
+    keys. The two debaters who used dev on 2026-10-22 get new prod accounts; dev accounts are never
+    carried over.
 13. **Ask AWS for a higher Lambda bandwidth quota** for the prod function, as ADR-0019 (c) 7's
     revisit trigger says, before the gzipped index reaches 400,000,000 bytes (about 5 s of cold
     start at the 625 Mbps cap). On 2026-10-22 it was 314,054,035 bytes and growing about 11.6% a

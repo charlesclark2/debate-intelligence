@@ -310,6 +310,7 @@ spec:
       dependsOn:
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
       - t33
+      - t38
       - t07
       - t08
       acceptanceCriteria:
@@ -877,5 +878,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t37-function-temporary-storage-raised-to-10240-mb
+    - id: t38
+      kind: Task
+      name: 'The tub''s cookie keys stay out of Terraform state, and both keys are replaced in dev and prod'
+      description: >-
+        The cookie-keys parameter moves to a write-only value, and the operator's blocks
+        replace both keys in dev and prod.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t38-the-tubs-cookie-keys-stay-out-of-terraform-state.yaml
+        goalRef: v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state
+      dependsOn:
+      - t04
+      - t05
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state
 status:
   phase: Pending

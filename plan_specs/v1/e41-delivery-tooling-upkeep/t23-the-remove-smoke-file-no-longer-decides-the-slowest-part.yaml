@@ -26,7 +26,8 @@ spec:
     and what it does to the parts' times on the recorded durations), or a module-scoped
     installation if the file's tests allow it (which tests share what, and why that is safe), or
     both. Then build what is ruled; the partition proof still holds at every size.
-  priority: 3
+  # PM, 2026-12-23, from the review of test time: P3 -> P2; the remove smoke file alone took 753 s of the suite's 6,758.
+  priority: 2
   constraints:
     packages: [tests/pytest_plugins, tests/smoke, tests/scripts, scripts, docs/process]
     forbidden:

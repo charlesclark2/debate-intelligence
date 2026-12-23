@@ -808,5 +808,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e07-t36-a-crs-search-returns-its-reports
+    - id: t37
+      kind: Task
+      name: 'A CRS search skips its update when the catalog was caught up within the last hour'
+      description: >-
+        A search skips the updates request when the catalog was completely caught up within
+        the last hour.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t37-a-crs-search-skips-the-update-when-just-caught-up.yaml
+        goalRef: v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up
+      dependsOn:
+      - t36
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up
 status:
   phase: Pending

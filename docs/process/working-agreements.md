@@ -276,6 +276,14 @@ rather than once per idea. (Added by the PM, 2026-10-19.) By 2026-10-26 that run
 5-minute budget of [agreement 1](#1-ci-stays-light), so a pull request into `dev` now runs only the
 tests its changes reach, and the whole selection runs once per merge instead (`v1-e01-t38`).
 
+* **Until `v1-e41-t39` merges, a session does not run the affected set** (the PM's ruling of 2026-12-22:
+  the runs took most of a session's time, and several sessions competed for one Mac). This replaces
+  *Before the report* and *After a sync or rebase* below, and `v1-e41-t39` takes it out:
+  * before the report, a session runs the test files for the code it changed, the slow tests among
+    them, and the lint, type and spec checks;
+  * after a sync, it runs them again only if the sync touched files it changed or imports;
+  * the pull request's `ci` runs the full set, and must be green before the merge;
+  * the report lists what was left to `ci`, and names any failure seen and not identified.
 * **A pull request into `dev` runs the affected set.** ci.yml's `test-selection` job reads
   `scripts/affected_tests.py`'s selection against the pull request's base commit, always-run list
   included, once, with the deal of its files to the parts, and the `test` parts follow it. When the pull request changes

@@ -366,3 +366,13 @@ Added by the PM. Nothing above is changed, and this section is not a review.
 | ac5 (part): the same announcement expired | still to come | done in dev and prod; the back-merge is pending | 2026-12-22: `expires: 2026-12-21` added in `8229dddd`. Dev deployed at that commit, 44 of 44 smoke checks passed, and the announcement is gone from the dev site. Merged to `main` in #1089. Prod deployed from `main` at `8803d272`, 44 of 44 smoke checks passed; its sitemap lists 12 pages, and the announcement's page is not one of them. The back-merge (#1090) was still running when this was written |
 
 The Goal stays `InProgress` until the back-merge is in `dev`. Nothing else is left.
+
+## Operator records (recorded by the PM, 2026-12-23)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac5: one real announcement published, then expired, through dev and prod | done in dev and prod; the back-merge pending | PASS | The back-merge #1090 is on `dev` (`82da8d71`), so `dev` holds the expiry too |
+
+Every criterion passes, and the Goal is `Succeeded`.

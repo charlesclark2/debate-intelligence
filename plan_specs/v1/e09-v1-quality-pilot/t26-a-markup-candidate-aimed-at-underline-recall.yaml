@@ -113,7 +113,7 @@ spec:
         the baseline (operator), compared paired with intervals on version 2 and read
         against the ruled thresholds; any dev move waits for the PM's ruling.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

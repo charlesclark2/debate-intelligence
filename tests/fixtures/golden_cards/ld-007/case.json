@@ -5,7 +5,7 @@
   "season": "2026-27",
   "source_type": "think tank",
   "length_band": "short",
-  "omission_cut": false,
+  "omission_cut": true,
   "coach_cut_and_reviewed_for_names": true,
   "research_need": "Colonization risks causing suffering for extraterrestrial sentient life.",
   "source_link": "https://pdf.stafforini.com/kovic-2021-risks-space-colonization.pdf",

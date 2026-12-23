@@ -17,6 +17,14 @@ spec:
   # Filed by the PM, 2026-12-22, from the golden card audit of that day and the coach's approval,
   # card by card, of its five repairs. It takes in v1-e09-t28 (pf-003's first word), which is
   # Cancelled for it. P2: v1-e09-t18's recordings wait for its merge.
+  # PM and coach rulings, 2026-12-22, on the proposal in the session report. Q1 to Q11 are all A,
+  # with the conditions quoted there: version 1 is frozen as offsets and digests with no evidence
+  # text and no cite; versions.json names each version's digests and the current one, and the gate
+  # fails closed on it; version 2 reports are named __golden-2; a baseline-only promotion gives
+  # the gate its version 2 baseline; the floors name the set they came from; the cite set stays on
+  # version 1. The same day's note on v1-e09-t18 gives that task golden_set_digest(), leaves the
+  # split its own digest, and has v1-e09-t18's code merge first. The rulings also add
+  # scripts/golden_snapshots.py and scripts/run_cite_eval.py to the packages below.
   description: >-
     Five of the ten distinct held-out cards are weak labels, so they can mislead which prompt or
     model is picked. The coach approved a repair of each. The final wording is under "Approved
@@ -36,10 +44,10 @@ spec:
     records where the selection came from, and each version 2 report and paired comparison also
     prints held-out selection F1 without it, for information only: no rule reads that figure.
     Proposal first, ruled on by the PM before any code: (1) How today's set is frozen as version
-    1 and how each set is named: a version, and a digest of what a score depends on (the labels,
-    the needs, the split and the types). The digest is one definition shared with v1-e09-t18,
-    whose reports carry it (its Q7); a report with none is version 1. Any comparison of two
-    versions is refused. (2) The committed reports: 11 of 31 replay today, and v1-e09-t18 counts
+    1 and how each set is named: a version, and a digest of what a score depends on (the tag, the
+    article, the selection, the underlining and the card types). That digest is v1-e09-t18's
+    golden_set_digest(), whose reports carry it (its Q7); a report with none is version 1. The
+    split keeps its own separate digest. A comparison is refused if either digest differs. (2) The committed reports: 11 of 31 replay today, and v1-e09-t18 counts
     6 of those 11 as holding held-out cards. Either --as-recorded replays a version 1 report
     against the frozen version 1, or each is pinned as a record with its reason. No committed
     report is edited. (3) config/promoted.yaml names a version 1 report that no longer replays.
@@ -57,8 +65,8 @@ spec:
     case ids only in any text.
     This task and v1-e09-t18 both change tests/evals/card_spans (runner.py, report.py and their
     tests), tests/evals/baselines/card_spans, scripts/run_card_span_eval.py,
-    scripts/compare_card_span_reports.py and docs/data. Whichever merges second syncs, and there
-    is one digest function, not two.
+    scripts/compare_card_span_reports.py and docs/data. v1-e09-t18's code merges first, with no
+    recordings; this task then syncs and uses its digest function. There is one, not two.
     Before the report and after any sync, run the whole affected set to the end (hard_stop.py
     600 affected_tests.py --run --slow).
   priority: 2
@@ -75,6 +83,8 @@ spec:
       - scripts/compare_evals.py
       - scripts/import_golden_card.py
       - scripts/label_golden_card.py
+      - scripts/golden_snapshots.py
+      - scripts/run_cite_eval.py
       - tests/scripts
       - config/promoted.yaml
       - config/eval_thresholds.yaml
@@ -130,7 +140,7 @@ spec:
         ld-007 and pf-001 are rescored from saved answers (operator, offline), and docs/data
         has the change per card and the list of recordings still needed with their cost.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

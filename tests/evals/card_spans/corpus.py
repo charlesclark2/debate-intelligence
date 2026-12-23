@@ -8,6 +8,10 @@ lies inside a checkout, and a snapshot is read only after its digests are checke
 
 Cases that share a snapshot and a research need are one card (`policy-002` and `policy-016`): the
 harness cuts it once and counts it once. Their labels must be the same, or the run stops.
+
+An earlier version of the set is read from one frozen file, `golden_sets/version-<N>/cases.json`
+(:func:`read_frozen_corpus`, v1-e09-t37): what scoring reads of each case, with no evidence text and no
+cite. `golden_set.py` says which files a version is.
 """
 
 from __future__ import annotations
@@ -31,16 +35,23 @@ __all__ = [
     "CardGroup",
     "GoldenCase",
     "SetupError",
+    "TOOL_CUT",
     "group_cases",
     "load_text",
     "outside_checkout",
     "read_corpus",
+    "read_frozen_corpus",
 ]
 
 FIXTURES_DIR: Final = REPO_ROOT / "tests" / "fixtures" / "golden_cards"
 CASE_NAME: Final = "case.json"
 EXPECTED_NAME: Final = "expected.json"
 EXPECTED_DOCX_NAME: Final = "expected.docx"
+TOOL_CUT: Final = "tool-cut"
+"""The `selection_origin` of a case whose selection the platform itself cut and the coach kept
+(v1-e09-t37): its score may flatter the tool, so held-out selection F1 is also given without it."""
+FROZEN_FORMAT: Final = "card-span-golden-cases/1"
+"""The format of a frozen version's `cases.json` (v1-e09-t37)."""
 
 DEFAULT_SNAPSHOTS: Final = Path("~/.debate-intelligence/golden-snapshots")
 """Where `import_golden_card.py record` copies the snapshots (`v1-e09-t01`)."""
@@ -66,6 +77,8 @@ class GoldenCase:
     coach: CoachMarks
     cite: Mapping[str, Any]
     folder: Path
+    selection_origin: str | None = None
+    """Where the selection came from when it is not the coach's own cut: :data:`TOOL_CUT`."""
 
 
 @dataclass(frozen=True)
@@ -114,6 +127,7 @@ def read_corpus(fixtures: Path) -> list[GoldenCase]:
                     coach=_coach(expected),
                     cite=expected.get("cite") or {},
                     folder=folder,
+                    selection_origin=case.get("selection_origin"),
                 )
             )
         except (OSError, ValueError, KeyError, TypeError) as error:
@@ -123,6 +137,35 @@ def read_corpus(fixtures: Path) -> list[GoldenCase]:
     if not cases:
         raise SetupError(f"no labelled case under {fixtures}")
     return cases
+
+
+def read_frozen_corpus(path: Path) -> list[GoldenCase]:
+    """The cases of a frozen version of the set, by case ID (v1-e09-t37); :class:`SetupError` for a file that
+    is not one. A frozen case has no cite, and its folder does not exist: its Word files were never kept."""
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if document["format"] != FROZEN_FORMAT or not document["cases"]:
+            raise ValueError(f"not a {FROZEN_FORMAT} file")
+        cases = [
+            GoldenCase(
+                case_id=case["case_id"],
+                event=case["event"],
+                source_type=case["source_type"],
+                research_need=case["research_need"],
+                record=snapshots.SnapshotRecord.from_json(case["snapshot"]),
+                coach=CoachMarks(
+                    segments=_ranges(case["segments"]),
+                    underline=_ranges(case["underline"]),
+                    highlight=_ranges(case["highlight"]),
+                ),
+                cite={},
+                folder=path.parent / case["case_id"],
+            )
+            for case in document["cases"]
+        ]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise SetupError(f"the frozen golden cases {path} cannot be read ({error!r})") from error
+    return sorted(cases, key=lambda case: case.case_id)
 
 
 def group_cases(cases: Sequence[GoldenCase]) -> list[CardGroup]:

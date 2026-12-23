@@ -2,6 +2,9 @@
 
 The table below is copied by hand from the ruling, not from `split.json` or from the rule, so the file
 and the rule are each checked against what was ruled. Held-out cases are never used to tune a prompt.
+
+The ruling was on version 1 of the golden set, which is frozen (v1-e09-t37). Version 2's split is the same
+with `ld-011` retired and `ld-019`, its replacement, held-out by the PM's decision of 2026-12-22.
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from tests.evals.card_spans.golden_set import golden_set_files
 from tests.evals.card_spans.split import (
     DEV,
     HELD_OUT,
@@ -82,15 +86,24 @@ def _corpus() -> list[SplitCase]:
     return cases
 
 
-def test_the_committed_split_is_the_ruled_one() -> None:
-    assignments = read_split()
+def test_the_frozen_split_is_the_ruled_one() -> None:
+    assignments = read_split(golden_set_files(1).split)
     assert {case for case, split in assignments.items() if split == HELD_OUT} == RULED_HELD_OUT
     assert {case for case, split in assignments.items() if split == DEV} == RULED_DEV
 
 
+def test_the_committed_split_moves_no_case_and_gives_the_retired_one_s_place_to_its_replacement() -> None:
+    assignments = read_split()
+    held_out = {case for case, split in assignments.items() if split == HELD_OUT}
+    assert held_out == (RULED_HELD_OUT - {"ld-011"}) | {"ld-019"}
+    assert {case for case, split in assignments.items() if split == DEV} == RULED_DEV
+
+
 def test_the_rule_gives_the_ruled_split_over_the_corpus_it_was_ruled_on() -> None:
-    ruled = RULED_DEV | RULED_HELD_OUT
-    corpus = [case for case in _corpus() if case.case_id in ruled]
+    corpus = [
+        SplitCase(case.case_id, case.event, case.source_type, case.record.normalized_text_sha256)
+        for case in golden_set_files(1).cases()
+    ]
     assert len(corpus) == 31
     assignments = assign_split(corpus)
     assert {case for case, split in assignments.items() if split == HELD_OUT} == RULED_HELD_OUT

@@ -177,6 +177,28 @@ not label: removes its folder and adds its ID to `INDEX.md`'s retired line, so t
 given again. Every ID must be a case in the corpus, or nothing is retired (exit 2). Without
 `--execute` it is a dry run that prints what it would retire. It prints case IDs only.
 
+## `repair`: a coach's approved repair
+
+    uv run python scripts/import_golden_card.py repair --approved ~/golden-card-repairs.json \\
+        [--store ~/.debate-research/dev] [--execute]
+
+Changes a case's `team-card.docx`, and what `case.json` says of it, as the coach approved. The
+approved text is a JSON file **outside the repository** (`golden-card-repair/1`): for each case a new
+`tag`; a `selection` the card is cut down to; `start_at_paragraph`; words to `append` after an
+omission mark; and underlining to `add`, `remove` or have `only`. A stretch is its own text, or its
+`from` and `through` words. Stretches are found in the comparison form labels are made in, as whole
+words, and must be found exactly once where they are asked for; `remove` looks only among underlined
+words. Every word written comes from the card or from the stored page, never from the file, except
+the tag and a new case's cite. Highlighting is not touched.
+
+An entry with `new` in place of a `case_id` adds a case from a page already in the store, in the
+look of a `template` case, under the event's next unused number. It says where its selection came
+from (`selection_origin`), and is refused without the coach's confirmation or with what looks like
+a cutter's mark in its cite.
+
+If one entry does not apply exactly, nothing is written (exit 1). It prints case IDs, kinds of
+change and reasons, never text. Label and render the cases afterwards with `label_golden_card.py`.
+
 ## `review`: the coach's sign-off sheet
 
     uv run python scripts/import_golden_card.py review --output ~/golden-card-shortlist/review.md
@@ -191,6 +213,7 @@ Owned by `v1-e09-t01-golden-card-fixtures`.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -222,6 +245,7 @@ import scrub_docx_fixture as scrub  # noqa: E402
 from analyze_team_formatting import select_files  # noqa: E402
 from tests.evals.parser.digests import MissingDigestKeyError, keyed_digest, require_key  # noqa: E402
 
+from debate_core.application.snapshot_service import LoadedSnapshot  # noqa: E402
 from debate_core.domain.caselist import SourceDocument, SourceFormat, SourceOrigin  # noqa: E402
 from debate_core.domain.debate_files import (  # noqa: E402
     CardCompleteness,
@@ -229,7 +253,7 @@ from debate_core.domain.debate_files import (  # noqa: E402
     ParsedDocument,
 )
 from debate_core.domain.enums import AccessStatus  # noqa: E402
-from debate_core.domain.style_profile import StructuralUnit  # noqa: E402
+from debate_core.domain.style_profile import RunEmphasis, StructuralUnit  # noqa: E402
 from debate_core.evidence.docx_manifest_part import (  # noqa: E402
     MANIFEST_PART_NAME,
     MANIFEST_PROPERTIES_PART_NAME,
@@ -282,6 +306,7 @@ __all__ = [
     "record_sources",
     "render_index",
     "render_review",
+    "repair_cases",
     "source_link",
     "strip_cutter_mark",
     "team_card",
@@ -1489,6 +1514,618 @@ def retire_cases(fixtures_dir: Path, case_ids: Sequence[str]) -> None:
 
 
 # --------------------------------------------------------------------------------------------
+# Repairing a case as the coach approved
+# --------------------------------------------------------------------------------------------
+
+#: What a repair writes where words between two stretches are left out, as the renderer does.
+OMISSION_MARK: Final = "…"
+
+REPAIR_FORMAT: Final = "golden-card-repair/1"
+
+REPAIR_MALFORMED: Final = "the repair is malformed"
+REPAIR_UNKNOWN_CASE: Final = "not a case in the corpus"
+REPAIR_UNREADABLE: Final = "the team card or its snapshot copy does not read"
+REPAIR_NOT_LABELLED: Final = "the case's offsets do not reproduce its card; label it first"
+REPAIR_NOT_FOUND: Final = "a stretch is not in the text, whole words, where it is asked for"
+REPAIR_FOUND_TWICE: Final = "a stretch is in the text more than once, where it is asked for"
+REPAIR_NOT_IN_CARD: Final = "the selection is on the page but not whole in the card"
+REPAIR_WORD_COUNT: Final = "the selection does not have the approved number of words"
+REPAIR_ALREADY_WHOLE: Final = "the card already starts at its paragraph's first word"
+REPAIR_UNSPLITTABLE: Final = "a stretch ends inside a run that holds more than text"
+REPAIR_NOT_CONFIRMED: Final = "the coach's confirmation is missing"
+REPAIR_CUTTER_MARK: Final = "the cite carries what looks like a cutter's mark"
+REPAIR_REREAD_DIFFERS: Final = "the repaired card does not re-read as approved"
+
+_REPAIR_KEYS: Final = frozenset(
+    {"case_id", "new", "tag", "selection", "start_at_paragraph", "append", "underline"}
+)
+_NEW_CASE_KEYS: Final = frozenset(
+    {
+        "event",
+        "season",
+        "selection_origin",
+        "short_cite",
+        "full_cite",
+        "template",
+        "snapshot_id",
+        "coach_confirmed",
+    }
+)
+_XML_SPACE: Final = "{http://www.w3.org/XML/1998/namespace}space"
+#: What a run may hold beside its text and still be split: Word's own note of where a page broke.
+_SPLIT_DROPS: Final = frozenset({_w("lastRenderedPageBreak")})
+#: The team's character style for a short cite.
+_CITE_STYLE: Final = "Style13ptBold"
+
+
+class RepairRefused(Exception):
+    """A repair that cannot be applied exactly: the case and a reason, never the card's text."""
+
+    def __init__(self, case_id: str, reason: str) -> None:
+        super().__init__(f"{case_id}: {reason}")
+        self.case_id = case_id
+        self.reason = reason
+
+
+def _is_edge(text: str, position: int) -> bool:
+    """Whether no word runs across `position`. A letter beside a digit is an edge: a footnote's
+    number stands against the word it follows."""
+    if not 0 < position < len(text):
+        return True
+    before, after = text[position - 1], text[position]
+    return not ((before.isalpha() and after.isalpha()) or (before.isdigit() and after.isdigit()))
+
+
+def _occurrences(
+    text: str, stretch: str, *, start: int = 0, edge: Callable[[int], bool] | None = None
+) -> list[tuple[int, int]]:
+    """Where `stretch` stands in `text` from `start` on, in whole words, compared as a label is
+    (`golden_snapshots.comparison_view`). The ranges are of `text` itself. `edge` says where else
+    a stretch may start or end."""
+    view = snapshots.comparison_view(text)
+    wanted = snapshots.comparison_form(stretch)
+    found: list[tuple[int, int]] = []
+    at = view.text.find(wanted) if wanted else -1
+    while at >= 0:
+        first, last = view.positions[at], view.positions[at + len(wanted) - 1] + 1
+        if first >= start and all(
+            _is_edge(text, side) or (edge is not None and edge(side)) for side in (first, last)
+        ):
+            found.append((first, last))
+        at = view.text.find(wanted, at + 1)
+    return found
+
+
+def _ranges_of(
+    text: str, wanted: Any, *, start: int = 0, edge: Callable[[int], bool] | None = None
+) -> list[tuple[int, int]]:
+    """Every range `wanted` names: a stretch, or `from` its first words `through` its next last ones."""
+    if isinstance(wanted, str):
+        return _occurrences(text, wanted, start=start, edge=edge)
+    if not isinstance(wanted, dict) or not {"from", "through"} <= set(wanted) <= {"from", "through", "words"}:
+        raise ValueError
+    ranges: list[tuple[int, int]] = []
+    for first, opened in _occurrences(text, wanted["from"], start=start):
+        ends = [end for begin, end in _occurrences(text, wanted["through"], start=first) if end >= opened]
+        if ends:
+            ranges.append((first, min(ends)))
+    return ranges
+
+
+def _the_one(case_id: str, ranges: Sequence[tuple[int, int]]) -> tuple[int, int]:
+    if len(ranges) != 1:
+        raise RepairRefused(case_id, REPAIR_FOUND_TWICE if ranges else REPAIR_NOT_FOUND)
+    return ranges[0]
+
+
+def _run_text(run: etree._Element) -> str:
+    return "".join(node.text or "" for node in run.iter(_w("t")))
+
+
+def _new_run(text: str, formatting: etree._Element | None) -> etree._Element:
+    run = etree.Element(_w("r"))
+    if formatting is not None:
+        run.append(copy.deepcopy(formatting))
+    node = etree.SubElement(run, _w("t"))
+    node.text = text
+    node.set(_XML_SPACE, "preserve")
+    return run
+
+
+class _CardBody:
+    """A card's evidence paragraphs as one text, and edits to ranges of it.
+
+    A stretch the edit does not name keeps its runs as they are. A run is split where a named
+    stretch starts or ends inside it. Underlining is given, and taken away, by copying the
+    formatting of the card's own first underlined and first plain run: the repaired card looks like
+    the coach's. A run's highlighting is always its own.
+    """
+
+    def __init__(self, case_id: str, paragraphs: list[etree._Element], underlined: Sequence[bool]) -> None:
+        self.case_id = case_id
+        self.paragraphs = paragraphs
+        self.state: dict[etree._Element, bool] = {}
+        characters = iter(underlined)
+        for index, paragraph in enumerate(paragraphs):
+            if index:
+                next(characters, None)
+            for run in paragraph.iter(_w("r")):
+                marks = [next(characters, False) for _ in _run_text(run)]
+                self.state[run] = bool(marks) and marks[0]
+        self.formats: dict[bool, etree._Element | None] = {}
+        for run, is_underlined in self.state.items():
+            if _run_text(run).strip():
+                self.formats.setdefault(is_underlined, run.find(_w("rPr")))
+
+    def _placed(self) -> list[tuple[int, int, etree._Element]]:
+        placed: list[tuple[int, int, etree._Element]] = []
+        offset = 0
+        for paragraph in self.paragraphs:
+            for run in paragraph.iter(_w("r")):
+                length = len(_run_text(run))
+                placed.append((offset, offset + length, run))
+                offset += length
+            offset += 1
+        return placed
+
+    @property
+    def text(self) -> str:
+        return "\n".join(
+            "".join(_run_text(run) for run in paragraph.iter(_w("r"))) for paragraph in self.paragraphs
+        )
+
+    def _split_at(self, position: int) -> None:
+        for start, end, run in self._placed():
+            if start < position < end:
+                held = [node for node in run if node.tag not in _SPLIT_DROPS | {_w("rPr")}]
+                if [node.tag for node in held] != [_w("t")]:
+                    raise RepairRefused(self.case_id, REPAIR_UNSPLITTABLE)
+                text = _run_text(run)
+                parts = [
+                    _new_run(piece, run.find(_w("rPr")))
+                    for piece in (text[: position - start], text[position - start :])
+                ]
+                run.addnext(parts[1])
+                run.addnext(parts[0])
+                for part in parts:
+                    self.state[part] = self.state[run]
+                parent = run.getparent()
+                assert parent is not None
+                parent.remove(run)
+                del self.state[run]
+                return
+
+    def _runs_in(self, start: int, end: int) -> list[etree._Element]:
+        self._split_at(start)
+        self._split_at(end)
+        return [run for first, last, run in self._placed() if first < last and start <= first and last <= end]
+
+    def is_underlined(self, start: int, end: int) -> bool:
+        text = self.text
+        return all(
+            self.state[run]
+            for first, last, run in self._placed()
+            if first < end and start < last and text[max(first, start) : min(last, end)].strip()
+        )
+
+    def underline_edge(self, position: int) -> bool:
+        """Whether an underline starts or stops at `position`: a link's words may stand against the
+        word before them, its space lost in the cutting."""
+        beside = [self.state[run] for first, last, run in self._placed() if first < position <= last]
+        after = [self.state[run] for first, last, run in self._placed() if first <= position < last]
+        return beside[-1:] != after[:1]
+
+    def underline(self, start: int, end: int, on: bool) -> None:
+        for run in self._runs_in(start, end):
+            if self.state[run] is on:
+                continue
+            properties = run.find(_w("rPr"))
+            highlight = properties.find(_w("highlight")) if properties is not None else None
+            wanted = self.formats.get(on)
+            formatting = copy.deepcopy(wanted) if wanted is not None else etree.Element(_w("rPr"))
+            for borrowed in formatting.findall(_w("highlight")):
+                formatting.remove(borrowed)
+            if on and wanted is None:
+                etree.SubElement(formatting, _w("u")).set(_w("val"), "single")
+            if highlight is not None:
+                # The schema's order: a highlight stands before the underline.
+                underline = formatting.find(_w("u"))
+                if underline is not None:
+                    underline.addprevious(copy.deepcopy(highlight))
+                else:
+                    formatting.append(copy.deepcopy(highlight))
+            if properties is not None:
+                run.remove(properties)
+            run.insert(0, formatting)
+            self.state[run] = on
+
+    def keep(self, start: int, end: int) -> None:
+        kept = set(self._runs_in(start, end))
+        for paragraph in list(self.paragraphs):
+            runs = list(paragraph.iter(_w("r")))
+            for run in runs:
+                if run not in kept:
+                    parent = run.getparent()
+                    assert parent is not None
+                    parent.remove(run)
+                    del self.state[run]
+            if not any(run in kept for run in runs):
+                parent = paragraph.getparent()
+                assert parent is not None
+                parent.remove(paragraph)
+                self.paragraphs.remove(paragraph)
+
+    def _plain_run(self, text: str) -> etree._Element:
+        run = _new_run(text, self.formats.get(False))
+        for highlight in run.findall(f"{_w('rPr')}/{_w('highlight')}"):
+            highlight.getparent().remove(highlight)  # type: ignore[union-attr]
+        self.state[run] = False
+        return run
+
+    def prepend(self, text: str) -> None:
+        paragraph = self.paragraphs[0]
+        properties = paragraph.find(_w("pPr"))
+        paragraph.insert(0 if properties is None else 1, self._plain_run(text))
+
+    def append(self, text: str) -> None:
+        self.paragraphs[-1].append(self._plain_run(text))
+
+    def condense(self) -> None:
+        """Join each paragraph with no underlining to the one before it, as a cutter's condense
+        does: the parser reads an unmarked paragraph under a card as no part of it."""
+
+        def marked(paragraph: etree._Element) -> bool:
+            return any(self.state[run] for run in paragraph.iter(_w("r")))
+
+        joined: list[etree._Element] = []
+        for paragraph in self.paragraphs:
+            if not joined or (marked(paragraph) and marked(joined[-1])):
+                joined.append(paragraph)
+                continue
+            joined[-1].append(self._plain_run(" "))
+            for run in list(paragraph.iter(_w("r"))):
+                joined[-1].append(run)
+            parent = paragraph.getparent()
+            assert parent is not None
+            parent.remove(paragraph)
+        self.paragraphs = joined
+
+
+def _set_text(paragraph: etree._Element, pieces: Sequence[tuple[str, etree._Element | None]]) -> None:
+    for child in list(paragraph):
+        if child.tag != _w("pPr"):
+            paragraph.remove(child)
+    for text, formatting in pieces:
+        paragraph.append(_new_run(text, formatting))
+
+
+def _set_tag(paragraph: etree._Element, tag: str) -> None:
+    first = next((run for run in paragraph.iter(_w("r")) if _run_text(run).strip()), None)
+    formatting = None if first is None else first.find(_w("rPr"))
+    _set_text(paragraph, [(tag, formatting)])
+
+
+@dataclass
+class _OpenCard:
+    """A `team-card.docx` opened for editing: its tag, cite and evidence paragraphs."""
+
+    parts: list[tuple[str, bytes]]
+    root: etree._Element
+    tag: etree._Element
+    cite: etree._Element
+    body: list[etree._Element]
+    card: ParsedCard
+
+
+def _open_card(case_id: str, content: bytes, parser: DebateDocxParser) -> _OpenCard:
+    document = _parse(parser, content)
+    if document is None or len(document.cards) != 1:
+        raise RepairRefused(case_id, REPAIR_UNREADABLE)
+    (card,) = document.cards
+    with zipfile.ZipFile(BytesIO(content)) as archive:
+        parts = [(info.filename, archive.read(info.filename)) for info in archive.infolist()]
+    root = _parse_xml(dict(parts)["word/document.xml"])
+    body = root.find(_w("body"))
+    assert body is not None
+    units = _units(document)
+    by_unit: dict[StructuralUnit, list[etree._Element]] = {}
+    for index, paragraph in enumerate(body.findall(_w("p"))):
+        by_unit.setdefault(units(index), []).append(paragraph)
+    tags, cites = by_unit.get(StructuralUnit.TAG, []), by_unit.get(StructuralUnit.CITE, [])
+    evidence = [p for p in by_unit.get(StructuralUnit.EVIDENCE, []) if _paragraph_text(p).strip()]
+    if len(tags) != 1 or not cites or not evidence:
+        raise RepairRefused(case_id, REPAIR_UNREADABLE)
+    return _OpenCard(parts, root, tags[0], cites[0], evidence, card)
+
+
+def _underlined_characters(opened: _OpenCard) -> list[bool]:
+    """One flag for each character of the body as :class:`_CardBody` joins it."""
+    marks = [False] * len(opened.card.evidence_text)
+    for span in opened.card.formatting_spans:
+        if span.emphasis in (RunEmphasis.UNDERLINE, RunEmphasis.EMPHASIS):
+            marks[span.start_offset : span.end_offset] = [True] * (span.end_offset - span.start_offset)
+    return marks
+
+
+def _close_card(opened: _OpenCard) -> bytes:
+    """The package again, without the links nothing in the card uses any more."""
+    referenced = _references([opened.root])
+    written: list[tuple[str, bytes]] = []
+    for name, data in opened.parts:
+        if name == "word/document.xml":
+            data = _serialize(opened.root)
+        elif name == "word/_rels/document.xml.rels":
+            relationships = _parse_xml(data)
+            for relationship in list(relationships):
+                kind = relationship.get("Type") or ""
+                if kind.endswith(_HYPERLINK_REL_SUFFIX) and relationship.get("Id") not in referenced:
+                    relationships.remove(relationship)
+            data = _serialize(relationships)
+        written.append((name, data))
+    return write_package(written)
+
+
+def _carries_a_mark(cite: str) -> bool:
+    """A cutter's mark at the cite's end, or at the end of what its closing bracket holds."""
+    inside = cite.rstrip().rstrip("])").rstrip()
+    return strip_cutter_mark(cite)[1] > 0 or _CUTTER_MARKS[0].search(inside) is not None
+
+
+@dataclass(frozen=True)
+class RepairedCase:
+    """One repaired case, ready to write."""
+
+    case_id: str
+    team_card: bytes
+    case: dict[str, Any]
+    changed: tuple[str, ...]
+    snapshot: LoadedSnapshot | None = None
+
+    def summary(self) -> str:
+        return f"{self.case_id}: {', '.join(self.changed)}"
+
+
+def _repair_body(
+    case_id: str, repair: Mapping[str, Any], body: _CardBody, page: str, segments: list[list[int]] | None
+) -> list[str]:
+    """Apply everything but the tag; return what changed. `segments` is None for a new case."""
+    changed: list[str] = []
+    selection = repair.get("selection")
+    if selection is not None:
+        start, end = _the_one(case_id, _ranges_of(page, selection))
+        words = selection.get("words")
+        if words is not None and len(page[start:end].split()) != words:
+            raise RepairRefused(case_id, REPAIR_WORD_COUNT)
+        if segments is not None:
+            within = _occurrences(body.text, page[start:end])
+            if not within:
+                raise RepairRefused(case_id, REPAIR_NOT_IN_CARD)
+            body.keep(*_the_one(case_id, within))
+        changed.append("selection")
+    if repair.get("start_at_paragraph"):
+        assert segments is not None
+        start = segments[0][0]
+        paragraph = page.rfind("\n", 0, start) + 1
+        if not page[paragraph:start].strip():
+            raise RepairRefused(case_id, REPAIR_ALREADY_WHOLE)
+        body.prepend(page[paragraph:start])
+        changed.append("starts at its paragraph")
+    if (append := repair.get("append")) is not None:
+        assert segments is not None
+        start, end = _the_one(case_id, _ranges_of(page, append, start=segments[-1][1]))
+        body.append(f" {OMISSION_MARK} {page[start:end]}")
+        changed.append("words appended after an omission mark")
+    underline = repair.get("underline") or {}
+    text = body.text
+    if "only" in underline:
+        ranges = [_the_one(case_id, _ranges_of(text, wanted)) for wanted in underline["only"]]
+        body.underline(0, len(text), False)
+        for start, end in ranges:
+            body.underline(start, end, True)
+        changed.append(f"underlining replaced ({len(ranges)})")
+    removed = [
+        _the_one(
+            case_id,
+            [r for r in _ranges_of(text, wanted, edge=body.underline_edge) if body.is_underlined(*r)],
+        )
+        for wanted in underline.get("remove", ())
+    ]
+    added = [_the_one(case_id, _ranges_of(text, wanted)) for wanted in underline.get("add", ())]
+    for on, ranges in ((False, removed), (True, added)):
+        for start, end in ranges:
+            body.underline(start, end, on)
+    changed += [f"underlines removed ({len(removed)})"] * bool(removed)
+    changed += [f"underlines added ({len(added)})"] * bool(added)
+    return changed
+
+
+def _well_formed(repair: Mapping[str, Any]) -> bool:
+    if set(repair) - _REPAIR_KEYS or ("case_id" in repair) == ("new" in repair) or len(repair) < 2:
+        return False
+    extends = "append" in repair or "start_at_paragraph" in repair
+    underline = repair.get("underline", {})
+    if not isinstance(underline, dict) or set(underline) - {"add", "remove", "only"}:
+        return False
+    if ("only" in underline and len(underline) > 1) or (extends and "selection" in repair):
+        return False
+    if not isinstance(repair.get("selection", {}), dict) or not (repair.get("tag", "x") or "").strip():
+        return False
+    new = repair.get("new")
+    if new is None:
+        return True
+    return (
+        isinstance(new, dict)
+        and set(new) == _NEW_CASE_KEYS
+        and new["event"] in EVENTS
+        and new["selection_origin"] in snapshots.SELECTION_ORIGINS
+        and new["full_cite"].startswith(new["short_cite"])
+        and {"tag", "selection", "underline"} <= set(repair)
+        and not extends
+    )
+
+
+def _repair_one(
+    repair: Mapping[str, Any],
+    fixtures_dir: Path,
+    snapshot_folder: Path,
+    store_dir: Path,
+    parser: DebateDocxParser,
+    taken: set[str],
+    today: date,
+) -> RepairedCase:
+    new = repair.get("new")
+    named = str(repair.get("case_id") or "a new case")
+    if not _well_formed(repair):
+        raise RepairRefused(named, REPAIR_MALFORMED)
+    case_id = named if new is None else _next_case_id(new["event"], taken)
+    source_id = case_id if new is None else new["template"]
+    if not (fixtures_dir / source_id / CASE_NAME).is_file():
+        raise RepairRefused(case_id, REPAIR_UNKNOWN_CASE)
+    opened = _open_card(case_id, (fixtures_dir / source_id / EXCERPT_NAME).read_bytes(), parser)
+    body = _CardBody(case_id, opened.body, _underlined_characters(opened))
+    if body.text != opened.card.evidence_text:
+        # Underlining is read by character position, so the two readings must be the same text.
+        raise RepairRefused(case_id, REPAIR_UNREADABLE)
+    markers = parser.profile.cite.wiki_ellipsis_markers
+    loaded: LoadedSnapshot | None = None
+    segments: list[list[int]] | None = None
+    cite = opened.card.full_cite
+
+    if new is None:
+        case = json.loads((fixtures_dir / case_id / CASE_NAME).read_text(encoding="utf-8"))
+        try:
+            page = snapshots.load_recorded_snapshot(
+                snapshot_folder / case_id, snapshots.SnapshotRecord.from_json(case["snapshot"])
+            ).text
+        except (snapshots.SnapshotProblem, KeyError) as error:
+            raise RepairRefused(case_id, REPAIR_UNREADABLE) from error
+        expected = fixtures_dir / case_id / EXPECTED_NAME
+        labelled = json.loads(expected.read_text(encoding="utf-8"))["segments"] if expected.is_file() else []
+        segments = labelled
+        extends = "append" in repair or "start_at_paragraph" in repair
+        if extends and not snapshots.reproduces(page, labelled, opened.card.evidence_text, markers):
+            raise RepairRefused(case_id, REPAIR_NOT_LABELLED)
+    else:
+        if new["coach_confirmed"] is not True:
+            raise RepairRefused(case_id, REPAIR_NOT_CONFIRMED)
+        cite = new["full_cite"]
+        link = source_link(cite)
+        if _carries_a_mark(cite):
+            raise RepairRefused(case_id, REPAIR_CUTTER_MARK)
+        if link is None:
+            raise RepairRefused(case_id, REPAIR_MALFORMED)
+        try:
+            loaded = snapshots.load_from_store(store_dir, new["snapshot_id"])
+        except snapshots.StoreError as error:
+            raise RepairRefused(case_id, REPAIR_UNREADABLE) from error
+        page = loaded.normalized.text
+        style = etree.Element(_w("rPr"))
+        etree.SubElement(style, _w("rStyle")).set(_w("val"), _CITE_STYLE)
+        _set_text(opened.cite, [(new["short_cite"], style), (cite[len(new["short_cite"]) :], None)])
+        start, end = _the_one(case_id, _ranges_of(page, repair["selection"]))
+        template, formats = opened.body[0], body.formats
+        for number, words in enumerate(line for line in page[start:end].split("\n") if line.strip()):
+            paragraph = template if number == 0 else copy.deepcopy(template)
+            if number:
+                opened.body[-1].addnext(paragraph)
+                opened.body.append(paragraph)
+            else:
+                for spare in opened.body[1:]:
+                    spare.getparent().remove(spare)  # type: ignore[union-attr]
+                opened.body = [template]
+            plain = copy.deepcopy(formats.get(False))
+            for highlight in [] if plain is None else plain.findall(_w("highlight")):
+                plain.remove(highlight)  # type: ignore[union-attr]
+            _set_text(paragraph, [(words, plain)])
+        underlined_format = formats.get(True)
+        body = _CardBody(case_id, opened.body, [])
+        body.formats.setdefault(True, underlined_format)
+        case = {
+            "case_id": case_id,
+            # No shortlist listed this card: its text came from the stored page.
+            "candidate_id": None,
+            "event": new["event"],
+            "season": new["season"],
+            "source_type": classify_source(cite).value,
+            "length_band": "",
+            "omission_cut": False,
+            "coach_cut_and_reviewed_for_names": True,
+            "selection_origin": new["selection_origin"],
+            "research_need": "",
+            "source_link": link,
+            "parser_version": parser.parser_version,
+            "imported_on": today.isoformat(),
+            # The store keeps no final URL; only a fetch report names one.
+            "snapshot": snapshots.SnapshotRecord.of(loaded, url=link, final_url=None).to_json(),
+        }
+
+    changed = ["new case"] if new is not None else []
+    try:
+        changed += _repair_body(case_id, repair, body, page, segments)
+    except ValueError as error:
+        raise RepairRefused(case_id, REPAIR_MALFORMED) from error
+    if new is not None:
+        body.condense()
+    tag = repair.get("tag")
+    if tag is not None:
+        _set_tag(opened.tag, tag)
+        changed.append("tag")
+    content = _close_card(opened)
+    reread = _parse(parser, content)
+    if (
+        reread is None
+        or len(reread.cards) != 1
+        or reread.cards[0].tag != (opened.card.tag if tag is None else tag)
+        or reread.cards[0].full_cite != cite
+        or snapshots.comparison_form(reread.cards[0].evidence_text) != snapshots.comparison_form(body.text)
+        or metadata_problems(content)
+    ):
+        raise RepairRefused(case_id, REPAIR_REREAD_DIFFERS)
+    card = reread.cards[0]
+    if tag is not None:
+        # The tag is what the model is asked for, so a new one is the case's research need too.
+        case["research_need"] = tag
+    case["omission_cut"] = has_omission_cut(card.evidence_text, markers)
+    case["length_band"] = length_band(_body_paragraph_count(reread, card)).value
+    return RepairedCase(case_id, content, case, tuple(changed), loaded)
+
+
+def repair_cases(
+    repairs: Sequence[Mapping[str, Any]],
+    fixtures_dir: Path,
+    snapshot_folder: Path,
+    store_dir: Path,
+    *,
+    today: date,
+    execute: bool,
+) -> tuple[list[RepairedCase], list[RepairRefused]]:
+    """Apply every repair, or, when one is refused, none. Without `execute`, write nothing."""
+    parser = DebateDocxParser()
+    taken = {case["case_id"] for case in _existing_cases(fixtures_dir)} | set(retired_ids(fixtures_dir))
+    repaired: list[RepairedCase] = []
+    refused: list[RepairRefused] = []
+    for repair in repairs:
+        try:
+            one = _repair_one(repair, fixtures_dir, snapshot_folder, store_dir, parser, taken, today)
+            taken.add(one.case_id)
+            repaired.append(one)
+        except RepairRefused as refusal:
+            refused.append(refusal)
+    if execute and not refused:
+        for one in repaired:
+            folder = fixtures_dir / one.case_id
+            folder.mkdir(exist_ok=True)
+            if one.snapshot is not None:
+                snapshots.write_snapshot_copy(one.snapshot, snapshot_folder / one.case_id)
+            (folder / EXCERPT_NAME).write_bytes(one.team_card)
+            (folder / CASE_NAME).write_text(
+                json.dumps(one.case, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+            )
+        write_index(fixtures_dir)
+    return repaired, refused
+
+
+# --------------------------------------------------------------------------------------------
 # Checking the fixtures
 # --------------------------------------------------------------------------------------------
 
@@ -1846,9 +2483,65 @@ def _build_parser() -> argparse.ArgumentParser:
     retiring.add_argument("case_ids", nargs="+", metavar="CASE_ID", help="a case ID in the corpus")
     retiring.add_argument("--execute", action="store_true", help="retire them; without it, a dry run")
     retiring.add_argument("--fixtures", type=Path, default=FIXTURES_DIR, help=argparse.SUPPRESS)
+
+    repairing = commands.add_parser("repair", help="apply the coach's approved repairs to cases")
+    repairing.add_argument(
+        "--approved", type=Path, required=True, help="the approved repairs, a JSON file outside the repo"
+    )
+    repairing.add_argument(
+        "--snapshots",
+        type=Path,
+        default=snapshots.DEFAULT_SNAPSHOT_FOLDER,
+        help="the local snapshot folder, outside the repository and every worktree",
+    )
+    repairing.add_argument("--store", type=Path, default=None, help="the data folder a new case's page is in")
+    repairing.add_argument("--execute", action="store_true", help="repair them; without it, a dry run")
+    repairing.add_argument("--fixtures", type=Path, default=FIXTURES_DIR, help=argparse.SUPPRESS)
+
     indexing = commands.add_parser("index", help="rewrite INDEX.md from the cases")
     indexing.add_argument("--fixtures", type=Path, default=FIXTURES_DIR, help=argparse.SUPPRESS)
     return parser
+
+
+def _repair_command(arguments: argparse.Namespace, today: date) -> int:
+    if _inside_repository(arguments.approved):
+        print("the approved repairs quote the cards; keep them outside the repository", file=sys.stderr)
+        return 2
+    folder = arguments.snapshots.expanduser()
+    if not snapshots.outside_every_checkout(folder, REPO_ROOT):
+        print("the snapshot folder must be outside the repository and every worktree", file=sys.stderr)
+        return 2
+    approved = json.loads(arguments.approved.expanduser().read_text(encoding="utf-8"))
+    repairs = approved.get("repairs") or []
+    if approved.get("format") != REPAIR_FORMAT or not repairs:
+        print(f"the approved repairs are not a {REPAIR_FORMAT} file", file=sys.stderr)
+        return 2
+    if arguments.store is None and any("new" in repair for repair in repairs):
+        print("a new case needs --store, the data folder its page was fetched into", file=sys.stderr)
+        return 2
+    repaired, refused = repair_cases(
+        repairs,
+        arguments.fixtures,
+        folder,
+        arguments.store or folder,
+        today=today,
+        execute=arguments.execute,
+    )
+    for one in repaired:
+        print(one.summary())
+    for refusal in refused:
+        print(f"refused {refusal}")
+    written = arguments.execute and not refused
+    print(f"{'repaired' if written else 'would repair'} {len(repaired)}, refused {len(refused)}")
+    if refused:
+        print("nothing written: every repair in the file must apply")
+        return 1
+    print(
+        "next: label_golden_card.py, then label_golden_card.py --render-expected"
+        if written
+        else "dry run: nothing written; run again with --execute to repair"
+    )
+    return 0
 
 
 def main(
@@ -1894,6 +2587,8 @@ def main(
         if not arguments.execute:
             print("dry run: nothing written; run again with --execute to retire")
         return 0
+    if arguments.command == "repair":
+        return _repair_command(arguments, today or date.today())
     if arguments.command == "index":
         write_index(arguments.fixtures)
         print(f"{INDEX_NAME}: {len(_existing_cases(arguments.fixtures))} cases")

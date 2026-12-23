@@ -14,6 +14,11 @@ rulings of 2026-11-14. `INDEX.md` lists the cases; `scripts/import_golden_card.p
   `Camp Files` folders entirely. The import asks the coach about each pick and refuses a card the
   coach does not confirm, and `case.json` records the answer (`coach_cut_and_reviewed_for_names`).
   That attestation is the control on names. A roster denylist is optional and off by default.
+* **One exception: `ld-019`'s selection is a tool's cut, not the coach's** (the coach's decision and the
+  PM's ruling of 2026-12-22, `v1-e09-t37`). The coach kept the cut, re-underlined it and reviewed it for
+  names. Its `case.json` says so with `"selection_origin": "tool-cut"`, which no other case has. Its
+  selection is the whole saved article, so an answer that selects everything scores 1.0 on it. Reports and
+  comparisons therefore also print held-out selection F1 without it, for information only.
 * Every import strips the document metadata, comments and tracked-change authors and the cutter
   mark at the end of the cite, and `import_golden_card.py check` fails on any metadata it finds.
 * One allowance, in `expected.docx` only (PM ruling of 2026-11-16): the renderer's own name,
@@ -35,12 +40,43 @@ reproduces the card's evidence from the offsets. CI never sees a snapshot. A sou
 paywalled, private (behind a login) or disallowed by robots is dropped from the corpus, not kept
 as a case with a local snapshot.
 
+## The set has versions
+
+A score means something only beside others from the same labels. So the set has versions
+(`v1-e09-t37`, the PM's rulings of 2026-12-22), listed in `tests/evals/card_spans/golden_sets/versions.json`
+with each one's two digests: the golden set's (tags, articles, selections, underlining and card types) and
+the split's. This folder is the current version, **version 2**. No score on one version is ever compared with
+a score on another; every tool refuses.
+
+* **Version 1 is frozen** in `tests/evals/card_spans/golden_sets/version-1/`: the offsets, needs and snapshot
+  digests that scoring reads, with no evidence text and no cite. Its files are never edited, and a test holds
+  them byte for byte. The reports scored on version 1 replay against it. `ld-011`'s saved article stays in
+  the local snapshots folder for that reason.
+* **Changing any label, tag, article or type here makes a new version.** The harness stops on a set that
+  `versions.json` does not list. To make version 3: freeze version 2 as version 1 is frozen, change the
+  cards, list the new digests and set `current`. New reports then take `__golden-3` in their names.
+* **The cite set stays on version 1** (`tests/evals/cites/cite_gold.json` says so). `ld-011` was retired for
+  its card, not for its page.
+
+| Version 2's change | What it was |
+|---|---|
+| `ld-007` | two underlines added and two removed; its last sentence finished, past a footnote, not underlined |
+| `pf-001` | eight one- and two-word underlines removed |
+| `pf-003` | starts at its paragraph's first word; new tag |
+| `pf-021` | a new cut of two paragraphs, underlined anew; new tag |
+| `ld-011` → `ld-019` | retired, and replaced on the held-out split |
+
+**A coach's repair is applied by a command, never by hand:** `import_golden_card.py repair` reads the
+approved text from a file kept outside the repository and changes `team-card.docx`. It writes nothing
+unless every quoted stretch is found exactly once. The labels and the render are then made again as for
+any card.
+
 ## What each case holds
 
 | File | What it is | Written by |
 |---|---|---|
 | `team-card.docx` | The coach's card, scrubbed | `import_golden_card.py import` |
-| `case.json` | Event, season, source type, length, cut, research need, the coach's attestation, and `snapshot`: the digests, URL, fetch date and access status | `import`, then `import_golden_card.py record` |
+| `case.json` | Event, season, source type, length, cut, research need, the coach's attestation, and `snapshot`: the digests, URL, fetch date and access status. `selection_origin` only when the selection is not the coach's own cut | `import`, then `import_golden_card.py record` |
 | `expected.json` | The card: its segments and its underline and highlight spans as offsets into the snapshot, and the team's tag, cite and research need. Never evidence text | `label_golden_card.py` |
 | `expected.docx` | The card rendered in `team-default` from `expected.json` and the snapshot, with the verifier's verdict | `label_golden_card.py --render-expected` |
 

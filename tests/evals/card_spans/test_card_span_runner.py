@@ -1412,11 +1412,17 @@ def test_a_candidate_routing_files_provider_and_effort_are_in_the_report_as_the_
     )
     import compare_evals  # noqa: PLC0415 - scripts/ is on the path above; the gate's own matcher
 
+    one_set = compare_evals.GoldenSets(1, {1: "a" * 64}, {1: "b" * 64})
+
     prod_at_low = {"model_id": "claude-sonnet-5-5", "max_tokens": 16384, "temperature": None, "effort": "low"}
-    problems = compare_evals.match_problems(report, pins={}, lock={}, route=prod_at_low, split_digest="")
+    problems = compare_evals.match_problems(
+        report, pins={}, lock={}, route=prod_at_low, split_digest="", golden_sets=one_set
+    )
     assert [problem for problem in problems if problem.startswith("route.")] == []
     prod_at_medium = {**prod_at_low, "effort": "medium"}
-    problems = compare_evals.match_problems(report, pins={}, lock={}, route=prod_at_medium, split_digest="")
+    problems = compare_evals.match_problems(
+        report, pins={}, lock={}, route=prod_at_medium, split_digest="", golden_sets=one_set
+    )
     assert [problem for problem in problems if problem.startswith("route.")] == [
         "route.effort is 'low'; prod routes complex_reasoning at 'medium'"
     ]
@@ -1547,9 +1553,11 @@ def test_the_gate_never_takes_a_hybrid_report_for_prod_s_one_model(tmp_path: Pat
     assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
     import compare_evals  # noqa: PLC0415 - scripts/ is on the path above; the gate's own matcher
 
+    one_set = compare_evals.GoldenSets(1, {1: "a" * 64}, {1: "b" * 64})
+
     prod = {"model_id": SONNET_4_6, "max_tokens": 16384, "temperature": None, "effort": None}
     problems = compare_evals.match_problems(
-        _report(world, HYBRID_STEM), pins={}, lock={}, route=prod, split_digest=""
+        _report(world, HYBRID_STEM), pins={}, lock={}, route=prod, split_digest="", golden_sets=one_set
     )
     assert [problem for problem in problems if problem.startswith(("route.", "answered_by"))] == [
         f"answered_by is {sorted([SONNET_5_5, SONNET_4_6])!r}, not [{SONNET_4_6!r}] alone"
@@ -1563,6 +1571,8 @@ def test_the_gate_takes_a_hybrid_report_for_a_prod_that_routes_its_prompts_the_s
     assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
     import compare_evals  # noqa: PLC0415 - scripts/ is on the path above; the gate's own matcher
 
+    one_set = compare_evals.GoldenSets(1, {1: "a" * 64}, {1: "b" * 64})
+
     routed = yaml.safe_load(routing_file.read_text("utf-8"))
     select = routed["prompt_routes"]["card.select"]
 
@@ -1573,6 +1583,7 @@ def test_the_gate_takes_a_hybrid_report_for_a_prod_that_routes_its_prompts_the_s
             lock={},
             route=routed["routes"]["complex_reasoning"],
             split_digest="",
+            golden_sets=one_set,
             prompt_routes=prompt_routes,
         )
         return [

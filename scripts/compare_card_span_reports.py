@@ -26,9 +26,15 @@ It prints Markdown holding counts, scores, card types and case IDs only, never a
   a stretch ends mid-sentence, each card's underlined share, the baseline with its sentences finished in
   code, and v1-e09-t18's six conditions for a dev move.
 
-Reports scored on different golden sets are refused, and so is a detail read against another golden set
-than its report's (`tests/evals/card_spans/golden_set.py`): the labels moved, so the scores do not compare.
-Reports of different dev and held-out splits (`run.split_digest`) are refused too.
+Reports scored on different golden sets are refused (`tests/evals/card_spans/golden_set.py`): the labels
+moved, so the scores do not compare. Reports of different dev and held-out splits (`run.split_digest`) are
+refused too. Two reports of one listed version are compared on that version's cards and types (v1-e09-t37):
+this checkout's for the current one, the frozen files for an earlier one, which keep no coach's text, so
+extraction miss is not counted there. Given `--fixtures` or `--card-types`, those are read instead, and a
+detail read against another set than its report's is refused.
+
+* **For information**, when a held-out card's selection is a tool's own cut (`selection_origin`):
+  held-out selection F1 without it. No rule reads it.
 
 Exit status: 0 compared; 2 a report, a detail file, a fixture or a snapshot could not be read, or the
 arms share no card or were scored on different golden sets or splits.
@@ -72,13 +78,17 @@ from tests.evals.card_spans.card_types import (  # noqa: E402
 from tests.evals.card_spans.corpus import (  # noqa: E402
     DEFAULT_SNAPSHOTS,
     FIXTURES_DIR,
+    TOOL_CUT,
     GoldenCase,
     SetupError,
     load_text,
     read_corpus,
 )
 from tests.evals.card_spans.golden_set import (  # noqa: E402
+    GoldenSetError,
+    GoldenSetFiles,
     golden_set_digest,
+    golden_set_files_of,
     golden_set_name,
     golden_set_of,
 )
@@ -97,9 +107,11 @@ from tests.evals.card_spans.paired_comparison import (  # noqa: E402
     BOOTSTRAP_SEED,
     CONFIDENCE,
     ComparisonError,
+    Pairing,
     compare,
     pair_reports,
 )
+from tests.evals.card_spans.split import HELD_OUT  # noqa: E402
 
 from debate_core.evidence.normalization import NORMALIZER_VERSION, normalize  # noqa: E402
 
@@ -182,6 +194,15 @@ def _refuse_mixed_golden_sets(
                 f"{name} was scored on {golden_set_name(digest)} of the golden set, and this checkout holds "
                 f"{golden_set_name(checkout)}: compare it from a checkout of its own set"
             )
+
+
+def _files_of(reports: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> GoldenSetFiles:
+    """The files of the one version every report was scored on (v1-e09-t37)."""
+    name, report = next((name, report) for arm in reports.values() for name, report in arm.items())
+    try:
+        return golden_set_files_of(report)
+    except GoldenSetError as error:
+        raise SetupError(f"{name} does not compare from this checkout: {error}") from error
 
 
 def _detail(
@@ -293,6 +314,32 @@ def _samples(
     return chosen
 
 
+def _without_tool_cuts(
+    reports: Mapping[str, Mapping[str, Mapping[str, Any]]],
+    pairing: Pairing,
+    cases: Mapping[str, GoldenCase],
+) -> dict[str, Any] | None:
+    """Selection F1 on the paired held-out cards without those a tool cut, or None when none is one."""
+    held_out = {
+        tuple(row["case_ids"])
+        for arm in reports.values()
+        for report in arm.values()
+        for row in report["cards"]
+        if row["split"] == HELD_OUT
+    }
+    cards = [card for card in pairing.cards if card.key in held_out]
+    left_out = [card.key for card in cards if cases[card.key[0]].selection_origin == TOOL_CUT]
+    if not left_out:
+        return None
+    kept = [card for card in cards if card.key not in left_out]
+    means = {arm: _mean([statistics.fmean(getattr(card, arm)) for card in kept]) for arm in ARMS}
+    return {
+        "left_out": [list(key) for key in left_out],
+        "cards": len(kept),
+        **{f"{arm}_mean": means[arm] for arm in ARMS},
+    }
+
+
 # --------------------------------------------------------------------------------------------
 # The comparison
 # --------------------------------------------------------------------------------------------
@@ -310,11 +357,6 @@ def compare_reports(
     markup_formats: bool = False,
 ) -> dict[str, Any]:
     """The comparison of the two arms, as data: see the module docstring for what it holds."""
-    corpus = read_corpus(fixtures)
-    cases = {case.case_id: case for case in corpus}
-    types = read_card_types(card_types)
-    check_covers(types, list(cases))
-    articles = {case.case_id: case.record.normalized_text_sha256 for case in corpus}
     for arm, paths_of_arm in (("baseline", baseline), ("candidate", candidate)):
         _refuse_one_name_twice(arm, paths_of_arm)
     reports = {
@@ -323,7 +365,16 @@ def compare_reports(
     }
     paths = {"baseline": baseline, "candidate": candidate}
     local = bool(detail)
-    _refuse_mixed_golden_sets(reports, golden_set_digest(corpus, types) if local else None)
+    _refuse_mixed_golden_sets(reports, None)
+    files = _files_of(reports) if (fixtures, card_types) == (FIXTURES_DIR, CARD_TYPES_FILE) else None
+    corpus = read_corpus(fixtures) if files is None else files.cases()
+    types = read_card_types(card_types if files is None else files.card_types)
+    if files is None:
+        _refuse_mixed_golden_sets(reports, golden_set_digest(corpus, types) if local else None)
+    frozen = files is not None and files.fixtures is None
+    cases = {case.case_id: case for case in corpus}
+    check_covers(types, list(cases))
+    articles = {case.case_id: case.record.normalized_text_sha256 for case in corpus}
     if markup_formats and (not local or snapshots is None):
         raise SetupError("--markup-formats reads the model's offsets: give it --detail and --snapshots")
     details_of: dict[str, dict[str, Any]] = {arm: {} for arm in ARMS}
@@ -391,7 +442,7 @@ def compare_reports(
             cell["roles"] = role_agreement([pair for pair in guesses if pair[0] == kind]) if local else None
 
     miss = None
-    if snapshots is not None:
+    if snapshots is not None and not frozen:
         rows = []
         for key in keys:
             case = cases[key[0]]
@@ -428,11 +479,13 @@ def compare_reports(
         "baseline_only": [list(key) for key in selection.baseline_only],
         "candidate_only": [list(key) for key in selection.candidate_only],
         "paired": paired,
+        "without_tool_cuts": _without_tool_cuts(reports, selection, cases),
         "underline_ratio": ratio,
         "by_type": by_type,
         "roles": roles,
         "card_types": {"cards": len(keys), "confirmed": sum(1 for key in keys if card_type[key].confirmed)},
         "extraction_miss": miss,
+        "extraction_miss_not_counted": snapshots is not None and frozen,
         "markup_formats": formats,
     }
 
@@ -493,6 +546,18 @@ def render(result: dict[str, Any]) -> str:
             f"{_number(cell['candidate_mean'])} | {_signed(cell['difference'])} | {_signed(cell['low'])} to "
             f"{_signed(cell['high'])} | {'yes' if cell['resolved'] else 'no'} |"
         )
+    figure = result["without_tool_cuts"]
+    if figure is not None:
+        left_out = _ids(figure["left_out"])
+        ours, theirs = figure["baseline_mean"], figure["candidate_mean"]
+        change = "n/a" if ours is None else _signed(theirs - ours)
+        cards = f"{figure['cards']} card{'' if figure['cards'] == 1 else 's'}"
+        lines += [
+            "",
+            f"For information only, read by no rule: held-out selection F1 without {left_out}, whose "
+            f"selection is a tool's own cut, is {_number(ours)} for the baseline and {_number(theirs)} for "
+            f"the candidate ({change}, {cards}).",
+        ]
     ratio = result["underline_ratio"]
     lines += [
         "",
@@ -550,6 +615,12 @@ def render(result: dict[str, Any]) -> str:
                         + " | ".join(str(confusion[kind].get(guess, 0)) for guess in guesses)
                         + " |"
                     )
+    if result["extraction_miss_not_counted"]:
+        lines += [
+            "",
+            "Extraction miss: not counted. These reports were scored on an earlier version of the golden "
+            "set, whose frozen files keep no coach's text.",
+        ]
     miss = result["extraction_miss"]
     if miss is not None:
         lines += [

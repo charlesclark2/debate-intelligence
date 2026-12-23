@@ -8,6 +8,13 @@ It is checked offline by `scripts/run_card_span_eval.py --as-recorded`. The pin
 answer. Measured on 2026-12-17 (v1-e09-t23, then v1-e09-t25), and on 2026-12-22 for
 v1-e09-t36's eight. **11 of the 31 reports reproduce; 20 are records**, for one or both of two reasons.
 
+**All 31 were scored on version 1 of the golden set.** The set has been at version 2 since v1-e09-t37
+(2026-12-22, [golden-set-versions.md](golden-set-versions.md)). `--as-recorded` reads the version a report was
+scored on, so the 11 replay against version 1's frozen files. All 11 were replayed that way on 2026-12-22 and
+reproduced. None is compared with a version 2 report, whose name holds `__golden-2`. No report was edited.
+`tests/evals/card_spans/test_golden_versions.py` fails if a committed report names a set or a split that is
+not listed.
+
 ## Reason 1: the markup repairs' schema (13 reports, v1-e09-t23)
 
 * **The schema is in the key.** A `model.repair` call carries the failed answer's whole JSON schema

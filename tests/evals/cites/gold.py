@@ -13,6 +13,11 @@ of 2026-12-15, Q2; the coach's C5). Each entry gives:
   an empty list when the team wrote no quals;
 * `note`, where the team cite did not settle a field, and `confirmed`.
 
+**The cite set stays on version 1 of the golden set** (:data:`CITE_GOLDEN_VERSION`; the PM's ruling Q9 A of
+2026-12-22, v1-e09-t37). A cite score reads the article's page and this file, and four of version 2's five
+repairs change neither; `ld-011` was retired for its card, not its page. So the cases are read from the
+frozen version 1, and new cite reports stay comparable with the committed ones.
+
 A team cite's cutter mark is never copied here. The file sits beside the card-span eval's
 `split.json` and `card_types.json` and works the same way: it names exactly the corpus's cases
 (:func:`check_covers`), and the two cases of one card carry the same entry (:func:`check_cards`).
@@ -29,6 +34,7 @@ from pathlib import Path
 from typing import Any, Final
 
 __all__ = [
+    "CITE_GOLDEN_VERSION",
     "GOLD_FILE",
     "GOLD_FORMAT",
     "CiteGold",
@@ -40,6 +46,8 @@ __all__ = [
 
 GOLD_FILE: Final = Path(__file__).resolve().parent / "cite_gold.json"
 GOLD_FORMAT: Final = "cite-gold/1"
+CITE_GOLDEN_VERSION: Final = 1
+"""The version of the golden set whose cases the gold names (`card_spans/golden_set.py`)."""
 _DATE: Final = re.compile(r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?")
 _KEYS: Final = frozenset(
     {

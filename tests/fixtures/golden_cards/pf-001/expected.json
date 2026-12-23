@@ -25,24 +25,6 @@
       "purpose": null
     },
     {
-      "start": 4625,
-      "end": 4630,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 4947,
-      "end": 4958,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 5018,
-      "end": 5035,
-      "style": "underline",
-      "purpose": null
-    },
-    {
       "start": 5091,
       "end": 5345,
       "style": "highlight",
@@ -55,44 +37,14 @@
       "purpose": null
     },
     {
-      "start": 5692,
-      "end": 5703,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 5742,
-      "end": 5750,
-      "style": "underline",
-      "purpose": null
-    },
-    {
       "start": 5787,
       "end": 5910,
       "style": "underline",
       "purpose": null
     },
     {
-      "start": 5922,
-      "end": 5930,
-      "style": "underline",
-      "purpose": null
-    },
-    {
       "start": 6208,
       "end": 6290,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 6332,
-      "end": 6339,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 6358,
-      "end": 6369,
       "style": "underline",
       "purpose": null
     },

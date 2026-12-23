@@ -21,10 +21,25 @@ PyYAML and nothing of the workspace, so the job installs nothing else.
 * each event's macro on `all` at or above its floor.
 Without a baseline (a first promotion), only the absolute rules gate and the table says so.
 
+**The golden set's versions** (v1-e09-t37, the PM's rulings of 2026-12-22). A repaired card changes every
+score taken from it, so a report names the set it was scored on (`run.golden_set`; none is version 1), and
+`tests/evals/card_spans/golden_sets/versions.json` lists each version and which is current.
+* No report is compared with one of another version or split, here or in `compare`.
+* A candidate must be scored on the head's current version and split file. A missing versions file, a
+  current version it does not list or a digest no version has is a refusal, never a pass.
+* **A baseline-only promotion** is how main's baseline moves to a new version. The promotion changes the
+  report `config/promoted.yaml` names and nothing else of card selection, and the new report must be one of
+  exactly what main promotes, over every card, with none refused and no unsupported text. Nothing is
+  compared with the old baseline. A card change in the same promotion fails.
+* **Floors** (`event_floors`) are of the version they were taken from: `golden_set_version`, none meaning
+  version 1. Another version's are shown and never applied, and a card change waits until floors for the
+  current version are on main. New floors carry the PM's ruling, by name and date (`ruled`).
+
 **gate** is the `prompt-promotion` job (`.github/workflows/prompt-promotion.yml`). It reads the head
 and main through git, and the head's changed paths from `git diff main...head`.
 * Nothing under `prompts/`, the routing files, `config/promoted.yaml`,
-  `config/eval_thresholds.yaml` or the committed reports changed: it passes, saying so.
+  `config/eval_thresholds.yaml`, the committed reports, the golden set's versions or its split file
+  changed: it passes, saying so.
 * The head's `config/promoted.yaml` must agree with the head's prod routing file and lock.
 * A task class with no golden evaluation is "gated by name only": each change to its model or pins
   is named in the summary and passes.
@@ -57,7 +72,8 @@ import json
 import subprocess
 import sys
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import date
 from pathlib import Path
 from typing import Any, Final, Protocol
 
@@ -68,6 +84,8 @@ THRESHOLDS_FILE: Final = "config/eval_thresholds.yaml"
 LOCK_FILE: Final = "prompts/prompts.lock.json"
 PROD_ROUTING_FILE: Final = "config/model_routing.prod.yaml"
 SPLIT_FILE: Final = "tests/evals/card_spans/split.json"
+GOLDEN_SETS_FILE: Final = "tests/evals/card_spans/golden_sets/versions.json"
+GOLDEN_SETS_FORMAT: Final = "card-span-golden-sets/1"
 REPORTS_DIR: Final = "tests/evals/baselines/card_spans"
 RELEVANT_PATHS: Final = (
     "prompts/",
@@ -75,6 +93,8 @@ RELEVANT_PATHS: Final = (
     PROMOTED_FILE,
     THRESHOLDS_FILE,
     f"{REPORTS_DIR}/",
+    GOLDEN_SETS_FILE,
+    SPLIT_FILE,
 )
 """A change under any of these makes the gate look; anything else passes it trivially."""
 CARD_PROMPT_PATHS: Final = "prompts/card/"
@@ -87,6 +107,16 @@ REPAIR_PROMPT: Final = "model.repair"
 REPORT_FORMAT: Final = "card-span-eval-report/1"
 ROUTE_FIELDS: Final = ("model_id", "max_tokens", "temperature", "effort")
 """The route fields a report must match; provider, profile, region, timeout and the route's name do not."""
+REPORTED_ROUTE_FIELDS: Final = (
+    "provider",
+    "model_id",
+    "inference_profile",
+    "region",
+    "max_tokens",
+    "temperature",
+    "effort",
+)
+"""Everything a report records of a route: what a baseline-only promotion holds equal to main's."""
 RECORDED_ROUTE_FIELDS: Final = ("provider", "model_id", "max_tokens", "effort")
 """What config/promoted.yaml records of a prompt's own route, each of which must equal prod's."""
 SPLITS: Final = ("all", "dev", "held-out")
@@ -190,6 +220,98 @@ def changed_paths(root: Path, main_ref: str, head_ref: str) -> list[str]:
 
 
 # --------------------------------------------------------------------------------------------------
+# The golden set's versions
+# --------------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class GoldenSets:
+    """`versions.json`: each version of the golden set, its two digests, and which one is current."""
+
+    current: int
+    golden_sets: Mapping[int, str]
+    split_digests: Mapping[int, str]
+
+    def version_of(self, report: Mapping[str, Any]) -> int | None:
+        """The version `report` was scored on: version 1 when it names no set, None when no version has
+        the set it names."""
+        named = (report.get("run") or {}).get("golden_set")
+        if named is None:
+            return 1
+        return next((version for version, digest in self.golden_sets.items() if digest == named), None)
+
+    def problem_of(self, report: Mapping[str, Any], path: object) -> str | None:
+        """Why `report` cannot be placed: a set no version has, or its version's set with another split."""
+        run = report.get("run") or {}
+        version = self.version_of(report)
+        if version is None:
+            return (
+                f"`{path}` was scored on the golden set {str(run.get('golden_set'))[:12]}, which no "
+                f"version in {GOLDEN_SETS_FILE} has"
+            )
+        if run.get("split_digest") != self.split_digests[version]:
+            return f"`{path}` was scored on version {version} of the golden set with another split file"
+        return None
+
+
+def parse_golden_sets(text: str) -> GoldenSets:
+    """`versions.json` read strictly; an `InputError` for anything that does not settle which set is which."""
+
+    def refuse(why: str) -> InputError:
+        return InputError(f"{GOLDEN_SETS_FILE}: {why}")
+
+    try:
+        document = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise refuse(f"not valid JSON: {error}") from error
+    if not isinstance(document, dict) or document.get("format") != GOLDEN_SETS_FORMAT:  # pyright: ignore[reportUnknownMemberType]
+        raise refuse(f"its format is not {GOLDEN_SETS_FORMAT}")
+    listed: Any = document.get("versions")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    current: Any = document.get("current")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    if not isinstance(listed, dict) or not listed:
+        raise refuse("it lists no version")
+    digests: dict[str, dict[int, str]] = {"golden_set": {}, "split_digest": {}}
+    for number in range(1, len(listed) + 1):  # pyright: ignore[reportUnknownArgumentType]
+        entry: Any = listed.get(str(number))  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        for name, values in digests.items():
+            digest = entry.get(name) if isinstance(entry, dict) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+            if not isinstance(digest, str) or len(digest) != 64:
+                raise refuse(f"version {number} has no {name}")
+            values[number] = digest
+    if isinstance(current, bool) or current not in digests["golden_set"]:
+        raise refuse(f"its current version is version {current}, which it does not list")
+    if len(set(digests["golden_set"].values())) != len(listed):  # pyright: ignore[reportUnknownArgumentType]
+        raise refuse("two versions have one digest")
+    return GoldenSets(int(current), digests["golden_set"], digests["split_digest"])
+
+
+def _golden_sets(head: Tree, main: Tree) -> GoldenSets:
+    """The head's versions, refused unless its split file is the current one's and no version main lists has
+    changed (v1-e09-t37, the PM's ruling Q2 A: the gate fails closed)."""
+    text = _text(head, GOLDEN_SETS_FILE)
+    if text is None:
+        raise InputError(f"{GOLDEN_SETS_FILE} is missing")
+    sets = parse_golden_sets(text)
+    split = head.read(SPLIT_FILE)
+    if split is None:
+        raise InputError(f"{SPLIT_FILE} is missing")
+    if hashlib.sha256(split).hexdigest() != sets.split_digests[sets.current]:
+        raise InputError(f"{SPLIT_FILE} is not that of version {sets.current}, current in {GOLDEN_SETS_FILE}")
+    at_main = _text(main, GOLDEN_SETS_FILE)
+    before = None if at_main is None else parse_golden_sets(at_main)
+    for version, digest in (before.golden_sets if before is not None else {}).items():
+        assert before is not None
+        if (digest, before.split_digests[version]) != (
+            sets.golden_sets.get(version),
+            sets.split_digests.get(version),
+        ):
+            raise InputError(
+                f"{GOLDEN_SETS_FILE} changes version {version}, which main lists: add a new version"
+            )
+    return sets
+
+
+# --------------------------------------------------------------------------------------------------
 # Thresholds
 # --------------------------------------------------------------------------------------------------
 
@@ -206,6 +328,10 @@ class Thresholds:
     floors_split: str = "all"
     floors_aggregate: str = "macro"
     floors: Mapping[str, Mapping[str, float]] = field(default_factory=dict[str, Mapping[str, float]])
+    floors_version: int = 1
+    """The version of the golden set the floors were taken from; none in the file is version 1."""
+    floors_ruled: tuple[str, date] | None = None
+    """Who ruled on the floors, and when; none for the floors of 2026-12-03, version 1's."""
 
 
 def parse_thresholds(text: str, *, source: str = THRESHOLDS_FILE) -> Thresholds:
@@ -230,7 +356,21 @@ def _thresholds(document: Any) -> Thresholds:
     regression = spans["non_regression"]
     _keys(regression, {"split", "aggregate", "max_drop"}, "non_regression")
     floors = spans["event_floors"]
-    _keys(floors, {"split", "aggregate", "floors"}, "event_floors")
+    _keys(
+        floors,
+        {"split", "aggregate", "floors"},
+        "event_floors",
+        optional={"golden_set_version", "ruled"},
+    )
+    version = floors.get("golden_set_version", 1)
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise ValueError(f"event_floors.golden_set_version must be a version's number, not {version!r}")
+    ruled = _ruling(floors["ruled"]) if "ruled" in floors else None
+    if version > 1 and ruled is None:
+        raise ValueError(
+            f"event_floors are for version {version} of the golden set and are not ruled: new floors carry "
+            "the PM's ruling, ruled: {by: <who>, date: <YYYY-MM-DD>}"
+        )
     rate = _number(spans["unsupported_text_rate"], "unsupported_text_rate")
     if not isinstance(spans["refused_may_not_rise"], bool):
         raise ValueError("refused_may_not_rise must be true or false")
@@ -249,13 +389,32 @@ def _thresholds(document: Any) -> Thresholds:
             str(event): _metric_numbers(values, f"event_floors.floors.{event}")
             for event, values in floors["floors"].items()
         },
+        floors_version=version,
+        floors_ruled=ruled,
     )
 
 
-def _keys(value: Any, wanted: set[str], where: str) -> None:
+def _ruling(value: Any) -> tuple[str, date]:
+    """`ruled`: who ruled on the floors and the day (v1-e09-t37, the PM's ruling Q8 A)."""
+    where = "event_floors.ruled"
+    _keys(value, {"by", "date"}, where)
+    by, on = value["by"], value["date"]
+    if not isinstance(by, str) or not by.strip():
+        raise ValueError(f"{where}.by must name who ruled")
+    if isinstance(on, str):
+        try:
+            on = date.fromisoformat(on)
+        except ValueError as error:
+            raise ValueError(f"{where}.date must be a date, not {on!r}") from error
+    if type(on) is not date:
+        raise ValueError(f"{where}.date must be a date, not {on!r}")
+    return by.strip(), on
+
+
+def _keys(value: Any, wanted: set[str], where: str, optional: Collection[str] = ()) -> None:
     if not isinstance(value, dict):
         raise ValueError(f"{where} must be a mapping")
-    keys = set(value)
+    keys = set(value) - set(optional)
     if keys != wanted:
         unknown, missing = sorted(map(str, keys - wanted)), sorted(wanted - keys)
         raise ValueError(f"{where}: unknown keys {unknown}, missing keys {missing}")
@@ -331,9 +490,16 @@ def _events(report: Mapping[str, Any] | None, split: str) -> list[str]:
 
 
 def compare(
-    baseline: Mapping[str, Any] | None, candidate: Mapping[str, Any], thresholds: Thresholds
+    baseline: Mapping[str, Any] | None,
+    candidate: Mapping[str, Any],
+    thresholds: Thresholds,
+    *,
+    golden_version: int = 1,
 ) -> Comparison:
-    """The candidate against the baseline (None for a first promotion) under `thresholds`."""
+    """The candidate against the baseline (None for a first promotion) under `thresholds`.
+
+    Both were scored on `golden_version`: the caller refuses two versions before it calls this. Floors taken
+    from another version are shown and not applied."""
     gated: list[Row] = []
     problems: list[str] = []
     notes: list[str] = []
@@ -427,6 +593,10 @@ def compare(
             now = _value(candidate, "aggregates", split, "by_event", event, kind, metric)
             before = _value(baseline, "aggregates", split, "by_event", event, kind, metric)
             passed = now is not None and now >= floor - TOLERANCE
+            if thresholds.floors_version != golden_version:
+                rule = f"floor {floor:.2f} ({kind}), version {thresholds.floors_version}'s: not applied"
+                gated.append(Row(metric, split, event, before, now, rule))
+                continue
             gate(
                 Row(metric, split, event, before, now, f"floor {floor:.2f} ({kind})", passed),
                 f"{event}'s {metric} on {split} ({kind}) is {_shown(now)}, under its floor of {floor:.2f}",
@@ -532,13 +702,15 @@ def match_problems(
     lock: Mapping[tuple[str, str], str],
     route: Mapping[str, Any],
     split_digest: str,
+    golden_sets: GoldenSets,
     prompt_routes: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[str]:
     """Every way `report` fails to measure the promoted state; empty when it matches.
 
     `pins` is the card class's pinned versions, `lock` each released version's body digest, `route`
-    prod's complex_reasoning fields, `split_digest` the SHA-256 of `split.json`, and `prompt_routes`
-    prod's routes of single prompts (none by default). The route's name, provider, profile and region
+    prod's complex_reasoning fields, `split_digest` the SHA-256 of `split.json`, `golden_sets` the head's
+    versions of the golden set, whose current one the report must be scored on, and `prompt_routes` prod's
+    routes of single prompts (none by default). The route's name, provider, profile and region
     are ignored, so a recording on another route with the same model matches.
 
     A card prompt's own route must be in both the report and prod or in neither, with the same
@@ -559,6 +731,16 @@ def match_problems(
         problems.append(f"run.split is {run.get('split')!r}: the gate needs a report of split all")
     if run.get("split_digest") != split_digest:
         problems.append(f"run.split_digest is {run.get('split_digest')!r}, not split.json's {split_digest}")
+    version = golden_sets.version_of(report)
+    if version != golden_sets.current:
+        named = (
+            f"version {version}'s"
+            if version is not None
+            else f"{str(run.get('golden_set'))[:12]}, which no version has"
+        )
+        problems.append(
+            f"run.golden_set is {named}, not version {golden_sets.current}'s, the head's current one"
+        )
     prompts: dict[str, Mapping[str, Any]] = {}
     for prompt in report.get("prompts") or []:
         prompts[str(prompt.get("prompt_id"))] = prompt
@@ -704,6 +886,31 @@ class _State:
         """The class the manifest pins `prompt_id` under, or None."""
         classes = (self.manifest or {}).get("task_classes") or {}
         return next((str(name) for name in classes if prompt_id in self.pins(str(name))), None)
+
+
+def _reported_route(route: Mapping[str, Any] | None) -> dict[str, Any]:
+    """`route` as REPORTED_ROUTE_FIELDS."""
+    return {name: (route or {}).get(name) for name in REPORTED_ROUTE_FIELDS}
+
+
+def _card_changes(main: _State, head: _State) -> list[str]:
+    """What of card selection differs between main and the head but the report named: its pins and their
+    bodies, the repair prompt's among them, and every field of its routes that a report records."""
+    old, new = main.pins(CARD_CLASS), head.pins(CARD_CLASS)
+    changes: list[str] = []
+    for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT):
+        before, after = old.get(prompt_id), new.get(prompt_id)
+        if before != after:
+            changes.append(f"{prompt_id} {before} → {after}")
+        elif main.lock.get((prompt_id, str(before))) != head.lock.get((prompt_id, str(after))):
+            changes.append(f"{prompt_id} {before}'s body")
+        if _reported_route(main.prompt_routes.get(prompt_id)) != _reported_route(
+            head.prompt_routes.get(prompt_id)
+        ):
+            changes.append(f"{prompt_id}'s own route")
+    if _reported_route(main.routes.get(CARD_CLASS)) != _reported_route(head.routes.get(CARD_CLASS)):
+        changes.append(f"{CARD_CLASS}'s route")
+    return changes
 
 
 def _text(tree: Tree, path: str) -> str | None:
@@ -951,6 +1158,7 @@ def run_gate(*, head: Tree, main: Tree, changed_paths: Sequence[str], labels: Co
 
 
 def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str]) -> GateResult:
+    golden_sets = _golden_sets(head_tree, main_tree)
     head = _state(head_tree, require_manifest=True)
     main = _state(main_tree, require_manifest=False)
     problems = _consistency(head)
@@ -999,6 +1207,13 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
         thresholds = parse_thresholds(thresholds_text)
     except ValueError as error:
         raise InputError(str(error)) from error
+    if thresholds.floors_version not in golden_sets.golden_sets:
+        raise InputError(
+            f"{THRESHOLDS_FILE}: its floors are for version {thresholds.floors_version} of the golden set, "
+            f"which {GOLDEN_SETS_FILE} does not list"
+        )
+    if thresholds_changed:
+        problems.extend(_new_floors_problems(head.thresholds_text, thresholds, golden_sets))
     if main.thresholds_text is None:
         sections.append(f"main has no `{THRESHOLDS_FILE}`; the head's thresholds are introduced and used.")
     else:
@@ -1013,8 +1228,11 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
     )
     if not card_changed:
         sections.append("Card selection's promoted state is unchanged: nothing to compare.")
+        sections += _baseline_version_note(main_tree, main, golden_sets)
     else:
-        sections.append(_card_section(head_tree, main_tree, head, main, thresholds, repair_changed, problems))
+        sections.append(
+            _card_section(head_tree, main_tree, head, main, thresholds, golden_sets, repair_changed, problems)
+        )
 
     passed = not problems
     lines = [f"### Prompt promotion: {'pass' if passed else 'FAIL'}", ""]
@@ -1024,12 +1242,129 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
     return GateResult(passed, "\n".join(lines))
 
 
+def _new_floors_problems(text: str | None, at_main: Thresholds, golden_sets: GoldenSets) -> list[str]:
+    """Why the head's changed thresholds may not become main's: new floors carry the PM's ruling, by name and
+    date, and it is not the ruling of the floors they replace (v1-e09-t37, the PM's ruling Q8 A)."""
+    if text is None:
+        return []
+    try:
+        head = parse_thresholds(text)
+    except ValueError as error:
+        return [str(error)]
+    if head.floors_version not in golden_sets.golden_sets:
+        return [
+            f"{THRESHOLDS_FILE}: its new floors are for version {head.floors_version} of the golden set, "
+            f"which {GOLDEN_SETS_FILE} does not list"
+        ]
+    moved = (head.floors, head.floors_version, head.floors_split, head.floors_aggregate) != (
+        at_main.floors,
+        at_main.floors_version,
+        at_main.floors_split,
+        at_main.floors_aggregate,
+    )
+    if moved and (head.floors_ruled is None or head.floors_ruled == at_main.floors_ruled):
+        return [
+            f"{THRESHOLDS_FILE} changes event_floors with no new ruling: give the PM's under "
+            "event_floors.ruled, {by: <who>, date: <YYYY-MM-DD>}"
+        ]
+    return []
+
+
+def _baseline_version_note(main_tree: Tree, main: _State, golden_sets: GoldenSets) -> list[str]:
+    """For a promotion that changes no card: that main's baseline is of an older version, when it is."""
+    path = main.report_path()
+    baseline = _json(main_tree, path) if path else None
+    version = golden_sets.version_of(baseline) if isinstance(baseline, Mapping) else golden_sets.current  # pyright: ignore[reportUnknownArgumentType]
+    if version == golden_sets.current:
+        return []
+    named = "a set no version has" if version is None else f"version {version}"
+    return [
+        f"main's baseline is of {named} of the golden set, and the head's set is version "
+        f"{golden_sets.current}. No card change can be promoted until a baseline-only promotion moves it "
+        "(docs/runbooks/prompt-promotion.md)."
+    ]
+
+
+def _baseline_only_problems(
+    report: Mapping[str, Any], main: _State, split: bytes, thresholds: Thresholds
+) -> list[str]:
+    """What `match_problems` leaves out and a baseline-only promotion does not: the routes field for field,
+    the repair prompt recorded, and every card of the set scored (v1-e09-t37, the PM's ruling Q6 A)."""
+    problems: list[str] = []
+    routes = [("route", report.get("route"), main.routes.get(CARD_CLASS))]
+    recorded = report.get("prompt_routes") or {}
+    routes += [
+        (f"prompt_routes.{prompt_id}", recorded.get(prompt_id), main.prompt_routes.get(prompt_id))
+        for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT)
+        if prompt_id in recorded and prompt_id in main.prompt_routes
+    ]
+    for where, in_report, at_main in routes:
+        ours, theirs = _reported_route(in_report), _reported_route(at_main)
+        problems += [
+            f"{where}.{name} is {ours[name]!r} in the report, and main's is {theirs[name]!r}"
+            for name in REPORTED_ROUTE_FIELDS
+            if ours[name] != theirs[name] and name not in ROUTE_FIELDS
+        ]
+    if not _records_repair(report):
+        problems.append(f"it does not record {REPAIR_PROMPT}")
+    try:
+        cases = set(map(str, json.loads(split)["cases"]))
+    except (ValueError, KeyError, TypeError) as error:
+        raise InputError(f"{SPLIT_FILE} names no cases: {error!r}") from error
+    rows = report.get("cards") or []
+    scored = [str(case_id) for row in rows for case_id in row.get("case_ids") or []]
+    for what, case_ids in (
+        ("does not score", cases - set(scored)),
+        ("scores cases the split file does not name:", set(scored) - cases),
+        ("scores more than once:", {case_id for case_id in scored if scored.count(case_id) > 1}),
+        ("has a refused card:", {str(row["case_ids"][0]) for row in rows if row.get("refused")}),
+        ("has unsupported text on", {str(row["case_ids"][0]) for row in rows if row.get("unsupported")}),
+    ):
+        if case_ids:
+            problems.append(f"it {what} {', '.join(sorted(case_ids))}")
+    refused = _value(report, "aggregates", "all", "overall", "refused")
+    if refused != 0:
+        problems.append(f"its refused cards on all are {refused}, not 0")
+    problems += compare(None, report, replace(thresholds, floors={})).problems
+    return problems
+
+
+def _baseline_only_section(
+    report: Mapping[str, Any],
+    paths: tuple[str | None, str | None],
+    versions: tuple[int | None, int],
+    floors: int,
+) -> list[str]:
+    """What the summary says of a baseline that moved: from which report to which, why, and its figures."""
+    old, new = paths
+    before = "a set no version has" if versions[0] is None else f"version {versions[0]}"
+    shown = compare(None, report, Thresholds(), golden_version=versions[1])
+    note = (
+        "No old figure is shown: the two reports were scored on different cards, so they are not compared."
+        + (
+            ""
+            if floors == versions[1]
+            else f" main's floors are version {floors}'s, so none is applied; a card change waits for floors "
+            f"of version {versions[1]}."
+        )
+    )
+    return [
+        f"A baseline-only promotion: main's baseline moves from `{old}`, scored on {before} of the golden "
+        f"set, to `{new}`, on version {versions[1]}, because the golden set has a new version. main and the "
+        "head promote the same card pins, routes, providers, efforts and repair prompt, and the new report "
+        "scores every card with none refused.",
+        "",
+        render_comparison(replace(shown, notes=[note])),
+    ]
+
+
 def _card_section(
     head_tree: Tree,
     main_tree: Tree,
     head: _State,
     main: _State,
     thresholds: Thresholds,
+    golden_sets: GoldenSets,
     repair_changed: bool,
     problems: list[str],
 ) -> str:
@@ -1059,6 +1394,7 @@ def _card_section(
             lock=head.lock,
             route=route,
             split_digest=digest,
+            golden_sets=golden_sets,
             prompt_routes=head.prompt_routes,
         )
 
@@ -1091,6 +1427,7 @@ def _card_section(
             return "\n".join(lines)
         lines.append(f"{REPAIR_PROMPT} is unchecked for this report: it does not record the repair prompt.")
 
+    current = golden_sets.current
     if main.manifest is None:
         lines.append(
             "main has no promoted state (no config/promoted.yaml): this promotion sets the baseline."
@@ -1102,14 +1439,40 @@ def _card_section(
         if baseline is None:
             problems.append(f"main's baseline report `{baseline_path}` cannot be read from main")
             return "\n".join(lines)
-        if (baseline.get("run") or {}).get("split_digest") != digest:
+        version = golden_sets.version_of(baseline)
+        misplaced = golden_sets.problem_of(baseline, baseline_path)
+        if misplaced is not None:
+            problems.append(f"main's baseline cannot be compared with: {misplaced}")
+            return "\n".join(lines)
+        if version != current:
+            changes = _card_changes(main, head)
+            if not changes:
+                found = _baseline_only_problems(candidate, main, split, thresholds)
+                if found:
+                    problems.append(
+                        f"`{path}` cannot be main's new baseline in a baseline-only promotion: "
+                        + "; ".join(found)
+                    )
+                else:
+                    lines += _baseline_only_section(
+                        candidate, (baseline_path, path), (version, current), thresholds.floors_version
+                    )
+                return "\n".join(lines)
             problems.append(
-                f"the candidate is measured on another split file than main's baseline `{baseline_path}`; "
-                "replay the baseline on this split first"
+                f"main's baseline `{baseline_path}` was scored on version {version} of the golden set and "
+                f"`{path}` on version {current}, so they are not compared. Move the baseline first, in a "
+                "baseline-only promotion, which carries no card change (docs/runbooks/prompt-promotion.md); "
+                f"this one changes {', '.join(changes)}"
             )
             return "\n".join(lines)
         lines.append(f"Baseline: `{baseline_path}`, read from main.")
-    comparison = compare(baseline, candidate, thresholds)
+    if thresholds.floors_version != current:
+        problems.append(
+            f"main's floors were taken from version {thresholds.floors_version} of the golden set, and this "
+            f"candidate is scored on version {current}: a card change waits until floors for version "
+            f"{current}, with the PM's ruling, are on main ({THRESHOLDS_FILE})"
+        )
+    comparison = compare(baseline, candidate, thresholds, golden_version=current)
     problems.extend(comparison.problems)
     lines.append("")
     lines.append(render_comparison(comparison))
@@ -1119,7 +1482,7 @@ def _card_section(
             f"`{path}`'s alone):\n"
         )
         for other, report in others.items():
-            failed = compare(baseline, report, thresholds).problems
+            failed = compare(baseline, report, thresholds, golden_version=current).problems
             if repair_changed and not _records_repair(report):
                 failed = [f"it does not record {REPAIR_PROMPT}, which changed", *failed]
             lines.append(f"* `{other}`: " + (f"fail ({'; '.join(failed)})" if failed else "pass"))
@@ -1174,6 +1537,7 @@ def build_parser() -> argparse.ArgumentParser:
     compare_command.add_argument("--baseline", type=Path, required=True)
     compare_command.add_argument("--candidate", type=Path, required=True)
     compare_command.add_argument("--thresholds", type=Path, default=Path(THRESHOLDS_FILE))
+    compare_command.add_argument("--golden-sets", type=Path, default=Path(GOLDEN_SETS_FILE))
     gate_command = commands.add_parser("gate", help="the prompt-promotion job")
     gate_command.add_argument("--repository", type=Path, default=Path())
     gate_command.add_argument("--main-ref", required=True)
@@ -1209,7 +1573,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = build_parser().parse_args(argv)
     try:
         if arguments.command == "compare":
-            comparison = _compare_files(arguments.baseline, arguments.candidate, arguments.thresholds)
+            comparison = _compare_files(
+                arguments.baseline, arguments.candidate, arguments.thresholds, arguments.golden_sets
+            )
             print(render_comparison(comparison), end="")
             return 0 if comparison.passed else 1
         root = arguments.repository.resolve()
@@ -1227,7 +1593,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0 if result.passed else 1
 
 
-def _compare_files(baseline: Path, candidate: Path, thresholds: Path) -> Comparison:
+def _compare_files(baseline: Path, candidate: Path, thresholds: Path, golden_sets: Path) -> Comparison:
     def load(path: Path) -> Any:
         try:
             return json.loads(path.read_text(encoding="utf-8"))
@@ -1238,7 +1604,22 @@ def _compare_files(baseline: Path, candidate: Path, thresholds: Path) -> Compari
         rules = parse_thresholds(thresholds.read_text(encoding="utf-8"), source=str(thresholds))
     except (OSError, ValueError) as error:
         raise InputError(str(error)) from error
-    return compare(load(baseline), load(candidate), rules)
+    try:
+        sets = parse_golden_sets(golden_sets.read_text(encoding="utf-8"))
+    except OSError as error:
+        raise InputError(f"{golden_sets}: {error}") from error
+    reports = {baseline: load(baseline), candidate: load(candidate)}
+    for path, report in reports.items():
+        misplaced = sets.problem_of(report, path)
+        if misplaced is not None:
+            raise InputError(misplaced)
+    ours, theirs = (sets.version_of(reports[path]) for path in (baseline, candidate))
+    if theirs is None or ours != theirs:
+        raise InputError(
+            f"`{baseline}` was scored on version {ours} of the golden set and `{candidate}` on version "
+            f"{theirs}, so they are not compared"
+        )
+    return compare(reports[baseline], reports[candidate], rules, golden_version=theirs)
 
 
 if __name__ == "__main__":

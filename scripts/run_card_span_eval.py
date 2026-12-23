@@ -118,8 +118,14 @@ asked of the model (`tests/evals/card_spans/reused_answers.py`). So a second arm
 own cuts, and after a golden card is repaired only that card is asked again. Every answer in the folder must
 be from this run's models and efforts. Given the recording's own root, it goes on with one that stopped.
 
-**The golden set.** Each report's run names the set it was scored on (`run.golden_set`, defined in
-`tests/evals/card_spans/golden_set.py`), card types included, and the comparison refuses reports of two sets.
+**The golden set, and its versions** (v1-e09-t37). Each report's run names the set it was scored on
+(`run.golden_set`, defined in `tests/evals/card_spans/golden_set.py`), card types included, and the
+comparison refuses reports of two sets. `golden_sets/versions.json` lists the versions. A run is scored on
+the current one, and stops when the committed cards, types or split are not what it lists: a changed card is
+a new version. A report on version 2 is named `<name>__golden-2`, before a sample's `__sample-<N>`; version
+1's names stand. `--as-recorded` reads the version its report was scored on, version 1 from its frozen
+files, and no replay writes over a report of another set. `--fixtures`, `--split-file` or `--card-types`
+given by hand are read as given.
 
 The local detail folder (`<detail>/<report stem>/`; `<report stem>__replayed/` for a record's
 replay) holds `detail.json`, the model's offsets, tags and rationales per card, and `lowest-f1/`, the
@@ -168,7 +174,15 @@ from tests.evals.card_spans.corpus import (  # noqa: E402
     outside_checkout,
     read_corpus,
 )
-from tests.evals.card_spans.golden_set import golden_set_digest  # noqa: E402
+from tests.evals.card_spans.golden_set import (  # noqa: E402
+    GoldenSetError,
+    GoldenSetFiles,
+    golden_set_digest,
+    golden_set_files_of,
+    golden_set_name,
+    golden_set_of,
+    golden_set_version,
+)
 from tests.evals.card_spans.report import (  # noqa: E402
     RunInfo,
     build_report,
@@ -537,6 +551,33 @@ def _versions_of(prompts: Sequence[Mapping[str, str]]) -> PromptVersions:
         markup=named["card.markup"],
         repair=named.get(REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION),
     )
+
+
+def _golden_files(arguments: argparse.Namespace) -> GoldenSetFiles | None:
+    """The files of the version the report named by `--as-recorded` was scored on, or None: for any other
+    run, and for one given its own fixtures, split or card types, which are read as given (v1-e09-t37)."""
+    committed = (FIXTURES_DIR, splits.SPLIT_FILE, CARD_TYPES_FILE)
+    given = (arguments.fixtures, arguments.split_file, arguments.card_types)
+    if arguments.as_recorded is None or given != committed:
+        return None
+    try:
+        return golden_set_files_of(json.loads(arguments.as_recorded.read_text(encoding="utf-8")))
+    except GoldenSetError as error:
+        raise SetupError(f"{arguments.as_recorded} does not replay from this checkout: {error}") from error
+
+
+def _check_listed(arguments: argparse.Namespace, golden_set: str, split_digest: str) -> None:
+    """Refuse the committed cards when `versions.json` does not list them with this split: a card, a type
+    or the split was changed, and a report would name a set nothing else knows (v1-e09-t37)."""
+    if arguments.fixtures != FIXTURES_DIR:
+        return
+    try:
+        golden_set_files_of({"run": {"golden_set": golden_set, "split_digest": split_digest}})
+    except GoldenSetError as error:
+        raise SetupError(
+            f"this run would name a golden set nothing else knows: {error}. A changed card, card type or "
+            "split is a new version: freeze the last one and list the new one in golden_sets/versions.json"
+        ) from error
 
 
 def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None:
@@ -1013,13 +1054,18 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     detail_root = outside_checkout(arguments.detail, "detail")
     cassettes = cassette_root / arguments.route
 
-    cases = read_corpus(arguments.fixtures)
+    files = _golden_files(arguments)
+    if files is not None:
+        arguments.split_file, arguments.card_types = files.split, files.card_types
+    cases = read_corpus(arguments.fixtures) if files is None else files.cases()
     assignments = splits.read_split(arguments.split_file)
     splits.check_covers(assignments, [case.case_id for case in cases])
     groups = select_groups(group_cases(cases), assignments, arguments.split)
     if not groups:
         raise SetupError(f"the {arguments.split} split holds no case")
     golden_set = golden_set_digest(cases, read_card_types(arguments.card_types))
+    split_digest = splits.split_digest(arguments.split_file)
+    _check_listed(arguments, golden_set, split_digest)
 
     registry = PromptRegistry.load(REPO_ROOT / "prompts")
     if as_recorded is not None:
@@ -1081,7 +1127,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     info = RunInfo(
         mode=arguments.model_mode,
         split=arguments.split,
-        split_digest=splits.split_digest(arguments.split_file),
+        split_digest=split_digest,
         route_name=arguments.route,
         route=route,
         prompts=prompts,
@@ -1098,7 +1144,9 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         markup_sentence_rule=markup_sentence_rule(versions.markup),
     )
     report = build_report([run.result for run in runs], info)
-    stem = report_stem(prompts, stem_model(route, prompt_routes), arguments.split)
+    stem = report_stem(
+        prompts, stem_model(route, prompt_routes), arguments.split, golden_set_version(golden_set)
+    )
     if arguments.sample is not None:
         stem = f"{stem}{SAMPLE_SUFFIX}{arguments.sample}"
     detail = detail_root / stem
@@ -1150,11 +1198,14 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         print(f"{stem}: this replay reproduces {arguments.as_recorded}")
     elif not recording:
         existing = arguments.reports / f"{stem}.json"
-        existing_revision = (
-            (json.loads(existing.read_text(encoding="utf-8")).get("run") or {}).get("markup_snap_and_merge")
-            if existing.is_file()
-            else revision
-        )
+        standing = json.loads(existing.read_text(encoding="utf-8")) if existing.is_file() else report
+        if golden_set_of(standing) != golden_set:
+            print(
+                f"{stem}: {existing} was scored on {golden_set_name(golden_set_of(standing))} of the golden "
+                f"set, and this run on {golden_set_name(golden_set)}: no report written"
+            )
+            return 2
+        existing_revision = (standing.get("run") or {}).get("markup_snap_and_merge")
         if existing_revision != revision:
             print(
                 f"{stem}: {existing} is a record cut with {_snap_and_merge(existing_revision)}, and "

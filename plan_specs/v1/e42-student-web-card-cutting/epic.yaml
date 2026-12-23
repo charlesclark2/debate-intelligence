@@ -35,6 +35,8 @@ spec:
     after a promotion that follows v1-e09-t30 (Q6). t07, split from t02, comes before it.
     (PM ruling 2026-12-22, Q1 of v1-e42-t02's proposal.) t08, also split from t02, is the worker in
     AWS and comes after it. t03 waits for both.
+    (PM ruling 2026-12-23, Q1 of v1-e42-t03's proposal.) t09, split from t03, is the coach's
+    commands, their permissions and the budget split. t04 waits for both.
   priority: 2
   constraints:
     majorVersion: v1
@@ -210,6 +212,28 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t03-spend-caps-and-rate-limits
+    # PM ruling, 2026-12-23 (Q1 of v1-e42-t03's proposal): the commands, permissions and budgets, split
+    # from t03.
+    - id: t09
+      kind: Task
+      name: 'The coach''s cutting commands, their permissions, and the budget the web''s share comes out of'
+      description: >-
+        The coach's commands, their permissions and the budget split.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml
+        goalRef: v1-e42-t09-the-coachs-cutting-commands
+      dependsOn:
+      - t03
+      - t08
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t09-the-coachs-cutting-commands reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t09-the-coachs-cutting-commands
     - id: ext-v1-e09-t17-card-type-guidance-oracle-experiment
       kind: External
       name: 'Prerequisite from E09: Cutting guidance chosen by card type is tested with the coach''s labels before it is wired to --need'
@@ -229,6 +253,7 @@ spec:
       dependsOn:
       - t02
       - t03
+      - t09
       - ext-v1-e09-t17-card-type-guidance-oracle-experiment
       acceptanceCriteria:
       - type: command_succeeds

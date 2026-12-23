@@ -70,6 +70,10 @@ spec:
     - kind: TaskRef
       name: v1-e42-t03-spend-caps-and-rate-limits
       relation: dependsOn
+    # PM ruling, 2026-12-23 (Q1 of v1-e42-t03's proposal).
+    - kind: TaskRef
+      name: v1-e42-t09-the-coachs-cutting-commands
+      relation: dependsOn
     - kind: TaskRef
       name: v1-e09-t17-card-type-guidance-oracle-experiment
       relation: dependsOn

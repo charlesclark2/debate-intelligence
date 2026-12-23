@@ -78,15 +78,41 @@ $ debate-research --version --json | jq .data
 
 A stable release `vX.Y.Z` is the build the team uses. It is published by
 `.github/workflows/release.yml` when its tag is pushed on `main`, and only for the merge commit of
-a validated dev → main promotion (v1-e09-t06). Install it the same way, by its tag:
+a validated dev → main promotion (v1-e09-t06). Its number is a product number: the minor number goes
+up by one at each stable release, whatever the plan's release labels say.
+
+### Install a stable release beside a dev build
+
+Run from a checkout of the tag. The stable build gets its own folders and its own command, so the dev
+build that `debate-research` runs, and the launchd plist that names it, stay as they are:
 
 ```console
-$ scripts/install_channel.sh v1.1.0
-$ debate-research --version
+$ env UV_TOOL_DIR="$HOME/.local/share/debate-research/stable/tools" UV_TOOL_BIN_DIR="$HOME/.local/share/debate-research/stable/bin" scripts/install_channel.sh v1.1.0
+$ ln -sfn "$HOME/.local/share/debate-research/stable/bin/debate-research" "$HOME/.local/bin/debate-research-stable"
 ```
 
-`--version` names the tag's version, channel `stable` and environment `prod`. The script is the
-one-line install. It verifies the release's `SHA256SUMS` before installing anything, installs both
+The script warns that `debate-research` on the PATH is another build, which is the point. A plain
+`scripts/install_channel.sh v1.1.0`, without the two variables, replaces the dev build instead.
+
+**Which build does a command run?** Ask it:
+
+```console
+$ debate-research --version
+$ debate-research-stable --version
+```
+
+The stable one names the tag's version, channel `stable` and environment `prod`. `DEBATE_ENV=prod
+debate-research` is still the dev build, only with prod's settings and data. To remove the stable
+build, delete `~/.local/share/debate-research/stable` and `~/.local/bin/debate-research-stable`.
+
+**Do not publish prod's search index with `v1.1.0` until prod's search function has been redeployed from
+the promoted `main`** (`scripts/tub_deploy.sh prod`). This build writes index format 5. The function
+deployed from the promotion of 2026-12-18 reads formats 1 to 3, so it could not read the new index. The
+same holds for a weekly run image built from this release.
+
+### What the installer checks
+
+The script is the one-line install. It verifies the release's `SHA256SUMS` before installing anything, installs both
 wheels by their file URLs, so no package index can supply either name, and holds uv to the Python
 `debate_core` declares. Plain `uv tool install` of the two downloaded wheels also works, from a
 checkout of the tag, but checks none of that; it reads the Python from `debate_core`'s pyproject,

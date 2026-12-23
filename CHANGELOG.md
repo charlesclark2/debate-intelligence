@@ -7,41 +7,65 @@ reports in [`docs/session-reports/`](docs/session-reports/) say how each task wa
 Dev pre-releases (`vX.Y.Z-dev.N`) are not listed; each is a build of `dev` on the way to the next
 version here.
 
-A release that is not tagged yet has a section that says only "Not yet released" and links its
-spec. The PM writes it when the release is closed out, before its tag is cut from `main`. The
-release workflow (`.github/workflows/release.yml`) publishes a tag's section, from its heading to the
-next, as the GitHub Release's notes, and refuses a tag whose section is missing or still says
-"Not yet released".
+**A stable release's number is a product number.** The minor number goes up by one at each stable
+release. The plan has release labels of its own, v1.0 to v1.9, which only group epics (large pieces of
+work, numbered E01 on). So `v1.1.0` below is the second stable release, not plan release v1.1.
 
-## v1.5.0: V1 quality gate & team pilot
+The PM writes a release's section before its tag is cut from `main`. It ends with two lists, the epics
+that are complete and the epics that are in the build unfinished, and every V1 epic is in exactly one
+of them. The release workflow (`.github/workflows/release.yml`) publishes the section as the GitHub
+Release's notes. It refuses a tag whose section is missing or says "Not yet released", leaves an epic
+out, or calls an epic complete before it is.
 
-Not yet released.
+## v1.1.0: The first build to install
 
-The release spec, [`plan_specs/releases/v1.5.yaml`](plan_specs/releases/v1.5.yaml), says what it is for.
+The first stable build with files to install (`v1.0.0` was a tag alone). It is for the coach's Mac, and
+[its README](packages/debate_cli/README.md#install-a-stable-release-beside-a-dev-build) says how to
+install it.
 
-## v1.4.0: Federated research from the CLI
+### What you can do with it
 
-Not yet released.
+* **Cut a card from one sentence.** `debate-research find` takes what a card should prove, searches for
+  it and cuts the best cards it finds into Word files. `cut` does the same for one article you choose.
+* **Trust what it cut.** Every card's words are compared with a saved copy of its source. A card that
+  does not match is marked `UNVERIFIED` and never shown as finished. `verify` checks a card file again
+  later, edits by hand included.
+* **Follow the news on a topic.** `search` asks scholarly, news and government sources at once, and
+  `daily` writes a digest of what is new, grouped by argument.
+* **See what other teams read.** Disclosed caselists and camp files are collected and split into cards.
+  `landscape report` shows which positions are being read, and with which cards.
+* **Build a file.** `files build` puts chosen cards into a Verbatim-style Word file and records where
+  each one came from.
+* **Watch the cost.** `usage` shows a day's model spend. The build refuses a call that would pass $10 in
+  a day or $100 in a month.
 
-The release spec, [`plan_specs/releases/v1.4.yaml`](plan_specs/releases/v1.4.yaml), says what it is for.
+### Also in this release
 
-## v1.3.0: URL → verified card
+* The team website, with its calendar, announcements and donation page.
+* The student evidence search, in pilot: a sign-in-only web page over the same cards.
+* The weekly caselist run, which now happens in the cloud instead of on the coach's Mac.
 
-Not yet released.
+### Known limits
 
-The release spec, [`plan_specs/releases/v1.3.yaml`](plan_specs/releases/v1.3.yaml), says what it is for.
+* Students cannot cut cards on the web yet.
+* Do not publish the student search's production index with this build until that search has been
+  redeployed from the same release. The older one cannot read the new index.
 
-## v1.2.0: Argument landscape & file building
+### Epics complete
 
-Not yet released.
+* [v1.0, foundation](plan_specs/releases/v1.0.yaml): E01, E02, E03
 
-The release spec, [`plan_specs/releases/v1.2.yaml`](plan_specs/releases/v1.2.yaml), says what it is for.
+### Epics in this build, unfinished
 
-## v1.1.0: Caselist evidence store
-
-Not yet released.
-
-The release spec, [`plan_specs/releases/v1.1.yaml`](plan_specs/releases/v1.1.yaml), says what it is for.
+* [v1.1, caselist evidence store](plan_specs/releases/v1.1.yaml): E29, E30, E31, E34
+* [v1.2, argument landscape and file building](plan_specs/releases/v1.2.yaml): E05, E32, E33
+* [v1.3, from a link to a verified card](plan_specs/releases/v1.3.yaml): E04, E06
+* [v1.4, research from the command line](plan_specs/releases/v1.4.yaml): E07, E08
+* [v1.5, quality checks and packaging](plan_specs/releases/v1.5.yaml): E09
+* [v1.6, team website](plan_specs/releases/v1.6.yaml): E36, E37, E38
+* [v1.7, student evidence search](plan_specs/releases/v1.7.yaml): E39
+* [v1.8, weekly run in the cloud, and upkeep](plan_specs/releases/v1.8.yaml): E40, E41
+* [v1.9, students cut a card on the web](plan_specs/releases/v1.9.yaml): E42
 
 ## v1.0.0: Foundation and verified evidence core
 

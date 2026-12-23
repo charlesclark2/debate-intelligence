@@ -38,9 +38,10 @@ spec:
       with rate limiting and without ever logging the token.
   - id: ac2
     description: >-
-      A weekly scheduled run on the operator's machine imports and publishes new archives idempotently,
-      and reports what it captured. Parse and landscape stages run when their epics are present and are
-      skipped, not failed, when they are not.
+      A weekly scheduled run, first on the operator's machine and since the cutover in the
+      cloud, imports and publishes new archives idempotently, and reports what it captured.
+      Parse and landscape stages run when their epics are present and are skipped, not failed,
+      when they are not.
   - id: ac3
     description: >-
       A failed, skipped or stale run is impossible to miss: the run log, a staleness check the operator
@@ -50,10 +51,17 @@ spec:
     description: >-
       The complete archive is refreshed on a rotation, at most one per run and never at the cost of
       that run's weeklies, so a withdrawn disclosure is visible within a month rather than never.
+    # PM, 2026-12-23: not met yet. The recorded gaps are 35 and 42 days, and t38 closes them. It is why
+    # this epic is Pending with every earlier task closed, and unfinished in v1.1.0's CHANGELOG.
   - id: ac5
     description: >-
-      The schedule is installed on the coach's Mac and running unattended, against an installed build
-      rather than a working checkout, with its first unattended run recorded.
+      The schedule runs unattended, against a built release rather than a working checkout,
+      with its first unattended run recorded: first on the coach's Mac, and since E40's
+      cutover in the cloud.
+    # PM amendment 2026-12-23 to ac2 and ac5: E40 moved the schedule to the cloud. The Mac's
+    # first unattended run was 20261014T110006Z, on the installed build
+    # (docs/data/caselist-sync-runs.md), and the cloud's first scheduled run was
+    # 20261028T110536Z (v1-e40-t02's report).
 status:
   phase: Pending
 ---
@@ -943,5 +951,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e34-t37-listed-camp-file-with-a-hand-imported-name
+    - id: t38
+      kind: Task
+      name: 'A withdrawn disclosure is visible within a month'
+      description: >-
+        The complete-archive rotation is tightened as the PM rules, so a removal shows
+        within a month.
+      inputs:
+        specRef: plan_specs/v1/e34-caselist-sync/t38-a-withdrawn-disclosure-shows-within-a-month.yaml
+        goalRef: v1-e34-t38-a-withdrawn-disclosure-shows-within-a-month
+      dependsOn:
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e34-t38-a-withdrawn-disclosure-shows-within-a-month reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e34-t38-a-withdrawn-disclosure-shows-within-a-month
 status:
   phase: Pending

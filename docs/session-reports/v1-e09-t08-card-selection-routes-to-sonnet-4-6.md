@@ -484,3 +484,32 @@ section is not a review. The promotion's whole record is in
 | Block 4: prod's first cut on the installed build | NOT RUN | Waits for a stable tag (`v1-e09-t06`) |
 
 ac3 waits on block 4. The Goal stays `InProgress`.
+
+## PM correction (2026-12-23): block 4 runs `debate-research-stable`
+
+Added by the PM. Nothing above is changed, and this section is not a review. Blocks 3a and 4 call plain
+`debate-research`. On the coach's Mac that is the dev build, also with `DEBATE_ENV=prod`, so block 4 as
+written would test the wrong build. The stable build is `debate-research-stable` (`v1-e09-t06`). Run
+these two blocks instead, after `v1-e09-t06`'s install and not on a Wednesday. The cut publishes no
+search index, so it waits for no redeploy.
+
+**4a. The stable build carries the move** (seconds)
+Where: your Mac, any terminal
+```bash
+cd "$HOME"
+if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; else debate-research-stable --version --json | python3 -I -c 'import json, sys; d = json.load(sys.stdin)["data"]; print(d["tag"], d["channel"], d["environment"])'; ROUTING=$(debate-research-stable --json config show | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["data"]["settings"]["models.routing_file"])'); echo "$ROUTING"; grep -A6 '^  complex_reasoning:' "$ROUTING" | grep -E 'model_id|max_tokens|timeout_seconds'; fi
+```
+Success looks like `v1.1.0 stable prod`, a path ending in `model_routing.prod.yaml`, then `model_id:
+anthropic.claude-sonnet-4-6`, `max_tokens: 16384` and `timeout_seconds: 600`.
+
+**4b. Prod's first cut on Sonnet 4.6** (about a minute, a few cents)
+Where: the same terminal. Set `URL` and `NEED`, and `ARG` or leave it empty, as in block 3b.
+```bash
+URL=
+NEED=
+ARG=
+if [ -z "$URL" ] || [ -z "$NEED" ]; then echo "STOP: set URL and NEED"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; else aws sso login --profile debate-prod-bedrock && cd "$HOME" && env DEBATE_ENV=prod DEBATE_MODEL_MODE=live debate-research-stable --json cut "$URL" --need "$NEED" --argument "$ARG" --output "$HOME/Desktop/sonnet-cut-check-prod.docx" > /tmp/sonnet-cut-check-prod.json; echo "exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); r = e.get("error") or {}; d = e.get("data") or r.get("details") or {}; print("code", r.get("code")); print("status", d.get("status"), "reasons", [x.get("reason") for x in d.get("reasons") or []]); print("calls", [(c["prompt_id"], c["route"]["model_id"], c["route"]["max_tokens"], c["repair_attempted"]) for c in d.get("model_calls") or []])' /tmp/sonnet-cut-check-prod.json; env DEBATE_ENV=prod debate-research-stable usage; fi
+```
+Success looks like block 3b's, against prod's $10 daily limit: `exit 0`, `code None`, `status VERIFIED`,
+and `card.select` and `card.markup` both on `anthropic.claude-sonnet-4-6`. Prod's routing has no separate
+route for `card.select`, as dev's has. Paste those lines back.

@@ -818,6 +818,7 @@ spec:
         specRef: plan_specs/v1/e07-discovery-adapters/t37-a-crs-search-skips-the-update-when-just-caught-up.yaml
         goalRef: v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up
       dependsOn:
+      - t34
       - t36
       acceptanceCriteria:
       - type: command_succeeds

@@ -930,5 +930,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t39-more-golden-cards-are-repaired-and-added
+    - id: t40
+      kind: Task
+      name: 'The prompt gate notices a promoted report rewritten at the same path'
+      description: >-
+        The gate compares the promoted report's content with main's copy when the path is
+        the same.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t40-a-rewritten-promoted-report-is-noticed.yaml
+        goalRef: v1-e09-t40-a-rewritten-promoted-report-is-noticed
+      dependsOn:
+      - t04
+      - t37
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t40-a-rewritten-promoted-report-is-noticed reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t40-a-rewritten-promoted-report-is-noticed
 status:
   phase: Pending

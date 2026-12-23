@@ -26,11 +26,24 @@ spec:
     without the field, as today's are, asks as now. An update that failed, or stopped at its
     page limit, does not count as a catch-up. A skipped update makes no answer partial, since
     the answer is current to within the hour.
+    (PM amendment 2026-12-23, from v1-e07-t34's follow-up.) Two places still say CRS is off,
+    though its live smoke passed on 2026-12-22 and v1-e07-t34 enables it in dev:
+    packages/debate_cli/README.md, in the list of providers the committed profiles enable and in
+    "CRS products" ("No committed profile enables `crs` until its live smoke passes"), and
+    `discovery_providers`' docstring in debate_cli/container.py, which also still says Semantic
+    Scholar is enabled in no profile. Say what each profile enables as this task finds it. And
+    with the key set and no catalog, a search's footer adds the missing key's cure ("get a free
+    key at api.data.gov/signup and …") to "no CRS catalog on this machine yet; run
+    `debate-research crs refresh` once". The cure is added whatever the reason; it should follow
+    only a missing key.
   priority: 3
   constraints:
     packages:
       - debate_core.integrations
       - debate_core.application.crs_catalog
+      - debate_core.application.federated_search
+      - debate_core.application.provider_credentials
+      - debate_cli.container
       - packages/debate_core/tests
       - packages/debate_cli/tests
       - packages/debate_cli/README.md
@@ -40,6 +53,9 @@ spec:
   context:
     - kind: TaskRef
       name: v1-e07-t36-a-crs-search-returns-its-reports
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e07-t34-crs-enabled-in-dev-and-its-key-documented
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1
@@ -52,6 +68,12 @@ spec:
       description: >-
         An existing catalog.json still loads and the README says when a search skips the
         update.
+    - id: ac3
+      description: >-
+        With the key set and no catalog, the footer gives the refresh command and does not
+        say to get a key; without the key it still does, by tests shown failing first where
+        they change. The README and the docstring name the providers each committed profile
+        enables, CRS and Semantic Scholar included.
 status:
   phase: Pending
 ---

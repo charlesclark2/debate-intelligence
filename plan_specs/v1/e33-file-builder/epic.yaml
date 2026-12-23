@@ -40,7 +40,13 @@ spec:
       Built files are published to the files/ prefix in S3 with topic, position, side and source metadata
       for the debate tub.
 status:
-  phase: Pending
+  # Set by the PM, 2026-12-23, before the first V1 stable release: all 16 tasks Succeeded. ac1:
+  # the YAML recipe's models, schema and resolver (t01). ac2: the writer's re-parse suite, one
+  # provenance entry per card, and on 2026-10-19 the coach opened three built files in Word with
+  # Verbatim with no repair and round-tripped the same three through CardMirror (t02). ac3: files
+  # publish to the files/ prefix by topic, side and position with their metadata (t05), and the
+  # coach's own file was published to prod on 2026-10-31 (docs/data/file-publish-log.md).
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

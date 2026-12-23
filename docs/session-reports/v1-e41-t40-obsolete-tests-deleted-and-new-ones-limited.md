@@ -156,9 +156,16 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-23
 
-**Notes:**
+**Notes:** Accepted as complete. Read from the report, with the deletions, the remaining references and the rule checked on the branch.
+
+* **1,130 tests and 13 scripts are deleted, all from the coach's approved list.** The collected count fell by exactly that number, and nothing was added.
+* **Keeping about 300 of the listed tests is right.** Each protects something live or its condition isn't met: (e), (f) and the format 5 proof stay.
+* **Accepted deviations:** a finished spec keeps the deleted test's name as a record, and one docstring outside the packages was corrected.
+* **Accepted reading of item (b):** the spec says "and similar", so `landscape_dry_run_by_section` and `landscape_table_tag_words` fall under it.
+* **The further candidates are not approved.** The PM puts them to the coach. The unused `--run-schedule-only` mode, and the later deletion of (e), (f) and the format 5 proof, go into the next PM batch.
+* **The pull request's `ci` must be green before the merge.** It runs this branch together with `v1-e09-t18` for the first time.

@@ -170,6 +170,7 @@ import argparse
 import ast
 import bisect
 import contextlib
+import gc
 import importlib
 import importlib.util
 import pkgutil
@@ -206,6 +207,11 @@ ALWAYS_RUN = (
     # Builds every factory, so that an integration that fails to import still fails (v1-e01-t39).
     "packages/debate_cli/tests/test_container_factories.py",
 )
+# The two slowest groups: 2% of the suite's tests and 45% of its time. `--run` leaves them to the pull
+# request's CI, which runs them whenever the change reaches them (v1-e41-t39).
+LEFT_TO_CI = ("tests/smoke/", "packages/debate_cli/tests/bucket_mode/")
+# What the root conftest.py imports for every test. `--run` does not count that one way to it.
+SETTINGS = "packages/debate_core/src/debate_core/application/settings.py"
 # The composition root and the app, read by factory and by command (v1-e01-t39).
 CLI_SOURCE = "packages/debate_cli/src/debate_cli"
 CONTAINER = f"{CLI_SOURCE}/container.py"
@@ -280,6 +286,8 @@ CODE_SPAN = re.compile(r"`[^`]*`")
 SENTENCE_WORD = re.compile(
     r"[A-Za-z][A-Za-z'\N{RIGHT SINGLE QUOTATION MARK}-]*[.,:!?)]?|[\N{EM DASH}\N{EN DASH}]"
 )
+# Python's import statement before a module's name, in a string that holds code.
+IMPORT_STATEMENT = re.compile(r"(?:^|[;:])\s*(?:import|from)\b|\b(?:import|from)\s+$")
 # Words after which a shell runs the next word: its own keywords, and programs that run their arguments.
 RUNS_ITS_ARGUMENTS = frozenset(
     {
@@ -308,6 +316,30 @@ def is_searched(path: str) -> bool:
     return path.endswith((".py", ".sh")) or (
         path.startswith("scripts/") and "." not in PurePosixPath(path).name
     )
+
+
+def nodes_of(node: ast.AST) -> list[ast.AST]:
+    """Every node beneath one, itself included, in `ast.walk`'s order, without the `Load` and `Store`
+    marks no reader here asks for. A module's list is built once and kept on it (v1-e41-t39): each
+    file is read for its imports, strings, paths and names, and walking it anew for each was most of
+    the time taken to choose. The module is not in its own list, which would be a cycle that keeps
+    every file's nodes alive after the choice.
+    """
+    kept: list[ast.AST] | None = getattr(node, "nodes_beneath", None)
+    if kept is not None:
+        return kept
+    nodes = [node]
+    for parent in nodes:  # the list grows as it is read, which is the breadth-first order
+        for name in parent._fields:
+            value = getattr(parent, name, None)
+            if isinstance(value, list):
+                nodes.extend(item for item in value if isinstance(item, ast.AST))
+            elif isinstance(value, ast.AST) and not isinstance(value, ast.expr_context):
+                nodes.append(value)
+    if isinstance(node, ast.Module):
+        del nodes[0]
+        node.nodes_beneath = nodes  # type: ignore[attr-defined]
+    return nodes
 
 
 @dataclass
@@ -370,9 +402,12 @@ class Tree:
 
     def strings(self, path: str) -> list[str] | None:
         """A Python file's string literals, as :meth:`literals` reads them; None for any other file."""
-        syntax = self.syntax(path) if path.endswith(".py") else None
-        return None if syntax is None else strings_in(syntax)
+        if path not in self._strings:
+            syntax = self.syntax(path) if path.endswith(".py") else None
+            self._strings[path] = None if syntax is None else strings_in(syntax)
+        return self._strings[path]
 
+    _strings: dict[str, list[str] | None] = field(default_factory=dict, repr=False)
     _syntax: dict[str, ast.Module | None] = field(default_factory=dict, repr=False)
 
 
@@ -692,7 +727,11 @@ class Graph:
 
 
 def build_graph(
-    tree: Tree, layout: Layout, every_mention_runs: bool = False, whole_container: bool = False
+    tree: Tree,
+    layout: Layout,
+    every_mention_runs: bool = False,
+    whole_container: bool = False,
+    for_run: bool = False,
 ) -> Graph:
     graph = Graph(layout)
     resolver = Resolver(layout, every_mention_runs)
@@ -738,7 +777,7 @@ def build_graph(
             if folder != "." and test.startswith(folder + "/"):
                 graph.add(test, CONFTEST, conftest)
     if ROOT_CONFTEST in tree.texts:
-        add_root_conftest_fixtures(tree, layout, resolver, graph, conftests)
+        add_root_conftest_fixtures(tree, layout, resolver, graph, conftests, for_run)
     for conftest in conftests:
         if conftest != ROOT_CONFTEST and conftest in tree.texts:
             add_conftest_fixtures(tree, layout, resolver, graph, conftest, conftests)
@@ -752,7 +791,12 @@ def build_graph(
 
 
 def add_root_conftest_fixtures(
-    tree: Tree, layout: Layout, resolver: Resolver, graph: Graph, conftests: list[str]
+    tree: Tree,
+    layout: Layout,
+    resolver: Resolver,
+    graph: Graph,
+    conftests: list[str],
+    for_run: bool = False,
 ) -> None:
     """Make the tests that use one of the root conftest.py's fixtures depend on what that fixture needs.
 
@@ -763,12 +807,16 @@ def add_root_conftest_fixtures(
     can only change what a fixture gives a test, and that reaches the tests that use the fixture:
     a test or a conftest beneath it that names it. Autouse fixtures, and the conftest's module-level
     code, reach every test, so what they need is counted for every test.
+
+    `for_run` leaves settings.py out of that last count (v1-e41-t39): the conftest replaces one
+    function of it for every test, so a change to it, or to what it imports, would choose them all. A
+    session's run takes the tests that reach it any other way; CI counts it for every test.
     """
     reading = read_conftest(tree, resolver, ROOT_CONFTEST)
     if reading is None:
         graph.root_conftest_unread = True
         return
-    for file in sorted(reading.files(reading.everywhere)):
+    for file in sorted(reading.files(reading.everywhere) - ({SETTINGS} if for_run else set())):
         for test in layout.test_files:
             graph.add(
                 test, "is beneath the root conftest.py, whose module code or autouse fixtures need", file
@@ -884,7 +932,7 @@ def read_conftest(tree: Tree, resolver: Resolver, conftest: str) -> ConftestRead
     if syntax is None:
         return None
     imported: dict[str, set[str]] = {}
-    for node in ast.walk(syntax):
+    for node in nodes_of(syntax):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 local = alias.asname or alias.name.split(".")[0]
@@ -897,12 +945,12 @@ def read_conftest(tree: Tree, resolver: Resolver, conftest: str) -> ConftestRead
     for statement in syntax.body:
         if isinstance(statement, ast.Import | ast.ImportFrom):
             continue
-        used = {node.id for node in ast.walk(statement) if isinstance(node, ast.Name)}
+        used = {node.id for node in nodes_of(statement) if isinstance(node, ast.Name)}
         runs = resolver.runs_of(literals_in(statement), strings_in(statement))
         if isinstance(statement, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
             if isinstance(statement, ast.FunctionDef | ast.AsyncFunctionDef):
                 used |= {
-                    argument.arg for argument in ast.walk(statement.args) if isinstance(argument, ast.arg)
+                    argument.arg for argument in nodes_of(statement.args) if isinstance(argument, ast.arg)
                 }
             reading.definitions[statement.name] = used
             reading.run_by[statement.name] = runs
@@ -918,7 +966,7 @@ def read_conftest(tree: Tree, resolver: Resolver, conftest: str) -> ConftestRead
         elif isinstance(statement, ast.Assign | ast.AnnAssign):
             targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
             for target in targets:
-                for node in ast.walk(target):
+                for node in nodes_of(target):
                     if isinstance(node, ast.Name):
                         reading.definitions[node.id] = used
                         reading.run_by[node.id] = runs
@@ -939,12 +987,12 @@ def strings_in(node: ast.AST) -> list[str]:
     """The string literals beneath a node in source order, without docstrings and other bare strings."""
     prose = {
         id(child.value)
-        for child in ast.walk(node)
+        for child in nodes_of(node)
         if isinstance(child, ast.Expr) and isinstance(child.value, ast.Constant)
     }
     strings = [
         child
-        for child in ast.walk(node)
+        for child in nodes_of(node)
         if isinstance(child, ast.Constant) and isinstance(child.value, str) and id(child) not in prose
     ]
     strings.sort(key=lambda child: (child.lineno, child.col_offset))
@@ -1002,7 +1050,7 @@ def names_in(*nodes: ast.AST | None) -> set[str]:
     """Every name and attribute a piece of code mentions."""
     found: set[str] = set()
     for node in nodes:
-        for child in ast.walk(node) if node is not None else ():
+        for child in nodes_of(node) if node is not None else ():
             if isinstance(child, ast.Name):
                 found.add(child.id)
             elif isinstance(child, ast.Attribute):
@@ -1062,7 +1110,7 @@ def read_container(tree: Tree, resolver: Resolver) -> ContainerReading | None:
         else:
             # Module code: an assignment, an `if TYPE_CHECKING:` block. Imports in it are bound
             # like any other top-level import, and read by what uses the names.
-            for child in ast.walk(statement):
+            for child in nodes_of(statement):
                 if isinstance(child, ast.Import | ast.ImportFrom):
                     bind(child)
             module_code.append(statement)
@@ -1073,7 +1121,7 @@ def read_container(tree: Tree, resolver: Resolver) -> ContainerReading | None:
         files: set[str] = set()
         names = names_in(*definitions)
         for definition in definitions:
-            for child in ast.walk(definition):
+            for child in nodes_of(definition):
                 if isinstance(child, ast.Import):
                     for alias in child.names:
                         files |= resolver.resolve(CONTAINER, 0, alias.name, ())
@@ -1200,7 +1248,7 @@ def outline_container(text: str | None) -> ContainerOutline | str:
         outline.code[name] = dump_all(defined)
         outline.uses[name] = names_in(*defined)
         runs.extend(outline.run_on_import[name])
-        if any(isinstance(node, ast.Global) for definition in defined for node in ast.walk(definition)):
+        if any(isinstance(node, ast.Global) for definition in defined for node in nodes_of(definition)):
             outline.rebinding.add(name)
     # A name in a string counts too: `__all__`'s, or a `getattr` with a literal name.
     outline.reads_on_import = names_in(*runs) | {
@@ -1318,7 +1366,7 @@ def is_inert(nodes: list[ast.AST]) -> bool:
     return all(
         isinstance(node, INERT_NODES) or (isinstance(node, ast.Name) and node.id in INERT_DECORATORS)
         for top in nodes
-        for node in ast.walk(top)
+        for node in nodes_of(top)
     )
 
 
@@ -1504,7 +1552,7 @@ def reads_the_container_whole(syntax: ast.AST) -> bool:
     check reads its imports from.
     """
     holders = {CONTAINER_CLASS, "container", "services"}
-    for node in ast.walk(syntax):
+    for node in nodes_of(syntax):
         if (
             isinstance(node, ast.Constant)
             and isinstance(node.value, str)
@@ -1540,7 +1588,7 @@ def container_readers(syntax: ast.Module) -> set[str] | None:
         elif isinstance(statement, ast.Assign | ast.AnnAssign):
             targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
             for target in targets:
-                for node in ast.walk(target):
+                for node in nodes_of(target):
                     if isinstance(node, ast.Name):
                         defined.setdefault(node.id, []).append(statement)
         elif not isinstance(statement, ast.Import | ast.ImportFrom) and not runs_only_as_a_program(statement):
@@ -1611,7 +1659,7 @@ def add_container_parts(tree: Tree, layout: Layout, graph: Graph, reading: Conta
         named = names_in(syntax) & reading.part_files.keys()
         named |= {
             node.value
-            for node in ast.walk(syntax)
+            for node in nodes_of(syntax)
             if isinstance(node, ast.Constant)
             and isinstance(node.value, str)
             and node.value in reading.part_files
@@ -1811,7 +1859,7 @@ def argument_runs(tree: Tree, path: str, starters: frozenset[str]) -> frozenset[
         lines = tree.texts.get(path, "").splitlines()
         return frozenset(Run(tuple(line.split()), True) for line in lines if line.split())
     sequences: list[list[ast.expr]] = []
-    for node in ast.walk(syntax):
+    for node in nodes_of(syntax):
         if isinstance(node, ast.Call):
             sequences.append(list(node.args))
         elif isinstance(node, ast.List | ast.Tuple | ast.Set):
@@ -1920,6 +1968,7 @@ class Resolver:
         self.layout = layout
         self.every_mention_runs = every_mention_runs
         self.paths = layout.tree.paths
+        self.folders = {str(parent) for path in self.paths for parent in PurePosixPath(path).parents}
         self.folders_by_top_name: dict[str, set[str]] = {}
         for path in self.paths:
             if not path.endswith(".py") or layout.is_package_file(path):
@@ -2007,8 +2056,7 @@ class Resolver:
             found.add(present)
 
     def is_folder(self, path: PurePosixPath) -> bool:
-        prefix = "" if str(path) == "." else str(path) + "/"
-        return any(candidate.startswith(prefix) for candidate in self.paths)
+        return str(path) in self.folders
 
     def runs_of(self, text: str, strings: list[str] | None = None) -> set[str]:
         """The modules a file runs as a program: a console script it runs, or `-m module`.
@@ -2086,9 +2134,30 @@ def reads_as_a_sentence(lead: str, runner_runs_it: bool) -> bool:
     )
 
 
+def only_in_prose(strings: list[str] | None, names: Iterable[str]) -> bool:
+    """Whether every mention of a module in a package module's strings is a sentence's (v1-e41-t39).
+
+    A help text in settings.py says which constant of card_selection holds a default, and read as a
+    dependency it made any change to card selection reach every test. Only a string with whitespace
+    can be prose, and a mention in it is prose when the text before it, on its line, reads as a
+    sentence (:func:`reads_as_a_sentence`), an opening bracket or quote aside. A module's name alone
+    (`importlib`'s argument), one after an option or a program that runs its arguments (`python -m`),
+    one that opens its line and one in an import statement are all still dependencies.
+    """
+    if strings is None:
+        return False
+    mention = re.compile(r"(?<![\w-])(?:" + "|".join(map(re.escape, sorted(names))) + r")(?![\w-])")
+    for string in strings:
+        for match in mention.finditer(string):
+            lead = string[string.rfind("\n", 0, match.start()) + 1 : match.start()].rstrip("([`'\"")
+            if IMPORT_STATEMENT.search(lead) or not reads_as_a_sentence(lead, runner_runs_it=True):
+                return False
+    return True
+
+
 def imported_names(tree: ast.AST) -> Iterator[tuple[int, str, tuple[str, ...]]]:
     """Every import in a module, nested ones included, and `importlib.import_module("x")` calls."""
-    for node in ast.walk(tree):
+    for node in nodes_of(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 yield 0, alias.name, ()
@@ -2277,7 +2346,7 @@ def static_paths(syntax: ast.Module, reader: str) -> dict[int, str]:
     its strings are read as words.
     """
     assigned: dict[str, list[ast.expr]] = {}
-    for node in ast.walk(syntax):
+    for node in nodes_of(syntax):
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             assigned.setdefault(node.targets[0].id, []).append(node.value)
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value:
@@ -2339,7 +2408,7 @@ def static_paths(syntax: ast.Module, reader: str) -> dict[int, str]:
         return None
 
     built: dict[int, str] = {}
-    for node in ast.walk(syntax):
+    for node in nodes_of(syntax):
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             right = node.right
             if isinstance(right, ast.Constant) and isinstance(right.value, str):
@@ -2377,12 +2446,12 @@ def naming_text(tree: Tree, path: str, index: PathIndex) -> tuple[str, str, set[
     segment_ids = path_segments(syntax)
     prose = {
         id(node.value)
-        for node in ast.walk(syntax)
+        for node in nodes_of(syntax)
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
     }
     words: list[ast.Constant] = []
     denoted: set[str] = set()
-    for node in ast.walk(syntax):
+    for node in nodes_of(syntax):
         if not (isinstance(node, ast.Constant) and isinstance(node.value, str)) or id(node) in prose:
             continue
         joined = built.get(id(node))
@@ -2413,7 +2482,7 @@ def path_segments(syntax: ast.Module) -> set[int]:
     item of a tuple or list a `for` walks (`for name in ("cards", "verify"): FIXTURES / name`).
     """
     found: set[int] = set()
-    for node in ast.walk(syntax):
+    for node in nodes_of(syntax):
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             found |= {id(node.left), id(node.right)}
         elif isinstance(node, ast.Call):
@@ -2552,7 +2621,25 @@ def files_under(layout: Layout, prefixes: Iterable[str]) -> set[str]:
 
 
 def select(
-    tree: Tree, changes: list[Change], every_mention_runs: bool = False, whole_container: bool = False
+    tree: Tree,
+    changes: list[Change],
+    every_mention_runs: bool = False,
+    whole_container: bool = False,
+    for_run: bool = False,
+) -> Selection:
+    """The test files the changes reach: CI's selection, or with `for_run` a session's `--run`, which
+    counts the root conftest.py's import of settings.py for no test (v1-e41-t39)."""
+    collecting = gc.isenabled()
+    gc.disable()  # millions of syntax nodes and no garbage: each pass over them only costs time
+    try:
+        return selected(tree, changes, every_mention_runs, whole_container, for_run)
+    finally:
+        if collecting:
+            gc.enable()
+
+
+def selected(
+    tree: Tree, changes: list[Change], every_mention_runs: bool, whole_container: bool, for_run: bool
 ) -> Selection:
     layout = Layout.of(tree)
     selection = Selection(total=len(layout.test_files))
@@ -2566,7 +2653,7 @@ def select(
                 selection.notes.append(f"{change.path} changes {', '.join(sorted(change.tables))}.")
             selection.whole = f"{change.path} is shared test ground"
             return selection
-    graph = build_graph(tree, layout, every_mention_runs, whole_container)
+    graph = build_graph(tree, layout, every_mention_runs, whole_container, for_run)
     selection.notes.extend(graph.notes)
     walk = Walk(layout, graph, naming_corpus(tree, changes))
     for change in changes:
@@ -2583,6 +2670,11 @@ def select(
         selection.add(files_by_category(change.path, layout, selection.notes))
     selection.whole = walk.run()
     selection.notes.extend(walk.notes)
+    if for_run and SETTINGS in walk.why:
+        selection.notes.append(
+            f"{SETTINGS} is reached, which the root conftest.py imports for every test: the tests that "
+            "reach it another way are chosen here, and the pull request's CI runs every test."
+        )
     if selection.whole is not None:
         return selection
     selection.add(walk.fallback_tests)
@@ -2644,7 +2736,7 @@ def ast_module_names(syntax: ast.Module | None) -> set[str]:
         return set()
     aliases: set[str] = set()
     bound_otherwise: set[str] = set()
-    for node in ast.walk(syntax):
+    for node in nodes_of(syntax):
         if isinstance(node, ast.Import | ast.ImportFrom):
             for alias in node.names:
                 name = alias.asname or alias.name.split(".")[0]
@@ -2814,6 +2906,13 @@ class Walk:
                 mentioners |= mentions.get(key, set())
             mentioners.discard(path)
             mentioners = {mentioner for mentioner in mentioners if self.can_read(mentioner, path)}
+            if self.layout.is_package_file(path):
+                mentioners -= {
+                    reader
+                    for reader in mentioners - denoters
+                    if self.layout.is_package_file(reader)
+                    and only_in_prose(self.layout.tree.strings(reader), keys.file_names)
+                }
             if path in self.read_by_part:
                 # Their reading is in the graph already, as edges to every part (v1-e01-t39), and
                 # a `debate_cli.container.X` string's as an edge to part X, or by the names an
@@ -3012,6 +3111,16 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--slow runs the selection's slow tests after the rest, so it needs --run")
 
     root = repository_root()
+    if arguments.run:
+        import one_run_at_a_time  # here, not at the top, for the reason `run_slow_tests` gives
+
+        with one_run_at_a_time.held(root):
+            return choose(root, arguments)
+    return choose(root, arguments)
+
+
+def choose(root: Path, arguments: argparse.Namespace) -> int:
+    """Print the selection and, with `--run`, run it."""
     started = time.monotonic()
     changes = changed_files(root, arguments.base, arguments.head, arguments.diff)
     if arguments.whole_container:
@@ -3026,7 +3135,10 @@ def main(argv: list[str] | None = None) -> int:
                 f"them reaches them: {', '.join(absent)}",
                 file=sys.stderr,
             )
-    selection = select(tree, changes, arguments.every_mention_runs, arguments.whole_container)
+    selection = select(
+        tree, changes, arguments.every_mention_runs, arguments.whole_container, for_run=arguments.run
+    )
+    del tree  # every file's syntax tree, which a run need not hold while pytest works
     elapsed = time.monotonic() - started
 
     for note in selection.notes:
@@ -3038,32 +3150,61 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"Chose in {elapsed:.1f} s; {len(changes)} changed files.", file=sys.stderr)
         return 0
-    for test, reason in sorted(selection.tests.items()):
-        print(f"{test}  <- {reason}" if arguments.explain else test)
-    share = 100 * len(selection.tests) / selection.total if selection.total else 0.0
+    left = {test for test in selection.tests if arguments.run and test.startswith(LEFT_TO_CI)}
+    tests = sorted(selection.tests.keys() - left)
+    for test in tests:
+        print(f"{test}  <- {selection.tests[test]}" if arguments.explain else test)
+    share = 100 * len(tests) / selection.total if selection.total else 0.0
     print(
-        f"{len(selection.tests)} of {selection.total} test files ({share:.1f}%) chosen in {elapsed:.1f} s "
+        f"{len(tests)} of {selection.total} test files ({share:.1f}%) chosen in {elapsed:.1f} s "
         f"from {len(changes)} changed files.",
         file=sys.stderr,
     )
     if not arguments.run:
         return 0
-    if not selection.tests:
+    if left:
+        changed_here = sorted(left & {change.path for change in changes if not change.deleted})
+        print(what_is_left_to_ci(root, sorted(left), changed_here, arguments.slow), file=sys.stderr)
+    if not tests:
         print("Nothing to run.", file=sys.stderr)
         return 0
-    command = [sys.executable, "-m", "pytest", "-n", "auto", "-m", CI_MARKERS, *sorted(selection.tests)]
+    command = [sys.executable, "-m", "pytest", "-n", "auto", "--dist", "worksteal", "-m", CI_MARKERS, *tests]
     sys.stdout.flush()  # the selection above pytest's output, even when both go to a pipe
     run_started = time.monotonic()
     status = subprocess.run(command, cwd=root, check=False).returncode
     print(
-        f"Affected set: {len(selection.tests)} test files, pytest exited {status} "
+        f"Affected set: {len(tests)} test files, pytest exited {status} "
         f"after {time.monotonic() - run_started:.0f} s.",
         file=sys.stderr,
     )
     status = 0 if status == 5 else status  # 5: every selected test was deselected by the markers
     if not arguments.slow:
         return status
-    return max(status, run_slow_tests(root, sorted(selection.tests)))
+    return max(status, run_slow_tests(root, tests))
+
+
+def what_is_left_to_ci(root: Path, left: list[str], changed_here: list[str], slow: bool) -> str:
+    """The line `--run` prints for the chosen files of :data:`LEFT_TO_CI`: how many files, and how many of
+    the tests this run would otherwise have taken, as pytest collects them (v1-e41-t39)."""
+    import ci_slow_tests
+
+    markers = f"({CI_MARKERS}) or ({ci_slow_tests.MARKERS})" if slow else CI_MARKERS
+    deselected = [f"--deselect={node}" for node in ci_slow_tests.LEFT_TO_VALIDATE_DEV] if slow else []
+    options = ["--collect-only", "-q", "-p", "no:cacheprovider", "-m", markers, *deselected]
+    collected = subprocess.run(
+        [sys.executable, "-m", "pytest", *options, *left],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    counted = collected.returncode in (0, ci_slow_tests.EXIT_NO_TESTS_COLLECTED)
+    count = sum("::" in line for line in collected.stdout.splitlines())
+    tests = f"{count} tests" if counted else "tests pytest could not count, because collecting them failed"
+    line = f"Left to the pull request's CI: {len(left)} test files, {tests} ({', '.join(LEFT_TO_CI)})."
+    if changed_here:
+        line += f"\nThis branch changes some of them, so run those by name: {' '.join(changed_here)}"
+    return line
 
 
 def run_slow_tests(root: Path, tests: list[str]) -> int:

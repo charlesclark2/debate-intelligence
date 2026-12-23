@@ -38,6 +38,18 @@ spec:
     `tub users cutting <username> on|off` or `--cutting` on `tub users add` (Q4). The switch is `tub
     cutting on|off|status`, off when unset, and the spend report is `tub cutting usage`. `tub users
     remove` also deletes the account's jobs and results.
+    (PM amendment 2026-12-22, from the review of v1-e42-t02.) A job with a cut-requested audit
+    record and no cut-finished one counts as spent: it keeps its full $0.75, in the caps and in
+    `tub cutting usage`. So does a job that ended with its cost unknown, which is never counted
+    as 0. `tub users remove` finds the account's jobs through the job table's owner index, which
+    v1-e42-t08 creates and which gives keys only. It runs as the coach's TubAccounts permission
+    set, not as the tub's function, so this task gives that set what the coach's cutting
+    commands use on the job table, its index and the result bucket's jobs/ objects, and nothing
+    more. The tub function's role gains no delete here: a student's own delete is v1-e42-t04's.
+    The counters and the switch are items in the same table and carry no owner attribute, so
+    that the index lists jobs alone. The routes open by building PilotServices.cutting, which is
+    always None until this task, and a link to a refused host is refused at submission from the
+    list the fetcher uses (debate_core.domain.refused_link_hosts).
   priority: 2
   constraints:
     packages:
@@ -90,6 +102,17 @@ spec:
         The coach grants and takes back cutting for one account, the authorization matrix covers
         every cutting route with and without the grant, and removing an account deletes its jobs and
         results, by tests shown failing first.
+    # PM ruling, 2026-12-22 (the review of v1-e42-t02).
+    - id: ac6
+      description: >-
+        A job with cut-requested and no cut-finished, and a job whose cost is unknown, each
+        count at the full $0.75 against every cap and in the usage report, by tests shown
+        failing first.
+    - id: ac7
+      description: >-
+        Terraform tests assert the coach's TubAccounts additions statement by statement,
+        with dynamodb:Query on the owner index alone and deletes on the job table and the
+        bucket's jobs/ objects alone, and show that the tub function's role gains no delete.
 status:
   phase: Pending
 ---

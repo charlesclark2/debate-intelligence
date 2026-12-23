@@ -405,9 +405,16 @@ uv run --frozen scripts/compare_card_span_reports.py --markup-formats --detail $
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-22
 
-**Notes:**
+**Notes:** Reviewed from the report. Accepted for a `--partial` merge: the code only, no recordings. ac1 passes. ac2's first half holds, and its comparison stays open until `v1-e09-t37` has merged and the operator has recorded, so the Goal stays InProgress.
+
+* **The rulings are met as listed** (Q1-8, and the later ruling on the digest). `golden_set_digest()` is the one digest `v1-e09-t37` uses. The split keeps its own.
+* **Accepted:** the replaced `v1-e09-t17` test, since the digest needs the types file on every run; either word number left out alone; a numbered word holding its punctuation; samples numbered 4 to 6.
+* **The full test set is left to CI by the PM's rule of 2026-12-22.** The pull request's `ci` must be green before the merge. The one failure of run 2 is unidentified, so a red `ci` is read for it first. It is not to be put down to load without the test's name.
+* **When this task resumes,** before any recording: plant the mismatched sentence rule break again and record that its new test catches it; test the merged code on golden set version 2; and replace the cost estimate for `ld-011`'s place, which is `ld-019` in version 2, with one from the real article's length.
+* **The six conditions stand as committed.** They are not changed after a recording. Selection F1 differences between the arms are not read as an effect of the format.
+* **Nothing moves dev or prod** without a later PM ruling.

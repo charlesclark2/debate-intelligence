@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from pydantic import BaseModel
-from tests.evals.card_spans.corpus import CardGroup, GoldenCase, load_text
+from tests.evals.card_spans.corpus import TOOL_CUT, CardGroup, GoldenCase, load_text
 from tests.evals.card_spans.metrics import ModelMarks, Range, count_case, evidence_problems, snapshots
 from tests.evals.card_spans.report import CardResult
 from tests.evals.card_spans.split import in_split
@@ -448,6 +448,7 @@ async def _cut(
         input_tokens=_known_sum([call.input_tokens for call in calls]),
         output_tokens=_known_sum([call.output_tokens for call in calls]),
         cost_usd=_cost(calls, pricing),
+        tool_cut=case.selection_origin == TOOL_CUT,
     )
     return CardRun(
         group=group,

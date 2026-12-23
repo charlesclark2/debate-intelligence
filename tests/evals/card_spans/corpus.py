@@ -35,6 +35,7 @@ __all__ = [
     "CardGroup",
     "GoldenCase",
     "SetupError",
+    "TOOL_CUT",
     "group_cases",
     "load_text",
     "outside_checkout",
@@ -46,6 +47,9 @@ FIXTURES_DIR: Final = REPO_ROOT / "tests" / "fixtures" / "golden_cards"
 CASE_NAME: Final = "case.json"
 EXPECTED_NAME: Final = "expected.json"
 EXPECTED_DOCX_NAME: Final = "expected.docx"
+TOOL_CUT: Final = "tool-cut"
+"""The `selection_origin` of a case whose selection the platform itself cut and the coach kept
+(v1-e09-t37): its score may flatter the tool, so held-out selection F1 is also given without it."""
 FROZEN_FORMAT: Final = "card-span-golden-cases/1"
 """The format of a frozen version's `cases.json` (v1-e09-t37)."""
 
@@ -74,7 +78,7 @@ class GoldenCase:
     cite: Mapping[str, Any]
     folder: Path
     selection_origin: str | None = None
-    """Where the selection came from when it is not the coach's own cut: `tool-cut` (v1-e09-t37)."""
+    """Where the selection came from when it is not the coach's own cut: :data:`TOOL_CUT`."""
 
 
 @dataclass(frozen=True)

@@ -10,8 +10,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.evals.card_spans.corpus import FIXTURES_DIR, group_cases, read_corpus
-from tests.evals.cites.gold import GOLD_FORMAT, CiteGold, CiteGoldError, check_cards, check_covers, read_gold
+from tests.evals.card_spans.corpus import group_cases
+from tests.evals.card_spans.golden_set import golden_set_files
+from tests.evals.cites.gold import (
+    CITE_GOLDEN_VERSION,
+    GOLD_FILE,
+    GOLD_FORMAT,
+    CiteGold,
+    CiteGoldError,
+    check_cards,
+    check_covers,
+    read_gold,
+)
 
 VALID: dict[str, Any] = {
     "authors": ["Dana Whitfield", "Ravi Okafor"],
@@ -117,8 +127,10 @@ def test_the_cases_of_one_card_must_carry_the_same_gold() -> None:
     assert "policy-901, policy-902" in str(caught.value)
 
 
-def test_the_committed_gold_names_every_golden_case_and_no_other_each_confirmed() -> None:
-    cases = read_corpus(FIXTURES_DIR)
+def test_the_committed_gold_names_every_case_of_version_1_and_no_other_each_confirmed() -> None:
+    """The cite set stays on version 1 of the golden set (the PM's ruling Q9 A of 2026-12-22), and says so."""
+    cases = golden_set_files(CITE_GOLDEN_VERSION).cases()
+    assert json.loads(GOLD_FILE.read_text(encoding="utf-8"))["golden_set_version"] == CITE_GOLDEN_VERSION == 1
     gold = read_gold()
     check_covers(gold, [case.case_id for case in cases])
     check_cards(gold, [[case.case_id for case in group.cases] for group in group_cases(cases)])

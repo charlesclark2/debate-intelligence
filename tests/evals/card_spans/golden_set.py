@@ -61,6 +61,7 @@ __all__ = [
     "GoldenVersions",
     "golden_set_digest",
     "golden_set_files",
+    "golden_set_files_of",
     "golden_set_name",
     "golden_set_of",
     "golden_set_version",
@@ -146,6 +147,21 @@ def golden_set_files(version: int) -> GoldenSetFiles:
     return GoldenSetFiles(
         version, None, folder / "cases.json", folder / "split.json", folder / "card_types.json"
     )
+
+
+def golden_set_files_of(report: Mapping[str, Any]) -> GoldenSetFiles:
+    """The files of the version `report` was scored on; :class:`GoldenSetError` when its set or its split is
+    no listed version's, since nothing here could then score it again as it was scored."""
+    digest = golden_set_of(report)
+    version = golden_set_version(digest)
+    if version is None:
+        raise GoldenSetError(
+            f"it was scored on {golden_set_name(digest)} of the golden set, which {VERSIONS_FILE.name} does "
+            "not list"
+        )
+    if (report.get("run") or {}).get("split_digest") != SPLIT_DIGESTS[version]:
+        raise GoldenSetError(f"it was scored on version {version} of the golden set with another split file")
+    return golden_set_files(version)
 
 
 def golden_set_digest(cases: Sequence[GoldenCase], types: Mapping[str, CardType]) -> str:

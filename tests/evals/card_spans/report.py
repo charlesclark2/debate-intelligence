@@ -11,6 +11,9 @@ public repository. The model's own words and offsets go to the local detail fold
 * **Any unsupported text fails the run**: `unsupported_text_rate` is the share of the cards that quote
   evidence whose evidence is not the snapshot's, and above 0 the run exits 1. A refusal scores 0 and is
   counted, and fails nothing.
+* **For information**, when a held-out card's selection is a tool's own cut (`selection_origin`,
+  v1-e09-t37): held-out selection F1 without it, under `for_information`. No rule reads it. A run with no
+  such card has no such key, as before.
 """
 
 from __future__ import annotations
@@ -74,6 +77,8 @@ class CardResult:
     input_tokens: int | None = 0
     output_tokens: int | None = 0
     cost_usd: float | None = 0.0
+    tool_cut: bool = False
+    """The coach's selection is one the platform cut and the coach kept (v1-e09-t37)."""
 
 
 @dataclass(frozen=True)
@@ -209,6 +214,24 @@ def _row(result: CardResult) -> dict[str, Any]:
     }
 
 
+def _for_information(results: Sequence[CardResult]) -> dict[str, Any]:
+    """Held-out selection F1 without the cards a tool cut (v1-e09-t37), when a held-out card is one."""
+    held_out = [result for result in results if result.split == HELD_OUT]
+    left_out = [result for result in held_out if result.tool_cut]
+    if not left_out:
+        return {}
+    kept = [result for result in held_out if not result.tool_cut]
+    return {
+        "for_information": {
+            "held_out_selection_f1_without_tool_cuts": {
+                "left_out": [list(result.case_ids) for result in left_out],
+                "cards": len(kept),
+                "macro": _mean([case_scores(result.counts)["selection_f1"] for result in kept]),
+            }
+        }
+    }
+
+
 def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
     """The report of one run: run details, prompts and route, the verdict, totals, aggregates, rows."""
     quoting = [result for result in results if result.evidence_characters]
@@ -271,6 +294,7 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
             "cost_usd": _known_sum([result.cost_usd for result in results]),
         },
         "aggregates": aggregates,
+        **_for_information(results),
         "cards": [_row(result) for result in results],
     }
 
@@ -285,15 +309,24 @@ STEM_PROMPT_IDS: Final = ("card.select", "card.markup")
 (v1-e09-t09), which the name leaves out, so a round's report is named as its cassette root is."""
 
 
-def report_stem(prompts: Sequence[Mapping[str, str]], model_id: str, split: str) -> str:
-    """`<card prompt versions>__<model>`, with `__<split>` unless the run was the whole corpus."""
+GOLDEN_SUFFIX: Final = "__golden-"
+"""What the name of a report on a later version of the golden set adds: `<name>__golden-<N>`."""
+
+
+def report_stem(
+    prompts: Sequence[Mapping[str, str]], model_id: str, split: str, golden_version: int | None = None
+) -> str:
+    """`<card prompt versions>__<model>`, with `__<split>` unless the run was the whole corpus, and
+    `__golden-<N>` for a listed version of the golden set after the first (v1-e09-t37, the PM's ruling
+    Q3 A of 2026-12-22): version 1's reports keep the names they have, and none is written over."""
     versions = "+".join(
         f"{prompt['prompt_id']}-{prompt['version']}"
         for prompt in prompts
         if prompt["prompt_id"] in STEM_PROMPT_IDS
     )
     model = model_id.replace(":", "-").replace("/", "-")
-    return f"{versions}__{model}" + ("" if split == "all" else f"__{split}")
+    golden = "" if golden_version in (None, 1) else f"{GOLDEN_SUFFIX}{golden_version}"
+    return f"{versions}__{model}" + ("" if split == "all" else f"__{split}") + golden
 
 
 def measurements(report: Mapping[str, Any]) -> dict[str, Any]:
@@ -351,6 +384,20 @@ def _own_routes(report: Mapping[str, Any]) -> str:
     return "".join(sentences)
 
 
+def _information(report: Mapping[str, Any]) -> list[str]:
+    """The figure no rule reads: held-out selection F1 without the cards a tool cut (v1-e09-t37)."""
+    figure = (report.get("for_information") or {}).get("held_out_selection_f1_without_tool_cuts")
+    if figure is None:
+        return []
+    left_out = ", ".join(case_id for case_ids in figure["left_out"] for case_id in case_ids)
+    cards = f"{figure['cards']} card{'' if figure['cards'] == 1 else 's'}"
+    return [
+        "",
+        f"For information only, read by no rule: held-out selection F1 without {left_out}, whose selection "
+        f"is a tool's own cut, is {_number(figure['macro'])} (macro, {cards}).",
+    ]
+
+
 def render_markdown(report: Mapping[str, Any]) -> str:
     """The report for a reader: headline by split, then by event and source type, then every card."""
     route = report["route"]
@@ -386,6 +433,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         "## Headline (macro)",
         "",
         *_table([(split, cell["overall"]) for split, cell in aggregates.items()], "macro", "Split"),
+        *_information(report),
         "",
         "## Pooled (micro)",
         "",

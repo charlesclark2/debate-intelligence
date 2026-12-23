@@ -73,11 +73,12 @@ spec:
         Two runs from two worktrees never overlap: the second waits and names the holder, a
         killed holder frees the lock, and the wait is not counted in the 600-second bound,
         by tests shown failing first.
+    # Amended by the PM's ruling of 2026-12-23: what settings.py imports is narrowed as it is.
     - id: ac3
       description: >-
         A change to card_selection.py no longer chooses every test, and a change to
-        settings.py chooses fewer in `--run` and still everything in CI, by tests shown
-        failing first.
+        settings.py, or to a module it imports, chooses fewer in `--run`, which prints that it
+        left the rest to CI, and still everything in CI, by tests shown failing first.
     - id: ac4
       description: >-
         At least 40 merged changes are replayed before and after. The report gives the files

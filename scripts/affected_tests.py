@@ -2679,11 +2679,6 @@ def selected(
         selection.add(files_by_category(change.path, layout, selection.notes))
     selection.whole = walk.run()
     selection.notes.extend(walk.notes)
-    if for_run and SETTINGS in walk.why:
-        selection.notes.append(
-            f"{SETTINGS} is reached, which the root conftest.py imports for every test: the tests that "
-            "reach it another way are chosen here, and the pull request's CI runs every test."
-        )
     if selection.whole is not None:
         return selection
     selection.add(walk.fallback_tests)
@@ -2697,6 +2692,12 @@ def selected(
     for test in sorted(layout.test_files & set(walk.why)):
         selection.tests[test] = walk.explain(test)
     selection.add(dict.fromkeys(files_under(layout, ALWAYS_RUN), "is always run"))
+    if for_run and SETTINGS in walk.why:
+        left = len(layout.test_files - selection.tests.keys())
+        selection.notes.append(
+            f"Left to the pull request's CI: {left} test files that reach {SETTINGS} only because the root "
+            "conftest.py imports it. The change reaches it, so CI runs every test."
+        )
     return selection
 
 

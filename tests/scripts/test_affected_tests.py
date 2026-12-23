@@ -2277,6 +2277,7 @@ def test_both_passes_deal_their_tests_with_worksteal(workspace: Workspace) -> No
 
 
 SETTINGS_FILE = f"{CORE}/application/settings.py"
+LIMITS_FILE = f"{CORE}/application/limits.py"
 SELECTION_FILE = f"{CORE}/application/card_selection.py"
 SELECTION_MODULE = "debate_core.application.card_selection"
 
@@ -2290,7 +2291,11 @@ def settings_world(mention: str) -> dict[str, str]:
             '    monkeypatch.setattr(settings, "folder", lambda: None)\n'
         ),
         f"{CORE}/application/__init__.py": "",
-        SETTINGS_FILE: f"HELP = {mention!r}\n\n\ndef folder():\n    return 1\n",
+        SETTINGS_FILE: (
+            "from debate_core.application.limits import MOST\n\n"
+            f"HELP = {mention!r}\n\n\ndef folder():\n    return MOST\n"
+        ),
+        LIMITS_FILE: "MOST = 1\n",
         SELECTION_FILE: "VERSION = 1\n",
         f"{CORE}/startup.py": "from debate_core.application.settings import HELP\n",
         f"{CORE_TESTS}/test_selection.py": f"from {SELECTION_MODULE} import VERSION\n",
@@ -2320,11 +2325,13 @@ def test_a_module_named_in_a_package_modules_prose_is_no_dependency(
     assert chosen == by_import if is_prose else chosen > by_import | {f"{CORE_TESTS}/test_domain.py"}
 
 
+@pytest.mark.parametrize("path", [SETTINGS_FILE, LIMITS_FILE], ids=["settings", "a module it imports"])
 def test_a_settings_change_runs_what_reaches_it_another_way_and_ci_runs_every_test(
-    workspace: Workspace,
+    workspace: Workspace, path: str
 ) -> None:
-    on_dev(workspace, settings_world("the coach's settings"))
-    workspace.commit({SETTINGS_FILE: "HELP = 2\n\n\ndef folder():\n    return 2\n"})
+    world = settings_world("the coach's settings")
+    on_dev(workspace, world)
+    workspace.commit({path: world[path] + "# changed\n"})
 
     result = workspace.run("--run", env=synthetic_packages_first(workspace))
 
@@ -2333,6 +2340,8 @@ def test_a_settings_change_runs_what_reaches_it_another_way_and_ci_runs_every_te
     }
     every_test = {path for path in workspace.git("ls-files").split() if Path(path).name.startswith("test_")}
     assert ci_chooses(workspace) == every_test
+    left = len(every_test - result.selected)
+    assert f"Left to the pull request's CI: {left} test files that reach" in result.stderr
 
 
 def eventually(happened: Callable[[], bool], what: str) -> None:

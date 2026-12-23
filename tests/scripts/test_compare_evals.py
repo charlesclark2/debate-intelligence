@@ -49,6 +49,13 @@ MODEL = "invented.model-large"
 OTHER_MODEL = "invented.model-other"
 SPLIT_BYTES = b'{"invented": "split"}\n'
 SPLIT_DIGEST = hashlib.sha256(SPLIT_BYTES).hexdigest()
+GOLDEN_SET = "9e" * 32
+"""The one golden set of the invented repository: version 1, which a report that names no set is of."""
+GOLDEN_VERSIONS = {
+    "format": "card-span-golden-sets/1",
+    "current": 1,
+    "versions": {"1": {"golden_set": GOLDEN_SET, "split_digest": SPLIT_DIGEST}},
+}
 DIGESTS = {
     ("card.select", "1.0.0"): "a" * 64,
     ("card.select", "1.1.0"): "b" * 64,
@@ -436,9 +443,17 @@ PINS = {"card.select": "1.0.0", "card.markup": "1.0.0", "model.repair": "1.0.0"}
 ROUTE = {"model_id": MODEL, "max_tokens": 4096, "temperature": None}
 
 
+ONE_SET = ce.GoldenSets(1, {1: GOLDEN_SET}, {1: SPLIT_DIGEST})
+
+
 def problems_of(report: dict[str, Any], **route: Any) -> list[str]:
     return ce.match_problems(
-        report, pins=PINS, lock=DIGESTS, route={**ROUTE, **route}, split_digest=SPLIT_DIGEST
+        report,
+        pins=PINS,
+        lock=DIGESTS,
+        route={**ROUTE, **route},
+        split_digest=SPLIT_DIGEST,
+        golden_sets=ONE_SET,
     )
 
 
@@ -598,6 +613,7 @@ def tree_files(**files: Any) -> dict[str, bytes | str]:
         ce.LOCK_FILE: lock(),
         ce.PROD_ROUTING_FILE: routing(),
         ce.SPLIT_FILE: SPLIT_BYTES,
+        ce.GOLDEN_SETS_FILE: json.dumps(GOLDEN_VERSIONS),
         CURRENT: json.dumps(invented_report()),
     }
     base.update(files)
@@ -1012,6 +1028,7 @@ def hybrid_problems(report: dict[str, Any], prompt_routes: dict[str, dict[str, A
         lock=DIGESTS,
         route=ROUTE,
         split_digest=SPLIT_DIGEST,
+        golden_sets=ONE_SET,
         prompt_routes=prompt_routes,
     )
 
@@ -1102,7 +1119,10 @@ def test_a_hybrid_recorded_on_another_provider_still_matches() -> None:
 
 
 def test_the_committed_recordings_of_1_2_0_at_high_match_that_hybrid_and_the_medium_one_does_not() -> None:
-    """The real reports, against the real lock, split and prod route: v1-e09-t16's and v1-e09-t17's."""
+    """The real reports, against the real lock and prod route, and version 1 of the golden set, which they
+    were scored on: v1-e09-t16's and v1-e09-t17's."""
+    versions = json.loads((REPO_ROOT / ce.GOLDEN_SETS_FILE).read_text(encoding="utf-8"))["versions"]
+    first = ce.GoldenSets(1, {1: versions["1"]["golden_set"]}, {1: versions["1"]["split_digest"]})
     locked = json.loads((REPO_ROOT / ce.LOCK_FILE).read_text(encoding="utf-8"))["prompts"]
     prod = yaml.safe_load((REPO_ROOT / ce.PROD_ROUTING_FILE).read_text(encoding="utf-8"))
     route = {name: prod["routes"]["complex_reasoning"].get(name) for name in ce.ROUTE_FIELDS}
@@ -1120,7 +1140,8 @@ def test_the_committed_recordings_of_1_2_0_at_high_match_that_hybrid_and_the_med
                 for v, entry in versions.items()
             },
             route=route,
-            split_digest=hashlib.sha256((REPO_ROOT / ce.SPLIT_FILE).read_bytes()).hexdigest(),
+            split_digest=first.split_digests[1],
+            golden_sets=first,
             prompt_routes={"card.select": select},
         )
 
@@ -1429,6 +1450,8 @@ def test_the_compare_command_prints_the_table_and_exits_one_on_a_regression(tmp_
     baseline.write_text(json.dumps(invented_report()), encoding="utf-8")
     candidate.write_text(json.dumps(invented_report(held_out=(0.30, 0.30))), encoding="utf-8")
     rules.write_text(THRESHOLDS, encoding="utf-8")
+    sets = tmp_path / "versions.json"
+    sets.write_text(json.dumps(GOLDEN_VERSIONS), encoding="utf-8")
 
     def run(candidate_path: Path) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -1442,6 +1465,8 @@ def test_the_compare_command_prints_the_table_and_exits_one_on_a_regression(tmp_
                 str(candidate_path),
                 "--thresholds",
                 str(rules),
+                "--golden-sets",
+                str(sets),
             ],
             capture_output=True,
             text=True,

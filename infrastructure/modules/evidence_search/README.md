@@ -10,7 +10,8 @@ Operator steps: [docs/runbooks/evidence-search.md](../../../docs/runbooks/eviden
 Called once from [`envs/dev`](../../envs/dev/evidence_search.tf) and once from
 [`envs/prod`](../../envs/prod/evidence_search.tf), with the same arguments; the two differ only in
 their `terraform.tfvars`. It holds no account id, region or domain: the host, the zone and the
-evidence bucket are inputs.
+evidence bucket are inputs. So are the ARNs of the environment's cut worker, `cut_worker`, from
+[`tub_cut`](../tub_cut/)'s `tub_access`.
 
 ## What it creates
 
@@ -18,14 +19,14 @@ evidence bucket are inputs.
 |---|---|---|
 | `main.tf` | ECR repository and lifecycle policy | `debate-<env>-tub`, scan on push, the last five images kept. The deploy script owns the code |
 | | Lambda function and its URL, two invoke permissions | arm64 image, 2,048 MB, 10,240 MB `/tmp`, 30 s, reserved concurrency 10. The URL requires `AWS_IAM`; CloudFront may invoke it only for this environment's distribution. The image URI is ignored after creation |
-| | IAM role, its one inline policy, and the two exclusive-policy resources | ADR-0019's role table, exactly. The exclusive resources remove any other inline or managed policy at the next apply |
+| | IAM role, its one inline policy, and the two exclusive-policy resources | ADR-0019's role table and ADR-0021's additions for a cut job (`cut_worker`), exactly. No model permission and no delete. The exclusive resources remove any other inline or managed policy at the next apply |
 | | Two log groups and one stream | `debate-<env>-tub-audit`, 400 days, append-only; `debate-<env>-tub-app`, 30 days, the function's own log; `tub-users`, the coach's account changes |
 | `distribution.tf` | Origin access control (type `lambda`), response headers policy, distribution | One origin, the function URL. CachingDisabled and AllViewerExceptHostHeader. CSP, HSTS, nosniff, `no-referrer`, `DENY`, a Permissions-Policy, and `noindex` on dev. **No logging and no WAF** |
 | `certificate.tf` | ACM certificate, its validation, alias records, DKIM records | One certificate for the pilot and login hosts. A and AAAA aliases for both. The zone is read by the calling root, never created |
 | `user_pool.tf` | SES identity, user pool, groups, managed login domain, app client | See [The pool](#the-pool) |
 | `parameters.tf` | Two SecureString parameters | The client secret (copied from the client, so in state); the cookie keys (a placeholder, ignored after creation, written by the operator) |
 | `budget.tf` | A $10 monthly budget | Scoped to this environment's tag and the pilot's services |
-| `pilot_access.tf` | `TubDeployer` and `TubAccounts` permission sets with their assignments | Push and update one function; manage one pool and append to one audit stream |
+| `pilot_access.tf` | `TubDeployer` and `TubAccounts` permission sets with their assignments | Push and update the tub's function and its cut worker, and invoke the worker alone; manage one pool and append to one audit stream |
 
 ### The pool
 
@@ -58,7 +59,7 @@ pushes an image, and then the full apply creates everything else. The runbook's 
 ## Tests
 
 `tests/evidence_search.tftest.hcl` runs under a mocked provider: no credentials, no network. It
-checks the role against ADR-0019's role table entry by entry and that it has no other grant; the
+checks the role against ADR-0019's role table and ADR-0021's additions entry by entry and that it has no other grant; the
 log groups' retention; the evidence bucket's Block Public Access flags and policy, planned with the
 roots' inputs; that CloudFront's only origin is the function URL; the pool, the client and the
 domain; the function's settings; the headers; prod's differences; the budget; and both permission

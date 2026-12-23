@@ -22,6 +22,7 @@ that keeps binding.
 | [`modules/domain_redirect/`](modules/domain_redirect/) | The `.com` names, which 301 to the canonical `.org` site and hold no content | `v1-e36-t02-site-hosting` |
 | [`modules/evidence_bucket/`](modules/evidence_bucket/) | One environment's evidence store: private versioned KMS-encrypted bucket, its key, and the EvidenceOperator and EvidenceRemoval permission sets | `v1-e29-t03-evidence-buckets` |
 | [`modules/evidence_search/`](modules/evidence_search/) | One environment's student evidence search pilot: the function behind CloudFront, the Cognito user pool, the audit log, the TubDeployer and TubAccounts permission sets | `v1-e39-t04-pilot-infrastructure` |
+| [`modules/tub_cut/`](modules/tub_cut/) | One environment's cut worker for the tub: its job table and owner index, its seven-day result bucket, image repository, function, role, log and the two provider keys' parameters | `v1-e42-t08-the-cut-worker-in-aws` |
 | [`modules/caselist_run/`](modules/caselist_run/) | One environment's weekly caselist run in the cloud: the credentials key, the Tabroom password and caselist token secrets, the login and run roles, the CaselistSecretWriter permission set, and the scheduled login; the run's VPC, cluster, image repository, task definition and schedule, and the CaselistRunDeployer permission set | `v1-e40-t02-secrets-token-store-and-login`, `v1-e40-t03-run-image-and-schedule` (E40) |
 | [`modules/bedrock_access/`](modules/bedrock_access/) | One environment's BedrockInvoker permission set: `bedrock:InvokeModel` on the inference profiles and models the routing files name, and its assignment | `v1-e05-t08-bedrock-invoke-access` |
 | [`modules/model_spend_budget/`](modules/model_spend_budget/) | The account's model spend budget, `debate-shared-bedrock-monthly`: $200 a month (the coach's $100 in each profile) on the services and usage types model calls are billed under, notices at $100, $160 and $200 actual and $200 forecast. Called from `bootstrap/organization` | `v1-e05-t16-bedrock-budget-alarm` |
@@ -134,6 +135,13 @@ steps, including the targeted first apply and the CLI-only settings, are
 
 The function reads the evidence bucket through its own role and nothing else: the bucket's Block
 Public Access settings and policy are untouched, and CloudFront's only origin is the function URL.
+
+**The cut worker** ([ADR-0021](../docs/adr/0021-students-cut-a-card-on-the-tub.md)) is a second function,
+`debate-<env>-tub-cut`, which cuts a card for a student's request. Both roots call
+[`modules/tub_cut`](modules/tub_cut/) from `tub_cut.tf`, and pass its `tub_access` output to
+`evidence_search`, which grants the tub's function and TubDeployer what they may do with it. It is deployed
+by `scripts/tub_cut_deploy.sh`, and its steps are
+[docs/runbooks/cut-worker.md](../docs/runbooks/cut-worker.md).
 
 ## Calling the routed models
 

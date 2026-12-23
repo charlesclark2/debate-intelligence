@@ -6,12 +6,13 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t37-the-golden-set-has-a-version-2` |
-| Session status | PARTIAL: proposal written, waiting for the rulings on Q1 to Q11 <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: ruled 2026-12-22 (Q1 to Q11 all A); four of the five repairs are in; waiting for the coach's yes on the replacement's cite and for `v1-e09-t18`'s code on `dev` <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Proposal only. No code, golden card, config file or committed report has changed.** The task waits for the PM's
-ruling on Q1 to Q9, and the coach's on Q10 and Q11.
+**Four of the five repairs are in the fixtures.** The fifth waits for the coach's yes on its cite, and everything
+on the shared files waits for `v1-e09-t18`'s code on `dev`. No committed report, config file or shared file has
+changed. The points below are the proposal's, as ruled on 2026-12-22.
 
 * **The approved text matches its sources.** Every stretch was found once at the place it names, and both word
   counts (399 and 429) are right. Two things need the coach: a footnote inside `ld-007`'s last sentence (Q10), and
@@ -21,6 +22,46 @@ ruling on Q1 to Q9, and the coach's on Q10 and Q11.
 * **The gate needs a new step.** As it stands, once `split.json` changes no version 2 baseline can ever reach
   `main`: the first one would be compared with version 1's and refused (Q6).
 * **Cost:** about $0.14 for dev's current baseline, and about $2.04 for prod's, which can wait (Q7).
+
+## Build, step 1: the repairs
+
+Ruled on 2026-12-22: Q1 to Q11 all A, with conditions. The spec on this branch carries them.
+
+**In the fixtures:** `ld-007`, `pf-001`, `pf-003` and `pf-021`, applied by a new command,
+`import_golden_card.py repair`. It reads the approved text from a file outside the repository, finds
+each stretch exactly once or refuses the whole file, and writes only words the card or the saved page
+already holds. The labels and renders were then made by the existing commands.
+
+| Card | Result |
+|---|---|
+| `ld-007` | 3 underlines: the first paragraph's, and the 2 added. 2 removed. 30 words appended after an omission mark, the footnote skipped, the stray hyphen kept, not underlined |
+| `pf-001` | 8 underlines removed, nothing else changed |
+| `pf-003` | starts 59 words earlier, at its paragraph's first word; new tag; underlining unchanged |
+| `pf-021` | 399 words; the 7 approved stretches and nothing else; new tag; its highlights inside the new cut unchanged |
+
+* The other 27 cards' files did not change by a byte.
+* `label_golden_card.py --render-expected --check`: `rendered and compared 31, differ 0, not rendered 0`.
+* `import_golden_card.py check --snapshots`: 31 of 31 verified, 31 of 31 reproduced, `clean`.
+* `tests/golden`, `tests/evals/card_spans`, `tests/evals/cites` and `test_compare_evals.py`: 1016 passed.
+* **Names and marks.** None of the four cites changed. `pf-021`'s ending is one the coach ruled the
+  cite's own text (`v1-e09-t22`, 2026-12-17), so it stays.
+* The session made the renders. They are the same bytes every time, so the operator can confirm them
+  with the `--check` command above.
+
+**Not in yet:** `ld-011`'s retirement and its replacement, `ld-019`. The replacement was built in a
+scratch copy: 429 words, the 9 approved underlines, no highlights, `selection_origin: tool-cut`. Two
+things hold it:
+
+1. The coach's yes on its cite. The team file's cite had a cutter's mark inside its closing bracket,
+   where the importer's own rule does not look. The command refuses a cite with one there.
+2. The swap changes `split.json` and `card_types.json`, which must name exactly the corpus's cases, and
+   version 1's reports need the old ones. So it goes in with the frozen version 1, after the sync.
+
+**Found on the way: CI does not see a label change.** `test_which_committed_reports_reproduce_from_this_checkout`
+compares repair schemas and cuts, never the golden labels, so it still calls 11 reports reproducible. On
+this branch the replay of the 1.2.0 Sonnet 5.6 held-out report exits 2, because `pf-003` and `pf-021` now
+ask different questions. The frozen version 1 fixes the replay. The pin will also check the set each
+report was scored on, so that CI fails on this in future.
 
 ## Proposal
 

@@ -5,7 +5,7 @@ configuration, the cookie keys, the two sign-in use cases, the search index hold
 the access audit (`v1-e39-t07`), the card download (`v1-e39-t08`), the landscape bundles
 (`v1-e39-t17`), each camp's OpenEv word for the card page's camp link (`v1-e39-t28`), the clock, and
 the backfile seasons' indexes (`v1-e39-t18`), none unless the composition root offers some, and web
-cutting (`v1-e42-t02`), which no composition root offers before `v1-e42-t03`.
+cutting (`v1-e42-t02`), None on a function that was not given its table, bucket and worker.
 `debate_api.container` builds it from the function's environment; a test builds it from fakes.
 :class:`PilotState` adds what the app derives from it once, and lives on `app.state.pilot` for the
 gate and the routes.

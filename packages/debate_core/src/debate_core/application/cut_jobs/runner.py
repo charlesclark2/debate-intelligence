@@ -3,15 +3,19 @@
 **Claim first.** :meth:`CutJobRunner.run` moves the job from QUEUED to RUNNING before it opens the
 pipeline, so a second delivery of the same event reads no key, searches nothing and calls no model.
 
+**The switch.** The coach's switch is read once the job is claimed and before each article
+(`v1-e42-t03`). Off, the job ends `CUTTING_OFF`, and one that had not begun costs nothing.
+
 **One pipeline.** :class:`CutPipeline` is the CLI's own services, built by the worker's composition root:
 the claim reader, the federated search, the article fetch, the card service and the exporter. This module
 puts them in `find`'s order and asks `BatchCutService` for one card. A link is its one candidate, with no
 reading and no search. :mod:`~debate_core.application.cut_jobs.limits` adds the deadlines and counts.
 
 **Every ending is written down.** The files go to the bucket first and then the record says DONE, so a
-job that says so has its card. A failure is a code, and anything unexpected is `INTERNAL_ERROR`. Its log
-line names the exception's type and where it was raised, never its message, which can quote the article
-or the sentence. The `cut-finished` audit record follows, with the cost or the fact that it is unknown.
+job that says so has its card. That write settles the job's reservation too. A failure is a code, and
+anything unexpected is `INTERNAL_ERROR`. Its log line names the exception's type and where it was raised,
+never its message, which can quote the article or the sentence. The `cut-finished` audit record follows,
+with the cost or the fact that it is unknown; one that cannot be written changes nothing already settled.
 """
 
 from __future__ import annotations
@@ -171,7 +175,7 @@ class CutJobRunner:
     async def _finish(self, job: CutJob, claim_id: str, end: CutJobEnd) -> CutJob | None:
         outcome = "DONE" if end.failure is None else end.failure.value
         try:
-            held = await asyncio.to_thread(self._ports.jobs.finish, job.job_id, claim_id=claim_id, end=end)
+            held = await asyncio.to_thread(self._ports.jobs.finish, job, claim_id=claim_id, end=end)
         except StoreError as problem:
             logger.error("cut job %s ended %s unrecorded: %s", job.job_id, outcome, error_code_of(problem))
             held = True
@@ -210,6 +214,8 @@ class _Attempt:
 
     async def ended(self) -> CutJobEnd:
         failure: CutFailure | None
+        if not await self._cutting_is_on():
+            return CutJobEnd(at=self._ports.clock(), cost=NO_COST, failure=CutFailure.CUTTING_OFF)
         try:
             async with self._ports.open_pipeline(watch=self._watched) as pipeline:
                 self._cost = UNKNOWN_COST
@@ -261,6 +267,7 @@ class _Attempt:
             started_at=self._started_at,
             clock=self._ports.clock,
             report=self._report,
+            cutting_is_on=self._cutting_is_on,
         )
         report = await BatchCutService(fetching=articles, cutting=articles).cut(
             BatchCutRequest(
@@ -287,6 +294,8 @@ class _Attempt:
         )
 
     def _why_no_card(self, report: BatchReport, articles: WatchedArticles) -> CutFailure:
+        if articles.turned_off:
+            return CutFailure.CUTTING_OFF
         if report.stop_reason is BatchStopReason.BUDGET_EXCEEDED:
             return CutFailure.LIMIT_REACHED
         if articles.out_of_time or any(model.out_of_time for model in self._models):
@@ -324,6 +333,14 @@ class _Attempt:
         if any(model.cost_is_unknown for model in self._models):
             return UNKNOWN_COST
         return CutCost.of_usd(pipeline.spend.usd())
+
+    async def _cutting_is_on(self) -> bool:
+        """The coach's switch now. One that cannot be read is off: nothing more is spent."""
+        try:
+            return await asyncio.to_thread(self._ports.jobs.is_on)
+        except StoreError as problem:
+            logger.error("cut job %s: switch not read: %s", self._job.job_id, error_code_of(problem))
+            return False
 
     async def _report(self, stage: CutStage) -> None:
         """Show the page what the job is doing. A stage that cannot be written never ends a cut."""

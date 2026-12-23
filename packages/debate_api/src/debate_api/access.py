@@ -13,8 +13,9 @@ needing a session, so a route that forgets to say what it needs is closed, not o
 | `CUTTING` | a session given cutting, once it is open | `/cut` and every path under it |
 
 **Cutting** (`v1-e42-t02`). Every path under `/cut` needs `CUTTING`, whether a route claims it or not, so
-none can fall back to "any session". Until `v1-e42-t03` opens it, and for an account that was not given it
-after that, such a path is answered exactly as one that does not exist, for the coach too.
+none can fall back to "any session". On a function without web cutting's settings such a path is answered
+exactly as one that does not exist, for the coach too, and on one with them, for every account that was
+not given cutting (:func:`debate_api.cutting.may_cut`).
 
 :meth:`RouteAccess.register` refuses `PUBLIC` for any path but those four, so a fifth session-free
 route cannot be added without changing this module.

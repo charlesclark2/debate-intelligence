@@ -9,10 +9,24 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 
+from debate_core.application.budget import CalendarMonth
 from debate_core.application.cut_jobs.record import CutJob, CutJobEnd, CutStage, CutState
+from debate_core.application.cut_jobs.spending import (
+    LONGEST_JOB,
+    SUBMISSIONS_AN_HOUR,
+    CutCaps,
+    CutRefusal,
+    Tally,
+    job_day,
+    job_month,
+    settlement_of,
+    submission_hour,
+    team_refusal,
+)
 from debate_core.application.errors import StoreUnavailable
+from debate_core.application.ports.cut_jobs import CutCreation, CutWorkerNotStarted
 
 __all__ = ["InMemoryCutJobStore", "InMemoryCutResultStore", "RecordingCutWorkerStarter"]
 
@@ -36,17 +50,67 @@ class InMemoryCutJobStore(_MayFail):
     def __init__(self) -> None:
         super().__init__()
         self.jobs: dict[str, CutJob] = {}
+        self.on = False
+        """The coach's switch: off until it is set, as the table's is."""
+        self.tallies: dict[tuple[str | None, date | CalendarMonth], Tally] = {}
+        """By account, or None for the team, and by day or month."""
+        self.places: dict[str, tuple[str | None, datetime]] = {}
+        """The job that holds each account's one place, and until when."""
+        self.submissions: dict[tuple[str, datetime], int] = {}
         self.stages: list[CutStage] = []
         """Every stage written, in order."""
         self._lock = threading.Lock()
 
-    def create(self, job: CutJob) -> bool:
+    def is_on(self) -> bool:
+        self._called("is_on")
+        return self.on
+
+    def turn(self, *, on: bool, at: datetime) -> None:
+        self.on = on
+
+    def account_day(self, account: str, day: date) -> Tally:
+        return self.tallies.get((account, day), Tally())
+
+    def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
+        accounts = frozenset(who for who, when in self.tallies if when == day and who is not None)
+        return self.tallies.get((None, day), Tally()), accounts
+
+    def count_submission(self, account: str, now: datetime) -> bool:
+        self._called("count_submission")
+        with self._lock:
+            hour = (account, submission_hour(now))
+            if self.submissions.get(hour, 0) >= SUBMISSIONS_AN_HOUR:
+                return False
+            self.submissions[hour] = self.submissions.get(hour, 0) + 1
+            return True
+
+    def create(self, job: CutJob, *, caps: CutCaps, instead_of: str | None = None) -> CutCreation:
         self._called("create")
         with self._lock:
             if job.job_id in self.jobs:
-                return False
+                return CutCreation(already_there=True)
+            if not self.on:
+                return CutCreation(CutRefusal.TURNED_OFF)
+            running, until = self.places.get(job.owner, (None, job.created_at))
+            if job.created_at < until and (running is None or running != instead_of):
+                return CutCreation(CutRefusal.ALREADY_RUNNING, running_job=running)
+            account, day, month = (self.tallies.get(key, Tally()) for key in _tallies_of(job))
+            if account.cuts >= caps.account_day_cuts or not account.has_room(caps.account_day_microusd):
+                return CutCreation(CutRefusal.ACCOUNT_DAY)
+            for tally, limit, used in (
+                (day, caps.team_day_microusd, CutRefusal.TEAM_DAY),
+                (month, caps.team_month_microusd, CutRefusal.TEAM_MONTH),
+            ):
+                if not tally.has_room(limit):
+                    return CutCreation(
+                        team_refusal(tally, limit_microusd=limit, now=job.created_at, used=used)
+                    )
+            until = job.created_at + LONGEST_JOB
+            for key, tally in zip(_tallies_of(job), (account, day, month), strict=True):
+                self.tallies[key] = tally.reserved(until)
+            self.places[job.owner] = (job.job_id, until)
             self.jobs[job.job_id] = job
-            return True
+            return CutCreation()
 
     def read(self, job_id: str) -> CutJob | None:
         self._called("read")
@@ -65,13 +129,23 @@ class InMemoryCutJobStore(_MayFail):
         if self._changed(job_id, _held_by(claim_id), lambda job: replace(job, stage=stage)):
             self.stages.append(stage)
 
-    def finish(self, job_id: str, *, claim_id: str, end: CutJobEnd) -> bool:
+    def finish(self, job: CutJob, *, claim_id: str, end: CutJobEnd) -> bool:
         self._called("finish")
-        return self._changed(job_id, _held_by(claim_id), lambda job: job.ended(end))
+        return self._ended(job, _held_by(claim_id), end)
 
-    def fail_unstarted(self, job_id: str, *, end: CutJobEnd) -> bool:
+    def fail_unstarted(self, job: CutJob, *, end: CutJobEnd) -> bool:
         self._called("fail_unstarted")
-        return self._changed(job_id, lambda job: job.state is CutState.QUEUED, lambda job: job.ended(end))
+        return self._ended(job, lambda held: held.state is CutState.QUEUED, end)
+
+    def _ended(self, job: CutJob, allowed: Callable[[CutJob], bool], end: CutJobEnd) -> bool:
+        if not self._changed(job.job_id, allowed, lambda held: held.ended(end)):
+            return False
+        with self._lock:
+            for key in _tallies_of(job):
+                self.tallies[key] = self.tallies.get(key, Tally()).settled(settlement_of(end))
+            if self.places.get(job.owner, (None,))[0] == job.job_id:
+                self.places[job.owner] = (job.job_id, end.at)
+        return True
 
     def _changed(
         self, job_id: str, allowed: Callable[[CutJob], bool], change: Callable[[CutJob], CutJob]
@@ -82,6 +156,11 @@ class InMemoryCutJobStore(_MayFail):
                 return False
             self.jobs[job_id] = change(job)
             return True
+
+
+def _tallies_of(job: CutJob) -> tuple[tuple[str | None, date | CalendarMonth], ...]:
+    day = job_day(job.created_at)
+    return (job.owner, day), (None, day), (None, job_month(job.created_at))
 
 
 def _held_by(claim_id: str) -> Callable[[CutJob], bool]:
@@ -112,7 +191,11 @@ class RecordingCutWorkerStarter(_MayFail):
     def __init__(self) -> None:
         super().__init__()
         self.started: list[str] = []
+        self.refuses = False
+        """Whether each start is refused outright. A `failing` one may or may not have been taken."""
 
     def start(self, job_id: str) -> None:
         self._called("start")
+        if self.refuses:
+            raise CutWorkerNotStarted
         self.started.append(job_id)

@@ -27,6 +27,7 @@ from jsonschema import Draft202012Validator, ValidationError
 
 from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline
 from debate_core.application.cut_jobs.service import CutJobService, CutRequest
+from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
 from debate_core.application.ports.tub import DirectoryAccount
 from debate_core.application.tub.access_audit import AccessAuditService
 from debate_core.application.tub.accounts import AccountAdministration
@@ -288,8 +289,14 @@ def every_action() -> dict[str, AuditRecord]:
 def cut_job_records(sink: Sink) -> None:
     """A cut asked for with a sentence and a link, and finished: the tub's record and the worker's."""
     jobs, worker = InMemoryCutJobStore(), RecordingCutWorkerStarter()
+    jobs.on = True
     service = CutJobService(
-        jobs=jobs, results=InMemoryCutResultStore(), worker=worker, audit=sink, clock=lambda: NOW
+        jobs=jobs,
+        results=InMemoryCutResultStore(),
+        worker=worker,
+        audit=sink,
+        clock=lambda: NOW,
+        caps=WEB_CUT_CAPS["dev"],
     )
     asked = CutRequest(
         submission_token="synthetic-token-0001", sentence=CARD_TEXT, topic_id="ld-2027", link=URL

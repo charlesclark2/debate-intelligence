@@ -16,7 +16,8 @@ bundle once with :func:`~debate_api.landscape_markdown.render_bundle`. The backf
 configuration offers (`v1-e39-t18`) each get a holder of their own, built when a student first picks
 that season, reading the season's pointer under the same grant, into a directory of its own under
 `/tmp`, and re-reading the same suppression list; :class:`~debate_core.application.season_indexes.
-SeasonIndexes` keeps one at a time. Routes
+SeasonIndexes` keeps one at a time. Web cutting
+(`v1-e42-t03`) is built only on a function that was given its table, bucket and worker. Routes
 ask `app.state.pilot` for the use cases and never import an adapter (the import contracts and
 `scripts/check_thin_handlers.py` hold them to that).
 
@@ -50,12 +51,16 @@ from fastapi import FastAPI
 from debate_api.app import create_app
 from debate_api.app_logging import configure_app_logging
 from debate_api.configuration import PilotConfiguration, parse_cookie_keys
+from debate_api.cutting import Cutting, may_cut
 from debate_api.landscape_markdown import render_bundle
 from debate_api.state import PilotServices
 from debate_core.application.card_download import CardDownloadService
 from debate_core.application.caselist.camp_metadata import load_camp_aliases
+from debate_core.application.cut_jobs.service import CutJobService
+from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
 from debate_core.application.evidence_search import EvidenceSearchService
 from debate_core.application.ports.persistence import SnapshotStore
+from debate_core.application.ports.tub import AuditSink
 from debate_core.application.search_index_holder import SearchIndexHolder
 from debate_core.application.season_indexes import SeasonIndexes, season_pointer_key
 from debate_core.application.tub.access_audit import AccessAuditService
@@ -71,6 +76,14 @@ from debate_core.integrations.cognito import (
     UrllibTransport,
     build_cognito_self_service_client,
     issuer_for,
+)
+from debate_core.integrations.cut_jobs import (
+    DynamoDbCutJobStore,
+    LambdaCutWorkerStarter,
+    S3CutResultStore,
+    build_dynamodb_client,
+    build_lambda_client,
+    build_result_bucket_client,
 )
 from debate_core.integrations.docx_file_writer.base_template import load_base_template
 from debate_core.integrations.docx_file_writer.writer import DocxEvidenceFileWriter
@@ -226,7 +239,25 @@ def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
         openev_camp_words=load_camp_aliases().openev_words,
         clock=_now,
         seasons=seasons,
+        cutting=_cutting(configuration, audit),
     )
+
+
+def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | None:
+    """Web cutting over the names the function was given, or None while it was given none."""
+    names, caps = configuration.cut_jobs, WEB_CUT_CAPS.get(configuration.environment)
+    if names is None or caps is None:
+        return None
+    region = configuration.region
+    service = CutJobService(
+        jobs=DynamoDbCutJobStore(build_dynamodb_client(region=region), table=names.table),
+        results=S3CutResultStore(build_result_bucket_client(region=region), bucket=names.result_bucket),
+        worker=LambdaCutWorkerStarter(build_lambda_client(region=region), function=names.worker_function),
+        audit=audit,
+        clock=_now,
+        caps=caps,
+    )
+    return Cutting(jobs=service, may_cut=may_cut)
 
 
 def _open_index(path: Path, index_id: str) -> SqliteSearchIndexReader:

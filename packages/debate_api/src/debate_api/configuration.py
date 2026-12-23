@@ -16,6 +16,12 @@ v1-e39-t04's Terraform sets these on the function (`infrastructure/modules/evide
 | `TUB_DOWNLOAD_CARD_CAP` | optional: the most cards a download holds, 1 to 30, 8 unset (`v1-e39-t08`) |
 | `TUB_DOWNLOAD_SOURCE_XML_BYTES` | optional: the most `document.xml` bytes one download parses, 20,000,000 |
 | `TUB_EARLIER_SEASONS` | optional: the earlier seasons a student may pick, comma-separated (`v1-e39-t18`) |
+| `TUB_CUT_TABLE`, `TUB_CUT_RESULT_BUCKET`, `TUB_CUT_WORKER_FUNCTION` | optional, together: web cutting |
+
+**Web cutting** (`v1-e42-t03`) exists only on a function told its table, its result bucket and its worker,
+which `v1-e42-t09`'s Terraform does, with the permissions they need. Without them, or with some of them,
+the app starts as it always has and no path under `/cut` exists. They open the routes to the coach and to
+accounts given cutting, and start nothing: the coach's switch is in the table, and off until it is set.
 
 The passage share is the PM's "about two thirds" (`v1-e39-t13`), and is not set by Terraform either.
 The two download caps were set from measurements (:mod:`debate_core.application.card_download`
@@ -44,6 +50,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Final
@@ -63,6 +70,7 @@ __all__ = [
     "ConfigurationMissing",
     "CookieKeys",
     "CookieKeysNotSet",
+    "CutJobResources",
     "PilotConfiguration",
     "parse_cookie_keys",
 ]
@@ -74,8 +82,12 @@ _PASSAGE_SHARE_VARIABLE: Final = "TUB_PASSAGE_SHARE_PERCENT"
 _DOWNLOAD_CARD_CAP_VARIABLE: Final = "TUB_DOWNLOAD_CARD_CAP"
 _DOWNLOAD_SOURCE_XML_BYTES_VARIABLE: Final = "TUB_DOWNLOAD_SOURCE_XML_BYTES"
 _EARLIER_SEASONS_VARIABLE: Final = "TUB_EARLIER_SEASONS"
+_CUT_VARIABLES: Final = ("TUB_CUT_TABLE", "TUB_CUT_RESULT_BUCKET", "TUB_CUT_WORKER_FUNCTION")
 _MOST_SOURCE_XML_BYTES: Final = 100_000_000
 """Far above anything the function could read and parse in a request: a bound on a typo, not a setting."""
+
+
+logger = logging.getLogger(__name__)
 
 
 class ConfigurationMissing(RuntimeError):
@@ -132,6 +144,15 @@ def parse_cookie_keys(raw: str) -> CookieKeys:
 
 
 @dataclass(frozen=True, slots=True)
+class CutJobResources:
+    """What web cutting runs on, by name."""
+
+    table: str
+    result_bucket: str
+    worker_function: str
+
+
+@dataclass(frozen=True, slots=True)
 class PilotConfiguration:
     """Everything the app is told by its environment, checked once."""
 
@@ -151,6 +172,8 @@ class PilotConfiguration:
     download_source_xml_bytes: int = DEFAULT_DOWNLOAD_SOURCE_XML_BYTES
     earlier_seasons: tuple[str, ...] = ()
     """The backfile seasons a student may pick, in the order the search page offers them."""
+    cut_jobs: CutJobResources | None = None
+    """None while web cutting is not deployed."""
 
     @classmethod
     def from_environment(cls, environ: Mapping[str, str]) -> PilotConfiguration:
@@ -185,6 +208,7 @@ class PilotConfiguration:
                 _MOST_SOURCE_XML_BYTES,
             ),
             earlier_seasons=_seasons(environ.get(_EARLIER_SEASONS_VARIABLE, "")),
+            cut_jobs=_cut_jobs(environ),
         )
         return configuration
 
@@ -217,6 +241,18 @@ def _whole_number(environ: Mapping[str, str], variable: str, default: int, most:
     if not value.isascii() or not value.isdigit() or not 1 <= int(value) <= most:
         raise ConfigurationMissing(variable, f"is not a whole number from 1 to {most}")
     return int(value)
+
+
+def _cut_jobs(environ: Mapping[str, str]) -> CutJobResources | None:
+    """All three names, or None. Some without the rest is a mistake that keeps cutting closed, and
+    nothing else: the search students use every day does not stop for it."""
+    names = [environ.get(variable, "").strip() for variable in _CUT_VARIABLES]
+    if all(names):
+        return CutJobResources(*names)
+    if any(names):
+        unset = [variable for variable, name in zip(_CUT_VARIABLES, names, strict=True) if not name]
+        logger.error("web cutting stays closed: %s not set", ", ".join(unset))
+    return None
 
 
 def _seasons(value: str) -> tuple[str, ...]:

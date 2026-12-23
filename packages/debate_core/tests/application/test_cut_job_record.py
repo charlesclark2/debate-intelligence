@@ -74,10 +74,18 @@ def test_other_text_is_not_a_cut_job_id(text: str) -> None:
     assert not is_job_id(text)
 
 
-def test_a_cut_jobs_sentence_is_one_line_of_at_most_300_characters() -> None:
-    assert checked_sentence("  War   is\tnear" + chr(0xA0) + "\nus ") == "War is near us"
+def test_a_cut_jobs_sentence_is_one_line_of_15_to_300_characters() -> None:
+    assert checked_sentence("  War   is\tvery near" + chr(0xA0) + " us\n") == "War is very near us"
     assert checked_sentence("x" * 300) == "x" * 300
-    for refused in ("", "   ", "x" * 301, "a\x00null", "a" + chr(0x202E) + "b"):
+    for refused in (
+        "",
+        "   ",
+        "x" * 14,
+        "x" * 301,
+        "one whole line\nand a second one",
+        "a sentence with a \x00null",
+        "a sentence turned" + chr(0x202E) + "round",
+    ):
         with pytest.raises(InvalidCutRequest) as problem:
             checked_sentence(refused)
         assert not refused.strip() or refused not in str(problem.value)
@@ -97,6 +105,8 @@ def test_a_cut_jobs_link_is_a_web_address_or_nothing() -> None:
         "https://example.org/a b",
         "https://example.org/a\nb",
         "https://example.org/" + "a" * 2_048,
+        "https://someone:secret@example.org/a",
+        "https://example.org:8443/a",
     ):
         with pytest.raises(InvalidCutRequest) as problem:
             checked_link(refused)

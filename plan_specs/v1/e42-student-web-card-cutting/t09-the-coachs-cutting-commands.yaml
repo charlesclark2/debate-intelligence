@@ -1,0 +1,160 @@
+# TASK v1-e42-t09-the-coachs-cutting-commands - The coach's cutting commands, their permissions, and the budget the web's share comes out of
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t09-the-coachs-cutting-commands
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The coach's cutting commands, their permissions, and the budget the web's share comes out of"
+spec:
+  # Split from v1-e42-t03 by the PM's ruling of 2026-12-23 (Q1 of its proposal). The proposal, with
+  # the permissions statement by statement and the expected plan, is in v1-e42-t03's report.
+  description: >-
+    By ADR-0021, over the job table's counters and switch that v1-e42-t03 wrote. The coach's
+    commands: `tub cutting on|off|status`; `tub cutting usage`, by day and by account; `tub users
+    cutting <username> on|off`, `--cutting` on `tub users add`, and who has it in `tub users list`,
+    over a new Cognito group, card-cutting, which the tub already reads. A grant, its withdrawal and
+    the switch are audited. `usage` shows the username beside the account id, looked up live and
+    stored or logged nowhere; a removed account shows its id, and if the lookup fails the figures
+    still print. `tub users remove` also deletes the account's jobs and results: sign out, block new
+    cuts, find the jobs by the owner index, delete each job's files and record, delete the account,
+    record it. While a cut is running it stops before it deletes anything, says plainly that the
+    removal is not finished and gives the exact command to run again, and in between the account can
+    neither sign in nor submit. The spend counters and the audit log are kept.
+    The infrastructure: the group; TubAccounts' five new statements, each limited to the keys its
+    command uses, so that the coach's credentials can neither read a student's sentence nor change a
+    counter; dynamodb:ConditionCheckItem for the tub function's role, on the job table only, and no
+    delete; and the tub function's three settings (TUB_CUT_TABLE, TUB_CUT_RESULT_BUCKET and
+    TUB_CUT_WORKER_FUNCTION), without which cutting stays closed. The budgets: the web's share comes
+    off the command line's, so prod's becomes $7 a day and $70 a month and dev's $8 and $90,
+    committed and built in alike, with the documents that state them. The Claude Console's limit
+    follows dev's month.
+    Nothing here turns cutting on: the switch is unset, nobody is in the group, and the runbook has
+    the cut worker redeployed from a build that settles its jobs before anyone turns it on.
+    This task merges only after the coach has finished the key replacement and promotion of
+    2026-12-26, because its Terraform and budgets would show up in those plans, and its dev plan
+    is made after v1-e42-t08's and v1-e39-t38's applies.
+  priority: 2
+  constraints:
+    packages:
+      - debate_api
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.testing
+      - debate_cli
+      - infrastructure
+      - config
+      - docs/process
+      - docs/runbooks
+      - docs/data
+      - docs/guides
+      - docs/adr
+      - packages/debate_api/tests
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - tests/smoke
+      - tests/scripts
+      - tests/docs
+    forbidden:
+      - "A cap above the environment's backstop"
+      - "A student's sentence in a log line or usage report"
+      - "A username stored, or written to a log, by the usage report"
+      - "A Terraform plan or apply by a session"
+      - "A delete for the tub function's role"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t03-spend-caps-and-rate-limits
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t08-the-cut-worker-in-aws
+      relation: dependsOn
+  # The ids are v1-e42-t03's, kept so that its report and rulings still name the right criterion.
+  acceptanceCriteria:
+    - id: ac3
+      description: >-
+        The coach reads web-cut spend per day and per student from the CLI, by a test.
+    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+    - id: ac4
+      description: >-
+        In each environment the command line's budget and the web's share add up to exactly $10 a
+        day and $100 a month, by a test over the committed profiles.
+    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+    - id: ac5
+      description: >-
+        The coach grants and takes back cutting for one account, the authorization matrix covers
+        every cutting route with and without the grant, and removing an account deletes its jobs and
+        results, by tests shown failing first.
+    - id: ac7
+      description: >-
+        Terraform tests assert the coach's TubAccounts additions statement by statement,
+        with dynamodb:Query on the owner index alone and deletes on the job table and the
+        bucket's jobs/ objects alone, and show that the tub function's role gains no delete.
+    # PM ruling, 2026-12-23 (Q8 of v1-e42-t03's proposal).
+    - id: ac8
+      description: >-
+        The read-back after dev's apply shows, as TubAccounts, one permitted read of the switch or a
+        counter and one refused read of a job's record (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t09-the-coachs-cutting-commands-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The coach's commands, then the permissions and settings they and the tub need, then the budgets.
+  goalRef:
+    name: v1-e42-t09-the-coachs-cutting-commands
+  graph:
+    nodes:
+      - id: coach-commands
+        kind: Task
+        name: The coach's commands
+        description: >-
+          The switch, usage, the grant and removal.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Command tests pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests/commands, packages/debate_core/tests/application, -k, cutting or tub_users]
+      - id: permissions-and-settings
+        kind: Task
+        name: Permissions, group and settings
+        description: >-
+          TubAccounts, the tub function's role and settings, the group, and the runbook.
+        estimatedEffort: 3h
+        dependsOn: [coach-commands]
+        acceptanceCriteria:
+          - type: test_passes
+            name: Terraform tests of the module pass
+            command: terraform
+            args: [-chdir=infrastructure/modules/evidence_search, test]
+      - id: budget-split
+        kind: Task
+        name: The budget split
+        description: >-
+          The command line's budgets, committed and built in, and the documents that state them.
+        estimatedEffort: 1h
+        dependsOn: [permissions-and-settings]
+        acceptanceCriteria:
+          - type: test_passes
+            name: Budget tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application/test_settings_environments.py]
+status:
+  phase: Pending

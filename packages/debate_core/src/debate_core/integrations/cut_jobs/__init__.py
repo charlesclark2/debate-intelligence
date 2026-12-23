@@ -3,8 +3,8 @@
 ADR-0021 (1). The tub's function and the cut worker each build these over their own role, which is what
 says which of the calls each may make (`v1-e42-t08`).
 
-* :class:`DynamoDbCutJobStore`, the job table. Creating and ending a job are transactions of one write,
-  so `v1-e42-t03` can put its spending reservation in the same one.
+* :class:`DynamoDbCutJobStore`, the job table. A job is created in one transaction with its spending
+  reservation, and ended in one with its settlement (`v1-e42-t03`).
 * :class:`S3CutResultStore`, one card's manifest and `.docx` under `jobs/<job id>/`.
 * :class:`LambdaCutWorkerStarter`, an asynchronous invoke whose payload is the job's id and nothing else.
 
@@ -19,14 +19,22 @@ with no profile, since both functions sign with their role.
 
 from __future__ import annotations
 
-from collections.abc import Generator, Mapping, Sequence
+import logging
+import time
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final, Protocol, cast
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
+from botocore.exceptions import (
+    BotoCoreError,
+    ClientError,
+    ConnectTimeoutError,
+    EndpointConnectionError,
+    NoCredentialsError,
+)
 
 from debate_core.application.cut_jobs.record import (
     QUEUED_LIMIT,
@@ -38,7 +46,23 @@ from debate_core.application.cut_jobs.record import (
     CutState,
     is_job_id,
 )
+from debate_core.application.cut_jobs.spending import (
+    LONGEST_JOB,
+    RESERVED_MICROUSD,
+    SUBMISSIONS_AN_HOUR,
+    TALLY_LIFETIME,
+    CutCaps,
+    CutRefusal,
+    Settlement,
+    Tally,
+    job_day,
+    job_month,
+    settlement_of,
+    submission_hour,
+    team_refusal,
+)
 from debate_core.application.errors import StoreAccessDenied, StoreCredentialsExpired, StoreUnavailable
+from debate_core.application.ports.cut_jobs import CutCreation, CutWorkerNotStarted
 from debate_core.application.tub.identity import Role
 from debate_core.evidence.card_types import CardType
 from debate_core.integrations.secrets_manager import quiet_wire_log
@@ -56,6 +80,8 @@ __all__ = [
     "build_result_bucket_client",
 ]
 
+logger = logging.getLogger(__name__)
+
 RESULT_PREFIX: Final = "jobs/"
 """Where a job's two files are kept, which is all either role may touch in the bucket."""
 
@@ -64,6 +90,12 @@ _CONFIG: Final = {
     "read_timeout": 10,
     "retries": {"total_max_attempts": 3, "mode": "standard"},
 }
+
+_COLLISION_WAITS: Final = (0.05, 0.1, 0.2, 0.4)
+"""Seconds before a transaction that met another on the same item is sent again."""
+
+_NEVER_SENT: Final = (EndpointConnectionError, ConnectTimeoutError, NoCredentialsError)
+"""botocore's errors for a request that reached nothing."""
 
 _MAX_MANIFEST_BYTES: Final = 4 * 1024 * 1024
 """A manifest of one card is some tens of kilobytes; one past this is not one."""
@@ -113,14 +145,18 @@ def build_result_bucket_client(*, region: str) -> ResultBucketClient:
 
 
 def build_lambda_client(*, region: str) -> LambdaClient:
-    """A Lambda client signed with the function's role."""
-    return cast(LambdaClient, _client("lambda", region))
+    """A Lambda client signed with the function's role.
+
+    It tries once. A second try that is refused would hide a first one that Lambda may have accepted,
+    and whether a student's cut is given back rests on knowing which.
+    """
+    return cast(LambdaClient, _client("lambda", region, retries={"total_max_attempts": 1}))
 
 
-def _client(service: str, region: str) -> object:
+def _client(service: str, region: str, **changes: Any) -> object:
     # The botocore-stubs installed here do not list ignore_configured_endpoint_urls (as in
     # debate_core.integrations.sns), and no boto3-stubs package covers these services.
-    config = Config(ignore_configured_endpoint_urls=True, **_CONFIG)  # pyright: ignore[reportCallIssue, reportArgumentType]
+    config = Config(ignore_configured_endpoint_urls=True, **{**_CONFIG, **changes})  # pyright: ignore[reportCallIssue, reportArgumentType]
     session: Any = boto3.session.Session(region_name=region)
     return session.client(service, config=config)
 
@@ -131,25 +167,191 @@ def _client(service: str, region: str) -> object:
 
 
 class DynamoDbCutJobStore:
-    """:class:`~debate_core.application.ports.cut_jobs.CutJobStore` on one DynamoDB table."""
+    """:class:`~debate_core.application.ports.cut_jobs.CutJobStore` on one DynamoDB table, and its
+    :class:`~debate_core.application.ports.cut_jobs.CutSpendReader`.
 
-    def __init__(self, client: DynamoDbClient, *, table: str) -> None:
+    | `pk` | `sk` | What it is |
+    |---|---|---|
+    | `JOB#<job id>` | `JOB` | a job, the only item that holds what a student typed |
+    | `SWITCH` | `CUTTING` | the coach's switch |
+    | `HOLD#<account>` | `RUNNING` | the job that holds the account's one place, and until when |
+    | `RATE#<account>` | `HOUR#<hour>` | its submissions in one clock hour |
+    | `SPEND#ACCOUNT#<account>` | `DAY#<day>` | its day's tally |
+    | `SPEND#TEAM` | `DAY#<day>`, `MONTH#<month>` | the team's; a day also names its accounts |
+    """
+
+    def __init__(
+        self, client: DynamoDbClient, *, table: str, sleep: Callable[[float], None] = time.sleep
+    ) -> None:
         self._client = client
         self._table = table
+        self._sleep = sleep
 
-    def create(self, job: CutJob) -> bool:
+    # The switch and the tallies ---------------------------------------------------------------------
+
+    def is_on(self) -> bool:
+        item = self._item(_SWITCH)
+        return item is not None and item.get("on") == {"BOOL": True}
+
+    def turn(self, *, on: bool, at: datetime) -> None:
+        """Set the coach's switch."""
+        with self._translated("UpdateItem"):
+            self._client.update_item(
+                TableName=self._table,
+                Key=_SWITCH,
+                UpdateExpression="SET #on = :on, changed_at = :at",
+                ExpressionAttributeNames={"#on": "on"},
+                ExpressionAttributeValues={":on": {"BOOL": on}, ":at": _moment(at)},
+            )
+
+    def account_day(self, account: str, day: date) -> Tally:
+        return _tally_of(self._item(_account_day_key(account, day)) or {})
+
+    def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
+        item = self._item(_team_day_key(day)) or {}
+        return _tally_of(item), frozenset(item.get("accounts", {}).get("SS", ()))
+
+    def count_submission(self, account: str, now: datetime) -> bool:
+        hour = submission_hour(now)
+        with self._translated("UpdateItem"):
+            try:
+                self._client.update_item(
+                    TableName=self._table,
+                    Key=_composed(f"RATE#{account}", f"HOUR#{hour:%Y-%m-%dT%H}Z"),
+                    UpdateExpression="SET expires_at = :expires ADD submissions :one",
+                    ConditionExpression="attribute_not_exists(submissions) OR submissions < :most",
+                    ExpressionAttributeValues={
+                        ":expires": _expiry(hour + timedelta(days=1)),
+                        ":one": {"N": "1"},
+                        ":most": {"N": str(SUBMISSIONS_AN_HOUR)},
+                    },
+                )
+            except ClientError as refused:
+                if _code(refused) != "ConditionalCheckFailedException":
+                    raise
+                return False
+        return True
+
+    # The jobs --------------------------------------------------------------------------------------
+
+    def create(self, job: CutJob, *, caps: CutCaps, instead_of: str | None = None) -> CutCreation:
+        until = job.created_at + LONGEST_JOB
         put = {
             "TableName": self._table,
             "Item": _item_of(job),
             "ConditionExpression": "attribute_not_exists(pk)",
         }
+        switched_on = {
+            "TableName": self._table,
+            "Key": _SWITCH,
+            "ConditionExpression": "#on = :on",
+            "ExpressionAttributeNames": {"#on": "on"},
+            "ExpressionAttributeValues": {":on": {"BOOL": True}},
+        }
+        writes = [
+            {"Put": put},
+            {"ConditionCheck": switched_on},
+            {"Update": self._place_taken(job, until, instead_of)},
+            {
+                "Update": self._reserved(
+                    _account_day_key(job.owner, job_day(job.created_at)),
+                    until,
+                    limit_microusd=caps.account_day_microusd,
+                    most_cuts=caps.account_day_cuts,
+                )
+            },
+            {
+                "Update": self._reserved(
+                    _team_day_key(job_day(job.created_at)),
+                    until,
+                    limit_microusd=caps.team_day_microusd,
+                    account=job.owner,
+                )
+            },
+            {
+                "Update": self._reserved(
+                    _team_month_key(job.created_at), until, limit_microusd=caps.team_month_microusd
+                )
+            },
+        ]
         with self._translated("TransactWriteItems"):
-            return self._transacted([{"Put": put}])
+            refused = self._transacted(writes)
+        if not refused:
+            return CutCreation()
+        if 0 in refused:
+            return CutCreation(already_there=True)
+        if 1 in refused:
+            return CutCreation(CutRefusal.TURNED_OFF)
+        if 2 in refused:
+            return CutCreation(CutRefusal.ALREADY_RUNNING, running_job=refused[2].get("held_by", {}).get("S"))
+        if 3 in refused:
+            return CutCreation(CutRefusal.ACCOUNT_DAY)
+        place, limit, used = (
+            (4, caps.team_day_microusd, CutRefusal.TEAM_DAY)
+            if 4 in refused
+            else (5, caps.team_month_microusd, CutRefusal.TEAM_MONTH)
+        )
+        return CutCreation(
+            team_refusal(_tally_of(refused[place]), limit_microusd=limit, now=job.created_at, used=used)
+        )
+
+    def _place_taken(self, job: CutJob, until: datetime, instead_of: str | None) -> dict[str, Any]:
+        """The account's one running cut becomes `job`, if none is running."""
+        free = "attribute_not_exists(pk) OR busy_until <= :now"
+        values = {
+            ":job": {"S": job.job_id},
+            ":until": _moment(until),
+            ":now": _moment(job.created_at),
+            ":expires": _expiry(until + timedelta(days=1)),
+        }
+        if instead_of is not None:
+            free += " OR held_by = :over"
+            values[":over"] = {"S": instead_of}
+        return {
+            "TableName": self._table,
+            "Key": _place_key(job.owner),
+            "UpdateExpression": "SET held_by = :job, busy_until = :until, expires_at = :expires",
+            "ConditionExpression": free,
+            "ExpressionAttributeValues": values,
+            "ReturnValuesOnConditionCheckFailure": "ALL_OLD",
+        }
+
+    def _reserved(
+        self,
+        key: Mapping[str, Any],
+        until: datetime,
+        *,
+        limit_microusd: int,
+        most_cuts: int | None = None,
+        account: str | None = None,
+    ) -> dict[str, Any]:
+        """One tally with one more whole reservation on it, if that stays within its limits."""
+        room = "(attribute_not_exists(committed) OR committed <= :room)"
+        added = "cuts :one, committed :whole, held :whole, at_full_price :one"
+        values: dict[str, Any] = {
+            ":one": {"N": "1"},
+            ":whole": {"N": str(RESERVED_MICROUSD)},
+            ":room": {"N": str(limit_microusd - RESERVED_MICROUSD)},
+            ":until": _moment(until),
+            ":expires": _expiry(until + TALLY_LIFETIME),
+        }
+        if most_cuts is not None:
+            room += " AND (attribute_not_exists(cuts) OR cuts < :most)"
+            values[":most"] = {"N": str(most_cuts)}
+        if account is not None:
+            added += ", accounts :account"
+            values[":account"] = {"SS": [account]}
+        return {
+            "TableName": self._table,
+            "Key": key,
+            "UpdateExpression": f"SET held_until = :until, expires_at = :expires ADD {added}",
+            "ConditionExpression": room,
+            "ExpressionAttributeValues": values,
+            "ReturnValuesOnConditionCheckFailure": "ALL_OLD",
+        }
 
     def read(self, job_id: str) -> CutJob | None:
-        with self._translated("GetItem"):
-            answer = self._client.get_item(TableName=self._table, Key=_key(job_id), ConsistentRead=True)
-        item = answer.get("Item")
+        item = self._item(_key(job_id))
         return self._job(item) if item else None
 
     def claim(self, job_id: str, *, claim_id: str, now: datetime) -> CutJob | None:
@@ -202,45 +404,96 @@ class DynamoDbCutJobStore:
                 if _code(refused) != "ConditionalCheckFailedException":
                     raise
 
-    def finish(self, job_id: str, *, claim_id: str, end: CutJobEnd) -> bool:
+    def finish(self, job: CutJob, *, claim_id: str, end: CutJobEnd) -> bool:
         return self._end(
-            job_id,
+            job,
             end,
             condition="#state = :before AND claim_id = :claim",
             values={":before": {"S": CutState.RUNNING.value}, ":claim": {"S": claim_id}},
         )
 
-    def fail_unstarted(self, job_id: str, *, end: CutJobEnd) -> bool:
+    def fail_unstarted(self, job: CutJob, *, end: CutJobEnd) -> bool:
         return self._end(
-            job_id, end, condition="#state = :before", values={":before": {"S": CutState.QUEUED.value}}
+            job, end, condition="#state = :before", values={":before": {"S": CutState.QUEUED.value}}
         )
 
-    def _end(self, job_id: str, end: CutJobEnd, *, condition: str, values: Mapping[str, Any]) -> bool:
+    def _end(self, job: CutJob, end: CutJobEnd, *, condition: str, values: Mapping[str, Any]) -> bool:
         written = _end_attributes(end)
-        update = {
+        ended = {
             "TableName": self._table,
-            "Key": _key(job_id),
+            "Key": _key(job.job_id),
             "UpdateExpression": "SET " + ", ".join(f"#{name} = :{name}" for name in written),
             "ConditionExpression": condition,
             "ExpressionAttributeNames": {f"#{name}": name for name in written},
             "ExpressionAttributeValues": {**{f":{name}": value for name, value in written.items()}, **values},
         }
+        place_given_up = {
+            "TableName": self._table,
+            "Key": _place_key(job.owner),
+            "UpdateExpression": "SET busy_until = :over",
+            "ConditionExpression": "held_by = :job",
+            "ExpressionAttributeValues": {":over": _moment(end.at), ":job": {"S": job.job_id}},
+        }
+        settled = [
+            {"Update": self._settled(key, settlement_of(end)) | {"TableName": self._table}}
+            for key in (
+                _account_day_key(job.owner, job_day(job.created_at)),
+                _team_day_key(job_day(job.created_at)),
+                _team_month_key(job.created_at),
+            )
+        ]
         with self._translated("TransactWriteItems"):
-            return self._transacted([{"Update": update}])
+            refused = self._transacted([{"Update": ended}, *settled, {"Update": place_given_up}])
+            if refused and 0 not in refused:
+                # Another job holds the account's place by now, so there is nothing to give up.
+                refused = self._transacted([{"Update": ended}, *settled])
+        return not refused
 
-    def _transacted(self, writes: Sequence[Mapping[str, Any]]) -> bool:
-        """Make `writes` together; False when the first one's condition refused them.
+    @staticmethod
+    def _settled(key: Mapping[str, Any], settlement: Settlement) -> dict[str, Any]:
+        return {
+            "Key": key,
+            "UpdateExpression": "ADD cuts :cuts, committed :committed, held :held, at_full_price :full",
+            "ExpressionAttributeValues": {
+                ":cuts": {"N": str(settlement.cuts)},
+                ":committed": {"N": str(settlement.committed_microusd)},
+                ":held": {"N": str(-RESERVED_MICROUSD)},
+                ":full": {"N": str(settlement.at_full_price)},
+            },
+        }
 
+    def _transacted(self, writes: Sequence[Mapping[str, Any]]) -> Mapping[int, _Item]:
+        """Make `writes` together, or none of them.
+
+        Returns the places of those whose condition refused them, each with the item it met where the
+        write asked for it; empty when all were made. DynamoDB also cancels a transaction that meets
+        another on the same item, which says nothing about its conditions, so that one is sent again.
         boto3 gives each transaction its own token, so one that is sent again is not made twice.
         """
-        try:
-            self._client.transact_write_items(TransactItems=writes)
-        except ClientError as refused:
-            reasons = cast("Sequence[Mapping[str, Any]]", refused.response.get("CancellationReasons") or [{}])
-            if reasons[0].get("Code") == "ConditionalCheckFailed":
-                return False
-            raise
-        return True
+        for wait in (*_COLLISION_WAITS, None):
+            try:
+                self._client.transact_write_items(TransactItems=writes)
+            except ClientError as error:
+                reasons = cast("Sequence[Mapping[str, Any]]", error.response.get("CancellationReasons") or [])
+                codes = [reason.get("Code") for reason in reasons]
+                if "TransactionConflict" in codes and wait is not None:
+                    self._sleep(wait)
+                    continue
+                refused = {
+                    place: cast(_Item, reasons[place].get("Item") or {})
+                    for place, code in enumerate(codes)
+                    if code == "ConditionalCheckFailed"
+                }
+                if not refused or "TransactionConflict" in codes:
+                    raise
+                return refused
+            return {}
+        raise AssertionError("the last try returns or raises")
+
+    def _item(self, key: Mapping[str, Any]) -> _Item | None:
+        with self._translated("GetItem"):
+            answer = self._client.get_item(TableName=self._table, Key=key, ConsistentRead=True)
+        return cast("_Item | None", answer.get("Item"))
 
     def _job(self, item: _Item) -> CutJob:
         try:
@@ -254,8 +507,52 @@ class DynamoDbCutJobStore:
             yield
 
 
+def _composed(partition: str, sort: str) -> dict[str, Any]:
+    return {"pk": {"S": partition}, "sk": {"S": sort}}
+
+
+_SWITCH: Final = _composed("SWITCH", "CUTTING")
+
+
 def _key(job_id: str) -> dict[str, Any]:
-    return {"pk": {"S": f"JOB#{job_id}"}, "sk": {"S": "JOB"}}
+    return _composed(f"JOB#{job_id}", "JOB")
+
+
+def _place_key(account: str) -> dict[str, Any]:
+    """Where the account's one running cut is named."""
+    return _composed(f"HOLD#{account}", "RUNNING")
+
+
+def _account_day_key(account: str, day: date) -> dict[str, Any]:
+    return _composed(f"SPEND#ACCOUNT#{account}", f"DAY#{day.isoformat()}")
+
+
+def _team_day_key(day: date) -> dict[str, Any]:
+    return _composed("SPEND#TEAM", f"DAY#{day.isoformat()}")
+
+
+def _team_month_key(created_at: datetime) -> dict[str, Any]:
+    return _composed("SPEND#TEAM", f"MONTH#{job_month(created_at).isoformat()}")
+
+
+def _expiry(at: datetime) -> dict[str, str]:
+    """The table's TTL attribute, in whole seconds."""
+    return {"N": str(int(at.timestamp()))}
+
+
+def _tally_of(item: _Item) -> Tally:
+    def number(name: str) -> int:
+        return int(item[name]["N"]) if name in item else 0
+
+    return Tally(
+        cuts=number("cuts"),
+        committed_microusd=number("committed"),
+        held_microusd=number("held"),
+        at_full_price=number("at_full_price"),
+        held_until=(
+            datetime.fromtimestamp(number("held_until") / 1000, UTC) if "held_until" in item else None
+        ),
+    )
 
 
 def _moment(at: datetime) -> dict[str, str]:
@@ -264,7 +561,7 @@ def _moment(at: datetime) -> dict[str, str]:
 
 
 def _item_of(job: CutJob) -> dict[str, Any]:
-    """A job as it is first written. `expires_at` is the table's TTL attribute, in whole seconds."""
+    """A job as it is first written. Only a job has an `owner`, so the owner index lists jobs alone."""
     item: dict[str, Any] = {
         **_key(job.job_id),
         "job_id": {"S": job.job_id},
@@ -274,7 +571,7 @@ def _item_of(job: CutJob) -> dict[str, Any]:
         "topic_id": {"S": job.topic_id},
         "state": {"S": job.state.value},
         "created_at": _moment(job.created_at),
-        "expires_at": {"N": str(int(job.expires_at.timestamp()))},
+        "expires_at": _expiry(job.expires_at),
     }
     if job.link is not None:
         item["link"] = {"S": job.link}
@@ -384,11 +681,17 @@ class LambdaCutWorkerStarter:
         if not is_job_id(job_id):
             raise ValueError("not a job id")
         with _translated("Invoke", self._function):
-            answer = self._client.invoke(
-                FunctionName=self._function,
-                InvocationType="Event",
-                Payload=f'{{"job_id": "{job_id}"}}'.encode(),
-            )
+            try:
+                answer = self._client.invoke(
+                    FunctionName=self._function,
+                    InvocationType="Event",
+                    Payload=f'{{"job_id": "{job_id}"}}'.encode(),
+                )
+            except (ClientError, *_NEVER_SENT) as error:
+                if isinstance(error, ClientError) and not _refused_outright(error):
+                    raise
+                logger.warning("the cut worker was not started: %s", _code_of(error))
+                raise CutWorkerNotStarted from error
         if answer.get("StatusCode") != 202:
             raise StoreUnavailable("Invoke", self._function, "an answer that is not Accepted")
 
@@ -399,6 +702,15 @@ class LambdaCutWorkerStarter:
 
 _DENIED: Final = frozenset({"AccessDenied", "AccessDeniedException"})
 _NOT_SIGNED_IN: Final = frozenset({"ExpiredToken", "ExpiredTokenException", "UnrecognizedClientException"})
+
+
+def _refused_outright(error: ClientError) -> bool:
+    """Whether Lambda refused the request itself. A fault on its side leaves the start unknown."""
+    return 400 <= int(error.response.get("ResponseMetadata", {}).get("HTTPStatusCode", 0)) < 500
+
+
+def _code_of(error: ClientError | BotoCoreError) -> str:
+    return _code(error) if isinstance(error, ClientError) else type(error).__name__
 
 
 def _code(error: ClientError) -> str:

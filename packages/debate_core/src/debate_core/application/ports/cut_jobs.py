@@ -9,19 +9,77 @@ the student typed in a message.
 
 from __future__ import annotations
 
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Protocol
 
 from debate_core.application.cut_jobs.record import CutJob, CutJobEnd, CutStage
+from debate_core.application.cut_jobs.spending import CutCaps, CutRefusal, Tally
+from debate_core.application.errors import StoreError
 
-__all__ = ["CutJobStore", "CutResultStore", "CutWorkerStarter"]
+__all__ = [
+    "CutCreation",
+    "CutJobStore",
+    "CutResultStore",
+    "CutSpendReader",
+    "CutSwitch",
+    "CutWorkerNotStarted",
+    "CutWorkerStarter",
+]
 
 
-class CutJobStore(Protocol):
+class CutWorkerNotStarted(StoreError):
+    """The worker was certainly not started. Any other `StoreError` from a start leaves that unknown."""
+
+    def __init__(self) -> None:
+        super().__init__("the cut worker was not started")
+
+
+@dataclass(frozen=True, slots=True)
+class CutCreation:
+    """What came of asking for a job: it was made, it was there already, or it was refused."""
+
+    refusal: CutRefusal | None = None
+    already_there: bool = False
+    running_job: str | None = None
+    """Of `ALREADY_RUNNING`, the job that holds the account's place. None when no job does and the
+    account is being kept from cutting (`v1-e42-t09`'s removal)."""
+
+
+class CutSwitch(Protocol):
+    """The coach's switch. One that was never set is off."""
+
+    def is_on(self) -> bool:
+        """Whether web cutting is on."""
+        ...
+
+
+class CutSpendReader(Protocol):
+    """Reads the tallies of :mod:`~debate_core.application.cut_jobs.spending`, and no job."""
+
+    def account_day(self, account: str, day: date) -> Tally:
+        """One account's day; an empty tally when it asked for nothing."""
+        ...
+
+    def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
+        """The team's day, and the accounts that asked for a cut on it."""
+        ...
+
+
+class CutJobStore(CutSwitch, Protocol):
     """The job table. Each write names the state it expects, so two writers cannot both win."""
 
-    def create(self, job: CutJob) -> bool:
-        """Write a new job; False when its id is already there, and then nothing is written."""
+    def count_submission(self, account: str, now: datetime) -> bool:
+        """Count one more submission in this clock hour; False when the account has had all of them."""
+        ...
+
+    def create(self, job: CutJob, *, caps: CutCaps, instead_of: str | None = None) -> CutCreation:
+        """Write a new job with its reservation, in one step, or write nothing and say why.
+
+        It is refused while the switch is off, while another job holds the account's place, and when a
+        whole reservation would pass a cap. `instead_of` names a job that is known to be over and may be
+        put out of that place.
+        """
         ...
 
     def read(self, job_id: str) -> CutJob | None:
@@ -37,12 +95,13 @@ class CutJobStore(Protocol):
         """Say what the running job is doing, if `claim_id` still holds it."""
         ...
 
-    def finish(self, job_id: str, *, claim_id: str, end: CutJobEnd) -> bool:
-        """End the running job, if `claim_id` still holds it; False when it does not."""
+    def finish(self, job: CutJob, *, claim_id: str, end: CutJobEnd) -> bool:
+        """End the running job and settle its reservation, in one step, if `claim_id` still holds it;
+        False when it does not, and then nothing is written."""
         ...
 
-    def fail_unstarted(self, job_id: str, *, end: CutJobEnd) -> bool:
-        """End a job no worker was started for, if it is still QUEUED; False when it is not."""
+    def fail_unstarted(self, job: CutJob, *, end: CutJobEnd) -> bool:
+        """End a job no worker was started for, and settle it, if it is still QUEUED; False when not."""
         ...
 
 
@@ -62,5 +121,8 @@ class CutWorkerStarter(Protocol):
     """Starts the worker on one job, and does not wait for it."""
 
     def start(self, job_id: str) -> None:
-        """Hand the worker the job's id and nothing else."""
+        """Hand the worker the job's id and nothing else.
+
+        Raises :class:`CutWorkerNotStarted` only when no worker can have received it.
+        """
         ...

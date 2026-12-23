@@ -16,6 +16,7 @@ metadata:
 spec:
   # Filed by the PM, 2026-12-17, from the coach's approval of 2026-12-17: students cut a card in the web UI,
   # the V1.1 headline feature (project files platform/priority-audit-2026-12-16.md, V1.1 sketch).
+  # PM rulings, 2026-12-23, on the proposal in this task's report: the last amendment below.
   description: >-
     By ADR-0021: before each job the worker reserves its worst-case cost against the student's
     daily cap, the team's web-cut daily cap and the environment's existing backstop ($10 a day,
@@ -50,28 +51,41 @@ spec:
     that the index lists jobs alone. The routes open by building PilotServices.cutting, which is
     always None until this task, and a link to a refused host is refused at submission from the
     list the fetcher uses (debate_core.domain.refused_link_hosts).
+    (PM amendment 2026-12-23.) This task is the money rules in code: the reservation, the settlement,
+    the limits, the switch, the worker's checks of it, and the figures `tub cutting usage` prints.
+    v1-e42-t09 takes the coach's commands, the group, removal, every permission, the tub
+    function's three settings and the command line's budgets, so this task has no Terraform and
+    changes no budget. Until v1-e42-t09 is applied the deployed function is told of no job table,
+    so nobody reaches a cutting route and nothing else on the tub changes. A cut whose worker
+    definitely did not start is given back once its cut-finished record, at $0, is written; an
+    unclear answer, such as a timeout, keeps its $0.75. A settled job counts at its actual cost
+    even when its cut-finished record failed. The hourly limit is a clock hour's, in Chicago time
+    wherever it is shown: a submission refused for its form alone (length, more than one line, a
+    missing field) does not count, and one that gets as far as a link check does. The coach's own
+    web cuts have a student's limits and need no grant.
   priority: 2
   constraints:
     packages:
       - debate_api
       - debate_core.application
-      # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021): the table's adapter, the coach's permissions on it, and the
-      # document that states the backstop.
+      # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021): the table's adapter.
       - debate_core.integrations
-      - infrastructure
-      - docs/process
+      - debate_core.testing
       - debate_workers
-      - debate_cli
       - packages/debate_api/tests
       - packages/debate_core/tests
       - packages/debate_workers/tests
-      - packages/debate_cli/tests
       - config
       - docs/runbooks
+      # PM ruling, 2026-12-23 (Q10): the rulings in the ADR, and the split.
+      - docs/adr
+      - plan_specs
     forbidden:
       - "A cap above the environment's backstop"
       - "A model call before the reservation"
       - "A student's sentence in a log line or usage report"
+      # PM ruling, 2026-12-23 (Q1).
+      - "A Terraform change, or a change to a committed budget"
   context:
     - kind: TaskRef
       name: v1-e42-t02-cut-jobs-api-and-runner
@@ -88,33 +102,15 @@ spec:
     - id: ac2
       description: >-
         Rate limits refuse before any call, and the coach's off switch stops new jobs, by tests.
-    - id: ac3
-      description: >-
-        The coach reads web-cut spend per day and per student from the CLI, by a test.
-    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
-    - id: ac4
-      description: >-
-        In each environment the command line's budget and the web's share add up to exactly $10 a
-        day and $100 a month, by a test over the committed profiles.
-    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
-    - id: ac5
-      description: >-
-        The coach grants and takes back cutting for one account, the authorization matrix covers
-        every cutting route with and without the grant, and removing an account deletes its jobs and
-        results, by tests shown failing first.
+    # ac3, ac4, ac5 and ac7 are v1-e42-t09's (PM ruling, 2026-12-23, Q1).
     # PM ruling, 2026-12-22 (the review of v1-e42-t02).
     - id: ac6
       description: >-
         A job with cut-requested and no cut-finished, and a job whose cost is unknown, each
         count at the full $0.75 against every cap and in the usage report, by tests shown
         failing first.
-    - id: ac7
-      description: >-
-        Terraform tests assert the coach's TubAccounts additions statement by statement,
-        with dynamodb:Query on the owner index alone and deletes on the job table and the
-        bucket's jobs/ objects alone, and show that the tub function's role gains no delete.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan
@@ -143,6 +139,6 @@ spec:
           - type: test_passes
             name: Cap tests pass
             command: uv
-            args: [run, pytest, packages/debate_api/tests, packages/debate_workers/tests, packages/debate_cli/tests, -k, cap or rate_limit or web_cut]
+            args: [run, pytest, packages/debate_core/tests/application, packages/debate_core/tests/integrations/cut_jobs, packages/debate_api/tests, packages/debate_workers/tests, -k, cut_job or web_cut]
 status:
   phase: Pending

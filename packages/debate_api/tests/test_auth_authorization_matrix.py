@@ -90,7 +90,7 @@ ROUTE_REQUESTS: list[RouteRequest] = [
 SESSION_FREE = {"/healthz", "/static/{digest}/{name}", "/auth/callback", "/signed-out"}
 COACH_ONLY = {"/coach"}
 CLOSED = {"/cut", "/cut/{job_id}/status"}
-"""Not there for anyone until `v1-e42-t03` opens them (`test_cut_job_routes.py`)."""
+"""Not there for anyone until `v1-e42-t09` is applied (`test_cut_job_routes.py`)."""
 PENDING_ENROLMENT_ONLY = {"/account/authenticator"}
 """A full session is sent to `/account` from these (PM ruling (d), 2026-10-20)."""
 

@@ -85,7 +85,7 @@ spec:
         The operator reruns the search of v1-e07-t12's follow-up 3 on dev: results above 0, each url a
         congress.gov PDF, and no "unreadable response" among the reasons (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

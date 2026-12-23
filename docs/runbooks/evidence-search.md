@@ -2193,6 +2193,10 @@ Success looks like one JSON object whose `proof` has `"all_same": true`, and `se
 `documents_differ` and `occurrences_differ` of 0, then `exit 0`. `exit 1` means an answer differed: stop, and send the JSON, which holds counts and sizes
 only, to the PM. `exit 2` names the argument it refused.
 
+**Once prod serves format 5**, the proof has done its work. The next pull request then deletes
+`tests/scripts/test_search_index_format_five_proof.py` (the coach's approval of 2026-12-23), and with it the
+script and this part of the runbook if nothing else uses them.
+
 ## Download .docx and the cart
 
 `v1-e39-t08`. A card page's **Download .docx** and the cart's **Download cart** build one Verbatim

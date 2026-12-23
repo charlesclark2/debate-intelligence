@@ -1,0 +1,131 @@
+# TASK v1-e09-t41-cites-come-from-the-page-that-states-them - A cite comes from the page that states it: arXiv papers, report PDFs, and authors the model may not overwrite
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t41-cites-come-from-the-page-that-states-them
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A cite comes from the page that states it: arXiv papers, report PDFs, and authors the model may not overwrite"
+spec:
+  # Filed by the PM, 2026-12-23, from the check of the 14 cites the coach's cuts of 2026-12-23
+  # printed (project files ld-jan-feb-2027/cut-commands/military-tech-cite-check.md, section 4).
+  # Seven had something missing or wrong. Wanted before school resumes in the second week of
+  # January, before v1-e09-t42.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** What went wrong, by likely payoff. (1)
+    arXiv: its HTML pages and ar5iv's carry no citation metadata and mark authors with classes
+    the harvester does not know, and its PDFs give only file properties, so four of the 14 cards
+    had missing or wrong cites. Any arXiv link (abs, html, pdf, format, or the same paper on
+    ar5iv) takes its authors, title and date from the paper's abstract page, whose address the
+    arXiv id gives (retrieval/identifiers.py already reads the id). The abstract page is read by
+    the fetcher `cut` uses, under the same robots and address rules, and one that cannot be read
+    leaves today's cite with a warning.
+    (2) The model step replaced right authors. cite.choose may not replace verified authors with
+    the same people in another order, with link text such as "More by this author", or with a
+    name that starts with a sign such as "+". It may still correct a wrong author and add a
+    missing one. (3) The harvester reads the cXenseParse:author tag, which named the right
+    authors on two news sites whose other metadata did not. (4) A report PDF's title and "By"
+    line are read from its first page, above its file properties, which often name whoever made
+    the file. (5) A date in a reference list, such as an "Accessed" date, is never the paper's
+    date.
+    A value a model chose stays unverified, as today. The proposal says, for the PM's ruling:
+    whether a field read from the abstract page is verified, which date an arXiv paper prints
+    when it has several versions, what it names as the publication when the page also gives a
+    journal, and how a saved snapshot is cited again without a request.
+    **How it is measured.** v1-e09-t20's metric (`scripts/run_cite_eval.py`,
+    docs/data/cite-accuracy.md), all 30 golden cards, paired against today's dev arm, which
+    stands at 0.749. The golden cards hold no arXiv link, so that number alone cannot show this
+    work. The proposal therefore adds a second, separate set scored by the same rules: the cites
+    of that check, their gold drafted from its findings and confirmed by the coach. The golden
+    set's own number stays comparable, and the two are never added together. No card text,
+    cutter's mark or student's name goes into the set.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.testing
+      - prompts
+      - packages/debate_core/tests
+      - packages/debate_cli/src/debate_cli/container.py
+      - packages/debate_cli/tests
+      - packages/debate_cli/README.md
+      - config/profiles/dev.toml
+      - scripts/run_cite_eval.py
+      - tests/evals
+      - tests/fixtures
+      - docs/data
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A live model call or a live request by a session or a test"
+      - "A cite field a model chose or wrote reported as verified"
+      - "A cite field no source states"
+      - "The golden cites' gold changed"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t20-cite-accuracy-measured-and-quals-written
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal is ruled on, and the second set's gold is confirmed by the coach.
+    - id: ac2
+      description: >-
+        Every form of an arXiv link takes its cite from the abstract page, and an abstract
+        page that cannot be read leaves the cut working with a warning, by tests shown
+        failing first.
+    - id: ac3
+      description: >-
+        The model cannot replace verified authors with a reordering, link text or a signed
+        name, and can still correct a wrong author; the new author tag, a report PDF's first
+        page and dates in a reference list are read as described, by tests shown failing
+        first.
+    - id: ac4
+      description: >-
+        On the second set the cite score rises over today's arm. On the 30 golden cards no
+        field's mean falls by more than 0.02. Every integrity count is 0 on both. The
+        figures are in docs/data/cite-accuracy.md, with the operator's recording if the
+        prompt's version changes.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t41-cites-come-from-the-page-that-states-them-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    arXiv links take their cite from the abstract page, PDFs from their first page, and a model
+    cannot overwrite verified authors.
+  goalRef:
+    name: v1-e09-t41-cites-come-from-the-page-that-states-them
+  graph:
+    nodes:
+      - id: cites-come-from-the-page-that-states-th
+        kind: Task
+        name: Cites from their source
+        description: >-
+          arXiv links take their cite from the abstract page, PDFs from their first page,
+          and a model cannot overwrite verified authors.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cites from their source checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, tests/evals, -k, cite or citation or harvest]
+status:
+  phase: Pending

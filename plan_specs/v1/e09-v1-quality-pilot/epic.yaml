@@ -951,5 +951,46 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t40-a-rewritten-promoted-report-is-noticed
+    - id: t41
+      kind: Task
+      name: 'A cite comes from the page that states it: arXiv papers, report PDFs, and authors the model may not overwrite'
+      description: >-
+        arXiv links take their cite from the abstract page, PDFs from their first page, and
+        a model cannot overwrite verified authors.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t41-cites-come-from-the-page-that-states-them.yaml
+        goalRef: v1-e09-t41-cites-come-from-the-page-that-states-them
+      dependsOn:
+      - t20
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t41-cites-come-from-the-page-that-states-them reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t41-cites-come-from-the-page-that-states-them
+    - id: t42
+      kind: Task
+      name: 'Author credentials are found far more often, each from a page that states them'
+      description: >-
+        Credentials are read from the article and the author pages it links to, never
+        invented, and measured with the cite metric.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t42-author-credentials-are-found-far-more-often.yaml
+        goalRef: v1-e09-t42-author-credentials-are-found-far-more-often
+      dependsOn:
+      - t20
+      - t41
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t42-author-credentials-are-found-far-more-often reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t42-author-credentials-are-found-far-more-often
 status:
   phase: Pending

@@ -1053,5 +1053,45 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited
+    - id: t41
+      kind: Task
+      name: 'The test cleanup''s leftovers are deleted, with the plan check mode nothing uses'
+      description: >-
+        The leftovers the coach approved are deleted, with the plan check mode of one
+        finished apply.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t41-the-cleanups-leftovers-are-deleted.yaml
+        goalRef: v1-e41-t41-the-cleanups-leftovers-are-deleted
+      dependsOn:
+      - t40
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t41-the-cleanups-leftovers-are-deleted reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t41-the-cleanups-leftovers-are-deleted
+    - id: t42
+      kind: Task
+      name: 'A Terraform plan''s JSON is readable by the coach alone, and is deleted after its check'
+      description: >-
+        Runbook blocks write a plan's JSON privately or not at all, and delete it with the
+        saved plan when done.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t42-a-plans-json-is-the-coachs-alone-and-deleted.yaml
+        goalRef: v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted
+      dependsOn:
+      - t41
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted
 status:
   phase: Pending

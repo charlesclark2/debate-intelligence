@@ -1,0 +1,108 @@
+# TASK v1-e41-t41-the-cleanups-leftovers-are-deleted - The test cleanup's leftovers are deleted, with the plan check mode nothing uses
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t41-the-cleanups-leftovers-are-deleted
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "The test cleanup's leftovers are deleted, with the plan check mode nothing uses"
+spec:
+  # Filed by the PM, 2026-12-23. The coach approved this list that day, from "For the coach" in
+  # v1-e41-t40's report. Anything beyond it needs the coach's yes.
+  description: >-
+    Delete: (a) three tests in tests/scripts/test_task_restart.py that loop over past reports,
+    with the helpers only they use: test_the_walk_over_existing_reports_is_not_vacuous,
+    test_the_walk_over_reports_partial_accepts_is_not_vacuous and
+    test_the_reports_the_marker_check_alone_now_refuses_are_all_of_succeeded_tasks. (b) Six
+    tests in packages/debate_core/tests/integrations/docx_parser that compare the parser version
+    with an older one: in test_cite_detection.py,
+    test_it_is_not_the_version_the_second_corpus_parse_wrote and
+    test_its_directory_sorts_after_the_second_corpus_parses; and the one
+    test_its_directory_sorts_after_... in each of test_zip_guard_and_exporter_quirks.py,
+    test_cite_lines_by_their_place.py, test_remaining_cite_shapes.py and
+    test_tag_above_a_cite.py. (c) debate_core/evidence/recall_shapes.py and its test file (21
+    tests).
+    The report says only two deleted scripts used recall_shapes. Two live tests in
+    packages/debate_core/tests/evidence/test_near_duplicates.py also import it, for one
+    assertion each. Both tests stay, with what they assert about the clusters; only the import
+    and the assertion on recall_shapes's own output go.
+    (d) The PM's own item: `ops/caselist_run/check_image_plan.py --run-schedule-only` was for
+    one apply of November and has no tests. Delete the mode and the runbook's section "The run
+    schedule alone, after the apply of 2026-11-15" in docs/runbooks/caselist-cloud-run.md, and
+    leave one or two sentences where that file links to it, saying what the apply refused and
+    that a second one finished it.
+    **Not approved, so they stay:** the parts of in_round_markers.py and line_above_a_cite.py
+    that only deleted scripts used; hits_by_section in landscape_scan.py;
+    compare_semantic_scholar_searches.py; tally_missed_units.py; and two more tests of (b)'s
+    kind that the report did not count, both in test_first_corpus_parse_findings.py:
+    test_it_is_not_the_version_the_first_corpus_parse_wrote and
+    test_its_directory_sorts_after_the_first_corpus_parses. Whatever else the deletions leave
+    unused is reported, not deleted.
+  priority: 3
+  constraints:
+    packages:
+      - tests/scripts
+      - packages/debate_core/tests
+      - debate_core.evidence
+      - ops
+      - docs/runbooks
+      - docs/data
+    forbidden:
+      - "A test or module deleted that is not listed"
+      - "Either near-duplicates test deleted, or its assertion about the clusters changed"
+      - "A past session report edited"
+  context:
+    - kind: TaskRef
+      name: v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Exactly the listed tests, module and mode are gone; the collected tests fall by the
+        count the report gives, and it names anything left unused.
+    - id: ac2
+      description: >-
+        No file but past session reports and specs names a deleted one, no link is broken,
+        and the affected tests pass.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t41-the-cleanups-leftovers-are-deleted-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    The leftovers the coach approved are deleted, with the plan check mode of one finished
+    apply.
+  goalRef:
+    name: v1-e41-t41-the-cleanups-leftovers-are-deleted
+  graph:
+    nodes:
+      - id: the-cleanups-leftovers-are-deleted
+        kind: Task
+        name: Cleanup leftovers
+        description: >-
+          The leftovers the coach approved are deleted, with the plan check mode of one
+          finished apply.
+        estimatedEffort: 1.5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cleanup leftovers checks pass
+            command: uv
+            args: [run, pytest, tests/scripts/test_task_restart.py, packages/debate_core/tests/evidence/test_near_duplicates.py, tests/docs]
+status:
+  phase: Pending

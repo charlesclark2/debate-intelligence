@@ -82,8 +82,10 @@ v1-e09-t30). To measure a candidate whose every prompt
 goes on `complex_reasoning`'s route, add `--routing-file config/model_routing.prod.yaml`, or a copy
 of dev's file without `prompt_routes`.
 
-Recording needs the dev Bedrock profile, `--max-cost`, and a day that is not a Wednesday. The
-recording, which calls the model:
+Recording needs the dev Bedrock profile and `--max-cost`. It may run on any day, Wednesdays included: it
+writes only to the operator's Mac, and so does cutting cards (the PM's ruling of 2026-12-23). What still
+never runs on a Wednesday, the weekly cloud run's day, is a write to a bucket, a Terraform plan or apply, a
+deploy, a change to the cloud run, a promotion or a tag. The recording, which calls the model:
 
 ```bash
 uv run scripts/run_card_span_eval.py --split all --model-mode record --max-cost 5
@@ -214,7 +216,7 @@ report cost: all 30 cards, one sample, card.select and card.markup 1.1.0 on Sonn
 answers cannot be reused, because their repairs carried an answer schema that has changed since.
 
 1. **The operator records what `main` runs,** on `main`'s pins and prod's routing file, into a new cassettes root,
-   never on a Wednesday. The commands below are for the state pinned today; check the versions against
+   on any day. The commands below are for the state pinned today; check the versions against
    `config/promoted.yaml` first.
 
 ```zsh

@@ -102,7 +102,7 @@ spec:
         The read-back after dev's apply shows, as TubAccounts, one permitted read of the switch or a
         counter and one refused read of a job's record (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

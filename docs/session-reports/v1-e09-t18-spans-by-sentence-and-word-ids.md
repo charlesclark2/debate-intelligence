@@ -421,13 +421,25 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 
 ## Resumed 2026-12-23: checked on golden set version 2, ready to record
 
-**Status: PARTIAL. The recording can run on Thursday 2026-12-24, with the block below as it is.** Nothing was
-recorded, no model was called, and no code changed. ac2 stays open, so the Goal stays InProgress.
+**Status: PARTIAL. The recording can run on any day, with the block below.** Nothing was recorded, no model was
+called, and no code changed. ac2 stays open, so the Goal stays InProgress.
 
 * **The planted break is caught** by the test added for it.
 * **The merged code works on version 2,** and the recording block ran from start to finish with a stand-in in
   place of the model.
 * **The recording costs about $3.50** and takes about 15 to 20 minutes.
+
+### The PM's ruling on Wednesdays, 2026-12-23
+
+* **A recording that writes only to the operator's Mac may run on any day,** Wednesdays included, starting with this
+  one. There was no unwritten reason for the old rule. It protects the weekly caselist cloud run, whose Terraform module
+  has no Bedrock access.
+* **The rule stays** for anything that writes to a bucket, applies Terraform, deploys, changes the cloud run, promotes to
+  `main` or tags.
+* **Cutting cards on a Wednesday is allowed,** and is meant to stay that way.
+
+So the block below is the first session's without its day check, and nothing else in it changed. It replaces that one.
+The PM corrects the runbooks and specs that repeat the old rule.
 
 ### The mismatched sentence rule, planted again
 
@@ -452,15 +464,27 @@ This closes the one gap the first session's report left.
 
 ### The recording block, rehearsed
 
-The block was taken from this report and run unedited. Around it, for the rehearsal only:
+The first session's block was run unedited, and then the new one below. Around them, for the rehearsals only:
 
 * a scratch home folder, so the real budget log and `~/.debate-intelligence/t18-spans-by-id/` were not touched;
 * every socket blocked, and a stand-in that answered in place of both models;
-* a stand-in `date` for the Thursday runs, and a stand-in `aws` for the sign-in check.
+* a stand-in `aws` for the sign-in check, and for the first block a stand-in `date`.
+
+**The new block,** with the real date, a Wednesday:
 
 | Case | What it did |
 |---|---|
-| Today, a Wednesday | `STOP: no recording on a Wednesday` |
+| Everything in place | `sample 4 exit=0`, `sample 5 exit=0`, `sample 6 exit=0`. Every replay reproduced its recording |
+| A `DEBATE_` setting in the shell | `STOP`, naming it |
+| No AWS session | `STOP`, with the sign-in command |
+| Golden set version 1 | `STOP`, naming the version |
+| $3.49 of budget left | `STOP before sample 4` |
+
+**The first session's block:**
+
+| Case | What it did |
+|---|---|
+| A Wednesday | `STOP: no recording on a Wednesday` |
 | A `DEBATE_` setting in the shell | `STOP`, naming it |
 | No AWS session | `STOP`, with the sign-in command |
 | Thursday | `sample 4 exit=0`, `sample 5 exit=0`, `sample 6 exit=0`. Every replay reproduced its recording |
@@ -507,7 +531,7 @@ and this asks for about 120 calls. The block's own work adds a little over a min
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data | NOT RUN | The first half holds, and the last planted break is now caught. The comparison needs the operator's recording, planned for 2026-12-24 |
+| ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data | NOT RUN | The first half holds, and the last planted break is now caught. The comparison needs the operator's recording |
 | Node: Id-based spans tests pass | PASS | 1,087 passed on golden set version 2 |
 
 ### Checks run
@@ -534,9 +558,9 @@ None.
 
 ### Operator follow-ups
 
-#### 1. Record three samples of both arms, on Thursday 2026-12-24
+#### 1. Record three samples of both arms, on any day
 
-About $3.50 and 15 to 20 minutes. This is the first session's block, unchanged. Everything goes under
+About $3.50 and 15 to 20 minutes. This block replaces the first session's. Everything goes under
 `~/.debate-intelligence/t18-spans-by-id/`, and nothing in the repository changes.
 
 **Success:** `sample 4 exit=0`, `sample 5 exit=0` and `sample 6 exit=0`. Paste back everything it prints.
@@ -553,9 +577,7 @@ W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellige
 T=${HOME}/.debate-intelligence/t18-spans-by-id
 Q=${HOME}/.debate-intelligence/t17-type-guidance-synced
 G=$(uv run --frozen --project ${W} python -c 'from tests.evals.card_spans.card_types import read_card_types; from tests.evals.card_spans.corpus import FIXTURES_DIR, read_corpus; from tests.evals.card_spans.golden_set import golden_set_digest, golden_set_name; print(golden_set_name(golden_set_digest(read_corpus(FIXTURES_DIR), read_card_types())))')
-if [ "$(date +%u)" = 3 ]; then
-  echo "STOP: no recording on a Wednesday"
-elif [ "${G}" != "version 2" ]; then
+if [ "${G}" != "version 2" ]; then
   echo "STOP: this checkout holds golden set [${G}], not version 2; v1-e09-t37 must merge and this branch be synced first"
 elif env | grep -q '^DEBATE_'; then
   echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'

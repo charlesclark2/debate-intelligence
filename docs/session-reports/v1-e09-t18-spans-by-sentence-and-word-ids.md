@@ -217,7 +217,7 @@ Since `v1-e09-t25`, code moves a cut's outer edges to its paragraphs' edges anyw
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal and its ADR are ruled on by the PM before any code | PASS | Proposal in `84af4c7`; the PM's rulings of 2026-12-22 are in the spec and ADR-0022 (`26562ee`); the first code is `76b4b18` |
+| ac1: the proposal and its ADR are ruled on by the PM before any code | PASS | Three commits in this order: the proposal and draft ADR-0022 (`789879f`); the PM's rulings of 2026-12-22 in the spec and the ADR (`8074ef5`); the first code (`5ce0ed8`) |
 | ac2: the ruled contract holds by tests shown failing first, and its paired comparison is in docs/data | NOT RUN | The first half holds: the contract's tests failed first, and pass (below). The comparison needs the operator's recording, which waits for `v1-e09-t37` |
 | Node: Id-based spans tests pass | PASS | `pytest packages/debate_core/tests -k "snapshot or selection or markup"` → 1,086 passed in 28 s |
 
@@ -225,19 +225,37 @@ Since `v1-e09-t25`, code moves a cut's outer edges to its paragraphs' edges anyw
 
 | Command | Result |
 |---|---|
-| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Not finished.** All 893 test files are selected, because the root `conftest.py` reaches `card_selection.py`. On the finished code (`601468c`) the 600-second limit stopped it at 85%: 23,404 passed, 2 expected failures, no failure. Two earlier runs stopped at 19% and 84%, also with none. The slow tests come last and were not reached |
-| The suites nearest the change, each to its end | `tests/evals/card_spans`, `tests/golden`, `tests/architecture` and the `tests/scripts` files that name card spans, `compare_evals` or golden cards: 1,262 passed on the finished code. Before the digest change, which touches nothing in `packages/`: `packages/debate_core/tests/evidence` 2,202 passed, and `integrations/models` with the prompt lock and `tests/architecture` 1,162 passed |
-| `.venv/bin/ruff format --check .` and `.venv/bin/ruff check .` | 2,486 files formatted; all checks passed |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Never finished, and one failure is unidentified.** See [What is left to CI](#what-is-left-to-ci) |
+| The test files for the changed code, after the last sync: `debate_core/tests/evidence`, `integrations/models`, the card tests in `tests/application`, the cut job and worker tests that use the selector, `tests/evals/card_spans`, `tests/golden`, `tests/architecture`, and the prompt lock, `compare_evals` and card span run tests in `tests/scripts` | 4,806 passed in 78 s |
+| The same files with `-m slow` | 1 skipped: `test_docx_renderer.py`'s, which needs LibreOffice. It is not installed on this Mac |
+| `.venv/bin/ruff format --check .` and `.venv/bin/ruff check .` | 2,519 files formatted; all checks passed |
 | `.venv/bin/pyright` (whole project) | 0 errors |
-| `.venv/bin/lint-imports` | 23 kept, 0 broken |
+| `.venv/bin/lint-imports` | 24 kept, 0 broken |
 | `scripts/check_thin_handlers.py`, `scripts/lock_prompts.py --check` | OK; the lock matches |
-| `scripts/validate_specs.py` | OK: 773 files, 42 epics, 708 tasks, 23 releases |
+| `scripts/validate_specs.py` | OK: 777 files, 42 epics, 712 tasks, 23 releases |
 | `scripts/docs_index.py --check-descriptions`, `scripts/check_links.py`, `scripts/check_command_blocks.py` | OK |
 | `v1-e09-t17`'s three 1.4.0 reports replayed with `--as-recorded` | Each one reproduces, so 1.x answers, repairs and scores are unchanged |
 
-**The affected run is left to the pull request's `ci`,** as working agreement 10 says for a run the 600-second limit
-stops. All 893 files need more than ten minutes on this Mac even when it is quiet at the start, as it was for the
-last run. The changed test files hold no slow test. The set must run again after a sync.
+### What is left to CI
+
+**The pull request's `ci` must be green before the merge.** All 904 test files are affected, about 27,800 tests,
+because the root `conftest.py` reaches `card_selection.py`. No run of them finished here inside 600 seconds:
+
+| Run | On | Stopped at | Passed | Failed |
+|---|---|---|---|---|
+| 1 | The finished code, before the sync | 85% | 23,404 | 0 |
+| 2 | After the sync that brought `v1-e42-t02` | About 67% | 18,645 | **1, not identified** |
+| 3 | After a second sync, which brought documents only | 21% | 6,041 | 0 |
+
+Two runs before the digest change stopped at 19% and 84%, with no failure.
+
+* **The failure in run 2 is not explained.** The limit stopped pytest before it printed the test's name. It came about
+  35% of the way through. The 88 test files nearest that point passed when rerun (2,533 tests), but tests are dealt
+  out of order, so it may be in another file. Run 3 logged names, and stopped too early to settle it. It could be a
+  real failure or one caused by the Mac's load. If `ci` is red, start here.
+* **Not run on the synced code by name:** the rest of `debate_core`, `debate_api` and `debate_cli`, the smoke and
+  integration tests, and every slow test outside the files above.
+* **No more full runs were made here,** on the PM's rule for this task of 2026-12-22.
 
 **Shown failing first,** against skeletons that did nothing:
 

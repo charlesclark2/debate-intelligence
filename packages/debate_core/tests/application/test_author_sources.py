@@ -13,6 +13,7 @@ from typing import Any, Final
 
 import pytest
 from tests.fixtures.citation.citation_world import RETRIEVED_AT, CitationWorld
+from tests.fixtures.citation.time_limit import within
 
 from debate_core.application import author_sources
 from debate_core.application.author_sources import authors_without_credentials
@@ -257,6 +258,15 @@ def test_a_papers_abstract_page_is_read_with_the_papers_own_full_text_only(tmp_p
     assert f"from {PAPER}: Mara Quell. Affiliation: Harbor Institute" in regions
     assert f"from {PAPER}: Ines Reed. Affiliation: Saltmarsh College" in regions
     assert "Tide Bank" not in regions
+
+
+def test_a_byline_in_capitals_or_a_crowd_of_authors_does_not_stall_a_cite(tmp_path: Path) -> None:
+    letters = "abcdefghijklmno"
+    crowd = [f"Ana{a}{b}{c} Zed{a}{b}{c}" for a in letters for b in letters for c in letters]
+    capitals = "<p>MARA QUELL STAFF WRITER FOR THE HARBOR NEWS TODAY AND ALL WEEK LONG</p>"
+    with within(5):
+        cite(tmp_path, None, article(capitals))
+        cite(tmp_path, None, article(authors=crowd))
 
 
 def test_only_the_authors_with_no_credentials_are_named() -> None:

@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from typing import Final
 
 import pytest
+from tests.fixtures.citation.time_limit import within
 
 from debate_core.retrieval.author_notes import (
     MAX_NOTE_CHARS,
@@ -77,6 +78,82 @@ def test_a_passage_about_the_author_is_a_note(blocks: list[str], expected: str) 
 def test_a_passage_about_someone_else_is_none(block: str) -> None:
     assert said([block]) == []
     assert said(["By Mara Quell", block]) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param("Mara Quell reports that Dana Pike, chief economist at Tide Bank, agreed.", [],
+                     id="what the author reports"),
+        pytest.param("Mara Quell reports that the chief economist at Tide Bank agreed.", [],
+                     id="what the author reports of someone unnamed"),
+        pytest.param("Mara Quell wrote to Dana Pike. She is chief economist at Tide Bank.", [],
+                     id="she, after someone the author wrote to"),
+        pytest.param("Mara Quell has known Dana Pike since 2010. She is chief economist at Tide Bank.",
+                     ["Mara Quell has known Dana Pike since 2010."], id="she, after someone else is named"),
+        pytest.param("Mara Quell works with Dana Pike, chief economist at Tide Bank.", [],
+                     id="a role beside another name"),
+        pytest.param("Mara Quell reported from Ohio, where economist Dana Pike of Tide Bank agreed.", [],
+                     id="a role before another name"),
+        pytest.param("Mara Quell, who spoke to Dana Pike, chief economist at Tide Bank, agreed.", [],
+                     id="a role beside another name, in what is set beside the author's"),
+        pytest.param("Mara Quell and Tobin Asher are friends. She is chief economist at Tide Bank.",
+                     ["Mara Quell and Tobin Asher are friends."], id="she, after two authors"),
+        pytest.param("Mara Quell edits Silt Review. She interviewed Dana Pike, chief economist at Tide Bank.",
+                     ["Mara Quell edits Silt Review. She"], id="the author's own work, up to someone else"),
+    ],
+)  # fmt: skip
+def test_another_persons_role_is_not_the_authors(text: str, expected: list[str]) -> None:
+    assert said([text], MARA, [TOBIN]) == expected
+    paragraphs = [f"{sentence}." for sentence in text.removesuffix(".").split(". ")]
+    assert "economist" not in " ".join(said(paragraphs, MARA, [TOBIN]))
+
+
+@pytest.mark.parametrize(
+    "bio",
+    [
+        "Mara Quell is a contributor to Harbor News. She is a fellow at Tide Institute.",
+        "Mara Quell covers Capitol Hill. She is an editor.",
+        "Mara Quell is a fellow at Harbor Watch, director of its Tide Lab. She edits Silt Review.",
+        "Mara Quell has written for Silt Weekly and Tide Times. She is a reporter.",
+        "Mara Quell and Tobin Asher are fellows at Tide Institute. They study silt.",
+    ],
+)
+def test_an_institutions_name_does_not_end_a_bio(bio: str) -> None:
+    assert said([bio], MARA, [TOBIN]) == [bio]
+
+
+CROWD: Final = tuple(
+    f"Ana{a}{b}{c} Zed{a}{b}{c}"
+    for a in "abcdefghijklmno"
+    for b in "abcdefghijklmn"
+    for c in "abcdefghijklmn"
+)
+
+
+@pytest.mark.parametrize(
+    ("blocks", "others"),
+    [
+        pytest.param(["MARA QUELL, PROFESSOR OF LAW AT THE UNIVERSITY OF OHIO, AND TOBIN ASHER"], (),
+                     id="a byline in capitals"),
+        pytest.param(["MARA QUELL STAFF WRITER FOR THE HARBOR NEWS TODAY AND ALL WEEK LONG"], (),
+                     id="a line in capitals"),
+        pytest.param(["By Mara Quell NEWS EDITOR AND CHIEF WRITER AT THE HARBOR POST"], (),
+                     id="a role in capitals"),
+        pytest.param(["Dr " * 4000 + "x"], (), id="a title over and over"),
+        pytest.param(["Mara Quell is an editor. " + "A. B. C. " * 8000], (), id="a list of initials"),
+        pytest.param(["Mara Quell is an editor. " * 6000], (), id="6,000 mentions"),
+        pytest.param(["Mara Quell is an editor. " * 50, "Silt and Quell x " * 8000], (),
+                     id="a long paragraph after a bio"),
+        pytest.param(["Mara Quell, " + ", ".join(CROWD)], CROWD, id="3,000 authors"),
+        pytest.param([f"Mara Quell is editor {number}." for number in range(10_000)], (), id="10,000 bios"),
+    ],
+)  # fmt: skip
+def test_no_page_stalls_the_reading(blocks: list[str], others: Sequence[str]) -> None:
+    with within(5):
+        said(blocks, MARA, others)
+        bylined_names(SourcePage(("Silt Rises", *blocks)), "Silt Rises", unnamed=True, closing=blocks[-1:])
+        bylined_names(SourcePage(("About the author", *blocks)), None, unnamed=False)
 
 
 def test_two_people_in_one_sentence_each_get_it_and_a_shared_byline_is_split() -> None:

@@ -14,6 +14,13 @@ a time, and each :class:`AuthorNote` says whom it is about:
   next author's name;
 * a sole author's own words at the end of the text: "I am a student at ...".
 
+A passage ends where it turns to somebody else (:func:`_turns_to_another`): "Mara Quell reports that Dana
+Pike, chief economist at ..." gives her no title, and neither does "She is chief economist ..." after "Mara
+Quell wrote to Dana Pike".
+
+No page may stall this code, because `cut` waits for it and no timeout can stop it: no pattern tries one text
+in many ways, and the mentions, names and notes read are capped.
+
 A sentence that only mentions the author gives no note, and neither does one about somebody who shares the
 surname: a surname alone counts only where no other first name stands before it.
 
@@ -31,6 +38,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from itertools import islice
 from typing import Any, Final, cast
 from urllib.parse import urljoin, urlsplit
 
@@ -62,6 +70,14 @@ MAX_NOTE_CHARS: Final = 700
 _MASTHEAD_BLOCKS: Final = 14
 _MASTHEAD_CHARS: Final = 450
 _ABOUT_BLOCKS: Final = 8
+_MENTIONS_READ: Final = 40
+"""How many mentions of one name are read in one paragraph."""
+_OTHERS_READ: Final = 100
+"""How many of a work's other authors are looked for; a physics paper may have three thousand."""
+_NOTES_KEPT: Final = 50
+_READ_AHEAD: Final = 2 * MAX_NOTE_CHARS
+"""How far from a name its sentences are read: past the longest note, so a cut note is the same."""
+_LONGEST_SUBJECT: Final = 400
 
 _TITLES: Final = frozenset(
     ("dr", "prof", "professor", "mr", "mrs", "ms", "mx", "sir", "hon", "honorable", "the", "ambassador")
@@ -117,8 +133,10 @@ _VERB: Final = (
 _SAYS: Final = re.compile(rf"\b(?:said\b|says\b|{_VERB})")
 """A verb that makes a line a sentence, about whoever it names, and not a role set under a name."""
 _JOINT_VERB: Final = r"(?:are|were|teach|work|serve|write|lead|direct|cover|report|study)\b"
-_DEGREES: Final = r"(?:,?\s*(?:\([^)]{1,60}\)|(?:[A-Z][A-Za-z]{0,3}\.?){1,4}(?=[\s,(])))*,?"
-"""What may stand between a name and its verb: ", Ph.D.," or ", MT (ASCP),"."""
+_DEGREES: Final = r"(?:,?\s*(?:\([^)]{1,60}\)|(?>(?:[A-Z][A-Za-z]{0,3}\.?){1,4})(?=[\s,(])))*+,?"
+"""What may stand between a name and its verb: ", Ph.D.," or ", MT (ASCP),". Atomic and possessive: a word in
+capitals splits into such pieces in many ways, and trying them all never ends on a line of them."""
+_DOES: Final = rf"{_DEGREES}\s+(?:also\s+|now\s+)?{_VERB}"
 _GOES_ON: Final = re.compile(
     r"(?:He|She|They|His|Her|Their|Previously|Formerly|Additionally|Prior to|Before joining|Before that)\b"
 )
@@ -140,9 +158,37 @@ _BYLINE: Final = re.compile(
     r"^\W*(?:(?i:words|story|written|reporting)\s+)?(?:[Bb]y|BY)\s*[:—–-]?\s*"
     rf"(?P<names>{_NAME}(?:\s*(?:,\s*and|,|and|&)\s*{_NAME})*)"
 )
-_SUBJECT: Final = re.compile(
-    rf"^(?:(?:The|Dr|Hon|Prof|Mr|Ms|Mrs)\.?\s+)*(?P<name>{_NAME}?){_DEGREES}\s+(?:also\s+|now\s+)?{_VERB}"
+_SUBJECT: Final = re.compile(rf"^(?:(?:The|Dr|Hon|Prof|Mr|Ms|Mrs)\.?\s+){{0,4}}(?P<name>{_NAME}?){_DOES}")
+_SPEAKING: Final = (
+    r"(?:(?:writes?|wrote|written|reports?|reported|speaks?|spoke|spoken|talks?|talked|married|introduced) "
+    r"to|(?:writes?|wrote|written|speaks?|spoke|spoken|talks?|talked|meets?|met|lives?) (?:with|alongside)|"
+    r"(?:interviewed|quoted|hired|joined|edited|succeeded|accompanied|mentored|advised|supervised|asked|"
+    r"told|taught) by|(?:studies|studied|serves|served|works|worked|trained) under|"
+    r"tells?|told|asks?|asked|interview(?:s|ed|ing)?|meets?|met|quotes?|quoted|profile[sd]|thank(?:s|ed)|"
+    r"succeed(?:s|ed)|replace[sd])"
 )
+_THAT: Final = re.compile(
+    r"\b(?:reports?|reported|writes?|wrote|written|says?|said|argue[sd]?|finds?|found|shows?|showed|shown|"
+    r"believe[sd]?|warn(?:s|ed)?|note[sd]?|claim(?:s|ed)?|announce[sd]?|explain(?:s|ed)?|learn(?:s|ed)?)"
+    r"(?P<that>\s+that)\b"
+)
+_SPOKEN_TO: Final = re.compile(
+    rf"\b{_SPEAKING}\s+(?:(?:the|an?|its|then|former)\s+)*(?:{_ROLE}\s+)*(?:(?:Dr|Mr|Ms|Mrs|Prof)\.\s+)?"
+    rf"(?P<name>{_NAME}|[A-ZÀ-ÖØ-Þ][\w’'-]+)"
+)
+_NAMED: Final = re.compile(rf"(?P<before>work(?:s|ed|ing)? with|[\w’'-]+|,)\s+(?P<name>{_NAME})")
+_WITH_A_ROLE: Final = re.compile(
+    rf"{_NAMED.pattern},\s+(?!(?:and|or|where|as)\b)(?:[\w&’'.-]+\s+){{0,5}}?(?i:{_ROLE})\b"
+)
+_ROLE_THEN_NAME: Final = re.compile(rf"\b(?:{_ROLE}\s+)+(?P<name>{_NAME})")
+_NOT_A_PERSON_AFTER: Final = re.compile(
+    r"at|of|for|in|from|on|the|an?|to|with|by|its|his|her|their|via|and|,|near|than|since|as|includ(?:es|ing)|"
+    r"is|was|are|has|holds|held|received|earned|won|covers|covered|teaches|taught|leads|led|directs|directed|"
+    r"(?:co-)?founded|edits|edited|joined|runs|ran|chairs|publishes"
+)
+"""What stands before the name of an institution, a place or a beat, and not before a person's: "at Harbor
+News, editor of ...", against "that Dana Pike, chief economist at ..."."""
+_ONLY_THEY: Final = re.compile(r"(?:They|Their)\b")
 _SIGNED: Final = re.compile(
     rf"(?:^|\band\s+|;\s*)(?P<name>{_NAME}),\s+(?:[\w&’'.-]+\s+){{0,3}}?(?i:{_ROLE})\b"
 )
@@ -198,6 +244,8 @@ def _bare(text: str) -> str:
 
 def _plain(text: str) -> str:
     """`text` with accents dropped and apostrophes alike, one character for each of its own."""
+    if text.isascii():
+        return text
     return "".join(
         "'" if c == "’" else unicodedata.normalize("NFKD", c)[:1] if ord(c) > 127 else c for c in text
     )
@@ -251,19 +299,21 @@ def _mentions(block: str, name: str, *, first_name_alone: bool = False) -> list[
     if not words or words[-1].casefold() not in text.casefold() and not first_name_alone:
         return []
     full = _full_name(name)
-    spans = [m.span() for m in re.finditer(full, text, re.IGNORECASE)] if full is not None else []
+    found = re.finditer(full, text, re.IGNORECASE) if full is not None else ()
+    spans = [match.span() for match in islice(found, _MENTIONS_READ)]
     for single in [words[-1], *([words[0]] if first_name_alone else [])]:
         if len(single) < 2:
             continue
-        for match in re.finditer(rf"(?<![\w-]){re.escape(single)}(?!\w)", text):
+        alone = re.finditer(rf"(?<![\w-]){re.escape(single)}(?!\w)", text)
+        for match in islice(alone, 2 * _MENTIONS_READ):
             if any(start <= match.start() < end for start, end in spans):
                 continue
-            before = text[: match.start()].split()
+            before = text[max(0, match.start() - 80) : match.start()].split()
             previous = before[-1].strip("“\"'(") if before else ""
             is_name = re.fullmatch(r"[A-Z][a-zA-Z'-]*\.?", previous) is not None
             if not is_name or _bare(previous).strip(".") in _TITLES:
                 spans.append(match.span())
-    return sorted(spans)
+    return sorted(spans)[:_MENTIONS_READ]
 
 
 # --------------------------------------------------------------------------------------------
@@ -288,7 +338,7 @@ def author_notes(
         other
         for other in others
         if not same_person(other, name) and not _bare(other).startswith(_bare(name).strip())
-    ]
+    ][:_OTHERS_READ]
     entries = [f"{stated}: {said}" for stated, said in page.people if said and same_person(stated, name)]
     subject: list[str] = []
     beside: list[str] = []
@@ -296,16 +346,17 @@ def author_notes(
     for index, block in enumerate(page.blocks):
         spans = _mentions(block, name, first_name_alone=their_bio)
         their_bio = their_own_page
+        named = [found for other in rest for found in _mentions(block, other)] if spans else []
         for span in spans:
-            if said := _sentences_about(page.blocks, index, span, name, rest):
+            if said := _sentences_about(page.blocks, index, span, name, named):
                 subject.append(said)
                 their_bio = True
-            elif said := _set_beside(page.blocks, index, span, rest):
+            elif said := _set_beside(page.blocks, index, span, rest, named):
                 beside.append(said)
     if not rest:
         subject += [text for text in closing if _FIRST_PERSON.match(text)]
     ordered = (*entries, *sorted(subject, key=lambda said: not _states_role(said)), *beside)
-    texts = list(dict.fromkeys(_cut(" ".join(text.split())) for text in ordered))
+    texts = list(dict.fromkeys(_cut(" ".join(text.split())) for text in ordered))[:_NOTES_KEPT]
     return tuple(
         AuthorNote(name, text, _states_role(text))
         for text in texts
@@ -318,31 +369,70 @@ def _states_role(text: str) -> bool:
 
 
 def _sentences_about(
-    blocks: Sequence[str], index: int, span: tuple[int, int], name: str, others: Sequence[str]
+    blocks: Sequence[str], index: int, span: tuple[int, int], name: str, named: Sequence[tuple[int, int]]
 ) -> str | None:
-    """The sentence that has the author named at `span` as its subject, and those that go on about them."""
+    """The sentence that has the author named at `span` as its subject, and those that go on about them.
+    `named` holds where the block names the work's other authors."""
     block, start = blocks[index], span[0]
-    joint = _joint_subject(block, span, others)
+    joint = _joint_subject(block, span, named)
     if joint is not None:
         start = joint
-    elif re.match(rf"{_DEGREES}\s+(?:also\s+|now\s+)?{_VERB}", block[span[1] :]) is None:
+    elif re.match(_DOES, block[span[1] : span[1] + _READ_AHEAD]) is None:
         return None
-    first, *after = _sentences(block[start:])
+    first, *after = _sentences(block[start : start + _READ_AHEAD])
+    if (turns := _turns_to_another(first, name)) is not None:
+        first = first[:turns].rstrip(" ,;:—–-")
+        return first if _CREDENTIAL.search(first) or _states_role(first) else None
     kept = [first]
     for sentence in (*after, *blocks[index + 1 : index + 3]):
-        goes_on = _GOES_ON.match(sentence) is not None or any(
-            at <= 5 and re.match(rf"{_DEGREES}\s+(?:also\s+|now\s+)?{_VERB}", sentence[end:])
+        if sum(map(len, kept)) + len(sentence) > MAX_NOTE_CHARS:
+            break
+        two = joint is not None and len(kept) == 1
+        pronoun = _ONLY_THEY if two or _names_only_another(kept, name) else _GOES_ON
+        goes_on = pronoun.match(sentence) is not None or any(
+            at <= 5 and re.match(_DOES, sentence[end:])
             for at, end in _mentions(sentence, name, first_name_alone=True)
         )
-        if not goes_on or sum(map(len, kept)) + len(sentence) > MAX_NOTE_CHARS:
+        if not goes_on:
+            break
+        if (turns := _turns_to_another(sentence, name)) is not None:
+            kept.append(sentence[:turns].rstrip(" ,;:—–-"))
             break
         kept.append(sentence)
     return " ".join(kept)
 
 
-def _joint_subject(block: str, span: tuple[int, int], others: Sequence[str]) -> int | None:
+def _turns_to_another(sentence: str, name: str) -> int | None:
+    """Where a sentence about `name` turns to somebody else, so that a role after it, or a "She" in the next
+    sentence, may be theirs: "reports **that** ...", "wrote to **Dana Pike**", "**Dana Pike**, chief economist
+    at ...". None when it does not. An institution's name is not a person's."""
+    places = [match.start("that") for match in _THAT.finditer(sentence)]
+    for pattern in (_SPOKEN_TO, _WITH_A_ROLE, _ROLE_THEN_NAME):
+        places += [match.start() for match in pattern.finditer(sentence) if _is_another(match, name)]
+    return min(places, default=None)
+
+
+def _names_only_another(sentences: Sequence[str], name: str) -> bool:
+    """Whether the last of `sentences` names somebody besides `name`, and none of them gives `name` a role,
+    so that "She" after them may be either of the two."""
+    return not any(map(_states_role, sentences)) and any(
+        _is_another(match, name) for match in _NAMED.finditer(sentences[-1])
+    )
+
+
+def _is_another(match: re.Match[str], name: str) -> bool:
+    """Whether the name in `match` is a person's, and not `name`'s."""
+    before = match.groupdict().get("before", "").casefold()
+    return (
+        _NOT_A_PERSON_AFTER.fullmatch(before) is None
+        and _CREDENTIAL.search(match["name"]) is None
+        and not same_person(match["name"], name)
+    )
+
+
+def _joint_subject(block: str, span: tuple[int, int], named: Sequence[tuple[int, int]]) -> int | None:
     """Where a subject naming this author and others begins ("Mara Quell and Tobin Asher are ...")."""
-    spans = sorted({span, *(found for other in others for found in _mentions(block, other))})
+    spans = sorted({span, *named})
     first = last = spans.index(span)
     while first > 0 and _JOINED.fullmatch(block[spans[first - 1][1] : spans[first][0]]):
         first -= 1
@@ -354,11 +444,14 @@ def _joint_subject(block: str, span: tuple[int, int], others: Sequence[str]) -> 
 
 
 def _set_beside(
-    blocks: Sequence[str], index: int, span: tuple[int, int], others: Sequence[str]
+    blocks: Sequence[str],
+    index: int,
+    span: tuple[int, int],
+    others: Sequence[str],
+    named: Sequence[tuple[int, int]],
 ) -> str | None:
     """What a byline, a list of authors or a heading sets beside the author's name."""
     block = blocks[index]
-    named = [found for other in others for found in _mentions(block, other)]
     end = min((start for start, _ in named if start >= span[1]), default=len(block))
     before, written, after = block[: span[0]], block[span[0] : span[1]], block[span[1] : end]
     if labelled := _labelled(blocks, index, after, stopped=end < len(block), others=others):
@@ -371,7 +464,8 @@ def _set_beside(
     if lead and not titled:
         return None
     stated = re.match(r"\s*[,/|(–—:-]\s*(?P<beside>\S.*)", after)
-    beside = _sentences(stated["beside"])[0] if stated is not None else ""
+    beside = _sentences(stated["beside"][:_READ_AHEAD])[0] if stated is not None else ""
+    beside = beside[: _turns_to_another(beside, written)]
     beside = re.sub(r"[\s,;&]*(?:\band)?[\s,;&]*$", "", beside)
     if beside:
         short = len(beside.split()) <= 8 and beside[0].isupper() and not any(c.isdigit() for c in beside)
@@ -432,7 +526,8 @@ def _sentences(text: str) -> list[str]:
     parts: list[str] = []
     start = 0
     for end in _SENTENCE_END.finditer(text):
-        if _NO_SENTENCE_END.search(text[start : end.start() + 1]) is None:
+        stop = end.start() + 1
+        if _NO_SENTENCE_END.search(text, max(start, stop - 40), stop) is None:
             parts.append(text[start : end.end()].strip())
             start = end.end()
     parts.append(text[start:].strip())
@@ -491,9 +586,10 @@ def bylined_names(
     title ("Mara Quell is legal director of ...")."""
     names: list[str] = []
     for block in _masthead(page.blocks, title):
+        opening = block[:_LONGEST_SUBJECT]
         if (byline := _BYLINE.match(block)) is not None:
             names += re.split(r"\s*(?:,\s*and\b|,|\band\b|&)\s*", byline["names"])
-        elif unnamed and (subject := _SUBJECT.match(block)) and _CREDENTIAL.search(_sentences(block)[0]):
+        elif unnamed and (subject := _SUBJECT.match(opening)) and _CREDENTIAL.search(_sentences(block)[0]):
             names.append(subject["name"])
     for index, block in enumerate(page.blocks):
         if (heading := _ABOUT_HEADING.match(block)) is None:
@@ -502,7 +598,7 @@ def bylined_names(
             names.append(named["name"])
         rest = block[heading.end() :].strip(" :")
         for line in (rest, *page.blocks[index + 1 : index + 1 + _ABOUT_BLOCKS]):
-            if (subject := _SUBJECT.match(line)) is not None:
+            if (subject := _SUBJECT.match(line[:_LONGEST_SUBJECT])) is not None:
                 names.append(subject["name"])
     for signed in filter(_SIGNED.match, closing):
         if not signed.rstrip().endswith((".", "!", "?", "”")) and len(signed) <= _SIGNATURE_CHARS:

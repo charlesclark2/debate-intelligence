@@ -62,6 +62,8 @@ MAX_LINKED_PAGES: Final = 3
 LINKED_PAGES_SECONDS: float = 15.0
 MAX_AUTHORS_READ: Final = 6
 """How many people the source's passages are read for; a report may name a hundred."""
+_NAMES_COMPARED: Final = 100
+"""How many of a work's names are told apart; each is compared with every other."""
 _NOTES_FOR_ONE: Final = 4
 _NOTES_FOR_EACH: Final = 2
 _BYLINE_RAW: Final = "the lines under the title"
@@ -186,8 +188,11 @@ def _region(note: AuthorNote, *, page: str | None = None) -> CiteRegion:
 
 
 def _distinct(names: Iterable[str]) -> tuple[str, ...]:
+    """The first names of `names`, each person once."""
     kept: list[str] = []
     for name in names:
+        if len(kept) == _NAMES_COMPARED:
+            break
         if not any(same_person(name, other) for other in kept):
             kept.append(name)
     return tuple(kept)

@@ -89,7 +89,7 @@ spec:
         the kritik set (operator) and judged under t17's go rule as a type, reported as
         in-sample.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

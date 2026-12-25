@@ -28,6 +28,8 @@ import golden_snapshots as snaps  # noqa: E402
 import import_golden_card as golden  # noqa: E402
 import label_golden_card as label  # noqa: E402
 from tests.evals.card_spans.card_types import read_card_types  # noqa: E402
+from tests.evals.card_spans.corpus import read_corpus  # noqa: E402
+from tests.evals.card_spans.golden_set import golden_set_digest  # noqa: E402
 from tests.evals.card_spans.split import SplitCase, assign_split, read_split  # noqa: E402
 from tests.golden.snapshot_world import (  # noqa: E402
     FILLER,
@@ -310,3 +312,12 @@ def test_the_committed_set_has_five_kritik_cards_and_the_rules_split() -> None:
             for case in cases
         ]
     )
+
+
+def test_the_committed_reports_are_scored_on_the_committed_set() -> None:
+    """A repaired card or a changed type leaves `docs/data/kritik-guidance-experiment.md` on other cards."""
+    reports = sorted((REPO_ROOT / "tests" / "evals" / "baselines" / "card_spans_kritik").glob("*.json"))
+    digest = golden_set_digest(read_corpus(COMMITTED), read_card_types(COMMITTED / "card_types.json"))
+
+    assert len(reports) == 6
+    assert {json.loads(path.read_text(encoding="utf-8"))["run"]["golden_set"] for path in reports} == {digest}

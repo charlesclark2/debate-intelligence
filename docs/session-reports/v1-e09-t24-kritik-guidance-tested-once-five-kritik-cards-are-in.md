@@ -6,16 +6,30 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` |
-| Session status | PARTIAL: ruled and built (2026-12-24). All six kritik cards are imported and labelled. The coach has confirmed all six as kritik. Synced with `v1-e09-t43` (2026-12-25). The recording is the operator's next step. Nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE (2026-12-25): recorded and judged. The kritik paragraph passes the rule and shows no gain that can be relied on. One question for the PM: dev's version <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The kritik set has six cards from five articles, all labelled, so it is over the five it needs. card.select 1.5.0 is
-built. Nothing is recorded.** The coach has confirmed all six as kritik, and the branch is synced with `v1-e09-t43`. The
-operator's recording is next: the block is under Operator follow-ups.
+**The kritik paragraph (card.select 1.5.0) passes `v1-e09-t17`'s rule for a type, and shows no gain that can be relied
+on.** Over the six kritik cards, mean selection F1 goes from 0.812 to 0.834 (+0.021, −0.085 to +0.120). Without the two
+hand-copied cards it goes from 0.764 to 0.771 (+0.007, −0.123 to +0.134). Three cards are better and three worse. The
+full result is in [`docs/data/kritik-guidance-experiment.md`](../data/kritik-guidance-experiment.md).
+
+All three criteria pass: the labeller's small breaks, a set of six kritik cards from five articles, and the recording.
+Dev's version has not changed; that is the question below.
 
 **No kritik version reaches prod from this result alone** (the PM's ruling of 2026-12-24): the set is small, and the
 coach's guidance was drafted from these cards.
+
+## Question for the PM: should dev cut kritik cards with 1.5.0?
+
+Dev stays on 1.4.0, which has no kritik paragraph. Moving it is not in this task.
+
+* **A (recommended). No, not yet.** File a small task to test 1.5.0 on new kritik cards that the paragraph was not drafted
+  from. Without the hand-copied cards the gain is +0.007, and `ld-106` became less steady: 1.4.0 gave one cut three times
+  (0.868), and 1.5.0 gave 0.999, 0.285 and 0.758.
+* **B. Yes, on dev only.** The rule passes, and 1.5.0 covers more of the coach's cut (0.877 against 0.762). The coach would
+  see it at work sooner, on the same thin evidence.
 
 ## The PM's rulings (2026-12-24) and what was built
 
@@ -244,7 +258,7 @@ difference itself beside the verdict.
 
 | Node | Status | Notes |
 |---|---|---|
-| `kritik-guidance-tested-once-five-kritik-cards-are-in` | In progress | Tools, prompt and set built, and synced with `v1-e09-t43`. Waits for the operator's recording |
+| `kritik-guidance-tested-once-five-kritik-cards-are-in` | Done | `pytest tests/scripts tests/evals/card_spans -k "kritik or label"` → 33 passed. Recorded, replayed and judged |
 
 ## Acceptance criteria
 
@@ -254,14 +268,16 @@ difference itself beside the verdict.
 |---|---|---|
 | ac1: the labeller's breaks | PASS | `pytest tests/golden` → 396 passed. Cards 3 and 6 are `ld-101` and `ld-104`, one passage each, with 11 and 22 breaks. The 31 committed cards: the same labels as before, 0 refused |
 | ac2: at least 5 kritik cards | PASS | 6 cards, all confirmed as kritik by the coach (C4). `import_golden_card.py check --snapshots` on the set → snapshots verified 6 of 6, evidence reproduced 6 of 6, clean. On the main set → 31 of 31, clean. `label_golden_card.py --render-expected --check` → 6 compared, 0 differ |
-| ac3: the kritik paragraph recorded and judged | NOT RUN | Needs the operator's recording, below. Rehearsed after the sync with a stand-in router that sends nothing: both versions reach the first card.select call with card type `kritik` |
+| ac3: the kritik paragraph recorded and judged | PASS | The operator recorded six samples on 2026-12-25, each `exit=0`. All six replay offline and reproduce. As a type, +0.021 selection F1, and +0.007 without the hand-copied cards; the rule allows a fall of 0.05. Reported as in-sample |
 
 ## Files changed
 
 * `scripts/`: the breaks and the hand-copy exception (`golden_snapshots.py`), the labels through breaks
   (`label_golden_card.py`), the cutter's mark, the exception and the case numbers (`import_golden_card.py`).
 * `prompts/`: `card/select@1.5.0.md` and its lock entry.
-* `tests/fixtures/`: the kritik set's folder (README and an empty index), and a pointer in the main set's README.
+* `tests/fixtures/`: the kritik set's folder (six cards, README, index, split and types), and a pointer in the main set's README.
+* `tests/evals/baselines/card_spans_kritik/`: the six reports, scores and case IDs only.
+* `docs/data/kritik-guidance-experiment.md`: the result.
 * `tests/golden/` and `test_card_type_guidance.py`: below.
 * The spec: the rulings and the four paths.
 
@@ -269,9 +285,9 @@ difference itself beside the verdict.
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 26 (9 for the kritik set, 5 for the importer, 7 for card.select 1.5.0, 5 for the committed folders) | 0 | about 3 |
+| 27 (10 for the kritik set, 5 for the importer, 7 for card.select 1.5.0, 5 for the committed folders) | 0 | about 3 |
 
-One over 25: seven are one parametrized comparison of card.select 1.5.0 with 1.4.0 and its kritik case, and five are
+Two over 25: seven are one parametrized comparison of card.select 1.5.0 with 1.4.0 and its kritik case, and five are
 the existing committed-folder checks run on the second folder.
 
 **Shown failing first.** The breaks, the hand copy and the importer: 10 failed, 67 passed, before the code was
@@ -281,7 +297,8 @@ assertion. card.select 1.5.0 as a copy of 1.4.0: 1 failed, the kritik test, beca
 **Planted breaks: 13 run, 12 caught, 1 survived and was fixed.** The survivor let the structure check take a hand copy
 of any other link in the kritik set. An assertion was added, and the same break now fails.
 
-The committed set's own test was shown failing on two plants: the Suchman cards on two sides, and four cards.
+The committed set's own test was shown failing on two plants: the Suchman cards on two sides, and four cards. The test that
+ties the committed reports to the committed set failed alone when one card's label was moved by a character.
 
 **A gap of my own, fixed.** The first version accepted a listed break in the **main** set as well, in both checks. The
 ruling is for the kritik set only. A test was added, shown failing, and both checks now refuse it.
@@ -297,6 +314,7 @@ ruling is for the kritik set only. A test was added, shown failing, and both che
 | `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev`, `lock_prompts.py --check` | OK |
 | `import_golden_card.py check --snapshots` on both sets; `--render-expected --check` on the kritik set | 6 of 6 and 31 of 31, clean; 6 compared, 0 differ |
 | The affected set: `scripts/affected_tests.py --run --slow` | 192 of 901 test files: 7209 passed in 155 s, and the slow tests, 13 passed in 20 s |
+| After the recording: `pytest tests/golden` | 397 passed. Only the reports, a data page, one test and this report were added after the affected set ran |
 | Left to the pull request's CI | 8 test files, 39 tests, in `tests/smoke` and the CLI's `bucket_mode` |
 
 ## Deviations from the spec
@@ -319,11 +337,11 @@ None beyond the paths the PM added.
 * **Done:** the coach's C4 answer, for all six cards.
 * **Done:** the sync onto dev with `v1-e09-t43` (`c8fe3ab`), by `scripts/task sync` on 2026-12-25. No conflicts, all 12
   commits unchanged by `git range-diff`, and nothing pushed.
-* **Next: the recording, below.**
+* **Done:** the recording, below, on 2026-12-25. $4.39 and 13 minutes. Nothing is left to run.
 
 ### Record both versions, three samples each
 
-One block for all six samples, the two versions in turn. It writes only under `~/.debate-intelligence/t24-kritik-guidance/`,
+**Done on 2026-12-25.** One block for all six samples, the two versions in turn. It writes only under `~/.debate-intelligence/t24-kritik-guidance/`,
 and nothing in the repository changes. It needs an AWS session and the Claude API key.
 
 * **Cost:** about $3.85 to $5.35 for all six, before repairs. **The cap is $1.50 a sample, so $9.00 at the very most** for
@@ -384,7 +402,9 @@ under a cap of $0.01.
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-None.
+* **1.5.0 on new kritik cards** (`v1-e09`), if the PM picks A above. They need articles the tool can fetch itself, and the
+  paragraph must not have been drafted from them.
+* **The rationale's 1,000-character limit** caused 14 of the 17 repairs here. `v1-e09-t26` already raised it.
 
 ## PM review
 

@@ -325,7 +325,8 @@ ones the tool now asks.
 
 1. **The operator records what `main` runs,** on `main`'s pins and prod's routing file, into a new cassettes root,
    on any day. The commands below are for the state pinned today; check the versions against
-   `config/promoted.yaml` first.
+   `config/promoted.yaml` first. Use a checkout that has v1-e09-t43. It joins a selection's passages into one, which
+   changes what `card.markup` is asked, so a baseline recorded without it would not replay.
 
 ```zsh
 uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.1.0 --markup-version 1.1.0 --model-mode record --max-cost 3 --cassettes ~/.debate-intelligence/prod-baseline-golden-2/cassettes

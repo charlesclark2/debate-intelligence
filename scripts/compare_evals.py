@@ -58,6 +58,14 @@ and main through git, and the head's changed paths from `git diff main...head`.
 * A hybrid (v1-e09-t30): a report whose card prompts ran on routes of their own matches when those routes
   are prod's, prompt by prompt, and the models that answered are the ones they name
   (:func:`match_problems`). A provider that differs is shown and does not fail the match.
+* A typed version (v1-e09-t34, the PM's rulings of 2026-12-24): `typed_prompts` pins a second card.select
+  version, for the cuts whose card type is known, and `golden_evaluation.typed_report` names its report. The
+  summary then has a part for the cuts with no type and one for the cuts with a type, each with a report,
+  a baseline and a verdict of its own; both must pass. A part whose pin, report, card.markup, repair and
+  routes are main's is matched and not compared. A first typed pin is compared with main's untyped report,
+  a later one with main's typed report, and one taken out needs no evidence. A typed pin is a card change,
+  so it waits until main's baseline is on the head's golden set, and a new set moves both baselines together.
+* An untyped pin on a version that reads types needs a report cut without them (`--no-card-types`).
 * The summary lists every other committed report that matches the same promoted state, with pass or fail.
   The verdict is the named report's alone.
 
@@ -71,6 +79,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -103,6 +112,13 @@ COACH_APPROVED_LABEL: Final = "coach-approved"
 
 CARD_CLASS: Final = "complex_reasoning"
 CARD_PROMPTS: Final = ("card.select", "card.markup")
+SELECT_PROMPT: Final = "card.select"
+CARD_TYPE_FROM_VERSION: Final = "1.4.0"
+"""The first card.select version that reads the card's type: the card selector's own constant, held
+a second time because this script imports nothing of the workspace; a test ties the two."""
+NO_CARD_TYPES: Final = "none"
+"""`run.card_types` of a report whose cards were cut with no type by a version that reads one."""
+CARD_TYPES_FILE: Final = "tests/evals/card_spans/card_types.json"
 REPAIR_PROMPT: Final = "model.repair"
 REPORT_FORMAT: Final = "card-span-eval-report/1"
 ROUTE_FIELDS: Final = ("model_id", "max_tokens", "temperature", "effort")
@@ -704,6 +720,7 @@ def match_problems(
     split_digest: str,
     golden_sets: GoldenSets,
     prompt_routes: Mapping[str, Mapping[str, Any]] | None = None,
+    typed: bool = False,
 ) -> list[str]:
     """Every way `report` fails to measure the promoted state; empty when it matches.
 
@@ -715,6 +732,9 @@ def match_problems(
 
     A card prompt's own route must be in both the report and prod or in neither, with the same
     ROUTE_FIELDS (v1-e09-t30). The models that answered must then be the ones those routes name.
+
+    `typed` says which cuts are measured, those with a card type or those without. A card.select version
+    that reads the type sends other text for each, so its report must have been cut the same way (v1-e09-t34).
     """
     own_routes = {
         prompt_id: prod_route
@@ -763,6 +783,16 @@ def match_problems(
                 f"{prompt_id} {version}'s body_sha256 in the report is {prompt.get('body_sha256')}; "
                 f"prompts.lock.json holds {digest}"
             )
+    select = pins.get(SELECT_PROMPT)
+    if select is not None and _reads_card_type(select):
+        without_types = run.get("card_types") == NO_CARD_TYPES
+        if typed and without_types:
+            problems.append("it was cut with no card type, so it does not measure the cuts with one")
+        elif not typed and not without_types:
+            problems.append(
+                f"it was cut with each card's type, which card.select {select} reads, so it does not measure "
+                "the cuts with none: that report is made with `--no-card-types`"
+            )
     recorded = report.get("route") or {}
     for name in ROUTE_FIELDS:
         if recorded.get(name) != route.get(name):
@@ -772,6 +802,13 @@ def match_problems(
     problems.extend(_prompt_route_problems(report.get("prompt_routes") or {}, own_routes))
     problems.extend(_answered_by_problems(report, route=route, own_routes=own_routes))
     return problems
+
+
+def _reads_card_type(version: str) -> bool:
+    def key(text: str) -> tuple[int, ...]:
+        return tuple(int(part) for part in text.split(".") if part.isdigit())
+
+    return key(version) >= key(CARD_TYPE_FROM_VERSION)
 
 
 def _prompt_route_problems(
@@ -867,6 +904,19 @@ class _State:
         report = evaluation.get("report")
         return str(report) if report else None
 
+    def typed_pins(self, task_class: str) -> dict[str, str]:
+        """The versions `task_class` pins for the cuts whose card type is known (v1-e09-t34)."""
+        promoted = ((self.manifest or {}).get("task_classes") or {}).get(task_class) or {}
+        return {str(key): str(value) for key, value in (promoted.get("typed_prompts") or {}).items()}
+
+    def typed_version(self) -> str | None:
+        """The card.select version a cut of a known type selects with; None when no typed one is pinned."""
+        return self.typed_pins(CARD_CLASS).get(SELECT_PROMPT)
+
+    def typed_report_path(self) -> str | None:
+        report = (self.card().get("golden_evaluation") or {}).get("typed_report")
+        return str(report) if report else None
+
     def prompt_route(self, prompt_id: str) -> dict[str, Any] | None:
         """`prompt_id`'s own route in prod's routing file, as ROUTE_FIELDS; None when it has none."""
         route = self.prompt_routes.get(prompt_id)
@@ -908,6 +958,11 @@ def _card_changes(main: _State, head: _State) -> list[str]:
             head.prompt_routes.get(prompt_id)
         ):
             changes.append(f"{prompt_id}'s own route")
+    before, after = main.typed_version(), head.typed_version()
+    if before != after:
+        changes.append(f"typed {SELECT_PROMPT} {before or 'none'} → {after or 'none'}")
+    elif after and main.lock.get((SELECT_PROMPT, after)) != head.lock.get((SELECT_PROMPT, after)):
+        changes.append(f"typed {SELECT_PROMPT} {after}'s body")
     if _reported_route(main.routes.get(CARD_CLASS)) != _reported_route(head.routes.get(CARD_CLASS)):
         changes.append(f"{CARD_CLASS}'s route")
     return changes
@@ -980,7 +1035,28 @@ def _consistency(state: _State) -> list[str]:
         for prompt_id, version in state.pins(task_class).items():
             if (prompt_id, version) not in state.lock:
                 problems.append(f"{prompt_id} {version} is promoted but is not a released, locked version")
+        problems.extend(_typed_pin_problems(state, task_class, promoted))
     problems.extend(_prompt_route_consistency(state, sorted(map(str, classes))))
+    return problems
+
+
+def _typed_pin_problems(state: _State, task_class: str, promoted: Mapping[str, Any]) -> list[str]:
+    """Why `task_class`'s typed pin does not stand: the rules PromotionManifest holds the committed one to."""
+    where = f"{PROMOTED_FILE}: {task_class}"
+    pins = state.typed_pins(task_class)
+    problems: list[str] = []
+    for prompt_id, version in sorted(pins.items()):
+        if prompt_id not in state.pins(task_class):
+            problems.append(f"{where} pins a typed version of {prompt_id}, which it does not pin")
+        elif (prompt_id, version) not in state.lock:
+            problems.append(f"typed {prompt_id} {version} is promoted but is not a released, locked version")
+        elif prompt_id != SELECT_PROMPT or not _reads_card_type(version):
+            problems.append(f"{where} pins {prompt_id} {version} as typed, which reads no card type")
+    named = (promoted.get("golden_evaluation") or {}).get("typed_report")
+    if pins and not named:
+        problems.append(f"{where} pins a typed version and its golden_evaluation names no typed_report")
+    elif named and not pins:
+        problems.append(f"{where}'s golden_evaluation names a typed_report and it pins no typed version")
     return problems
 
 
@@ -1092,8 +1168,14 @@ def _prompt_route_text(state: _State, prompt_id: str, route: Mapping[str, Any]) 
 
 def _unmatched_prompt_routes(head_tree: Tree, head: _State) -> list[str]:
     """Each card prompt the head's prod file gives a route of its own that its card report did not record."""
+    paths = [head.report_path()]
+    if head.typed_version() is not None:
+        paths.append(head.typed_report_path())
+    return [problem for path in paths for problem in _routes_not_recorded(head_tree, head, path)]
+
+
+def _routes_not_recorded(head_tree: Tree, head: _State, path: str | None) -> list[str]:
     problems: list[str] = []
-    path = head.report_path()
     report = (_json(head_tree, path) if path else None) or {}
     recorded_routes = report.get("prompt_routes") or {}
     for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT):
@@ -1174,7 +1256,10 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
 
     head_pins, main_pins = head.pins(CARD_CLASS), main.pins(CARD_CLASS)
     card_pins_changed = any(head_pins.get(p) != main_pins.get(p) for p in CARD_PROMPTS)
-    card_prompts_changed = card_pins_changed or any(path.startswith(CARD_PROMPT_PATHS) for path in relevant)
+    typed_pin_changed = head.typed_version() != main.typed_version()
+    card_prompts_changed = (
+        card_pins_changed or typed_pin_changed or any(path.startswith(CARD_PROMPT_PATHS) for path in relevant)
+    )
     card_model_changed = head.route(CARD_CLASS) != main.route(CARD_CLASS) or any(
         head.prompt_route(p) != main.prompt_route(p) for p in (*CARD_PROMPTS, REPAIR_PROMPT)
     )
@@ -1219,19 +1304,35 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
     else:
         sections.append("The thresholds are main's.")
 
-    card_changed = (
-        main.manifest is None
-        or card_pins_changed
-        or card_model_changed
-        or repair_changed
-        or head.report_path() != main.report_path()
+    both_changed = main.manifest is None or card_model_changed or repair_changed
+    untyped = _CardPart(
+        typed=False,
+        pins=head_pins,
+        path=head.report_path(),
+        baseline_path=main.report_path(),
+        changed=both_changed or card_pins_changed or head.report_path() != main.report_path(),
     )
-    if not card_changed:
+    typed = _typed_part(
+        head,
+        main,
+        shared_changed=both_changed or head_pins.get("card.markup") != main_pins.get("card.markup"),
+    )
+    if not (untyped.changed or typed_pin_changed or (typed is not None and typed.changed)):
         sections.append("Card selection's promoted state is unchanged: nothing to compare.")
         sections += _baseline_version_note(main_tree, main, golden_sets)
     else:
         sections.append(
-            _card_section(head_tree, main_tree, head, main, thresholds, golden_sets, repair_changed, problems)
+            _card_section(
+                head_tree,
+                main_tree,
+                head,
+                main,
+                thresholds,
+                golden_sets,
+                repair_changed,
+                problems,
+                parts=(untyped, typed),
+            )
         )
 
     passed = not problems
@@ -1240,6 +1341,52 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
         lines += ["Failed:", *(f"* {problem}" for problem in problems), ""]
     lines += [section + "\n" for section in sections]
     return GateResult(passed, "\n".join(lines))
+
+
+@dataclass(frozen=True)
+class _CardPart:
+    """The cuts one pin of card.select makes, and the reports that measure them (v1-e09-t34)."""
+
+    typed: bool
+    """Whether these are the cuts whose card type is known."""
+    pins: Mapping[str, str]
+    path: str | None
+    baseline_path: str | None
+    changed: bool
+    """Whether anything these cuts run on, or their report, differs from main's."""
+    first: bool = False
+    """The first typed pin: main has no typed report, so the baseline is main's untyped one."""
+
+    @property
+    def heading(self) -> str:
+        return "Cuts with a type" if self.typed else "Cuts with no type"
+
+    def commands(self) -> str:
+        """How this part's report is made."""
+        select = self.pins.get(SELECT_PROMPT)
+        reads_type = select is not None and _reads_card_type(select)
+        options = f" --select-version {select}" + ("" if self.typed else " --no-card-types")
+        return (
+            "Make one with `"
+            + "`, then `".join(command + (options if reads_type else "") for command in HARNESS_COMMANDS)
+            + "`, and commit the replay's report (docs/runbooks/prompt-promotion.md)."
+        )
+
+
+def _typed_part(head: _State, main: _State, *, shared_changed: bool) -> _CardPart | None:
+    """The head's typed pin and its reports; None when it has none. `shared_changed` says that what both
+    pins run on (card.markup, the repair prompt, a route) differs from main's."""
+    version, before = head.typed_version(), main.typed_version()
+    if version is None:
+        return None
+    return _CardPart(
+        typed=True,
+        pins={**head.pins(CARD_CLASS), SELECT_PROMPT: version},
+        path=head.typed_report_path(),
+        baseline_path=main.report_path() if before is None else main.typed_report_path(),
+        changed=shared_changed or version != before or head.typed_report_path() != main.typed_report_path(),
+        first=before is None and main.manifest is not None,
+    )
 
 
 def _new_floors_problems(text: str | None, at_main: Thresholds, golden_sets: GoldenSets) -> list[str]:
@@ -1367,25 +1514,89 @@ def _card_section(
     golden_sets: GoldenSets,
     repair_changed: bool,
     problems: list[str],
+    *,
+    parts: tuple[_CardPart, _CardPart | None],
 ) -> str:
-    """Match the candidate, compare it with main's baseline, and return the section's Markdown."""
-    pins = head.pins(CARD_CLASS)
+    """Card selection's section: the untyped pin's cuts and, when the head or main pins a typed version, the
+    typed pin's beside them, each part under a heading with a verdict of its own."""
+    untyped, typed = parts
+
+    def judge(part: _CardPart, found: list[str]) -> list[str]:
+        return _card_part(
+            head_tree, main_tree, head, main, thresholds, golden_sets, repair_changed, found, part
+        )
+
+    taken_out = main.typed_version() if typed is None else None
+    if typed is None and taken_out is None:
+        return "\n".join([_both_states_text(head, main), *judge(untyped, problems)])
+    lines = [_both_states_text(head, main)]
+    for part in (untyped, typed):
+        if part is None:
+            lines += [
+                "",
+                "#### Cuts with a type",
+                "",
+                f"This promotion takes the typed pin, {taken_out}, out: a cut of a known type then selects "
+                "as every other cut does, and no evidence is needed.",
+            ]
+            continue
+        found: list[str] = []
+        if part.changed or typed is not None:
+            body = judge(part, found)
+        else:
+            body = ["Unchanged from main: nothing is compared."]
+        problems.extend(f"{part.heading}: {problem}" for problem in found)
+        lines += ["", f"#### {part.heading}", "", f"Verdict: {'**FAIL**' if found else 'pass'}.", *body]
+        if part.typed:
+            lines += _types_measured(head_tree)
+    return "\n".join(lines)
+
+
+def _both_states_text(head: _State, main: _State) -> str:
+    """What the head promotes for card selection, and what main does."""
+    named = head.typed_version() is not None or main.typed_version() is not None
+
+    def text(state: _State) -> str:
+        if state.manifest is None:
+            return "nothing yet"
+        typed = state.typed_version()
+        for_a_type = f"{SELECT_PROMPT} {typed}" if typed is not None else "no version of its own"
+        return _card_prompts_text(state) + (f"; for a known card type, {for_a_type}" if named else "")
+
+    return f"**Card selection** (complex_reasoning): {text(head)}; main promotes {text(main)}."
+
+
+def _types_measured(head_tree: Tree) -> list[str]:
+    """The card types the golden set's cards have: a type it has none of is guided by no measured text."""
+    document = _json(head_tree, CARD_TYPES_FILE)
+    if document is None:
+        return []
+    counts = Counter(str(case.get("card_type")) for case in (document.get("cases") or {}).values())
+    named = ", ".join(f"{card_type} {counts[card_type]}" for card_type in sorted(counts))
+    return ["", f"Cases of the golden set by card type: {named}. No other type is measured."]
+
+
+def _card_part(
+    head_tree: Tree,
+    main_tree: Tree,
+    head: _State,
+    main: _State,
+    thresholds: Thresholds,
+    golden_sets: GoldenSets,
+    repair_changed: bool,
+    problems: list[str],
+    part: _CardPart,
+) -> list[str]:
+    """Match the part's candidate and, when the part changed, compare it with its baseline on main."""
+    pins = part.pins
     route = head.route(CARD_CLASS)
     split = head_tree.read(SPLIT_FILE)
     if split is None:
         raise InputError(f"{SPLIT_FILE} is missing")
     digest = hashlib.sha256(split).hexdigest()
-    commands = (
-        "Make one with `"
-        + "`, then `".join(HARNESS_COMMANDS)
-        + "`, and commit the replay's report (docs/runbooks/prompt-promotion.md)."
-    )
-    path = head.report_path()
-    lines = [
-        f"**Card selection** (complex_reasoning): {_card_prompts_text(head)}; main promotes "
-        + (_card_prompts_text(main) if main.manifest is not None else "nothing yet")
-        + "."
-    ]
+    commands = part.commands()
+    path = part.path
+    lines: list[str] = []
 
     def mismatches_of(report: Mapping[str, Any]) -> list[str]:
         return match_problems(
@@ -1396,6 +1607,7 @@ def _card_section(
             split_digest=digest,
             golden_sets=golden_sets,
             prompt_routes=head.prompt_routes,
+            typed=part.typed,
         )
 
     candidate = _json(head_tree, path) if path else None
@@ -1404,7 +1616,7 @@ def _card_section(
             f"no committed replay report measures the promoted card selection: `{path}` is missing. "
             + commands
         )
-        return "\n".join(lines)
+        return lines
     mismatches = mismatches_of(candidate)
     others = _other_matching_reports(head_tree, path, mismatches_of)
     if mismatches:
@@ -1414,7 +1626,10 @@ def _card_section(
             + "; ".join(mismatches)
             + f".{hint} {commands}"
         )
-        return "\n".join(lines)
+        return lines
+    if not part.changed:
+        lines.append(f"Unchanged from main: `{path}` still measures it, and nothing is compared.")
+        return lines
     lines.append(f"Candidate: `{path}`, matched.")
     lines += _provider_notes(candidate, head)
     if not _records_repair(candidate):
@@ -1424,7 +1639,7 @@ def _card_section(
                 f"{pins.get(REPAIR_PROMPT)}) "
                 f"and `{path}` does not record it, so it cannot show the change. {commands}"
             )
-            return "\n".join(lines)
+            return lines
         lines.append(f"{REPAIR_PROMPT} is unchecked for this report: it does not record the repair prompt.")
 
     current = golden_sets.current
@@ -1434,16 +1649,16 @@ def _card_section(
         )
         baseline = None
     else:
-        baseline_path = main.report_path()
+        baseline_path = part.baseline_path
         baseline = _json(main_tree, baseline_path) if baseline_path else None
         if baseline is None:
             problems.append(f"main's baseline report `{baseline_path}` cannot be read from main")
-            return "\n".join(lines)
+            return lines
         version = golden_sets.version_of(baseline)
         misplaced = golden_sets.problem_of(baseline, baseline_path)
         if misplaced is not None:
             problems.append(f"main's baseline cannot be compared with: {misplaced}")
-            return "\n".join(lines)
+            return lines
         if version != current:
             changes = _card_changes(main, head)
             if not changes:
@@ -1457,15 +1672,18 @@ def _card_section(
                     lines += _baseline_only_section(
                         candidate, (baseline_path, path), (version, current), thresholds.floors_version
                     )
-                return "\n".join(lines)
+                return lines
             problems.append(
                 f"main's baseline `{baseline_path}` was scored on version {version} of the golden set and "
                 f"`{path}` on version {current}, so they are not compared. Move the baseline first, in a "
                 "baseline-only promotion, which carries no card change (docs/runbooks/prompt-promotion.md); "
                 f"this one changes {', '.join(changes)}"
             )
-            return "\n".join(lines)
-        lines.append(f"Baseline: `{baseline_path}`, read from main.")
+            return lines
+        lines.append(
+            f"Baseline: `{baseline_path}`, read from main."
+            + (" It is the untyped report: main promotes no typed version yet." if part.first else "")
+        )
     if thresholds.floors_version != current:
         problems.append(
             f"main's floors were taken from version {thresholds.floors_version} of the golden set, and this "
@@ -1486,7 +1704,7 @@ def _card_section(
             if repair_changed and not _records_repair(report):
                 failed = [f"it does not record {REPAIR_PROMPT}, which changed", *failed]
             lines.append(f"* `{other}`: " + (f"fail ({'; '.join(failed)})" if failed else "pass"))
-    return "\n".join(lines)
+    return lines
 
 
 def _records_repair(report: Mapping[str, Any]) -> bool:

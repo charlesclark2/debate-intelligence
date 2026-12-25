@@ -916,8 +916,10 @@ def test_a_route_of_its_own_for_card_markup_or_the_repair_fails_the_gate_unmatch
 
 
 def test_a_card_report_that_records_the_same_prompt_route_is_not_failed_by_the_prompt_route_rule() -> None:
-    """The guard: only a route the report was not matched against fails it here. (The report's
-    answered_by still fails the match: the gate does not yet match a hybrid, v1-e09-t14's Q3 C.)"""
+    """The guard: only a route the report was not matched against fails it here. (This report still fails the
+    match. The gate matches a hybrid since v1-e09-t30, but this one's answered_by names the class's model
+    alone, though the route it records sends card.select to another. And the head's manifest does not record
+    the route.)"""
     report = invented_report() | {"prompt_routes": {"card.select": recorded(DEV_SELECT)}}
     head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES), CURRENT: report})
 

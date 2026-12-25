@@ -6,11 +6,141 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t42-author-credentials-are-found-far-more-often.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t42-author-credentials-are-found-far-more-often.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t42-author-credentials-are-found-far-more-often` |
-| Session status | PARTIAL: a proposal, waiting for the PM's ruling |
+| Session status | PARTIAL: built and tested; waiting for the operator's recording, then the PM |
 
 ## Summary
 
-**This is a proposal. No code is written, and nothing was asked live of a site or a model.**
+**The build is done. Its gain is not measured yet,** because the scores need one recording by the operator. The Goal stays
+`InProgress`: ac3 needs that recording, and ac4 needs the coach's ten cuts, which wait for the PM.
+
+* **The model now sees what an article says about its author,** wherever it stands: the bio, the byline, an "About the author"
+  section, the page's hidden data. That is where the credentials of 14 of the 25 faulty cards are.
+* **When the article gives no role, one linked page may be read:** the author's own page, or a paper's full text. The limit is
+  3 pages and 15 seconds a cut, and a page that fails never fails the cut.
+* **Every word of a credential must stand in the text about that author.** On the answers already recorded, that removes
+  or shortens wrong or unsupported credentials on 10 cards, and shortens a true one on 1 (pf-027).
+* **When nothing is found, `cut` says so and names the author,** on screen and in `--json`. The cite and the .docx never do.
+* **Dev still runs `cite.choose` 1.0.0.** It moves to 1.1.0 only if the recording passes ac3's rule. Prod is not touched.
+
+**Next:** [the operator's recording](#the-operators-recording), then the scores, then a stop for the PM.
+
+## The PM's rulings
+
+Ruled 2026-12-25, on the [questions](#questions) of the proposal below.
+
+| Question | Ruling | Done |
+|---|---|---|
+| 1. How far to look | The linked author page, and a paper's full text from its own abstract page. No name searches here. | Built. Description and ac2 amended. [What the last 8 would need](#the-last-8). |
+| 2. The article's bio first | Yes. No request when it gives a full credential. | Built. An institution alone is not a full credential, so the linked page is still tried. |
+| 3. Limits | As proposed. A redirect must end on the same site. A failure never fails the cut or delays it past 15 seconds. | Built and tested |
+| 4. Stricter check | Yes, listing what it removes. A true credential the text states must survive. | Built. [The list](#what-the-stricter-check-removes). |
+| 5. The author on ld-017, pf-014, pf-035, policy-002 | By a general rule only. No other card's author may get worse. | Built: the page's own byline is one more author the model may pick. The recording shows whether any author got worse. |
+| 6. Saying none were found | In what `cut` prints and in `--json`, naming the author; never in the cite or the .docx. | Built. ac4 amended. |
+| 7. The gold | ld-017 and case 02 change. ld-015 only on the coach's answer. | Done before any recording. ld-015 is unchanged: the coach has not answered. |
+| 8. Prod and web cuts | They stay in `v1-e42-t10`. | No pin moved |
+
+**The gold changes.** The coach ruled both on 2026-12-25. ld-017 accepts "staff reporter" as well as "staff writer". Case 02 takes
+the role its page states; its gold is in the private folder, with the old file kept beside it.
+
+**They give the older arm nothing.** `v1-e09-t41`'s arm, replayed from its own code (`7d41997`), scores the same on both:
+
+| Set | Quals, old gold | Quals, new gold | Cards with quals |
+|---|---|---|---|
+| Golden, 30 cards | 0.365 | 0.365 | 18 |
+| Second set, 13 cards | 0.423 | 0.423 | 8 |
+
+The new arm will be scored on both golds too, once it is recorded.
+
+### The last 8
+
+For all 8, no page the article links to states what the gold asks for. Whether a search would find it was not measured.
+
+| Card | What is missing | What it would have needed |
+|---|---|---|
+| policy-003 | Any credential; the linked page is a list of posts | A search for the author's name |
+| pf-026 | Any credential; the gold's role came later, elsewhere | A search, and one that knows the date of a role |
+| ld-007 | Any credential; the paper names no employer | A search |
+| policy-011 | Any credential; the page has no bio | A search |
+| Case 03 | Any credential | A search |
+| Case 07 | Any credential; the paper names no employer | A search |
+| pf-027 | The gold's more exact roles; it keeps a true, shorter one | A search, or an older copy of the author's page |
+| Case 04 | The word "professor"; it keeps the institution | A search, such as the institution's staff page |
+
+### What the stricter check removes
+
+This compares the new check with the credentials recorded for `v1-e09-t41`'s arm. "Becomes" is what the new code shows the model, not
+a recorded answer, so I will check this list against the recording.
+
+| Card | Was | True? | Becomes |
+|---|---|---|---|
+| pf-008 | "columnist at" the publication | Not stated in the article | None, unless the linked author page states one |
+| pf-011 | "researcher at" the institution | Institution true, role not stated | The role in the bio |
+| pf-026 | "news analyst at" the publication | Not stated | None |
+| pf-027, two authors | "researcher at" the institution | **True.** The text about them says only that they are researchers in a named division; the institution stands elsewhere on the page, as the publisher | "Researcher" and the division, without the institution |
+| policy-006 | "writer at" the publication | Not stated | The role in the bio |
+| policy-011 | An economist's title | **Untrue:** it is the title of someone the article quotes | None |
+| Case 02 | "writer" | Not what the page states | The role the page states |
+| Case 04 | "researcher at" the institution | Institution true, role not stated | The institution alone |
+| Case 05, three authors | "researcher at" the institution | Institution true, role not stated | The institution alone |
+| Case 06, three authors | "author at" the institution | Institution true, role not stated | The institution alone |
+| Case 12 | Another person's job | **Untrue** | The role in the bio |
+
+**pf-027 is the one true credential that gets shorter.** The text about the authors does not name the institution, so by ruling 4 I
+left the check alone. The cite still names it as the publication.
+
+**One weak credential still passes.** pf-004 reads "Ambassador at the Wilson Center". Every word is in the author's own bio, but the bio
+says "Ambassador" of the person and "President Emeritus" of the center. The check reads words, not how they are joined, so I will read
+each recorded credential against its source for this fault.
+
+## The build
+
+| Part | Where |
+|---|---|
+| What a page says about its author, its byline and its links | `debate_core/retrieval/author_notes.py` (new) |
+| Which page is read, and the limits | `debate_core/application/author_sources.py` (new) |
+| The check | `debate_core/application/cite_choice.py` |
+| The prompt | `prompts/cite/choose@1.1.0.md` (new, a draft). 1.0.0 is unchanged. |
+| One try, and the address a redirect ends on | `debate_core/integrations/http_fetcher.py`, `cite_pages.py` |
+| "None were found" | `debate_cli/presenters/cut_presenter.py` |
+| The eval | `scripts/run_cite_eval.py`: `--gold-file`, `--author-pages`, `--rule credentials`, and the new count `quals_unstated` |
+
+**Expected cost:** about $0.005 to $0.006 a card, and about $0.01 at most.
+
+## The operator's recording
+
+Run it once, on any day but Wednesday. It should take about 5 minutes and cost about $0.30. The two caps add up to $1.
+
+1. It saves two more author pages, for pf-008 and case 08. A site may refuse; the recording goes on without that page, as `cut` would.
+2. It records `cite.choose` 1.1.0 on the 30 golden cards, then on the 13 of the second set.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t42-author-credentials-are-found-far-more-often
+aws sso login --sso-session debate
+.venv/bin/python ~/.debate-intelligence/author-pages/save_author_pages.py; echo "save exit=$?"
+uv run --frozen scripts/run_cite_eval.py --arm cite.choose-1.1.0 --split all --choose 1.1.0 --model-mode fill --max-cost 0.60; echo "golden exit=$?"
+uv run --frozen scripts/run_cite_eval.py --set arxiv-and-reports --arm cite.choose-1.1.0 --choose 1.1.0 --model-mode fill --max-cost 0.40; echo "second set exit=$?"
+```
+
+**Success is `golden exit=0` and `second set exit=0`,** each after a line that begins with the arm's name and its cite score.
+
+* `saved 9 of 9` is the best case for the pages. `NOT SAVED` on a page is an answer too, not a failure.
+* `exit=1` means it was scored and an integrity count is not 0. Paste it back; do not run it again.
+* `exit=2` means it stopped and wrote no report. Running the block again records only the missing answers, under fresh caps.
+
+The output names cases by number only, so it is safe to paste back.
+
+**After it, offline, I will:**
+1. score both arms on the old and the new gold, for both sets;
+2. apply ac3's rule, and check that no other golden card's author got worse;
+3. check the list above against the recorded answers;
+4. move dev to 1.1.0 if the rule passes, and stop for the PM.
+
+**The build for the coach's ten cuts:** the dev build of this branch after dev moves to 1.1.0. I will name the commit then. Any build before it
+still writes credentials with 1.0.0, so cuts made with it would not count.
+
+## The proposal
+
+Written and ruled on before the build, and kept as it was ruled on. Where it says "today", it means before this task.
 
 Most missing credentials are in the article already. Across the 30 golden cards and the 13 of the second set, 25
 cards have missing, wrong or incomplete credentials. **The article states them on 14 of the 25.** The model step
@@ -30,7 +160,7 @@ further down or in the page's hidden data (JSON-LD). Whenever it was shown all t
 
 Expected on the golden cards: quals from 0.365 to about 0.77, of which 0.04 is ld-015 and depends on the gold (question 7).
 
-## Where the missing credentials are stated
+### Where the missing credentials are stated
 
 Method: scratch scripts, with the network blocked, read the stored bytes of each page, the regions each recorded
 call was shown, and the gold. The author's name and the gold's words were searched for in the whole page, and each
@@ -61,7 +191,7 @@ hit was read by hand. The starting point is `v1-e09-t41`'s arm with the model st
 | The right author was known, but the bio was not shown | pf-001, pf-011, pf-022, policy-006, policy-014, policy-015; cases 01, 02, 12 |
 | The cite had no author, or the wrong one, so no bio was looked for | ld-017, pf-014, pf-033, pf-035, policy-002 |
 
-### What the saved pages state
+#### What the saved pages state
 
 The operator saved all 7 on 2026-12-25. I read them offline.
 
@@ -77,7 +207,7 @@ The operator saved all 7 on 2026-12-25. I read them offline.
 **Still unfixed, 8 of the 25:** policy-003, pf-026, ld-007, policy-011 and cases 03 and 07 would have no credentials.
 pf-027 and case 04 would keep a true one that is less than the gold asks for.
 
-### The same question on the coach's other cuts
+#### The same question on the coach's other cuts
 
 The two sets are small, and the second was picked for its faults. So I also read the other 108 sources behind cards in the
 Mac's dev store, cut 2026-12-15 to 2026-12-23. These are my own readings, with no gold, and only counts are given. The
@@ -94,7 +224,7 @@ cites are as stored, so they predate `v1-e09-t41`, and the earliest predate the 
 The order is the same: the article first, by a wide margin. Of the 46 with a person to credit, 29 are fixable from the
 article alone.
 
-## Credentials that are wrong today
+### Credentials that are wrong today
 
 | Model-written credentials | The two sets (25) | The dev store (43) |
 |---|---|---|
@@ -104,7 +234,7 @@ article alone.
 Today's check covers only words with a capital letter or a digit. So "researcher" passes, and so does another person's
 role when it stands near the byline. On policy-011 the cite gives the reporter the title of an economist the article quotes.
 
-## Sources, ranked
+### Sources, ranked
 
 | Rank | Source | Cards it can fix, of 25 | Added cost a card | Requests | Recommend |
 |---|---|---|---|---|---|
@@ -117,7 +247,7 @@ role when it stands near the byline. On policy-011 the cite gives the reporter t
 **Total cost.** The model step costs about $0.0046 a card today, repairs included. With these sources it would be about
 $0.005 on most cards, $0.006 when a linked page is read, and at most about $0.01 if the answer also needs its one repair.
 
-## What I would build
+### What I would build
 
 **1. The author's notes, cut by code from the article** and shown to the model as new regions:
 * the page's JSON-LD entry for that author, matched by name: job title, employer, affiliation, description;
@@ -157,7 +287,7 @@ count, which must be 0, counts credentials the named page does not state.
 These assume the model keeps using what it is shown. The count rises by less than the fixes because the stricter check
 empties about 3 cards whose credentials no page states: pf-008, pf-026 and policy-011.
 
-## Where it works
+### Where it works
 
 | | Today | What it needs | Which task |
 |---|---|---|---|
@@ -168,7 +298,7 @@ empties about 3 cards whose credentials no page states: pf-008, pf-026 and polic
 At $0.01 at most, a student's card would use just over 1% of the $0.75 a cut may spend. The step comes last, and a budget
 refusal leaves the harvested cite. Prod already routes this call to Haiku 4.5 on Bedrock, as dev does.
 
-## The operator's command
+### The operator's command for the saved pages
 
 **Run by the operator on 2026-12-25: `saved 7 of 7`, `save exit=0`.** It saved the linked pages once: author pages for ld-015,
 policy-003, pf-026, pf-027 and case 10 (two), and case 09's full text. It need not be run again.
@@ -182,7 +312,7 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 .venv/bin/python ~/.debate-intelligence/author-pages/save_author_pages.py; echo "save exit=$?"
 ```
 
-## Questions
+### Questions
 
 **For the PM**
 
@@ -220,22 +350,43 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1: the count, and the proposal ruled on | NOT RUN | The count is above. The ruling is the PM's. |
-| ac2: the ruled sources are read within limits, by tests failing first | NOT RUN | No code before the ruling |
-| ac3: the quals score rises on the golden cards, integrity 0 | NOT RUN | Needs the build, then the operator's recording |
-| ac4: a cite says when none were found, and the coach has read ten real cuts | NOT RUN | Needs the build, then the coach |
-| Node command | NOT RUN | No code changed |
+| ac1: the count, and the proposal ruled on | PASS | [The count](#where-the-missing-credentials-are-stated); [ruled 2026-12-25](#the-pms-rulings) |
+| ac2: read within the limits, a failure leaves the cut working, no other page is read, by tests failing first | PASS | `test_author_sources.py` and `test_author_notes.py`: 64 passed. [Each rule broken in turn](#tests) fails its test. |
+| ac3: quals rise on the golden cards, no other field falls, integrity 0 | NOT RUN | Needs the operator's recording |
+| ac4: `cut` says when none were found; the coach has read ten real cuts | NOT RUN | The first half passes (`test_cut_command.py`). The ten cuts wait for the PM. |
+| Node command: `uv run pytest packages/debate_core/tests tests/evals -k "cite or citation or quals"` | PASS | 1,732 passed, 2 expected failures that predate this task |
 
 The Goal stays `InProgress`.
 
+## Tests
+
+* **Added: 38 tests.** 12 in `test_author_sources.py`, 17 in `test_author_notes.py`, and 9 in files that existed. **Removed: none.** The two new
+  files take about 4 seconds.
+* **No test makes a request.** Pages in tests are made up; the saved pages stay out of the repository.
+* **Failing first:** I broke 24 rules one at a time in scratch copies. 23 made a test fail at an assertion. The other was a second copy of the
+  3-page limit, which could not change anything, so I removed it. Breaking the limit itself is caught.
+  Among those caught: the page's site, the author's name on the link and on the page, one try only, a failed page, the time limit, and
+  no request when the article gives a role.
+
 ## Deviations from the spec
 
-None. The dev store's 108 sources were read as well as the two sets the spec names, to check the ranking.
+* **A full text offered only as a PDF is not read.** Only an HTML one is. The proposal counted 7 landing pages in the dev store as
+  sources this could help; those that link only a PDF are not helped.
+* **`cut_presenter.py` was not in the task's packages.** Ruling 6 needs it, so I added it to the list in the spec.
+* **The dev store's 108 sources** were read as well as the two sets the spec names, to check the ranking.
 
 ## Checks
 
-No code changed, so no tests were run, added or removed. `validate_specs.py`, `check_links.py` and `check_command_blocks.py`
-pass. A search of this branch for the second set's 77 private terms finds none.
+| Check | Result |
+|---|---|
+| The affected set, once: `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Stopped at its 600-second limit, at 91%.** All 16,141 tests that ran passed. By working agreement 10 the rest goes to the pull request's `ci`. The Mac was busy, partly with my own type check. |
+| The changed test files, by name | 524 passed: 110 in `tests/evals/cites`, 322 in `debate_core`, 92 in `test_cut_command.py` |
+| `ruff format`, `ruff check`, `pyright` on the whole project, `lint-imports` | Clean; 24 import contracts kept |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py`, `docs_index.py --check-descriptions`, `lock_prompts.py --check` | Pass |
+| The branch searched for the second set's 77 private terms | None found |
+
+**Left to the pull request's `ci`,** which must be green before the merge: the last 9% of the affected set and its slow tests,
+`tests/smoke`, and `packages/debate_cli/tests/bucket_mode`.
 
 ## PM review
 

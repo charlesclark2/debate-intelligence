@@ -116,7 +116,8 @@ class AuthorSources:
     async def _linked(
         self, page: SourcePage, url: str, silent: Sequence[str], everyone: Sequence[str], *, may_fetch: bool
     ) -> list[CiteRegion]:
-        """What the author pages, or the full text, `page` links to say about its `silent` authors."""
+        """What the author pages, or the full text, `page` links to say about its `silent` authors, who
+        are at most :data:`MAX_LINKED_PAGES` (`_published`), so at most that many pages are asked for."""
         regions: list[CiteRegion] = []
         if self._cite_pages is None or not silent:
             return regions
@@ -131,7 +132,7 @@ class AuthorSources:
                     wanted.append((address, (name,), url))
         try:
             async with asyncio.timeout(LINKED_PAGES_SECONDS):
-                for address, names, site in wanted[:MAX_LINKED_PAGES]:
+                for address, names, site in wanted:
                     read = await self._page(address, names, site=site, may_fetch=may_fetch)
                     if read is None:
                         continue

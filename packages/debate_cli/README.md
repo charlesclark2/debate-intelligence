@@ -581,6 +581,14 @@ A link to an arXiv paper, in any form and on ar5iv too, is cited from the paper'
 publication. `cut` asks for that page with the same fetcher, under the same robots and pacing rules, and
 keeps it in `<data dir>/cite-pages/`, so citing the paper again asks for nothing. When the page cannot be
 read, the card is still cut with the cite its own page gives, and the `CITATION_UNVERIFIED` reason says why.
+**An author's credentials** (`v1-e09-t42`) are written only where the model step of the cite is on
+(`models.cite_choose_version`, dev only), and only from what a page says about that author. The article comes
+first: its byline, the author's bio, and its hidden data. When it gives an author no role, `cut` reads the
+author's own page if the article links to it on its own site, or a paper's full text if its abstract page links
+to one as HTML. That is at most 3 pages and 15 seconds a cut, each asked for once, under the same robots and
+address rules, and kept in `<data dir>/cite-pages/`. A page that fails or is refused never fails the cut. `cut`
+never searches for a name. When no page it read states a credential, the table's Credentials row names the
+author, and `--json` lists them in `authors_without_credentials`. The cite and the .docx say nothing about it.
 Progress is one line per stage on stderr: `fetch`, `extract`, `select`, `verify`, `export`, as event
 objects under `--json`. A person then sees a table of the card id, status, file, source, snapshot,
 model calls and the manifest's SHA-256. `--json` prints one envelope: the card id and status, the file,

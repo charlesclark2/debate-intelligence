@@ -29,8 +29,15 @@ entities.
 * the cards whose title is exact;
 * the cards with quals.
 
-It also has two integrity counts that must be 0: a field a model chose or wrote shown as verified, and
-such a field whose `raw` does not name its prompt.
+It also has three integrity counts that must be 0:
+
+* a field a model chose or wrote shown as verified;
+* such a field whose `raw` does not name its prompt;
+* quals a model wrote whose named page does not state them (`v1-e09-t42`).
+
+**The gold has changed once since.** On 2026-12-25 the coach ruled that ld-017 accepts "staff reporter" as well as
+"staff writer", and that the second set's case 02 takes the role its page states. Neither changes any score
+of an earlier arm.
 
 ```sh
 uv run scripts/run_cite_eval.py --arm baseline --split all
@@ -413,3 +420,41 @@ No card's score falls. The cards that changed:
 
 **What is still missed:** case 11's publication, and its date at half marks; and quals on more than half the cards,
 which is `v1-e09-t42`'s work.
+
+## Credentials from what a page says about its author (`v1-e09-t42`)
+
+**Not recorded yet.** The code and its prompt, `cite.choose` 1.1.0, are built. The scores wait for the operator's
+recording, and dev keeps 1.0.0 until the rule below passes.
+
+What changed:
+
+* **The model is shown what the source says about each author:** the byline, the bio wherever it stands, an "About the
+  author" section, and the page's JSON-LD entry for that person.
+* **When the article gives an author no role,** one more page may be read: the author's own page, which the article links
+  to on its own site, or a paper's full text, which its abstract page links to as HTML. At most 3 pages and 15
+  seconds a cut.
+* **The check is stricter.** Every word of a credential, small words and endings aside, must stand in the text about that
+  author which it cites. An institution alone is given as just that. A credential that still fails after one repair is
+  dropped by itself; the authors and the rest of the answer stay.
+* **The page's own byline** is one more author the model may pick, for a cite that has none or the wrong one.
+
+The eval reads the pages the operator saved, from `~/.debate-intelligence/author-pages/pages`, and counts any page a
+card wanted that is not there (`run.pages_not_saved`).
+
+**The baseline is `v1-e09-t41`'s arm, replayed from its own code (`7d41997`) on the old and the new gold:**
+
+| Set | Quals, old gold | Quals, new gold | Cards with quals |
+|---|---|---|---|
+| Golden, 30 cards | 0.365 | 0.365 | 18 |
+| Second set, 13 cards | 0.423 | 0.423 | 8 |
+
+So the change to the gold gives the older arm nothing, and both arms can be compared on either gold.
+
+```sh
+uv run scripts/run_cite_eval.py --rule credentials --compare \
+  tests/evals/baselines/cites/cite.choose-1.0.0-from-the-page-that-states-it__all.json \
+  tests/evals/baselines/cites/cite.choose-1.1.0__all.json
+```
+
+`--rule credentials` passes when the quals score rises with its paired interval above 0, quals are present on more cards, no
+other field's mean falls by more than 0.02, and every integrity count is 0.

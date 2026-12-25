@@ -97,7 +97,7 @@ spec:
       description: >-
         ADR-0021 (7) and the prompt-promotion runbook say how a typed version is promoted.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

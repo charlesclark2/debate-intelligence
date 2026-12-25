@@ -6,15 +6,13 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t34-a-typed-select-version-can-be-promoted.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t34-a-typed-select-version-can-be-promoted.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t34-a-typed-select-version-can-be-promoted` |
-| Session status | PARTIAL <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
 **A typed `card.select` version can now be pinned beside the untyped one, and nothing is pinned.** Prod cuts exactly as
-before. All five criteria pass on this branch.
-
-**One thing is left:** `v1-e09-t43` is accepted and not on dev yet. The PM asked for the sync with it before the last
-test run, so the affected set has not run and the Goal stays `InProgress`.
+before. All five criteria pass, and so does the affected set, run after the sync with `v1-e09-t43` and `v1-e09-t41`
+([results](#after-the-sync-with-v1-e09-t43-and-v1-e09-t41)). The branch is now on dev at `073baa9`.
 
 What the PM should know:
 
@@ -92,20 +90,26 @@ somewhat more.
 **If 1.1.1 still cuts several passages or fails the gate,** `v1-e42-t11` goes back to the PM. A limit that refuses a card
 is ruled out.
 
+**Filed since, by the PM on 2026-12-25:** `v1-e09-t48` records and promotes the baseline. `v1-e09-t49` releases 1.1.1,
+records it once with `card.markup` 2.0.0, and pins both if they pass and the PM and the coach agree. `v1-e42-t11` then
+deploys the worker with it and records nothing.
+
 ### What `v1-e09-t35` decided for this
 
 It merged on 2026-12-24 ([ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md)).
 
 * **The model a typed report is recorded on:** Sonnet 4.6 on Bedrock. Web cutting stays there, and so does the CLI until
-  a candidate on another model passes the gate. Every 1.4.0 report ran on Sonnet 5.5 or 5.6, so a typed pin needs a new recording, about $2.
+  a candidate on another model passes the gate. Every 1.4.0 report ran on Sonnet 5.5 or 5.6, so a typed pin needs a new
+  recording, about $2.
 * **One set of pins today.** This task builds one, for the CLI and the web. Before the CLI's route leaves Bedrock, the web
-  gets its own routing file and its own pins, and the gate checks both. That is a later task.
+  gets its own routing file and its own pins, and the gate checks both (`v1-e42-t12`).
 * **`card.markup` 2.0.0 is measured with `card.select` 1.1.1.** The same recordings serve `v1-e42-t11`
   ([the order](../runbooks/prompt-promotion.md#the-next-card-promotions-in-order)).
 
 ## The ruled proposal
 
-The PM ruled on 2026-12-24, before any code. The proposal is in this file at commit `5f821b2`. The rulings:
+The PM ruled on 2026-12-24, before any code. The proposal is in this file at commit `5f821b2`, which is `f960fbe` since
+the rebase. The rulings:
 
 | # | Ruling | Where it is |
 |---|---|---|
@@ -116,28 +120,28 @@ The PM ruled on 2026-12-24, before any code. The proposal is in this file at com
 | 5 | `cut --type` and `search --auto-cut`; types read from the prompt | `guided_card_types`, `offered_card_types` |
 | 6 | Kritik uses the untyped pin | `CardSelector` |
 | 7 | 1.1.1 is written here for `v1-e42-t11`; no task is filed | Above |
-| 8 | `debate_workers` joins the packages | The spec, commit `f3860a2` |
+| 8 | `debate_workers` joins the packages | The spec, commit `e94a13f` |
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-typed-select-version-can-be-promoted` | Built; the sync and the affected run remain | Its command: 1,114 passed in 86 s |
+| `a-typed-select-version-can-be-promoted` | Done | Its command: 1,119 passed after the sync, 1,114 before it |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal is ruled on before any code | PASS | Proposal `5f821b2`, the rulings of 2026-12-24, then the first code commit `f5a78ab` |
-| ac2: the manifest, its check and the gate accept a typed pin with the ruled evidence and refuse one without; earlier gate tests unchanged | PASS | `pytest tests/scripts packages/debate_core/tests -k "promotion or gate or manifest or typed"` → 1,114 passed. Red first: [below](#shown-failing-first). `git diff` of the earlier gate tests is one docstring |
+| ac1: the proposal is ruled on before any code | PASS | Proposal `f960fbe`, the rulings of 2026-12-24, then the first code commit `8d46eb6` |
+| ac2: the manifest, its check and the gate accept a typed pin with the ruled evidence and refuse one without; earlier gate tests unchanged | PASS | `pytest tests/scripts packages/debate_core/tests -k "promotion or gate or manifest or typed"` → 1,119 passed. Red first: [below](#shown-failing-first). `git diff` of the earlier gate tests is one docstring |
 | ac3: a prod cut of a known type uses the typed pin and any other does not; prod is unchanged with the committed manifest | PASS | `test_a_prod_cut_of_a_known_type_selects_with_the_manifest_s_typed_pin_and_any_other_does_not`, in `DEBATE_ENV=prod`. The gate: [below](#the-gate-read-back) |
 | ac4: the docstring in `tests/scripts/test_compare_evals.py` | PASS | It says the gate matches a hybrid since `v1-e09-t30`, and gives the two reasons this report still fails the match. The test's code is unchanged |
 | ac5: ADR-0021 (7) and the runbook | PASS | (7) 3 and 4, and the runbook's [typed section](../runbooks/prompt-promotion.md#promoting-a-typed-cardselect-version). `check_links.py` and `check_command_blocks.py` → OK |
 
 ### The gate, read back
 
-`uv run scripts/compare_evals.py gate --main-ref refs/remotes/origin/main --head-ref HEAD`, twice, as main moved during
-the session:
+`uv run scripts/compare_evals.py gate --main-ref refs/remotes/origin/main --head-ref HEAD`, before the sync, twice, as main
+moved during the session. The answer after the sync is [below](#after-the-sync-with-v1-e09-t43-and-v1-e09-t41).
 
 * **Against `8803d27`,** before the v1.1.0 promotion: exit 0, "Card selection's promoted state is unchanged: nothing to
   compare", with the note that main's baseline is of version 1.
@@ -158,10 +162,11 @@ script and through the one before this task: verdict and summary were identical 
 ### Other checks
 
 `ruff check` and `ruff format --check` are clean. Whole-project `pyright` has 0 errors. `lint-imports` keeps 24 contracts.
-`check_thin_handlers.py` and `validate_specs.py` pass. The card span harness's tests: 575 passed.
+`check_thin_handlers.py` and `validate_specs.py` pass. All of these ran again after the sync.
 
-**Not run:** the affected set, which waits for the sync. `tests/smoke` and `bucket_mode` are left to CI. I changed no
-file in either.
+**Not run, left to CI:** `tests/smoke`, `bucket_mode`, and the few slow tests the affected run leaves out (the affected
+set's own planted breaks, LibreOffice opening a document, and two that need the Lambda image). They must be green on the
+pull request before the merge. I changed no file among them.
 
 ## Files changed
 
@@ -191,20 +196,54 @@ kritik cases of the tests that expected the typed version. Five other kritik cas
 * **A type counts as guided when its text differs from the text sent with no type.** A version with an unmeasured kritik
   paragraph would therefore be used for kritik once it is pinned. The gate's count of cases by type is what shows that
   nothing measured it.
-* **The passage counts** are `v1-e09-t43`'s, read on its branch.
+* **The passage counts** are `v1-e09-t43`'s, from its report.
 
 ## Operator follow-ups
 
-1. Merge `v1-e09-t43`, then tell this session. A trial merge shows conflicts in two test files,
-   `test_cut_command.py` and `test_cut_job_worker.py`. The session resolves them, runs the affected set once and
-   completes this report.
+1. After the PM's verdict, open the pull request with `scripts/task pr`, and merge it once CI is green, `tests/smoke` and
+   `bucket_mode` included. Nothing is deployed, recorded or pinned for this task.
 
 ## Follow-up work
 
 * **`v1-e42-t04`:** the tub's image has to hold `prompts/` before a typed version is pinned, because the page reads the
   types on offer from it. `scripts/tub_cut_deploy.sh` ships that folder for the worker; `scripts/tub_deploy.sh` does not.
+  The PM added this to that task's spec on 2026-12-25.
 * **The first typed pin's pull request** should also reword two texts in `settings.py`. They say that prod selects with
   one version "whatever the card's type". That is true until then.
+
+## After the sync with `v1-e09-t43` and `v1-e09-t41`
+
+Rebased with `scripts/task sync` on 2026-12-25, onto `7d41997`: `v1-e09-t43`, `v1-e09-t41`, `v1-e09-t35`, `v1-e39-t36`,
+`v1-e09-t26` and policy 1.26.
+
+**Three conflicts, and both sides were kept in each:**
+
+| File | Kept |
+|---|---|
+| `test_cut_command.py` | Both imports, dev's first |
+| `test_cut_job_worker.py` | Both tests, `v1-e09-t43`'s first |
+| `prompt-promotion.md` | Both sections whole, dev's "The next card promotions, in order" first |
+
+**The files that merged by themselves are right.** A selection picks its version, then joins its passages, then moves to
+paragraph edges. `CARD_SELECT_TYPED_VERSION` is `None`, and the entries for `card.markup` 2.2.0 are there.
+`config/promoted.yaml`, `config/model_routing.prod.yaml` and `config/eval_thresholds.yaml` are the same as on dev.
+
+**A second, clean sync.** The PM batch of 2026-12-25 and the roadmap refresh after it (`073baa9`) reached dev after the
+first sync. They hold documents and specs only, and no commit here changed when they were taken in. The affected set, the
+type check and the lint ran before them, on the first sync's tree. After them I ran the gate, the document and spec checks, and the 12 test files that name those documents or specs: 543 passed.
+
+**The gate,** against main at `f325570`: exit 0, "Card selection's promoted state is unchanged: nothing to compare", with
+the note that main's baseline is of version 1 and the head's set is version 2.
+
+| Tests | Result |
+|---|---|
+| The affected set, once, `--slow` | 11,991 passed, and 12 slow tests passed. About 5.5 minutes, not stopped |
+| The node's command | 1,119 passed |
+| `test_cut_command.py`, `test_search_command.py`, `test_cut_job_worker.py`, `test_cut_job_parity.py` | 291 passed |
+| `tests/evals/card_spans` | 621 passed |
+
+The node's command ran in two parts, `tests/scripts` (337) and `debate_core` (782). As one command it was stopped at 115
+seconds with no failure, because the Mac was busy with another session's type check.
 
 ## PM review
 

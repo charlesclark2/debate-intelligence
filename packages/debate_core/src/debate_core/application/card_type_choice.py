@@ -13,7 +13,8 @@ debater, never from the model (the spec forbids the model guessing it). The PM's
 * `daily --auto-cut` stays untyped: its digest's needs come from
   :func:`~debate_core.application.batch_cut_service.batch_need`, which gives no type.
 
-A type reaches card.select only when `models.card_select_typed_version` is set (Q18 A): see
+A type reaches card.select only when a typed version is promoted (v1-e09-t34) or dev's
+`models.card_select_typed_version` names one (Q18 A), and that version guides the type: see
 :class:`~debate_core.application.card_selection.CardSelector`.
 """
 

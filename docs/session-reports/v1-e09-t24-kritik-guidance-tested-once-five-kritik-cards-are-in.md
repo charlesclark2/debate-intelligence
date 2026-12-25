@@ -321,6 +321,13 @@ from scratch in a copy give the same `expected.json` files, 6 and 31, byte for b
 | `import_golden_card.py check --snapshots` on both sets; `--render-expected --check` on the kritik set | 6 of 6 and 31 of 31, clean; 6 compared, 0 differ |
 | The affected set: `scripts/affected_tests.py --run --slow` | 192 of 901 test files: 7209 passed in 155 s, and the slow tests, 13 passed in 20 s |
 | After the recording: `pytest tests/golden` | 397 passed. Only the reports, a data page, one test and this report were added after the affected set ran |
+| **After the labeller's fix and the sync onto `073baa9` (2026-12-25):** | |
+| `scripts/task sync` | No conflicts; all 16 commits unchanged by `git range-diff`; nothing pushed. `v1-e09-t34` had not merged |
+| `pytest tests/golden` and `test_card_type_guidance.py`; `pytest tests/evals/card_spans` | 441 passed; 620 passed |
+| `import_golden_card.py check --snapshots`, and `label_golden_card.py --render-expected --check` before the sync, on both sets | 6 of 6 and 31 of 31, clean; 6 and 31 compared, 0 differ. No committed `expected.json` changed |
+| `lock_prompts.py --check`, `ruff check`, `ruff format --check`, `pyright`, `lint-imports` | OK; clean; clean; 0 errors; 24 kept |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | OK |
+| The affected set, once, with no other worktree testing | 217 of 904 test files: 8277 passed and 2 expected failures, already on dev, in 191 s; the slow tests, 13 passed in 21 s |
 | Left to the pull request's CI | 8 test files, 39 tests, in `tests/smoke` and the CLI's `bucket_mode` |
 
 ## Deviations from the spec

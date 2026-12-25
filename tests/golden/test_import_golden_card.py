@@ -95,6 +95,9 @@ def test_the_source_link_is_the_first_link_or_the_doi(cite: str, expected: str |
 # ------------------------------------------------------------------------------------------------
 
 
+_ACCESSED = "Okonkwo 26 [Okonkwo, https://x.org/a accessed 7/12/2026]"
+
+
 @pytest.mark.parametrize(
     ("cite", "kept"),
     [
@@ -107,6 +110,9 @@ def test_the_source_link_is_the_first_link_or_the_doi(cite: str, expected: str |
         ("Okonkwo 26 [Okonkwo, 2026] -MQ", "Okonkwo 26 [Okonkwo, 2026]"),
         ("Okonkwo 26 [Okonkwo, https://x.org/a] MQ", "Okonkwo 26 [Okonkwo, https://x.org/a]"),
         ("Okonkwo 26 [Okonkwo, https://x.org/a MQ", "Okonkwo 26 [Okonkwo, https://x.org/a"),
+        # Inside the closing bracket (v1-e09-t24): the mark goes and the bracket stays.
+        ("Okonkwo 26 [Okonkwo, https://x.org/a. // QZX MQ]", "Okonkwo 26 [Okonkwo, https://x.org/a.]"),
+        ("Okonkwo 26 [Okonkwo, https://x.org/a accessed 7/12/2026 QZXMQ- JQT]", _ACCESSED),
     ],
 )
 def test_a_cutter_mark_at_the_end_of_a_cite_is_removed(cite: str, kept: str) -> None:
@@ -123,6 +129,8 @@ def test_a_cutter_mark_at_the_end_of_a_cite_is_removed(cite: str, kept: str) -> 
         "Okonkwo 26 [Okonkwo, https://x.org/a] PDF",
         "Okonkwo 26 [Okonkwo, Policy Analyst, Cato]",
         "Okonkwo 26 [Okonkwo, 2026] //2026",
+        "Okonkwo 26 [Okonkwo, https://x.org/a accessed 7/12/2026]",
+        "Okonkwo 26 [Okonkwo, 7/12/2026 PDF]",
     ],
 )
 def test_a_cite_that_ends_in_its_own_words_keeps_them(cite: str) -> None:
@@ -454,6 +462,28 @@ def test_import_numbers_cases_per_event_and_writes_the_index(
         "By source type: news 1, think tank 1, government 0, journal 1, unknown 0.\n"
         "Retired: none.\n"
     )
+
+
+def test_an_imported_cite_loses_a_mark_inside_its_closing_bracket_and_keeps_the_bracket(
+    tmp_path: Path,
+) -> None:
+    """The coach's own cites end `. // XX SCH]`, so the mark would have been published (v1-e09-t24)."""
+    folder = tmp_path / "2026-2027" / "LD"
+    folder.mkdir(parents=True)
+    link = "https://www.gao.gov/b"
+    (folder / "aff.docx").write_bytes(
+        team_file([_card("Marked inside", " [Okonkwo, {link}. // QZX MQ]", link=link)])
+    )
+    found = golden.list_candidates([folder.parent], (), TEST_KEY).candidates
+    fixtures = tmp_path / "golden_cards"
+
+    golden.import_candidates(
+        found, [found[0].candidate_id], golden.NO_DENYLIST, fixtures, today=IMPORTED_ON, attest=coach_attests
+    )
+
+    card = golden.team_card(fixtures / "ld-001", DebateDocxParser())
+    assert card is not None
+    assert card.full_cite.endswith("[Okonkwo, https://www.gao.gov/b.]")
 
 
 def test_import_refuses_an_unknown_id_a_repeat_and_a_changed_file(

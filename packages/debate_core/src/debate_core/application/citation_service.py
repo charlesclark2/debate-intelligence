@@ -25,11 +25,13 @@ optional and dev-only: a model's choice among the harvested values (below, `v1-e
 ## Which value wins, and what verifies it
 
 Per field, the candidate from the highest source in :data:`SOURCE_PRECEDENCE` wins: Crossref, then
-JSON-LD, meta tags, OpenGraph, byline, the platform's retrieval record, heuristic; within one source,
-the first found. A field with no candidate is `missing`. The publication date is chosen at the finest
-precision any source states (`v1-e06-t13`): a day from any source, by that precedence, before a
-Crossref year or month, which is taken only when no source states a day. So no cite that had a day
-loses it, and no year or month is ever completed to one.
+JSON-LD, meta tags, OpenGraph, byline, the platform's retrieval record, heuristic; within one
+source, the first found. One exception: the authors a page's own author tag names
+(`leading_authors`, `v1-e09-t41`) win over its JSON-LD, and lose only to Crossref. A field with no
+candidate is `missing`. The publication date is chosen at the finest precision any source states
+(`v1-e06-t13`): a day from any source, by that precedence, before a Crossref year or month, which is
+taken only when no source states a day. So no cite that had a day loses it, and no year or month is
+ever completed to one.
 
 A value is **verified** when its source is an explicit statement (anything but `heuristic`) and the
 platform retrieved the source itself (`PUBLISHER_RETRIEVED`). A heuristic is never verified, and
@@ -101,7 +103,8 @@ recorded at that precision (`v1-e06-t13`).
 :func:`format_cite` writes the short cite, "Lastname YY" (first author's last name, "et al." for
 more, an organization's name whole; with no author the publication, then the title; "ND" with no
 date), and the full cite line:
-authors with their credentials in parentheses, the title in quotes, the publication, the date at
+authors with their credentials in parentheses (first name first, whichever way the source writes them,
+and past ten the first with "et al.", `v1-e09-t41`), the title in quotes, the publication, the date at
 the precision its source states it (`September 14, 2026`, `September 2026` or `2026`, `v1-e06-t13`;
 the short cite's "YY" is the year at any precision), the URL, the accessed date, and where the text
 came from when the platform did not retrieve it. Team conventions are format profiles' business
@@ -131,6 +134,7 @@ from debate_core.domain.citation import CITATION_FIELD_NAMES
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.edits import EditKind
+from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.citation_harvest import (
     CitationCandidates,
     Harvested,
@@ -267,7 +271,7 @@ def resolve_citation(
         published_at, precision = _chosen((partial[0],), verifies), partial[1]
     if not published_at and candidates.published_months:
         published_at, precision = _chosen(candidates.published_months, verifies), DatePrecision.MONTH
-    people = (*deposit.authors, *candidates.authors)
+    people = (*deposit.authors, *(candidates.leading_authors or candidates.authors))
     organizations = (*deposit.organization_authors, *candidates.organization_authors)
     return Citation.model_validate(
         {
@@ -616,6 +620,8 @@ _PROVENANCE_NOTES: Final = {
 }
 NO_AUTHOR: Final = "[no author]"
 NO_DATE: Final = "ND"
+MAX_LISTED_AUTHORS: Final = 10
+"""The most authors the full cite names one by one (the coach's ruling C3, `v1-e09-t41`)."""
 
 
 def _retrieved_url(snapshot: SourceSnapshot) -> str:
@@ -676,6 +682,10 @@ def _last_name(name: str) -> str:
 
 
 def _listed(names: Sequence[str]) -> str:
+    """The authors as a cite prints them: first name first, and past ten only the first and "et al."."""
+    if len(names) > MAX_LISTED_AUTHORS:
+        return f"{natural_order(names[0])} et al."
+    names = [natural_order(name) for name in names]
     if len(names) <= 2:
         return " and ".join(names)
     return f"{', '.join(names[:-1])}, and {names[-1]}"

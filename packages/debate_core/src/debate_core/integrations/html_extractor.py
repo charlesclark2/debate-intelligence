@@ -406,6 +406,9 @@ class HtmlDateReader:
     any later day. It is handed the page already decoded and parsed, never a string, because it
     downloads a string that starts with "http".
 
+    The page's reference list is taken out of that tree first (:data:`_REFERENCE_LISTS`, `v1-e09-t41`): the
+    day an author read a source ("Accessed: 2025-02-05") was once printed as the paper's own date.
+
     The date is a heuristic day; `raw` names htmldate, its version and the date. A page that is not
     HTML, does not decode, or that htmldate cannot read gives no candidate and no error. htmldate may
     take a page's modified date when the page states no published date in its metadata.
@@ -421,6 +424,7 @@ class HtmlDateReader:
             tree = lxml.html.document_fromstring(  # pyright: ignore[reportUnknownMemberType]
                 markup.encode("utf-8"), parser=lxml.html.HTMLParser(encoding="utf-8")
             )
+            _drop_reference_lists(tree)
             found = htmldate.find_date(
                 tree,
                 url=retrieved_url,
@@ -438,6 +442,24 @@ class HtmlDateReader:
         return CitationCandidates(
             published_at=(Harvested(stated, CitationFieldSource.HEURISTIC, f"{_HTMLDATE}: {found}"),)
         )
+
+
+_REFERENCE_LISTS: Final = frozenset(
+    {
+        "bibliography", "citation-list", "endnote", "endnotes", "footnote", "footnotes", "ltx_bibliography",
+        "ref-list", "reference", "references", "reflist",
+    }
+)  # fmt: skip
+"""The classes and ids a page gives its reference list or notes, lower-cased."""
+
+
+def _drop_reference_lists(tree: HtmlElement) -> None:
+    for element in list(tree.iter()):
+        if not isinstance(element.tag, str) or element.getparent() is None:
+            continue
+        names = f"{element.get('class') or ''} {element.get('id') or ''}".lower().split()
+        if _REFERENCE_LISTS.intersection(names):
+            element.drop_tree()
 
 
 _HTMLDATE_FORMAT: Final = "%Y-%m-%d"

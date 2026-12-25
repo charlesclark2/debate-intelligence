@@ -17,10 +17,12 @@ answers (:class:`CiteChoice`):
 ## What it may never do
 
 It never writes a field no source states. A name must stand, as whole words, in the region it cites,
-and hold no digit. A date is one of the candidates the page or Crossref stated. Every word of the
-quals with a capital letter or a digit (a name, an institution, a number) must stand in a region the
-quals cite; an organization as author takes no quals. An answer that breaks any of this is repaired
-once and then refused (:func:`choice_problems`).
+and hold no digit. Nor may a name start with a sign, be a link's text ("More by this author") or
+join two people, and a listed candidate that holds one, or a one-word name the cite does not already
+have, is refused the same way (`v1-e09-t41`). A date is one of the candidates the page or Crossref
+stated. Every word of the quals with a capital letter or a digit (a name, an institution, a number)
+must stand in a region the quals cite; an organization as author takes no quals. An answer that
+breaks any of this is repaired once and then refused (:func:`choice_problems`).
 
 ## Provenance
 
@@ -29,6 +31,11 @@ the domain refuses ever to mark verified, and a `raw` naming the prompt version 
 regions it came from (``cite.choose@1.0.0: author candidate 2 (meta_tag: Jane Smith)``). A field the
 answer leaves as it was keeps its source and verification. Changing the authors clears credentials
 the answer does not write again, since they described someone else.
+
+**The same people are no change** (`v1-e09-t41`). When the cite's authors are verified and the answer names
+the same people in another order or spelling (:func:`~debate_core.retrieval.author_names.person_key`), the
+verified field stays as it was, and quals written for the answer's order go to the right person. An answer
+that adds, replaces or drops a person is taken, unverified.
 
 ## Failing open
 
@@ -64,6 +71,7 @@ from debate_core.domain.base import DomainModel, NonEmptyText
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass
 from debate_core.domain.provenance import GeneratedArtifactMetadata
+from debate_core.retrieval.author_names import is_one_full_name, natural_order, person_key
 from debate_core.retrieval.citation_harvest import CitationCandidates, parse_stated_date
 from debate_core.retrieval.cite_regions import CiteRegion
 
@@ -276,6 +284,10 @@ def choice_problems(answer: CiteChoice, offer: CiteOffer) -> list[OutputProblem]
         problems.append(
             _problem(("author_candidate",), "out_of_range", "the number of a listed author candidate")
         )
+    elif answer.author_candidate is not None and not _names_people(answer.author_candidate, offer):
+        problems.append(
+            _problem(("author_candidate",), "not_a_name", "a listed candidate that holds only full names")
+        )
     if answer.author_candidate is not None and answer.author_names:
         problems.append(
             _problem(
@@ -287,7 +299,7 @@ def choice_problems(answer: CiteChoice, offer: CiteOffer) -> list[OutputProblem]
             problems.append(
                 _problem(("author_names", index, "region"), "out_of_range", "the number of a listed region")
             )
-        elif any(character.isdigit() for character in named.name) or len(named.name.split()) < 2:
+        elif any(character.isdigit() for character in named.name) or not is_one_full_name(named.name):
             problems.append(
                 _problem(
                     ("author_names", index, "name"), "not_a_name", "a person's full name, with no number"
@@ -308,6 +320,13 @@ def choice_problems(answer: CiteChoice, offer: CiteOffer) -> list[OutputProblem]
     if answer.quals:
         problems += _quals_problems(answer, offer)
     return problems
+
+
+def _names_people(number: int, offer: CiteOffer) -> bool:
+    """Whether listed author candidate `number` holds only full names, the cite's own names aside."""
+    chosen = offer.authors[number - 1]
+    own = offer.authors[0].names if offer.cite_has_authors else ()
+    return chosen.organizations or all(name in own or is_one_full_name(name) for name in chosen.names)
 
 
 def _quals_problems(answer: CiteChoice, offer: CiteOffer) -> list[OutputProblem]:
@@ -361,6 +380,19 @@ def _checked_words(quals: str) -> list[str]:
     return [word for word in words if any(c.isupper() or c.isdigit() for c in word)]
 
 
+def _places_in(chosen: tuple[str, ...], names: tuple[str, ...]) -> list[int] | None:
+    """Where each of `chosen` stands in `names`, when the two are the same people; else None."""
+    waiting = list(enumerate(map(person_key, names)))
+    places: list[int] = []
+    for key in map(person_key, chosen):
+        found = next((entry for entry in waiting if entry[1] == key), None)
+        if found is None:
+            return None
+        waiting.remove(found)
+        places.append(found[0])
+    return None if waiting else places
+
+
 def apply_choice(
     citation: Citation, answer: CiteChoice, offer: CiteOffer, *, prompt_version: str
 ) -> tuple[Citation, tuple[str, ...]]:
@@ -369,6 +401,14 @@ def apply_choice(
     changed: dict[str, Any] = {}
     chosen = _chosen_authors(answer, offer)
     names: tuple[str, ...] = tuple(citation.authors.value or ())
+    written = answer.quals
+    if chosen is not None and citation.authors.verified and not citation.authors_are_organizations:
+        places = None if chosen[1] else _places_in(chosen[0], names)
+        if places is not None:
+            chosen = names, False
+            written = tuple(
+                quals.model_copy(update={"author": places[quals.author - 1] + 1}) for quals in written
+            )
     if (
         chosen is not None
         and chosen[0]
@@ -383,12 +423,14 @@ def apply_choice(
         changed["authors"] = CitationField[tuple[str, ...]](value=names, source=_MODEL, raw=raw)
         changed["authors_are_organizations"] = chosen[1]
         changed["author_credentials"] = CitationField[str]()
-    if answer.quals:
-        ordered = sorted(answer.quals, key=lambda quals: quals.author)
+    if written:
+        ordered = sorted(written, key=lambda quals: quals.author)
         text = (
             _one_line(ordered[0].quals)
             if len(names) == 1
-            else "; ".join(f"{names[quals.author - 1]}, {_one_line(quals.quals)}" for quals in ordered)
+            else "; ".join(
+                f"{natural_order(names[quals.author - 1])}, {_one_line(quals.quals)}" for quals in ordered
+            )
         )
         cited = (region for quals in ordered for region in quals.regions)
         changed["author_credentials"] = CitationField[str](

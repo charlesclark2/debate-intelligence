@@ -317,6 +317,11 @@ def test_a_good_answer_has_no_problems() -> None:
             id="a surname alone",
         ),
         pytest.param(
+            {"author_names": [{"region": 1, "name": "Mara Quell and Tobin Asher"}]},
+            [(("author_names", 0, "name"), "not_a_name")],
+            id="two people as one name",
+        ),
+        pytest.param(
             {"author_names": [{"region": 4, "name": "percent in 2023"}]},
             [(("author_names", 0, "name"), "not_a_name")],
             id="a number",
@@ -367,6 +372,78 @@ def test_an_answer_that_breaks_a_rule_is_refused(
     fields: dict[str, Any], expected: list[tuple[tuple[str | int, ...], str]]
 ) -> None:
     assert kinds(**fields) == expected
+
+
+def two_authors(*others: tuple[str, ...]) -> tuple[Citation, CiteOffer]:
+    """A cite with two verified authors, stated last name first, and the candidates in `others`."""
+    candidates = CitationCandidates(
+        authors=(
+            Harvested(("Quell, Mara", "Asher, Tobin"), META, "citation_author"),
+            *(Harvested(names, BYLINE, ", ".join(names)) for names in others),
+        ),
+        author_credentials=(Harvested("Mara Quell, director", BYLINE, "Mara Quell, director"),),
+    )
+    cite = derived(candidates)
+    return cite, cite_offer(cite, candidates, REGIONS)
+
+
+@pytest.mark.parametrize(
+    "chosen",
+    [
+        pytest.param(("Tobin Asher", "Mara Quell"), id="another order"),
+        pytest.param(("M. Quell", "Tobin R. Asher"), id="another spelling"),
+    ],
+)
+def test_the_same_people_leave_verified_authors_as_they_were(chosen: tuple[str, ...]) -> None:
+    """v1-e09-t41: choosing them again would drop the verified mark and correct nothing."""
+    cite, offer = two_authors(chosen)
+
+    assert apply_choice(cite, answer(author_candidate=2), offer, prompt_version="1.0.0") == (cite, ())
+
+
+def test_quals_written_for_a_reordered_list_stay_with_their_person() -> None:
+    cite, offer = two_authors(("Tobin Asher", "Mara Quell"))
+    quals = [{"author": 1, "quals": "teaches hydrology at Saltmarsh University", "regions": [3]}]
+
+    after, fields = apply_choice(cite, answer(author_candidate=2, quals=quals), offer, prompt_version="1.0.0")
+
+    assert after.authors == cite.authors
+    assert after.author_credentials.value == "Tobin Asher, teaches hydrology at Saltmarsh University"
+    assert fields == ("author_credentials",)
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        pytest.param(("+ Quell, Mara", "+ Reed, Ines"), id="a name with a sign"),
+        pytest.param(("Mara Quell", "More by this author"), id="link text"),
+        pytest.param(("Mara Quell", "InesReed"), id="a new one-word handle"),
+        pytest.param(("Mara Quell and Ines Reed",), id="two people in one name"),
+    ],
+)
+def test_a_listed_candidate_that_is_not_names_is_refused(names: tuple[str, ...]) -> None:
+    _, offer = two_authors(names)
+
+    assert [(tuple(p.loc), p.type) for p in choice_problems(answer(author_candidate=2), offer)] == [
+        (("author_candidate",), "not_a_name")
+    ]
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        pytest.param(("Ines Reed",), id="a wrong author corrected"),
+        pytest.param(("Mara Quell", "Tobin Asher", "Ines Reed"), id="a missing author added"),
+        pytest.param(("Mara Quell",), id="an author dropped"),
+    ],
+)
+def test_other_people_are_still_taken_unverified(names: tuple[str, ...]) -> None:
+    cite, offer = two_authors(names)
+
+    assert choice_problems(answer(author_candidate=2), offer) == []
+    after, fields = apply_choice(cite, answer(author_candidate=2), offer, prompt_version="1.0.0")
+    assert (after.authors.value, after.authors.source, after.authors.verified) == (names, MODEL, False)
+    assert fields == ("authors", "author_credentials")
 
 
 def test_an_organization_takes_no_quals_and_neither_does_a_cite_with_no_author() -> None:

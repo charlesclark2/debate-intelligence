@@ -14,6 +14,7 @@ by hand, and so is each break's length.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -208,6 +209,27 @@ def test_the_main_set_takes_no_listed_break(world: World) -> None:
     assert "breaks are the kritik set's only" in snaps.expected_structure_problems(
         _expected(world, "marked"), case_id
     )
+
+
+def test_the_labeller_tries_breaks_in_the_kritik_set_only(
+    world: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """In another folder the same card is refused as exact matching refuses it, and nothing is written."""
+    case_id = world.case_for("marked")
+    main = world.fixtures.with_name("golden_cards")
+    shutil.copytree(world.fixtures / case_id, main / case_id)
+
+    status = label.main(["--snapshots", str(world.snapshots), "--fixtures", str(main)])
+
+    lines = capsys.readouterr().out.splitlines()
+    assert not (main / case_id / golden.EXPECTED_NAME).exists()
+    assert status == 1
+    assert re.fullmatch(
+        rf"{case_id}: NOT LABELLED: a stretch of the card is not in the snapshot "
+        r"\(stretch 1 of 1, \d+ of \d+ characters found\)",
+        lines[0],
+    )
+    assert lines[1:] == ["labelled 0, not labelled 1"]
 
 
 # ------------------------------------------------------------------------------------------------

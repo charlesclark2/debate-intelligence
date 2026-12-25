@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` |
-| Session status | COMPLETE (2026-12-25): recorded and judged. The kritik paragraph passes the rule and shows no gain that can be relied on. One question for the PM: dev's version <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE (2026-12-25): recorded and judged. The kritik paragraph passes the rule and shows no gain that can be relied on. The PM ruled that dev stays on 1.4.0 <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -16,12 +16,14 @@ hand-copied cards it goes from 0.764 to 0.771 (+0.007, −0.123 to +0.134). Thre
 full result is in [`docs/data/kritik-guidance-experiment.md`](../data/kritik-guidance-experiment.md).
 
 All three criteria pass: the labeller's small breaks, a set of six kritik cards from five articles, and the recording.
-Dev's version has not changed; that is the question below.
+Dev's version has not changed, by the PM's ruling below.
 
 **No kritik version reaches prod from this result alone** (the PM's ruling of 2026-12-24): the set is small, and the
 coach's guidance was drafted from these cards.
 
 ## Question for the PM: should dev cut kritik cards with 1.5.0?
+
+**Ruled A (PM, 2026-12-25):** dev stays on 1.4.0. 1.5.0 is tested on new kritik cards its paragraph was not drafted from.
 
 Dev stays on 1.4.0, which has no kritik paragraph. Moving it is not in this task.
 
@@ -285,9 +287,9 @@ difference itself beside the verdict.
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 27 (10 for the kritik set, 5 for the importer, 7 for card.select 1.5.0, 5 for the committed folders) | 0 | about 3 |
+| 28 (11 for the kritik set, 5 for the importer, 7 for card.select 1.5.0, 5 for the committed folders) | 0 | about 3 |
 
-Two over 25: seven are one parametrized comparison of card.select 1.5.0 with 1.4.0 and its kritik case, and five are
+Three over 25: seven are one parametrized comparison of card.select 1.5.0 with 1.4.0 and its kritik case, and five are
 the existing committed-folder checks run on the second folder.
 
 **Shown failing first.** The breaks, the hand copy and the importer: 10 failed, 67 passed, before the code was
@@ -302,6 +304,10 @@ ties the committed reports to the committed set failed alone when one card's lab
 
 **A gap of my own, fixed.** The first version accepted a listed break in the **main** set as well, in both checks. The
 ruling is for the kritik set only. A test was added, shown failing, and both checks now refuse it.
+**The labeller had the same gap,** found by the PM's reading of `300116b`: it tried breaks for any card that exact
+matching refused, in any folder, and wrote its `expected.json`. Now it tries them in the kritik set only. Its test was
+shown failing first (1 failed, 10 passed), because the file was written. No committed label moved: both sets relabelled
+from scratch in a copy give the same `expected.json` files, 6 and 31, byte for byte.
 
 | Check | Result |
 |---|---|
@@ -402,7 +408,7 @@ under a cap of $0.01.
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-* **1.5.0 on new kritik cards** (`v1-e09`), if the PM picks A above. They need articles the tool can fetch itself, and the
+* **1.5.0 on new kritik cards** (`v1-e09`), by the PM's ruling above. They need articles the tool can fetch itself, and the
   paragraph must not have been drafted from them.
 * **The rationale's 1,000-character limit** caused 14 of the 17 repairs here. `v1-e09-t26` already raised it.
 

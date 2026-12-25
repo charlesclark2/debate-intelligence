@@ -35,12 +35,13 @@ read back and checked (`golden_snapshots.load_recorded_snapshot`) and the team c
   kind means, and none maps one to a `SpanPurpose` (claim, warrant, internal link, impact); a
   "read aloud" purpose would be a later task's change to the card model, after which this script
   regenerates `expected.json` and `expected.docx`;
-* **breaks** (`v1-e09-t24`, the PM's rulings of 2026-12-24). A card the steps above cannot find is tried once
-  more, straight through the places where it and the page differ by a footnote marker or a stray hyphen:
-  each at most 12 compared characters a side, with no letters but the word "Footnote". The cut stays one
-  passage. In the kritik set, a stretch that would be split at an unmarked cut goes this way too. Every
-  break is printed, and listed in `expected.json`, by offset and length. A longer break, or
-  one that holds a word, leaves the case unlabelled and says where it is and how long;
+* **breaks, in the kritik set only** (`v1-e09-t24`, the PM's rulings of 2026-12-24). A card the steps above
+  cannot find is tried once more, straight through the places where it and the page differ by a footnote
+  marker or a stray hyphen: each at most 12 compared characters a side, with no letters but the word
+  "Footnote". The cut stays one passage. A stretch that would be split at an unmarked cut goes this way
+  too. Every break is printed, and listed in `expected.json`, by offset and length. A longer break, or
+  one that holds a word, leaves the case unlabelled and says where it is and how long. In any other
+  folder the steps above are the only ones, and a card they refuse is not labelled;
 * an omission marker with nothing of the snapshot between its two sides (one inside a word) leaves
   the case unlabelled: the platform's extractor would join the two segments into one, which no
   longer reads as the card. Whether the segments reproduce the card is `check --snapshots`'s to
@@ -232,7 +233,8 @@ class _Alignment:
 def _align_through_breaks(snapshot_text: str, stretches: Sequence[snapshots.ComparisonView]) -> _Alignment:
     """Each stretch as one passage, straight through its breaks; refused when one is not allowed.
 
-    Only for a card :func:`_align` refuses, so no card that matches exactly is ever labelled through one.
+    In the kritik set only, and there only for a card :func:`_align` refuses or would split at a cut the
+    cutter did not mark, so no card that matches exactly as one passage is ever labelled through a break.
     """
     page = snapshots.comparison_view(snapshot_text)
     alignment = _Alignment()
@@ -322,13 +324,16 @@ def _align(snapshot_text: str, stretches: Sequence[snapshots.ComparisonView]) ->
 
 
 def _alignment(
-    snapshot_text: str, stretches: Sequence[snapshots.ComparisonView], *, one_passage: bool
+    snapshot_text: str, stretches: Sequence[snapshots.ComparisonView], *, kritik: bool
 ) -> _Alignment:
-    """The exact alignment, or the one through small breaks where the exact one is refused.
+    """The exact alignment, or, in the kritik set only, the one through small breaks where it is refused.
 
-    `one_passage` is the kritik set's rule (the PM's ruling Q3 A, 2026-12-24): a stretch is never split at
-    a cut the cutter did not mark, so one that would be goes through its breaks too, or is refused.
+    Outside the kritik set this is :func:`_align`, with no second attempt. In it, a stretch is never split
+    at a cut the cutter did not mark (the PM's ruling Q3 A, 2026-12-24), so one that would be goes through
+    its breaks too, or is refused.
     """
+    if not kritik:
+        return _align(snapshot_text, stretches)
     try:
         exact = _align(snapshot_text, stretches)
     except LabelRefused as refused:
@@ -338,7 +343,7 @@ def _alignment(
             return _align_through_breaks(snapshot_text, stretches)
         except LabelRefused as through:
             raise LabelRefused(refused.problem, refused.detail, also=through) from refused
-    if one_passage and exact.unmarked_cuts:
+    if exact.unmarked_cuts:
         return _align_through_breaks(snapshot_text, stretches)
     return exact
 
@@ -492,7 +497,7 @@ def label_case(
     markers = parser.profile.cite.wiki_ellipsis_markers
     normalized = normalize(card.evidence_text, NORMALIZER_VERSION)
     stretches = snapshots.team_stretches(normalized.text, markers)
-    alignment = _alignment(text.text, stretches, one_passage=snapshots.is_kritik_set(case_dir.parent))
+    alignment = _alignment(text.text, stretches, kritik=snapshots.is_kritik_set(case_dir.parent))
     spans, cut_back = _spans(card, normalized, alignment, text.text)
     markup_spans = [
         EvidenceMarkupSpan(start, end, style) for style in SpanStyle for start, end in spans[style]

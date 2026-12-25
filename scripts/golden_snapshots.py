@@ -61,12 +61,13 @@ still fails.
 
 ## Breaks (`v1-e09-t24`, the PM's rulings of 2026-12-24)
 
-A page can print a footnote marker the card does not hold, or holds in other characters. A card that
-exact matching refuses is matched again through such **breaks** (:func:`align_through_breaks`): each at
-most :data:`MAXIMUM_BREAK` compared characters on either side, with no letters but the word "Footnote", so
-a dropped "not" is refused however short it is. `expected.json` lists every accepted break by its place
-in the snapshot, and :func:`reproduces_through_breaks` accepts those and no others. A case that lists none
-is held to exact matching.
+A page can print a footnote marker the card does not hold, or holds in other characters. In the kritik
+set only, a card that exact matching refuses is matched again through such **breaks**
+(:func:`align_through_breaks`): each at most :data:`MAXIMUM_BREAK` compared characters on either side,
+with no letters but the word "Footnote", so a dropped "not" is refused however short it is.
+`expected.json` lists every accepted break by its place in the snapshot, and
+:func:`reproduces_through_breaks` accepts those and no others. A case that lists none is held to exact
+matching.
 
 ## The one hand-copied source (`v1-e09-t24`, Q1 A)
 

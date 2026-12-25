@@ -1,0 +1,125 @@
+# TASK v1-e09-t46-longer-cards-hold-the-coachs-whole-argument - On longer cards, the cut holds more of the argument the coach underlined
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "On longer cards, the cut holds more of the argument the coach underlined"
+spec:
+  # Filed by the PM, 2026-12-25, from v1-e09-t26's follow-up work. Figures: that task's report,
+  # "Follow-up work", and docs/data/card-span-markup-right-sentences.md. P2.
+  description: >-
+    **Stop at a proposal; the PM rules before any prompt, code or recording.** On the ten longer
+    dev cards, 36% of the words the coach underlined are outside the tool's cut, where no
+    underlining can reach them. On the ten shorter ones it is 4%. Underline F1 is 0.36 to 0.37
+    on the longer cards in every arm of v1-e09-t26 against 0.61 on the shorter ones, so the
+    fault is mostly card.select's and not card.markup's. The cuts are card.select 1.4.0's on
+    Sonnet 5.5 at effort high.
+    **What those figures do not show.** The split was made after the fact, on the 20 dev cards
+    only. "Longer" is by the length of the coach's own cut (382 to 2,020 words, against 117 to
+    412), so some of the gap comes from how the groups were made: a longer cut is harder to
+    cover. The proposal says how much of it that explains.
+    **The proposal, from saved answers and free.** For each longer card and each saved sample:
+    does the cut start too late, stop too early or sit in the wrong place, and what is in the
+    part that is missed: the setup, a warrant, the impact? How does that differ by card type,
+    and does the tool have a usual length it stops at? No held-out card is opened for this.
+    v1-e09-t44's boxed text and page furniture that a PDF leaves in the text are named where
+    they are the cause, since no prompt fixes them. Then it compares ways to fix it, each with
+    its cost a card: new wording in card.select about where an argument ends, a second look that
+    asks whether the argument goes on past the cut, or the worked examples of v1-e09-t19. It
+    recommends one or two to record.
+    **What must not get worse.** A cut that is simply longer covers more and is a worse card.
+    The pass rule is proposed before any recording and holds selection precision as well as
+    recall, the shorter cards' scores on their own, and the share of the coach's underlining
+    inside the cut. It is one unbroken passage, by v1-e09-t43. Three samples an arm on dev, then
+    the best arm three times on held-out. The baseline is v1-e09-t18's committed samples 4 to 6,
+    if their cuts still replay after v1-e09-t43.
+    **What it reaches.** Dev moves only on the PM's ruling. Prod and students' web cuts select
+    with other versions, so the proposal says whether a winner could reach them, beside
+    v1-e09-t34, v1-e09-t35 and v1-e09-t49.
+  priority: 2
+  constraints:
+    packages:
+      - prompts/card
+      - prompts/prompts.lock.json
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - config
+      - docs/data
+    forbidden:
+      - "A prompt, code or a recording before the PM's ruling on the proposal"
+      - "A released card.select or card.markup version changed"
+      - "A golden label changed, or a golden card's text or a close paraphrase of it in a prompt"
+      - "A held-out card's text or answer opened before the held-out recording"
+      - "The pass rule changed after a recording"
+      - "A live model call by a session (the operator records)"
+      - "Dev's or prod's routes or settings moved without the PM's ruling"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t37-the-golden-set-has-a-version-2
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal says, for each longer dev card, what the cut missed and why, how much
+        of the gap comes from how the groups were made, and what each fix would cost, with a
+        pass rule. The PM rules before anything is built.
+    - id: ac2
+      description: >-
+        What is ruled in is a new version or a step with tests shown failing first, and no
+        released version changes.
+    - id: ac3
+      description: >-
+        The ruled arms are recorded (operator) and read once against the rule, for longer
+        and shorter cards apart, and any move of dev waits for the PM's ruling.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t46-longer-cards-hold-the-coachs-whole-argument-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Why card.select misses a third of the coach's underlining on longer cards is worked out, and
+    one or two fixes are tried under a rule fixed first.
+  goalRef:
+    name: v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+  graph:
+    nodes:
+      - id: longer-cards-hold-the-coachs-whole-argu
+        kind: Task
+        name: Longer cards
+        description: >-
+          Why card.select misses a third of the coach's underlining on longer cards is
+          worked out, and one or two fixes are tried under a rule fixed first.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Longer cards checks pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans, -k, select or selection]
+status:
+  phase: Pending

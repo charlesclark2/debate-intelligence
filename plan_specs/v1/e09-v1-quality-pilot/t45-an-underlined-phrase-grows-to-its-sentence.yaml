@@ -1,0 +1,126 @@
+# TASK v1-e09-t45-an-underlined-phrase-grows-to-its-sentence - Code stretches the phrases Sonnet 5.6 underlines to whole sentences, tested once on held-out
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t45-an-underlined-phrase-grows-to-its-sentence
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Code stretches the phrases Sonnet 5.6 underlines to whole sentences, tested once on held-out"
+spec:
+  # Filed by the PM, 2026-12-25, from v1-e09-t26's second question (option A). Figures: that task's
+  # report, "Questions for the PM", and docs/data/card-span-markup-right-sentences.md. P2: it is the
+  # closest any candidate has come to the coach's answer, about half the card in better chosen
+  # sentences.
+  description: >-
+    **The lead.** In v1-e09-t26 no candidate passed on the dev cards. card.markup 2.2.0 on
+    Sonnet 5.6 at effort medium was more precise than what dev uses now but lost too much
+    recall, partly because it underlines a phrase where the coach underlined more of the
+    sentence. If code stretches each underlined phrase to its whole sentence, the same saved
+    answers meet all five dev conditions: precision 0.519, recall 0.567, F1 0.493 and a mean
+    share of 0.489, against 0.473, 0.606, 0.489 and 0.574 for card.markup 2.0.0 on Sonnet 4.6.
+    **Why that is not a result yet.** The idea was found after the recording, on the same 20
+    cards it is scored on, and its F1 gain is 0.004. So the dev figures cannot be the evidence
+    for it. The held-out cards are, and they are read once.
+    **First, the rule, written and committed before any held-out run.** It says what is
+    stretched and to where: by card.markup 2.2.0's own sentence rule, never past the edge of the
+    cut, with every word of the article unchanged, and what happens to a phrase across two
+    sentences, to a sentence with two phrases and to one already underlined whole. Highlighting
+    stays exactly where the model put it. One rule is written, not several to choose from. The
+    session scores it on v1-e09-t26's three saved Sonnet 5.6 dev samples, which costs nothing,
+    and gives the PM the rule and those figures. The PM's go comes before the held-out block. If
+    the written rule does not meet conditions 1 to 5 on dev, it stops there.
+    **Then held-out, once.** Three samples of the ten held-out cards, card.markup 2.2.0 on
+    Sonnet 5.6 at effort medium, on the cuts of v1-e09-t18's committed 2.0.0 samples 4 to 6,
+    which are also the baseline. The operator records them, for about $1 in all, with a cap of
+    $1.00 a sample. They write only to the operator's Mac, so any day will do. The seven
+    conditions are v1-e09-t26's, in tests/evals/card_spans/markup_choice_rule.py, unchanged: 1
+    to 5 and 7 on all 30 cards, 6 on held-out. The report also gives the held-out scores without
+    the stretching, for information, and never as a second candidate.
+    **What it builds.** The stretching is one step in code after the model's answer is accepted,
+    off unless asked for, and a report records whether it was on, so a replay cannot mix the two
+    up. If all seven conditions hold, the PM rules on dev's move, which also moves dev's
+    card.markup to Sonnet 5.6; the report gives the cost and time a card. If not, dev stays on
+    2.0.0 and the step is taken out again, so no unused path is left behind. Prod does not move
+    here.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.evidence
+      - packages/debate_core/tests
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - scripts
+      - tests/scripts
+      - config
+      - docs/data
+    forbidden:
+      - "The rule changed, or a second one tried, after a held-out answer is recorded or opened"
+      - "A held-out card's text or answer opened before the rule is committed and the PM has said go"
+      - "The seven conditions, the baseline or a prompt version changed"
+      - "A change to where highlighting goes, or highlighting used to pass or fail the rule"
+      - "A live model call by a session (the operator records)"
+      - "Dev's or prod's routes or settings moved without the PM's ruling"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The rule is committed, with tests shown failing first for each case it names, before
+        any held-out answer exists, and its figures on the three saved dev samples are in
+        the report. With the step off, every committed report still replays as it did.
+    - id: ac2
+      description: >-
+        The PM's go is recorded, then three held-out samples (operator), and the seven
+        conditions are read once on all 30 cards with paired intervals.
+    - id: ac3
+      description: >-
+        If all seven hold, the report asks for the ruling on dev, with the cost and time a
+        card. If one fails, dev is unchanged and the step is removed.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t45-an-underlined-phrase-grows-to-its-sentence-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Code stretches underlined phrases to whole sentences by one rule fixed first, and three
+    held-out samples decide it.
+  goalRef:
+    name: v1-e09-t45-an-underlined-phrase-grows-to-its-sentence
+  graph:
+    nodes:
+      - id: an-underlined-phrase-grows-to-its-sente
+        kind: Task
+        name: Phrase to sentence
+        description: >-
+          Code stretches underlined phrases to whole sentences by one rule fixed first,
+          and three held-out samples decide it.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Phrase to sentence checks pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans, packages/debate_core/tests/evidence, -k, markup or sentence]
+status:
+  phase: Pending

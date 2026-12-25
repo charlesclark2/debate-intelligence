@@ -26,6 +26,13 @@ spec:
     time, articles tried and outcome code, which replace ADR-0021's $0.10 estimate, and how many
     publishers refused the worker's AWS address. Nothing is done to get around a refusal. Dev runs
     prod's routes and prompts (Q6), so no Anthropic API key is needed.
+    (PM ruling 2026-12-25.) The journey runs as the coach in dev, not as a synthetic student, and
+    does not wait for v1-e42-t11. The coach's web cuts have a student's limits and need no grant,
+    so it covers everything above but the grant itself. The worker must be a build that has
+    v1-e09-t43, and the cards are a check and not for use. The record names the card.select version
+    the worker ran. On 1.1.0 its costs and times are provisional, because v1-e42-t11 changes the
+    prompt; v1-e42-t06 has them measured again, by a granted synthetic student, before any
+    student gets access.
   priority: 2
   constraints:
     packages:
@@ -49,7 +56,8 @@ spec:
         validate-dev runs the account-free web-cutting checks, by the workflow's own test.
     - id: ac2
       description: >-
-        The dev journey has run and its counts, costs and times are recorded (operator).
+        The dev journey has run as the coach, and its counts, costs and times are recorded with
+        the card.select version they were made on (operator).
     # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
     - id: ac3
       description: >-

@@ -1,0 +1,108 @@
+# TASK v1-e09-t48-prods-baseline-on-golden-set-version-2 - Prod's baseline is recorded on version 2 of the golden set and promoted by itself
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t48-prods-baseline-on-golden-set-version-2
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Prod's baseline is recorded on version 2 of the golden set and promoted by itself"
+spec:
+  # Filed by the PM, 2026-12-25, from v1-e09-t35's report, "Tasks for the PM to file", with the PM's
+  # rulings of that day. P2.
+  description: >-
+    The promotion gate refuses every card change, because main's baseline was scored on version
+    1 of the golden set and the set is at version 2. Follow docs/runbooks/prompt-promotion.md,
+    "Moving the baseline to a new golden set". The session writes the operator's record and
+    replay commands for card.select 1.1.0 and card.markup 1.1.0 on
+    config/model_routing.prod.yaml (Sonnet 4.6 on Bedrock), all 30 cards, one sample, capped at
+    $3; the version 1 report cost $2.04. The checkout has v1-e09-t43, which joins a cut's
+    passages before the markup call, so the recording asks what the tool now asks. The session
+    commits the report, names it under golden_evaluation.report, and proposes the new event
+    floors by the rule that made the present ones (the baseline less 5 points, rounded down) for
+    the PM to rule on. The report states how many cuts had several passages, how many grew by
+    more than 3,000 characters when joined, and the average share of a cut underlined beside the
+    coach's. The promotion that carries it changes no card pin, route or repair prompt. That
+    promotion needs the coach-approved label, which only the coach applies: it carries new
+    floors, and dev already holds card.markup files that main does not. The gate also refuses a
+    baseline with a refused, missing or unsupported card. If the report has one, the task comes
+    back to the PM before anything is promoted. (The PM's ruling of 2026-12-24 on v1-e09-t35:
+    after v1.1.0, which is tagged.)
+  priority: 2
+  constraints:
+    packages:
+      - tests/evals/baselines/card_spans
+      - config
+      - docs/runbooks
+      - docs/data
+    forbidden:
+      - "A live model call by a session (the operator records)"
+      - "Changing a card pin, a route, the repair prompt or a prompt"
+      - "Event floors the PM has not ruled on"
+      - "Recording a second sample in the hope of a different baseline"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t37-the-golden-set-has-a-version-2
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The report of all 30 cards on golden set version 2 is committed and named in
+        config/promoted.yaml, with its cost, its counts of joined cuts and its underlined
+        share beside the coach's in the session report.
+    - id: ac2
+      description: >-
+        The PM's new event floors are in config/eval_thresholds.yaml with golden_set_version
+        2, who ruled and the date.
+    - id: ac3
+      description: >-
+        The gate passes on the promotion as a baseline-only one, and the report and floors
+        are on main (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t48-prods-baseline-on-golden-set-version-2-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Prod's present card prompts are recorded on golden set version 2, and a promotion that
+    changes nothing else carries the report and the new floors to main.
+  goalRef:
+    name: v1-e09-t48-prods-baseline-on-golden-set-version-2
+  graph:
+    nodes:
+      - id: prods-baseline-on-golden-set-version-2
+        kind: Task
+        name: Prod's version 2 baseline
+        description: >-
+          Prod's present card prompts are recorded on golden set version 2, and a
+          promotion that changes nothing else carries the report and the new floors to
+          main.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Prod's version 2 baseline checks pass
+            command: uv
+            args: [run, pytest, tests/scripts/test_compare_evals.py]
+status:
+  phase: Pending

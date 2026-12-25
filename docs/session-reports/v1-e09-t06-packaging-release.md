@@ -733,3 +733,21 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * **The promotion is set for Friday 2026-12-25.** This merges by Thursday night. The operator blocks 1 to 5 in this report are the ones to use, in the order of Question 6's steps.
 * **The PM's next batch** amends ac3, ac4, the release specs' "tagged" criteria and tag steps, the Releases section with the numbering rule, and `v1-e09-t08`'s block 4, and puts the prod index warning in `v1-e40-t02`. It merges before the promotion too. If it sets E08, E33 or E34 to Succeeded, it moves them to "Epics complete" in the CHANGELOG.
 * **The `1.2.0` version bump** merges after the promotion, never before it.
+
+## PM record (2026-12-25): v1.1.0 is tagged, published and installed
+
+Added by the PM from the operator's output. Nothing above is changed, and this section is not a review.
+
+| What | Result |
+|---|---|
+| Block 2, the check | Eight `pass` lines at `f325570`, the promotion's merge commit (#1111) |
+| Block 3, the tag | `v1.1.0` on `f325570`. Release run 51716050073: three green jobs |
+| The release | Not a pre-release. Four files: the `debate_core` and `debate_cli` 1.1.0 wheels, `SHA256SUMS` and `build-info.json` |
+| Block 4, the install | The rehearsal, then the real install. Both report version 1.1.0, channel `stable`, environment `prod` and commit `f325570`, and both import 52 of 52 integrations. The block ended with `the current build is untouched` |
+| Block 5, which build each command runs | `debate-research` is `v1.1.0-dev.554`, channel `dev`, environment `dev`, commit `c93d294`, as before. `debate-research-stable` is `v1.1.0`, channel `stable`, environment `prod`, commit `f325570`. The caselist sync job still names `debate-research` |
+
+**All four acceptance criteria pass.** ac1 and ac4 stand from the reviews above. ac2 is blocks 4 and 5. ac3's refusals
+passed in review, and its publication is the release above.
+
+**The `install-check` node passes too.** Its last check, that the installed build runs `--help`, was run on 2026-12-25
+and passed. The Goal is Succeeded.

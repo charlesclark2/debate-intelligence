@@ -327,6 +327,12 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
 1. **The worker uses `config/model_routing.prod.yaml` and the promoted prompts in dev and in prod.** Today
    that is Bedrock only: Haiku 4.5 reads the sentence (`search.claim` 1.0.0), and Sonnet 4.6 selects
    (`card.select` 1.1.0) and marks up (`card.markup` 1.1.0).
+   **No student gets web cutting, in dev or in prod, and it stays off in prod, while the worker selects with
+   `card.select` 1.1.0** (the PM's rulings of 2026-12-25). Since `v1-e09-t43` a cut keeps everything between its passages, and
+   on 1.1.0 that made 8 of 30 saved cuts more than 3,000 characters longer, the worst by 9,461 words.
+   [`v1-e42-t11`](../../plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml)
+   brings the worker a newer version. No cap refuses a long card. Until then the coach alone may try it in dev,
+   on a worker build that has `v1-e09-t43`, as a check and not for cards to use.
 2. **Why dev does not use dev's routes.** Dev's `card.select` runs on Anthropic's own API, with Sonnet 5.5.
    Using it would put a second provider's key in AWS and send a sentence outside the retention setting in
    (5). It would also make the dev journey test something students will not get.

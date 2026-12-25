@@ -18,6 +18,13 @@ spec:
   # agreed to plan the next step now). P1: the margin is about 0.4 s and is used up in about two weeks.
   # v1-e39-t33's ac2 stays its own: if dev measures over 8 s with the cold start, the PM's ruling Q4 A
   # of 2026-12-19 adds threads under t33, and this task's proposal starts from that measurement.
+  # PM 2026-12-25: t33's round came to 10.07 s with the cold start, and the PM ruled that this task carries the
+  # fix, so threads are this task's next step, not t33's. The gate before format 5 (Q3 and Q11 of 2026-12-21) is
+  # GO: about 60 MB/s over the whole 7.45 s load, unzstd the largest part (4,185 ms), reading the object 810 ms.
+  # Dev ran about 26% slower than the estimates this task's crossing size rests on (10.07 s against about 8.0 s),
+  # so ac3's crossing size comes from its own round. If the whole wait runs that much slower with format 5 too,
+  # it is about 6.6 s at today's size and crosses 8 s at about 2.1 GB, near early March, not in June.
+  # That is a rough figure from one round; this task's own round settles it.
   description: >-
     v1-e39-t33 moved the published index to format 4 (one zstd object at level 9) and dropped the
     function's sha256 of the SQLite file. Its estimate for dev's function is 5.3 s for the first

@@ -31,6 +31,12 @@ spec:
     saved answers are rescored where only labels changed, and the recordings still needed are
     listed with their cost. Each new card needs a public page that can be saved, a name review,
     and underlines that start and stop at whole words.
+    (PM ruling 2026-12-25.) **This task waits until v1-e09-t49 is done,** and
+    through it v1-e09-t48: main's new baseline on version 2 of the golden set and the new
+    card.select version, because scores are never compared across versions and the set must not
+    change under them. The coach's rulings on the cards can be collected before then; no
+    fixture changes. It also waits for v1-e09-t45 and v1-e09-t46, which compare their
+    recordings with version 2 baselines.
     Before the report and after any sync, run the whole affected set to the end (hard_stop.py
     600 affected_tests.py --run --slow).
   priority: 3
@@ -42,6 +48,8 @@ spec:
       - tests/evals/baselines/card_spans
       - docs/data
     forbidden:
+      # PM ruling, 2026-12-25.
+      - "A golden fixture changed before v1-e09-t49 is done"
       - "A live model call by a session (the operator records)"
       - "A card the coach has not confirmed the coach cut"
       - "A repair the coach has not approved"
@@ -51,6 +59,17 @@ spec:
   context:
     - kind: TaskRef
       name: v1-e09-t37-the-golden-set-has-a-version-2
+      relation: dependsOn
+    # PM ruling, 2026-12-25: t45 and t46 compare with golden set version 2's baselines.
+    - kind: TaskRef
+      name: v1-e09-t45-an-underlined-phrase-grows-to-its-sentence
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+      relation: dependsOn
+    # PM ruling, 2026-12-25: the set stays at version 2 until this pair is on main.
+    - kind: TaskRef
+      name: v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

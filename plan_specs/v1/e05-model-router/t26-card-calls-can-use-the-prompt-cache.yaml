@@ -1,0 +1,172 @@
+# TASK v1-e05-t26-card-calls-can-use-the-prompt-cache - The card calls can use the providers' prompt cache, and every cached token is counted at its price
+# Epic: E05 Model Router & Structured LLM Contracts | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e05-t26-card-calls-can-use-the-prompt-cache
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+  annotations:
+    debate/title: "The card calls can use the providers' prompt cache, and every cached token is counted at its price"
+spec:
+  # Filed by the PM, 2026-12-25, from the coach's question of that day: is prompt caching worth
+  # looking into for cutting cards? P2: repeated eval recordings pay for the same articles again and
+  # again. The provider facts below were read in the Claude and Bedrock documentation on 2026-12-25;
+  # the session reads them again.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** Nothing caches today. A cache stores
+    the start of a request, up to a marked point; a later request to the same model that begins
+    with exactly the same tokens reads it at a tenth of the input price or less. Storing costs
+    more than sending: 1.25 times the input price for five minutes, 2 times for an hour. So a
+    cache that is never read costs money, and the proposal gives, for each use, the reads it
+    needs to pay for itself and the reads it would get.
+    **Where it pays, as the PM reads the code.** (1) Eval samples: yes. Several samples of one
+    candidate send card.select the identical prompt, article included. card.markup's prompt is
+    identical only where the cut is fixed, as in v1-e09-t26's arms, since it otherwise quotes
+    the sample's own selection. Three samples' identical input costs about 1.35 times one
+    sample's with the five-minute cache, if each card's samples run back to back, and about 2.1
+    times with the one-hour cache, if whole samples run one after another, against 3 times
+    today. Today's samples are separate commands, so the first needs a change to the runner and
+    the second does not. On three samples that cost about $5.30 the PM estimates $1.00 to $1.60
+    saved. (2) Repairs: no, as things stand. model.repair adds its own words to the system text,
+    which comes before the article, so nothing after it matches, and in dev a select's repair
+    goes to another model, whose cache is separate. Even with a new repair prompt, every first
+    call would pay a quarter more on its article to save on the 2 to 8 repairs in 30 cards of
+    the recent recordings (7% to 27%), where about 28% is needed to break even on Sonnet 4.6.
+    (3) Cards cut back to back: little. They share the instructions alone, about 1,000 tokens of
+    a call's several thousand, near the smallest prefix Sonnet 4.6 will cache.
+    **Not in this task: several cards from one article.** They would share the article only if
+    it came before the research need. That changes the prompt, so it needs new versions of
+    card.select and card.markup and a golden evaluation. The proposal says what it would save,
+    from how often the coach cuts one article more than once, and asks for it as a separate
+    decision.
+    **What the first step must keep.** The model sees the same text, in the same order; only a
+    marker is added. No prompt version changes. Caching is off unless a run asks for it: the
+    eval recorder may, while `cut`, auto-cut, `find`, the landscape and the web's cut worker do
+    not. The cassette key is made of the prompt's id, version, variables and schema, so
+    recordings made before and after replay alike; a test shows it.
+    **Spending is never counted too low.** Today it would be. The Claude router adds cached
+    tokens at the plain input price and says that this never under-counts, which is wrong for a
+    write. The Bedrock router reads the plain input count alone, which leaves cached tokens out,
+    so they would cost nothing in our records. Before any call may cache: ModelUsage and the
+    usage record hold the tokens written (five-minute and one-hour apart) and read;
+    config/model_pricing.yaml has a price for each, with its date and source, read by the
+    operator from the Claude and the Bedrock pricing pages, which differ; a model with no cache
+    price may not cache; the ceiling checked before a call takes the write price; a long
+    prompt's price counts every input token, cached or not; and `usage` shows the cached tokens.
+    The run, day and month limits then hold with no change of their own. So does a web cut's
+    $0.75, because the worker refuses a run that would cache, by a test.
+    **An installed build older than this one.** A usage record refuses a field it does not know,
+    and a log with a line it cannot read stops every call that has a limit. So one new-style
+    line would stop the coach's installed build until the month ends. A call that cached nothing
+    writes the line exactly as today, and the runbook has the new build installed on the coach's
+    Mac before the first cached recording.
+    **What the proposal checks again and reports.** The smallest prefix each model caches (on
+    2026-12-25: 1,024 tokens for Sonnet 4.6, 512 for Sonnet 5.5 and 5.6 and Haiku 5.5, 4,096 for
+    Haiku 4.5; a shorter one is not cached and nothing says so), prices, lifetimes, that an
+    entry can be read only once the first answer has begun, and that a change of effort or of
+    schema starts a new one. On Bedrock, whether the cross-region profile we use loses reads.
+    How long one card and one sample take, from the committed recordings. What a report's cost
+    figure means once samples cache, since a cached sample is cheaper without the model being
+    so: the report shows both the cost paid and the cost without the cache.
+    **Order.** The proposal can be written at any time. The task merges after v1-e09-t26's
+    recordings are finished, so that its arms are all recorded and priced one way. The graph
+    does not hold that, because E09 ships in a later release than E05.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.domain
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - config
+      - scripts
+      - tests/scripts
+      - tests/evals
+      - docs/runbooks
+      - docs/data
+      - docs/adr
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A prompt's text, order or version changed, or a card.select, card.markup or model.repair version added"
+      - "Caching turned on for a cut, for the web's cut worker or in prod"
+      - "A cached token recorded as free, or a call that may cache on a model with no cache price"
+      - "A live model call by a session or a test"
+      - "A committed recording or report rewritten"
+  context:
+    - kind: TaskRef
+      name: v1-e05-t23-claude-platform-on-aws-provider
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives, for each use, the reads needed to pay for the cache and the
+        reads it would get, with provider facts dated and linked, and puts the article-first
+        prompt as a separate decision. The PM rules before any code.
+    - id: ac2
+      description: >-
+        For both providers, tokens written and read reach the usage record, its cost,
+        `usage` and the run, day and month limits at their own prices, the ceiling before a
+        call is never below what a cached call can cost, and a model with no cache price is
+        refused, by tests shown failing first.
+    - id: ac3
+      description: >-
+        With caching on or off, each provider's request carries the same text in the same
+        order but for the marker, and a cassette recorded either way replays, by tests shown
+        failing first. Caching is off by default, and the cut worker refuses it, by tests.
+    - id: ac4
+      description: >-
+        A call that cached nothing writes the usage line it writes today, by a test that an
+        older record's reader accepts it, and the runbook puts the installed build before
+        the first cached recording.
+    - id: ac5
+      description: >-
+        The same few golden cards are recorded for two samples with caching off and two with
+        it on, for at most $1.50, on both providers if both are ruled in (operator). The
+        report gives tokens written and read, the cost each way against the provider's own
+        usage page, and whether the saving matched the proposal.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e05-t26-card-calls-can-use-the-prompt-cache-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+spec:
+  description: >-
+    Eval samples can read a repeated prompt from the provider's cache, and cached tokens are
+    counted at their price everywhere.
+  goalRef:
+    name: v1-e05-t26-card-calls-can-use-the-prompt-cache
+  graph:
+    nodes:
+      - id: card-calls-can-use-the-prompt-cache
+        kind: Task
+        name: Prompt caching
+        description: >-
+          Eval samples can read a repeated prompt from the provider's cache, and cached
+          tokens are counted at their price everywhere.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Prompt caching checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations, packages/debate_core/tests/application, -k, usage or pricing or budget or cache]
+status:
+  phase: Pending

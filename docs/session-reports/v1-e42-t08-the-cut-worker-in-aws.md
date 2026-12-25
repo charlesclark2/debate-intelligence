@@ -155,3 +155,12 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * **The full test set is left to CI by the PM's rule of 2026-12-22,** on the merge with `v1-e09-t18`'s `card_selection.py`. The pull request's `ci` must be green before the merge.
 * **No apply on a Wednesday.** The first plan is read against 17 to add and 3 to change, and the second against 2 to add. Any other count, or any change to the tub's function, stops there.
 * **The tub's cookie keys:** the module does use `value` with `ignore_changes`, as the report says, so the stored keys may be in Terraform state. The PM files a task to move the parameter to `value_wo` and rotate the keys, in dev and prod.
+
+### PM record, 2026-12-25: dev is done
+
+Not a review; nothing above is changed. On 2026-12-24 the PM read both dev plans and the coach applied them: 17
+added and 3 changed, then 2 added, as this report expected. The image is from `d17cd2cc`. The read-back answered
+`not-claimed`, the six settings lines were as expected, and all 14 permission checks were `ok`. **ac1 passes.** The
+figures are in [the runbook](../runbooks/cut-worker.md#what-to-record). The two provider keys are not stored in
+dev: they are optional, and their parameters still hold placeholders. Prod's half follows the promotion, so the
+Goal stays InProgress.

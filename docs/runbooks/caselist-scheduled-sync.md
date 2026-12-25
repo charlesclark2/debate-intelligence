@@ -1362,8 +1362,10 @@ build the stage removes superseded ones from this Mac and says how many and the 
 run read it, a directory without a readable manifest, or a dot-directory, and a run that built
 nothing removes nothing. The copies in the bucket are not touched. A warning in the reason means the index has passed one of
 ADR-0019's lines: 2,800,000,000 SQLite bytes, where a swap's two pairs and an earlier season's index
-fill 78% of the function's 10,240 MB of temporary storage (`v1-e39-t37`), or 400,000,000 bytes of
-compressed object, at which `v1-e39-t04` asks for a higher bandwidth quota. Bring either to the PM. The
+fill 78% of the function's 10,240 MB of temporary storage (`v1-e39-t37`), or 800,000,000 bytes of
+compressed object, past which the concern is how long the first search waits (ADR-0019 (c) 7; the
+function's bandwidth quota is already raised). Bring either to the PM. The compressed line was moved from
+400,000,000 by the PM's note of 2026-11-05 (`v1-e39-t36`), after that quota was raised. The
 SQLite line was moved from 900,000,000 by the PM's ruling of 2026-10-22 (`v1-e39-t14`), when the storage
 was 4,096 MB and two copies filled 79% of it; at 1,700,000,000 a swap's two copies and the largest
 earlier season's index fill 40% of 10,240 MB (`v1-e39-t37`); and it was moved from there by the PM's

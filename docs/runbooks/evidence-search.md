@@ -1558,7 +1558,10 @@ real run, in a window with no leftover `DEBATE_*` override.
     execution environment", 625 → 1,250 Mbps, one request for the one account that holds dev and
     prod; AWS opened a support case for it. The gzip object was 318,115,067 bytes that day. Check
     it with `aws service-quotas get-requested-service-quota-change --request-id <id>`, the id in
-    `v1-e39-t10`'s report, and tick this item when it reads `APPROVED`.
+    `v1-e39-t10`'s report, and tick this item when it reads `APPROVED`. **Granted 2026-11-04**, so
+    400,000,000 bytes is no longer the trigger: at 1,250 Mbps the same 5 s is about 800,000,000 bytes,
+    where the weekly run now warns, and the concern past it is how long the first search waits
+    (ADR-0019 (c) 7 and 8, `v1-e39-t36`).
 14. *(PM note 2026-11-13.)* This item may follow the start of the coach's beta: the beta searches an
     index published once by hand (items 7 and 8), and the weekly run's move is the largest single
     piece of the promotion. It is done before Wednesday 2026-11-25's run, never on a Wednesday, and

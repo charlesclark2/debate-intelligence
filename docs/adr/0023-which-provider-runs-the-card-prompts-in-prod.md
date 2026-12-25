@@ -33,7 +33,8 @@ No candidate on Sonnet 5.5 passes the promotion gate today, so this record decid
 1. **The coach's command line may use the Claude API in prod** for `card.select`, `card.markup` and their repair calls,
    once a candidate passes the gate. Until then it stays on Sonnet 4.6 on Bedrock.
 2. **Web cutting stays on Sonnet 4.6 on Bedrock,** in dev and in prod.
-3. **Every other prod call stays on Bedrock.** A test holds this, landscape classification above all.
+3. **Every other prod call stays on Bedrock.** The task that allows the key adds a test that holds this, landscape
+   classification above all.
 4. **The command line and the web may run different models.** The web first gets its own routing file and its own prompt
    pins, and the gate checks both states. That merges before the command line's route moves.
 5. **Prod gets its own key,** in its own Claude Console workspace. Its monthly spend limit equals prod's command line

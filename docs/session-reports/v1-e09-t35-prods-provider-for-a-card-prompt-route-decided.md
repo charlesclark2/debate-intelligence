@@ -171,9 +171,9 @@ spec:
     pins, both constants and the named report. The command line and the worker then move
     together. If the pair fails, nothing is pinned. card.select's recorded answers can be reused
     (--reuse) to measure 1.1.1 with card.markup 1.1.0 at the markup's cost alone, if the PM asks
-    for it; a length limit in the worker is the fallback for cuts that still have several
-    passages. The golden set stays at version 2 until this is on main, so v1-e09-t39 waits or
-    finishes before the baseline is recorded.
+    for it. If cuts still have several passages, the task goes back to the PM: a limit that
+    refuses a card is ruled out. The golden set stays at version 2 until this is on main, so
+    v1-e09-t39 waits or finishes before the baseline is recorded.
   priority: 2
   constraints:
     packages:
@@ -181,6 +181,8 @@ spec:
       - config
       - debate_core.application
       - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - packages/debate_workers/tests
       - tests/evals
       - docs/data
       - docs/runbooks
@@ -928,17 +930,6 @@ means the reading failed, not that the quota is 0.
 **4. The Marketplace support case. Not read: the command answered `SubscriptionRequiredException`,** so the account's
 support plan does not allow it. The case's status can be read in the Support Center console, and is needed only if B is
 wanted.
-
-**Operator command** (expected runtime ~1 min)
-Where: your Mac, anywhere
-
-```bash
-aws support describe-cases --no-cli-pager --profile debate-admin --region us-east-1 --display-id 179697534200131 --include-resolved-cases --no-include-communications --query 'cases[].[status, timeCreated]' --output text
-```
-
-Success looks like one line with a status, such as `resolved` or `pending-customer-action`, and a date.
-`SubscriptionRequiredException` means the account's support plan does not allow this command: read the case's status in the
-Support Center console instead. A resolved case does not prove that the subscription works.
 
 ## Follow-up work
 

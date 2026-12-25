@@ -105,6 +105,9 @@ class EditProblem(StrEnum):
     DELETES_ALL_EVIDENCE = "deletes_all_evidence"
     """A deletion would leave nothing quoted. Deleting the card is a different operation."""
 
+    LEAVES_TEXT_OUT = "leaves_text_out"
+    """A deletion inside the quotation: a card may not leave text out between its first and last words."""
+
     CARD_HAS_NO_EVIDENCE = "card_has_no_evidence"
     """A quotation edit on a card that quotes nothing yet. Tag and cite edits are not refused."""
 

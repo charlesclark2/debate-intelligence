@@ -17,6 +17,7 @@ from typing import Any
 
 import httpx
 import pytest
+from tests.fixtures.card.card_world import paragraphs_of
 
 from debate_core.application.cut_jobs.record import UNKNOWN_COST, CutFailure, CutJob, CutState
 from debate_core.application.cut_jobs.runner import WEB_CUT_OWNER_ID
@@ -93,6 +94,32 @@ def test_a_cut_job_from_a_link_cuts_that_page_and_searches_nothing(cut_world: Cu
     assert prompts(cut_world) == CARD_CALLS
     assert cut_world.providers.requests == []
     assert SENTENCE in cut_world.bedrock.calls[0].variables
+
+
+def test_a_web_cut_leaves_nothing_out_between_its_passages(cut_world: CutWorkerWorld) -> None:
+    """The second paragraph's first sentence and the third's first: the card is both paragraphs whole."""
+    cut_world.bedrock.selection = {
+        "passages": [
+            {"first_paragraph": 2, "last_paragraph": 2, "start_offset": 0, "end_offset": 108},
+            {"first_paragraph": 3, "last_paragraph": 3, "start_offset": 0, "end_offset": 94},
+        ],
+        "tag": {
+            "text": "Waiting has a price",
+            "argument_role": "link",
+            "need_alignment": "direct",
+            "confidence": 0.8,
+        },
+        "rationale": "Both say the wait is long.",
+        "confidence": 0.75,
+    }
+    cut_world.queue(link=NEWS_PAGE)
+
+    cut_world.run()
+
+    card = the_card(cut_world)
+    second, third = paragraphs_of("news-article")[1:3]
+    assert (card.evidence_text, card.omitted_ranges) == (f"{second}\n\n{third}", ())
+    assert card.verification_status is VerificationStatus.VERIFIED
 
 
 def test_a_cut_jobs_document_holds_the_card_its_manifest_names(cut_world: CutWorkerWorld) -> None:

@@ -357,6 +357,15 @@ class ReportedWarning(BaseModel):
             "omission too). Absent otherwise."
         ),
     )
+    characters_left_out: int | None = Field(
+        default=None,
+        gt=0,
+        exclude_if=lambda value: value is None,
+        description=(
+            "For TEXT_LEFT_OUT: how many characters of the source are left out between the card's first and "
+            "last words. Absent otherwise."
+        ),
+    )
 
 
 class CardVerdict(BaseModel):

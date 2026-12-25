@@ -24,7 +24,7 @@ from __future__ import annotations
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.selection_contract import CardSelection
 
-__all__ = ["cut_partway_through_a_paragraph", "widen_to_paragraph_edges"]
+__all__ = ["cut_partway_through_a_paragraph", "join_passages", "widen_to_paragraph_edges"]
 
 
 def _outer(selection: CardSelection, numbered: NumberedSnapshot) -> tuple[int, int]:
@@ -42,6 +42,11 @@ def _partway(selection: CardSelection, numbered: NumberedSnapshot) -> tuple[bool
     return selection.passages[first].start_offset > 0, (
         end.end_offset is not None and end.end_offset < numbered.paragraph_length(end.last_paragraph)
     )
+
+
+def join_passages(selection: CardSelection, numbered: NumberedSnapshot) -> tuple[CardSelection, int]:
+    """Skeleton: joins nothing."""
+    return selection, 0
 
 
 def cut_partway_through_a_paragraph(selection: CardSelection, numbered: NumberedSnapshot) -> bool:

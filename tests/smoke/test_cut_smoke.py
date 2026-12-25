@@ -61,12 +61,14 @@ NEWS_URL: Final = (
 )
 EVIDENCE: Final = (
     "The delay follows two years of failed attempts to grow edited elephant embryos to term in surrogate "
-    "animals.Conservation biologists who have criticized the project said the timeline was never "
+    "animals. The company said the setbacks were biological, not financial, and that its funding remained "
+    "secure.\n\nConservation biologists who have criticized the project said the timeline was never "
     "realistic. “Every year this slips, the money raised for it is money that did not go to elephants "
     "that are alive now,” said Priya Ramaswamy, who studies elephant populations and was not involved "
     "in the work."
 )
-"""P2's first sentence and all of P3, joined with nothing: v1-e06-t02's hand-written `EVIDENCE`."""
+"""P2 and P3 whole: the committed answer names P2's first sentence and all of P3, and a cut leaves nothing
+out between its first word and its last (v1-e09-t43)."""
 RECORDED_MODEL: Final = "recorded-model"
 DEV_PROFILE: Final = Path(__file__).resolve().parents[2] / "config" / "profiles" / "dev.toml"
 """The profile a stamped build carries a copy of, and the checkout's script reads (installed_build.py)."""

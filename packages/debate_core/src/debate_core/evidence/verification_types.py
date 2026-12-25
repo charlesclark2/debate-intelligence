@@ -188,6 +188,10 @@ class WarningCode(StrEnum):
     gives the deletion's range in ``evidence_text`` and in the snapshot, never the words."""
 
 
+    TEXT_LEFT_OUT = "TEXT_LEFT_OUT"
+    """The card leaves out text between its first and last words (`v1-e09-t43`)."""
+
+
 class VerificationCheck(StrEnum):
     """One check the verifier can run. A result lists those that ran, passed or not."""
 

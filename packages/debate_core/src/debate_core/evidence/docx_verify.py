@@ -141,6 +141,7 @@ __all__ = [
     "ManualEdit",
     "RemovedNegation",
     "body_evidence",
+    "characters_left_out",
     "compare_body",
     "match_body_cards",
     "removed_negations",
@@ -338,6 +339,13 @@ def compare_body(card: Card, body_text: str, omission_marker: str) -> BodyCompar
         # E03 refuses the deletion that leaves nothing quoted ("delete the card instead").
         return BodyComparison(manual_edits=(whole,), interpolations=(), deletions=())
     return _Classifier(card, evidence, body, marker, signs).classify(hunks)
+
+
+def characters_left_out(
+    card: Card, comparison: BodyComparison | None, snapshot_text: SnapshotText | None
+) -> int:
+    """Skeleton: counts nothing."""
+    return 0
 
 
 def removed_negations(

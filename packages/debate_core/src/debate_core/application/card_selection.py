@@ -38,7 +38,7 @@ from debate_core.evidence.card_types import CardType
 from debate_core.evidence.labelled_markup_contract import LabelledMarkup
 from debate_core.evidence.labelled_passages import LabelledPassages
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
-from debate_core.evidence.paragraph_edges import widen_to_paragraph_edges
+from debate_core.evidence.paragraph_edges import join_passages, widen_to_paragraph_edges
 from debate_core.evidence.selection_contract import (
     CARD_MARKUP_PROMPT_ID,
     CARD_SELECT_PROMPT_ID,
@@ -250,10 +250,12 @@ class CardSelector:
         selection = result.output
         if snaps_selection(version):
             selection = snap_selection(selection, numbered)
+        selection, joined = join_passages(selection, numbered)
         selection = widen_to_paragraph_edges(selection, numbered)
         return GeneratedCardSelection(
             snapshot_id=loaded.snapshot.snapshot_id,
             selection=selection,
+            characters_joined=joined,
             metadata=result.metadata.with_inputs(
                 snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=()
             ),

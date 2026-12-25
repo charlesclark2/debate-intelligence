@@ -22,7 +22,9 @@ from docx.document import Document
 from tests.fixtures.card.card_world import CardWorld
 from tests.fixtures.verification.verification_world import run
 from tests.fixtures.verify.docx_world import (
+    COMPANY_SENTENCE,
     CRITICS_SENTENCE,
+    FIRST_SENTENCE,
     NEWS_CARD_ID,
     NEWS_CITE,
     NEWS_TAG,
@@ -60,6 +62,12 @@ def export() -> NewsExport:
     return news_export()
 
 
+@pytest.fixture(scope="module")
+def whole() -> NewsExport:
+    """The card as the tool cuts it now, with nothing left out."""
+    return news_export(leaves_text_out=False)
+
+
 def use_case(world: CardWorld) -> VerifyManifest:
     return VerifyManifest(
         verifier=world.verifier, articles=world.articles, format_profiles=lambda: PROFILE_SET
@@ -82,7 +90,8 @@ def verdict_of(report: ManifestVerificationReport) -> CardVerdict:
 # --------------------------------------------------------------------------------------------
 
 
-def test_docx_an_untouched_export_lists_its_card_verified_with_its_snapshot(export: NewsExport) -> None:
+def test_docx_an_untouched_export_lists_its_card_verified_with_its_snapshot(whole: NewsExport) -> None:
+    export = whole
     report = verify(export, export.document)
 
     verdict = verdict_of(report)
@@ -156,7 +165,7 @@ def test_docx_a_word_typed_into_the_evidence_is_manual_edit(export: NewsExport) 
 def test_docx_taking_the_underlining_and_highlighting_off_keeps_the_card_verified(export: NewsExport) -> None:
     verdict = verdict_of(verify(export, edited(export.document, without_markup)))
 
-    assert (verdict.status, verdict.reasons, verdict.warnings) == (VerificationStatus.VERIFIED, (), ())
+    assert (verdict.status, verdict.reasons) == (VerificationStatus.VERIFIED, ())
 
 
 def test_docx_deleting_an_entire_unmarked_sentence_keeps_the_card_verified_and_warns_of_its_negation() -> (
@@ -174,6 +183,7 @@ def test_docx_deleting_an_entire_unmarked_sentence_keeps_the_card_verified_and_w
     assert [
         (warning.code, warning.evidence_range, warning.snapshot_range) for warning in verdict.warnings
     ] == [
+        (WarningCode.TEXT_LEFT_OUT, None, None),
         (WarningCode.NEGATION_REMOVED, ReportedRange(start=108, end=202), ReportedRange(start=422, end=516))
     ]
 
@@ -185,10 +195,67 @@ def test_docx_a_bracketed_interpolation_is_a_warning_on_a_verified_card(export: 
 
     verdict = verdict_of(report)
     assert (verdict.status, verdict.reasons) == (VerificationStatus.VERIFIED, ())
-    [warning] = verdict.warnings
+    [_, warning] = verdict.warnings
     assert (warning.code, warning.evidence_offset) == (WarningCode.INTERPOLATION_PRESENT, 156)
     assert "7 character(s)" in warning.detail and "mammoth" not in warning.detail
     assert report.all_verified
+
+
+# --------------------------------------------------------------------------------------------
+# A card that leaves text out between its first and last words (v1-e09-t43)
+# --------------------------------------------------------------------------------------------
+
+
+def left_out(verdict: CardVerdict) -> list[int | None]:
+    return [
+        warning.characters_left_out
+        for warning in verdict.warnings
+        if warning.code is WarningCode.TEXT_LEFT_OUT
+    ]
+
+
+@pytest.mark.parametrize("form", ["json", "docx"])
+def test_docx_and_json_a_card_that_leaves_text_out_is_named_with_how_many_characters_and_keeps_its_status(
+    export: NewsExport, form: str
+) -> None:
+    report = verify(export, serialize_manifest(export.manifest) if form == "json" else export.document)
+
+    verdict = verdict_of(report)
+    [warning] = verdict.warnings
+    assert (warning.code, warning.characters_left_out) == (WarningCode.TEXT_LEFT_OUT, 102)
+    assert warning.detail == (
+        "the card leaves out 102 character(s) of its source between its first and last words, which NSDA and "
+        "WDCA rules do not allow, marked or not: it cannot be read in a round as it stands. Cut the card "
+        "again, or shorten it to one side of what is missing"
+    )
+    assert (verdict.status, report.all_verified) == (VerificationStatus.VERIFIED, True)
+
+
+def test_docx_text_missing_from_the_middle_of_the_body_is_named_though_its_manifest_leaves_none_out(
+    whole: NewsExport,
+) -> None:
+    """A manifest is older than its file: the student took a sentence out of the middle in Word."""
+    assert whole.card.omitted_ranges == ()
+
+    middle = verdict_of(verify(whole, edited(whole.document, replace_in_evidence(COMPANY_SENTENCE, ""))))
+    edge = verdict_of(verify(whole, edited(whole.document, replace_in_evidence("The delay follows ", ""))))
+
+    assert (middle.status, left_out(middle)) == (VerificationStatus.VERIFIED, [len(COMPANY_SENTENCE)])
+    assert (edge.status, edge.warnings) == (VerificationStatus.VERIFIED, ())
+
+
+def test_docx_a_card_shortened_to_one_side_of_its_gap_has_no_warning(export: NewsExport) -> None:
+    def to_one_side(document: Document) -> None:
+        paragraph = evidence_paragraph(document)
+        kept = paragraph.text.split(" … ")[0]
+        assert kept == FIRST_SENTENCE
+        for run_ in paragraph.runs:
+            run_.text = ""
+        paragraph.runs[0].text = kept
+
+    verdict = verdict_of(verify(export, edited(export.document, to_one_side)))
+
+    assert (verdict.status, verdict.reasons, verdict.warnings) == (VerificationStatus.VERIFIED, (), ())
 
 
 # --------------------------------------------------------------------------------------------
@@ -220,6 +287,7 @@ def test_docx_a_card_whose_snapshot_is_not_stored_here_is_snapshot_missing(expor
         VerificationStatus.UNVERIFIED,
         (ReasonCode.SNAPSHOT_MISSING,),
     )
+    assert left_out(verdict) == [102], "the manifest says so without the snapshot"
 
 
 # --------------------------------------------------------------------------------------------

@@ -38,6 +38,7 @@ __all__ = [
     "ACCESS_STATUS_WORDS",
     "CARD_UNVERIFIED_CODE",
     "FAILURE_REASON_WORDS",
+    "MANY_CHARACTERS_JOINED",
     "STAGES",
     "CutProgress",
     "cut_payload",
@@ -70,6 +71,10 @@ FAILURE_REASON_WORDS: Final[dict[CardFailureReason, str]] = {
     CardFailureReason.EVIDENCE_UNVERIFIED: "the verifier did not pass the evidence against its snapshot",
 }
 """What each reason a card is UNVERIFIED means, before its own detail."""
+
+MANY_CHARACTERS_JOINED: Final = 3000
+"""More characters than this between the passages the model chose, and `cut` says how many it kept, so a
+person can choose a shorter cut (v1-e09-t43, the PM's ruling of 2026-12-23)."""
 
 _LABEL_WIDTH: Final = 8
 """Each progress line starts with its stage padded to this width, so the lines align."""

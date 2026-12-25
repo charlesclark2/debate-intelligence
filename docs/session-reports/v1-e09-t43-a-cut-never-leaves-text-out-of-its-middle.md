@@ -164,6 +164,36 @@ None before the merge. The cut worker's image must be built from a commit that h
   change is made here.
 * **The golden cards' gaps:** `v1-e09-t39`, with the table above.
 
+## After the sync with `v1-e09-t26`
+
+Rebased on 2026-12-25 onto `6d17537`, dev with `v1-e09-t26`. The counts above are the 37 reports measured before it.
+
+**Now 46 reports are committed: 21 reproduce and 25 are records.** All 21 are on `card.select` 1.4.0.
+
+`v1-e09-t26`'s nine reports were each replayed offline with `--as-recorded`, and all nine reproduce. None has a card cut
+as several passages: a joined card's markup call would have found no recorded answer.
+
+| Marked up by, with `card.markup` 2.2.0 | Sample 4 | Sample 5 | Sample 6 |
+|---|---|---|---|
+| Sonnet 4.6 | reproduces | reproduces | reproduces |
+| Sonnet 5.5 | reproduces | reproduces | reproduces |
+| Sonnet 5.6 | reproduces | reproduces | reproduces |
+
+**Conflicts:** `test_card_span_runner.py` (one docstring) and `card-span-committed-reports.md` (three places), resolved as
+the PM set out. Three counts had merged without a conflict and were out of date, so they were corrected from 12 to 21:
+"Reason 3" in the same document, `card-span-paragraph-edges.md`, and a second docstring in the test file.
+`card_selection.py` merged by itself, with the join and the 2.2.0 entries both in it.
+
+| Check | Result |
+|---|---|
+| `tests/evals/card_spans`, `test_labelled_markup.py`, `test_paragraph_edges.py`, `test_card_service.py` | 772 passed in 70.60 s |
+| Affected set, `--run --slow` | 12350 passed, 2 xfailed in 443.67 s; then its 12 slow tests passed. Exit 0 |
+| `tests/smoke/test_cut_smoke.py`, by name | 12 passed in 22.23s |
+| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports`, `check_thin_handlers.py` | clean; 0 errors; 24 kept, 0 broken; OK |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | OK |
+
+Left to CI, as before: 43 test files, 521 tests.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

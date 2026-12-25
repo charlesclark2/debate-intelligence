@@ -112,7 +112,7 @@ class CutPipeline:
     spend: CommandSpend
     """What the job's model calls have cost, as the budget guard counts them against its limit."""
     card_types: frozenset[CardType] = frozenset()
-    """The types a cut may be made for: none unless the settings name a typed prompt."""
+    """The types a cut may be made for: none unless a typed version is promoted (v1-e09-t34)."""
 
 
 class OpenCutPipeline(Protocol):

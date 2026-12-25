@@ -11,7 +11,8 @@ may not import another, and `tests/test_cut_job_parity.py` holds the two to the 
 **What differs from the CLI, all of it from the ADR.** The model router is given Bedrock's factory alone
 and signs with the function's role. There is no replay default, because a worker exists to make real calls.
 Four search providers are built and no feeds. The provider keys come from Parameter Store, read once a job
-has been claimed. No draft prompt, cite chooser or card type is wired.
+has been claimed. No draft prompt or cite chooser is wired. A card type is offered, and selects with the
+promoted typed `card.select`, only while `config/promoted.yaml` pins one (v1-e09-t34).
 
 **The seams.** :class:`WorkerSeams` is what a test replaces: the AWS clients, the HTTP transports and the
 Bedrock factory. Everything between them runs as it does in the function.
@@ -33,6 +34,7 @@ from typing import Any, Final
 
 from pydantic import SecretStr
 
+from debate_core.application import card_selection
 from debate_core.application.article_fetch import ArticleFetch
 from debate_core.application.article_service import ArticleService
 from debate_core.application.budget import BudgetRun, RunSpend
@@ -257,6 +259,7 @@ class CutWorker:
         async with fetcher, aclosing(dois), aclosing(providers):
             yield CutPipeline(
                 topics=topics,
+                card_types=card_selection.offered_card_types(registry),
                 reading=ClaimReader(taxonomy, guard=guard),
                 searching=FederatedSearchService(
                     providers,
@@ -289,7 +292,9 @@ class CutWorker:
                 cutting=CardService(
                     articles=articles,
                     snapshots=snapshots,
-                    selector=CardSelector(guard),
+                    selector=CardSelector(
+                        guard, typed_select_version=card_selection.CARD_SELECT_TYPED_VERSION
+                    ),
                     citations=CitationService(
                         articles=articles,
                         snapshots=snapshots,

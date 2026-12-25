@@ -637,20 +637,24 @@ def _card_select_version(settings: Settings, registry: PromptRegistry) -> str:
 
 
 def _card_select_typed_version(settings: Settings, registry: PromptRegistry) -> str | None:
-    """The card.select version a cut whose type is known selects with: dev's
-    `models.card_select_typed_version`, or None, and then no cut sends a type (`v1-e09-t17`, the PM's
-    ruling Q18 A). Prod's settings refuse it.
+    """The card.select version a cut of a type it guides selects with: dev's
+    `models.card_select_typed_version` when it is set (`v1-e09-t17`, the PM's ruling Q18 A), which prod's
+    settings refuse; otherwise the promoted typed version (`v1-e09-t34`). None, and then no cut sends a type.
 
     A version no prompt file registers, or one that reads no card type, is refused here, before anything
     is fetched or asked.
     """
-    from debate_core.application.card_selection import CARD_TYPE_FROM_VERSION, takes_card_type
+    from debate_core.application.card_selection import (
+        CARD_SELECT_TYPED_VERSION,
+        CARD_TYPE_FROM_VERSION,
+        takes_card_type,
+    )
     from debate_core.evidence.selection_contract import CARD_SELECT_PROMPT_ID
     from debate_core.integrations.models.errors import UnknownPromptError
 
     configured = settings.models.card_select_typed_version
     if configured is None:
-        return None
+        return CARD_SELECT_TYPED_VERSION
     try:
         registry.get(CARD_SELECT_PROMPT_ID, configured)
     except UnknownPromptError as error:

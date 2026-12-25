@@ -38,6 +38,7 @@ from typing import Any, Final
 import docx
 import httpx
 import pytest
+import yaml
 from tests.fixtures.card.card_world import (
     MODEL_OUTPUTS,
     NEWS_ARGUMENT,
@@ -59,6 +60,7 @@ from debate_cli.app import create_app
 from debate_cli.container import ServiceContainer
 from debate_cli.exit_codes import ExitCode
 from debate_cli.presenters import cut_presenter
+from debate_core.application import card_selection
 from debate_core.application.errors import (
     ModelAccessDenied,
     ModelRequestRejected,
@@ -72,11 +74,14 @@ from debate_core.evidence.docx_manifest_part import read_embedded_manifest_bytes
 # socket when it is first imported, which the container would otherwise do inside a test.
 from debate_core.integrations import html_extractor as html_extractor
 from debate_core.integrations.models.fake_router import FakeModelRouter
+from debate_core.integrations.models.promotion_manifest import PromotionManifest
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
 from .model_mode_hints import FAKE_HINT, LIVE_MODE_HINT, RECORD_HINT
 
 runner = CliRunner()
+
+REPO_ROOT: Final = Path(__file__).resolve().parents[3]
 
 NOW: Final = datetime(2026, 10, 26, 15, 0, tzinfo=UTC)
 """The container's clock in every test: the retrieval time, so the cite's accessed date."""
@@ -737,7 +742,7 @@ def typed_version_set(seams: Seams, monkeypatch: pytest.MonkeyPatch) -> Seams:
     return seams
 
 
-@pytest.mark.parametrize("card_type", ["uniqueness", "link", "internal-link", "impact", "answers", "kritik"])
+@pytest.mark.parametrize("card_type", ["uniqueness", "link", "internal-link", "impact", "answers"])
 @pytest.mark.usefixtures("typed_version_set")
 def test_a_cut_with_type_selects_with_the_typed_version_given_that_card_type(
     seams: Seams, out: Path, card_type: str
@@ -754,17 +759,18 @@ def test_a_cut_with_type_selects_with_the_typed_version_given_that_card_type(
 
 @pytest.mark.parametrize("argument", ["cap-k", "Cap K", "capitalism-k"])
 @pytest.mark.usefixtures("typed_version_set")
-def test_a_cut_for_a_kritik_argument_is_cut_as_kritik_card_type(
+def test_a_cut_for_a_kritik_argument_selects_with_the_untyped_version(
     seams: Seams, out: Path, argument: str
 ) -> None:
+    """The typed version has no kritik paragraph yet (the PM's ruling 6 on v1-e09-t34)."""
     router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
     seams.router = router
 
     cut_for(out, argument)
 
     version, variables = select_call(router)
-    assert version == TYPED_VERSION
-    assert variables["card_type"] == "kritik"
+    assert version == "1.1.0"
+    assert "card_type" not in variables
 
 
 @pytest.mark.usefixtures("typed_version_set")
@@ -792,6 +798,30 @@ def test_a_cut_with_type_and_no_typed_version_set_sends_no_card_type(seams: Seam
     version, variables = select_call(router)
     assert version == "1.1.0"
     assert "card_type" not in variables
+
+
+@pytest.mark.parametrize(("options", "selects_with"), [(("--type", "link"), "1.4.0"), ((), "1.1.0")])
+def test_a_prod_cut_of_a_known_type_selects_with_the_manifest_s_typed_pin_and_any_other_does_not(
+    seams: Seams,
+    out: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    options: tuple[str, ...],
+    selects_with: str,
+) -> None:
+    """v1-e09-t34. A call site sends its constant, so a promotion moves the pin and the constant together."""
+    document = yaml.safe_load((REPO_ROOT / "config" / "promoted.yaml").read_text(encoding="utf-8"))
+    card = document["task_classes"]["complex_reasoning"]
+    card["typed_prompts"] = {"card.select": "1.4.0"}
+    card["golden_evaluation"]["typed_report"] = "tests/evals/baselines/card_spans/typed.json"
+    promoted = PromotionManifest.parse(yaml.safe_dump(document))
+    monkeypatch.setattr(card_selection, "CARD_SELECT_TYPED_VERSION", promoted.typed_version_of("card.select"))
+    monkeypatch.setenv("DEBATE_ENV", "prod")
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out, *options)
+
+    assert select_call(router)[0] == selects_with
 
 
 @pytest.mark.parametrize("card_type", ["uniqueness", "link", "internal-link", "impact", "answers"])

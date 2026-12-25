@@ -19,11 +19,13 @@ import httpx
 import pytest
 from tests.fixtures.card.card_world import paragraphs_of
 
+from debate_core.application import card_selection
 from debate_core.application.cut_jobs.record import UNKNOWN_COST, CutFailure, CutJob, CutState
 from debate_core.application.cut_jobs.runner import WEB_CUT_OWNER_ID
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.settings import ConfigurationError
 from debate_core.domain import Card, VerificationStatus
+from debate_core.evidence.card_types import CardType
 from debate_core.evidence.docx_manifest_part import embedded_manifest_bytes
 from debate_core.evidence.manifest import CardManifest
 from debate_workers.worker_logging import configure_worker_logging
@@ -120,6 +122,17 @@ def test_a_web_cut_leaves_nothing_out_between_its_passages(cut_world: CutWorkerW
     second, third = paragraphs_of("news-article")[1:3]
     assert (card.evidence_text, card.omitted_ranges) == (f"{second}\n\n{third}", ())
     assert card.verification_status is VerificationStatus.VERIFIED
+
+
+def test_a_cut_job_of_a_guided_card_type_selects_with_the_promoted_typed_version(
+    cut_world: CutWorkerWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1-e09-t34. With none promoted, as today, no type is offered and such a job ends before any call."""
+    monkeypatch.setattr(card_selection, "CARD_SELECT_TYPED_VERSION", "1.4.0")
+    cut_world.queue(link=NEWS_PAGE, card_type=CardType.LINK)
+
+    assert cut_world.run().state is CutState.DONE
+    assert [call.prompt for call in cut_world.bedrock.calls] == ["card.select@1.4.0", "card.markup@1.1.0"]
 
 
 def test_a_cut_jobs_document_holds_the_card_its_manifest_names(cut_world: CutWorkerWorld) -> None:

@@ -8,7 +8,8 @@
     "date": "2026-12-12",
     "commit": "8becf006ce309d2d52bccdd68e9bcd36fcd0349d",
     "markup_snap_and_merge": "1",
-    "cards_cut_partway_through_a_paragraph": 1
+    "cards_cut_partway_through_a_paragraph": 1,
+    "cards_cut_as_several_passages": 15
   },
   "prompts": [
     {

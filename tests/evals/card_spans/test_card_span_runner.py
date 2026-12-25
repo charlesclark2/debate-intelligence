@@ -689,14 +689,13 @@ def test_a_version_this_checkout_does_not_have_is_refused_by_name(
 
 
 def test_the_detail_counts_the_boundaries_each_card_s_snap_moved(tmp_path: Path) -> None:
-    """1.1.0 widens LD's edges between its passages, Th|e and pr|ogram, to whole words: 56 scored
-    characters, not 53."""
+    """1.1.0 widens LD's edges between its passages, Th|e and pr|ogram, to whole words. The passages are
+    then joined (v1-e09-t43), so the cut is the whole paragraph, 63."""
     world = _round_one_world(tmp_path)
     assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
 
     rows = _rows(_report(world, ROUND_ONE_STEM))
-    assert rows["ld-901"]["counts"]["selection_model"] == 56
-    assert rows["ld-901"]["counts"]["selection_both"] == 56
+    assert rows["ld-901"]["counts"]["selection_model"] == 63
     detail = json.loads((world.detail / ROUND_ONE_STEM / "detail.json").read_text(encoding="utf-8"))
     moved = {row["case_ids"][0]: row["snap_moved_boundaries"] for row in detail["cards"]}
     assert moved == {"ld-901": 2, "pf-901": 0}
@@ -737,19 +736,6 @@ def test_before_card_markup_1_3_0_the_detail_records_no_underline_share(tmp_path
 
     detail = json.loads((world.detail / ROUND_ONE_STEM / "detail.json").read_text(encoding="utf-8"))
     assert [row.get("underline_share", "absent") for row in detail["cards"]] == [None, None]
-
-
-def test_the_same_answer_at_1_0_0_keeps_its_edges_between_passages_and_the_snap_moves_nothing(
-    tmp_path: Path,
-) -> None:
-    world = build_invented_world(
-        tmp_path, (LD_INSIDE_WORDS_CARD,), {"ld-901": "dev"}, versions=BASELINE_VERSIONS
-    )
-    assert harness.main(world.cli_arguments(*BASELINE_OPTIONS)) == 0
-
-    assert _rows(_report(world, f"{BASELINE_STEM}__dev"))["ld-901"]["counts"]["selection_model"] == 53
-    detail = json.loads((world.detail / f"{BASELINE_STEM}__dev" / "detail.json").read_text(encoding="utf-8"))
-    assert [row["snap_moved_boundaries"] for row in detail["cards"]] == [0]
 
 
 @pytest.mark.parametrize(
@@ -1195,16 +1181,15 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": DOES_NOT_REPLAY,
     **{f"{TYPE_GUIDANCE_SAMPLE}{number}.json": REPRODUCES for number in (1, 2, 3)},
     **{f"{TYPE_GUIDANCE_BASELINE_SAMPLE}{number}.json": DOES_NOT_REPLAY for number in (1, 2, 3)},
-    **dict.fromkeys(SONNET_5_6_MEASURED, REPRODUCES),
+    **{name: DOES_NOT_REPLAY if "card.select-1.2.0" in name else REPRODUCES for name in SONNET_5_6_MEASURED},
     **dict.fromkeys((*MARKUP_BY_OFFSET, *MARKUP_BY_NUMBER), REPRODUCES),
     **dict.fromkeys((*RIGHT_SENTENCES_REPAIRED, *RIGHT_SENTENCES_NOT_REPAIRED), REPRODUCES),
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
-* **Reproduces:** replayed and compared figure for figure: 26. The three samples of v1-e09-t17's guidance
-  arm (card.select 1.4.0 given the coach's type): every cut in them is whole paragraphs as answered, and
-  their markup repairs carried today's schema. And v1-e09-t36's eight, v1-e09-t18's six and
-  v1-e09-t26's nine, recorded on this code.
+* **Reproduces:** replayed and compared figure for figure: 21, every one of them on card.select 1.4.0 given
+  the coach's type, whose prompt asks for one stretch of whole paragraphs. The three samples of
+  v1-e09-t17's guidance arm, v1-e09-t36's three on 1.4.0, v1-e09-t18's six and v1-e09-t26's nine.
 * **A record that does not replay from this checkout, for its markup repairs** (v1-e09-t23, the PM's
   rulings Q4 A and Q5 A of 2026-12-17): 13. Each made a card.markup repair that carried
   `MarkupSuggestion`'s schema from before v1-e09-t13, which raised the span cap to 300 and reworded
@@ -1219,6 +1204,9 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
   medium effort, v1-e09-t13's candidate, and v1-e09-t17's three 1.2.0-high baseline samples. Each has a
   card cut partway through a paragraph (COMMITTED_REPORTS_CUT_PARTWAY); this checkout moves the cut and
   asks card.markup about the moved one, which no cassette answers. Eleven of the 13 have such a card too.
+* **A record that does not replay from this checkout, for its joined cuts alone** (v1-e09-t43): 5, the ones
+  of v1-e09-t36's eight on card.select 1.2.0. Each has a card cut as several passages
+  (COMMITTED_REPORTS_CUT_AS_SEVERAL_PASSAGES), which this checkout joins into one. All 20 above have one too.
 * **A record, replayed beside it** (v1-e09-t10): none since v1-e09-t13. v1-e09-t09's records were.
 """
 
@@ -1229,6 +1217,10 @@ BEFORE_T13_MARKUP_SCHEMA: Final = (
 CUT_PARTWAY_THROUGH_A_PARAGRAPH: Final = (
     "a card in it was cut partway through a paragraph, which this checkout moves to the paragraph's edge; "
     "every call it made replays from c93d294, dev before v1-e09-t25's merge (v1-e09-t25, verified for each)"
+)
+CUT_AS_SEVERAL_PASSAGES: Final = (
+    "a card in it was cut as several passages, which this checkout joins into one; every call it made "
+    "replays from d17cd2c, dev before v1-e09-t43's merge (v1-e09-t43, verified for each)"
 )
 COMMITTED_REPORTS_CUT_PARTWAY: Final = {
     "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": 10,
@@ -1252,6 +1244,34 @@ COMMITTED_REPORTS_CUT_PARTWAY: Final = {
 }
 """How many cards each committed report's run cut partway through a paragraph, measured by replaying its
 select cassettes (v1-e09-t25's session report). A report not named here has none, and no such key."""
+COMMITTED_REPORTS_CUT_AS_SEVERAL_PASSAGES: Final = {
+    "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": 2,
+    f"{BASELINE_STEM}.json": 20,
+    f"{ROUND_ONE_SONNET_4_6}.json": 16,
+    f"{ROUND_ONE_SONNET_4_6}__dev.json": 9,
+    f"{ROUND_ONE_SONNET_4_6}__dev__replayed.json": 9,
+    f"{ROUND_ONE_SONNET_4_6}__held-out.json": 7,
+    f"{ROUND_ONE_SONNET_4_6}__held-out__replayed.json": 7,
+    f"{ROUND_TWO_SONNET_4_6}__dev.json": 8,
+    f"{ROUND_TWO_SONNET_4_6}__dev__replayed.json": 8,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": 9,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": 15,
+    f"card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": 16,
+    f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": 13,
+    f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": 17,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": 7,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": 4,
+    "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": 14,
+    f"{TYPE_GUIDANCE_BASELINE_SAMPLE}1.json": 5,
+    f"{TYPE_GUIDANCE_BASELINE_SAMPLE}2.json": 4,
+    f"{TYPE_GUIDANCE_BASELINE_SAMPLE}3.json": 4,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-6{HYBRID_MARKUP}__dev.json": 10,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-6@high{HYBRID_MARKUP}__dev.json": 14,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-6@high{HYBRID_MARKUP}__held-out.json": 5,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}__dev__sample-4.json": 3,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}__held-out__sample-4.json": 1,
+}
+"""The same for its cards cut as several passages (v1-e09-t43's session report)."""
 
 SELECTION_SCHEMA: Final = "d2012ad0437ec219d840e5c1c2ffb3ec80d5c2080f0b988329151ee670498a2d"
 """`CardSelection`'s schema as a repair carries it, unchanged since v1-e05-t06 (from the cassettes)."""
@@ -1300,12 +1320,14 @@ COMMITTED_REPORTS_THAT_DO_NOT_REPLAY: Final = {
         BEFORE_T13_MARKUP_SCHEMA
         if COMMITTED_REPORTS_REPAIR_SCHEMAS[name].get("card.markup") == MARKUP_SCHEMA_BEFORE_T13
         else CUT_PARTWAY_THROUGH_A_PARAGRAPH
+        if name in COMMITTED_REPORTS_CUT_PARTWAY
+        else CUT_AS_SEVERAL_PASSAGES
     )
     for name, state in COMMITTED_REPORTS_REPRODUCE.items()
     if state is DOES_NOT_REPLAY
 }
 """Why each committed report that does not replay from this checkout does not: a record, with its reason.
-A report with both reasons stands under the older one, its markup repairs' schema."""
+A report with several reasons stands under the oldest one."""
 
 
 def test_every_committed_report_is_listed_with_whether_it_reproduces() -> None:
@@ -1331,19 +1353,22 @@ def test_each_committed_report_records_the_answer_schemas_its_repairs_carried(na
 
 
 @pytest.mark.parametrize("name", sorted(COMMITTED_REPORTS_REPRODUCE))
-def test_each_committed_report_records_how_many_cards_it_cut_partway_through_a_paragraph(name: str) -> None:
+def test_each_committed_report_records_how_many_cards_it_cut_as_this_checkout_cuts_none(name: str) -> None:
     run = json.loads((harness.DEFAULT_REPORTS / name).read_text(encoding="utf-8"))["run"]
     assert run.get("cards_cut_partway_through_a_paragraph") == COMMITTED_REPORTS_CUT_PARTWAY.get(name)
+    assert run.get("cards_cut_as_several_passages") == COMMITTED_REPORTS_CUT_AS_SEVERAL_PASSAGES.get(name)
 
 
 def test_every_committed_report_that_does_not_replay_has_its_reason() -> None:
-    """13 for their markup repairs' schema, 7 for their cuts alone; the other eleven reproduce."""
+    """13 for their markup repairs' schema, 7 for a cut partway through a paragraph, 5 for joined cuts
+    alone; the other 12 reproduce."""
     reasons = COMMITTED_REPORTS_THAT_DO_NOT_REPLAY
     assert sorted(reasons) == sorted(
         n for n, s in COMMITTED_REPORTS_REPRODUCE.items() if s is DOES_NOT_REPLAY
     )
     assert list(reasons.values()).count(BEFORE_T13_MARKUP_SCHEMA) == 13
     assert list(reasons.values()).count(CUT_PARTWAY_THROUGH_A_PARAGRAPH) == 7
+    assert list(reasons.values()).count(CUT_AS_SEVERAL_PASSAGES) == 5
 
 
 @pytest.mark.parametrize("name", sorted(COMMITTED_REPORTS_THAT_DO_NOT_REPLAY))
@@ -1368,6 +1393,7 @@ def test_a_committed_report_that_does_not_replay_is_refused_before_its_replay(
     assert (f"its run cut cards partway through a paragraph ({cut_partway})" in err) is (
         cut_partway is not None
     )
+    assert f"its run cut cards as several passages ({COMMITTED_REPORTS_CUT_AS_SEVERAL_PASSAGES[name]})" in err
     assert "card.select repairs" not in err
     assert not missing.exists()
 

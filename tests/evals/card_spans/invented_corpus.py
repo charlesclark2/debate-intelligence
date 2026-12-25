@@ -259,6 +259,7 @@ Paragraph 2 is "The"0-3 "subsidy"4-11 "program"12-19 "added"20-25 "twelve"26-32 
 "seasonal"41-49 "jobs"50-54 "across"55-61 "the"62-65 "valley"66-72 ".": 63 scored characters. As
 answered, the cut holds 53 (all but "e", "subsidy" and "pr"); widened to whole words it holds 56 (all
 but "subsidy"), in one piece from "program" on, so the marked words lie inside it at either version.
+Since v1-e09-t43 the two passages are joined, and the cut is the whole paragraph, 63, at every version.
 """
 
 LD_PARTWAY_CARD: Final = InventedCard(**{**LD_CARD.__dict__, "model_passages": ((2, 13, 2, 53),)})

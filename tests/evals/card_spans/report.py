@@ -110,6 +110,9 @@ class RunInfo:
     cards_cut_partway_through_a_paragraph: int = 0
     """How many of the run's cards were cut partway through a paragraph (v1-e09-t25); a run with none, as
     every run since is, has no such key."""
+    cards_cut_as_several_passages: int = 0
+    """How many of the run's cards were cut as several passages, with text left out between them
+    (v1-e09-t43); a run with none, as every run since is, has no such key."""
     golden_set: str | None = None
     """The digest of the golden set the run was scored on (`golden_set.py`, v1-e09-t18); a report written
     before names none, and counts as version 1 of the set."""
@@ -259,6 +262,11 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
             **(
                 {"cards_cut_partway_through_a_paragraph": run.cards_cut_partway_through_a_paragraph}
                 if run.cards_cut_partway_through_a_paragraph
+                else {}
+            ),
+            **(
+                {"cards_cut_as_several_passages": run.cards_cut_as_several_passages}
+                if run.cards_cut_as_several_passages
                 else {}
             ),
             **({RUN_KEY: run.golden_set} if run.golden_set is not None else {}),

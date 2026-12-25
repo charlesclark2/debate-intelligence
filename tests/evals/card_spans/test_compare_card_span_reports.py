@@ -3,7 +3,10 @@
 Two arms on the same two dev cards, as in `test_round_summary.py`: a 1.0.0 baseline whose LD card
 is two passages with an edge inside a word each, and a 1.1.0 round that snaps them to whole words.
 Every figure is worked out by hand from the invented paragraphs
-(`docs/process/working-agreements.md` §6):
+(`docs/process/working-agreements.md` §6).
+
+Both arms are runs from before v1-e09-t43, which left a cut's passages apart; the committed 1.0.0 and
+1.1.0 reports are such runs. Every figure:
 
 * **LD** ("The subsidy program added twelve hundred seasonal jobs across the valley.", 63 scored
   characters, 11 words, all the coach's selection). The model selects 53 characters at 1.0.0 and 56
@@ -38,6 +41,7 @@ from tests.evals.card_spans.invented_corpus import (
     build_invented_world,
     record_versions,
 )
+from tests.fixtures.card.card_world import passages_left_apart
 from tests.golden.synthetic_team_files import SyntheticCard, team_file
 
 if str(REPO_ROOT / "scripts") not in sys.path:
@@ -92,28 +96,31 @@ def _card_types(world: InventedWorld) -> Path:
 
 @pytest.fixture(scope="module")
 def arms(tmp_path_factory: pytest.TempPathFactory) -> tuple[InventedWorld, Path, Path, Path]:
-    world = build_invented_world(
-        tmp_path_factory.mktemp("arms"),
-        (LD_INSIDE_WORDS_CARD, PF_CARD),
-        BOTH_DEV,
-        versions=BASELINE_VERSIONS,
-        card_types={"ld-901": "link", "pf-901": "answers"},
-    )
-    assert (
-        harness.main(
-            world.cli_arguments("--split", "all", "--select-version", "1.0.0", "--markup-version", "1.0.0")
+    with passages_left_apart():
+        world = build_invented_world(
+            tmp_path_factory.mktemp("arms"),
+            (LD_INSIDE_WORDS_CARD, PF_CARD),
+            BOTH_DEV,
+            versions=BASELINE_VERSIONS,
+            card_types={"ld-901": "link", "pf-901": "answers"},
         )
-        == 0
-    )
-    root = record_versions(world, world.root / "round-cassettes", ("1.1.0", "1.1.0"))
-    assert (
-        harness.main(
-            world.cli_arguments(
-                "--cassettes", str(root), "--select-version", "1.1.0", "--markup-version", "1.1.0"
+        assert (
+            harness.main(
+                world.cli_arguments(
+                    "--split", "all", "--select-version", "1.0.0", "--markup-version", "1.0.0"
+                )
             )
+            == 0
         )
-        == 0
-    )
+        root = record_versions(world, world.root / "round-cassettes", ("1.1.0", "1.1.0"))
+        assert (
+            harness.main(
+                world.cli_arguments(
+                    "--cassettes", str(root), "--select-version", "1.1.0", "--markup-version", "1.1.0"
+                )
+            )
+            == 0
+        )
     _team_cards(world)
     return (
         world,

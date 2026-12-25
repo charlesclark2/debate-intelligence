@@ -27,6 +27,8 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import golden_snapshots as snaps  # noqa: E402
 import import_golden_card as golden  # noqa: E402
 import label_golden_card as label  # noqa: E402
+from tests.evals.card_spans.card_types import read_card_types  # noqa: E402
+from tests.evals.card_spans.split import SplitCase, assign_split, read_split  # noqa: E402
 from tests.golden.snapshot_world import (  # noqa: E402
     FILLER,
     SENTINEL,
@@ -280,3 +282,31 @@ def test_the_kritik_sets_case_numbers_never_meet_the_main_sets(world: World) -> 
         "ld-103",
         "ld-104",
     ]
+
+
+# ------------------------------------------------------------------------------------------------
+# The committed set (ac2)
+# ------------------------------------------------------------------------------------------------
+
+COMMITTED = REPO_ROOT / "tests" / "fixtures" / snaps.KRITIK_SET_NAME
+
+
+def test_the_committed_set_has_five_kritik_cards_and_the_rules_split() -> None:
+    """Two cards cut from one article are on one side: the rule groups them by the article's digest."""
+    cases = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(COMMITTED.glob("*/case.json"))]
+    ids = [case["case_id"] for case in cases]
+    types = read_card_types(COMMITTED / "card_types.json")
+
+    assert len(cases) >= 5
+    assert {case_id: one.card_type for case_id, one in types.items()} == dict.fromkeys(ids, "kritik")
+    assert read_split(COMMITTED / "split.json") == assign_split(
+        [
+            SplitCase(
+                case["case_id"],
+                case["event"],
+                case["source_type"],
+                case["snapshot"]["normalized_text_sha256"],
+            )
+            for case in cases
+        ]
+    )

@@ -6,19 +6,13 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` |
-| Session status | PARTIAL: ruled and built (2026-12-24). Six cards imported, four labelled; two wait for the Lancaster text to be pasted again with its paragraphs. Then `v1-e09-t43`. Nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: ruled and built (2026-12-24). All six kritik cards are imported and labelled. Waits for the coach to confirm their types, and for `v1-e09-t43` to merge. Nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The tools and card.select 1.5.0 are built. The coach imported all six cards and attested each, card 8 included. Four
-are labelled (3, 6, 8, 9); cards 4 and 5 wait for a second paste. Nothing is recorded.** If at least 5 cards label, the
-recording waits for `v1-e09-t43`. If fewer do, the task stops for the PM.
-
-**The first Lancaster paste is not used.** It has the whole text (8,483 words, 26 page numbers), and both cards match it
-exactly with no break. But it was stored as 9 paragraphs, the first of 5,786 words, with both cards inside it.
-card.select cuts whole paragraphs, so its smallest cut there would be 5,786 words, and the score would mean nothing. The
-ruling asks for a blank line between paragraphs, so the coach adds them and stores it again. The session does not add
-them. From the line lengths the main text has at least 22 paragraph ends (an estimate).
+**The kritik set has six cards from five articles, all labelled, so it is over the five it needs. card.select 1.5.0 is
+built. Nothing is recorded.** Two things stand before the recording: the coach confirms the six cards' type, which the
+harness requires, and `v1-e09-t43` merges and is synced.
 
 **No kritik version reaches prod from this result alone** (the PM's ruling of 2026-12-24): the set is small, and the
 coach's guidance was drafted from these cards.
@@ -51,7 +45,32 @@ characters.
 | 6 | 2 | 10 | 34566-34577, 35239-35250, 36078-36089, 36451-36462, 36982-36993, 37184-37195, 37993-38004, 38391-38402, 41945-41956, 42026-42037, 42607-42618, 42727-42738, 43244-43255, 43320-43331, 43741-43752, 45188-45199, 45347-45358, 46082-46093, 47017-47028, 47451-47462, 47551-47562, 48129-48140 |
 
 Cards 3 and 6 label as one passage each. Card 8 labels as 2 passages and card 9 as 5, with no break: the gaps are
-ellipses, three characters each, which the labeller has always left out. Cards 4 and 5 are known only once the text is pasted.
+ellipses, three characters each, which the labeller has always left out. Cards 4 and 5 label as one passage each, with
+no break. The committed labels list the same breaks as the rehearsal.
+
+### The six cards
+
+| Case | Card of the file | Source | Split |
+|---|---|---|---|
+| `ld-101` | 3 | Downey 2025 | dev |
+| `ld-102` | 4 | Suchman 2020, hand copy | held-out |
+| `ld-103` | 5 | Suchman 2020, hand copy | held-out |
+| `ld-104` | 6 | Renic and Schwarz 2023 | dev |
+| `ld-105` | 8 | Zimmer 2025 | dev |
+| `ld-106` | 9 | Butler 2001 | dev |
+
+The split is `v1-e09-t03`'s rule, not a choice. It puts the two hand-copied cards alone on the held-out side, so the dev
+result is the result without them, and "all" is the result with them.
+
+### The hand copy, to be disclosed with every result
+
+* **Stored twice; only the second copy is used.** The first had no blank lines in its main text, so 5,786 words were one
+  paragraph, and card.select cuts whole paragraphs. The coach added the blank lines: 37 paragraphs. In matching form the
+  two copies are the same, character for character, so only blank lines changed.
+* **The paragraph breaks are the coach's, and the coach cut the cards.** `ld-103` is exactly two of those paragraphs, and
+  `ld-102` three but for 22 characters at its start. Whole-paragraph cutting can therefore match them almost exactly.
+* **At least two endnote numbers start the next paragraph** instead of ending the one before. That is 2 or 3 characters
+  each, and it is left as pasted.
 
 ## Proposal (2026-12-24)
 
@@ -190,7 +209,11 @@ recorded cuts, and card 6 is longer than any of them.
 * **C1: re-cut by the coach.** "I did re-cut it myself." The answer does not mention the check for names, so that half
   is still open. Card 8 is not imported until the coach confirms it, which the import command also asks.
 * **C2: yes.** The sentence may be removed. Q4 is still the PM's to rule.
-* **C3:** Q1 is A, so the paste block below asks for it.
+* **C1, the name check: yes**, at the import's prompt, for all six cards.
+* **C3: yes**, done: the whole PDF, with a blank line between paragraphs.
+* **C4 (open).** Is each of the six cards a kritik card? `card_types.json` has the session's proposal, `kritik` for all six,
+  with `confirmed` false. It is settled before any recording, because each report keeps the set's digest and the digest
+  covers the types.
 
 ### Two things found on the way
 
@@ -219,7 +242,7 @@ difference itself beside the verdict.
 
 | Node | Status | Notes |
 |---|---|---|
-| `kritik-guidance-tested-once-five-kritik-cards-are-in` | In progress | Tools and prompt built. Waits for the paste, the import and `v1-e09-t43` |
+| `kritik-guidance-tested-once-five-kritik-cards-are-in` | In progress | Tools, prompt and set built. Waits for C4 and `v1-e09-t43` |
 
 ## Acceptance criteria
 
@@ -227,9 +250,9 @@ difference itself beside the verdict.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the labeller's breaks | PASS on the tests and on cards 3 and 6; closes when those cards are committed | `pytest tests/golden` → 383 passed. The 31 committed cards: the same labels as before, 0 refused |
-| ac2: at least 5 kritik cards | NOT RUN | 6 imported, 4 labelled: `ld-101`, `ld-104`, `ld-105`, `ld-106`. `check --snapshots`: evidence reproduced 4 of 6. `ld-102` and `ld-103` need the second paste |
-| ac3: the kritik paragraph recorded and judged | NOT RUN | Needs ac2 |
+| ac1: the labeller's breaks | PASS | `pytest tests/golden` → 396 passed. Cards 3 and 6 are `ld-101` and `ld-104`, one passage each, with 11 and 22 breaks. The 31 committed cards: the same labels as before, 0 refused |
+| ac2: at least 5 kritik cards | PASS on the count; the types wait for C4 | 6 cards. `import_golden_card.py check --snapshots` on the set → snapshots verified 6 of 6, evidence reproduced 6 of 6, clean. On the main set → 31 of 31, clean. `label_golden_card.py --render-expected --check` → 6 compared, 0 differ |
+| ac3: the kritik paragraph recorded and judged | NOT RUN | Needs C4 and `v1-e09-t43`. Both versions reach the harness and stop only for missing recordings |
 
 ## Files changed
 
@@ -244,7 +267,10 @@ difference itself beside the verdict.
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 25 (8 for the kritik set, 5 for the importer, 7 for card.select 1.5.0, 5 for the committed folders) | 0 | about 3 |
+| 26 (9 for the kritik set, 5 for the importer, 7 for card.select 1.5.0, 5 for the committed folders) | 0 | about 3 |
+
+One over 25: seven are one parametrized comparison of card.select 1.5.0 with 1.4.0 and its kritik case, and five are
+the existing committed-folder checks run on the second folder.
 
 **Shown failing first.** The breaks, the hand copy and the importer: 10 failed, 67 passed, before the code was
 written. The import test then failed for a wrong reason, so it was run again on the old importer and failed at its
@@ -253,16 +279,18 @@ assertion. card.select 1.5.0 as a copy of 1.4.0: 1 failed, the kritik test, beca
 **Planted breaks: 13 run, 12 caught, 1 survived and was fixed.** The survivor let the structure check take a hand copy
 of any other link in the kritik set. An assertion was added, and the same break now fails.
 
+The committed set's own test was shown failing on two plants: the Suchman cards on two sides, and four cards.
+
 **A gap of my own, fixed.** The first version accepted a listed break in the **main** set as well, in both checks. The
 ruling is for the kritik set only. A test was added, shown failing, and both checks now refuse it.
 
 | Check | Result |
 |---|---|
-| `pytest tests/golden` | 383 passed before the import. With the cards in: 389 passed, 6 failed, all six because `ld-102` and `ld-103` have no saved page yet |
+| `pytest tests/golden`, with the six cards | 396 passed |
 | `test_card_type_guidance.py`, the model tests, and two evidence files | 1071 passed |
 | `ruff check scripts tests`, `pyright`, `lint-imports` | clean; 0 errors; 24 kept |
 | `lock_prompts.py --check`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | OK |
-| The affected set | NOT RUN yet: it runs once, when the cards are in |
+| The affected set | NOT RUN yet: it runs once, before the final report, after the sync with `v1-e09-t43` |
 
 ## Deviations from the spec
 
@@ -280,57 +308,9 @@ None beyond the paths the PM added.
 
 ## Operator follow-ups
 
-The import is done (`imported 6, refused 0`). The paste is to be done again, from step 3, on the file already saved: the
-main text needs its blank lines. Success is then a `"paragraph_count"` of roughly 30 or more.
-
-### Paste the Lancaster text
-
-1. Open this PDF in a browser, select all of it and copy:
-   `https://eprints.lancs.ac.uk/id/eprint/143765/1/Algorithmic_Warfare_preprint.pdf`
-2. Save the copy and open it:
-
-```sh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
-LC_ALL=en_US.UTF-8 pbpaste > ~/.debate-intelligence/t24-lancaster-manuscript.txt
-open -e ~/.debate-intelligence/t24-lancaster-manuscript.txt
-```
-
-3. Add one blank line between paragraphs, and save. **Include** everything from the title to the last reference, with
-   page numbers, headers and notes where they fall. **Leave out** nothing, and add nothing but blank lines: no notes, no
-   spelling fixes, no blank line inside a paragraph, even where it crosses a page. Do not look at the cards while doing it.
-4. Store it. `--i-have-lawful-access` is the coach's own statement that they may read this text and that it is this
-   article's. It takes a few seconds and fetches nothing.
-
-```sh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
-DEBATE_ENV=dev uv run --frozen debate-research fetch --paste ~/.debate-intelligence/t24-lancaster-manuscript.txt --source-url https://eprints.lancs.ac.uk/id/eprint/143765/1/Algorithmic_Warfare_preprint.pdf --title "Algorithmic Warfare and the Reinvention of Accuracy" --author "Lucy Suchman" --date 2020 --publication "Critical Studies on Security" --i-have-lawful-access --json > ~/.debate-intelligence/t17-kritik-fetches/card-04-05-hand-copy.json
-grep -oE '"(status|access_status|provenance_mode|paragraph_count|code)": *[^,}]*' ~/.debate-intelligence/t17-kritik-fetches/card-04-05-hand-copy.json
-```
-
-Success: `"status": "ok"`, `"access_status": "UNKNOWN"`, `"provenance_mode": "USER_SUPPLIED"`, and a
-`"paragraph_count"` close to the number of paragraphs in the PDF. A count of 1 or 2 means the blank lines were not saved.
-
-### Import the six cards
-
-It asks about each card by its ID: did the coach cut or re-cut it, and review it for names? Only `yes` imports it. In the
-order it asks:
-
-| ID | Card |
-|---|---|
-| `ld-a4b4f52cce` | Downey 2025 |
-| `ld-45c3b526b8` | Suchman 2020, the longer card |
-| `ld-2bfca28f6f` | Suchman 2020, the shorter card |
-| `ld-a24bf8cc61` | Renic and Schwarz 2023 |
-| `ld-11c4944ede` | Zimmer 2025 |
-| `ld-dc1c0909a4` | Butler 2001 |
-
-```sh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
-uv run --frozen python scripts/import_golden_card.py import --shortlist ~/.debate-intelligence/t24-kritik-shortlist --fixtures tests/fixtures/golden_cards_kritik --ids ld-a4b4f52cce ld-45c3b526b8 ld-2bfca28f6f ld-a24bf8cc61 ld-11c4944ede ld-dc1c0909a4
-```
-
-Success: `imported 6, refused 0`, with `cutter marks removed 1` on every line. The cards come from a copy of the coach's
-file made on 2026-12-24, `~/.debate-intelligence/t24-kritik-source`, so later edits to the original change nothing.
+* **Done:** the paste (`"paragraph_count": 37`) and the import (`imported 6, refused 0`).
+* **The coach:** C4, above.
+* **After `v1-e09-t43` merges:** the sync, then the recording blocks, each with a cost cap. The session writes them then.
 
 ## Follow-up work
 

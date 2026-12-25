@@ -1,0 +1,14 @@
+{
+  "format": "card-span-split/1",
+  "task": "v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in",
+  "ruled": "v1-e09-t17's Q8 A: the kritik set has its own split, by v1-e09-t03's rule",
+  "rule": "v1-e09-t03's rule, as in tests/evals/card_spans/split.json: cases are grouped by snapshot, so two cards from one article stay together; within each (event, source type) stratum the groups are sorted by sha256(\"v1-e09-t03-span-eval-harness/split/1:\" + the group's first case id), and the first floor(groups / 3 + 0.5) groups are held-out. The kritik guidance was drafted from these cards, so held-out here is still in-sample.",
+  "cases": {
+    "ld-101": "dev",
+    "ld-102": "held-out",
+    "ld-103": "held-out",
+    "ld-104": "dev",
+    "ld-105": "dev",
+    "ld-106": "dev"
+  }
+}

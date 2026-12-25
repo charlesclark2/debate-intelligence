@@ -1,0 +1,31 @@
+{
+  "format": "card-span-card-types/1",
+  "task": "v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in",
+  "rule": "The kritik set's own types, apart from tests/evals/card_spans/card_types.json: every card is a kritik, a criticism of the other side's assumptions. Proposed by the session from each card's tag and file; a type counts as the coach's only once its confirmed is true.",
+  "cases": {
+    "ld-101": {
+      "card_type": "kritik",
+      "confirmed": false
+    },
+    "ld-102": {
+      "card_type": "kritik",
+      "confirmed": false
+    },
+    "ld-103": {
+      "card_type": "kritik",
+      "confirmed": false
+    },
+    "ld-104": {
+      "card_type": "kritik",
+      "confirmed": false
+    },
+    "ld-105": {
+      "card_type": "kritik",
+      "confirmed": false
+    },
+    "ld-106": {
+      "card_type": "kritik",
+      "confirmed": false
+    }
+  }
+}

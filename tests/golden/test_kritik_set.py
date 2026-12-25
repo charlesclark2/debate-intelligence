@@ -246,6 +246,10 @@ def test_the_kritik_set_records_the_hand_copied_manuscript_and_no_other_hand_cop
     assert snaps.case_structure_problems(case, case_id, kritik=True) == []
     untouched = json.loads((world.fixtures / other / golden.CASE_NAME).read_text(encoding="utf-8"))
     assert "snapshot" not in untouched
+    elsewhere = {**case, "snapshot": {**case["snapshot"], "url": OTHER}}
+    assert "snapshot provenance_mode is not PUBLISHER_RETRIEVED" in snaps.case_structure_problems(
+        elsewhere, case_id, kritik=True
+    )
 
 
 def test_the_main_golden_set_still_refuses_the_hand_copy(

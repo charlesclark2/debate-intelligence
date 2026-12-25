@@ -382,33 +382,31 @@ def test_the_committed_thresholds_are_the_pms_ruling() -> None:
     assert dict(committed.max_drop) == {"selection_f1": 0.02, "underline_recall": 0.02}
     assert (committed.floors_split, committed.floors_aggregate) == ("all", "macro")
     assert {event: dict(values) for event, values in committed.floors.items()} == {
-        "Policy": {"selection_f1": 0.32, "underline_recall": 0.31},
-        "LD": {"selection_f1": 0.29, "underline_recall": 0.18},
-        "PF": {"selection_f1": 0.28, "underline_recall": 0.25},
+        "Policy": {"selection_f1": 0.61, "underline_recall": 0.36},
+        "LD": {"selection_f1": 0.66, "underline_recall": 0.31},
+        "PF": {"selection_f1": 0.41, "underline_recall": 0.27},
     }
 
 
-def test_the_committed_sonnet_baseline_meets_the_committed_floors_and_haiku_does_not() -> None:
+def test_prods_baseline_meets_the_committed_floors_and_a_recording_under_ld_s_does_not() -> None:
+    """On version 2 of the golden set. The other recording is card.select 1.4.0's third there: 0.596 on LD,
+    the spread the PM ruled no floor is lowered for (v1-e09-t48)."""
     committed = ce.parse_thresholds(
         (REPO_ROOT / "config" / "eval_thresholds.yaml").read_text(encoding="utf-8")
     )
-    sonnet = json.loads(
-        (
-            REPO_ROOT / REPORTS / "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json"
-        ).read_text()
-    )
-    haiku = json.loads(
-        (
-            REPO_ROOT
-            / REPORTS
-            / "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json"
-        ).read_text()
+    baseline, under_ld = (
+        json.loads((REPO_ROOT / REPORTS / f"{name}.json").read_text(encoding="utf-8"))
+        for name in (
+            "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__golden-2",
+            "card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6"
+            "__golden-2__sample-6",
+        )
     )
 
-    assert ce.compare(None, sonnet, committed).passed
-    against_haiku = ce.compare(sonnet, haiku, committed)
-    assert not against_haiku.passed
-    assert sum("floor" in problem for problem in against_haiku.problems) == 6
+    assert ce.compare(None, baseline, committed, golden_version=2).passed
+    (problem,) = ce.compare(None, under_ld, committed, golden_version=2).problems
+    assert "LD's selection_f1" in problem
+    assert "0.596" in problem
 
 
 @pytest.mark.parametrize(

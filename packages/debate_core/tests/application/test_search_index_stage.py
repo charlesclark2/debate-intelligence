@@ -806,15 +806,20 @@ def test_index_stage_reports_the_sqlite_bytes_and_bytes_per_document_of_every_bu
     assert report.counts.warnings == ()
 
 
+FIRST_SEARCH_LINE = (
+    "quota is already raised, so past this size the concern is how long the first search waits"
+)
+
+
 @pytest.mark.parametrize(
     ("sqlite_bytes", "gzip_bytes", "lines"),
     [
         (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING, ()),
-        (900_000_001, GZIP_BYTES_WARNING, ()),
+        (900_000_001, 411_339_470, ()),
         (1_700_000_001, GZIP_BYTES_WARNING, ()),
         (SQLITE_BYTES_WARNING + 1, GZIP_BYTES_WARNING, ("10,240 MB of ephemeral storage",)),
-        (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING + 1, ("revisit trigger",)),
-        (SQLITE_BYTES_WARNING + 1, GZIP_BYTES_WARNING + 1, ("ephemeral storage", "revisit trigger")),
+        (SQLITE_BYTES_WARNING, 800_000_001, (FIRST_SEARCH_LINE,)),
+        (SQLITE_BYTES_WARNING + 1, GZIP_BYTES_WARNING + 1, ("ephemeral storage", FIRST_SEARCH_LINE)),
     ],
 )
 def test_index_stage_warns_past_each_of_adr_0019s_lines(
@@ -823,8 +828,9 @@ def test_index_stage_warns_past_each_of_adr_0019s_lines(
     """Each line is of the two halves' bytes together: the card half holds a fifth of the SQLite bytes."""
     # The SQLite line moved from 900,000,000 to 1,700,000,000 by the PM's ruling of 2026-10-22 (v1-e39-t14),
     # and to 2,800,000,000 by the PM's ruling Q7 of 2026-12-21 and note on it (v1-e39-t35): format 5's bytes,
-    # with a season index held, against the 10,240 MB v1-e39-t37 gives the function.
-    assert (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING) == (2_800_000_000, 400_000_000)
+    # with a season index held, against the 10,240 MB v1-e39-t37 gives the function. The compressed line
+    # moved from 400,000,000 to 800,000,000 by the PM's note of 2026-11-05 on ADR-0019 (c) 8, once the
+    # bandwidth quota was raised (v1-e39-t36). 411,339,470 bytes is format 4's object: every run warned of it.
     world.refresh()
     newest = newest_local_index(world.out)
     assert newest is not None
@@ -849,6 +855,7 @@ def test_index_stage_warns_past_each_of_adr_0019s_lines(
     assert len(warnings) == len(lines)
     for warning, line in zip(warnings, lines, strict=True):
         assert "ADR-0019" in warning and line in warning
+    assert (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING) == (2_800_000_000, 800_000_000)
 
 
 # ------------------------------------------------------------------------------------------------

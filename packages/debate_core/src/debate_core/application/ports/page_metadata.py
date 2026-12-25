@@ -4,8 +4,9 @@
 library's parser, and reads nothing from a PDF. A :class:`PageMetadataReader` reads what that cannot:
 
 * a web page's publication date, as htmldate finds it in the page's elements;
-* a PDF's document information (`/Title`, `/Author`) and the dates its first page states and its
-  creation date.
+* a PDF's title and authors as its first page prints them, then its document information (`/Title`, and
+  `/Author` when the first page states that surname, `v1-e09-t41`), and the dates its first page states
+  and its creation date.
 
 Its candidates are heuristics, never verified.
 :class:`~debate_core.application.citation_service.CitationService` adds them after the page's own

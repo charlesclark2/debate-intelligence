@@ -98,6 +98,7 @@ def test_the_container_wires_these_integrations() -> None:
     # Since v1-e05-t23 the three model router factories import `claude_platform`, whose `real_routers`
     # builds Bedrock's factory too, in place of `bedrock`, so `bedrock` is no longer imported directly.
     assert wired_integrations() == (
+        "debate_core.integrations.cite_pages",
         "debate_core.integrations.claude_platform",
         "debate_core.integrations.cloudwatch_audit",
         "debate_core.integrations.cognito",
@@ -289,7 +290,7 @@ def test_the_check_exits_zero_and_reports_json_for_this_checkout(capsys: pytest.
     report = json.loads(capsys.readouterr().out)
     assert report["complete"] is True
     assert report["covered"] is True
-    assert len(report["imported"]) == len(report["wired"]) == 52
+    assert len(report["imported"]) == len(report["wired"]) == 53
 
 
 # ---------------------------------------------------------------------------------------------

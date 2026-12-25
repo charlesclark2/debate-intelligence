@@ -315,3 +315,60 @@ calls on those cards, which is where a 1.0.1 would start.
 
 That is about $0.0046 a card, repairs included, against the $0.004 estimated. Dev's day, with
 v1-e09-t17's Day 1 recorded first, stood at $3.70 of its $10 after both.
+
+## Cites from the page that states them (`v1-e09-t41`)
+
+This is the pipeline as of `2c1a298`. No model takes part in the figures below. What changed:
+
+* **An arXiv link**, in any form and on ar5iv too, takes its authors, title and date from the paper's
+  abstract page. The publication is `arXiv:<id>` and the date is the first submission's. A journal the
+  page names is not used, and no DOI is looked up. These fields can be verified.
+* **The `cXenseParse:author` tag** outranks a page's JSON-LD for the authors, below Crossref.
+* **A report PDF's first page** gives its title and its "By" line, above the file's properties. The
+  file's `/Author` counts only when page 1 states that surname. Months in capitals are read.
+* **A date in a reference list,** or one that says when a page was read, is no longer a date candidate.
+* **The model step** can no longer replace verified authors with the same people in another order, or pick
+  a candidate holding link text or a signed name. It can still correct, add and drop an author, and what
+  it chooses is still unverified.
+* **Printing:** "Last, First" is turned round, and more than ten authors print as the first plus "et al."
+
+### The golden cards
+
+The report is `tests/evals/baselines/cites/cites-from-the-page-that-states-them__all.json`, paired here
+against the deterministic arm.
+
+| Score, all 30 cards | Deterministic | This arm | Difference | 95% interval |
+|---|---|---|---|---|
+| cite score (mean of the five fields) | 0.672 | **0.678** | +0.007 | not computed |
+| cite score, each card's own | 0.691 | 0.698 | +0.007 | [+0.000, +0.020] |
+| title | 0.926 | 0.959 | +0.033 | [+0.000, +0.100] |
+| author, date, publication, quals | | | 0 | [0, 0] |
+
+No field falls, and every integrity count is 0. The golden cards hold no arXiv link, so little was expected
+to move. Two cards changed:
+
+* **pf-014:** its title goes from 0 to 1, read from the first page.
+* **ld-009:** it no longer names the file's maker as its author. The author is now missing, so its score
+  stays 0.
+
+The model arm stands at 0.749 until the operator records one new `cite.choose` answer. The other 29 cards
+replay from the answers already recorded. ld-009 does not, because its call no longer offers the file's maker.
+
+### The second set: arXiv papers and reports
+
+The golden cards cannot show this work, so a second set scores it: 13 pages behind one evening's cuts,
+picked because some of their cites were wrong. That makes it a test of these faults and not a sample of what
+`cut` meets. Its score is never added to the golden cards'.
+
+**Its sources are not in this repository.** The repository is public, and a list of what a team is reading
+tells its opponents something. The cases, the gold, the pages, the recorded answers and the reports are in
+one folder on the operator's Mac, and cases are known here by number. CI does not score the set. Without the
+folder a run stops and says what is missing.
+
+```sh
+uv run scripts/run_cite_eval.py --set arxiv-and-reports --arm today
+```
+
+**No score is final yet.** The coach has still to confirm the gold, and every run says how many of its cites
+are unconfirmed. The scores before and after this work go here once the gold is confirmed and the operator has
+recorded the model step for both.

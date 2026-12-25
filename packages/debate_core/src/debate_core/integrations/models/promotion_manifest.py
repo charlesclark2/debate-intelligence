@@ -23,6 +23,16 @@ promotion changes both in one pull request, and the prompt-promotion gate on pul
 compares that promotion's golden evaluation with main's (`scripts/compare_evals.py`,
 `docs/runbooks/prompt-promotion.md`).
 
+A class may pin a second version of a prompt for the cuts whose card type is known (`typed_prompts`,
+v1-e09-t34), beside the version every other cut runs, and `golden_evaluation.typed_report` then names the
+report that measures it::
+
+        typed_prompts:
+          card.select: 1.4.0
+
+Both keys are optional, so `format` stays 1. A build released before them refuses a manifest that holds one,
+naming the key, and reads one that holds neither as it always did.
+
 A prompt the prod routing file gives a route of its own (`prompt_routes`, v1-e09-t12) is recorded under the
 class that pins it, since that route and not the class's answers its calls and their repairs
 (v1-e09-t30)::
@@ -49,9 +59,11 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic_core import ErrorDetails
 
+from debate_core.application.card_selection import takes_card_type
 from debate_core.domain.base import NonEmptyText
 from debate_core.domain.model_contracts import Effort, ModelProvider, TaskClass
 from debate_core.domain.prompt_spec import PromptId, PromptVersion
+from debate_core.evidence.selection_contract import CARD_SELECT_PROMPT_ID
 from debate_core.integrations.models.errors import PromptRegistryError
 from debate_core.integrations.models.prompt_lock import PromptLock
 from debate_core.integrations.models.routing_policy import RoutingPolicy
@@ -83,6 +95,8 @@ class GoldenEvaluation(BaseModel):
     """The prompts the report is keyed by."""
     report: NonEmptyText
     """The committed replay report, relative to the repository root."""
+    typed_report: NonEmptyText | None = None
+    """The committed replay report of the class's `typed_prompts`, cut with each golden card's type."""
 
 
 class PromotedPromptRoute(BaseModel):
@@ -109,6 +123,8 @@ class PromotedClass(BaseModel):
     """The route's output cap, for the classes that generate text."""
     prompts: dict[PromptId, PromptVersion] = Field(default_factory=dict[str, str])
     """Each prompt a call site sends on this class, at the version it sends."""
+    typed_prompts: dict[PromptId, PromptVersion] = Field(default_factory=dict[str, str])
+    """The version of a pinned prompt a call whose card type is known sends in place of its `prompts` pin."""
     prompt_routes: dict[PromptId, PromotedPromptRoute] = Field(default_factory=dict[str, PromotedPromptRoute])
     """Each prompt of the class the prod routing file gives a route of its own, as it routes it."""
     golden_evaluation: GoldenEvaluation | None = None
@@ -181,10 +197,18 @@ class PromotionManifest:
         """The promoted version of `prompt_id`, or None when the manifest does not pin it."""
         return self.pins.get(prompt_id)
 
+    def typed_version_of(self, prompt_id: str) -> str | None:
+        """The promoted version of `prompt_id` for a known card type, or None when the manifest pins none."""
+        for promoted in self.classes.values():
+            if prompt_id in promoted.typed_prompts:
+                return promoted.typed_prompts[prompt_id]
+        return None
+
     def consistency_problems(self, *, lock: PromptLock, routing: RoutingPolicy) -> tuple[str, ...]:
         """Every way the manifest disagrees with the prompt lock and the prod routing file.
 
-        * Each pin is a released version in the lock, declared for the class it is pinned under.
+        * Each pin, typed or not, is a released version in the lock, declared for the class it is pinned
+          under. A typed pin's version reads a card type.
         * Each prompt the lock holds is pinned, so a call site's prompt is never left unpromoted.
         * The classes are exactly the ones `routing` routes, each with the model and `max_tokens` it
           routes them to.
@@ -193,7 +217,7 @@ class PromotionManifest:
         """
         problems: list[str] = []
         for task_class, promoted in sorted(self.classes.items()):
-            for prompt_id, version in sorted(promoted.prompts.items()):
+            for prompt_id, version in sorted((*promoted.prompts.items(), *promoted.typed_prompts.items())):
                 locked = lock.versions.get((prompt_id, version))
                 if locked is None:
                     problems.append(
@@ -205,6 +229,12 @@ class PromotionManifest:
                         f"{prompt_id} {version} is pinned under {task_class.value} but its lock entry "
                         f"declares {locked.task_class.value}"
                     )
+            problems.extend(
+                f"{prompt_id} {version} is pinned as typed under {task_class.value} but reads no card type"
+                for prompt_id, version in sorted(promoted.typed_prompts.items())
+                if (prompt_id, version) in lock.versions
+                and not (prompt_id == CARD_SELECT_PROMPT_ID and takes_card_type(version))
+            )
         locked_ids = {prompt_id for prompt_id, _ in lock.versions}
         for prompt_id in sorted(locked_ids - self.pins.keys()):
             problems.append(
@@ -263,7 +293,21 @@ class PromotionManifest:
                 f"{task_class.value} records a route of its own for {prompt_id}, which the class does not pin"
                 for prompt_id in sorted(promoted.prompt_routes.keys() - promoted.prompts.keys())
             )
+            problems.extend(
+                f"{task_class.value} pins a typed version of {prompt_id}, which the class does not pin"
+                for prompt_id in sorted(promoted.typed_prompts.keys() - promoted.prompts.keys())
+            )
             evaluation = promoted.golden_evaluation
+            typed_report = None if evaluation is None else evaluation.typed_report
+            if promoted.typed_prompts and typed_report is None:
+                problems.append(
+                    f"{task_class.value} pins a typed version and its golden_evaluation names no typed_report"
+                )
+            elif typed_report is not None and not promoted.typed_prompts:
+                problems.append(
+                    f"{task_class.value}'s golden_evaluation names a typed_report and the class pins no "
+                    "typed version"
+                )
             if evaluation is not None:
                 for prompt_id in evaluation.prompts:
                     if prompt_id not in promoted.prompts:

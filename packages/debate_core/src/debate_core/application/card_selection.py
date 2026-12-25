@@ -31,8 +31,8 @@ from pydantic import JsonValue
 from debate_core.application.errors import OutputProblem
 from debate_core.application.model_errors import ModelOutputError, ValidationPolicy
 from debate_core.application.snapshot_service import LoadedSnapshot
-from debate_core.application.structured_output import StructuredOutputGuard
-from debate_core.domain.model_contracts import ModelPrompt, TaskClass
+from debate_core.application.structured_output import PromptCatalog, StructuredOutputGuard
+from debate_core.domain.model_contracts import ModelPrompt, RenderedPrompt, TaskClass
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.labelled_markup_contract import LabelledMarkup
@@ -62,6 +62,7 @@ from debate_core.evidence.word_edges import snap_markup, snap_selection
 
 __all__ = [
     "CARD_MARKUP_VERSION",
+    "CARD_SELECT_TYPED_VERSION",
     "CARD_SELECT_VERSION",
     "CARD_TYPE_FROM_VERSION",
     "MARKUP_LABELS_FROM_VERSION",
@@ -74,8 +75,10 @@ __all__ = [
     "SELECTION_TASK_CLASS",
     "CardSelector",
     "MarkupOutcome",
+    "guided_card_types",
     "markup_sentence_rule",
     "markup_snap_and_merge_revision",
+    "offered_card_types",
     "snaps_selection",
     "takes_card_type",
 ]
@@ -83,6 +86,11 @@ __all__ = [
 CARD_SELECT_VERSION: Final = "1.1.0"
 """The version of `card.select` a selector runs unless it is built with another: the promoted one
 (`config/promoted.yaml`, v1-e09-t11)."""
+
+CARD_SELECT_TYPED_VERSION: Final[str | None] = None
+"""The promoted version of `card.select` a cut of a known type selects with, beside
+:data:`CARD_SELECT_VERSION`, or None: no typed version is promoted, and such a cut selects as any other
+(v1-e09-t34). It is `config/promoted.yaml`'s `typed_prompts` pin, and a test refuses either changed alone."""
 
 CARD_MARKUP_VERSION: Final = "1.1.0"
 """The version of `card.markup` a selector runs unless it is built with another: the promoted one
@@ -190,8 +198,9 @@ class CardSelector:
         markup_version: str = CARD_MARKUP_VERSION,
         typed_select_version: str | None = None,
     ) -> None:
-        """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one
-        whose type is (`v1-e09-t17`, the PM's ruling Q18 A). It must read the type: a version before
+        """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one of
+        a type it guides (`v1-e09-t17`, the PM's ruling Q18 A, and `v1-e09-t34`): :func:`guided_card_types`
+        says which those are. It must read the type: a version before
         :data:`CARD_TYPE_FROM_VERSION` raises `ValueError` here, before any call. So does a labelled
         `markup_version` bound to no sentence rule, or to one this build does not split by."""
         if typed_select_version is not None and not takes_card_type(typed_select_version):
@@ -206,6 +215,11 @@ class CardSelector:
         self._select_version = select_version
         self._markup_version = markup_version
         self._typed_select_version = typed_select_version
+        self._guided = (
+            frozenset[CardType]()
+            if typed_select_version is None
+            else guided_card_types(guard.prompts, typed_select_version)
+        )
 
     async def select(
         self, loaded: LoadedSnapshot, research_need: str, card_type: CardType | None = None
@@ -227,8 +241,8 @@ class CardSelector:
         asked about the joined and moved cut, and the card is cut at it.
 
         `card_type` is the type the card is cut for, as the debater or the coach gives it, never a
-        guess. With a type and a typed version set, the typed version selects; otherwise the select
-        version does, as before. The version selecting is sent the type when it reads one
+        guess. With a typed version set and a type it guides, the typed version selects; otherwise the
+        select version does, as before. The version selecting is sent the type when it reads one
         (:data:`CARD_TYPE_FROM_VERSION` on), null when None; a version that reads none is sent nothing,
         so with no typed version set a type is sent nowhere (Q18 A: unset sends no type).
         """
@@ -264,9 +278,10 @@ class CardSelector:
         )
 
     def _version_for(self, card_type: CardType | None) -> str:
-        """The card.select version that selects a card of `card_type`: the typed one for a known type,
-        when it is set; otherwise the select version."""
-        if card_type is not None and self._typed_select_version is not None:
+        """The card.select version that selects a card of `card_type`: the typed one for a type it guides,
+        when it is set; otherwise the select version. A type it reads and has no paragraph for would be
+        sent the untyped text under a version no golden card measured for it (v1-e09-t34, ruling 6)."""
+        if self._typed_select_version is not None and card_type in self._guided:
             return self._typed_select_version
         return self._select_version
 
@@ -443,6 +458,35 @@ class CardSelector:
 
 def _version_key(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in version.split("."))
+
+
+def guided_card_types(prompts: PromptCatalog, version: str) -> frozenset[CardType]:
+    """The card types `card.select` at `version` has guidance for: those whose rendered text differs from
+    the text sent with no type. Read from the prompt itself, so a version that adds a type's paragraph needs
+    no list changed (v1-e09-t34, the PM's ruling 5)."""
+    if not takes_card_type(version):
+        return frozenset()
+
+    def text(card_type: CardType | None) -> RenderedPrompt:
+        variables: dict[str, JsonValue] = {
+            "research_need": "need",
+            "numbered_snapshot": "[P1] text",
+            "card_type": None if card_type is None else card_type.value,
+        }
+        return prompts.render(
+            ModelPrompt(prompt_id=CARD_SELECT_PROMPT_ID, prompt_version=version, variables=variables)
+        )
+
+    untyped = text(None)
+    return frozenset(card_type for card_type in CardType if text(card_type) != untyped)
+
+
+def offered_card_types(prompts: PromptCatalog) -> frozenset[CardType]:
+    """The card types a web cut may be asked for: those the promoted typed version guides, or none while no
+    typed version is promoted. The page that offers them and the worker that cuts them both ask this
+    (v1-e09-t34, v1-e42-t04)."""
+    version = CARD_SELECT_TYPED_VERSION
+    return frozenset() if version is None else guided_card_types(prompts, version)
 
 
 def takes_card_type(select_version: str) -> bool:

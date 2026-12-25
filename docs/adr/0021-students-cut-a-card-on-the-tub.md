@@ -336,13 +336,19 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
 2. **Why dev does not use dev's routes.** Dev's `card.select` runs on Anthropic's own API, with Sonnet 5.5.
    Using it would put a second provider's key in AWS and send a sentence outside the retention setting in
    (5). It would also make the dev journey test something students will not get.
-3. **The card type.** Prod refuses the typed prompt (`card.select` 1.4.0) today, so a type chosen there
-   would do nothing. The page therefore shows the type picker **only where a typed prompt is configured**,
-   which at first is nowhere. The types it will offer are uniqueness, link, internal link, impact and
-   answers. Kritik waits for `v1-e09-t24`.
-4. **How types reach students.** [`v1-e09-t30`](../../plan_specs/v1/e09-v1-quality-pilot/t30-promotion-gate-matches-a-hybrid-report.yaml)
-   lets the promotion gate accept dev's mix of models. A promotion then changes prod's routing file, and the
-   web follows it. **If that route is on Anthropic's own API, the web must not follow until** the coach
+3. **The card type** (amended by `v1-e09-t34`, the PM's rulings of 2026-12-24). A version of `card.select`
+   that reads the card's type is pinned beside the untyped one, under `typed_prompts` in
+   `config/promoted.yaml`. **None is pinned today,** so a type chosen would do nothing, and the page shows no
+   type picker. One function in `debate_core`, `offered_card_types`, says which types may be offered. The page
+   asks it before it shows the picker, and the worker asks it before it cuts. It reads them from the pinned
+   version's own text: for `card.select` 1.4.0 they are uniqueness, link, internal link, impact and answers.
+   Kritik joins when a version with a kritik paragraph is pinned (`v1-e09-t24`), with nothing changed here.
+   Until then a kritik card is cut with the untyped version.
+4. **How types reach students.** A promotion pins the typed version, with a report of its own that passes the
+   gate ([the runbook](../runbooks/prompt-promotion.md#promoting-a-typed-cardselect-version)). The worker and the
+   page follow the pin when each is next deployed. **The worker goes first,** because it refuses a type it does
+   not offer. The tub's image also has to hold `prompts/` before the page can ask which types to offer
+   (`v1-e42-t04`). A promotion that changes prod's routing file reaches the web the same way. **If that route is on Anthropic's own API, the web must not follow until** the coach
    approves another policy version and the key has a home in AWS. The worker refuses a route whose
    provider is not Bedrock, so a promotion cannot make that change by accident.
 5. **Added 2026-12-24 (rulings on `v1-e09-t35`): web cutting stays on Bedrock.** Before the coach's command line may move

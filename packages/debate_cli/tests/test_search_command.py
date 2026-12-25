@@ -2397,8 +2397,6 @@ def test_auto_cut_writes_three_verified_cards_under_one_block_heading_and_a_matc
         ("politics-da", "link", "link"),
         ("politics-da", "uq", "uniqueness"),
         ("politics-da", "answers", "answers"),
-        ("cap-k", "link", "kritik"),
-        ("cap-k", "alternative", "kritik"),
     ],
 )
 def test_auto_cut_selects_each_card_with_the_typed_version_given_its_card_type(
@@ -2418,8 +2416,11 @@ def test_auto_cut_selects_each_card_with_the_typed_version_given_its_card_type(
     )
 
 
-@pytest.mark.parametrize(("argument", "need"), [("theory", "interpretation"), ("util", "framework-good")])
-def test_auto_cut_for_a_need_that_is_no_card_type_selects_as_it_did_with_no_card_type(
+@pytest.mark.parametrize(
+    ("argument", "need"),
+    [("theory", "interpretation"), ("util", "framework-good"), ("cap-k", "link"), ("cap-k", "alternative")],
+)
+def test_auto_cut_for_a_need_that_is_no_guided_card_type_selects_as_it_did_with_no_card_type(
     cutting: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argument: str, need: str
 ) -> None:
     monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_TYPED_VERSION", "1.4.0")

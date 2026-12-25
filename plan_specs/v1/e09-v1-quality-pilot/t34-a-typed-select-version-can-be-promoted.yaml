@@ -46,6 +46,9 @@ spec:
       - packages/debate_core/tests
       - debate_cli
       - packages/debate_cli/tests
+      # PM ruling 8, 2026-12-24: the cut worker's wiring of the typed pin, and its tests.
+      - debate_workers
+      - packages/debate_workers/tests
       - scripts
       - tests/scripts
       - tests/evals
@@ -94,7 +97,7 @@ spec:
       description: >-
         ADR-0021 (7) and the prompt-promotion runbook say how a typed version is promoted.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

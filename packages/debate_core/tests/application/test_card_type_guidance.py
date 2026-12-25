@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
@@ -23,10 +24,12 @@ from typing import Final
 import pytest
 from pydantic import JsonValue
 
+from debate_core.application import card_selection
 from debate_core.application.card_selection import (
     CARD_TYPE_FROM_VERSION,
     SELECTION_TASK_CLASS,
     CardSelector,
+    offered_card_types,
     takes_card_type,
 )
 from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
@@ -260,7 +263,7 @@ def _typed_selector(
     )
 
 
-@pytest.mark.parametrize("card_type", list(CardType))
+@pytest.mark.parametrize("card_type", TESTED)
 async def test_a_typed_cut_selects_with_the_typed_version_and_sends_it_the_card_type(
     registry: PromptRegistry, loaded: LoadedSnapshot, card_type: CardType
 ) -> None:
@@ -273,6 +276,42 @@ async def test_a_typed_cut_selects_with_the_typed_version_and_sends_it_the_card_
     [request] = router.calls
     assert request.prompt.prompt_version == GUIDED
     assert request.prompt.variables["card_type"] == card_type.value
+
+
+async def test_a_kritik_cut_selects_with_the_untyped_version_until_the_typed_one_guides_kritik(
+    registry: PromptRegistry, loaded: LoadedSnapshot, tmp_path: Path
+) -> None:
+    """The PM's rulings 5 and 6 on v1-e09-t34: which types a version guides is read from its own text, so a
+    later version with a kritik paragraph selects a kritik card with nothing changed here."""
+    router = ScriptedModelRouter([SELECTION])
+    await _typed_selector(router, registry, UNGUIDED, GUIDED).select(loaded, NEED, CardType.KRITIK)
+    [request] = router.calls
+    assert request.prompt.prompt_version == UNGUIDED
+    assert set(request.prompt.variables) == {"research_need", "numbered_snapshot"}
+
+    later = (PROMPTS / "card" / "select@1.4.0.md").read_text(encoding="utf-8")
+    later = later.replace("version: 1.4.0", "version: 9.0.0").replace(
+        '"answers") -%}', '"answers", "kritik") -%}'
+    )
+    (tmp_path / "select@9.0.0.md").write_text(later, encoding="utf-8")
+    shutil.copy(PROMPTS / "card" / "select@1.2.0.md", tmp_path)
+    shutil.copytree(PROMPTS / "model", tmp_path / "model")
+    router = ScriptedModelRouter([SELECTION])
+    await _typed_selector(router, PromptRegistry.load(tmp_path), UNGUIDED, "9.0.0").select(
+        loaded, NEED, CardType.KRITIK
+    )
+    [request] = router.calls
+    assert request.prompt.prompt_version == "9.0.0"
+
+
+def test_the_types_on_offer_are_the_promoted_typed_version_s_guided_ones_and_none_without_one(
+    registry: PromptRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert offered_card_types(registry) == frozenset(), "no typed version is promoted"
+
+    monkeypatch.setattr(card_selection, "CARD_SELECT_TYPED_VERSION", GUIDED)
+
+    assert offered_card_types(registry) == frozenset(TESTED)
 
 
 async def test_an_untyped_cut_selects_with_the_version_it_uses_today_unchanged_when_a_typed_one_is_set(

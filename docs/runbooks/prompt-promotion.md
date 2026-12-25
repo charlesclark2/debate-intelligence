@@ -22,6 +22,8 @@ The file has one entry for every class that `config/model_routing.prod.yaml` rou
 
 * its model and `max_tokens`, which must equal the prod routing file's;
 * each prompt version that a call site sends on it;
+* `typed_prompts`, when a second `card.select` version is pinned for the cuts whose card type is known
+  (v1-e09-t34). No entry has it today, so prod cuts every card with the one version;
 * `prompt_routes`, when prod gives one of those prompts a route of its own (v1-e09-t30). No entry has it
   today, because prod gives no prompt one.
 
@@ -57,6 +59,9 @@ that measures the promoted state.
 * **Giving a prompt a route of its own in prod** is the prod routing file's `prompt_routes` plus the
   manifest's, in one pull request. For a card prompt it also names a report recorded on that route
   ([below](#promoting-a-card-prompt-route)).
+
+* **Pinning a typed version** is `typed_prompts`, `golden_evaluation.typed_report` and the constant
+  `CARD_SELECT_TYPED_VERSION`, in one pull request ([below](#promoting-a-typed-cardselect-version)).
 
 ## Making the candidate's report
 
@@ -187,6 +192,11 @@ On every pull request into `main`, and on a dispatch of any branch:
    first-party Claude API never matches a Bedrock route. A prompt route for any other prompt is gated by name
    only here, and `test_promotion_manifest.py` holds it to the manifest.
 
+8. **A typed `card.select` version** (v1-e09-t34). When the head or main pins one, the summary's first line
+   names both pins, and card selection has two parts: **Cuts with no type** and **Cuts with a type**. Each has
+   its own report, baseline and verdict, and **both must pass**. With no typed pin on either side, nothing in the
+   check differs from steps 1 to 7.
+
 ### Promoting a card prompt route
 
 **Which provider** ([ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md), 2026-12-24):
@@ -234,6 +244,70 @@ provider, key or policy, and they reach the command line and web cutting togethe
 cards, where the coach underlined 0.35 of the same cuts and calls about half of a card usual. More underlining raises
 recall, which the gate checks, and no gate rule checks the amount. A pass alone does not show better underlining.
 
+## Promoting a typed card.select version
+
+A version of `card.select` from 1.4.0 on reads the card's type. It can be pinned beside the untyped version, and
+then cuts the cards whose type is known: `cut --type`, `search --auto-cut` for a need that names a type, and a
+web cut with a type chosen. Every other cut keeps the untyped pin. So does a cut of a type the version has no
+paragraph for, which for 1.4.0 is **kritik**.
+
+**What has to happen first.** `main`'s baseline is on version 1 of the golden set, and the set is at version 2.
+The check never compares the two, so today it refuses a typed pin. In this order:
+
+1. The baseline moves to version 2, in a baseline-only promotion
+   ([below](#moving-the-baseline-to-a-new-golden-set)). No typed pin may be on `dev` when that promotion is
+   made: a typed pin is a card change, and a baseline-only promotion carries none.
+2. Floors for version 2, with the PM's ruling, are on `main`. They can travel in the same promotion.
+3. No newer version of the golden set lands on `dev` before the typed pin has reached `main`. A new version needs
+   both baselines made again.
+
+**Then the typed report.** It is recorded on prod's routing file and at the pinned `card.markup`, and the harness
+gives each golden card its type. The recording calls the model. Nobody has recorded 1.4.0 on prod's model: expect
+about $2, which is what 1.1.0 cost there for the same 30 cards.
+
+```zsh
+uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 1.1.0 --model-mode record --max-cost 4 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
+```
+
+The replay makes no calls, and writes the report to commit:
+
+```zsh
+uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 1.1.0 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
+```
+
+**Then one pull request into `dev`** with three things: the two keys below, `CARD_SELECT_TYPED_VERSION` in
+`debate_core.application.card_selection`, and the report. A test refuses the pin or the constant alone, and the
+manifest refuses a typed pin with no report.
+
+```yaml
+  complex_reasoning:
+    typed_prompts:
+      card.select: 1.4.0
+    golden_evaluation:
+      typed_report: tests/evals/baselines/card_spans/<the typed report>.json
+```
+
+Merging it into `dev` makes the next web deploy in `dev` offer types too. Deploy the cut worker before the tub: a
+worker without the pin refuses a job that names a type.
+
+**What each report is compared with.** Both reports are always on the head's golden set, and main's thresholds
+apply to each alone.
+
+| What changed since main | Cuts with no type | Cuts with a type |
+|---|---|---|
+| A first typed pin | Matched, not compared | Compared with main's **untyped** report |
+| The typed version only | Matched, not compared | Compared with main's typed report |
+| The untyped version only | Compared with main's untyped report | Matched, not compared |
+| `card.markup`, the repair prompt or a route | New report, compared | New report, compared |
+| The typed pin is taken out | As before | No evidence needed |
+| A new version of the golden set | Both baselines move together, in a baseline-only promotion | The same |
+
+* **A type with no golden card is not measured.** The summary counts the golden set's cases by type. Kritik has none.
+* **An untyped pin on 1.4.0 or later** needs a report cut with no types, because an untyped cut sends that version
+  other text. Add `--no-card-types` to both commands; the report is named `<name>__no-types`.
+* **Prod still refuses `models.card_select_typed_version`.** That setting is dev's trial, and there it goes before
+  the pin.
+
 ## Moving the baseline to a new golden set
 
 **A card promotion first needs this.** `main`'s baseline was scored on version 1 of the golden set, and the set is at
@@ -251,7 +325,8 @@ ones the tool now asks.
 
 1. **The operator records what `main` runs,** on `main`'s pins and prod's routing file, into a new cassettes root,
    on any day. The commands below are for the state pinned today; check the versions against
-   `config/promoted.yaml` first.
+   `config/promoted.yaml` first. Use a checkout that has v1-e09-t43. It joins a selection's passages into one, which
+   changes what `card.markup` is asked, so a baseline recorded without it would not replay.
 
 ```zsh
 uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.1.0 --markup-version 1.1.0 --model-mode record --max-cost 3 --cassettes ~/.debate-intelligence/prod-baseline-golden-2/cassettes
@@ -271,7 +346,8 @@ uv run scripts/run_card_span_eval.py --split all --routing-file config/model_rou
    * the report is on the head's current golden set and split, and covers every card once;
    * it matches `main`'s pins, repair prompt and routes exactly, the provider, inference profile, region and effort
      included;
-   * no card is missing, refused or unsupported.
+   * no card is missing, refused or unsupported;
+   * once a typed version is pinned, all of this holds for the typed report too.
 
    The summary says the baseline moved, from which report to which.
 4. **The next promotion can change a card,** compared on version 2 on both sides.
@@ -308,7 +384,7 @@ carries it, because the check reads main's thresholds.
 
 A promotion whose diff from `main` changes the thresholds **and** a card prompt or
 `complex_reasoning`'s model (a card prompt's own prod route included) fails unless the pull request carries the label **`coach-approved`**.
-"A card prompt" means a card pin, or any file under `prompts/card/`.
+"A card prompt" means a card pin, typed or not, or any file under `prompts/card/`.
 
 * **Only Charlie applies `coach-approved`**, after the coach has agreed to the threshold change. The
   check re-runs when the label is added or removed.

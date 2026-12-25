@@ -107,6 +107,31 @@ def test_a_version_that_reads_no_type_is_given_none(tmp_path: Path, monkeypatch:
     assert seen == {LD_CARD.need: None, PF_CARD.need: None}
 
 
+def test_a_guided_version_is_cut_with_no_type_when_told_to_and_its_report_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What the promotion gate asks of an untyped pin on a version that reads types (v1-e09-t34): the text an
+    untyped cut sends, in a report of its own beside the typed one, which it does not write over."""
+    world = _world(tmp_path)
+    assert harness.main(world.cli_arguments(*_options(GUIDED))) == 0
+    typed = world.reports / f"{GUIDED_STEM}.json"
+    typed_bytes = typed.read_bytes()
+    root = record_versions(dataclasses.replace(world, card_types={}), tmp_path / "no-types", GUIDED)
+    seen = _spy_on_selection(monkeypatch)
+
+    options = ("--cassettes", str(root), "--no-card-types")
+    assert harness.main(world.cli_arguments(*_options(GUIDED, *options))) == 0
+
+    assert seen == {LD_CARD.need: None, PF_CARD.need: None}
+    untyped = world.reports / f"{GUIDED_STEM}__no-types.json"
+    assert json.loads(untyped.read_text(encoding="utf-8"))["run"]["card_types"] == "none"
+    assert "card_types" not in json.loads(typed_bytes)["run"]
+    assert typed.read_bytes() == typed_bytes
+    as_recorded = ("--as-recorded", str(untyped), "--cassettes", str(root))
+    assert harness.main(world.cli_arguments(*as_recorded)) == 0
+    assert harness.main(world.cli_arguments(*_options(UNGUIDED, "--no-card-types"))) == 2
+
+
 def test_a_guided_run_replays_only_the_type_it_was_recorded_with(tmp_path: Path) -> None:
     """The type is part of the call: cassettes recorded with the coach's types do not answer others."""
     world = _world(tmp_path)

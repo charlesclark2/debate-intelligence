@@ -660,9 +660,18 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-24
 
-**Notes:**
+**Notes:** Accepted as complete. The report, the code and the tests were read on the branch, and the main figures were recalculated from the committed reports.
+
+* **Q1, yes:** dev stays on card.markup 2.0.0 with Sonnet 4.6. No arm meets conditions 1 to 5 on dev.
+* **Q2, A:** the next PM batch files a small P2 task that tests stretching each phrase Sonnet 5.6 underlines to its whole sentence. Its rule is fixed before any held-out run. The lead was found on these same dev cards, so dev figures cannot confirm it.
+* **B is a separate lead, not dropped:** the PM files the cut on longer cards as its own task.
+* **Q3, yes:** the Goal is Succeeded. ac3 sends the figures to the PM when no arm passes on dev.
+* **Checked:** precision, recall, F1, share, cards over three quarters, and repaired and refused counts match the committed reports for 2.0.0 and all three arms, and so does the split by length. The rule was committed before the prompt and has not changed since. No config file changed, `config/promoted.yaml` included. Nothing private was found in the diff.
+* **Corrected before this review:** 2.0.0's dev share (0.574, not 0.567) and its sentence figures had counted a refused cut as zero (`7220c63`, `f78a176`). No condition or conclusion changed.
+* **Not checked:** the intervals, the $4.47, the over-limit and cut-off counts, the answer times, the sentence-level figures other than the share outside the cut, and the stretching lead's figures. They need the saved answers or the harness. No test was run for this review.
+* **Before the merge:** the sync waits until dev stops moving after the promotion. The pull request must not merge until the promotion is done, and its `ci` must be green.

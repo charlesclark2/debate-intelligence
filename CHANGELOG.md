@@ -17,6 +17,19 @@ of them. The release workflow (`.github/workflows/release.yml`) publishes the se
 Release's notes, so its links are full addresses at the tag. It refuses a tag whose section is missing
 or says "Not yet released", leaves an epic out, or calls an epic complete before it is.
 
+## v1.2.0: Not yet released
+
+The PM writes the rest of this section before its tag is cut.
+
+### Known limits
+
+* **Cards cut with `v1.1.0` can have text missing from the middle.** NSDA and WDCA rules do not allow that,
+  so do not read one in a round before checking it. From this release a cut keeps everything between its first
+  and last words, and `verify` warns about an older card that does not.
+* **A production cut can come out much longer than the argument needs.** Production still chooses passages with
+  an older prompt (`card.select` 1.1.0), which often picks several, and everything between them is now kept.
+  Shorten such a card from either end, never from the middle.
+
 ## v1.1.0: The first build to install
 
 The first stable build with files to install (`v1.0.0` was a tag alone). It is for the coach's Mac, and

@@ -26,6 +26,13 @@ a job did not spend, so every cut would count at $0.75.
 **That build must also have `v1-e09-t43`,** which joins a cut's passages. An older image can leave text out
 between a card's first and last words, which NSDA and WDCA rules do not allow.
 
+**Before a student gets cutting in either environment, and before it is turned on in prod, the worker must also
+select with a `card.select` version newer than 1.1.0** (the PM's rulings of 2026-12-25). Many 1.1.0 cuts come out
+far too long to use, and
+[`v1-e42-t11`](../../plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml)
+brings the newer version. Until then the coach alone may turn cutting on in dev to try it, on a build that has
+`v1-e09-t43`, with nobody in the `card-cutting` group. Those cards are a check, not cards to use. Turn it off after.
+
 ## What this builds
 
 | | dev | prod |
@@ -582,4 +589,19 @@ Each environment's outcome goes here, with no key and no account id: the date, t
 and who read them, both applies' last lines, the key check's versions, the image's digest, the read-back's
 answer, the settings' six lines, and the count of `ok` lines.
 
-Nothing is applied yet in either environment.
+**Dev, 2026-12-24.** The PM read both plans before their applies.
+
+| What | Outcome |
+|---|---|
+| First plan and apply, without the function | 17 to add, 3 to change, 0 to destroy; applied the same |
+| Image | Built and pushed from `d17cd2cc`, digest `sha256:633c5946a51e625c77757c5955e094a7da1b3fb8be9c5e6f8ad3f6da82399b83` |
+| Second plan and apply, the function | 2 to add; `2 added, 0 changed, 0 destroyed` |
+| Read-back | `{"outcome": "not-claimed"}`: the worker starts, and claimed nothing |
+| The settings' six lines | All as expected |
+| The roles | 14 `ok` lines of 14 |
+| The provider keys | Not stored: both parameters still hold Terraform's placeholder. The worker runs without them |
+
+This image holds `v1-e42-t03`, so it settles its jobs and reads the switch. It does not hold
+`v1-e09-t43`, so it is deployed again before cutting is ever turned on.
+
+**Prod:** nothing is applied yet. It follows the promotion.

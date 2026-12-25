@@ -310,6 +310,7 @@ spec:
       dependsOn:
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
       - t33
+      - t35
       - t38
       - t07
       - t08

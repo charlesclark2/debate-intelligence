@@ -1,0 +1,123 @@
+# TASK v1-e42-t12-web-cutting-has-its-own-routing-file-and-pins - Web cutting has its own routing file and prompt pins, so the coach's command line can move without it
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t12-web-cutting-has-its-own-routing-file-and-pins
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "Web cutting has its own routing file and prompt pins, so the coach's command line can move without it"
+spec:
+  # Filed by the PM, 2026-12-25, from v1-e09-t35's report, "Tasks for the PM to file", with the PM's
+  # rulings of that day. It is in E42 because it changes v1-e42-t08's work, and an E09 task may not
+  # depend on a later release's.
+  description: >-
+    config/model_routing.prod.yaml and config/promoted.yaml serve both the coach's command line
+    in prod and the cut worker. The worker refuses to start when any route in its file leaves
+    Bedrock, so moving the command line's card.select to the Claude API would stop web cutting
+    (ADR-0023, 4). Give the web its own routing file, config/model_routing.web.yaml for example,
+    named by config/cut_worker.toml and by routing_file in both environments' tub_cut.tf, and
+    its own pins for card.select (typed and untyped, after v1-e09-t34) and card.markup. Both
+    begin equal to prod's, so nothing a student gets changes. The promotion gate checks two
+    states, the command line's and the web's, each against its own report, and its summary shows
+    both. While the two states are equal, one report serves both. Proposal first, before code:
+    where the web's pins live, what ties each to its constant, and how the gate names the two
+    reports. The PM rules. v1-e09-t47 comes first, since both change scripts/compare_evals.py.
+    The worker still refuses any provider but Bedrock. The new file is bundled with the wheel
+    and in the worker's image, and it is among the files bedrock_access validates. Correct
+    ADR-0021 (7) 1 and 4, docs/runbooks/prompt-promotion.md and docs/runbooks/cut-worker.md.
+    (Blocked, 2026-12-24, the PM's ruling on v1-e09-t35.) Blocked until a route of the command
+    line is about to move: a card candidate off Bedrock has passed the gate's comparison.
+  priority: 3
+  constraints:
+    packages:
+      - config
+      - debate_core.application
+      - debate_core.integrations.models
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - scripts
+      - tests/scripts
+      - infrastructure/envs
+      - docs/adr
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A change of model, prompt version or threshold"
+      - "A Terraform plan or apply by a session"
+      - "A web route on any provider but Bedrock"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t34-a-typed-select-version-can-be-promoted
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t08-the-cut-worker-in-aws
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        With a prompt route off Bedrock in prod's file and none in the web's, the worker
+        starts and cuts with the web's pins, by a test shown failing first.
+    - id: ac2
+      description: >-
+        The worker refuses the web's file when any route in it leaves Bedrock, by a test
+        shown failing first.
+    - id: ac3
+      description: >-
+        The gate fails when either state has no matching report or its report fails, and
+        passes with one report while the states are equal, by tests shown failing first.
+    - id: ac4
+      description: >-
+        The worker's model grant is read from the web's file and is the same as before, by
+        the module's tests and the operator's plan in each environment.
+status:
+  phase: Blocked
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t12-web-cutting-has-its-own-routing-file-and-pins-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The web gets its own routing file and prompt pins, equal to prod's at first, and the
+    promotion gate checks both states.
+  goalRef:
+    name: v1-e42-t12-web-cutting-has-its-own-routing-file-and-pins
+  graph:
+    nodes:
+      - id: web-cutting-has-its-own-routing-file-an
+        kind: Task
+        name: Web's own routes and pins
+        description: >-
+          The web gets its own routing file and prompt pins, equal to prod's at first, and
+          the promotion gate checks both states.
+        estimatedEffort: 8h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Web's own routes and pins checks pass
+            command: uv
+            args: [run, pytest, packages/debate_workers/tests, tests/scripts/test_compare_evals.py]
+status:
+  phase: Pending

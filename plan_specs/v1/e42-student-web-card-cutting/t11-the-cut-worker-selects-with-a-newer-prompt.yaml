@@ -1,0 +1,133 @@
+# TASK v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt - The cut worker refuses card.select 1.1.0 and runs the newer version in dev and prod
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The cut worker refuses card.select 1.1.0 and runs the newer version in dev and prod"
+spec:
+  # Filed by the PM, 2026-12-25, from v1-e09-t43's review and the PM's rulings of that day: no
+  # student gets web cutting, in dev or prod, and it stays off in prod, while the worker selects
+  # with card.select 1.1.0. v1-e09-t49 releases, measures and pins the newer version. This is what
+  # is left for the worker.
+  description: >-
+    The worker runs prod's routes and prompts in dev and in prod (ADR-0021 (7)), which is
+    card.select 1.1.0 on Sonnet 4.6 until v1-e09-t49 moves the pins. 1.1.0 often answers with
+    several passages, and since v1-e09-t43 the tool keeps everything between them, so a student
+    could get a card far too long to use. No cap refuses a long card. The coach alone may try
+    web cutting in dev before this task is done, on a build that has v1-e09-t43, as a check and
+    not for cards to use. If v1-e09-t49 pins nothing, this task waits and comes back to the PM.
+    Prod needs two promotions first, v1-e09-t48's baseline and then v1-e09-t49's pins, and
+    school resumes in the second week of January 2027. If the baseline is not on main by Monday
+    2027-01-04, the PM looks again at a faster route, a setting of the worker's own, which would
+    change ADR-0021 (7) and need the coach's yes. It is not part of this task until then.
+    **The worker refuses 1.1.0.** It does not start when the version it would select with is
+    1.1.0 or older, and says why, so an old pin or an old build cannot bring the long cards
+    back.
+    **The budget of $0.75 a cut.** v1-e09-t49's report gives the dearest card's cost with 1.1.1
+    and card.markup 2.0.0. The session shows that a cut, its search and its repairs included,
+    still stays inside the $0.75, and names any golden card that would not. If one would not,
+    the PM rules; the budget is not raised here.
+    **The deploys.** Dev's worker first, then prod's after the promotion that carries the pins.
+    Each must be a build that has v1-e42-t03, v1-e09-t43, v1-e09-t49's pins and this task. The
+    runbook's check of the deployed commit says so and shows how to read the version the worker
+    selects with, and v1-e42-t04's flag on `tub cutting on` confirms that check. When both
+    environments are done, the condition in v1-e42-t04, the runbook and ADR-0021 is marked as
+    met, with the date.
+    **A typed version for the worker: a question, not a build.** The session's report says
+    whether one is worth adding, now or later, and what it would need recorded, and the PM
+    rules. On the saved 1.4.0 answers nothing needed joining, but every one was given a card
+    type, on Sonnet 5.5 or newer, through Anthropic's own API. The worker may call Bedrock
+    alone, and a student may give no type, when 1.4.0 reads as 1.2.0 does and still allows
+    several passages. A type is never guessed. The first pull request that pins a typed version
+    also rewords the two texts in settings.py that say prod selects with one version "whatever
+    the card's type", and v1-e09-t47 comes before any pin that guides kritik.
+  priority: 2
+  constraints:
+    packages:
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/adr
+      - docs/runbooks
+    forbidden:
+      - "A recording, or a prompt version, pin or route changed"
+      - "A cap that refuses or shortens a long card"
+      - "The budget of $0.75 a cut raised"
+      - "A card type guessed by the model"
+      - "A provider other than Bedrock called by the worker"
+      - "A live model call, a deploy or a Terraform apply by a session"
+      - "Web cutting turned on in prod, or given to a student in either environment"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t08-the-cut-worker-in-aws
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The worker refuses to start with card.select 1.1.0 or older and starts with the
+        pinned newer version, by tests shown failing first.
+    - id: ac2
+      description: >-
+        The report shows, from v1-e09-t49's costs, that a cut stays inside the worker's
+        budget of $0.75, or names what would not and stops for the PM.
+    - id: ac3
+      description: >-
+        Dev's worker is deployed from a build that has v1-e42-t03, v1-e09-t43, v1-e09-t49's
+        pins and this task, and the runbook's check shows the version it selects with; then
+        prod's worker is deployed and checked the same way, after a promotion (operator). No
+        student has web cutting before both are done.
+    - id: ac4
+      description: >-
+        The report answers the question of a typed version for the worker, and the PM's
+        ruling is recorded.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The cut worker refuses the old card.select version and is deployed with the newer one, which
+    students' web cutting waits for.
+  goalRef:
+    name: v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt
+  graph:
+    nodes:
+      - id: the-cut-worker-selects-with-a-newer-pro
+        kind: Task
+        name: Worker's select version
+        description: >-
+          The cut worker refuses the old card.select version and is deployed with the
+          newer one, which students' web cutting waits for.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Worker's select version checks pass
+            command: uv
+            args: [run, pytest, packages/debate_workers/tests, -k, cut or settings]
+status:
+  phase: Pending

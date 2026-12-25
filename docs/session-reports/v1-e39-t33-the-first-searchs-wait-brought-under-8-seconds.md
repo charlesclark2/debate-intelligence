@@ -580,3 +580,13 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 **Reviewed by / date:** PM (Claude), 2026-12-21
 
 **Notes:** Built as ruled 2026-12-19 (Q1–Q7 all A). Tests first (101 red), 21 mutants with the 2 survivors closed by new tests. Affected set passed in parts. The whole selection's 2 failures were local eval paths, fixed by the operator 2026-12-21. The deviations (three test-side dirs out of scope, split affected run under the lock exception) are accepted. ac2 stays open: deploy dev function -> release run image -> Wednesday run publishes format 4 -> measure the round with the cold start against 8 s. Over 8 s means threads. Follow-ups: (1) plan the next load-time step now, since the margin is about 0.4 s and growth of about 64 MB/week crosses 8 s in about 2 weeks; (2) raise GZIP_BYTES_WARNING to ADR-0019's about 800 MB.
+
+### PM record, 2026-12-25: ac2 closed by a ruling, not by meeting 8 seconds
+
+Not a review; nothing above is changed. Dev's round of 2026-12-24, on format 4 at 1,458,192,384 bytes of SQLite,
+gave 8.00 s in case (i) and 7.69 s in case (ii), which is 10.07 s with the cold start. **The 8 s target was
+missed.** The
+figures are in [the table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start). ac2 asks for the
+figure recorded and, over 8 s, for the PM's ruling on what follows. The ruling: format 5, `v1-e39-t35`, carries the
+fix, and threads are not added here. The Goal is Succeeded on that ruling. The student pilot now waits on
+`v1-e39-t35`'s measurement instead of this one.

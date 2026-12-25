@@ -519,3 +519,11 @@ route for `card.select`, as dev's has. Paste those lines back.
 Added by the PM. Nothing above is changed, and this section is not a review. Cutting a card writes only to the
 Mac, so 4a and 4b may run on any day once `v1-e09-t06`'s build is installed. The Terraform blocks above still
 never run on a Wednesday.
+
+## PM note (2026-12-25): block 4's card is a check, not a card to use
+
+Added by the PM. Nothing above is changed, and this section is not a review. `v1.1.0` is tagged without
+`v1-e09-t43`, and prod selects with `card.select` 1.1.0, which often answers with several passages. So the card
+that 4b cuts may leave text out of its middle, which NSDA and WDCA rules do not allow, and `v1.1.0`'s own `verify`
+does not warn of it. Block 4 shows that prod's route works. Do not put its card in a file or read it in a
+round; cut cards to use with the dev build that has `v1-e09-t43`.

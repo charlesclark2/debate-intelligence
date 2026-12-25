@@ -68,6 +68,8 @@ spec:
         # installed stable build. That build's command is `debate-research-stable`
         # (v1-e09-t06), because plain `debate-research` on the coach's Mac is the dev build;
         # the block to run is the one in the report's PM correction of 2026-12-23.
+        # PM note 2026-12-25: block 4's cut is a check of the route, not a card to use. v1.1.0
+        # does not have v1-e09-t43, so its cut may leave text out of the middle.
 status:
   phase: InProgress
 ---

@@ -922,6 +922,9 @@ spec:
         goalRef: v1-e09-t39-more-golden-cards-are-repaired-and-added
       dependsOn:
       - t37
+      - t45
+      - t46
+      - t49
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t39-more-golden-cards-are-repaired-and-added reports phase Succeeded
@@ -1033,5 +1036,134 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+    - id: t45
+      kind: Task
+      name: 'Code stretches the phrases Sonnet 5.6 underlines to whole sentences, tested once on held-out'
+      description: >-
+        Code stretches underlined phrases to whole sentences by one rule fixed first, and
+        three held-out samples decide it.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t45-an-underlined-phrase-grows-to-its-sentence.yaml
+        goalRef: v1-e09-t45-an-underlined-phrase-grows-to-its-sentence
+      dependsOn:
+      - t26
+      - t43
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t45-an-underlined-phrase-grows-to-its-sentence reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t45-an-underlined-phrase-grows-to-its-sentence
+    - id: t46
+      kind: Task
+      name: 'On longer cards, the cut holds more of the argument the coach underlined'
+      description: >-
+        Why card.select misses a third of the coach's underlining on longer cards is worked
+        out, and one or two fixes are tried under a rule fixed first.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml
+        goalRef: v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+      dependsOn:
+      - t26
+      - t43
+      - t37
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t46-longer-cards-hold-the-coachs-whole-argument reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+    - id: t47
+      kind: Task
+      name: 'The promotion gate refuses a typed pin that guides a card type with no golden case'
+      description: >-
+        The gate refuses a typed pin that guides a card type its own report never measured.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t47-the-gate-refuses-a-card-type-nothing-measured.yaml
+        goalRef: v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured
+      dependsOn:
+      - t34
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured
+    - id: t48
+      kind: Task
+      name: 'Prod''s baseline is recorded on version 2 of the golden set and promoted by itself'
+      description: >-
+        Prod's present card prompts are recorded on golden set version 2, and a promotion
+        that changes nothing else carries the report and the new floors to main.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t48-prods-baseline-on-golden-set-version-2.yaml
+        goalRef: v1-e09-t48-prods-baseline-on-golden-set-version-2
+      dependsOn:
+      - t37
+      - t43
+      - t35
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t48-prods-baseline-on-golden-set-version-2 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t48-prods-baseline-on-golden-set-version-2
+    - id: t49
+      kind: Task
+      name: 'card.select 1.1.1, which cuts one passage, is measured with card.markup 2.0.0 on prod''s model'
+      description: >-
+        A card.select that cuts one passage is released and measured once with card.markup
+        2.0.0 on prod's model, and both are pinned together or not at all.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t49-card-select-1-1-1-measured-with-markup-2-0-0.yaml
+        goalRef: v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
+      dependsOn:
+      - t48
+      - t18
+      - t43
+      - t35
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
+    - id: t50
+      kind: Task
+      name: 'Prod''s own settings file may hold a Claude API key, and only the card prompts may use it'
+      description: >-
+        Prod's settings file may hold a Claude API key, and a test holds every prod call but
+        the card prompts to Bedrock.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t50-prods-settings-file-allows-the-claude-key.yaml
+        goalRef: v1-e09-t50-prods-settings-file-allows-the-claude-key
+      dependsOn:
+      - ext-v1-e05-t25-anthropic-key-from-the-per-user-settings
+      - t30
+      - t35
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t50-prods-settings-file-allows-the-claude-key reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t50-prods-settings-file-allows-the-claude-key
 status:
   phase: Pending

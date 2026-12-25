@@ -49,6 +49,34 @@ spec:
     cuts left are the fewer of the cuts and what the student's dollars still allow at $0.75 a cut,
     so the page shows 0 when no further cut would be accepted. Deleting a job never gives a cut or
     a dollar back.
+    (PM amendment 2026-12-25, Q1 B of the rulings on v1-e42-t09.) `tub cutting on` changes: it
+    refuses, and leaves the switch as it was, without a flag that says the coach has checked which
+    commit the deployed cut worker is from. The refusal names the runbook's section for that check
+    and gives the command with the flag. v1-e42-t09 built it to turn cutting on and remind
+    afterwards, which is easy to miss once students can cut. `off` and `status` never ask.
+    One sentence is corrected wherever v1-e42-t09 wrote it, the TubAccounts permission set's
+    description and the runbook included: that the coach's credentials can read no cut. DynamoDB can
+    return the item when a delete's condition fails, and has no condition key that forbids it, so
+    someone using those credentials could write such a delete by hand and see a student's
+    sentence. The text says that the commands never read a cut and what is left possible. No
+    permission changes for it. The tub function's own delete needs no limit on what it returns,
+    because that role reads jobs already.
+    (PM rulings 2026-12-25, from v1-e09-t43's review.) **No student gets web cutting, in dev or in
+    prod, and it stays off in prod, while the cut worker selects with card.select 1.1.0.** With
+    passages always joined, 8 of 30 saved 1.1.0 answers grew by more than 3,000 characters, the
+    worst by 9,461 words. v1-e09-t49 measures a newer version and v1-e42-t11 brings it to the
+    worker; no cap refuses a long card. Until then the coach alone may try web cutting in dev,
+    within the caps, on a worker build that has v1-e09-t43, as a check and not for cards to use;
+    nobody is in the card-cutting
+    group meanwhile. So the refusal above says what the flag confirms: in dev, that the deployed
+    worker is a build with v1-e42-t03 and v1-e09-t43; and in prod, or before any student has the
+    grant, that it also selects with a version newer than 1.1.0. ac5's deleted job is one the
+    coach cuts in dev this way, so this task does not wait for v1-e42-t11.
+    (PM amendment 2026-12-25, from v1-e09-t34's report.) The type picker reads the types on offer
+    from the prompts themselves, so the tub's image must hold prompts/ before a typed version is
+    pinned. scripts/tub_deploy.sh does not ship that folder today; scripts/tub_cut_deploy.sh
+    already does for the worker. This task makes tub_deploy.sh ship it, and its deploy refuses
+    when the folder is missing.
   priority: 2
   constraints:
     packages:
@@ -64,6 +92,15 @@ spec:
       - packages/debate_api/src/debate_api/static
       - docs/runbooks
       - infrastructure
+      # PM amendment, 2026-12-25 (v1-e42-t09's Q1 and follow-up): the flag, and the corrected sentence.
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_core.application.tub
+      - docs/guides
+      - docs/adr
+      # PM amendment, 2026-12-25 (v1-e09-t34's follow-up): tub_deploy.sh ships prompts/.
+      - scripts
+      - tests/scripts
     forbidden:
       - "A provenance line in a copied or downloaded card"
       - "The page shown to a student without the cutting grant"
@@ -114,9 +151,22 @@ spec:
         another student's job, by a test.
     - id: ac5
       description: >-
-        Dev's plan, read by the PM before the apply, changes the tub function's role alone,
-        and after the apply a job deleted on the dev tub is gone from the table and the
+        Dev's plan, read by the PM before the apply, changes the tub function's role and the
+        TubAccounts permission set's description, and nothing else, and after the apply a job deleted on the dev tub is gone from the table and the
         bucket (operator records).
+    # PM ruling, 2026-12-25 (v1-e42-t09's Q1).
+    - id: ac6
+      description: >-
+        `tub cutting on` without the confirming flag changes nothing, writes no audit record and
+        says what to check and how: the worker's build has v1-e42-t03 and v1-e09-t43
+        and, in prod or before a student has the grant, it selects with a card.select version
+        newer than 1.1.0. With the flag, cutting turns on. No text says that the coach's
+        credentials cannot read a cut. By tests shown failing first.
+    # PM amendment, 2026-12-25 (v1-e09-t34's follow-up).
+    - id: ac7
+      description: >-
+        The image scripts/tub_deploy.sh builds holds the committed prompts/, and the deploy
+        refuses without it, by a test shown failing first.
 status:
   phase: Pending
 ---

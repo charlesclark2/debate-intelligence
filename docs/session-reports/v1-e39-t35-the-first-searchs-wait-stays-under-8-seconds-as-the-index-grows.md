@@ -1278,3 +1278,13 @@ own slow step over the same files:
 
 **13,504 passed and 0 failed**, and the slow step passed: everything the branch reaches, after the sync.
 Nothing was pushed and no PR was opened. The Goal stays InProgress (ac3).
+
+### PM record, 2026-12-25: the gate before format 5 is GO
+
+Not a review; nothing above is changed. Dev's format 4 round of 2026-12-24 loaded a 446,823,007-byte object in
+7.45 s, about 60 MB/s. That is under 108 MB/s, with *unzstd* the largest part (4,185 ms) and *reading the object*
+810 ms, under a quarter of the load, so Q11's rule says go on. Dev's function is deployed first, then the run
+image, both after the promotion, and ac3's round follows the first weekly run that publishes format 5. Dev was about
+26% slower than the estimates here, so the size and date at which the wait crosses 8 s are taken from that round. As a rough
+figure from one round, a wait that much slower with format 5 too would be about 6.6 s today and would cross 8 s at
+about 2.1 GB, near early March, not in June.

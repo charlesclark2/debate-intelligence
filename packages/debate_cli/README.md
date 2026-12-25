@@ -576,6 +576,11 @@ cut in a `search --auto-cut` or `daily --auto-cut` report carries the same messa
 with `DEBATE_MODEL_MODE=replay`, and a router a script or an eval runner builds itself, keep the hint
 to record a cassette. For a coach, [Real model calls](../../docs/guides/daily-digests.md#real-model-calls)
 says what replay is, why it is the default, and how to set live mode for a session.
+A link to an arXiv paper, in any form and on ar5iv too, is cited from the paper's abstract page
+(`v1-e09-t41`): its authors, its title, the day it was first submitted, and `arXiv:<id>` as the
+publication. `cut` asks for that page with the same fetcher, under the same robots and pacing rules, and
+keeps it in `<data dir>/cite-pages/`, so citing the paper again asks for nothing. When the page cannot be
+read, the card is still cut with the cite its own page gives, and the `CITATION_UNVERIFIED` reason says why.
 Progress is one line per stage on stderr: `fetch`, `extract`, `select`, `verify`, `export`, as event
 objects under `--json`. A person then sees a table of the card id, status, file, source, snapshot,
 model calls and the manifest's SHA-256. `--json` prints one envelope: the card id and status, the file,

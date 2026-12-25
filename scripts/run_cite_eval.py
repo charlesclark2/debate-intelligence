@@ -26,19 +26,28 @@ does not hold leaves the page's metadata, as a failed lookup does. The report (`
 `tests/evals/baselines/cites/` by default) is committed: it holds scores, sources and counts, never a
 word of a page or of the gold.
 
+**The second set** (`--set arxiv-and-reports`, v1-e09-t41). Pages behind one evening's cuts, arXiv papers
+and report PDFs among them, scored by the same rules (`tests/evals/cites/second_set.py`). Its sources are
+not named in the repository, so its cases, gold, pages, cassettes, reports and detail all stay in one folder
+on the operator's machine (`--set-folder`), and the run stops, saying what is missing, where that folder is
+not. A run says how many of its gold cites the coach has not confirmed; until none is left its score is
+provisional. Its score is never added to the golden cards', and `--compare` refuses two reports of
+different sets.
+
 **Splits.** `--split dev` (the default), `held-out` or `all`, from version 1's `split.json`.
 
 **The model step** (`--choose VERSION`). The service is also given `cite.choose` at that version, a draft
 included, as dev's `models.cite_choose_version` gives it to `cut`. Replay (`--model-mode replay`, the
 default) answers every call from the cassettes (`--cassettes`, by default
-`~/.debate-intelligence/t20-cite-choose`, outside every checkout: they hold the regions of each page)
-and calls nothing. `--model-mode record` is the operator's: it calls dev's `high_volume` route (Haiku 4.5
-on Bedrock) behind the usage log and the budget, with `--max-cost` the binding cap on the whole run, and
-writes a cassette per call. An answer refused after its repair is scored as the harvested cite and
-counted (`run.choose.fell_open`); any other fall-open (a call nobody recorded, the budget, an
-unreachable model) stops the run with no report written, since its scores would be the deterministic
-arm's under another name. The report's `run.choose` names the prompt version and status, the mode, the
-models that answered, the fall-opens and the fields the model changed.
+`~/.debate-intelligence/t20-cite-choose`, outside every checkout: they hold the regions of each page) and
+calls nothing. `--model-mode record` is the operator's: it calls dev's `high_volume` route (Haiku 4.5 on
+Bedrock) behind the usage log and the budget, with `--max-cost` the binding cap on the whole run, and
+writes a cassette per call. `--model-mode fill` is the operator's too: it replays every answer already
+recorded and records only the missing ones, under the same cap. An answer refused after its repair is
+scored as the harvested cite and counted (`run.choose.fell_open`); any other fall-open (a call nobody
+recorded, the budget, an unreachable model) stops the run with no report written, since its scores would
+be the deterministic arm's under another name. The report's `run.choose` names the prompt version and
+status, the mode, the models that answered, the fall-opens and the fields the model changed.
 
 **Compare.** `--compare BASELINE CANDIDATE` compares two reports card by card with t15's paired
 bootstrap, prints each field and the cite score with its interval, and applies ac2's rule
@@ -88,6 +97,7 @@ from tests.evals.card_spans.split import (  # noqa: E402
 )
 from tests.evals.card_spans.split import check_covers as check_split_covers  # noqa: E402
 from tests.evals.cites.comparison import ac2_verdict, compare_reports  # noqa: E402
+from tests.evals.cites.fill_router import FillRouter  # noqa: E402
 from tests.evals.cites.gold import (  # noqa: E402
     CITE_GOLDEN_VERSION,
     GOLD_FILE,
@@ -99,10 +109,17 @@ from tests.evals.cites.gold import (  # noqa: E402
 from tests.evals.cites.metrics import FIELDS  # noqa: E402
 from tests.evals.cites.report import build_report, detail_row  # noqa: E402
 from tests.evals.cites.runner import CachedDoiMetadata, CiteRun, citation_service, cite_groups  # noqa: E402
+from tests.evals.cites.second_set import (  # noqa: E402
+    DEFAULT_FOLDER,
+    SECOND_SET,
+    SecondSet,
+    read_second_set,
+)
 
 from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, CiteChooser  # noqa: E402
 from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
 from debate_core.application.structured_output import StructuredOutputGuard  # noqa: E402
+from debate_core.integrations.cite_pages import FileCitePages  # noqa: E402
 from debate_core.integrations.crossref_doi import FileDoiCache  # noqa: E402
 from debate_core.integrations.models.errors import UnknownPromptError  # noqa: E402
 from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
@@ -120,6 +137,9 @@ DEFAULT_CASSETTES: Final = Path("~/.debate-intelligence/t20-cite-choose")
 """Where a `--choose` run's cassettes are kept: outside every checkout, since they hold page text."""
 REFUSED_ANSWER: Final = "INVALID_MODEL_OUTPUT"
 """The one fall-open a run scores: the model answered, and its answer was refused after a repair."""
+GOLDEN_SET: Final = "golden"
+FILL: Final = "fill"
+"""Replay an answer that is recorded, record one that is not."""
 INTEGRITY_FAILED: Final = 1
 SETUP_FAILED: Final = 2
 
@@ -129,7 +149,9 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--arm", help="the name of the configuration this checkout cites with")
-    parser.add_argument("--split", choices=SPLITS, default=DEFAULT_SPLIT)
+    parser.add_argument("--set", choices=(GOLDEN_SET, SECOND_SET), default=GOLDEN_SET)
+    parser.add_argument("--set-folder", type=Path, default=DEFAULT_FOLDER, help=f"the {SECOND_SET} set's")
+    parser.add_argument("--split", choices=SPLITS, help=f"of the golden cards; default {DEFAULT_SPLIT}")
     parser.add_argument(
         "--fixtures",
         type=Path,
@@ -139,11 +161,11 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--gold-file", type=Path, default=GOLD_FILE)
     parser.add_argument("--snapshots", type=Path, default=DEFAULT_SNAPSHOTS)
     parser.add_argument("--crossref-cache", type=Path, default=DEFAULT_CROSSREF)
-    parser.add_argument("--reports", type=Path, default=DEFAULT_REPORTS)
-    parser.add_argument("--detail", type=Path, default=DEFAULT_DETAIL)
+    parser.add_argument("--reports", type=Path)
+    parser.add_argument("--detail", type=Path)
     parser.add_argument("--compare", nargs=2, type=Path, metavar=("BASELINE", "CANDIDATE"))
     parser.add_argument("--choose", metavar="VERSION", help="give the service cite.choose at this version")
-    parser.add_argument("--model-mode", choices=(ModelMode.REPLAY.value, ModelMode.RECORD.value))
+    parser.add_argument("--model-mode", choices=(ModelMode.REPLAY.value, ModelMode.RECORD.value, FILL))
     parser.add_argument("--cassettes", type=Path)
     parser.add_argument("--max-cost", type=float, help="a recording's cap on its whole spend, in USD")
     arguments = parser.parse_args(argv)
@@ -152,10 +174,17 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     model_options = (arguments.model_mode, arguments.cassettes, arguments.max_cost)
     if arguments.choose is None and any(option is not None for option in model_options):
         parser.error("--model-mode, --cassettes and --max-cost go with --choose")
-    if arguments.model_mode == ModelMode.RECORD.value and arguments.max_cost is None:
+    if arguments.model_mode in (ModelMode.RECORD.value, FILL) and arguments.max_cost is None:
         parser.error("a recording needs --max-cost, the cap on its whole spend")
     arguments.model_mode = arguments.model_mode or ModelMode.REPLAY.value
-    arguments.cassettes = arguments.cassettes or DEFAULT_CASSETTES
+    second = arguments.set == SECOND_SET
+    if second and arguments.split is not None:
+        parser.error(f"the {SECOND_SET} set has no splits")
+    arguments.split = SECOND_SET if second else arguments.split or DEFAULT_SPLIT
+    folder: Path = arguments.set_folder
+    arguments.cassettes = arguments.cassettes or (folder / "cassettes" if second else DEFAULT_CASSETTES)
+    arguments.reports = arguments.reports or (folder / "reports" if second else DEFAULT_REPORTS)
+    arguments.detail = arguments.detail or (folder / "detail" if second else DEFAULT_DETAIL)
     return arguments
 
 
@@ -212,8 +241,14 @@ def _chooser(arguments: argparse.Namespace) -> tuple[CiteChooser, dict[str, Any]
             f"which no prompt file registers: {error}"
         ) from error
     cassettes = outside_checkout(arguments.cassettes, "cassettes")
+    router: ModelRouter
     if arguments.model_mode == ModelMode.RECORD.value:
         router = _recording_router(arguments, registry, cassettes)
+    elif arguments.model_mode == FILL:
+        router = FillRouter(
+            replay=RecordReplayModelRouter(None, mode=ModelMode.REPLAY, cassette_dir=cassettes),
+            record=_recording_router(arguments, registry, cassettes),
+        )
     else:
         if not cassettes.is_dir():
             raise SetupError(f"no cassettes under {cassettes}: record them first")
@@ -240,6 +275,25 @@ def _choice_facts(runs: Sequence[CiteRun]) -> dict[str, Any]:
     }
 
 
+def _cite_second_set(
+    arguments: argparse.Namespace, second: SecondSet, chooser: CiteChooser | None
+) -> list[CiteRun]:
+    outside_checkout(arguments.detail, "detail")
+    outside_checkout(arguments.reports, "reports")
+    doi_metadata = CachedDoiMetadata(FileDoiCache(arguments.crossref_cache.expanduser()))
+    pages = FileCitePages(second.folder / "pages")
+    make_service = citation_service(doi_metadata, PageMetadata(), chooser, pages)
+    return asyncio.run(
+        cite_groups(
+            second.groups,
+            second.splits,
+            second.gold,
+            snapshot_folder=second.folder / "snapshots",
+            make_service=make_service,
+        )
+    )
+
+
 def _cite(arguments: argparse.Namespace, chooser: CiteChooser | None = None) -> list[CiteRun]:
     snapshot_folder = outside_checkout(arguments.snapshots, "snapshots")
     outside_checkout(arguments.detail, "detail")
@@ -263,10 +317,13 @@ def _cite(arguments: argparse.Namespace, chooser: CiteChooser | None = None) -> 
 def _run(arguments: argparse.Namespace) -> int:
     facts: dict[str, Any] = {"commit": _commit()}
     try:
+        second = read_second_set(arguments.set_folder) if arguments.set == SECOND_SET else None
+        if second is not None:
+            facts |= {"set": SECOND_SET, "gold_unconfirmed": second.unconfirmed}
         chooser = None
         if arguments.choose is not None:
             chooser, facts["choose"] = _chooser(arguments)
-        runs = _cite(arguments, chooser)
+        runs = _cite(arguments, chooser) if second is None else _cite_second_set(arguments, second, chooser)
     except (SetupError, SplitError, CiteGoldError) as error:
         print(f"run_cite_eval: {error}", file=sys.stderr)
         return SETUP_FAILED
@@ -285,13 +342,20 @@ def _run(arguments: argparse.Namespace) -> int:
             return SETUP_FAILED
     stem = f"{arguments.arm}__{arguments.split}"
     report = build_report(runs, arm=arguments.arm, split=arguments.split, facts=facts)
-    _write_json(arguments.reports / f"{stem}.json", report)
+    report_path = arguments.reports.expanduser() / f"{stem}.json"
+    _write_json(report_path, report)
     detail = arguments.detail.expanduser().resolve() / f"{stem}.json"
     _write_json(detail, {"run": report["run"], "cards": [detail_row(run) for run in runs]})
     print(_figures(stem, report["summary"]))
-    for name, summary in report["by_split"].items():
-        print(_figures(f"  {name}", summary))
-    print(f"report: {arguments.reports / f'{stem}.json'}; detail (local only): {detail}")
+    if second is None:
+        for name, summary in report["by_split"].items():
+            print(_figures(f"  {name}", summary))
+    elif second.unconfirmed:
+        print(
+            f"PROVISIONAL: the coach has not confirmed {second.unconfirmed} of the {len(second.gold)} gold "
+            "cites, so this is not a final score"
+        )
+    print(f"report: {report_path}; detail (local only): {detail}")
     return INTEGRITY_FAILED if any(report["summary"]["integrity"].values()) else 0
 
 
@@ -300,6 +364,9 @@ def _compare(arguments: argparse.Namespace) -> int:
     try:
         baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
         candidate = json.loads(candidate_path.read_text(encoding="utf-8"))
+        sets = [report["run"].get("set", GOLDEN_SET) for report in (baseline, candidate)]
+        if sets[0] != sets[1]:
+            raise ComparisonError(f"the reports are of different sets, {sets[0]} and {sets[1]}")
         compared = compare_reports(baseline, candidate)
         verdict = ac2_verdict(baseline, candidate)
     except (OSError, ValueError, KeyError, ComparisonError) as error:

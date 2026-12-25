@@ -151,7 +151,9 @@ class CardService:
             card=saved,
             verification=verification,
             metadata=saved.generated_by,
-            reasons=tuple(dict.fromkeys((*cut.failures, *failures_of(verification, saved)))),
+            reasons=tuple(
+                dict.fromkeys((*cut.failures, *failures_of(verification, saved, resolution.page_warning)))
+            ),
             characters_joined=0 if selected is None else selected.characters_joined,
         )
 
@@ -205,14 +207,20 @@ class _Cut:
             return None
 
 
-def failures_of(verification: VerificationResult, card: Card) -> tuple[CardFailure, ...]:
-    """The verifier's reasons as card failures: cite fields, spans, and anything else by its code."""
+def failures_of(
+    verification: VerificationResult, card: Card, page_warning: str | None = None
+) -> tuple[CardFailure, ...]:
+    """The verifier's reasons as card failures: cite fields, spans, and anything else by its code.
+
+    `page_warning` says why the page that states the source's cite was not read (`v1-e09-t41`); it joins
+    the reason its unread fields give the card.
+    """
     found: list[CardFailure] = []
     for reason in verification.reasons:
         if reason.code is ReasonCode.CITATION_UNVERIFIED:
             failure = CardFailure(
                 CardFailureReason.CITATION_UNVERIFIED,
-                reason.detail,
+                reason.detail if page_warning is None else f"{reason.detail}; {page_warning}",
                 fields=card.citation.unverified_fields,
                 verifier_code=reason.code,
             )

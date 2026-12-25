@@ -28,17 +28,24 @@ source in the order of the lists below. The same value from the same source is l
   `<link rel="canonical">`, `citation_public_url`, `citation_abstract_html_url`; DOIs from
   `citation_doi`, `dc.identifier`, `dcterms.identifier`, `prism.doi`, `bepress_citation_doi`. The
   canonical link is not strictly a meta tag, but it is the same kind of statement: the page's own
-  head declaring something about itself.
+  head declaring something about itself. **The author tag** `cXenseParse:author`, whose
+  `data-separator` says what stands between its names, is read here too. News sites fill it with the
+  writers where their JSON-LD names an editor, so its names are also `leading_authors`, which the
+  citation service takes over every source but Crossref (`v1-e09-t41`). It leads only when each name is
+  a full one and none is the page's publication or a typed organization, and JSON-LD's and the bios'
+  credentials are then kept only for the people it names.
 * **OpenGraph** (`opengraph`): `og:title`, `og:site_name` as the publication, `og:url`.
 * **Byline** (`byline`): the first element classed `byline`, `byline-author`, `author`, `authors`,
   `author-name`, `article-author` or `contributor` that names anyone, else the `rel="author"` links,
   else the `itemprop="author"` elements. Names are its `itemprop="name"` parts, else its links, else
-  its text with a leading "By" dropped, cut at the first comma, bar, middle dot or dash, and split on
-  "and", "&" and ";". So "By Dana Whitfield, Science Correspondent" names Dana Whitfield and nothing
-  else. The date is a `<time datetime>` inside that byline, or an `itemprop="datePublished"`. **Author
-  credentials** come from an explicit author bio: an element classed `author-bio`, `author-bios`,
-  `bio`, `about-author`, `about-the-author`, `contributor-bio` or `author-description`, whose
-  paragraphs are kept verbatim when they name one of the page's authors in full.
+  its text with a leading "By" dropped, cut at the first comma, bar, middle dot or dash, and split
+  on "and", "&" and ";". A sign before a name ("+ Quell, M") is dropped, and so is the text of a
+  link beside one ("More by this author"), from any source (`v1-e09-t41`). So "By Dana Whitfield,
+  Science Correspondent" names Dana Whitfield and nothing else. The date is a `<time datetime>`
+  inside that byline, or an `itemprop="datePublished"`. **Author credentials** come from an explicit
+  author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
+  `about-the-author`, `contributor-bio` or `author-description`, whose paragraphs are kept verbatim
+  when they name one of the page's authors in full.
 * **Heuristic** (`heuristic`), never verified: the `<title>` element, which usually carries the
   site's name too, and a date in the URL's path (`/2026/03/14/` or `2026-03-14`, a whole date only).
 * **Retrieval** (`retrieval`): the retrieved URL itself, canonicalized, as the URL of last resort. It
@@ -79,6 +86,7 @@ from typing import Any, Final, cast
 from urllib.parse import urljoin, urlsplit
 
 from debate_core.domain.enums import CitationFieldSource
+from debate_core.retrieval.author_names import is_link_text, is_one_full_name, person_key, without_sign
 from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_url
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.identifiers import detect_identifiers
@@ -93,6 +101,7 @@ __all__ = [
     "combine_candidates",
     "harvest_page",
     "harvest_url",
+    "page_meta",
     "page_text",
     "parse_stated_date",
 ]
@@ -122,6 +131,9 @@ class CitationCandidates:
     """People, and authors no source types: names the cite can take as they stand."""
     organization_authors: tuple[Harvested[tuple[str, ...]], ...] = ()
     """Organizations a source types as an author: the cite's author only when no person is named."""
+    leading_authors: tuple[Harvested[tuple[str, ...]], ...] = ()
+    """Authors the page's own author tag names, also in `authors`: they rank above every source but
+    Crossref (the PM's ruling P5, `v1-e09-t41`)."""
     author_credentials: tuple[Harvested[str], ...] = ()
     title: tuple[Harvested[str], ...] = ()
     publication: tuple[Harvested[str], ...] = ()
@@ -220,6 +232,7 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
     return CitationCandidates(
         authors=_once((*first.authors, *more.authors)),
         organization_authors=_once((*first.organization_authors, *more.organization_authors)),
+        leading_authors=_once((*first.leading_authors, *more.leading_authors)),
         author_credentials=_once((*first.author_credentials, *more.author_credentials)),
         title=_once((*first.title, *more.title)),
         publication=_once((*first.publication, *more.publication)),
@@ -305,8 +318,9 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     meta = page.meta_tags()
     opengraph = page.opengraph()
     byline = page.byline()
+    tagged = page.author_tag()
     found = CitationCandidates(
-        authors=_once((*json_ld.authors, *meta.authors, *byline.authors)),
+        authors=_once((*json_ld.authors, *tagged, *meta.authors, *byline.authors)),
         organization_authors=json_ld.organization_authors,
         title=_once((*json_ld.title, *meta.title, *opengraph.title)),
         publication=_once((*json_ld.publication, *meta.publication, *opengraph.publication)),
@@ -314,9 +328,25 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
         canonical_url=_once((*json_ld.canonical_url, *meta.canonical_url, *opengraph.canonical_url)),
         dois=tuple(dict.fromkeys((*meta.dois, *json_ld.dois))),
     )
-    names = {name for candidate in found.authors for name in candidate.value}
-    found = replace(found, author_credentials=_once((*json_ld.author_credentials, *page.bios(names))))
+    credentials = json_ld.author_credentials
+    leading = tagged if _lead(tagged, found) else ()
+    if leading:
+        people = {person_key(name) for candidate in leading for name in candidate.value}
+        if any(person_key(name) not in people for candidate in json_ld.authors for name in candidate.value):
+            credentials = ()
+    names = {name for candidate in (leading or found.authors) for name in candidate.value}
+    found = replace(
+        found, leading_authors=leading, author_credentials=_once((*credentials, *page.bios(names)))
+    )
     return _with_url_heuristics(found, retrieved_url, page.title_element())
+
+
+def _lead(tagged: tuple[Harvested[tuple[str, ...]], ...], found: CitationCandidates) -> bool:
+    """Whether the author tag's names are people's: full names, none the site's or an organization's."""
+    bodies = {candidate.value.casefold() for candidate in found.publication}
+    bodies |= {name.casefold() for candidate in found.organization_authors for name in candidate.value}
+    names = [name for candidate in tagged for name in candidate.value]
+    return bool(names) and all(is_one_full_name(name) and name.casefold() not in bodies for name in names)
 
 
 @dataclass(frozen=True, slots=True)
@@ -344,6 +374,13 @@ def page_text(raw: bytes, *, content_type: str | None) -> PageText | None:
         bios=_outermost_texts(builder.root, _BIO_TOKENS),
         visible=builder.root.text(spaced_blocks=True),
     )
+
+
+def page_meta(raw: bytes, *, content_type: str | None) -> dict[str, list[str]]:
+    """Every meta tag's contents by its lower-cased name, in page order; none for a document that is not
+    HTML, or that does not decode."""
+    markup = _decode(raw, content_type) if _is_html(raw, content_type) else None
+    return {} if markup is None else _Page(markup, "").meta
 
 
 def _outermost_texts(root: _Element, tokens: frozenset[str]) -> tuple[str, ...]:
@@ -553,6 +590,7 @@ _META_AUTHORS_ONE_PER_TAG: Final = (
     "author",
     "article:author",
 )
+_AUTHOR_TAG: Final = "cxenseparse:author"
 _META_PUBLICATION: Final = (
     "citation_journal_title", "citation_conference_title", "citation_publisher",
     "dc.publisher", "dcterms.publisher",
@@ -599,7 +637,7 @@ class _Page:
         builder.close()
         self._elements = list(builder.root.iter())
         self._url = retrieved_url
-        self._meta = self._read_meta()
+        self.meta = self._read_meta()
 
     def _read_meta(self) -> dict[str, list[str]]:
         meta: dict[str, list[str]] = {}
@@ -612,7 +650,7 @@ class _Page:
         return meta
 
     def _first_meta(self, key: str) -> str | None:
-        values = self._meta.get(key)
+        values = self.meta.get(key)
         return values[0] if values else None
 
     # JSON-LD ------------------------------------------------------------------------------------
@@ -654,7 +692,7 @@ class _Page:
             if (
                 names := tuple(
                     name
-                    for value in self._meta.get(key, [])
+                    for value in self.meta.get(key, [])
                     for part in value.split(";")
                     if (name := _as_name(part))
                 )
@@ -666,8 +704,19 @@ class _Page:
             publication=_texts(_META_TAG, *map(self._first_meta, _META_PUBLICATION)),
             published_at=_dates(_META_TAG, *map(self._first_meta, _META_DATE)),
             canonical_url=self._urls(_META_TAG, self._canonical_link(), *map(self._first_meta, _META_URL)),
-            dois=_dois(*(self._meta.get(key, []) for key in _META_DOI)),
+            dois=_dois(*(self.meta.get(key, []) for key in _META_DOI)),
         )
+
+    def author_tag(self) -> tuple[Harvested[tuple[str, ...]], ...]:
+        """The names in the `cXenseParse:author` tags, split at the separator each tag states."""
+        names = _distinct_names(
+            part
+            for element in self._elements
+            if element.tag == "meta"
+            and _AUTHOR_TAG in (element.get("name").lower(), element.get("property").lower())
+            for part in element.get("content").split(element.get("data-separator") or ";")
+        )
+        return (Harvested(names, _META_TAG, ", ".join(names)),) if names else ()
 
     def opengraph(self) -> _FromOneSource:
         return _FromOneSource(
@@ -780,13 +829,14 @@ def _dois(*groups: Iterable[str]) -> tuple[str, ...]:
 
 
 def _as_name(value: str) -> str | None:
-    """`value` as an author's name, or `None` when it is not one: a URL, an address, a number."""
-    name = " ".join(_BY.sub("", value).split())
+    """`value` as an author's name, or `None` when it is not one: a URL, an address, a number, or the
+    text of a link beside a name. A sign before the name is dropped."""
+    name = without_sign(" ".join(_BY.sub("", value).split()))
     if not name or len(name) > 100 or "@" in name or "://" in name or name.startswith("www."):
         return None
     if not any(character.isalpha() for character in name) or any(character.isdigit() for character in name):
         return None
-    return name
+    return None if is_link_text(name) else name
 
 
 def _distinct_names(values: Iterable[str]) -> tuple[str, ...]:

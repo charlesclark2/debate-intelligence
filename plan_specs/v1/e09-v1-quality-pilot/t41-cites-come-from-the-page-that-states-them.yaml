@@ -95,7 +95,7 @@ spec:
         figures are in docs/data/cite-accuracy.md, with the operator's recording if the
         prompt's version changes.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

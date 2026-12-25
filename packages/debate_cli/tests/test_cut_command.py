@@ -46,7 +46,13 @@ from tests.fixtures.card.card_world import (
     paragraphs_of,
 )
 from tests.fixtures.citation.citation_world import CrossrefAnswers
-from tests.fixtures.http.cassettes import ReplayTransport, cassette_names, load_cassette
+from tests.fixtures.http.cassettes import (
+    Cassette,
+    Interaction,
+    ReplayTransport,
+    cassette_names,
+    load_cassette,
+)
 from typer.testing import CliRunner, Result
 
 from debate_cli.app import create_app
@@ -383,6 +389,85 @@ def test_a_journal_pdf_is_cited_from_crossref_through_the_file_cache_and_asked_o
             ["De-extinction is not a substitute for conservation"],
         )
     assert [path.name for path in (data_dir / "crossref").iterdir()] != [], "the answer is kept on disk"
+
+
+ARXIV_LINK: Final = "https://arxiv.org/html/2403.98765"
+ARXIV_ABSTRACT: Final = "https://arxiv.org/abs/2403.98765"
+ARXIV_SENTENCE: Final = (
+    "Small models counted the tides of nine harbors as well as the gauges did, and they cost a tenth as much."
+)
+ARXIV_COPY: Final = (
+    "<!DOCTYPE html><html><head><title>Counting Tides with Small Models</title></head><body><article>"
+    + f"<h1>Counting Tides with Small Models</h1><p>{ARXIV_SENTENCE}</p>"
+    + "".join(
+        f"<p>Harbor {number} kept its own gauge for the whole of the trial, and the two counts of its tides "
+        "were compared each month by a person who had not seen either one before.</p>"
+        for number in range(1, 10)
+    )
+    + "</article></body></html>"
+)
+ARXIV_ABSTRACT_PAGE: Final = """<!DOCTYPE html><html><head><title>[2403.98765] Counting Tides</title>
+<meta name="citation_title" content="Counting Tides with Small Models" />
+<meta name="citation_author" content="Quell, Mara" /><meta name="citation_author" content="Asher, Tobin" />
+<meta name="citation_arxiv_id" content="2403.98765" /></head><body><h2>Submission history</h2>
+<strong>[v1]</strong> Mon, 4 Mar 2024 09:10:11 UTC (88 KB)</body></html>"""
+ARXIV_SELECTION: Final[dict[str, Any]] = {
+    **JOURNAL_SELECTION,
+    "passages": [{"first_paragraph": 2, "last_paragraph": 2, "start_offset": 0, "end_offset": None}],
+}
+ARXIV_MARKUP: Final[dict[str, Any]] = {
+    "spans": [
+        {"paragraph": 2, "start_offset": 0, "end_offset": 47, "style": "underline", "purpose": "claim"}
+    ],
+    "rationale": "The underline is the finding.",
+}
+"""An invented paper's copy, its abstract page, and the scripted answers that cut its first sentence."""
+
+
+def arxiv_answers(abstract_status: int) -> ReplayTransport:
+    """arXiv answering the paper's HTML copy, and its abstract page with `abstract_status`."""
+    html = (("content-type", "text/html; charset=utf-8"),)
+    pages = (
+        ("https://arxiv.org/robots.txt", 200, "User-agent: *\nAllow: /\n"),
+        (ARXIV_LINK, 200, ARXIV_COPY),
+        (ARXIV_ABSTRACT, abstract_status, ARXIV_ABSTRACT_PAGE),
+    )
+    interactions = tuple(
+        Interaction("GET", url, status, html, body.encode(), None) for url, status, body in pages
+    )
+    return ReplayTransport([Cassette("arxiv", "preprint", ARXIV_LINK, "invented", interactions)])
+
+
+def test_an_arxiv_link_is_cited_from_its_abstract_page_asked_for_once_by_the_commands_own_fetcher(
+    seams: Seams, tmp_path: Path
+) -> None:
+    seams.transport = arxiv_answers(200)
+    seams.router = ScriptedModelRouter([ARXIV_SELECTION, ARXIV_MARKUP, ARXIV_SELECTION, ARXIV_MARKUP])
+    first, again = tmp_path / "first.docx", tmp_path / "again.docx"
+
+    results = [cut(ARXIV_LINK, "--need", NEWS_NEED, "--output", str(path)) for path in (first, again)]
+
+    assert [result.exit_code for result in results] == [ExitCode.OK, ExitCode.OK], results[0].output
+    assert [read_paragraphs(path)[1].text for path in (first, again)] == [
+        'Quell et al. 24 [Mara Quell and Tobin Asher; "Counting Tides with Small Models"; arXiv:2403.98765; '
+        f"March 4, 2024; {ARXIV_LINK}; accessed October 26, 2026]"
+    ] * 2
+    assert seams.transport.requested == ["https://arxiv.org/robots.txt", ARXIV_LINK, ARXIV_ABSTRACT]
+
+
+def test_an_arxiv_link_whose_abstract_page_is_refused_is_still_cut_and_the_reason_says_so(
+    seams: Seams, out: Path
+) -> None:
+    seams.transport = arxiv_answers(403)
+    seams.router = ScriptedModelRouter([ARXIV_SELECTION, ARXIV_MARKUP])
+
+    result = cut(ARXIV_LINK, "--need", NEWS_NEED, "--output", str(out), json_output=True)
+
+    assert result.exit_code == ExitCode.CARD_UNVERIFIED, result.output
+    [reason] = envelope(result)["error"]["details"]["reasons"]
+    assert reason["reason"] == "CITATION_UNVERIFIED"
+    assert reason["detail"].endswith("; arXiv's abstract page could not be read: arxiv.org answered HTTP 403")
+    assert out.exists()
 
 
 def test_progress_names_each_stage_in_order_on_stderr(seams: Seams, out: Path) -> None:

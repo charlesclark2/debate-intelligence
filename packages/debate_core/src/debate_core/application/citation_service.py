@@ -144,7 +144,7 @@ from debate_core.domain.citation import CITATION_FIELD_NAMES
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.edits import EditKind
-from debate_core.retrieval.arxiv_abstract import read_arxiv_abstract
+from debate_core.retrieval.arxiv_abstract import ArxivLink, arxiv_link, read_arxiv_abstract
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.citation_harvest import (
     CitationCandidates,
@@ -156,7 +156,6 @@ from debate_core.retrieval.citation_harvest import (
     parse_stated_date,
 )
 from debate_core.retrieval.cite_regions import cite_regions
-from debate_core.retrieval.identifiers import ArxivLink, arxiv_link
 
 __all__ = [
     "CITATION_FIELD_NAMES",

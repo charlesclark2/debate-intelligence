@@ -146,6 +146,13 @@ recorded cuts, and card 6 is longer than any of them.
 * **C3 (yes or no), only if Q1 is A.** Will you copy the whole Lancaster PDF by hand, with a blank line between
   paragraphs?
 
+**The coach's answers (2026-12-24):**
+
+* **C1: re-cut by the coach.** "I did re-cut it myself." The answer does not mention the check for names, so that half
+  is still open. Card 8 is not imported until the coach confirms it, which the import command also asks.
+* **C2: yes.** The sentence may be removed. Q4 is still the PM's to rule.
+* **C3:** not answered. It is needed only if Q1 is A.
+
 ### Two things found on the way
 
 * **The importer would have published cutters' initials.** In all five of cards 3, 4, 5, 6 and 9 the mark sits inside
@@ -173,7 +180,7 @@ difference itself beside the verdict.
 
 | Node | Status | Notes |
 |---|---|---|
-| `kritik-guidance-tested-once-five-kritik-cards-are-in` | Proposal only | Waits for Q1 to Q6 and C1 to C3 |
+| `kritik-guidance-tested-once-five-kritik-cards-are-in` | Proposal only | Waits for Q1 to Q6, C1's check for names, and C3 if Q1 is A |
 
 ## Acceptance criteria
 

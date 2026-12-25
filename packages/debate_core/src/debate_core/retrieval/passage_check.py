@@ -47,6 +47,24 @@ class TextKind(StrEnum):
     UNCLEAR = "UNCLEAR"
     """Text that may be the article or may be furniture, which a person decides."""
 
+    @property
+    def in_words(self) -> str:
+        """What a person is told."""
+        return _KINDS_IN_WORDS[self]
+
+
+_KINDS_IN_WORDS: Final = {
+    TextKind.BOX: "boxed text",
+    TextKind.QUOTATION: "a set-off quotation",
+    TextKind.TABLE: "a table",
+    TextKind.HEADING: "a heading",
+    TextKind.POST: "a social media post",
+    TextKind.LIST: "part of a list",
+    TextKind.PARAGRAPH: "a paragraph",
+    TextKind.WORDS: "words from inside a paragraph",
+    TextKind.UNCLEAR: "text that may not be the article's",
+}
+
 
 class Uncheckable(StrEnum):
     """Why a passage could not be compared with its page. Values are stable, as above."""
@@ -56,6 +74,19 @@ class Uncheckable(StrEnum):
     PAGE_MISSING = "PAGE_MISSING"
     PAGE_UNREADABLE = "PAGE_UNREADABLE"
     PAGE_DOES_NOT_MATCH = "PAGE_DOES_NOT_MATCH"
+
+    @property
+    def in_words(self) -> str:
+        """What a person is told."""
+        return _REASONS_IN_WORDS[self]
+
+
+_REASONS_IN_WORDS: Final = {
+    Uncheckable.NOT_A_WEB_PAGE: "it was cut from a PDF or from pasted text, not from a web page",
+    Uncheckable.PAGE_MISSING: "the stored copy of its page is missing or damaged",
+    Uncheckable.PAGE_UNREADABLE: "the stored copy of its page could not be read",
+    Uncheckable.PAGE_DOES_NOT_MATCH: "the stored copy of its page does not line up with its text",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +135,10 @@ class PassageCounts:
     missing: tuple[MissingCount, ...] = ()
     """One entry a kind, in :class:`TextKind`'s order."""
     uncheckable: Uncheckable | None = None
+
+    @property
+    def characters(self) -> int:
+        return sum(count.characters for count in self.missing)
 
 
 _WORD: Final = re.compile(r"[^\W_]+")

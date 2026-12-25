@@ -1,0 +1,152 @@
+"""Every card already cut whose page says more between its first and last words than the card does.
+
+`v1-e09-t44`, for the coach. A card cut before the extractor kept boxed text may go past a story, a table
+or a heading with no mark. This reads one local store, runs the check `debate-research cut` runs
+(`debate_core.integrations.page_blocks`) over every card in it, and writes the ones that lack text, those
+lacking the most first, then the ones that could not be checked. To fix a card, cut it again.
+
+It asks no site and no model, and changes nothing in the store: the database is opened read-only, and
+each snapshot is loaded by the platform's own reader, which checks its hashes. The list holds the team's
+tags, so it is written outside every git working tree, readable by its owner only, and the script prints
+counts alone.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import os
+import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Final
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from golden_snapshots import StoreError, read_only_store, snapshot_reader
+
+from debate_core.application.errors import NotFound, SnapshotIntegrityError
+from debate_core.application.snapshot_service import SnapshotService
+from debate_core.domain import Card, ProvenanceMode
+from debate_core.integrations.local import SqliteArticleRepository, SqliteDatabase
+from debate_core.integrations.page_blocks import PageTextPassageCheck
+from debate_core.retrieval.passage_check import PassageCheck, Uncheckable
+
+DEFAULT_OUTPUT: Final = Path("~/.debate-intelligence/cards-missing-text.md")
+REFUSED: Final = 2
+
+
+@dataclass(frozen=True, slots=True)
+class CheckedCard:
+    """One stored card, where it came from and what its passage goes past."""
+
+    card: Card
+    link: str
+    check: PassageCheck
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument(
+        "--store", type=Path, required=True, help="the data folder cards are in (~/.debate-research/dev)"
+    )
+    ap.add_argument(
+        "--output", type=Path, default=DEFAULT_OUTPUT, help=f"the list to write ({DEFAULT_OUTPUT})"
+    )
+    args = ap.parse_args(argv)
+    output: Path = args.output.expanduser().resolve()
+    if any((folder / ".git").exists() for folder in output.parents):
+        print(
+            "refused: the list holds the team's tags, so it is never written into a repository",
+            file=sys.stderr,
+        )
+        return REFUSED
+    try:
+        with read_only_store(args.store) as database:
+            checked = asyncio.run(_checked_cards(database, snapshot_reader(args.store)))
+    except StoreError as error:
+        print(f"refused: {error}", file=sys.stderr)
+        return REFUSED
+    lacking = sorted(
+        (one for one in checked if one.check.missing), key=lambda one: -one.check.counted().characters
+    )
+    unchecked = [one for one in checked if one.check.uncheckable is not None]
+    _write_privately(output, _listed(lacking, unchecked))
+    whole = len(checked) - len(lacking) - len(unchecked)
+    print(
+        f"{len(checked)} cards: {len(lacking)} lack text, {len(unchecked)} could not be checked, "
+        f"{whole} {'lacks' if whole == 1 else 'lack'} nothing"
+    )
+    print(f"list: {output}")
+    return 0
+
+
+async def _checked_cards(database: SqliteDatabase, snapshots: SnapshotService) -> list[CheckedCard]:
+    rows = database.connection.execute("SELECT document FROM cards ORDER BY created_at, card_id")
+    cards = [Card.model_validate_json(row["document"]) for row in rows]
+    articles = SqliteArticleRepository(database)
+    return [await _checked(card, articles, snapshots) for card in cards if card.evidence_text]
+
+
+async def _checked(card: Card, articles: SqliteArticleRepository, snapshots: SnapshotService) -> CheckedCard:
+    assert card.snapshot_id is not None, "a card with evidence names its snapshot"
+    assert card.evidence_start_offset is not None and card.evidence_end_offset is not None
+    snapshot = await articles.get_snapshot(card.snapshot_id)
+    link = snapshot.retrieved_url or snapshot.canonical_url
+    if snapshot.provenance_mode is ProvenanceMode.USER_SUPPLIED:
+        return CheckedCard(card, link, PassageCheck(uncheckable=Uncheckable.NOT_A_WEB_PAGE))
+    try:
+        loaded = await snapshots.load(snapshot)
+    except (NotFound, SnapshotIntegrityError):
+        return CheckedCard(card, link, PassageCheck(uncheckable=Uncheckable.PAGE_MISSING))
+    check = PageTextPassageCheck().check(
+        loaded.raw_bytes,
+        content_type=snapshot.content_type,
+        text=loaded.normalized.text,
+        start=card.evidence_start_offset,
+        end=card.evidence_end_offset,
+    )
+    return CheckedCard(card, link, check)
+
+
+def _listed(lacking: Sequence[CheckedCard], unchecked: Sequence[CheckedCard]) -> str:
+    lines = [
+        "# Cards that leave out part of their article",
+        "",
+        "Each of these goes past text its page shows between the card's first and last words. Do not read",
+        "one in a round until you have looked at the page. To fix it, cut it again. Those missing the most",
+        "come first.",
+    ]
+    for number, one in enumerate(lacking, start=1):
+        counts = one.check.counted()
+        kinds = ", ".join(f"{count.kind.in_words} ({count.characters})" for count in counts.missing)
+        lines += [
+            "",
+            f"## {number}. {one.card.tag}",
+            "",
+            f"* Missing {counts.characters} characters: {kinds}",
+        ]
+        lines += _where(one)
+    lines += ["", "# Cards that could not be checked", "", "Nothing is known against these, or for them."]
+    for one in unchecked:
+        assert one.check.uncheckable is not None
+        lines += ["", f"## {one.card.tag}", "", f"* {one.check.uncheckable.in_words}", *_where(one)]
+    return "\n".join(lines) + "\n"
+
+
+def _where(one: CheckedCard) -> list[str]:
+    return [f"* Source: {one.link}", f"* Cut on {one.card.created_at.date().isoformat()}"]
+
+
+def _write_privately(path: Path, text: str) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    partial = path.with_name(f".{path.name}.partial")
+    partial.unlink(missing_ok=True)
+    with open(os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
+        file.write(text)
+    os.replace(partial, path)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

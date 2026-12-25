@@ -450,7 +450,7 @@ wheels = [
 
 [[package]]
 name = "debate-api"
-version = "1.1.0"
+version = "1.2.0"
 source = { editable = "packages/debate_api" }
 dependencies = [
     { name = "cryptography" },
@@ -475,7 +475,7 @@ requires-dist = [
 
 [[package]]
 name = "debate-cli"
-version = "1.1.0"
+version = "1.2.0"
 source = { editable = "packages/debate_cli" }
 dependencies = [
     { name = "debate-core", extra = ["aws", "claude", "docx", "extraction", "feeds", "http", "opencaselist", "tub"] },
@@ -492,7 +492,7 @@ requires-dist = [
 
 [[package]]
 name = "debate-core"
-version = "1.1.0"
+version = "1.2.0"
 source = { editable = "packages/debate_core" }
 dependencies = [
     { name = "idna" },
@@ -572,7 +572,7 @@ provides-extras = ["aws", "claude", "docx", "http", "feeds", "extraction", "open
 
 [[package]]
 name = "debate-intelligence"
-version = "1.1.0"
+version = "1.2.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -657,7 +657,7 @@ dev = [
 
 [[package]]
 name = "debate-workers"
-version = "1.1.0"
+version = "1.2.0"
 source = { editable = "packages/debate_workers" }
 dependencies = [
     { name = "debate-core", extra = ["aws", "docx", "extraction", "feeds", "http"] },

@@ -1,4 +1,4 @@
-<!-- docs-index: How many golden cards' cuts move to their paragraphs' edges at each card.select version, by replay, and what the move leaves: untyped cuts of several passages -->
+<!-- docs-index: How many golden cards' cuts move to their paragraphs' edges at each card.select version, by replay, and what joining a cut's several passages into one does to them -->
 # Cuts moved to their paragraphs' edges: the replayed counts
 
 The coach's rule (CQ2) is that a card never includes part of a paragraph. Since v1-e09-t25
@@ -44,19 +44,45 @@ is scored here on its selection, so these can read higher than the report's own 
 * **What it costs:** 7 committed reports no longer replay from dev
   ([card-span-committed-reports.md](card-span-committed-reports.md)).
 
-## Known limit: a cut of several passages is not joined
+## Several passages joined into one
 
-The coach's answer goes further: a card is one stretch, so paragraphs 1, 3 and 7 are cut as 1 to 7. The PM
-ruled that out of the code (2026-12-17, ruling Q1 B), because joining passages however far apart they are
-adds up to 9,461 words to one card on prod's version, and on 1.2.0 at high lowers more cuts' F1 (10) than it
-raises (7).
+The coach's answer goes further: a card is one stretch, so paragraphs 1, 3 and 7 are cut as 1 to 7.
+v1-e09-t25 left that out of the code (the PM's ruling Q1 B of 2026-12-17). **Since v1-e09-t43 the code does
+it, at every card.select version** (the PM's ruling of 2026-12-23): NSDA and WDCA rules do not allow a card to
+leave out text between its first and last words, so the F1 below did not decide it.
 
-| What still breaks the rule after the move | Cards |
-|---|---|
-| **Untyped cuts of several passages, 1.2.0 at high** (committed; samples 1, 2, 3) | **4; 5, 4, 4 of 30** |
-| Untyped cuts of several passages, 1.1.0 on Sonnet 4.6 (prod's version) | 16 of 30 |
-| Of those 16, a middle edge partway through a paragraph | 2 |
-| Typed cuts, 1.4.0 at high (three samples) | 0 of 90 |
+Measured on 2026-12-24 as above: each committed report's recorded card.select answers replayed through the
+shipped code, the join off and on, with v1-e09-t25's move on in both. No model was called. "Joined" counts the
+cards whose answer named several passages. "Over 3,000" counts those whose join adds more than 3,000
+characters, which `cut` reports. The 12 reports on card.select 1.4.0 have none, so nothing changes in them.
 
-On 1.2.0 at high every one of these cuts skips whole paragraphs; none has a middle edge partway through
-one. A typed cut already comes back as one stretch, because card.select 1.4.0's prompt asks for it.
+| Recording (30 cards unless said) | Joined | Over 3,000 | Most words added to a card | Selection F1 | Cards up, down |
+|---|---|---|---|---|---|
+| **1.2.0 high on Sonnet 5.5, committed** | **4** | 0 | 286 | 0.631 to 0.627 | 1, 3 |
+| 1.2.0 high, v1-e09-t17 baseline sample 1 | 5 | 0 | 359 | 0.563 to 0.574 | 2, 3 |
+| 1.2.0 high, sample 2 | 4 | 1 | 650 | 0.585 to 0.599 | 2, 2 |
+| 1.2.0 high, sample 3 | 4 | 1 | 623 | 0.632 to 0.643 | 2, 2 |
+| 1.2.0 high, sample 4, dev split (20 cards) | 3 | 1 | 625 | 0.603 to 0.626 | 2, 1 |
+| 1.2.0 high, sample 4, held-out split (10 cards) | 1 | 0 | 58 | 0.570 to 0.564 | 0, 1 |
+| **1.1.0 on Sonnet 4.6 (prod's version)** | **16** | 8 | 9,461 | 0.522 to 0.549 | 7, 9 |
+| the same, dev split (20 cards; two reports) | 9 | 5 | 2,449 | 0.514 to 0.557 | 4, 5 |
+| the same, held-out split (10 cards; two reports) | 7 | 3 | 9,461 | 0.538 to 0.533 | 3, 4 |
+| 1.1.0 on Sonnet 5.5, medium | 15 | 3 | 5,813 | 0.548 to 0.575 | 8, 7 |
+| 1.1.0 on Sonnet 5.5, medium, dev split (20 cards) | 9 | 2 | 2,553 | 0.537 to 0.595 | 7, 2 |
+| 1.1.0 with card.markup 1.3.0 (v1-e09-t13's candidate) | 14 | 3 | 5,813 | 0.578 to 0.601 | 9, 5 |
+| 1.1.0 hybrid, medium | 16 | 3 | 5,813 | 0.543 to 0.594 | 10, 6 |
+| 1.2.0 medium | 7 | 2 | 628 | 0.533 to 0.570 | 4, 1 |
+| 1.2.0 on Sonnet 5.6, medium, dev split (20 cards) | 10 | 5 | 2,466 | 0.668 to 0.673 | 5, 5 |
+| 1.2.0 on Sonnet 5.6, high, dev split (20 cards) | 14 | 7 | 2,466 | 0.668 to 0.665 | 7, 6 |
+| 1.2.0 on Sonnet 5.6, high, held-out split (10 cards) | 5 | 3 | 5,469 | 0.569 to 0.653 | 3, 2 |
+| 1.2.0 on Sonnet 4.6, dev split (20 cards; two reports) | 8 | 4 | 2,515 | 0.521 to 0.572 | 4, 3 |
+| 1.3.0 medium | 13 | 5 | 2,612 | 0.598 to 0.609 | 5, 5 |
+| 1.3.0 high | 17 | 6 | 5,613 | 0.637 to 0.610 | 8, 9 |
+| 1.0.0 on Sonnet 4.6 | 20 | 6 | 2,553 | 0.413 to 0.514 | 13, 3 |
+| 1.0.0 on Haiku 4.5 | 2 | 1 | 493 | 0.281 to 0.305 | 2, 0 |
+
+* **Mean F1 rises in 19 of the 25 reports and falls in 6,** by at most 0.027 (1.3.0 at high).
+* **Three of the 20 cards on 1.0.0 with Sonnet 4.6 lose no words when joined:** their passages were
+  neighbouring paragraphs, with only the break between them.
+* **What it costs:** 5 more committed reports no longer replay from dev
+  ([card-span-committed-reports.md](card-span-committed-reports.md)).

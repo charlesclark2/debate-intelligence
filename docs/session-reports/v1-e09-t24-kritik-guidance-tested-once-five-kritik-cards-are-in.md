@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` |
-| Session status | PARTIAL: ruled and built (2026-12-24). All six kritik cards are imported and labelled. Waits for the coach to confirm their types, and for `v1-e09-t43` to merge. Nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: ruled and built (2026-12-24). All six kritik cards are imported and labelled. The coach has confirmed five as kritik; `ld-104` waits for a yes or no. The recording also waits for `v1-e09-t43` to merge. Nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -211,9 +211,12 @@ recorded cuts, and card 6 is longer than any of them.
 * **C2: yes.** The sentence may be removed. Q4 is still the PM's to rule.
 * **C1, the name check: yes**, at the import's prompt, for all six cards.
 * **C3: yes**, done: the whole PDF, with a blank line between paragraphs.
-* **C4 (open).** Is each of the six cards a kritik card? `card_types.json` has the session's proposal, `kritik` for all six,
-  with `confirmed` false. It is settled before any recording, because each report keeps the set's digest and the digest
-  covers the types.
+* **C4 (2026-12-25): five confirmed, `ld-104` open.** The question was whether each of the six is a kritik card. The
+  coach gave each card's role in the argument: `ld-101`, `ld-102` and `ld-103` "kritik link", `ld-105` "kritik impact",
+  `ld-106` "kritik solvency/alternative". Those five are `confirmed` in `card_types.json`. `ld-104` was called "a
+  link/impact card", without the word kritik, and link and impact are card types of their own, so it stays unconfirmed
+  until the coach says. It is settled before any recording, because each report keeps the set's digest, the digest
+  covers the types, and the harness refuses a set with an unconfirmed type.
 
 ### Two things found on the way
 
@@ -242,7 +245,7 @@ difference itself beside the verdict.
 
 | Node | Status | Notes |
 |---|---|---|
-| `kritik-guidance-tested-once-five-kritik-cards-are-in` | In progress | Tools, prompt and set built. Waits for C4 and `v1-e09-t43` |
+| `kritik-guidance-tested-once-five-kritik-cards-are-in` | In progress | Tools, prompt and set built. Waits for C4 on `ld-104`, and for `v1-e09-t43` |
 
 ## Acceptance criteria
 
@@ -251,8 +254,8 @@ difference itself beside the verdict.
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the labeller's breaks | PASS | `pytest tests/golden` → 396 passed. Cards 3 and 6 are `ld-101` and `ld-104`, one passage each, with 11 and 22 breaks. The 31 committed cards: the same labels as before, 0 refused |
-| ac2: at least 5 kritik cards | PASS on the count; the types wait for C4 | 6 cards. `import_golden_card.py check --snapshots` on the set → snapshots verified 6 of 6, evidence reproduced 6 of 6, clean. On the main set → 31 of 31, clean. `label_golden_card.py --render-expected --check` → 6 compared, 0 differ |
-| ac3: the kritik paragraph recorded and judged | NOT RUN | Needs C4 and `v1-e09-t43`. Both versions reach the harness and stop only for missing recordings |
+| ac2: at least 5 kritik cards | PASS | 6 cards, 5 of them confirmed as kritik by the coach (C4); `ld-104` is open. `import_golden_card.py check --snapshots` on the set → snapshots verified 6 of 6, evidence reproduced 6 of 6, clean. On the main set → 31 of 31, clean. `label_golden_card.py --render-expected --check` → 6 compared, 0 differ |
+| ac3: the kritik paragraph recorded and judged | NOT RUN | Needs C4 on `ld-104`, and `v1-e09-t43`. Both versions reach the harness and stop only for missing recordings |
 
 ## Files changed
 
@@ -309,7 +312,7 @@ None beyond the paths the PM added.
 ## Operator follow-ups
 
 * **Done:** the paste (`"paragraph_count": 37`) and the import (`imported 6, refused 0`).
-* **The coach:** C4, above.
+* **The coach:** C4, for `ld-104` only.
 * **After `v1-e09-t43` merges:** the sync, then the recording blocks, each with a cost cap. The session writes them then.
 
 ## Follow-up work

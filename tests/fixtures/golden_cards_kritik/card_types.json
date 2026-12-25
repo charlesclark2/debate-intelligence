@@ -5,15 +5,15 @@
   "cases": {
     "ld-101": {
       "card_type": "kritik",
-      "confirmed": false
+      "confirmed": true
     },
     "ld-102": {
       "card_type": "kritik",
-      "confirmed": false
+      "confirmed": true
     },
     "ld-103": {
       "card_type": "kritik",
-      "confirmed": false
+      "confirmed": true
     },
     "ld-104": {
       "card_type": "kritik",
@@ -21,11 +21,11 @@
     },
     "ld-105": {
       "card_type": "kritik",
-      "confirmed": false
+      "confirmed": true
     },
     "ld-106": {
       "card_type": "kritik",
-      "confirmed": false
+      "confirmed": true
     }
   }
 }

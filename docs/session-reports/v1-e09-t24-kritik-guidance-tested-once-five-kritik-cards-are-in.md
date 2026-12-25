@@ -424,9 +424,19 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-25
 
-**Notes:**
+**Notes:** Accepted as complete. The code, the tests and the six reports were read on the branch. No test was run for this review.
+
+* **The pull request waits on two things.** `v1-e09-t34` merges first. And the coach says yes to the full text of the six kritik cards going into this public repository, in `team-card.docx` and `expected.docx`, as the 31 main cards' text already does. That yes was asked for and had not been given when this was written. Nothing is pushed until it is.
+* **ac1 to ac3 pass, and the Goal is Succeeded.**
+* **Ruling on the report's question: A.** Dev stays on `card.select` 1.4.0. Version 1.5.0 is to be tested on new kritik cards that its paragraph was not drafted from; that task is to be filed.
+* **No version that guides kritik is pinned before `v1-e09-t47`,** which makes the promotion gate refuse a typed version that guides a type with no golden card. This separate kritik set does not count as one.
+* **The result shows no gain to rely on.** Selection F1 goes from 0.812 to 0.834 on six cards, and from 0.764 to 0.771 without the two hand-copied ones. The paragraph was drafted from these cards. The means, the cost and the repairs match the six committed reports.
+* **The exceptions stay in the kritik folder.** The first reading found the labeller trying breaks in any folder. It now tries them in the kritik set only, and a test holds it to that. The main set's checks are no looser, and its labels did not move.
+* **`card.select` 1.5.0 differs from 1.4.0 only by the kritik paragraph,** and no pin, route or threshold changed.
+* **The sync onto `073baa9` changed none of the earlier commits.**
+* **Not checked:** the intervals, the test results and the planted breaks are the report's. The pull request's `ci` must be green, `tests/smoke` and `bucket_mode` included.

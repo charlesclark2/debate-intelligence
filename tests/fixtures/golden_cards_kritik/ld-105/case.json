@@ -1,0 +1,30 @@
+{
+  "case_id": "ld-105",
+  "candidate_id": "ld-11c4944ede",
+  "event": "LD",
+  "season": "2026-27",
+  "source_type": "journal",
+  "length_band": "multi-paragraph",
+  "omission_cut": true,
+  "coach_cut_and_reviewed_for_names": true,
+  "research_need": "The biopolitical logic of treating populations as targets for extermination is the root cause of nuclear war",
+  "source_link": "https://www.cambridge.org/core/journals/perspectives-on-politics/article/power-to-kill-life-itself-michel-foucault-biopolitics-and-the-political-challenge-of-human-extinction/7454AF989D55CDD4ECE9F0751C835D2A",
+  "parser_version": "2026.11.03-docx-9",
+  "imported_on": "2026-12-24",
+  "snapshot": {
+    "url": "https://www.cambridge.org/core/journals/perspectives-on-politics/article/power-to-kill-life-itself-michel-foucault-biopolitics-and-the-political-challenge-of-human-extinction/7454AF989D55CDD4ECE9F0751C835D2A",
+    "canonical_url": "https://www.cambridge.org/core/journals/perspectives-on-politics/article/power-to-kill-life-itself-michel-foucault-biopolitics-and-the-political-challenge-of-human-extinction/7454AF989D55CDD4ECE9F0751C835D2A",
+    "final_url": "https://www.cambridge.org/core/journals/perspectives-on-politics/article/power-to-kill-life-itself-michel-foucault-biopolitics-and-the-political-challenge-of-human-extinction/7454AF989D55CDD4ECE9F0751C835D2A",
+    "fetched_on": "2026-12-16",
+    "access_status": "ACCESSIBLE",
+    "provenance_mode": "PUBLISHER_RETRIEVED",
+    "raw_sha256": "15a4ddd3ca03f3a86e87e42e5b08a3a9ce9af014a065726b58120f5eb50d1c09",
+    "raw_byte_size": 1523413,
+    "normalized_text_sha256": "a49f31b304f236a4ef006cc01866fb9a948c2fab64beffc14e13c052b8380f4b",
+    "normalized_document_sha256": "3e3b282d89d4b6a485d00e9a408b53cb3bff4d4be1331457aa0eb88ae2ee1729",
+    "normalizer_version": "evidence-normalizer-v1",
+    "extractor_version": "trafilatura/html-1+trafilatura-2.3.1+readability-lxml-0.9+lxml-6.1.3",
+    "content_type": "text/html; charset=utf-8",
+    "paragraph_count": 58
+  }
+}

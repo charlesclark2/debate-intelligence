@@ -6,13 +6,19 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` |
-| Session status | PARTIAL: ruled and built (2026-12-24). Waits for the coach's paste and import, then for `v1-e09-t43`. No card is in and nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: ruled and built (2026-12-24). Six cards imported, four labelled; two wait for the Lancaster text to be pasted again with its paragraphs. Then `v1-e09-t43`. Nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The tools and card.select 1.5.0 are built; no kritik card is in the repository yet, and nothing is recorded.** The
-coach's two steps come next: paste the Lancaster text, and import the six cards. If at least 5 cards then label, the
+**The tools and card.select 1.5.0 are built. The coach imported all six cards and attested each, card 8 included. Four
+are labelled (3, 6, 8, 9); cards 4 and 5 wait for a second paste. Nothing is recorded.** If at least 5 cards label, the
 recording waits for `v1-e09-t43`. If fewer do, the task stops for the PM.
+
+**The first Lancaster paste is not used.** It has the whole text (8,483 words, 26 page numbers), and both cards match it
+exactly with no break. But it was stored as 9 paragraphs, the first of 5,786 words, with both cards inside it.
+card.select cuts whole paragraphs, so its smallest cut there would be 5,786 words, and the score would mean nothing. The
+ruling asks for a blank line between paragraphs, so the coach adds them and stores it again. The session does not add
+them. From the line lengths the main text has at least 22 paragraph ends (an estimate).
 
 **No kritik version reaches prod from this result alone** (the PM's ruling of 2026-12-24): the set is small, and the
 coach's guidance was drafted from these cards.
@@ -222,7 +228,7 @@ difference itself beside the verdict.
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the labeller's breaks | PASS on the tests and on cards 3 and 6; closes when those cards are committed | `pytest tests/golden` → 383 passed. The 31 committed cards: the same labels as before, 0 refused |
-| ac2: at least 5 kritik cards | NOT RUN | 0 imported. 4 label in the rehearsal (3, 6, 8, 9); 4 and 5 need the paste |
+| ac2: at least 5 kritik cards | NOT RUN | 6 imported, 4 labelled: `ld-101`, `ld-104`, `ld-105`, `ld-106`. `check --snapshots`: evidence reproduced 4 of 6. `ld-102` and `ld-103` need the second paste |
 | ac3: the kritik paragraph recorded and judged | NOT RUN | Needs ac2 |
 
 ## Files changed
@@ -252,7 +258,7 @@ ruling is for the kritik set only. A test was added, shown failing, and both che
 
 | Check | Result |
 |---|---|
-| `pytest tests/golden` | 383 passed |
+| `pytest tests/golden` | 383 passed before the import. With the cards in: 389 passed, 6 failed, all six because `ld-102` and `ld-103` have no saved page yet |
 | `test_card_type_guidance.py`, the model tests, and two evidence files | 1071 passed |
 | `ruff check scripts tests`, `pyright`, `lint-imports` | clean; 0 errors; 24 kept |
 | `lock_prompts.py --check`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | OK |
@@ -274,7 +280,8 @@ None beyond the paths the PM added.
 
 ## Operator follow-ups
 
-Two steps, both the coach's own, in either order. Then the session records and labels the cards itself.
+The import is done (`imported 6, refused 0`). The paste is to be done again, from step 3, on the file already saved: the
+main text needs its blank lines. Success is then a `"paragraph_count"` of roughly 30 or more.
 
 ### Paste the Lancaster text
 

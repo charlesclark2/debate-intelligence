@@ -1,0 +1,184 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "ld-105",
+  "tag": "The biopolitical logic of treating populations as targets for extermination is the root cause of nuclear war",
+  "cite": {
+    "short_cite": "Zimmer 2025",
+    "full_cite": "Zimmer 2025 [Daniel, “The Power to Kill Life Itself: Michel Foucault, Biopolitics, and the Political Challenge of Human Extinction”, Perspective on Politics  Cambridge Core, 3/20/2025, https://www.cambridge.org/core/journals/perspectives-on-politics/article/power-to-kill-life-itself-michel-foucault-biopolitics-and-the-political-challenge-of-human-extinction/7454AF989D55CDD4ECE9F0751C835D2A accessed 7/12/2026]"
+  },
+  "research_need": "The biopolitical logic of treating populations as targets for extermination is the root cause of nuclear war",
+  "segments": [
+    [
+      15294,
+      17444
+    ],
+    [
+      17447,
+      18941
+    ]
+  ],
+  "spans": [
+    {
+      "start": 15327,
+      "end": 15454,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 15456,
+      "end": 15697,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 15820,
+      "end": 15843,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 15820,
+      "end": 15861,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 15862,
+      "end": 15890,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 15862,
+      "end": 15919,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 15920,
+      "end": 15957,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 15920,
+      "end": 16021,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 16024,
+      "end": 16117,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 16118,
+      "end": 16161,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 16118,
+      "end": 16161,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 16569,
+      "end": 16697,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 16698,
+      "end": 16716,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 16698,
+      "end": 16720,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 16721,
+      "end": 16734,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 16721,
+      "end": 16749,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 16750,
+      "end": 16789,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 16750,
+      "end": 16829,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 17032,
+      "end": 17035,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 17036,
+      "end": 17054,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 17036,
+      "end": 17058,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 17059,
+      "end": 17078,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 17059,
+      "end": 17091,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 17092,
+      "end": 17118,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 17092,
+      "end": 17118,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 17120,
+      "end": 17254,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 17704,
+      "end": 17931,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

@@ -14,8 +14,14 @@ edit it by hand. The research need is the card's tag, which says what the card i
 
 | Case | Event | Season | Source type | Length | Omission cut | Research need |
 |---|---|---|---|---|---|---|
+| `ld-101` | LD | 2026-27 | journal | multi-paragraph | no | AI is an alibi for mass killing reducing people to data, populations as expendable, and outsources moral responsibility making violence inevitable |
+| `ld-102` | LD | 2026-27 | journal | short | no | And, this form of algorithmic targeting is biopolitical surveillance where whole populations are observed, sorted, and killed on the basis of a pattern |
+| `ld-103` | LD | 2026-27 | journal | short | no | Additionally, the rhetoric of precision and accuracy through algorithmic targeting is a technology of power obfuscating the politics of killing |
+| `ld-104` | LD | 2026-27 | journal | multi-paragraph | no | Further, algorithmic war strips humanity from everyone involved. Targets are reduced to statistical objects, soldiers to button-pushers, culminating in dehumanization on both ends of the kill chain and endless violence |
+| `ld-105` | LD | 2026-27 | journal | multi-paragraph | yes | The biopolitical logic of treating populations as targets for extermination is the root cause of nuclear war |
+| `ld-106` | LD | 2026-27 | unknown | short | yes | Refusal is a practice of freedom - questioning who counts as a "threat" and a "target" exposes the illegitimacy of a system that decides in advance who can be killed |
 
-0 cases.
-By event: Policy 0, LD 0, PF 0.
-By source type: news 0, think tank 0, government 0, journal 0, unknown 0.
+6 cases.
+By event: Policy 0, LD 6, PF 0.
+By source type: news 0, think tank 0, government 0, journal 5, unknown 1.
 Retired: none.

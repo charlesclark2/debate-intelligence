@@ -153,9 +153,19 @@ They took 22 calls and 9 repairs, 83,017 tokens in and 6,403 out: about $0.12 at
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-24
 
-**Notes:**
+**Notes:** Accepted as complete. The code and tests were read on the branch, and no test was run for this review.
+
+* **ac1 to ac4 pass, and the Goal is Succeeded.** The PM's and the coach's rulings are in the code as listed.
+* **The sources are private.** A search of every commit after dev, messages included, found none of the second set's names, titles or addresses. The first draft's commit is not part of this branch and was never pushed.
+* **arXiv:** the abstract page is believed only when it states the link's own id. When it can't be read, the card is still cut and the reason says why.
+* **The model step:** the same people in another order or spelling leave verified authors as they were. A real correction is still taken, unverified. So is a wrong one that names other people: the mark is the safeguard there, as ruled.
+* **No assertion was weakened.** Two pinned counts went from 52 to 53, and one PDF test's first page now states its author, which ruling P7 needs.
+* **The golden figures match the committed reports:** 0.749 to 0.756, integrity 0. Only ld-009 and pf-014 changed, and no field of any card fell.
+* **Not checked:** the second set's 0.667 to 0.862, because its reports are only on the coach's Mac (the averages in `cite-accuracy.md` do add up); the privacy search used the PM's own list of terms, not the session's 77; the deliberate breaks and the test results are the report's.
+* **The whole affected set was not run again** after its 4 failures were fixed, so the pull request's `ci` must be green.
+* **Merge order:** not before the promotion is done. `v1-e09-t43` goes first. The two conflict in one place, the `CutResult` built in `card_service.py`: keep this branch's `reasons` with `page_warning`, and `v1-e09-t43`'s `characters_joined`.

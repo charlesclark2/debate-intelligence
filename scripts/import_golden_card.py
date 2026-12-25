@@ -578,6 +578,8 @@ _CUTTER_MARKS: Final = (
 #: Two to four capitals after a link or a bracket that closes the cite: `https://example.org/a JS`,
 #: `[..., 2026] JS`.
 _MARK_AFTER_A_LINK: Final = re.compile(r"(?<=\S)\s+[A-Z]{2,4}\s*$")
+#: Capitals after the year that ends what a closing bracket holds: `[…, accessed 7/12/2026 QZXMQ- JQT]`.
+_MARK_AFTER_A_YEAR: Final = re.compile(r"(?<=\d{4})\s+[A-Z]{2,6}(?:\s*[-–—/ ]\s*[A-Z]{2,6}){0,2}\s*$")
 
 #: Capitals a cite ends with that are not anybody's initials: a file type, a country, a wire, an
 #: agency or a publisher's own abbreviation.
@@ -594,18 +596,31 @@ def _is_a_mark(text: str) -> bool:
     return bool(words) and not all(word.upper() in NOT_CUTTER_MARKS for word in words)
 
 
-def strip_cutter_mark(cite: str) -> tuple[str, int]:
-    """`cite` without a cutter's mark at its end, and how many marks were removed (0 or 1)."""
+def _cutter_mark(cite: str) -> tuple[int, int] | None:
+    """Where the cutter's mark at the end of `cite` is, or None. Inside a closing bracket, the bracket is
+    the cite's own (`v1-e09-t24`: the coach's cites end `. // QZX MQ]`)."""
     for pattern in _CUTTER_MARKS:
         match = pattern.search(cite)
         if match and match.start() > 0 and _is_a_mark(match.group(0)):
-            return cite[: match.start()], 1
+            return match.start(), len(cite)
     match = _MARK_AFTER_A_LINK.search(cite)
     if match and _is_a_mark(match.group(0)):
         before = cite[: match.start()].split()
         if before and (before[-1].endswith(("]", ")")) or _URL.fullmatch(before[-1].rstrip(".,;:"))):
-            return cite[: match.start()], 1
-    return cite, 0
+            return match.start(), len(cite)
+    inside = cite.rstrip().rstrip("])").rstrip()
+    if inside != cite.rstrip():
+        for pattern in (_CUTTER_MARKS[0], _MARK_AFTER_A_YEAR):
+            match = pattern.search(inside)
+            if match and match.start() > 0 and _is_a_mark(match.group(0)):
+                return match.start(), len(inside)
+    return None
+
+
+def strip_cutter_mark(cite: str) -> tuple[str, int]:
+    """`cite` without a cutter's mark at its end, and how many marks were removed (0 or 1)."""
+    mark = _cutter_mark(cite)
+    return (cite, 0) if mark is None else (cite[: mark[0]] + cite[mark[1] :], 1)
 
 
 # --------------------------------------------------------------------------------------------
@@ -1027,15 +1042,14 @@ def _serialize(root: etree._Element) -> bytes:
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
 
 
-def _strip_trailing_text(paragraph: etree._Element, keep: int) -> None:
-    """Cut a paragraph's text to its first `keep` characters, over however many runs it spans."""
+def _remove_text(paragraph: etree._Element, start: int, end: int) -> None:
+    """Take the characters from `start` to `end` out of a paragraph, over however many runs they span."""
     offset = 0
     for node in paragraph.iter(_w("t")):
         text = node.text or ""
-        if offset >= keep:
-            node.text = None
-        elif offset + len(text) > keep:
-            node.text = text[: keep - offset]
+        first, last = max(0, start - offset), max(0, end - offset)
+        if first < len(text) and last > 0:
+            node.text = text[:first] + text[last:] or None
         offset += len(text)
 
 
@@ -1093,9 +1107,10 @@ def build_excerpt(content: bytes, card: ParsedCard, units: Callable[[int], Struc
     ]
     if cite_positions:
         cite = copies[cite_positions[-1]]
-        stripped, cutter_marks = strip_cutter_mark(_paragraph_text(cite))
-        if cutter_marks:
-            _strip_trailing_text(cite, len(stripped))
+        mark = _cutter_mark(_paragraph_text(cite))
+        if mark is not None:
+            cutter_marks = 1
+            _remove_text(cite, *mark)
 
     with zipfile.ZipFile(BytesIO(content)) as archive:
         names = [info.filename for info in archive.infolist() if not info.is_dir()]
@@ -1258,12 +1273,18 @@ def _existing_cases(fixtures_dir: Path) -> list[dict[str, Any]]:
     ]
 
 
-def _next_case_id(event: str, taken: set[str]) -> str:
+#: The kritik set's numbers start above the main set's, because both sets' saved pages share one local
+#: folder by case ID (v1-e09-t24).
+_KRITIK_NUMBERS_AFTER: Final = 100
+
+
+def _next_case_id(event: str, taken: set[str], *, after: int = 0) -> str:
     """The number after the highest ever given in `event`: `taken` holds every case ID in the
-    corpus and every retired one (the PM's ruling of 2026-11-20), so no number is given twice."""
+    corpus and every retired one (the PM's ruling of 2026-11-20), so no number is given twice.
+    The first number of all is the one after `after`."""
     prefix = f"{_EVENT_SLUGS[event]}-"
     numbers = [int(case_id[len(prefix) :]) for case_id in taken if case_id.startswith(prefix)]
-    return f"{prefix}{max(numbers, default=0) + 1:03d}"
+    return f"{prefix}{max(numbers, default=after) + 1:03d}"
 
 
 def _spans(card: ParsedCard) -> list[tuple[str, int, int, str | None]]:
@@ -1388,7 +1409,8 @@ def import_candidates(
                 raise ImportRefused(pick, REFUSED_ALREADY_IMPORTED)
             if not attest(pick):
                 raise ImportRefused(pick, REFUSED_NOT_ATTESTED)
-            case_id = _next_case_id(candidate.event, taken)
+            after = _KRITIK_NUMBERS_AFTER if snapshots.is_kritik_set(fixtures_dir) else 0
+            case_id = _next_case_id(candidate.event, taken, after=after)
             imported.append(_import_one(candidate, denylist, parser, case_id, fixtures_dir, today))
             taken.add(case_id)
             imported_ids.add(pick)
@@ -1419,6 +1441,17 @@ edit it by hand. The research need is the card's tag, which says what the card i
 | Case | Event | Season | Source type | Length | Omission cut | Research need |
 |---|---|---|---|---|---|---|
 """
+
+_KRITIK_INDEX_HEADER: Final = _INDEX_HEADER.replace(
+    """# Golden card corpus
+
+The cases E09's tests and evaluations are measured on (`v1-e09-t01-golden-card-fixtures`). Each
+folder""",
+    """# The kritik set
+
+A small golden set apart from the corpus, for `card.select`'s kritik guidance alone (`v1-e09-t24`). Each
+folder""",
+)
 
 
 def _cell(text: str) -> str:
@@ -1455,8 +1488,9 @@ def render_index(fixtures_dir: Path, retired: Iterable[str] = ()) -> str:
         f"{_cell(case['research_need'])} |"
         for case in sorted(_existing_cases(fixtures_dir), key=lambda case: case["case_id"])
     ]
+    header = _KRITIK_INDEX_HEADER if snapshots.is_kritik_set(fixtures_dir) else _INDEX_HEADER
     return (
-        _INDEX_HEADER
+        header
         + "".join(f"{row}\n" for row in rows)
         + "\n"
         + "".join(f"{line}\n" for line in corpus_count_lines(_existing_cases(fixtures_dir)))
@@ -1867,8 +1901,7 @@ def _close_card(opened: _OpenCard) -> bytes:
 
 def _carries_a_mark(cite: str) -> bool:
     """A cutter's mark at the cite's end, or at the end of what its closing bracket holds."""
-    inside = cite.rstrip().rstrip("])").rstrip()
-    return strip_cutter_mark(cite)[1] > 0 or _CUTTER_MARKS[0].search(inside) is not None
+    return _cutter_mark(cite) is not None
 
 
 @dataclass(frozen=True)
@@ -2288,8 +2321,12 @@ def check_snapshots(fixtures_dir: Path, snapshot_folder: Path) -> SnapshotCheck:
         if card is None:
             report.problems.append((case_id, TEAM_CARD_UNREADABLE))
             continue
-        segments = json.loads(expected_path.read_text(encoding="utf-8")).get("segments") or []
-        if snapshots.reproduces(text.text, segments, card.evidence_text, markers):
+        expected = json.loads(expected_path.read_text(encoding="utf-8"))
+        segments, breaks = expected.get("segments") or [], expected.get("breaks") or []
+        if snapshots.reproduces(text.text, segments, card.evidence_text, markers) or (
+            snapshots.is_kritik_set(fixtures_dir)
+            and snapshots.reproduces_through_breaks(text.text, segments, card.evidence_text, markers, breaks)
+        ):
             report.evidence_reproduced += 1
         else:
             report.problems.append((case_id, NOT_REPRODUCED))
@@ -2326,7 +2363,12 @@ def record_sources(
     report = RecordReport()
     for case in sorted(_existing_cases(fixtures_dir), key=lambda case: case["case_id"]):
         case_id = case["case_id"]
-        reading = snapshots.read_fetch_report(fetches_dir / f"{case_id}.json", case.get("source_link") or "")
+        link = case.get("source_link") or ""
+        manuscripts = snapshots.HAND_COPIED_LINKS if snapshots.is_kritik_set(fixtures_dir) else {}
+        link = manuscripts.get(link, link)
+        reading = snapshots.read_fetch_report(
+            fetches_dir / f"{case_id}.json", link, hand_copied=link in manuscripts.values()
+        )
         report.statuses[reading.access_status or "no report"] += 1
         report.by_source_type[case["source_type"]][reading.access_status or "no report"] += 1
         errored_again = drop_errors and reading.access_status == AccessStatus.ERROR.value
@@ -2346,9 +2388,10 @@ def record_sources(
         except snapshots.StoreError as error:
             report.not_recorded.append((case_id, str(error)))
             continue
-        record = snapshots.SnapshotRecord.of(loaded, url=case["source_link"], final_url=reading.final_url)
+        record = snapshots.SnapshotRecord.of(loaded, url=link, final_url=reading.final_url)
         if execute:
             snapshots.write_snapshot_copy(loaded, snapshot_folder / case_id)
+            case["source_link"] = link
             case["snapshot"] = record.to_json()
             (fixtures_dir / case_id / CASE_NAME).write_text(
                 json.dumps(case, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

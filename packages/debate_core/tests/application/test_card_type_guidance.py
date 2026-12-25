@@ -108,7 +108,7 @@ def anyio_backend() -> str:
 
 def _render(registry: PromptRegistry, version: str, card_type: str | None = None) -> RenderedPrompt:
     variables: dict[str, JsonValue] = {"research_need": NEED, "numbered_snapshot": SNAPSHOT}
-    if version == GUIDED:
+    if takes_card_type(version):
         variables["card_type"] = card_type
     return registry.render(
         ModelPrompt(prompt_id=CARD_SELECT_PROMPT_ID, prompt_version=version, variables=variables)
@@ -202,6 +202,29 @@ def test_select_1_4_0_answers_cuts_a_source_that_does_not_set_up_the_view(regist
     assert "When the author sets up the view they answer, start there" in user
     assert "cut the card all the same" in user
     assert "do not count its absence against it in need_alignment" in user
+
+
+def test_select_1_5_0_gives_kritik_its_paragraph_and_the_whole_paragraph_rule(
+    registry: PromptRegistry,
+) -> None:
+    """v1-e09-t24: the paragraph the coach approved in v1-e09-t17, less the sentence that let a kritik card
+    leave a stretch out (the PM's ruling Q4 A of 2026-12-24)."""
+    block = (
+        _render(registry, "1.5.0", CardType.KRITIK.value)
+        .user.removeprefix(f"Research need: {NEED}\n\n")
+        .removesuffix(f"\n\nThe source:\n\n{SNAPSHOT}")
+    )
+    paragraph, rule = block.split("\n\n")
+
+    assert paragraph.startswith("Card type: kritik. This is a kritik card. It criticizes the assumptions,")
+    assert paragraph.endswith("name the link of the chain the criticism is aimed at.")
+    assert "Leave out only a stretch" not in paragraph
+    assert rule == WHOLE_PARAGRAPHS
+
+
+@pytest.mark.parametrize("card_type", [None, *(one.value for one in TESTED)])
+def test_select_1_5_0_changes_nothing_but_kritik(registry: PromptRegistry, card_type: str | None) -> None:
+    assert _render(registry, "1.5.0", card_type) == _render(registry, GUIDED, card_type)
 
 
 # --------------------------------------------------------------------------------------------

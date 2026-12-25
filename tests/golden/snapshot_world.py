@@ -138,7 +138,14 @@ class World:
         (case,) = [c for c in golden._existing_cases(self.fixtures) if c["source_link"] == self.links[name]]
         return case["case_id"]
 
-    def store_page(self, url: str, page_bytes: bytes = PAGE_BYTES, text: str = PAGE) -> SourceSnapshot:
+    def store_page(
+        self,
+        url: str,
+        page_bytes: bytes = PAGE_BYTES,
+        text: str = PAGE,
+        provenance: ProvenanceMode = ProvenanceMode.PUBLISHER_RETRIEVED,
+        status: AccessStatus = AccessStatus.ACCESSIBLE,
+    ) -> SourceSnapshot:
         """Store a page the way `debate-research fetch` does: an article, its snapshot, its blobs."""
         database = SqliteDatabase.open(self.store)
         try:
@@ -156,8 +163,8 @@ class World:
                     canonical_url=url,
                     retrieved_at=FETCHED_AT,
                     extractor_version="invented-extractor/1",
-                    provenance_mode=ProvenanceMode.PUBLISHER_RETRIEVED,
-                    access_status=AccessStatus.ACCESSIBLE,
+                    provenance_mode=provenance,
+                    access_status=status,
                     content_type="text/html",
                 )
             )
@@ -191,7 +198,10 @@ class World:
 
 
 def build_world(
-    tmp_path: Path, layout: Sequence[tuple[str, str, Sequence[SyntheticCard]]], links: dict[str, str]
+    tmp_path: Path,
+    layout: Sequence[tuple[str, str, Sequence[SyntheticCard]]],
+    links: dict[str, str],
+    folder: str = "golden_cards",
 ) -> World:
     """Import `layout`'s cards (season, event folder, cards) into a corpus under `tmp_path`."""
     debate = tmp_path / "debate"
@@ -199,7 +209,7 @@ def build_world(
         (debate / season / event).mkdir(parents=True)
         (debate / season / event / "team file.docx").write_bytes(team_file(cards))
     listing = golden.list_candidates([debate / season for season, _, _ in layout], (), TEST_KEY)
-    fixtures = tmp_path / "golden_cards"
+    fixtures = tmp_path / folder
     imported, refused = golden.import_candidates(
         listing.candidates,
         [c.candidate_id for c in listing.candidates],

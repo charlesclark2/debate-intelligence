@@ -19,7 +19,7 @@ from tests.fixtures.citation.citation_world import RETRIEVED_AT, CitationWorld
 from debate_core.application.citation_service import CitationResolution, CitationService, CrossrefOutcome
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.snapshot_service import LoadedSnapshot
-from debate_core.domain import AccessStatus, Article, ProvenanceMode
+from debate_core.domain import AccessStatus, Article, ArticleIdentifiers, ProvenanceMode
 from debate_core.domain.enums import CitationFieldSource
 from debate_core.integrations.cite_pages import FileCitePages
 from debate_core.integrations.page_metadata import PageMetadata
@@ -113,6 +113,7 @@ class ArxivWorld:
         url: str = HTML_LINK,
         raw: bytes = HTML_COPY,
         provenance: ProvenanceMode = ProvenanceMode.PUBLISHER_RETRIEVED,
+        doi: str | None = None,
     ) -> tuple[Article, LoadedSnapshot]:
         article = await self.world.articles.save(
             Article(
@@ -120,6 +121,7 @@ class ArxivWorld:
                 canonical_url=url,
                 title="Counting Tides",
                 access_status=AccessStatus.ACCESSIBLE,
+                identifiers=ArticleIdentifiers(doi=doi),
             )
         )
         return article, await self.world.add_snapshot(article, raw, url, provenance)
@@ -129,9 +131,10 @@ class ArxivWorld:
         url: str = HTML_LINK,
         raw: bytes = HTML_COPY,
         provenance: ProvenanceMode = ProvenanceMode.PUBLISHER_RETRIEVED,
+        doi: str | None = None,
     ) -> CitationResolution:
         async def run() -> CitationResolution:
-            return await self.service.resolve(*await self.store(url, raw, provenance))
+            return await self.service.resolve(*await self.store(url, raw, provenance, doi))
 
         return asyncio.run(run())
 
@@ -183,7 +186,7 @@ def test_an_abstract_page_that_names_a_journal_keeps_arxivs_values_and_asks_for_
     fetcher = FakeFetcher()
     arxiv = ArxivWorld(tmp_path, fetcher)
 
-    resolution = arxiv.cite(f"{ABSTRACT}v2", abstract_page(extra=journal))
+    resolution = arxiv.cite(f"{ABSTRACT}v2", abstract_page(extra=journal), doi=JOURNAL_DOI)
 
     assert stated(resolution) == FROM_THE_ABSTRACT_PAGE
     assert (resolution.doi, resolution.crossref) == (None, CrossrefOutcome.NO_DOI)

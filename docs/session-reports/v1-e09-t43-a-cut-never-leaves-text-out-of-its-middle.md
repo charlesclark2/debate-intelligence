@@ -169,9 +169,20 @@ None before the merge. The cut worker's image must be built from a commit that h
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-24
 
-**Notes:**
+**Notes:** Accepted as complete. The code and tests were read on the branch, and no test was run for this review.
+
+* **ac1 to ac5 pass, and the Goal is Succeeded.**
+* **No route can leave text out of a new card's middle.** `cut`, `find`, auto-cut and the cut worker all select through `CardSelector.select`, which joins the passages after any repair, at every version, typed or not, and before the markup call. An edit can only shorten a card from an end.
+* **Length and distance change nothing,** as ruled: the hole is filled however long it is. Past 3,000 characters `cut` says how many. `find`, auto-cut and web cuts do not say it.
+* **A printed card** shows the joined text whole, with no mark where the passages met. What the model does not underline prints like any other text it leaves unmarked.
+* **Old cards** still read, export and verify as before, now with `TEXT_LEFT_OUT` beside the status. The change to `HIDDEN_CUT` (deviation 2) is accepted: a card shortened to one side of its gap has no gap.
+* **Recordings:** 25 of the 37 committed reports carry a count and are refused on replay as records; 12 reproduce. No score in a report changed.
+* **No assertion was weakened.** The removed tests covered a deletion becoming an omission and edges between passages, which cannot happen now. The tests of old cards keep a two-passage card.
+* **For the PM, before cutting is turned on for students:** the cut worker selects with `card.select` 1.1.0, where 8 of 30 saved answers grew by more than 3,000 characters. That needs a newer version there, or a limit.
+* **Not checked:** the test results, planted breaks, F1 changes and replays are the report's; no live call has marked up a very long joined cut; the golden cards' gaps were not compared with their pages.
+* **Merge order:** not before the promotion is done. `v1-e09-t26` first, then this, then `v1-e09-t41`. At the sync with `v1-e09-t26`, replay its nine reports and correct the counts, in `card-span-committed-reports.md` and the test. The pull request's `ci` must be green.

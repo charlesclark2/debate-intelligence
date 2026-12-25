@@ -1,4 +1,4 @@
-# TASK v1-e09-t26-a-markup-candidate-aimed-at-underline-recall - A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, three held-out samples each
+# TASK v1-e09-t26-a-markup-candidate-aimed-at-underline-recall - A card.markup candidate that underlines the right sentences, at about the coach's density
 # Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,7 +12,7 @@ metadata:
     debate/release: v1.5
     debate/epic: v1-e09-v1-quality-pilot
   annotations:
-    debate/title: "A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, three held-out samples each"
+    debate/title: "A card.markup candidate that underlines the right sentences, at about the coach's density"
 spec:
   # Filed by the PM, 2026-12-16, from v1-e09-t13's final PM review (follow-ups for the next PM
   # batch).
@@ -57,8 +57,44 @@ spec:
     samples, the arms to keep and the cost are in the proposal. The proposal also says whether
     to score the candidates on the cards the coach re-underlined after a tool cut, for
     underlining only.
-    Before the report and after any sync, run the whole affected set to the end (hard_stop.py 600
-    affected_tests.py --run --slow).
+    (PM amendment 2026-12-23, from the coach's answer, v1-e09-t18's result and the session's
+    proposal.) Where it differs from anything above, this paragraph wins. card.markup 2.0.0, what
+    dev marks up with, finds more of the coach's underlining than 1.1.0 did, but 41% of the
+    sentences it marks are ones the coach left bare. The aim is to underline the right sentences,
+    at about the share the coach named ("usually around 50% of the selection"), and to keep most
+    of the recall. The coach's answer is in the session report, word for word.
+    Arms: one new wording, 2.1.0, from 2.0.0, on Sonnet 4.6 (dev's route), on Sonnet 5.5 at effort
+    medium and, by the coach's decision of the same day, on Sonnet 5.6 at effort medium, always
+    sent explicitly. It asks for the claim and its warrant first, gives about half as a guide and
+    never a quota, and changes nothing about highlighting. It is written from the dev cards only
+    and holds no golden card's text or a close paraphrase of it. Sonnet 5.6's answers cut off at
+    max_tokens are counted.
+    Baseline: v1-e09-t18's committed samples 4 to 6 of 2.0.0 on version 2 of the golden set,
+    held-out included. Candidate sample N marks up baseline sample N's cuts.
+    Rule: the seven conditions in tests/evals/card_spans/markup_choice_rule.py, committed before
+    any recording and not changed after it, in place of t13's Q6. The mean share underlined is
+    0.35 to 0.55 and precision decides. The average share is reported beside the coach's 50%.
+    Samples: three of each arm on dev. The best arm there by conditions 1 to 5 goes to held-out
+    for three more: the highest F1, and when others are within 0.02 of it, Sonnet 4.6 if it is one
+    of them, else the cheapest. If no arm meets them, nothing goes to held-out and the figures go
+    to the PM. No held-out card's text or answers are opened again before that recording.
+    Days and budget: a recording that writes only to the operator's Mac may run on any day,
+    Wednesdays included. By the coach's decision a recording block may set
+    DEBATE_MODELS__BUDGET_USD_DAILY=20 for its own commands only; the committed profiles and the
+    monthly $100 stay, each sample keeps a cap, and $3 is kept for the coach's own cutting.
+    The re-underlined cards stay with v1-e09-t39. Nothing moves dev without a later ruling.
+    Tests follow CLAUDE.md's rule and working agreement 12.
+    (PM amendment 2026-12-23, after the first recording stopped.) Where it differs from anything
+    above, this paragraph wins. The candidate is card.markup 2.2.0 and not 2.1.0. Nine of the 17
+    first answers recorded with 2.1.0 on Sonnet 4.6 ran past the rationale's 1,000 characters,
+    which no version told the model about, and their repairs used up the sample's cap. That
+    partial run cost $0.74, is written off and counts toward nothing, so 2.1.0 stays released,
+    unused and untested. 2.2.0 is 2.1.0 plus one line that asks for a rationale of two or three
+    sentences, well under 1,000 characters. All three arms use it and start from sample 4. The
+    caps are $1.25 a sample on Sonnet 4.6, $1.75 on 5.5 and $3.00 on 5.6. For each arm the report
+    gives how many first answers ran over that limit, how many were repaired and how many were
+    refused, and an arm whose sample 4 has more than three over it stops before sample 5. The
+    seven conditions, the band and the baseline do not change, and neither does the limit in code.
   priority: 2
   constraints:
     packages:
@@ -70,12 +106,19 @@ spec:
       - tests/evals/baselines/card_spans
       - docs/data
       - packages/debate_core/tests
+      # PM amendment, 2026-12-23: one line each, to register 2.1.0 and 2.2.0 with its sentence rule.
+      - packages/debate_core/src/debate_core/application/card_selection.py
+      - packages/debate_core/tests/evidence/test_labelled_markup.py
     forbidden:
       - Changing an existing card.select or card.markup version
       - Moving prod's routes, config/promoted.yaml or dev's routing without the PM's ruling
       - A live model call by a session (the operator records)
       - Judging a candidate before the coach's answer on how much to underline, or by version 1's thresholds
-      - Recording on a Wednesday or past dev's daily limit
+      # PM amendment, 2026-12-23: replaces the Wednesday line and dev's $10 day.
+      - Recording past $20 a day or the month to date, or without $3 kept for the coach's cutting
+      - Changing a condition of the rule after a recording
+      - Opening a held-out card's text or answers before the held-out recording
+      - A golden card's text, or a close paraphrase of it, in the prompt
   context:
     - kind: TaskRef
       name: v1-e09-t13-card-markup-for-sonnet-5-5
@@ -109,11 +152,12 @@ spec:
         on version 2.
     - id: ac3
       description: >-
-        The arms are recorded on dev, and those sent to held-out three times each there with
-        the baseline (operator), compared paired with intervals on version 2 and read
-        against the ruled thresholds; any dev move waits for the PM's ruling.
+        The arms are recorded three times on dev, and the one dev's rule names three times on
+        held-out (operator), compared paired with intervals on version 2 against the committed
+        baseline and read against the ruled conditions; when no arm meets them on dev, the figures
+        go to the PM instead. Any dev move waits for the PM's ruling.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan
@@ -127,23 +171,23 @@ metadata:
     debate/epic: v1-e09-v1-quality-pilot
 spec:
   description: >-
-    New card.markup candidates aimed at underline recall, in the span format v1-e09-t18 leaves,
-    recorded on dev and three times on held-out against thresholds derived on version 2.
+    One new card.markup wording that underlines the right sentences, from 2.0.0, recorded on three
+    models on dev and for the best one on held-out, against the conditions ruled on 2026-12-23.
   goalRef:
     name: v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
   graph:
     nodes:
       - id: a-markup-candidate-aimed-at-underline-recall
         kind: Task
-        name: Recall-aimed markup
+        name: Markup that chooses the right sentences
         description: >-
-          New card.markup candidates aimed at underline recall, in the span format
-          v1-e09-t18 leaves, recorded on dev and three times on held-out against
-          thresholds derived on version 2.
+          One new card.markup wording that underlines the right sentences, from 2.0.0, recorded
+          on three models on dev and for the best one on held-out, against the conditions ruled
+          on 2026-12-23.
         estimatedEffort: 4h
         acceptanceCriteria:
           - type: test_passes
-            name: Recall-aimed markup tests pass
+            name: Markup choice tests pass
             command: uv
             args: [run, pytest, tests/evals/card_spans, -k, markup]
 status:

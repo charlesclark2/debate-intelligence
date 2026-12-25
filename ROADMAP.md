@@ -63,13 +63,13 @@ v2.3's extension work.
 | [v1.0](plan_specs/releases/v1.0.yaml) | Foundation & verified evidence core | 3 | 55 | 55 | 252 |
 | [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 129 | 109 | 560 |
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 107 | 93 | 390 |
-| [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 28 | 25 | 132 |
+| [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 40 | 22 | 191 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 44 | 23 | 217 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 35 | 29 | 175 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 38 | 28 | 119 |
-| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 96 | 62 | 184 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 8 | 3 | 42 |
+| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 98 | 65 | 188 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 10 | 4 | 56 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -461,6 +461,7 @@ A student can run `debate-research cut <URL>` and receive a verified, tagged, ci
 | [fetch --paste can report the access status of the user's own copy](plan_specs/v1/e04-article-retrieval/t09-reported-status-for-pasted-text.yaml) `v1-e04-t09-reported-status-for-pasted-text` | Succeeded | 1 | 1.0 |
 | [A snapshot's canonical URL drops the tracking parameters its article's does](plan_specs/v1/e04-article-retrieval/t10-snapshot-canonical-url-without-tracking-parameters.yaml) `v1-e04-t10-snapshot-canonical-url-without-tracking-parameters` | Succeeded | 2 | 1.0 |
 | [A user's reported status never sets the Article's access status](plan_specs/v1/e04-article-retrieval/t11-a-reported-status-never-sets-the-articles-status.yaml) `v1-e04-t11-a-reported-status-never-sets-the-articles-status` | Pending | 1 | 1.0 |
+| [A site whose robots.txt cannot be reached says try again later, not that its rules forbid the page](plan_specs/v1/e04-article-retrieval/t12-an-unreachable-robots-file-is-not-a-refusal.yaml) `v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal` | Pending | 1 | 2.0 |
 
 #### [E06 — Card Cutting, Citation & Export](plan_specs/v1/e06-card-cutting/epic.yaml)
 
@@ -594,10 +595,10 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [The card-span evaluation reports paired confidence intervals, an extraction-miss metric and a per-type breakdown](plan_specs/v1/e09-v1-quality-pilot/t15-card-eval-is-decision-grade-with-card-types.yaml) `v1-e09-t15-card-eval-is-decision-grade-with-card-types` | Succeeded | 1 | 4.0 |
 | [A card.select version cuts where the coach starts and as long as the coach cuts, on Sonnet 5.5](plan_specs/v1/e09-v1-quality-pilot/t16-card-select-reaches-where-the-coach-starts.yaml) `v1-e09-t16-card-select-reaches-where-the-coach-starts` | Succeeded | 1 | 4.0 |
 | [Cutting guidance chosen by card type is tested with the coach's labels before it is wired to --need](plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml) `v1-e09-t17-card-type-guidance-oracle-experiment` | Succeeded | 1 | 4.0 |
-| [The model names sentences and words by id, not character offsets](plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml) `v1-e09-t18-spans-by-sentence-and-word-ids` | InProgress | 2 | 8.0 |
+| [The model names sentences and words by id, not character offsets](plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml) `v1-e09-t18-spans-by-sentence-and-word-ids` | Succeeded | 2 | 8.0 |
 | [Card prompts carry a few worked examples, chosen by similarity to the need](plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml) `v1-e09-t19-few-shot-examples-for-select-and-markup` | Pending | 3 | 6.0 |
 | [Cite accuracy is measured, dates come from htmldate, and quals are written from the author's bio](plan_specs/v1/e09-v1-quality-pilot/t20-cite-accuracy-measured-and-quals-written.yaml) `v1-e09-t20-cite-accuracy-measured-and-quals-written` | Succeeded | 1 | 6.0 |
-| [Extraction favours recall and marks headings, captions and quotes, measured by the extraction-miss metric](plan_specs/v1/e09-v1-quality-pilot/t21-extraction-keeps-the-whole-argument.yaml) `v1-e09-t21-extraction-keeps-the-whole-argument` | Pending | 1 | 6.0 |
+| [Extraction favours recall and marks headings, captions and quotes, measured by the extraction-miss metric](plan_specs/v1/e09-v1-quality-pilot/t21-extraction-keeps-the-whole-argument.yaml) `v1-e09-t21-extraction-keeps-the-whole-argument` | Pending | 2 | 6.0 |
 | [A cutter's mark written as a bare word or initials after a cite's closing bracket is scrubbed from the golden cards](plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml) `v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed` | Succeeded | 1 | 3.0 |
 | [The committed-reports pin compares the markup answer schema a repair carries, and the reports it then marks are replayed or re-recorded](plan_specs/v1/e09-v1-quality-pilot/t23-committed-reports-pin-compares-the-markup-answer-schema.yaml) `v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema` | Succeeded | 2 | 3.0 |
 | [Kritik guidance is tested once five kritik golden cards are in](plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) `v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` | Pending | 1 | 6.0 |
@@ -617,6 +618,10 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [The selection of a card that card.markup refused is scored too](plan_specs/v1/e09-v1-quality-pilot/t38-a-refused-cards-selection-is-scored.yaml) `v1-e09-t38-a-refused-cards-selection-is-scored` | Pending | 2 | 3.0 |
 | [Four more weak golden cards are repaired, and the coach's own cuts are added](plan_specs/v1/e09-v1-quality-pilot/t39-more-golden-cards-are-repaired-and-added.yaml) `v1-e09-t39-more-golden-cards-are-repaired-and-added` | Pending | 1 | 5.0 |
 | [The prompt gate notices a promoted report rewritten at the same path](plan_specs/v1/e09-v1-quality-pilot/t40-a-rewritten-promoted-report-is-noticed.yaml) `v1-e09-t40-a-rewritten-promoted-report-is-noticed` | Pending | 2 | 2.0 |
+| [A cite comes from the page that states it: arXiv papers, report PDFs, and authors the model may not overwrite](plan_specs/v1/e09-v1-quality-pilot/t41-cites-come-from-the-page-that-states-them.yaml) `v1-e09-t41-cites-come-from-the-page-that-states-them` | Pending | 1 | 6.0 |
+| [Author credentials are found far more often, each from a page that states them](plan_specs/v1/e09-v1-quality-pilot/t42-author-credentials-are-found-far-more-often.yaml) `v1-e09-t42-author-credentials-are-found-far-more-often` | Pending | 2 | 6.0 |
+| [A cut is one unbroken passage: nothing between its first and last word is left out](plan_specs/v1/e09-v1-quality-pilot/t43-a-cut-never-leaves-text-out-of-its-middle.yaml) `v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle` | Pending | 1 | 6.0 |
+| [Text inside an article is never dropped without a word: boxes, sidebars and epigraphs are kept or named](plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml) `v1-e09-t44-boxed-text-in-an-article-is-kept-or-named` | Pending | 1 | 8.0 |
 
 
 ### v1.6 — Public team website
@@ -828,9 +833,11 @@ The weekly caselist run (pull, import, publish, parse, search index) runs in the
 | [The Bedrock grant covers a prompt's own route, not only its task class's](plan_specs/v1/e41-delivery-tooling-upkeep/t35-bedrock-grant-reads-prompt-routes.yaml) `v1-e41-t35-bedrock-grant-reads-prompt-routes` | Pending | 2 | 2.0 |
 | [The declared-distributions test stops counting a dependency's own dependencies as declared](plan_specs/v1/e41-delivery-tooling-upkeep/t36-installation-test-counts-direct-dependencies-only.yaml) `v1-e41-t36-installation-test-counts-direct-dependencies-only` | Pending | 1 | 2.0 |
 | [No route or prompt sends an effort to a model that refuses one](plan_specs/v1/e41-delivery-tooling-upkeep/t37-no-route-sends-an-effort-its-model-refuses.yaml) `v1-e41-t37-no-route-sends-an-effort-its-model-refuses` | Pending | 2 | 2.0 |
-| [The caller-identity no-answer tests wait until the client has been asked before they count](plan_specs/v1/e41-delivery-tooling-upkeep/t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked.yaml) `v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked` | Pending | 1 | 1.0 |
-| [A session's test run on the Mac is short: the slow groups go to CI, one run at a time, and fewer tests chosen by mistake](plan_specs/v1/e41-delivery-tooling-upkeep/t39-a-sessions-test-run-on-the-mac-is-short.yaml) `v1-e41-t39-a-sessions-test-run-on-the-mac-is-short` | Pending | 1 | 5.0 |
-| [The obsolete tests are deleted, and a rule limits new ones](plan_specs/v1/e41-delivery-tooling-upkeep/t40-obsolete-tests-deleted-and-new-ones-limited.yaml) `v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited` | Pending | 1 | 4.0 |
+| [The caller-identity no-answer tests wait until the client has been asked before they count](plan_specs/v1/e41-delivery-tooling-upkeep/t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked.yaml) `v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked` | Succeeded | 1 | 1.0 |
+| [A session's test run on the Mac is short: the slow groups go to CI, one run at a time, and fewer tests chosen by mistake](plan_specs/v1/e41-delivery-tooling-upkeep/t39-a-sessions-test-run-on-the-mac-is-short.yaml) `v1-e41-t39-a-sessions-test-run-on-the-mac-is-short` | Succeeded | 1 | 5.0 |
+| [The obsolete tests are deleted, and a rule limits new ones](plan_specs/v1/e41-delivery-tooling-upkeep/t40-obsolete-tests-deleted-and-new-ones-limited.yaml) `v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited` | Succeeded | 1 | 4.0 |
+| [The test cleanup's leftovers are deleted, with the plan check mode nothing uses](plan_specs/v1/e41-delivery-tooling-upkeep/t41-the-cleanups-leftovers-are-deleted.yaml) `v1-e41-t41-the-cleanups-leftovers-are-deleted` | Pending | 1 | 1.5 |
+| [A Terraform plan's JSON is readable by the coach alone, and is deleted after its check](plan_specs/v1/e41-delivery-tooling-upkeep/t42-a-plans-json-is-the-coachs-alone-and-deleted.yaml) `v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted` | Pending | 1 | 3.0 |
 
 
 ### v1.9 — Students cut a card on the tub
@@ -843,12 +850,14 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 |---|---|---|---|
 | [ADR-0021: students cut a card on the tub, its jobs, spend caps, sign-in and data use](plan_specs/v1/e42-student-web-card-cutting/t01-web-cutting-adr-and-proposal.yaml) `v1-e42-t01-web-cutting-adr-and-proposal` | Succeeded | 3 | 4.0 |
 | [A cut job: the tub accepts a sentence or a link, runs find and cut in a worker, and keeps the result](plan_specs/v1/e42-student-web-card-cutting/t02-cut-jobs-api-and-runner.yaml) `v1-e42-t02-cut-jobs-api-and-runner` | Succeeded | 3 | 8.0 |
-| [Web cuts stop at each student's cap and the team's daily cap, under the environment's backstop](plan_specs/v1/e42-student-web-card-cutting/t03-spend-caps-and-rate-limits.yaml) `v1-e42-t03-spend-caps-and-rate-limits` | Pending | 2 | 6.0 |
-| [The Cut a card page: paste a sentence or link, watch the job, copy or download the card](plan_specs/v1/e42-student-web-card-cutting/t04-cut-pages.yaml) `v1-e42-t04-cut-pages` | Pending | 3 | 6.0 |
+| [Web cuts stop at each student's cap and the team's daily cap, under the environment's backstop](plan_specs/v1/e42-student-web-card-cutting/t03-spend-caps-and-rate-limits.yaml) `v1-e42-t03-spend-caps-and-rate-limits` | Succeeded | 2 | 6.0 |
+| [The Cut a card page: paste a sentence or link, watch the job, copy or download the card](plan_specs/v1/e42-student-web-card-cutting/t04-cut-pages.yaml) `v1-e42-t04-cut-pages` | Pending | 5 | 6.0 |
 | [Smoke checks and an operator-run dev journey for web cutting](plan_specs/v1/e42-student-web-card-cutting/t05-web-cutting-smoke-and-dev-journey.yaml) `v1-e42-t05-web-cutting-smoke-and-dev-journey` | Pending | 1 | 3.0 |
-| [The student pilot's five testers cut cards on prod, and the go or no-go for the team is recorded](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 4 | 2.0 |
+| [The student pilot's five testers cut cards on prod, and the go or no-go for the team is recorded](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 5 | 2.0 |
 | [The article fetcher connects only to public addresses, whatever name a link uses](plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml) `v1-e42-t07-links-lead-to-public-addresses-only` | Succeeded | 2 | 5.0 |
 | [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | InProgress | 1 | 8.0 |
+| [The coach's cutting commands, their permissions, and the budget the web's share comes out of](plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml) `v1-e42-t09-the-coachs-cutting-commands` | Pending | 2 | 8.0 |
+| [A student's web card carries the author's credentials, as the coach's cuts do](plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml) `v1-e42-t10-a-students-card-carries-the-authors-credentials` | Pending | 2 | 6.0 |
 
 
 ## V2

@@ -672,7 +672,9 @@ def docx_verdict(
     world: VerificationWorld | None = None,
     source_words: tuple[str, ...] = SOURCE_WORDS,
 ) -> dict[str, Any]:
-    """The one card's verdict on ``export`` changed by each of ``changes``, as `verify --json` gives it.
+    """The one card's verdict on ``export`` changed by each of ``changes``, as `verify --json` gives it,
+    less its ``TEXT_LEFT_OUT``: these cards were cut in pieces before v1-e09-t43, and tests with ``left_out``
+    in their name are that warning's.
 
     ``source_words`` are words of the card's source that the report may not quote."""
     document = export.document
@@ -688,7 +690,8 @@ def docx_verdict(
     [verdict] = report["cards"]
     text = json.dumps(report)
     assert not [word for word in source_words if word in text], "the report quotes the evidence"
-    return verdict
+    warnings = [warning for warning in verdict.pop("warnings", []) if warning["code"] != "TEXT_LEFT_OUT"]
+    return {**verdict, "warnings": warnings} if warnings else verdict
 
 
 def negation_warnings(verdict: dict[str, Any]) -> list[tuple[str, tuple[int, int], tuple[int, int]]]:

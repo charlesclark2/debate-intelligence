@@ -21,7 +21,7 @@ from typing import Final, cast
 
 import docx
 import pytest
-from tests.fixtures.card.card_world import CardWorld, news_request
+from tests.fixtures.card.card_world import CardWorld, news_request, passages_left_apart
 from tests.fixtures.verification.verification_world import run
 
 from debate_core.application.card_types import CardFailure, CardFailureReason
@@ -269,7 +269,8 @@ TODAYS_MATCHING_EXPORT_SHA256: Final = {
 """SHA-256 of `export_docx`'s bytes for the news card, its span ids fixed, named in and rendered in each
 shipped profile. Measured in v1-e06-t11 on the service as it was before the profile check (commit
 bb6059a), twice with the same result, and committed before the check was written. The zip entries' times
-are the fixed clock's, so the bytes carry no wall-clock time."""
+are the fixed clock's, so the bytes carry no wall-clock time. The card is cut as it was then, two passages
+left apart (v1-e09-t43 joins them), so the digests still compare the export with what it wrote then."""
 
 
 def with_fixed_span_ids(card: Card) -> Card:
@@ -287,7 +288,8 @@ def test_export_docx_of_a_card_in_the_rendering_profile_writes_todays_bytes(
     world: DocxWorld, profile_name: str
 ) -> None:
     profile = load_format_profile(profile_name, PROFILES_DIRECTORY)
-    card = with_fixed_span_ids(world.cut()).evolve(format_profile=profile_name)
+    with passages_left_apart():
+        card = with_fixed_span_ids(world.cut()).evolve(format_profile=profile_name)
 
     data = run(world.export.export_docx([card], profile=profile))
 

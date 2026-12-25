@@ -91,8 +91,8 @@ CARD_MARKUP_VERSION: Final = "1.1.0"
 SELECTION_SNAP_FROM_VERSION: Final = "1.1.0"
 """The first `card.select` version whose passages are widened to whole words (v1-e09-t09).
 
-A 1.0.0 selection is not widened to whole words, so an edge between two of its passages stays where the
-model put it. Every version's cut then starts and ends at its paragraphs' edges (v1-e09-t25, below).
+A 1.0.0 selection is not widened to whole words. Every version's cut is then one passage that starts and
+ends at its paragraphs' edges (v1-e09-t43 and v1-e09-t25, in :meth:`CardSelector.select`).
 Production has cut with 1.1.0 since v1-e09-t11.
 """
 
@@ -218,11 +218,13 @@ class CardSelector:
 
         From `card.select` :data:`SELECTION_SNAP_FROM_VERSION` on, the accepted answer's passages are
         widened to whole words (:func:`~debate_core.evidence.word_edges.snap_selection`). Then, at every
-        version, the cut's start moves back to its first paragraph's first character and its end forward
-        to its last paragraph's last one
+        version, several passages are joined into one, so nothing between the cut's first and last word is
+        left out (:func:`~debate_core.evidence.paragraph_edges.join_passages`, v1-e09-t43, the PM's ruling
+        of 2026-12-23), and the cut's start moves back to its first paragraph's first character and its end
+        forward to its last paragraph's last one
         (:func:`~debate_core.evidence.paragraph_edges.widen_to_paragraph_edges`, v1-e09-t25, the PM's
-        ruling B of 2026-12-17). Both happen before anything uses the passages: the
-        markup call is asked about the moved cut, and the card is cut at it.
+        ruling B of 2026-12-17). All of it happens before anything uses the passages: the markup call is
+        asked about the joined and moved cut, and the card is cut at it.
 
         `card_type` is the type the card is cut for, as the debater or the coach gives it, never a
         guess. With a type and a typed version set, the typed version selects; otherwise the select

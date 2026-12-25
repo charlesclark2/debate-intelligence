@@ -13,7 +13,11 @@ UNVERIFIED with `MANUAL_EDIT` and the character range, and one whose body takes 
 at one of its cuts is UNVERIFIED with `HIDDEN_CUT` and the cut's offset (`v1-e06-t17`); a bracketed
 interpolation is a warning (`INTERPOLATION_PRESENT`) on a card that stays VERIFIED, and so is a
 deletion that removed a negating word, by the edit policy's own test (`NEGATION_REMOVED` with the
-deletion's range, `v1-e06-t10`): a warning changes no status and no exit code. A card in the body that
+deletion's range, `v1-e06-t10`): a warning changes no status and no exit code. A card that leaves out
+text between its first and last words, by its manifest or its body, is the warning `TEXT_LEFT_OUT` with
+how many characters (`v1-e09-t43`). NSDA and WDCA rules do not allow one, so it cannot be read in a round
+as it stands, VERIFIED or not: it is shown beside the status, in the title, and below the table or in the
+panel, so that no such card looks ready. A card in the body that
 the manifest does not list, such as one pasted in by hand, is a row of its own, UNVERIFIED with
 `BODY_CARD_NOT_IN_MANIFEST`. The file is only ever read.
 
@@ -77,6 +81,7 @@ from debate_core.application.verify_manifest import (
     VerificationCouldNotRun,
 )
 from debate_core.domain import VerificationStatus
+from debate_core.evidence.verification_types import WarningCode
 
 __all__ = ["verify"]
 
@@ -93,9 +98,12 @@ def verify(
     """Verify every card in a JSON card manifest, or an exported .docx, against the snapshots on this machine.
 
     Each card's evidence is cut again from its stored snapshot and compared exactly.
-    In a .docx, the body must still show each card's evidence: deleting whole words and
-    changing markup are allowed, a bracketed interpolation is a warning, a cut whose
-    omission marker was taken out is HIDDEN_CUT, and any other change is MANUAL_EDIT.
+    In a .docx, the body must still show each card's evidence: deleting whole words from
+    its start or end and changing markup are allowed, a bracketed interpolation is a
+    warning, a cut whose omission marker was taken out is HIDDEN_CUT, and any other
+    change is MANUAL_EDIT. A card that leaves text out between its first and last words
+    is TEXT_LEFT_OUT, a warning beside its status: NSDA and WDCA rules do not allow it,
+    so it cannot be read in a round as it stands.
     A card in the body that the manifest does not list is
     UNVERIFIED with BODY_CARD_NOT_IN_MANIFEST. Snapshots are read from this environment's
     data directory and never fetched, and the file is never written.
@@ -178,6 +186,9 @@ def _unverified_panel(report: ManifestVerificationReport) -> dict[str, JsonValue
         codes = ", ".join(dict.fromkeys(code.value for verdict in cards for code in verdict.reason_codes))
         named = "no snapshot named" if snapshot is None else f"snapshot {snapshot}"
         panel[named] = f"{len(cards)} card(s) unverified ({codes})"
+    if incomplete := _leaving_text_out(report):
+        code = WarningCode.TEXT_LEFT_OUT.value
+        panel["text left out"] = f"{incomplete} card(s) cannot be read in a round as they stand ({code})"
     if unclaimed:
         panel["not in the manifest"] = ", ".join(_body_card(verdict) for verdict in unclaimed)
     return every_value_in_full(panel)
@@ -241,14 +252,26 @@ def _could_not_run(stopped: VerificationCouldNotRun) -> CommandFailure:
     )
 
 
+def _leaving_text_out(report: ManifestVerificationReport) -> int:
+    """How many cards leave out text between their first and last words (`TEXT_LEFT_OUT`)."""
+    return sum(map(_leaves_text_out, report.cards))
+
+
+def _leaves_text_out(verdict: CardVerdict) -> bool:
+    return any(warning.code is WarningCode.TEXT_LEFT_OUT for warning in verdict.warnings)
+
+
 def _table(report: ManifestVerificationReport) -> TableSpec:
     """A row per card: its id with its snapshot's beneath, its tag, its status, its reasons and warnings.
 
     A snapshot id is as wide as a card id, so the second line costs the table no width. A body card the
-    manifest does not list follows the manifest's cards, named by its place in the body.
+    manifest does not list follows the manifest's cards, named by its place in the body. A card that leaves
+    text out has that under its status, and the title counts it, so VERIFIED does not read as ready.
     """
+    incomplete = _leaving_text_out(report)
     return TableSpec(
-        title=f"{report.verified} of {report.total} card(s) verified",
+        title=f"{report.verified} of {report.total} card(s) verified"
+        + (f", {incomplete} not ready to read" if incomplete else ""),
         columns=("Card / snapshot", "Tag", "Status", "Reasons"),
         rows=[
             (
@@ -256,7 +279,9 @@ def _table(report: ManifestVerificationReport) -> TableSpec:
                 if verdict.snapshot_id is None
                 else f"{verdict.card_id}\n{verdict.snapshot_id}",
                 verdict.tag,
-                verdict.status.value,
+                f"{verdict.status.value}\n{WarningCode.TEXT_LEFT_OUT.value}"
+                if _leaves_text_out(verdict)
+                else verdict.status.value,
                 "\n".join(
                     [_reason_cell(reason) for reason in verdict.reasons]
                     + [_warning_cell(warning) for warning in verdict.warnings]
@@ -268,8 +293,19 @@ def _table(report: ManifestVerificationReport) -> TableSpec:
             (_body_card(unclaimed), unclaimed.tag, unclaimed.status.value, "\n".join(unclaimed.reason_codes))
             for unclaimed in report.unclaimed_body_card_verdicts
         ],
-        lines_below=_document_lines(report),
+        lines_below=[*_text_left_out_lines(incomplete), *_document_lines(report)],
     )
+
+
+def _text_left_out_lines(incomplete: int) -> list[str]:
+    """What to do about the cards marked `TEXT_LEFT_OUT`, when there are any."""
+    if not incomplete:
+        return []
+    return [
+        f"{incomplete} card(s) leave text out between their first and last words, which NSDA and WDCA rules "
+        "do not allow. They cannot be read in a round as they stand: cut each again, or shorten it to one "
+        "side of what is missing."
+    ]
 
 
 def _body_card(unclaimed: UnclaimedBodyCardVerdict) -> str:
@@ -279,6 +315,8 @@ def _body_card(unclaimed: UnclaimedBodyCardVerdict) -> str:
 
 def _warning_cell(warning: ReportedWarning) -> str:
     """A warning's code and where it is in ``evidence_text``: an offset, or a range as a reason's is."""
+    if warning.characters_left_out is not None:
+        return f"{warning.code.value} (warning): {warning.characters_left_out} characters"
     if warning.evidence_range is not None:
         return (
             f"{warning.code.value} (warning) at {warning.evidence_range.start}-{warning.evidence_range.end}"

@@ -42,7 +42,9 @@ REPOSITORY_ROOT: Final = Path(__file__).resolve().parents[4]
 P1: Final = "Dry oak holds its shape for ten years."
 # P2, 21 characters, 4 words: "Kilns"0-5 "cut"6-9 "every"10-15 "loss."16-21
 P2: Final = "Kilns cut every loss."
-SOURCE: Final = "\n\n".join((P1, P2))
+# P3, 27 characters, 6 words: "Wet"0-3 "pine"4-8 "warps"9-14 "in"15-17 "one"18-21 "week."22-27
+P3: Final = "Wet pine warps in one week."
+SOURCE: Final = "\n\n".join((P1, P2, P3))
 NEED: Final = "Dried oak lasts"
 
 Span = tuple[int, int, int, str]
@@ -80,11 +82,10 @@ def _selection(*passages: tuple[int, int, int, int | None]) -> dict[str, Any]:
 
 
 BOTH_WHOLE: Final = _selection((1, 0, 2, None))
-"""Both paragraphs whole: 12 words."""
+"""The first two paragraphs whole: 12 words."""
 
-TEN_WORDS: Final = _selection((1, 0, 1, 31), (2, 6, 2, None))
-"""P1 up to "ten" (0-31), 7 words, and "cut every loss." (P2 6-21), 3: 10 words. The two edges inside a
-paragraph are between the passages, where the move to the paragraphs' edges leaves them (v1-e09-t25)."""
+TEN_WORDS: Final = _selection((2, 0, 3, None))
+"""The last two paragraphs whole: 10 words."""
 
 TWO_OF_TWELVE: Final = _markup_answer(span(1, 0, 7))
 """Underline "Dry oak": 2 of 12 words, 0.167, 0.083 below the band."""
@@ -307,7 +308,7 @@ def test_a_second_answer_the_guard_repairs_is_kept_with_that_call_s_provenance(
     ("selection", "answer", "share"),
     [
         (BOTH_WHOLE, _markup_answer(span(1, 0, 13)), 3 / 12),
-        (TEN_WORDS, _markup_answer(span(1, 0, 27)), 6 / 10),
+        (TEN_WORDS, _markup_answer(span(3, 0, 27)), 6 / 10),
     ],
     ids=["25 percent", "60 percent"],
 )
@@ -329,7 +330,7 @@ def test_a_share_on_the_band_s_edge_is_inside_it(
     ("selection", "answer", "percent"),
     [
         (BOTH_WHOLE, TWO_OF_TWELVE, 17),
-        (TEN_WORDS, _markup_answer(span(1, 0, 31)), 70),
+        (TEN_WORDS, _markup_answer(span(2, 0, 21), span(3, 0, 14)), 70),
     ],
     ids=["just below", "just above"],
 )
@@ -340,7 +341,8 @@ def test_a_share_just_outside_the_band_is_asked_again(
     answer: dict[str, Any],
     percent: int,
 ) -> None:
-    _, calls = _mark_up(loaded, registry, "1.3.0", selection, answer, FIVE_OF_TWELVE)
+    inside_the_band = _markup_answer(span(2, 0, 21))
+    _, calls = _mark_up(loaded, registry, "1.3.0", selection, answer, inside_the_band)
 
     assert prompts_of(calls) == ["card.select", "card.markup", "card.markup"]
     assert calls[2].prompt.variables["earlier_underline_percent"] == percent

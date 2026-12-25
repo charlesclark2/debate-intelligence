@@ -15,6 +15,9 @@ document holds (ExportService). This module only puts those answers into words a
   references and the SHA-256 of the manifest bytes embedded in the document. Never evidence text or
   a model's words, as no `--json` payload carries them (:mod:`debate_cli.output`). The manifest itself,
   evidence included, is the one in the .docx.
+* **A long cut** (`v1-e09-t43`): a card leaves nothing out between its first and last words, so what lay
+  between the passages the model chose is in it. Past :data:`MANY_CHARACTERS_JOINED` characters of that,
+  the table and the payload (`characters_joined`) say how many, for a person to choose a shorter cut.
 * **The failures**: a source that is not ACCESSIBLE (exit 3, the status with the canonical URL) and a
   card that is not VERIFIED (exit 4, each reason). Exit codes are :class:`~debate_cli.exit_codes.ExitCode`'s;
   a cut that could not run at all is an exception, which the root group maps (exit 1 or 3).
@@ -147,6 +150,7 @@ def cut_payload(
     """The cut as one JSON object: `data` on exit 0, `error.details` on exit 4. No evidence text."""
     manifest: dict[str, Any] = json.loads(manifest_bytes)
     snapshot = report.snapshot
+    joined = _many_joined(result)
     return {
         "card_id": result.card.card_id,
         "status": result.verification.status.value,
@@ -170,7 +174,13 @@ def cut_payload(
             "snapshots": manifest["snapshots"],
             "sha256": hashlib.sha256(manifest_bytes).hexdigest(),
         },
+        **({"characters_joined": joined} if joined else {}),
     }
+
+
+def _many_joined(result: CutResult) -> int:
+    """How many characters joining the passages kept in the card, or 0 when that is not worth saying."""
+    return result.characters_joined if result.characters_joined > MANY_CHARACTERS_JOINED else 0
 
 
 def verdict_table(result: CutResult, payload: dict[str, JsonValue], report: FetchReport) -> TableSpec:
@@ -191,6 +201,15 @@ def verdict_table(result: CutResult, payload: dict[str, JsonValue], report: Fetc
         ("Model calls", calls or "none"),
         ("Manifest", f"version {manifest['manifest_version']}, SHA-256 {manifest['sha256']}"),
     ]
+    if joined := _many_joined(result):
+        rows.append(
+            (
+                "Long cut",
+                f"{joined} characters lie between the passages the model chose, and the card quotes them: a "
+                "card may leave nothing out between its first and last words. For a shorter card, cut again "
+                "with a narrower --need, or shorten this one from its start or its end.",
+            )
+        )
     return TableSpec(
         title=f"{result.verification.status.value} card {result.card.card_id}",
         columns=("Field", "Value"),

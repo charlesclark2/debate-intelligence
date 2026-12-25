@@ -184,7 +184,7 @@ def test_docx_deleting_an_entire_unmarked_sentence_keeps_the_card_verified_and_w
         (warning.code, warning.evidence_range, warning.snapshot_range) for warning in verdict.warnings
     ] == [
         (WarningCode.TEXT_LEFT_OUT, None, None),
-        (WarningCode.NEGATION_REMOVED, ReportedRange(start=108, end=202), ReportedRange(start=422, end=516))
+        (WarningCode.NEGATION_REMOVED, ReportedRange(start=108, end=202), ReportedRange(start=422, end=516)),
     ]
 
 
@@ -244,7 +244,7 @@ def test_docx_text_missing_from_the_middle_of_the_body_is_named_though_its_manif
     assert (edge.status, edge.warnings) == (VerificationStatus.VERIFIED, ())
 
 
-def test_docx_a_card_shortened_to_one_side_of_its_gap_has_no_warning(export: NewsExport) -> None:
+def test_docx_a_card_shortened_to_one_side_of_its_gap_leaves_nothing_out(export: NewsExport) -> None:
     def to_one_side(document: Document) -> None:
         paragraph = evidence_paragraph(document)
         kept = paragraph.text.split(" … ")[0]
@@ -255,7 +255,7 @@ def test_docx_a_card_shortened_to_one_side_of_its_gap_has_no_warning(export: New
 
     verdict = verdict_of(verify(export, edited(export.document, to_one_side)))
 
-    assert (verdict.status, verdict.reasons, verdict.warnings) == (VerificationStatus.VERIFIED, (), ())
+    assert (verdict.status, verdict.reasons, left_out(verdict)) == (VerificationStatus.VERIFIED, (), [])
 
 
 # --------------------------------------------------------------------------------------------

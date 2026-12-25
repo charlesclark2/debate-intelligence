@@ -1,8 +1,8 @@
 """What a student may ask to do to a card, in the coordinates an editor shows them.
 
-Architecture proposal §8 step 7: a student may cut quoted evidence, mark it up, and add bracketed
-words of their own beside it, and may rewrite the tag and the cite. They may not put words in the
-source's mouth. This module is the vocabulary an editor sends; :mod:`debate_core.evidence.edit_policy`
+Architecture proposal §8 step 7: a student may shorten quoted evidence from either end, mark it up, and
+add bracketed words of their own beside it, and may rewrite the tag and the cite. They may not put words
+in the source's mouth. This module is the vocabulary an editor sends; :mod:`debate_core.evidence.edit_policy`
 decides what each one does to a card, and
 :class:`~debate_core.application.card_edit_service.CardEditService` re-verifies and saves the result.
 
@@ -29,7 +29,7 @@ editor that offers dragging gets a typed answer.
 
 | Kind | Operation | Allowed |
 |---|---|---|
-| ``delete_range`` | :class:`DeleteRange` | yes: a smaller envelope at an edge, an omission inside |
+| ``delete_range`` | :class:`DeleteRange` | at the start or the end; inside, no (ADR-0018) |
 | ``set_markup`` | :class:`SetMarkup` | yes: replaces the underlines and highlights |
 | ``add_interpolation`` | :class:`AddInterpolation` | yes: bracketed words beside the quotation |
 | ``remove_interpolation`` | :class:`RemoveInterpolation` | yes |
@@ -156,9 +156,9 @@ class ForbiddenEvidenceEdit(EvidenceEditRefused):
     def __init__(self, kind: EditKind) -> None:
         super().__init__(
             kind,
-            "quoted evidence can only be cut (delete_range), marked up (set_markup) or given a bracketed "
-            "interpolation beside it (add_interpolation); its characters are never inserted, replaced or "
-            "moved",
+            "quoted evidence can only be shortened (delete_range), marked up (set_markup) or given an "
+            "interpolation in brackets beside it (add_interpolation); its characters are never inserted, "
+            "replaced or moved",
         )
 
 
@@ -192,11 +192,11 @@ def _check_offset(kind: EditKind, name: str, value: object) -> None:
 
 @dataclass(frozen=True, slots=True)
 class DeleteRange:
-    """Cut ``evidence_text[start:end]`` out of the quotation.
+    """Cut ``evidence_text[start:end]`` off the start or the end of the quotation: a shorter card.
 
-    At either edge of the quotation it shrinks the envelope; inside, it becomes an omitted range,
-    joining any omission it touches (ADR-0018). The snapshot is not changed and the cut text is not
-    stored: the card records where it was, and the exporter decides how to show the cut.
+    Inside the quotation it is refused (:attr:`EditProblem.LEAVES_TEXT_OUT`), because a card leaves
+    nothing out between its first and last words (ADR-0018, amended 2026-12-23, v1-e09-t43). The snapshot
+    is not changed and the cut text is not stored.
     """
 
     kind: ClassVar[EditKind] = EditKind.DELETE_RANGE

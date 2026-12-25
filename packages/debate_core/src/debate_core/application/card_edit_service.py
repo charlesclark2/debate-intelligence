@@ -63,7 +63,6 @@ from debate_core.application.snapshot_service import SnapshotService
 from debate_core.domain import Card, Ulid, VerificationStatus
 from debate_core.evidence.edit_policy import (
     EditedCard,
-    NegationFlag,
     allowed_edit,
     apply_quotation_edit,
     apply_tag_or_cite_edit,
@@ -110,8 +109,8 @@ class CardEditResult:
         return self.verification.reasons
 
     @property
-    def negation_flag(self) -> NegationFlag | None:
-        """Set when the edit was a deletion that removed a word that negates (``v1-e03-t05`` ac6)."""
+    def negation_flag(self) -> bool:
+        """Whether the edit was a deletion that removed a word that negates (``v1-e03-t05`` ac6)."""
         return self.entry.negation_flag
 
 

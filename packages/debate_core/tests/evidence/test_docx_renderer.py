@@ -37,7 +37,7 @@ import pytest
 from docx.opc.packuri import PackURI
 from docx.opc.part import Part
 from docx.text.paragraph import Paragraph
-from tests.fixtures.card.card_world import CardWorld, news_request
+from tests.fixtures.card.card_world import CardWorld, news_request, passages_left_apart
 from tests.fixtures.verification.verification_world import run
 
 from debate_core.application.export_service import ExportService
@@ -261,10 +261,12 @@ def verified(card: Card) -> Card:
 
 @pytest.fixture(scope="module")
 def news() -> tuple[Card, CardManifest]:
-    """t02's VERIFIED news-article card and the manifest ExportService writes for it."""
+    """t02's VERIFIED news-article card and the manifest ExportService writes for it: a stored card that
+    leaves text out of its middle, as cards cut before v1-e09-t43 do, which is rendered with its marker."""
     world = CardWorld()
     snapshot_id = run(world.add_page()).snapshot.snapshot_id
-    card = run(world.card_service.cut_card(news_request(snapshot_id))).card
+    with passages_left_apart():
+        card = run(world.card_service.cut_card(news_request(snapshot_id))).card
     assert card.verification_status is VerificationStatus.VERIFIED
     manifest = run(ExportService(articles=world.articles, clock=FixedClock(GENERATED_AT)).manifest([card]))
     return card, manifest

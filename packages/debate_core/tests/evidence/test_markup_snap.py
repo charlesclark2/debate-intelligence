@@ -23,6 +23,7 @@ from typing import Any, Final
 import pytest
 from hypothesis import event, given
 from hypothesis import strategies as st
+from tests.fixtures.card.card_world import passages_left_apart
 
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
@@ -397,13 +398,15 @@ def test_a_span_widened_past_a_selection_off_word_edges_is_kept_as_the_model_gav
 ) -> None:
     """A `card.select` 1.0.0 passage, Kiln-dried oak won't wa|rp (P1 0-23), is not snapped, and as the
     first of two its end is not the cut's, so it is not moved to its paragraph's edge either
-    (v1-e09-t25). The underline o|ak won't wa (12-23) would widen to 11-25, past the passage; the
-    model's own answer passes the guard, so it is kept as given, with no repair."""
+    (v1-e09-t25). Only a cut from before v1-e09-t43 has such an edge, as an older report's replay does: its
+    passages are left apart here. The underline o|ak won't wa (12-23) would widen to 11-25, past the
+    passage; the model's own answer passes the guard, so it is kept as given, with no repair."""
     answered = _markup_answer(span(1, 12, 23))
     selection = _selection(1, 0, 1, 23)
     selection["passages"] += _selection(2, 0, 2, None)["passages"]
 
-    kept, called = _mark_up(loaded, registry, ("1.0.0", "1.1.0"), selection, answered)
+    with passages_left_apart():
+        kept, called = _mark_up(loaded, registry, ("1.0.0", "1.1.0"), selection, answered)
 
     assert called == ["card.select", "card.markup"]
     assert spans_of(kept) == [span(1, 12, 23)]

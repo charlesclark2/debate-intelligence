@@ -63,7 +63,10 @@ range in ``evidence_text`` and in the snapshot. That check reads the words a del
 snapshot by the edit policy's own test, so it runs only where the verifier rebuilt the card's evidence
 from its snapshot exactly
 (:meth:`~debate_core.application.evidence_verifier.EvidenceVerifier.verify_with_snapshot_text`, the
-same load as the verdict's). The body is read
+same load as the verdict's). A card that leaves out text between its
+first and last words, by its manifest or by its body, is ``TEXT_LEFT_OUT`` with how many characters
+(`v1-e09-t43`): a warning too, and one that says the card cannot be read in a round, so whoever shows the
+card's status shows it there. A JSON manifest's cards are read for it as well. The body is read
 in the format profile the cards name; a manifest whose cards name more than one profile, or one this
 build does not have, describes no document this build can read, and is an :class:`InvalidManifest`.
 So is a document whose manifest is damaged or whose body cannot be read. A body card no manifest card
@@ -132,6 +135,7 @@ from debate_core.evidence.docx_verify import (
     HiddenCut,
     RemovedNegation,
     body_evidence,
+    characters_left_out,
     compare_body,
     match_body_cards,
     removed_negations,
@@ -334,7 +338,7 @@ class ReportedReason(BaseModel):
 
 
 class ReportedWarning(BaseModel):
-    """Something about a card a reader should know that leaves it VERIFIED (`v1-e06-t07`)."""
+    """Something about a card a reader should know that changes no status (`v1-e06-t07`)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -388,7 +392,10 @@ class CardVerdict(BaseModel):
     warnings: tuple[ReportedWarning, ...] = Field(
         default=(),
         exclude_if=lambda warnings: not warnings,
-        description="What a reader should know that changes no status, in body order. Absent when none.",
+        description=(
+            "What a reader should know that changes no status: TEXT_LEFT_OUT first, then in body order. "
+            "Absent when none."
+        ),
     )
 
     @model_validator(mode="after")
@@ -683,19 +690,18 @@ class VerifyManifest:
         except ValidationError as invalid:
             return CardVerdict.of_invalid_card(position, entry, invalid)
         try:
-            # Only the body check reads the snapshot's text, so only a .docx asks for it.
-            result, snapshot_text = (
-                (await self._verifier.verify(card), None)
-                if body is None
-                else await self._verifier.verify_with_snapshot_text(card)
-            )
+            result, snapshot_text = await self._verifier.verify_with_snapshot_text(card)
             reasons = await self._reference_reasons(card, references)
         except DomainError as stopped:
             raise VerificationCouldNotRun(card_id=card.card_id, position=position, cause=stopped) from stopped
         warnings: list[ReportedWarning] = []
+        comparison = None if body is None else body.compared(card)
         if body is not None:
-            body_reasons, warnings = body.check(position, card, snapshot_text)
+            body_reasons, warnings = body.check(position, card, comparison, snapshot_text)
             reasons = (*reasons, *body_reasons)
+        left_out = characters_left_out(card, comparison, snapshot_text)
+        if left_out:
+            warnings = [_text_left_out(left_out), *warnings]
         return CardVerdict.of_result(position, card, result, more_reasons=reasons, warnings=warnings)
 
     async def _reference_reasons(
@@ -745,22 +751,31 @@ class _BodyCheck:
     body_card: BodyCard | None
     omission_marker: str
 
+    def compared(self, card: Card) -> BodyComparison | None:
+        """The body's differences from ``card``'s evidence, or None when the body does not hold the card."""
+        if self.body_card is None:
+            return None
+        return compare_body(card, body_evidence(card, self.body_card), self.omission_marker)
+
     def check(
-        self, position: int, card: Card, snapshot_text: SnapshotText | None
+        self,
+        position: int,
+        card: Card,
+        comparison: BodyComparison | None,
+        snapshot_text: SnapshotText | None,
     ) -> tuple[tuple[ReportedReason, ...], list[ReportedWarning]]:
-        """The body's reasons and warnings for ``card``.
+        """The reasons and warnings ``comparison`` (:meth:`compared`) gives for ``card``.
 
         ``snapshot_text`` is the text the card's evidence was rebuilt from exactly, or None, when the
         words a deletion removed cannot be read and no ``NEGATION_REMOVED`` is looked for.
         """
-        if self.body_card is None:
+        if comparison is None:
             return (
                 ReportedReason(
                     code=ReasonCode.BODY_CARD_MISSING,
                     detail=f"the document body holds no card for cards[{position}]: no tag matches it",
                 ),
             ), []
-        comparison = compare_body(card, body_evidence(card, self.body_card), self.omission_marker)
         negations = () if snapshot_text is None else removed_negations(card, comparison, snapshot_text)
         warnings = [*_interpolation_warnings(comparison), *map(_negation_warning, negations)]
         return _body_reasons(comparison), sorted(warnings, key=_evidence_position)
@@ -832,6 +847,18 @@ def _negation_warning(negation: RemovedNegation) -> ReportedWarning:
         ),
         evidence_range=ReportedRange.of(evidence),
         snapshot_range=ReportedRange.of(snapshot),
+    )
+
+
+def _text_left_out(characters: int) -> ReportedWarning:
+    return ReportedWarning(
+        code=WarningCode.TEXT_LEFT_OUT,
+        detail=(
+            f"the card leaves out {characters} character(s) of its source between its first and last words, "
+            "which NSDA and WDCA rules do not allow, marked or not: it cannot be read in a round as it "
+            "stands. Cut the card again, or shorten it to one side of what is missing"
+        ),
+        characters_left_out=characters,
     )
 
 

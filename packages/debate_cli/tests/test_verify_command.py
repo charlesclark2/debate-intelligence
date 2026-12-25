@@ -719,7 +719,7 @@ def test_docx_an_unverified_card_that_leaves_text_out_says_so_in_the_panel_too(
 
     assert result.exit_code == ExitCode.DOMAIN_FAILURE
     panel = " ".join(result.stderr.replace("│", " ").split())
-    assert "text left out 1 card(s) cannot be read in a round as they stand (TEXT_LEFT_OUT)" in panel
+    assert "text left out: 1 card(s) cannot be read in a round as they stand (TEXT_LEFT_OUT)" in panel
 
 
 def test_docx_an_untouched_export_exits_zero_and_lists_its_card_verified_with_its_snapshot_id(
@@ -839,7 +839,8 @@ def test_docx_a_bracketed_interpolation_is_shown_as_a_warning_and_exits_zero(
     [card] = envelope(as_json)["data"]["cards"]
     assert card["status"] == "VERIFIED"
     assert [(warning["code"], warning["evidence_offset"]) for warning in card["warnings"]] == [
-        ("INTERPOLATION_PRESENT", 156)
+        ("TEXT_LEFT_OUT", None),
+        ("INTERPOLATION_PRESENT", 156),
     ]
     assert "INTERPOLATION_PRESENT (warning) at offset 156" in for_a_person.stdout
     assert "Okapi" not in as_json.stdout + for_a_person.stdout + for_a_person.stderr
@@ -861,6 +862,7 @@ def test_docx_a_deletion_that_removes_a_negation_is_shown_as_a_warning_and_exits
     assert [
         (warning["code"], warning["evidence_range"], warning["snapshot_range"])
         for warning in card["warnings"]
+        if warning["code"] != "TEXT_LEFT_OUT"
     ] == [("NEGATION_REMOVED", {"start": 186, "end": 192}, {"start": 500, "end": 506})]
     assert "NEGATION_REMOVED (warning) at 186-192" in for_a_person.stdout
     shown = as_json.stdout + for_a_person.stdout + for_a_person.stderr

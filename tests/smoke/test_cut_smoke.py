@@ -50,6 +50,7 @@ from debate_core.evidence.docx_manifest_part import read_embedded_manifest_bytes
 from debate_core.evidence.labelled_passages import LabelledPassages
 from debate_core.evidence.normalization import NORMALIZER_VERSION, normalize
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
+from debate_core.evidence.paragraph_edges import join_passages
 from debate_core.evidence.selection_contract import CardSelection
 from debate_core.evidence.snapshot_text import SnapshotText
 from debate_core.integrations.local import FsSnapshotStore, SqliteArticleRepository, SqliteDatabase
@@ -110,8 +111,10 @@ LABELLED_MARKUP_ANSWER: Final[dict[str, Any]] = {
     ],
 }
 """The committed card.markup answer, naming the same words by sentence and word number."""
-PLANTED_CASSETTES: Final = len(CARD_SELECT_VERSIONS) + 2
-"""A card.select cassette for each of those versions, and one for each card.markup version."""
+PLANTED_CASSETTES: Final = len(CARD_SELECT_VERSIONS) + 3
+"""A card.select cassette for each of those versions, the two committed card.markup answers for the article
+(about its passages left apart, as cards were cut before v1-e09-t43, and joined, as they are now), and one
+for card.markup 2.0.0."""
 
 
 class _Now:
@@ -187,10 +190,11 @@ def _news_selection() -> dict[str, Any]:
 
 
 def _plant_labelled_markup(directory: CassetteDirectory) -> Path:
-    """The card.markup 2.0.0 call for the committed selection, answered by number."""
-    selection = CardSelection.model_validate(_news_selection()["output"])
+    """The card.markup 2.0.0 call for the committed selection, its passages joined, answered by number."""
     text = normalize("\n\n".join(paragraphs_of("news-article")), NORMALIZER_VERSION)
-    shown = LabelledPassages(NumberedSnapshot(SnapshotText.from_normalized(text)), selection)
+    numbered = NumberedSnapshot(SnapshotText.from_normalized(text))
+    selection, _ = join_passages(CardSelection.model_validate(_news_selection()["output"]), numbered)
+    shown = LabelledPassages(numbered, selection)
     call: dict[str, Any] = {
         "prompt_id": "card.markup",
         "output": LABELLED_MARKUP_ANSWER,
@@ -442,14 +446,15 @@ def test_verify_reads_the_docx_cut_wrote_and_finds_its_card_verified_offline(
     assert out.read_bytes() == written, "verify only reads the document"
 
 
-def test_verify_warns_negation_removed_on_a_docx_whose_body_deletes_never_and_exits_0_offline(
+def test_verify_warns_of_the_text_and_the_negation_a_docx_body_leaves_out_and_exits_0_offline(
     installed_cli: InstalledCli, stored_news: Path
 ) -> None:
     """`verify` on the build under test, after a student deleted "never " from the body (v1-e06-t10,
-    v1-e06-t15). The edit is made as Word would, through python-docx. "never " is evidence [186, 192):
-    the critics' sentence starts at 108 and "never" is its 78th character. In the snapshot, t04's
-    paragraphs joined with a blank line, the third paragraph starts at 210 + 2 + 208 + 2 = 422, so the
-    deletion is snapshot [500, 506). The card stays VERIFIED and the warning is all the report says."""
+    v1-e06-t15). The edit is made as Word would, through python-docx. In the snapshot, t04's paragraphs
+    joined with a blank line, the third paragraph starts at 210 + 2 + 208 + 2 = 422 and "never" is its 78th
+    character, so the deletion is snapshot [500, 506). The evidence starts at 212, so it is evidence
+    [288, 294). The card stays VERIFIED, and the two warnings are all the report says: 6 characters left
+    out of the middle (v1-e09-t43), and the negation among them."""
     out = installed_cli.workdir / "evidence.docx"
     cut = installed_cli.run(
         "cut", NEWS_URL, "--need", NEWS_NEED, "--argument", NEWS_ARGUMENT, "--output", str(out)
@@ -465,9 +470,10 @@ def test_verify_warns_negation_removed_on_a_docx_whose_body_deletes_never_and_ex
     [card] = data["cards"]
     assert (card["status"], card["reason_codes"]) == ("VERIFIED", [])
     assert [
-        (warning["code"], warning["evidence_range"], warning["snapshot_range"])
+        (warning["code"], warning.get("characters_left_out"), warning.get("snapshot_range"))
         for warning in card.get("warnings", [])
-    ] == [("NEGATION_REMOVED", {"start": 186, "end": 192}, {"start": 500, "end": 506})]
+    ] == [("TEXT_LEFT_OUT", 6, None), ("NEGATION_REMOVED", None, {"start": 500, "end": 506})]
+    assert card["warnings"][1]["evidence_range"] == {"start": 288, "end": 294}
     assert "never" not in run.stdout, "the report holds offsets, never the evidence's words"
 
 

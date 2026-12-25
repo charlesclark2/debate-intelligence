@@ -619,8 +619,8 @@ class SelectionOffTheEnd:
         return await self.inner.mark_up(loaded, selected, research_need)
 
 
-class MarkupAcrossTheCut:
-    """A selector whose markup was never checked: it underlines P2 100-150, past the passage's end at 108."""
+class MarkupOutsideTheCut:
+    """A selector whose markup was never checked: it underlines P1 100-150, before the card's first word."""
 
     def __init__(self, inner: CardSelector) -> None:
         self.inner = inner
@@ -634,11 +634,11 @@ class MarkupAcrossTheCut:
         self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
     ) -> GeneratedCardMarkup:
         marked = await self.inner.mark_up(loaded, selected, research_need)
-        across = MarkupSpan(paragraph=2, start_offset=100, end_offset=150, style=SpanStyle.UNDERLINE)
-        return marked.evolve(markup=marked.markup.evolve(spans=(across,)))
+        outside = MarkupSpan(paragraph=1, start_offset=100, end_offset=150, style=SpanStyle.UNDERLINE)
+        return marked.evolve(markup=marked.markup.evolve(spans=(outside,)))
 
 
-def unchecked_world(selector: type[SelectionOffTheEnd | MarkupAcrossTheCut]) -> CardWorld:
+def unchecked_world(selector: type[SelectionOffTheEnd | MarkupOutsideTheCut]) -> CardWorld:
     plain = CardWorld()
     return CardWorld(
         plain.router.inner,
@@ -666,7 +666,7 @@ async def test_a_selection_that_does_not_fit_the_snapshot_is_saved_unverified_wi
 
 
 async def test_markup_that_does_not_fit_the_evidence_is_saved_unverified_with_span_mismatch() -> None:
-    world = unchecked_world(MarkupAcrossTheCut)
+    world = unchecked_world(MarkupOutsideTheCut)
     source = await world.add_page("news-article")
 
     result = await world.card_service.cut_card(news_request(source.snapshot.snapshot_id))

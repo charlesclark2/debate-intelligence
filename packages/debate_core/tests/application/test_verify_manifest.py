@@ -49,6 +49,7 @@ from debate_core.application.verify_manifest import (
 )
 from debate_core.domain import Card, SourceSnapshot, VerificationStatus
 from debate_core.evidence.manifest import CardManifest
+from debate_core.evidence.snapshot_text import SnapshotText
 from debate_core.evidence.verification_types import ReasonCode, VerificationCheck, VerificationResult
 from debate_core.testing.fakes.clock_and_ids import FixedClock
 from debate_core.testing.fakes.persistence import InMemoryArticleRepository, InMemorySnapshotStore
@@ -97,7 +98,22 @@ def verdict(
 
 
 SENTENCE = verdict(0, "0CARD000000000000000000001", "Marrow basin wells ran dry in 2031")
-WITH_CUT = verdict(1, "0CARD000000000000000000002", "Wells ran dry in 2031, with where cut out")
+WITH_CUT = {
+    **verdict(1, "0CARD000000000000000000002", "Wells ran dry in 2031, with where cut out"),
+    "warnings": [
+        {
+            "code": "TEXT_LEFT_OUT",
+            "detail": (
+                "the card leaves out 27 character(s) of its source between its first and last words, which "
+                "NSDA and WDCA rules do not allow, marked or not: it cannot be read in a round as it stands. "
+                "Cut the card again, or shorten it to one side of what is missing"
+            ),
+            "evidence_offset": None,
+            "characters_left_out": 27,
+        }
+    ],
+}
+"""Its omission is snapshot 6-33: 27 characters."""
 PLANNED = verdict(2, "0CARD000000000000000000003", "Nobody in the basin planned for it")
 TAMPERED_PLANNED = verdict(
     2,
@@ -607,9 +623,9 @@ class CountingVerifier(EvidenceVerifier):
         super().__init__(articles=world.articles, snapshots=world.snapshots, clock=world.clock)
         self.verified: list[str] = []
 
-    async def verify(self, card: Card) -> VerificationResult:
+    async def verify_with_snapshot_text(self, card: Card) -> tuple[VerificationResult, SnapshotText | None]:
         self.verified.append(card.card_id)
-        return await super().verify(card)
+        return await super().verify_with_snapshot_text(card)
 
 
 def manifest_with(source: Path, *, cards: Callable[[list[dict[str, Any]]], list[dict[str, Any]]]) -> bytes:

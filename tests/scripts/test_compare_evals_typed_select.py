@@ -177,9 +177,14 @@ def test_a_markup_change_needs_a_new_report_for_each_pin() -> None:
     }
     both = gate(with_typed(**files, **{TYPED_CANDIDATE: typed_report(markup="1.1.0")}), with_typed(), CHANGES)
     untyped_alone = gate(with_typed(**files, **{TYPED_CANDIDATE: typed_report()}), with_typed(), CHANGES)
+    dropped = typed_report(markup="1.1.0", held_out=(0.30, 0.30))
+    in_place = files | {ce.PROMOTED_FILE: files[ce.PROMOTED_FILE].replace(TYPED_CANDIDATE, TYPED_CURRENT)}
+    written_over = gate(with_typed(**in_place, **{TYPED_CURRENT: dropped}), with_typed(), CHANGES)
 
     assert both.passed, both.summary
     assert all("#### Gated rules" in part for part in parts(both))
+    assert not written_over.passed, "a report written over main's, under its name, is compared all the same"
+    assert "Cuts with a type: selection_f1 on held-out" in summary_of(written_over)
     assert not untyped_alone.passed
     assert "Cuts with a type: " in untyped_alone.summary
     assert "card.markup is 1.0.0 in the report; the head promotes 1.1.0" in summary_of(untyped_alone)

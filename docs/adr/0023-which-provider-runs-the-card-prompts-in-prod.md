@@ -42,6 +42,7 @@ No candidate on Sonnet 5.5 passes the promotion gate today, so this record decid
 6. **Policy version 1.26 says so in one paragraph.** The coach approved its text on 2026-12-24.
 7. **AWS is asked once more for the Sonnet 5.5 quota,** in all three regions. If it is granted before a candidate is
    promoted, Bedrock is used for the command line instead of the Claude API, and the web's choice is looked at again.
+   *Outcome, read 2026-12-25: AWS closed all three requests and the quota is still 0, so points 1 and 2 stand.*
 
 This does not change [ADR-0005](0005-bedrock-behind-model-router.md): every call still goes through the ModelRouter, and
 Bedrock stays the default. A second provider under the same router is what that record allows for.

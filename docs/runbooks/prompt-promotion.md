@@ -206,7 +206,8 @@ promotion needs all of these:
    * **The Claude API:** `~/.debate-research/prod.env` refuses the key
      ([claude-api-provider.md](claude-api-provider.md#rules-the-code-enforces)). A `Blocked` task allows it. The coach
      creates prod's own key, in its own Console workspace with its own spend limit, only when a route is ready to use it.
-   * **Bedrock:** the account's Sonnet 5.5 quota was 0 in all three regions on 2026-12-24. The Bedrock grant
+   * **Bedrock:** the account's Sonnet 5.5 quota is 0 in all three regions, and AWS closed the requests to raise it (read
+     2026-12-25). The Bedrock grant
      (`infrastructure/modules/bedrock_access`) and the cut worker's role read the routing files' class routes only.
 3. **The web on its own routing file and prompt pins, merged first,** if the route leaves Bedrock. Today the cut worker
    reads `config/model_routing.prod.yaml` and refuses to start when any route in it is not Bedrock's, so web cutting would

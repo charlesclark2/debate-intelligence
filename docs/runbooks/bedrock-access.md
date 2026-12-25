@@ -508,7 +508,7 @@ aws bedrock-runtime invoke-model --profile debate-admin --region us-east-1 --mod
   included (`v1-e05-t20`); the move to the 5.x models was `v1-e41-t20`, now cancelled. For Sonnet 5.5
   (`L-94A31E46`, AWS default 6,000,000), a request of 2026-12-03 in us-east-1 reads `CASE_CLOSED` and
   the quota stayed `0.0`. The operator asked again on 2026-12-24, in us-east-1, us-east-2 and us-west-2
-  (`v1-e09-t35`).
+  (`v1-e09-t35`). On 2026-12-25 all three read `CASE_CLOSED`, with the quota still `0.0`.
 
 **Operator command** (expected runtime ~1 min)
 Where: your Mac, anywhere

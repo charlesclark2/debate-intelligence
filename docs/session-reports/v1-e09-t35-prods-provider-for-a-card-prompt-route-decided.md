@@ -14,7 +14,8 @@
 [ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md):
 
 * **The coach's command line (CLI)** may use the Claude API in prod once a card candidate passes the promotion gate. Until
-  then it stays on Sonnet 4.6 on Bedrock. If AWS grants the Sonnet 5.5 quota first, it uses Bedrock instead.
+  then it stays on Sonnet 4.6 on Bedrock. Bedrock was to be used instead if AWS granted the Sonnet 5.5 quota. AWS closed
+  the requests without raising it (read 2026-12-25).
 * **Web cutting** stays on Sonnet 4.6 on Bedrock.
 * **Nothing changes in prod today.** No candidate passes yet, and no code, setting, route, key or policy changed here.
 
@@ -22,12 +23,12 @@
 
 | Who | What | Where |
 |---|---|---|
-| PM | File six tasks | [Tasks to file](#tasks-for-the-pm-to-file) |
+| PM | File five tasks. The sixth is not needed, because AWS did not grant the quota | [Tasks to file](#tasks-for-the-pm-to-file) |
 | Coach | Apply policy version 1.26, in a pull request of its own | [Policy text](#policy-version-126-ready-to-apply) |
-| Operator | Read AWS's answer to the quota requests filed on 2026-12-24 | [Operator follow-ups](#operator-follow-ups) |
 
-**The next card work needs no new provider.** After v1.1.0: prod's baseline on golden set version 2, promoted by itself,
-then card.select 1.1.1 with card.markup 2.0.0 on Sonnet 4.6.
+**The next card work needs no new provider.** v1.1.0 is tagged, so it waits only for `v1-e09-t43`, which is
+`Pending` on dev. The order is prod's baseline on golden set version 2, promoted by itself, then card.select 1.1.1 with
+card.markup 2.0.0 on Sonnet 4.6.
 
 ## Rulings of 2026-12-24
 
@@ -52,20 +53,21 @@ card.select 1.1.1 is 1.1.0 plus the one-passage rule (`v1-e09-t34`). `v1-e09-t43
 
 ## Tasks for the PM to file
 
-Six tasks. `tNN` stands for the number the PM gives. Each block is the Goal's `spec` and `status`; the header, labels and
-Plan are the usual ones, with one node.
+Five tasks to file, and a sixth that is kept here but not needed now. `tNN` stands for the number
+the PM gives. Each block is the Goal's `spec` and `status`; the header, labels and Plan are the usual ones, with one node.
 
 | # | Task | Epic | Phase | Opens when |
 |---|---|---|---|---|
-| 1 | Prod's baseline on golden set version 2 | E09 | `Blocked` | v1.1.0 is tagged |
+| 1 | Prod's baseline on golden set version 2 | E09 | `Pending` | `v1-e09-t43` is done. v1.1.0 is tagged (read 2026-12-25) |
 | 2 | card.select 1.1.1 with card.markup 2.0.0 | E09 | `Pending` | Task 1 is done |
 | 3 | The Claude key allowed in `prod.env` | E09 | `Blocked` | A Claude API candidate passes the gate |
 | 4 | The web's own routing file and pins | E42 | `Blocked` | The same: a CLI route is about to move |
 | 5 | The CLI's card selection moves | E42 | `Blocked` | The same, after tasks 3 and 4 |
-| 6 | Sonnet 5.5 on Bedrock, for the worker and the alarm | E42 | `Blocked` | AWS grants the quota |
+| 6 | Sonnet 5.5 on Bedrock, for the worker and the alarm | E42 | Do not file | AWS did not grant the quota ([answer](#operator-follow-ups)) |
 
 * **They pass the validator.** I filed all six, with numbers and epic nodes, in a throwaway copy of the repository:
-  `OK: 798 files, 42 epics, 733 tasks, 23 releases`.
+  `OK: 798 files, 42 epics, 733 tasks, 23 releases`. Task 1 was `Blocked` in that copy; only its phase and last sentence
+  have changed since.
 * **Tasks 4 to 6 are in E42** because they build on `v1-e42-t08` or on each other, and an E09 task may not depend on one of
   a later release.
 * **`v1-e42-t11` should depend on task 2.** I have not seen its spec. If it also writes card.select 1.1.1 or records it,
@@ -76,7 +78,8 @@ Plan are the usual ones, with one node.
 #### 1. Prod's baseline is recorded on version 2 of the golden set and promoted by itself
 
 * **Name:** `v1-e09-tNN-prods-baseline-on-golden-set-version-2`
-* **Order:** First. It waits for the v1.1.0 tag, so set it to `Pending` once the tag is out.
+* **Order:** First. It waited for the v1.1.0 tag, which is out, so it is `Pending`. It still needs `v1-e09-t43`,
+  which was `Pending` on dev on 2026-12-25.
 * **Plan node:** effort 3h; criterion "Promotion gate tests pass": `uv run pytest tests/scripts/test_compare_evals.py`
 
 ```yaml
@@ -95,8 +98,8 @@ spec:
     more than 3,000 characters when joined, and the average share of a cut underlined beside the
     coach's. The promotion that carries it changes no card pin, route or repair prompt. If the
     floors travel with new files under prompts/card/, the pull request needs the coach-approved
-    label, which only the coach applies. (Blocked, 2026-12-24, the PM's ruling on v1-e09-t35.)
-    Blocked until v1.1.0 is tagged.
+    label, which only the coach applies. (The PM's ruling of 2026-12-24 on v1-e09-t35: after
+    v1.1.0, which is tagged.)
   priority: 2
   constraints:
     packages:
@@ -134,7 +137,7 @@ spec:
         The gate passes on the promotion as a baseline-only one, and the report and floors
         are on main (operator).
 status:
-  phase: Blocked
+  phase: Pending
 ```
 
 #### 2. card.select 1.1.1 with card.markup 2.0.0 is measured on Sonnet 4.6, once, for the command line and for web cutting
@@ -422,7 +425,8 @@ status:
 #### 6. Sonnet 5.5 on Bedrock works for the cut worker and is counted by the AWS budget alarm
 
 * **Name:** `v1-e42-tNN-sonnet-5-5-on-bedrock-is-granted-and-watched`
-* **Order:** The two gaps. It opens only if AWS grants the quota.
+* **Not to be filed now.** AWS closed the requests with the quota still at 0. The text stays here in case the quota is ever
+  granted. Nothing else depends on it.
 * **Plan node:** effort 5h; criterion "Terraform checks pass": `bash scripts/terraform_checks.sh`
 
 ```yaml
@@ -759,6 +763,7 @@ Outlines only. The full text is in [Tasks for the PM to file](#tasks-for-the-pm-
 |---|---|
 | `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `3161 passed in 233.97s (0:03:53)`, exit 0, on the final documents: 99 of 899 test files. 2 of them hold slow tests, all of which the selection leaves out, so none ran. Left to the pull request's CI: 5 files, 91 tests in `tests/smoke` and the CLI's `bucket_mode` |
 | After the last edits (this report and `bedrock-access.md` only): the tests that name that runbook or read `docs/` | `290 passed in 6.01s` |
+| After AWS's answer was recorded on 2026-12-25 (documents only): the tests that name the two runbooks, and `tests/docs` | `627 passed in 23.37s` |
 | `scripts/validate_specs.py` | `OK: 792 files, 42 epics, 727 tasks, 23 releases` |
 | `scripts/check_command_blocks.py --base origin/dev` | OK |
 | `scripts/docs_index.py --check-descriptions` | OK |
@@ -806,22 +811,25 @@ None. Two of the spec's facts are fuller than it states, and one of the proposal
 
 ## Operator follow-ups
 
-**The quota has been asked for, once, by the coach's ruling 9.** The operator ran blocks 1 and 2 on 2026-12-24. **Do not run
-block 2 again.**
+**None is open. AWS did not grant the quota.** The operator asked once, by the coach's ruling 9, on 2026-12-24, and read the
+answer on 2026-12-25: all three requests are closed and the quota is still 0. **Do not run block 2 again:** its stop
+conditions let a closed request through, and the ruling was to ask once.
 
 | Region | Quota | AWS default | Earlier requests | Filed on 2026-12-24 |
 |---|---|---|---|---|
-| us-east-1 | 0 | 6,000,000 | One, 2026-12-03, for 6,000,000: `CASE_CLOSED` | 6,001,000: `PENDING` |
-| us-east-2 | 0 | 6,000,000 | None | 6,001,000: `PENDING` |
-| us-west-2 | 0 | 6,000,000 | None | 6,001,000: `PENDING` |
+| us-east-1 | 0 | 6,000,000 | One, 2026-12-03, for 6,000,000: `CASE_CLOSED` | 6,001,000: `CASE_CLOSED` |
+| us-east-2 | 0 | 6,000,000 | None | 6,001,000: `CASE_CLOSED` |
+| us-west-2 | 0 | 6,000,000 | None | 6,001,000: `CASE_CLOSED` |
 
 * **AWS had already been asked in us-east-1, on 2026-12-03.** That case is closed and the quota is still 0. The repository
   did not record it, so question 9 was ruled on without it. The case may say why; the operator can read it in the Support
   Center console.
 * **AWS does take a request at its default.** The one of 2026-12-03 asked for exactly 6,000,000, so the extra 1,000 was not
   needed. The runbook said otherwise and is corrected.
+* **Why AWS closed them is not known here.** The commands return a status, not a reason. The cases in the Support Center
+  console may give one.
 
-**Still open: AWS's answer.** This only reads. Sign in first with `aws sso login --sso-session debate`.
+**To read the quota again, if AWS ever writes about it.** This only reads. Sign in first with `aws sso login --sso-session debate`.
 
 **Operator command** (expected runtime ~1 min)
 Where: your Mac, anywhere
@@ -831,8 +839,8 @@ for region in us-east-1 us-east-2 us-west-2; do echo "== ${region}"; aws service
 ```
 
 Success looks like three regions, each with a quota and its requests. A quota above 0 opens task 6 and brings the choice of
-Bedrock back to the PM. `DENIED`, or `CASE_CLOSED` with a quota still at 0, means AWS declined: task 6 is cancelled and
-nothing else changes.
+Bedrock back to the PM. `DENIED`, or `CASE_CLOSED` with a quota still at 0, means AWS did not grant it. That was the reading
+of 2026-12-25.
 
 **1. The check, done on 2026-12-24. It only reads.**
 
@@ -934,7 +942,8 @@ Support Center console instead. A resolved case does not prove that the subscrip
 
 ## Follow-up work
 
-* **The six tasks above.** The two gaps the proposal named are both in task 6.
+* **Tasks 1 to 5 above.** The two gaps the proposal named are both in task 6, and matter only if Sonnet 5.5 ever runs on
+  Bedrock.
 * **`v1-e09-t34` also plans to change ADR-0021 (7) and `prompt-promotion.md`.** My edits there are small and in places of
   their own, so whichever merges second should have little to resolve.
 

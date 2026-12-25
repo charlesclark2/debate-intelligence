@@ -250,9 +250,20 @@ seconds with no failure, because the Mac was busy with another session's type ch
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-25
 
-**Notes:**
+**Notes:** Accepted as complete. The code and tests were read on the branch, before and after the sync. No test was run for this review.
+
+* **ac1 to ac5 pass, and the Goal is Succeeded.** The eight rulings of 2026-12-24 are in the code as listed.
+* **Nothing is pinned, and prod cuts as before.** `CARD_SELECT_TYPED_VERSION` is `None`. No prompt, pin, route or threshold differs from dev's.
+* **One change in dev:** a kritik cut now records `card.select` 1.2.0 where it recorded 1.4.0. The model is sent the same text.
+* **The sync is right.** Each commit was compared with itself before the rebase, and only the lines around the changes differ. All three conflicts keep both sides. A selection picks its version, then joins its passages, then moves to paragraph edges.
+* **No limit refuses a card.** The earlier fallback, a limit in the worker, is gone from this report.
+* **No gate assertion was weakened.** The two removed kritik cases, and the five that now expect the untyped version, follow ruling 6.
+* **What the gate does not do:** it counts the golden cards of each type, but it does not refuse a typed version that guides a type with no golden card. `v1-e09-t47` adds that, and no version that guides kritik is pinned before it.
+* **A date to correct:** `v1-e09-t35` was ruled on 2026-12-24 and merged on 2026-12-25, not on the 24th.
+* **Not checked:** the test results, the gate runs and the planted breaks are the report's. The pull request's `ci` must be green, `tests/smoke` and `bucket_mode` included.
+* **Merge order:** before `v1-e09-t24`.

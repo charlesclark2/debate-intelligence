@@ -158,7 +158,7 @@ _BYLINE: Final = re.compile(
     r"^\W*(?:(?i:words|story|written|reporting)\s+)?(?:[Bb]y|BY)\s*[:—–-]?\s*"
     rf"(?P<names>{_NAME}(?:\s*(?:,\s*and|,|and|&)\s*{_NAME})*)"
 )
-_SUBJECT: Final = re.compile(rf"^(?:(?:The|Dr|Hon|Prof|Mr|Ms|Mrs)\.?\s+){{0,4}}(?P<name>{_NAME}?){_DOES}")
+_SUBJECT: Final = re.compile(rf"^(?:(?:The|Dr|Hon|Prof|Mr|Ms|Mrs)\.?\s+)*(?P<name>{_NAME}?){_DOES}")
 _SPEAKING: Final = (
     r"(?:(?:writes?|wrote|written|reports?|reported|speaks?|spoke|spoken|talks?|talked|married|introduced) "
     r"to|(?:writes?|wrote|written|speaks?|spoke|spoken|talks?|talked|meets?|met|lives?) (?:with|alongside)|"

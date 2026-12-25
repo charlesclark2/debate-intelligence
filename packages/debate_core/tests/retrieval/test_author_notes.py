@@ -117,6 +117,7 @@ def test_another_persons_role_is_not_the_authors(text: str, expected: list[str])
         "Mara Quell is a fellow at Harbor Watch, director of its Tide Lab. She edits Silt Review.",
         "Mara Quell has written for Silt Weekly and Tide Times. She is a reporter.",
         "Mara Quell and Tobin Asher are fellows at Tide Institute. They study silt.",
+        "Mara Quell is an editor at Harbor News. She drafted Tide Directive Nine. She has a PhD in silt.",
     ],
 )
 def test_an_institutions_name_does_not_end_a_bio(bio: str) -> None:
@@ -140,9 +141,11 @@ CROWD: Final = tuple(
                      id="a line in capitals"),
         pytest.param(["By Mara Quell NEWS EDITOR AND CHIEF WRITER AT THE HARBOR POST"], (),
                      id="a role in capitals"),
-        pytest.param(["Dr " * 4000 + "x"], (), id="a title over and over"),
+        pytest.param(["Dr " * 20_000 + "x"], (), id="a title over and over"),
         pytest.param(["Mara Quell is an editor. " + "A. B. C. " * 8000], (), id="a list of initials"),
         pytest.param(["Mara Quell is an editor. " * 6000], (), id="6,000 mentions"),
+        pytest.param(["Mara Quell is an editor. " * 40 + "Silt rose. " * 400_000], (),
+                     id="a very long paragraph that opens with a bio"),
         pytest.param(["Mara Quell is an editor. " * 50, "Silt and Quell x " * 8000], (),
                      id="a long paragraph after a bio"),
         pytest.param(["Mara Quell, " + ", ".join(CROWD)], CROWD, id="3,000 authors"),

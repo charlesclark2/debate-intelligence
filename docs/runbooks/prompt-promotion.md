@@ -189,20 +189,49 @@ On every pull request into `main`, and on a dispatch of any branch:
 
 ### Promoting a card prompt route
 
+**Which provider** ([ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md), 2026-12-24):
+
+| | Until a candidate passes the gate | After one passes |
+|---|---|---|
+| The coach's command line | Sonnet 4.6 on Bedrock | The Claude API. Bedrock instead, if AWS has granted the Sonnet 5.5 quota by then |
+| Web cutting | Sonnet 4.6 on Bedrock | The same. It never follows the command line to another provider |
+
 Prod has no prompt route today. Matching a hybrid report does not make it pass: on 2026-12-21 every
 committed hybrid report of split `all` failed the held-out underline rule against main's baseline. A
 promotion needs all of these:
 
 1. **A report that passes under main's thresholds.** A threshold change has to reach `main` in an earlier
    promotion ([below](#changing-thresholds-the-coach-approved-label)).
-2. **A provider prod can call.** `~/.debate-research/prod.env` refuses the Claude API key
-   ([claude-api-provider.md](claude-api-provider.md#rules-the-code-enforces)). The Bedrock grant
-   (`infrastructure/modules/bedrock_access`) reads the routing files' class routes only.
-3. **One pull request into `dev`** with prod's `prompt_routes`, the manifest's pin, `prompt_routes` and
+2. **A provider prod can call.** Neither works today:
+   * **The Claude API:** `~/.debate-research/prod.env` refuses the key
+     ([claude-api-provider.md](claude-api-provider.md#rules-the-code-enforces)). A `Blocked` task allows it. The coach
+     creates prod's own key, in its own Console workspace with its own spend limit, only when a route is ready to use it.
+   * **Bedrock:** the account's Sonnet 5.5 quota was 0 in all three regions on 2026-12-24. The Bedrock grant
+     (`infrastructure/modules/bedrock_access`) and the cut worker's role read the routing files' class routes only.
+3. **The web on its own routing file and prompt pins, merged first,** if the route leaves Bedrock. Today the cut worker
+   reads `config/model_routing.prod.yaml` and refuses to start when any route in it is not Bedrock's, so web cutting would
+   stop.
+4. **One pull request into `dev`** with prod's `prompt_routes`, the manifest's pin, `prompt_routes` and
    report, and the call site's version constant.
 
 `packages/debate_core/tests/integrations/models/test_prod_routes_hold.py` lets a prompt and its repair leave
 the class's route only when the manifest records it, and holds every other call to its class's.
+
+### The next card promotions, in order
+
+The PM's ruling of 2026-12-24 (`v1-e09-t35`, question 6). Both run on Sonnet 4.6 on Bedrock, so they need no new
+provider, key or policy, and they reach the command line and web cutting together.
+
+1. **After v1.1.0, prod's baseline moves to version 2 of the golden set,** promoted by itself
+   ([below](#moving-the-baseline-to-a-new-golden-set)).
+2. **Then card.select 1.1.1 is measured with card.markup 2.0.0.** 1.1.1 is 1.1.0 plus the rule that a card is one
+   continuous passage. The same recordings serve the cut worker's newer card.select (`v1-e42-t11`), so they are made once.
+   The dev split is recorded and read first, then held-out once, into one cassettes root, and a replay of `all` makes the
+   one report ([above](#making-the-candidates-report)).
+
+**Read the underlining density beside that result.** card.markup 2.0.0 underlined 0.55 of a cut on average on the dev
+cards, where the coach underlined 0.35 of the same cuts and calls about half of a card usual. More underlining raises
+recall, which the gate checks, and no gate rule checks the amount. A pass alone does not show better underlining.
 
 ## Moving the baseline to a new golden set
 
@@ -214,6 +243,10 @@ of them passes as before, and the summary says the baseline is version 1's.
 **Nothing is recorded until a card promotion is planned.** The recording costs **about $2.04**, what the version 1
 report cost: all 30 cards, one sample, card.select and card.markup 1.1.0 on Sonnet 4.6. The saved version 1
 answers cannot be reused, because their repairs carried an answer schema that has changed since.
+
+**When** (the PM's ruling of 2026-12-24): after v1.1.0 is tagged, from a checkout that has `v1-e09-t43`. That task joins a
+cut's passages into one before card.markup sees them, so a recording made without it asks different questions from the
+ones the tool now asks.
 
 1. **The operator records what `main` runs,** on `main`'s pins and prod's routing file, into a new cassettes root,
    on any day. The commands below are for the state pinned today; check the versions against

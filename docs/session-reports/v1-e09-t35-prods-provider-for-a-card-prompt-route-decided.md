@@ -6,27 +6,526 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t35-prods-provider-for-a-card-prompt-route-decided.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t35-prods-provider-for-a-card-prompt-route-decided.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t35-prods-provider-for-a-card-prompt-route-decided` |
-| Session status | PARTIAL <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**This is a proposal, waiting for the PM and the coach.** No ADR, runbook, policy, code or setting has changed.
+**The provider is decided** (coach, 2026-12-24) and recorded in
+[ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md):
 
-**The recommendation:**
+* **The coach's command line (CLI)** may use the Claude API in prod once a card candidate passes the promotion gate. Until
+  then it stays on Sonnet 4.6 on Bedrock. If AWS grants the Sonnet 5.5 quota first, it uses Bedrock instead.
+* **Web cutting** stays on Sonnet 4.6 on Bedrock.
+* **Nothing changes in prod today.** No candidate passes yet, and no code, setting, route, key or policy changed here.
 
-* **Bedrock is ruled out for now.** The operator read the account's quota on 2026-12-24: it is 0 for Sonnet 5.5 and
-  Sonnet 5.6 in all three regions ([the reading](#operator-follow-ups)).
-* **The coach's command line (CLI) may use the Claude API key in prod,** once a candidate passes the promotion gate.
-* **Web cutting stays on Sonnet 4.6 on Bedrock.**
-* **Nothing moves yet.** No card candidate can pass the gate today, whichever provider is chosen.
-* **If AWS grants the quota later, the choice is made again,** because Bedrock for both is the simplest result.
+**What needs someone now:**
 
-**One possible gain needs no new provider.** card.markup 2.0.0 runs on Sonnet 4.6, which prod can already call. In dev's
-setup it raised underline F1 from 0.381 to 0.490. If it passes the gate, both the CLI and the web get it (question 6).
+| Who | What | Where |
+|---|---|---|
+| PM | File six tasks | [Tasks to file](#tasks-for-the-pm-to-file) |
+| Coach | Apply policy version 1.26, in a pull request of its own | [Policy text](#policy-version-126-ready-to-apply) |
+| Operator | Check the Sonnet 5.5 quota, then ask AWS once | [Operator follow-ups](#operator-follow-ups) |
 
-The Goal stays `InProgress`: ac2 and ac3 wait for the ruling.
+**The next card work needs no new provider.** After v1.1.0: prod's baseline on golden set version 2, promoted by itself,
+then card.select 1.1.1 with card.markup 2.0.0 on Sonnet 4.6.
+
+## Rulings of 2026-12-24
+
+The PM relayed these on 2026-12-24. Every decision marked "Coach" is Charlie's, dated 2026-12-24. They were recorded here
+before the ADR was written.
+
+| # | By | Ruling |
+|---|---|---|
+| 1 | Coach | Accepted: the CLI may use the Claude API key in prod once a candidate passes the gate. Until then, Sonnet 4.6. If the quota is granted first, Bedrock |
+| 2 | Coach | Accepted: web cutting stays on Sonnet 4.6 on Bedrock |
+| 3 | PM | Accepted: the CLI and the web may run different models. File the web's own routing file with the option A tasks, and build it only when a CLI route is about to move |
+| 4 | Coach | Accepted: a second key in its own Console workspace with its own limit. The key is created only when a route is ready to use it |
+| 5 | Coach | Accepted, and Draft 1 is approved as written, as policy version 1.26 |
+| 6 | PM | The order is accepted, with one change. After v1.1.0, prod's baseline is recorded on golden set version 2 and promoted by itself. Then **card.select 1.1.1**, not 1.1.0, is measured with card.markup 2.0.0, both on Sonnet 4.6. One set of recordings also serves `v1-e42-t11`. The underlining density risk is stated beside the result |
+| 7 | PM | Accepted: ADR-0023 |
+| 8 | PM | Accepted: the build tasks are filed as `Blocked` |
+| 9 | Coach | Accepted: ask AWS once more, in all three regions, with a read-only check first. The request holds no personal details beyond what the form needs |
+| Gaps | PM | The cut worker role's prompt routes and Sonnet 5.5 in the budget alarm go into one `Blocked` task, which opens only if AWS grants the quota |
+
+card.select 1.1.1 is 1.1.0 plus the one-passage rule (`v1-e09-t34`). `v1-e09-t43` showed why it is needed: 8 of 30 saved
+1.1.0 answers grow by more than 3,000 characters once their passages are joined.
+
+## Tasks for the PM to file
+
+Six tasks. `tNN` stands for the number the PM gives. Each block is the Goal's `spec` and `status`; the header, labels and
+Plan are the usual ones, with one node.
+
+| # | Task | Epic | Phase | Opens when |
+|---|---|---|---|---|
+| 1 | Prod's baseline on golden set version 2 | E09 | `Blocked` | v1.1.0 is tagged |
+| 2 | card.select 1.1.1 with card.markup 2.0.0 | E09 | `Pending` | Task 1 is done |
+| 3 | The Claude key allowed in `prod.env` | E09 | `Blocked` | A Claude API candidate passes the gate |
+| 4 | The web's own routing file and pins | E42 | `Blocked` | The same: a CLI route is about to move |
+| 5 | The CLI's card selection moves | E42 | `Blocked` | The same, after tasks 3 and 4 |
+| 6 | Sonnet 5.5 on Bedrock, for the worker and the alarm | E42 | `Blocked` | AWS grants the quota |
+
+* **They pass the validator.** I filed all six, with numbers and epic nodes, in a throwaway copy of the repository:
+  `OK: 798 files, 42 epics, 733 tasks, 23 releases`.
+* **Tasks 4 to 6 are in E42** because they depend on `v1-e42-t08`, and a task may not depend on a later release's.
+* **`v1-e42-t11` should depend on task 2.** I have not seen its spec. If it also writes card.select 1.1.1 or records it,
+  one of the two should give that up.
+* **Task 2 changes both prompts at once,** as ruled. If the pair fails, the report alone will not say which prompt caused
+  it. card.select's recorded answers can be reused to measure 1.1.1 with card.markup 1.1.0 at the markup's cost alone.
+
+#### 1. Prod's baseline is recorded on version 2 of the golden set and promoted by itself
+
+* **Name:** `v1-e09-tNN-prods-baseline-on-golden-set-version-2`
+* **Order:** First. It waits for the v1.1.0 tag, so set it to `Pending` once the tag is out.
+* **Plan node:** effort 3h; criterion "Promotion gate tests pass": `uv run pytest tests/scripts/test_compare_evals.py`
+
+```yaml
+spec:
+  description: >-
+    The promotion gate refuses every card change, because main's baseline was scored on version
+    1 of the golden set and the set is at version 2. Follow docs/runbooks/prompt-promotion.md,
+    "Moving the baseline to a new golden set". The session writes the operator's record and
+    replay commands for card.select 1.1.0 and card.markup 1.1.0 on
+    config/model_routing.prod.yaml (Sonnet 4.6 on Bedrock), all 30 cards, one sample, capped at
+    $3; the version 1 report cost $2.04. The checkout has v1-e09-t43, which joins a cut's
+    passages before the markup call, so the recording asks what the tool now asks. The session
+    commits the report, names it under golden_evaluation.report, and proposes the new event
+    floors by the rule that made the present ones (the baseline less 5 points, rounded down) for
+    the PM to rule on. The report states how many cuts had several passages, how many grew by
+    more than 3,000 characters when joined, and the average share of a cut underlined beside the
+    coach's. The promotion that carries it changes no card pin, route or repair prompt. If the
+    floors travel with new files under prompts/card/, the pull request needs the coach-approved
+    label, which only the coach applies. (Blocked, 2026-12-24, the PM's ruling on v1-e09-t35.)
+    Blocked until v1.1.0 is tagged.
+  priority: 2
+  constraints:
+    packages:
+      - tests/evals/baselines/card_spans
+      - config
+      - docs/runbooks
+      - docs/data
+    forbidden:
+      - "A live model call by a session (the operator records)"
+      - "Changing a card pin, a route, the repair prompt or a prompt"
+      - "Event floors the PM has not ruled on"
+      - "Recording a second sample in the hope of a different baseline"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t37-the-golden-set-has-a-version-2
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The report of all 30 cards on golden set version 2 is committed and named in
+        config/promoted.yaml, with its cost, its counts of joined cuts and its underlined
+        share beside the coach's in the session report.
+    - id: ac2
+      description: >-
+        The PM's new event floors are in config/eval_thresholds.yaml with golden_set_version
+        2, who ruled and the date.
+    - id: ac3
+      description: >-
+        The gate passes on the promotion as a baseline-only one, and the report and floors
+        are on main (operator).
+status:
+  phase: Blocked
+```
+
+#### 2. card.select 1.1.1 with card.markup 2.0.0 is measured on Sonnet 4.6, once, for the command line and for web cutting
+
+* **Name:** `v1-e09-tNN-card-select-1-1-1-measured-with-markup-2-0-0`
+* **Order:** Second. `v1-e42-t11` should depend on it, so that it reuses this report and records nothing itself.
+* **Plan node:** effort 6h; criterion "Card selection and promotion checks pass": `uv run pytest packages/debate_core/tests/integrations/models/test_promotion_manifest.py packages/debate_core/tests/application/test_card_select_candidates.py`
+
+```yaml
+spec:
+  description: >-
+    Release card.select 1.1.1: 1.1.0's text with one change, that a card is one continuous
+    passage. v1-e09-t43 found that 8 of 30 saved 1.1.0 answers grow by more than 3,000
+    characters once their passages are joined. Nobody has measured the rule on Sonnet 4.6. The
+    PM reads the prompt text before anything is recorded. Then measure 1.1.1 with card.markup
+    2.0.0, both on Sonnet 4.6 on Bedrock (config/model_routing.prod.yaml), after the version 2
+    baseline is on main. One set of recordings serves the coach's command line in prod and
+    v1-e42-t11, the cut worker's newer card.select, because the worker runs the promoted
+    versions on the same routes. Everything goes into one cassettes root that v1-e42-t11 names
+    too. First the 20 dev cards are recorded (about $1) and the PM reads the result. If the PM
+    agrees, the 10 held-out cards are recorded once (about $1), and a replay of split all from
+    the same root makes the one report, with no further call. That is one sample. The session
+    report gives, against the version 2 baseline: held-out selection F1 and underline recall,
+    refusals, the cards answered with several passages, those that grow by more than 3,000
+    characters when joined, and the cost a card. **Beside the underline result it states the
+    density risk:** the average share of a cut underlined, next to what the coach underlined in
+    the same cuts and the coach's own "about half". card.markup 2.0.0 underlined 0.55 of a cut
+    on the dev cards, where the coach underlined 0.35. More underlining raises recall, and no
+    gate rule checks the amount, so the PM and the coach judge it before anything is pinned. If
+    the pair passes the gate's comparison and they agree, one pull request into dev moves both
+    pins, both constants and the named report. The command line and the worker then move
+    together. If the pair fails, nothing is pinned. card.select's recorded answers can be reused
+    (--reuse) to measure 1.1.1 with card.markup 1.1.0 at the markup's cost alone, if the PM asks
+    for it; a length limit in the worker is the fallback for cuts that still have several
+    passages. The golden set stays at version 2 until this is on main, so v1-e09-t39 waits or
+    finishes before the baseline is recorded.
+  priority: 2
+  constraints:
+    packages:
+      - prompts
+      - config
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/evals
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "A live model call by a session (the operator records)"
+      - "Recording before the version 2 baseline is on main"
+      - "Recording the held-out cards more than once, or tuning on them"
+      - "Changing a released prompt version, a route or a threshold"
+      - "A pin before the PM and the coach have read the density beside the scores"
+  context:
+    - kind: TaskRef
+      name: v1-e09-tNN-prods-baseline-on-golden-set-version-2
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t18-spans-by-sentence-and-word-ids
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        card.select 1.1.1 is released with the PM's agreed text, and a test shows that it
+        differs from 1.1.0 in the one-passage rule alone.
+    - id: ac2
+      description: >-
+        One cassettes root holds the dev and held-out recordings, one report of split all is
+        committed, and the session report names both for v1-e42-t11.
+    - id: ac3
+      description: >-
+        The session report compares the pair with the version 2 baseline on every figure
+        above, with the density risk stated beside the underline result.
+    - id: ac4
+      description: >-
+        The PM's and the coach's decision is recorded with its date, and dev's pins,
+        constants and named report have moved together or not at all.
+status:
+  phase: Pending
+```
+
+#### 3. Prod's own settings file may hold a Claude API key, and only the card prompts may use it
+
+* **Name:** `v1-e09-tNN-prods-settings-file-allows-the-claude-key`
+* **Order:** Option A.
+* **Plan node:** effort 4h; criterion "Settings and prod route checks pass": `uv run pytest packages/debate_core/tests/application/test_settings_user_credentials.py packages/debate_core/tests/integrations/models/test_prod_routes_hold.py`
+
+```yaml
+spec:
+  description: >-
+    ADR-0023 lets the coach's command line run card.select and card.markup through the Claude
+    API in prod. ~/.debate-research/prod.env refuses the key by name
+    (DEV_ONLY_USER_CREDENTIALS). Allow it there, with the same private-file check and hiding as
+    in dev, and correct the text that says prod has no use for it. A test holds every other prod
+    call to Bedrock: in config/model_routing.prod.yaml only card.select, card.markup and their
+    repair calls may name another provider, and landscape classification, which sends disclosed
+    text, is named in the test. With no such route in prod's file, prod behaves as it does
+    today. docs/runbooks/claude-api-provider.md gains the steps for prod's key: a new Console
+    workspace, its own monthly spend limit equal to prod's models.budget_usd_monthly ($100
+    today, $70 after v1-e42-t09), and a key pasted into prod.env without being printed. The
+    runbook says the coach creates the key only when a route is ready to use it. No key is
+    created in this task. (Blocked, 2026-12-24, the PM's ruling on v1-e09-t35.) Blocked until a
+    card candidate on the Claude API passes the gate's comparison; cancelled if Bedrock is used
+    instead (ADR-0023, 7).
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/cli
+      - docs/runbooks
+    forbidden:
+      - "A key created, read or printed by a session"
+      - "A route, pin or threshold changed"
+      - "A provider other than Bedrock for any prod call but the two card prompts and their repair"
+  context:
+    - kind: TaskRef
+      name: v1-e05-t25-anthropic-key-from-the-per-user-settings
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        prod.env's Claude key is read, hidden wherever settings are shown, and refused from
+        a file others can read, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A prod routing file that sends any call but the two card prompts and their repair
+        off Bedrock fails a test that names the call, by a test shown failing first.
+    - id: ac3
+      description: >-
+        The runbook gives the coach the steps for prod's workspace, limit and key, and says
+        when to do them.
+status:
+  phase: Blocked
+```
+
+#### 4. Web cutting has its own routing file and prompt pins, so the coach's command line can move without it
+
+* **Name:** `v1-e42-tNN-web-cutting-has-its-own-routing-file-and-pins`
+* **Order:** Option A, and before the next one. It is in E42 because it changes `v1-e42-t08`'s work, and an E09 task may not depend on a v1.9 one.
+* **Plan node:** effort 8h; criterion "Worker and gate checks pass": `uv run pytest packages/debate_workers/tests tests/scripts/test_compare_evals.py`
+
+```yaml
+spec:
+  description: >-
+    config/model_routing.prod.yaml and config/promoted.yaml serve both the coach's command line
+    in prod and the cut worker. The worker refuses to start when any route in its file leaves
+    Bedrock, so moving the command line's card.select to the Claude API would stop web cutting
+    (ADR-0023, 4). Give the web its own routing file, config/model_routing.web.yaml for example,
+    named by config/cut_worker.toml and by routing_file in both environments' tub_cut.tf, and
+    its own pins for card.select (typed and untyped, after v1-e09-t34) and card.markup. Both
+    begin equal to prod's, so nothing a student gets changes. The promotion gate checks two
+    states, the command line's and the web's, each against its own report, and its summary shows
+    both. While the two states are equal, one report serves both. Proposal first, before code:
+    where the web's pins live, what ties each to its constant, and how the gate names the two
+    reports. The PM rules. The worker still refuses any provider but Bedrock. The new file is
+    bundled with the wheel and in the worker's image, and it is among the files bedrock_access
+    validates. Correct ADR-0021 (7) 1 and 4, docs/runbooks/prompt-promotion.md and
+    docs/runbooks/cut-worker.md. (Blocked, 2026-12-24, the PM's ruling on v1-e09-t35.) Blocked
+    until a route of the command line is about to move: a card candidate off Bedrock has passed
+    the gate's comparison.
+  priority: 3
+  constraints:
+    packages:
+      - config
+      - debate_core.application
+      - debate_core.integrations.models
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - scripts
+      - tests/scripts
+      - infrastructure/envs
+      - docs/adr
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A change of model, prompt version or threshold"
+      - "A Terraform plan or apply by a session"
+      - "A web route on any provider but Bedrock"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t34-a-typed-select-version-can-be-promoted
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t08-the-cut-worker-in-aws
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        With a prompt route off Bedrock in prod's file and none in the web's, the worker
+        starts and cuts with the web's pins, by a test shown failing first.
+    - id: ac2
+      description: >-
+        The worker refuses the web's file when any route in it leaves Bedrock, by a test
+        shown failing first.
+    - id: ac3
+      description: >-
+        The gate fails when either state has no matching report or its report fails, and
+        passes with one report while the states are equal, by tests shown failing first.
+    - id: ac4
+      description: >-
+        The worker's model grant is read from the web's file and is the same as before, by
+        the module's tests and the operator's plan in each environment.
+status:
+  phase: Blocked
+```
+
+#### 5. The coach's command line in prod selects cards on the candidate that passed, through the Claude API
+
+* **Name:** `v1-e42-tNN-the-coachs-prod-card-selection-moves-provider`
+* **Order:** Option A, last. It is in E42 because it depends on the task above.
+* **Plan node:** effort 4h; criterion "Prod route checks pass": `uv run pytest packages/debate_core/tests/integrations/models/test_prod_routes_hold.py packages/debate_core/tests/integrations/models/test_promotion_manifest.py`
+
+```yaml
+spec:
+  description: >-
+    Promote the candidate that passed for the coach's command line in prod, by
+    docs/runbooks/prompt-promotion.md, "Promoting a card prompt route". One pull request into
+    dev gives prod's routing file the prompt route, config/promoted.yaml the same route, the
+    version and the report, and the call site its constant. The web's file and pins do not
+    change. Before the coach's first cut in prod, the coach creates prod's workspace, spend
+    limit and key by the runbook. Policy version 1.26 is on main first. The coach then cuts one
+    public article in prod, and the session report records its models, its cost and that the
+    usage log counted it. AWS's budget alarm does not see this spend, so the report says which
+    two limits hold it. (Blocked, 2026-12-24, the PM's ruling on v1-e09-t35.) Blocked until a
+    card candidate on the Claude API passes the gate's comparison. If AWS has granted the Sonnet
+    5.5 quota by then, this task is ruled on again for Bedrock.
+  priority: 3
+  constraints:
+    packages:
+      - config
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/evals/baselines/card_spans
+      - docs/runbooks
+    forbidden:
+      - "A live model call by a session"
+      - "A key created, read or printed by a session"
+      - "A change to the web's routing file or pins, or to a threshold"
+      - "A promotion before the web's own routing file and pins are on main"
+  context:
+    - kind: TaskRef
+      name: v1-e09-tNN-prods-settings-file-allows-the-claude-key
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-tNN-web-cutting-has-its-own-routing-file-and-pins
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The prompt-promotion check passes on the promotion, and its summary shows the
+        command line's new route and the web's unchanged one (operator).
+    - id: ac2
+      description: >-
+        The coach's first cut in prod is recorded with its models, cost and usage log entry
+        (operator).
+    - id: ac3
+      description: >-
+        Web cutting in dev still cuts on Sonnet 4.6 on Bedrock after the change (operator).
+status:
+  phase: Blocked
+```
+
+#### 6. Sonnet 5.5 on Bedrock works for the cut worker and is counted by the AWS budget alarm
+
+* **Name:** `v1-e42-tNN-sonnet-5-5-on-bedrock-is-granted-and-watched`
+* **Order:** The two gaps. It opens only if AWS grants the quota.
+* **Plan node:** effort 5h; criterion "Terraform checks pass": `bash scripts/terraform_checks.sh`
+
+```yaml
+spec:
+  description: >-
+    Two things are missing before a card prompt can run on Sonnet 5.5 on Bedrock. (1) The cut
+    worker's role reads the routing file's class routes only
+    (infrastructure/modules/tub_cut/worker_role.tf), so a prompt route on Bedrock would be
+    refused on its first call. Read prompt_routes for card.select, card.markup and their repair
+    as v1-e41-t35 does for the command line's grant: the inference profile and the model behind
+    it through that profile only, and nothing for another provider. (2) The AWS budget alarm
+    lists the model names AWS bills (infrastructure/modules/model_spend_budget), and Sonnet 5.5
+    is not one. AWS shows the name only after a billed call. So the operator first makes one
+    small call on Sonnet 5.5 at effort high in each of the three regions, which also shows
+    whether Bedrock accepts that effort under the account's retention mode of none; reads the
+    billed names from Cost Explorer a day later; and the session adds them. No route changes
+    here: with today's files both grants plan the same as before. The recordings a Bedrock route
+    needs are the promotion's work, since a report made on the Claude API never matches a
+    Bedrock model id. (Blocked, 2026-12-24, the PM's ruling on v1-e09-t35.) Blocked until the
+    operator reads a Sonnet 5.5 quota above 0; the PM judges a small one first. Cancelled if AWS
+    declines again.
+  priority: 3
+  constraints:
+    packages:
+      - infrastructure/modules/tub_cut
+      - infrastructure/modules/model_spend_budget
+      - docs/runbooks
+    forbidden:
+      - "A Terraform plan or apply, or a live model call, by a session"
+      - "A wildcard resource, or an action other than bedrock:InvokeModel, in the model grant"
+      - "Changing a route or a pin"
+      - "A billed name written without the operator's reading"
+  context:
+    - kind: TaskRef
+      name: v1-e05-t16-bedrock-budget-alarm
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e41-t35-bedrock-grant-reads-prompt-routes
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t08-the-cut-worker-in-aws
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On a fixture routing file, a card prompt's Bedrock route is granted to the worker
+        and one on another provider grants nothing, by module tests shown failing first.
+    - id: ac2
+      description: >-
+        With the committed routing files the worker's policy is unchanged, by the module's
+        existing tests.
+    - id: ac3
+      description: >-
+        The operator's first calls on Sonnet 5.5 are recorded by region, with the effort and
+        the retention mode.
+    - id: ac4
+      description: >-
+        The budget alarm's lists hold the billed names the operator read, with the date, and
+        the operator's apply is recorded.
+status:
+  phase: Blocked
+```
+
+## Policy version 1.26, ready to apply
+
+The coach approved Draft 1 as written on 2026-12-24. **This session did not change `docs/policies`.** Nine places in
+[the policy](../policies/caselist-data-use.md) change together. Each text to find occurs exactly once: I made all nine
+edits in a throwaway copy, and its links still resolve.
+
+| # | Where | Find | Make it |
+|---|---|---|---|
+| 1 | Header, Policy version | `1.25` | `1.26` |
+| 2 | Header, Status | `version 1.25`, `approved by Charlie 2026-12-17` | `version 1.26`, `approved by Charlie 2026-12-24` |
+| 3 | Header, Approved by | `and 2026-12-17 (version 1.25)` at the end | the same, then ` and 2026-12-24 (version 1.26)` |
+| 4 | Model provider use | after the paragraph "A student's web cut (version 1.25)" | the new paragraph below |
+| 5 | Approval, first line | `**Version 1.25 of this policy is approved.**` | `**Version 1.26 of this policy is approved.**` |
+| 6 | Approval | before "The standing rule for every future version" | the history paragraph below |
+| 7 | Approval table, Policy version | `1.25 (2026-12-17);` at the start | `1.26 (2026-12-24); 1.25 (2026-12-17);` |
+| 8 | Approval table, Approval date | `2026-12-17 (version 1.25);` at the start | `2026-12-24 (version 1.26); 2026-12-17 (version 1.25);` |
+| 9 | Approval table, Scope of approval | `of version 1.25, including` | `of version 1.26, including` |
+
+**The new paragraph (4), as approved:**
+
+> **The coach's own cuts (version 1.26).** A public article the coach cuts from the command line is outside this policy
+> (see Scope). In dev and in prod, the card prompts may send its text to Claude through Anthropic's own service as well as
+> through Amazon Bedrock. Disclosed and camp text, and a student's web cut, go to Amazon Bedrock only.
+
+**The history paragraph (6).** This is my wording, in the style of the versions before it, so please read it:
+
+> Version 1.26 says which model providers may receive the text of a public article the coach cuts from the command line
+> (ADR-0023). Those cuts were already outside this policy. It changes nothing about disclosed or camp cards or a student's
+> web cut, which go to Amazon Bedrock only. Charlie approved version 1.26 on 2026-12-24, and merging its pull request
+> records the approval below.
+
+Every other mention of version 1.25 stays: it says when web cutting was added. No retention rule changes, so the annual
+purge runbook does not change.
 
 ## Proposal
+
+*As the PM and the coach ruled on it, on 2026-12-24. Kept as written; the [rulings](#rulings-of-2026-12-24) decide where
+they differ.*
 
 ### Questions
 
@@ -229,7 +728,7 @@ them.
 
 ### Build tasks each ruling needs
 
-Outlines only. The full text is written after the ruling (ac3).
+Outlines only. The full text is in [Tasks for the PM to file](#tasks-for-the-pm-to-file).
 
 | Ruling | Tasks |
 |---|---|
@@ -238,40 +737,19 @@ Outlines only. The full text is written after the ruling (ac3).
 | B, for either | `v1-e05-t24`, then its prod half, and a home for the workspace id. For the web, also the worker's change and policy draft 2 |
 | Question 6 | 1. Prod's baseline on version 2, promoted by itself, with the PM's floors. 2. card.select 1.1.0 with card.markup 2.0.0 on Sonnet 4.6, measured and, if it passes, promoted |
 
-## Rulings of 2026-12-24
-
-The PM relayed these on 2026-12-24. Every decision marked "Coach" is Charlie's, dated 2026-12-24. They were recorded here
-before the ADR was written.
-
-| # | By | Ruling |
-|---|---|---|
-| 1 | Coach | Accepted: the CLI may use the Claude API key in prod once a candidate passes the gate. Until then, Sonnet 4.6. If the quota is granted first, Bedrock |
-| 2 | Coach | Accepted: web cutting stays on Sonnet 4.6 on Bedrock |
-| 3 | PM | Accepted: the CLI and the web may run different models. File the web's own routing file with the option A tasks, and build it only when a CLI route is about to move |
-| 4 | Coach | Accepted: a second key in its own Console workspace with its own limit. The key is created only when a route is ready to use it |
-| 5 | Coach | Accepted, and Draft 1 is approved as written, as policy version 1.26 |
-| 6 | PM | The order is accepted, with one change. After v1.1.0, prod's baseline is recorded on golden set version 2 and promoted by itself. Then **card.select 1.1.1**, not 1.1.0, is measured with card.markup 2.0.0, both on Sonnet 4.6. One set of recordings also serves `v1-e42-t11`. The underlining density risk is stated beside the result |
-| 7 | PM | Accepted: ADR-0023 |
-| 8 | PM | Accepted: the build tasks are filed as `Blocked` |
-| 9 | Coach | Accepted: ask AWS once more, in all three regions, with a read-only check first. The request holds no personal details beyond what the form needs |
-| Gaps | PM | The cut worker role's prompt routes and Sonnet 5.5 in the budget alarm go into one `Blocked` task, which opens only if AWS grants the quota |
-
-card.select 1.1.1 is 1.1.0 plus the one-passage rule (`v1-e09-t34`). `v1-e09-t43` showed why it is needed: 8 of 30 saved
-1.1.0 answers grow by more than 3,000 characters once their passages are joined.
-
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `prods-provider-for-a-card-prompt-route-decided` | Proposed; waiting for the ruling | The ADR, the runbook and the build tasks follow it |
+| `prods-provider-for-a-card-prompt-route-decided` | Done | Proposed, ruled on 2026-12-24 and recorded in ADR-0023 |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the proposal sets out the four options for the CLI and web cutting, with key, policy, cost, caps and re-recording, and a numbered question and recommendation for each choice | PASS | [Proposal](#proposal) |
-| ac2: the coach's decision is recorded, with its date, before the ADR is written | NOT RUN | Waits for the coach; the PM records it |
-| ac3: the ADR and the runbook state the decision, any approved policy text is ready to apply, and the build tasks are written out | NOT RUN | Follows ac2. Policy drafts and task outlines are above |
+| ac2: the coach's decision is recorded, with its date, before the ADR is written | PASS | [Rulings](#rulings-of-2026-12-24), as the PM relayed them, committed as `d3b5a95`; the ADR is in a later commit |
+| ac3: the ADR and the runbook state the decision, any approved policy text is ready to apply, and the build tasks are written out | PASS | [ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md); the [runbook](../runbooks/prompt-promotion.md#promoting-a-card-prompt-route); the [policy text](#policy-version-126-ready-to-apply); the [six tasks](#tasks-for-the-pm-to-file) |
 | Node: `uv run scripts/check_links.py` | PASS | `OK: 4672 relative links and anchors in 834 Markdown files` |
 
 ### Checks
@@ -287,7 +765,12 @@ card.select 1.1.1 is 1.1.0 plus the one-passage rule (`v1-e09-t34`). `v1-e09-t43
 
 ## Files changed
 
-* This report. The task's spec changed only in its phase, set to `InProgress` when the task started.
+* `docs/adr/0023-which-provider-runs-the-card-prompts-in-prod.md`, new, and its row in `docs/adr/README.md`.
+* `docs/adr/0021-…` (7), a new point 5, and `docs/adr/0005-…`, a dated note. Neither decision was rewritten.
+* `docs/runbooks/prompt-promotion.md`: the provider, what each one still needs, the order of the next promotions, the
+  underlining density and when the baseline is recorded.
+* `docs/runbooks/claude-api-provider.md`: one sentence about prod's key.
+* This report, and the phase in the task's spec.
 
 ## Tests added and removed
 
@@ -312,13 +795,78 @@ None. Two of the spec's facts are fuller than it states:
 * **The 0.462 estimate** is prod's version 1 held-out underline recall (0.424) plus the changes
   [golden-set-versions.md](../data/golden-set-versions.md) records for `ld-007` (+0.312) and `pf-001` (+0.063), over 10
   cards.
+* **The quota blocks were tested against a stand-in for the AWS command,** never against AWS: every stop condition, and
+  the paste into an interactive zsh. That test caught a variable name zsh reserves.
 * **No key was read, no model was called and no AWS call was made.** Anthropic's public pages were read.
 
 ## Operator follow-ups
 
-Both were run by the operator on 2026-12-24. They only read.
+**Two are open: 1 and 2.** They ask AWS for the Sonnet 5.5 quota, once, by the coach's ruling 9. Sign in first with
+`aws sso login --sso-session debate`.
 
-**1. The Bedrock quota for Claude Sonnet. Done: Sonnet 5.5 is 0 in all three regions, so C is ruled out for now.**
+**1. The check. It only reads.**
+
+**Operator command** (expected runtime ~1 min)
+Where: your Mac, anywhere
+
+```bash
+for region in us-east-1 us-east-2 us-west-2; do
+  echo "== ${region}"
+  code="$(aws service-quotas list-service-quotas --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --query "Quotas[?QuotaName=='Cross-region model inference tokens per minute for Anthropic Claude Sonnet 5.5'].QuotaCode" --output text | grep -oE 'L-[0-9A-Z]+' | head -1)"
+  echo "code: ${code:-NOT FOUND}"
+  if [ -n "${code}" ]; then
+    echo "quota now, can be raised: $(aws service-quotas get-service-quota --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --quota-code "${code}" --query 'Quota.[Value, Adjustable]' --output text)"
+    echo "AWS default: $(aws service-quotas get-aws-default-service-quota --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --quota-code "${code}" --query 'Quota.Value' --output text)"
+    echo "requests on record: $(aws service-quotas list-requested-service-quota-change-history-by-quota --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --quota-code "${code}" --query 'length(RequestedQuotas)' --output text)"
+    aws service-quotas list-requested-service-quota-change-history-by-quota --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --quota-code "${code}" --query 'RequestedQuotas[].[Status, DesiredValue, Created]' --output text
+  fi
+done
+```
+
+Success looks like three regions, each with a code that starts with `L-`, a quota of `0.0` that says `True` (it can be
+raised), an AWS default above 0, and any earlier requests with their dates. **Do not go on to the request if** a region
+shows `NOT FOUND`, `False`, a quota above 0, no default, or a request that is `PENDING` or `CASE_OPENED`. `False` means the
+quota can be raised only through a Support Center case.
+
+**2. The request. It changes something: it files one request in each region. Run it once,** after the check passes.
+
+AWS refuses a request at or below its default, so this asks for the default plus 1,000 tokens a minute. That is my
+choice of the smallest useful step; the project needs far less. The request holds the region, the quota's code and the
+number, and nothing about a person, the team or the school. The block stops by itself in a region that already has an open
+request or a quota above 0.
+
+**Operator command** (expected runtime ~1 min)
+Where: your Mac, anywhere
+
+```bash
+for region in us-east-1 us-east-2 us-west-2; do
+  echo "== ${region}"
+  code="$(aws service-quotas list-service-quotas --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --query "Quotas[?QuotaName=='Cross-region model inference tokens per minute for Anthropic Claude Sonnet 5.5'].QuotaCode" --output text | grep -oE 'L-[0-9A-Z]+' | head -1)"
+  now="$(aws service-quotas get-service-quota --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --quota-code "${code}" --query 'Quota.Value' --output text)"
+  default="$(aws service-quotas get-aws-default-service-quota --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --quota-code "${code}" --query 'Quota.Value' --output text)"
+  default="${default%.0}"
+  asked="$(aws service-quotas list-requested-service-quota-change-history-by-quota --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --quota-code "${code}" --query 'RequestedQuotas[].Status' --output text)" || asked="UNREADABLE"
+  if [ "${now}" != "0.0" ]; then
+    echo "STOP: the quota reads '${now}', not 0.0; nothing requested"
+  elif ! echo "${default}" | grep -qE '^[1-9][0-9]*$'; then
+    echo "STOP: AWS's default reads '${default}'; nothing requested"
+  elif echo "${asked}" | grep -qE 'PENDING|CASE_OPENED|UNREADABLE'; then
+    echo "STOP: a request is already open, or the history could not be read; nothing requested"
+  else
+    aws service-quotas request-service-quota-increase --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --quota-code "${code}" --desired-value "$((default + 1000))" --query 'RequestedQuota.[Status, DesiredValue]' --output text
+  fi
+done
+```
+
+Success looks like three regions, each followed by `PENDING` or `CASE_OPENED` and the number asked for. A line that starts
+with `STOP` means nothing was requested there. If AWS opens a case and asks what the quota is for, this is enough: "An
+internal tool selects and underlines passages in public news articles. Its own budget holds it to about $10 of model use
+a day. The quota of 0 prevents any use, and a small quota is enough." Paste both blocks' output to the PM. When AWS
+answers, run block 3 again: a Sonnet 5.5 number above 0 opens task 6.
+
+**Blocks 3 and 4 were run by the operator on 2026-12-24.** They only read.
+
+**3. The Bedrock quota for Claude Sonnet. Done: Sonnet 5.5 is 0 in all three regions, so C is ruled out for now.**
 
 Cross-region tokens a minute, the same in us-east-1, us-east-2 and us-west-2:
 
@@ -340,7 +888,7 @@ Success looks like three region headings, each followed by a line for `Claude So
 each ending in a number. The Sonnet 5.5 numbers are the answer: `0.0` in any region rules out C for now. No Sonnet 5.5 line
 means the reading failed, not that the quota is 0.
 
-**2. The Marketplace support case. Not read: the command answered `SubscriptionRequiredException`,** so the account's
+**4. The Marketplace support case. Not read: the command answered `SubscriptionRequiredException`,** so the account's
 support plan does not allow it. The case's status can be read in the Support Center console, and is needed only if B is
 wanted.
 
@@ -357,12 +905,9 @@ Support Center console instead. A resolved case does not prove that the subscrip
 
 ## Follow-up work
 
-For the PM to place. None is started.
-
-* **The cut worker's role reads class routes only** (`infrastructure/modules/tub_cut/worker_role.tf`). A Bedrock prompt
-  route in prod's file would be refused on the worker's first call. `v1-e41-t35` fixes the CLI's grant only.
-* **No open task adds the 5.x models to the budget alarm.** `infrastructure/modules/model_spend_budget/main.tf` leaves it to
-  `v1-e41-t20`, which is cancelled.
+* **The six tasks above.** The two gaps the proposal named are both in task 6.
+* **`v1-e09-t34` also plans to change ADR-0021 (7) and `prompt-promotion.md`.** My edits there are small and in places of
+  their own, so whichever merges second should have little to resolve.
 
 ## PM review
 

@@ -1361,7 +1361,7 @@ def test_each_committed_report_records_how_many_cards_it_cut_as_this_checkout_cu
 
 def test_every_committed_report_that_does_not_replay_has_its_reason() -> None:
     """13 for their markup repairs' schema, 7 for a cut partway through a paragraph, 5 for joined cuts
-    alone; the other 12 reproduce."""
+    alone; the other 21 reproduce."""
     reasons = COMMITTED_REPORTS_THAT_DO_NOT_REPLAY
     assert sorted(reasons) == sorted(
         n for n, s in COMMITTED_REPORTS_REPRODUCE.items() if s is DOES_NOT_REPLAY

@@ -54,7 +54,8 @@ leave out text between its first and last words, so the F1 below did not decide 
 Measured on 2026-12-24 as above: each committed report's recorded card.select answers replayed through the
 shipped code, the join off and on, with v1-e09-t25's move on in both. No model was called. "Joined" counts the
 cards whose answer named several passages. "Over 3,000" counts those whose join adds more than 3,000
-characters, which `cut` reports. The 12 reports on card.select 1.4.0 have none, so nothing changes in them.
+characters, which `cut` reports. The 21 reports on card.select 1.4.0 have none, so nothing changes in them
+(v1-e09-t26's nine were replayed on 2026-12-25).
 
 | Recording (30 cards unless said) | Joined | Over 3,000 | Most words added to a card | Selection F1 | Cards up, down |
 |---|---|---|---|---|---|

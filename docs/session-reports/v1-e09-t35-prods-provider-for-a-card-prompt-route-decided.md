@@ -751,7 +751,7 @@ Outlines only. The full text is in [Tasks for the PM to file](#tasks-for-the-pm-
 | ac1: the proposal sets out the four options for the CLI and web cutting, with key, policy, cost, caps and re-recording, and a numbered question and recommendation for each choice | PASS | [Proposal](#proposal) |
 | ac2: the coach's decision is recorded, with its date, before the ADR is written | PASS | [Rulings](#rulings-of-2026-12-24), as the PM relayed them, committed as `d3b5a95`; the ADR is in a later commit |
 | ac3: the ADR and the runbook state the decision, any approved policy text is ready to apply, and the build tasks are written out | PASS | [ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md); the [runbook](../runbooks/prompt-promotion.md#promoting-a-card-prompt-route); the [policy text](#policy-version-126-ready-to-apply); the [six tasks](#tasks-for-the-pm-to-file) |
-| Node: `uv run scripts/check_links.py` | PASS | `OK: 4693 relative links and anchors in 834 Markdown files` |
+| Node: `uv run scripts/check_links.py` | PASS | `OK: 4705 relative links and anchors in 835 Markdown files` |
 
 ### Checks
 

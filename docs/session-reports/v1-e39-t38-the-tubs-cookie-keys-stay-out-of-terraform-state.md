@@ -16,12 +16,9 @@ both keys in dev and prod. **Nothing is in AWS**: I ran no plan or apply, and re
 ac1, ac2 and ac3 pass. **ac4 (dev) and ac5 (prod) are NOT RUN**, so the phase stays `InProgress` and the merge
 is `--partial`.
 
-**Look first at two things:**
-
-1. **The merge has conditions.** It waits for the 2026-12-25 promotion and for both of the cut worker's dev
-   applies. From the merge until dev's sitting, nobody applies any other dev Terraform.
-2. **`/tmp/caselist-new-image-plan.json` on the coach's Mac probably holds dev's live cookie keys now**, and
-   every user of that Mac can read it. See [Operator follow-ups](#operator-follow-ups).
+**Look first at [Brought up to date, 2026-12-25](#brought-up-to-date-2026-12-25)**, after the PM's review: the
+sync, what has been applied since, and the saved plans there are now. From the merge until dev's sitting, nobody
+applies any other dev Terraform.
 
 ## Plan nodes
 
@@ -156,6 +153,9 @@ ac1 and ac2 are reworded in the spec, as the PM ruled. Nothing else.
 
 ## Operator follow-ups
 
+Steps 1 and 2, and the table of saved plans, are as of 2026-12-23.
+[The newer list](#saved-plans-on-this-mac) replaces them.
+
 All in [the runbook's section](../runbooks/evidence-search.md#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38).
 Nothing is done on a Wednesday.
 
@@ -206,3 +206,86 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * **The full test set is left to CI,** which must be green before the merge.
 * **The PM files** the other runbooks' plan JSON left readable in `/tmp` (P3).
 * **The four fixes asked for on 2026-12-23** (an interrupt during the sitting, the plan file after an interrupted check, the fallback's last line, and zsh in the tests) were read on the branch.
+
+## Brought up to date, 2026-12-25
+
+After the PM's review above, and not covered by it. Only the runbook and this report changed. No block, module,
+test or spec did, beyond what the sync brought.
+
+**ac4 (dev) and ac5 (prod) are still NOT RUN**: they are the operator's, dev's after the merge and prod's after
+dev's sitting and a promotion that carries this. The phase stays `InProgress`, and the merge is `--partial`.
+
+### The sync
+
+Rebased onto `dev` at `e05e9cb` with `scripts/task sync`. One conflict, in the runbook's "What to record" table:
+`dev`'s two filled-in rows on the 10,240 MB storage are kept, then the two rows on the cookie keys. `git range-diff`
+shows every other commit unchanged. Item 13 of the promotion checklist keeps "Granted 2026-11-04" beside item 12.
+Nothing is pushed.
+
+### What the runbook says now
+
+| Where | Correction |
+|---|---|
+| What comes first | The cut worker's applies are done: dev 2026-12-24, prod 2026-12-25 with the 10,240 MB storage. Prod still needs a promotion that carries this task: the one of 2026-12-24 did not |
+| Prod's sitting | It signs the coach out of prod. The coach's account was made on 2026-12-25, so prod has dev's browser check: signed in before, a `302` on reload after, then a fresh sign-in |
+| Item 12, and the record row | The same. No tester's account before prod's sitting, and the `302` is recorded for both |
+| `to destroy` | In dev and in prod it means a digest line is missing from `owner.auto.tfvars`, and such a plan is never applied. A table names the lines: `tub_cut_image_digest` in both, `caselist_image_digest` in dev |
+| The checkouts | Dev is applied from `dev-deploy`. It and `caselist-credentials-dev` are on a detached commit, where `git pull` fails, so the block uses `git fetch origin` and `git switch --detach origin/dev` |
+| `dev-preview` | Not used to apply dev: its owner file has neither line |
+
+"Never applied" is said of this section's plans only. A caselist image's own plan destroys the old task
+definitions, as the one of 2026-12-25 did.
+
+**The migration's own plan still holds the old key**, and so does its JSON. No state or plan made after its
+apply does. The sitting deletes that plan when it ends, whether it passed, failed or was interrupted. Measured
+again on 2026-12-25 on the module's own resource, against the stand-in with made-up keys, with the same result
+as in the table above.
+
+**The blocks already stop where they must**, tried in zsh against the stubs. A dev or prod plan that also deletes the
+cut worker's function, and a dev plan that also deletes the weekly run's task, end in `STOP` with no saved plan
+kept. The sitting refuses such a plan before the apply. At `dev-preview`'s commit, `82da8d7`, the plan block stops
+as an older checkout, before any call.
+
+### Saved plans on this Mac
+
+By name and date only. I opened none.
+
+| Where | Files |
+|---|---|
+| `caselist-credentials-dev`, dev | `caselist-credentials` 10-24, `caselist-run` 10-24, `caselist-tasks` 10-24, `caselist-alerts` 10-25, `landscape-read` 10-25, `caselist-cutover-image` 10-25, `caselist-run-schedule` 10-26, `caselist-late-alarm` 10-26, `run-lock-conditional-writes` 10-31, `caselist-run-memory` 11-01, `caselist-schedule-scheduled` 11-15, `caselist-run-schedule-alone` 11-19, `bedrock-access` 12-14, `caselist-new-image` 12-21 |
+| `prod-deploy`, prod | `v1-promotion` 12-18 |
+| `dev-deploy`, dev | `caselist-new-image` 12-25: applied that day (2 added, 4 changed, 2 destroyed). The coach was deleting it, and it was gone when I listed again |
+| `/tmp` | `caselist-new-image-plan.json` 12-25: the same plan's JSON, also gone. It had replaced the one of 12-21 |
+
+The PM's review says the `caselist-new-image` plan of 12-21 was applied and can be deleted. After each sitting,
+the runbook lists what is left and asks about each file.
+
+### Checks, after the sync
+
+| Check | Result |
+|---|---|
+| `test_cookie_keys_runbook.py` and `test_hand_written_parameters_stay_out_of_state.py`, by name | 45 passed |
+| The affected set, once: `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 118 test files: 3,273 passed in 270 s. Then 26 slow and browser tests in 3 files: passed in 35 s |
+| `scripts/terraform_checks.sh` | `All Terraform checks passed.` A first run beside the affected set was stopped by my own 118 s limit, with no failure up to there. The full run after it passed |
+| ruff check and format, pyright on the whole project, lint-imports (24 contracts), `validate_specs.py` | clean |
+| `check_links.py`, `check_command_blocks.py --base origin/dev`, `docs_index.py --check-descriptions` | clean |
+
+**Left to CI:** the 6 files (99 tests) in `tests/smoke` and the CLI's `bucket_mode` that `--run` always leaves.
+This branch changes none of them.
+
+**Tests added by this task:** 13 test functions, 45 cases, and one new assertion in the module's own test.
+**Removed:** none. **Seconds added:** about 24 in one process, about 5 on this Mac's usual parallel run. That is more than 25 cases and 10 seconds, because the blocks
+guard access control: a sitting that stops badly leaves the tub down or an old key live, so each failure and
+interrupt is run, and the interrupts in the operator's zsh too. Today's work added no test.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

@@ -192,9 +192,17 @@ I do not know whether `caselist-new-image` of 12-21 has been applied.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-23
 
-**Notes:**
+**Notes:** Reviewed from the report, with the runbook's blocks and both modules' parameters read on the branch. Accepted for a `--partial` merge. ac1, ac2 and ac3 pass as reworded. ac4 (dev) and ac5 (prod) are the operator's, so the Goal stays InProgress.
+
+* **The merge waits** for the 2026-12-25 promotion and for both of the cut worker's dev applies. From the merge until dev's sitting, no other dev Terraform is applied. The branch is synced just before its PR.
+* **The rulings are built as given.** `ignore_changes = [description]` was measured to stop the empty write, and both modules have it. An apply from an older checkout still empties the parameter, so every checkout that applies is pulled first.
+* **Accepted:** the blocks as functions, the log-stream check with its stated blind spot, and runbook tests shown failing by planted breaks, since they were written after the functions.
+* **`caselist-new-image` of 2026-12-21 was applied that day** (run image v1.1.0-dev.561, read back). So neither it nor its JSON in `/tmp` is waiting for anything, and both can be deleted.
+* **The full test set is left to CI,** which must be green before the merge.
+* **The PM files** the other runbooks' plan JSON left readable in `/tmp` (P3).
+* **The four fixes asked for on 2026-12-23** (an interrupt during the sitting, the plan file after an interrupted check, the fallback's last line, and zsh in the tests) were read on the branch.

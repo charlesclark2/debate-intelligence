@@ -1,0 +1,201 @@
+"""Set-off text on made-up pages: what the coach counts as the article is put back in its place (v1-e09-t44).
+
+Charlie's answers of 2026-12-25 are the rule. Kept: a boxed story, a sidebar between the article's
+paragraphs, an epigraph, a pull quote that says something new, a table row by row, a section heading, a
+social media post shown in the article. Left out: a pull quote that repeats the article, a footnote, a
+caption, and anything that is not the article (ads, sign-up forms, related links, navigation, bylines).
+What could be either is not put in, and the check names it: `test_passage_check_extract.py`.
+
+Each page is the article's own paragraphs with one block set among them, and the expected paragraphs are
+written out whole by hand, so a block in the wrong place, a changed paragraph and a repeated one all fail.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Final
+
+import pytest
+
+from debate_core.integrations.html_extractor import TrafilaturaExtractor
+from debate_core.retrieval.fetch_types import FetchResult
+
+OPENING: Final = (
+    "The river district voted on Tuesday to rebuild its two oldest levees, after a study found that both "
+    "would fail in a flood no larger than the one the town saw nine years ago.",
+    "Engineers had asked for the work since the spring, and the council put it off twice while it looked "
+    "for a way to pay for the larger of the two projects without raising the water rate.",
+)
+CLOSING: Final = (
+    "The vote was five to two, with both members from the hill wards opposed on the ground that their "
+    "streets have never flooded and their residents would pay a third of the cost.",
+    "Work on the north levee is expected to begin in March, once the state has reviewed the plans and the "
+    "district has bought the last three parcels it needs along the bank.",
+)
+
+
+def paragraphs_of(*texts: str) -> str:
+    return "".join(f"<p>{text}</p>" for text in texts)
+
+
+def extracted(body: str) -> tuple[str, ...]:
+    page = f"<!DOCTYPE html><html><head><title>Levees</title></head><body>{body}</body></html>"
+    fetched = FetchResult(
+        requested_url="https://site.example/levees",
+        final_url="https://site.example/levees",
+        elapsed_ms=1.0,
+        fetched_at=datetime(2026, 12, 25, 12, 0, tzinfo=UTC),
+        body=page.encode(),
+        content_type="text/html; charset=utf-8",
+    )
+    return TrafilaturaExtractor().extract(fetched).paragraphs
+
+
+def article_with(block: str) -> str:
+    opening, closing = paragraphs_of(*OPENING), paragraphs_of(*CLOSING)
+    return f"<main><article><h1>Levees</h1>{opening}{block}{closing}</article></main>"
+
+
+STORY: Final = (
+    "The water came over the wall at four in the morning, and by the time the siren sounded the lower "
+    "streets were already under three feet of it.",
+    "Nobody on Mill Lane was hurt, but eleven families never moved back.",
+)
+
+# The shape ar5iv gives a paper's text box: foreignObjects drawn inside an SVG picture, their paragraphs
+# spans, and the box last in its own section, so the article's next paragraph is in the section after.
+DRAWN_BOX: Final = (
+    "<main><article><h1>Levees</h1>"
+    f'<section class="ltx_paragraph"><div class="ltx_para">{paragraphs_of(*OPENING)}</div>'
+    '<div class="ltx_para ltx_noindent"><span class="ltx_inline-block"><svg class="ltx_picture">'
+    '<g><path d="M0 0"></path></g><g><foreignobject><span class="ltx_inline-block ltx_minipage">'
+    '<span class="ltx_p"><span class="ltx_text">Story: The Night of the Flood</span></span>'
+    "</span></foreignobject></g><g><foreignobject>"
+    '<span class="ltx_inline-logical-block ltx_minipage">'
+    f'<span class="ltx_para"><span class="ltx_p"><em>{STORY[0]}</em></span></span>'
+    f'<span class="ltx_para"><span class="ltx_p">{STORY[1]}</span></span>'
+    "</span></foreignobject></g></svg></span></div></section>"
+    f'<section class="ltx_paragraph"><div class="ltx_para">{paragraphs_of(*CLOSING)}</div></section>'
+    "</article></main>"
+)
+
+KEPT: Final = {
+    "a boxed story drawn in a picture": (DRAWN_BOX, ("Story: The Night of the Flood", *STORY)),
+    "a sidebar": (
+        article_with(
+            f'<aside class="sidebar"><h3>The night of the flood</h3>{paragraphs_of(*STORY)}</aside>'
+        ),
+        ("The night of the flood", *STORY),
+    ),
+    "an epigraph": (
+        article_with(
+            "<figure><p>\u201cA river is a promise that the hills keep to the sea.\u201d</p>"
+            "<p>\u2014 Ada Quill, Notes on Water</p></figure>"
+        ),
+        (
+            "\u201cA river is a promise that the hills keep to the sea.\u201d",
+            "\u2014 Ada Quill, Notes on Water",
+        ),
+    ),
+    "a pull quote that says something new": (
+        article_with(
+            '<aside class="pullquote"><blockquote>We are choosing which street to lose, and nobody wants '
+            "to say so out loud.</blockquote></aside>"
+        ),
+        ("We are choosing which street to lose, and nobody wants to say so out loud.",),
+    ),
+    "a table, row by row": (
+        article_with(
+            "<table><thead><tr><th>Levee</th><th>Built</th><th>Cost to rebuild</th></tr></thead>"
+            "<tbody><tr><td>North</td><td>1931</td><td>$4.2 million</td></tr>"
+            "<tr><td>South</td><td>1938</td><td>$9.6 million</td></tr></tbody></table>"
+        ),
+        ("Levee Built Cost to rebuild", "North 1931 $4.2 million", "South 1938 $9.6 million"),
+    ),
+    "a section heading, over a photo": (
+        article_with(
+            "<header><h2>Who pays for the work</h2></header>"
+            "<figure><img src='bank.jpg'><figcaption>The bank at Mill Lane.</figcaption></figure>"
+        ),
+        ("Who pays for the work",),
+    ),
+    "a social media post": (
+        article_with(
+            '<div class="embed"><blockquote class="twitter-tweet"><p>The council just voted. Five to two. '
+            "Both levees get rebuilt, and the hill wards are furious.</p>"
+            "&mdash; Rosa Lind (@rosalind) <a href='https://x.example/1'>December 2, 2026</a>"
+            "</blockquote></div>"
+        ),
+        (
+            "The council just voted. Five to two. Both levees get rebuilt, and the hill wards are furious.",
+            "\u2014 Rosa Lind (@rosalind) December 2, 2026",
+        ),
+    ),
+    "the lead of a list item that holds a list": (
+        article_with(
+            "<ul><li><strong>The north levee needs three things before March.</strong>"
+            "<ul><li>State review of the plans</li><li>Three parcels along the bank</li></ul></li></ul>"
+        ),
+        (
+            "The north levee needs three things before March.",
+            "State review of the plans",
+            "Three parcels along the bank",
+        ),
+    ),
+}
+
+LEFT_OUT: Final = {
+    "a pull quote that repeats the article": (
+        '<aside class="pullquote"><blockquote>Their streets have never flooded and their residents would '
+        "pay a third of the cost.</blockquote><cite>The hill wards</cite></aside>"
+    ),
+    "a caption": (
+        "<figure><img src='levee.jpg'><figcaption>The north levee in October, seen from the footbridge "
+        "at the end of Mill Lane.</figcaption></figure>"
+    ),
+    "a footnote": (
+        '<aside class="footnote" id="fn1"><p>The study was published in June and covers both levees and '
+        "the pumping station between them.</p></aside>"
+    ),
+    "an advertisement": (
+        '<aside class="ad-slot"><p>Harbor Bank has served river towns for ninety years. Open an account '
+        "today and get two hundred dollars.</p></aside>"
+    ),
+    "an advertisement marked only by its label": (
+        "<aside><p>Advertisement</p><p>Harbor Bank has served river towns for ninety years. Open an "
+        "account today and get two hundred dollars.</p></aside>"
+    ),
+    "a sign-up form": (
+        "<aside><h3>Get the morning letter</h3><form><p>The river news, every weekday, written for "
+        "people who live beside it.</p><input name='email'><button>Sign up</button></form></aside>"
+    ),
+    "related links": (
+        "<aside><h3>More on the levees</h3><ul><li><a href='/a'>Council delays levee vote a second "
+        "time</a></li><li><a href='/b'>What the June study found under the south levee</a></li></ul></aside>"
+    ),
+    "a table of contents": (
+        "<div><ul><li><a href='#why'>Why the levees were built where they are</a></li>"
+        "<li><a href='#who'>Who pays for the work, and when they pay</a></li></ul></div>"
+    ),
+    "a byline": (
+        '<div class="author-bio"><p>Dana Reyes has covered the river district and its council for the '
+        "paper since the last flood.</p></div>"
+    ),
+}
+
+
+@pytest.mark.parametrize("kind", KEPT)
+def test_extract_keeps_text_the_coach_counts_in_its_place(kind: str) -> None:
+    body, block = KEPT[kind]
+    assert extracted(body) == (*OPENING, *block, *CLOSING)
+
+
+@pytest.mark.parametrize("kind", LEFT_OUT)
+def test_extract_leaves_out_what_is_not_the_article(kind: str) -> None:
+    assert extracted(article_with(LEFT_OUT[kind])) == (*OPENING, *CLOSING)
+
+
+def test_extract_does_not_put_in_a_block_that_may_not_be_the_article() -> None:
+    # Prose, so not plainly an advertisement, in a box its page calls a promotion: a person decides.
+    unclear = f'<aside class="promo-box"><p>{STORY[0]}</p><p>{STORY[1]}</p></aside>'
+    assert extracted(article_with(unclear)) == (*OPENING, *CLOSING)

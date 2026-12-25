@@ -1,0 +1,99 @@
+"""The check that does not trust the extractor: what a passage goes past on its page (v1-e09-t44).
+
+Each snapshot text is written out by hand, as an extractor that dropped the block would have left it, so
+no test here runs the extractor. The pages are `test_html_extractor_set_off_text.py`'s.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+import pytest
+from tests.fixtures.extraction.expected_output import sample_bytes
+
+from debate_core.integrations.page_blocks import PageTextPassageCheck
+from debate_core.retrieval.passage_check import PassageCheck, TextKind, Uncheckable
+
+from .test_html_extractor_set_off_text import CLOSING, DRAWN_BOX, LEFT_OUT, OPENING, STORY, article_with
+
+KEPT_TEXT: Final = "\n\n".join((*OPENING, *CLOSING))
+
+
+def checked(page: str, passage: str = KEPT_TEXT, text: str = KEPT_TEXT) -> PassageCheck:
+    start = text.index(passage)
+    return PageTextPassageCheck().check(
+        page.encode(),
+        content_type="text/html; charset=utf-8",
+        text=text,
+        start=start,
+        end=start + len(passage),
+    )
+
+
+def named(check: PassageCheck) -> list[tuple[TextKind, int]]:
+    assert check.uncheckable is None
+    return [(stretch.kind, stretch.characters) for stretch in check.missing]
+
+
+def test_a_passage_that_goes_past_a_boxed_story_names_every_piece_of_it() -> None:
+    check = checked(DRAWN_BOX)
+    pieces = ("Story: The Night of the Flood", *STORY)
+    assert named(check) == [(TextKind.BOX, len(piece)) for piece in pieces]
+    assert [stretch.opening for stretch in check.missing][0] == "Story: The Night of the Flood"
+    # The words are for a person's screen, and stay out of anything that prints the finding whole.
+    assert "Flood" not in repr(check)
+
+
+def test_text_outside_the_passage_is_not_named() -> None:
+    assert named(checked(DRAWN_BOX, passage="\n\n".join(OPENING))) == []
+    assert named(checked(DRAWN_BOX, passage="\n\n".join(CLOSING))) == []
+
+
+@pytest.mark.parametrize("kind", LEFT_OUT)
+def test_what_is_not_the_article_is_never_named(kind: str) -> None:
+    assert named(checked(article_with(LEFT_OUT[kind]))) == []
+
+
+def test_prose_in_a_box_named_as_a_promotion_is_named_for_a_person_to_judge() -> None:
+    page = article_with(f'<aside class="promo-box"><p>{STORY[0]}</p><p>{STORY[1]}</p></aside>')
+    assert named(checked(page)) == [(TextKind.UNCLEAR, len(piece)) for piece in STORY]
+
+
+def test_one_word_missing_inside_a_kept_paragraph_is_named() -> None:
+    text = KEPT_TEXT.replace("have never flooded", "have flooded")
+    check = checked(article_with(""), passage=text, text=text)
+    assert [(stretch.kind, stretch.opening) for stretch in check.missing] == [(TextKind.WORDS, "never")]
+
+
+@pytest.mark.parametrize(
+    ("raw", "content_type", "reason"),
+    [
+        (
+            b"<html><body><p>Another page, about something else.</p></body></html>",
+            "text/html",
+            Uncheckable.PAGE_DOES_NOT_MATCH,
+        ),
+        (
+            b"<html><body><p>\xff\xfe\xff</p></body></html>",
+            "text/html; charset=utf-8",
+            Uncheckable.PAGE_UNREADABLE,
+        ),
+        (sample_bytes("journal-article.pdf"), "application/pdf", Uncheckable.NOT_A_WEB_PAGE),
+        (KEPT_TEXT.encode(), "text/plain", Uncheckable.NOT_A_WEB_PAGE),
+    ],
+    ids=["another page", "undecodable", "a PDF", "pasted text"],
+)
+def test_a_passage_that_cannot_be_compared_says_so(
+    raw: bytes, content_type: str, reason: Uncheckable
+) -> None:
+    check = PageTextPassageCheck().check(
+        raw, content_type=content_type, text=KEPT_TEXT, start=0, end=len(KEPT_TEXT)
+    )
+    assert check == PassageCheck(uncheckable=reason)
+
+
+def test_an_article_a_script_unhides_is_read_and_a_small_hidden_part_is_not() -> None:
+    long = "".join(f"<p>{text} Part {number}.</p>" for number in range(9) for text in (*OPENING, *CLOSING))
+    text = long.replace("<p>", "").replace("</p>", "\n\n").strip()
+    page = f"<body><div hidden>{long}</div><div hidden><p>{STORY[0]}</p></div></body>"
+    assert named(checked(page, passage=text, text=text)) == []

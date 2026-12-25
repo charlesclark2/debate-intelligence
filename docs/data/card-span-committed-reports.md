@@ -6,10 +6,10 @@ recordings kept on the operator's Mac. This page says, for each one, whether dev
 It is checked offline by `scripts/run_card_span_eval.py --as-recorded`. The pin
 `COMMITTED_REPORTS_REPRODUCE` (`tests/evals/card_spans/test_card_span_runner.py`) holds the same
 answer. Measured on 2026-12-17 (v1-e09-t23, then v1-e09-t25), on 2026-12-22 for
-v1-e09-t36's eight, on 2026-12-23 for v1-e09-t18's six, and on 2026-12-24 for v1-e09-t26's nine and for the
-other 37 again (v1-e09-t43). **21 of the 46 reports reproduce; 25 are records**, for one or more of three reasons.
+v1-e09-t36's eight, on 2026-12-23 for v1-e09-t18's six, on 2026-12-24 for v1-e09-t26's nine and for the
+other 37 again (v1-e09-t43), and on 2026-12-25 for v1-e09-t48's one. **22 of the 47 reports reproduce; 25 are records**, for one or more of three reasons.
 
-**The 15 with `__golden-2` in their name were scored on version 2 of the golden set, and the other 31 on version 1.** The set has been at version 2 since v1-e09-t37
+**The 16 with `__golden-2` in their name were scored on version 2 of the golden set, and the other 31 on version 1.** The set has been at version 2 since v1-e09-t37
 (2026-12-22, [golden-set-versions.md](golden-set-versions.md)). `--as-recorded` reads the version a report was
 scored on, so 6 of those 31 replay against version 1's frozen files. All 6 were replayed that way on 2026-12-24 and
 reproduced. None is compared with a version 2 report, whose name holds `__golden-2`. No report was edited.
@@ -59,7 +59,8 @@ not listed.
   (`run.cards_cut_as_several_passages`, absent for none), refused before a replay as in reason 2. The counts
   were added to the 25 reports from a replay of their card.select answers; no score changed.
 * **Five reports stop for this reason alone:** v1-e09-t36's five on card.select 1.2.0. All 20 that already
-  stopped have it too. The 21 that reproduce are all on card.select 1.4.0, whose prompt asks for one stretch.
+  stopped have it too. Of the 22 that reproduce, 21 are on card.select 1.4.0, whose prompt asks for one stretch. The
+  other is v1-e09-t48's on 1.1.0: 12 of its 30 answers named several passages, and it was recorded with them joined.
 
 What joining does to selection F1 is in
 [card-span-paragraph-edges.md](card-span-paragraph-edges.md#several-passages-joined-into-one).
@@ -84,7 +85,8 @@ cut as several passages.
 |---|---|---|---|---|
 | `card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0` | card.select only | 10 | 2 | record (reasons 2, 3) |
 | `card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6` | card.select, card.markup before t13 | 10 | 20 | record (reasons 1, 2, 3) |
-| `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6` (`config/promoted.yaml`'s) | card.select, card.markup before t13 | 2 | 16 | record (reasons 1, 2, 3) |
+| `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6` (promoted by v1-e09-t11, on version 1) | card.select, card.markup before t13 | 2 | 16 | record (reasons 1, 2, 3) |
+| `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__golden-2` (`config/promoted.yaml`'s, v1-e09-t48) | card.select, card.markup since t13 | 0 | 0 | reproduces |
 | `…anthropic.claude-sonnet-4-6__dev` (snap-and-merge record) | card.select, card.markup before t13 | 1 | 9 | record (reasons 1, 2, 3) |
 | `…anthropic.claude-sonnet-4-6__dev__replayed` | card.select, card.markup before t13 | 1 | 9 | record (reasons 1, 2, 3) |
 | `…anthropic.claude-sonnet-4-6__held-out` (snap-and-merge record) | card.select, card.markup before t13 | 1 | 7 | record (reasons 1, 2, 3) |
@@ -133,8 +135,8 @@ cut as several passages.
 
 * **Comparisons and the gate read figures, not replays.** `scripts/compare_card_span_reports.py` and
   the promotion gate (`scripts/compare_evals.py`) read a report's figures and never replay it. A record
-  serves either one as it did before. The PM ruled that none of the 13 is recorded again (2026-12-17),
-  `config/promoted.yaml`'s among them.
+  serves either one as it did before. The PM ruled that none of the 13 is recorded again (2026-12-17).
+  Prod's pair was recorded anew on version 2 of the golden set (v1-e09-t48), which is another report.
 * **Dev's configuration** since 2026-12-23 marks up every cut with card.markup 2.0.0 on Sonnet 4.6. A typed cut
   selects with card.select 1.4.0 on Sonnet 5.5 at high, and v1-e09-t18's three 2.0.0 samples measured that
   ([the comparison](card-span-markup-by-number.md)). An untyped cut selects with 1.2.0, and that pair is unmeasured.
@@ -150,6 +152,6 @@ cut as several passages.
 
 Figures recorded before 2026-12-15 measured card.markup under the pre-v1-e09-t13 schema wording. The
 schema reaches the model with every markup call, not only with a repair. That is true of every report
-above except v1-e09-t13's candidate, v1-e09-t17's six samples, v1-e09-t36's eight reports, v1-e09-t18's six and v1-e09-t26's nine. A first markup call's key covers the
+above except v1-e09-t13's candidate, v1-e09-t17's six samples, v1-e09-t36's eight reports, v1-e09-t18's six, v1-e09-t26's nine and v1-e09-t48's one. A first markup call's key covers the
 schema's name, not its text, so such an answer can replay under today's wording without having been given
 under it.

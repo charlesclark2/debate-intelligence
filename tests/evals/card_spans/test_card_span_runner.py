@@ -518,7 +518,7 @@ COMMITTED_BASELINES: Final = {
     ),
 }
 """The replay reports of split all, by hand: the two v1-e09-t03 committed (2026-12-03) and 1.1.0's,
-which config/promoted.yaml names (v1-e09-t11), and Sonnet 5.5's at medium effort (v1-e09-t12); the route
+which v1-e09-t11 promoted, and Sonnet 5.5's at medium effort (v1-e09-t12); the route
 each was recorded on and its card versions. The hybrid's, which two models answered, is pinned below."""
 
 
@@ -1099,7 +1099,9 @@ A_RECORD_REPLAYED_BESIDE_IT: Final = harness.ReplayState.RECORD
 DOES_NOT_REPLAY: Final = harness.ReplayState.DOES_NOT_REPLAY
 
 ROUND_ONE_SONNET_4_6: Final = "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6"
-"""The stem of v1-e09-t09's first round on Sonnet 4.6, and of config/promoted.yaml's report."""
+"""The stem of v1-e09-t09's first round on Sonnet 4.6, and of the version 1 report v1-e09-t11 promoted."""
+PRODS_BASELINE_ON_GOLDEN_2: Final = f"{ROUND_ONE_SONNET_4_6}__golden-2.json"
+"""config/promoted.yaml's report: the same prompts and route on version 2 (v1-e09-t48, 2026-12-25)."""
 ROUND_TWO_SONNET_4_6: Final = "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6"
 HYBRID_MARKUP: Final = "+anthropic.claude-sonnet-4-6"
 """What a hybrid's stem adds for card.markup and its repairs on Sonnet 4.6."""
@@ -1184,18 +1186,20 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     **{name: DOES_NOT_REPLAY if "card.select-1.2.0" in name else REPRODUCES for name in SONNET_5_6_MEASURED},
     **dict.fromkeys((*MARKUP_BY_OFFSET, *MARKUP_BY_NUMBER), REPRODUCES),
     **dict.fromkeys((*RIGHT_SENTENCES_REPAIRED, *RIGHT_SENTENCES_NOT_REPAIRED), REPRODUCES),
+    PRODS_BASELINE_ON_GOLDEN_2: REPRODUCES,
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
-* **Reproduces:** replayed and compared figure for figure: 21, every one of them on card.select 1.4.0 given
-  the coach's type, whose prompt asks for one stretch of whole paragraphs. The three samples of
-  v1-e09-t17's guidance arm, v1-e09-t36's three on 1.4.0, v1-e09-t18's six and v1-e09-t26's nine.
+* **Reproduces:** replayed and compared figure for figure: 22. All but one are on card.select 1.4.0 given
+  the coach's type, whose prompt asks for one stretch of whole paragraphs: the three samples of
+  v1-e09-t17's guidance arm, v1-e09-t36's three on 1.4.0, v1-e09-t18's six and v1-e09-t26's nine. The other
+  is prod's 1.1.0 on version 2 of the golden set (v1-e09-t48), recorded after v1-e09-t43 joined its cuts.
 * **A record that does not replay from this checkout, for its markup repairs** (v1-e09-t23, the PM's
   rulings Q4 A and Q5 A of 2026-12-17): 13. Each made a card.markup repair that carried
   `MarkupSuggestion`'s schema from before v1-e09-t13, which raised the span cap to 300 and reworded
   underline and highlight; a repair's cassette key covers its variables, the schema among them, so none
-  of their markup repairs is answered. They include the split-all 1.1.0 report that
-  config/promoted.yaml names (v1-e09-t11, replayed again by v1-e09-t10), v1-e09-t09's three records cut
+  of their markup repairs is answered. They include the split-all 1.1.0 report on version 1 that
+  v1-e09-t11 promoted (replayed again by v1-e09-t10), v1-e09-t09's three records cut
   before the markup snap and merge with their replayed reports, the hybrid of v1-e09-t12, and
   v1-e09-t16's four candidates, dev's 1.2.0 at high among them. Nothing was re-recorded: v1-e09-t17's
   1.2.0-high baseline samples are the current-schema measurement of dev's configuration.
@@ -1309,6 +1313,7 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
     **dict.fromkeys(MARKUP_BY_OFFSET, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
     **dict.fromkeys((*MARKUP_BY_NUMBER, *RIGHT_SENTENCES_REPAIRED), {"card.markup": LABELLED_MARKUP_SCHEMA}),
     **dict.fromkeys(RIGHT_SENTENCES_NOT_REPAIRED, {}),
+    PRODS_BASELINE_ON_GOLDEN_2: {"card.markup": MARKUP_SCHEMA_SINCE_T13, "card.select": SELECTION_SCHEMA},
 }
 """The answer schemas each committed report's repairs carried, by the prompt repaired, written by hand from
 the operator's cassettes: each root's `model.repair` cassettes by `failed_prompt` and the SHA-256 of their
@@ -1361,7 +1366,7 @@ def test_each_committed_report_records_how_many_cards_it_cut_as_this_checkout_cu
 
 def test_every_committed_report_that_does_not_replay_has_its_reason() -> None:
     """13 for their markup repairs' schema, 7 for a cut partway through a paragraph, 5 for joined cuts
-    alone; the other 21 reproduce."""
+    alone; the other 22 reproduce."""
     reasons = COMMITTED_REPORTS_THAT_DO_NOT_REPLAY
     assert sorted(reasons) == sorted(
         n for n, s in COMMITTED_REPORTS_REPRODUCE.items() if s is DOES_NOT_REPLAY

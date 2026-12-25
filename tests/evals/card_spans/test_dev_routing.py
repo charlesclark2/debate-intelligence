@@ -1,6 +1,6 @@
 """Dev's card cutting follows the PM's rulings on the committed held-out figures (v1-e09-t12, v1-e09-t16).
 
-v1-e09-t12's rule, on the held-out split's macro means against the report config/promoted.yaml names
+v1-e09-t12's rule, on the held-out split's macro means against the version 1 report v1-e09-t11 promoted
 (Sonnet 4.6): the hybrid (card.select on Sonnet 5.5, card.markup and model.repair on Sonnet 4.6) goes to dev
 when its selection F1 is at least Sonnet 4.6's and its underline recall is no more than 0.10 below. The
 committed reports put it in case H2: selection F1 0.569 against 0.535, underline recall 0.350 against
@@ -32,8 +32,6 @@ import tomllib
 from pathlib import Path
 from typing import Any, Final
 
-import yaml
-
 from debate_core.application.errors import OutputProblem
 from debate_core.application.structured_output import repair_prompt
 from debate_core.domain.model_contracts import Effort, ModelPrompt, ModelProvider, RenderedPrompt, TaskClass
@@ -49,7 +47,7 @@ import compare_card_span_reports as comparison  # noqa: E402
 
 CONFIG: Final = REPO_ROOT / "config"
 REPORTS: Final = REPO_ROOT / "tests" / "evals" / "baselines" / "card_spans"
-PROMOTED_REPORT: Final = REPORTS / "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json"
+SONNET_4_6_REPORT: Final = REPORTS / "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json"
 HYBRID_REPORT: Final = (
     REPORTS / "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json"
 )
@@ -72,11 +70,7 @@ def _held_out(report: Path) -> dict[str, Any]:
 
 def test_the_committed_held_out_figures_put_the_hybrid_in_case_h2() -> None:
     """The rule's inputs are the committed reports, not numbers typed here; the case is H2, not H1."""
-    hybrid, sonnet_4_6 = _held_out(HYBRID_REPORT), _held_out(PROMOTED_REPORT)
-    promoted = yaml.safe_load((CONFIG / "promoted.yaml").read_text(encoding="utf-8"))
-    assert promoted["task_classes"]["complex_reasoning"]["golden_evaluation"]["report"] == str(
-        PROMOTED_REPORT.relative_to(REPO_ROOT)
-    )
+    hybrid, sonnet_4_6 = _held_out(HYBRID_REPORT), _held_out(SONNET_4_6_REPORT)
 
     assert hybrid["selection_f1"] >= sonnet_4_6["selection_f1"]
     drop = sonnet_4_6["underline_recall"] - hybrid["underline_recall"]
@@ -181,7 +175,7 @@ def _held_out_overall(report: Path) -> dict[str, Any]:
 
 def test_the_committed_held_out_figures_put_card_markup_1_3_0_in_case_m2() -> None:
     """Q6's inputs are the committed reports: every clause but underline recall holds, and that one fails."""
-    candidate, sonnet_4_6 = _held_out_overall(MARKUP_CANDIDATE_REPORT), _held_out_overall(PROMOTED_REPORT)
+    candidate, sonnet_4_6 = _held_out_overall(MARKUP_CANDIDATE_REPORT), _held_out_overall(SONNET_4_6_REPORT)
     hybrid = _held_out(HYBRID_REPORT)
     measured = json.loads(MARKUP_CANDIDATE_REPORT.read_text(encoding="utf-8"))
 

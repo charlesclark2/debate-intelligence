@@ -71,7 +71,7 @@ spec:
         The gate passes on the promotion as a baseline-only one, and the report and floors
         are on main (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

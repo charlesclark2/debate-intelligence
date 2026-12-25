@@ -315,9 +315,10 @@ version 2 (v1-e09-t37, the PM's rulings of 2026-12-22). The check never compares
 baseline moves it refuses every change to a card prompt, its route or its repair prompt. A promotion that changes none
 of them passes as before, and the summary says the baseline is version 1's.
 
-**Nothing is recorded until a card promotion is planned.** The recording costs **about $2.04**, what the version 1
-report cost: all 30 cards, one sample, card.select and card.markup 1.1.0 on Sonnet 4.6. The saved version 1
-answers cannot be reused, because their repairs carried an answer schema that has changed since.
+**Version 2's recording is made** (`v1-e09-t48`, 2026-12-25). It cost **$1.78**: all 30 cards, one sample, card.select
+and card.markup 1.1.0 on Sonnet 4.6. `config/promoted.yaml` on `dev` names its report, so step 1 below is done and is not
+run again: a second recording would be a second sample. The saved version 1 answers could not be reused, because their
+repairs carried an answer schema that has changed since.
 
 **When** (the PM's ruling of 2026-12-24): after v1.1.0 is tagged, from a checkout that has `v1-e09-t43`. That task joins a
 cut's passages into one before card.markup sees them, so a recording made without it asks different questions from the
@@ -354,26 +355,29 @@ uv run scripts/run_card_span_eval.py --split all --routing-file config/model_rou
 
 ## The thresholds: `config/eval_thresholds.yaml`
 
-These are the PM's rulings of 2026-12-03.
+These are the PM's rulings of 2026-12-03, and of 2026-12-25 for the event floors.
 
 | Rule | Split and aggregate | Value |
 |---|---|---|
 | `unsupported_text_rate`, and no unsupported card | every split | 0 |
 | Refused cards may not rise | `all` | the baseline's count |
 | Selection F1 and underline recall may drop at most | held-out, macro (mean per card) | 2 points (0.02) |
-| Event floors, selection F1 / underline recall | `all`, macro | Policy 0.32 / 0.31, LD 0.29 / 0.18, PF 0.28 / 0.25 |
+| Event floors, selection F1 / underline recall | `all`, macro | Policy 0.61 / 0.36, LD 0.66 / 0.31, PF 0.41 / 0.27 |
 
 * **Why held-out.** v1-e09-t09 tunes on dev. On `all`, dev gains can hide held-out losses: dev +5
   points and held-out −6 comes out at +1.3 on `all`.
 * **Why macro.** A pooled figure follows the longest cards. On held-out, `pf-021` held 42% of the coach's selected
   characters in version 1 of the golden set. In version 2 `pf-003` and `policy-002` hold 47% between them.
-* **The floors** are the Sonnet 4.6 baseline of 2026-12-03 less 5 points, rounded down. They stay
+* **The floors** are prod's version 2 baseline of 2026-12-25 (`v1-e09-t48`) less 5 points, rounded down. They stay
   fixed when the baseline moves.
-* **The floors belong to one version of the golden set,** `event_floors.golden_set_version`. The file has no such key
-  today, which means version 1. Against
+* **LD's selection floor is close.** card.select 1.4.0 with card.markup 1.1.0 scored 0.707, 0.721 and 0.596 on LD in
+  its three version 2 recordings, so the third is under 0.66. A candidate that fails on LD alone goes to the PM with its
+  per-card scores. It is not recorded again in the hope of passing, and no floor is lowered to fit it.
+* **The floors belong to one version of the golden set,** `event_floors.golden_set_version`: version 2 on `dev`. `main`
+  has version 1's, with no such key, until the baseline's promotion. Against
   a report on another version the check shows them and does not apply them. It refuses a card change until `main`'s
-  floors are the current version's. The PM rules on new ones once the version 2 baseline exists, and the file records
-  it: `ruled: {by: <who>, date: <YYYY-MM-DD>}`. Changed floors without a new ruling are refused.
+  floors are the current version's. The file records the PM's ruling on them:
+  `ruled: {by: <who>, date: <YYYY-MM-DD>}`. Changed floors without a new ruling are refused.
 * **One held-out card is a tenth of the macro mean.** So a 2-point drop is one card losing 0.20 F1.
   The gate is meant to be conservative: a false fail is acceptable, a false pass is not.
 

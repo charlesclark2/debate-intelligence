@@ -238,6 +238,27 @@ Outlines only. The full text is written after the ruling (ac3).
 | B, for either | `v1-e05-t24`, then its prod half, and a home for the workspace id. For the web, also the worker's change and policy draft 2 |
 | Question 6 | 1. Prod's baseline on version 2, promoted by itself, with the PM's floors. 2. card.select 1.1.0 with card.markup 2.0.0 on Sonnet 4.6, measured and, if it passes, promoted |
 
+## Rulings of 2026-12-24
+
+The PM relayed these on 2026-12-24. Every decision marked "Coach" is Charlie's, dated 2026-12-24. They were recorded here
+before the ADR was written.
+
+| # | By | Ruling |
+|---|---|---|
+| 1 | Coach | Accepted: the CLI may use the Claude API key in prod once a candidate passes the gate. Until then, Sonnet 4.6. If the quota is granted first, Bedrock |
+| 2 | Coach | Accepted: web cutting stays on Sonnet 4.6 on Bedrock |
+| 3 | PM | Accepted: the CLI and the web may run different models. File the web's own routing file with the option A tasks, and build it only when a CLI route is about to move |
+| 4 | Coach | Accepted: a second key in its own Console workspace with its own limit. The key is created only when a route is ready to use it |
+| 5 | Coach | Accepted, and Draft 1 is approved as written, as policy version 1.26 |
+| 6 | PM | The order is accepted, with one change. After v1.1.0, prod's baseline is recorded on golden set version 2 and promoted by itself. Then **card.select 1.1.1**, not 1.1.0, is measured with card.markup 2.0.0, both on Sonnet 4.6. One set of recordings also serves `v1-e42-t11`. The underlining density risk is stated beside the result |
+| 7 | PM | Accepted: ADR-0023 |
+| 8 | PM | Accepted: the build tasks are filed as `Blocked` |
+| 9 | Coach | Accepted: ask AWS once more, in all three regions, with a read-only check first. The request holds no personal details beyond what the form needs |
+| Gaps | PM | The cut worker role's prompt routes and Sonnet 5.5 in the budget alarm go into one `Blocked` task, which opens only if AWS grants the quota |
+
+card.select 1.1.1 is 1.1.0 plus the one-passage rule (`v1-e09-t34`). `v1-e09-t43` showed why it is needed: 8 of 30 saved
+1.1.0 answers grow by more than 3,000 characters once their passages are joined.
+
 ## Plan nodes
 
 | Node | Status | Notes |

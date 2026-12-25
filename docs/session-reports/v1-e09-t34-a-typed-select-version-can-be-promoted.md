@@ -89,17 +89,19 @@ somewhat more.
    **the coach's prod CLI** at its next stable release. The CLI needs nothing else: `find`, `daily --auto-cut` and a
    `cut` with no type use the same pin.
 
-**If 1.1.1 still cuts several passages or fails the gate,** the fallback is a limit in the worker: a cut whose join adds
-more than a set number of characters fails with a plain message. That costs the student a cut.
+**If 1.1.1 still cuts several passages or fails the gate,** `v1-e42-t11` goes back to the PM. A limit that refuses a card
+is ruled out.
 
-### What still depends on `v1-e09-t35`
+### What `v1-e09-t35` decided for this
 
-* **The model a typed report must be recorded on.** Every 1.4.0 report ran on Sonnet 5.5 or 5.6. If prod stays on Sonnet
-  4.6, a typed pin needs a new recording, about $2.
-* **One set of pins or two.** This builds one, for the CLI and the web. If they end up on different models, the web needs
-  its own pins.
-* **Its question 6** would measure `card.markup` 2.0.0 with `card.select` 1.1.0. With 1.1.1 coming, it should be measured
-  with that.
+It merged on 2026-12-24 ([ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md)).
+
+* **The model a typed report is recorded on:** Sonnet 4.6 on Bedrock. Web cutting stays there, and so does the CLI until
+  a candidate on another model passes the gate. Every 1.4.0 report ran on Sonnet 5.5 or 5.6, so a typed pin needs a new recording, about $2.
+* **One set of pins today.** This task builds one, for the CLI and the web. Before the CLI's route leaves Bedrock, the web
+  gets its own routing file and its own pins, and the gate checks both. That is a later task.
+* **`card.markup` 2.0.0 is measured with `card.select` 1.1.1.** The same recordings serve `v1-e42-t11`
+  ([the order](../runbooks/prompt-promotion.md#the-next-card-promotions-in-order)).
 
 ## The ruled proposal
 

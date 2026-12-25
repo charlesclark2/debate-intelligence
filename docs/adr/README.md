@@ -35,6 +35,7 @@ New records use the template in [0000-template.md](0000-template.md).
 | [0020](0020-weekly-caselist-run-in-the-cloud.md) | The weekly caselist run in the cloud — one scheduled Fargate task, the Tabroom password in Secrets Manager, and the run's state in the evidence bucket | Accepted 2026-10-23 | The v1.8 move off the coach's Mac (E40): an on-demand `arm64` Fargate task (8 vCPU, 16 GB, 100 GiB) on an EventBridge Scheduler schedule, a weekly login task that alone reads the password, both secrets under their own KMS key with every read in CloudTrail, a working copy restored from the bucket with the run's state saved back to it, a leased lock object written with S3 conditional writes that every bucket-writing command takes, email alerts through SNS, one home environment at a time, about $4.90 a month. `v2-e10-t04` and `t05` adopt or replace its pieces. |
 | [0021](0021-students-cut-a-card-on-the-tub.md) | Students cut a card on the tub — a worker function, a reservation before every job, a cutting group, and a link from the team website | Accepted 2026-12-17 | The v1.9 web cut (E42): the tub writes a job record and starts a worker Lambda (900 s, no retries) that runs the CLI's find and cut services; $0.75 reserved before each job against the student's day and the team's day and month, inside the environment's $10 and $100; a `card-cutting` Cognito group the coach grants; a public-address check on every link; jobs kept 7 days; prod's routes and prompts in both environments; a "Debater login" link on wfbdebate.com to `tub.wfbdebate.com`. Extends [0019](0019-student-search-pilot-stack-sign-in-and-hosting.md); V2's E13 and E14 replace its job pieces. |
 | [0022](0022-the-model-names-sentences-and-words-by-id.md) | The model marks a card up by sentence and word ids, not character offsets | Accepted 2026-12-22 | `card.markup` 2.0.0 names labelled sentences and numbered words, and code turns them into the offsets every check and stored card already uses. Extends [0006](0006-exact-source-evidence-verification.md); `card.markup` 1.x and `card.select` are unchanged. |
+| [0023](0023-which-provider-runs-the-card-prompts-in-prod.md) | In prod, the coach's command line may cut cards through the Claude API, and web cutting stays on Bedrock | Accepted 2026-12-24 | Once a candidate passes the promotion gate, `card.select` and `card.markup` may leave Bedrock for the coach's command line, on a key of prod's own. Every other prod call and every web cut stay on Bedrock, and the web gets its own routing file and pins first. Bedrock is used instead if AWS grants the Sonnet 5.5 quota. Applies [0005](0005-bedrock-behind-model-router.md) and answers [0021](0021-students-cut-a-card-on-the-tub.md) (7) 4 for prod. |
 
 ## Reserved numbers
 
@@ -48,7 +49,7 @@ decision lands. A reservation moves into the index above when its record is writ
 |---|---|---|
 | 0011 | VPC egress design | [`v2-e10-t05-container-platform`](../../plan_specs/v2/e10-aws-foundation/t05-container-platform.yaml) |
 
-New ADRs take the next free number after the highest written or reserved one: **0023** is the
+New ADRs take the next free number after the highest written or reserved one: **0024** is the
 next free number. Do not skip numbers; if a reservation is dropped, note it here rather than silently
 reusing the number.
 

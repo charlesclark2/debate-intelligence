@@ -339,6 +339,9 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
    web follows it. **If that route is on Anthropic's own API, the web must not follow until** the coach
    approves another policy version and the key has a home in AWS. The worker refuses a route whose
    provider is not Bedrock, so a promotion cannot make that change by accident.
+5. **Added 2026-12-24 (rulings on `v1-e09-t35`): web cutting stays on Bedrock.** Before the coach's command line may move
+   to another provider in prod, the web gets its own routing file and prompt pins, and the worker then reads those
+   instead of prod's. [ADR-0023](0023-which-provider-runs-the-card-prompts-in-prod.md) records the decision.
 
 ### (8) The way in: a link on wfbdebate.com to tub.wfbdebate.com
 

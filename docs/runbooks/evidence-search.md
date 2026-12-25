@@ -1552,8 +1552,8 @@ real run, in a window with no leftover `DEBATE_*` override.
 11. **Step 12**, the request to school IT, with prod's hostnames only.
 12. **The coach creates the beta's prod accounts,** once `v1-e39-t38` has replaced prod's cookie
     keys ([the section](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38)).
-    The coach's own prod account is made there, first. The two debaters who used dev on 2026-10-22 get new prod accounts; dev accounts are never
-    carried over.
+    The coach's own prod account was made on 2026-12-25, before that; no tester's is. The two debaters
+    who used dev on 2026-10-22 get new prod accounts; dev accounts are never carried over.
 13. **Ask AWS for a higher Lambda bandwidth quota** for the prod function, as ADR-0019 (c) 7's
     revisit trigger says, before the gzipped index reaches 400,000,000 bytes (about 5 s of cold
     start at the 625 Mbps cap). On 2026-10-22 it was 314,054,035 bytes and growing about 11.6% a
@@ -2642,11 +2642,23 @@ The old `current` key is **not** kept as `previous`. This is not
 
 **What comes first.**
 
-* **Dev:** both of the cut worker's dev applies ([its runbook](cut-worker.md), steps 2 and 6), from a
-  checkout made before this merge.
-* **Prod:** dev's sitting. Then a promotion that carries `v1-e39-t38`, with prod's cut worker and
-  [the function's storage](#raising-the-functions-temporary-storage-to-10240-mb-v1-e39-t37) applied before
-  it. The coach sets the date. It comes before any tester's prod account.
+* **Dev:** the merge of `v1-e39-t38`. The cut worker's two applies are done (2026-12-24).
+* **Prod:** dev's sitting, then a promotion that carries `v1-e39-t38`, which the promotion of 2026-12-24 did
+  not. The coach sets the date. The cut worker's two applies, with
+  [the function's storage](#raising-the-functions-temporary-storage-to-10240-mb-v1-e39-t37) in the first, are
+  done (2026-12-25). No tester gets a prod account before prod's sitting.
+
+**If this section's plan has anything `to destroy`, it is never applied, in dev or in prod.** It means
+`owner.auto.tfvars` lacks a digest line, and the plan would delete what that line names. The plan block ends
+in `STOP` on it, and keeps no saved plan.
+
+| The line | Needed in | Without it, the plan deletes |
+|---|---|---|
+| `tub_cut_image_digest` | dev and prod | The cut worker's function |
+| `caselist_image_digest` | dev | The weekly run's and the login's tasks and schedules, with their roles |
+
+Copy the line from the checkout that last applied that environment, and plan again. **`dev-preview` is not used
+to apply dev:** its owner file has neither line.
 
 **What a student sees.** Between the apply and the new keys, which is seconds, open pages keep working, but
 a request that needs a new environment gets an error page. While the environments are replaced, a request
@@ -2655,8 +2667,10 @@ be signed in again without a password: Cognito keeps a session of its own for an
 
 **Never apply dev or prod from a checkout older than `v1-e39-t38` again.** Its plan reads
 `value_wo_version = 1 -> null`, and its apply sends an empty value over the keys. We have not confirmed that
-AWS refuses an empty value. The blocks here refuse such a checkout; other runbooks' blocks do not, so pull
-every checkout that applies, `caselist-credentials-dev` among them.
+AWS refuses an empty value. The blocks here refuse such a checkout; other runbooks' blocks do not, so bring
+every checkout that applies up to date before its next apply: `dev-deploy` and `caselist-credentials-dev` for
+dev, `prod-deploy` for prod. The two dev ones are on a detached commit, so `git pull` fails there; the plan
+block under [Dev](#dev) has the commands that work.
 
 **Never restore keys from the parameter's history.** Those are the exposed ones. If something fails, store
 new ones with [the resume block](#if-the-sitting-stops).
@@ -2965,8 +2979,7 @@ tub_keys_delete_saved_plans() { TUB_KEYS_EACH=rm TUB_KEYS_HOW=-i tub_keys_saved_
 
 ### Dev
 
-`WT` is a clean checkout of `dev` that holds `v1-e39-t38`, with the `owner.auto.tfvars` of the checkout that
-last applied dev, the cut worker's digest line included ([how to copy it](#before-you-start)).
+`WT` is the `dev-deploy` worktree, which dev is applied from. Its `owner.auto.tfvars` has both digest lines.
 
 **The plan.**
 
@@ -2974,7 +2987,8 @@ last applied dev, the cut worker's digest line included ([how to copy it](#befor
 Where: `$WT`
 ```bash
 cd "$WT"
-git pull --ff-only
+git fetch origin
+git switch --detach origin/dev
 aws sso login --sso-session debate
 tub_keys_plan dev
 ```
@@ -2986,11 +3000,12 @@ update module.evidence_search.aws_ssm_parameter.cookie_keys: value_wo_version nu
 OK: the plan moves the cookie keys' parameter and does nothing else. Send the PM these lines.
 ```
 **Send the PM those lines, and wait for the PM's word.** Any other plan ends in `STOP`, and the block
-deletes it. `17 to add` means the cut worker is not applied: its two applies come first.
+deletes it. `to destroy` in it means [a digest line is missing](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38).
 
-The saved plan holds the old keys. Only your user can read it, and the sitting deletes it. A plan block that
-ends without its `OK` line, Ctrl-C included, keeps no saved plan. If the sitting is put off to another day,
-delete it with `rm "$WT/infrastructure/envs/dev/cookie-keys.tfplan"` and plan again.
+This saved plan still holds the old keys, although no plan made after the sitting holds any. Only your user can
+read it, and the sitting deletes it when it ends, however it ends. A plan block that ends without its `OK`
+line, Ctrl-C included, keeps no saved plan. If the sitting is put off to another day, delete it with
+`rm "$WT/infrastructure/envs/dev/cookie-keys.tfplan"` and plan again.
 
 **The sitting.** Before it, sign in on `https://tub.dev.wfbdebate.com/` in a normal window and leave that
 tab open for the browser check. Tell the PM that dev is about to be signed out.
@@ -3104,7 +3119,7 @@ If an older environment answers again, stop and tell the PM.
 
 ### Prod
 
-The same steps from a clean `main` worktree, after [what comes first](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38).
+The same steps from `prod-deploy`, the `main` worktree, after [what comes first](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38).
 Paste [the functions](#the-functions-the-blocks-use) again in a new terminal. Read each result as dev's, with
 prod's names.
 
@@ -3116,8 +3131,11 @@ git pull --ff-only
 aws sso login --sso-session debate
 tub_keys_plan prod
 ```
-Success looks like dev's three lines. `ephemeral_storage` or `17 to add` in the plan means the storage or the
-cut worker is not applied to prod yet: they come first. **Send the PM the lines, and wait for the PM's word.**
+Success looks like dev's three lines. Any other plan ends in `STOP`, and `to destroy` in it means the same as in
+dev: a digest line is missing. **Send the PM the lines, and wait for the PM's word.**
+
+**The sitting.** It signs the coach out of prod. Before it, sign in on `https://tub.wfbdebate.com/` with the
+coach's own account in a normal window, and leave that tab open for the browser check.
 
 **Operator command** (expected runtime ~4 min; signs everyone out)
 Where: `$MAIN_WT`, after the PM's word, not on a Wednesday
@@ -3128,11 +3146,9 @@ tub_keys_sitting prod
 If it stops: `tub_keys_resume prod`, or `tub_keys_resume prod description`, by
 [the same table](#if-the-sitting-stops).
 
-**The fresh sign-in.** Prod has no account before this. Right after the sitting, make the coach's own prod
-account, before any tester's, as [step 10](#step-10--sign-in-on-dev-and-record-the-managed-logins-asset-hosts)
-made dev's, with `--env prod`. Sign in with it at `https://tub.wfbdebate.com/` in an Incognito window. With no
-session from before, there is no old tab to reload: the sitting's own line shows that an old cookie is
-refused, and `NOT PROVEN` there means running `tub_keys_resume prod` once more.
+**The browser check** is dev's, on `https://tub.wfbdebate.com/`, with the coach's own account (made on
+2026-12-25): the first request after a reload of the old tab must have the status **302**, then a fresh sign-in
+in an Incognito window opens the search page. Testers' accounts come after it.
 
 **Operator command** (expected runtime ~1 min; read-only)
 Where: `$MAIN_WT`
@@ -3227,7 +3243,7 @@ for.
 | Temporary storage at 10,240 MB: the plan's last line, read by the PM; the apply's line and date | 2026-12-22: 0 to add, 1 to change, 0 to destroy; applied the same | 2026-12-25, in the cut worker's first apply: 17 to add, 4 to change, 0 to destroy, this setting the tub function's only change; applied the same |
 | Temporary storage at 10,240 MB: the read-back (`10240 2048 30 Successful`, `10`); on dev, a search with no season and one with `hspolicy25` returned results | `10240 2048 30 Successful`, `10`; both searches returned results | `10240`, `Successful`; the plan left the memory, timeout and concurrency unchanged |
 | Cookie keys replaced: the plan's lines, read by the PM; the sitting's date and its `OK` lines | | |
-| Cookie keys replaced: the old tab's `302` (dev), a fresh sign-in, the state check's line, the saved plans deleted | | |
+| Cookie keys replaced: the old tab's `302`, a fresh sign-in, the state check's line, the saved plans deleted | | |
 
 ## Rolling back a deploy
 

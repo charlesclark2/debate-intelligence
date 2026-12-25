@@ -6,13 +6,13 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` |
-| Session status | PARTIAL: ruled and built (2026-12-24). All six kritik cards are imported and labelled. The coach has confirmed all six as kritik. The recording waits for `v1-e09-t43` to merge. Nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: ruled and built (2026-12-24). All six kritik cards are imported and labelled. The coach has confirmed all six as kritik. Synced with `v1-e09-t43` (2026-12-25). The recording is the operator's next step. Nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
 **The kritik set has six cards from five articles, all labelled, so it is over the five it needs. card.select 1.5.0 is
-built. Nothing is recorded.** Two things stand before the recording: the coach confirms the six cards' type, which the
-harness requires, and `v1-e09-t43` merges and is synced.
+built. Nothing is recorded.** The coach has confirmed all six as kritik, and the branch is synced with `v1-e09-t43`. The
+operator's recording is next: the block is under Operator follow-ups.
 
 **No kritik version reaches prod from this result alone** (the PM's ruling of 2026-12-24): the set is small, and the
 coach's guidance was drafted from these cards.
@@ -244,7 +244,7 @@ difference itself beside the verdict.
 
 | Node | Status | Notes |
 |---|---|---|
-| `kritik-guidance-tested-once-five-kritik-cards-are-in` | In progress | Tools, prompt and set built. Waits for `v1-e09-t43` |
+| `kritik-guidance-tested-once-five-kritik-cards-are-in` | In progress | Tools, prompt and set built, and synced with `v1-e09-t43`. Waits for the operator's recording |
 
 ## Acceptance criteria
 
@@ -254,7 +254,7 @@ difference itself beside the verdict.
 |---|---|---|
 | ac1: the labeller's breaks | PASS | `pytest tests/golden` → 396 passed. Cards 3 and 6 are `ld-101` and `ld-104`, one passage each, with 11 and 22 breaks. The 31 committed cards: the same labels as before, 0 refused |
 | ac2: at least 5 kritik cards | PASS | 6 cards, all confirmed as kritik by the coach (C4). `import_golden_card.py check --snapshots` on the set → snapshots verified 6 of 6, evidence reproduced 6 of 6, clean. On the main set → 31 of 31, clean. `label_golden_card.py --render-expected --check` → 6 compared, 0 differ |
-| ac3: the kritik paragraph recorded and judged | NOT RUN | Needs `v1-e09-t43` merged, then the operator's recording. Both versions reach the harness and stop only for missing recordings |
+| ac3: the kritik paragraph recorded and judged | NOT RUN | Needs the operator's recording, below. Rehearsed after the sync with a stand-in router that sends nothing: both versions reach the first card.select call with card type `kritik` |
 
 ## Files changed
 
@@ -312,7 +312,67 @@ None beyond the paths the PM added.
 
 * **Done:** the paste (`"paragraph_count": 37`) and the import (`imported 6, refused 0`).
 * **Done:** the coach's C4 answer, for all six cards.
-* **After `v1-e09-t43` merges:** the sync, then the recording blocks, each with a cost cap. The session writes them then.
+* **Done:** the sync onto dev with `v1-e09-t43` (`c8fe3ab`), by `scripts/task sync` on 2026-12-25. No conflicts, all 12
+  commits unchanged by `git range-diff`, and nothing pushed.
+* **Next: the recording, below.**
+
+### Record both versions, three samples each
+
+One block for all six samples, the two versions in turn. It writes only under `~/.debate-intelligence/t24-kritik-guidance/`,
+and nothing in the repository changes. It needs an AWS session and the Claude API key.
+
+* **Cost:** about $3.85 to $5.35 for all six, before repairs. **The cap is $1.50 a sample, so $9.00 at the very most** for
+  one uninterrupted run.
+* **Budget:** each sample starts only when $4.50 is left today and in the month to date: its cap, and $3 kept for the
+  coach's cutting. Read on 2026-12-25: $10.00 and $16.86.
+* **Time:** about 10 to 15 minutes, an estimate from `v1-e09-t17`'s 6 seconds a call.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+T=${HOME}/.debate-intelligence/t24-kritik-guidance
+K=${W}/tests/fixtures/golden_cards_kritik
+if env | grep -q '^DEBATE_'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
+  echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
+else
+  for A in 1-1.4.0 1-1.5.0 2-1.4.0 2-1.5.0 3-1.4.0 3-1.5.0; do
+    N=${A%%-*}
+    V=${A#*-}
+    O=${T}/select-${V}-sample-${N}/cassettes
+    B=$(DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.50 else "short", f"{m:.2f}")')
+    if [ "${B%% *}" != ok ]; then
+      echo "STOP before ${V} sample ${N}: dev has under 4.50 USD left today or in the month to date [${B}]"; break
+    fi
+    echo "${V} sample ${N}: dev budget left ${B#* } USD"
+    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
+    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split all --select-version ${V} --markup-version 2.0.0 --sample ${N} --fixtures ${K} --split-file ${K}/split.json --card-types ${K}/card_types.json --cassettes ${O} --detail ${T}/detail)
+    "${R[@]}" --model-mode record --max-cost 1.50 "${P[@]}" && "${R[@]}" --reports ${T}/reports
+    X=$?
+    echo "${V} sample ${N} exit=${X}"
+    [ ${X} = 0 ] || break
+  done
+fi
+```
+
+**Success:** six lines from `1.4.0 sample 1 exit=0` to `1.5.0 sample 3 exit=0`, and no `STOP`. Paste back everything it prints.
+
+* **`STOP`** says why, and no further call is made.
+* **`exit=1`:** a card quoted text its source does not hold. Paste it, and stop.
+* **`exit=2`:** it stopped before scoring, and the line above says why. Paste it.
+* **If it is interrupted, or stops for budget,** run the same block again. Saved answers are reused, not paid for twice.
+* **`failed validation and was repaired`** is a warning, not a failure.
+
+**Where the figures come from.** Input is fitted on the saved answers of card.select 1.4.0 (129) and card.markup 2.0.0 (89),
+and applied to these six articles. The top of the range has the model cutting 2.5 times the coach's length. The budget
+guard refuses a call unless its worst case still fits, which is up to $0.41 here, so a cap near the expected cost would
+stop a sample early.
+
+**How the block was tested,** with no AWS or model call: it parses under `zsh -n`, and with `aws` and `uv` replaced by stubs
+it ran the six samples in turn, reused saved answers on a second run, and stopped for a budget of $4.49, for a sample that
+exited 2, for no AWS session, and for a `DEBATE_` variable left in the shell. The harness itself refused the first call
+under a cap of $0.01.
 
 ## Follow-up work
 

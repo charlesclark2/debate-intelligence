@@ -39,7 +39,7 @@ the first five on its averages. The intervals are 95%, by article.
 | | | | -0.006 (-0.028 to +0.018) | -0.002 (-0.031 to +0.026) | -0.005 (-0.033 to +0.022) |
 | 3 | Recall down by at most 0.05 | 0.606 | 0.569 | **0.478** | **0.508** |
 | | | | -0.037 (-0.089 to +0.018) | -0.127 (-0.168 to -0.087) | -0.097 (-0.139 to -0.056) |
-| 4 | Share 0.35 to 0.55. The coach says around 0.50 | 0.567 | 0.510 | 0.374 | 0.401 |
+| 4 | Share 0.35 to 0.55, refused cuts left out. The coach says around 0.50 | 0.574 | 0.510 | 0.374 | 0.401 |
 | 5 | At most 1 of 20 cards over three quarters underlined | 3 | 1 | 0 | 0 |
 
 Bold is a miss.

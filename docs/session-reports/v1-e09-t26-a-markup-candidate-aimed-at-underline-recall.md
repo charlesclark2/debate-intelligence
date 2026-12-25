@@ -19,7 +19,7 @@ with the PM, as ruled. They are in
 | Precision | 0.473 | 0.503 | 0.584 | 0.563 |
 | Recall | 0.606 | 0.569 | **0.478** | **0.508** |
 | F1 | 0.489 | **0.483** | **0.487** | **0.484** |
-| Average share, beside the coach's 0.50 | 0.567 | 0.510 | 0.374 | 0.401 |
+| Average share, refused cuts left out, beside the coach's 0.50 | 0.574 | 0.510 | 0.374 | 0.401 |
 
 Bold misses its condition.
 

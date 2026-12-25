@@ -65,7 +65,7 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 108 | 93 | 396 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 50 | 28 | 242 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 50 | 30 | 242 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 35 | 29 | 175 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 38 | 30 | 119 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 98 | 65 | 188 |
@@ -602,7 +602,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [Extraction favours recall and marks headings, captions and quotes, measured by the extraction-miss metric](plan_specs/v1/e09-v1-quality-pilot/t21-extraction-keeps-the-whole-argument.yaml) `v1-e09-t21-extraction-keeps-the-whole-argument` | Pending | 2 | 6.0 |
 | [A cutter's mark written as a bare word or initials after a cite's closing bracket is scrubbed from the golden cards](plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml) `v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed` | Succeeded | 1 | 3.0 |
 | [The committed-reports pin compares the markup answer schema a repair carries, and the reports it then marks are replayed or re-recorded](plan_specs/v1/e09-v1-quality-pilot/t23-committed-reports-pin-compares-the-markup-answer-schema.yaml) `v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema` | Succeeded | 2 | 3.0 |
-| [Kritik guidance is tested once five kritik golden cards are in](plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) `v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` | Pending | 1 | 6.0 |
+| [Kritik guidance is tested once five kritik golden cards are in](plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) `v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` | Succeeded | 1 | 6.0 |
 | [A cut starts at its paragraph's first word and ends at its last, typed or not](plan_specs/v1/e09-v1-quality-pilot/t25-a-cut-starts-at-its-paragraphs-first-word.yaml) `v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word` | Succeeded | 1 | 3.0 |
 | [A card.markup candidate that underlines the right sentences, at about the coach's density](plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml) `v1-e09-t26-a-markup-candidate-aimed-at-underline-recall` | Succeeded | 6 | 4.0 |
 | [The paired comparison prints an interval for underline precision](plan_specs/v1/e09-v1-quality-pilot/t27-paired-metrics-cover-underline-precision-highlight-and-read-text.yaml) `v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text` | Cancelled | 1 | 1.0 |
@@ -612,7 +612,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [The card-span eval's figures line prints a run whose cost is unknown](plan_specs/v1/e09-v1-quality-pilot/t31-figures-line-survives-an-unknown-cost.yaml) `v1-e09-t31-figures-line-survives-an-unknown-cost` | Pending | 1 | 1.0 |
 | [The cite eval's report records run.repair_schemas, and the three cite.choose 1.0.0 reports carry it](plan_specs/v1/e09-v1-quality-pilot/t32-cite-report-records-its-repair-schemas.yaml) `v1-e09-t32-cite-report-records-its-repair-schemas` | Pending | 2 | 2.0 |
 | [The promotion PR template's checklist names the prompt-promotion check](plan_specs/v1/e09-v1-quality-pilot/t33-promotion-template-names-prompt-promotion.yaml) `v1-e09-t33-promotion-template-names-prompt-promotion` | Pending | 2 | 0.5 |
-| [A typed card.select version can be promoted to prod beside the untyped one](plan_specs/v1/e09-v1-quality-pilot/t34-a-typed-select-version-can-be-promoted.yaml) `v1-e09-t34-a-typed-select-version-can-be-promoted` | Pending | 3 | 6.0 |
+| [A typed card.select version can be promoted to prod beside the untyped one](plan_specs/v1/e09-v1-quality-pilot/t34-a-typed-select-version-can-be-promoted.yaml) `v1-e09-t34-a-typed-select-version-can-be-promoted` | Succeeded | 3 | 6.0 |
 | [Which provider and key a card prompt route uses in prod is decided, for the coach's CLI and for web cutting](plan_specs/v1/e09-v1-quality-pilot/t35-prods-provider-for-a-card-prompt-route-decided.yaml) `v1-e09-t35-prods-provider-for-a-card-prompt-route-decided` | Succeeded | 2 | 4.0 |
 | [card.select on Sonnet 5.6 is measured against dev's Sonnet 5.5 on the golden cards](plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml) `v1-e09-t36-card-select-measured-on-sonnet-5-6` | Succeeded | 5 | 4.0 |
 | [The golden set has a version 2, with five held-out cards repaired](plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml) `v1-e09-t37-the-golden-set-has-a-version-2` | Succeeded | 4 | 8.0 |

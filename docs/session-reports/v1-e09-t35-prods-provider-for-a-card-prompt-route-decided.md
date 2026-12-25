@@ -66,7 +66,8 @@ Plan are the usual ones, with one node.
 
 * **They pass the validator.** I filed all six, with numbers and epic nodes, in a throwaway copy of the repository:
   `OK: 798 files, 42 epics, 733 tasks, 23 releases`.
-* **Tasks 4 to 6 are in E42** because they depend on `v1-e42-t08`, and a task may not depend on a later release's.
+* **Tasks 4 to 6 are in E42** because they build on `v1-e42-t08` or on each other, and an E09 task may not depend on one of
+  a later release.
 * **`v1-e42-t11` should depend on task 2.** I have not seen its spec. If it also writes card.select 1.1.1 or records it,
   one of the two should give that up.
 * **Task 2 changes both prompts at once,** as ruled. If the pair fails, the report alone will not say which prompt caused
@@ -750,13 +751,13 @@ Outlines only. The full text is in [Tasks for the PM to file](#tasks-for-the-pm-
 | ac1: the proposal sets out the four options for the CLI and web cutting, with key, policy, cost, caps and re-recording, and a numbered question and recommendation for each choice | PASS | [Proposal](#proposal) |
 | ac2: the coach's decision is recorded, with its date, before the ADR is written | PASS | [Rulings](#rulings-of-2026-12-24), as the PM relayed them, committed as `d3b5a95`; the ADR is in a later commit |
 | ac3: the ADR and the runbook state the decision, any approved policy text is ready to apply, and the build tasks are written out | PASS | [ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md); the [runbook](../runbooks/prompt-promotion.md#promoting-a-card-prompt-route); the [policy text](#policy-version-126-ready-to-apply); the [six tasks](#tasks-for-the-pm-to-file) |
-| Node: `uv run scripts/check_links.py` | PASS | `OK: 4672 relative links and anchors in 834 Markdown files` |
+| Node: `uv run scripts/check_links.py` | PASS | `OK: 4693 relative links and anchors in 834 Markdown files` |
 
 ### Checks
 
 | Check | Result |
 |---|---|
-| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `1469 passed in 149.11s`, exit 0: 48 of 899 test files, none holding a slow test. Left to the pull request's CI: 1 file, 4 tests |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `3161 passed in 233.97s (0:03:53)`, exit 0, on the final documents: 99 of 899 test files. 2 of them hold slow tests, all of which the selection leaves out, so none ran. Left to the pull request's CI: 5 files, 91 tests in `tests/smoke` and the CLI's `bucket_mode` |
 | `scripts/validate_specs.py` | `OK: 792 files, 42 epics, 727 tasks, 23 releases` |
 | `scripts/check_command_blocks.py --base origin/dev` | OK |
 | `scripts/docs_index.py --check-descriptions` | OK |

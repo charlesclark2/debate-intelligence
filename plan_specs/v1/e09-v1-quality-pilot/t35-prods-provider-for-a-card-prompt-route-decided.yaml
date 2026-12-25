@@ -75,7 +75,7 @@ spec:
         The ADR and the prompt-promotion runbook state the decision, any policy text the coach
         approved is ready to apply, and the build tasks it needs are written out in the report.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

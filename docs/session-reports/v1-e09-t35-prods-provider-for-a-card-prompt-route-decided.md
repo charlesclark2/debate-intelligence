@@ -24,7 +24,7 @@
 |---|---|---|
 | PM | File six tasks | [Tasks to file](#tasks-for-the-pm-to-file) |
 | Coach | Apply policy version 1.26, in a pull request of its own | [Policy text](#policy-version-126-ready-to-apply) |
-| Operator | Check the Sonnet 5.5 quota, then ask AWS once | [Operator follow-ups](#operator-follow-ups) |
+| Operator | Read AWS's answer to the quota requests filed on 2026-12-24 | [Operator follow-ups](#operator-follow-ups) |
 
 **The next card work needs no new provider.** After v1.1.0: prod's baseline on golden set version 2, promoted by itself,
 then card.select 1.1.1 with card.markup 2.0.0 on Sonnet 4.6.
@@ -751,13 +751,14 @@ Outlines only. The full text is in [Tasks for the PM to file](#tasks-for-the-pm-
 | ac1: the proposal sets out the four options for the CLI and web cutting, with key, policy, cost, caps and re-recording, and a numbered question and recommendation for each choice | PASS | [Proposal](#proposal) |
 | ac2: the coach's decision is recorded, with its date, before the ADR is written | PASS | [Rulings](#rulings-of-2026-12-24), as the PM relayed them, committed as `d3b5a95`; the ADR is in a later commit |
 | ac3: the ADR and the runbook state the decision, any approved policy text is ready to apply, and the build tasks are written out | PASS | [ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md); the [runbook](../runbooks/prompt-promotion.md#promoting-a-card-prompt-route); the [policy text](#policy-version-126-ready-to-apply); the [six tasks](#tasks-for-the-pm-to-file) |
-| Node: `uv run scripts/check_links.py` | PASS | `OK: 4705 relative links and anchors in 835 Markdown files` |
+| Node: `uv run scripts/check_links.py` | PASS | `OK: 4706 relative links and anchors in 835 Markdown files` |
 
 ### Checks
 
 | Check | Result |
 |---|---|
 | `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `3161 passed in 233.97s (0:03:53)`, exit 0, on the final documents: 99 of 899 test files. 2 of them hold slow tests, all of which the selection leaves out, so none ran. Left to the pull request's CI: 5 files, 91 tests in `tests/smoke` and the CLI's `bucket_mode` |
+| After the last edits (this report and `bedrock-access.md` only): the tests that name that runbook or read `docs/` | `290 passed in 6.01s` |
 | `scripts/validate_specs.py` | `OK: 792 files, 42 epics, 727 tasks, 23 releases` |
 | `scripts/check_command_blocks.py --base origin/dev` | OK |
 | `scripts/docs_index.py --check-descriptions` | OK |
@@ -771,6 +772,7 @@ Outlines only. The full text is in [Tasks for the PM to file](#tasks-for-the-pm-
 * `docs/runbooks/prompt-promotion.md`: the provider, what each one still needs, the order of the next promotions, the
   underlining density and when the baseline is recorded.
 * `docs/runbooks/claude-api-provider.md`: one sentence about prod's key.
+* `docs/runbooks/bedrock-access.md`: the Sonnet 5.5 quota's requests, and a wrong sentence about what AWS refuses.
 * This report, and the phase in the task's spec.
 
 ## Tests added and removed
@@ -781,12 +783,14 @@ Outlines only. The full text is in [Tasks for the PM to file](#tasks-for-the-pm-
 
 ## Deviations from the spec
 
-None. Two of the spec's facts are fuller than it states:
+None. Two of the spec's facts are fuller than it states, and one of the proposal's was wrong:
 
 * **The quota of 0 was an old reading.** The routing file's is from 2026-10-27, and the last one on record was from
   2026-12-03 (`v1-e09-t03`). The operator read it again on 2026-12-24, and it is still 0.
 * **"Never matches a Bedrock route" is right, but it does not hold for option B.** A Claude API report does match a Claude
   Platform on AWS route.
+* **Question 9 said the repository records no request after 2026-11-04.** That was true of the repository, but AWS holds one
+  from 2026-12-03 ([Operator follow-ups](#operator-follow-ups)).
 
 ## Decisions and assumptions
 
@@ -802,10 +806,35 @@ None. Two of the spec's facts are fuller than it states:
 
 ## Operator follow-ups
 
-**Two are open: 1 and 2.** They ask AWS for the Sonnet 5.5 quota, once, by the coach's ruling 9. Sign in first with
-`aws sso login --sso-session debate`.
+**The quota has been asked for, once, by the coach's ruling 9.** The operator ran blocks 1 and 2 on 2026-12-24. **Do not run
+block 2 again.**
 
-**1. The check. It only reads.**
+| Region | Quota | AWS default | Earlier requests | Filed on 2026-12-24 |
+|---|---|---|---|---|
+| us-east-1 | 0 | 6,000,000 | One, 2026-12-03, for 6,000,000: `CASE_CLOSED` | 6,001,000: `PENDING` |
+| us-east-2 | 0 | 6,000,000 | None | 6,001,000: `PENDING` |
+| us-west-2 | 0 | 6,000,000 | None | 6,001,000: `PENDING` |
+
+* **AWS had already been asked in us-east-1, on 2026-12-03.** That case is closed and the quota is still 0. The repository
+  did not record it, so question 9 was ruled on without it. The case may say why; the operator can read it in the Support
+  Center console.
+* **AWS does take a request at its default.** The one of 2026-12-03 asked for exactly 6,000,000, so the extra 1,000 was not
+  needed. The runbook said otherwise and is corrected.
+
+**Still open: AWS's answer.** This only reads. Sign in first with `aws sso login --sso-session debate`.
+
+**Operator command** (expected runtime ~1 min)
+Where: your Mac, anywhere
+
+```bash
+for region in us-east-1 us-east-2 us-west-2; do echo "== ${region}"; aws service-quotas get-service-quota --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --quota-code L-94A31E46 --query 'Quota.Value' --output text; aws service-quotas list-requested-service-quota-change-history-by-quota --no-cli-pager --profile debate-admin --region "${region}" --service-code bedrock --quota-code L-94A31E46 --query 'RequestedQuotas[].[Status, DesiredValue, Created]' --output text; done
+```
+
+Success looks like three regions, each with a quota and its requests. A quota above 0 opens task 6 and brings the choice of
+Bedrock back to the PM. `DENIED`, or `CASE_CLOSED` with a quota still at 0, means AWS declined: task 6 is cancelled and
+nothing else changes.
+
+**1. The check, done on 2026-12-24. It only reads.**
 
 **Operator command** (expected runtime ~1 min)
 Where: your Mac, anywhere
@@ -829,10 +858,10 @@ raised), an AWS default above 0, and any earlier requests with their dates. **Do
 shows `NOT FOUND`, `False`, a quota above 0, no default, or a request that is `PENDING` or `CASE_OPENED`. `False` means the
 quota can be raised only through a Support Center case.
 
-**2. The request. It changes something: it files one request in each region. Run it once,** after the check passes.
+**2. The request, done on 2026-12-24. It files one request in each region, so it is not run again.**
 
-AWS refuses a request at or below its default, so this asks for the default plus 1,000 tokens a minute. That is my
-choice of the smallest useful step; the project needs far less. The request holds the region, the quota's code and the
+It asked for the default plus 1,000 tokens a minute, because the runbook said AWS refuses a request at or below its
+default. The project needs far less. The request holds the region, the quota's code and the
 number, and nothing about a person, the team or the school. The block stops by itself in a region that already has an open
 request or a quota above 0.
 
@@ -862,8 +891,7 @@ done
 Success looks like three regions, each followed by `PENDING` or `CASE_OPENED` and the number asked for. A line that starts
 with `STOP` means nothing was requested there. If AWS opens a case and asks what the quota is for, this is enough: "An
 internal tool selects and underlines passages in public news articles. Its own budget holds it to about $10 of model use
-a day. The quota of 0 prevents any use, and a small quota is enough." Paste both blocks' output to the PM. When AWS
-answers, run block 3 again: a Sonnet 5.5 number above 0 opens task 6.
+a day. The quota of 0 prevents any use, and a small quota is enough."
 
 **Blocks 3 and 4 were run by the operator on 2026-12-24.** They only read.
 

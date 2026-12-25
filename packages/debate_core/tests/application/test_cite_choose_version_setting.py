@@ -36,9 +36,9 @@ def settings_of(environment: str, tmp_path: Path, **models: object) -> Settings:
     return load_settings(environment=environment, overrides=overrides, env_file=tmp_path / "no.env")
 
 
-def test_dev_asks_cite_choose_1_0_0_since_ac2s_rule_passed(tmp_path: Path) -> None:
-    """Set once the operator's recordings passed ac2's rule (Q8, Q10), on 2026-12-17."""
-    assert settings_of("dev", tmp_path).models.cite_choose_version == "1.0.0"
+def test_dev_asks_cite_choose_1_1_0_since_the_credentials_rule_passed(tmp_path: Path) -> None:
+    """Moved from 1.0.0 once the operator's recording passed ac3's rule of v1-e09-t42, on 2026-12-25."""
+    assert settings_of("dev", tmp_path).models.cite_choose_version == "1.1.0"
 
 
 @pytest.mark.parametrize("environment", ["prod", "test"])

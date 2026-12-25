@@ -976,7 +976,7 @@ def test_a_cut_with_a_cite_choose_version_set_asks_it_for_the_cite_after_the_mar
 ) -> None:
     """The cite is resolved after the card is marked up; an empty answer agrees with the harvested cite,
     so no field of the stored card's cite comes from the model."""
-    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.0.0")
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.1.0")
     router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP, {}])
     seams.router = router
 
@@ -986,7 +986,7 @@ def test_a_cut_with_a_cite_choose_version_set_asks_it_for_the_cite_after_the_mar
         "card.select@1.1.0",
         "card.markup@1.1.0",
         "model.repair@1.0.0",
-        "cite.choose@1.0.0",
+        "cite.choose@1.1.0",
     ]
     assert router.calls[3].prompt.variables["url"] == NEWS_URL
     (card,) = stored_cards(data_dir)

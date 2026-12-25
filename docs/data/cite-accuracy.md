@@ -35,9 +35,9 @@ It also has three integrity counts that must be 0:
 * such a field whose `raw` does not name its prompt;
 * quals a model wrote whose named page does not state them (`v1-e09-t42`).
 
-**The gold has changed once since.** On 2026-12-25 the coach ruled that ld-017 accepts "staff reporter" as well as
-"staff writer", and that the second set's case 02 takes the role its page states. Neither changes any score
-of an earlier arm.
+**The gold has changed since, on 2026-12-25, by the coach's rulings.** ld-017 accepts "staff reporter" as well as "staff
+writer". ld-015 accepts "reporter" as well as "writer". The second set's case 02 takes the role its page states. None
+of them changes a score of `v1-e09-t41`'s arm.
 
 ```sh
 uv run scripts/run_cite_eval.py --arm baseline --split all
@@ -197,7 +197,7 @@ ranks above it, so the score does not change until a step chooses between them.
 
 The step was built and tested offline on 2026-12-16, and recorded by the operator on 2026-12-17: dev's
 20 cards first, then held-out's 10 ([its result](#citechoose-100-recorded-ac2s-rule-passes)). Since
-ac2's rule passed, `models.cite_choose_version` is `1.0.0` in `config/profiles/dev.toml`, so dev's `cut`
+ac2's rule passed, `models.cite_choose_version` was set to `1.0.0` in `config/profiles/dev.toml`, so dev's `cut`
 asks it for every cite. Prod refuses the setting. The prompt is a draft (`prompts/cite/choose.md`), so
 prod's promotion manifest pins no version of it; its release and lock are the PM's.
 
@@ -423,8 +423,9 @@ which is `v1-e09-t42`'s work.
 
 ## Credentials from what a page says about its author (`v1-e09-t42`)
 
-**Not recorded yet.** The code and its prompt, `cite.choose` 1.1.0, are built. The scores wait for the operator's
-recording, and dev keeps 1.0.0 until the rule below passes.
+**Quals are present on 25 of the 30 golden cards, against 18,** and score 0.731, against 0.365. The operator recorded
+`cite.choose` 1.1.0 on 2026-12-25, for about $0.17. The rule below passed, so dev's `cut` now uses 1.1.0.
+Prod is unchanged.
 
 What changed:
 
@@ -441,14 +442,43 @@ What changed:
 The eval reads the pages the operator saved, from `~/.debate-intelligence/author-pages/pages`, and counts any page a
 card wanted that is not there (`run.pages_not_saved`).
 
-**The baseline is `v1-e09-t41`'s arm, replayed from its own code (`7d41997`) on the old and the new gold:**
+**The result.** The baseline is `v1-e09-t41`'s arm with the model step, replayed from its own code (`7d41997`).
 
-| Set | Quals, old gold | Quals, new gold | Cards with quals |
-|---|---|---|---|
-| Golden, 30 cards | 0.365 | 0.365 | 18 |
-| Second set, 13 cards | 0.423 | 0.423 | 8 |
+| Golden, 30 cards, new gold | Before | After | Difference | 95% interval |
+|---|---|---|---|---|
+| **quals** (26 cards) | 0.365 | **0.731** | +0.365 | [+0.173, +0.558] |
+| author | 0.822 | 0.956 | +0.133 | [+0.033, +0.267] |
+| date, title, publication | | | 0 | [0, 0] |
+| cite score (mean of the five fields) | 0.756 | **0.856** | +0.100 | not computed |
+| cite score, each card's own | 0.768 | 0.858 | +0.090 | [+0.043, +0.140] |
 
-So the change to the gold gives the older arm nothing, and both arms can be compared on either gold.
+| Second set, 13 cards, new gold | Before | After | Difference | 95% interval |
+|---|---|---|---|---|
+| **quals** | 0.423 | **0.769** | +0.346 | [+0.077, +0.615] |
+| the other four fields | | | 0 | [0, 0] |
+| cite score | 0.862 | **0.931** | +0.069 | [+0.015, +0.123] |
+
+Quals are present on 11 of the second set's cards, against 8. The first author is right on 29 golden cards, against 25.
+Every integrity count is 0, nothing fell open, and no page a card wanted was missing.
+
+**The code's gain and the gold's, apart.** The older arm scores the same on both golds, so the code's gain is the one on
+the old gold:
+
+| Quals | Before, either gold | After, old gold | After, new gold | From the code | From the gold |
+|---|---|---|---|---|---|
+| Golden | 0.365 | 0.673 | 0.731 | +0.308 [+0.135, +0.500] | +0.058 |
+| Second set | 0.423 | 0.731 | 0.769 | +0.308 [+0.038, +0.577] | +0.038 |
+
+The rule passes on every one of these. The coach's ruling on ld-015 came with the recording's output, not before it. On the gold as
+it stood at the recording, the golden quals score is 0.692 and the rule passes too.
+
+**What got worse:** two cards lost a true word the model left out, and each falls from 1 to 0.5. pf-004 no longer says "Ambassador",
+which its author's printed name does. Case 08 gives the institution without "reporter".
+
+**What is still missed:** quals on 5 golden cards (ld-007, ld-009, pf-026, policy-003, policy-011) and 2 of the second set (03, 07).
+No page the source links to states them; ld-009 names no author.
+
+**Read the second set as the faults being fixed,** as before: its pages were picked for them, and the code was written while looking at both sets.
 
 ```sh
 uv run scripts/run_cite_eval.py --rule credentials --compare \

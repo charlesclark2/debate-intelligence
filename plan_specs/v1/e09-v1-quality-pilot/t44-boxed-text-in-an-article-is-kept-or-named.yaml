@@ -1,0 +1,128 @@
+# TASK v1-e09-t44-boxed-text-in-an-article-is-kept-or-named - Text inside an article is never dropped without a word: boxes, sidebars and epigraphs are kept or named
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Text inside an article is never dropped without a word: boxes, sidebars and epigraphs are kept or named"
+spec:
+  # Filed by the PM, 2026-12-23, from the same rule of the coach's as v1-e09-t43. P2: one card is
+  # known to have it, against seven of 19 for t43, and what to keep needs measuring first. But
+  # nobody can see it from the card, so it comes before v1-e09-t21 and before any student cuts in
+  # prod.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** A card cut on 2026-12-23 from an arXiv
+    paper on ar5iv went past a boxed story of about 2,000 characters and two epigraphs with no
+    mark. The selection did not do it: the card's manifest records no omission, so the text was
+    not in the snapshot, and neither the model nor the verifier could know. The likely cause is
+    the extractor. The PM ran trafilatura with today's settings on made-up pages: text in a
+    figure, an aside, a div of class sidebar, a table or an SVG was dropped and the paragraphs
+    around it joined with no sign, while a block quote and a plain framed div were kept.
+    `favor_recall` in place of `favor_precision`, both with `fast=True`, changed none of these.
+    The real page was not read, so the session first confirms the cause on it.
+    **What the proposal answers.** (1) Which of these a reader would call part of the article,
+    so that the rule covers them (a boxed story, a sidebar, an epigraph, a pull quote, a table,
+    a footnote, a caption), and which not (an advertisement, a related link, an embedded post,
+    navigation); the coach rules on this list. (2) How the first kind is kept in its place in
+    the text. (3) A check that does not trust the extractor: it compares the page's own readable
+    text, in order, with the snapshot between a card's first and last paragraph, and `cut` and
+    the web's card name any prose found there that the card lacks. (4) The same question for
+    PDFs, where a box can also land in the wrong place. (5) How often it happens: the stored
+    pages of the golden cards and of the team's cuts keep their raw bytes, so they can be
+    extracted again and compared, offline.
+    **Cards already cut.** The same comparison over the stored pages lists each card whose range
+    now holds text it did not. It is a list for the coach, by card and count of characters.
+    Nothing stored is changed: a new extraction is a new snapshot under a new extractor version,
+    and an older card still verifies against its own.
+    v1-e09-t21 follows this task and keeps the rest of its aim: recall, labels for headings,
+    captions and quotes, and navigation paragraphs.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.integrations
+      - debate_core.retrieval
+      - debate_core.evidence
+      - debate_core.application
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_cli.presenters
+      - packages/debate_cli/tests
+      - packages/debate_cli/README.md
+      - tests/fixtures
+      - tests/evals
+      - scripts
+      - tests/scripts
+      - docs/adr
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A live request by a test"
+      - "A stored snapshot changed in place, or a card cut from an older one that stops verifying"
+      - "An advertisement or a page's navigation put into a card"
+      - "A copyrighted page committed as a fixture; tests use made-up pages of the same shape"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal names the cause on the page where it was seen, counts the cards and
+        stored pages it touches, and the coach's list of what counts as the article is
+        recorded.
+    - id: ac2
+      description: >-
+        Each kind of text on the coach's list is in the snapshot in its place, and what is
+        not on it stays out, by tests on made-up pages shown failing first, under a new
+        extractor version.
+    - id: ac3
+      description: >-
+        A card whose passage goes past readable text the snapshot lacks says so when it is
+        cut, by a test shown failing first.
+    - id: ac4
+      description: >-
+        The golden cards' extraction-miss is no worse for any card, older cards still
+        verify, and the coach has the list of cards already cut that lack text.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The extractor keeps boxed and set-off text in its place, and a cut names any it still lacks.
+  goalRef:
+    name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+  graph:
+    nodes:
+      - id: boxed-text-in-an-article-is-kept-or-nam
+        kind: Task
+        name: Boxed text kept
+        description: >-
+          The extractor keeps boxed and set-off text in its place, and a cut names any it
+          still lacks.
+        estimatedEffort: 8h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Boxed text kept checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations, packages/debate_core/tests/evidence, -k, extract or paragraph]
+status:
+  phase: Pending

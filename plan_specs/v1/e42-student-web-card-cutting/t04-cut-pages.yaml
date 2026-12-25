@@ -88,6 +88,10 @@ spec:
     - kind: TaskRef
       name: v1-e09-t17-card-type-guidance-oracle-experiment
       relation: dependsOn
+    # PM amendment, 2026-12-23: no card a student cuts may leave text out of its middle.
+    - kind: TaskRef
+      name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-

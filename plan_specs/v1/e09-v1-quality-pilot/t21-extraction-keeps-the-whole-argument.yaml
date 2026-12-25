@@ -28,6 +28,8 @@ spec:
     captions and block quotes in the numbered snapshot so the prompt can say never to start or
     end a card on one, and drop navigation paragraphs by link density. Golden snapshots are re-
     derived under a new extractor version, and older snapshots still verify.
+    (PM amendment 2026-12-23.) v1-e09-t44 goes first. It keeps boxed and set-off text in its place
+    and adds a check for text the snapshot lacks, so this task starts from its extractor.
   priority: 2
   constraints:
     packages:
@@ -45,6 +47,10 @@ spec:
   context:
     - kind: TaskRef
       name: v1-e09-t15-card-eval-is-decision-grade-with-card-types
+      relation: dependsOn
+    # PM amendment, 2026-12-23.
+    - kind: TaskRef
+      name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

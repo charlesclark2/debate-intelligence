@@ -14,11 +14,12 @@
 
 **The recommendation:**
 
-* **Read the Bedrock quota for Sonnet 5.5 first.** If it is no longer 0, use Bedrock for both the coach's command line
-  (CLI) and web cutting. That needs no new key and no policy change.
-* **If it is still 0,** the CLI may use the Claude API key in prod, once a candidate passes the promotion gate. Web
-  cutting stays on Sonnet 4.6 on Bedrock.
-* **Nothing moves yet in either case.** No card candidate can pass the gate today, whichever provider is chosen.
+* **Bedrock is ruled out for now.** The operator read the account's quota on 2026-12-24: it is 0 for Sonnet 5.5 and
+  Sonnet 5.6 in all three regions ([the reading](#operator-follow-ups)).
+* **The coach's command line (CLI) may use the Claude API key in prod,** once a candidate passes the promotion gate.
+* **Web cutting stays on Sonnet 4.6 on Bedrock.**
+* **Nothing moves yet.** No card candidate can pass the gate today, whichever provider is chosen.
+* **If AWS grants the quota later, the choice is made again,** because Bedrock for both is the simplest result.
 
 **One possible gain needs no new provider.** card.markup 2.0.0 runs on Sonnet 4.6, which prod can already call. In dev's
 setup it raised underline F1 from 0.381 to 0.490. If it passes the gate, both the CLI and the web get it (question 6).
@@ -31,14 +32,15 @@ The Goal stays `InProgress`: ac2 and ac3 wait for the ruling.
 
 | # | For | Question | Recommendation |
 |---|---|---|---|
-| 1 | Coach | Which provider does the **CLI** use in prod for a card prompt on Sonnet 5.5? **A** Claude API key, **B** Claude Platform on AWS, **C** Bedrock, **D** none, stay on Sonnet 4.6 | **C if the quota reads above 0 in all three regions, otherwise A.** Prod stays on D until a candidate passes the gate |
-| 2 | Coach | Which provider does **web cutting** use? The same four | **C if the quota allows it, otherwise D.** Students' sentences then stay on Bedrock, where nothing is retained, and policy 1.25 stands as written |
-| 3 | PM | May the CLI and the web run different models? | **Yes, but only if question 1 comes out as A.** The web then gets its own routing file and its own prompt pins, merged before the CLI's route moves |
+| 1 | Coach | Which provider does the **CLI** use in prod for a card prompt on Sonnet 5.5? **A** Claude API key, **B** Claude Platform on AWS, **C** Bedrock, **D** none, stay on Sonnet 4.6 | **A,** since the quota for C reads 0. Prod stays on D until a candidate passes the gate. If the quota is granted before then, C |
+| 2 | Coach | Which provider does **web cutting** use? The same four | **D,** since the quota for C reads 0. Students' sentences then stay on Bedrock, where nothing is retained, and policy 1.25 stands as written |
+| 3 | PM | May the CLI and the web run different models? | **Yes, if questions 1 and 2 are ruled as recommended.** The web gets its own routing file and its own prompt pins, merged before the CLI's route moves |
 | 4 | Coach | If A: which key goes in `prod.env`? | **A second key, in its own Console workspace with its own spend limit.** Its limit equals prod's CLI budget: $100 a month today, $70 after `v1-e42-t09` |
 | 5 | Coach | If A: does the data-use policy change? | **Add one clarifying paragraph (version 1.26, drafted below).** The policy does not cover the coach's own article cuts, so A breaks no rule. The paragraph says so, and keeps disclosed and camp text on Bedrock |
 | 6 | PM | What is done about the underline rule? | **After v1.1.0, record prod's baseline on golden set version 2, then measure card.markup 2.0.0 with prod's own card.select 1.1.0,** both on Sonnet 4.6. About $2 a recording |
 | 7 | PM | Where is the decision recorded? | **A new ADR-0023,** with a pointer from ADR-0021 (7) and ADR-0005. The CLI's provider is outside ADR-0021's subject |
 | 8 | PM | When are the build tasks filed? | **File them with the ruling, as `Blocked` until a candidate passes the gate.** A key in prod that no route uses is only a risk |
+| 9 | Coach | Does the operator ask AWS again for the Sonnet 5.5 quota? | **Yes, once, for all three regions.** AWS declined on 2026-11-04 and asked for a new request through Service Quotas after the next billing cycle. The task that held that step (`v1-e41-t20`) is cancelled, and the repository records no later request |
 
 ### What runs today, and what Friday's promotion changes
 
@@ -65,7 +67,7 @@ Read from `origin/dev` `c026af0` and `origin/main` `8803d27` on 2026-12-24.
 |---|---|---|---|---|
 | **CLI would run on** | Sonnet 5.5 for select, 4.6 for markup | The same | The same | 4.6 for both, as now |
 | **Web would run on** | The same, if its policy, key and code change too | The same, if its policy, grant and code change too | The same | 4.6 for both, as now |
-| **What blocks it** | `prod.env` refuses the key by name | The AWS Marketplace subscription, refused on 2026-12-11 | The account's quota: last read as 0 on 2026-11-04 | Nothing |
+| **What blocks it** | `prod.env` refuses the key by name | The AWS Marketplace subscription, refused on 2026-12-11 | The account's quota: 0 in all three regions on 2026-12-24 | Nothing |
 | **Who handles the text** | Anthropic | Anthropic, "the data processor for inference inputs and outputs" | AWS | AWS |
 | **Kept by the provider** | Up to 30 days by default; none by arrangement with Anthropic's sales team | The same policy as the Claude API | Nothing: the account's mode is `none` | Nothing |
 | **Policy change, CLI** | None needed; a clarifying paragraph advised | The same | None | None |
@@ -129,6 +131,7 @@ For the web, the cheaper input price also means longer articles fit under $0.75:
 
 * **It is the simplest result,** because the CLI and the web stay together under today's policy.
 * **It needs the most setup before recording:**
+  * AWS must grant the quota;
   * the grant must read prompt routes (`v1-e41-t35`);
   * the **cut worker's own role has the same gap**, and no task covers it (`worker_role.tf` reads class routes only);
   * the budget alarm must list Sonnet 5.5;
@@ -231,7 +234,7 @@ Outlines only. The full text is written after the ruling (ac3).
 | Ruling | Tasks |
 |---|---|
 | A for the CLI, D for the web | 1. The web's own routing file, pins and gate check. 2. The Claude key allowed in `prod.env`, and a test that only card prompts may leave Bedrock. 3. The promotion of the passing candidate |
-| C for both | 1. The operator's first call on Sonnet 5.5. 2. `v1-e41-t35`, then the same for the cut worker's role. 3. Sonnet 5.5 in the budget alarm's list. 4. Candidates recorded on Bedrock. 5. The promotion |
+| C for both, if the quota is granted | 1. The operator's first call on Sonnet 5.5. 2. `v1-e41-t35`, then the same for the cut worker's role. 3. Sonnet 5.5 in the budget alarm's list. 4. Candidates recorded on Bedrock. 5. The promotion |
 | B, for either | `v1-e05-t24`, then its prod half, and a home for the workspace id. For the web, also the worker's change and policy draft 2 |
 | Question 6 | 1. Prod's baseline on version 2, promoted by itself, with the PM's floors. 2. card.select 1.1.0 with card.markup 2.0.0 on Sonnet 4.6, measured and, if it passes, promoted |
 
@@ -275,8 +278,8 @@ Outlines only. The full text is written after the ruling (ac3).
 
 None. Two of the spec's facts are fuller than it states:
 
-* **The quota of 0 is an old reading.** The routing file's is from 2026-10-27, and the last one on record is from
-  2026-11-04.
+* **The quota of 0 was an old reading.** The routing file's is from 2026-10-27, and the last one on record was from
+  2026-11-04. The operator read it again on 2026-12-24, and it is still 0.
 * **"Never matches a Bedrock route" is right, but it does not hold for option B.** A Claude API report does match a Claude
   Platform on AWS route.
 
@@ -292,9 +295,18 @@ None. Two of the spec's facts are fuller than it states:
 
 ## Operator follow-ups
 
-Both only read. Sign in first with `aws sso login --sso-session debate`.
+Both were run by the operator on 2026-12-24. They only read.
 
-**1. The Bedrock quota for Claude Sonnet. It decides questions 1 and 2.**
+**1. The Bedrock quota for Claude Sonnet. Done: Sonnet 5.5 is 0 in all three regions, so C is ruled out for now.**
+
+Cross-region tokens a minute, the same in us-east-1, us-east-2 and us-west-2:
+
+| Model | Quota |
+|---|---|
+| Claude Sonnet 5, 5.5 and 5.6 | 0 |
+| Claude Sonnet 4.6 | 6,000,000 |
+| Claude Sonnet 4.5 V1 | 5,000,000 |
+| Claude Sonnet 4.5 V1, 1M context | 1,000,000 |
 
 **Operator command** (expected runtime ~1 min)
 Where: your Mac, anywhere
@@ -307,7 +319,9 @@ Success looks like three region headings, each followed by a line for `Claude So
 each ending in a number. The Sonnet 5.5 numbers are the answer: `0.0` in any region rules out C for now. No Sonnet 5.5 line
 means the reading failed, not that the quota is 0.
 
-**2. The Marketplace support case. Needed only if B is wanted.**
+**2. The Marketplace support case. Not read: the command answered `SubscriptionRequiredException`,** so the account's
+support plan does not allow it. The case's status can be read in the Support Center console, and is needed only if B is
+wanted.
 
 **Operator command** (expected runtime ~1 min)
 Where: your Mac, anywhere

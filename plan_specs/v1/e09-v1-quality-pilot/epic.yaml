@@ -1165,5 +1165,45 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t50-prods-settings-file-allows-the-claude-key
+    - id: t51
+      kind: Task
+      name: 'The kritik guidance is tested on new kritik cards that it was not drafted from'
+      description: >-
+        New kritik cards the coach cut test card.select 1.5.0 against 1.4.0 under a rule
+        fixed first, and dev moves only on a gain.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from.yaml
+        goalRef: v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from
+      dependsOn:
+      - t24
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from
+    - id: t52
+      kind: Task
+      name: 'An author''s credentials are looked for by name when no linked page states them'
+      description: >-
+        When no linked page states an author's credentials, a ruled search looks for them
+        and gives none unless the person is certain.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t52-credentials-found-by-a-search-for-the-author.yaml
+        goalRef: v1-e09-t52-credentials-found-by-a-search-for-the-author
+      dependsOn:
+      - t42
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t52-credentials-found-by-a-search-for-the-author reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t52-credentials-found-by-a-search-for-the-author
 status:
   phase: Pending

@@ -1288,3 +1288,21 @@ image, both after the promotion, and ac3's round follows the first weekly run th
 26% slower than the estimates here, so the size and date at which the wait crosses 8 s are taken from that round. As a rough
 figure from one round, a wait that much slower with format 5 too would be about 6.6 s today and would cross 8 s at
 about 2.1 GB, near early March, not in June.
+
+### PM record, 2026-12-25: format 5 on dev, steps 1 and 2 are done
+
+Not a review; nothing above is changed. From the operator's output of that day.
+
+| Step of [Moving the index to format 5](../runbooks/evidence-search.md#moving-the-index-to-format-5) | Result |
+|---|---|
+| Before step 1: 10,240 MB of storage | Met. The deploy block stops unless the function reads `10240`, and it went on; the figure itself was not pasted |
+| Before step 1: format 4's round | GO, in the record above |
+| 1: the deploy | PASS. `7d419977`, `debate-dev-tub@sha256:ff7a1e9e284f15927a0bc1da6af5e9768a6807c8d4e1407c8cf19ae2b7380b69`, `{"status":"ok"}` through CloudFront |
+| 1: sign in, search, open a card | PASS. The operator signed in, searched and opened a card after the deploy |
+| 2: the cloud run's image | PASS. `v1.2.0-dev.7`, also `7d419977`, applied ([the runbook's record](../runbooks/caselist-cloud-run.md#a-new-image-later)) |
+| 2: the first run that publishes format 5 | Wednesday 2026-12-30's |
+| 3: the round for ac3 | Not done |
+
+The function and the image are one commit, so both are at format 5 and at one parser version; the runbook's format
+check was left out for that reason. The Mac's everyday `debate-research` is `v1.2.0-dev.7` too, installed after the
+function's deploy. The published index is still format 4. The Goal stays `InProgress` for ac3.

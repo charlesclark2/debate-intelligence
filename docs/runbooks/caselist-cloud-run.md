@@ -793,7 +793,13 @@ only, registering revision 12 (32 GB); the schedule stayed on 11 for Wednesday 2
 `v1.1.0-dev.380` (`2026.11.03-docx-9`, carrying `v1-e30-t33` and `v1-e32-t54`) was pushed, registering
 revision 14, and the apply put the schedule and the login on it. Its plan also carried `v1-e40-t42`'s
 retry and alarm and `v1-e32-t54`'s grant, so the check printed `PLAN STOP` and the PM read every changed
-field before the apply; a plan after it read `No changes`. The dry run's build took 30.7 s.
+field before the apply; a plan after it read `No changes`. The dry run's build took 30.7 s. On 2026-12-25
+`v1.2.0-dev.7` (commit `7d419977`, `2026.11.03-docx-9`, the first image that writes index format 5) was pushed,
+registering revision 20. Its digest is `sha256:12e5801c6a3b96a0eaeededf9d24557aeb2df68fde57f863d5c39605ca8e1659`.
+The plan read `2 to add, 4 to change, 2 to destroy` and `PLAN OK`, and the apply, with the same counts, put the
+schedule on revision 21. The read-back showed it `ENABLED`, with the command
+`["--json","caselist","pull","--scheduled"]`. The format check below was left out, because dev's function had been
+deployed from the same commit just before.
 
 **The search index's format: dev's function first** (`v1-e39-t16`, `v1-e39-t33`, `v1-e39-t35`). The run's index stage builds
 dev's search index in the format its image writes, and dev's pilot function refuses an index of a

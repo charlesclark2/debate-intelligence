@@ -527,3 +527,24 @@ Added by the PM. Nothing above is changed, and this section is not a review. `v1
 that 4b cuts may leave text out of its middle, which NSDA and WDCA rules do not allow, and `v1.1.0`'s own `verify`
 does not warn of it. Block 4 shows that prod's route works. Do not put its card in a file or read it in a
 round; cut cards to use with the dev build that has `v1-e09-t43`.
+
+## PM record (2026-12-25): prod's first cut passed, and the task is Succeeded
+
+Added by the PM from the operator's output. Nothing above is changed, and this section is not a review. Both
+blocks are the ones in the PM correction of 2026-12-23, run on 2026-12-25 (Chicago time).
+
+| Block | Result | Record |
+|---|---|---|
+| 4a: the stable build carries the move | PASS | `v1.1.0 stable prod`; the routing file is the build's own `model_routing.prod.yaml`, with `anthropic.claude-sonnet-4-6`, `max_tokens: 16384` and `timeout_seconds: 600` |
+| 4b: prod's first cut | PASS | `exit 0`, `code None`, `VERIFIED` with no reason; `card.select` and `card.markup` both on `anthropic.claude-sonnet-4-6` at 16,384 |
+
+`card.markup`'s first answer failed validation and was repaired once, as in dev's cut. `usage` counted 3 calls,
+9,671 input and 1,827 output tokens, and an estimated $0.0564, against $10 a day and $100 a month. The golden
+corpus averaged $0.0554 a card.
+
+| Criterion | Was | Now |
+|---|---|---|
+| ac3: dev's and prod's plans, and one real cut | dev PASS (2026-12-14), prod's plan PASS (2026-12-18), prod's cut not run | PASS |
+
+ac1 and ac2 passed before the merge, so all three criteria are met. The Goal is Succeeded. The card itself stays
+a check and not a card to use, for the reason in the note above.

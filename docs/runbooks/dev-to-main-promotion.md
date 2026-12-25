@@ -448,4 +448,5 @@ Moved up from 2026-12-25 on the coach's word. Dates are Chicago time.
 | The next version | 2026-12-24 | #1112: `dev` builds are `v1.2.0-dev.N` from here. |
 | The release check | 2026-12-24 | PASS on all eight lines, at `f325570`. |
 | The stable tag | 2026-12-24 | PASS. `v1.1.0` on `f325570`, published by run 51716050073 ([v1-e09-t06's record](../session-reports/v1-e09-t06-packaging-release.md#pm-record-2026-12-25-v110-is-tagged-published-and-installed)). |
-| The prod halves | | |
+| `v1-e09-t08` block 4, prod's first cut on the stable build | 2026-12-25 | PASS. `VERIFIED`, both card prompts on Sonnet 4.6, $0.0564 ([the record](../session-reports/v1-e09-t08-card-selection-routes-to-sonnet-4-6.md#pm-record-2026-12-25-prods-first-cut-passed-and-the-task-is-succeeded)). |
+| The other prod halves | | |

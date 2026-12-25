@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t44-boxed-text-in-an-article-is-kept-or-named` |
-| Session status | PARTIAL: a proposal, waiting for Charlie's answers and the PM's ruling |
+| Session status | PARTIAL: a proposal, answered by Charlie on 2026-12-25, waiting for the PM's ruling |
 
 ## Summary
 
@@ -21,7 +21,8 @@
   other stories.
 * **What I would build:** keep today's extractor and put back what it dropped, in its place, for the kinds the coach
   counts as the article. A separate check then compares each new card with the page itself and names what is still missing.
-* **What is needed now:** Charlie's [ten answers](#questions-for-charlie), then the PM's [six rulings](#questions-for-the-pm).
+* **What is needed now:** the PM's [six rulings](#questions-for-the-pm). Charlie has [answered](#what-counts-as-the-article-charlies-answers)
+  what counts as the article.
 
 ## The cause on the page where it was seen
 
@@ -83,12 +84,13 @@ and footnotes on 6. These are upper bounds: about 18 of 100 pieces I sampled wer
 **Not counted:** pages whose text comes from a picture, an embedded frame or a script, because the stored bytes do not have
 it. The Mac's prod store has one page and one card, not checked. Cards cut elsewhere are not on this Mac.
 
-## Questions for Charlie
+## What counts as the article: Charlie's answers
 
-Your rule stays: nothing between a card's first and last words may be left out. These settle what counts as the article.
-"Yes" means it is kept in the card, in its place. "No" means it is treated like an ad.
+**Answered by Charlie, 2026-12-25: "All as recommended."** The rule stays: nothing between a card's first and last words may
+be left out. These answers settle what counts as the article. "Yes" means it is kept in the card, in its place. "No" means it
+is treated like an ad.
 
-| | Does this count as part of the article? | I recommend | Cards today |
+| | Does this count as part of the article? | Charlie's answer | Cards today |
 |---|---|---|---|
 | 1 | A **boxed story** | Yes | 1 |
 | 2 | A **sidebar** that stands between the article's paragraphs | Yes | 0 |
@@ -99,18 +101,18 @@ Your rule stays: nothing between a card's first and last words may be left out. 
 | 7 | A **footnote** | No | 0 web cards, 7 PDF cards |
 | 8 | A **caption**, of a photo or a chart | No: it belongs to a picture the card cannot show | 14 |
 | 9 | A **section heading** | Yes | 6 |
-| 10 | A **social media post** shown in the article | Yes: two of your cards already have the text of one | 1, and those 2 |
+| 10 | A **social media post** shown in the article | Yes: two cards already have the text of one | 1, and those 2 |
 
-* **On 7:** in a PDF, footnotes are in the text today, sometimes in the middle of a sentence. A "no" means they should come
+* **On 7:** in a PDF, footnotes are in the text today, sometimes in the middle of a sentence. The "no" means they should come
   out, which is a separate piece of work ([PDFs](#4-pdfs)).
-* **Not asked:** headings, posts and lists were not in the PM's list; I added the first two because your cards lack them.
+* **Not asked:** headings, posts and lists were not in the PM's list; I added the first two because cards already cut lack them.
   List items and ordinary paragraphs are the article, and losing them is a bug.
 
 ## The proposal: the spec's five questions
 
 ### 1. What counts as the article
 
-Charlie's ten answers. Always out: ads, newsletter forms, related links ("Read:", "Watch:"), navigation, bylines, tags,
+[Charlie's ten answers](#what-counts-as-the-article-charlies-answers). Always out: ads, newsletter forms, related links ("Read:", "Watch:"), navigation, bylines, tags,
 share buttons. An article's keyword line is out too.
 
 ### 2. How it is kept in its place
@@ -167,7 +169,7 @@ first and last words. It uses none of the extractor's decisions about what to dr
   is real, because the text follows the order the file draws it in, but I have no example.
 * **A limit:** this Mac has no second PDF reader, so words pypdf itself cannot read would not show.
 
-I propose no PDF change here. If Charlie says "no" to question 7, taking footnotes out is its own task.
+I propose no PDF change here. Charlie ruled footnotes out (answer 7), so taking them out of PDFs should be its own task.
 
 ### 5. How often
 
@@ -182,7 +184,7 @@ A script, `scripts/list_cards_missing_text.py`, runs the same check over every s
 * **It is written outside the repository,** under `~/.debate-intelligence`, since it holds tags. The report gives only counts.
 * **Nothing stored changes.** An old card keeps its text, its snapshot and its status. To fix one, the coach cuts it again.
 
-With my recommended answers the list would have 11 cards today. The ar5iv card lacks 2,660 characters; the others lack
+With Charlie's answers the list would have 11 cards today. The ar5iv card lacks 2,660 characters; the others lack
 from 35 to 310 each.
 
 ## Files shared with `v1-e09-t42`
@@ -215,7 +217,8 @@ That task is being built now, and these files already have changes in its worktr
 5. **Add a measure to ac4?** Extraction miss is already 0 on every golden card by construction, so it can only show harm. I
    recommend also requiring that, on the 126 dev cards, nothing the coach counts is missing without being named, and that no ad
    is put in.
-6. **If the coach rules footnotes out, is removing them from PDFs a new task?** I recommend yes.
+6. **Is removing footnotes from PDFs a new task,** now that Charlie has ruled them out? I recommend yes. Until it is done, a
+   PDF card can still hold one.
 
 ## Plan nodes
 
@@ -227,7 +230,7 @@ That task is being built now, and these files already have changes in its worktr
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1: the cause, the counts, and the coach's list recorded | NOT RUN | The cause and counts are above. The coach's list waits for his answers |
+| ac1: the cause, the counts, and the coach's list recorded | PASS | [The cause](#the-cause-on-the-page-where-it-was-seen), [the counts](#how-often-it-happens) and [the coach's list](#what-counts-as-the-article-charlies-answers), answered 2026-12-25 |
 | ac2: each kind on the list is kept in its place | NOT RUN | No code before the ruling |
 | ac3: a card that passes over missing text says so | NOT RUN | No code before the ruling |
 | ac4: extraction miss no worse, old cards verify, the coach has his list | NOT RUN | Needs the build |

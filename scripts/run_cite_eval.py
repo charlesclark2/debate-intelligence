@@ -119,6 +119,7 @@ from tests.evals.cites.second_set import (  # noqa: E402
 from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, CiteChooser  # noqa: E402
 from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
 from debate_core.application.structured_output import StructuredOutputGuard  # noqa: E402
+from debate_core.integrations.cite_pages import FileCitePages  # noqa: E402
 from debate_core.integrations.crossref_doi import FileDoiCache  # noqa: E402
 from debate_core.integrations.models.errors import UnknownPromptError  # noqa: E402
 from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
@@ -280,7 +281,8 @@ def _cite_second_set(
     outside_checkout(arguments.detail, "detail")
     outside_checkout(arguments.reports, "reports")
     doi_metadata = CachedDoiMetadata(FileDoiCache(arguments.crossref_cache.expanduser()))
-    make_service = citation_service(doi_metadata, PageMetadata(), chooser)
+    pages = FileCitePages(second.folder / "pages")
+    make_service = citation_service(doi_metadata, PageMetadata(), chooser, pages)
     return asyncio.run(
         cite_groups(
             second.groups,

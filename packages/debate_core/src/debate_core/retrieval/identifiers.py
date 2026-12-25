@@ -27,6 +27,11 @@ yields its arXiv id as well.
 `MED` URL, or after a `PMID` label (`PMID: N`, `PMID N`, `pmid:N`). A PMCID (`PMC7092803`) is a
 different identifier and is not taken. Normalized to digits with no leading zeros.
 
+**A link to an arXiv paper** (`v1-e09-t41`). :func:`arxiv_link` reads one URL whole, host and path, and
+says which paper and version it opens: `/abs/`, `/pdf/`, `/html/` or `/format/` on arxiv.org or a host
+under it, and the same pages on ar5iv. A page that only mentions a paper, or a host that only looks like
+arXiv's, is not one. The paper's abstract page is :attr:`ArxivLink.abstract_url`.
+
 Each kind is returned in order of first appearance, once each. Which of several is the article's
 own is the caller's decision: `as_article_identifiers` takes the first of each, which is right
 for the article's URL and its own metadata and not for a reference list.
@@ -36,11 +41,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 from debate_core.domain.article import ArticleIdentifiers
 
-__all__ = ["ScholarlyIdentifiers", "detect_identifiers"]
+__all__ = ["ArxivLink", "ScholarlyIdentifiers", "arxiv_link", "detect_identifiers"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +133,50 @@ def _arxiv_ids(text: str, dois: list[tuple[int, str]]) -> list[tuple[int, str]]:
         if doi.startswith(_ARXIV_DOI_PREFIX) and in_doi:
             found.append((position, in_doi["new"]))
     return found
+
+
+@dataclass(frozen=True, slots=True)
+class ArxivLink:
+    """The arXiv paper a URL opens, and the version when the URL names one."""
+
+    arxiv_id: str
+    version: int | None = None
+    is_abstract_page: bool = False
+    """Whether the URL opens the abstract page itself; ar5iv's `/abs/` opens a copy of the paper."""
+
+    @property
+    def versioned_id(self) -> str:
+        return self.arxiv_id if self.version is None else f"{self.arxiv_id}v{self.version}"
+
+    @property
+    def abstract_url(self) -> str:
+        return f"https://arxiv.org/abs/{self.versioned_id}"
+
+
+_ARXIV_PATH = re.compile(
+    rf"/(?P<page>abs|pdf|html|format)/(?:{_ARXIV_NEW}|{_ARXIV_OLD})(?:v(?P<version>[1-9]\d*))?(?:\.pdf)?/?",
+    re.IGNORECASE,
+)
+_AR5IV_HOST = "ar5iv.org"
+
+
+def arxiv_link(url: str) -> ArxivLink | None:
+    """The paper `url` opens on arXiv or ar5iv; None for any other page (`v1-e09-t41`)."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").rstrip(".")
+    if parts.scheme not in ("http", "https") or not (
+        host in ("arxiv.org", _AR5IV_HOST) or host.endswith((".arxiv.org", f".{_AR5IV_HOST}"))
+    ):
+        return None
+    match = _ARXIV_PATH.fullmatch(unquote(parts.path))
+    if match is None:
+        return None
+    arxiv_id = match["new"] or f"{match['archive'].lower()}/{match['number']}"
+    return ArxivLink(
+        arxiv_id,
+        int(match["version"]) if match["version"] else None,
+        is_abstract_page=match["page"].lower() == "abs" and "ar5iv" not in host,
+    )
 
 
 # ---------------------------------------------------------------------------------------------

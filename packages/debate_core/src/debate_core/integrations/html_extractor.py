@@ -455,11 +455,11 @@ _REFERENCE_LISTS: Final = frozenset(
 
 def _drop_reference_lists(tree: HtmlElement) -> None:
     for element in list(tree.iter()):
-        if not isinstance(element.tag, str) or element.getparent() is None:
+        if _tag(element) is None or element.getparent() is None:
             continue
         names = f"{element.get('class') or ''} {element.get('id') or ''}".lower().split()
         if _REFERENCE_LISTS.intersection(names):
-            element.drop_tree()
+            cast(Any, element).drop_tree()  # lxml.html's own method, which keeps the text after it
 
 
 _HTMLDATE_FORMAT: Final = "%Y-%m-%d"

@@ -355,6 +355,7 @@ if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see 
     from debate_core.integrations.discovery.feed_config import FeedConfig
     from debate_core.integrations.discovery.registry import ProviderRegistry
     from debate_core.integrations.docx_parser import DebateDocxParser
+    from debate_core.integrations.http_fetcher import HttpArticleFetcher
     from debate_core.integrations.local import SqliteDatabase
     from debate_core.integrations.models.errors import MissingFixtureError
     from debate_core.integrations.models.model_mode import ModelMode
@@ -1793,10 +1794,27 @@ class ServiceContainer:
         """
         return self.singleton("article_fetch", self._build_article_fetch)
 
-    def _build_article_fetch(self) -> ArticleFetch:
+    def _article_fetcher(self) -> HttpArticleFetcher:
+        """The one fetcher a run asks sites with: for its article, and for the page that states the
+        article's cite (`v1-e09-t41`), so both keep one host's pace and one copy of its robots.txt.
+        :meth:`article_fetch` closes it, so a command cites while that is open."""
+        return self.singleton("article_fetcher", self._build_article_fetcher)
+
+    def _build_article_fetcher(self) -> HttpArticleFetcher:
         from debate_cli import package_version
-        from debate_core.integrations.html_extractor import TrafilaturaExtractor
         from debate_core.integrations.http_fetcher import HttpArticleFetcher
+
+        return HttpArticleFetcher(
+            self.settings.http,
+            version=package_version(),
+            clock=_PortClock(self.clock()),
+            # A test's replay transport, or None: the network. `Any`, because this module may not name
+            # httpx, even for the type checker (the import contracts in the workspace root).
+            transport=cast(Any, self._instances.get("article_fetch_transport")),
+        )
+
+    def _build_article_fetch(self) -> ArticleFetch:
+        from debate_core.integrations.html_extractor import TrafilaturaExtractor
         from debate_core.integrations.local import FsSnapshotStore, SqliteArticleRepository
         from debate_core.integrations.pdf_extractor import PdfExtractor
 
@@ -1807,14 +1825,7 @@ class ServiceContainer:
         snapshots = SnapshotService(
             blobs=FsSnapshotStore(settings.storage.data_dir), clock=clock, id_generator=ids
         )
-        fetcher = HttpArticleFetcher(
-            settings.http,
-            version=package_version(),
-            clock=clock,
-            # A test's replay transport, or None: the network. `Any`, because this module may not name
-            # httpx, even for the type checker (the import contracts in the workspace root).
-            transport=cast(Any, self._instances.get("article_fetch_transport")),
-        )
+        fetcher = self._article_fetcher()
         extractor = ContentTypeDispatcher(
             html=TrafilaturaExtractor(
                 minimum_characters=limits.html_fallback_minimum_characters, max_bytes=limits.html_max_bytes
@@ -1843,7 +1854,8 @@ class ServiceContainer:
         CardService gets :class:`~debate_core.application.card_selection.CardSelector` over the
         structured-output guard, the prompt registry and :meth:`card_model_router`; CitationService with
         :func:`~debate_core.integrations.crossref_doi.crossref_doi_client` over a
-        :class:`~debate_core.integrations.crossref_doi.FileDoiCache` in `<data dir>/crossref/`; the
+        :class:`~debate_core.integrations.crossref_doi.FileDoiCache` in `<data dir>/crossref/`, and an
+        arXiv paper's abstract page through :meth:`_article_fetcher` and `<data dir>/cite-pages/`; the
         evidence verifier; and the SQLite file and blob store under `storage.data_dir`, the ones `fetch`
         stores snapshots in and `verify` reads. ExportService renders with
         :func:`~debate_core.evidence.docx_renderer.render_cards_docx`.
@@ -1864,6 +1876,7 @@ class ServiceContainer:
     def _build_card_cutting(self) -> CardCutting:
         from debate_cli import package_version
         from debate_core.evidence.docx_renderer import render_cards_docx
+        from debate_core.integrations.cite_pages import CITE_PAGES_DIRECTORY, FileCitePages
         from debate_core.integrations.crossref_doi import (
             CROSSREF_CACHE_DIRECTORY,
             FileDoiCache,
@@ -1911,6 +1924,9 @@ class ServiceContainer:
                 doi_metadata=doi_client,
                 page_metadata=PageMetadata(),
                 chooser=_cite_chooser(settings, registry, guard),
+                cite_pages=FileCitePages(
+                    settings.storage.data_dir / CITE_PAGES_DIRECTORY, fetcher=self._article_fetcher()
+                ),
             ),
             verifier=EvidenceVerifier(articles=articles, snapshots=snapshots, clock=clock),
             cards=SqliteCardRepository(self.database),

@@ -101,6 +101,7 @@ __all__ = [
     "combine_candidates",
     "harvest_page",
     "harvest_url",
+    "page_meta",
     "page_text",
     "parse_stated_date",
 ]
@@ -375,6 +376,13 @@ def page_text(raw: bytes, *, content_type: str | None) -> PageText | None:
     )
 
 
+def page_meta(raw: bytes, *, content_type: str | None) -> dict[str, list[str]]:
+    """Every meta tag's contents by its lower-cased name, in page order; none for a document that is not
+    HTML, or that does not decode."""
+    markup = _decode(raw, content_type) if _is_html(raw, content_type) else None
+    return {} if markup is None else _Page(markup, "").meta
+
+
 def _outermost_texts(root: _Element, tokens: frozenset[str]) -> tuple[str, ...]:
     """The text of each element carrying one of `tokens` that is not inside another, in page order."""
     found: list[str] = []
@@ -629,7 +637,7 @@ class _Page:
         builder.close()
         self._elements = list(builder.root.iter())
         self._url = retrieved_url
-        self._meta = self._read_meta()
+        self.meta = self._read_meta()
 
     def _read_meta(self) -> dict[str, list[str]]:
         meta: dict[str, list[str]] = {}
@@ -642,7 +650,7 @@ class _Page:
         return meta
 
     def _first_meta(self, key: str) -> str | None:
-        values = self._meta.get(key)
+        values = self.meta.get(key)
         return values[0] if values else None
 
     # JSON-LD ------------------------------------------------------------------------------------
@@ -684,7 +692,7 @@ class _Page:
             if (
                 names := tuple(
                     name
-                    for value in self._meta.get(key, [])
+                    for value in self.meta.get(key, [])
                     for part in value.split(";")
                     if (name := _as_name(part))
                 )
@@ -696,7 +704,7 @@ class _Page:
             publication=_texts(_META_TAG, *map(self._first_meta, _META_PUBLICATION)),
             published_at=_dates(_META_TAG, *map(self._first_meta, _META_DATE)),
             canonical_url=self._urls(_META_TAG, self._canonical_link(), *map(self._first_meta, _META_URL)),
-            dois=_dois(*(self._meta.get(key, []) for key in _META_DOI)),
+            dois=_dois(*(self.meta.get(key, []) for key in _META_DOI)),
         )
 
     def author_tag(self) -> tuple[Harvested[tuple[str, ...]], ...]:

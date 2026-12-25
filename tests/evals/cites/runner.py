@@ -32,6 +32,7 @@ from tests.evals.cites.metrics import CardScores, score_card
 from debate_core.application.citation_service import CitationResolution, CitationService
 from debate_core.application.cite_choice import CiteChooser
 from debate_core.application.errors import ProviderUnavailable
+from debate_core.application.ports.cite_pages import CitePages
 from debate_core.application.ports.doi_metadata import DoiMetadataSource, DoiWork
 from debate_core.application.ports.page_metadata import PageMetadataReader
 from debate_core.application.ports.persistence import ArticleRepository
@@ -80,10 +81,12 @@ def citation_service(
     doi_metadata: DoiMetadataSource | None,
     page_metadata: PageMetadataReader | None = None,
     chooser: CiteChooser | None = None,
+    cite_pages: CitePages | None = None,
 ) -> ServiceFactory:
     """The citation service as the container builds it: `doi_metadata` for Crossref, `page_metadata`
     for what a page's bytes state beyond its markup (htmldate, a PDF's metadata), and `chooser` for
-    `cite.choose`, as dev's `models.cite_choose_version` wires it."""
+    `cite.choose`, as dev's `models.cite_choose_version` wires it. `cite_pages` holds the saved pages that
+    state a source's cite (an arXiv paper's abstract page); the eval gives them no fetcher."""
 
     def make(articles: ArticleRepository, snapshot_service: SnapshotService) -> CitationService:
         return CitationService(
@@ -93,6 +96,7 @@ def citation_service(
             doi_metadata=doi_metadata,
             page_metadata=page_metadata,
             chooser=chooser,
+            cite_pages=cite_pages,
         )
 
     return make

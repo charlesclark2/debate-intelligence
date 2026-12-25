@@ -22,6 +22,15 @@ optional and dev-only: a model's choice among the harvested values (below, `v1-e
    and the cite is resolved from the page: a Crossref outage never fails a cite. The outcome is on the
    :class:`CitationResolution` (:class:`CrossrefOutcome`).
 
+3. **An arXiv paper's abstract page** (`v1-e09-t41`). arXiv's HTML and PDF copies, and ar5iv's, state no
+   author or date a rule can trust, so for a link that opens a paper there the authors, title, publication
+   and date are the abstract page's (:mod:`debate_core.retrieval.arxiv_abstract`) in place of the page's
+   own, and no DOI is looked up: the card quotes the copy on arXiv, not a journal's. A snapshot of the
+   abstract page is read as it is. For any other copy the page comes through
+   :class:`~debate_core.application.ports.cite_pages.CitePages`, saved copy first; a service built with
+   none reads none. An abstract page that cannot be read leaves the cite as the source states it, and
+   :attr:`CitationResolution.page_warning` says why. Citing a stored card again never requests the page.
+
 ## Which value wins, and what verifies it
 
 Per field, the candidate from the highest source in :data:`SOURCE_PRECEDENCE` wins: Crossref, then
@@ -125,6 +134,7 @@ from typing import Any, Final
 from debate_core.application.cite_choice import ChoiceOutcome, CiteChooser, cite_offer
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.card_edit_log import CardEditLog
+from debate_core.application.ports.cite_pages import CitePages, CitePageUnavailable
 from debate_core.application.ports.doi_metadata import DoiMetadataSource, DoiWork
 from debate_core.application.ports.page_metadata import PageMetadataReader
 from debate_core.application.ports.persistence import ArticleRepository
@@ -134,6 +144,7 @@ from debate_core.domain.citation import CITATION_FIELD_NAMES
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.edits import EditKind
+from debate_core.retrieval.arxiv_abstract import read_arxiv_abstract
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.citation_harvest import (
     CitationCandidates,
@@ -145,6 +156,7 @@ from debate_core.retrieval.citation_harvest import (
     parse_stated_date,
 )
 from debate_core.retrieval.cite_regions import cite_regions
+from debate_core.retrieval.identifiers import ArxivLink, arxiv_link
 
 __all__ = [
     "CITATION_FIELD_NAMES",
@@ -225,6 +237,9 @@ class CitationResolution:
     """The error code the choice fell open on, when it did."""
     choice_model: GeneratedArtifactMetadata | None = None
     """The call that chose, when one did."""
+    page_warning: str | None = None
+    """Why the page that states this source's cite could not be read, so the cite is what the source itself
+    states (`v1-e09-t41`); None when it was read, or no such page exists."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -489,7 +504,9 @@ class CitationService:
         doi_metadata: DoiMetadataSource | None = None,
         page_metadata: PageMetadataReader | None = None,
         chooser: CiteChooser | None = None,
+        cite_pages: CitePages | None = None,
     ) -> None:
+        self._cite_pages = cite_pages
         self._page_metadata = page_metadata
         self._chooser = chooser
         self._articles = articles
@@ -497,9 +514,12 @@ class CitationService:
         self._edit_log = edit_log
         self._doi_metadata = doi_metadata
 
-    async def resolve(self, article: Article, source: LoadedSnapshot) -> CitationResolution:
+    async def resolve(
+        self, article: Article, source: LoadedSnapshot, *, may_fetch: bool = True
+    ) -> CitationResolution:
         """The cite for a card cut from `source`, a checked load of one of `article`'s snapshots.
 
+        With `may_fetch` false, a page that states the source's cite is read only from its saved copy.
         Raises :class:`ValueError` when `source` is a snapshot of another article. A failed DOI
         lookup does not raise: it is logged, and the resolution says so.
         """
@@ -510,6 +530,8 @@ class CitationService:
                 f"not {article.article_id}"
             )
         mode = snapshot.provenance_mode
+        page_warning: str | None = None
+        dois = tuple(filter(None, [article.identifiers.doi]))
         if mode is ProvenanceMode.PUBLISHER_RETRIEVED:
             candidates = harvest_page(
                 source.raw_bytes, content_type=snapshot.content_type, retrieved_url=_retrieved_url(snapshot)
@@ -522,13 +544,16 @@ class CitationService:
                     retrieved_at=snapshot.retrieved_at,
                 )
                 candidates = combine_candidates(candidates, read)
+            if (paper := arxiv_link(_retrieved_url(snapshot))) is not None:
+                abstract, page_warning = await self._arxiv_abstract(paper, source, may_fetch=may_fetch)
+                if abstract is not None:
+                    candidates, dois = _cited_from(abstract, candidates), ()
         else:
             candidates = harvest_url(snapshot.canonical_url)
             if article.title != article.canonical_url:
                 named = Harvested(article.title, _HEURISTIC, article.title)
                 candidates = replace(candidates, title=(*candidates.title, named))
-        dois = tuple(dict.fromkeys((*candidates.dois, *filter(None, [article.identifiers.doi]))))
-        doi = dois[0] if dois else None
+        doi = next(iter((*candidates.dois, *dois)), None)
         work, outcome = await self._look_up(doi)
         citation = resolve_citation(candidates, work, provenance_mode=mode, accessed_at=snapshot.retrieved_at)
         choice = ChoiceOutcome(citation=citation)
@@ -548,7 +573,38 @@ class CitationService:
             choice_warning=choice.warning,
             choice_code=choice.code,
             choice_model=choice.model,
+            page_warning=page_warning,
         )
+
+    async def _arxiv_abstract(
+        self, paper: ArxivLink, source: LoadedSnapshot, *, may_fetch: bool
+    ) -> tuple[CitationCandidates | None, str | None]:
+        """What `paper`'s abstract page states, or None and the sentence that says why it was not read.
+
+        None and no sentence when this service reads no page but the source's own.
+        """
+        snapshot, address = source.snapshot, paper.abstract_url
+        if paper.is_abstract_page:
+            stated = read_arxiv_abstract(source.raw_bytes, content_type=snapshot.content_type, paper=paper)
+            return stated, None if stated is not None else _page_warning(_NOT_THE_ABSTRACT)
+        if self._cite_pages is None:
+            return None, None
+        page = self._cite_pages.saved(address)
+        if page is not None and (
+            stated := read_arxiv_abstract(page.body, content_type=page.content_type, paper=paper)
+        ):
+            return stated, None
+        if not may_fetch:
+            return None, _page_warning("it is not saved on this machine")
+        try:
+            page = await self._cite_pages.fetch(address)
+        except CitePageUnavailable as failure:
+            return None, _page_warning(failure.reason)
+        stated = read_arxiv_abstract(page.body, content_type=page.content_type, paper=paper)
+        if stated is None:
+            return None, _page_warning(_NOT_THE_ABSTRACT)
+        self._cite_pages.keep(page)
+        return stated, None
 
     async def _choose(
         self, citation: Citation, candidates: CitationCandidates, source: LoadedSnapshot
@@ -579,7 +635,7 @@ class CitationService:
             raise ValueError(f"card {card.card_id} quotes no snapshot, so no source states its cite")
         article = await self._articles.get(card.article_id)
         loaded = await self._snapshots.load(await self._articles.get_snapshot(card.snapshot_id))
-        derived = await self.resolve(article, loaded)
+        derived = await self.resolve(article, loaded, may_fetch=False)
         entries = await self._edit_log.entries_for(card.card_id)
         if not any(entry.edit_kind is EditKind.EDIT_CITE for entry in entries):
             return derived
@@ -622,6 +678,30 @@ NO_AUTHOR: Final = "[no author]"
 NO_DATE: Final = "ND"
 MAX_LISTED_AUTHORS: Final = 10
 """The most authors the full cite names one by one (the coach's ruling C3, `v1-e09-t41`)."""
+
+
+_NOT_THE_ABSTRACT: Final = "it is not the abstract page of this paper"
+
+
+def _page_warning(reason: str) -> str:
+    warning = f"arXiv's abstract page could not be read: {reason}"
+    logger.warning("the cite is resolved from the source alone", extra={"reason": warning})
+    return warning
+
+
+def _cited_from(abstract: CitationCandidates, page: CitationCandidates) -> CitationCandidates:
+    """`page`'s candidates with everything the paper's abstract page is the source for taken from it."""
+    return replace(
+        page,
+        authors=abstract.authors,
+        organization_authors=(),
+        leading_authors=(),
+        title=abstract.title,
+        publication=abstract.publication,
+        published_at=abstract.published_at,
+        published_months=(),
+        dois=(),
+    )
 
 
 def _retrieved_url(snapshot: SourceSnapshot) -> str:
